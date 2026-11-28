@@ -67,6 +67,7 @@ mod restack_reset;
 mod restack_state;
 pub mod snap;
 mod snap_annot;
+mod snap_coincide;
 mod snap_page;
 mod snap_source;
 mod stroke_style;

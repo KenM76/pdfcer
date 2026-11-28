@@ -107,7 +107,7 @@
 //! answers a point query and does not know whether the point came from a
 //! click, a drag, or a keyboard nudge).
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use super::centerline::page_candidates;
 use super::decompose::{PageObjects, PathObject, Segment, Subpath, VectorObject};
@@ -142,7 +142,7 @@ pub const MAX_CANDIDATES: usize = 4096;
 /// so it collapses only genuinely coincident targets, never two distinct
 /// snap points the operator might want to cycle between (those are ≥ a pixel
 /// apart in page space at the tolerances snapping uses).
-const DEDUP_QUANTUM: f64 = 1.0e-3;
+pub(super) const DEDUP_QUANTUM: f64 = 1.0e-3;
 
 /// The kind of geometry a [`SnapCandidate`] locks onto — decision 011 §2.2's
 /// seven-level target list, plus the one derived-inference kind
@@ -1110,36 +1110,15 @@ fn segment_intersection(a0: Point, a1: Point, b0: Point, b1: Point) -> Option<Po
 /// Sort by (priority, distance to `query`), dedup coincident points keeping
 /// the higher-priority/nearer one, and cap the list — the deterministic final
 /// ordering the GUI cycles through (module docs on [`snap_candidates`]).
-pub(super) fn finalize(mut cands: Vec<SnapCandidate>, query: Point) -> Vec<SnapCandidate> {
-    // Total, deterministic order: priority, then distance (total_cmp handles
-    // any stray non-finite deterministically), then coordinates and source so
-    // the order never depends on insertion order.
-    cands.sort_by(|a, b| {
-        a.kind
-            .priority()
-            .cmp(&b.kind.priority())
-            .then_with(|| a.point.distance(query).total_cmp(&b.point.distance(query)))
-            .then_with(|| a.point.x.total_cmp(&b.point.x))
-            .then_with(|| a.point.y.total_cmp(&b.point.y))
-            .then_with(|| a.source_object.cmp(&b.source_object))
-            .then_with(|| a.source_annotation.cmp(&b.source_annotation))
-            .then_with(|| a.source.cmp(&b.source))
-    });
-    cands.truncate(MAX_CANDIDATES);
-
-    // Dedup coincident points (a shared vertex, a midpoint that lands on a
-    // projection): the first occurrence — already the highest-priority /
-    // nearest after the sort — is kept, later coincidents dropped.
-    let mut seen: HashSet<(i64, i64)> = HashSet::new();
-    cands.retain(|c| seen.insert(quantize(c.point)));
-    cands
+pub(super) fn finalize(cands: Vec<SnapCandidate>, query: Point) -> Vec<SnapCandidate> {
+    super::snap_coincide::finalize_reaching(cands, &[], query)
 }
 
 /// Quantize a page-space point to a [`DEDUP_QUANTUM`] grid cell key for
 /// coincident-point dedup. A non-finite coordinate (already filtered upstream,
 /// but defended here) maps to a fixed sentinel cell so it never panics on the
 /// `as i64` cast.
-fn quantize(p: Point) -> (i64, i64) {
+pub(super) fn quantize(p: Point) -> (i64, i64) {
     let q = |v: f64| -> i64 {
         if v.is_finite() {
             (v / DEDUP_QUANTUM).round() as i64

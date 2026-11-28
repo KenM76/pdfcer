@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 use super::decompose::PageObjects;
 use super::geometry::{Bounds, Point};
 use super::snap::{self, SnapCandidate, SnapConfig, SnapKind};
+use super::snap_coincide;
 use super::snap_source::{CeDimensionTarget, SnapSource};
 use crate::annot::{Annotation, oc_is_hidden, page_annotations};
 use crate::annot_author::{
@@ -441,6 +442,12 @@ fn pairs(nums: &[f64]) -> Vec<(f64, f64)> {
 /// [`SnapCandidate::ce_dimension`], whose `drawn` is `false` on a circle that
 /// is not drawn. Markup ellipses keep their sampled ring.
 ///
+/// A ce dimension candidate on the same point as a higher-ranked candidate
+/// from another source sorts just ahead of it, with its rank and distance,
+/// so a pick on a drawn hole a ce dimension measures anchors first and the
+/// drawn target follows. "Same point" allows a rim target the error of a
+/// drawn circle's on-segment projection, which grows with the radius.
+///
 /// `model` is `None` for a page with no content of its own. Intersections
 /// (when [`SnapConfig::intersections`] is on) are found between page paths
 /// only, never with a markup edge.
@@ -501,10 +508,11 @@ pub fn snap_candidates_skipping(
     let Some(mut out) = snap::collect_candidates(query, config, model, skip) else {
         return Vec::new();
     };
+    let mut reach = vec![0.0; out.len()];
     for m in markups {
-        geometry_targets(m, query, config, &mut out);
+        geometry_targets(m, query, config, &mut out, &mut reach);
     }
-    snap::finalize(out, query)
+    snap_coincide::finalize_reaching(out, &reach, query)
 }
 
 fn geometry_targets(
@@ -512,13 +520,15 @@ fn geometry_targets(
     query: Point,
     config: &SnapConfig,
     out: &mut Vec<SnapCandidate>,
+    reach: &mut Vec<f64>,
 ) {
     let tol = config.tolerance;
     if !m.bounds.inflate(tol).contains(query) {
         return;
     }
-    let mut push_on = |point: Point, kind: SnapKind, drawn: bool| {
+    let mut push_on = |point: Point, kind: SnapKind, drawn: bool, radius: Option<f64>| {
         if point.is_finite() && point.distance(query) <= tol {
+            reach.push(snap_coincide::coincidence_reach(radius));
             out.push(SnapCandidate {
                 point,
                 kind,
@@ -533,9 +543,11 @@ fn geometry_targets(
         }
     };
     for c in &m.circles {
-        rim_targets(c, query, config.from, &mut |p, k| push_on(p, k, c.drawn));
+        rim_targets(c, query, config.from, &mut |p, k| {
+            push_on(p, k, c.drawn, Some(c.radius));
+        });
     }
-    let mut push = |point: Point, kind: SnapKind| push_on(point, kind, true);
+    let mut push = |point: Point, kind: SnapKind| push_on(point, kind, true, None);
     for &c in &m.centers {
         push(c, SnapKind::Center);
     }

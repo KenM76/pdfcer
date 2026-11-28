@@ -2813,6 +2813,19 @@ public field `source`**; a struct literal must name it.
   `SnapCandidate` gained the public field `ce_dimension` and `SnapConfig`
   the public field `from` (struct literals must name them), and `SnapKind`
   gained three variants (exhaustive `match`es need arms).
+- **A ce dimension target on a drawn target ranks with it** (request G339).
+  When a `CeDimension` candidate lies on the same point as a higher-ranked
+  candidate from any other source, it takes that candidate's rank and
+  distance and sorts **just ahead of it**; both stay in the list. So a pick
+  on a drawn hole that a radius ce dimension measures gives the ce
+  dimension's `RimNearest` (or `Quadrant`) first, with its anchor, and the
+  drawn `SegmentCenterline` (or `Node`/`Endpoint`), which commits without an
+  anchor, is the next candidate. "Same point" is within 1/1000 pt, plus,
+  for a rim target, the error a drawn circle's on-segment projection can
+  carry: `2·r·(1 − cos(π/(4·SNAP_FLATTEN_STEPS))) + 2.7e-4·r` (about
+  0.08 pt at r = 30, 0.8 pt at r = 300). A drawn circle 1 pt off the ce
+  dimension's is not the same point. The shell does not re-rank: index 0 is
+  the default pick, and Tab reaches the unanchored drawn target.
 - Images and text come from `PageObjects::objects` (`source_object:
   Some(index)`) and from form-XObject leaves (`source_object: None`).
   `model: None` leaves them out. Paths stay `snap_candidates`' own.
