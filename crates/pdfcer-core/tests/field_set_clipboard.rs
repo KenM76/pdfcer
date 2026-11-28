@@ -15,6 +15,8 @@ use pdfcer_core::formclip::{FieldClipSet, FieldCopyNaming, FieldSetPastePolicy, 
 use pdfcer_core::forms;
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, ObjId, Object};
+use pdfcer_core::page_tree;
+use pdfcer_core::pageops::{DocumentView, InsertPosition};
 use pdfcer_core::vector::ClipError;
 use std::path::Path;
 
@@ -333,4 +335,146 @@ fn given_names_that_clash_or_miscount_write_nothing() {
         EditError::FieldNameTaken { ref name } if name == "A"
     ));
     assert_eq!(s.undo_depth(), depth);
+}
+
+/// `rel` with two blank pages appended, reloaded so the session starts clean.
+fn three_pages(rel: &str) -> EditSession {
+    let mut s = session(rel);
+    let blank = Document::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf"),
+    )
+    .expect("load blank");
+    let view = DocumentView::new(&blank, blank.bytes(), blank.version());
+    s.insert_pages(&view, &[0, 0], InsertPosition::End).unwrap();
+    let r = reload(&s);
+    assert_eq!(page_tree::pages_in(&r.graph()).unwrap().len(), 3);
+    r
+}
+
+fn page_ids(s: &EditSession) -> Vec<ObjId> {
+    page_tree::pages_in(&s.graph())
+        .unwrap()
+        .into_iter()
+        .map(|p| p.id)
+        .collect()
+}
+
+/// The first widget's page and lower-left corner.
+fn landed(s: &EditSession, fqn: &str) -> (Option<ObjId>, (f64, f64)) {
+    let w = &field(s, fqn)
+        .unwrap_or_else(|| panic!("{fqn} exists"))
+        .widgets[0];
+    let r = w.rect.unwrap();
+    (w.page, (r.llx, r.lly))
+}
+
+/// `G340`: each member lands on its own page at its own displacement, in
+/// one undo entry.
+#[test]
+fn each_member_lands_on_its_own_page_in_one_undo_entry() {
+    let mut s = three_pages("field-set-form.pdf");
+    let (_, qty_at) = landed(&s, "Qty");
+    let (_, total_at) = landed(&s, "Total");
+    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let depth = s.undo_depth();
+    let out = s
+        .paste_fields_each(
+            &set,
+            &[(0, (10.0, -10.0)), (2, (5.0, 7.0))],
+            &new_fields(false),
+        )
+        .unwrap();
+    assert_eq!(out.names, ["Qty2", "Total2"]);
+    assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
+
+    let r = reload(&s);
+    let pages = page_ids(&r);
+    let (qty_page, qty) = landed(&r, "Qty2");
+    let (total_page, total) = landed(&r, "Total2");
+    assert_eq!(qty_page, Some(pages[0]));
+    assert_eq!(total_page, Some(pages[2]));
+    assert!((qty.0 - qty_at.0 - 10.0).abs() < 1e-6 && (qty.1 - qty_at.1 + 10.0).abs() < 1e-6);
+    assert!((total.0 - total_at.0 - 5.0).abs() < 1e-6 && (total.1 - total_at.1 - 7.0).abs() < 1e-6);
+    s.undo().unwrap();
+    assert!(field(&s, "Qty2").is_none() && field(&s, "Total2").is_none());
+}
+
+/// The font both members use is installed once though they land on
+/// different pages.
+#[test]
+fn a_shared_font_is_installed_once_across_pages() {
+    let source = session("field-set-form.pdf");
+    let mut s = three_pages("rival-font-form.pdf");
+    let before = dr_fonts(&s).len();
+    let set = source.copy_fields(&["Qty", "Total"]).unwrap();
+    let out = s
+        .paste_fields_each(
+            &set,
+            &[(1, (0.0, 0.0)), (2, (0.0, 0.0))],
+            &new_fields(false),
+        )
+        .unwrap();
+    let r = reload(&s);
+    assert_eq!(dr_fonts(&r).len(), before + 1, "one new /DR font");
+    let da = |fqn: &str| field(&r, fqn).unwrap().default_appearance.unwrap();
+    assert_eq!(da(&out.names[0]), da(&out.names[1]));
+}
+
+/// A page out of range for the last member writes nothing; a placement
+/// list of the wrong length is refused.
+#[test]
+fn a_bad_placement_writes_nothing() {
+    let mut s = three_pages("field-set-form.pdf");
+    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let depth = s.undo_depth();
+    let err = s
+        .paste_fields_each(
+            &set,
+            &[(0, (10.0, 0.0)), (3, (0.0, 0.0))],
+            &new_fields(false),
+        )
+        .unwrap_err();
+    assert!(matches!(err, EditError::PageOutOfRange { .. }), "{err:?}");
+    assert!(
+        field(&s, "Qty2").is_none(),
+        "the first member was rolled back"
+    );
+    let err = s
+        .paste_fields_each(&set, &[(0, (0.0, 0.0))], &new_fields(false))
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        EditError::PastePlacementsCount {
+            fields: 2,
+            placements: 1
+        }
+    ));
+    assert_eq!(s.undo_depth(), depth);
+}
+
+/// Under `AdditionalWidgets` every widget of a member takes its placement.
+#[test]
+fn additional_widgets_follow_their_members_page() {
+    let mut s = three_pages("field-set-form.pdf");
+    let set = s.copy_fields(&["Qty", "Pick"]).unwrap();
+    s.paste_fields_each(
+        &set,
+        &[(1, (0.0, 0.0)), (2, (0.0, 0.0))],
+        &FieldSetPastePolicy::AdditionalWidgets,
+    )
+    .unwrap();
+    let r = reload(&s);
+    let pages = page_ids(&r);
+    let on = |fqn: &str| -> Vec<Option<ObjId>> {
+        field(&r, fqn)
+            .unwrap()
+            .widgets
+            .iter()
+            .map(|w| w.page)
+            .collect()
+    };
+    assert_eq!(on("Qty"), [Some(pages[0]), Some(pages[1])]);
+    let pick = on("Pick");
+    assert_eq!(pick.len(), 4);
+    assert_eq!(pick.iter().filter(|p| **p == Some(pages[2])).count(), 2);
 }

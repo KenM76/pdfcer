@@ -16,9 +16,14 @@ use crate::vector::ClipError;
 struct Step {
     member: usize,
     widget: Option<usize>,
+    page_index: usize,
     rect: Rect,
     policy: FieldPastePolicy,
 }
+
+/// Where one member lands: a 0-based page index and a displacement
+/// `(dx, dy)` in points from the member's copied position.
+type Placement = (usize, (f64, f64));
 
 fn moved(rect: Rect, (dx, dy): (f64, f64)) -> Rect {
     Rect {
@@ -118,15 +123,71 @@ impl EditSession {
         origin: (f64, f64),
         policy: &FieldSetPastePolicy,
     ) -> Result<FieldSetPasteOutcome, EditError> {
-        let mut disclosures = Vec::new();
         let Some(bbox) = set.bbox() else {
             return Ok(FieldSetPasteOutcome {
                 fields: Vec::new(),
                 names: Vec::new(),
-                disclosures,
+                disclosures: Vec::new(),
             });
         };
         let delta = (origin.0 - bbox.llx, origin.1 - bbox.lly);
+        self.paste_placed(set, &vec![(page_index, delta); set.len()], policy)
+    }
+
+    /// **Paste several copied form fields, each onto its own page**, as ONE
+    /// undoable command, all or nothing (`G340`).
+    ///
+    /// `placements` holds one `(page_index, (dx, dy))` per member, in copy
+    /// order: the member lands on that 0-based page, displaced by `(dx, dy)`
+    /// points from where it was copied. Members may share a page or each
+    /// take a different one. Everything else is [`Self::paste_fields`]: the
+    /// same policies, naming, script re-pointing, disclosures and outcome,
+    /// and an object several members share is pasted once whatever pages
+    /// they land on. Under
+    /// [`FieldSetPastePolicy::AdditionalWidgets`] every widget of a member
+    /// takes that member's placement.
+    ///
+    /// ```no_run
+    /// # use pdfcer_core::edit::EditSession;
+    /// # use pdfcer_core::formclip::FieldSetPastePolicy;
+    /// # fn demo(s: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
+    /// // A onto page 1 and B onto page 3, each as another widget of its
+    /// // field, 10 pt right of and below where it was copied.
+    /// let set = s.copy_fields(&["A", "B"])?;
+    /// let shift = (10.0, -10.0);
+    /// s.paste_fields_each(&set, &[(0, shift), (2, shift)], &FieldSetPastePolicy::AdditionalWidgets)?;
+    /// # Ok(()) }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::PastePlacementsCount`] when `placements` is not one per
+    /// member; otherwise those of [`Self::paste_fields`], with a page out of
+    /// range refused for the first member placed on it. Nothing is written
+    /// and the undo stack is unchanged.
+    pub fn paste_fields_each(
+        &mut self,
+        set: &FieldClipSet,
+        placements: &[(usize, (f64, f64))],
+        policy: &FieldSetPastePolicy,
+    ) -> Result<FieldSetPasteOutcome, EditError> {
+        if placements.len() != set.len() {
+            return Err(EditError::PastePlacementsCount {
+                fields: set.len(),
+                placements: placements.len(),
+            });
+        }
+        self.paste_placed(set, placements, policy)
+    }
+
+    /// The body of both set pastes: one placement per member.
+    fn paste_placed(
+        &mut self,
+        set: &FieldClipSet,
+        placements: &[Placement],
+        policy: &FieldSetPastePolicy,
+    ) -> Result<FieldSetPasteOutcome, EditError> {
+        let mut disclosures = Vec::new();
         let mut set = set.clone();
         let (steps, names) = match policy {
             FieldSetPastePolicy::NewFields {
@@ -147,11 +208,13 @@ impl EditSession {
                     .fields
                     .iter()
                     .zip(&names)
+                    .zip(placements)
                     .enumerate()
-                    .filter_map(|(member, (clip, name))| {
+                    .filter_map(|(member, ((clip, name), &(page_index, delta)))| {
                         Some(Step {
                             member,
                             widget: None,
+                            page_index,
                             rect: moved(clip.widgets().first()?.rect(), delta),
                             policy: FieldPastePolicy::NewField {
                                 name: name.clone(),
@@ -164,7 +227,7 @@ impl EditSession {
                     .collect();
                 (steps, names)
             }
-            FieldSetPastePolicy::AdditionalWidgets => additional_widget_steps(&set, delta),
+            FieldSetPastePolicy::AdditionalWidgets => additional_widget_steps(&set, placements),
         };
 
         let mut imported = BTreeMap::new();
@@ -173,7 +236,7 @@ impl EditSession {
                 set.with_member(step.member, |clip| {
                     session.paste_field_with(
                         clip,
-                        page_index,
+                        step.page_index,
                         step.rect,
                         &step.policy,
                         &mut imported,
@@ -271,13 +334,17 @@ fn repoint(set: &mut FieldClipSet, names: &[String], disclosures: &mut Vec<Strin
 }
 
 /// One step per copied widget, each added to the field of its source name.
-fn additional_widget_steps(set: &FieldClipSet, delta: (f64, f64)) -> (Vec<Step>, Vec<String>) {
+fn additional_widget_steps(
+    set: &FieldClipSet,
+    placements: &[Placement],
+) -> (Vec<Step>, Vec<String>) {
     let mut steps = Vec::new();
-    for (member, clip) in set.fields.iter().enumerate() {
+    for ((member, clip), &(page_index, delta)) in set.fields.iter().enumerate().zip(placements) {
         for (widget, w) in clip.widgets().iter().enumerate() {
             steps.push(Step {
                 member,
                 widget: Some(widget),
+                page_index,
                 rect: moved(w.rect(), delta),
                 policy: FieldPastePolicy::AdditionalWidget {
                     existing: clip.source_name().to_owned(),

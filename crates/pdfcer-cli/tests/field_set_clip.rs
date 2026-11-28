@@ -190,3 +190,116 @@ fn pasting_as_new_takes_given_names() {
         "stdout: {out}"
     );
 }
+
+/// `G340`: `--place` puts each field on its own page, all in one paste.
+#[test]
+fn place_puts_each_field_on_its_own_page() {
+    let dir = scratch("place");
+    let two_pages = dir.join("two.pdf");
+    let blank =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf");
+    let input = fixture();
+    let (ok, _, err) = run(&[
+        "merge".as_ref(),
+        input.as_os_str(),
+        blank.as_os_str(),
+        "-o".as_ref(),
+        two_pages.as_os_str(),
+    ]);
+    assert!(ok, "merge failed: {err}");
+    let clip = dir.join("set.clip");
+    let (ok, _, err) = run(&[
+        "copy-fields".as_ref(),
+        two_pages.as_os_str(),
+        "--name".as_ref(),
+        "Qty".as_ref(),
+        "--name".as_ref(),
+        "Total".as_ref(),
+        "-o".as_ref(),
+        clip.as_os_str(),
+    ]);
+    assert!(ok, "copy-fields failed: {err}");
+    let paste = |place: &[&str], output: &Path| {
+        let mut args: Vec<&OsStr> = vec![
+            "paste-fields".as_ref(),
+            two_pages.as_os_str(),
+            "--clip".as_ref(),
+            clip.as_os_str(),
+            "--as-new".as_ref(),
+            "--no-tooltip".as_ref(),
+            "--verify-undo".as_ref(),
+            "-o".as_ref(),
+            output.as_os_str(),
+        ];
+        for p in place {
+            args.push("--place".as_ref());
+            args.push(p.as_ref());
+        }
+        run(&args)
+    };
+    let output = dir.join("out.pdf");
+    let (ok, out, err) = paste(&["1:10,-10", "2:0,0"], &output);
+    let listed = run(&["list-annotations".as_ref(), output.as_os_str()]);
+    let (bad_ok, _, bad_err) = paste(&["0:1,1", "2:0,0"], &dir.join("bad.pdf"));
+    let (few_ok, _, few_err) = paste(&["1:0,0"], &dir.join("few.pdf"));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(ok, "paste-fields failed: {err}");
+    assert!(
+        out.contains("place=1:10,-10;2:0,0 fields=2 widgets=2") && out.contains("undo_identical=1"),
+        "stdout: {out}"
+    );
+    assert!(
+        out.contains(r#"name="Qty2" name="Total2""#),
+        "stdout: {out}"
+    );
+    let line = |name: &str| {
+        listed
+            .1
+            .lines()
+            .find(|l| l.contains(&format!("author={name:?} ")))
+            .unwrap_or_else(|| panic!("{name} listed: {}", listed.1))
+            .to_owned()
+    };
+    assert!(
+        line("Qty2").contains("page=1 index=4 subtype=Widget rect=30,230,130,250"),
+        "{}",
+        line("Qty2")
+    );
+    assert!(
+        line("Total2").contains("page=2 index=0 subtype=Widget rect=20,200,120,220"),
+        "{}",
+        line("Total2")
+    );
+    assert!(
+        !bad_ok && bad_err.contains("--place needs PAGE:DX,DY"),
+        "{bad_err}"
+    );
+    assert!(!few_ok && few_err.contains("1 placement(s)"), "{few_err}");
+}
+
+/// `--place` and `--page`/`--at` are two ways to say one thing.
+#[test]
+fn place_conflicts_with_page_and_at() {
+    let dir = scratch("place-conflict");
+    let clip = dir.join("set.clip");
+    copy_three(&clip);
+    let input = fixture();
+    let (ok, _, err) = run(&[
+        "paste-fields".as_ref(),
+        input.as_os_str(),
+        "--clip".as_ref(),
+        clip.as_os_str(),
+        "--page".as_ref(),
+        "1".as_ref(),
+        "--at".as_ref(),
+        "0,0".as_ref(),
+        "--place".as_ref(),
+        "1:0,0".as_ref(),
+        "--as-widgets".as_ref(),
+        "-o".as_ref(),
+        dir.join("out.pdf").as_os_str(),
+    ]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!ok && err.contains("cannot be used with"), "{err}");
+}

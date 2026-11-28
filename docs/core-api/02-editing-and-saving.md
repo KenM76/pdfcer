@@ -18,7 +18,7 @@ answers *"I want to do X — what do I call, in what order, and what will bite m
 | **Date** | 2026-08-29 |
 | **Verified against** | `5c37c7c` (`git rev-parse --short HEAD`) — *"he gave no reason" was a claim, and it has been corrected* |
 | **Primary subject** | `crates/pdfcer-core/src/edit.rs` (35655) |
-| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 460 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
+| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 461 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
 | **Does NOT cover** | Document loading and the read-only object model → **`01-reading-and-model.md`**. Per-feature capability guides (ce dimensions, forms, annotations, redaction, OCR, printing) → **`03-capabilities.md`**. This document covers the *session mechanics* those features flow through; part 3 covers the features. |
 | **Terminology** | Project rule 15. **ce dimensions** = the dimension objects pdfcer authors (`/Line` + `/IT /LineDimension` + baked `/AP` + `/PieceInfo` sidecar). **pdf dimensions** = dimensions already present in the page content, exported by CAD. Never bare "dimension". This document only concerns ce dimensions. |
 
@@ -69,9 +69,9 @@ Five consequences a GUI author must internalise before writing any code:
 
 ---
 
-## 1. Verb index — all 460 public `EditSession` methods
+## 1. Verb index — all 461 public `EditSession` methods
 
-**Count: 460.** Established by brace-matched extraction of the
+**Count: 461.** Established by brace-matched extraction of the
 `impl EditSession` blocks in `edit.rs` and its `edit/` child modules, matching `pub fn` / `pub const fn`, and checked
 on every run by `tools/check-core-api-verbs.py` — which is what caught this
 figure at 120 when `add_outline_item` landed, and caught it again at 227 when
@@ -96,7 +96,7 @@ added `add_file_attachment_annotation`, and at 274 when `Pass 261.1` added
 `add_caret_annotation` and `add_replace_text`, and at 275 when `Pass 261.2`
 added `add_sound_annotation`, and at 276 when `Pass 261.3` added
 `add_screen_annotation`, and at 277 when `Pass 142.3` added
-`preview_style_ladder_with_donors`, and at 279 when `Pass 375.0` added `set_crop_boxes` and `resize_pages`, at 283 when Bates numbering added `stamp_bates`, and at 284 when `remove_bates` followed, and at 348 when `G154` added `insert_node`, `convert_node`, `convert_segment` and their three `_in_form` twins, and at 349 when `G160` added `turn_widget`, and at 350 when `G168` added `set_3d_views`, and at 352 when `G164` added `metadata_inventory` and `remove_metadata`, and at 355 when `G165` added `page_scan_image`, `detect_image_skew` and `deskew_image`, and at 356 when `G171` added `coalesce_last_same`, and at 371 when `G198` added `upscale_image`, and at 385 when `Pass 55.10` added `stamp_running_text`, and at 386 when `Pass 55.11` added `add_printer_marks`, and at 387 when `G238` added `decorate_for_print`, and at 388 when `G247` added `set_3d_opening_view`, and at 391 when `G243` added `fork_for_print` and `decorated_for_print`, and at 401 when `Pass 694.2` added `set_page_boxes`, and at 402 when `Pass 700.9` added `fill_rich_text_field`, and at 404 when its follow-up added `set_rich_style_precedence` and `rich_style_precedence`, and at 423 when `Pass 722.0` added `extend_path`, `open_subpath` and their two `_in_form` twins, and at 427 when `G295` added `can_extend_path`, `can_open_subpath` and their two `_in_form` twins, and at 428 when `G301` added `materialize_merged_xfa`, and at 429 when `X101` added `deskew_image_with`, and at 430 when `G317` added `edit_capability_for`, and at 431 when `G319` added `insert_pages_with_options`, and at 432 when `G321` added `fill_rich_text_field_runs`, and at 433 when `G324` added `page_snap_geometry`, and at 436 when `Pass 748.3` added `inks`, `alias_ink` and `spot_to_process`, and at 438 when `Pass 748.1` added `flatten_transparency`, and at 439 when `Pass 748.4` added `convert_colours`, and at 440 when `Pass 748.6` added `convert_to_pdfx`, and at 448 when `Pass 748.8` added `validate_pdfua`, `document_language`, `set_document_language`, `set_display_doc_title`, `set_pdfua_tab_order`, `mark_untagged_as_artifacts`, `write_pdfua_identification` and `fix_pdfua`, and at 450 when `Pass 748.9` added `apply_fixup` and `apply_profile_fixups`, and at 451 when `Pass 756.0` added `snapshot`, and at 452 when `G329` added `set_circular_circle_shown`, and at 454 when `G330` added `set_centre_mark` and `centre_mark_host`, and at 459 when `G332` added `set_dimension_anchor`, `add_dimension_anchored`, `dimension_anchors`, `anchor_dependents` and `last_anchor_resolutions`, and at 460 when `X122` added `attach_file_with`.
+`preview_style_ladder_with_donors`, and at 279 when `Pass 375.0` added `set_crop_boxes` and `resize_pages`, at 283 when Bates numbering added `stamp_bates`, and at 284 when `remove_bates` followed, and at 348 when `G154` added `insert_node`, `convert_node`, `convert_segment` and their three `_in_form` twins, and at 349 when `G160` added `turn_widget`, and at 350 when `G168` added `set_3d_views`, and at 352 when `G164` added `metadata_inventory` and `remove_metadata`, and at 355 when `G165` added `page_scan_image`, `detect_image_skew` and `deskew_image`, and at 356 when `G171` added `coalesce_last_same`, and at 371 when `G198` added `upscale_image`, and at 385 when `Pass 55.10` added `stamp_running_text`, and at 386 when `Pass 55.11` added `add_printer_marks`, and at 387 when `G238` added `decorate_for_print`, and at 388 when `G247` added `set_3d_opening_view`, and at 391 when `G243` added `fork_for_print` and `decorated_for_print`, and at 401 when `Pass 694.2` added `set_page_boxes`, and at 402 when `Pass 700.9` added `fill_rich_text_field`, and at 404 when its follow-up added `set_rich_style_precedence` and `rich_style_precedence`, and at 423 when `Pass 722.0` added `extend_path`, `open_subpath` and their two `_in_form` twins, and at 427 when `G295` added `can_extend_path`, `can_open_subpath` and their two `_in_form` twins, and at 428 when `G301` added `materialize_merged_xfa`, and at 429 when `X101` added `deskew_image_with`, and at 430 when `G317` added `edit_capability_for`, and at 431 when `G319` added `insert_pages_with_options`, and at 432 when `G321` added `fill_rich_text_field_runs`, and at 433 when `G324` added `page_snap_geometry`, and at 436 when `Pass 748.3` added `inks`, `alias_ink` and `spot_to_process`, and at 438 when `Pass 748.1` added `flatten_transparency`, and at 439 when `Pass 748.4` added `convert_colours`, and at 440 when `Pass 748.6` added `convert_to_pdfx`, and at 448 when `Pass 748.8` added `validate_pdfua`, `document_language`, `set_document_language`, `set_display_doc_title`, `set_pdfua_tab_order`, `mark_untagged_as_artifacts`, `write_pdfua_identification` and `fix_pdfua`, and at 450 when `Pass 748.9` added `apply_fixup` and `apply_profile_fixups`, and at 451 when `Pass 756.0` added `snapshot`, and at 452 when `G329` added `set_circular_circle_shown`, and at 454 when `G330` added `set_centre_mark` and `centre_mark_host`, and at 459 when `G332` added `set_dimension_anchor`, `add_dimension_anchored`, `dimension_anchors`, `anchor_dependents` and `last_anchor_resolutions`, and at 460 when `X122` added `attach_file_with`, and at 461 when `G340` added `paste_fields_each`.
 There are no `EditSession` methods in any other file
 (`grep -rn "impl EditSession" crates/pdfcer-core/src/` returns those lines only).
 
@@ -5028,6 +5028,7 @@ none) and `actions_dropped=N`; `paste-field` prints `materialized=…`,
 |---|---|---|
 | Copy a selection of fields | `copy_fields(&self, fqns: &[&str]) -> Result<FieldClipSet, EditError>` | `&self`. A name given twice is copied once; order is first appearance. |
 | Paste the selection | `paste_fields(&mut self, set: &FieldClipSet, page_index: usize, origin: (f64, f64), policy: &FieldSetPastePolicy) -> Result<FieldSetPasteOutcome, EditError>` | **ONE undo entry**, all or nothing. |
+| Paste each member at its own page and offset (`G340`) | `paste_fields_each(&mut self, set: &FieldClipSet, placements: &[(usize, (f64, f64))], policy: &FieldSetPastePolicy) -> Result<FieldSetPasteOutcome, EditError>` | Same as `paste_fields`: **ONE undo entry**, all or nothing, one shared closure. |
 
 Types (all in `pdfcer_core::formclip`, all `#[non_exhaustive]`):
 
@@ -5073,6 +5074,16 @@ selection's lower-left lands on `origin` and every field keeps its size and its
 distance from the others. A `/DR` font several members' `/DA` name is installed
 once, under one name.
 
+**Per-member placement** (`paste_fields_each`). `placements[i]` is `(page_index,
+(dx, dy))` for member `i` in copy order: that member's widgets are translated
+by `(dx, dy)` from where they were copied and land on `page_index`. Under
+`AdditionalWidgets` every widget of a member follows that member's placement.
+The set's closure is still imported once, so a font or appearance two members
+share is installed once however many pages they land on. A count other than
+`set.len()` refuses `EditError::PastePlacementsCount { fields, placements }`; a
+page out of range refuses `PageOutOfRange`; either way nothing is written.
+`paste_fields` is `paste_fields_each` with one shared placement.
+
 **Refusals.** `copy_fields`: anything `copy_field` refuses, for the first field
 that fails, plus `Clip(ClipTooLarge)`. `paste_fields`: anything `paste_field`
 refuses for the first refusing member — nothing is written and the undo stack
@@ -5080,9 +5091,12 @@ is unchanged — plus `SelectionTooLargeForOneUndo` past `MAX_UNDO_DEPTH` steps.
 An empty set pastes nothing.
 
 **CLI.** `copy-fields IN --name A --name B … -o SET` and `paste-fields IN --clip
-SET --page N --at X,Y (--as-new (--carry-tooltip | --no-tooltip)
+SET (--page N --at X,Y | --place P:DX,DY …) (--as-new (--carry-tooltip | --no-tooltip)
 [--copy-value] [--copy-actions] | --as-widgets) -o OUT [--mode]
-[--verify-undo]`. stdout ends with one `name="…"` token per field.
+[--verify-undo]`. `--place` is given once per field in copy order (1-based
+page, then the offset from where it was copied) and conflicts with
+`--page`/`--at`; stdout then reports `place=1:10,-10;2:0,0` in place of
+`page=… at=…`. stdout ends with one `name="…"` token per field.
 
 ### 1.27 Cut (3) — `Pass 168.0`
 
@@ -6412,10 +6426,10 @@ borrow it (`tests/image_placement.rs`).
 ### 6.7 The `EditError` taxonomy
 
 `edit.rs`, `#[derive(Debug, Clone, thiserror::Error)]`, `#[non_exhaustive]`.
-**220 variants**, counted at depth 1 inside `pub enum EditError`.
+**221 variants**, counted at depth 1 inside `pub enum EditError`.
 `RunningText(RunningTextError)` wraps `stamp_running_text`'s request errors.
 `PrinterMarks(PrinterMarksError)` wraps `add_printer_marks`'s request errors.
-(`AnchorCycle { id, target }`, `AnchorPointOutOfRange { id, point, count }`, `AnchorRoleNotOnTarget { target }`, `AnchorConditionNeedsLinear { id }` and `AnchorAcrossPages { id, target }`, from `set_dimension_anchor` / `add_dimension_anchored`, are the newest; `LineTypeScaleOutOfRange { value }`, from `set_group_style` / `set_dimension_style`; `CentreMarkRequired { id }` and `NotACentreMarkHost { id }`, from `set_centre_mark`; `LanguageTagMalformed { tag }`, `DocumentTitleMissing`, `DocumentNotTagged`, `XmpPacketUnwritable { reason }` and `PdfuaIdentificationWithheld { part, reasons }`, from the PDF/UA fixups (§1.38); `ColourConversionRefused { reason }`, from `convert_colours`; `InkNameRefused { name, reason }` and `InkAliasRefused { reason }`, from `alias_ink`; `PasteNamesCount { fields, names }`, from `paste_fields`; `InfoKeyReserved { key: ReservedInfoKey }` and `InvalidInfoKey { problem: InfoKeyProblem }`, from `set_info_entry`; `XfaNotDynamic` and `XfaSigned`; `SourcePageOutOfRange`: a SOURCE document's page index, kept
+(`AnchorCycle { id, target }`, `AnchorPointOutOfRange { id, point, count }`, `AnchorRoleNotOnTarget { target }`, `AnchorConditionNeedsLinear { id }` and `AnchorAcrossPages { id, target }`, from `set_dimension_anchor` / `add_dimension_anchored`, are the newest; `LineTypeScaleOutOfRange { value }`, from `set_group_style` / `set_dimension_style`; `CentreMarkRequired { id }` and `NotACentreMarkHost { id }`, from `set_centre_mark`; `LanguageTagMalformed { tag }`, `DocumentTitleMissing`, `DocumentNotTagged`, `XmpPacketUnwritable { reason }` and `PdfuaIdentificationWithheld { part, reasons }`, from the PDF/UA fixups (§1.38); `ColourConversionRefused { reason }`, from `convert_colours`; `InkNameRefused { name, reason }` and `InkAliasRefused { reason }`, from `alias_ink`; `PasteNamesCount { fields, names }`, from `paste_fields`; `PastePlacementsCount { fields, placements }`, from `paste_fields_each`; `InfoKeyReserved { key: ReservedInfoKey }` and `InvalidInfoKey { problem: InfoKeyProblem }`, from `set_info_entry`; `XfaNotDynamic` and `XfaSigned`; `SourcePageOutOfRange`: a SOURCE document's page index, kept
 distinct from `PageOutOfRange` because the two name different mistakes.)
 
 `Pass 270.2` added `AnnotationContentsLocked` — **Table 165 bit 10,

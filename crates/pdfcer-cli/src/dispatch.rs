@@ -2108,6 +2108,7 @@ pub(crate) fn run() -> ExitCode {
             clip,
             page,
             at,
+            place,
             as_new,
             as_widgets,
             copy_value,
@@ -2122,8 +2123,8 @@ pub(crate) fn run() -> ExitCode {
         } => cmd_paste_fields(&PasteFieldsArgs {
             input: &input,
             clip: &clip,
-            page,
-            at: &at,
+            at: page.zip(at.as_deref()),
+            place: &place,
             as_new,
             as_widgets,
             copy_value,

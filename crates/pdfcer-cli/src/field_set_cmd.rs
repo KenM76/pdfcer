@@ -10,8 +10,10 @@ use pdfcer_core::formclip::{
 pub(crate) struct PasteFieldsArgs<'a> {
     pub(crate) input: &'a Path,
     pub(crate) clip: &'a Path,
-    pub(crate) page: usize,
-    pub(crate) at: &'a str,
+    /// `--page` (1-based) with `--at`, when given.
+    pub(crate) at: Option<(usize, &'a str)>,
+    /// `--place` values, used when `at` is `None`.
+    pub(crate) place: &'a [String],
     pub(crate) as_new: bool,
     pub(crate) as_widgets: bool,
     pub(crate) copy_value: bool,
@@ -66,19 +68,9 @@ pub(crate) fn cmd_copy_fields(input: &Path, names: &[String], output: &Path) -> 
 /// Disclosures go to stderr, each once; one `paste-fields …` line goes to
 /// stdout ending in one `name=` token per pasted field, in clip order.
 pub(crate) fn cmd_paste_fields(args: &PasteFieldsArgs<'_>) -> u8 {
-    let Some(page_index) = args.page.checked_sub(1) else {
-        eprintln!(
-            "pdfcer: {}: --page is 1-based; 0 is not a page",
-            args.input.display()
-        );
-        return exit::EDIT_REFUSED;
-    };
-    let Some(origin) = parse_point(args.at) else {
-        eprintln!(
-            "pdfcer: {}: --at needs two numbers as X,Y",
-            args.input.display()
-        );
-        return exit::EDIT_REFUSED;
+    let placing = match placing(args) {
+        Ok(placing) => placing,
+        Err(code) => return code,
     };
     let policy = match paste_fields_policy(args) {
         Ok(policy) => policy,
@@ -92,7 +84,13 @@ pub(crate) fn cmd_paste_fields(args: &PasteFieldsArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let outcome = match session.paste_fields(&set, page_index, origin, &policy) {
+    let pasted = match &placing {
+        Placing::Together { page_index, origin } => {
+            session.paste_fields(&set, *page_index, *origin, &policy)
+        }
+        Placing::Each(placements) => session.paste_fields_each(&set, placements, &policy),
+    };
+    let outcome = match pasted {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -116,7 +114,7 @@ pub(crate) fn cmd_paste_fields(args: &PasteFieldsArgs<'_>) -> u8 {
     let actions_dropped: usize = outcome.fields.iter().map(|f| f.dropped_actions).sum();
     let font_renames: usize = outcome.fields.iter().map(|f| f.font_renames.len()).sum();
     println!(
-        "paste-fields {} clip={} policy={} page={} at={},{} fields={} widgets={} mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} undo_identical={} materialized={materialized} dropped={dropped} actions_dropped={actions_dropped} font_renames={font_renames}{}",
+        "paste-fields {} clip={} policy={} {} fields={} widgets={} mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} undo_identical={} materialized={materialized} dropped={dropped} actions_dropped={actions_dropped} font_renames={font_renames}{}",
         args.input.display(),
         args.clip.display(),
         if args.as_new {
@@ -124,9 +122,7 @@ pub(crate) fn cmd_paste_fields(args: &PasteFieldsArgs<'_>) -> u8 {
         } else {
             "additional-widgets"
         },
-        args.page,
-        origin.0,
-        origin.1,
+        placing.token(),
         outcome.names.len(),
         widgets,
         args.mode.name(),
@@ -204,6 +200,57 @@ fn read_set(path: &Path) -> Result<FieldClipSet, u8> {
         eprintln!("pdfcer: {}: {err}", path.display());
         exit::EDIT_REFUSED
     })
+}
+
+/// Where the set lands: as a unit (`--page`/`--at`) or per field (`--place`).
+enum Placing {
+    Together {
+        page_index: usize,
+        origin: (f64, f64),
+    },
+    Each(Vec<(usize, (f64, f64))>),
+}
+
+impl Placing {
+    /// `page=P at=X,Y`, or `place=P:DX,DY;…` with 1-based pages.
+    fn token(&self) -> String {
+        match self {
+            Self::Together { page_index, origin } => {
+                format!("page={} at={},{}", page_index + 1, origin.0, origin.1)
+            }
+            Self::Each(placements) => {
+                let each: Vec<String> = placements
+                    .iter()
+                    .map(|(p, (dx, dy))| format!("{}:{dx},{dy}", p + 1))
+                    .collect();
+                format!("place={}", each.join(";"))
+            }
+        }
+    }
+}
+
+/// The placement the flags give; a per-field count mismatch is left to the
+/// engine, which reports it.
+fn placing(args: &PasteFieldsArgs<'_>) -> Result<Placing, u8> {
+    let refuse = |what: &str| {
+        eprintln!("pdfcer: {}: {what}", args.input.display());
+        exit::EDIT_REFUSED
+    };
+    if let Some((page, at)) = args.at {
+        let page_index = page
+            .checked_sub(1)
+            .ok_or_else(|| refuse("--page is 1-based; 0 is not a page"))?;
+        let origin = parse_point(at).ok_or_else(|| refuse("--at needs two numbers as X,Y"))?;
+        return Ok(Placing::Together { page_index, origin });
+    }
+    let each = args.place.iter().map(|text| {
+        let (page, offset) = text.split_once(':')?;
+        let page_index = page.trim().parse::<usize>().ok()?.checked_sub(1)?;
+        Some((page_index, parse_point(offset)?))
+    });
+    each.collect::<Option<Vec<_>>>()
+        .map(Placing::Each)
+        .ok_or_else(|| refuse("--place needs PAGE:DX,DY — a 1-based page, then two numbers"))
 }
 
 /// `X,Y` as two finite numbers.

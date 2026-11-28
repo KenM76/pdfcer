@@ -7623,6 +7623,11 @@ pub(crate) enum Command {
     ///   field with the same name here. A radio button whose on-state is
     ///   taken gets a fresh one.
     ///
+    /// With `--place` instead of `--page`/`--at`, each field lands on its
+    /// own page: give one `--place PAGE:DX,DY` per field, in copy order, and
+    /// that field moves DX,DY points from where it was copied onto that
+    /// 1-based page. Anything the fields share is still pasted once.
+    ///
     /// If any field is refused, nothing is written. Every disclosure is
     /// printed to stderr, once; one `name=` token per field goes to stdout.
     PasteFields {
@@ -7632,12 +7637,26 @@ pub(crate) enum Command {
         #[arg(long)]
         clip: PathBuf,
         /// 1-based page number to place the fields on.
-        #[arg(long)]
-        page: usize,
+        #[arg(long, required_unless_present = "place", requires = "at")]
+        page: Option<usize>,
         /// Where the selection's lower-left corner lands, `x,y` in PDF user
         /// space.
-        #[arg(long, value_name = "X,Y", allow_hyphen_values = true)]
-        at: String,
+        #[arg(
+            long,
+            value_name = "X,Y",
+            allow_hyphen_values = true,
+            requires = "page"
+        )]
+        at: Option<String>,
+        /// One field's 1-based page and offset in points from where it was
+        /// copied; repeat once per field, in copy order.
+        #[arg(
+            long,
+            value_name = "PAGE:DX,DY",
+            allow_hyphen_values = true,
+            conflicts_with_all = ["page", "at"]
+        )]
+        place: Vec<String>,
         /// Paste as NEW, INDEPENDENT fields.
         #[arg(long, conflicts_with = "as_widgets")]
         as_new: bool,

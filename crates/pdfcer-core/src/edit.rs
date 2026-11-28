@@ -8795,6 +8795,17 @@ pub enum EditError {
         /// How many names were given.
         names: usize,
     },
+    /// A per-member set paste was given a placement list whose length is
+    /// not the set's.
+    #[error(
+        "{placements} placement(s) were given for {fields} copied field(s) — give one page and offset per field, in copy order"
+    )]
+    PastePlacementsCount {
+        /// How many fields the clipboard set holds.
+        fields: usize,
+        /// How many placements were given.
+        placements: usize,
+    },
     /// The destination name is already defined (§12.3.2.3).
     ///
     /// Checked against **both** namespaces — the PDF 1.1 catalog `/Dests`
