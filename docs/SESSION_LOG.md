@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1753rd filing) — hold lifted; Pass 789.0 (G340) and 790.0 (G339) filed
+
+**Filed (engineer-reported; no shell here, git not checked from here):**
+- `Pass 789.0` (`5b50cfad`, `G340`): `EditSession::paste_fields_each(set, placements, policy)`, per-member placement, one undo entry, all or nothing; `EditError::PastePlacementsCount`; CLI `paste-fields --place PAGE:DX,DY`. 4 core + 2 CLI tests; core-api counts 461 verbs, 221 `EditError` variants.
+- `Pass 790.0` (`6e775e90`, `G339`): a ce dimension snap candidate coincident with a higher-ranked candidate takes its rank and distance (promotion, both listed); new `vector/snap_coincide.rs`, test `ce_dimension_coincident_snap.rs`. Both unreleased.
+- IDs 789 and 790 were grepped across `docs/` before filing: unused.
+- `FEATURES.md`: "Copy and paste several form fields as one" extended (cli stays `[x]`, gui `[ ]`); new snapping row for the ce dimension anchor (core only). Cross-cutting baseline: both kinds (`form.field`, `annot.ce_dimension`) were already tagged elsewhere; no `untagged-kind` line to delete.
+
+**Decisions made:** none new. **Operator hold LIFTED** for the engine session: Ken, 2026-11-29, *"Continue working on the backlog, but monitor resource usage. Pdfcraft is also being worked on as well and if you two end up freezing the PC I might not be able to restart it remotely."* The hold note file stays in the channel (it still governs the `pdfcer-gui` session; only Ken lifts it there). **New standing constraint:** one heavy build at a time, `CARGO_BUILD_JOBS=6`, watch free RAM and CPU (pdfcraft shares the machine).
+
+**Next:** the backlog: `Pass 780.3` resume from the main working tree, `787.0.a`, `788.0.a`, `G341`; `G342` still needs the operator. Next release writes `pdfcer2`.
+
 ## 2026-11-28 (1752nd filing) — v0.182.0 released
 
 **Filed (engineer-reported, engineer's shell; git, CI, GitHub, crates.io, OneDrive not checked from here):**
