@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1756th filing) — Pass 793.0 filed (X125 residue closed)
+
+**Filed (engineer-reported; no shell here, git not checked from here):** `Pass 793.0` (`0eb844c9`): an object already in a bare `q <w|d|gs> obj Q` wrapper is restyled inside it instead of nesting another wrapper, on page objects, in-form twins and `fix_hairlines`; engine `pdfcerGS<n>` states dropped only when fully replaced, user `gs` always kept; the rare re-wrap case places the new `gs` beside the old one in the same wrapper; unreferenced engine ExtGStates are removed in the same undo step (kept if the resource dictionary is shared or the page has several content streams). Closes the three `X125` residue items from the `788.0` filing. Core only. Tests: core lib 2617, integration 3608, CLI stroke 19/19, 7 new, five sabotages caught; clippy and code-structure clean. Unreleased, rides `v0.183.0`.
+- ID 793 grepped across `docs/`: unused. `FEATURES.md`: no row changes. xcut cells: none. No core-api change.
+- **Next:** `780.3` (Ken's uncommitted work is in the MAIN tree; do not touch), then release `v0.183.0` to OneDrive slot `pdfcer2`; `G342` awaits Ken.
+
 ## 2026-11-29 (1755th filing) — Pass 792.0 filed (G341)
 
 **Filed (engineer-reported; no shell here, git not checked from here):** `Pass 792.0` (`dfca91a8`, `G341`): `StructureTree::element_at(&view, page, x, y, tolerance) -> PointQuery` names the structure element painting at a page point (topmost paint wins; nearest within tolerance with `exact=false`; `untagged`/`incomplete` disclosed); CLI `pdfcer tag-at`. Replaces pdfcer-gui's smallest-union-box workaround (a P caption beat the Figure fill behind it). 7 new `pdfcer-text` tests + 1 CLI test; two sabotages caught; pdfcer-text 47+89+20, CLI 1207+139 green; clippy and code-structure clean. Unreleased, rides `v0.183.0`.

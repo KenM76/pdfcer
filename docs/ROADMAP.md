@@ -112,6 +112,16 @@ wherever it appears.*
 
 ## Shipped
 
+### `Pass 793.0`: restyling merges into the engine's wrapper (`X125` residue, follows `788.0`); `0eb844c9`, 2026-11-29 (1756th filing); UNRELEASED
+
+Engineer-reported; no shell here, git not checked from here. ID `793.0` grep-checked unused across `docs/`. Closes the three residue items recorded for `X125` at the `788.0` filing. Core only; no CLI flag change, no GUI. Reasoning is in the commit message.
+- **Merge:** an object already in a bare `q <w|d|gs groups> obj Q` wrapper is restyled inside that wrapper rather than nested in another `q ... Q`. A new `w`/`d` replaces the old outright. An engine `pdfcerGS<n>` state is dropped only when the new style sets every alpha it set (a `gs` replaces only the parameters it names, ISO 32000-2 §8.4.5; `q A q B obj Q Q` equals `q A B obj Q` per §8.4.2). A user's own (non-engine-prefixed) `gs` is always kept. All three routes: page objects (`set_object_stroke_style`), in-form twins (`set_object_stroke_style_in_form`) and `fix_hairlines`. A wrapper holding other paint is not merged into (wrapped as before). New `edit/wrap_merge.rs`; `alpha_wrap.rs` and `stroke_style.rs` changed.
+- **Re-wrap case:** when the old engine state set an alpha the new style leaves alone and the outer state differs on it, the new `gs` now goes after the old one inside the same wrapper, not in a nested wrapper.
+- **ExtGState cleanup:** engine ExtGStates the edit leaves unreferenced are removed from the page's `/Resources /ExtGState` in the same undo step (undo restores them). Kept when the resource dictionary is shared (inherited, or shared with another page or form) or the page has more than one content stream.
+- **Tests (engineer-reported):** pdfcer-core lib 2617 passed / 2 ignored; integration (`tests/all`) 3608 passed / 2 ignored; pdfcer-cli stroke tests 19/19. 7 new in `alpha_wrap_reuse` (`a_restyled_path_keeps_one_wrapper`, `a_foreign_state_in_a_paths_wrapper_is_kept`, `a_wrapper_holding_other_paint_is_not_merged_into`, `a_state_the_new_one_cannot_replace_is_kept_beside_it`, `a_hairline_fix_replaces_the_wrappers_width`, `a_restyled_path_in_a_form_keeps_one_wrapper`, `a_replaced_state_still_in_use_is_kept`); `fading_back_to_opaque_restores_the_original_content` updated (ExtGState list now empty after fade-to-opaque, restored by undo). Five sabotages each caught (width never replaced; state never replaced; no cleanup; cleanup ignoring remaining mentions; in-form/hairline width never replaced).
+- **Invariants:** no manifest change, so `cargo tree` unaffected; no new dependency; clippy `-D warnings` clean; code-structure clean (528 baseline, none new). **xcut cells: none** (no ObjectKind x Op cell changes). No `docs/core-api` change (no `pub` item changed).
+- **State:** unreleased, rides `v0.183.0`. *FEATURES:* no row changes (same capability row as `788.0`; nothing ticked).
+
 ### `Pass 792.0`: `StructureTree::element_at` names the structure element painting at a page point (`G341`, from pdfcer-gui); `dfca91a8`, 2026-11-29 (1755th filing); UNRELEASED
 
 Engineer-reported; no shell here, git not checked from here. ID `792.0` grep-checked unused across `docs/` (only `G341` appeared, as an open channel item). Replaces pdfcer-gui's smallest-union-box workaround, which picked a P caption over the Figure fill behind it.

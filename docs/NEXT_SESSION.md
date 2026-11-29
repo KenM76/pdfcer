@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-11-29 update (Pass 792.0; newest; filed 1755th).** `Pass 792.0` (`dfca91a8`, `G341`: `StructureTree::element_at`, CLI `tag-at`) shipped; `G341` is done and rides `v0.183.0` (unreleased). Next: `788.0.a` (X125 residue), `780.3`. `G342` still awaits Ken.
+**2026-11-29 update (Pass 793.0; newest; filed 1756th).** `Pass 793.0` (`0eb844c9`: restyling merges into the engine's wrapper; closes the `X125` residue: paths/in-form/hairlines nesting, superseded ExtGStates, the rare re-wrap) shipped, core only; unreleased, rides `v0.183.0`. Next: `780.3` (Ken's uncommitted work lives in the MAIN tree; do not touch), then release `v0.183.0` to OneDrive slot `pdfcer2`. `G342` (fast-forward local `main`) still awaits Ken.
+
+**2026-11-29 update (Pass 792.0; previous; filed 1755th).** `Pass 792.0` (`dfca91a8`, `G341`: `StructureTree::element_at`, CLI `tag-at`) shipped; `G341` is done and rides `v0.183.0` (unreleased). Next: `788.0.a` (X125 residue), `780.3`. `G342` still awaits Ken.
 
 **2026-11-29 update (Pass 791.0; previous; filed 1754th).** `Pass 791.0` (`6961dc95`) shipped and closes `787.0.a` (renamed or merge-prefixed field names are §7.9.2.2 text strings); unreleased. Still workable: `G341`, `788.0.a`, `780.3`; `G342` waits on Ken.
 
