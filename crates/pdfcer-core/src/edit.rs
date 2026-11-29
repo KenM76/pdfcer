@@ -31955,7 +31955,12 @@ impl EditSession {
             });
         };
         let mut dict = dict.clone();
-        dict.insert(Name::from(b"T"), Object::String(only_segment.into_bytes()));
+        // A partial name is a text string (§7.9.2.2): outside PDFDocEncoding it is
+        // UTF-16BE behind a BOM, never raw UTF-8.
+        dict.insert(
+            Name::from(b"T"),
+            Object::String(encode_text_string(&only_segment)),
+        );
 
         // The field's own `/T` first, then the repairs. If the sweep already
         // staged a write for this object -- an action parked inside the field

@@ -1038,6 +1038,29 @@ fn field_widget_coverage(
     }
 }
 
+/// Prepend ASCII `prefix` to a text string (§7.9.2.2) in the string's own
+/// encoding: after a UTF-16BE or UTF-8 byte order marker, as that encoding,
+/// otherwise as PDFDocEncoding bytes (ASCII is identical there). The original
+/// bytes are kept verbatim, so an inexactly decodable name loses nothing.
+fn prefix_text_string(prefix: &str, bytes: &[u8]) -> Vec<u8> {
+    const UTF16_BOM: [u8; 2] = [0xFE, 0xFF];
+    const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+    let mut out = Vec::with_capacity(bytes.len() + 2 * prefix.len());
+    if let Some(rest) = bytes.strip_prefix(&UTF16_BOM) {
+        out.extend_from_slice(&UTF16_BOM);
+        out.extend(prefix.encode_utf16().flat_map(u16::to_be_bytes));
+        out.extend_from_slice(rest);
+    } else if let Some(rest) = bytes.strip_prefix(&UTF8_BOM) {
+        out.extend_from_slice(&UTF8_BOM);
+        out.extend_from_slice(prefix.as_bytes());
+        out.extend_from_slice(rest);
+    } else {
+        out.extend_from_slice(prefix.as_bytes());
+        out.extend_from_slice(bytes);
+    }
+    out
+}
+
 /// Give colliding top-level field names a per-source prefix, and return
 /// how many were renamed.
 ///
@@ -1046,11 +1069,13 @@ fn field_widget_coverage(
 /// `Invoice.Total` by name keeps working across a merge unless that name
 /// genuinely appeared twice.
 fn rename_colliding_fields(copier: &mut Copier, top_level: &[(usize, u32)]) -> usize {
-    let mut by_name: HashMap<Vec<u8>, Vec<(usize, u32)>> = HashMap::new();
+    // Keyed on the decoded text, so `Café` in PDFDocEncoding and in UTF-16BE
+    // is one name, as a reader resolving field names sees it.
+    let mut by_name: HashMap<String, Vec<(usize, u32)>> = HashMap::new();
     for &(source_index, number) in top_level {
         let name = match copier.objects.get(&number).and_then(Object::as_dict) {
             Some(dict) => match dict.get(b"T") {
-                Some(Object::String(bytes)) => bytes.clone(),
+                Some(Object::String(bytes)) => crate::edit::decode_text_string(bytes).text,
                 _ => continue,
             },
             None => continue,
@@ -1062,14 +1087,16 @@ fn rename_colliding_fields(copier: &mut Copier, top_level: &[(usize, u32)]) -> u
     }
 
     let mut renamed = 0usize;
-    for (name, holders) in by_name {
+    for holders in by_name.into_values() {
         if holders.len() < 2 {
             continue;
         }
         for (source_index, number) in holders {
-            let mut prefixed = format!("Doc{source_index}_").into_bytes();
-            prefixed.extend_from_slice(&name);
             if let Some(Object::Dict(dict)) = copier.objects.get_mut(&number) {
+                let Some(Object::String(old)) = dict.get(b"T") else {
+                    continue;
+                };
+                let prefixed = prefix_text_string(&format!("Doc{source_index}_"), old);
                 dict.insert(Name::from(b"T"), Object::String(prefixed));
                 renamed += 1;
             }
@@ -1485,5 +1512,26 @@ impl Copier {
         let _ = xref_out::write_classic_table(&mut out, &entries, XrefEntryEol::default());
         xref_out::write_classic_tail(&mut out, &trailer, section_offset, TrailingEol::default());
         out
+    }
+}
+
+#[cfg(test)]
+mod prefix_tests {
+    use super::prefix_text_string;
+    use crate::edit::decode_text_string;
+
+    #[test]
+    fn a_prefix_is_written_in_the_names_own_encoding() {
+        let cases: [(&[u8], &[u8], &str); 3] = [
+            (&[], &[b'C', b'a', b'f', 0xE9], "Doc1_Café"),
+            (&[0xFE, 0xFF], &[0x4F, 0x4F, 0x62, 0x40], "Doc1_住所"),
+            (&[0xEF, 0xBB, 0xBF], &[0xE4, 0xBD, 0x8F], "Doc1_住"),
+        ];
+        for (bom, body, text) in cases {
+            let out = prefix_text_string("Doc1_", &[bom, body].concat());
+            assert_eq!(decode_text_string(&out).text, text, "from {body:02X?}");
+            assert!(out.starts_with(bom), "the BOM moved");
+            assert!(out.ends_with(body), "the name's own bytes changed");
+        }
     }
 }

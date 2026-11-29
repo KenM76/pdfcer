@@ -633,6 +633,56 @@ fn renaming_a_grouping_node_renames_its_whole_subtree() {
     );
 }
 
+/// A non-ASCII partial name is a text string (§7.9.2.2): PDFDocEncoding where
+/// the table holds it, UTF-16BE behind a BOM where it does not, never raw UTF-8.
+#[test]
+fn a_renamed_partial_name_is_written_as_a_text_string() {
+    for (new_partial, encoded) in [
+        ("Café", vec![b'C', b'a', b'f', 0xE9]),
+        ("住所", vec![0xFE, 0xFF, 0x4F, 0x4F, 0x62, 0x40]),
+    ] {
+        let mut s = session("nested-form.pdf");
+        let outcome = s
+            .rename_field("Personal.Address", new_partial)
+            .expect("rename");
+        assert_eq!(outcome.to, format!("Personal.{new_partial}"));
+        let renamed = format!("Personal.{new_partial}.Zip");
+        assert!(
+            names(&form(&s)).contains(&renamed),
+            "{renamed} does not read back: {:?}",
+            names(&form(&s)),
+        );
+
+        let doc = Document::load(&fixture("nested-form.pdf")).expect("reload for the writer");
+        let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+        let mut literal = b"/T (".to_vec();
+        literal.extend_from_slice(&encoded);
+        assert!(
+            bytes
+                .windows(literal.len())
+                .any(|w| w == literal.as_slice())
+                || bytes
+                    .windows(encoded.len() * 2)
+                    .any(|w| { w.eq_ignore_ascii_case(hex(&encoded).as_bytes()) }),
+            "{new_partial} was not written as {encoded:02X?}",
+        );
+        let utf8 = new_partial.as_bytes();
+        assert!(
+            !bytes.windows(utf8.len()).any(|w| w == utf8),
+            "{new_partial} reached the file as raw UTF-8",
+        );
+        let reopened = EditSession::new(Document::from_bytes(bytes).expect("reopen"));
+        assert!(
+            names(&form(&reopened)).contains(&renamed),
+            "{renamed} does not survive a save",
+        );
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// A rename onto an occupied name is REFUSED, not merged.
 ///
 /// The asymmetry with `add-*` is deliberate and is the whole content of this
