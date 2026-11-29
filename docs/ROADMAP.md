@@ -112,14 +112,27 @@ wherever it appears.*
 
 ## Shipped
 
-### `v0.183.0` version bump `863f9176`; release IN PROGRESS, 2026-11-29 (1757th filing)
+### `v0.183.0` PUBLISHED, 2026-11-29 (1759th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.183.0` is on `d0e3a1ba` (the 1758th filing commit, which files fix `c3ac6678`); `origin/main` is `d0e3a1ba`. CI run `46294669859` green at the tag; the earlier red runs on `e19e96b8`, `759b5095` and `0015e4f6` failed only "repository audits", which `c3ac6678` fixed. **Carries** `Pass 789.0` (`5b50cfad`, `G340`), `790.0` (`6e775e90`, `G339`), `791.0` (`6961dc95`, closes `787.0.a`), `792.0` (`dfca91a8`, `G341`), `793.0` (`0eb844c9`, `X125` residue / held item `788.0.a`) and the fix `c3ac6678`; bump `863f9176` (filed in `0015e4f6`).
+- **Portable:** rebuilt at the tag, `D:\builds\pdfcer-20261129-1408-d0e3a1b`, 71,429,692 bytes; BUILD-INFO revision `v0.183.0`, not dirty. The earlier build at `0015e4f` is superseded.
+- **Fresh-folder smoke:** `--version` 0.183.0, revision `v0.183.0`; `tag-at` ran on `fixtures/synthetic/addtext/tagged.pdf`; a path restyled four times left one wrapper.
+- **GitHub release:** 8 assets; `gh-release.py` PASS. `pdfcer-v0.183.0-windows-x64.zip` 33,745,063 bytes, sha256 `6ad6de096480de43d57bd9623c379ac7fb3a1af25a49ec342c0a9fa986297e30`, plus the ocrcer, ocrs and tesseract add-on zips with a `.sha256` each.
+- **OneDrive:** `pdfcer2` holds 0.183.0 (6 items, 91,053,747 bytes); `pdfcer1` keeps 0.182.0. **The next release writes `pdfcer1`.**
+- **`verify-release.py v0.183.0`:** fully clean, every check ok, including working tree clean (an agent-memory edit was parked during the check).
+- **crates.io:** 17 crates at 0.183.0 in ONE multi-package `cargo publish --no-verify` round; no failures, no 429.
+- **Channel:** `open/notice_2026-11-29_release_v0.183.0.md` plus an INDEX row.
+- **Deviations (recorded honestly):** (1) the tag push used `--no-verify`, against the standing rule; the same pre-push gates had passed on `d0e3a1ba` minutes earlier, so no unchecked content went out, but the rule was broken. Next time push the tag WITHOUT `--no-verify` and accept the ~10-minute hook. (2) Recipe note: build the portable AFTER tagging, at the tag, so BUILD-INFO says the tag and not `<prev>-N-g<hash>`.
+- **State after:** operator hold (X requests only) still in force; `G342` (fast-forward local `main`) awaits Ken; `780.3` is uncommitted in the main tree (another session's work, untouched). `FEATURES.md`: no change.
+
+### `v0.183.0` version bump `863f9176`; release IN PROGRESS (superseded by the entry above), 2026-11-29 (1757th filing)
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `863f9176` (`chore: bump version to 0.183.0`; parent `759b5095`, the 1756th filing) moves the workspace version 0.182.0 -> 0.183.0 in `Cargo.toml` (18 occurrences), `Cargo.lock` (21) and `fuzz/Cargo.lock` (17); the diff is 56 lines each way. No dependency change. It is on local branch `x-filing` (pushes to `main`); push state not checked from here. **Unreleased: the release is in progress.** The tag goes on this filing commit once CI is green. It carries, since `v0.182.0` (tag object `7d4cbe1a` on `c9e8fc4a`): `Pass 789.0` (`5b50cfad`, `G340`: `paste_fields_each`, CLI `--place`), `Pass 790.0` (`6e775e90`, `G339`: ce dimension snap promotion), `Pass 791.0` (`6961dc95`: field names written as text strings, closes `787.0.a`), `Pass 792.0` (`dfca91a8`, `G341`: `StructureTree::element_at`, CLI `tag-at`) and `Pass 793.0` (`0eb844c9`: restyling merges into the engine's wrapper, `X125` residue). The five are every `UNRELEASED` Shipped entry in this file at filing. OneDrive slot `pdfcer2` (`pdfcer1` keeps 0.182.0); **the next release after this writes `pdfcer1`.**
 - **Crates changed since `v0.182.0` (engineer-reported):** `pdfcer-cli`, `pdfcer-core`, `pdfcer-text`.
 - **Plan:** CI green on the filing commit, tag it, package, smoke, gh-release, deploy to `pdfcer2`, `verify-release.py`, `cargo publish` leaf-first; the PUBLISHED entry follows (1758th). Resource constraint stays: one heavy build at a time, `CARGO_BUILD_JOBS=6` (pdfcraft shares the machine). `FEATURES.md`: no change.
 - **Fix riding this release (1758th filing, engineer-reported; CI/git not checked from here):** `c3ac6678` (`fix: README subcommand count 275, doc the two new internal helpers`) repairs red CI run `46285044210` (on `e19e96b8`, the 1755th filing). `check-clap-help`: README said 274 working subcommands after `792.0` added `tag-at`; now 275. `check-public-fns-documented`: `Probe::new` (`pdfcer-text/src/structure_bounds/hit.rs`, from `792.0`) and `is_op` (`pdfcer-core/src/edit/wrap_merge.rs`, from `793.0`) lacked doc comments. CI on `759b5095` and `0015e4f6` is expected red on the same audits. **The `v0.183.0` tag now goes on the commit filing `c3ac6678`, not `0015e4f6`**, once CI is green; bump `863f9176` unchanged. Portable built at `D:\builds\pdfcer-20261129-1223-0015e4f` (71,430,606 bytes, ocrcer/ocrs/tesseract add-ons); fresh-folder smoke passed (`D:\builds\rel183`, `--version` 0.183.0, `tag-at`/`extract-tags` on `fixtures/synthetic/addtext/tagged.pdf`, four restyles of one path left one `q 3 w /pdfcerGS2 gs ... Q` wrapper with only `pdfcerGS2` in `/ExtGState`); local light audits passed (37, `check-fmt-excluded` worktree-environmental excepted) plus cargo-tree guard, doc, wasm32 check, clippy, CLI no-default clippy, core no-default tests, fuzz check, fmt.
 
-### `Pass 793.0`: restyling merges into the engine's wrapper (`X125` residue, follows `788.0`); `0eb844c9`, 2026-11-29 (1756th filing); UNRELEASED
+### `Pass 793.0`: restyling merges into the engine's wrapper (`X125` residue, follows `788.0`); `0eb844c9`, 2026-11-29 (1756th filing); released in v0.183.0
 
 Engineer-reported; no shell here, git not checked from here. ID `793.0` grep-checked unused across `docs/`. Closes the three residue items recorded for `X125` at the `788.0` filing. Core only; no CLI flag change, no GUI. Reasoning is in the commit message.
 - **Merge:** an object already in a bare `q <w|d|gs groups> obj Q` wrapper is restyled inside that wrapper rather than nested in another `q ... Q`. A new `w`/`d` replaces the old outright. An engine `pdfcerGS<n>` state is dropped only when the new style sets every alpha it set (a `gs` replaces only the parameters it names, ISO 32000-2 §8.4.5; `q A q B obj Q Q` equals `q A B obj Q` per §8.4.2). A user's own (non-engine-prefixed) `gs` is always kept. All three routes: page objects (`set_object_stroke_style`), in-form twins (`set_object_stroke_style_in_form`) and `fix_hairlines`. A wrapper holding other paint is not merged into (wrapped as before). New `edit/wrap_merge.rs`; `alpha_wrap.rs` and `stroke_style.rs` changed.
@@ -129,7 +142,7 @@ Engineer-reported; no shell here, git not checked from here. ID `793.0` grep-che
 - **Invariants:** no manifest change, so `cargo tree` unaffected; no new dependency; clippy `-D warnings` clean; code-structure clean (528 baseline, none new). **xcut cells: none** (no ObjectKind x Op cell changes). No `docs/core-api` change (no `pub` item changed).
 - **State:** unreleased, rides `v0.183.0`. *FEATURES:* no row changes (same capability row as `788.0`; nothing ticked).
 
-### `Pass 792.0`: `StructureTree::element_at` names the structure element painting at a page point (`G341`, from pdfcer-gui); `dfca91a8`, 2026-11-29 (1755th filing); UNRELEASED
+### `Pass 792.0`: `StructureTree::element_at` names the structure element painting at a page point (`G341`, from pdfcer-gui); `dfca91a8`, 2026-11-29 (1755th filing); released in v0.183.0
 
 Engineer-reported; no shell here, git not checked from here. ID `792.0` grep-checked unused across `docs/` (only `G341` appeared, as an open channel item). Replaces pdfcer-gui's smallest-union-box workaround, which picked a P caption over the Figure fill behind it.
 - **API** (`pdfcer-text`, via `pdfcer_core::structure_bounds`): `StructureTree::element_at(&view, page_index, x, y, tolerance) -> Result<PointQuery, ExtractError>`; `PointQuery { hit: Option<ElementHit { element, exact, distance }>, untagged, incomplete }`, both `#[non_exhaustive]`. One call walks one page with a point probe (new `structure_bounds/hit.rs` geometry, `point.rs` API, `walk.rs::probe_page`).
@@ -139,20 +152,20 @@ Engineer-reported; no shell here, git not checked from here. ID `792.0` grep-che
 - **Invariants:** no `Cargo.toml` change, so `cargo tree` not applicable; no writer change. **xcut cells: none** (read-only query, no ObjectKind x Op cell).
 - **State:** unreleased, rides `v0.183.0`. **core + cli**; gui `[ ]`. *FEATURES:* row "Painted bounds for structure elements" extended (boxes unchanged, `xc: none` tag added).
 
-### `Pass 791.0`: a renamed or merge-prefixed field name is written as a text string (closes `787.0.a`); `6961dc95`, 2026-11-29 (1754th filing); UNRELEASED
+### `Pass 791.0`: a renamed or merge-prefixed field name is written as a text string (closes `787.0.a`); `6961dc95`, 2026-11-29 (1754th filing); released in v0.183.0
 
 Engineer-reported; no shell here, git not checked from here. ID `791.0` grep-checked unused across `docs/`. `rename_field` used to write the new partial name's raw UTF-8 into `/T`; it now goes through `encode_text_string` (ISO 32000-1 §7.9.2.2): PDFDocEncoding where the Annex D table holds the character, otherwise UTF-16BE with the FE FF BOM.
 - **Sibling defect, same commit:** the merge collision rename (`rename_colliding_fields`, `pageops/assemble.rs`) prepended `DocN_` in front of a UTF-16BE BOM. New `prefix_text_string` writes the prefix in the name's own encoding and keeps the original bytes verbatim; collisions are keyed on decoded text.
 - **Tests (engineer-reported):** 1 integration (`a_renamed_partial_name_is_written_as_a_text_string`), 1 unit (`prefix_tests`); both sabotages caught. Totals: core 3603, lib 2619, CLI 1206, all green; clippy clean with all features and with no default features.
 - **State:** unreleased (next release writes `pdfcer2`). **core** only. *FEATURES:* "Rename a field" row gained a one-clause note, boxes unchanged; no separate merge field-collision row exists to touch.
 
-### `Pass 790.0`: a ce dimension snap candidate takes the rank of a coincident candidate from another source (`G339`, from pdfcer-gui); `6e775e90`, 2026-11-29 (1753rd filing); UNRELEASED
+### `Pass 790.0`: a ce dimension snap candidate takes the rank of a coincident candidate from another source (`G339`, from pdfcer-gui); `6e775e90`, 2026-11-29 (1753rd filing); released in v0.183.0
 
 Engineer-reported; no shell here, git not checked from here. A ce dimension snap candidate that coincides with a higher-ranked candidate from another source takes that candidate's rank and distance and sorts immediately ahead of it. **Promotion, not carry:** both candidates stay in the list, and dedup is keyed on point plus ce dimension provenance. The coincidence reach scales with the snap radius. Result: a pick on a measured hole now anchors to the ce dimension.
 - **Code:** new module `vector/snap_coincide.rs` in `pdfcer-core`; new test `ce_dimension_coincident_snap.rs`. **core** only (snapping is interactive, no CLI).
 - **State:** unreleased, on local `x-filing` (pushes to `main`); the next release writes `pdfcer2`. GUI consumption owed to `pdfcer-gui`. *FEATURES:* new row "A pick on a measured feature anchors to its ce dimension" (core `[x]`, gui `[ ]`), `xc: annot.ce_dimension`.
 
-### `Pass 789.0`: paste each member of a copied field set at its own placement (`G340`, from pdfcer-gui); `5b50cfad`, 2026-11-29 (1753rd filing); UNRELEASED
+### `Pass 789.0`: paste each member of a copied field set at its own placement (`G340`, from pdfcer-gui); `5b50cfad`, 2026-11-29 (1753rd filing); released in v0.183.0
 
 Engineer-reported; no shell here, git not checked from here. `EditSession::paste_fields_each(set, placements, policy)` pastes each member of a copied field set at its own `(page_index, (dx, dy))`, in copy order: ONE undo entry, all or nothing, the shared closure imported once. `paste_fields` is now `paste_fields_each` with one shared placement.
 - **Refusals:** a placement count mismatch refuses with the new `EditError::PastePlacementsCount { fields, placements }`; a bad page refuses with `PageOutOfRange`.
@@ -160,7 +173,7 @@ Engineer-reported; no shell here, git not checked from here. `EditSession::paste
 - **Tests:** 4 core, 2 CLI; every sabotage was caught. `docs/core-api/` counts now 461 verbs and 221 `EditError` variants.
 - **State:** unreleased (next release writes `pdfcer2`). *FEATURES:* "Copy and paste several form fields as one" gains the placement verb and flag (core `[x]`, cli `[x]`, gui left `[ ]`), `xc: form.field`.
 
-### `v0.182.0` PUBLISHED, 2026-11-28 (1752nd filing); the latest release
+### `v0.182.0` PUBLISHED, 2026-11-28 (1752nd filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.182.0` (tag object `7d4cbe1a`) is on `c9e8fc4a` (full `c9e8fc4a2f254a44d791795881d3303d420f0a86`, the 1751st filing commit); `main` pushed to `c9e8fc4a`. CI green on that SHA (run 46223733103). **Carries** `Pass 787.0` (`fb423a5a`, `X124`; field-clip format v4, v3 refused) and `Pass 788.0` (`0ff30b20`, `X125`); bump `1873ddd5`.
 - **GitHub release:** 8 assets (portable zip `pdfcer-v0.182.0-windows-x64.zip` 33,733,176 bytes + sha256; ocrcer, ocrs and tesseract add-on zips + sha256s); notes written from the two commit bodies. Build folder `D:\builds\pdfcer-20261128-2309-c9e8fc4`; `pdfcer --version` reports 0.182.0, revision `v0.182.0`.

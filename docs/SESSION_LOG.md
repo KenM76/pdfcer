@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1759th filing) — v0.183.0 PUBLISHED
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.183.0` (annotated) on `d0e3a1ba` (1758th filing); `origin/main` = `d0e3a1ba`; CI run `46294669859` green. Carries `789.0`-`793.0` plus fix `c3ac6678`; bump `863f9176`.
+- Portable `D:\builds\pdfcer-20261129-1408-d0e3a1b`, 71,429,692 bytes, BUILD-INFO `v0.183.0` not dirty. Smoke: `--version` 0.183.0; `tag-at` on `fixtures/synthetic/addtext/tagged.pdf`; four restyles left one wrapper.
+- GitHub: 8 assets, `gh-release.py` PASS; zip 33,745,063 bytes, sha256 `6ad6de096480de43d57bd9623c379ac7fb3a1af25a49ec342c0a9fa986297e30`. OneDrive `pdfcer2` = 0.183.0 (6 items, 91,053,747 bytes); next release writes `pdfcer1`. `verify-release.py` fully clean. crates.io: 17 crates in one multi-package `--no-verify` publish, no failures, no 429. GUI told via `open/notice_2026-11-29_release_v0.183.0.md` + INDEX row.
+- **Deviations:** tag push used `--no-verify` against the standing rule (same gates had passed on `d0e3a1ba` minutes earlier); build the portable AFTER tagging so BUILD-INFO names the tag.
+- `ROADMAP.md`: release entry PUBLISHED (1757th marked superseded; five Pass headers flipped from UNRELEASED). `FEATURES.md`: no change. **Decisions:** none. **Next:** operator hold (X only); `G342` awaits Ken; request loop running.
+
 ## 2026-11-29 (1758th filing) — fix c3ac6678 (red CI audits)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `c3ac6678` (`fix: README subcommand count 275, doc the two new internal helpers`) fixes red CI run `46285044210` (on `e19e96b8`, 1755th filing). Two audits failed: `check-clap-help` (README 274 -> 275 working subcommands after `792.0` added `tag-at`) and `check-public-fns-documented` (`Probe::new` in `pdfcer-text/src/structure_bounds/hit.rs`, `is_op` in `pdfcer-core/src/edit/wrap_merge.rs`, no doc comments). CI on `759b5095` and `0015e4f6` expected red on the same audits.
