@@ -167,6 +167,7 @@ impl EditSession {
         rename_da(&mut field, &da_renames);
         let font_renames = font_renames(&da_renames);
         let materialized_keys = materialized_keys(clip, &field, &mut disclosures);
+        let dropped_actions = disclose_dropped_actions(clip, copy_actions, &mut disclosures);
         let landing = Landing {
             clip,
             field_id,
@@ -201,6 +202,7 @@ impl EditSession {
             radio_on_state: None,
             materialized_keys,
             dropped_keys,
+            dropped_actions,
             font_renames,
         })
     }
@@ -479,17 +481,12 @@ impl EditSession {
                 name: name.to_owned(),
             });
         };
-        if clip.widget_count() > 1 && widget.is_none() {
-            disclosures.push(format!(
-                "paste: the copied field had {} widgets; ONE was added here. Pasting them all would have given this field several views carrying the same export values, which for a radio group means buttons that select together.",
-                clip.widget_count()
-            ));
-        }
+        let (index, dropped_actions) = planted_widget(clip, widget, &mut disclosures);
         let mut objects: Vec<ObjectWrite> = Vec::new();
         let mut dropped_keys = BTreeMap::new();
         let (mut widget, renamed) = self.materialize_widget_dict(
             clip,
-            widget.unwrap_or(0),
+            index,
             true,
             imported,
             &mut objects,
@@ -534,6 +531,7 @@ impl EditSession {
             radio_on_state,
             materialized_keys: Vec::new(),
             dropped_keys,
+            dropped_actions,
             font_renames: font_renames(&da_renames),
         })
     }
@@ -680,6 +678,37 @@ fn materialized_keys(clip: &FieldClip, field: &Dict, disclosures: &mut Vec<Strin
     keys
 }
 
+/// A new field's [`FieldPasteOutcome::dropped_actions`]: the clip's count
+/// when its actions were asked for, else 0; disclosed when non-zero.
+fn disclose_dropped_actions(
+    clip: &FieldClip,
+    copy_actions: bool,
+    disclosures: &mut Vec<String>,
+) -> usize {
+    let count = if copy_actions {
+        clip.dropped_actions()
+    } else {
+        0
+    };
+    disclosures.extend(dropped_actions_disclosure(clip, count));
+    count
+}
+
+/// The disclosure for [`FieldPasteOutcome::dropped_actions`], naming the
+/// source field so a set paste keeps one sentence per field.
+fn dropped_actions_disclosure(clip: &FieldClip, count: usize) -> Option<String> {
+    (count > 0).then(|| {
+        let (n, verb) = match count {
+            1 => ("1 action".to_owned(), "it"),
+            _ => (format!("{count} actions"), "they"),
+        };
+        format!(
+            "paste: {n} on the copied field \"{}\" did not travel, because {verb} named a page, annotation, field or other object of the document it was copied from (ISO 32000-1 12.6.4), which does not exist here. Actions chained before them were kept; nothing on the page shows that a button now does less.",
+            clip.source_name()
+        )
+    })
+}
+
 /// The disclosure for [`FieldPasteOutcome::dropped_keys`]. A dropped
 /// `/StructParent` in a tagged document is already disclosed by the
 /// placement sentence.
@@ -703,4 +732,27 @@ pub(super) fn field_dropped_keys_disclosure(
             parts.join("; ")
         )
     })
+}
+
+/// The clip widget an added view plants (`widget`, else the first) and its
+/// left-out action count, disclosing both a multi-widget clip planting one
+/// and the count.
+fn planted_widget(
+    clip: &FieldClip,
+    widget: Option<usize>,
+    disclosures: &mut Vec<String>,
+) -> (usize, usize) {
+    if clip.widget_count() > 1 && widget.is_none() {
+        disclosures.push(format!(
+            "paste: the copied field had {} widgets; ONE was added here. Pasting them all would have given this field several views carrying the same export values, which for a radio group means buttons that select together.",
+            clip.widget_count()
+        ));
+    }
+    let index = widget.unwrap_or(0);
+    let dropped_actions = clip
+        .widgets()
+        .get(index)
+        .map_or(0, |w| w.dropped_actions as usize);
+    disclosures.extend(dropped_actions_disclosure(clip, dropped_actions));
+    (index, dropped_actions)
 }

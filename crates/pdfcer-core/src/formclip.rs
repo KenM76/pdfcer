@@ -181,6 +181,7 @@ use crate::vector::clip::{ClipError, ClipObject, rebuild_stream};
 use crate::view::DocumentView;
 use std::collections::BTreeMap;
 
+mod actions;
 mod copy;
 pub(crate) use copy::build_field_clip;
 mod set;
@@ -195,7 +196,7 @@ pub use set::{
 /// [`CLIP_VERSION`](crate::vector::clip::CLIP_VERSION): the two payloads have
 /// different magic, different shapes and different reasons to change, so one
 /// shared number would force a version bump on both whenever either moved.
-pub const FIELD_CLIP_VERSION: u32 = 3;
+pub const FIELD_CLIP_VERSION: u32 = 4;
 
 /// The twelve-byte signature every field-clip payload starts with.
 ///
@@ -243,6 +244,9 @@ pub struct FieldClipWidget {
     /// paste preserve the group's shape: the offsets between these rectangles
     /// are the group's geometry.
     pub(crate) rect: Rect,
+    /// Action dictionaries the copy left out of this widget's `/A` and `/AA`
+    /// because they named an object of the source (`formclip::actions`).
+    pub(crate) dropped_actions: u32,
 }
 
 impl FieldClipWidget {
@@ -302,6 +306,9 @@ pub struct FieldClip {
     /// The field-half keys materialised from the source's ancestors or its
     /// `/AcroForm` defaults rather than read off the field itself.
     pub(crate) inherited: Vec<String>,
+    /// Action dictionaries the copy left out of the field half's `/A` and
+    /// `/AA` (the widgets count their own).
+    pub(crate) dropped_actions: u32,
     /// The source field's fully-qualified name — for seeding a rename box.
     pub(crate) source_name: String,
     /// The source field's resolved `/FT`.
@@ -441,6 +448,23 @@ impl FieldClip {
         &self.inherited
     }
 
+    /// How many actions the copy left out because they named a page,
+    /// annotation, field or other object of the source document, counted
+    /// over the field and every widget.
+    ///
+    /// Such an action means nothing in another document, and carrying it
+    /// would carry what it names: a go-to-page button would bring the whole
+    /// source page tree (ISO 32000-1 §12.6.4.2). The copy keeps the actions
+    /// chained before the first one left out and drops it and every action
+    /// after it (§12.6.2 `/Next`), and names the fields a submit, reset or
+    /// hide action lists by reference by full name instead (§12.7.5.2,
+    /// §12.7.5.3, §12.6.4.10). The paste discloses this count.
+    #[must_use]
+    pub fn dropped_actions(&self) -> usize {
+        let widgets = self.widgets.iter().map(|w| w.dropped_actions as usize);
+        widgets.sum::<usize>() + self.dropped_actions as usize
+    }
+
     /// How many objects the clip's owned closure holds.
     #[must_use]
     pub fn object_count(&self) -> usize {
@@ -496,6 +520,7 @@ impl FieldClip {
             put_f64(&mut out, widget.rect.lly);
             put_f64(&mut out, widget.rect.urx);
             put_f64(&mut out, widget.rect.ury);
+            put_u32(&mut out, widget.dropped_actions);
         }
 
         put_u32(
@@ -514,6 +539,7 @@ impl FieldClip {
         for key in &self.inherited {
             put_bytes(&mut out, key.as_bytes());
         }
+        put_u32(&mut out, self.dropped_actions);
 
         put_objects(&mut out, &self.objects);
         out
@@ -547,54 +573,10 @@ impl FieldClip {
                 ClipError::Content("the field half is not a dictionary".to_owned())
             })?;
 
-        let widget_count = r.u32()? as usize;
-        // Checked BEFORE `with_capacity`: a hostile prefix must not be able to
-        // make this allocate before it is refused.
-        if widget_count > MAX_CLIP_WIDGETS {
-            return Err(ClipError::ClipTooLarge {
-                found: widget_count,
-                limit: MAX_CLIP_WIDGETS,
-            });
-        }
-        let mut widgets = Vec::with_capacity(widget_count);
-        for _ in 0..widget_count {
-            let dict = r.object()?.as_dict().cloned().ok_or_else(|| {
-                ClipError::Content("a widget half is not a dictionary".to_owned())
-            })?;
-            let rect = Rect {
-                llx: r.f64()?,
-                lly: r.f64()?,
-                urx: r.f64()?,
-                ury: r.f64()?,
-            };
-            widgets.push(FieldClipWidget { dict, rect });
-        }
-
-        let font_count = r.u32()? as usize;
-        // A font per `/DA`: the field's and one per widget.
-        if font_count > MAX_CLIP_WIDGETS + 1 {
-            return Err(ClipError::ClipTooLarge {
-                found: font_count,
-                limit: MAX_CLIP_WIDGETS + 1,
-            });
-        }
-        let mut da_fonts = Vec::with_capacity(font_count);
-        for _ in 0..font_count {
-            let name = r.bytes()?;
-            da_fonts.push((name, r.u32()?));
-        }
-
-        let inherited_count = r.u32()? as usize;
-        if inherited_count > MAX_INHERITED_KEYS {
-            return Err(ClipError::Content(format!(
-                "the clip names {inherited_count} inherited keys; a field has at most {MAX_INHERITED_KEYS}"
-            )));
-        }
-        let mut inherited = Vec::with_capacity(inherited_count);
-        for _ in 0..inherited_count {
-            inherited.push(String::from_utf8_lossy(&r.bytes()?).into_owned());
-        }
-
+        let widgets = read_widgets(&mut r)?;
+        let da_fonts = read_da_fonts(&mut r)?;
+        let inherited = read_inherited(&mut r)?;
+        let dropped_actions = r.u32()?;
         let objects = read_objects(&mut r)?;
 
         Ok(Self {
@@ -604,6 +586,7 @@ impl FieldClip {
             objects,
             da_fonts,
             inherited,
+            dropped_actions,
             source_name,
             field_type,
             button_kind,
@@ -939,6 +922,73 @@ fn put_objects(out: &mut Vec<u8>, objects: &BTreeMap<u32, ClipObject>) {
     }
 }
 
+/// The widget halves, each with its rectangle and left-out action count.
+fn read_widgets(r: &mut Reader<'_>) -> Result<Vec<FieldClipWidget>, ClipError> {
+    let widget_count = r.u32()? as usize;
+    // Checked BEFORE `with_capacity`: a hostile prefix must not be able to
+    // make this allocate before it is refused.
+    if widget_count > MAX_CLIP_WIDGETS {
+        return Err(ClipError::ClipTooLarge {
+            found: widget_count,
+            limit: MAX_CLIP_WIDGETS,
+        });
+    }
+    let mut widgets = Vec::with_capacity(widget_count);
+    for _ in 0..widget_count {
+        let dict =
+            r.object()?.as_dict().cloned().ok_or_else(|| {
+                ClipError::Content("a widget half is not a dictionary".to_owned())
+            })?;
+        let rect = Rect {
+            llx: r.f64()?,
+            lly: r.f64()?,
+            urx: r.f64()?,
+            ury: r.f64()?,
+        };
+        let dropped_actions = r.u32()?;
+        widgets.push(FieldClipWidget {
+            dict,
+            rect,
+            dropped_actions,
+        });
+    }
+    Ok(widgets)
+}
+
+/// The `/DR` font names the `/DA` strings use, each with the clip-local
+/// object holding its font dictionary.
+fn read_da_fonts(r: &mut Reader<'_>) -> Result<Vec<(Vec<u8>, u32)>, ClipError> {
+    let font_count = r.u32()? as usize;
+    // A font per `/DA`: the field's and one per widget.
+    if font_count > MAX_CLIP_WIDGETS + 1 {
+        return Err(ClipError::ClipTooLarge {
+            found: font_count,
+            limit: MAX_CLIP_WIDGETS + 1,
+        });
+    }
+    let mut da_fonts = Vec::with_capacity(font_count);
+    for _ in 0..font_count {
+        let name = r.bytes()?;
+        da_fonts.push((name, r.u32()?));
+    }
+    Ok(da_fonts)
+}
+
+/// The inherited-key names, in walk order.
+fn read_inherited(r: &mut Reader<'_>) -> Result<Vec<String>, ClipError> {
+    let inherited_count = r.u32()? as usize;
+    if inherited_count > MAX_INHERITED_KEYS {
+        return Err(ClipError::Content(format!(
+            "the clip names {inherited_count} inherited keys; a field has at most {MAX_INHERITED_KEYS}"
+        )));
+    }
+    let mut inherited = Vec::with_capacity(inherited_count);
+    for _ in 0..inherited_count {
+        inherited.push(String::from_utf8_lossy(&r.bytes()?).into_owned());
+    }
+    Ok(inherited)
+}
+
 /// Read a table written by [`put_objects`], refusing a count above
 /// [`MAX_CLIP_OBJECTS`] before allocating.
 fn read_objects(r: &mut Reader<'_>) -> Result<BTreeMap<u32, ClipObject>, ClipError> {
@@ -1176,6 +1226,12 @@ pub struct FieldPasteOutcome {
     /// `IRT`), each with how many widgets lost it. Disclosed in
     /// [`Self::disclosures`].
     pub dropped_keys: BTreeMap<String, u64>,
+    /// Actions the copy left out because they named an object of the source
+    /// document ([`FieldClip::dropped_actions`]), counted over what this paste
+    /// planted: the whole clip for a new field, the one chosen widget for
+    /// [`FieldPastePolicy::AdditionalWidget`], and `0` when the paste declined
+    /// the actions altogether. Disclosed in [`Self::disclosures`].
+    pub dropped_actions: usize,
     /// The `/DR /Font` resources this paste installed under a fresh name
     /// because the destination already bound the copied name to a different
     /// font: copied name to installed name. Every pasted `/DA` that named the
@@ -1232,10 +1288,12 @@ mod tests {
                     urx: 110.0,
                     ury: 44.0,
                 },
+                dropped_actions: 2,
             }],
             objects,
             da_fonts: vec![(b"Helv".to_vec(), 1)],
             inherited: vec!["Ff".to_owned(), "DA".to_owned()],
+            dropped_actions: 1,
             source_name: "TitleBlock.Revision".to_owned(),
             field_type: Some(FieldType::Text),
             button_kind: None,
@@ -1299,6 +1357,13 @@ mod tests {
             FieldClip::from_bytes(&bytes),
             Err(ClipError::Content(msg)) if msg.contains("older")
         ));
+    }
+
+    #[test]
+    fn the_dropped_action_counts_round_trip() {
+        let back = FieldClip::from_bytes(&sample().to_bytes()).unwrap();
+        assert_eq!(back.dropped_actions(), 3);
+        assert_eq!(back, sample());
     }
 
     #[test]

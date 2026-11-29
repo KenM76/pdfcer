@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::actions::Detacher;
 use super::{Closure, FIELD_CLIP_VERSION, FieldClip, FieldClipWidget, MAX_CLIP_WIDGETS};
 use crate::forms::{self, FieldType};
 use crate::forms_author::{FIELD_ONLY_KEYS, WIDGET_KEYS_TO_MOVE};
@@ -56,6 +57,16 @@ const MERGED_FIELD_KEYS: &[&[u8]] = &[b"DA", b"TU", b"Lock", b"SV"];
 /// field's is not.
 const INHERITABLE: &[&[u8]] = &[b"FT", b"Ff", b"V", b"DV", b"DA", b"Q", b"MaxLen"];
 
+/// The keys holding actions, which each half strips and [`with_actions`]
+/// puts back detached.
+const ACTION_KEYS: &[&[u8]] = &[b"A", b"AA"];
+
+/// The action keys the field half carries: a merged dictionary's `/A` is a
+/// widget key (`WIDGET_KEYS_TO_MOVE`), and its `/AA` a field one.
+fn field_actions(merged: bool) -> &'static [&'static [u8]] {
+    if merged { &[b"AA"] } else { ACTION_KEYS }
+}
+
 /// How many `/Parent` links the inheritance walk follows.
 const MAX_PARENT_DEPTH: usize = 32;
 
@@ -91,7 +102,16 @@ pub(crate) fn build_field_clip(
         .as_dict()
         .cloned()
         .unwrap_or_default();
+    let mut actions = Detacher::new(graph, form);
     let (field_dict, inherited) = field_half(closure, graph, &raw, field, merged)?;
+    let (field_dict, dropped_actions) = with_actions(
+        closure,
+        &mut actions,
+        &raw,
+        field_dict,
+        field_actions(merged),
+    )?;
+    let widget_actions: &[&[u8]] = if merged { &[b"A"] } else { ACTION_KEYS };
     let mut widgets = Vec::with_capacity(field.widgets.len());
     for widget in &field.widgets {
         let raw = graph
@@ -99,8 +119,12 @@ pub(crate) fn build_field_clip(
             .as_dict()
             .cloned()
             .unwrap_or_default();
+        let half = widget_half(closure, &raw, merged)?;
+        let (dict, dropped_actions) =
+            with_actions(closure, &mut actions, &raw, half, widget_actions)?;
         widgets.push(FieldClipWidget {
-            dict: widget_half(closure, &raw, merged)?,
+            dict,
+            dropped_actions,
             rect: widget.rect.unwrap_or(Rect {
                 llx: 0.0,
                 lly: 0.0,
@@ -118,6 +142,7 @@ pub(crate) fn build_field_clip(
         objects: BTreeMap::new(),
         da_fonts,
         inherited,
+        dropped_actions,
         source_name: field.fully_qualified_name.clone(),
         field_type: field.field_type,
         button_kind: field.button_kind,
@@ -135,6 +160,7 @@ fn field_half<G: ObjectGraph + ?Sized>(
     merged: bool,
 ) -> Result<(Dict, Vec<String>), ClipError> {
     let mut strip: Vec<(&[u8], Strip)> = FIELD_IDENTITY.to_vec();
+    strip.extend(ACTION_KEYS.iter().map(|k| (*k, Strip::Silent)));
     if merged {
         strip.extend(
             WIDGET_KEYS_TO_MOVE
@@ -163,6 +189,7 @@ fn field_half<G: ObjectGraph + ?Sized>(
 /// for a merged dictionary, minus the keys its field half carries.
 fn widget_half(closure: &mut Closure<'_>, raw: &Dict, merged: bool) -> Result<Dict, ClipError> {
     let mut strip: Vec<(&[u8], Strip)> = WIDGET_SOURCE_BOUND.to_vec();
+    strip.extend(ACTION_KEYS.iter().map(|k| (*k, Strip::Silent)));
     if merged {
         strip.extend(
             FIELD_ONLY_KEYS
@@ -172,6 +199,34 @@ fn widget_half(closure: &mut Closure<'_>, raw: &Dict, merged: bool) -> Result<Di
         );
     }
     clone_then_patch(raw, closure, &strip, Vec::new())
+}
+
+/// `half` (built without [`ACTION_KEYS`]) given each of `keys` that `raw`
+/// holds, detached from the source ([`Detacher`]) before it is interned, so
+/// an action left out never reaches [`Closure::take`]. Returns the number of
+/// action dictionaries left out with it.
+fn with_actions<G: ObjectGraph + ?Sized>(
+    closure: &mut Closure<'_>,
+    actions: &mut Detacher<'_, G>,
+    raw: &Dict,
+    mut half: Dict,
+    keys: &[&[u8]],
+) -> Result<(Dict, u32), ClipError> {
+    let before = actions.left_out;
+    for key in keys {
+        let Some(value) = set_value(raw, key) else {
+            continue;
+        };
+        let kept = if *key == b"AA" {
+            actions.additional(value)
+        } else {
+            actions.action(value)
+        };
+        if let Some(kept) = kept {
+            half.insert(Name::from(*key), closure.take(&kept, 0)?);
+        }
+    }
+    Ok((half, actions.left_out.saturating_sub(before)))
 }
 
 /// The inheritable attributes (§12.7.3.1) `raw` does not set, read up its

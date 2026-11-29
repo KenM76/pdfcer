@@ -4869,6 +4869,26 @@ is written). **Dropped and counted** in `FieldPasteOutcome::dropped_keys`:
 `/StructParent` (an index into the *source's* parent tree), `/Popup` and
 `/IRT` (source annotations); a disclosure names them.
 
+**Actions bound to the source are left out and counted** (`X124`). An action
+naming a source object by reference means nothing in another document, and
+carrying it would carry what it names (a go-to-page button would bring the
+whole page tree). Left out: a `GoTo` whose `/D` starts with a page reference
+(§12.6.4.2), and every `Thread`, `GoTo3DView`, `Rendition`, `Movie`,
+`RichMediaExecute`, `SetOCGState` and `GoToDp`. In a `/Next` chain or action
+array the actions **before** the first such one travel; it and every action
+after it do not. A `/AA` trigger left with nothing goes, and so does an
+emptied `/AA`. A named destination, a `GoToR`, a `URI` and every script
+travel unchanged; a `GoTo`'s PDF 2.0 `/SD` (a source structure element) is
+dropped and its `/D` kept. `SubmitForm`/`ResetForm` `/Fields` and `Hide` `/T`
+entries given **by reference** become the field's fully qualified name (a
+text string, UTF-16BE outside PDFDocEncoding); an include list (or hide
+target) left naming no field drops the action, because an empty include list
+means every field (§12.7.5.2); an exclude list (`/Flags` bit 1) may end
+empty. A `/Next` cycle is cut at its back edge (§12.6.2 runs an action
+once). `FieldClip::dropped_actions()` counts before the press,
+`FieldPasteOutcome::dropped_actions` after, and the paste discloses the count
+by source field name.
+
 #### `FieldClip` — what a paste UI may ask, before the press
 
 | Accessor | Answers |
@@ -4886,8 +4906,9 @@ is written). **Dropped and counted** in `FieldPasteOutcome::dropped_keys`:
 | `carried_fonts() -> Vec<&[u8]>` | Every `/DR` resource name travelling with it: the field's, then any other a widget's `/DA` names. |
 | `inherited_keys() -> &[String]` | The Table 220 attributes the field inherited and the paste will write onto it, in walk order. |
 | `bbox() -> Option<Rect>` | The union of the source widgets' rectangles — for a paste-preview outline. |
+| `dropped_actions() -> usize` | Actions the copy left out because they named a source object (above), over the field and every widget. **Warn before the press**: a button that does less looks the same. |
 | `object_count() -> usize` | Size of the owned closure. |
-| `to_bytes() / from_bytes` | **Everything survives the round trip.** Magic `PDFCEFLD…`, format version 3; refuses any other version, older included. (`ObjectClip` is total too as of `Pass 169.0`; it was not when this row was written.) |
+| `to_bytes() / from_bytes` | **Everything survives the round trip.** Magic `PDFCEFLD…`, format version 4; refuses any other version, older included. (`ObjectClip` is total too as of `Pass 169.0`; it was not when this row was written.) |
 
 #### `FieldPastePolicy` — the two chords, and their refusals
 
@@ -4948,6 +4969,9 @@ a group with an `/Opt` array.
 `created: bool`, `disclosures: Vec<String>`, `radio_on_state: Option<String>`,
 `materialized_keys: Vec<String>` (inherited keys written onto the field),
 `dropped_keys: BTreeMap<String, u64>` (source-bound keys dropped, with counts),
+`dropped_actions: usize` (actions left out as bound to the source: the clip's
+total for `NewField`, the planted widget's for `AdditionalWidget`, `0` when
+`copy_actions` is off),
 `font_renames: BTreeMap<String, String>` (copied `/DR` font name → the name
 it was installed under, for each name the destination bound to a different
 font; every pasted `/DA` naming it was rewritten).
@@ -4994,8 +5018,9 @@ spending a placement gesture:
 `paste-field --clip <clip> --page N --rect … (--as-new <NAME> | --as-widget-of
 <NAME>)`. Disclosures go to **stderr**, the parseable summary to stdout.
 `copy-field` prints `fonts=Helv,Cour` and `inherited=FT,Ff,…` (`-` when
-none); `paste-field` prints `materialized=…`, `dropped=StructParent:1,…` and
-`font_renames=Cour>Cour_1,…`; `paste-fields` prints the three as sums.
+none) and `actions_dropped=N`; `paste-field` prints `materialized=…`,
+`dropped=StructParent:1,…`, `actions_dropped=N` and
+`font_renames=Cour>Cour_1,…`; `paste-fields` prints the four as sums.
 
 #### Several fields at once — `Pass 587.0` (`G193`)
 

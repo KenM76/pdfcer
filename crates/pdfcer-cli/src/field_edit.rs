@@ -2978,13 +2978,14 @@ pub(crate) fn print_field_clip_line(
         |r| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury),
     );
     println!(
-        "{verb} {source}field={:?} type={} button={} widgets={} value={} actions={} calc={} tooltip={} font={} fonts={} inherited={} bbox={bbox} objects={} -> {}; bytes={bytes}",
+        "{verb} {source}field={:?} type={} button={} widgets={} value={} actions={} actions_dropped={} calc={} tooltip={} font={} fonts={} inherited={} bbox={bbox} objects={} -> {}; bytes={bytes}",
         clip.source_name(),
         clip.field_type().map_or("-", field_type_token),
         clip.button_kind().map_or("-", button_kind_token),
         clip.widget_count(),
         u32::from(clip.carries_value()),
         u32::from(clip.carries_actions()),
+        clip.dropped_actions(),
         u32::from(clip.carries_calculation()),
         clip.tooltip().map_or_else(
             || "-".to_owned(),
@@ -3139,7 +3140,7 @@ pub(crate) fn cmd_paste_field(args: &PasteFieldArgs<'_>) -> u8 {
     };
     let r = &saved.report;
     println!(
-        "paste-field {} clip={} source_field={:?} policy={} page={} rect={},{},{},{} field={} {} widgets={} created={} merged={} mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} undo_identical={} radio_state={} materialized={} dropped={} font_renames={}",
+        "paste-field {} clip={} source_field={:?} policy={} page={} rect={},{},{},{} field={} {} widgets={} created={} merged={} mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} undo_identical={} radio_state={} materialized={} dropped={} actions_dropped={} font_renames={}",
         args.input.display(),
         args.clip.display(),
         clip.source_name(),
@@ -3169,6 +3170,7 @@ pub(crate) fn cmd_paste_field(args: &PasteFieldArgs<'_>) -> u8 {
         outcome.radio_on_state.as_deref().unwrap_or("-"),
         key_list(&outcome.materialized_keys),
         dropped_list(&outcome.dropped_keys),
+        outcome.dropped_actions,
         renames_list(&outcome.font_renames),
     );
     finish_edit(args.input, &saved)

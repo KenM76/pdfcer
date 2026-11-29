@@ -129,6 +129,7 @@ mod optimize_content;
 mod optimize_fonts;
 mod output_in_place;
 mod password_values;
+mod paste_bound_actions;
 mod paste_clipboard;
 mod paste_font_renames;
 mod paste_radio_member;

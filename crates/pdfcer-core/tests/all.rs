@@ -95,6 +95,7 @@ mod encryption_refusal;
 mod extract_dimension_sidecar;
 mod facade_paths;
 mod field_appearance;
+mod field_clip_bound_actions;
 mod field_creation_appearance;
 mod field_paste_da_fonts;
 mod field_paste_inherited;
