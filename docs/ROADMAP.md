@@ -112,6 +112,13 @@ wherever it appears.*
 
 ## Shipped
 
+### `Pass 791.0`: a renamed or merge-prefixed field name is written as a text string (closes `787.0.a`); `6961dc95`, 2026-11-29 (1754th filing); UNRELEASED
+
+Engineer-reported; no shell here, git not checked from here. ID `791.0` grep-checked unused across `docs/`. `rename_field` used to write the new partial name's raw UTF-8 into `/T`; it now goes through `encode_text_string` (ISO 32000-1 §7.9.2.2): PDFDocEncoding where the Annex D table holds the character, otherwise UTF-16BE with the FE FF BOM.
+- **Sibling defect, same commit:** the merge collision rename (`rename_colliding_fields`, `pageops/assemble.rs`) prepended `DocN_` in front of a UTF-16BE BOM. New `prefix_text_string` writes the prefix in the name's own encoding and keeps the original bytes verbatim; collisions are keyed on decoded text.
+- **Tests (engineer-reported):** 1 integration (`a_renamed_partial_name_is_written_as_a_text_string`), 1 unit (`prefix_tests`); both sabotages caught. Totals: core 3603, lib 2619, CLI 1206, all green; clippy clean with all features and with no default features.
+- **State:** unreleased (next release writes `pdfcer2`). **core** only. *FEATURES:* "Rename a field" row gained a one-clause note, boxes unchanged; no separate merge field-collision row exists to touch.
+
 ### `Pass 790.0`: a ce dimension snap candidate takes the rank of a coincident candidate from another source (`G339`, from pdfcer-gui); `6e775e90`, 2026-11-29 (1753rd filing); UNRELEASED
 
 Engineer-reported; no shell here, git not checked from here. A ce dimension snap candidate that coincides with a higher-ranked candidate from another source takes that candidate's rank and distance and sorts immediately ahead of it. **Promotion, not carry:** both candidates stay in the list, and dedup is keyed on point plus ce dimension provenance. The coincidence reach scales with the snap radius. Result: a pick on a measured hole now anchors to the ce dimension.
@@ -40944,7 +40951,6 @@ nothing gets forgotten, not as a commitment to build in this order.
 
 > **Hold of 2026-11-28 LIFTED 2026-11-29 for the engine session** (see the banner at the top of *Next up*, which also carries the resource constraint). Items below keep their old marker text: `Pass 784.1`, `784.2.a`, `780.1.a`, `780.2.a`, `781.x`/`782.x` and every other Backlog item below, until Ken's go-ahead.
 
-- **`Pass 787.0.a` (filed 1750th; released 2026-11-29): `rename_field` writes a non-ASCII `/T` as raw UTF-8, not as a PDF text string.** A `/T` is a text string (ISO 32000-2 §7.9.2.2), so a non-ASCII name needs UTF-16BE with a BOM; written as raw UTF-8 a reader decodes it as PDFDocEncoding and garbles it. Found while shipping `Pass 787.0` (`X124`), which writes its fully qualified names UTF-16BE correctly. **core.** Acceptance: a rename to a non-ASCII name round-trips through a second reader; ASCII names stay byte-identical. *FEATURES:* none.
 - **`Pass 788.0.a` (filed 1750th, residue of `788.0`; released 2026-11-29): what the wrapper reuse did not cover.** (1) Paths, in-form twins and hairlines still nest `q /pdfcerGS<n> gs … Q` wrappers on a second change. (2) Superseded ExtGStates stay in `/Resources`, unreferenced. (3) A rare case still re-wraps: the old state set an alpha the new style leaves alone and the outer state differs on it. **core.** Acceptance: each either reused with tests or filed as unreusable with the reason. *FEATURES:* none (same row).
 - **Channel items, released 2026-11-29 (no Pass minted):** `G341` (pdfcer-gui: which structure element owns the content at a page point) is open in the channel. `G342` (pdfcer-gui: local `main` in `D:\Dev\pdfcer` is behind the `v0.181.0` tag) is waiting on the operator: fast-forwarding `main` needs the stopped `Pass 780.3` working-tree changes moved first, and those overlap the release's files.
 

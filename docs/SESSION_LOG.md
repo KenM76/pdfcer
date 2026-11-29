@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1754th filing) — Pass 791.0 filed (closes 787.0.a)
+
+**Filed (engineer-reported; no shell here, git not checked from here):** `Pass 791.0` (`6961dc95`): `rename_field` now writes `/T` via `encode_text_string` (§7.9.2.2: PDFDocEncoding, else UTF-16BE with BOM); merge's `rename_colliding_fields` uses new `prefix_text_string` (prefix in the name's own encoding, original bytes kept, collisions keyed on decoded text). 1 integration + 1 unit test, both sabotages caught; core 3603, lib 2619, CLI 1206 green; clippy clean both feature configurations. Unreleased.
+- ID 791 grepped across `docs/`: unused. Backlog `787.0.a` bullet removed (shipped).
+- `FEATURES.md`: only the "Rename a field" row (444) touched, with a net-shorter edit (the `Pass 299.0` history sentence compressed to fit the new clause; the row was already over 1,200 characters). It carries no `xc:` tag in its text, so none was kept or added. Cross-cutting baseline: no new kind; no `untagged-kind` line owed.
+- **Next:** `G341`, `788.0.a`, `780.3`; `G342` needs the operator.
+
 ## 2026-11-29 (1753rd filing) — hold lifted; Pass 789.0 (G340) and 790.0 (G339) filed
 
 **Filed (engineer-reported; no shell here, git not checked from here):**
