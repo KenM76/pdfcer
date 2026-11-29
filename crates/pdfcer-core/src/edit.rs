@@ -8363,8 +8363,8 @@ pub enum EditError {
     ///
     /// Decision 020 settled this and it is not a scope cut. A hybrid
     /// XFA/AcroForm document describes its fields TWICE — once in the
-    /// AcroForm dictionaries and once in the XFA XML. pdfcer can write the
-    /// AcroForm half and cannot write the XFA half, so adding a field would
+    /// AcroForm dictionaries and once in the XFA XML. pdfcer can add a field
+    /// to the AcroForm half and not to the XFA template, so adding one would
     /// leave an XFA-aware viewer and a plain viewer reporting **different
     /// field counts for the same file**.
     ///
@@ -63242,7 +63242,7 @@ mod tests {
     /// now disagree.**
     ///
     /// The fail-open this closes: pdfcer writes the AcroForm half, which most
-    /// viewers read, and cannot write the XFA half. Nothing about the saved
+    /// viewers read, and here cannot write the XFA half. Nothing about the saved
     /// file looks wrong, and which value an operator sees depends on their
     /// viewer. Field AUTHORING already refuses outright on an XFA document
     /// (decision 020) because a one-sided add makes the halves disagree
