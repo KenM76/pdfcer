@@ -18,6 +18,8 @@ use crate::vector::{
 };
 use crate::view::DocumentView;
 
+use super::wrap_merge::{self, Merge, StyleOp, is_op};
+
 /// Alphas closer than this are equal: the writer spells a real in decimal.
 const SAME: f64 = 1e-6;
 
@@ -48,8 +50,8 @@ pub(super) struct OwnWrapper {
     sets: (bool, bool),
 }
 
-/// What one object's opacity change writes.
-#[derive(Debug, Clone, Copy)]
+/// What one object's style change writes.
+#[derive(Debug, Clone)]
 pub(super) enum AlphaAction {
     /// Wrap the object in a new `q … Q`.
     Wrap,
@@ -58,6 +60,8 @@ pub(super) enum AlphaAction {
     /// Take the wrapper's `gs` out (with its `q` and `Q` when it holds
     /// nothing else): the state outside already has the target alphas.
     Unwrap(OwnWrapper),
+    /// Add the new operators inside the wrapper the object already has.
+    Merge(Merge),
 }
 
 impl AlphaAction {
@@ -91,8 +95,9 @@ pub(super) fn alpha_unchanged(img: &ImageObject, style: &StrokeStyle) -> bool {
     kept(fill, style.fill_alpha, now_fill) && kept(stroke, style.stroke_alpha, now_stroke)
 }
 
-/// The action for each of `objs` (paths are always wrapped). `resources` is
-/// the page's resource dictionary, read through `view`.
+/// The action for each of `objs`. `resources` is the page's resource
+/// dictionary, read through `view`. A path in a bare wrapper merges into it;
+/// an image or form reuses the engine's opacity wrapper.
 pub(super) fn classify(
     view: &DocumentView<'_>,
     resources: &Dict,
@@ -103,7 +108,9 @@ pub(super) fn classify(
     let found: Vec<Option<OwnWrapper>> = objs
         .iter()
         .map(|o| match o {
-            VectorObject::Image(img) => own_wrapper(view, resources, stream, img),
+            VectorObject::Image(img) if style.sets_alpha() => {
+                own_wrapper(view, resources, stream, img)
+            }
             _ => None,
         })
         .collect();
@@ -119,17 +126,79 @@ pub(super) fn classify(
                     .binary_search(&w.name)
                     .ok()
                     .and_then(|i| outer.get(i).copied());
-                out.map_or(AlphaAction::Wrap, |out| decide(img, style, w, out))
+                out.map_or(AlphaAction::Wrap, |out| {
+                    decide(img, style, w, out)
+                        .unwrap_or_else(|| AlphaAction::Merge(Merge::insert(img.bytes.start)))
+                })
             }
+            (VectorObject::Path(_), None) => path_action(view, resources, stream, o, style),
             _ => AlphaAction::Wrap,
         })
         .collect()
 }
 
+/// A path in a bare wrapper merges into it, dropping the `w` and `d` the
+/// style sets and any engine state whose alphas the style all sets.
+fn path_action(
+    view: &DocumentView<'_>,
+    resources: &Dict,
+    stream: &ContentStream,
+    obj: &VectorObject,
+    style: &StrokeStyle,
+) -> AlphaAction {
+    let Some(groups) = wrap_merge::bare_wrapper(stream, obj) else {
+        return AlphaAction::Wrap;
+    };
+    AlphaAction::Merge(wrap_merge::merge(stream, obj, &groups, |g| match g.op {
+        StyleOp::Width => style.width.is_some(),
+        StyleOp::Dash => style.dash.is_some(),
+        StyleOp::State => g.name.as_deref().is_some_and(|n| {
+            style.sets_alpha() && engine_state_replaced(view, resources, n, style)
+        }),
+    }))
+}
+
+/// Whether `/name` is an engine state that `style`'s new state replaces whole.
+fn engine_state_replaced(
+    view: &DocumentView<'_>,
+    resources: &Dict,
+    name: &[u8],
+    style: &StrokeStyle,
+) -> bool {
+    name.starts_with(super::stroke_style::GS_PREFIX.as_bytes())
+        && own_alphas(view, resources, name).is_some_and(|(fill, stroke)| {
+            (!fill || style.fill_alpha.is_some()) && (!stroke || style.stroke_alpha.is_some())
+        })
+}
+
+/// The engine `gs` names `actions` take out of the content.
+pub(super) fn superseded(stream: &ContentStream, actions: &[AlphaAction]) -> Vec<Vec<u8>> {
+    let name = |i: usize| match stream.tokens.get(i).map(|t| &t.kind) {
+        Some(ContentTokenKind::Operand(Object::Name(n))) => Some(n.as_bytes().to_vec()),
+        _ => None,
+    };
+    let mut out: Vec<Vec<u8>> = actions
+        .iter()
+        .flat_map(|a| match a {
+            AlphaAction::Rename(w) | AlphaAction::Unwrap(w) => name(w.name).into_iter().collect(),
+            AlphaAction::Merge(m) => m.dropped.clone(),
+            AlphaAction::Wrap => Vec::new(),
+        })
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 /// Unwrap when the state outside already holds every target; rename when a
 /// new state without an alpha the old one set leaves that alpha as it is;
-/// otherwise wrap again.
-fn decide(img: &ImageObject, style: &StrokeStyle, w: OwnWrapper, outer: Alphas) -> AlphaAction {
+/// otherwise `None`: the new state goes in after the old one.
+fn decide(
+    img: &ImageObject,
+    style: &StrokeStyle,
+    w: OwnWrapper,
+    outer: Alphas,
+) -> Option<AlphaAction> {
     let (read_fill, read_stroke) = reads(img.source);
     let channels = [
         (
@@ -151,21 +220,15 @@ fn decide(img: &ImageObject, style: &StrokeStyle, w: OwnWrapper, outer: Alphas) 
         .iter()
         .all(|&(read, set, now, out, _)| !read || same(out, set.or(now)))
     {
-        return AlphaAction::Unwrap(w);
+        return Some(AlphaAction::Unwrap(w));
     }
     if channels
         .iter()
         .all(|&(read, set, now, out, old)| !read || set.is_some() || !old || same(out, now))
     {
-        return AlphaAction::Rename(w);
+        return Some(AlphaAction::Rename(w));
     }
-    AlphaAction::Wrap
-}
-
-fn is_op(stream: &ContentStream, i: usize, name: &[u8]) -> bool {
-    stream.tokens.get(i).is_some_and(|t| {
-        matches!(t.kind, ContentTokenKind::Operator) && t.span.slice(&stream.buf) == Some(name)
-    })
+    None
 }
 
 /// The engine's wrapper around `img`, when there is one: `… /pdfcerGS<n> gs
@@ -320,7 +383,12 @@ pub(super) fn plan(
     for (k, &obj) in objs.iter().enumerate() {
         let b = obj.bytes();
         let original = stream.buf.get(b.start..b.end()).unwrap_or_default();
-        let edit = match actions.get(k).copied().unwrap_or(AlphaAction::Wrap) {
+        let wrap = AlphaAction::Wrap;
+        let edit = match actions.get(k).unwrap_or(&wrap) {
+            AlphaAction::Merge(m) => {
+                let prefix = prefixes.get(k).map_or(&[][..], Vec::as_slice);
+                (m.start, b.start, m.body(&stream.buf, prefix))
+            }
             AlphaAction::Rename(w) => match (span(w.name), gs_name) {
                 (Some(s), Some(name)) => (s.start, s.end(), [b"/", name].concat()),
                 _ => continue,

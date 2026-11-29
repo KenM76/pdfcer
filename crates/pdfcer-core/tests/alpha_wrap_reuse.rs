@@ -186,12 +186,13 @@ fn fading_back_to_opaque_restores_the_original_content() {
     let out = set(&mut s, &[0, 1, 2], 1.0);
     assert_eq!(out.changed, vec![0, 1, 2]);
     assert_eq!(page_content(&s), PAGE);
-    assert_eq!(gs_names(&s), vec!["pdfcerGS1", "pdfcerGS2"]);
+    assert!(gs_names(&s).is_empty(), "{:?}", gs_names(&s));
     for i in 0..3 {
         assert_eq!(image(&s, i).fill_alpha, 1.0, "{i}");
     }
     s.undo().unwrap();
     assert!(page_content(&s).contains("/pdfcerGS2 gs /Im1 Do Q"));
+    assert_eq!(gs_names(&s), vec!["pdfcerGS2"]);
     s.redo().unwrap();
     assert_eq!(page_content(&s), PAGE);
 }
@@ -268,4 +269,125 @@ fn untouched_objects_and_paths_are_as_before() {
         .replace("/Im1 Do", "q /pdfcerGS2 gs /Im1 Do Q")
         .replace("0 0 m 10 10 l S", "q /pdfcerGS2 gs 0 0 m 10 10 l S Q");
     assert_eq!(content, expected);
+}
+
+fn restyle(s: &mut EditSession, objs: &[usize], style: StrokeStyle) {
+    s.set_object_stroke_style(0, objs, &style).unwrap();
+}
+
+fn width(w: f64) -> StrokeStyle {
+    StrokeStyle {
+        width: Some(w),
+        ..StrokeStyle::default()
+    }
+}
+
+const PATH: &str = "0 0 m 10 10 l S";
+
+/// A path restyled again merges into its wrapper: a new width replaces the
+/// old one, and a new opacity replaces the engine state, which leaves the
+/// page's `/ExtGState` once nothing names it.
+#[test]
+fn a_restyled_path_keeps_one_wrapper() {
+    let mut s = session(PATH, "");
+    restyle(&mut s, &[0], width(2.0));
+    restyle(&mut s, &[0], width(3.0));
+    assert_eq!(page_content(&s), "q 3 w 0 0 m 10 10 l S Q");
+    restyle(&mut s, &[0], fade(0.5));
+    restyle(&mut s, &[0], fade(0.25));
+    assert_eq!(page_content(&s), "q 3 w /pdfcerGS2 gs 0 0 m 10 10 l S Q");
+    assert_eq!(gs_names(&s), vec!["pdfcerGS2"]);
+    s.undo().unwrap();
+    assert_eq!(page_content(&s), "q 3 w /pdfcerGS1 gs 0 0 m 10 10 l S Q");
+    assert_eq!(gs_names(&s), vec!["pdfcerGS1"]);
+}
+
+/// A user's own state in the wrapper is kept; only what the style sets moves.
+#[test]
+fn a_foreign_state_in_a_paths_wrapper_is_kept() {
+    let page = "q /Half gs 2 w 0 0 m 10 10 l S Q";
+    let mut s = session(page, "/Half << /CA 0.5 >>");
+    restyle(&mut s, &[0], width(4.0));
+    assert_eq!(page_content(&s), "q /Half gs 4 w 0 0 m 10 10 l S Q");
+    assert_eq!(gs_names(&s), vec!["Half"]);
+}
+
+/// A path whose `Q` closes a wrapper holding other paint is wrapped as before.
+#[test]
+fn a_wrapper_holding_other_paint_is_not_merged_into() {
+    let page = "q 2 w 5 5 m 6 6 l S 0 0 m 10 10 l S Q";
+    let mut s = session(page, "");
+    restyle(&mut s, &[1], width(4.0));
+    assert_eq!(
+        page_content(&s),
+        "q 2 w 5 5 m 6 6 l S q 4 w 0 0 m 10 10 l S Q Q"
+    );
+}
+
+/// The rare re-wrap: the old state sets an alpha the new style leaves alone
+/// and the state outside differs on it, so the new state goes in after the
+/// old one, inside the same wrapper.
+#[test]
+fn a_state_the_new_one_cannot_replace_is_kept_beside_it() {
+    let mut s = session(PAGE, "");
+    set(&mut s, &[1], 0.5);
+    let stroke = StrokeStyle {
+        stroke_alpha: Some(0.25),
+        ..StrokeStyle::default()
+    };
+    restyle(&mut s, &[1], stroke);
+    let content = page_content(&s);
+    assert!(
+        content.contains("cm q /pdfcerGS1 gs /pdfcerGS2 gs /Fm1 Do Q Q"),
+        "{content}"
+    );
+    let form = image(&s, 1);
+    assert!((form.fill_alpha - 0.5).abs() < 1e-6, "{form:?}");
+    assert!((form.stroke_alpha - 0.25).abs() < 1e-6, "{form:?}");
+    assert_eq!(gs_names(&s), vec!["pdfcerGS1", "pdfcerGS2"]);
+}
+
+/// Fixing a hairline already in a width wrapper replaces its width.
+#[test]
+fn a_hairline_fix_replaces_the_wrappers_width() {
+    let mut s = session(PATH, "");
+    restyle(&mut s, &[0], width(0.1));
+    s.fix_hairlines(&[0], 0.5).unwrap();
+    assert_eq!(page_content(&s), "q 0.5 w 0 0 m 10 10 l S Q");
+}
+
+/// A path inside a form restyled twice keeps one wrapper in the form.
+#[test]
+fn a_restyled_path_in_a_form_keeps_one_wrapper() {
+    let mut s = session("q 1 0 0 1 60 0 cm /Fm1 Do Q", "");
+    let leaf = |s: &mut EditSession| {
+        s.page_objects(0)
+            .unwrap()
+            .leaves
+            .iter()
+            .position(|l| matches!(l.object, VectorObject::Path(_)))
+            .expect("the form's square is a leaf")
+    };
+    let l = leaf(&mut s);
+    s.set_object_stroke_style_in_form(0, &[l], &width(2.0))
+        .unwrap();
+    let l = leaf(&mut s);
+    s.set_object_stroke_style_in_form(0, &[l], &width(3.0))
+        .unwrap();
+    let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("q 3 w 0 0 10 10 re f Q"), "{text}");
+    assert!(!text.contains("q 2 w"), "{text}");
+}
+
+/// A replaced state another object still names stays in `/Resources`.
+#[test]
+fn a_replaced_state_still_in_use_is_kept() {
+    let page = "0 0 m 10 10 l S 5 5 m 6 6 l S";
+    let mut s = session(page, "");
+    restyle(&mut s, &[0, 1], fade(0.5));
+    restyle(&mut s, &[0], fade(0.25));
+    let content = page_content(&s);
+    assert!(content.contains("/pdfcerGS1 gs 5 5 m"), "{content}");
+    assert_eq!(gs_names(&s), vec!["pdfcerGS1", "pdfcerGS2"]);
 }

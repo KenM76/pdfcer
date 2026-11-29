@@ -214,6 +214,7 @@ mod running_text;
 mod sign_appearance;
 mod stroke_style;
 mod widget_angle;
+mod wrap_merge;
 mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,

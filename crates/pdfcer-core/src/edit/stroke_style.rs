@@ -5,7 +5,7 @@ use super::{
     CommandKind, EditError, EditSession, ObjectWrite, PaintOutcome, PaintRefusal,
     PaintRefusalReason, PermissionBit,
 };
-use crate::object::{ObjId, Object};
+use crate::object::{Name, ObjId, Object};
 use crate::vector::{StrokeStyle, VectorEditError, VectorObject};
 
 /// The `/ExtGState` resource-name prefix pdfcer binds alphas under.
@@ -153,22 +153,31 @@ impl EditSession {
                     })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let actions = if style.sets_alpha() {
-            super::alpha_wrap::classify(&self.view(), &page.resources, &stream, &objs, style)
-        } else {
-            vec![super::alpha_wrap::AlphaAction::Wrap; objs.len()]
-        };
+        let actions =
+            super::alpha_wrap::classify(&self.view(), &page.resources, &stream, &objs, style);
         let mut disclosures = Vec::new();
         let mut prior = Vec::new();
-        let gs_name = if style.sets_alpha() && actions.iter().any(|a| a.needs_state()) {
-            Some(self.bind_stroke_gs(page, style, &mut prior, &mut disclosures)?)
-        } else {
-            None
-        };
+        let gs_name = (style.sets_alpha() && actions.iter().any(|a| a.needs_state()))
+            .then(|| self.free_name_in(&page.resources, b"ExtGState", GS_PREFIX));
         let scales = page_scales(&objs, style, &mut disclosures);
         let prefixes = style_prefixes(&objs, style, gs_name.as_deref(), &scales);
         let planned =
             super::alpha_wrap::plan(&stream, &objs, &actions, &prefixes, gs_name.as_deref())?;
+        // Another content stream of the page may still name a dropped state.
+        let unused: Vec<Vec<u8>> = super::alpha_wrap::superseded(&stream, &actions)
+            .into_iter()
+            .filter(|n| {
+                page.contents.len() == 1 && !super::wrap_merge::mentions(&planned.content, n)
+            })
+            .collect();
+        self.bind_stroke_gs(
+            page,
+            style,
+            gs_name.as_deref(),
+            &unused,
+            &mut prior,
+            &mut disclosures,
+        )?;
         let (command, _) = self.text_edit_command(
             CommandKind::SetObjectStrokeStyle,
             content_id,
@@ -182,38 +191,55 @@ impl EditSession {
     }
 
     /// Allocate the style's `/ExtGState` and bind it in the page's
-    /// `/Resources` under a free `pdfcerGS<n>` name, which is returned.
+    /// `/Resources` under `name`, and unbind the engine states in `unused`
+    /// the edit left unreferenced. A shared resource dictionary keeps them:
+    /// another page or form may name them.
     fn bind_stroke_gs(
         &mut self,
         page: &crate::page_tree::Page,
         style: &StrokeStyle,
+        name: Option<&[u8]>,
+        unused: &[Vec<u8>],
         prior: &mut Vec<ObjectWrite>,
         disclosures: &mut Vec<String>,
-    ) -> Result<Vec<u8>, EditError> {
-        let name = self.free_name_in(&page.resources, b"ExtGState", GS_PREFIX);
-        let gs_id = ObjId::new(self.alloc_number()?, 0);
-        let (writes, shared) = crate::text_edit::addtext::bind_resource(
-            &self.graph(),
-            page.id,
-            true,
-            b"ExtGState",
-            &name,
-            Object::Reference(gs_id),
-        );
-        prior.push(ObjectWrite {
-            id: gs_id,
-            before: None,
-            after: Some(Object::Dict(style.ext_gstate())),
-        });
+    ) -> Result<(), EditError> {
+        let graph = self.graph();
+        let (_, shared) =
+            crate::text_edit::addtext::patch_resource(&graph, page.id, true, b"ExtGState", |_| {});
+        let unused = if shared { &[][..] } else { unused };
+        if name.is_none() && unused.is_empty() {
+            return Ok(());
+        }
+        let gs_id = match name {
+            Some(_) => Some(ObjId::new(self.alloc_number()?, 0)),
+            None => None,
+        };
+        let graph = self.graph();
+        let (writes, _) =
+            crate::text_edit::addtext::patch_resource(&graph, page.id, true, b"ExtGState", |d| {
+                for n in unused {
+                    d.remove(n.as_slice());
+                }
+                if let (Some(n), Some(id)) = (name, gs_id) {
+                    d.insert(Name::from(n), Object::Reference(id));
+                }
+            });
+        if let Some(id) = gs_id {
+            prior.push(ObjectWrite {
+                id,
+                before: None,
+                after: Some(Object::Dict(style.ext_gstate())),
+            });
+        }
         prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
             id,
             before: self.state.get(&id).cloned(),
             after: Some(value),
         }));
-        if shared {
+        if shared && name.is_some() {
             disclosures.push(SHARED_GS_NOTE.to_owned());
         }
-        Ok(name)
+        Ok(())
     }
 }
 
@@ -239,13 +265,24 @@ pub(super) fn wrap_styled(
     gs_name: Option<&[u8]>,
     scales: &[f64],
 ) -> Result<crate::vector::PlannedEdit, VectorEditError> {
+    use super::wrap_merge::{StyleOp, bare_wrapper, merge};
     let prefixes = style_prefixes(objs, style, gs_name, scales);
-    let each: Vec<(&VectorObject, &[u8])> = objs
+    // No resources here to tell an engine state, so every `gs` is kept.
+    let actions: Vec<_> = objs
         .iter()
-        .zip(&prefixes)
-        .map(|(&o, p)| (o, p.as_slice()))
+        .map(|&o| match (o, bare_wrapper(stream, o)) {
+            (VectorObject::Path(_) | VectorObject::Image(_), Some(groups)) => {
+                let path = matches!(o, VectorObject::Path(_));
+                super::alpha_wrap::AlphaAction::Merge(merge(stream, o, &groups, |g| match g.op {
+                    StyleOp::Width => path && style.width.is_some(),
+                    StyleOp::Dash => path && style.dash.is_some(),
+                    StyleOp::State => false,
+                }))
+            }
+            _ => super::alpha_wrap::AlphaAction::Wrap,
+        })
         .collect();
-    crate::vector::edit::plan_wrap_each(stream, &each)
+    super::alpha_wrap::plan(stream, objs, &actions, &prefixes, gs_name)
 }
 
 /// The `q …` prefix each of `objs` is wrapped in: the full style for a path,
