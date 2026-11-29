@@ -112,6 +112,12 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.183.0` version bump `863f9176`; release IN PROGRESS, 2026-11-29 (1757th filing)
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `863f9176` (`chore: bump version to 0.183.0`; parent `759b5095`, the 1756th filing) moves the workspace version 0.182.0 -> 0.183.0 in `Cargo.toml` (18 occurrences), `Cargo.lock` (21) and `fuzz/Cargo.lock` (17); the diff is 56 lines each way. No dependency change. It is on local branch `x-filing` (pushes to `main`); push state not checked from here. **Unreleased: the release is in progress.** The tag goes on this filing commit once CI is green. It carries, since `v0.182.0` (tag object `7d4cbe1a` on `c9e8fc4a`): `Pass 789.0` (`5b50cfad`, `G340`: `paste_fields_each`, CLI `--place`), `Pass 790.0` (`6e775e90`, `G339`: ce dimension snap promotion), `Pass 791.0` (`6961dc95`: field names written as text strings, closes `787.0.a`), `Pass 792.0` (`dfca91a8`, `G341`: `StructureTree::element_at`, CLI `tag-at`) and `Pass 793.0` (`0eb844c9`: restyling merges into the engine's wrapper, `X125` residue). The five are every `UNRELEASED` Shipped entry in this file at filing. OneDrive slot `pdfcer2` (`pdfcer1` keeps 0.182.0); **the next release after this writes `pdfcer1`.**
+- **Crates changed since `v0.182.0` (engineer-reported):** `pdfcer-cli`, `pdfcer-core`, `pdfcer-text`.
+- **Plan:** CI green on the filing commit, tag it, package, smoke, gh-release, deploy to `pdfcer2`, `verify-release.py`, `cargo publish` leaf-first; the PUBLISHED entry follows (1758th). Resource constraint stays: one heavy build at a time, `CARGO_BUILD_JOBS=6` (pdfcraft shares the machine). `FEATURES.md`: no change.
+
 ### `Pass 793.0`: restyling merges into the engine's wrapper (`X125` residue, follows `788.0`); `0eb844c9`, 2026-11-29 (1756th filing); UNRELEASED
 
 Engineer-reported; no shell here, git not checked from here. ID `793.0` grep-checked unused across `docs/`. Closes the three residue items recorded for `X125` at the `788.0` filing. Core only; no CLI flag change, no GUI. Reasoning is in the commit message.

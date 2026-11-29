@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1757th filing) — v0.183.0 release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI and the gates not checked from here):**
+- Bump `863f9176` (`chore: bump version to 0.183.0`; parent `759b5095`, the 1756th filing): version 0.182.0 -> 0.183.0 in `Cargo.toml` (18 occurrences), `Cargo.lock` (21), `fuzz/Cargo.lock` (17); 56 lines each way; no dependency change. On local branch `x-filing`.
+- Carries since `v0.182.0` (tag object `7d4cbe1a` on `c9e8fc4a`): `Pass 789.0` `5b50cfad` (`G340`), `790.0` `6e775e90` (`G339`), `791.0` `6961dc95` (closes `787.0.a`), `792.0` `dfca91a8` (`G341`), `793.0` `0eb844c9` (`X125` residue); the five are every UNRELEASED Shipped entry in `ROADMAP.md`. Crates changed (engineer-reported): `pdfcer-cli`, `pdfcer-core`, `pdfcer-text`.
+- OneDrive slot `pdfcer2` (`pdfcer1` keeps 0.182.0); the next release after this writes `pdfcer1`. The tag goes on this filing commit once CI is green.
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change.
+
+**Decisions made:** none. **Next:** CI green, tag, package, smoke, publish (1758th).
+
 ## 2026-11-29 (1756th filing) — Pass 793.0 filed (X125 residue closed)
 
 **Filed (engineer-reported; no shell here, git not checked from here):** `Pass 793.0` (`0eb844c9`): an object already in a bare `q <w|d|gs> obj Q` wrapper is restyled inside it instead of nesting another wrapper, on page objects, in-form twins and `fix_hairlines`; engine `pdfcerGS<n>` states dropped only when fully replaced, user `gs` always kept; the rare re-wrap case places the new `gs` beside the old one in the same wrapper; unreferenced engine ExtGStates are removed in the same undo step (kept if the resource dictionary is shared or the page has several content streams). Closes the three `X125` residue items from the `788.0` filing. Core only. Tests: core lib 2617, integration 3608, CLI stroke 19/19, 7 new, five sabotages caught; clippy and code-structure clean. Unreleased, rides `v0.183.0`.
