@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-28 (1751st filing) — v0.182.0 release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI and the gates not checked from here):**
+- Bump `1873ddd5` (`chore: bump version to 0.182.0`; parent `00ba5c30`, the 1750th filing): all 17 crates in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`. On local branch `x-filing`, not pushed; `origin/main` is `00ba5c30`.
+- Carries since `v0.181.0` (tag on `bc30faa9`): `Pass 787.0` `fb423a5a` (`X124`: field clip leaves out source-document-bound actions; clip format v4, v3 refused) and `Pass 788.0` `0ff30b20` (`X125`: repeated opacity change reuses the engine's wrapper). OneDrive slot `pdfcer1`; `pdfcer2` keeps 0.181.0.
+- Release allowed under the operator hold of 2026-11-28 because it ships X fixes. **The hold remains in force.**
+- Gates so far (engineer-run, local, change-scoped: only pdfcer-core and pdfcer-cli changed): tests on `0ff30b20` core 3592 passed, CLI 1204 passed, 0 failed. `cargo fmt -p pdfcer-core --check` and `-p pdfcer-cli --check` clean (used instead of `cargo fmt --all` / `check-fmt-excluded.py`, which misfire in a nested worktree on `vendor/ocrcer-core`). Clippy rerun pending; the completion filing reports it.
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change (xc: none).
+
+**Decisions made:** none. **Next:** CI green on the filing commit, tag it, package, smoke, publish (1752nd).
+
 ## 2026-11-28 (1750th filing) — `X124` and `X125` shipped; hold banner hashes removed
 
 **Filed (engineer-reported; no shell here, git, CI and the gates not checked from here):**

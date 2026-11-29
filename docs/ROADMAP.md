@@ -112,6 +112,12 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.182.0` version bump `1873ddd5`; release IN PROGRESS, 2026-11-28 (1751st filing)
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `1873ddd5` (`chore: bump version to 0.182.0`; parent `00ba5c30`, the 1750th filing) moves all 17 crates in the workspace `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` to 0.182.0. It is on local branch `x-filing` (pushes to `main`), not pushed; `origin/main` is `00ba5c30`. **Unreleased: the release is in progress.** It carries, since `v0.181.0` (tag on `bc30faa9`): `Pass 787.0` (`fb423a5a`, `X124`: a field clip leaves out actions bound to the source document; field-clip format v4, v3 refused) and `Pass 788.0` (`0ff30b20`, `X125`: a repeated opacity change reuses the engine's wrapper). **Allowed under the operator hold of 2026-11-28 because it ships X fixes; the hold remains in force.** OneDrive slot `pdfcer1` (`pdfcer2` keeps 0.181.0).
+- **Gates so far (engineer-reported, local; change-scoped, only pdfcer-core and pdfcer-cli changed since `v0.181.0`):** tests on `0ff30b20`: core 3592 passed, CLI 1204 passed, 0 failed. `cargo fmt -p pdfcer-core --check` and `-p pdfcer-cli --check` clean (used instead of `cargo fmt --all` and `check-fmt-excluded.py`, which misfire in a nested worktree on `vendor/ocrcer-core`; CI unaffected). Clippy `-D warnings` rerun pending; the completion filing reports it.
+- **Plan:** CI green on the filing commit, tag it, package, smoke, gh-release, deploy to `pdfcer1`, `verify-release.py`, `cargo publish` leaf-first; the PUBLISHED entry follows (1752nd). `FEATURES.md`: no change (xc: none).
+
 ### `Pass 788.0`: a second opacity change on an image or form reuses the engine's wrapper (`X125`); `0ff30b20`, 2026-11-28 (1750th filing)
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. **Unreleased; rides the next release** (the latest release is `v0.181.0`). ID `788.0` grep-checked unused across `docs/` before filing. Reasoning is in the commit message.
