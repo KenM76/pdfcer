@@ -201,6 +201,7 @@ mod form_group;
 mod group;
 pub use form_group::{FormGroupOutcome, FormUngroupOutcome};
 pub use group::{GroupOutcome, UngroupOutcome, is_group_form};
+mod alpha_wrap;
 mod apply_fixup;
 mod apply_fixup_steps;
 mod hairlines;
@@ -21762,7 +21763,8 @@ pub struct PaintRefusal {
     pub space: Option<Vec<u8>>,
 }
 
-/// The kinds of refusal [`EditSession::set_object_paint`] issues.
+/// The kinds of refusal [`EditSession::set_object_paint`] and
+/// [`EditSession::set_object_stroke_style`] issue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PaintRefusalReason {
@@ -21782,6 +21784,10 @@ pub enum PaintRefusalReason {
     /// The object is not a path — text and images carry their colour
     /// elsewhere and are not recoloured by this verb.
     NotAPath,
+    /// The object already has the value asked for, so nothing was written
+    /// ([`EditSession::set_object_stroke_style`] on an image or form whose
+    /// opacity in force is the one requested).
+    Unchanged,
 }
 
 /// What [`EditSession::fill_rich_text_field`] did and owes the operator.

@@ -196,3 +196,23 @@ fn points_divide_by_the_paths_scale_and_report_a_stretch() {
     assert!((p.line_width_pt() - 4.0).abs() < 1e-4, "{p:?}");
     assert!((p.line_width - 4.0 / 2f64.sqrt()).abs() < 1e-4, "{p:?}");
 }
+
+#[test]
+fn fading_again_to_the_same_opacity_is_refused_as_unchanged() {
+    let input = image_and_path("refade");
+    let faded = input.with_extension("faded.pdf");
+    let output = input.with_extension("out.pdf");
+    assert!(
+        run(&input, &faded, &["--objects", "0", "--fill-alpha", "0.4"])
+            .status
+            .success()
+    );
+    let out = run(&faded, &output, &["--objects", "0", "--fill-alpha", "0.4"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("object 0 not styled: its opacity is already the one given"),
+        "{stderr}"
+    );
+}

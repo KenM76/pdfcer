@@ -94,8 +94,13 @@ pub(crate) fn cmd_set_object_stroke_style(args: &SetObjectStrokeStyleArgs) -> u8
         Err(code) => return code,
     };
     for refusal in &styled.refused {
+        let why = if refusal.reason == pdfcer_core::edit::PaintRefusalReason::Unchanged {
+            "its opacity is already the one given"
+        } else {
+            "it is not a path, or an image or form given no opacity it reads"
+        };
         eprintln!(
-            "pdfcer: {}: object {} not styled: it is not a path, or an image or form given no opacity it reads",
+            "pdfcer: {}: object {} not styled: {why}",
             input.display(),
             refusal.object
         );

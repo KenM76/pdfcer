@@ -9,7 +9,7 @@ use crate::object::{ObjId, Object};
 use crate::vector::{StrokeStyle, VectorEditError, VectorObject};
 
 /// The `/ExtGState` resource-name prefix pdfcer binds alphas under.
-const GS_PREFIX: &str = "pdfcerGS";
+pub(super) const GS_PREFIX: &str = "pdfcerGS";
 
 impl EditSession {
     /// Set the **line width, dash pattern and/or constant alpha** of page
@@ -45,10 +45,21 @@ impl EditSession {
     /// values in force are [`crate::vector::ImageObject::fill_alpha`] and
     /// `stroke_alpha`.
     ///
+    /// **A second fade reuses the first one's wrapper** (request X125): an
+    /// image or form directly inside `q … /pdfcerGS<n> gs <obj> Q`, whose state
+    /// holds only `/ca` and `/CA`, has that `gs` pointed at the new state; when
+    /// the state outside the wrapper already has the target alphas the `gs`
+    /// is taken out instead, with its `q` and `Q` when they hold nothing else,
+    /// so fading back to 1 restores the bytes before the first fade. The
+    /// `/ExtGState` is added only when some object names it. Other `gs`
+    /// operators and the user's own operators inside the wrapper are kept.
+    ///
     /// All-or-nothing over the objects: every index is resolved first, and a
     /// text object, or an image or form the style would not change (no alpha
     /// it reads), is reported in [`PaintOutcome::refused`] as
-    /// [`PaintRefusalReason::NotAPath`] rather than failing the call. An empty
+    /// [`PaintRefusalReason::NotAPath`] rather than failing the call; one whose
+    /// alphas in force already equal the ones set is refused as
+    /// [`PaintRefusalReason::Unchanged`]. An empty
     /// `style` changes nothing and returns the refusals only.
     ///
     /// # Errors
@@ -75,15 +86,21 @@ impl EditSession {
                 .objects
                 .get(i)
                 .ok_or(VectorEditError::ObjectOutOfRange { index: i, count })?;
-            if takes_style(obj, style) {
-                changed.push(i);
-            } else {
-                refused.push(PaintRefusal {
-                    object: i,
-                    reason: PaintRefusalReason::NotAPath,
-                    space: None,
-                });
-            }
+            let reason = match obj {
+                _ if !takes_style(obj, style) => PaintRefusalReason::NotAPath,
+                VectorObject::Image(img) if super::alpha_wrap::alpha_unchanged(img, style) => {
+                    PaintRefusalReason::Unchanged
+                }
+                _ => {
+                    changed.push(i);
+                    continue;
+                }
+            };
+            refused.push(PaintRefusal {
+                object: i,
+                reason,
+                space: None,
+            });
         }
         if changed.is_empty() || style.is_empty() {
             changed.clear();
@@ -123,37 +140,6 @@ impl EditSession {
             .first()
             .ok_or(EditError::VectorEditNoContents { page_index })?;
 
-        let mut disclosures = Vec::new();
-        let mut prior = Vec::new();
-        let gs_name = if style.sets_alpha() {
-            let name = self.free_name_in(&page.resources, b"ExtGState", GS_PREFIX);
-            let gs_id = ObjId::new(self.alloc_number()?, 0);
-            let (writes, shared) = crate::text_edit::addtext::bind_resource(
-                &self.graph(),
-                page.id,
-                true,
-                b"ExtGState",
-                &name,
-                Object::Reference(gs_id),
-            );
-            prior.push(ObjectWrite {
-                id: gs_id,
-                before: None,
-                after: Some(Object::Dict(style.ext_gstate())),
-            });
-            prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
-                id,
-                before: self.state.get(&id).cloned(),
-                after: Some(value),
-            }));
-            if shared {
-                disclosures.push(SHARED_GS_NOTE.to_owned());
-            }
-            Some(name)
-        } else {
-            None
-        };
-
         let (stream, model) = self.page_content_and_objects(page)?;
         let objs = targets
             .iter()
@@ -167,8 +153,22 @@ impl EditSession {
                     })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let actions = if style.sets_alpha() {
+            super::alpha_wrap::classify(&self.view(), &page.resources, &stream, &objs, style)
+        } else {
+            vec![super::alpha_wrap::AlphaAction::Wrap; objs.len()]
+        };
+        let mut disclosures = Vec::new();
+        let mut prior = Vec::new();
+        let gs_name = if style.sets_alpha() && actions.iter().any(|a| a.needs_state()) {
+            Some(self.bind_stroke_gs(page, style, &mut prior, &mut disclosures)?)
+        } else {
+            None
+        };
         let scales = page_scales(&objs, style, &mut disclosures);
-        let planned = wrap_styled(&stream, &objs, style, gs_name.as_deref(), &scales)?;
+        let prefixes = style_prefixes(&objs, style, gs_name.as_deref(), &scales);
+        let planned =
+            super::alpha_wrap::plan(&stream, &objs, &actions, &prefixes, gs_name.as_deref())?;
         let (command, _) = self.text_edit_command(
             CommandKind::SetObjectStrokeStyle,
             content_id,
@@ -179,6 +179,41 @@ impl EditSession {
         )?;
         self.commit(command);
         Ok(disclosures)
+    }
+
+    /// Allocate the style's `/ExtGState` and bind it in the page's
+    /// `/Resources` under a free `pdfcerGS<n>` name, which is returned.
+    fn bind_stroke_gs(
+        &mut self,
+        page: &crate::page_tree::Page,
+        style: &StrokeStyle,
+        prior: &mut Vec<ObjectWrite>,
+        disclosures: &mut Vec<String>,
+    ) -> Result<Vec<u8>, EditError> {
+        let name = self.free_name_in(&page.resources, b"ExtGState", GS_PREFIX);
+        let gs_id = ObjId::new(self.alloc_number()?, 0);
+        let (writes, shared) = crate::text_edit::addtext::bind_resource(
+            &self.graph(),
+            page.id,
+            true,
+            b"ExtGState",
+            &name,
+            Object::Reference(gs_id),
+        );
+        prior.push(ObjectWrite {
+            id: gs_id,
+            before: None,
+            after: Some(Object::Dict(style.ext_gstate())),
+        });
+        prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
+            id,
+            before: self.state.get(&id).cloned(),
+            after: Some(value),
+        }));
+        if shared {
+            disclosures.push(SHARED_GS_NOTE.to_owned());
+        }
+        Ok(name)
     }
 }
 
@@ -204,9 +239,25 @@ pub(super) fn wrap_styled(
     gs_name: Option<&[u8]>,
     scales: &[f64],
 ) -> Result<crate::vector::PlannedEdit, VectorEditError> {
-    let alpha = StrokeStyle::alpha_prefix(gs_name);
-    let prefixes: Vec<Vec<u8>> = objs
+    let prefixes = style_prefixes(objs, style, gs_name, scales);
+    let each: Vec<(&VectorObject, &[u8])> = objs
         .iter()
+        .zip(&prefixes)
+        .map(|(&o, p)| (o, p.as_slice()))
+        .collect();
+    crate::vector::edit::plan_wrap_each(stream, &each)
+}
+
+/// The `q …` prefix each of `objs` is wrapped in: the full style for a path,
+/// the alpha alone for an image or form.
+fn style_prefixes(
+    objs: &[&VectorObject],
+    style: &StrokeStyle,
+    gs_name: Option<&[u8]>,
+    scales: &[f64],
+) -> Vec<Vec<u8>> {
+    let alpha = StrokeStyle::alpha_prefix(gs_name);
+    objs.iter()
         .enumerate()
         .map(|(k, &o)| match o {
             VectorObject::Path(_) => {
@@ -215,13 +266,7 @@ pub(super) fn wrap_styled(
             }
             _ => alpha.clone(),
         })
-        .collect();
-    let each: Vec<(&VectorObject, &[u8])> = objs
-        .iter()
-        .zip(&prefixes)
-        .map(|(&o, p)| (o, p.as_slice()))
-        .collect();
-    crate::vector::edit::plan_wrap_each(stream, &each)
+        .collect()
 }
 
 /// Each object's page stroke scale (1 for a non-path), with the
