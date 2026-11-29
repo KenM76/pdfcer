@@ -963,6 +963,18 @@ document (`Static`) or a placeholder for viewers without an XFA engine
 a non-boolean flag reads as `false`. CLI: `list-fields` prints `xfa_kind=` and,
 for a dynamic form, a stderr sentence naming the placeholder.
 
+**The template field an AcroForm name describes** (`xfa/som_name.rs`, G343):
+`pdfcer_core::xfa::template_path_for_field(&Template, fqn: &str) -> Option<Vec<usize>>`.
+On a static-XFA hybrid the AcroForm fully qualified name is a SOM expression
+(`form1[0].#subform[0].Name[0]`); this returns the template path of the
+`field` / `exclGroup` it names, for `fill_xfa_field`. `name[k]` is the k-th
+same-named sibling (`name` = `[0]`); `#class[k]` an unnamed container, counted
+over every earlier same-class sibling (SOM p.96) or only the unnamed ones (both
+accepted, producers differ); an unnamed subform / subformSet / pageSet /
+pageArea, and any `area`, may also be left out (pp.94-95). First match in
+document order; `None` for no match, an empty part or a malformed index. The
+AcroForm fill verbs already call it (see the XFA sync row in 02).
+
 **The XFA packets** (`xfa/packets.rs`, decision 204):
 `pdfcer_core::xfa::read_xdp(&DocumentView) -> Result<Option<XdpDocument>, XfaError>`.
 `Ok(None)` means no `/XFA`. The one stream, or the array's streams joined in

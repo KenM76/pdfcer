@@ -69,6 +69,7 @@ mod field_creation_style;
 mod field_set_clip;
 mod fill_field_types;
 mod fill_rich_text;
+mod fill_static_xfa;
 mod find_text;
 mod fix_hairlines;
 mod fix_pdfua;

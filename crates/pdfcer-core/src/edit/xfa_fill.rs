@@ -13,11 +13,11 @@ const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
 
 /// A planned fill: the packet stream to rewrite, its new decoded bytes, and
 /// what the outcome reports.
-struct Rewrite {
-    id: ObjId,
-    dict: Dict,
-    bytes: Vec<u8>,
-    outcome: XfaFillOutcome,
+pub(super) struct Rewrite {
+    pub(super) id: ObjId,
+    pub(super) dict: Dict,
+    pub(super) bytes: Vec<u8>,
+    pub(super) outcome: XfaFillOutcome,
 }
 
 impl EditSession {
@@ -93,7 +93,10 @@ impl EditSession {
         Ok(outcome)
     }
 
-    fn plan_xfa_rewrite(
+    /// The `datasets` rewrite that puts `value` in the node bound to template
+    /// `path`, planned without committing; shared by `fill_xfa_field` and the
+    /// AcroForm fills that keep a static-XFA hybrid in step.
+    pub(super) fn plan_xfa_rewrite(
         &self,
         path: &[usize],
         value: &str,
@@ -165,7 +168,7 @@ impl EditSession {
     }
 
     /// `dict`'s stream carrying `decoded`, FlateDecode if it had any filter.
-    fn xfa_packet_stream(&mut self, mut dict: Dict, decoded: &[u8]) -> Stream {
+    pub(super) fn xfa_packet_stream(&mut self, mut dict: Dict, decoded: &[u8]) -> Stream {
         let filtered = dict.get(b"Filter").is_some();
         for key in [&b"Filter"[..], b"DecodeParms", b"DL"] {
             dict.remove(key);

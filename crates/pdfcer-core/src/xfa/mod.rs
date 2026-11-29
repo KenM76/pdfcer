@@ -14,6 +14,7 @@ mod packets;
 mod paint;
 mod picture;
 mod relevant;
+mod som_name;
 mod template;
 mod widget;
 
@@ -45,6 +46,7 @@ pub use paint::{
     paint_page_with_images,
 };
 pub use relevant::{ViewMatch, Views};
+pub use som_name::template_path_for_field;
 pub use template::{
     AnchorType, ContainerKind, LayoutStrategy, Measurement, Occur, Presence, Template, XfaNode,
     read_template,

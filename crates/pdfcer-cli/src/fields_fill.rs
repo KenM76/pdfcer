@@ -1,6 +1,7 @@
 //! Field-value verbs: `fill-field` and the password-value commands.
 
 use super::*;
+use pdfcer_core::edit::XfaSync;
 
 /// `fill-field`: set form-field values and save (Pass 7).
 ///
@@ -170,7 +171,13 @@ fn fill_one(
                 "off" | "false" | "0" | "no" | "" | "unchecked" => "Off".to_owned(),
                 _ => value.to_owned(),
             };
-            session.set_button_state(name, &state).map(|()| false)
+            let out = session.set_button_state(name, &state)?;
+            disclose_xfa(
+                name,
+                &out.xfa,
+                out.xfa.ne(&XfaSync::NotApplicable) && !matches!(out.xfa, XfaSync::Written(_)),
+            );
+            Ok(false)
         }
         Some(FieldType::Choice) => {
             // A multi-select value is `|`-separated (`Red|Blue`).
@@ -430,6 +437,33 @@ pub(crate) fn report_disclosures(disclosures: &[String]) {
     }
 }
 
+/// Say what a fill did to an XFA form's second copy of the value: written,
+/// or why an XFA-aware viewer may still show the old one.
+fn disclose_xfa(name: &str, xfa: &XfaSync, may_disagree: bool) {
+    if let XfaSync::Written(w) = xfa {
+        eprintln!(
+            "pdfcer: field {name:?}: also wrote the form's XFA data ({} other field(s) share it)",
+            w.shared_with.len()
+        );
+        return;
+    }
+    if !may_disagree {
+        return;
+    }
+    let why = match xfa {
+        XfaSync::NoTemplateField => "its XFA template has no field of this name".to_owned(),
+        XfaSync::PasswordWithheld => "a withheld password is not written there either".to_owned(),
+        XfaSync::StateNotMapped { state } => {
+            format!("the state {state:?} is not one of the XFA check button's values")
+        }
+        XfaSync::Refused(e) => format!("the XFA write was refused: {e}"),
+        _ => "pdfcer fills only the AcroForm half of a dynamic XFA form here".to_owned(),
+    };
+    eprintln!(
+        "pdfcer: field {name:?}: this form also carries XFA data that was NOT updated ({why}), so an XFA-aware viewer may still show the OLD value"
+    );
+}
+
 /// Print the fuzzy-never-sneaky disclosures a fill owes (an applied
 /// auto-size, any unencodable characters) to stderr.
 pub(crate) fn disclose_fill(name: &str, out: &pdfcer_core::edit::FillOutcome) {
@@ -451,13 +485,7 @@ pub(crate) fn disclose_fill(name: &str, out: &pdfcer_core::edit::FillOutcome) {
     // Stated FIRST among the caveats, before the cosmetic ones. The others
     // describe how the value was drawn; this one says the value may not be the
     // one a reader sees at all, which is a different order of consequence.
-    if out.xfa_may_disagree {
-        eprintln!(
-            "pdfcer: field {name:?}: this form also carries an XFA packet. pdfcer filled the \
-AcroForm half, which most viewers read, but cannot write the XFA half — so an XFA-aware viewer \
-may still show the OLD value."
-        );
-    }
+    disclose_xfa(name, &out.xfa, out.xfa_may_disagree);
     print_layout_disclosure(
         &format!("field {name:?}"),
         out.applied_autosize,

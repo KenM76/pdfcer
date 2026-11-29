@@ -279,6 +279,7 @@ mod threed_views;
 mod xfa_fields;
 mod xfa_fill;
 mod xfa_materialize;
+mod xfa_sync;
 mod xmp_rewrite;
 
 pub use button_icon::ButtonIconEdit;
@@ -295,6 +296,8 @@ pub use page_artwork::PlacedPageContent;
 #[cfg(feature = "svg-import")]
 pub use svg::PlacedSvg;
 pub use xfa_materialize::{XfaMaterializeOutcome, XfaSignatures};
+use xfa_sync::XfaValue;
+pub use xfa_sync::{ButtonOutcome, XfaSync};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -21830,7 +21833,7 @@ enum RichFill<'a> {
 /// widgets it repainted, and the two variable-text caveats the §12.7.3.3
 /// generator surfaces (an applied auto-size, and any characters it could not
 /// encode in `WinAnsi`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct FillOutcome {
     /// The primary field object that was filled.
@@ -21854,29 +21857,21 @@ pub struct FillOutcome {
     /// How many characters of the filled text had no `WinAnsi` code and were
     /// substituted with `?` (the named Base-14-Latin limit, disclosed).
     pub unencodable_chars: usize,
-    /// **The document also carries an XFA packet, so this fill may not be
-    /// the value an XFA-aware viewer shows.**
+    /// The document carries an XFA packet and this fill did not write it,
+    /// so an XFA-aware viewer may show a different value: `true` whenever an
+    /// `/AcroForm /XFA` is present and [`Self::xfa`] is not
+    /// [`XfaSync::Written`].
     ///
-    /// # The fail-open this closes
-    ///
-    /// A hybrid form (§12.7.8) describes its fields *twice*: once as an
-    /// AcroForm and once inside `/AcroForm /XFA`. pdfcer fills the AcroForm
-    /// half — which is what most viewers read, and is why filling is allowed
-    /// rather than refused. It cannot write the XFA half.
-    ///
-    /// So the two halves now disagree, and **which one an operator sees
-    /// depends on their viewer**: a plain reader shows the new value, an
-    /// XFA-aware one may show the old. Nothing about the saved file looks
-    /// wrong, and nothing else would have said so.
-    ///
-    /// Field *authoring* already refuses outright on an XFA document
-    /// ([`EditError::FieldAuthoringRefusedXfa`], decision 020) because a
-    /// one-sided ADD makes the two halves disagree about how many fields
-    /// exist. A fill is the weaker case — the field exists in both halves and
-    /// only its value diverges — so it is disclosed rather than refused.
-    /// Refusing would make every hybrid form unfillable, which is a worse
-    /// answer than a visible caveat.
+    /// A hybrid form (§12.7.8) describes its fields twice. Filling is
+    /// disclosed rather than refused: field *authoring* refuses on an XFA
+    /// document ([`EditError::FieldAuthoringRefusedXfa`], decision 020)
+    /// because a one-sided add disagrees about which fields exist, while a
+    /// fill only risks a value.
     pub xfa_may_disagree: bool,
+    /// What the fill did to the XFA half. On a static-XFA hybrid the bound
+    /// `datasets` value is written in the same undo step when the template
+    /// has the field; otherwise this says why not.
+    pub xfa: XfaSync,
     /// The `/TI` top index written on a scrollable list box so the selection
     /// is on screen (§12.7.4.4 Table 231), or `None` when the key was left
     /// absent — its default of 0, a combo box, or no matched selection.
@@ -43168,6 +43163,13 @@ impl EditSession {
             });
         }
 
+        let value = if withhold {
+            XfaValue::Withheld
+        } else {
+            XfaValue::Text(text)
+        };
+        let (xfa, xfa_write) = self.plan_xfa_sync(fqn, value);
+        objects.extend(xfa_write);
         self.commit(Command {
             kind: CommandKind::FillTextField,
             objects,
@@ -43183,7 +43185,8 @@ impl EditSession {
             unencodable_chars,
             // Read from the form modelled at the top of this function, so it
             // reflects the session rather than the file on disk.
-            xfa_may_disagree: form.xfa.is_present(),
+            xfa_may_disagree: form.xfa.is_present() && !matches!(xfa, XfaSync::Written(_)),
+            xfa,
             // `/TI` is a CHOICE-field key (§12.7.4.4 Table 231). A text
             // field has no option list to scroll.
             top_index: None,
@@ -43203,7 +43206,9 @@ impl EditSession {
     /// out for free — every kid whose on-state name equals `on_state` turns
     /// on together. Pass `Off` (or an empty string) to clear the field.
     ///
-    /// The whole selection is **one** undoable command (§11.3).
+    /// The whole selection is **one** undoable command (§11.3). On a
+    /// static-XFA hybrid the bound XFA value is written in the same command
+    /// ([`ButtonOutcome::xfa`]).
     ///
     /// # Errors
     ///
@@ -43212,7 +43217,11 @@ impl EditSession {
     ///   check-box/radio.
     /// - [`EditError::FieldStateUnknown`] — no widget defines `on_state`.
     /// - The fill certification/encryption guards.
-    pub fn set_button_state(&mut self, fqn: &str, on_state: &str) -> Result<(), EditError> {
+    pub fn set_button_state(
+        &mut self,
+        fqn: &str,
+        on_state: &str,
+    ) -> Result<ButtonOutcome, EditError> {
         // Buttons author no new objects, so the /Size guard is not needed;
         // the encryption + certification guards still are.
         if crate::encryption_gate::forbids(
@@ -43325,13 +43334,15 @@ impl EditSession {
             });
         }
 
+        let (xfa, xfa_write) = self.plan_xfa_sync(fqn, XfaValue::Button(want));
+        objects.extend(xfa_write);
         self.commit(Command {
             kind: CommandKind::SetButtonState,
             objects,
             removals: Vec::new(),
             trailer: None,
         });
-        Ok(())
+        Ok(ButtonOutcome { xfa })
     }
 
     /// An [`ObjectWrite`] setting a Shape-B widget dict's `/AP` `/N` to
@@ -47136,6 +47147,12 @@ impl EditSession {
         }
 
         let primary_id = primary.id;
+        let exports = export_values
+            .iter()
+            .map(|v| decode_text_string(v).text)
+            .collect();
+        let (xfa, xfa_write) = self.plan_xfa_sync(fqn, XfaValue::Choice(exports));
+        objects.extend(xfa_write);
         self.commit(Command {
             kind: CommandKind::SetChoiceValue,
             objects,
@@ -47151,7 +47168,8 @@ impl EditSession {
             unencodable_chars,
             // Read from the form modelled at the top of this function, so it
             // reflects the session rather than the file on disk.
-            xfa_may_disagree: form.xfa.is_present(),
+            xfa_may_disagree: form.xfa.is_present() && !matches!(xfa, XfaSync::Written(_)),
+            xfa,
             top_index,
             password_value_withheld: false,
             exceeds_max_len: None,
