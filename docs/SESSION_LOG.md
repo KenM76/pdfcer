@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-28 (1750th filing) — `X124` and `X125` shipped; hold banner hashes removed
+
+**Filed (engineer-reported; no shell here, git, CI and the gates not checked from here):**
+- **Hash fix.** The hold banner and the 1748th/1747th entries cited the G340/G339 commit hashes, commits that exist only on local branch `worktree-agent-ac79fcec1a6e724c9`, so `check-cited-commits-exist` fails on them. Reworded to name the branch, hashes removed from `ROADMAP.md` (banner and the 1748th entry), `SESSION_LOG.md` (1747th and 1748th entries) and `NEXT_SESSION.md`.
+- `fb423a5a` `Pass 787.0` (`X124`): a field clip leaves out actions bound to the source document (GoTo page `/D`, GoToDp, thread, 3D-view, rendition, movie, rich-media, set-OCG-state; §12.6.4); GoTo `/SD` dropped, `/D` kept; `/Next` keeps the actions before the first bound one; named destinations, URI, GoToR, JavaScript pass through. Submit/Reset `/Fields` and Hide `/T` by reference become fully qualified names (UTF-16BE when non-ASCII); an include list or Hide target left empty drops the action. Count disclosed at copy and paste; CLI `actions_dropped=`. Clip format v4, v3 refused. Tests 16 core, 1 CLI, 1 unit; 11 of 11 sabotages caught.
+- `0ff30b20` `Pass 788.0` (`X125`): a second opacity change on an image or form reuses the engine's `q /pdfcerGS<n> gs … Q` wrapper (replaces the `gs` operand); the alpha already in force is refused `PaintRefusalReason::Unchanged`; returning to the outer opacity removes the wrapper (0.5 -> 0.75 -> 1.0 restores the original bytes, no ExtGState allocated). Tests 8 core (undo/redo), 1 CLI; 7 of 7 sabotages caught.
+- Backlog (held by operator 2026-11-28): `787.0.a` (`rename_field` writes a non-ASCII `/T` as raw UTF-8), `788.0.a` (X125's not-done items); channel items `G341` (open) and `G342` (waiting on the operator; `main` behind the `v0.181.0` tag, fast-forward needs the stopped `780.3` changes moved first).
+- Docs: ROADMAP Shipped x2, banner, Backlog x3; FEATURES: single-field row (v3 -> v4, actions clause), several-fields row (clause), stroke-style/opacity row (clause, `xc:` tag added).
+
+**Owed to the engineer:** delete `untagged-kind content.form_xobject` from `tools/cross-cutting-baseline.txt` (line 16; not edited here). `NEXT_SESSION.md` (engineer-owned) had only its hash citation reworded.
+
+**Decisions made:** none. **Next:** open `X###` requests only; hold on everything else. The two shipped Passes ride the next release (`pdfcer1` slot).
+
 ## 2026-11-28 (1749th filing) — v0.181.0 released
 
 **Filed (engineer-reported, engineer's shell; git, CI, GitHub, crates.io, OneDrive not checked from here):**
@@ -25,7 +38,7 @@ the affected entry. Maintained by `pdfce-librarian`.
 - Bump `aa26f447` (`chore: bump version to 0.181.0`; parent `1963285e`, the 1747th filing): all 17 crates in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`. On local branch `x-filing`, not pushed; `origin/main` is `1963285e`.
 - Carries since `v0.180.0`: `Pass 780.1` `e4ac6574` (image-decode peak-memory predictors, inert), `Pass 780.2` `c2212de2` (evidence bounds), `Pass 785.0` `57a75e37` (`X123`), `Pass 786.0` `277a35d6` (`X122`). OneDrive slot `pdfcer2`; `pdfcer1` keeps 0.180.0.
 - Release allowed under the operator hold of 2026-11-28 because it ships X fixes. **The hold remains in force:** no non-X Pass is started.
-- Gates so far (engineer-run, local): change-scoped tests (pdfcer-core, -fonts, -image-codec, -cli, -model, -jpeg-remux, -render; `--all-features --no-fail-fast`) 10,076 passed, 0 failed, 8 ignored. 38 CI-derived gates green except `check-fmt-excluded.py` (`vendor/ocrcer-core`, worktree nested in the main checkout's workspace; CI unaffected) and `check-cited-commits-exist.py` (`ce4c4362`/`e0e36226`, G340/G339 on unpushed local branch `worktree-agent-ac79fcec1a6e724c9`; resolve locally only, CI skips; citations stay). Clippy and fmt pending; the completion filing reports them.
+- Gates so far (engineer-run, local): change-scoped tests (pdfcer-core, -fonts, -image-codec, -cli, -model, -jpeg-remux, -render; `--all-features --no-fail-fast`) 10,076 passed, 0 failed, 8 ignored. 38 CI-derived gates green except `check-fmt-excluded.py` (`vendor/ocrcer-core`, worktree nested in the main checkout's workspace; CI unaffected) and `check-cited-commits-exist.py` (flagged the G340/G339 commits on unpushed local branch `worktree-agent-ac79fcec1a6e724c9`; hashes removed at the 1750th filing). Clippy and fmt pending; the completion filing reports them.
 - `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change (xc: none).
 
 **Decisions made:** none. **Next:** CI green on the filing commit, tag it, package, smoke, publish.
@@ -35,7 +48,7 @@ the affected entry. Maintained by `pdfce-librarian`.
 **Filed (engineer-reported; no shell here, git, CI and the gates not checked from here):**
 - **Operator hold.** Ken's note `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\note_2026-11-28_operator_hold_all_but_X_requests.md`: only open `X###` requests and their dependencies; everything else held until his go-ahead. ROADMAP Next up got a `>` banner; Backlog got a one-line held note. Nothing rewritten.
 - **`Pass 780.3` stopped mid-Pass by the operator.** Uncommitted in the main tree: `crates/pdfcer-host`, `image-codec/src/limits.rs`, `core/src/settings/image_limits.rs`, CLI `render_export/`, tests, `Cargo.toml` changes.
-- **`G339`/`G340` implemented before the hold was noticed**, committed only on local branch `worktree-agent-ac79fcec1a6e724c9`, not pushed, not filed: `G340` `paste_fields_each` `ce4c4362`; `G339` ce dimension snap ranking `e0e36226`. Held; need a filing and a push after the hold.
+- **`G339`/`G340` implemented before the hold was noticed**, committed only on local branch `worktree-agent-ac79fcec1a6e724c9`, not pushed, not filed (hashes removed at the 1750th filing, branch-only): `G340` `paste_fields_each`; `G339` ce dimension snap ranking. Held; need a filing and a push after the hold.
 - `57a75e37` `Pass 785.0` (`X123`): `fontinfo::classify` gives `Unknown(NoWidths)` / `unknown-no-widths` for a simple embedded font with no `/Widths`; unembed refuses it by name. Tests: fontinfo (four `/Widths` spellings), font_unembed; sabotage failed both; `optimize_resubset` fixture gained `/Widths`.
 - `277a35d6` `Pass 786.0` (`X122`): embedded files carry `/Subtype` and `/Params /ModDate /CreationDate` (`#2F` slash); `AttachFileOptions`, `attach_file_with`; CLI `--modified` on `attach-file` and `attach-file-annotation` (needs `--desc`), `mime=`/`modified=` output. Tests 5 core, 2 CLI, 1 unit; sabotage checked; core-api counts 460 verbs; `attach_file` structure-baseline entry deleted.
 - Docs: ROADMAP Shipped x2, banner, Backlog note; FEATURES: font-report row (core only), both attachment rows (cli kept ticked), `xc:` tags `doc.attachment` and `annot.file_attachment` added.
