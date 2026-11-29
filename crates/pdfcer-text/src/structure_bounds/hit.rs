@@ -51,6 +51,9 @@ pub(super) struct Probe {
 }
 
 impl Probe {
+    /// A probe at (`x`, `y`); a negative or non-finite `tolerance` is 0.
+    /// `text` holds each sequence's glyph cells, which stand in for its
+    /// text paint.
     pub(super) fn new(x: f64, y: f64, tolerance: f64, text: HashMap<SeqKey, Vec<Rect>>) -> Self {
         let tolerance = if tolerance.is_finite() {
             tolerance.max(0.0)

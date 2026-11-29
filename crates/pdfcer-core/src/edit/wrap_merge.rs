@@ -67,6 +67,7 @@ impl Merge {
     }
 }
 
+/// Whether token `i` is the operator `name`.
 pub(super) fn is_op(stream: &ContentStream, i: usize, name: &[u8]) -> bool {
     stream.tokens.get(i).is_some_and(|t| {
         matches!(t.kind, ContentTokenKind::Operator) && t.span.slice(&stream.buf) == Some(name)
