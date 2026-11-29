@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1760th filing) — Pass 794.0 filed (G343)
+
+**Filed (engineer-reported; git, CI not checked from here):** `Pass 794.0` (`42792274` + comment-only follow-up `843baabf`, local branch `x-filing`, parent `564c6e15` = origin/main; `G343`): on a static-XFA hybrid, `fill_text_field*`, `set_choice_value` and `set_button_state` write the XFA `datasets` in the same undo step. New `XfaSync` enum (`#[non_exhaustive]`) on `FillOutcome.xfa` (`FillOutcome` loses `Copy`: breaking for crates consumers); `set_button_state` now returns `ButtonOutcome`; `xfa::template_path_for_field` maps an AcroForm FQN (SOM) to a template path. CLI `fill-field` discloses the XFA outcome, button fills included. 5 core integration + 3 unit + 1 CLI tests; sabotage caught; clippy/fmt clean; no manifest change. Unreleased, rides the next release (OneDrive slot `pdfcer1`).
+- **Numbering note:** the dispatch called this the 1759th, but the worktree already held the 1759th (v0.183.0 PUBLISHED) at filing; filed as the 1760th. ID 794 grepped across `docs/`: unused as a Pass.
+- `FEATURES.md`: "Static-XFA hybrid" row core `[x]` cli `[x]` gui `[ ]`; detect-and-warn row's "never writes the XFA half" corrected for static hybrids; `xc: none` on both. `docs/core-api` updated by the code commit. **Decisions:** none. **Next:** GUI consumes `FillOutcome.xfa`; `G342` awaits Ken.
+
 ## 2026-11-29 (1759th filing) — v0.183.0 PUBLISHED
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.183.0` (annotated) on `d0e3a1ba` (1758th filing); `origin/main` = `d0e3a1ba`; CI run `46294669859` green. Carries `789.0`-`793.0` plus fix `c3ac6678`; bump `863f9176`.
