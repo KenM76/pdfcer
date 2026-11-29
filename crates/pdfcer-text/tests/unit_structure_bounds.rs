@@ -10,7 +10,9 @@
 
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::Rect;
-use pdfcer_text::structure_bounds::{NoBoundsReason, PaintedBounds, read_painted_bounds};
+use pdfcer_text::structure_bounds::{
+    NoBoundsReason, PaintedBounds, PointQuery, read_painted_bounds,
+};
 use pdfcer_text::structure_tree::{StructureTree, read_structure_tree};
 use pdfcer_text::text_extract::{ContentStreamRef, ExtractOptions};
 
@@ -386,4 +388,167 @@ fn hostile_trees_and_streams_report_without_panicking() {
     // MCID 1 paints the form's rect.
     let deepest = t.elements.len() - 1;
     assert_rect(only(&t, &p, deepest, 0), rect(5.0, 5.0, 15.0, 15.0));
+}
+
+/// `element_at` (request G341) on `bytes`'s first page.
+fn at(bytes: Vec<u8>, x: f64, y: f64, tolerance: f64) -> (StructureTree, PointQuery) {
+    let doc = Document::from_bytes(bytes).unwrap();
+    let view = doc.view();
+    let tree = read_structure_tree(&view, &ExtractOptions::default()).unwrap();
+    let q = tree.element_at(&view, 0, x, y, tolerance).unwrap();
+    (tree, q)
+}
+
+fn hit_type(tree: &StructureTree, q: PointQuery) -> (String, bool) {
+    let hit = q.hit.unwrap_or_else(|| panic!("no hit: {q:?}"));
+    (tree.elements[hit.element].resolved_type.clone(), hit.exact)
+}
+
+/// A grey figure fill with a two-word caption shown over it.
+fn figure_and_caption() -> Vec<u8> {
+    tagged(
+        "/Figure <</MCID 0>> BDC 0.5 g 100 100 300 200 re f EMC          /P <</MCID 1>> BDC 0 g BT /F1 12 Tf 150 150 Td (A) Tj 100 0 Td (B) Tj ET EMC",
+        "",
+        None,
+        &[
+            "<< /Type /StructTreeRoot /K [11 0 R 12 0 R] >>",
+            "<< /S /Figure /P 10 0 R /Pg 3 0 R /K 0 >>",
+            "<< /S /P /P 10 0 R /Pg 3 0 R /K 1 >>",
+        ],
+    )
+}
+
+#[test]
+fn a_figure_fill_inside_its_captions_box_is_the_figure() {
+    // (200, 154) is inside the caption's union box (150..~258 wide) but
+    // between its glyphs: the union-box workaround picked the P.
+    let (t, q) = at(figure_and_caption(), 200.0, 154.0, 0.0);
+    assert_eq!(hit_type(&t, q), ("Figure".to_owned(), true));
+    let (t, q) = at(figure_and_caption(), 153.0, 154.0, 0.0);
+    assert_eq!(
+        hit_type(&t, q),
+        ("P".to_owned(), true),
+        "the glyph is on top"
+    );
+    assert!(!q.untagged && !q.incomplete);
+}
+
+#[test]
+fn nothing_under_the_point_gives_the_nearest_within_the_tolerance() {
+    let (t, q) = at(figure_and_caption(), 405.0, 200.0, 8.0);
+    assert_eq!(hit_type(&t, q), ("Figure".to_owned(), false));
+    assert!((q.hit.unwrap().distance - 5.0).abs() < 1e-9);
+    let (_, q) = at(figure_and_caption(), 405.0, 200.0, 4.0);
+    assert_eq!(q, PointQuery::default(), "beyond the tolerance: nothing");
+}
+
+#[test]
+fn untagged_paint_on_top_owns_the_point() {
+    let (_, q) = at(
+        tagged(
+            "/Figure <</MCID 0>> BDC 100 100 300 200 re f EMC 1 g 150 150 20 20 re f",
+            "",
+            None,
+            &[
+                "<< /Type /StructTreeRoot /K 11 0 R >>",
+                "<< /S /Figure /P 10 0 R /Pg 3 0 R /K 0 >>",
+            ],
+        ),
+        160.0,
+        160.0,
+        0.0,
+    );
+    assert!(q.hit.is_none() && q.untagged, "{q:?}");
+}
+
+#[test]
+fn fills_honour_the_winding_rule_and_the_clip() {
+    let ring =
+        "100 100 m 300 100 l 300 300 l 100 300 l h 150 150 m 250 150 l 250 250 l 150 250 l h";
+    let tree = [
+        "<< /Type /StructTreeRoot /K 11 0 R >>",
+        "<< /S /Figure /P 10 0 R /Pg 3 0 R /K 0 >>",
+    ];
+    let even_odd = tagged(
+        &format!("/Figure <</MCID 0>> BDC {ring} f* EMC"),
+        "",
+        None,
+        &tree,
+    );
+    assert_eq!(
+        at(even_odd, 200.0, 200.0, 0.0).1,
+        PointQuery::default(),
+        "the hole"
+    );
+    let nonzero = tagged(
+        &format!("/Figure <</MCID 0>> BDC {ring} f EMC"),
+        "",
+        None,
+        &tree,
+    );
+    let (t, q) = at(nonzero, 200.0, 200.0, 0.0);
+    assert_eq!(
+        hit_type(&t, q),
+        ("Figure".to_owned(), true),
+        "same-direction rings fill"
+    );
+    let reversed =
+        "100 100 m 300 100 l 300 300 l 100 300 l h 150 150 m 150 250 l 250 250 l 250 150 l h";
+    let opposed = tagged(
+        &format!("/Figure <</MCID 0>> BDC {reversed} f EMC"),
+        "",
+        None,
+        &tree,
+    );
+    assert_eq!(
+        at(opposed, 200.0, 200.0, 0.0).1,
+        PointQuery::default(),
+        "winding 0"
+    );
+    let clipped = tagged(
+        "/Figure <</MCID 0>> BDC 0 0 50 50 re W n 100 100 300 200 re f EMC",
+        "",
+        None,
+        &tree,
+    );
+    assert_eq!(at(clipped, 200.0, 200.0, 0.0).1, PointQuery::default());
+}
+
+#[test]
+fn a_stroke_covers_half_its_width_from_the_path() {
+    let line = tagged(
+        "/Figure <</MCID 0>> BDC 4 w 100 100 m 300 100 l S EMC",
+        "",
+        None,
+        &[
+            "<< /Type /StructTreeRoot /K 11 0 R >>",
+            "<< /S /Figure /P 10 0 R /Pg 3 0 R /K 0 >>",
+        ],
+    );
+    let (t, q) = at(line.clone(), 200.0, 101.5, 0.0);
+    assert_eq!(hit_type(&t, q), ("Figure".to_owned(), true));
+    assert_eq!(at(line, 200.0, 103.0, 0.0).1, PointQuery::default());
+}
+
+#[test]
+fn an_objr_image_and_an_objr_annotation_own_their_paint() {
+    let bytes = tagged(
+        "q 40 0 0 30 100 100 cm /Im1 Do Q",
+        "",
+        None,
+        &[
+            "<< /Type /StructTreeRoot /K [11 0 R 12 0 R] >>",
+            "<< /S /Figure /P 10 0 R /K << /Type /OBJR /Obj 6 0 R /Pg 3 0 R >> >>",
+            "<< /S /Link /P 10 0 R /Pg 3 0 R /K << /Type /OBJR /Obj 13 0 R >> >>",
+            "<< /Type /Annot /Subtype /Link /Rect [120 110 200 120] >>",
+        ],
+    );
+    let (t, q) = at(bytes.clone(), 105.0, 105.0, 0.0);
+    assert_eq!(hit_type(&t, q), ("Figure".to_owned(), true));
+    let (t, q) = at(bytes, 125.0, 115.0, 0.0);
+    assert_eq!(
+        hit_type(&t, q),
+        ("Link".to_owned(), true),
+        "annotations are on top"
+    );
 }

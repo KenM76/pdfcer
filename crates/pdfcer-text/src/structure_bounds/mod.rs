@@ -26,6 +26,8 @@
 //!   [`MAX_FORM_DEPTH`](pdfcer_model::content::MAX_FORM_DEPTH); each page
 //!   executes at most 4,000,000 operations.
 
+mod hit;
+mod point;
 mod walk;
 
 use std::collections::HashMap;
@@ -38,6 +40,7 @@ use pdfcer_model::view::DocumentView;
 
 use crate::structure_tree::{StructKid, StructureTree};
 use crate::text_extract::{ContentStreamRef, ExtractError};
+pub use point::{ElementHit, PointQuery};
 use walk::{Clip, PageBounds, union};
 
 /// What [`read_painted_bounds`] found, per page walked.

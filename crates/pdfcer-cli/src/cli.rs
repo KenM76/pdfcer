@@ -4922,6 +4922,37 @@ pub(crate) enum Command {
         painted_bounds: bool,
     },
 
+    /// Name the structure element whose content paints at a page point.
+    ///
+    /// The topmost paint at the point wins (later content covers earlier;
+    /// a tagged annotation covers the page). With nothing painted exactly
+    /// there, the nearest paint within `--tolerance` is named and the line
+    /// says `exact=false`. Prints one line:
+    /// `tag-at <file> page=<n> x=<x> y=<y> element=<i>|none type=<type>
+    /// exact=<bool> distance=<d> untagged=<bool> incomplete=<bool>`.
+    /// `untagged=true` means the paint there belongs to no element;
+    /// `incomplete=true` means the page could not be read in full, so later
+    /// paint may be missing. `element` is the index in `extract-tags
+    /// --json`'s element list. Fills follow their winding rule, strokes
+    /// cover half their width, clips are taken as their bounding boxes.
+    TagAt {
+        /// Input PDF.
+        input: PathBuf,
+        /// 1-based page number.
+        #[arg(long)]
+        page: usize,
+        /// X in default user space (points from the page origin).
+        #[arg(long, allow_negative_numbers = true)]
+        x: f64,
+        /// Y in default user space (points from the page origin, upward).
+        #[arg(long, allow_negative_numbers = true)]
+        y: f64,
+        /// How far, in points, to look for the nearest paint when none is
+        /// exactly under the point.
+        #[arg(long, default_value_t = 0.0)]
+        tolerance: f64,
+    },
+
     /// Infer an untagged page's layout: blocks in reading order, each
     /// classed as a heading (with level), paragraph, list item, caption,
     /// running header, running footer or page number, with columns,

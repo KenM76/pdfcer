@@ -369,3 +369,56 @@ fn element_json(tree: &StructureTree, i: usize, painted: Option<&Painted>) -> St
         kids.join(", "),
     )
 }
+
+/// **Name the structure element painting at a point** (`pdfcer tag-at`):
+/// one result line, see the subcommand's help. A page out of range or a
+/// non-finite coordinate is a usage error.
+pub(crate) fn cmd_tag_at(input: &Path, page: usize, x: f64, y: f64, tolerance: f64) -> u8 {
+    use pdfcer_core::structure_tree::read_structure_tree;
+    use pdfcer_core::text_extract::ExtractOptions;
+
+    if !(x.is_finite() && y.is_finite() && tolerance.is_finite() && tolerance >= 0.0) {
+        eprintln!("pdfcer: tag-at: --x, --y and --tolerance must be finite, --tolerance >= 0");
+        return crate::print_output::USAGE;
+    }
+    let doc = match open_document(input) {
+        Ok(doc) => doc,
+        Err(err) => {
+            eprintln!("pdfcer: {}: {err}", input.display());
+            return exit_code_for_doc(&err);
+        }
+    };
+    let view = doc.view();
+    let count = pdfcer_core::page_tree::pages_in(&view).map_or(0, |p| p.len());
+    if page == 0 || page > count {
+        eprintln!("pdfcer: tag-at: --page {page} is outside 1..={count}");
+        return crate::print_output::USAGE;
+    }
+    let found = read_structure_tree(&view, &ExtractOptions::default())
+        .and_then(|tree| Ok((tree.element_at(&view, page - 1, x, y, tolerance)?, tree)));
+    let (q, tree) = match found {
+        Ok(found) => found,
+        Err(err) => {
+            eprintln!("pdfcer: {}: {err}", input.display());
+            return exit::RUNTIME_ERROR;
+        }
+    };
+    let (element, kind, exact, distance) = match q.hit {
+        Some(h) => (
+            h.element.to_string(),
+            tree.elements
+                .get(h.element)
+                .map_or_else(String::new, |e| e.resolved_type.clone()),
+            h.exact,
+            h.distance,
+        ),
+        None => ("none".to_owned(), "none".to_owned(), false, 0.0),
+    };
+    println!(
+        "tag-at {} page={page} x={x} y={y} element={element} type={kind} exact={exact} distance={distance:.3} untagged={} incomplete={}",
+        input.display(),
+        q.untagged,
+        q.incomplete
+    );
+    exit::SUCCESS
+}

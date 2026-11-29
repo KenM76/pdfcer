@@ -1446,6 +1446,37 @@ for u in tree.elements_without_painted_bounds(&painted) {
   `page_unresolved`, `mcid_not_found`, `nothing_painted`, `no_content`.
   Without the flag the output is unchanged.
 
+#### 8.4.2b Which element paints at a point (`G341`)
+
+```rust
+let q = tree.element_at(&view, page_index, x, y, tolerance)?; // PointQuery
+if let Some(hit) = q.hit { /* hit.element, hit.exact, hit.distance */ }
+// q.untagged: the paint there belongs to no element; q.incomplete: page not fully read
+```
+
+- One page walk per call; no `PaintedBounds` needed. `(x, y)` and
+  `tolerance` are default user space. A page out of range gives
+  `PointQuery::default()`.
+- The **topmost** paint wins (content order, ISO 32000-1 §8.2); an
+  `/OBJR` kid's annotation `/Rect` covers page content. With nothing
+  exactly under the point, the nearest paint within `tolerance` is
+  returned with `exact == false` and its `distance`.
+- Coverage: fills by their winding rule (`f` nonzero, `f*` even-odd,
+  Béziers flattened), strokes within half the width of the path (no
+  joins, caps or dashes), images as their transformed unit square, `sh`
+  as the clip, text as its glyph cells. Clips are their bounding boxes.
+  A sequence's glyphs take their place in paint order at each of its
+  text-showing operators; untagged text does not cover other paint.
+- `hit.element` is the element whose **own** kid is the content (the MCR
+  or `/OBJR`); walk `parent` for ancestors. Paint by an image or form
+  XObject outside any sequence belongs to an `/OBJR` naming it.
+- `untagged == true` with `hit == None`: the topmost (or nearest) paint
+  is untagged, an artifact, or a sequence no element references.
+- CLI: `pdfcer tag-at in.pdf --page <1-based> --x <x> --y <y>
+  [--tolerance <pt>]` prints `tag-at <file> page= x= y= element=<i>|none
+  type= exact= distance= untagged= incomplete=`; a page out of range or a
+  non-finite coordinate exits 2.
+
 ### 8.4.3 Untagged block layout — headings, paragraphs, lists, running text (`Pass 373.0`)
 
 For a file with no structure tree. Everything is inferred from geometry and

@@ -1283,6 +1283,13 @@ pub(crate) fn run() -> ExitCode {
             json,
             painted_bounds,
         } => cmd_extract_tags(&input, output.as_deref(), json, painted_bounds),
+        Command::TagAt {
+            input,
+            page,
+            x,
+            y,
+            tolerance,
+        } => crate::extract_tags::cmd_tag_at(&input, page, x, y, tolerance),
         Command::ExtractLayout {
             input,
             output,

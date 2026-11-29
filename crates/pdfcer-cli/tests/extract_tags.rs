@@ -191,3 +191,49 @@ fn painted_bounds_in_json_and_absent_without_the_flag() {
         );
     }
 }
+
+fn tag_at(path: &std::path::Path, args: &[&str]) -> (Option<i32>, String) {
+    let o = Command::new(BIN)
+        .args(["tag-at", path.to_str().unwrap()])
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        o.status.code(),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+    )
+}
+
+#[test]
+fn tag_at_names_the_element_painting_at_a_point() {
+    let path = input("tag-at");
+    let (code, out) = tag_at(&path, &["--page", "1", "--x", "74", "--y", "704"]);
+    assert_eq!(code, Some(0));
+    assert!(
+        out.contains(
+            " element=1 type=H1 exact=true distance=0.000 untagged=false incomplete=false"
+        ),
+        "{out}"
+    );
+    let (_, out) = tag_at(&path, &["--page", "1", "--x", "400", "--y", "400"]);
+    assert!(
+        out.contains(" element=none type=none exact=false "),
+        "{out}"
+    );
+    let (_, out) = tag_at(
+        &path,
+        &[
+            "--page",
+            "1",
+            "--x",
+            "74",
+            "--y",
+            "720",
+            "--tolerance",
+            "30",
+        ],
+    );
+    assert!(out.contains(" type=H1 exact=false "), "nearest: {out}");
+    let (code, _) = tag_at(&path, &["--page", "2", "--x", "0", "--y", "0"]);
+    assert_eq!(code, Some(2), "a page out of range is a usage error");
+}

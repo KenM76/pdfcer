@@ -17,6 +17,7 @@ use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree::{Page, Rect};
 use pdfcer_model::view::DocumentView;
 
+use super::hit::{Owner, PathPaint, Probe};
 use crate::text_extract::ContentStreamRef;
 use crate::text_extract::page::operand_object;
 
@@ -197,6 +198,11 @@ struct Walker<'a, 'v> {
     forms: HashMap<u32, Option<Rc<ContentStream>>>,
     ops_left: usize,
     out: PageBounds,
+    /// The point probe, when the walk answers `element_at`.
+    probe: Option<Probe>,
+    /// The XObject whose content is executing outside any sequence: its
+    /// paint belongs to an `/OBJR` naming it.
+    objr: Option<ObjId>,
 }
 
 /// Walk one page's content.
@@ -205,6 +211,26 @@ pub(super) fn walk_page(
     page: &Page,
     content: &ContentStream,
 ) -> PageBounds {
+    walk(doc, page, content, None).0
+}
+
+/// Walk one page's content with `probe` watching its paint.
+pub(super) fn probe_page(
+    doc: &DocumentView<'_>,
+    page: &Page,
+    content: &ContentStream,
+    probe: Probe,
+) -> (PageBounds, Probe) {
+    let (bounds, probe) = walk(doc, page, content, Some(probe));
+    (bounds, probe.unwrap_or_default())
+}
+
+fn walk(
+    doc: &DocumentView<'_>,
+    page: &Page,
+    content: &ContentStream,
+    probe: Option<Probe>,
+) -> (PageBounds, Option<Probe>) {
     let mut w = Walker {
         doc,
         crop: page.crop_box,
@@ -224,9 +250,11 @@ pub(super) fn walk_page(
         forms: HashMap::new(),
         ops_left: MAX_OPERATIONS_PER_PAGE,
         out: PageBounds::default(),
+        probe,
+        objr: None,
     };
     w.run(content, &page.resources);
-    w.out
+    (w.out, w.probe)
 }
 
 impl Walker<'_, '_> {
@@ -239,7 +267,7 @@ impl Walker<'_, '_> {
             self.ops_left -= 1;
             match &op.operator.kind {
                 ContentTokenKind::InlineImage { .. } => {
-                    self.paint_unit_square();
+                    self.paint_unit_square(None);
                 }
                 _ => {
                     if let Some(name) = op.operator_name(&content.buf) {
@@ -276,13 +304,17 @@ impl Walker<'_, '_> {
                 }
             }
             b"gs" => self.ext_gstate(op, resources),
-            b"m" | b"l" | b"c" | b"v" | b"y" => self.path_points(op),
+            b"m" | b"l" | b"c" | b"v" | b"y" => self.path_points(name, op),
+            b"h" => {
+                if let Some(p) = &mut self.probe {
+                    p.close();
+                }
+            }
             b"re" => self.path_rect(op),
             b"W" | b"W*" => self.clip_pending = true,
-            b"S" | b"s" => self.paint_path(false, true),
-            b"f" | b"F" | b"f*" => self.paint_path(true, false),
-            b"B" | b"B*" | b"b" | b"b*" => self.paint_path(true, true),
-            b"n" => self.paint_path(false, false),
+            b"S" | b"s" | b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*" | b"n" => {
+                self.paint_path(name);
+            }
             b"Tj" | b"TJ" | b"'" | b"\"" => self.text_shown(),
             b"sh" => self.shade(),
             b"Do" => self.do_xobject(op, resources),
@@ -302,6 +334,14 @@ impl Walker<'_, '_> {
         self.marked.last().copied().flatten()
     }
 
+    fn owner(&self) -> Owner {
+        match (self.key(), self.objr) {
+            (Some(k), _) => Owner::Seq(k),
+            (None, Some(id)) => Owner::Object(id),
+            (None, None) => Owner::Untagged,
+        }
+    }
+
     /// Record `area` (already in default user space) for the current
     /// sequence, clipped.
     fn paint(&mut self, area: Rect) {
@@ -314,8 +354,18 @@ impl Walker<'_, '_> {
         }
     }
 
-    fn path_points(&mut self, op: &Operation<'_>) {
+    fn path_points(&mut self, name: &[u8], op: &Operation<'_>) {
         let n = numbers(op);
+        if let Some(p) = &mut self.probe {
+            let ctm = self.gs.ctm;
+            let pts: Vec<(f64, f64)> = n
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|[x, y]| ctm.apply(*x, *y))
+                .collect();
+            p.path_op(name, &pts);
+        }
         for [x, y] in n.as_chunks::<2>().0 {
             let (x, y) = self.gs.ctm.apply(*x, *y);
             self.path = Some(match self.path.take() {
@@ -329,6 +379,15 @@ impl Walker<'_, '_> {
     fn path_rect(&mut self, op: &Operation<'_>) {
         if let [x, y, w, h] = numbers(op).as_slice() {
             let r = Rect::from_corners(*x, *y, x + w, y + h);
+            if let Some(p) = &mut self.probe {
+                let m = self.gs.ctm;
+                p.rect([
+                    m.apply(*x, *y),
+                    m.apply(x + w, *y),
+                    m.apply(x + w, y + h),
+                    m.apply(*x, y + h),
+                ]);
+            }
             let mapped = self.gs.ctm.map_rect(r).ok_or(());
             self.path = Some(match (self.path.take(), mapped) {
                 (Some(Err(())), _) | (_, Err(())) => Err(()),
@@ -340,7 +399,20 @@ impl Walker<'_, '_> {
 
     /// A path-painting operator: paint, then apply a pending `W` (§8.5.4:
     /// the clip takes effect after painting) and end the path.
-    fn paint_path(&mut self, fill: bool, stroke: bool) {
+    fn paint_path(&mut self, name: &[u8]) {
+        let fill = matches!(name, b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*");
+        let stroke = matches!(name, b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*");
+        let owner = self.owner();
+        if let Some(p) = &mut self.probe {
+            let paint = PathPaint {
+                fill,
+                stroke,
+                even_odd: matches!(name, b"f*" | b"B*" | b"b*"),
+                close: matches!(name, b"s" | b"b" | b"b*"),
+                half: self.gs.line_width * self.gs.ctm.scale() / 2.0,
+            };
+            p.paint_path(paint, owner, self.gs.clip);
+        }
         let path = self.path.take();
         if let Some(Ok(r)) = path {
             if stroke {
@@ -366,6 +438,10 @@ impl Walker<'_, '_> {
     }
 
     fn text_shown(&mut self) {
+        let key = self.key();
+        if let Some(p) = &mut self.probe {
+            p.text(key, self.gs.clip);
+        }
         if let Some(key) = self.key() {
             let clip = self.gs.clip;
             let slot = self.out.text_clips.entry(key).or_insert(Clip::Empty);
@@ -380,10 +456,29 @@ impl Walker<'_, '_> {
             Clip::Unbounded => self.crop,
             Clip::Empty => return,
         };
+        let owner = self.owner();
+        if let Some(p) = &mut self.probe {
+            p.area(area, owner, self.gs.clip);
+        }
         self.paint(area);
     }
 
-    fn paint_unit_square(&mut self) -> Option<Rect> {
+    fn paint_unit_square(&mut self, image: Option<ObjId>) -> Option<Rect> {
+        let owner = self.owner();
+        if let Some(p) = &mut self.probe {
+            let m = self.gs.ctm;
+            let owner = match (owner, image) {
+                (Owner::Untagged, Some(id)) => Owner::Object(id),
+                (o, _) => o,
+            };
+            let corners = [
+                m.apply(0.0, 0.0),
+                m.apply(1.0, 0.0),
+                m.apply(1.0, 1.0),
+                m.apply(0.0, 1.0),
+            ];
+            p.quad(corners, owner, self.gs.clip);
+        }
         let unit = Rect::from_corners(0.0, 0.0, 1.0, 1.0);
         let r = self.gs.ctm.map_rect(unit)?;
         self.paint(r);
@@ -460,7 +555,7 @@ impl Walker<'_, '_> {
             .as_name()
             .map(|n| n.as_bytes().to_vec());
         let placed = match subtype.as_deref() {
-            Some(b"Image") => self.paint_unit_square(),
+            Some(b"Image") => self.paint_unit_square(id),
             Some(b"Form") => self.run_form(id, &stream.dict, resources),
             _ => None,
         };
@@ -497,6 +592,10 @@ impl Walker<'_, '_> {
             .cloned()
             .unwrap_or_else(|| resources.clone());
         let saved = (self.gs, self.floor, self.marked_floor, self.stream);
+        let saved_objr = self.objr;
+        if self.key().is_none() && self.objr.is_none() {
+            self.objr = id;
+        }
         let saved_marked = self.marked.len();
         self.gs.ctm = ctm;
         if let Some(r) = placed {
@@ -510,6 +609,9 @@ impl Walker<'_, '_> {
             self.active_forms.push(n);
         }
         self.path = None;
+        if let Some(p) = &mut self.probe {
+            p.clear_path();
+        }
         self.run(&content, &inner);
         if num.is_some() {
             self.active_forms.pop();
@@ -517,6 +619,7 @@ impl Walker<'_, '_> {
         self.stack.truncate(self.floor);
         self.marked.truncate(saved_marked);
         (self.gs, self.floor, self.marked_floor, self.stream) = saved;
+        self.objr = saved_objr;
         self.path = None;
         self.clip_pending = false;
         shown
