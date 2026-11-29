@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-28 (1752nd filing) — v0.182.0 released
+
+**Filed (engineer-reported, engineer's shell; git, CI, GitHub, crates.io, OneDrive not checked from here):**
+- `v0.182.0` PUBLISHED and the latest release. Annotated tag (object `7d4cbe1a`) on `c9e8fc4a` (the 1751st filing commit); `main` pushed to `c9e8fc4a`; CI run 46223733103 green at that SHA. Carries 787.0 (`X124`; clip format v4, v3 refused) and 788.0 (`X125`); bump `1873ddd5`.
+- GitHub release: 8 assets (portable zip 33,733,176 bytes + sha256, three OCR add-on zips + sha256s). `pdfcer --version` 0.182.0, revision `v0.182.0`; build `D:\builds\pdfcer-20261128-2309-c9e8fc4`.
+- OneDrive `pdfcer1` = 0.182.0 (6 items, 90,965,171 bytes); `pdfcer2` keeps 0.181.0; next release writes `pdfcer2`.
+- `verify-release.py v0.182.0` fully clean (working tree clean included). crates.io: 17 crates at 0.182.0 in one round, leaf-first.
+- Gates (change-scoped): core 3592, CLI 1204, 0 failed; clippy clean on both CI invocations; per-crate fmt clean; 33 python gates plus both shell gates green, `check-cited-commits-exist.py` included.
+- Fresh-folder smoke: `copy-field`/`inspect-field-clip`/`paste-field --copy-actions` printed `actions_dropped=1` (paste disclosed the dropped action by field name); a v3-versioned clip refused (exit 9); `--fill-alpha` 0.5 -> 0.75 left one wrapper, 0.75 again refused, 1.0 restored the original content exactly.
+- Notice `open/notice_2026-11-28_release_v0.182.0.md` plus INDEX row (states the v4 clip format change).
+- `ROADMAP.md`: 1751st entry flipped to superseded; new PUBLISHED entry. `FEATURES.md`: no change (xc: none).
+
+**Findings:** the worktree add-on packaging workaround (1749th filing) was needed again and worked; `fmt --all` / `check-fmt-excluded.py` still misfire in the nested worktree (environmental).
+
+**Decisions made:** none. **Next:** operator hold of 2026-11-28 remains in force; open `X###` requests only. `D:\Dev\pdfcer` main checkout untouched, its `main` not fast-forwarded (`G342` open).
+
 ## 2026-11-28 (1751st filing) — v0.182.0 release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI and the gates not checked from here):**

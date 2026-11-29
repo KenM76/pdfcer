@@ -112,7 +112,20 @@ wherever it appears.*
 
 ## Shipped
 
-### `v0.182.0` version bump `1873ddd5`; release IN PROGRESS, 2026-11-28 (1751st filing)
+### `v0.182.0` PUBLISHED, 2026-11-28 (1752nd filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.182.0` (tag object `7d4cbe1a`) is on `c9e8fc4a` (full `c9e8fc4a2f254a44d791795881d3303d420f0a86`, the 1751st filing commit); `main` pushed to `c9e8fc4a`. CI green on that SHA (run 46223733103). **Carries** `Pass 787.0` (`fb423a5a`, `X124`; field-clip format v4, v3 refused) and `Pass 788.0` (`0ff30b20`, `X125`); bump `1873ddd5`.
+- **GitHub release:** 8 assets (portable zip `pdfcer-v0.182.0-windows-x64.zip` 33,733,176 bytes + sha256; ocrcer, ocrs and tesseract add-on zips + sha256s); notes written from the two commit bodies. Build folder `D:\builds\pdfcer-20261128-2309-c9e8fc4`; `pdfcer --version` reports 0.182.0, revision `v0.182.0`.
+- **Fresh-folder smoke (from the extracted zip):** `copy-field` on a go-to-page button printed `actions_dropped=1`, as did `inspect-field-clip`; `paste-field --copy-actions` printed `actions_dropped=1` and disclosed `1 action on the copied field "go" did not travel`; a clip with its version byte set to 3 was refused (exit 9, "field-clip format 3 is older than this build's 4; copy the field again"). `set-object-stroke-style --fill-alpha` 0.5 then 0.75 left one wrapper (`q /pdfcerGS2 gs /Im1 Do Q`, not nested); 0.75 again was refused "its opacity is already the one given" (nothing appended); 1.0 then restored the original content exactly (`q 50 0 0 50 0 0 cm /Im1 Do Q 0 0 10 10 re S`).
+- **OneDrive:** `pdfcer1` holds 0.182.0 (6 items, 90,965,171 bytes); `pdfcer2` keeps 0.181.0. **The next release writes `pdfcer2`.**
+- **`verify-release.py v0.182.0`:** fully clean, every check ok, including working tree clean.
+- **crates.io:** all 17 crates at 0.182.0 in ONE round, leaf-first (vec3, color, json, model, pkix, jpeg-remux, flatten, ink, 3d, 3d-nav, fonts, function, image-codec, text, core, render, emf).
+- **Gates (change-scoped; only pdfcer-core and pdfcer-cli changed):** tests on `0ff30b20`: core 3592, CLI 1204, 0 failed. Clippy `-D warnings` clean on both CI invocations (`-p pdfcer-core -p pdfcer-cli --all-targets --all-features`; `-p pdfcer-cli --no-default-features --all-targets`). `cargo fmt -p pdfcer-core --check` and `-p pdfcer-cli --check` clean, used instead of `cargo fmt --all` / `check-fmt-excluded.py` (misfire in the nested worktree on `vendor/ocrcer-core`; environmental). 33 CI-derived python gates plus both shell gates green, including `check-cited-commits-exist.py`.
+- **Packaging:** the worktree add-on workaround from the 1749th filing was applied again (copied `target\tesseract-bundle`, temporary junction `D:\Dev\pdfcer\.claude\worktrees\OCRcer` -> `D:\Dev\OCRcer`, removed afterwards); all three add-ons staged.
+- **Channel:** `open/notice_2026-11-28_release_v0.182.0.md` plus an INDEX row (states the v4 clip format change).
+- **State after:** operator hold of 2026-11-28 remains in force; open `X###` requests only. `FEATURES.md`: no change (xc: none). `D:\Dev\pdfcer` main checkout was not touched and its `main` not fast-forwarded (open question `G342`).
+
+### `v0.182.0` version bump `1873ddd5`; release IN PROGRESS (superseded by the entry above), 2026-11-28 (1751st filing)
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `1873ddd5` (`chore: bump version to 0.182.0`; parent `00ba5c30`, the 1750th filing) moves all 17 crates in the workspace `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` to 0.182.0. It is on local branch `x-filing` (pushes to `main`), not pushed; `origin/main` is `00ba5c30`. **Unreleased: the release is in progress.** It carries, since `v0.181.0` (tag on `bc30faa9`): `Pass 787.0` (`fb423a5a`, `X124`: a field clip leaves out actions bound to the source document; field-clip format v4, v3 refused) and `Pass 788.0` (`0ff30b20`, `X125`: a repeated opacity change reuses the engine's wrapper). **Allowed under the operator hold of 2026-11-28 because it ships X fixes; the hold remains in force.** OneDrive slot `pdfcer1` (`pdfcer2` keeps 0.181.0).
 - **Gates so far (engineer-reported, local; change-scoped, only pdfcer-core and pdfcer-cli changed since `v0.181.0`):** tests on `0ff30b20`: core 3592 passed, CLI 1204 passed, 0 failed. `cargo fmt -p pdfcer-core --check` and `-p pdfcer-cli --check` clean (used instead of `cargo fmt --all` and `check-fmt-excluded.py`, which misfire in a nested worktree on `vendor/ocrcer-core`; CI unaffected). Clippy `-D warnings` rerun pending; the completion filing reports it.
@@ -140,7 +153,7 @@ Engineer-reported; no shell here, so git, CI and the gates were not checked from
 - **Tests (engineer-reported):** 16 core in `field_clip_bound_actions.rs`, 1 CLI (`paste_bound_actions.rs`), 1 unit; 11 of 11 sabotages caught.
 - **FEATURES:** the single-field and several-fields copy/paste rows got a clause (`core [x] cli [x]`; the several-fields row `gui [ ]`; the single-field row's existing GUI box left as it was); both already carry `xc: form.field`. Nothing new to delete from the cross-cutting baseline.
 
-### `v0.181.0` PUBLISHED, 2026-11-28 (1749th filing); the latest release
+### `v0.181.0` PUBLISHED, 2026-11-28 (1749th filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.181.0` is on `bc30faa9` (full `bc30faa9270e8578f5f2af80c418debc930d8d63`, the 1748th filing commit); `main` pushed to `bc30faa9`. CI green on that SHA (run 46147536139). **Carries** `Pass 780.1` (`e4ac6574`), `780.2` (`c2212de2`), `785.0` (`57a75e37`, `X123`), `786.0` (`277a35d6`, `X122`); bump `aa26f447`.
 - **GitHub release:** 8 assets (portable zip `pdfcer-v0.181.0-windows-x64.zip` 33,604,900 bytes + sha256; ocrcer, ocrs and tesseract add-on zips + sha256s); notes written from the four commit bodies. Build folder `D:\builds\pdfcer-20261128-0913-bc30faa`; `pdfcer --version` reports 0.181.0, revision `v0.181.0`.
