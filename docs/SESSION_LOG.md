@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1758th filing) — fix c3ac6678 (red CI audits)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `c3ac6678` (`fix: README subcommand count 275, doc the two new internal helpers`) fixes red CI run `46285044210` (on `e19e96b8`, 1755th filing). Two audits failed: `check-clap-help` (README 274 -> 275 working subcommands after `792.0` added `tag-at`) and `check-public-fns-documented` (`Probe::new` in `pdfcer-text/src/structure_bounds/hit.rs`, `is_op` in `pdfcer-core/src/edit/wrap_merge.rs`, no doc comments). CI on `759b5095` and `0015e4f6` expected red on the same audits.
+- **Release:** the `v0.183.0` tag moves to the commit filing `c3ac6678`, once CI is green; bump `863f9176` unchanged. Portable `D:\builds\pdfcer-20261129-1223-0015e4f` = 71,430,606 bytes (ocrcer, ocrs, tesseract add-ons); smoke in `D:\builds\rel183` passed (0.183.0; `tag-at`, `extract-tags`; four restyles left one wrapper). Local: 37 light audits passed (`check-fmt-excluded` worktree-environmental), cargo-tree, doc, wasm32, clippy x2, core no-default tests, fuzz check, fmt.
+- **Lesson:** the pre-push gate list lacks `check-clap-help` and `check-public-fns-documented`; run the full `check-ci-parity.py --list` light audits before every push that adds a subcommand or a pub fn, not only before a release.
+- `ROADMAP.md`: bullet appended to the 1757th release entry. `FEATURES.md`: no change. **Decisions:** none. **Next:** CI green, tag, publish.
+
 ## 2026-11-29 (1757th filing) — v0.183.0 release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI and the gates not checked from here):**
