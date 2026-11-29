@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1755th filing) — Pass 792.0 filed (G341)
+
+**Filed (engineer-reported; no shell here, git not checked from here):** `Pass 792.0` (`dfca91a8`, `G341`): `StructureTree::element_at(&view, page, x, y, tolerance) -> PointQuery` names the structure element painting at a page point (topmost paint wins; nearest within tolerance with `exact=false`; `untagged`/`incomplete` disclosed); CLI `pdfcer tag-at`. Replaces pdfcer-gui's smallest-union-box workaround (a P caption beat the Figure fill behind it). 7 new `pdfcer-text` tests + 1 CLI test; two sabotages caught; pdfcer-text 47+89+20, CLI 1207+139 green; clippy and code-structure clean. Unreleased, rides `v0.183.0`.
+- ID 792 grepped across `docs/`: unused. `Backlog` channel-items bullet updated (`G341` now shipped).
+- `FEATURES.md`: row "Painted bounds for structure elements" extended in place and shortened to stay in cap; boxes unchanged (`[x]` core, `[x]` cli, `[ ]` gui); `xc: none "read-only query"` added. xcut cells: none.
+- **Disclosed limitation:** untagged text does not occlude other paint.
+- **Next:** `788.0.a` (X125 residue), `780.3`; `G342` awaits Ken.
+
 ## 2026-11-29 (1754th filing) — Pass 791.0 filed (closes 787.0.a)
 
 **Filed (engineer-reported; no shell here, git not checked from here):** `Pass 791.0` (`6961dc95`): `rename_field` now writes `/T` via `encode_text_string` (§7.9.2.2: PDFDocEncoding, else UTF-16BE with BOM); merge's `rename_colliding_fields` uses new `prefix_text_string` (prefix in the name's own encoding, original bytes kept, collisions keyed on decoded text). 1 integration + 1 unit test, both sabotages caught; core 3603, lib 2619, CLI 1206 green; clippy clean both feature configurations. Unreleased.

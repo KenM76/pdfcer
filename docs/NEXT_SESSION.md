@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-11-29 update (Pass 791.0; newest; filed 1754th).** `Pass 791.0` (`6961dc95`) shipped and closes `787.0.a` (renamed or merge-prefixed field names are §7.9.2.2 text strings); unreleased. Still workable: `G341`, `788.0.a`, `780.3`; `G342` waits on Ken.
+**2026-11-29 update (Pass 792.0; newest; filed 1755th).** `Pass 792.0` (`dfca91a8`, `G341`: `StructureTree::element_at`, CLI `tag-at`) shipped; `G341` is done and rides `v0.183.0` (unreleased). Next: `788.0.a` (X125 residue), `780.3`. `G342` still awaits Ken.
+
+**2026-11-29 update (Pass 791.0; previous; filed 1754th).** `Pass 791.0` (`6961dc95`) shipped and closes `787.0.a` (renamed or merge-prefixed field names are §7.9.2.2 text strings); unreleased. Still workable: `G341`, `788.0.a`, `780.3`; `G342` waits on Ken.
 
 **2026-11-29 update (hold LIFTED + Passes 789.0, 790.0; previous; filed 1753rd).** **Ken lifted the operator hold for the engine session** (chat, 2026-11-29: "Continue working on the backlog, but monitor resource usage..."); the hold note file in the channel stays, it still governs `pdfcer-gui`. **Resource constraint: pdfcraft shares the machine. One heavy build at a time, `CARGO_BUILD_JOBS=6`, watch free RAM and CPU.** Unreleased on `x-filing` after `v0.182.0`: `Pass 789.0` (`5b50cfad`, `G340`: `paste_fields_each`, CLI `--place`) and `Pass 790.0` (`6e775e90`, `G339`: ce dimension snap promotion); next release writes `pdfcer2`. Workable now: `780.3` (resume from the uncommitted main-tree work), `787.0.a`, `788.0.a`, `G341`; `G342` waits on Ken.
 
