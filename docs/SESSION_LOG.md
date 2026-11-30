@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1761st filing) — v0.184.0 release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
+- Bump `12d1c636` (`chore: bump version to 0.184.0`; parent `0723023e`): 0.183.0 -> 0.184.0 in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, all 17 crates; no dependency change.
+- Carries since `v0.183.0`: `Pass 794.0` (`G343`; `42792274`, `843baabf`; filed by `23b4d131`) plus the FEATURES xc-tag fix `0723023e`. Crates changed: `pdfcer-core`, `pdfcer-cli`.
+- `main` at `0723023e`, CI run `46329631976` green; the prior run `46324566451` (on `23b4d131`) failed only the cross-cutting gate on prose xc tags, fixed by `0723023e`.
+- OneDrive slot `pdfcer1` (`pdfcer2` keeps 0.183.0); the release after this writes `pdfcer2`. The tag goes on this filing commit once CI is green.
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change. **Decisions:** none. **Next:** CI green on the filing commit, tag, package, smoke, publish.
+
 ## 2026-11-29 (1760th filing) — Pass 794.0 filed (G343)
 
 **Filed (engineer-reported; git, CI not checked from here):** `Pass 794.0` (`42792274` + comment-only follow-up `843baabf`, local branch `x-filing`, parent `564c6e15` = origin/main; `G343`): on a static-XFA hybrid, `fill_text_field*`, `set_choice_value` and `set_button_state` write the XFA `datasets` in the same undo step. New `XfaSync` enum (`#[non_exhaustive]`) on `FillOutcome.xfa` (`FillOutcome` loses `Copy`: breaking for crates consumers); `set_button_state` now returns `ButtonOutcome`; `xfa::template_path_for_field` maps an AcroForm FQN (SOM) to a template path. CLI `fill-field` discloses the XFA outcome, button fills included. 5 core integration + 3 unit + 1 CLI tests; sabotage caught; clippy/fmt clean; no manifest change. Unreleased, rides the next release (OneDrive slot `pdfcer1`).

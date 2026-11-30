@@ -112,6 +112,14 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.184.0` version bump `12d1c636`; release IN PROGRESS, 2026-11-29 (1761st filing)
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `12d1c636` (`chore: bump version to 0.184.0`; parent `0723023e`, the FEATURES xc-tag fix) moves the workspace version 0.183.0 -> 0.184.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`, across all 17 crates. No dependency change. **Unreleased: the release is in progress.** The tag goes on this filing commit once CI is green. It carries, since `v0.183.0` (tag on `d0e3a1ba`): `Pass 794.0` (`G343`: `42792274` code, `843baabf` comment-only follow-up, filed by `23b4d131`) and the FEATURES xc-tag fix `0723023e`. That is every `UNRELEASED` Shipped entry in this file at filing.
+- **CI (engineer-reported):** `main` is at `0723023e`; its run `46329631976` is green. The previous run, `46324566451` on `23b4d131`, failed only the cross-cutting gate on the prose xc tags, which `0723023e` fixed.
+- **Crates changed since `v0.183.0` (engineer-reported):** `pdfcer-core`, `pdfcer-cli`.
+- **OneDrive:** slot `pdfcer1` (`pdfcer2` keeps 0.183.0); **the release after this writes `pdfcer2`.**
+- **Plan:** CI green on the filing commit, tag, package, smoke, publish; the PUBLISHED entry follows. `FEATURES.md`: no change.
+
 ### `Pass 794.0`: on a static-XFA hybrid the AcroForm fill verbs write the XFA data in the same undo step (`G343`, from pdfcer-gui); `42792274` + `843baabf`, 2026-11-29 (1760th filing); UNRELEASED
 
 Engineer-reported; git, CI not checked from here. ID `794.0` grep-checked unused across `docs/` (only `G343` appeared, in the new core-api text). Code commit `42792274` on local branch `x-filing`, parent `564c6e15` (origin/main). Follow-up `843baabf` (parent `42792274`, "docs(core): two comments no longer say the XFA half cannot be written"): comments only in `crates/pdfcer-core/src/edit.rs`, no behaviour; the field-creation refusal now says pdfcer cannot add a field to the XFA template, and the hybrid-fill disclosure test comment now says "here cannot write". Core + CLI; the GUI does not consume it yet. Reasoning is in the commit message.
