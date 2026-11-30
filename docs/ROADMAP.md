@@ -112,7 +112,20 @@ wherever it appears.*
 
 ## Shipped
 
-### `v0.184.0` version bump `12d1c636`; release IN PROGRESS, 2026-11-29 (1761st filing)
+### `v0.184.0` PUBLISHED, 2026-11-29 (1762nd filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.184.0` is on `f9e7cf01` (the 1761st filing commit), pushed with the pre-push hook; `main` = `f9e7cf01`, and CI run `46333700197` is green on it. **Carries** `Pass 794.0` (`G343`; `42792274`, `843baabf`) and the FEATURES xc-tag fix `0723023e`; bump `12d1c636`.
+- **Portable:** built at the tag, `D:\builds\pdfcer-20261129-2252-f9e7cf0`; BUILD-INFO and `--version` both say revision `v0.184.0`; `pdfcer.exe` 55,612,416 bytes.
+- **Fresh-folder smoke:** passed in `D:\builds\rel184-smoke`: `--version`, `render-page` on `fixtures/synthetic/ocr/printed.pdf`, and `ocr` (PaddleOCR models, invisible layer).
+- **GitHub release:** 8 assets uploaded at their local sizes. `pdfcer-v0.184.0-windows-x64.zip` 33,765,587 bytes; add-ons ocrcer 3,789,155, ocrs 11,352,276, tesseract 4,483,685, each with a `.sha256`.
+- **OneDrive:** `pdfcer1` holds 0.184.0 (6 items, 91,178,675 bytes); `pdfcer2` keeps 0.183.0. **The next release writes `pdfcer2`.**
+- **crates.io:** all 17 publishable crates at 0.184.0, in one `cargo publish --workspace --no-verify` round with `CARGO_TARGET_DIR=target/pub`. `pdfcer-cli`, `pdfcer-fetch`, `pdfcer-ocr-host` and `pdfcer-print` are not published.
+- **`verify-release.py v0.184.0`:** every check passes except "working tree clean"; the 1 path is an uncommitted engineer agent-memory note, not part of the build.
+- **Channel:** `open/notice_2026-11-29_release_v0.184.0.md` plus an INDEX row; no reply owed.
+- **Recipe correction:** in Git Bash, `cmd //c mklink /J "D:\..."` fails with "Parameter format not correct"; create the OCRcer junction from PowerShell (`New-Item -ItemType Junction`); it was removed after packaging.
+- **State after:** `G342` (fast-forward local `main`) still awaits Ken. `FEATURES.md`: no change.
+
+### `v0.184.0` version bump `12d1c636`; release IN PROGRESS (superseded by the entry above), 2026-11-29 (1761st filing)
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `12d1c636` (`chore: bump version to 0.184.0`; parent `0723023e`, the FEATURES xc-tag fix) moves the workspace version 0.183.0 -> 0.184.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`, across all 17 crates. No dependency change. **Unreleased: the release is in progress.** The tag goes on this filing commit once CI is green. It carries, since `v0.183.0` (tag on `d0e3a1ba`): `Pass 794.0` (`G343`: `42792274` code, `843baabf` comment-only follow-up, filed by `23b4d131`) and the FEATURES xc-tag fix `0723023e`. That is every `UNRELEASED` Shipped entry in this file at filing.
 - **CI (engineer-reported):** `main` is at `0723023e`; its run `46329631976` is green. The previous run, `46324566451` on `23b4d131`, failed only the cross-cutting gate on the prose xc tags, which `0723023e` fixed.
@@ -120,7 +133,7 @@ Engineer-reported; no shell here, so git, push, CI and the gates were not checke
 - **OneDrive:** slot `pdfcer1` (`pdfcer2` keeps 0.183.0); **the release after this writes `pdfcer2`.**
 - **Plan:** CI green on the filing commit, tag, package, smoke, publish; the PUBLISHED entry follows. `FEATURES.md`: no change.
 
-### `Pass 794.0`: on a static-XFA hybrid the AcroForm fill verbs write the XFA data in the same undo step (`G343`, from pdfcer-gui); `42792274` + `843baabf`, 2026-11-29 (1760th filing); UNRELEASED
+### `Pass 794.0`: on a static-XFA hybrid the AcroForm fill verbs write the XFA data in the same undo step (`G343`, from pdfcer-gui); `42792274` + `843baabf`, 2026-11-29 (1760th filing); released in v0.184.0
 
 Engineer-reported; git, CI not checked from here. ID `794.0` grep-checked unused across `docs/` (only `G343` appeared, in the new core-api text). Code commit `42792274` on local branch `x-filing`, parent `564c6e15` (origin/main). Follow-up `843baabf` (parent `42792274`, "docs(core): two comments no longer say the XFA half cannot be written"): comments only in `crates/pdfcer-core/src/edit.rs`, no behaviour; the field-creation refusal now says pdfcer cannot add a field to the XFA template, and the hybrid-fill disclosure test comment now says "here cannot write". Core + CLI; the GUI does not consume it yet. Reasoning is in the commit message.
 - **Option 1 (the request's preference):** `fill_text_field*`, `set_choice_value` and `set_button_state` plan the XFA `datasets` rewrite (same machinery as `fill_xfa_field`, default `MergeOptions`) and put it in the SAME undo command (new `edit/xfa_sync.rs`). New `#[non_exhaustive] pub enum XfaSync`: `NotApplicable` (no XFA, or dynamic), `Written(XfaFillOutcome)`, `NoTemplateField`, `PasswordWithheld`, `StateNotMapped { state }`, `Refused(XfaFillError)`. A failed XFA half never blocks the AcroForm fill. `FillOutcome` gains `pub xfa: XfaSync` and loses `Copy` (**breaking for crates consumers**); `xfa_may_disagree` is now "an /XFA is present and xfa is not `Written`". `set_button_state` now returns `Result<ButtonOutcome, EditError>` (was `Result<(), _>`), `ButtonOutcome { xfa }` non_exhaustive. Check button writes its on/off value; an exclusion group gets the state string, empty for Off; a choice writes its export values joined by a line feed.
@@ -130,9 +143,9 @@ Engineer-reported; git, CI not checked from here. ID `794.0` grep-checked unused
 - **Tests (engineer-reported):** 5 core integration in `pdfcer-core/tests/xfa_static_sync.rs` (text fill writes both halves and one undo restores both; check box on/off, sabotaging the on/off mapping failed it, then restored; no template field; password withheld; dynamic `NotApplicable`; choice export), 3 `som_name` unit, 1 CLI (`pdfcer-cli/tests/fill_static_xfa.rs`). Targeted runs pass.
 - **Invariants:** clippy `-D warnings` clean on core + cli all-targets; fmt applied; no manifest change, so `cargo tree` unaffected, no new dependency. Light audits green except `check-fmt-excluded`, which fails only because the worktree is nested in the main workspace (`vendor/ocrcer-core` metadata error): environmental, pre-existing.
 - **xcut cells: none** ("a fill verb's undo/save already covered; no new ObjectKind or Op").
-- **State:** unreleased, rides the next release (which writes OneDrive slot `pdfcer1`). *FEATURES:* "Static-XFA hybrid" row -> core `[x]` cli `[x]` gui `[ ]`; the detect-and-warn row's "never writes the XFA half" sentence corrected (true now only for dynamic forms); gui columns unchanged. **GUI to consume:** `FillOutcome.xfa` and `ButtonOutcome`.
+- **State:** released in `v0.184.0` (OneDrive slot `pdfcer1`). *FEATURES:* "Static-XFA hybrid" row -> core `[x]` cli `[x]` gui `[ ]`; the detect-and-warn row's "never writes the XFA half" sentence corrected (true now only for dynamic forms); gui columns unchanged. **GUI to consume:** `FillOutcome.xfa` and `ButtonOutcome`.
 
-### `v0.183.0` PUBLISHED, 2026-11-29 (1759th filing); the latest release
+### `v0.183.0` PUBLISHED, 2026-11-29 (1759th filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.183.0` is on `d0e3a1ba` (the 1758th filing commit, which files fix `c3ac6678`); `origin/main` is `d0e3a1ba`. CI run `46294669859` green at the tag; the earlier red runs on `e19e96b8`, `759b5095` and `0015e4f6` failed only "repository audits", which `c3ac6678` fixed. **Carries** `Pass 789.0` (`5b50cfad`, `G340`), `790.0` (`6e775e90`, `G339`), `791.0` (`6961dc95`, closes `787.0.a`), `792.0` (`dfca91a8`, `G341`), `793.0` (`0eb844c9`, `X125` residue / held item `788.0.a`) and the fix `c3ac6678`; bump `863f9176` (filed in `0015e4f6`).
 - **Portable:** rebuilt at the tag, `D:\builds\pdfcer-20261129-1408-d0e3a1b`, 71,429,692 bytes; BUILD-INFO revision `v0.183.0`, not dirty. The earlier build at `0015e4f` is superseded.

@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-11-29 (1762nd filing) — v0.184.0 PUBLISHED
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.184.0` (annotated) on `f9e7cf01` (1761st filing), pushed with the pre-push hook; `main` = `f9e7cf01`; CI run `46333700197` green. Carries `Pass 794.0` plus fix `0723023e`; bump `12d1c636`.
+- Portable `D:\builds\pdfcer-20261129-2252-f9e7cf0`, `pdfcer.exe` 55,612,416 bytes, BUILD-INFO and `--version` `v0.184.0`. Smoke in `D:\builds\rel184-smoke` passed: `--version`; `render-page` on `fixtures/synthetic/ocr/printed.pdf`; `ocr` (PaddleOCR, invisible layer).
+- GitHub: 8 assets at local sizes; zip 33,765,587 bytes; add-ons ocrcer 3,789,155, ocrs 11,352,276, tesseract 4,483,685, each with `.sha256`. OneDrive `pdfcer1` = 0.184.0 (6 items, 91,178,675 bytes); `pdfcer2` keeps 0.183.0; next release writes `pdfcer2`. crates.io: 17 crates in one `cargo publish --workspace --no-verify` round (`CARGO_TARGET_DIR=target/pub`); cli, fetch, ocr-host, print unpublished. `verify-release.py`: all checks pass except working tree clean (one uncommitted engineer agent-memory note). GUI told via `open/notice_2026-11-29_release_v0.184.0.md` + INDEX row; no reply owed.
+- **Recipe correction:** Git Bash `cmd //c mklink /J` fails ("Parameter format not correct"); make the OCRcer junction from PowerShell `New-Item -ItemType Junction`.
+- `ROADMAP.md`: release entry PUBLISHED (1761st marked superseded; `Pass 794.0` flipped from UNRELEASED). `FEATURES.md`: no change. **Decisions:** none. **Next:** `G342` awaits Ken.
+
 ## 2026-11-29 (1761st filing) — v0.184.0 release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
