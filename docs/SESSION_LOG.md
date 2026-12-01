@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1776th filing) — v0.186.0 PUBLISHED
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.186.0` on `04fd4348` (1775th filing); bump `7fa486d0`; CI run `46713246514` green at the tag. Carries decision 227's `Pass 780.4` (`9d01cf7c`, `5e1aad33`), `780.5` (`f4548aa6`, doc `314ed6fc`), `780.6` (`0284a440`, `ffb670b3`, fix-up `2cb5e247`), `780.7` (`052a268a`), `780.8` (`13bdc0bc`) and CI fix `5c5fc4d2`.
+- Portable `D:\builds\pdfcer-20261201-1359-04fd434`, `revision: v0.186.0`; fresh-folder smoke passed (`--version`; `render-page` with `--max-image-memory 64MiB`, exit 0). **Gotcha:** the first build after tagging was stamped `v0.185.0-19-g04fd4348` because creating a tag does not rerun `crates/pdfcer-core/build.rs`; touching `src/civil_time.rs` and rebuilding fixed it. The OCRcer add-on was built by hand (`package-portable.py` looks for `REPO.parent/OCRcer`, absent in a worktree); model checked with `tools/check-ocrcer-model.py`, zip same size as `v0.185.0`'s.
+- GitHub (`tools/gh-release.py`): "PASS v0.186.0: 8 asset(s) uploaded at their local sizes"; zip 33,779,422 bytes; add-ons ocrcer 3,789,155, ocrs 11,352,276, tesseract 4,483,685, plus a `.sha256` each (4 + 4 = 8).
+- OneDrive `pdfcer1` = 0.186.0 (6 items, 91,135,835 bytes); `pdfcer2` keeps 0.185.0; next release writes `pdfcer2`. crates.io: 17 crates at 0.186.0 in 2 rounds (14 in round 1; `pdfcer-core`, `pdfcer-render`, `pdfcer-emf` failed round 1 on index lag, passed round 2; 14 + 3 = 17). `verify-release.py`: all ok except working tree clean (agent-memory notes only). GUI told via `open/notice_2026-12-01_release_v0.186.0.md`; no reply owed.
+- `ROADMAP.md`: release entry PUBLISHED (1775th marked superseded; `0.185.0` marked superseded; `780.4`-`780.8` and `5c5fc4d2` headers flipped to "released in `v0.186.0`"). Next up not touched; its banner and the item at the head still read `Pass 729.1` (`convert_to_pdfa`), matching `NEXT_SESSION.md`. `FEATURES.md`: no change. **Decisions:** none. **Next:** `Pass 729.1`.
+
 ## 2026-12-01 (1775th filing) — v0.186.0 version bump, release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `7fa486d0`, `chore: bump version to 0.186.0` (parent `548bba62`, the 1774th filing). All 17 workspace crates and the `pdfcer-host` workspace dependency go to 0.186.0 in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`. `main` pushed to `548bba62`; CI run `46702808960` green on it. Unreleased.
