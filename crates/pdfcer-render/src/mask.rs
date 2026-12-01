@@ -127,7 +127,8 @@
 //! is named, never absorbed.
 
 use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::image_codec::{self, Codec, MAX_IMAGE_PIXELS};
+use pdfcer_core::image_codec::peak::DecodeLimits;
+use pdfcer_core::image_codec::{self, Codec, ImageCodecError};
 use pdfcer_core::object::{Dict, Object};
 use pdfcer_core::settings::{CmykIntent, MaskResample};
 use pdfcer_core::view::DocumentView;
@@ -174,10 +175,11 @@ pub enum MaskRefusal {
     /// (luminance? the red channel? the maximum?) would be an invention.
     #[error("soft mask colour space {0} is not a single-component space")]
     UnsupportedColorSpace(String),
-    /// `Width × Height` past [`MAX_IMAGE_PIXELS`] (pdfcer guard,
-    /// ARCHITECTURE.md §10.1). Checked on the *mask's* own dimensions,
-    /// which are attacker-controlled independently of the base image's.
-    #[error("mask exceeds MAX_IMAGE_PIXELS ({MAX_IMAGE_PIXELS} pixels)")]
+    /// The mask's decode crosses the memory budget (ARCHITECTURE.md
+    /// §10.1), checked on the *mask's* own dimensions, which are
+    /// attacker-controlled independently of the base image's; or its row
+    /// size overflows `usize`.
+    #[error("mask is too large for the memory budget")]
     TooLarge,
     /// The allocator refused the mask's alpha plane; the mask is within
     /// pdfcer's ceilings (decision 226). The payload is the refused size.
@@ -237,23 +239,19 @@ fn decode_mask_samples(
     doc: &DocumentView<'_>,
     dict: &Dict,
     raw: &[u8],
+    limits: &DecodeLimits,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<image_codec::CodedImage, MaskRefusal> {
-    image_codec::decode_image_view_cancellable(
-        doc,
-        dict,
-        raw,
-        false,
-        image_codec::DecodeOptions::default(),
-        cancelled,
+    // One byte of alpha plane per mask sample is allocated after the decode.
+    let options = image_codec::DecodeOptions::default()
+        .with_limits(limits.with_downstream_bytes_per_pixel(1));
+    image_codec::decode_image_view_cancellable(doc, dict, raw, false, options, cancelled).map_err(
+        |e| match e {
+            _ if cancelled() => MaskRefusal::Cancelled,
+            ImageCodecError::LimitExceeded { .. } => MaskRefusal::TooLarge,
+            e => MaskRefusal::Undecodable(e.to_string()),
+        },
     )
-    .map_err(|e| {
-        if cancelled() {
-            MaskRefusal::Cancelled
-        } else {
-            MaskRefusal::Undecodable(e.to_string())
-        }
-    })
 }
 
 impl MaskRefusal {
@@ -474,7 +472,7 @@ impl AlphaPlane {
     /// of drifting one step toward transparent on every image.
     ///
     /// The accumulator is `u64`: a pathological footprint is bounded by
-    /// the mask's own dimensions, and `MAX_IMAGE_PIXELS` already bounds
+    /// the mask's own dimensions, and the memory budget already bounds
     /// those, but a `u32` accumulator would still overflow on a mask of
     /// more than ~16 M fully-opaque samples covered by one base texel —
     /// which a 1×1 base image over a large mask produces exactly.
@@ -688,7 +686,7 @@ pub fn soft_mask_plane(
     entry: &Object,
     resources: &Dict,
 ) -> Result<SoftMask, MaskRefusal> {
-    soft_mask_plane_polled(doc, entry, resources, &|| false)
+    soft_mask_plane_polled(doc, entry, resources, &DecodeLimits::default(), &|| false)
 }
 
 /// [`soft_mask_plane`], asking `cancelled` inside the decode and before
@@ -697,6 +695,7 @@ pub(crate) fn soft_mask_plane_polled(
     doc: &DocumentView<'_>,
     entry: &Object,
     resources: &Dict,
+    limits: &DecodeLimits,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<SoftMask, MaskRefusal> {
     let (dict, raw) = mask_stream(doc, entry)?;
@@ -722,7 +721,7 @@ pub(crate) fn soft_mask_plane_polled(
         ));
     }
 
-    let coded = decode_mask_samples(doc, dict, raw, cancelled)?;
+    let coded = decode_mask_samples(doc, dict, raw, limits, cancelled)?;
     check_soft_mask_space(doc, dict, resources, &coded)?;
 
     let (bits, sample_width) = soft_mask_bits(doc, dict, &coded, width)?;
@@ -871,7 +870,7 @@ fn check_soft_mask_space(
 /// [`MaskRefusal`] — the base image is drawn opaque and the refusal is
 /// counted by name.
 pub fn stencil_plane(doc: &DocumentView<'_>, entry: &Object) -> Result<AlphaPlane, MaskRefusal> {
-    stencil_plane_polled(doc, entry, &|| false)
+    stencil_plane_polled(doc, entry, &DecodeLimits::default(), &|| false)
 }
 
 /// [`stencil_plane`], asking `cancelled` inside the decode and before
@@ -879,6 +878,7 @@ pub fn stencil_plane(doc: &DocumentView<'_>, entry: &Object) -> Result<AlphaPlan
 pub(crate) fn stencil_plane_polled(
     doc: &DocumentView<'_>,
     entry: &Object,
+    limits: &DecodeLimits,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<AlphaPlane, MaskRefusal> {
     let (dict, raw) = mask_stream(doc, entry)?;
@@ -897,7 +897,7 @@ pub(crate) fn stencil_plane_polled(
         ));
     }
 
-    let coded = decode_mask_samples(doc, dict, raw, cancelled)?;
+    let coded = decode_mask_samples(doc, dict, raw, limits, cancelled)?;
 
     // The sample value that MASKS (hides the base image). Default
     // `/Decode [0 1]` → 0 marks the page → 0 SHOWS, so 1 hides.
@@ -1086,11 +1086,9 @@ fn mask_stream<'d>(
     Ok((&stream.dict, raw))
 }
 
-/// The mask's own `/Width` and `/Height`, guard included.
-///
-/// The ceiling is applied to the **mask's** product, independently of
-/// the base image's: a 2×2 base image may name a 60,000×60,000 soft
-/// mask, and the base image's own check says nothing about it.
+/// The mask's own `/Width` and `/Height`. The budget check on them is the
+/// mask decode's own: a 2×2 base image may name a 60,000×60,000 soft
+/// mask, and the base image's check says nothing about it.
 fn mask_dimensions(doc: &DocumentView<'_>, dict: &Dict) -> Result<(u32, u32), MaskRefusal> {
     let read = |key: &[u8]| -> Option<u32> {
         dict.get(key)
@@ -1101,9 +1099,6 @@ fn mask_dimensions(doc: &DocumentView<'_>, dict: &Dict) -> Result<(u32, u32), Ma
     };
     let width = read(b"Width").ok_or(MaskRefusal::Malformed("mask has no positive /Width"))?;
     let height = read(b"Height").ok_or(MaskRefusal::Malformed("mask has no positive /Height"))?;
-    if u64::from(width).saturating_mul(u64::from(height)) > MAX_IMAGE_PIXELS {
-        return Err(MaskRefusal::TooLarge);
-    }
     Ok((width, height))
 }
 

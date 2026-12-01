@@ -236,7 +236,7 @@ mod pixels;
 pub mod png;
 pub mod tiff;
 
-use crate::image_codec::{MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, MAX_IMAGE_SAMPLE_BYTES};
+use crate::image_codec::peak::DecodeLimits;
 
 /// The raster container formats pdfcer can place on a page.
 ///
@@ -340,13 +340,10 @@ pub enum ImageImportError {
         detail: String,
     },
 
-    /// The image exceeds pdfcer's decode ceilings ([`MAX_IMAGE_PIXELS`],
-    /// [`MAX_IMAGE_DIMENSION`], [`MAX_IMAGE_SAMPLE_BYTES`]).
-    ///
-    /// The same ceilings the *decode* path enforces, deliberately: an image
-    /// pdfcer would refuse to render is an image pdfcer should refuse to
-    /// place, or placing it would produce a document pdfcer cannot open.
-    #[error("this image exceeds pdfcer's size ceilings ({MAX_IMAGE_PIXELS} pixels maximum)")]
+    /// Importing the image would cross the default memory budget
+    /// ([`DecodeLimits::default`], decision 227): its decoded samples plus
+    /// the re-encoded stream, or a size past `usize`.
+    #[error("this image is too large for the memory budget")]
     TooLarge,
 
     /// The image has a zero width or height.
@@ -1386,8 +1383,8 @@ pub fn sniff(data: &[u8]) -> Result<ImageFormat, ImageImportError> {
 ///   sub-feature pdfcer declines (interlaced PNG, arithmetic JPEG, RLE BMP),
 ///   named by a stable feature key.
 /// - [`ImageImportError::Corrupt`] — malformed or truncated.
-/// - [`ImageImportError::Empty`] / [`ImageImportError::TooLarge`] — outside
-///   the dimension ceilings.
+/// - [`ImageImportError::Empty`] / [`ImageImportError::TooLarge`] — a zero
+///   side, or past the memory budget.
 /// - [`ImageImportError::Compress`] — re-compression failed (decode branch
 ///   only).
 ///
@@ -1621,11 +1618,12 @@ fn to_lossless(img: &ImportedImage) -> Result<ImportedImage, ImageImportError> {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-/// Enforce the same dimension ceilings the decode path uses.
+/// Refuse a zero side, and a raster whose decoded samples plus their
+/// re-encoded stream (which can approach the samples' size, so counted at
+/// the same) cross the default memory budget, before allocating either.
 ///
-/// Deliberately the *decode* ceilings, not a second set: placing an image
-/// pdfcer would refuse to render produces a document pdfcer cannot display,
-/// which is a worse outcome than the refusal.
+/// The decode path's budget, not a second policy: there is no fixed pixel
+/// ceiling (decision 227).
 pub(crate) fn check_dimensions(
     width: u32,
     height: u32,
@@ -1635,17 +1633,10 @@ pub(crate) fn check_dimensions(
     if width == 0 || height == 0 {
         return Err(ImageImportError::Empty { width, height });
     }
-    if width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
-        return Err(ImageImportError::TooLarge);
-    }
-    let pixels = u64::from(width) * u64::from(height);
-    if pixels > MAX_IMAGE_PIXELS {
-        return Err(ImageImportError::TooLarge);
-    }
-    let bytes = pixels
+    let samples = (u64::from(width) * u64::from(height))
         .saturating_mul(u64::from(components))
         .saturating_mul(u64::from(bits).div_ceil(8));
-    if bytes > MAX_IMAGE_SAMPLE_BYTES as u64 {
+    if samples.saturating_mul(2) > DecodeLimits::default().memory_budget {
         return Err(ImageImportError::TooLarge);
     }
     Ok(())

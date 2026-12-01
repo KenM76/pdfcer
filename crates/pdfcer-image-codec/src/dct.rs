@@ -151,11 +151,9 @@ use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
-use super::{
-    Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, MAX_DECODER_WORKING_BYTES,
-    MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, MAX_IMAGE_SAMPLE_BYTES,
-};
-use crate::CmykJpegPolarity;
+use super::{Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, MAX_IMAGE_DIMENSION};
+use crate::peak::DecodeLimits;
+use crate::{CmykJpegPolarity, DecodeOptions};
 
 mod polled;
 mod sniff;
@@ -181,10 +179,11 @@ use pdfcer_model::view::DocumentView;
 /// chosen — an inherited default never appears in a diff.
 const MAX_PROGRESSIVE_SCANS: usize = 100;
 
-/// Most 8x8 coefficient blocks the multi-scan remux may hold: the shared
-/// decoder working budget at 128 bytes (64 `i16`) per block, 2^22 blocks.
-#[allow(clippy::cast_possible_truncation)] // 2^22 fits every usize
-pub(crate) const MAX_REMUX_BLOCKS: usize = (MAX_DECODER_WORKING_BYTES / 128) as usize;
+/// Most 8x8 coefficient blocks the multi-scan remux may hold: the memory
+/// budget at 128 bytes (64 `i16`) per block (decision 227).
+fn max_remux_blocks(limits: &DecodeLimits) -> usize {
+    usize::try_from(limits.memory_budget / 128).unwrap_or(usize::MAX)
+}
 
 /// Decode a `DCTDecode` codestream.
 ///
@@ -200,7 +199,8 @@ pub(crate) const MAX_REMUX_BLOCKS: usize = (MAX_DECODER_WORKING_BYTES / 128) as 
 /// lossless, differential or non-8-bit JPEG and for an Adobe transform
 /// byte outside 0–2; [`ImageCodecError::DeclaredGeometryExceedsData`]
 /// when the frame declares more blocks than the first scan's bytes could
-/// code; [`ImageCodecError::TooLarge`] when a pdfcer ceiling is crossed;
+/// code; [`ImageCodecError::LimitExceeded`] when the decoder's declared
+/// output crosses `options`' memory budget;
 /// [`ImageCodecError::Corrupt`] for anything `zune-jpeg`
 /// rejects; [`ImageCodecError::Cancelled`] once `cancelled` answers
 /// `true`, which the entropy decoder asks every few KiB of codestream
@@ -210,18 +210,19 @@ pub(super) fn decode(
     data: &[u8],
     parms: Option<&Dict>,
     dict: &Dict,
-    polarity: CmykJpegPolarity,
+    options: &DecodeOptions,
     notes: &mut CodecNotes,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<CodedImage, ImageCodecError> {
+    let (polarity, limits) = (options.cmyk_jpeg_polarity, &options.limits);
     let frame = sniff(data)?;
     crate::evidence::dct(data)?;
     // zune-jpeg 0.5.15 mis-reads subsampled components coded in separate
     // scans; the lossless one-scan rewrite decodes to the same pixels. Any
     // remux error falls back to the original bytes for zune to judge. A
     // block is 64 `i16` coefficients (128 bytes), so the block budget keeps
-    // the coefficient grid inside the shared decoder working budget.
-    let remuxed = pdfcer_jpeg_remux::interleave(data, MAX_REMUX_BLOCKS)
+    // the coefficient grid inside the memory budget.
+    let remuxed = pdfcer_jpeg_remux::interleave(data, max_remux_blocks(limits))
         .ok()
         .flatten();
     let data = remuxed.as_deref().unwrap_or(data);
@@ -241,7 +242,9 @@ pub(super) fn decode(
 
     let (request, model) = route(&frame, effective_transform)?;
 
-    // --- pdfcer's ceilings, set explicitly (rule R25) ------------------
+    // --- ceilings, set explicitly (rule R25) --------------------------
+    // 65,535 per side is T.81's 16-bit SOF field, a fact; zune needs it
+    // stated because its own default is lower.
     let options = DecoderOptions::default()
         .set_max_width(MAX_IMAGE_DIMENSION as usize)
         .set_max_height(MAX_IMAGE_DIMENSION as usize)
@@ -259,15 +262,16 @@ pub(super) fn decode(
     let width = u32::from(info.width);
     let height = u32::from(info.height);
 
-    // Geometry ceiling BEFORE any allocation: `output_buffer_size()` is
-    // the decoder's own claim, so it is checked rather than trusted.
-    if u64::from(width).saturating_mul(u64::from(height)) > MAX_IMAGE_PIXELS {
-        return Err(ImageCodecError::TooLarge);
-    }
-    let buffer_size = decoder
-        .output_buffer_size()
-        .filter(|&n| n <= MAX_IMAGE_SAMPLE_BYTES)
-        .ok_or(ImageCodecError::TooLarge)?;
+    // Budget BEFORE any allocation: `output_buffer_size()` is the
+    // decoder's own claim, checked rather than trusted. The dictionary
+    // check cannot see this geometry when a filter precedes the codec.
+    // `None` is a size past `usize`: refused as past any budget.
+    let buffer_size = decoder.output_buffer_size();
+    crate::limits::admit(
+        limits,
+        buffer_size.map_or(u64::MAX, |n| u64::try_from(n).unwrap_or(u64::MAX)),
+    )?;
+    let buffer_size = buffer_size.unwrap_or(usize::MAX);
 
     let mut samples = super::zeroed_polled(buffer_size, cancelled)?;
     let decoded = decoder.decode_into(&mut samples);

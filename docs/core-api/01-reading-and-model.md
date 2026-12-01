@@ -3106,10 +3106,10 @@ Bilevel | Unspecified | Unknown{components}`.
 image, decoded or not; render counts it in
 `RenderDiagnostics::jxl_nonstandard_images` and notes it — disclose it).
 `ImageCodecError` — `lib.rs`: `Filter | Unsupported | FeatureUnsupported
-| Corrupt | TooLarge | AllocationFailed { bytes } | NotAllowedInline
+| Corrupt | AllocationFailed { bytes } | NotAllowedInline
 | CodecNotTerminal`. `AllocationFailed` (also `render::image::ImageError::AllocationFailed(u64)`
 and `MaskRefusal::AllocationFailed(u64)`, key `mask/allocation-failed`)
-means the image is within the ceilings but the allocator refused it; it
+means the image is within the budget but the allocator refused it; it
 is a refusal, never an abort.
 `DeclaredGeometryExceedsData { codec, declared: DeclaredGeometry, min_bytes,
 have_bytes }` (`evidence.rs`, decision 227) refuses a DCT, JPX or CCITT
@@ -3121,11 +3121,16 @@ str>` gives `image/evidence/{dct,jpx,ccitt}` for it, `None` otherwise.
 Render surfaces it as `ImageError::UnsupportedFilter(message)`.
 `LimitExceeded { limit: SizeLimit, needed, allowed }` (`limits.rs`, decision
 227) refuses an image over the caller's `DecodeLimits` before the filter
-chain runs. `SizeLimit` (`#[non_exhaustive]`): `MemoryBudget` (figures in
+chain runs, and again inside each codec against the codestream's own
+declared geometry (Pass 780.5: there is no fixed pixel ceiling).
+`SizeLimit` (`#[non_exhaustive]`): `MemoryBudget` (figures in
 bytes: `predict_peak` plus `width * height * downstream_bytes_per_pixel`; a
-`None` prediction counts as 0, so only the downstream term is checked) |
-`OperatorPixelCap` (figures in pixels; checked first). `SizeLimit::refusal_key`
-gives `image/limit/memory-budget` or `image/limit/pixel-cap`, `unit` gives
+`None` prediction counts as 0, so only the downstream term is checked; in a
+codec, that codec's output or working set) |
+`OperatorPixelCap` (figures in pixels; checked first) | `FormatField` (a side
+past what the format itself can carry: JBIG2 through `hayro-jbig2`, 65,535).
+`SizeLimit::refusal_key` gives `image/limit/memory-budget`,
+`image/limit/pixel-cap` or `image/limit/format-field`, `unit` gives
 `bytes` or `pixels`, and `ImageCodecError::refusal_key` returns the same.
 A value exactly at a limit is admitted. `DecodeOptions { cmyk_jpeg_polarity,
 limits }` (`#[non_exhaustive]`, `Default`; `with_cmyk_jpeg_polarity`,
@@ -3302,16 +3307,16 @@ f.eval_into(&inputs, &mut buf)?;                           // function.rs
 | Guard | Constant / value | Error |
 |---|---|---|
 | Decoded byte-stream ceiling (incremental) | `filters::MAX_DECODED_LEN` = 256 MiB | `FilterError::OutputTooLarge` |
-| Image pixel count | `MAX_IMAGE_PIXELS` = 2^27 (134 Mpx; 600 dpi legal and A3 scans fit; decision 226) | `ImageCodecError::TooLarge` |
-| Image dimension | `MAX_IMAGE_DIMENSION` = 65,535 | `TooLarge` |
-| Decoded sample bytes | `MAX_IMAGE_SAMPLE_BYTES` = pixels x 4 = 512 MiB | `TooLarge` |
+| Image decode memory (dictionary geometry before the filters, each codec's declared geometry inside it) | `DecodeLimits::memory_budget`, default 4 GiB (64-bit) / 1 GiB (32-bit); no fixed pixel ceiling (decision 227) | `ImageCodecError::LimitExceeded{MemoryBudget}` |
+| JPEG dimension | `MAX_IMAGE_DIMENSION` = 65,535: T.81's 16-bit SOF field, a format fact | `Corrupt` |
 | DCT progressive scans | `dct::MAX_PROGRESSIVE_SCANS` = 100 *(private)* | `Corrupt` |
-| JPX/JXL working memory, JPEG remux grid | `MAX_DECODER_WORKING_BYTES` = 512 MiB (fixed, not derived from the pixel ceiling) | `TooLarge` |
+| JPX/JXL working memory, JPEG remux grid (128 B per block) | the memory budget | `LimitExceeded{MemoryBudget}` |
 | Any large sample/texel/mask buffer | allocator refusal | `AllocationFailed` |
 | Declared geometry vs. data (evidence, checked first) | DCT: first scan's fewest-block component x 2 bits (sequential) or 1 bit (progressive DC); JPX: 14 bytes per tile past `MAX_TILES`; CCITT: `Rows` <= 8 x len + 1 | `DeclaredGeometryExceedsData` |
 | JPX tile count | `jpx::MAX_TILES` = 4096 *(private)*: tiles up to it need no evidence | `DeclaredGeometryExceedsData` |
 | JPX component bit depth | `jpx::MAX_COMPONENT_BIT_DEPTH` = 31 *(private)* | `FeatureUnsupported` |
-| CCITT/JBIG2 sink budget | `BilevelSink::budget` (latched, since vendor sinks are infallible) | `TooLarge` |
+| CCITT/JBIG2 sink budget | `BilevelSink::budget` = min(declared geometry, memory budget) (latched, since vendor sinks are infallible) | `LimitExceeded{MemoryBudget}`, or `Corrupt` past the declared geometry |
+| JBIG2 bitmap side | `hayro-jbig2`'s `u16::MAX` | `LimitExceeded{FormatField}` |
 | Type-4 PS stack | `PS_STACK_LIMIT` = 100 — **spec floor+ceiling**, not policy | `StackOverflow{limit}` |
 | Type-4 PS steps | `MAX_PS_STEPS` = 1,000,000 | `StepLimit{limit}` |
 | Type-4 brace nesting | `MAX_PS_NESTING` = 32 | `PostScriptNestingTooDeep{limit}` |

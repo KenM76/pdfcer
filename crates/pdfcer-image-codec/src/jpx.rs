@@ -229,9 +229,8 @@
 //! That is not hypothetical. `fuzz_targets/image_codec_jpx.rs` produced
 //! exactly that codestream — **310 bytes, 32 seconds** — within the
 //! first minute of its first campaign. It is a CPU-exhaustion vector,
-//! not a memory one, so neither [`MAX_IMAGE_PIXELS`] nor
-//! `MAX_WORKING_BYTES` sees it: 512 Kpx is two orders of magnitude
-//! inside both. The guard that sees it is evidence (decision 227): past
+//! not a memory one, so the memory budget does not see it: 512 Kpx is
+//! two orders of magnitude inside any budget. The guard that sees it is evidence (decision 227): past
 //! `MAX_TILES`, each tile must be backed by the 14 bytes its minimal
 //! tile-part takes, and 310 bytes cannot back 65,536 tiles.
 //!
@@ -253,10 +252,7 @@
 
 use hayro_jpeg2000::{ColorSpace, DecodeSettings, DecoderContext, Image};
 
-use super::{
-    Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, MAX_DECODER_WORKING_BYTES,
-    MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, MAX_IMAGE_SAMPLE_BYTES,
-};
+use super::{Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, peak::DecodeLimits};
 // decision 018: the codecs resolve indirect entries through a `DocumentView`
 // rather than a `&Document`, so an image whose dictionary lives in an
 // editing session decodes as the operator currently has it. `Document` is
@@ -264,17 +260,6 @@ use super::{
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
-
-/// Ceiling on `hayro-jpeg2000`'s internal working set, in bytes.
-///
-/// The decoder holds one `f32` per sample per component — four bytes for
-/// every one byte that reaches [`CodedImage::samples`] — and allocates
-/// all of it up front from the codestream's declared geometry. It is the
-/// shared [`MAX_DECODER_WORKING_BYTES`], so it is **tighter** than
-/// [`MAX_IMAGE_PIXELS`]: a four-component JPX above 2^25 px, or a
-/// three-component one above about 44.7 Mpx, is refused here. It is the
-/// number the fuzz target's `-rss_limit_mb` is reasoned against.
-const MAX_WORKING_BYTES: u64 = MAX_DECODER_WORKING_BYTES;
 
 /// Tile count up to which no evidence is asked for; past it each tile
 /// needs a minimal tile-part's bytes (`crate::evidence::jpx_tiles`).
@@ -340,9 +325,9 @@ enum SMaskInData {
 /// - [`ImageCodecError::DeclaredGeometryExceedsData`] when the SIZ tile
 ///   grid is past [`MAX_TILES`] and the data is too short to hold a
 ///   minimal tile-part per tile;
-/// - [`ImageCodecError::TooLarge`] when the codestream's declared
-///   geometry crosses [`MAX_IMAGE_PIXELS`], [`MAX_IMAGE_DIMENSION`],
-///   [`MAX_IMAGE_SAMPLE_BYTES`] or [`MAX_WORKING_BYTES`];
+/// - [`ImageCodecError::LimitExceeded`] when the codestream's declared
+///   geometry needs more than `limits.memory_budget`: the decoder's `f32`
+///   per sample per component, allocated up front, plus the 8-bit output;
 /// - [`ImageCodecError::FeatureUnsupported`] for the two named gaps —
 ///   an unhandled marker segment (`"JPX/progression-order-change"` /
 ///   `"JPX/unsupported-marker"`) and a component bit depth pdfcer will
@@ -357,6 +342,7 @@ pub(super) fn decode(
     doc: &DocumentView<'_>,
     data: &[u8],
     dict: &Dict,
+    limits: &DecodeLimits,
     notes: &mut CodecNotes,
 ) -> Result<CodedImage, ImageCodecError> {
     // A JP2 PALETTE AND A PDF `/Indexed` SPACE ARE THE SAME LOOKUP, AND
@@ -428,22 +414,13 @@ pub(super) fn decode(
     let has_alpha = image.has_alpha();
     let total_channels = colour_channels + u64::from(has_alpha);
 
-    // The ONE correct place for the ceilings: after the SIZ marker has
+    // The ONE correct place for the budget: after the SIZ marker has
     // declared the geometry, before `decode()` allocates from it (module
-    // docs, rule R25).
+    // docs, rule R25). The `f32` planes and the 8-bit output are both live.
     let pixels = u64::from(width).saturating_mul(u64::from(height));
-    if width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION || pixels > MAX_IMAGE_PIXELS {
-        return Err(ImageCodecError::TooLarge);
-    }
-    if pixels.saturating_mul(colour_channels) > MAX_IMAGE_SAMPLE_BYTES as u64
-        || pixels
-            .saturating_mul(total_channels)
-            .saturating_mul(4)
-            .max(1)
-            > MAX_WORKING_BYTES
-    {
-        return Err(ImageCodecError::TooLarge);
-    }
+    let working = pixels.saturating_mul(total_channels).saturating_mul(4);
+    let output = pixels.saturating_mul(colour_channels);
+    crate::limits::admit(limits, working.saturating_add(output))?;
     // A zero-channel colour space would make the output buffer empty and
     // every stride zero. `hayro-jpeg2000` rejects `Csiz == 0` in the SIZ
     // marker, but `ColorSpace::Unknown { num_channels: 0 }` is

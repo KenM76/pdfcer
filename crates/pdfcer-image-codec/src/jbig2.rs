@@ -83,20 +83,17 @@
 //! `Image::new_embedded` parses segment headers only — bounded by the
 //! input length — and reports the page geometry through `width()` and
 //! `height()` **before** anything is decoded. `decode()` then allocates
-//! the full page bitmap from that geometry. So the ceiling check has
-//! exactly one correct place, between those two calls, and that is where
-//! [`MAX_IMAGE_PIXELS`] and [`MAX_IMAGE_DIMENSION`] are applied. A page
-//! information segment claiming 65535 × 65535 is refused there rather
-//! than after a 4 Gbit allocation.
+//! the full page bitmap from that geometry. So the budget check has
+//! exactly one correct place, between those two calls: the packed page
+//! against the memory budget. A page information segment claiming
+//! 65535 × 65535 (512 MiB packed) is refused there under a smaller
+//! budget rather than after the allocation.
 //!
 
 use hayro_jbig2::Image;
 
 use super::bilevel::BilevelSink;
-use super::{
-    Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, MAX_IMAGE_DIMENSION,
-    MAX_IMAGE_PIXELS,
-};
+use super::{Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, peak::DecodeLimits};
 // decision 018: the codecs resolve indirect entries through a `DocumentView`
 // rather than a `&Document`, so an image whose dictionary lives in an
 // editing session decodes as the operator currently has it. `Document` is
@@ -111,6 +108,12 @@ mod mq;
 
 pub use generic::encode_generic;
 
+/// Widest or tallest bitmap `hayro-jbig2` 0.3 will build (its
+/// `bitmap::MAX_DIMENSION`, `u16::MAX`). T.88's page fields are 32-bit,
+/// so this is the decoder's fact, not the format's; named here so a
+/// larger page is refused as a limit rather than as corrupt data.
+const MAX_BITMAP_SIDE: u32 = 65_535;
+
 /// Decode a `JBIG2Decode` codestream.
 ///
 /// `data` is the embedded JBIG2 stream (T.88 Annex D.3 organization)
@@ -122,8 +125,8 @@ pub use generic::encode_generic;
 ///
 /// # Errors
 ///
-/// [`ImageCodecError::TooLarge`] when the page geometry crosses a pdfcer
-/// ceiling; [`ImageCodecError::Corrupt`] when the globals stream cannot
+/// [`ImageCodecError::LimitExceeded`] when the packed page crosses
+/// `limits.memory_budget`; [`ImageCodecError::Corrupt`] when the globals stream cannot
 /// be decoded, when the segment stream is malformed, or when decoding
 /// fails. `hayro-jbig2` returns a structured error for every failure
 /// mode, so the mapping is total and nothing here can panic.
@@ -132,6 +135,7 @@ pub(super) fn decode(
     data: &[u8],
     parms: Option<&Dict>,
     dict: &Dict,
+    limits: &DecodeLimits,
     notes: &mut CodecNotes,
 ) -> Result<CodedImage, ImageCodecError> {
     let globals = globals(doc, parms)?;
@@ -154,23 +158,18 @@ pub(super) fn decode(
     .map_err(corrupt)?;
     let (width, height) = (image.width(), image.height());
 
-    // The ONE correct place for the ceiling: after the segment headers
+    // The ONE correct place for the budget: after the segment headers
     // have declared the page geometry, before `decode()` allocates a
     // bitmap from it (module docs, rule R25).
-    if width > MAX_IMAGE_DIMENSION
-        || height > MAX_IMAGE_DIMENSION
-        || u64::from(width).saturating_mul(u64::from(height)) > MAX_IMAGE_PIXELS
-    {
-        return Err(ImageCodecError::TooLarge);
-    }
+    admit_page(width, height, limits)?;
 
-    let mut sink = BilevelSink::new(width, height);
+    let mut sink = BilevelSink::new(width, height, limits.memory_budget);
     let outcome = image.decode(&mut sink);
     // Checked before the decode result for the same reason as in the
     // CCITT adapter: an overflow means pdfcer stopped accepting rows, so
     // whatever the decoder reported afterwards is downstream of that.
-    if sink.overflowed() {
-        return Err(ImageCodecError::TooLarge);
+    if let Some(err) = sink.overflow_error(Codec::Jbig2) {
+        return Err(err);
     }
     outcome.map_err(corrupt)?;
 
@@ -205,6 +204,22 @@ pub(super) fn decode(
         embedded_alpha: None,
         notes: *notes,
     })
+}
+
+/// Refuse a page side `hayro-jbig2` cannot hold, then a packed page past
+/// the memory budget.
+fn admit_page(width: u32, height: u32, limits: &DecodeLimits) -> Result<(), ImageCodecError> {
+    if width > MAX_BITMAP_SIDE || height > MAX_BITMAP_SIDE {
+        return Err(ImageCodecError::LimitExceeded {
+            limit: crate::limits::SizeLimit::FormatField,
+            needed: u64::from(width.max(height)),
+            allowed: u64::from(MAX_BITMAP_SIDE),
+        });
+    }
+    let packed = u64::from(width)
+        .div_ceil(8)
+        .saturating_mul(u64::from(height));
+    crate::limits::admit(limits, packed)
 }
 
 /// Resolve and decode `/JBIG2Globals` (Table 12), if present.

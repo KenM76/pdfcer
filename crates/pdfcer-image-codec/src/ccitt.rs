@@ -100,8 +100,9 @@
 //! 1. `/Rows`, when positive;
 //! 2. otherwise the image dictionary's `/Height`, which is Required by
 //!    Table 89 and is what the image actually is;
-//! 3. otherwise `row_ceiling` — a pdfcer-derived bound, never an
-//!    invented "sensible" number (rule R25).
+//! 3. otherwise the most rows the data could code (evidence, decision
+//!    227), never an invented "sensible" number (rule R25); the memory
+//!    budget bounds what those rows may cost.
 //!
 //! In every case the decoder still stops early on EOFB/RTC or on
 //! exhausted input, so the bound is a ceiling and not an assertion. The
@@ -111,18 +112,15 @@
 //!
 //! `hayro-ccitt` has **no** ceilings of its own: it allocates strictly
 //! from the `columns`/`rows` it is handed, which puts the whole burden
-//! here. Both are checked against [`MAX_IMAGE_DIMENSION`] and
-//! [`MAX_IMAGE_PIXELS`] *before* decoding, and `BilevelSink` enforces
-//! a byte budget *during* decoding so an EOFB-less stream with an
-//! over-large row bound cannot allocate past it.
+//! here. A declared row count is checked against the data (evidence,
+//! decision 227) and its packed size against the memory budget *before*
+//! decoding; `BilevelSink` enforces the budget *during* decoding, so an
+//! EOFB-less stream with no declared rows cannot allocate past it.
 
 use hayro_ccitt::{DecodeError, DecodeSettings, DecoderContext, EncodingMode};
 
 use super::bilevel::BilevelSink;
-use super::{
-    Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, MAX_IMAGE_DIMENSION,
-    MAX_IMAGE_PIXELS, MAX_IMAGE_SAMPLE_BYTES,
-};
+use super::{Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, peak::DecodeLimits};
 // decision 018: the codecs resolve indirect entries through a `DocumentView`
 // rather than a `&Document`, so an image whose dictionary lives in an
 // editing session decodes as the operator currently has it. `Document` is
@@ -194,8 +192,8 @@ impl Default for Params {
 ///
 /// [`ImageCodecError::DeclaredGeometryExceedsData`] when `Rows` exceeds
 /// what the data could code at one bit per row;
-/// [`ImageCodecError::TooLarge`] when `Columns`/`Rows` cross a pdfcer
-/// ceiling or the sink's byte budget is exhausted mid-decode;
+/// [`ImageCodecError::LimitExceeded`] when the declared rows' packed
+/// samples, or the rows actually decoded, cross `limits.memory_budget`;
 /// [`ImageCodecError::FeatureUnsupported`] with the key
 /// `"CCITT/damaged-rows"` when the stream is damaged *and* the file
 /// asked for damage tolerance pdfcer does not implement (rule R27);
@@ -206,36 +204,31 @@ pub(super) fn decode(
     data: &[u8],
     parms: Option<&Dict>,
     dict: &Dict,
+    limits: &DecodeLimits,
     notes: &mut CodecNotes,
 ) -> Result<CodedImage, ImageCodecError> {
     let params = params(doc, parms);
 
     // `Columns` sizes every row-relative index in the sink, so it is
     // validated before anything else. Table 11 gives no upper bound; the
-    // ceiling is pdfcer's (rule R25).
+    // memory budget bounds what a width costs.
     let columns = u32::try_from(params.columns)
         .ok()
         .filter(|&c| c > 0)
         .ok_or_else(|| corrupt("/Columns is not a positive integer"))?;
-    if columns > MAX_IMAGE_DIMENSION {
-        return Err(ImageCodecError::TooLarge);
-    }
+    let stride = u64::from(columns).div_ceil(8);
 
     // Evidence first (decision 227): a declared row count the data cannot
     // code is refused by name; an undeclared one is capped by the data.
     let by_data = u32::try_from(crate::evidence::ccitt_max_rows(data.len())).unwrap_or(u32::MAX);
-    let ceiling = row_ceiling(columns).min(by_data);
     let declared = declared_rows(doc, &params, dict);
     if let Some(rows) = declared {
         crate::evidence::ccitt_rows(rows, data.len())?;
+        crate::limits::admit(limits, stride.saturating_mul(u64::from(rows)))?;
     }
-    let rows = declared.unwrap_or(ceiling);
-    if u64::from(columns).saturating_mul(u64::from(rows)) > MAX_IMAGE_PIXELS {
-        return Err(ImageCodecError::TooLarge);
-    }
-    let rows = rows.min(ceiling);
+    let rows = declared.unwrap_or(by_data);
 
-    let mut sink = BilevelSink::new(columns, rows);
+    let mut sink = BilevelSink::new(columns, rows, limits.memory_budget);
     let mut ctx = DecoderContext::new(settings(&params, columns, rows));
     let outcome = hayro_ccitt::decode(data, &mut sink, &mut ctx);
 
@@ -243,8 +236,8 @@ pub(super) fn decode(
     // still producing rows when pdfcer stopped accepting them, so any
     // error it went on to report is a consequence of the truncation and
     // not the interesting failure.
-    if sink.overflowed() {
-        return Err(ImageCodecError::TooLarge);
+    if let Some(err) = sink.overflow_error(Codec::Ccitt) {
+        return Err(err);
     }
     let decoded_rows = sink.rows();
     outcome.map_err(|err| decode_error(&params, err))?;
@@ -406,7 +399,7 @@ pub(crate) fn declared_geometry(
 /// image dictionary's `/Height` — the fallback decision 005 §1.2 named
 /// as one of the two mechanical reasons this codec needs `&Document` at
 /// all. `None` means neither is usable and the caller falls back to
-/// [`row_ceiling`], capped by what the data can code.
+/// what the data can code.
 fn declared_rows(doc: &DocumentView<'_>, params: &Params, dict: &Dict) -> Option<u32> {
     u32::try_from(params.rows)
         .ok()
@@ -418,21 +411,6 @@ fn declared_rows(doc: &DocumentView<'_>, params: &Params, dict: &Dict) -> Option
                 .and_then(|v| u32::try_from(v).ok())
                 .filter(|&r| r > 0)
         })
-}
-
-/// The largest row count pdfcer will decode for a given width.
-///
-/// Derived from [`MAX_IMAGE_PIXELS`] and [`MAX_IMAGE_SAMPLE_BYTES`],
-/// never from a vendor default — `hayro-ccitt` has none, so an
-/// EOFB-less stream with `/Rows 0` and no `/Height` would otherwise
-/// decode until the input ran out, which for a crafted file is
-/// unbounded work. Also clamped to [`MAX_IMAGE_DIMENSION`] so a
-/// one-pixel-wide image cannot claim 32 million rows.
-fn row_ceiling(columns: u32) -> u32 {
-    let by_pixels = MAX_IMAGE_PIXELS / u64::from(columns.max(1));
-    let by_bytes = (MAX_IMAGE_SAMPLE_BYTES as u64) / (u64::from(columns.max(1)).div_ceil(8));
-    let limit = by_pixels.min(by_bytes).min(u64::from(MAX_IMAGE_DIMENSION));
-    u32::try_from(limit).unwrap_or(MAX_IMAGE_DIMENSION).max(1)
 }
 
 // ---------------------------------------------------------------------------
@@ -603,20 +581,6 @@ mod tests {
             s.invert_black,
             "BlackIs1 -> invert_black is a DIRECT assignment"
         );
-    }
-
-    #[test]
-    fn the_row_ceiling_is_derived_not_invented() {
-        // A 600 dpi A4 bilevel scan is 4960 wide: 2^27 / 4960 = 27060 rows,
-        // past any real page and the 16384 a vendor default would have
-        // imposed (rule R25's whole point).
-        assert_eq!(row_ceiling(4960), (MAX_IMAGE_PIXELS / 4960) as u32);
-        // A 1728-wide fax binds on the dimension ceiling instead.
-        assert_eq!(row_ceiling(1728), MAX_IMAGE_DIMENSION);
-        // A one-pixel-wide image cannot claim 32 million rows.
-        assert_eq!(row_ceiling(1), MAX_IMAGE_DIMENSION);
-        // Never zero, whatever the width.
-        assert!(row_ceiling(MAX_IMAGE_DIMENSION) >= 1);
     }
 
     #[test]

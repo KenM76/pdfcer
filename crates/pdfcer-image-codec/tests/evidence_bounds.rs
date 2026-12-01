@@ -273,5 +273,5 @@ fn every_evidence_refusal_has_a_stable_key() {
         let e = evidence(codec, DeclaredGeometry::Rows { rows: 2 }, 1, 0);
         assert_eq!(e.refusal_key(), Some(key));
     }
-    assert_eq!(ImageCodecError::TooLarge.refusal_key(), None);
+    assert_eq!(ImageCodecError::Cancelled.refusal_key(), None);
 }

@@ -7,7 +7,7 @@ use hayro_ccitt::{DecodeSettings, DecoderContext, EncodingMode};
 /// Decodes through the in-tree decoder with `/K -1`, `/Columns`, `/Rows`
 /// and `/BlackIs1 black_is_1`, every other Table 11 key at its default.
 fn decode(data: &[u8], width: u32, height: u32, black_is_1: bool) -> Vec<u8> {
-    let mut sink = BilevelSink::new(width, height);
+    let mut sink = BilevelSink::new(width, height, u64::MAX);
     let mut ctx = DecoderContext::new(DecodeSettings {
         columns: width,
         rows: height,

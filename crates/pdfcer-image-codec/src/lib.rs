@@ -90,8 +90,8 @@
 //!
 //! `zune-core`'s `DecoderOptions::default()` caps dimensions at 16,384
 //! pixels. That is sensible for a general image library and a **bug**
-//! here: a 20,000-pixel-wide scanned engineering drawing is legal, is
-//! under [`MAX_IMAGE_PIXELS`], and would be silently refused. Worse, an
+//! here: a 20,000-pixel-wide scanned engineering drawing is legal, fits
+//! any reasonable memory budget, and would be silently refused. Worse, an
 //! inherited bad guard never appears in a diff as a number anyone chose
 //! — and this project has already been bitten twice by
 //! guard-by-intuition (`MAX_TOKEN_LEN`, `MAX_XOBJECT_DEPTH`). Every
@@ -155,54 +155,12 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
 
-/// Maximum `width × height` accepted for a single decoded image
-/// (pdfcer policy, ARCHITECTURE.md §10.1 — no Annex C limit exists).
-///
-/// 2^27 (134,217,728) bounds an RGBA texel buffer at 512 MiB. It admits
-/// the page sizes office copiers scan by default: a 600 dpi colour scan
-/// of a legal page is 42.8 Mpx, of an A3 page 69.6 Mpx. A2 at 600 dpi
-/// (139 Mpx) is refused. A crafted 65535 × 65535 image (4.3 Gpx, 17 GiB
-/// of RGBA) is refused here, 32× over, rather than after a 17 GiB
-/// allocation attempt. Decision 226.
-///
-/// Decoder working sets that do not scale with this ceiling have their
-/// own fixed budget, [`MAX_DECODER_WORKING_BYTES`].
-///
-/// This is the **single** source of truth for the limit;
-/// `pdfcer_render::image::MAX_IMAGE_PIXELS` re-exports it so the codec
-/// layer and the rasterizer can never drift apart.
-pub const MAX_IMAGE_PIXELS: u64 = 1 << 27;
-
-/// Maximum width or height, in samples, accepted from a codestream.
-///
-/// Deliberately generous and deliberately *not* a second, tighter
-/// aspect-ratio guard: [`MAX_IMAGE_PIXELS`] is the real bound, and a
-/// long thin scan (a 30,000-pixel-wide panorama or an unrolled receipt)
-/// is a legitimate shape that a 16,384 cap would reject. 65,535 is not
-/// an arbitrary round number — it is JPEG's own limit, because T.81's
-/// SOF frame header stores X and Y as 16-bit integers, so no JPEG
-/// codestream can declare more.
+/// Widest or tallest JPEG codestream: T.81's SOF frame header stores X
+/// and Y as 16-bit integers, so no JPEG can declare more. A fact about the
+/// format, stated to the decoder because `zune-jpeg`'s own default (16,384)
+/// would refuse legal images; every other size bound is the memory budget
+/// of [`DecodeOptions::limits`] (decision 227).
 pub const MAX_IMAGE_DIMENSION: u32 = 65_535;
-
-/// Maximum decoded sample-buffer size, in bytes, for a single image.
-///
-/// [`MAX_IMAGE_PIXELS`] × 4, i.e. the pixel ceiling at the worst
-/// component count pdfcer maps (CMYK). Checked against the decoder's own
-/// declared output size **before** the buffer is allocated, so a
-/// codestream claiming a huge component count cannot turn an
-/// in-bounds pixel count into an out-of-bounds allocation.
-#[allow(clippy::cast_possible_truncation)] // 2^29 fits every usize pdfcer targets, wasm32 included
-pub const MAX_IMAGE_SAMPLE_BYTES: usize = (MAX_IMAGE_PIXELS * 4) as usize;
-
-/// Ceiling on a decoder's internal working set, in bytes: the JPX and JXL
-/// decoders' sample planes, and the JPEG remux's coefficient grid.
-///
-/// Fixed at 512 MiB, not derived from [`MAX_IMAGE_PIXELS`], because these
-/// working sets are 12–16 bytes per pixel and would otherwise reach 2 GiB,
-/// half of wasm32's address space. At four `f32` components this is
-/// exactly 2^25 px, so it admits a three-component colour scan of a legal
-/// page (490 MiB). Decision 226.
-pub const MAX_DECODER_WORKING_BYTES: u64 = 1 << 29;
 
 /// A zeroed buffer of `len` bytes, or [`ImageCodecError::AllocationFailed`]
 /// when the allocator refuses it.
@@ -526,11 +484,6 @@ pub enum ImageCodecError {
         /// Human-readable detail from the underlying decoder.
         detail: String,
     },
-    /// The codestream's declared geometry crosses a pdfcer ceiling
-    /// ([`MAX_IMAGE_PIXELS`], [`MAX_IMAGE_DIMENSION`],
-    /// [`MAX_IMAGE_SAMPLE_BYTES`]).
-    #[error("image exceeds pdfcer's decode ceilings ({MAX_IMAGE_PIXELS} pixels max)")]
-    TooLarge,
     /// The codestream declares more geometry than its own bytes could
     /// encode (decision 227): any conforming encoding of `declared` takes
     /// at least `min_bytes`, and the codec was handed `have_bytes`. Refused
@@ -710,8 +663,9 @@ pub fn decode_image_view(
 /// budget against [`peak::predict_peak`] plus `width * height *
 /// downstream_bytes_per_pixel`. A crossing is
 /// [`ImageCodecError::LimitExceeded`] naming both figures. Where the peak
-/// cannot be predicted only the downstream term is checked. The fixed
-/// ceilings ([`MAX_IMAGE_PIXELS`] and the rest) still apply as well.
+/// cannot be predicted only the downstream term is checked. Each codec
+/// checks the budget again against the geometry its codestream declares,
+/// which the dictionary check cannot see behind a filter.
 /// [`decode_image_view`] uses [`peak::DecodeLimits::default`], the 4 GiB
 /// (64-bit) or 1 GiB (32-bit) fallback budget.
 ///
@@ -874,24 +828,16 @@ pub fn decode_image_view_cancellable(
 
     let parms = codec_parms(dict, names.len());
     let decoded = match codec {
-        Codec::Dct => dct::decode(
-            doc,
-            &data,
-            parms,
-            dict,
-            options.cmyk_jpeg_polarity,
-            &mut notes,
-            cancelled,
-        ),
-        Codec::Ccitt => ccitt::decode(doc, &data, parms, dict, &mut notes),
-        Codec::Jbig2 => jbig2::decode(doc, &data, parms, dict, &mut notes),
+        Codec::Dct => dct::decode(doc, &data, parms, dict, &options, &mut notes, cancelled),
+        Codec::Ccitt => ccitt::decode(doc, &data, parms, dict, &options.limits, &mut notes),
+        Codec::Jbig2 => jbig2::decode(doc, &data, parms, dict, &options.limits, &mut notes),
         // No `parms` argument: Table 6 gives `JPXDecode` no parameters
         // (VERIFIED — it is one of the four `no`-parameter filters), so
         // passing one would imply a configurability this filter does not
         // have. Everything configurable lives in the codestream or in
         // the image dictionary.
         #[cfg(feature = "jpx")]
-        Codec::Jpx => jpx::decode(doc, &data, dict, &mut notes),
+        Codec::Jpx => jpx::decode(doc, &data, dict, &options.limits, &mut notes),
         // A build compiled without the `jpx` feature says so BY NAME rather
         // than returning a blank or a grey box (rule R27). The distinction
         // matters: "this build cannot decode JPEG 2000" is actionable — get
@@ -902,7 +848,7 @@ pub fn decode_image_view_cancellable(
             feature: "JPX/not-built",
         }),
         #[cfg(feature = "jxl")]
-        Codec::Jxl => jxl::decode(doc, &data, dict, &mut notes),
+        Codec::Jxl => jxl::decode(doc, &data, dict, &options.limits, &mut notes),
         #[cfg(not(feature = "jxl"))]
         Codec::Jxl => Err(ImageCodecError::FeatureUnsupported {
             feature: "JXL/not-built",
@@ -1122,7 +1068,7 @@ mod tests {
     }
 
     /// As `decode_fixture` with no memory budget, so the checks behind it
-    /// (evidence, the fixed ceilings) are the ones a test reaches.
+    /// (evidence) are the ones a test reaches.
     fn decode_fixture_unbudgeted(bytes: &[u8], dict: &Dict) -> Result<CodedImage, ImageCodecError> {
         let options = DecodeOptions::default().with_limits(peak::DecodeLimits::new(u64::MAX));
         decode_image_view_with(&empty_document().view(), dict, bytes, false, options)
@@ -1405,35 +1351,25 @@ mod tests {
     }
 
     #[test]
-    fn a_600_dpi_legal_scan_is_within_the_ceilings() {
-        // 5100 x 8400 = 42.8 Mpx, the copier default for a legal page
-        // (decision 226). Whatever the 2x2 entropy data then does, the
-        // geometry itself must not be refused.
-        let bytes = rgb_with_sof_dims(5100, 8400);
-        let result = decode_fixture(&bytes, &dct_dict(5100, 8400));
-        assert_ne!(result.err(), Some(ImageCodecError::TooLarge));
-    }
-
-    #[test]
-    fn one_row_past_max_image_pixels_is_refused() {
-        // 11586^2 = MAX_IMAGE_PIXELS + 17,668; 11585^2 is under it.
-        const { assert!(11586u64 * 11586 > MAX_IMAGE_PIXELS && 11585u64 * 11585 <= MAX_IMAGE_PIXELS) };
-        // Padded past EOI so the evidence bound (1449^2 blocks x 2 bits)
-        // is met and the pixel ceiling is what refuses it.
+    fn the_codec_checks_the_budget_against_the_codestream_geometry() {
+        // The dictionary says 2 x 2, so the pre-filter check admits it;
+        // the SOF says 11586^2, which only the codec sees. Padded past EOI
+        // so the evidence bound (1449^2 blocks x 2 bits) is met.
         let mut bytes = rgb_with_sof_dims(11586, 11586);
         bytes.resize(bytes.len() + 1449 * 1449 / 4 + 1, 0);
-        assert_eq!(
-            decode_fixture(&bytes, &dct_dict(11586, 11586)).unwrap_err(),
-            ImageCodecError::TooLarge
-        );
-    }
-
-    #[test]
-    fn the_sample_ceiling_is_four_bytes_per_admitted_pixel() {
-        assert_eq!(MAX_IMAGE_PIXELS, 1 << 27);
-        assert_eq!(MAX_IMAGE_SAMPLE_BYTES as u64, MAX_IMAGE_PIXELS * 4);
-        // The JPX/JXL budget is fixed, not derived: 2^25 px at 4 components.
-        assert_eq!(MAX_DECODER_WORKING_BYTES, (1 << 25) * 4 * 4);
+        let mut notes = CodecNotes::default();
+        let doc = empty_document();
+        let err = dct::decode(
+            &doc.view(),
+            &bytes,
+            None,
+            &dct_dict(2, 2),
+            &DecodeOptions::default().with_limits(peak::DecodeLimits::new(1 << 28)),
+            &mut notes,
+            &|| false,
+        )
+        .unwrap_err();
+        assert!(is_budget_refusal(&err), "{err:?}");
     }
 
     #[test]
@@ -1920,9 +1856,8 @@ mod tests {
         // `hayro-jpeg2000` builds one structure per tile — 32 seconds
         // of work for half a megapixel of output.
         //
-        // Neither MAX_IMAGE_PIXELS (512 Kpx is 1/64th of it) nor the
-        // sample/working-set ceilings see this; evidence does, since each
-        // tile past MAX_TILES needs a 14-byte minimal tile-part.
+        // The memory budget cannot see this (512 Kpx); evidence does,
+        // since each tile past MAX_TILES needs a 14-byte minimal tile-part.
         //
         // Built by rewriting the fixture's SIZ marker, so the rest of
         // the main header stays valid and the parse genuinely reaches
@@ -2036,12 +1971,18 @@ mod tests {
         assert!(is_budget_refusal(
             &decode_fixture(&huge, &jpx_gray_dict()).unwrap_err()
         ));
-        let err = decode_fixture_unbudgeted(&huge, &jpx_gray_dict()).unwrap_err();
-        assert_eq!(
-            err,
-            ImageCodecError::TooLarge,
-            "a 3.6 Gpx codestream must be refused before allocating"
-        );
+        // The codec's own check, which a filter in front would leave as
+        // the only one: a 3.6 Gpx codestream is refused before allocating.
+        let doc = empty_document();
+        let err = jpx::decode(
+            &doc.view(),
+            &huge,
+            &jpx_gray_dict(),
+            &peak::DecodeLimits::new(1 << 30),
+            &mut CodecNotes::default(),
+        )
+        .unwrap_err();
+        assert!(is_budget_refusal(&err), "{err:?}");
     }
 
     // -----------------------------------------------------------------
@@ -2245,31 +2186,41 @@ mod tests {
     }
 
     #[test]
-    fn ccitt_refuses_a_geometry_past_the_pdfcer_ceiling() {
-        // Rule R25: the ceiling is pdfcer's, and it is checked on the
-        // DECLARED geometry before a byte is decoded.
+    fn ccitt_refuses_declared_rows_past_the_budget() {
+        // Rule R25: the declared geometry is checked against the budget
+        // before a byte is decoded. The peak prediction reads the filter's
+        // /Columns and /Rows, so it refuses ahead of the codec.
         let dict = ccitt_dict(vec![
             (b"K", Object::Integer(-1)),
             (b"Columns", Object::Integer(65535)),
             (b"Rows", Object::Integer(65535)),
         ]);
         // Padded so the 65535 rows have the 8192 bytes evidence asks for
-        // and the pixel ceiling is what refuses them.
+        // and the 512 MiB packed page is what refuses them.
         let mut padded = fixtures_bilevel::CCITT_G4_16X4.to_vec();
         padded.resize(8192, 0);
-        assert_eq!(
-            decode_fixture(&padded, &dict).unwrap_err(),
-            ImageCodecError::TooLarge
-        );
-        // A width past MAX_IMAGE_DIMENSION is refused on its own.
+        let options = DecodeOptions::default().with_limits(peak::DecodeLimits::new(1 << 28));
+        let err = decode_image_view_with(&empty_document().view(), &dict, &padded, false, options)
+            .unwrap_err();
+        let ImageCodecError::LimitExceeded {
+            limit: SizeLimit::MemoryBudget,
+            needed,
+            allowed: 268_435_456,
+        } = err
+        else {
+            panic!("expected a memory-budget refusal, got {err:?}");
+        };
+        assert!(needed >= 8192 * 65535, "{needed}");
+        // No width cap remains: a 70,000-column row is not a limit refusal.
         let wide = ccitt_dict(vec![
             (b"K", Object::Integer(-1)),
             (b"Columns", Object::Integer(70000)),
             (b"Rows", Object::Integer(1)),
         ]);
-        assert_eq!(
-            decode_fixture(fixtures_bilevel::CCITT_G4_16X4, &wide).unwrap_err(),
-            ImageCodecError::TooLarge
+        let wide = decode_fixture(fixtures_bilevel::CCITT_G4_16X4, &wide);
+        assert!(
+            !matches!(wide, Err(ImageCodecError::LimitExceeded { .. })),
+            "{wide:?}"
         );
     }
 

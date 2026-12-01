@@ -21,18 +21,10 @@
 use jxl_oxide::color::{ColourEncoding, ColourSpace, TransferFunction, WhitePoint};
 use jxl_oxide::{AllocTracker, JxlImage, NullCms};
 
-use super::{
-    Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, MAX_DECODER_WORKING_BYTES,
-    MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, MAX_IMAGE_SAMPLE_BYTES,
-};
+use super::{Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, peak::DecodeLimits};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
-
-/// Ceiling on the decoder's own allocations, enforced by its
-/// [`AllocTracker`]: the shared [`MAX_DECODER_WORKING_BYTES`], the same
-/// budget as the JPX decoder.
-const MAX_WORKING_BYTES: u64 = MAX_DECODER_WORKING_BYTES;
 
 /// Bare-codestream signature (ISO/IEC 18181-1 §6.1).
 const CODESTREAM_SIGNATURE: [u8; 2] = [0xFF, 0x0A];
@@ -67,26 +59,42 @@ pub struct JxlPixels {
     pub srgb: bool,
 }
 
-/// Decode frame 0 of a JPEG XL file to 8-bit pixels.
+/// Decode frame 0 of a JPEG XL file to 8-bit pixels under
+/// [`DecodeLimits::default`].
 ///
 /// # Errors
 ///
-/// [`ImageCodecError::TooLarge`] past the pixel or working-set ceilings;
-/// `FeatureUnsupported { "JXL/cmyk" }` for an image with a black channel;
-/// [`ImageCodecError::Corrupt`] for anything the decoder rejects.
+/// As [`decode_pixels_with`].
 pub fn decode_pixels(data: &[u8]) -> Result<JxlPixels, ImageCodecError> {
+    decode_pixels_with(data, &DecodeLimits::default())
+}
+
+/// Decode frame 0 of a JPEG XL file to 8-bit pixels, the decoder's own
+/// allocations capped by its [`AllocTracker`] at `limits.memory_budget`
+/// and the output samples checked against the same budget.
+///
+/// # Errors
+///
+/// [`ImageCodecError::LimitExceeded`] when the output samples cross the
+/// budget; `FeatureUnsupported { "JXL/cmyk" }` for an image with a black
+/// channel; [`ImageCodecError::Corrupt`] for anything the decoder
+/// rejects, including a working set its tracker refused.
+pub fn decode_pixels_with(
+    data: &[u8],
+    limits: &DecodeLimits,
+) -> Result<JxlPixels, ImageCodecError> {
     if !is_jxl(data) {
         return Err(corrupt("not a JPEG XL codestream or container"));
     }
     let tracker =
-        AllocTracker::with_limit(usize::try_from(MAX_WORKING_BYTES).unwrap_or(usize::MAX));
+        AllocTracker::with_limit(usize::try_from(limits.memory_budget).unwrap_or(usize::MAX));
     let mut image = JxlImage::builder()
         .alloc_tracker(tracker)
         .read(data)
         .map_err(|e| corrupt_owned(e.to_string()))?;
     image.set_cms(NullCms);
 
-    let header = read_header(&image)?;
+    let header = read_header(&image, limits)?;
     let (colour_channels, has_alpha) = (header.colour_channels, header.has_alpha);
     let channels = usize::from(colour_channels) + usize::from(has_alpha);
 
@@ -133,16 +141,13 @@ struct Header {
     srgb: bool,
 }
 
-/// Enforce the ceilings and the CMYK refusal from the header alone, before
+/// Enforce the budget and the CMYK refusal from the header alone, before
 /// any pixel is decoded.
-fn read_header(image: &JxlImage) -> Result<Header, ImageCodecError> {
+fn read_header(image: &JxlImage, limits: &DecodeLimits) -> Result<Header, ImageCodecError> {
     let (width, height) = (image.width(), image.height());
     let pixels = u64::from(width).saturating_mul(u64::from(height));
     if width == 0 || height == 0 {
         return Err(corrupt("zero image dimension"));
-    }
-    if width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION || pixels > MAX_IMAGE_PIXELS {
-        return Err(ImageCodecError::TooLarge);
     }
     let format = image.pixel_format();
     if format.has_black() {
@@ -153,9 +158,7 @@ fn read_header(image: &JxlImage) -> Result<Header, ImageCodecError> {
     let colour_channels: u8 = if format.is_grayscale() { 1 } else { 3 };
     let has_alpha = format.has_alpha();
     let channels = u64::from(colour_channels) + u64::from(has_alpha);
-    if pixels.saturating_mul(channels) > MAX_IMAGE_SAMPLE_BYTES as u64 {
-        return Err(ImageCodecError::TooLarge);
-    }
+    crate::limits::admit(limits, pixels.saturating_mul(channels))?;
     if image.num_loaded_keyframes() == 0 {
         return Err(corrupt("no complete frame"));
     }
@@ -218,10 +221,11 @@ pub(super) fn decode(
     doc: &DocumentView<'_>,
     data: &[u8],
     dict: &Dict,
+    limits: &DecodeLimits,
     notes: &mut CodecNotes,
 ) -> Result<CodedImage, ImageCodecError> {
     notes.jxl_nonstandard = true;
-    let px = decode_pixels(data)?;
+    let px = decode_pixels_with(data, limits)?;
     let int = |key: &[u8]| {
         dict.get(key)
             .map(|o| doc.resolve(o))

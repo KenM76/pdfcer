@@ -19,16 +19,21 @@ pub enum SizeLimit {
     /// [`DecodeLimits::max_pixels`], the operator's strict mode. Figures
     /// are pixels.
     OperatorPixelCap,
+    /// A side length past what the format or its decoder can represent:
+    /// JBIG2 through `hayro-jbig2`, 65,535 samples. A fact about the data
+    /// path, not a policy. Figures are samples per side.
+    FormatField,
 }
 
 impl SizeLimit {
-    /// Stable refusal key: `image/limit/memory-budget` or
-    /// `image/limit/pixel-cap`.
+    /// Stable refusal key: `image/limit/memory-budget`,
+    /// `image/limit/pixel-cap` or `image/limit/format-field`.
     #[must_use]
     pub const fn refusal_key(self) -> &'static str {
         match self {
             Self::MemoryBudget => "image/limit/memory-budget",
             Self::OperatorPixelCap => "image/limit/pixel-cap",
+            Self::FormatField => "image/limit/format-field",
         }
     }
 
@@ -38,6 +43,7 @@ impl SizeLimit {
         match self {
             Self::MemoryBudget => "bytes",
             Self::OperatorPixelCap => "pixels",
+            Self::FormatField => "samples per side",
         }
     }
 }
@@ -110,6 +116,20 @@ pub(crate) fn check(
     let needed = predict_peak(doc, dict, raw)
         .unwrap_or(0)
         .saturating_add(downstream);
+    if needed > limits.memory_budget {
+        return Err(ImageCodecError::LimitExceeded {
+            limit: SizeLimit::MemoryBudget,
+            needed,
+            allowed: limits.memory_budget,
+        });
+    }
+    Ok(())
+}
+
+/// Refuse `needed` bytes past [`DecodeLimits::memory_budget`]: the check a
+/// codec makes on its own header geometry, which the dictionary-level
+/// [`check`] cannot see when a filter sits in front of the codec.
+pub(crate) fn admit(limits: &DecodeLimits, needed: u64) -> Result<(), ImageCodecError> {
     if needed > limits.memory_budget {
         return Err(ImageCodecError::LimitExceeded {
             limit: SizeLimit::MemoryBudget,

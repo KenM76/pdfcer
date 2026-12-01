@@ -65,18 +65,12 @@
 //!
 //! ## The ceiling (rule R25)
 //!
-//! `budget` is a hard byte cap computed by the caller from
-//! [`MAX_IMAGE_PIXELS`](super::MAX_IMAGE_PIXELS) and
-//! [`MAX_IMAGE_SAMPLE_BYTES`](super::MAX_IMAGE_SAMPLE_BYTES) — never
-//! from a vendor default, because neither hayro crate has one: both
-//! allocate strictly from the geometry the caller hands them, which puts
-//! the entire responsibility on pdfcer. Once the budget is crossed the
-//! sink stops appending and latches [`BilevelSink::overflowed`]; the
-//! adapter turns that into [`ImageCodecError::TooLarge`]. It cannot be
-//! an early `return Err` because the vendor traits are infallible by
-//! signature — which is exactly why the latch exists.
-//!
-//! [`ImageCodecError::TooLarge`]: super::ImageCodecError::TooLarge
+//! `budget` is a hard byte cap: the declared geometry, or the caller's
+//! memory budget when that is smaller — never a vendor default, because
+//! neither hayro crate has one. Once it is crossed the sink stops
+//! appending and latches; [`BilevelSink::overflow_error`] says which of
+//! the two bound. It cannot be an early `return Err` because the vendor
+//! traits are infallible by signature — which is why the latch exists.
 
 /// A push sink that packs 1-bit samples into §8.9.3's byte layout under
 /// a fixed byte budget.
@@ -92,6 +86,10 @@ pub(super) struct BilevelSink {
     stride: usize,
     /// Hard ceiling on `data.len()` (rule R25).
     budget: usize,
+    /// The caller's memory budget, reported when it is what bound.
+    memory_budget: u64,
+    /// `budget` is the memory budget rather than the declared geometry.
+    budget_binds: bool,
     /// Index in `data` where the row currently being filled starts.
     row_start: usize,
     /// Bits accumulated but not yet flushed to `data` (0..8).
@@ -106,21 +104,17 @@ pub(super) struct BilevelSink {
 
 impl BilevelSink {
     /// Create a sink for `columns`-wide rows with room for at most
-    /// `max_rows` of them.
+    /// `max_rows` of them and at most `memory_budget` bytes.
     ///
     /// `columns` must be non-zero — the adapters reject a zero or
     /// negative `/Columns` before reaching here, because a zero stride
     /// makes every row-relative index meaningless. A zero is tolerated
     /// (stride 1) rather than panicking, since this type is on a fuzzed
     /// path and a panic would be a finding in itself.
-    pub(super) fn new(columns: u32, max_rows: u32) -> Self {
+    pub(super) fn new(columns: u32, max_rows: u32, memory_budget: u64) -> Self {
         let stride = (columns.max(1) as usize).div_ceil(8);
-        // Saturating, then clamped: `max_rows` is already derived from
-        // MAX_IMAGE_PIXELS by the caller, so this is belt-and-braces
-        // against an arithmetic surprise rather than the primary guard.
-        let budget = stride
-            .saturating_mul(max_rows as usize)
-            .min(super::MAX_IMAGE_SAMPLE_BYTES);
+        let geometry = stride.saturating_mul(max_rows as usize);
+        let cap = usize::try_from(memory_budget).unwrap_or(usize::MAX);
         Self {
             // Not pre-allocated to `budget`: the budget is a CEILING,
             // not an expectation. A stream that decodes two rows must
@@ -128,7 +122,9 @@ impl BilevelSink {
             // thousand.
             data: Vec::new(),
             stride,
-            budget,
+            budget: geometry.min(cap),
+            memory_budget,
+            budget_binds: cap < geometry,
             row_start: 0,
             accum: 0,
             accum_len: 0,
@@ -203,8 +199,35 @@ impl BilevelSink {
     }
 
     /// Did an append cross the byte budget? (rule R25)
+    #[cfg(test)]
     pub(super) fn overflowed(&self) -> bool {
         self.overflowed
+    }
+
+    /// The refusal for a latched overflow, `None` when none happened.
+    ///
+    /// Past the memory budget it is `LimitExceeded { MemoryBudget }`, with
+    /// `needed` the first byte refused (a lower bound: decoding stopped
+    /// there). Past the declared geometry it is `Corrupt`: the decoder
+    /// produced more rows than the codestream declared.
+    pub(super) fn overflow_error(&self, codec: super::Codec) -> Option<super::ImageCodecError> {
+        if !self.overflowed {
+            return None;
+        }
+        Some(if self.budget_binds {
+            super::ImageCodecError::LimitExceeded {
+                limit: crate::limits::SizeLimit::MemoryBudget,
+                needed: u64::try_from(self.budget)
+                    .unwrap_or(u64::MAX)
+                    .saturating_add(1),
+                allowed: self.memory_budget,
+            }
+        } else {
+            super::ImageCodecError::Corrupt {
+                codec,
+                detail: "decoder produced more rows than declared".to_owned(),
+            }
+        })
     }
 
     /// Completed rows so far.
@@ -248,7 +271,7 @@ mod tests {
     #[test]
     fn a_full_byte_row_packs_msb_first() {
         // §8.9.3: sample 0 is the most significant bit.
-        let mut sink = BilevelSink::new(8, 1);
+        let mut sink = BilevelSink::new(8, 1, u64::MAX);
         for white in [true, false, false, false, false, false, false, false] {
             sink.push_white(white);
         }
@@ -261,7 +284,7 @@ mod tests {
     #[test]
     fn a_partial_row_is_left_justified_and_padded_to_the_stride() {
         // 12 columns -> stride 2, and the last 4 bits are padding.
-        let mut sink = BilevelSink::new(12, 1);
+        let mut sink = BilevelSink::new(12, 1, u64::MAX);
         for _ in 0..8 {
             sink.push_white(true);
         }
@@ -276,7 +299,7 @@ mod tests {
     #[test]
     fn chunks_and_singles_interleave_correctly() {
         // 24 columns: one chunk of 8 white, then 8 singles, then a chunk.
-        let mut sink = BilevelSink::new(24, 1);
+        let mut sink = BilevelSink::new(24, 1, u64::MAX);
         sink.push_white_chunk(true, 1);
         for _ in 0..8 {
             sink.push_white(false);
@@ -291,7 +314,7 @@ mod tests {
     fn a_chunk_that_arrives_unaligned_still_produces_the_right_bits() {
         // The documented contract says this cannot happen; the fallback
         // exists so a vendor change degrades to slow, not to wrong.
-        let mut sink = BilevelSink::new(16, 1);
+        let mut sink = BilevelSink::new(16, 1, u64::MAX);
         sink.push_white(true);
         sink.push_white_chunk(false, 1);
         for _ in 0..7 {
@@ -304,7 +327,7 @@ mod tests {
 
     #[test]
     fn rows_accumulate_at_the_declared_stride() {
-        let mut sink = BilevelSink::new(4, 3);
+        let mut sink = BilevelSink::new(4, 3, u64::MAX);
         for row in 0..3 {
             for i in 0..4 {
                 sink.push_white(i == row);
@@ -319,8 +342,8 @@ mod tests {
     #[test]
     fn the_budget_latches_instead_of_growing_without_bound() {
         // Two rows of room, four rows pushed. The sink must stop
-        // appending and say so — the adapter turns this into TooLarge.
-        let mut sink = BilevelSink::new(8, 2);
+        // appending and say so.
+        let mut sink = BilevelSink::new(8, 2, u64::MAX);
         for _ in 0..4 {
             sink.push_white_chunk(true, 1);
             sink.end_row();
@@ -331,8 +354,25 @@ mod tests {
     }
 
     #[test]
+    fn a_memory_budget_smaller_than_the_geometry_is_named() {
+        let mut sink = BilevelSink::new(8, 4, 2);
+        for _ in 0..4 {
+            sink.push_white_chunk(true, 1);
+            sink.end_row();
+        }
+        assert!(matches!(
+            sink.overflow_error(super::super::Codec::Ccitt),
+            Some(super::super::ImageCodecError::LimitExceeded {
+                needed: 3,
+                allowed: 2,
+                ..
+            })
+        ));
+    }
+
+    #[test]
     fn an_unterminated_final_row_is_discarded_not_half_emitted() {
-        let mut sink = BilevelSink::new(8, 4);
+        let mut sink = BilevelSink::new(8, 4, u64::MAX);
         sink.push_white_chunk(true, 1);
         sink.end_row();
         // A second row that never reaches `end_row`.
@@ -346,7 +386,7 @@ mod tests {
     #[test]
     fn zero_columns_does_not_panic() {
         // The adapters reject this first; the sink must still be total.
-        let mut sink = BilevelSink::new(0, 4);
+        let mut sink = BilevelSink::new(0, 4, u64::MAX);
         sink.push_white(true);
         sink.end_row();
         let (_, rows) = sink.finish();

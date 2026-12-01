@@ -8,7 +8,7 @@ use crate::bilevel::BilevelSink;
 fn decode(stream: &[u8]) -> (Vec<u8>, u32, u32) {
     let image = hayro_jbig2::Image::new_embedded(stream, None).unwrap();
     let (w, h) = (image.width(), image.height());
-    let mut sink = BilevelSink::new(w, h);
+    let mut sink = BilevelSink::new(w, h, u64::MAX);
     image.decode(&mut sink).unwrap();
     let (samples, rows) = sink.finish();
     assert_eq!(rows, h);

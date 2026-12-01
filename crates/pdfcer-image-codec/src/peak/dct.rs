@@ -89,7 +89,9 @@ impl Geometry {
 
     /// Blocks in the remux grid when pdfcer-jpeg-remux would interleave
     /// this stream, mirroring its acceptance test; `None` when it leaves the
-    /// stream to zune unchanged.
+    /// stream to zune unchanged. The decoder's block cap (the budget / 128)
+    /// is not mirrored: a grid past it already puts this prediction over
+    /// the budget, so the image is refused before the cap could bind.
     fn remux_blocks(&self, h: &Header) -> Option<u64> {
         let nc = len(&h.sampling);
         let uniform = h.sampling.windows(2).all(|w| w.first() == w.last());
@@ -106,8 +108,7 @@ impl Geometry {
             && (2..=4).contains(&nc)
             && !uniform
             && mcu_blocks <= 10
-            && h.first_scan_components < nc
-            && blocks <= u64::try_from(crate::dct::MAX_REMUX_BLOCKS).unwrap_or(u64::MAX);
+            && h.first_scan_components < nc;
         accepted.then_some(blocks)
     }
 

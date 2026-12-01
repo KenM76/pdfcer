@@ -202,10 +202,8 @@ pub(crate) const MAX_QUALITY: u8 = 100;
 /// - [`ImageImportError::DecodeFailed`] — the source's own samples could not
 ///   be recovered, or its colour model has no JPEG component layout.
 /// - [`ImageImportError::TooLarge`] — the samples do not fit the encoder's
-///   `u16` dimension API. Unreachable in practice:
-///   [`MAX_IMAGE_DIMENSION`](crate::image_codec::MAX_IMAGE_DIMENSION) is
-///   65 535, which is `u16::MAX`, so [`check_dimensions`](super::check_dimensions)
-///   has already rejected anything larger. Checked anyway rather than cast,
+///   `u16` dimension API: a PNG, TIFF or BMP side past 65 535, which
+///   JPEG's 16-bit frame header cannot state. Checked rather than cast,
 ///   because a silent truncation here would produce a plausible-looking
 ///   image of the wrong size.
 /// - [`ImageImportError::Compress`] — the encoder itself failed.

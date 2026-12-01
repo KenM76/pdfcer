@@ -40,7 +40,7 @@ mod fixtures;
 /// [`ImageImportError::Empty`] or [`ImageImportError::Corrupt`].
 pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
     let px = decode_pixels(data).map_err(|e| match e {
-        ImageCodecError::TooLarge => ImageImportError::TooLarge,
+        ImageCodecError::LimitExceeded { .. } => ImageImportError::TooLarge,
         ImageCodecError::FeatureUnsupported { feature } => {
             ImageImportError::Unsupported { feature }
         }

@@ -26,7 +26,7 @@
 //!    lives.
 //! 3. **Buffer sizing.** `output_buffer_size()` is the *decoder's own
 //!    claim* about how much memory it wants; the adapter checks it
-//!    against `MAX_IMAGE_SAMPLE_BYTES` before allocating. A regression
+//!    against the memory budget before allocating. A regression
 //!    that trusts the claim shows up here as libFuzzer's `-rss_limit_mb`
 //!    firing.
 //! 4. **The colour-routing table** of §4.1, including the YCCK → CMYK

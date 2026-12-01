@@ -19,9 +19,11 @@ use super::vl_pre::Grey;
 pub const MAX_FACTOR: f32 = 4.0;
 /// Most output pixels produced; a larger result is refused, not clipped.
 ///
-/// The image decode ceiling, so an upscaled image can always be read back.
-#[allow(clippy::cast_possible_truncation)] // 2^27 fits every usize pdfcer targets
-pub const MAX_OUTPUT_PIXELS: usize = crate::image_codec::MAX_IMAGE_PIXELS as usize;
+/// The upscaler's own work bound (2^27, 128 Mi output pixels): a factor-4
+/// enlargement is sixteen times its input, so without one a modest scan
+/// becomes an unbounded resample. Not the decoder's limit, which is the
+/// memory budget alone (decision 227).
+pub const MAX_OUTPUT_PIXELS: usize = 1 << 27;
 
 /// The interpolation kernel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

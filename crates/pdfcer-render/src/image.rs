@@ -124,16 +124,19 @@
 //! sample array, a palette index past the end of a short lookup table —
 //! are drawn and reported through [`ImageNotes`].
 //!
-//! ## Resource ceiling (ARCHITECTURE.md §10.1 — pdfcer policy)
+//! ## Resource bound (ARCHITECTURE.md §10.1, decision 227)
 //!
 //! `Width` and `Height` are attacker-controlled integers, and the RGBA
-//! buffer is `4 × W × H` bytes, so the product is checked **before any
-//! allocation or decode** against [`MAX_IMAGE_PIXELS`].
+//! buffer is `4 × W × H` bytes. The codec layer checks the predicted peak
+//! plus those 4 bytes per pixel against
+//! [`crate::RenderOptions::decode_limits`]
+//! **before any allocation or decode**; there is no fixed pixel ceiling.
 
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
 use pdfcer_core::filters::{self, FilterError};
 use pdfcer_core::graph::ObjectGraph;
+use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_core::image_codec::{
     self, Codec, CodecColorModel, CodedImage, DecodeOptions, ImageCodecError, SizeLimit,
 };
@@ -147,15 +150,6 @@ use crate::color::ColorDiagnostics;
 use crate::font::RenderPolicy;
 use crate::gstate::Rgb;
 use crate::mask::{self, AlphaPlane};
-
-/// Maximum `Width × Height` accepted for a single image (pdfcer policy,
-/// ARCHITECTURE.md §10.1).
-///
-/// Re-exported from [`pdfcer_core::image_codec`] rather than restated,
-/// so the rasterizer's ceiling and the codec layer's ceiling are the
-/// same number by construction. Two independently-maintained copies of
-/// a guard is how a guard quietly stops guarding.
-pub use pdfcer_core::image_codec::MAX_IMAGE_PIXELS;
 
 /// Where an image came from, which decides §8.9.7's stricter rules.
 ///
@@ -220,8 +214,10 @@ pub enum ImageError {
     /// so on. The payload says which.
     #[error("malformed image dictionary: {0}")]
     Malformed(&'static str),
-    /// `Width × Height` exceeds [`MAX_IMAGE_PIXELS`] (pdfcer guard).
-    #[error("image exceeds MAX_IMAGE_PIXELS ({MAX_IMAGE_PIXELS} pixels)")]
+    /// The image fits the memory budget but not the rasterizer's
+    /// addressing: a pixmap side past `tiny_skia`'s limit, or a row or
+    /// buffer size that overflows `usize`.
+    #[error("image is too large for the rasterizer to address")]
     TooLarge,
     /// The allocator refused a sample or texel buffer the image needed.
     /// The image is within pdfcer's ceilings; the machine lacks the memory
@@ -861,13 +857,8 @@ pub(crate) fn decode_cancellable(
     let width = positive_dimension(doc, dict, b"Width")?;
     let height = positive_dimension(doc, dict, b"Height")?;
 
-    // Ceiling FIRST -- before the filter chain runs and before any pixmap
-    // allocation (ARCHITECTURE.md §10.1). The codec layer applies the same
-    // ceiling to the codestream's own declared geometry; this one covers the
-    // dictionary's, which is what sizes the pixmap.
-    if u64::from(width).saturating_mul(u64::from(height)) > MAX_IMAGE_PIXELS {
-        return Err(ImageError::TooLarge);
-    }
+    // The budget check on the dictionary's geometry, which sizes the
+    // pixmap, runs inside the codec call before the filter chain.
     check_cancel(cancel)?;
 
     // `DCT-A1` (R169) and the decode limits travel with the decode rather
@@ -894,7 +885,15 @@ pub(crate) fn decode_cancellable(
     ) {
         return decode_stencil(dict, &coded, (width, height), fill, notes, cancel);
     }
-    let mut tr = resolve_transparency(doc, dict, &coded, resources, &mut notes, &poll);
+    let mut tr = resolve_transparency(
+        doc,
+        dict,
+        &coded,
+        resources,
+        &policy.decode_limits,
+        &mut notes,
+        &poll,
+    );
     drop_resampled_matte(&mut tr, (width, height), &mut notes);
     check_cancel(cancel)?;
 
@@ -989,6 +988,7 @@ fn resolve_transparency<'a>(
     dict: &'a Dict,
     coded: &CodedImage,
     resources: &Dict,
+    limits: &DecodeLimits,
     notes: &mut ImageNotes,
     cancelled: &dyn Fn() -> bool,
 ) -> Transparency<'a> {
@@ -1000,7 +1000,7 @@ fn resolve_transparency<'a>(
 
     // Rung 2 — `/SMask`.
     if let Some(entry) = dict.get(b"SMask") {
-        return match mask::soft_mask_plane_polled(doc, entry, resources, cancelled) {
+        return match mask::soft_mask_plane_polled(doc, entry, resources, limits, cancelled) {
             Ok(soft) => {
                 notes.mask_applied = Some(MaskApplied::SoftMask);
                 Transparency {
@@ -1029,7 +1029,7 @@ fn resolve_transparency<'a>(
                     ..none
                 }
             }
-            _ => match mask::stencil_plane_polled(doc, entry, cancelled) {
+            _ => match mask::stencil_plane_polled(doc, entry, limits, cancelled) {
                 Ok(plane) => {
                     notes.mask_applied = Some(MaskApplied::Stencil);
                     Transparency {
@@ -1180,7 +1180,6 @@ fn map_codec_error(err: ImageCodecError) -> ImageError {
         ImageCodecError::Filter(inner) => map_filter_error(inner),
         ImageCodecError::Cancelled => ImageError::Cancelled,
         ImageCodecError::FeatureUnsupported { feature } => ImageError::CodecFeature(feature),
-        ImageCodecError::TooLarge => ImageError::TooLarge,
         ImageCodecError::AllocationFailed { bytes } => ImageError::AllocationFailed(bytes),
         ImageCodecError::LimitExceeded {
             limit,
@@ -4137,7 +4136,15 @@ mod tests {
         let view = doc.view();
         let entry = x1_entry(&page);
         assert_polled_throughout(
-            |p| crate::mask::soft_mask_plane_polled(&view, entry, &page.resources, p),
+            |p| {
+                crate::mask::soft_mask_plane_polled(
+                    &view,
+                    entry,
+                    &page.resources,
+                    &DecodeLimits::default(),
+                    p,
+                )
+            },
             |r| matches!(r, Err(crate::mask::MaskRefusal::Cancelled)),
             400,
         );
@@ -4152,7 +4159,7 @@ mod tests {
         let view = doc.view();
         let entry = x1_entry(&page);
         assert_polled_throughout(
-            |p| crate::mask::stencil_plane_polled(&view, entry, p),
+            |p| crate::mask::stencil_plane_polled(&view, entry, &DecodeLimits::default(), p),
             |r| matches!(r, Err(crate::mask::MaskRefusal::Cancelled)),
             400,
         );

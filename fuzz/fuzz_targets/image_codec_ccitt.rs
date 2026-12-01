@@ -30,9 +30,8 @@
 //! ## What the glue does that is worth attacking
 //!
 //! 1. **Stride and budget arithmetic.** `ceil(Columns / 8) × rows`,
-//!    where both factors are attacker-chosen, checked against
-//!    `MAX_IMAGE_PIXELS` / `MAX_IMAGE_DIMENSION` /
-//!    `MAX_IMAGE_SAMPLE_BYTES`. A missing `saturating_*` here is an
+//!    where both factors are attacker-chosen, checked against the
+//!    memory budget. A missing `saturating_*` here is an
 //!    overflow that turns an in-bounds pixel count into an out-of-bounds
 //!    allocation.
 //! 2. **The `Rows` fallback chain.** `/Rows` → `/Height` → a derived
