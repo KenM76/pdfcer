@@ -512,7 +512,7 @@ pub enum ImageCodecError {
     /// 4, ASCIIHex 1/2). Refused before anything is sized from the
     /// geometry. A chain containing LZW or Brotli is never refused this way.
     #[error(
-        "image declares {expected_bytes} sample bytes but its {have_bytes}-byte stream          decodes to at most {max_bytes}"
+        "image declares {expected_bytes} sample bytes but its {have_bytes}-byte stream decodes to at most {max_bytes}"
     )]
     DeclaredSizeExceedsStream {
         /// `h * ceil(w * nc * bpc / 8)` from the image dictionary.

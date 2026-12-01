@@ -132,7 +132,7 @@ pub fn encode(data: &[u8]) -> Result<Vec<u8>, FilterError> {
 ///
 /// Table 8 parameters: `EarlyChange` (LZW-only, default 1) selects the
 /// code-width switch point; `Predictor`/`Colors`/`BitsPerComponent`/
-/// `Columns` are handled by the one shared [`predictor`] implementation,
+/// `Columns` are handled by the one shared [`super::predictor`] implementation,
 /// identically to FlateDecode.
 ///
 /// `notes` accumulates the two recoverable framing anomalies described
