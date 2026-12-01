@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1770th filing) — Pass 780.5 (the fixed image ceilings are removed)
+
+**Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `f4548aa6` plus doc follow-up `314ed6fc` (generator and `fixtures.rs` doc no longer name `MAX_IMAGE_PIXELS`), local on `x-filing`, not pushed; unreleased. Removes `MAX_IMAGE_PIXELS`, `MAX_IMAGE_SAMPLE_BYTES`, `MAX_DECODER_WORKING_BYTES`, `ImageCodecError::TooLarge` and the render re-export; every codec admits declared geometry against `DecodeLimits::memory_budget` (`LimitExceeded { MemoryBudget }`); new `SizeLimit::FormatField` for JBIG2's 65535 side limit. Breaking for crates consumers; core-api §11.5 updated.
+- **Evidence (engineer-reported):** 600 dpi legal RGB 5100x8400 and D-size G4 13200x20400 (269 Mpx, twice the old ceiling) decode; a flat valid 65535^2 JPEG under 1 GiB is refused with under 1 MiB allocated. image-codec 122 + 24 + 8; render 599 + 715 + 43; core `image_import` 123, `image` 155; clippy and structure gate clean; no `Cargo.toml` touched.
+- **Decisions:** none new. §10.1 amended with decision 227's text (its deferred body-section effect); decision 226 marked superseded for the ceilings (file and §12). Residue filed as Backlog `780.5.a` (import carries only the default budget) and `780.5.b` (measure the upscaler's 2^27 bound).
+- **Hard-rule-11 sweep, survivors reported, not edited:** the `tools/gen-jpeg-fixtures.py` survivor was fixed in `314ed6fc`; `docs/NEXT_SESSION.md:52` mentions `780.5` as pending (engineer-owned). `docs/decisions/005-image-codecs.md` names `MAX_IMAGE_PIXELS` as dated history; correct as written.
+- `ROADMAP.md`: one Shipped entry, Next up amended (head `780.6`), two Backlog items. `FEATURES.md`: "No fixed image-size ceiling" Planned row restated (boxes unticked, `780.6`-`780.8` open); "Image decode memory limit" row gained a sentence. **Next:** `Pass 780.6`.
+
 ## 2026-12-01 (1769th filing) — Pass 780.4 (fuzz limits and tripwire) + predictor overflow fix
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `9d01cf7c` (harness `fuzz/decode_limits.rs`, five `image_codec_*` targets switched, counting allocator asserts peak <= predicted + 16 MiB) and `5e1aad33` (`predict_peak` summed with `Iterator::sum`, overflowed on a JPX SIZ of two 2^32-1 components; now `.fold(0, u64::saturating_add)`, same in `peak/dct.rs`). Local on `x-filing`, parent `2ddc63b1`, not pushed; unreleased.

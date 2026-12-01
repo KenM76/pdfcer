@@ -70,3 +70,13 @@ The operator rejected a fixed image-size ceiling imposed on end users. The
 2^27 value above is interim. Pass 780.1 replaces it with guards grounded in
 memory, in evidence of malformation, or in an operator cap that is off by
 default (§12, decision 226 amendment).
+
+## Superseded by decision 227 (Pass 780.5, `f4548aa6`, 2026-12-01)
+
+The ceilings above are removed: `MAX_IMAGE_PIXELS`, `MAX_IMAGE_SAMPLE_BYTES`
+and `MAX_DECODER_WORKING_BYTES` no longer exist, and `ImageCodecError::TooLarge`
+is gone. The memory budget (`DecodeLimits::memory_budget`) is the only size
+bound. Still in force from this decision: fallible allocation with named
+refusals, and a size refusal that names the limit that fired. The "tie the
+upscale ceiling to `MAX_IMAGE_PIXELS`" rule is retired; the OCR upscaler's 2^27
+output bound is its own work bound. The text above is kept as history.

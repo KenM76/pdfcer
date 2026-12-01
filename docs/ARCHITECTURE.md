@@ -5417,9 +5417,17 @@ gigabytes (classic zip-bomb pattern), and PDF's filter chaining
 (e.g. `ASCII85Decode` → `FlateDecode` → raw image data) can compound
 this. Concretely:
 
-- Every decoder takes an explicit output-size ceiling (a sane default,
-  overridable) and returns an error rather than continuing once
-  exceeded — never silently truncate, never allocate unbounded.
+- Every decoder takes an explicit output bound (amended 2026-12-01, `Pass 780.5`
+  `f4548aa6`, decision 227). It has three parts: (a) a predicted peak, checked
+  against the caller's `DecodeLimits::memory_budget` before any allocation the
+  decoder cannot make fallibly; (b) every evidence bound the format admits;
+  and (c) optional operator caps, off by default. Fixed size constants are
+  allowed only as facts: a format field width, a dependency's hard limit, or
+  `isize::MAX`. Walk guards stay under the depth-guard clause, scaled by data
+  length where the format allows. A decoder returns an error rather than
+  continuing once a bound is exceeded — never silently truncate, never
+  allocate unbounded. (The earlier text, "a sane default, overridable"
+  ceiling, is superseded; image decode has no fixed pixel or byte ceiling.)
 - Object/dictionary nesting (page tree, `Kids` arrays, `Resources`
   inheritance chains, annotation appearance-stream references) needs
   cycle detection and a depth cap — a maliciously crafted circular
@@ -13909,6 +13917,8 @@ Engineer-reported; full record in `docs/decisions/226-image-decode-ceilings.md`.
 
 **Amended 2026-11-26 (operator ruling, Ken):** "I'm not a fan of an arbitrary limit on image size being imposed on an end user." Image guards must be grounded in one of: (1) memory, with a named refusal and never an abort; (2) evidence of malformation, a declared size the data cannot encode; (3) an operator-set stricter cap, off by default. A fixed size constant chosen as "comfortably above real files" is not acceptable; crafted headers are still refused before a huge allocation. The 2^27 value above is **interim**; `Pass 780.1` replaces it. The decision text above is unchanged.
 
+**Superseded 2026-12-01 (1770th filing) by decision 227 for the ceilings.** `Pass 780.5` (`f4548aa6`) removed `MAX_IMAGE_PIXELS` (2^27), `MAX_IMAGE_SAMPLE_BYTES` and `MAX_DECODER_WORKING_BYTES`; the memory budget is the only size bound. What 226 keeps: fallible allocation with named refusals, and the `upscale-images` rule that pdfcer never writes an image it then refuses to read (now met by the budget; the OCR upscaler's 2^27 output bound is re-documented as its own work bound, not tied to a decode ceiling; measuring it is Backlog `780.5.b`).
+
 **Body-section effect.** None: §10.1 states no image ceiling value; `Pass 780.1` reconciles the §10 wording. `docs/core-api/` §11.5 limits table was updated by `Pass 780.0`. **Decision ceiling.** Fills `226`; next free decision `227`. **New standing rule.** None (the ruling is recorded as an amendment; the engineer may promote it to an `R` number).
 
 ### 2026-11-26 (1723rd filing) — decision 227: image decode limits come only from memory, data evidence and an operator cap
@@ -13916,6 +13926,8 @@ Engineer-reported; full record in `docs/decisions/226-image-decode-ceilings.md`.
 Design consult; full record, formulas and Pass split in `docs/decisions/227-image-decode-bounds.md`. **Supersedes the policy constants of decision 226** and implements the 2026-11-26 operator ruling (no arbitrary fixed image-size limit). **Decides.** Limits come only from (a) a predicted peak checked against a shell-supplied memory budget (default half of physical RAM, cgroup-aware, operator-overridable with no ceiling), (b) evidence that declared geometry cannot be backed by the data, (c) an off-by-default `--max-image-pixels` cap. Format-field widths, dependency hard limits and `isize::MAX` stay as facts; fallible allocation (decision 226) stays as a backstop. New shell-side crate `pdfcer-host` supplies the budget (core and render never depend on it). Delivered by the `Pass 780.1`-`780.8` arc; the old constants stay until `780.5`.
 
 **Body-section effect.** Deferred: the §10.1 amendment text is in the decision file and lands with `Pass 780.5`; no body section changes before then. **Decision ceiling.** Fills `227`; next free decision `228`. **New standing rule.** None.
+
+**Amended 2026-12-01 (1770th filing), `Pass 780.5`, `f4548aa6`.** The deferred body-section effect landed: §10.1's first bullet now carries the three-part output bound. `MAX_IMAGE_PIXELS`, `MAX_IMAGE_SAMPLE_BYTES`, `MAX_DECODER_WORKING_BYTES`, `ImageCodecError::TooLarge` and `pdfcer-render::image::MAX_IMAGE_PIXELS` are removed; `SizeLimit::FormatField` (key `image/limit/format-field`) names JBIG2's hayro-jbig2 65535 side limit; `MAX_IMAGE_DIMENSION` stays as JPEG T.81's 16-bit SOF field. The decision text above is unchanged.
 
 ### 2026-11-26 (1726th filing) — decision 228: cross-cutting coverage is enforced by the compiler and a gate test, not by the operator remembering to ask
 
