@@ -1073,6 +1073,14 @@ fn record_impl(
 ) -> Result<Recorded, RenderError> {
     let options = &*at_recording_scale(options);
     let (page_w, page_h, page_ctm) = crate::page_device_geometry(page, scale);
+    // Export is full resolution whatever the viewer asked (decision 227).
+    let policy = if export {
+        options.policy()
+    } else {
+        let t = page_ctm;
+        let ctm = [t.sx, t.ky, t.kx, t.sy].map(f64::from);
+        options.policy_for_page(page.user_unit, ctm)
+    };
     // A recording allocates no raster, so the MAX_PIXMAP_EDGE ceiling does
     // NOT apply here — that is the point of recording at a deep zoom. Zero
     // still has to be refused: a page with no extent has no geometry to
@@ -1180,7 +1188,7 @@ fn record_impl(
                 initial,
                 &mut canvas,
                 options.cancel.as_ref(),
-                options.policy(),
+                policy,
                 // §11.4.7's page group carries the blending colour
                 // space, and a RECORDING must resolve it exactly as a
                 // paint does — a display list that recorded the wrong
@@ -1212,7 +1220,7 @@ fn record_impl(
             &mut diagnostics,
             &mut canvas,
             options.cancel.as_ref(),
-            options.policy(),
+            policy,
         );
         diagnostics
     };

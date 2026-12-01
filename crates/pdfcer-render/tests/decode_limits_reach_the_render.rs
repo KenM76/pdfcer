@@ -1,22 +1,34 @@
 //! `RenderOptions::decode_limits` (decision 227, Pass 780.3): an image over
 //! the budget is left out and counted, with its figures, and the renderer
 //! adds the RGBA pixmap it allocates after the decode to the budget check.
+//! `RenderOptions::image_texel_dpi` (Pass 780.8) holds texels at a viewer's
+//! resolution without changing what a render at that resolution shows.
 
 use pdfcer_core::document::Document;
 use pdfcer_core::image_codec::SizeLimit;
 use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_core::page_tree;
-use pdfcer_render::display_list::{PoisonReason, record_page};
+use pdfcer_render::display_list::{PoisonReason, record_page, record_page_for_export};
 use pdfcer_render::{RenderError, RenderOptions, render_page_with_view};
 
 const SIDE: u64 = 64;
 
 /// One page drawing one `SIDE` x `SIDE` DeviceGray image.
 fn page() -> Vec<u8> {
-    let samples = vec![128u8; (SIDE * SIDE) as usize];
+    page_of(SIDE)
+}
+
+/// One 100 pt page drawing one `side` x `side` DeviceGray image whose every
+/// texel differs from its neighbours, so a reduction that drops or shifts
+/// one shows.
+fn page_of(side: u64) -> Vec<u8> {
+    #[allow(clippy::cast_possible_truncation)] // the pattern wraps on purpose
+    let samples: Vec<u8> = (0..side * side)
+        .map(|i| (((i % side) * 37) ^ ((i / side) * 11)) as u8)
+        .collect();
     let content = b"100 0 0 100 0 0 cm /Im0 Do";
     let mut image = format!(
-        "<< /Type /XObject /Subtype /Image /Width {SIDE} /Height {SIDE} \
+        "<< /Type /XObject /Subtype /Image /Width {side} /Height {side} \
          /ColorSpace /DeviceGray /BitsPerComponent 8 /Length {} >>\nstream\n",
         samples.len()
     )
@@ -52,6 +64,46 @@ fn page() -> Vec<u8> {
         format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
     );
     buf
+}
+
+const DETAILED: u64 = 400;
+
+/// The detailed page rendered at `scale` with texels capped at `dpi`.
+fn render_capped(scale: f32, dpi: Option<f32>) -> Vec<u8> {
+    let doc = Document::from_bytes(page_of(DETAILED)).expect("fixture parses");
+    let page = page_tree::pages(&doc).expect("page tree").remove(0);
+    let options = RenderOptions::default().with_image_texel_dpi(dpi);
+    let rendered = render_page_with_view(&doc.view(), &page, scale, &options).expect("renders");
+    rendered.pixmap.data().to_vec()
+}
+
+#[test]
+fn a_texel_cap_at_the_device_resolution_changes_no_pixel() {
+    // 400 texels over 100 pt: 288 dpi of image, drawn at 72 and 144 dpi.
+    assert_eq!(render_capped(1.0, None), render_capped(1.0, Some(72.0)));
+    assert_eq!(render_capped(2.0, None), render_capped(2.0, Some(144.0)));
+    // A cap below the device resolution is a real reduction, so it shows.
+    assert_ne!(render_capped(2.0, None), render_capped(2.0, Some(36.0)));
+}
+
+#[test]
+fn a_texel_cap_shrinks_a_deep_zoom_recording_and_never_an_export() {
+    let doc = Document::from_bytes(page_of(DETAILED)).expect("fixture parses");
+    let view = doc.view();
+    let page = page_tree::pages(&doc).expect("page tree").remove(0);
+    let capped = RenderOptions::default().with_image_texel_dpi(Some(72.0));
+    // At scale 4 the image is drawn texel for texel, so only the cap reduces it.
+    let full = record_page(&view, &page, 4.0, 0, &RenderOptions::default()).expect("recorded");
+    let held = record_page(&view, &page, 4.0, 0, &capped).expect("recorded");
+    let saved = full.memory_bytes() - held.memory_bytes();
+    let expected = 4 * (DETAILED * DETAILED - 100 * 100) as usize;
+    assert!(saved >= expected, "saved {saved}, expected {expected}");
+
+    let export = |o: &RenderOptions| {
+        let r = record_page_for_export(&view, &page, 4.0, o, false).expect("recorded");
+        format!("{:?}", r.ops)
+    };
+    assert_eq!(export(&RenderOptions::default()), export(&capped));
 }
 
 fn render(limits: DecodeLimits) -> pdfcer_render::Diagnostics {

@@ -760,6 +760,21 @@ pub struct RenderOptions {
     /// [`DecodeLimits::downstream_bytes_per_pixel`] is ignored here: the
     /// renderer sets it per image from what it allocates after the decode.
     pub decode_limits: DecodeLimits,
+    /// Hold each decoded image at no more than this many texels per inch
+    /// of the rendered page, or `None` for full resolution (decision 227).
+    ///
+    /// For a viewer that caches recordings: an image is box-reduced right
+    /// after its decode, so a 600 dpi scan kept for a 150 dpi screen costs
+    /// a sixteenth of the memory. At or above the render's own device
+    /// resolution the picture matches a full-resolution render under
+    /// [`MinifyFilter::AreaAverage`] (byte-identical at exactly the device
+    /// resolution); below it, detail finer than the cap is averaged away.
+    ///
+    /// **Default `None`.** The command line and export always use `None`,
+    /// and [`crate::display_list::record_page_for_export`] ignores the
+    /// field. A render with no page (a bare content stream, an XFA layout,
+    /// an edit preview) has no page resolution and draws at full resolution.
+    pub image_texel_dpi: Option<f32>,
     /// What to paint for an annotation whose `/AP` `/N` is a multi-entry
     /// subdictionary with no `/AS` (spec ambiguity `AS-A1`, §12.5.5).
     ///
@@ -1068,6 +1083,12 @@ pub struct RenderPolicy<'a> {
     pub cmyk_jpeg_polarity: CmykJpegPolarity,
     /// See [`RenderOptions::decode_limits`].
     pub decode_limits: DecodeLimits,
+    /// See [`RenderOptions::image_texel_dpi`].
+    pub image_texel_dpi: Option<f32>,
+    /// Device pixels per inch of the page this policy draws, set only by
+    /// [`RenderOptions::policy_for_page`]; `None` disables
+    /// [`Self::image_texel_dpi`], which has nothing to be relative to.
+    pub(crate) device_dpi: Option<f32>,
     /// See [`RenderOptions::missing_as`]. Read by the annotation walk
     /// ([`crate::annot`]), not by the content-stream interpreter — it
     /// travels here because it is one of the same operator's rendering
@@ -1352,6 +1373,7 @@ impl Default for RenderOptions {
             image_magnify: MagnifyFilter::default(),
             cmyk_jpeg_polarity: CmykJpegPolarity::default(),
             decode_limits: DecodeLimits::default(),
+            image_texel_dpi: None,
             missing_as: MissingAppearanceState::default(),
             // See the field docs: None means "render the document as the
             // document asks", which is the only correct default for a
@@ -1363,9 +1385,7 @@ impl Default for RenderOptions {
             // Nobody asked, so nothing is sampled. A probe is a question
             // the operator puts, never a cost every render pays.
             ink_probe: None,
-            // Paper. See the field docs: transparency is asked for, never
-            // assumed, because it is right for one use and wrong for the
-            // rest.
+            // Paper; transparency is asked for (see the field docs).
             backdrop: PageBackdrop::default(),
             invisible_text: None,
             widgets_without_ap: crate::WidgetsWithoutAp::Draw,
@@ -1711,6 +1731,13 @@ impl RenderOptions {
         self
     }
 
+    /// Set [`Self::image_texel_dpi`], returning `self` for chaining.
+    #[must_use]
+    pub fn with_image_texel_dpi(mut self, dpi: Option<f32>) -> Self {
+        self.image_texel_dpi = dpi;
+        self
+    }
+
     /// Set the missing-`/AS` policy (`AS-A1`), returning `self` for
     /// chaining.
     #[must_use]
@@ -1924,6 +1951,8 @@ impl RenderOptions {
             image_magnify: self.image_magnify,
             cmyk_jpeg_polarity: self.cmyk_jpeg_polarity,
             decode_limits: self.decode_limits,
+            image_texel_dpi: self.image_texel_dpi,
+            device_dpi: None,
             missing_as: self.missing_as,
             layers: self.layers.as_ref(),
             view_magnification: self.view_magnification,
@@ -1949,6 +1978,24 @@ impl RenderOptions {
             markup_without_ap: self.markup_without_ap,
             free_text_c: self.free_text_c,
         }
+    }
+
+    /// [`Self::policy`] for a page whose user space `ctm` maps to device
+    /// pixels (`[sx, ky, kx, sy]`; translation is irrelevant), so
+    /// [`Self::image_texel_dpi`] can become a per-image reduction. A
+    /// supersampled raster's finer grid is in `ctm`, which keeps the cap
+    /// relative to output pixels.
+    pub(crate) fn policy_for_page(&self, user_unit: f64, ctm: [f64; 4]) -> RenderPolicy<'_> {
+        let mut policy = self.policy();
+        let det = ctm[0].mul_add(ctm[3], -(ctm[1] * ctm[2])).abs();
+        // A user unit is `user_unit / 72` inch (§14.11.2 Table 30).
+        let dpi = det.sqrt() * 72.0 / user_unit;
+        if dpi.is_finite() && dpi > 0.0 {
+            #[allow(clippy::cast_possible_truncation)] // a pixel density fits an f32
+            let dpi = dpi as f32;
+            policy.device_dpi = Some(dpi);
+        }
+        policy
     }
 }
 
@@ -2023,7 +2070,8 @@ mod render_policy_tests {
             )])
             .with_markup_without_ap(crate::MarkupWithoutAp::Blank)
             .with_free_text_c(crate::FreeTextC::Border)
-            .with_preserve_calibrated_cmyk(true);
+            .with_preserve_calibrated_cmyk(true)
+            .with_image_texel_dpi(Some(150.0));
         assert_eq!(
             options.policy(),
             RenderPolicy {
@@ -2053,6 +2101,9 @@ mod render_policy_tests {
                 cmyk_jpeg_polarity: pdfcer_core::settings::CmykJpegPolarity::InvertOnApp14,
                 // NOT the default, on both figures.
                 decode_limits: DecodeLimits::new(12_345).with_max_pixels(Some(678)),
+                image_texel_dpi: Some(150.0),
+                // Only `policy_for_page` knows the device.
+                device_dpi: None,
                 missing_as: pdfcer_core::settings::MissingAppearanceState::FirstEntry,
                 layers: Some(&hidden),
                 view_magnification: Some(2.5),

@@ -1148,7 +1148,7 @@ fn paint_page_content(
             initial,
             canvas,
             options.cancel.as_ref(),
-            options.policy(),
+            page_policy(options, page, base_ctm64),
             page_space,
         );
         if page_space.is_subtractive() {
@@ -1316,9 +1316,18 @@ fn paint_onto(
         &mut diagnostics,
         canvas,
         options.cancel.as_ref(),
-        options.policy(),
+        page_policy(options, page, base_ctm64),
     );
     Ok(diagnostics)
+}
+
+/// `options`' policy for `page` drawn through `ctm`.
+fn page_policy<'a>(
+    options: &'a RenderOptions,
+    page: &Page,
+    ctm: gstate::Mat64,
+) -> crate::font::RenderPolicy<'a> {
+    options.policy_for_page(page.user_unit, [ctm.sx, ctm.ky, ctm.kx, ctm.sy])
 }
 
 /// Convert a colorant buffer to sRGB (§11.4.7: convert first, then the

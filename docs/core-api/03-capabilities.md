@@ -4593,7 +4593,7 @@ builders**): `fonts: FontEnvironment`, `annotations: bool`
 `cmyk_jpeg_polarity`, `decode_limits`, `missing_as`, `overprint_preview`. Builders:
 `with_annotations`, `with_annotation_scope`, `with_print_intent`, `with_cmyk_intent`
 , `with_cancel`, `with_mask_resample`, `with_image_minify`, `with_image_magnify`
-, `with_cmyk_jpeg_polarity`, `with_decode_limits` (**§7.3e**), `with_layers`,
+, `with_cmyk_jpeg_polarity`, `with_decode_limits` and `with_image_texel_dpi` (**§7.3e**), `with_layers`,
 `with_view_magnification`, `with_missing_as`,
 `with_max_cmyk_buffer_bytes` (`Pass 132.0` — see **§7.3a**, which is the one
 knob whose value you should COMPUTE rather than pick), `with_ink_probe`
@@ -5389,6 +5389,18 @@ the way out; the CLI's wording is *"the largest needs N bytes against an
 allowed M (image/limit/memory-budget); raise --max-image-memory or the
 `max_image_memory` setting to draw it"*. A mask decode is checked against
 the fallback budget only, not the caller's.
+
+**Holding images at a viewer's resolution.** `RenderOptions::with_image_texel_dpi(Option<f32>)`
+(field `image_texel_dpi`, carried in `RenderPolicy::image_texel_dpi`) box-reduces
+each image right after its decode to at most that many texels per inch of the
+rendered page. **Default `None`** (full resolution). A GUI recording at a deep
+zoom for its display-list cache sets the screen's dpi at its deepest zoom: a
+600 dpi scan held for 150 dpi costs a sixteenth of the texels counted against
+`display_list_budget`. At or above the render's device resolution the picture
+matches a full-resolution render under the default `MinifyFilter::AreaAverage`
+(byte-identical at exactly the device resolution); below it, finer detail is
+averaged away. `record_page_for_export` ignores it, and a render without a page
+(bare content stream, XFA layout, edit preview) draws at full resolution.
 
 ### 7.3 Cancellation — the off-thread contract
 

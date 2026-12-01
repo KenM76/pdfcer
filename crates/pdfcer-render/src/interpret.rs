@@ -8920,7 +8920,7 @@ impl<'a> Interpreter<'a> {
                 } else {
                     crate::cmyk_buffer::SpotSource::Paint
                 };
-                let decoded = self.area_averaged(decoded);
+                let decoded = self.area_averaged(self.texel_capped(decoded));
                 // A cancel set during the minify, which asks the token per
                 // band, skips the paint (G337).
                 if self.cancel.is_some_and(RenderCancel::is_cancelled) {
@@ -9491,6 +9491,27 @@ impl<'a> Interpreter<'a> {
             return decoded;
         }
         let factors = crate::minify::factors(w, h, self.gs.current.ctm);
+        let cancelled = || self.cancel.is_some_and(RenderCancel::is_cancelled);
+        crate::minify::reduce_decoded(decoded, factors, &cancelled)
+    }
+
+    /// `decoded` box-reduced to at most [`RenderPolicy::image_texel_dpi`]
+    /// texels per inch of device, when the page entry point knows the
+    /// device's resolution (decision 227). The same box filter as
+    /// [`Self::area_averaged`], so at the device resolution the two agree
+    /// and the second finds nothing left to reduce.
+    fn texel_capped(&self, decoded: crate::image::DecodedImage) -> crate::image::DecodedImage {
+        let (Some(cap), Some(device)) = (self.policy.image_texel_dpi, self.policy.device_dpi)
+        else {
+            return decoded;
+        };
+        if !cap.is_finite() || cap <= 0.0 {
+            return decoded;
+        }
+        let r = cap / device;
+        let ctm = self.gs.current.ctm.post_scale(r, r);
+        let (w, h) = (decoded.pixmap.width(), decoded.pixmap.height());
+        let factors = crate::minify::factors(w, h, ctm);
         let cancelled = || self.cancel.is_some_and(RenderCancel::is_cancelled);
         crate::minify::reduce_decoded(decoded, factors, &cancelled)
     }
