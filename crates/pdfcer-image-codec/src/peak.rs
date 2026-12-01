@@ -285,6 +285,8 @@ fn colour_space_components(doc: &DocumentView<'_>, space: &Object) -> Option<u64
     }
 }
 
+/// Bits per component of an uncoded image (ISO 32000-1 8.9.5): 1 for an
+/// image mask, whose `/BitsPerComponent` is optional.
 pub(crate) fn bits_per_component(doc: &DocumentView<'_>, dict: &Dict) -> Option<u64> {
     if is_image_mask(doc, dict) {
         return Some(1);
