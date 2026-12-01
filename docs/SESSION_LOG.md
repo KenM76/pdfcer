@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1780th filing) — v0.187.0 version bump, release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `cc8c19f2`, `chore: bump version to 0.187.0` (parent `cea4329d`, the 1779th filing). `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, 19 version strings. CI run `46752426776` on `cea4329d` green. Unreleased.
+- **Carries since `v0.186.0`:** `Pass 729.1` (`bd729d8b`), `Pass 729.2` (`143a0e58`), CI fix `59865db8`. Hashes match the ROADMAP Shipped entries.
+- **OneDrive:** writes `pdfcer2` (`pdfcer1` holds 0.186.0). **Plan:** tag on the filing commit, portable and fresh-folder smoke, gh-release, deploy, `verify-release.py`, crates.io, GUI notice.
+- `ROADMAP.md`: one Shipped entry, Next up banner amended. `FEATURES.md`: no change. **Decisions:** none. **Next:** the publish steps, then the next item in *Next up*.
+
 ## 2026-12-01 (1779th filing) — CI fix after Pass 729.1 (no Pass)
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `59865db8`, `fix(core): document pdfx_claim text_object and name`. `bd729d8b` (`Pass 729.1`) left `text_object` and `name` in `crates/pdfcer-core/src/edit/pdfx_claim.rs` (`pub(super)`, used by `pdfa_claim`) undocumented, so `check-public-fns-documented` was red on CI runs `46735317937` (`015a6dba`) and `46741272716` (`09c8ed63`). Run `46735317937` was also red on `check-string-gaps` (`SignedInputRefused`), already fixed in `143a0e58`. Doc comments only.
