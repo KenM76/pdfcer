@@ -1184,6 +1184,21 @@ The two exceptions are `transform_objects` / `transform_preview`
 > | `objects_transformed: u64` | **not necessarily your index count** — duplicates, and an object whose span is contained inside another selected object's, are collapsed, because wrapping a contained span twice applies the transform to those marks twice |
 > | `clamped: bool` | a singular transform was clamped rather than applied; the selection is not the size the gesture asked for |
 > | `disclosures: Vec<String>` | as everywhere |
+> | `stroke_width_changed: Vec<usize>` | your indices whose line weight could not be kept under `scale_stroke_width: false` (they scaled anyway); always empty at the default. `FormSurgeryOutcome` carries the same field for the in-form transform verbs, in leaf indices |
+>
+> #### Keeping the line weight (`G344`)
+>
+> `TransformOptions::default().with_scale_stroke_width(false)` resizes the
+> geometry and leaves each stroked path's `w` and dash at their drawn size.
+> The default stays `true` (the `q <cm> … Q` wrap above, stroke scales with
+> the shape). With `false`, a stroked path whose local matrix changes some
+> length has its construction operands rewritten instead of wrapped — an `re`
+> under a rotation or shear becomes `m l l l h` (§8.5.2.1). A pure rotation,
+> mirror or move changes no length and keeps the wrap. What cannot be
+> rewritten still wraps and is listed in `stroke_width_changed`, with one
+> disclosure: a form XObject, and a path whose run holds another operator.
+> Text stroke modes are not checked. Applies to all five transform verbs and
+> the preview. CLI: `pdfcer object-transform --keep-line-weight`.
 >
 > #### The preflight you asked for three times
 >

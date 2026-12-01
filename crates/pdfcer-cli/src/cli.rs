@@ -14454,6 +14454,12 @@ pub(crate) enum Command {
         /// `refuse` (default) or `clamp:MIN`.
         #[arg(long, value_name = "refuse|clamp:MIN", default_value = "refuse")]
         on_singular: String,
+        /// Keep each stroked path's drawn line weight and dash lengths instead
+        /// of scaling them with the geometry. Objects that cannot keep it (a
+        /// form XObject, or a path mixed with other operators) scale anyway and
+        /// are listed on stderr as `line weight not kept for objects N,N`.
+        #[arg(long)]
+        keep_line_weight: bool,
         /// Plan and report WITHOUT writing anything (Pass 113.1). `--output`
         /// is then optional and ignored.
         #[arg(long)]

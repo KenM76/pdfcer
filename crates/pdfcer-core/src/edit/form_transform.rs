@@ -2,7 +2,7 @@
 //! requests G144, G180): the form-scoped twins of `transform_objects` and
 //! `transform_objects_each`.
 
-use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome};
+use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome, positions_to_indices};
 use crate::vector::{Matrix, TransformOptions, VectorEditError};
 
 impl EditSession {
@@ -38,7 +38,8 @@ impl EditSession {
         let Some(&first) = leaf_indices.first() else {
             return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
         };
-        self.form_surgery_inner(
+        let mut changed = Vec::new();
+        let mut outcome = self.form_surgery_inner(
             CommandKind::TransformObjects,
             page_index,
             first,
@@ -53,11 +54,15 @@ impl EditSession {
                             .ok_or(VectorEditError::ObjectOutOfRange { index: i, count })
                     })
                     .collect::<Result<Vec<_>, _>>()?;
-                Ok(crate::vector::plan_transform_many(
+                let (plan, not_kept) = crate::vector::edit::plan_transform_many_reporting(
                     stream, &objs, matrix, options,
-                )?)
+                )?;
+                changed = not_kept;
+                Ok(plan)
             },
-        )
+        )?;
+        outcome.stroke_width_changed = positions_to_indices(&changed, leaf_indices);
+        Ok(outcome)
     }
 
     /// **Transform objects inside a form XObject, each by its own page-space
@@ -85,7 +90,8 @@ impl EditSession {
         let Some(&first) = leaves.first() else {
             return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
         };
-        self.form_surgery_inner(
+        let mut changed = Vec::new();
+        let mut outcome = self.form_surgery_inner(
             CommandKind::TransformObjects,
             page_index,
             first,
@@ -96,8 +102,13 @@ impl EditSession {
                     .zip(transforms)
                     .map(|(obj, &(_, m))| (obj, m))
                     .collect();
-                Ok(crate::vector::plan_transform_each(stream, &plan, options)?)
+                let (plan, not_kept) =
+                    crate::vector::edit::plan_transform_each_reporting(stream, &plan, options)?;
+                changed = not_kept;
+                Ok(plan)
             },
-        )
+        )?;
+        outcome.stroke_width_changed = positions_to_indices(&changed, &leaves);
+        Ok(outcome)
     }
 }

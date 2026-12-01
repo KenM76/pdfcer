@@ -5346,6 +5346,41 @@ pub struct TransformOutcome {
     pub clamped: bool,
     /// Every operator-facing disclosure, verbatim.
     pub disclosures: Vec<String>,
+    /// The caller's indices of the objects whose line weight could not be
+    /// kept under `TransformOptions::scale_stroke_width` `false` (a form
+    /// XObject, or a path whose run holds an operator the operand rewrite
+    /// cannot carry): their stroke scaled with them. Always empty when
+    /// stroke widths scale. Sorted, one entry per object.
+    pub stroke_width_changed: Vec<usize>,
+}
+
+impl TransformOutcome {
+    /// The outcome of a transform plan; `not_kept` holds positions in
+    /// `indices`, the caller's selection.
+    fn from_plan(
+        planned: crate::vector::PlannedEdit,
+        not_kept: &[usize],
+        indices: &[usize],
+    ) -> Self {
+        Self {
+            objects_transformed: planned.operators_touched as u64,
+            clamped: planned.disclosures.iter().any(|d| d.contains("CLAMPED")),
+            disclosures: planned.disclosures,
+            stroke_width_changed: positions_to_indices(not_kept, indices),
+        }
+    }
+}
+
+/// Map positions in a selection to the caller's indices, sorted and
+/// deduplicated.
+pub(crate) fn positions_to_indices(positions: &[usize], indices: &[usize]) -> Vec<usize> {
+    let mut out: Vec<usize> = positions
+        .iter()
+        .filter_map(|&p| indices.get(p).copied())
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16352,22 +16387,25 @@ impl EditSession {
         matrix: crate::vector::Matrix,
         options: crate::vector::TransformOptions,
     ) -> Result<TransformOutcome, EditError> {
+        let mut changed = Vec::new();
         let planned = self.vector_surgery_planned(
             CommandKind::TransformObjects,
             page_index,
             |stream, model| {
                 let objs = Self::resolve_objects(model, object_indices)?;
                 let refs: Vec<&crate::vector::VectorObject> = objs.to_vec();
-                Ok(crate::vector::plan_transform_many(
+                let (plan, not_kept) = crate::vector::edit::plan_transform_many_reporting(
                     stream, &refs, matrix, options,
-                )?)
+                )?;
+                changed = not_kept;
+                Ok(plan)
             },
         )?;
-        Ok(TransformOutcome {
-            objects_transformed: planned.operators_touched as u64,
-            clamped: planned.disclosures.iter().any(|d| d.contains("CLAMPED")),
-            disclosures: planned.disclosures,
-        })
+        Ok(TransformOutcome::from_plan(
+            planned,
+            &changed,
+            object_indices,
+        ))
     }
 
     /// Transform **several objects, each by its own page-space matrix**, as
@@ -16396,6 +16434,7 @@ impl EditSession {
         transforms: &[(usize, crate::vector::Matrix)],
         options: crate::vector::TransformOptions,
     ) -> Result<TransformOutcome, EditError> {
+        let mut changed = Vec::new();
         let planned = self.vector_surgery_planned(
             CommandKind::TransformObjects,
             page_index,
@@ -16406,14 +16445,14 @@ impl EditSession {
                     .zip(transforms)
                     .map(|(obj, &(_, m))| (obj, m))
                     .collect();
-                Ok(crate::vector::plan_transform_each(stream, &plan, options)?)
+                let (plan, not_kept) =
+                    crate::vector::edit::plan_transform_each_reporting(stream, &plan, options)?;
+                changed = not_kept;
+                Ok(plan)
             },
         )?;
-        Ok(TransformOutcome {
-            objects_transformed: planned.operators_touched as u64,
-            clamped: planned.disclosures.iter().any(|d| d.contains("CLAMPED")),
-            disclosures: planned.disclosures,
-        })
+        let indices: Vec<usize> = transforms.iter().map(|t| t.0).collect();
+        Ok(TransformOutcome::from_plan(planned, &changed, &indices))
     }
 
     /// Ask what [`Self::transform_objects`] **would** do, without doing it
@@ -16448,18 +16487,20 @@ impl EditSession {
         matrix: crate::vector::Matrix,
         options: crate::vector::TransformOptions,
     ) -> Result<TransformOutcome, EditError> {
+        let mut changed = Vec::new();
         let planned = self.vector_plan_only(page_index, |stream, model| {
             let objs = Self::resolve_objects(model, object_indices)?;
             let refs: Vec<&crate::vector::VectorObject> = objs.to_vec();
-            Ok(crate::vector::plan_transform_many(
-                stream, &refs, matrix, options,
-            )?)
+            let (plan, not_kept) =
+                crate::vector::edit::plan_transform_many_reporting(stream, &refs, matrix, options)?;
+            changed = not_kept;
+            Ok(plan)
         })?;
-        Ok(TransformOutcome {
-            objects_transformed: planned.operators_touched as u64,
-            clamped: planned.disclosures.iter().any(|d| d.contains("CLAMPED")),
-            disclosures: planned.disclosures,
-        })
+        Ok(TransformOutcome::from_plan(
+            planned,
+            &changed,
+            object_indices,
+        ))
     }
 
     /// **Copy a selection of page objects to a clipboard payload**
@@ -19942,6 +19983,7 @@ impl EditSession {
             invocations: reach.invocations,
             pages: reach.pages,
             disclosures,
+            stroke_width_changed: Vec::new(),
         })
     }
 
@@ -23170,6 +23212,12 @@ pub struct FormSurgeryOutcome {
     /// Everything the planner disclosed, plus the reach sentence when the form
     /// is drawn more than once.
     pub disclosures: Vec<String>,
+    /// For the transform verbs, the caller's leaf indices of the objects whose line weight could not be
+    /// kept under `TransformOptions::scale_stroke_width` `false` (a form
+    /// XObject, or a path whose run holds an operator the operand rewrite
+    /// cannot carry): their stroke scaled with them. Empty for every
+    /// other form verb. Sorted, one entry per object.
+    pub stroke_width_changed: Vec<usize>,
 }
 
 /// What a form edit commits besides the form's new content.

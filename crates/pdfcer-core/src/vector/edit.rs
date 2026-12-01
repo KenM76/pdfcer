@@ -113,6 +113,7 @@ use super::decompose::{
 };
 use super::geometry::{Matrix, Point, rect_corners};
 
+mod keep_stroke;
 mod node_shape;
 pub use node_shape::{
     NodeKind, SegmentKind, plan_convert_node, plan_convert_segment, plan_extend_path,
@@ -1594,7 +1595,7 @@ pub enum SingularPolicy {
 }
 
 /// Per-call options for [`plan_transform_many`] (`Pass 113.0`).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct TransformOptions {
     /// How a multi-kind selection is treated. Default
@@ -1603,6 +1604,26 @@ pub struct TransformOptions {
     /// What a singular requested transform does. Default
     /// [`SingularPolicy::Refuse`].
     pub singular: SingularPolicy,
+    /// Whether stroke widths and dash lengths scale with the geometry.
+    /// Default `true`: every object is wrapped in `q <cm> … Q`.
+    ///
+    /// `false` keeps each stroked path's drawn line weight by rewriting its
+    /// construction operands under the matrix instead of wrapping it (an
+    /// `re` under a rotation or shear becomes `m l l l h`). An object that
+    /// cannot be rewritten and that the matrix would thicken or thin (a form
+    /// XObject, or a path whose run holds another operator) is still wrapped
+    /// and reported. Text stroke modes are not checked.
+    pub scale_stroke_width: bool,
+}
+
+impl Default for TransformOptions {
+    fn default() -> Self {
+        Self {
+            mixed: MixedSelection::default(),
+            singular: SingularPolicy::default(),
+            scale_stroke_width: true,
+        }
+    }
 }
 
 impl TransformOptions {
@@ -1618,6 +1639,13 @@ impl TransformOptions {
     #[must_use]
     pub const fn with_singular(mut self, singular: SingularPolicy) -> Self {
         self.singular = singular;
+        self
+    }
+
+    /// Set [`Self::scale_stroke_width`], returning `self`.
+    #[must_use]
+    pub const fn with_scale_stroke_width(mut self, scale: bool) -> Self {
+        self.scale_stroke_width = scale;
         self
     }
 }
@@ -1701,12 +1729,27 @@ pub fn plan_transform_many(
     page_matrix: Matrix,
     options: TransformOptions,
 ) -> Result<PlannedEdit, VectorEditError> {
+    plan_transform_many_reporting(content, objs, page_matrix, options).map(|(plan, _)| plan)
+}
+
+/// [`plan_transform_many`], plus the positions in `objs` of the objects
+/// whose line weight could not be kept under
+/// [`TransformOptions::scale_stroke_width`] `false`.
+pub(crate) fn plan_transform_many_reporting(
+    content: &ContentStream,
+    objs: &[&VectorObject],
+    page_matrix: Matrix,
+    options: TransformOptions,
+) -> Result<(PlannedEdit, Vec<usize>), VectorEditError> {
     if objs.is_empty() {
-        return Ok(PlannedEdit {
-            content: content.buf.clone(),
-            operators_touched: 0,
-            disclosures: Vec::new(),
-        });
+        return Ok((
+            PlannedEdit {
+                content: content.buf.clone(),
+                operators_touched: 0,
+                disclosures: Vec::new(),
+            },
+            Vec::new(),
+        ));
     }
 
     if matches!(options.mixed, MixedSelection::RefuseHeterogeneous)
@@ -1727,44 +1770,66 @@ pub fn plan_transform_many(
     // Collect (span, ctm) and apply the same containment/overlap discipline
     // `plan_delete_many` uses — one shared reading of what a decomposition can
     // and cannot produce, so the two verbs cannot disagree about a torn model.
-    let mut spans: Vec<(usize, usize, Matrix)> = objs
+    let mut spans: Vec<keep_stroke::SpanJob<'_>> = objs
         .iter()
-        .map(|o| {
+        .enumerate()
+        .map(|(position, o)| {
             let s = o.bytes();
-            (s.start, s.end(), object_ctm(o))
+            keep_stroke::SpanJob {
+                start: s.start,
+                end: s.end(),
+                obj: o,
+                matrix,
+                position,
+            }
         })
         .collect();
-    spans.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    spans.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
 
-    let mut kept: Vec<(usize, usize, Matrix)> = Vec::with_capacity(spans.len());
-    for (start, end, ctm) in spans {
+    let mut kept: Vec<keep_stroke::SpanJob<'_>> = Vec::with_capacity(spans.len());
+    for job in spans {
         match kept.last() {
             // Fully contained in a span already accepted: wrapping it again
             // would apply the transform TWICE to the same marks.
-            Some(&(_, prev_end, _)) if end <= prev_end => continue,
-            Some(&(_, prev_end, _)) if start < prev_end => {
-                return Err(VectorEditError::OverlappingObjectSpans { start, end });
+            Some(prev) if job.end <= prev.end => continue,
+            Some(prev) if job.start < prev.end => {
+                return Err(VectorEditError::OverlappingObjectSpans {
+                    start: job.start,
+                    end: job.end,
+                });
             }
-            _ => kept.push((start, end, ctm)),
+            _ => kept.push(job),
         }
     }
+    finish_transform(content, &kept, options, disclosures)
+}
 
-    let touched = kept.len();
-    let mut edits: Vec<(usize, usize, Vec<u8>)> = Vec::with_capacity(kept.len() * 2);
-    for (start, end, ctm) in kept {
-        let local = local_matrix(ctm, matrix)?;
-        // Zero-length insertions at the span boundaries: `splice` copies the
-        // gap between edits verbatim, so the object's own bytes pass through
-        // untouched and only the wrapper is new.
-        edits.push((start, start, emit_q_cm(local)));
-        edits.push((end, end, b" Q".to_vec()));
+/// Splice every job's edits (a `q <cm> … Q` wrap, or the operand rewrite
+/// that keeps a stroke's weight) into one buffer.
+fn finish_transform(
+    content: &ContentStream,
+    jobs: &[keep_stroke::SpanJob<'_>],
+    options: TransformOptions,
+    mut disclosures: Vec<String>,
+) -> Result<(PlannedEdit, Vec<usize>), VectorEditError> {
+    let keep = !options.scale_stroke_width;
+    let mut not_kept = Vec::new();
+    let mut edits: Vec<Splice> = Vec::with_capacity(jobs.len() * 2);
+    for job in jobs {
+        edits.extend(keep_stroke::span_edits(content, job, keep, &mut not_kept)?);
     }
-
-    Ok(PlannedEdit {
-        content: splice(&content.buf, &mut edits),
-        operators_touched: touched,
-        disclosures,
-    })
+    not_kept.sort_unstable();
+    if !not_kept.is_empty() {
+        disclosures.push(keep_stroke::not_kept_disclosure(not_kept.len()));
+    }
+    Ok((
+        PlannedEdit {
+            content: splice(&content.buf, &mut edits),
+            operators_touched: jobs.len(),
+            disclosures,
+        },
+        not_kept,
+    ))
 }
 
 /// Plan a transform of **several objects, each by its own page-space
@@ -1808,12 +1873,25 @@ pub fn plan_transform_each(
     transforms: &[(&VectorObject, Matrix)],
     options: TransformOptions,
 ) -> Result<PlannedEdit, VectorEditError> {
+    plan_transform_each_reporting(content, transforms, options).map(|(plan, _)| plan)
+}
+
+/// [`plan_transform_each`], plus the positions in `transforms` of the
+/// objects whose line weight could not be kept.
+pub(crate) fn plan_transform_each_reporting(
+    content: &ContentStream,
+    transforms: &[(&VectorObject, Matrix)],
+    options: TransformOptions,
+) -> Result<(PlannedEdit, Vec<usize>), VectorEditError> {
     let Some(&(head, _)) = transforms.first() else {
-        return Ok(PlannedEdit {
-            content: content.buf.clone(),
-            operators_touched: 0,
-            disclosures: Vec::new(),
-        });
+        return Ok((
+            PlannedEdit {
+                content: content.buf.clone(),
+                operators_touched: 0,
+                disclosures: Vec::new(),
+            },
+            Vec::new(),
+        ));
     };
     if matches!(options.mixed, MixedSelection::RefuseHeterogeneous) {
         let first = object_kind(head);
@@ -1830,13 +1908,10 @@ pub fn plan_transform_each(
     }
 
     let mut disclosures = Vec::new();
-    let mut spans: Vec<(usize, usize, Matrix, Matrix)> = Vec::with_capacity(transforms.len());
+    let mut spans: Vec<keep_stroke::SpanJob<'_>> = Vec::with_capacity(transforms.len());
     for (position, &(obj, m)) in transforms.iter().enumerate() {
         let s = obj.bytes();
-        if spans
-            .iter()
-            .any(|&(a, b, _, _)| (a, b) == (s.start, s.end()))
-        {
+        if spans.iter().any(|j| (j.start, j.end) == (s.start, s.end())) {
             return Err(VectorEditError::DuplicateObjectInMove { index: position });
         }
         let mut owed = Vec::new();
@@ -1844,27 +1919,26 @@ pub fn plan_transform_each(
         if disclosures.is_empty() {
             disclosures = owed;
         }
-        spans.push((s.start, s.end(), object_ctm(obj), matrix));
+        spans.push(keep_stroke::SpanJob {
+            start: s.start,
+            end: s.end(),
+            obj,
+            matrix,
+            position,
+        });
     }
-    spans.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    spans.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
     for pair in spans.windows(2) {
-        if let [(_, prev_end, _, _), (start, end, _, _)] = *pair
-            && start < prev_end
+        if let [prev, next] = pair
+            && next.start < prev.end
         {
-            return Err(VectorEditError::OverlappingObjectSpans { start, end });
+            return Err(VectorEditError::OverlappingObjectSpans {
+                start: next.start,
+                end: next.end,
+            });
         }
     }
-
-    let mut edits: Vec<Splice> = Vec::with_capacity(spans.len() * 2);
-    for &(start, end, ctm, matrix) in &spans {
-        edits.push((start, start, emit_q_cm(local_matrix(ctm, matrix)?)));
-        edits.push((end, end, b" Q".to_vec()));
-    }
-    Ok(PlannedEdit {
-        content: splice(&content.buf, &mut edits),
-        operators_touched: spans.len(),
-        disclosures,
-    })
+    finish_transform(content, &spans, options, disclosures)
 }
 
 /// The `cm` matrix to emit for an object whose captured CTM is `ctm`, so that

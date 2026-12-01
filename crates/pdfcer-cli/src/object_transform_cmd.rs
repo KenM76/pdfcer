@@ -22,6 +22,8 @@ pub(crate) struct ObjectTransformArgs<'a> {
     pub(crate) pivot: Option<&'a str>,
     pub(crate) on_mixed: &'a str,
     pub(crate) on_singular: &'a str,
+    /// `--keep-line-weight`.
+    pub(crate) keep_line_weight: bool,
     pub(crate) preview: bool,
     pub(crate) output: Option<&'a Path>,
     pub(crate) mode: SaveMode,
@@ -217,7 +219,20 @@ fn transform_options(args: &ObjectTransformArgs<'_>) -> Result<TransformOptions,
     };
     Ok(TransformOptions::default()
         .with_mixed(mixed)
-        .with_singular(singular))
+        .with_singular(singular)
+        .with_scale_stroke_width(!args.keep_line_weight))
+}
+
+/// Name the objects whose line weight `--keep-line-weight` could not keep.
+fn report_not_kept(indices: &[usize]) {
+    if indices.is_empty() {
+        return;
+    }
+    let list: Vec<String> = indices.iter().map(ToString::to_string).collect();
+    eprintln!(
+        "pdfcer: object-transform: line weight not kept for objects {}",
+        list.join(",")
+    );
 }
 
 fn report_preview(
@@ -231,6 +246,7 @@ fn report_preview(
         Err(err) => report_edit_error(args.input, &err),
         Ok(outcome) => {
             report_disclosures(&outcome.disclosures);
+            report_not_kept(&outcome.stroke_width_changed);
             println!(
                 "object-transform {} page {} objects={} PREVIEW; would_transform={} clamped={}",
                 args.input.display(),
@@ -257,6 +273,7 @@ fn apply(
             .transform_objects_in_form(page_index, &plan.indices, matrix, plan.options)
             .map_err(|err| report_edit_error(args.input, &err))?;
         report_disclosures(&out.disclosures);
+        report_not_kept(&out.stroke_width_changed);
         // The in-form verb reports no clamp flag; a clamp is disclosed above.
         return Ok(Transformed {
             count: plan.indices.len() as u64,
@@ -268,6 +285,7 @@ fn apply(
         .transform_objects(page_index, &plan.indices, matrix, plan.options)
         .map_err(|err| report_edit_error(args.input, &err))?;
     report_disclosures(&out.disclosures);
+    report_not_kept(&out.stroke_width_changed);
     Ok(Transformed {
         count: out.objects_transformed,
         clamped: out.clamped,
