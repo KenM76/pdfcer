@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1767th filing) — red-CI fix `24d03c5d` (Pass 795.0 GPU test)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
+- CI run `46585084264` on `1a5c6379` was red on `cargo test` (ubuntu, windows): `gpu_scene_matches_replay::images_nearest_and_bilinear` painted an image under `/ca 0.5`; since `Pass 795.0` (`3bb44d43`) that is refused to the CPU (`GpuRefusal::Image`) by design. The test is `gpu`-feature gated, so the default-feature local run missed it.
+- Fix `24d03c5d`, local, not pushed: case drops the alpha; new test `an_image_under_constant_alpha_is_refused_to_the_cpu`; `GpuRefusal::Image` doc names constant alpha. `--all-features`: 606 + 737 + 43 pass, clippy clean.
+- **Release:** the `v0.185.0` tag goes on this filing's commit once CI is green, not on `1a5c6379`; slot `pdfcer2`.
+- `ROADMAP.md`: one Shipped entry. `FEATURES.md`: no change. **Decisions:** none.
+
 ## 2026-12-01 (1766th filing) — v0.185.0 release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):**

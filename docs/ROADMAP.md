@@ -112,6 +112,12 @@ wherever it appears.*
 
 ## Shipped
 
+### `24d03c5d` `fix: Pass 795.0 GPU test expected an opaque faded image (red CI)`, 2026-12-01: repairs the red CI left by `3bb44d43` (1767th filing)
+
+Engineer-reported; no shell here, so git, push and CI were not checked from here. CI run `46585084264` on `1a5c6379` (1766th filing) was RED on `cargo test (ubuntu-latest)` and `(windows-latest)`: one test, `gpu_scene_matches_replay::images_nearest_and_bilinear` in `pdfcer-render`, painted an image under `/ca 0.5` and expected the GPU scene to accept it. Since `Pass 795.0` a faded image is refused to the CPU as `GpuRefusal::Image`, by design. The test file is gated on the `gpu` feature, so the engineer's default-feature local run missed it. No Pass of its own; `FEATURES.md`: no row.
+- **Fix (`24d03c5d`, local, not pushed):** the case drops the alpha; new test `an_image_under_constant_alpha_is_refused_to_the_cpu` pins the refusal; the `GpuRefusal::Image` doc comment names constant alpha. `pdfcer-render --all-features` passes 606 + 737 + 43; clippy `--all-features` clean (engineer-reported).
+- **Release consequence:** the `v0.185.0` tag goes on the commit filing this fix once its CI is green, not on `1a5c6379`. The release is still in progress, to OneDrive slot `pdfcer2`.
+
 ### `v0.185.0` version bump `e18989cb`; release IN PROGRESS, 2026-12-01 (1766th filing)
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `e18989cb` (`chore: bump version to 0.185.0`; parent `4015c3f5`, the 1763rd-1765th filing) moves every workspace crate to 0.185.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`. The `pdfcer-host` workspace dependency gains `version = "0.185.0"` so it can be published. No dependency change. **Unreleased: the release is in progress.** The bump is local on `x-filing`, not pushed.
