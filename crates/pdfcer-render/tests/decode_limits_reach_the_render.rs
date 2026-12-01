@@ -6,7 +6,8 @@ use pdfcer_core::document::Document;
 use pdfcer_core::image_codec::SizeLimit;
 use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_core::page_tree;
-use pdfcer_render::{RenderOptions, render_page_with_view};
+use pdfcer_render::display_list::{PoisonReason, record_page};
+use pdfcer_render::{RenderError, RenderOptions, render_page_with_view};
 
 const SIDE: u64 = 64;
 
@@ -94,4 +95,34 @@ fn the_pixel_cap_reaches_the_render() {
 
     let d = render(DecodeLimits::default());
     assert_eq!(d.images_over_limit, 0, "the default draws it");
+}
+
+/// A recorded list counts the image's texels, and is held to a quarter of
+/// the shell's budget (Pass 780.7): a budget that admits the decode can
+/// still refuse to cache the page.
+#[test]
+fn a_display_list_counts_its_texels_against_a_share_of_the_budget() {
+    let doc = Document::from_bytes(page()).expect("fixture parses");
+    let view = doc.view();
+    let page = page_tree::pages(&doc).expect("page tree").remove(0);
+    let list = record_page(&view, &page, 1.0, 0, &RenderOptions::default()).expect("recorded");
+    assert!(
+        list.memory_bytes() > (4 * SIDE * SIDE) as usize,
+        "{}",
+        list.memory_bytes()
+    );
+
+    let needed = render(DecodeLimits::new(1)).largest_over_limit[0].needed;
+    let tight = RenderOptions::default().with_decode_limits(DecodeLimits::new(needed));
+    assert_eq!(render(DecodeLimits::new(needed)).images_over_limit, 0);
+    let e = record_page(&view, &page, 1.0, 0, &tight).err();
+    assert!(
+        matches!(
+            e,
+            Some(RenderError::PageNotRecordable {
+                reason: PoisonReason::TooLarge
+            })
+        ),
+        "{e:?}"
+    );
 }

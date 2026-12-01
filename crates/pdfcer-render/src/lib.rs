@@ -315,8 +315,8 @@ pub use coverage_warning::{
     CoverageMask, CoverageWarning, coverage_warning_mask, coverage_warning_masks,
 };
 pub use display_list::{
-    BAND_ROW_LATTICE, BandBlocker, ClipId, DisplayList, DisplayListKey, ExportTally,
-    MAX_DISPLAY_LIST_BYTES, PoisonReason, record_page,
+    BAND_ROW_LATTICE, BandBlocker, ClipId, DisplayList, DisplayListKey, ExportTally, PoisonReason,
+    display_list_budget, record_page,
 };
 pub use font::{
     EdgeAntialiasing, FallbackKey, FontData, FontEnvironment, GlyphSource, InkProbe,

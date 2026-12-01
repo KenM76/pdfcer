@@ -3318,6 +3318,7 @@ f.eval_into(&inputs, &mut buf)?;                           // function.rs
 | Decoded byte-stream ceiling (incremental) | `filters::MAX_DECODED_LEN` = 256 MiB; an uncoded image's last stage stops at its expected length instead | `FilterError::OutputTooLarge` |
 | Uncoded image stream vs. its expected length (evidence) | `h * ceil(w*nc*bpc/8)` <= stream length x product of filter expansions (Flate 1032, RL 64, A85 4, AHx 1/2); checked only when the chain has a Flate or RunLength stage | `DeclaredSizeExceedsStream` |
 | Image decode memory (dictionary geometry before the filters, each codec's declared geometry inside it) | `DecodeLimits::memory_budget`, default 4 GiB (64-bit) / 1 GiB (32-bit); no fixed pixel ceiling (decision 227) | `ImageCodecError::LimitExceeded{MemoryBudget}` |
+| Display-list recording (`pdfcer_render::record_page`) | `display_list_budget(&options.decode_limits)` = a quarter of `memory_budget`; op storage, clips and each distinct image's texels once (`DisplayList::memory_bytes`). Replaces `MAX_DISPLAY_LIST_BYTES` | `RenderError::PageNotRecordable{TooLarge}`: render that page with `render_page_region` |
 | JPEG dimension | `MAX_IMAGE_DIMENSION` = 65,535: T.81's 16-bit SOF field, a format fact | `Corrupt` |
 | DCT progressive scans | `dct::MAX_PROGRESSIVE_SCANS` = 100 *(private)* | `Corrupt` |
 | JPX/JXL working memory, JPEG remux grid (128 B per block) | the memory budget | `LimitExceeded{MemoryBudget}` |

@@ -283,9 +283,8 @@ impl KnockoutPlanes {
 /// [`crate::DEFAULT_MAX_CMYK_BUFFER_BYTES`], which is where a consumer
 /// reads it.
 ///
-/// Matched deliberately to [`crate::display_list::MAX_DISPLAY_LIST_BYTES`]
-/// so the two ceilings in this crate that bound a page-sized allocation
-/// agree, and a future reader does not have to work out why they differ.
+/// Equal to [`crate::display_list::display_list_budget`] at the 32-bit
+/// fallback budget, so the two page-sized ceilings agree there.
 ///
 /// # Why a ceiling at all
 ///

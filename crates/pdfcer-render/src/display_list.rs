@@ -146,80 +146,51 @@ use pdfcer_core::page_tree::{Page, Rect as PageRect};
 use pdfcer_core::view::DocumentView;
 use tiny_skia::{FillRule, Mask, Path, Pixmap, Stroke, Transform};
 
-use crate::canvas::{BrushSpec, Canvas, LayerPaint};
+use crate::canvas::{Brush, BrushSpec, Canvas, LayerPaint};
 use crate::font::RenderOptions;
 use crate::interpret::Diagnostics;
 use crate::{RenderError, RenderedPage};
+use pdfcer_core::image_codec::peak::DecodeLimits;
 
 pub(crate) mod shading_op;
 pub use shading_op::{ShadingArea, ShadingOp};
 
-/// The most memory one [`DisplayList`] may occupy before recording is
-/// refused — `ARCHITECTURE.md` §10's output-size ceiling, applied to the one
-/// output in this crate a document can make arbitrarily large.
+/// The most memory one [`DisplayList`] may hold before recording is
+/// refused: a quarter of the shell's [`DecodeLimits::memory_budget`]
+/// (decision 227). `ARCHITECTURE.md` §10's output-size ceiling, applied to
+/// the one output in this crate that is retained across frames.
 ///
-/// # Why a display list needs a ceiling when a render does not
+/// A render is transient; a recorder retains every path, clip and image it
+/// meets, so a 100 KB file could otherwise grow an unbounded allocation.
+/// Counted against it: op storage, the clip table and each distinct image's
+/// texels once ([`DisplayList::memory_bytes`]).
 ///
-/// Because a render is **transient**. The interpreter builds a path, paints
-/// it and drops it, so a page with ten million tiny fills costs time and a
-/// fixed-size pixmap. A recorder *retains* every one of them, which turns the
-/// same 100 KB file into an unbounded allocation — the shape §10 exists to
-/// refuse, and one that arrives as a hang rather than as an error.
+/// # Why a quarter
 ///
-/// # Where the number comes from, and a correction to how it was first
-/// justified
+/// Each texel buffer the list holds was admitted by a decode checked
+/// against the whole budget, and a shell keeps the list while it decodes
+/// the next page, so one list may not claim the budget. A quarter puts the
+/// 32-bit fallback budget (1 GiB, `wasm32`) at 256 MiB, the ceiling the
+/// measurement below was taken against, and lets a 16 GiB machine's 2 GiB
+/// share hold a D-size 600 dpi scan's ~1.1 GB of RGBA texels.
 ///
-/// The ceiling is **256 MiB**.
-///
-/// It was originally justified as *"~8.5× the reference A3 CAD sheet's
-/// ~30 MiB"*, and **that ratio was wrong — not arithmetically, but because
-/// the CAD sheet is not the largest thing measured.** Running the guard
-/// across 3,245 files (`examples/guard_probe.rs`; the whole veraPDF corpus,
-/// every synthetic fixture, and this project's working documents) found a
-/// larger one:
-///
-/// | | ops | held |
-/// |---|---:|---:|
-/// | reference A3 CAD sheet | 127,267 | 29.5 MiB |
-/// | `veraPDF … 6.1.12 … t03-fail-c.pdf` | — | **41.9 MiB** |
-///
-/// So the real headroom against the largest **observed** input is **6×**,
-/// not 8.5×. The ceiling did not move; the claim about it did.
-///
-/// Worth noting *which* file it was, because it is not an accident: a
-/// §6.1.12 *implementation-limits* conformance file is built to stress
-/// exactly this kind of ceiling. The suite whose job is to find a
-/// resource guard found the biggest one, which is the standing rule's whole
-/// argument for running new guards against it.
-///
-/// It is deliberately generous rather than tight, and the asymmetry is the
-/// argument: a false refusal costs a fallback to
-/// [`crate::render_page_region`], which is correct and merely slower, while a
-/// ceiling set too high costs the process. Cheap failure on one side, fatal
-/// on the other.
-///
+/// A false refusal costs a fallback to [`crate::render_page_region`], which
+/// is correct and merely slower; a ceiling set too high costs the process.
 /// A caller that hits it gets [`RenderError::PageNotRecordable`] with
 /// [`PoisonReason::TooLarge`], and should render that page directly.
 ///
-/// # Two-sided discharge, and the half that could not be demonstrated
+/// # Measured (op storage, before texels were counted)
 ///
-/// `ROADMAP.md`'s standing rule requires a new resource guard to be shown
-/// both to **fire** and to stay **silent**.
-///
-/// - **Silent: discharged, and well past what the rule asks.** 3,245 files
-///   walked, **0** refused as `TooLarge`. Beside it, a figure a shell wants:
-///   **77 pages (2.4 %) were refused for a *capability* reason** — a
-///   shading, an overprint composite, a soft mask — so roughly one page in
-///   forty falls back to [`crate::render_page_region`], and the other
-///   thirty-nine get a display list.
-/// - **Firing: demonstrated only synthetically.** The unit tests in this
-///   module drive the ceiling directly with a small limit. **No real file
-///   was found that reaches 256 MiB**, and the reason is the table above:
-///   the largest observed list is 6× under it. Recorded plainly rather than
-///   dressed up — a clean sweep means the ceiling does not trip on
-///   legitimate documents, and says nothing about whether a hostile one
-///   could be constructed to.
-pub const MAX_DISPLAY_LIST_BYTES: usize = 256 * 1024 * 1024;
+/// `examples/guard_probe.rs` over 3,245 files (veraPDF, every synthetic
+/// fixture, the project's working documents) refused **0** at 256 MiB. The
+/// largest list was 41.9 MiB (`veraPDF … 6.1.12 … t03-fail-c.pdf`), the
+/// reference A3 CAD sheet 29.5 MiB: 6x headroom at the smallest share.
+/// Firing is demonstrated only synthetically. The sweep has not been re-run
+/// with texels counted.
+#[must_use]
+pub fn display_list_budget(limits: &DecodeLimits) -> usize {
+    usize::try_from(limits.memory_budget / 4).unwrap_or(usize::MAX)
+}
 
 /// Index of a [`ClipDef`] in a [`DisplayList`]'s clip table.
 ///
@@ -489,7 +460,7 @@ pub enum PoisonReason {
     /// **530** — far beyond any zoom a list is worth caching for, and the
     /// fallback is a direct render that is correct at any scale.
     ScaleBeyondF32,
-    /// The recording exceeded [`MAX_DISPLAY_LIST_BYTES`].
+    /// The recording exceeded [`display_list_budget`].
     ///
     /// Unlike the others this is not a *capability* limit — the page is
     /// perfectly recordable in principle, it is simply too big to be worth
@@ -528,7 +499,7 @@ impl PoisonReason {
             Self::TilingPattern => "tiling pattern",
             Self::NonSeparableBlend => "non-separable blend mode",
             Self::NonIsolatedGroup => "non-isolated transparency group",
-            Self::TooLarge => "recording exceeded MAX_DISPLAY_LIST_BYTES",
+            Self::TooLarge => "recording exceeded its share of the memory budget",
             Self::ScaleBeyondF32 => "recording scale past f32 transform precision",
         }
     }
@@ -701,18 +672,14 @@ impl DisplayList {
     /// # What it counts, and what it deliberately does not
     ///
     /// Counted: the op vectors' own storage, every path's points and
-    /// verbs, and the clip table's paths. On a page of paths and text —
-    /// which is what the expensive documents are — that is essentially all
-    /// of it.
+    /// verbs, the clip table's paths, and each distinct image's texels
+    /// (`Arc<Pixmap>`) **once**, however many ops paint it. The list keeps
+    /// those texels alive, so they are what evicting it frees.
     ///
-    /// **Not** counted, and each for the same reason: image texels
-    /// (`Arc<Pixmap>`) and stroke parameter blocks (`Arc<Stroke>`) are
-    /// **shared**, both within a list and potentially with whatever else
-    /// holds them. Attributing a shared buffer wholly to this list would
-    /// overstate the cost of holding a second list for the same page, which
-    /// is precisely the decision this number exists to inform. A caller
-    /// needing the true resident set should measure the process; this is
-    /// the list's own contribution.
+    /// **Not** counted: stroke parameter blocks (`Arc<Stroke>`), which are
+    /// small and shared. A texel buffer also held elsewhere (the shell's own
+    /// image cache) is counted here too, so a sum over several holders
+    /// overstates the resident set; measure the process for that.
     #[must_use]
     pub const fn memory_bytes(&self) -> usize {
         std::mem::size_of::<Self>() + self.bytes
@@ -1151,7 +1118,9 @@ fn record_impl(
         }
         r
     } else {
-        Recorder::new(page_w, page_h)
+        let mut r = Recorder::new(page_w, page_h);
+        r.max_bytes = display_list_budget(&options.decode_limits);
+        r
     };
     let scope = options.effective_annotation_scope();
     // Resolved ONCE, and used for two things that must not disagree: what
@@ -1627,14 +1596,14 @@ pub(crate) struct RecorderState {
     /// reports.
     ///
     /// Accumulated rather than computed at the end **on purpose**: the number
-    /// that guards [`MAX_DISPLAY_LIST_BYTES`] and the number reported to the
+    /// that guards [`display_list_budget`] and the number reported to the
     /// caller must be the *same* number, or the guard enforces something the
     /// caller cannot see. Doing it incrementally also means a runaway page is
     /// refused while it runs rather than after it has already allocated.
     pub approx_bytes: usize,
     /// The ceiling `approx_bytes` is charged against.
     ///
-    /// A field rather than a direct read of [`MAX_DISPLAY_LIST_BYTES`] for
+    /// Set from [`display_list_budget`] by `record_impl`; a field for
     /// exactly one reason: **so the refusal can be tested.** Proving the
     /// guard fires by recording 256 MiB of real ops would be a minute-long
     /// test that allocates a quarter of a gigabyte to assert one boolean;
@@ -1642,6 +1611,9 @@ pub(crate) struct RecorderState {
     /// milliseconds. A guard whose only evidence is that it compiles is a
     /// guard nobody has seen work.
     pub max_bytes: usize,
+    /// Texels already charged, keyed by address. The `Arc` is held so an
+    /// address cannot be reused by a later image while recording.
+    seen_texels: HashMap<usize, Arc<Pixmap>>,
     /// `Some` in EXPORT mode (`Pass 248.1`): the recording is consumed
     /// at exactly this scale by a writer (SVG), never replayed at
     /// another, so nothing needs refusing — what cannot be recorded as
@@ -1774,9 +1746,10 @@ impl RecorderState {
             frames: vec![Vec::new()],
             clips: Vec::new(),
             seen_clips: HashMap::new(),
+            seen_texels: HashMap::new(),
             poison: None,
             approx_bytes: 0,
-            max_bytes: MAX_DISPLAY_LIST_BYTES,
+            max_bytes: display_list_budget(&DecodeLimits::default()),
             export: None,
         }
     }
@@ -1805,8 +1778,34 @@ impl RecorderState {
         Some(state)
     }
 
+    /// `op`'s size plus the texels of each image it paints that this
+    /// recording has not charged yet.
+    fn charge(&mut self, op: &Op) -> usize {
+        op_bytes(op) + self.new_texel_bytes(op)
+    }
+
+    fn new_texel_bytes(&mut self, op: &Op) -> usize {
+        match op {
+            Op::Fill { brush, .. } | Op::Stroke { brush, .. } => match &brush.brush {
+                Brush::Image { texels, .. } => {
+                    let key = Arc::as_ptr(texels).addr();
+                    if self.seen_texels.contains_key(&key) {
+                        return 0;
+                    }
+                    self.seen_texels.insert(key, Arc::clone(texels));
+                    texels.data().len()
+                }
+                _ => 0,
+            },
+            Op::Layer { ops, .. } | Op::Text { ops, .. } => {
+                ops.iter().map(|o| self.new_texel_bytes(o)).sum()
+            }
+            Op::Shading(_) => 0,
+        }
+    }
+
     /// Append an op to the innermost open frame, charging its size against
-    /// [`MAX_DISPLAY_LIST_BYTES`].
+    /// [`RecorderState::max_bytes`].
     ///
     /// Once the ceiling is crossed the recording is poisoned and further ops
     /// are **dropped** rather than stored: there is nothing to gain by
@@ -1821,7 +1820,7 @@ impl RecorderState {
         if self.poison == Some(PoisonReason::TooLarge) {
             return;
         }
-        self.approx_bytes += op_bytes(&op);
+        self.approx_bytes += self.charge(&op);
         if self.approx_bytes > self.max_bytes {
             self.poison(PoisonReason::TooLarge);
             return;
@@ -2039,7 +2038,7 @@ impl RecorderState {
         };
         // Direct push: `push` would call `harvest` again (harmless — the
         // dirty flag is down — but the recursion reads badly).
-        self.approx_bytes += op_bytes(&op);
+        self.approx_bytes += self.charge(&op);
         self.note_pushed(&op);
         if let Some(frame) = self.frames.last_mut() {
             frame.push(op);
@@ -2254,6 +2253,43 @@ mod tests {
         assert_eq!(rec.poison_reason(), None);
         let (ops, _) = rec.finish();
         assert_eq!(ops.len(), 64);
+    }
+
+    fn image_fill(texels: &Arc<Pixmap>) -> Op {
+        let rect = SkRect::from_ltrb(0.0, 0.0, 1.0, 1.0).expect("unit rect");
+        Op::Fill {
+            path: Arc::new(PathBuilder::from_rect(rect)),
+            brush: BrushSpec::raster(Arc::clone(texels), Transform::identity()),
+            rule: FillRule::Winding,
+            ctm: Transform::identity(),
+            clip: None,
+            bounds: None,
+        }
+    }
+
+    /// An image painted twice costs its texels once; a second image costs
+    /// its own.
+    #[test]
+    fn each_distinct_image_is_charged_once() {
+        let a = Arc::new(Pixmap::new(100, 100).expect("pixmap"));
+        let b = Arc::new(Pixmap::new(100, 100).expect("pixmap"));
+        let texels = a.data().len();
+        let op = op_bytes(&image_fill(&a));
+        let mut rec = Recorder::new(100, 100);
+        rec.push(image_fill(&a));
+        let once = rec.approx_bytes;
+        rec.push(image_fill(&a));
+        let twice = rec.approx_bytes;
+        rec.push(image_fill(&b));
+        assert_eq!(once, op + texels);
+        assert_eq!(twice - once, op);
+        assert_eq!(rec.approx_bytes - twice, op + texels);
+    }
+
+    #[test]
+    fn the_list_budget_is_a_quarter_of_the_shells() {
+        assert_eq!(display_list_budget(&DecodeLimits::new(1 << 30)), 256 << 20);
+        assert_eq!(display_list_budget(&DecodeLimits::new(3)), 0);
     }
 
     /// A layer's contents are charged to the ceiling too.

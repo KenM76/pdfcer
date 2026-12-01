@@ -13,7 +13,7 @@
 //! stay SILENT across the whole suite. That rule has caught `MAX_TOKEN_LEN`
 //! and `MAX_XOBJECT_DEPTH` before.
 //!
-//! `MAX_DISPLAY_LIST_BYTES` (`Pass 75.0`) shipped without the discharge, and
+//! The display-list ceiling (`Pass 75.0`) shipped without the discharge, and
 //! the completion report said so rather than implying otherwise. This is the
 //! instrument that discharged it: 3,245 files, 0 firings.
 //!
@@ -87,7 +87,7 @@ use std::path::{Path, PathBuf};
 
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree;
-use pdfcer_render::{RenderError, RenderOptions, record_page};
+use pdfcer_render::{RenderError, RenderOptions, display_list_budget, record_page};
 
 fn main() {
     let dirs: Vec<String> = std::env::args().skip(1).collect();
@@ -103,6 +103,7 @@ fn main() {
     println!("walking {} file(s)", files.len());
 
     let options = RenderOptions::default();
+    let ceiling = display_list_budget(&options.decode_limits);
     let (mut recorded, mut too_large, mut refused, mut unloadable) = (0, 0, 0, 0);
     let mut largest: (usize, String) = (0, String::new());
 
@@ -153,13 +154,13 @@ fn main() {
     );
     println!(
         "ceiling      {} bytes ({} MiB)",
-        pdfcer_render::MAX_DISPLAY_LIST_BYTES,
-        pdfcer_render::MAX_DISPLAY_LIST_BYTES / (1024 * 1024)
+        ceiling,
+        ceiling / (1024 * 1024)
     );
     if largest.0 > 0 {
         println!(
             "headroom     {:.1}x   <- derive this from the MAXIMUM, never from a reference document",
-            pdfcer_render::MAX_DISPLAY_LIST_BYTES as f64 / largest.0 as f64
+            ceiling as f64 / largest.0 as f64
         );
     }
 }
