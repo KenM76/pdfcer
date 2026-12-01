@@ -68,8 +68,8 @@ pub enum GpuRefusal {
     #[error(transparent)]
     Render(#[from] RenderError),
     /// The page paints an image the graphics card cannot sample exactly:
-    /// bicubic, a non-finite inverse, or bilinear samples beyond 2^24
-    /// image pixels.
+    /// bicubic, a non-finite inverse, bilinear samples beyond 2^24 image
+    /// pixels, or a constant alpha below 1 (the sampler has no alpha input).
     #[error("the page paints an image the graphics card cannot sample exactly")]
     Image,
     /// The list paints a shading as a gradient brush, which only an export

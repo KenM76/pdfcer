@@ -237,11 +237,24 @@ fn images_nearest_and_bilinear() {
         let content = format!(
             "q 60 0 0 40 10.3 20.6 cm {img} Q q 30 20 -25 35 70 10 cm {img} Q \
              q 0.5 0.5 m 90 40 l 40 95 l h W n 80 0 0 80 10 10 cm {img} Q \
-             q 0 0 1 rg 20 20 30 30 re f /A gs 50 0 0 50 25 25 cm {img} Q\n"
+             q 0 0 1 rg 20 20 30 30 re f 50 0 0 50 25 25 cm {img} Q\n"
         );
         let what = if interpolate { "bilinear" } else { "nearest" };
-        assert_matches(&content, "<< /ExtGState << /A << /ca 0.5 >> >> >>", what);
+        assert_matches(&content, "<< >>", what);
     }
+}
+
+#[test]
+fn an_image_under_constant_alpha_is_refused_to_the_cpu() {
+    let img = inline_image(false);
+    let doc = page_with(
+        &format!("q 0 0 1 rg 20 20 30 30 re f /A gs 50 0 0 50 25 25 cm {img} Q\n"),
+        "<< /ExtGState << /A << /ca 0.5 >> >> >>",
+    );
+    let page = page_tree::pages(&doc).expect("page tree walks").remove(0);
+    let list = record_page(&doc.view(), &page, 1.0, 1, &RenderOptions::default()).expect("records");
+    let r = list.gpu_scene(list.key(), page.crop_box);
+    assert!(matches!(r, Err(GpuRefusal::Image)), "{r:?}");
 }
 
 #[test]
