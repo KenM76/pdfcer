@@ -11,7 +11,6 @@ carry crates/pdfcer-core/src/edit/insert_outline.rs::OutlineCarry
 #
 # untagged-kind <id>: a kind no FEATURES.md row tags yet. Delete the line in
 # the same commit as the first `<!-- xc: ... -->` tag naming it.
-untagged-kind content.path
 untagged-kind content.text
 untagged-kind annot.text
 untagged-kind annot.caret

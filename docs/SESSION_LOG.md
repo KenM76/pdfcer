@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1763rd-1765th filings) — Passes 780.3, 795.0, 796.0 filed (G344, G345)
+
+**Filed (engineer-reported; no shell here, so git, CI and the gates were not checked from here):** three local commits on `x-filing`, none pushed; `origin/main` = `26059ef4` (1762nd). The release `v0.185.0` follows this filing, to OneDrive slot `pdfcer2`.
+- **1763rd, `Pass 780.3`** (`07f03b42`, decision 227): the image-decode memory budget goes live. `ImageCodecError::LimitExceeded` (`image/limit/memory-budget`, `image/limit/pixels`); `DecodeOptions` replaces the bare polarity argument (breaking for crates consumers); new crate `pdfcer-host` (`windows` 0.62 / `libc` 0.2, no new third-party crate), not in the `cargo tree` of core or render; CLI `--max-image-memory`, `--max-image-pixels`. Began on parked local branch `wip-780.3` (never pushed), completed here. **`pdfcer-host` must join the crates.io publish order before `pdfcer-cli`.** **`G342` done** (local `main` at `26059ef4`).
+- **1764th, `Pass 795.0`** (`3bb44d43`, `G345`): images take the fill's constant alpha (`paint_image` never passed `fill_alpha`). 4 new render tests; sabotage failed 3. Vector metafile print route not checked.
+- **1765th, `Pass 796.0`** (`dc0fbd0f`, `G344`): `TransformOptions::scale_stroke_width` and CLI `object-transform --keep-line-weight`; `stroke_width_changed` on both outcome types. 8 new core tests; sabotage failed 6. Text stroke modes not checked.
+- **IDs:** `795.0` and `796.0` grepped across `docs/`: unused. Replies to the GUI posted for `G344` and `G345`.
+- `ROADMAP.md`: three Shipped entries, Next up `780.3` marked shipped (head now `780.4`). `FEATURES.md`: three new rows (core `[x]` cli `[x]` gui `[ ]`), the "No fixed image-size ceiling" Planned row restated. **Decisions:** none new (decision 227 unchanged). **Next:** release `v0.185.0`; then `780.4`.
+
 ## 2026-11-29 (1762nd filing) — v0.184.0 PUBLISHED
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.184.0` (annotated) on `f9e7cf01` (1761st filing), pushed with the pre-push hook; `main` = `f9e7cf01`; CI run `46333700197` green. Carries `Pass 794.0` plus fix `0723023e`; bump `12d1c636`.
