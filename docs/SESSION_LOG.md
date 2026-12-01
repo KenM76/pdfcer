@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1773rd filing) — CI fix after Pass 780.6 (no Pass)
+
+**Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `5c5fc4d2`, `fix: CI audits red after Pass 780.6 (string gap, broken intra-doc link)`, filed so `check-commits-filed.py` passes. Fixes two `0284a440` defects that turned CI run `46679606432` (head `299e2e08`) red on "repository audits" and "cargo doc, broken intra-doc links denied": ten baked-in spaces in the `ImageCodecError::DeclaredSizeExceedsStream` message (`pdfcer-image-codec/src/lib.rs`; `check-string-gaps.sh`) and an unresolvable [`predictor`] link at `pdfcer-model/src/filters/lzw.rs:135`, now [`super::predictor`]. No behaviour change beyond the error text; no test count changed.
+- **Process lesson:** both slipped through because the `780.6` pre-push run was a hand-picked gate list, not the full set in the CI yml. Recurrence of "a gate sweep certifies the tree it ran on"; no new rule. The engineer now runs every CI audit extracted from `.github/workflows/*.yml`.
+- **Local-only failures (environmental, no fix):** `check-fmt-excluded.py` (worktree nested in the parent workspace) and `check-bypass-paths.sh` (600 s timeout).
+- `ROADMAP.md`: one Shipped CI-fix entry. `FEATURES.md`: none (`xc: none`). **Next:** `Pass 780.8`.
+
 ## 2026-12-01 (1772nd filing) — Pass 780.7 (texel accounting)
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `052a268a` plus doc-only fix-up `2cb5e247` (adds the missing doc comment on `peak::bits_per_component`, which `0284a440` left undocumented and `check-public-fns-documented` flagged; no behaviour change), local on `x-filing`, not pushed; unreleased. Removes `pdfcer_render::MAX_DISPLAY_LIST_BYTES` (fixed 256 MiB); adds `display_list_budget(&DecodeLimits)` = `memory_budget / 4` (256 MiB at the 1 GiB fallback; 2 GiB on a 16 GiB machine, enough for a D-size 600 dpi scan, ~1.1 GB RGBA). `DisplayList::memory_bytes` now counts each distinct `Arc<Pixmap>` once (previously texels were uncounted). Over budget remains `PageNotRecordable { TooLarge }`, message reworded. Breaking for crates consumers; core-api §11.5 row added.

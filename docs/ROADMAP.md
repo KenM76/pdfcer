@@ -112,6 +112,15 @@ wherever it appears.*
 
 ## Shipped
 
+### `5c5fc4d2` CI fix (no Pass), 2026-12-01: repository audits and cargo doc green after `Pass 780.6` (1773rd filing)
+
+Engineer-reported, not checked from here. Commit `5c5fc4d2ba0667b8494ed80b6cf64af5f4107543`, `fix: CI audits red after Pass 780.6 (string gap, broken intra-doc link)`. GitHub CI run `46679606432` (head `299e2e08`) was red on "repository audits" and "cargo doc, broken intra-doc links denied". Both defects came from `Pass 780.6` (`0284a440`). No behaviour change beyond the error text; no test count changed.
+- **String gap:** the `ImageCodecError::DeclaredSizeExceedsStream` `#[error]` message in `crates/pdfcer-image-codec/src/lib.rs` carried ten spaces mid-sentence (a wrapped literal lost its line-continuation backslash); `tools/check-string-gaps.sh` caught it. Now reads "...-byte stream decodes to at most {max_bytes}".
+- **Doc link:** `crates/pdfcer-model/src/filters/lzw.rs:135` linked [`predictor`], which does not resolve from that module; now [`super::predictor`]. `cargo doc --workspace --no-deps` with `-D rustdoc::broken_intra_doc_links` is clean locally (engineer-reported).
+- **Lesson:** the `780.6` pre-push sweep was a hand-picked gate list, not the CI yml's; neither `check-string-gaps.sh` nor the `cargo doc` job was on it. Recurrence of "a gate sweep certifies the tree it ran on" (and of the `ec1278fc` lesson), not a new rule. Since then the engineer runs every CI audit extracted from `.github/workflows/*.yml`.
+- **Environmental local failures, no fix owed:** `check-fmt-excluded.py` (the worktree is nested in `D:\Dev\pdfcer`, so cargo resolves the parent workspace for `vendor/ocrcer-core`) and `check-bypass-paths.sh` (hit the 600 s local timeout).
+- *FEATURES:* no rows affected (`xc: none`).
+
 ### `Pass 780.7`: texel accounting; the display-list ceiling is a quarter of the shell's memory budget (decision 227); `052a268a` + `2cb5e247`, 2026-12-01 (1772nd filing)
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `052a268a35143cfcd0dd80ccada712e16b8b305b` on local branch `x-filing`, NOT pushed (parent chain includes unpushed `780.6`). Doc-only fix-up `2cb5e24716c66c6e01c55301755edb65c42b47ab` (`fix(image-codec): document peak::bits_per_component (Pass 780.6 fix-up)`) follows it: `0284a440` (780.6) made `pub(crate) fn bits_per_component` in `crates/pdfcer-image-codec/src/peak.rs` without a doc comment and the `check-public-fns-documented` gate flagged it; the fix adds the comment, no behaviour change. **Unreleased; rides the next release.** **Breaking for crates consumers** (a public const removed). No `Cargo.toml` changed (no `cargo tree` effect); no writer changed (no round-trip effect). core/render only; cli: no new verb (the CLI does not use display lists); gui none. Reasoning is in the commit message.
