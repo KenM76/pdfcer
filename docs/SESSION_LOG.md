@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1766th filing) — v0.185.0 release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
+- Bump `e18989cb` (`chore: bump version to 0.185.0`; parent `4015c3f5`): all crates to 0.185.0 in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; `pdfcer-host` workspace dependency gains `version = "0.185.0"`; no dependency change. Local on `x-filing`, not pushed.
+- `main` pushed to `4015c3f5` via the pre-push hook (supersedes "not pushed" in the 1763rd-1765th entry); CI run `46584612285` in progress.
+- Carries since `v0.184.0`: `Pass 780.3`, `Pass 795.0` (`G345`), `Pass 796.0` (`G344`). Crates changed: core, render, cli, image-codec, host (new). OneDrive: writes `pdfcer2`; the next writes `pdfcer1`.
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change. **Decisions:** none. **Next:** CI green on the filing commit, tag, portable + smoke, gh-release, `pdfcer2`, `verify-release.py`, crates.io (`pdfcer-host` before `pdfcer-cli`).
+
 ## 2026-12-01 (1763rd-1765th filings) — Passes 780.3, 795.0, 796.0 filed (G344, G345)
 
 **Filed (engineer-reported; no shell here, so git, CI and the gates were not checked from here):** three local commits on `x-filing`, none pushed; `origin/main` = `26059ef4` (1762nd). The release `v0.185.0` follows this filing, to OneDrive slot `pdfcer2`.

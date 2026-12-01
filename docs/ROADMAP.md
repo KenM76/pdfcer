@@ -112,6 +112,14 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.185.0` version bump `e18989cb`; release IN PROGRESS, 2026-12-01 (1766th filing)
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `e18989cb` (`chore: bump version to 0.185.0`; parent `4015c3f5`, the 1763rd-1765th filing) moves every workspace crate to 0.185.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`. The `pdfcer-host` workspace dependency gains `version = "0.185.0"` so it can be published. No dependency change. **Unreleased: the release is in progress.** The bump is local on `x-filing`, not pushed.
+- **Push state (engineer-reported):** `main` was pushed to `4015c3f5` through the pre-push hook (this supersedes the "NOT pushed" in the 1763rd-1765th entries); CI run `46584612285` is in progress.
+- **Carries since `v0.184.0`:** `Pass 780.3` (`07f03b42`), `Pass 795.0` (`3bb44d43`, `G345`), `Pass 796.0` (`dc0fbd0f`, `G344`). Crates changed: `pdfcer-core`, `pdfcer-render`, `pdfcer-cli`, `pdfcer-image-codec`, and the new `pdfcer-host`.
+- **OneDrive:** this release writes `pdfcer2` (`pdfcer1` keeps 0.184.0); the release after writes `pdfcer1`.
+- **Plan:** CI green on the filing commit; tag it; build the portable at the tag and smoke it; gh-release; deploy to `pdfcer2`; `verify-release.py`; publish to crates.io, including `pdfcer-host` if publishable (before `pdfcer-cli`). `FEATURES.md`: no change.
+
 ### `Pass 796.0`: transforms can keep a stroke's line weight (`G344`, from pdfcer-gui); `dc0fbd0f`, 2026-12-01 (1765th filing); UNRELEASED, rides `v0.185.0`
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `dc0fbd0f` on local branch `x-filing`, NOT pushed (`origin/main` = `26059ef4`). ID `796.0` grepped across `docs/`: unused. Reasoning is in the commit message.
