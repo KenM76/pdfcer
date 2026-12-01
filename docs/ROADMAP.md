@@ -112,13 +112,26 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.185.0` PUBLISHED, 2026-12-01 (1768th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.185.0` is on `5ed54f4a` (the 1767th filing commit), pushed with the pre-push hook (no `--no-verify`); CI run `46590324553` on `5ed54f4a`: success. **Carries** `Pass 780.3` (`07f03b42`, new unpublished crate `pdfcer-host`), `Pass 795.0` (`3bb44d43`, `G345`), `Pass 796.0` (`dc0fbd0f`, `G344`) and the CI fix `24d03c5d`; bump `e18989cb`.
+- **Portable:** built at the tag, `D:\builds\pdfcer-20261201-0155-5ed54f4`; `pdfcer.exe` 55,563,776 bytes, TOTAL 71,508,220 bytes; three OCR add-ons built (ocrcer 3,789,155; ocrs 11,352,276; tesseract 4,483,685 bytes).
+- **Fresh-folder smoke** (copied to a new scratch folder): `--version` reports 0.185.0 revision `v0.185.0`; `render-page` rendered; `--max-image-pixels` accepted; `ocr` ran (PaddleOCR, invisible layer); `object-transform --keep-line-weight` ran.
+- **GitHub release** via `tools/gh-release.py`: PASS, 8 assets at local sizes. `pdfcer-v0.185.0-windows-x64.zip` 33,675,072 bytes, sha256 `778bce44ec24be03532740c0a49d9df09c75778585b3ee05946e5cfc55ae8bef`.
+- **Gotcha:** PowerShell `Compress-Archive` wrote backslash path separators into the zip; it was rebuilt with Python `zipfile` (forward slashes) before upload.
+- **OneDrive:** `deploy-onedrive.py` wrote `pdfcer2` (6 items, 91,131,227 bytes); `pdfcer1` keeps 0.184.0. **The next release writes `pdfcer1`.**
+- **crates.io:** 17 crates at 0.185.0, one round (leaf-first retry loop from a detached worktree at the tag, since removed). `pdfcer-host` is `publish = false` (workspace) and only the unpublished CLI depends on it, so it is not on crates.io. **Breaking for crates consumers:** `pdfcer-image-codec` `decode_image_view_with` / `decode_image_view_cancellable` take `DecodeOptions`.
+- **`verify-release.py v0.185.0`:** every check passes except "working tree clean", which fails only on uncommitted `.claude/agent-memory` notes (never committed by rule); no tracked source or docs file was modified and the build was made at the tag commit.
+- **Channel:** `open/notice_2026-12-01_release_v0.185.0.md` plus an INDEX row in `pdfce_FeatureRequests`; no reply owed.
+- **State after:** Next up resumes the backlog at `Pass 780.4`. `FEATURES.md`: no change.
+
 ### `24d03c5d` `fix: Pass 795.0 GPU test expected an opaque faded image (red CI)`, 2026-12-01: repairs the red CI left by `3bb44d43` (1767th filing)
 
 Engineer-reported; no shell here, so git, push and CI were not checked from here. CI run `46585084264` on `1a5c6379` (1766th filing) was RED on `cargo test (ubuntu-latest)` and `(windows-latest)`: one test, `gpu_scene_matches_replay::images_nearest_and_bilinear` in `pdfcer-render`, painted an image under `/ca 0.5` and expected the GPU scene to accept it. Since `Pass 795.0` a faded image is refused to the CPU as `GpuRefusal::Image`, by design. The test file is gated on the `gpu` feature, so the engineer's default-feature local run missed it. No Pass of its own; `FEATURES.md`: no row.
 - **Fix (`24d03c5d`, local, not pushed):** the case drops the alpha; new test `an_image_under_constant_alpha_is_refused_to_the_cpu` pins the refusal; the `GpuRefusal::Image` doc comment names constant alpha. `pdfcer-render --all-features` passes 606 + 737 + 43; clippy `--all-features` clean (engineer-reported).
 - **Release consequence:** the `v0.185.0` tag goes on the commit filing this fix once its CI is green, not on `1a5c6379`. The release is still in progress, to OneDrive slot `pdfcer2`.
 
-### `v0.185.0` version bump `e18989cb`; release IN PROGRESS, 2026-12-01 (1766th filing)
+### `v0.185.0` version bump `e18989cb`; release IN PROGRESS (superseded by the entry above), 2026-12-01 (1766th filing)
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `e18989cb` (`chore: bump version to 0.185.0`; parent `4015c3f5`, the 1763rd-1765th filing) moves every workspace crate to 0.185.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`. The `pdfcer-host` workspace dependency gains `version = "0.185.0"` so it can be published. No dependency change. **Unreleased: the release is in progress.** The bump is local on `x-filing`, not pushed.
 - **Push state (engineer-reported):** `main` was pushed to `4015c3f5` through the pre-push hook (this supersedes the "NOT pushed" in the 1763rd-1765th entries); CI run `46584612285` is in progress.
@@ -126,7 +139,7 @@ Engineer-reported; no shell here, so git, push, CI and the gates were not checke
 - **OneDrive:** this release writes `pdfcer2` (`pdfcer1` keeps 0.184.0); the release after writes `pdfcer1`.
 - **Plan:** CI green on the filing commit; tag it; build the portable at the tag and smoke it; gh-release; deploy to `pdfcer2`; `verify-release.py`; publish to crates.io, including `pdfcer-host` if publishable (before `pdfcer-cli`). `FEATURES.md`: no change.
 
-### `Pass 796.0`: transforms can keep a stroke's line weight (`G344`, from pdfcer-gui); `dc0fbd0f`, 2026-12-01 (1765th filing); UNRELEASED, rides `v0.185.0`
+### `Pass 796.0`: transforms can keep a stroke's line weight (`G344`, from pdfcer-gui); `dc0fbd0f`, 2026-12-01 (1765th filing); released in `v0.185.0`
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `dc0fbd0f` on local branch `x-filing`, NOT pushed (`origin/main` = `26059ef4`). ID `796.0` grepped across `docs/`: unused. Reasoning is in the commit message.
 - **API (core):** `TransformOptions::scale_stroke_width` (default `true`, behaviour unchanged) and builder `with_scale_stroke_width(bool)`. With `false`, a stroked path whose local matrix changes a length has its construction operands rewritten instead of wrapped in `q cm Q`, so `w` and the dash stay as drawn; an `re` under rotation or shear is respelled `m l l l h` (§8.5.2.1). A form XObject, or a path whose run holds another operator, still wraps and is reported. `TransformOutcome` and `FormSurgeryOutcome` gain `stroke_width_changed: Vec<usize>` plus one disclosure; all five verbs fill it (`transform_objects`, `_each`, `_preview`, `_in_form`, `_each_in_form`).
@@ -136,7 +149,7 @@ Engineer-reported; no shell here, so git, CI and the gates were not checked from
 - **Reply:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\reply_G344_resize_page_content_keeping_line_weight_SHIPPED.md`. **`G344` is done.**
 - **xcut cells:** `content.path`, `content.form_xobject` (transform option, no new kind or op). *FEATURES:* new row "Keep line weight on resize" core `[x]` cli `[x]` gui `[ ]` (pdfcer-gui has not wired it).
 
-### `Pass 795.0`: images take the fill's constant alpha (`G345`, from pdfcer-gui); `3bb44d43`, 2026-12-01 (1764th filing); UNRELEASED, rides `v0.185.0`
+### `Pass 795.0`: images take the fill's constant alpha (`G345`, from pdfcer-gui); `3bb44d43`, 2026-12-01 (1764th filing); released in `v0.185.0`
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `3bb44d43` on local branch `x-filing`, NOT pushed. ID `795.0` grepped across `docs/`: unused. Reasoning is in the commit message.
 - **Bug:** an image XObject or inline image under `/ca` rendered opaque, because `Interpreter::paint_image` never passed `fill_alpha` to `Canvas::fill_image` (ISO 32000-1 §11.6.4.4, §11.3.7.2).
@@ -145,7 +158,7 @@ Engineer-reported; no shell here, so git, CI and the gates were not checked from
 - **Reply:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\reply_G345_image_ignores_constant_alpha_SHIPPED.md`. **`G345` is done.**
 - **xcut cells: none** ("render-only fix"). *FEATURES:* new row "An image under constant alpha is drawn translucent" core `[x]` cli `[x]` gui `[ ]`.
 
-### `Pass 780.3`: the image-decode memory budget goes live (decision 227); `07f03b42`, 2026-12-01 (1763rd filing); UNRELEASED, rides `v0.185.0`
+### `Pass 780.3`: the image-decode memory budget goes live (decision 227); `07f03b42`, 2026-12-01 (1763rd filing); released in `v0.185.0`
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `07f03b42` (`07f03b42a67912b55ebb104f79bbb1b81ce82bfd`) on local branch `x-filing`, NOT pushed. The work was begun by an earlier session and parked on local branch `wip-780.3` (never pushed; not part of `main`); it was completed here, so the "uncommitted in the main tree" notes in earlier entries are superseded. Reasoning is in the commit message.
 - **Behaviour:** every image decode is checked against a memory budget and an optional pixel cap before any filter runs. A crossing is refused as `ImageCodecError::LimitExceeded` with stable keys `image/limit/memory-budget` and `image/limit/pixels`; a CLI refusal names the override flag.
@@ -155,7 +168,7 @@ Engineer-reported; no shell here, so git, CI and the gates were not checked from
 - **`G342` (fast-forward local `main`): DONE** (engineer-reported): local `main` is at `26059ef4`.
 - **State after:** the `780.1`-`780.3` arc is live; the `780.0` constants stay until `780.5`. Next up head is `Pass 780.4` (fuzz limits and the tripwire). *FEATURES:* new row "Image decode memory limit" core `[x]` cli `[x]` gui `[ ]`; the "No fixed image-size ceiling" Planned row restated.
 
-### `v0.184.0` PUBLISHED, 2026-11-29 (1762nd filing); the latest release
+### `v0.184.0` PUBLISHED, 2026-11-29 (1762nd filing); superseded as the latest release by `v0.185.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.184.0` is on `f9e7cf01` (the 1761st filing commit), pushed with the pre-push hook; `main` = `f9e7cf01`, and CI run `46333700197` is green on it. **Carries** `Pass 794.0` (`G343`; `42792274`, `843baabf`) and the FEATURES xc-tag fix `0723023e`; bump `12d1c636`.
 - **Portable:** built at the tag, `D:\builds\pdfcer-20261129-2252-f9e7cf0`; BUILD-INFO and `--version` both say revision `v0.184.0`; `pdfcer.exe` 55,612,416 bytes.

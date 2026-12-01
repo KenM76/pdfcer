@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1768th filing) — v0.185.0 PUBLISHED
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.185.0` (annotated) on `5ed54f4a` (1767th filing), pushed with the pre-push hook; CI run `46590324553` success. Carries `Pass 780.3` (`07f03b42`), `Pass 795.0` (`3bb44d43`, `G345`), `Pass 796.0` (`dc0fbd0f`, `G344`) and fix `24d03c5d`; bump `e18989cb`.
+- Portable `D:\builds\pdfcer-20261201-0155-5ed54f4`, `pdfcer.exe` 55,563,776 bytes, TOTAL 71,508,220; add-ons ocrcer 3,789,155, ocrs 11,352,276, tesseract 4,483,685. Fresh-folder smoke passed: `--version` 0.185.0 / `v0.185.0`, `render-page`, `--max-image-pixels`, `ocr` (PaddleOCR, invisible layer), `object-transform --keep-line-weight`.
+- GitHub (`tools/gh-release.py` PASS): 8 assets at local sizes; zip 33,675,072 bytes, sha256 `778bce44ec24be03532740c0a49d9df09c75778585b3ee05946e5cfc55ae8bef`. **Gotcha:** PowerShell `Compress-Archive` wrote backslash separators into the zip; rebuilt with Python `zipfile` before upload.
+- OneDrive `pdfcer2` = 0.185.0 (6 items, 91,131,227 bytes); `pdfcer1` keeps 0.184.0; next release writes `pdfcer1`. crates.io: 17 crates at 0.185.0; `pdfcer-host` is `publish = false`, not on crates.io. Breaking for crates consumers: `pdfcer-image-codec` decode fns take `DecodeOptions`. `verify-release.py`: all pass except working tree clean (uncommitted agent-memory notes only). GUI told via `open/notice_2026-12-01_release_v0.185.0.md` + INDEX row; no reply owed.
+- `ROADMAP.md`: release entry PUBLISHED (1766th marked superseded; `780.3`, `795.0`, `796.0` flipped from UNRELEASED). `FEATURES.md`: no change. **Decisions:** none. **Next:** `Pass 780.4`.
+
 ## 2026-12-01 (1767th filing) — red-CI fix `24d03c5d` (Pass 795.0 GPU test)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
