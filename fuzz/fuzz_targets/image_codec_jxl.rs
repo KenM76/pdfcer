@@ -20,7 +20,10 @@
 
 use libfuzzer_sys::fuzz_target;
 use pdfcer_core::document::Document;
-use pdfcer_core::image_codec::decode_image;
+#[path = "../decode_limits.rs"]
+mod decode_limits;
+
+use decode_limits::decode_image;
 use pdfcer_core::object::{Dict, Name, Object};
 
 fn empty_document() -> Document {
