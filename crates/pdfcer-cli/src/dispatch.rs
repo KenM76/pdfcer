@@ -257,7 +257,32 @@ pub(crate) fn run() -> ExitCode {
             out_dir,
             pages,
         } => cmd_bates_remove(&inputs, &out_dir, &pages),
-        Command::ToPdfa { .. } => unimplemented_stub("to-pdfa"),
+        Command::ToPdfa {
+            input,
+            level,
+            icc,
+            font_dirs,
+            use_bundled_fonts,
+            allow_signed,
+            json,
+            write_partial,
+            require_conforms,
+            output,
+            mode,
+            verify_undo,
+        } => {
+            let args = PdfaArgs {
+                level,
+                icc: icc.as_deref(),
+                font_dirs: &font_dirs,
+                use_bundled_fonts,
+                allow_signed,
+                json,
+                write_partial,
+                require_conforms,
+            };
+            cmd_to_pdfa(&input, &args, &output, mode, verify_undo)
+        }
         #[cfg(feature = "signing")]
         Command::Sign {
             input,

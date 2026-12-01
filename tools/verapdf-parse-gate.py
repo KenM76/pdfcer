@@ -25,17 +25,16 @@ it at all?*
 WHAT IT DOES **NOT** DO, AND WHY
 --------------------------------
 It does **not** check PDF/A conformance, even though PDF/A conformance
-is veraPDF's entire reason for existing. pdfcer does not write PDF/A yet
-(``to-pdfa`` is unimplemented), and running a PDF/A profile against
-ordinary PDF output reports a wall of failures that are **not defects**
-— no XMP metadata, no ``/OutputIntent``, unembedded fonts. Every one of
-those is correct behaviour for a file that never claimed to be PDF/A.
+is veraPDF's entire reason for existing. The files it reads are ordinary
+PDF output, and running a PDF/A profile against them reports a wall of
+failures that are **not defects** — no XMP metadata, no
+``/OutputIntent``, unembedded fonts. Every one of those is correct
+behaviour for a file that never claimed to be PDF/A.
 
-``--off`` turns validation off and runs the parser alone, which is
-precisely the question worth asking today. When ``to-pdfa`` ships, the
-conformance gate is a *separate* tool, not a flag on this one: the two
-answer different questions and a failure in each means something
-different.
+``--off`` turns validation off and runs the parser alone. A conformance
+gate over ``to-pdfa`` output is a *separate* tool, not a flag on this
+one: the two answer different questions and a failure in each means
+something different.
 
 THE TRAP THIS TOOL EXISTS TO AVOID (read before "simplifying" it)
 -----------------------------------------------------------------

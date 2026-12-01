@@ -720,16 +720,6 @@ pub(crate) fn cmd_timestamp(args: &TimestampArgs<'_>) -> u8 {
     }
 }
 
-/// Emit the standard "not implemented yet" message for a stub subcommand
-/// and return [`exit::UNIMPLEMENTED`].
-pub(crate) fn unimplemented_stub(name: &str) -> u8 {
-    eprintln!(
-        "pdfcer: `{name}` is not implemented yet — it ships in a later Pass \
-(see docs/ROADMAP.md). This is a Pass 0 scaffold stub."
-    );
-    exit::UNIMPLEMENTED
-}
-
 // ---------------------------------------------------------------------------
 // Structural page operations (Pass 3.2)
 // ---------------------------------------------------------------------------

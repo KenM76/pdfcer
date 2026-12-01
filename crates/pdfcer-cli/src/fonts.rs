@@ -333,9 +333,7 @@ in_bytes={} undo_verified={} undo_identical={}",
 /// still reject.
 pub(crate) fn cmd_embed_font(args: &EmbedArgs<'_>) -> u8 {
     use pdfcer_core::edit::EditError;
-    use pdfcer_core::font_embed_missing::{EmbedRequest, EmbedSelection, FontMatch, SuppliedFont};
-    use pdfcer_core::fontinfo::Program;
-    use pdfcer_render::font::EmbedMatch;
+    use pdfcer_core::font_embed_missing::{EmbedRequest, EmbedSelection, FontMatch};
 
     if args.apply && args.output.is_none() {
         eprintln!("pdfcer: --apply needs --output <PATH>; a dry run needs neither");
@@ -370,49 +368,12 @@ pdfcer's own standard-14 substitutes."
     } else {
         EmbedSelection::Named(args.fonts.to_vec())
     };
-    let mut request = match &selection {
+    let request = match &selection {
         EmbedSelection::Named(names) => EmbedRequest::named(names.clone()),
         _ => EmbedRequest::all_missing(),
     };
-    let mut resolutions: Vec<(String, String, String, FontMatch)> = Vec::new();
-    for record in &inventory.fonts {
-        if !matches!(record.program, Program::NotEmbedded) {
-            continue;
-        }
-        let Some(base_font) = record.base_font.as_deref() else {
-            continue;
-        };
-        let Some(donor) = font_env.resolve_for_embedding(base_font, args.use_bundled_fonts) else {
-            continue;
-        };
-        let matched = match donor.quality {
-            EmbedMatch::Exact => FontMatch::Exact,
-            EmbedMatch::Alias => FontMatch::Alias,
-            EmbedMatch::Bundled => FontMatch::Bundled,
-        };
-        // A bundled face has no path; the source string says so in words
-        // rather than printing an empty field.
-        let source_label = if matches!(matched, FontMatch::Bundled) {
-            format!("bundled: {}", donor.face_name)
-        } else {
-            format!("--font-dir face {:?}", donor.face_name)
-        };
-        resolutions.push((
-            base_font.to_owned(),
-            donor.face_name.clone(),
-            source_label.clone(),
-            matched,
-        ));
-        request = request.with_font(
-            base_font,
-            SuppliedFont::new(
-                donor.data.bytes().to_vec(),
-                donor.face_name.clone(),
-                source_label,
-                matched,
-            ),
-        );
-    }
+    let (request, resolutions) =
+        supply_missing_fonts(&inventory, &font_env, args.use_bundled_fonts, request);
 
     // Computed ONCE and printed before anything is decided, so the dry run
     // and the apply are looking at the same evidence.
@@ -707,6 +668,73 @@ in_bytes={} undo_verified={} undo_identical={}",
         u32::from(outcome.undo_identical),
     );
     finish_edit(args.input, &outcome)
+}
+
+/// One font found for a missing program: `/BaseFont`, the donor face, a
+/// source label and the match quality.
+pub(crate) type FontResolution = (
+    String,
+    String,
+    String,
+    pdfcer_core::font_embed_missing::FontMatch,
+);
+
+/// Supply `request` with a donor from `font_env` for every unembedded font
+/// in `inventory` that one resolves for; shared by `embed-font` and
+/// `to-pdfa`.
+pub(crate) fn supply_missing_fonts(
+    inventory: &pdfcer_core::fontinfo::FontInventory,
+    font_env: &pdfcer_render::font::FontEnvironment,
+    use_bundled: bool,
+    mut request: pdfcer_core::font_embed_missing::EmbedRequest,
+) -> (
+    pdfcer_core::font_embed_missing::EmbedRequest,
+    Vec<FontResolution>,
+) {
+    use pdfcer_core::font_embed_missing::{FontMatch, SuppliedFont};
+    use pdfcer_core::fontinfo::Program;
+    use pdfcer_render::font::EmbedMatch;
+
+    let mut resolutions: Vec<FontResolution> = Vec::new();
+    for record in &inventory.fonts {
+        if !matches!(record.program, Program::NotEmbedded) {
+            continue;
+        }
+        let Some(base_font) = record.base_font.as_deref() else {
+            continue;
+        };
+        let Some(donor) = font_env.resolve_for_embedding(base_font, use_bundled) else {
+            continue;
+        };
+        let matched = match donor.quality {
+            EmbedMatch::Exact => FontMatch::Exact,
+            EmbedMatch::Alias => FontMatch::Alias,
+            EmbedMatch::Bundled => FontMatch::Bundled,
+        };
+        // A bundled face has no path; the source string says so in words
+        // rather than printing an empty field.
+        let source_label = if matches!(matched, FontMatch::Bundled) {
+            format!("bundled: {}", donor.face_name)
+        } else {
+            format!("--font-dir face {:?}", donor.face_name)
+        };
+        resolutions.push((
+            base_font.to_owned(),
+            donor.face_name.clone(),
+            source_label.clone(),
+            matched,
+        ));
+        request = request.with_font(
+            base_font,
+            SuppliedFont::new(
+                donor.data.bytes().to_vec(),
+                donor.face_name.clone(),
+                source_label,
+                matched,
+            ),
+        );
+    }
+    (request, resolutions)
 }
 
 /// The parsed `embed-font` flags, gathered for the same reason

@@ -3,8 +3,8 @@
 
 use super::*;
 
-use pdfcer_core::preflight::{PdfxLevel, Severity};
-use pdfcer_core::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
+use pdfcer_core::preflight::{Finding, PdfxLevel, Severity};
+use pdfcer_core::prepress::{PdfxConversion, PdfxOutputIntent};
 
 use crate::extract::json_escape;
 use crate::preflight::finding_line;
@@ -89,82 +89,148 @@ pub(crate) fn cmd_convert_pdfx(
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };
-    let write = report.claimed || report.kept_partial;
-    if args.json {
-        println!("{}", report_json(input, &report, write));
+    let outcome = ClaimOutcome {
+        command: "convert-pdfx",
+        level: report.level.as_str(),
+        before: report.before.as_str(),
+        after: report.after.as_str(),
+        claimed: report.claimed,
+        kept_partial: report.kept_partial,
+        steps: &report.steps,
+        notes: &report.disclosures,
+        findings: &report.validation.preflight.findings,
+    };
+    let save = ClaimSave {
+        source: &source,
+        output,
+        mode,
+        verify_undo,
+        json: args.json,
+    };
+    finish_claim(input, &mut session, &outcome, &save)
+}
+
+/// A claiming conversion's result, as `convert-pdfx` and `to-pdfa` print it.
+pub(crate) struct ClaimOutcome<'a> {
+    /// The subcommand name, which starts the summary line.
+    pub command: &'static str,
+    /// The level's name.
+    pub level: &'static str,
+    /// The verdict before the conversion.
+    pub before: &'static str,
+    /// The verdict of the converted file.
+    pub after: &'static str,
+    /// Whether the claim was written.
+    pub claimed: bool,
+    /// Whether the steps were kept without the claim.
+    pub kept_partial: bool,
+    /// One line per step taken.
+    pub steps: &'a [String],
+    /// One line per disclosure.
+    pub notes: &'a [String],
+    /// The converted file's validation findings; errors are printed.
+    pub findings: &'a [Finding],
+}
+
+/// Where and how a claiming conversion is saved.
+pub(crate) struct ClaimSave<'a> {
+    /// The input's bytes.
+    pub source: &'a [u8],
+    /// Output path.
+    pub output: &'a Path,
+    /// Save mode.
+    pub mode: SaveMode,
+    /// Reload and verify the edit undoes byte-identically.
+    pub verify_undo: bool,
+    /// Print one JSON object instead of report lines.
+    pub json: bool,
+}
+
+/// Print `outcome`, save when the claim or the kept steps allow it, and
+/// return the exit code: `PREFLIGHT_FAILED` (18) whenever the claim was
+/// refused. The producer is preserved so the XMP mirror of `/Producer`
+/// holds under a full rewrite too.
+pub(crate) fn finish_claim(
+    input: &Path,
+    session: &mut pdfcer_core::edit::EditSession,
+    outcome: &ClaimOutcome<'_>,
+    save: &ClaimSave<'_>,
+) -> u8 {
+    let write = outcome.claimed || outcome.kept_partial;
+    if save.json {
+        println!("{}", report_json(input, outcome, write));
     } else {
-        print_text(input, &report);
+        print_text(input, outcome);
     }
     if !write {
         return exit::PREFLIGHT_FAILED;
     }
-    let outcome = match save_edited(
-        &mut session,
-        &source,
-        output,
-        mode,
+    let saved = match save_edited(
+        session,
+        save.source,
+        save.output,
+        save.mode,
         ProducerArg::Preserve,
-        verify_undo,
+        save.verify_undo,
     ) {
-        Ok(outcome) => outcome,
+        Ok(saved) => saved,
         Err(code) => return code,
     };
-    if !args.json {
-        let r = &outcome.report;
+    if !save.json {
+        let r = &saved.report;
         println!(
             "saved mode={} -> {}; changed={} objects={} appended={} out_bytes={} \
 undo_verified={} undo_identical={}",
-            mode.name(),
-            output.display(),
-            outcome.changed,
+            save.mode.name(),
+            save.output.display(),
+            saved.changed,
             r.objects_written,
             r.bytes_appended,
             r.bytes_written,
-            u32::from(outcome.undo_verified),
-            u32::from(outcome.undo_identical),
+            u32::from(saved.undo_verified),
+            u32::from(saved.undo_identical),
         );
     }
-    let code = finish_edit(input, &outcome);
-    if report.claimed {
+    let code = finish_edit(input, &saved);
+    if outcome.claimed {
         code
     } else {
         exit::PREFLIGHT_FAILED
     }
 }
 
-fn errors(report: &PdfxConversionReport) -> impl Iterator<Item = &pdfcer_core::preflight::Finding> {
-    report
-        .validation
-        .preflight
+fn errors<'a>(outcome: &'a ClaimOutcome<'_>) -> impl Iterator<Item = &'a Finding> {
+    outcome
         .findings
         .iter()
         .filter(|f| f.severity == Severity::Error)
 }
 
-fn print_text(input: &Path, report: &PdfxConversionReport) {
-    for s in &report.steps {
+fn print_text(input: &Path, outcome: &ClaimOutcome<'_>) {
+    for s in outcome.steps {
         println!("step: {s}");
     }
-    for d in &report.disclosures {
+    for d in outcome.notes {
         println!("note: {d}");
     }
-    for f in errors(report) {
+    for f in errors(outcome) {
         println!("{}", finding_line(f));
     }
     println!(
-        "convert-pdfx {} level={} before={} after={} claimed={}",
+        "{} {} level={} before={} after={} claimed={}",
+        outcome.command,
         input.display(),
-        report.level.as_str(),
-        report.before.as_str(),
-        report.after.as_str(),
-        u32::from(report.claimed)
+        outcome.level,
+        outcome.before,
+        outcome.after,
+        u32::from(outcome.claimed)
     );
 }
 
-fn report_json(input: &Path, report: &PdfxConversionReport, written: bool) -> String {
+fn report_json(input: &Path, outcome: &ClaimOutcome<'_>, written: bool) -> String {
     let quote = |s: &str| format!("\"{}\"", json_escape(s));
     let list = |v: &[String]| v.iter().map(|s| quote(s)).collect::<Vec<_>>().join(", ");
-    let findings: Vec<String> = errors(report)
+    let findings: Vec<String> = errors(outcome)
         .map(|f| {
             format!(
                 "{{\"rule\": {}, \"severity\": \"{}\", \"message\": {}}}",
@@ -179,13 +245,13 @@ fn report_json(input: &Path, report: &PdfxConversionReport, written: bool) -> St
          \"claimed\": {}, \"kept_partial\": {}, \"written\": {written}, \"steps\": [{}], \
          \"notes\": [{}], \"findings\": [{}]}}",
         quote(&input.display().to_string()),
-        report.level.as_str(),
-        report.before.as_str(),
-        report.after.as_str(),
-        report.claimed,
-        report.kept_partial,
-        list(&report.steps),
-        list(&report.disclosures),
+        outcome.level,
+        outcome.before,
+        outcome.after,
+        outcome.claimed,
+        outcome.kept_partial,
+        list(outcome.steps),
+        list(outcome.notes),
         findings.join(", ")
     )
 }

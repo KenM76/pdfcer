@@ -1,0 +1,128 @@
+//! `to-pdfa`: convert a document to one PDF/A level and claim it only when
+//! the converted file validates (`EditSession::convert_to_pdfa`).
+
+use super::*;
+
+use pdfcer_core::edit::EditSession;
+use pdfcer_core::font_embed_missing::EmbedRequest;
+use pdfcer_core::preflight::{PdfaConversion, PdfaLevel};
+
+use crate::convert_pdfx_cmd::{ClaimOutcome, ClaimSave, finish_claim};
+use crate::fonts::supply_missing_fonts;
+use crate::inspect::build_font_environment;
+
+/// What `to-pdfa` converts to and how.
+pub(crate) struct PdfaArgs<'a> {
+    /// The level.
+    pub level: PdfaLevel,
+    /// An RGB ICC profile for the output intent when the document has none.
+    pub icc: Option<&'a Path>,
+    /// Folders searched for the programs of unembedded fonts.
+    pub font_dirs: &'a [PathBuf],
+    /// Also offer pdfcer's bundled standard-14 substitutes.
+    pub use_bundled_fonts: bool,
+    /// Convert a signed document, invalidating its signatures.
+    pub allow_signed: bool,
+    /// Print one JSON object.
+    pub json: bool,
+    /// Save the conversion without the claim when the claim is refused.
+    pub write_partial: bool,
+    /// Claim only on a `conforms` verdict.
+    pub require_conforms: bool,
+}
+
+fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversion, u8> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+    let mut conversion = PdfaConversion::new()
+        .with_time(now)
+        .with_allow_signed(args.allow_signed)
+        .with_keep_partial(args.write_partial)
+        .with_require_conforms(args.require_conforms);
+    if let Some(icc) = args.icc {
+        let profile = std::fs::read(icc).map_err(|err| {
+            eprintln!("pdfcer: {}: --icc: {err}", icc.display());
+            exit::EDIT_REFUSED
+        })?;
+        conversion = conversion.with_output_profile(profile);
+    }
+    if !args.font_dirs.is_empty() || args.use_bundled_fonts {
+        let (env, _, notes) = build_font_environment(args.font_dirs);
+        for note in &notes {
+            eprintln!("pdfcer: font-dir: {note}");
+        }
+        let inventory = pdfcer_core::fontinfo::inventory(&session.view());
+        let (request, found) = supply_missing_fonts(
+            &inventory,
+            &env,
+            args.use_bundled_fonts,
+            EmbedRequest::all_missing(),
+        );
+        for (base, face, source, matched) in &found {
+            eprintln!(
+                "pdfcer: font {base:?} <- {face:?} ({source}, match={})",
+                matched.token()
+            );
+        }
+        conversion = conversion.with_embed(request);
+    }
+    Ok(conversion)
+}
+
+/// `to-pdfa` — one undo step.
+///
+/// ## Contract
+///
+/// - Text: one `step: …` line per step, one `note: …` line per disclosure
+///   (each removed action among them), one `preflight`-style line per error
+///   finding still standing, then `to-pdfa <input> level=<level>
+///   before=<verdict> after=<verdict> claimed=<0|1>`, then the save line
+///   when a file was written. Each font resolved for embedding is named on
+///   stderr.
+/// - `--json`: the same object `convert-pdfx` prints.
+/// - The claim is never written for a file that fails. When it is refused
+///   nothing is written unless `--write-partial`, and the exit is
+///   `PREFLIGHT_FAILED` (18) either way.
+/// - A signed input without `--allow-signed`, or an unreadable `--icc`, is
+///   refused before anything is written (`EDIT_REFUSED`).
+/// - The producer is preserved, so `--mode full` keeps the XMP mirror.
+pub(crate) fn cmd_to_pdfa(
+    input: &Path,
+    args: &PdfaArgs<'_>,
+    output: &Path,
+    mode: SaveMode,
+    verify_undo: bool,
+) -> u8 {
+    let (source, mut session) = match open_for_edit(input) {
+        Ok(pair) => pair,
+        Err(code) => return code,
+    };
+    let conversion = match conversion(&session, args) {
+        Ok(c) => c,
+        Err(code) => return code,
+    };
+    let report = match session.convert_to_pdfa(args.level, &conversion) {
+        Ok(r) => r,
+        Err(err) => return report_edit_error(input, &err),
+    };
+    let outcome = ClaimOutcome {
+        command: "to-pdfa",
+        level: report.level.as_str(),
+        before: report.before.as_str(),
+        after: report.after.as_str(),
+        claimed: report.claimed,
+        kept_partial: report.kept_partial,
+        steps: &report.steps,
+        notes: &report.disclosures,
+        findings: &report.validation.preflight.findings,
+    };
+    let save = ClaimSave {
+        source: &source,
+        output,
+        mode,
+        verify_undo,
+        json: args.json,
+    };
+    finish_claim(input, &mut session, &outcome, &save)
+}

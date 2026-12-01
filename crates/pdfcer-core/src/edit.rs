@@ -9348,7 +9348,7 @@ pub enum EditError {
     /// the conversion changes what every signature covers (spec RAG
     /// `pdfa__req__interactive.md` IA-X2).
     #[error(
-        "the document carries {signatures} signature(s), which a PDF/A conversion would \n         invalidate; allow signed input to convert it anyway"
+        "the document carries {signatures} signature(s), which a PDF/A conversion would invalidate; allow signed input to convert it anyway"
     )]
     SignedInputRefused {
         /// How many signature dictionaries the document holds.

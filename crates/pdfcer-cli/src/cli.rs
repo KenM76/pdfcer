@@ -14,8 +14,8 @@ use super::*;
     long_about = "pdfcer is the command-line front end to the pdfcer PDF \
 engine: a scriptable shell over page operations, text and vector editing, \
 forms, annotations, signatures, encryption, redaction, OCR and rendering. \
-Every subcommand listed below works today except the few whose own \
-description says `[not yet implemented]`. Run `pdfcer <COMMAND> --help` for \
+Every subcommand listed below works today, within the limits its own \
+description states. Run `pdfcer <COMMAND> --help` for \
 one command's options. An `--output` may name the input file to edit it in \
 place: every output is written to a temporary file and renamed over the \
 destination, so a write that fails leaves the existing file as it was."
@@ -2140,16 +2140,66 @@ pub(crate) enum Command {
         pages: String,
     },
 
-    /// Convert a PDF to a PDF/A conformance level. [not yet implemented]
+    /// Convert a PDF to PDF/A (conformance B), claimed only when it validates.
+    ///
+    /// The steps, each printed as a `step:` line: embed missing fonts (only
+    /// with `--font-dir` or `--use-bundled-fonts`), remove every action
+    /// PDF/A forbids (each removal is a `note:` line), keep or add an output
+    /// intent, add a document ID, and write the claim into the XMP metadata.
+    /// The saved bytes are then validated as `validate-pdfa` would. If they
+    /// fail, the claim is not written and, unless `--write-partial`, nothing
+    /// is saved.
+    ///
+    /// Not converted yet, so still reported as failures: annotation
+    /// appearances and flags, transparency at 1b, device colour the output
+    /// intent does not cover, attachments, XFA.
+    ///
+    /// Exit 0 when claimed; 18 when the claim was refused (with or without
+    /// `--write-partial`); 9 for a signed input without `--allow-signed`, an
+    /// encrypted or certified input, or an unreadable `--icc`.
     ToPdfa {
         /// Input PDF.
         input: PathBuf,
-        /// PDF/A level, e.g. `2b`.
+        /// PDF/A level: `1b`, `2b` or `3b`.
+        #[arg(long, value_parser = parse_pdfa_level)]
+        level: pdfcer_core::preflight::PdfaLevel,
+        /// An RGB ICC profile (usually sRGB) for the output intent, used only
+        /// when the document has none to share. pdfcer ships no profile, so
+        /// without one a page painting device colour still fails.
         #[arg(long)]
-        level: String,
+        icc: Option<PathBuf>,
+        /// A folder searched for the programs of unembedded fonts.
+        /// Repeatable; later folders win a duplicate name. Each font found
+        /// is named on stderr.
+        #[arg(long = "font-dir", value_name = "DIR")]
+        font_dirs: Vec<PathBuf>,
+        /// Also offer pdfcer's bundled standard-14 substitute faces for
+        /// fonts no folder supplies. Each substitution is named on stderr.
+        #[arg(long)]
+        use_bundled_fonts: bool,
+        /// Convert a signed PDF. The conversion invalidates its signatures,
+        /// which is stated in the report.
+        #[arg(long)]
+        allow_signed: bool,
+        /// Print one JSON object instead of report lines.
+        #[arg(long)]
+        json: bool,
+        /// When the claim is refused, save the conversion without it.
+        #[arg(long)]
+        write_partial: bool,
+        /// Claim only when every requirement was checked and passed. No
+        /// level can reach that yet, so this always refuses today.
+        #[arg(long)]
+        require_conforms: bool,
         /// Output path.
         #[arg(short, long)]
         output: PathBuf,
+        /// Save mode.
+        #[arg(long, value_enum, default_value_t = SaveMode::Incremental)]
+        mode: SaveMode,
+        /// Reload and verify the edit undoes byte-identically.
+        #[arg(long)]
+        verify_undo: bool,
     },
 
     #[cfg(feature = "signing")]

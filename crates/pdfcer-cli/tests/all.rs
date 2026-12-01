@@ -187,6 +187,7 @@ mod text_object_split_cli;
 mod text_opacity;
 mod three_d;
 mod three_d_gltf;
+mod to_pdfa;
 mod two_line_dimension;
 mod unembed_font;
 mod validate_pdfa;

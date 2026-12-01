@@ -61,11 +61,8 @@
 //!   [--orientation match|exact]` (Pass 364.0): scales page content onto a
 //!   new sheet, moving annotations and destinations with it. See
 //!   [`cmd_scale_pages`].
-//! - Every other subcommand is a **documented stub** that exits with
-//!   [`exit::UNIMPLEMENTED`]. The real bodies land alongside each feature's
-//!   own Pass (docs/ROADMAP.md "CLI batch operations"). Stubs are listed
-//!   now so the command surface — and the exit-code convention below — is
-//!   established from the first commit rather than retrofitted.
+//! - A subcommand this build lacks the engine for (an OCR model, the
+//!   `download` feature) exits with [`exit::UNIMPLEMENTED`].
 //!
 //! ## Exit-code contract (docs/ARCHITECTURE.md §7)
 //!
@@ -682,6 +679,7 @@ mod group_length;
 mod group_unit;
 mod inks;
 mod preflight;
+mod to_pdfa_cmd;
 mod validate_pdfa;
 mod validate_pdfua;
 mod validate_pdfx;
@@ -696,6 +694,7 @@ use group_length::*;
 use group_unit::*;
 use inks::{cmd_alias_ink, cmd_inks, cmd_spot_to_process};
 use preflight::cmd_preflight;
+use to_pdfa_cmd::{PdfaArgs, cmd_to_pdfa};
 use validate_pdfa::{cmd_validate_pdfa, parse_pdfa_level};
 use validate_pdfua::cmd_validate_pdfua;
 use validate_pdfx::{cmd_validate_pdfx, parse_pdfx_level};
@@ -917,9 +916,9 @@ mod exit {
     /// `preflight` / `validate-pdfx`: an error-severity rule produced a
     /// finding, or findings were dropped at the cap. The report was printed.
     pub const PREFLIGHT_FAILED: u8 = 18;
-    /// The subcommand exists in the surface but is not implemented yet
-    /// (Pass 0 stub). Distinct code so a script can tell "you asked for a
-    /// feature pdfcer doesn't have yet" apart from a real failure.
+    /// The subcommand exists but this build cannot run it (a feature or a
+    /// model is absent). Distinct code so a script can tell "this build
+    /// cannot do that" apart from a real failure.
     pub const UNIMPLEMENTED: u8 = 64;
 }
 
