@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1781st filing) — v0.187.0 published; docs commit 29b8b15d
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.187.0` PUBLISHED. Tag on `aff5060c` (the 1780th filing commit); bump `cc8c19f2`. CI run `46761862296` on `aff5060c` success.
+- **Release:** portable `D:\builds\pdfcer-20261201-1738-aff5060`, fresh-folder smoke passed (`--version` 0.187.0 / `v0.187.0`; `to-pdfa --level 1b` claimed=1). GitHub: 8 assets verified at local sizes (`pdfcer-v0.187.0-windows-x64.zip` 33,809,418 bytes; `ocr-addon-ocrcer.zip` reused unchanged from `v0.186.0`, `vendor/ocrcer-core` unchanged). OneDrive `pdfcer2` = 0.187.0, `pdfcer1` = 0.186.0. crates.io: 17 crates at 0.187.0 in 2 rounds (round 1 deferred `pdfcer-core`, `pdfcer-render`, `pdfcer-emf` on index lag). `verify-release.py`: OneDrive ok; "working tree clean" fails only on long-standing untracked local files. GUI notice `notice_2026-12-01_release_v0.187.0.md` written.
+- **Also filed:** `29b8b15d`, docs-only, fixes a stale "CLI: not yet" on the `convert_to_pdfa` row in `docs/core-api/02-editing-and-saving.md`. `xc: none "docs-only"`; unreleased.
+- `ROADMAP.md`: new `v0.187.0` PUBLISHED entry; the 1780th entry marked superseded; `v0.186.0` no longer "the latest release"; Next up banner amended. `FEATURES.md`: no change. **Decisions:** none. **Next:** next item in *Next up* not marked shipped.
+
 ## 2026-12-01 (1780th filing) — v0.187.0 version bump, release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `cc8c19f2`, `chore: bump version to 0.187.0` (parent `cea4329d`, the 1779th filing). `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, 19 version strings. CI run `46752426776` on `cea4329d` green. Unreleased.
