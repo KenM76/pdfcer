@@ -60,8 +60,8 @@ WHAT IT PRODUCES, AND WHY EACH ONE
                           deliberately does not (decision 005 §5.5), so
                           pdfcer's samples are the complement of Pillow's.
     RGB_HUGE_DIMS         RGB_2X2 with its SOF width/height patched to
-                          65535 × 65535 = 4.3 Gpx. Trips
-                          MAX_IMAGE_PIXELS. Cannot be produced by an
+                          65535 × 65535 = 4.3 Gpx. Refused
+                          by evidence (16 MiB of entropy). Cannot be produced by an
                           encoder — a 4.3 Gpx image would have to be
                           allocated to encode it — so it is patched.
 """
@@ -223,8 +223,9 @@ DOC = {
         "[`RGB_2X2`] with its SOF `X` and `Y` fields patched to",
         "**65535 x 65535** = 4.3 Gpx.",
         "",
-        "Trips `MAX_IMAGE_PIXELS` (rule R25). It has to be patched rather than",
-        "encoded, because encoding a 4.3 Gpx image would require allocating",
+        "Refused by evidence: 16 MiB of entropy data at the least. It has to be",
+        "patched rather than encoded, because encoding a 4.3 Gpx image would",
+        "require allocating",
         "one. 65535 is JPEG's own ceiling — T.81's SOF header stores X and Y",
         "as 16-bit integers — so this is the largest geometry any codestream",
         "can claim.",
