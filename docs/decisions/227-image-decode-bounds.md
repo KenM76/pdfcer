@@ -125,7 +125,7 @@ DC scan must precede the AC scans.
 - **Render:**
   - `RenderPolicy::decode_limits` and `with_decode_limits`.
   - The matching `ImageError` variants.
-  - In 780.8, `RenderPolicy::image_texel_dpi: Option<f32>`, where `None` means full resolution, which the CLI and export always use.
+  - In 780.8, `RenderPolicy::image_texel_dpi: Option<f32>`, where `None` means full resolution, which the CLI and export always use. (Shipped also as `RenderOptions::image_texel_dpi`; see the 780.8 entry below.)
 - **Settings:** `max_image_memory` and `max_image_pixels`.
 - **CLI:** `--max-image-memory <SIZE>` and `--max-image-pixels <N>`. Verbose output prints the derived budget.
 - **New shell-side crate `pdfcer-host`.** Core and render never depend on it. It provides:
@@ -176,10 +176,18 @@ through the arc.
 - **780.7: texel accounting.**
   - `DisplayList::memory_bytes` counts each distinct `Arc<Pixmap>` once.
   - The display-list budget is derived from the shell's budget.
-- **780.8: display-resolution texels**, behind `image_texel_dpi`.
+- **780.8: display-resolution texels**, behind `image_texel_dpi`. **SHIPPED
+  (`13bdc0bc`); the arc is complete.**
   - At a given zoom, a screenshot must match the full-resolution render at
     the same device resolution.
   - CLI and export output are byte-identical to today's.
+  - *Divergence from the Public API text above:* the field also lives on
+    `RenderOptions` (`image_texel_dpi`, `with_image_texel_dpi`), because the
+    policy is a projection of the options. A crate-private
+    `RenderPolicy::device_dpi`, filled by
+    `RenderOptions::policy_for_page(user_unit, ctm)`, carries the device
+    resolution. Only the page entry points call it, so export, a bare
+    content stream, XFA layout and the edit preview stay at full resolution.
 
 ## §10.1 amendment text
 

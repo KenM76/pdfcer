@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1774th filing) — Pass 780.8 (display-resolution texels; arc `780.1`-`780.8` complete)
+
+**Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `13bdc0bc`, `feat(render): hold image texels at a viewer's resolution (Pass 780.8)`. New `RenderOptions::image_texel_dpi: Option<f32>` (builder `with_image_texel_dpi`, carried in `RenderPolicy::image_texel_dpi`, default `None`): each decoded image is box-reduced to at most that many texels per inch of the rendered page, same filter as `MinifyFilter::AreaAverage`, before `area_averaged`. Only the page entry points set the device resolution (crate-private `RenderPolicy::device_dpi` via `RenderOptions::policy_for_page`); export, bare content streams, XFA layout and the edit preview stay full resolution, and the CLI never sets the field. No `Cargo.toml` change.
+- **Decision (227):** divergence recorded in the decision file: the field also lives on `RenderOptions`, which decision 227's Public API text did not name. No new decision number; `780.8` marked shipped there.
+- **Evidence (engineer-reported):** two new tests in `tests/decode_limits_reach_the_render.rs` (cap equal to device dpi byte-identical to `None` at scale 1 and 2; at scale 4 a 72 dpi cap saves at least 4*(400^2-100^2) bytes of display list and export ops are unchanged); sabotage fails both. `pdfcer-render` 601 lib + 718 `all` (2 ignored) + 43; clippy, fmt, `check-code-structure`, `check-core-api-verbs` clean.
+- **Residue:** Backlog `780.7.a` (re-run `guard_probe` with texels counted) still open; nothing shell-side sets `image_texel_dpi` yet.
+- **Not checked from here:** whether `pdfcer-gui` consumes any part of the arc (FEATURES gui box left `[ ]`). `docs/NEXT_SESSION.md` (engineer-owned) still names `780.8` as the Next up head; flagged, not edited.
+- `ROADMAP.md`: one Shipped entry, Next up amended (head `729.1`, read from an old banner), arc bullet marked shipped. `FEATURES.md`: "No fixed image-size ceiling" row moved Planned to Implemented (core and cli ticked, gui `[ ]`, `xc` tag kept); page-handle row unchanged (no full-resolution text). **Next:** `Pass 729.1`.
+
 ## 2026-12-01 (1773rd filing) — CI fix after Pass 780.6 (no Pass)
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `5c5fc4d2`, `fix: CI audits red after Pass 780.6 (string gap, broken intra-doc link)`, filed so `check-commits-filed.py` passes. Fixes two `0284a440` defects that turned CI run `46679606432` (head `299e2e08`) red on "repository audits" and "cargo doc, broken intra-doc links denied": ten baked-in spaces in the `ImageCodecError::DeclaredSizeExceedsStream` message (`pdfcer-image-codec/src/lib.rs`; `check-string-gaps.sh`) and an unresolvable [`predictor`] link at `pdfcer-model/src/filters/lzw.rs:135`, now [`super::predictor`]. No behaviour change beyond the error text; no test count changed.
