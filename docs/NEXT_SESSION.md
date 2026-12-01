@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-12-01 update (Pass 729.1.b; newest; filed 1782nd).** `ae67e2b9`: `convert_to_pdfa` resolves `/NeedAppearances` (IA-11) via `regenerate_appearances`, disclosed as inferred; unreleased. Residue: `729.1.a`, `729.1.c`-`g`. **Gotcha (again):** a Python heredoc splice dropped `\` continuations in two Rust string literals; `check-string-gaps.sh` caught it. Write wrapped literals with the Edit tool.
+**2026-12-01 update (Pass 729.1.a part 1; newest; filed 1783rd).** `b2a8ef17`: `convert_to_pdfa` settles annotation `/F` and `/AP` shape (IA-4..6, IA-8..10) in `edit/pdfa_annots.rs`; unreleased. Part 2 open: IA-1/2 forbidden subtypes (flatten AP then drop), IA-3 `/CA` at 1b, IA-7/12 missing appearances.
+
+**2026-12-01 update (Pass 729.1.b; previous; filed 1782nd).** `ae67e2b9`: `convert_to_pdfa` resolves `/NeedAppearances` (IA-11) via `regenerate_appearances`, disclosed as inferred; unreleased. Residue: `729.1.a`, `729.1.c`-`g`. **Gotcha (again):** a Python heredoc splice dropped `\` continuations in two Rust string literals; `check-string-gaps.sh` caught it. Write wrapped literals with the Edit tool.
 
 **2026-12-01 update (v0.187.0 published; previous; filed 1781st).** Tag `v0.187.0` on `aff5060c`, CI run 46761862296 green. Carries `729.1`/`729.2` (PDF/A conversion). Portable `D:/builds/pdfcer-20261201-1738-aff5060`; fresh-folder smoke passed; GitHub release 8 assets; OneDrive `pdfcer2` = 0.187.0, **next release writes `pdfcer1`**; 17 crates on crates.io (2 rounds). `ocr-addon-ocrcer.zip` reused from v0.186.0 (OCRcer unchanged; a worktree cannot build it). GUI notice filed, no reply owed. `29b8b15d` fixed the stale "CLI: not yet" on the core-api verb row. Next: the 729.1.a-g residue or the next Next-up item.
 
