@@ -93,7 +93,11 @@ impl Geometry {
     fn remux_blocks(&self, h: &Header) -> Option<u64> {
         let nc = len(&h.sampling);
         let uniform = h.sampling.windows(2).all(|w| w.first() == w.last());
-        let mcu_blocks: u64 = h.sampling.iter().map(|&(a, b)| a * b).sum();
+        let mcu_blocks: u64 = h
+            .sampling
+            .iter()
+            .map(|&(a, b)| a * b)
+            .fold(0, u64::saturating_add);
         let blocks = self
             .mcu_x
             .saturating_mul(self.mcu_y)
@@ -143,7 +147,7 @@ impl Geometry {
             h.sampling
                 .iter()
                 .map(|&(hc, vc)| (self.mcu_x * 64 * hc).saturating_mul(self.mcu_y * vc))
-                .sum()
+                .fold(0, u64::saturating_add)
         } else {
             len(&h.sampling)
                 .saturating_mul(h.width.div_ceil(8) * 64)

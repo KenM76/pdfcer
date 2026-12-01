@@ -14,7 +14,7 @@ pub(super) fn working_bytes(data: &[u8]) -> Option<u64> {
     let planes: u64 = components
         .iter()
         .map(|&(w, h)| w.saturating_mul(h).saturating_mul(4))
-        .sum();
+        .fold(0, u64::saturating_add);
     let nc = len(&components);
     let interleaved = pixels.saturating_mul(nc).saturating_mul(4);
     // Two wavelet scratch planes, 4 + 1 bytes per padded sample.
@@ -88,4 +88,24 @@ fn size(p: &[u8]) -> Option<(u64, u64, Vec<Extent>)> {
         })
         .collect();
     Some((x.saturating_sub(x0), y.saturating_sub(y0), components))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::working_bytes;
+
+    /// Two components each at 2^32 - 1 square: every per-component plane
+    /// saturates, and summing them must saturate too rather than overflow
+    /// (found by the `image_codec_dct` fuzz target).
+    #[test]
+    fn huge_components_saturate() {
+        let mut cs = vec![0xFF, 0x4F, 0xFF, 0x51, 0x00, 0x2F, 0x00, 0x00];
+        cs.extend_from_slice(&[0xFF; 8]); // Xsiz, Ysiz
+        cs.extend_from_slice(&[0; 8]); // XOsiz, YOsiz
+        cs.extend_from_slice(&[0xFF; 8]); // XTsiz, YTsiz
+        cs.extend_from_slice(&[0; 8]); // XTOsiz, YTOsiz
+        cs.extend_from_slice(&[0x00, 0x02]); // Csiz
+        cs.extend_from_slice(&[7, 1, 1, 7, 1, 1]);
+        assert_eq!(working_bytes(&cs), Some(u64::MAX));
+    }
 }
