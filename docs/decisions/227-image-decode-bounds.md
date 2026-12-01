@@ -109,7 +109,7 @@ DC scan must precede the AC scans.
 | JPX `MAX_TILES` 4096 | work bound | scale by evidence |
 | `MAX_PROGRESSIVE_SCANS`, `MAX_MARKERS_WALKED` | walk guards | keep |
 | `MAX_DECODED_LEN` 256 MiB | policy | image streams get the expected length (780.6); content streams are a follow-on |
-| `MAX_DISPLAY_LIST_BYTES` | policy | shell-derived share of the budget (780.7) |
+| `MAX_DISPLAY_LIST_BYTES` | policy | SHIPPED 780.7 (`052a268a`): removed; `display_list_budget` = `memory_budget / 4`, texels counted once |
 | GPU 2^24 px | fact (f32 mantissa) | keep, with CPU fallback |
 
 ## Public API

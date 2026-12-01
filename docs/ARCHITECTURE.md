@@ -5495,7 +5495,7 @@ this. Concretely:
   entry for the owed record and the eighteenth for the discharge.
 - **★ Concrete instance (added 2026-08-18, `6af5655`, `Pass 75.0`,
   decision 071) — the first guard on a RETAINED structure rather than a
-  transient one: `display_list::MAX_DISPLAY_LIST_BYTES` = 256 MiB.**
+  transient one: `display_list_budget` (was `display_list::MAX_DISPLAY_LIST_BYTES` = 256 MiB; now a quarter of the shell's memory budget, decision 227, `Pass 780.7`, `052a268a`; 256 MiB at the 1 GiB fallback; texels counted).**
   Every guard above bounds something **produced and consumed** — a
   decoded stream, a pixmap, a rewrite pass. **A display list is HELD
   ACROSS FRAMES by design; that is the entire feature.** So a recorder
