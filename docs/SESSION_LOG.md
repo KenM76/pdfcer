@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1778th filing) — Pass 729.2 (CLI `to-pdfa`)
+
+**Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `143a0e58`, `feat(cli): to-pdfa converts to PDF/A-1b/2b/3b (Pass 729.2)`, local `x-filing`. `to-pdfa IN --level 1b|2b|3b ... -o OUT` replaces the last stub; exit 0 claimed, 18 claim refused, 9 signed/encrypted/unreadable `--icc`; font supply printed to stderr. Shared `ClaimOutcome`/`ClaimSave`/`finish_claim` (from `convert-pdfx`) and `fonts::supply_missing_fonts` (from `embed-font`); their output unchanged. Dead `unimplemented_stub` removed; README 276 working subcommands, 0 stubs. No `Cargo.toml` change.
+- **Resolved `729.1.h`:** saves use `ProducerArg::Preserve`; the full-rewrite test validates at 1b because only PDF/A-1 requires Info-to-XMP equivalence (MD-26, ISO 19005-1 §6.7.3; MD-28 for -2/-3). Sabotage-checked (`ProducerArg::Set` fails it). Gotcha: a 2b validation cannot detect a Producer-mirror defect.
+- **Bug fixed on discovery:** `SignedInputRefused` message carried a baked-in run of spaces (`check-string-gaps.sh`).
+- **Evidence (engineer-reported):** `pdfcer-cli` 139 unit + 1218 integration (2 ignored), 5 new in `tests/to_pdfa.rs`; core `convert_to_pdfa` 6; fmt, clippy, structure, cross-cutting, control-bytes, string-gaps, bypass-paths green; veraPDF PASS at 1b, 2b, 3b on `--mode full` output.
+- **Decisions:** none. `FEATURES.md`: "PDF/A conversion" row `[x]/[x]/[ ]`, `xc: none` kept; Backlog row narrowed. **Sweep (rule 11):** the 1777th entry's "cli open" wording is history, left as filed; README and `tools/verapdf-parse-gate.py` were fixed by the engineer in the commit; `NEXT_SESSION.md` (engineer-owned) not checked here. **Next:** next item in *Next up* not marked shipped.
+
 ## 2026-12-01 (1777th filing) — Pass 729.1 (`convert_to_pdfa`, core only)
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `bd729d8b` (`bd729d8bf7cbd176ce2d1c2416a717c461cdb363`), `feat(core): convert_to_pdfa, the PDF/A conversion verb (Pass 729.1)`, local `x-filing`. `EditSession::convert_to_pdfa(level, &PdfaConversion) -> Result<PdfaConversionReport, EditError>`; new `preflight::{PdfaConversion, PdfaConversionReport, RemovedAction}`, `CommandKind::ConvertToPdfa`, `EditError::SignedInputRefused { signatures }` (`EditError` 222 variants, `EditSession` 462 public verbs). One undo entry: optional font embedding, forbidden-action removal listed (IA-20..IA-28), output intent kept or supplied RGB profile embedded when its ICC version suits the level, trailer `/ID`, `pdfaid` claim with mirrored Info and XMP, then validation of the bytes an incremental save would write. No `Cargo.toml` change (no `cargo tree`), no new dependency.
