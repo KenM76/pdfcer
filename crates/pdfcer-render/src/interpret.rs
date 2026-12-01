@@ -1368,6 +1368,14 @@ pub struct Diagnostics {
     /// forbid). The counter is kept so an unimplemented-codec regression
     /// stays visible (decision 005 §6.4).
     pub images_codec_unsupported: usize,
+    /// Of [`Diagnostics::images_unsupported`], those refused by
+    /// [`crate::RenderOptions::decode_limits`]: over the memory budget or
+    /// the operator pixel cap (decision 227).
+    pub images_over_limit: usize,
+    /// The largest refusal behind [`Diagnostics::images_over_limit`], at
+    /// most one per [`pdfcer_core::image_codec::SizeLimit`], so a shell can
+    /// say what the budget would have to be raised to.
+    pub largest_over_limit: Vec<crate::image::LimitRefusal>,
     /// Images refused because a codec **sub-feature** is unimplemented,
     /// keyed by a stable name: `"DCT/arithmetic"`, `"DCT/lossless"`,
     /// `"DCT/12-bit"`, `"DCT/adobe-transform-3"`,
@@ -1867,6 +1875,20 @@ impl Diagnostics {
         push_sample(&mut self.image_notes, reason);
     }
 
+    /// Keep `refusal` in [`Diagnostics::largest_over_limit`] if it is the
+    /// largest for its limit.
+    fn note_over_limit(&mut self, refusal: crate::image::LimitRefusal) {
+        match self
+            .largest_over_limit
+            .iter_mut()
+            .find(|r| r.limit == refusal.limit)
+        {
+            Some(kept) if kept.needed >= refusal.needed => {}
+            Some(kept) => *kept = refusal,
+            None => self.largest_over_limit.push(refusal),
+        }
+    }
+
     /// Record a distinct annotation-handling reason (degenerate box,
     /// missing `/Rect`/`/BBox`, deferred flag adjustment) for the
     /// [`Diagnostics::annotation_notes`] list. Called by [`crate::annot`].
@@ -2065,6 +2087,10 @@ polarity unverifiable (decision 006 R30)",
         self.images_rendered += other.images_rendered;
         self.images_unsupported += other.images_unsupported;
         self.images_codec_unsupported += other.images_codec_unsupported;
+        self.images_over_limit += other.images_over_limit;
+        for refusal in other.largest_over_limit {
+            self.note_over_limit(refusal);
+        }
         self.codec_geometry_mismatch += other.codec_geometry_mismatch;
         self.dct_cmyk_images += other.dct_cmyk_images;
         self.dct_cmyk_polarity_unverifiable += other.dct_cmyk_polarity_unverifiable;
@@ -8967,6 +8993,10 @@ impl<'a> Interpreter<'a> {
                 self.diag.images_unsupported += 1;
                 match &err {
                     ImageError::CodecUnsupported(_) => self.diag.images_codec_unsupported += 1,
+                    ImageError::LimitExceeded(refusal) => {
+                        self.diag.images_over_limit += 1;
+                        self.diag.note_over_limit(*refusal);
+                    }
                     ImageError::CodecFeature(feature) => {
                         *self
                             .diag

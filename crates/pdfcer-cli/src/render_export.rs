@@ -1,5 +1,8 @@
 use super::*;
 
+/// The image-decode budget (decision 227).
+pub(crate) mod image_limits;
+
 /// The render-affecting flags `render-page` and `export-image` share, as
 /// one value (`Pass 248.0`).
 ///
@@ -31,6 +34,8 @@ pub(crate) struct RenderFlags<'a> {
     pub(crate) spot_colorant_device_model: Option<&'a str>,
     /// `--max-cmyk-buffer-bytes`.
     pub(crate) max_cmyk_buffer_bytes: Option<&'a str>,
+    /// `--max-image-memory` and `--max-image-pixels`.
+    pub(crate) image_limits: crate::image_limits::ImageLimitFlags<'a>,
     /// `!--no-annotations`.
     pub(crate) annotations: bool,
     /// The font environment `build_font_environment` produced from
@@ -72,6 +77,7 @@ pub(crate) fn resolve_render_options(
         overprint_zero_tint_scope,
         spot_colorant_device_model,
         max_cmyk_buffer_bytes,
+        image_limits,
         annotations,
         font_env,
         fast_subpixel,
@@ -224,8 +230,10 @@ pub(crate) fn resolve_render_options(
         },
         None => settings.max_cmyk_buffer_bytes,
     };
+    let decode_limits = crate::image_limits::resolve(verb, &settings, image_limits)?;
 
     let mut render_options = pdfcer_render::RenderOptions::default()
+        .with_decode_limits(decode_limits)
         .with_annotations(annotations)
         .with_cmyk_intent(settings.cmyk_intent)
         // The subtractive compositing ceiling. Not a spec ambiguity and not
@@ -433,6 +441,7 @@ pub(crate) fn cmd_render_page(
     annotations: bool,
     fast_subpixel: bool,
     max_cmyk_buffer_bytes: Option<&str>,
+    image_limits: crate::image_limits::ImageLimitFlags<'_>,
     probe_ink: Option<&str>,
     font_dirs: &[PathBuf],
     show_layers: &[String],
@@ -511,6 +520,7 @@ numbered 1..={})",
             overprint_zero_tint_scope,
             spot_colorant_device_model,
             max_cmyk_buffer_bytes,
+            image_limits,
             annotations,
             font_env,
             fast_subpixel,
@@ -1228,6 +1238,7 @@ pub(crate) fn cmd_copy_page(args: CopyPageArgs<'_>) -> u8 {
             overprint_zero_tint_scope: None,
             spot_colorant_device_model: None,
             max_cmyk_buffer_bytes: None,
+            image_limits: crate::image_limits::ImageLimitFlags::default(),
             annotations,
             font_env,
             fast_subpixel: false,
@@ -1632,6 +1643,8 @@ pub(crate) struct ExportImageArgs<'a> {
     pub(crate) annotations: bool,
     pub(crate) fast_subpixel: bool,
     pub(crate) max_cmyk_buffer_bytes: Option<&'a str>,
+    /// `--max-image-memory` and `--max-image-pixels`.
+    pub(crate) image_limits: crate::image_limits::ImageLimitFlags<'a>,
     pub(crate) font_dirs: &'a [PathBuf],
     pub(crate) show_layers: &'a [String],
     pub(crate) hide_layers: &'a [String],
@@ -1706,6 +1719,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
         annotations,
         fast_subpixel,
         max_cmyk_buffer_bytes,
+        image_limits,
         font_dirs,
         show_layers,
         hide_layers,
@@ -1872,6 +1886,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
             overprint_zero_tint_scope,
             spot_colorant_device_model,
             max_cmyk_buffer_bytes,
+            image_limits,
             annotations,
             font_env,
             fast_subpixel,
@@ -2378,6 +2393,7 @@ pub(crate) fn report_diagnostics(
     raster_pixels: u64,
 ) {
     crate::viewer_preview::report_separation_preview(d);
+    crate::image_limits::report_refusals(d);
     if !d.substituted_fonts.is_empty() {
         eprintln!(
             "pdfcer: note: {} glyph(s) drawn with bundled substitute faces, not the \

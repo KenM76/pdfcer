@@ -244,7 +244,7 @@ fn decode_mask_samples(
         dict,
         raw,
         false,
-        image_codec::CmykJpegPolarity::default(),
+        image_codec::DecodeOptions::default(),
         cancelled,
     )
     .map_err(|e| {

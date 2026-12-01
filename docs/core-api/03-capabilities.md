@@ -4590,10 +4590,10 @@ builders**): `fonts: FontEnvironment`, `annotations: bool`
 , `annotation_scope: AnnotationScope`, `cancel: Option<RenderCancel>`
 , `layers: Option<LayerVisibility>`, `view_magnification: Option<f32>`
 , `cmyk_intent`, `mask_resample`, `image_minify`, `image_magnify`,
-`cmyk_jpeg_polarity`, `missing_as`, `overprint_preview`. Builders:
+`cmyk_jpeg_polarity`, `decode_limits`, `missing_as`, `overprint_preview`. Builders:
 `with_annotations`, `with_annotation_scope`, `with_print_intent`, `with_cmyk_intent`
 , `with_cancel`, `with_mask_resample`, `with_image_minify`, `with_image_magnify`
-, `with_cmyk_jpeg_polarity`, `with_layers`,
+, `with_cmyk_jpeg_polarity`, `with_decode_limits` (**§7.3e**), `with_layers`,
 `with_view_magnification`, `with_missing_as`,
 `with_max_cmyk_buffer_bytes` (`Pass 132.0` — see **§7.3a**, which is the one
 knob whose value you should COMPUTE rather than pick), `with_ink_probe`
@@ -5365,6 +5365,30 @@ shaders; the shell (WebGL2, or any GL ES 3.0 / wgpu-GLSL host) draws them.
   A page of axial, radial, function-based and mesh shadings, translucent
   over translucent, at 8x: 0 rows different on the Arc (draw+read 12 ms
   against 257 ms CPU replay) and on SwiftShader.
+
+### 7.3e Image decode limits — the memory budget and pixel cap (decision 227)
+
+`RenderOptions::with_decode_limits(DecodeLimits)` (field `decode_limits`,
+carried in `RenderPolicy::decode_limits`) sets the budget every image decode
+on the page is checked against. **Default `DecodeLimits::default()`**, the
+library fallback (4 GiB on 64-bit, 1 GiB on 32-bit); a shell should pass
+`pdfcer_host::decode_limits(settings.max_image_memory,
+settings.max_image_pixels).limits` (reading-and-model §11.2) so the budget
+follows the machine and the operator. The renderer sets
+`downstream_bytes_per_pixel` itself: 4 for the RGBA pixmap, plus 1 when the
+image has an `/SMask` or stream `/Mask`.
+
+An image over a limit is **left out and counted**, never a render error:
+`Diagnostics::images_over_limit: usize`, and
+`Diagnostics::largest_over_limit: Vec<image::LimitRefusal>` holding the
+largest refusal per limit (at most one `MemoryBudget` and one
+`OperatorPixelCap` entry). `LimitRefusal { limit: SizeLimit, needed, allowed }`
+(`#[non_exhaustive]`, `Copy`, `Display`) is also the payload of
+`image::ImageError::LimitExceeded`. **Disclose it** with both figures and
+the way out; the CLI's wording is *"the largest needs N bytes against an
+allowed M (image/limit/memory-budget); raise --max-image-memory or the
+`max_image_memory` setting to draw it"*. A mask decode is checked against
+the fallback budget only, not the caller's.
 
 ### 7.3 Cancellation — the off-thread contract
 

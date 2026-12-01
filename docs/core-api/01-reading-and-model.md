@@ -3085,8 +3085,10 @@ let which: Option<Codec> = terminal_codec(&image_dict)?;   // lib.rs — no deco
 let img: CodedImage = decode_image(&doc, &image_dict, raw, /*inline=*/false)?; // lib.rs
 // session-aware form:
 let img = decode_image_view(&doc.view(), &image_dict, raw, false)?;            // lib.rs
-// explicit CMYK-JPEG polarity (R169 setting):
-// decode_image_view_with(view, dict, raw, inline, CmykJpegPolarity::…)        // lib.rs
+// explicit CMYK-JPEG polarity (R169 setting) and decode limits (decision 227):
+// decode_image_view_with(view, dict, raw, inline, DecodeOptions::default()
+//     .with_cmyk_jpeg_polarity(p).with_limits(limits))                        // lib.rs
+// decode_image_view_cancellable(view, dict, raw, inline, options, &cancelled) // lib.rs
 ```
 
 `Codec` — `lib.rs`: `Dct | Ccitt | Jbig2 | Jpx | Jxl`; `Codec::name`,
@@ -3117,6 +3119,19 @@ anything is sized from it; `Display` names both figures.
 Tiles{count} | Rows{rows}`. `ImageCodecError::refusal_key() -> Option<&'static
 str>` gives `image/evidence/{dct,jpx,ccitt}` for it, `None` otherwise.
 Render surfaces it as `ImageError::UnsupportedFilter(message)`.
+`LimitExceeded { limit: SizeLimit, needed, allowed }` (`limits.rs`, decision
+227) refuses an image over the caller's `DecodeLimits` before the filter
+chain runs. `SizeLimit` (`#[non_exhaustive]`): `MemoryBudget` (figures in
+bytes: `predict_peak` plus `width * height * downstream_bytes_per_pixel`; a
+`None` prediction counts as 0, so only the downstream term is checked) |
+`OperatorPixelCap` (figures in pixels; checked first). `SizeLimit::refusal_key`
+gives `image/limit/memory-budget` or `image/limit/pixel-cap`, `unit` gives
+`bytes` or `pixels`, and `ImageCodecError::refusal_key` returns the same.
+A value exactly at a limit is admitted. `DecodeOptions { cmyk_jpeg_polarity,
+limits }` (`#[non_exhaustive]`, `Default`; `with_cmyk_jpeg_polarity`,
+`with_limits`) is the last argument of `decode_image_view_with` and
+`decode_image_view_cancellable`; `decode_image` and `decode_image_view` use
+its default, the fallback budget.
 
 `image_codec::jxl` exports `is_jxl(&[u8]) -> bool` and
 `decode_pixels(&[u8]) -> Result<JxlPixels, ImageCodecError>` (frame 0, 8-bit,
@@ -3140,8 +3155,23 @@ max_pixels, downstream_bytes_per_pixel }` (`#[non_exhaustive]`; `new(budget)`,
 `for_physical_memory(total)` = total / 2, `with_max_pixels`,
 `with_downstream_bytes_per_pixel`; `Default` uses `FALLBACK_MEMORY_BUDGET`,
 4 GiB on 64-bit and 1 GiB on 32-bit) is the budget the predictions are
-checked against. Nothing enforces it yet; the fixed ceilings below still
-govern.
+checked against, by `decode_image_view_with` and the render pipeline
+(`RenderOptions::with_decode_limits`, capabilities §7.3e). The fixed
+ceilings below still apply as well.
+
+**Deriving the budget is the shell's job.** The engine never queries the
+machine. The `pdfcer-host` crate (not a core or render dependency) does:
+`physical_memory_bytes() -> Option<u64>` (Windows `GlobalMemoryStatusEx`,
+macOS `hw.memsize`, Linux `/proc/meminfo` capped by the cgroup v2/v1 limit;
+`None` elsewhere, including wasm32); `decode_limits(memory: Option<u64>,
+max_pixels: Option<u64>) -> DerivedLimits`, which reads the machine only
+when `memory` is `None`; the pure `resolve_decode_limits(memory, max_pixels,
+physical)` for tests; and `default_decode_limits() -> DecodeLimits`.
+Precedence: the operator's figure, else half of physical memory, else
+`FALLBACK_MEMORY_BUDGET`. `DerivedLimits { limits, source: BudgetSource,
+physical_bytes }`; `BudgetSource::{Operator, PhysicalMemory, Fallback}`,
+`describe()` gives the words to disclose it with. A GUI that decodes on
+several workers at once should divide the budget among them.
 
 The per-codec modules (`image_codec::{dct, ccitt, jbig2, jpx}`,
 `lib.rs`) expose no decoder — every `decode` is `pub(super)`, and
@@ -5906,6 +5936,15 @@ as prose with inline line numbers, so adding a setting meant editing a
 sentence, and `PageBlendSpaceSource` (Pass 122.5) and `MeshPatchPadding`
 (Pass 125.0) each landed without one. A table is not merely tidier — a
 missing ROW is visible in a way a missing clause in a run-on sentence is not.
+
+`max_image_memory: Option<u64>` (bytes; `None` = derive from the machine)
+and `max_image_pixels: Option<u64>` (`None` = off) are the decision-227
+limits; the settings file writes them as `auto`/`off` or a figure. Parse and
+show them with `parse_image_memory` (`auto`, `default`, or a byte size in the
+`parse_byte_size` vocabulary) / `format_image_memory`, and `parse_pixel_cap`
+(`off`, `default`, or digits with optional `_`/`,` separators; error
+`PixelCapError { value }`) / `format_pixel_cap`, all `pub` in
+`pdfcer_core::settings`. Feed them to `pdfcer_host::decode_limits`.
 
 Two of these (`UnmappableCode`, `ActualTextPrecedence`) are consumed
 directly by `ExtractOptions` (§8.2), and `CmykJpegPolarity` by

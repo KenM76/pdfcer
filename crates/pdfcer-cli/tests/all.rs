@@ -83,6 +83,7 @@ mod free_text_frame_style;
 mod group_cmds;
 mod group_length;
 mod hand_signature;
+mod image_limits;
 mod image_replace;
 mod image_stamp_and_button_icon;
 mod import_data_cli;

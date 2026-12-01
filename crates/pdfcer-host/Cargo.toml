@@ -1,0 +1,28 @@
+[package]
+name = "pdfcer-host"
+description = "pdfcer shell-side facts about the machine: the image-decode memory budget from physical memory (decision 227). Not in pdfcer-core, which never queries the machine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+license.workspace = true
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+[dependencies]
+pdfcer-image-codec.workspace = true
+
+# Physical memory through the OS, with crates already in the tree (rule 13):
+# `windows` 0.62 and `libc` 0.2 are MIT OR Apache-2.0 and already listed in
+# THIRD_PARTY_LICENSES.md; Linux reads /proc and the cgroup files instead.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_System_SystemInformation"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

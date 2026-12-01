@@ -8,6 +8,8 @@ starts a fresh lib.rs, and nothing else notices the policy did not follow it.
 
 Exceptions, each for a stated reason:
 - pdfcer-print: calls the platform print API, so it cannot forbid unsafe.
+- pdfcer-host: reads physical memory through one OS call on Windows and
+  macOS, so it denies unsafe crate-wide and allows it at those two calls.
 - pdfcer-cli, pdfcer-fetch: shells, not parsers of untrusted PDF bytes.
 
 usage: python tools/check-engine-lint-policy.py
@@ -28,7 +30,7 @@ DENY = (
     "unimplemented",
 )
 NO_DENY = {"pdfcer-cli", "pdfcer-fetch"}
-NO_FORBID = {"pdfcer-print", "pdfcer-cli"}
+NO_FORBID = {"pdfcer-print", "pdfcer-cli", "pdfcer-host"}
 WAIVED: dict[str, set[str]] = {}
 
 

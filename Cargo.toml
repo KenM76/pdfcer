@@ -55,6 +55,7 @@ members = [
     "crates/pdfcer-3d",
     "crates/pdfcer-3d-nav",
     "crates/pdfcer-ocr-host",
+    "crates/pdfcer-host",
 ]
 # tools/difftest is the OUT-OF-TREE differential test oracle mandated by
 # docs/decisions/001-oxidize-pdf-adopt-vs-build.md §7: it pins oxidize-pdf
@@ -166,6 +167,7 @@ pdfcer-3d = { path = "crates/pdfcer-3d", version = "0.184.0" }
 pdfcer-3d-nav = { path = "crates/pdfcer-3d-nav", version = "0.184.0" }
 # OCR hosting for the shells, including program add-ons (decision 184).
 pdfcer-ocr-host = { path = "crates/pdfcer-ocr-host", default-features = false }
+pdfcer-host = { path = "crates/pdfcer-host" }
 # Network code for operator-initiated downloads. `default-features = false`
 # here like the others, so each shell re-enables `download` through its own
 # [features] block -- the forwarding the convention requires.

@@ -2,7 +2,10 @@
 //! geometry than its bytes could encode is refused by name, before any
 //! allocation sized from that geometry, and exactly at the bound.
 
-use pdfcer_image_codec::{Codec, DeclaredGeometry, ImageCodecError, decode_image};
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::{
+    Codec, DeclaredGeometry, DecodeOptions, ImageCodecError, decode_image_view_with,
+};
 use pdfcer_model::object::{Dict, Name, Object};
 
 #[cfg(feature = "jpx")]
@@ -22,9 +25,13 @@ fn with_sof_dims(mut bytes: Vec<u8>, width: u16, height: u16) -> Vec<u8> {
     bytes
 }
 
+/// Decodes with no memory budget: the budget refuses these headers first
+/// (`decode_limits.rs`), and this file pins the evidence bound behind it.
 fn decode(dict: &Dict, raw: &[u8]) -> (usize, Result<(), ImageCodecError>) {
     let doc = empty_document();
-    let (peak, out) = peak_of(|| decode_image(&doc, dict, raw, false).map(|_| ()));
+    let options = DecodeOptions::default().with_limits(DecodeLimits::new(u64::MAX));
+    let (peak, out) =
+        peak_of(|| decode_image_view_with(&doc.view(), dict, raw, false, options).map(|_| ()));
     (peak, out)
 }
 

@@ -5944,6 +5944,21 @@ pub(crate) enum Command {
         /// cannot honour falls back and discloses it rather than crashing.
         #[arg(long, value_name = "SIZE")]
         max_cmyk_buffer_bytes: Option<String>,
+        /// Memory one image may use while it is decoded and drawn, for this
+        /// run only: `8gib`, `512mb`, `1073741824`, or `auto`.
+        ///
+        /// `auto` (the default, also the `max_image_memory` setting's
+        /// default) is half this machine's physical memory. An image
+        /// predicted to need more is left out of the raster, and a note
+        /// says how many bytes it needed against how many were allowed.
+        /// Raise this to draw it.
+        #[arg(long, value_name = "SIZE")]
+        max_image_memory: Option<String>,
+        /// Strict mode: refuse any image with more than N pixels, even when
+        /// memory would allow it. `off` (the default) means memory alone
+        /// decides. Overrides the `max_image_pixels` setting for this run.
+        #[arg(long, value_name = "N")]
+        max_image_pixels: Option<String>,
         /// **Report the INK at one device pixel**, as `X,Y` — origin
         /// top-left, the same numbers an image editor shows. Prints one
         /// extra `ink-probe:` line; changes no pixel of the output.
@@ -6259,6 +6274,14 @@ pub(crate) enum Command {
         /// (`64MiB`, `1.5G`…). See `render-page --max-cmyk-buffer-bytes`.
         #[arg(long, value_name = "SIZE")]
         max_cmyk_buffer_bytes: Option<String>,
+        /// Memory one image may use, for this run only (`8gib`, `auto`). See
+        /// `render-page --max-image-memory`.
+        #[arg(long, value_name = "SIZE")]
+        max_image_memory: Option<String>,
+        /// Refuse any image with more than N pixels (`off` by default). See
+        /// `render-page --max-image-pixels`.
+        #[arg(long, value_name = "N")]
+        max_image_pixels: Option<String>,
         /// Directory of font files to supply for the document's NON-embedded
         /// fonts. Repeatable. See `render-page --font-dir`.
         #[arg(long = "font-dir", value_name = "DIR")]

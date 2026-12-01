@@ -20,6 +20,7 @@ mod constant_alpha;
 mod convert_colours_icccer;
 mod coverage_warning_masks;
 mod crop_box_frames_within_the_sheet;
+mod decode_limits_reach_the_render;
 mod deep_zoom_region_renders;
 mod devicen_image_ink;
 mod dimension_preview_paint;

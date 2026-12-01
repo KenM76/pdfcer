@@ -49,6 +49,7 @@ pub(crate) mod webfont;
 // than here, so the sourced Table 169 partition and the type that consumes
 // it cannot drift apart across two files.
 use crate::annot::AnnotationScope;
+use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_core::settings::{
     CmykIntent, CmykJpegPolarity, MagnifyFilter, MaskResample, MinifyFilter, MissingAppearanceState,
 };
@@ -748,6 +749,17 @@ pub struct RenderOptions {
     /// behaviour and standing rule R29. **Evidence tier (c)**, the
     /// strongest-sourced default in the ambiguity register.
     pub cmyk_jpeg_polarity: CmykJpegPolarity,
+    /// The memory budget and optional pixel cap every image decode is
+    /// checked against (decision 227). An image over either is not drawn;
+    /// it is counted in [`crate::Diagnostics::images_over_limit`], with
+    /// both figures in [`crate::Diagnostics::largest_over_limit`].
+    ///
+    /// **Default [`DecodeLimits::default`]**, the library fallback (4 GiB on
+    /// 64-bit, 1 GiB on 32-bit). A shell supplies a budget derived from the
+    /// machine's physical memory; the renderer never queries the machine.
+    /// [`DecodeLimits::downstream_bytes_per_pixel`] is ignored here: the
+    /// renderer sets it per image from what it allocates after the decode.
+    pub decode_limits: DecodeLimits,
     /// What to paint for an annotation whose `/AP` `/N` is a multi-entry
     /// subdictionary with no `/AS` (spec ambiguity `AS-A1`, §12.5.5).
     ///
@@ -1054,6 +1066,8 @@ pub struct RenderPolicy<'a> {
     pub image_magnify: MagnifyFilter,
     /// See [`RenderOptions::cmyk_jpeg_polarity`].
     pub cmyk_jpeg_polarity: CmykJpegPolarity,
+    /// See [`RenderOptions::decode_limits`].
+    pub decode_limits: DecodeLimits,
     /// See [`RenderOptions::missing_as`]. Read by the annotation walk
     /// ([`crate::annot`]), not by the content-stream interpreter — it
     /// travels here because it is one of the same operator's rendering
@@ -1337,6 +1351,7 @@ impl Default for RenderOptions {
             image_minify: MinifyFilter::default(),
             image_magnify: MagnifyFilter::default(),
             cmyk_jpeg_polarity: CmykJpegPolarity::default(),
+            decode_limits: DecodeLimits::default(),
             missing_as: MissingAppearanceState::default(),
             // See the field docs: None means "render the document as the
             // document asks", which is the only correct default for a
@@ -1688,6 +1703,14 @@ impl RenderOptions {
         self
     }
 
+    /// Set the image-decode memory budget and pixel cap, returning `self`
+    /// for chaining.
+    #[must_use]
+    pub fn with_decode_limits(mut self, limits: DecodeLimits) -> Self {
+        self.decode_limits = limits;
+        self
+    }
+
     /// Set the missing-`/AS` policy (`AS-A1`), returning `self` for
     /// chaining.
     #[must_use]
@@ -1900,6 +1923,7 @@ impl RenderOptions {
             image_minify: self.image_minify,
             image_magnify: self.image_magnify,
             cmyk_jpeg_polarity: self.cmyk_jpeg_polarity,
+            decode_limits: self.decode_limits,
             missing_as: self.missing_as,
             layers: self.layers.as_ref(),
             view_magnification: self.view_magnification,
@@ -1936,7 +1960,7 @@ impl RenderOptions {
     clippy::indexing_slicing
 )]
 mod render_policy_tests {
-    use super::{RenderOptions, RenderPolicy};
+    use super::{DecodeLimits, RenderOptions, RenderPolicy};
 
     #[test]
     fn settings_defaults_match_render_defaults() {
@@ -1979,6 +2003,7 @@ mod render_policy_tests {
             .with_mask_resample(pdfcer_core::settings::MaskResample::Bilinear)
             .with_image_minify(pdfcer_core::settings::MinifyFilter::Smooth)
             .with_cmyk_jpeg_polarity(pdfcer_core::settings::CmykJpegPolarity::InvertOnApp14)
+            .with_decode_limits(DecodeLimits::new(12_345).with_max_pixels(Some(678)))
             .with_missing_as(pdfcer_core::settings::MissingAppearanceState::FirstEntry)
             .with_max_cmyk_buffer_bytes(Some(64 * 1024 * 1024))
             .with_layers(hidden.clone())
@@ -2026,6 +2051,8 @@ mod render_policy_tests {
                 // NOT the default (`PointSample`).
                 image_magnify: pdfcer_core::settings::MagnifyFilter::Smooth,
                 cmyk_jpeg_polarity: pdfcer_core::settings::CmykJpegPolarity::InvertOnApp14,
+                // NOT the default, on both figures.
+                decode_limits: DecodeLimits::new(12_345).with_max_pixels(Some(678)),
                 missing_as: pdfcer_core::settings::MissingAppearanceState::FirstEntry,
                 layers: Some(&hidden),
                 view_magnification: Some(2.5),

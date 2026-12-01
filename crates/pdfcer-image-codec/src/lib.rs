@@ -126,6 +126,10 @@ pub mod peak;
 mod evidence;
 pub use evidence::DeclaredGeometry;
 
+/// The memory budget and pixel cap, checked before a decode starts.
+mod limits;
+pub use limits::{DecodeOptions, SizeLimit};
+
 /// Shared 1-bit sample packing for the two fax codecs. Private: it is an
 /// implementation detail of [`ccitt`] and [`jbig2`], not part of the
 /// crate's API surface.
@@ -555,6 +559,22 @@ pub enum ImageCodecError {
         /// Size of the refused allocation.
         bytes: u64,
     },
+    /// The image crosses the caller's [`DecodeOptions::limits`] (decision
+    /// 227): the decode would need `needed` against `allowed`, in the
+    /// limit's [`SizeLimit::unit`]. Refused before any filter runs.
+    #[error(
+        "image needs {needed} {} against an allowed {allowed} ({})",
+        .limit.unit(),
+        .limit.refusal_key()
+    )]
+    LimitExceeded {
+        /// Which limit refused it.
+        limit: SizeLimit,
+        /// What the image needs.
+        needed: u64,
+        /// What the limit allows.
+        allowed: u64,
+    },
     /// The codec is forbidden inside an inline image (§7.4.7, §8.9.7).
     #[error("{} data may not appear in an inline image", .codec.name())]
     NotAllowedInline {
@@ -676,12 +696,26 @@ pub fn decode_image_view(
     raw: &[u8],
     inline: bool,
 ) -> Result<CodedImage, ImageCodecError> {
-    decode_image_view_with(doc, dict, raw, inline, CmykJpegPolarity::default())
+    decode_image_view_with(doc, dict, raw, inline, DecodeOptions::default())
 }
 
-/// [`decode_image_view`] with an explicit `DCT-A1` polarity rule (R169).
+/// [`decode_image_view`] with explicit [`DecodeOptions`]: the `DCT-A1`
+/// polarity rule (R169) and the [`peak::DecodeLimits`] the image is checked
+/// against (decision 227).
 ///
-/// ## What `polarity` decides, and what it does not
+/// ## The limits
+///
+/// Checked before any filter runs, from the dictionary and `raw` alone:
+/// the operator pixel cap against `/Width x /Height`, then the memory
+/// budget against [`peak::predict_peak`] plus `width * height *
+/// downstream_bytes_per_pixel`. A crossing is
+/// [`ImageCodecError::LimitExceeded`] naming both figures. Where the peak
+/// cannot be predicted only the downstream term is checked. The fixed
+/// ceilings ([`MAX_IMAGE_PIXELS`] and the rest) still apply as well.
+/// [`decode_image_view`] uses [`peak::DecodeLimits::default`], the 4 GiB
+/// (64-bit) or 1 GiB (32-bit) fallback budget.
+///
+/// ## What `cmyk_jpeg_polarity` decides, and what it does not
 ///
 /// **Only** the one configuration nothing in the file disambiguates: a
 /// `DCTDecode` image with **four components**, an **effective
@@ -705,24 +739,17 @@ pub fn decode_image_view(
 /// times; APP14 carries no polarity flag to test; all four reference
 /// engines accept the ambiguity rather than inverting on marker presence).
 ///
-/// ## A separate function rather than a changed signature
-///
-/// [`decode_image_view`] has callers in `image_import`, which this change
-/// deliberately leaves alone, and in four fuzz targets. Adding a parameter
-/// there would have made an unrelated module's re-decode path carry an
-/// opinion it has none.
-///
 /// # Errors
 ///
-/// As [`decode_image`].
+/// As [`decode_image`], plus [`ImageCodecError::LimitExceeded`].
 pub fn decode_image_view_with(
     doc: &DocumentView<'_>,
     dict: &Dict,
     raw: &[u8],
     inline: bool,
-    polarity: CmykJpegPolarity,
+    options: DecodeOptions,
 ) -> Result<CodedImage, ImageCodecError> {
-    decode_image_view_cancellable(doc, dict, raw, inline, polarity, &|| false)
+    decode_image_view_cancellable(doc, dict, raw, inline, options, &|| false)
 }
 
 /// [`decode_image_view_with`], abandoning the decode once `cancelled`
@@ -745,7 +772,7 @@ pub fn decode_image_view_with(
 ///
 /// # Errors
 ///
-/// As [`decode_image`], plus [`ImageCodecError::Cancelled`] or
+/// As [`decode_image_view_with`], plus [`ImageCodecError::Cancelled`] or
 /// [`ImageCodecError::Filter`]`(`[`FilterError::Cancelled`]`)` once the
 /// poll fires. No partial image is returned.
 ///
@@ -755,7 +782,7 @@ pub fn decode_image_view_with(
 /// use std::sync::atomic::{AtomicBool, Ordering};
 ///
 /// use pdfcer_image_codec::{
-///     CmykJpegPolarity, CodedImage, ImageCodecError, decode_image_view_cancellable,
+///     CodedImage, DecodeOptions, ImageCodecError, decode_image_view_cancellable,
 /// };
 /// use pdfcer_model::object::Dict;
 /// use pdfcer_model::view::DocumentView;
@@ -767,9 +794,9 @@ pub fn decode_image_view_with(
 ///     raw: &[u8],
 ///     stop: &AtomicBool,
 /// ) -> Result<Option<CodedImage>, ImageCodecError> {
-///     let polarity = CmykJpegPolarity::default();
+///     let options = DecodeOptions::default();
 ///     let poll = || stop.load(Ordering::Relaxed);
-///     match decode_image_view_cancellable(view, dict, raw, false, polarity, &poll) {
+///     match decode_image_view_cancellable(view, dict, raw, false, options, &poll) {
 ///         Ok(image) => Ok(Some(image)),
 ///         Err(e) if stop.load(Ordering::Relaxed) => {
 ///             let _ = e; // `Cancelled`, or `Filter(FilterError::Cancelled)`
@@ -784,7 +811,7 @@ pub fn decode_image_view_cancellable(
     dict: &Dict,
     raw: &[u8],
     inline: bool,
-    polarity: CmykJpegPolarity,
+    options: DecodeOptions,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<CodedImage, ImageCodecError> {
     let names = filters::filter_names(dict)?;
@@ -829,6 +856,8 @@ pub fn decode_image_view_cancellable(
         return Err(ImageCodecError::BrotliNotAllowedInline);
     }
 
+    limits::check(doc, dict, raw, &options.limits)?;
+
     // Byte-stream prefix: everything except the terminal codec.
     let prefix_len = names.len() - usize::from(codec.is_some());
     let mut filter_notes = FilterNotes::default();
@@ -845,7 +874,15 @@ pub fn decode_image_view_cancellable(
 
     let parms = codec_parms(dict, names.len());
     let decoded = match codec {
-        Codec::Dct => dct::decode(doc, &data, parms, dict, polarity, &mut notes, cancelled),
+        Codec::Dct => dct::decode(
+            doc,
+            &data,
+            parms,
+            dict,
+            options.cmyk_jpeg_polarity,
+            &mut notes,
+            cancelled,
+        ),
         Codec::Ccitt => ccitt::decode(doc, &data, parms, dict, &mut notes),
         Codec::Jbig2 => jbig2::decode(doc, &data, parms, dict, &mut notes),
         // No `parms` argument: Table 6 gives `JPXDecode` no parameters
@@ -1084,6 +1121,23 @@ mod tests {
         decode_image(&empty_document(), dict, bytes, false)
     }
 
+    /// As `decode_fixture` with no memory budget, so the checks behind it
+    /// (evidence, the fixed ceilings) are the ones a test reaches.
+    fn decode_fixture_unbudgeted(bytes: &[u8], dict: &Dict) -> Result<CodedImage, ImageCodecError> {
+        let options = DecodeOptions::default().with_limits(peak::DecodeLimits::new(u64::MAX));
+        decode_image_view_with(&empty_document().view(), dict, bytes, false, options)
+    }
+
+    fn is_budget_refusal(err: &ImageCodecError) -> bool {
+        matches!(
+            err,
+            ImageCodecError::LimitExceeded {
+                limit: SizeLimit::MemoryBudget,
+                ..
+            }
+        )
+    }
+
     #[test]
     fn grayscale_jpeg_decodes_to_one_component_per_pixel() {
         let img = decode_fixture(fixtures::GRAY_2X2, &dct_dict(2, 2)).unwrap();
@@ -1320,8 +1374,11 @@ mod tests {
         // 65535 x 65535 = 4.3 Gpx from 393 bytes. Evidence refuses it first:
         // 1x1-sampled 3-component baseline, so each component has 8192^2
         // blocks at 2 bits each, 16 MiB of entropy data at the least.
+        let budgeted = decode_fixture(fixtures::RGB_HUGE_DIMS, &dct_dict(65535, 65535));
+        assert!(is_budget_refusal(&budgeted.unwrap_err()));
         assert_eq!(
-            decode_fixture(fixtures::RGB_HUGE_DIMS, &dct_dict(65535, 65535)).unwrap_err(),
+            decode_fixture_unbudgeted(fixtures::RGB_HUGE_DIMS, &dct_dict(65535, 65535))
+                .unwrap_err(),
             ImageCodecError::DeclaredGeometryExceedsData {
                 codec: Codec::Dct,
                 declared: DeclaredGeometry::Pixels {
@@ -1976,7 +2033,10 @@ mod tests {
             };
             slot.copy_from_slice(&60_000u32.to_be_bytes());
         }
-        let err = decode_fixture(&huge, &jpx_gray_dict()).unwrap_err();
+        assert!(is_budget_refusal(
+            &decode_fixture(&huge, &jpx_gray_dict()).unwrap_err()
+        ));
+        let err = decode_fixture_unbudgeted(&huge, &jpx_gray_dict()).unwrap_err();
         assert_eq!(
             err,
             ImageCodecError::TooLarge,

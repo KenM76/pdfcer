@@ -1092,6 +1092,7 @@ dependencies = [
  "pdfcer-core",
  "pdfcer-emf",
  "pdfcer-fetch",
+ "pdfcer-host",
  "pdfcer-ocr-host",
  "pdfcer-print",
  "pdfcer-render",
@@ -1187,6 +1188,15 @@ version = "0.184.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-host"
+version = "0.184.0"
+dependencies = [
+ "libc",
+ "pdfcer-image-codec",
+ "windows",
 ]
 
 [[package]]

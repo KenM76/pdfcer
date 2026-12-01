@@ -107,6 +107,7 @@ clap = { version = "4", features = ["derive"] }
 pdfcer-core.workspace = true
 # Runs OCR models of every kind, including program add-ons (decision 184).
 pdfcer-ocr-host.workspace = true
+pdfcer-host.workspace = true
 pdfcer-print = { workspace = true, features = ["compose"] }
 # pdfcer-render: added at Pass 1, the Pass that first needs it — `render-page`
 # rasterizes through exactly the same headless code path `pdfce-gui` displays

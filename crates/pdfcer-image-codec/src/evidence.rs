@@ -56,7 +56,9 @@ impl ImageCodecError {
     /// A stable, greppable key naming why the image was refused, for
     /// counting refusals by cause: `image/evidence/dct`, `image/evidence/jpx`
     /// or `image/evidence/ccitt` for
-    /// [`ImageCodecError::DeclaredGeometryExceedsData`]. `None` for errors
+    /// [`ImageCodecError::DeclaredGeometryExceedsData`];
+    /// `image/limit/memory-budget` or `image/limit/pixel-cap` for
+    /// [`ImageCodecError::LimitExceeded`]. `None` for errors
     /// that carry no refusal key.
     ///
     /// # Examples
@@ -83,6 +85,7 @@ impl ImageCodecError {
                 Codec::Jbig2 => "image/evidence/jbig2",
                 Codec::Jxl => "image/evidence/jxl",
             }),
+            Self::LimitExceeded { limit, .. } => Some(limit.refusal_key()),
             _ => None,
         }
     }

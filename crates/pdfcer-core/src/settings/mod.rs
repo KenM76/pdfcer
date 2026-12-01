@@ -140,9 +140,13 @@
 /// Named render-setting bundles for the PDF subset standards
 /// (PDF/X, PDF/A, PDF/UA) - each value carrying its own evidence tier.
 mod host_dir;
+mod image_limits;
 pub mod presets;
 
 pub use host_dir::{StoreDirError, set_store_dir};
+pub use image_limits::{
+    PixelCapError, format_image_memory, format_pixel_cap, parse_image_memory, parse_pixel_cap,
+};
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -1403,6 +1407,16 @@ pub struct Settings {
     /// roughly 50 % slower than compositing on screen at the same pixel
     /// count.
     pub max_cmyk_buffer_bytes: Option<usize>,
+    /// Heap bytes one image decode may use, decoded samples and the
+    /// renderer's pixmap included (decision 227). `None` (written `auto`,
+    /// the default) means half the machine's physical memory, measured by
+    /// the shell; an image predicted to need more is not drawn, and the
+    /// shell says how much it needed. The operator raises or lowers it.
+    pub max_image_memory: Option<u64>,
+    /// Operator strict mode: the most pixels an image may declare before it
+    /// is refused, whatever memory allows. `None` (written `off`, the
+    /// default) means memory alone decides.
+    pub max_image_pixels: Option<u64>,
     /// Which visual theme the GUI uses, as an opaque token.
     ///
     /// # A `String`, deliberately, and core does not validate it
@@ -1578,6 +1592,8 @@ impl Default for Settings {
             // demonstrated once. `None` means "whatever the renderer's
             // default is", which is true forever without being restated.
             max_cmyk_buffer_bytes: None,
+            max_image_memory: None,
+            max_image_pixels: None,
             // The shell's default preset name, as a literal rather than
             // an import, for the layering reason on the field. The GUI's
             // `theme::Preset::default().key()` must agree, and
@@ -2157,6 +2173,24 @@ impl Settings {
                     using: "default".to_owned(),
                 }),
             },
+            "max_image_memory" => match parse_image_memory(value) {
+                Ok(parsed) => self.max_image_memory = parsed,
+                Err(_) => notes.push(SettingNote::BadValue {
+                    key: key.to_owned(),
+                    value: value.to_owned(),
+                    line,
+                    using: "auto".to_owned(),
+                }),
+            },
+            "max_image_pixels" => match parse_pixel_cap(value) {
+                Ok(parsed) => self.max_image_pixels = parsed,
+                Err(_) => notes.push(SettingNote::BadValue {
+                    key: key.to_owned(),
+                    value: value.to_owned(),
+                    line,
+                    using: "off".to_owned(),
+                }),
+            },
             // Unvalidated on purpose — see the field docs.
             "theme" => self.theme = value.to_owned(),
             "parallel_epsilon_degrees" => match value.parse::<f64>() {
@@ -2593,6 +2627,31 @@ impl Settings {
             out,
             "max_cmyk_buffer_bytes = {}\n",
             format_byte_size(self.max_cmyk_buffer_bytes)
+        );
+
+        out.push_str(
+            "# How much memory one image may use while it is decoded and drawn.\n\
+             # An image predicted to need more is left out, and pdfcer says how\n\
+             # much it needed. Raise it to draw that image; lower it to keep\n\
+             # pdfcer from using that much of the machine.\n\
+             #   auto = half of this machine's memory (the default)\n\
+             #   8gib, 512mb, 1073741824 = a fixed amount\n",
+        );
+        let _ = writeln!(
+            out,
+            "max_image_memory = {}\n",
+            format_image_memory(self.max_image_memory)
+        );
+        out.push_str(
+            "# Strict mode: refuse any image with more pixels than this, even when\n\
+             # memory would allow it.\n\
+             #   off = no pixel limit (the default)\n\
+             #   100000000 = refuse images over 100 million pixels\n",
+        );
+        let _ = writeln!(
+            out,
+            "max_image_pixels = {}\n",
+            format_pixel_cap(self.max_image_pixels)
         );
 
         out.push_str(
@@ -3569,6 +3628,9 @@ mod tests {
             // the one exercised — a round trip that only ever went through
             // the bare-integer branch would not prove the suffix parses.
             max_cmyk_buffer_bytes: Some(2 * 1024 * 1024 * 1024),
+            // NOT the defaults (`auto`, `off`).
+            max_image_memory: Some(3 << 30),
+            max_image_pixels: Some(50_000_000),
             // A token core does NOT know, on purpose: this pins that the
             // round trip preserves whatever the shell wrote rather than
             // normalising it to something core recognises — which is the

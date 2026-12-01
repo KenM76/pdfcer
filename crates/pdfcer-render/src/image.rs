@@ -134,7 +134,9 @@
 // the same code renders a loaded file or an editing session's unsaved state.
 use pdfcer_core::filters::{self, FilterError};
 use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::image_codec::{self, Codec, CodecColorModel, CodedImage, ImageCodecError};
+use pdfcer_core::image_codec::{
+    self, Codec, CodecColorModel, CodedImage, DecodeOptions, ImageCodecError, SizeLimit,
+};
 use pdfcer_core::object::{Dict, Object};
 use pdfcer_core::settings::CmykIntent;
 use pdfcer_core::view::DocumentView;
@@ -226,11 +228,64 @@ pub enum ImageError {
     /// (decision 226). The payload is the refused size in bytes.
     #[error("not enough memory for the image ({0} bytes needed)")]
     AllocationFailed(u64),
+    /// The image crosses [`crate::RenderOptions::decode_limits`]: its
+    /// predicted decode peak plus the pixmap and alpha planes the renderer
+    /// allocates after it, or its pixel count against the operator cap.
+    /// Refused before any filter runs (decision 227).
+    #[error("{0}")]
+    LimitExceeded(LimitRefusal),
     /// The render's [`RenderCancel`] was set while the image decoded. Not a
     /// fidelity shortfall: the interpreter neither counts nor notes it, and
     /// the render returns [`crate::RenderError::Cancelled`].
     #[error("image decode cancelled by the caller")]
     Cancelled,
+}
+
+/// One image refused by a decode limit: which limit, what the image
+/// needed and what the limit allowed, in [`SizeLimit::unit`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct LimitRefusal {
+    /// Which limit refused it.
+    pub limit: SizeLimit,
+    /// What the image needs.
+    pub needed: u64,
+    /// What the limit allows.
+    pub allowed: u64,
+}
+
+impl std::fmt::Display for LimitRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "image needs {} {} against an allowed {} ({})",
+            self.needed,
+            self.limit.unit(),
+            self.allowed,
+            self.limit.refusal_key()
+        )
+    }
+}
+
+/// Bytes per pixel of the RGBA pixmap every decoded image becomes.
+const RGBA_BYTES: u64 = 4;
+
+/// The codec options for one image: the policy's polarity and limits,
+/// with the bytes per pixel this module allocates after the decode (the
+/// RGBA pixmap, plus one alpha plane when `/SMask` or a stream `/Mask`
+/// is present).
+fn codec_options(doc: &DocumentView<'_>, dict: &Dict, policy: &RenderPolicy) -> DecodeOptions {
+    let alpha = dict.get(b"SMask").is_some()
+        || matches!(
+            dict.get(b"Mask").map(|o| doc.resolve(o)),
+            Some(Object::Stream(_))
+        );
+    let limits = policy
+        .decode_limits
+        .with_downstream_bytes_per_pixel(RGBA_BYTES + u64::from(alpha));
+    DecodeOptions::default()
+        .with_cmyk_jpeg_polarity(policy.cmyk_jpeg_polarity)
+        .with_limits(limits)
 }
 
 /// Which of §8.9.6.1's transparency mechanisms supplied an image's alpha.
@@ -815,15 +870,15 @@ pub(crate) fn decode_cancellable(
     }
     check_cancel(cancel)?;
 
-    // `DCT-A1` (R169) travels with the decode rather than being read from
-    // anywhere ambient: the polarity rule changes the SAMPLES.
+    // `DCT-A1` (R169) and the decode limits travel with the decode rather
+    // than being read from anywhere ambient.
     let poll = || cancel.is_some_and(RenderCancel::is_cancelled);
     let coded = image_codec::decode_image_view_cancellable(
         doc,
         dict,
         raw,
         origin == ImageOrigin::Inline,
-        policy.cmyk_jpeg_polarity,
+        codec_options(doc, dict, &policy),
         &poll,
     )
     .map_err(map_codec_error)?;
@@ -1127,6 +1182,15 @@ fn map_codec_error(err: ImageCodecError) -> ImageError {
         ImageCodecError::FeatureUnsupported { feature } => ImageError::CodecFeature(feature),
         ImageCodecError::TooLarge => ImageError::TooLarge,
         ImageCodecError::AllocationFailed { bytes } => ImageError::AllocationFailed(bytes),
+        ImageCodecError::LimitExceeded {
+            limit,
+            needed,
+            allowed,
+        } => ImageError::LimitExceeded(LimitRefusal {
+            limit,
+            needed,
+            allowed,
+        }),
         // `Unsupported` and `NotAllowedInline` are both "pdfcer will not
         // decode this codec here"; the message already says which and
         // why, and an operator's next action is the same either way.
@@ -3844,7 +3908,7 @@ mod tests {
             &stream.dict,
             raw,
             false,
-            RenderPolicy::default().cmyk_jpeg_polarity,
+            DecodeOptions::default(),
         )
         .unwrap();
         f(&view, &stream.dict, raw, &coded, &page.resources)
@@ -4011,7 +4075,7 @@ mod tests {
             dict,
             raw,
             false,
-            RenderPolicy::default().cmyk_jpeg_polarity,
+            DecodeOptions::default(),
             poll,
         )
     }
