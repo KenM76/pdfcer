@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1782nd filing) — Pass 729.1.b (`/NeedAppearances` in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `ae67e2b9`, `feat(core): convert_to_pdfa resolves /NeedAppearances (Pass 729.1.b)`, local, not yet pushed. New step after the output intent: when the AcroForm sets `/NeedAppearances true` (PAI-IA-11; ISO 19005-1 §6.9, -2/-3 §6.4.1), `regenerate_appearances` redraws text and choice fields and removes the flag; buttons untouched. Listed in `PdfaConversionReport::steps`; disclosed in `disclosures` as pdfcer-generated (rule 4), with unencodable characters and an unmodelled `/DA` colour. A generator refusal is disclosed, not fatal (validation still reports IA-11). One `ConvertToPdfa` undo entry. Spec RAG: `pdfa/pdfa__req__interactive.md`.
+- **Tests (engineer-reported):** `need_appearances_is_resolved_by_generating_and_disclosed`; 7 `convert_to_pdfa` tests pass; sabotage-verified. clippy `-D warnings` clean (pdfcer-core); fmt, string-gaps, bypass-paths, public-fns-documented, code-structure, core-api-verbs, control-bytes clean. No `Cargo.toml` change. `docs/core-api/02-editing-and-saving.md` updated.
+- **CLI:** `to-pdfa` gets it through the same verb; no new flag.
+- `ROADMAP.md`: new Shipped entry; Backlog `729.1.b` marked SHIPPED (residue `729.1.a`, `729.1.c`-`729.1.g`); Next up banner amended. `FEATURES.md`: "PDF/A conversion" row stays `[x]/[x]/[ ]`, residue text narrowed, `xc: none` kept (Planned residue row also narrowed). **Decisions:** none. **Next:** next item in *Next up* not marked shipped; `NEXT_SESSION.md` untouched (engineer-owned).
+
 ## 2026-12-01 (1781st filing) — v0.187.0 published; docs commit 29b8b15d
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.187.0` PUBLISHED. Tag on `aff5060c` (the 1780th filing commit); bump `cc8c19f2`. CI run `46761862296` on `aff5060c` success.
