@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1779th filing) — CI fix after Pass 729.1 (no Pass)
+
+**Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `59865db8`, `fix(core): document pdfx_claim text_object and name`. `bd729d8b` (`Pass 729.1`) left `text_object` and `name` in `crates/pdfcer-core/src/edit/pdfx_claim.rs` (`pub(super)`, used by `pdfa_claim`) undocumented, so `check-public-fns-documented` was red on CI runs `46735317937` (`015a6dba`) and `46741272716` (`09c8ed63`). Run `46735317937` was also red on `check-string-gaps` (`SignedInputRefused`), already fixed in `143a0e58`. Doc comments only.
+- **Process lesson:** the pre-push sweep ran a hand-picked subset of gates; the full list is `python tools/check-ci-parity.py --list`. Recurrence of "a gate sweep certifies the tree it ran on" (see the 1773rd filing); no new rule.
+- `ROADMAP.md`: one Shipped CI-fix entry. `FEATURES.md`: none (`xc: none`). **Decisions:** none. **Next:** next item in *Next up* not marked shipped.
+
 ## 2026-12-01 (1778th filing) — Pass 729.2 (CLI `to-pdfa`)
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `143a0e58`, `feat(cli): to-pdfa converts to PDF/A-1b/2b/3b (Pass 729.2)`, local `x-filing`. `to-pdfa IN --level 1b|2b|3b ... -o OUT` replaces the last stub; exit 0 claimed, 18 claim refused, 9 signed/encrypted/unreadable `--icc`; font supply printed to stderr. Shared `ClaimOutcome`/`ClaimSave`/`finish_claim` (from `convert-pdfx`) and `fonts::supply_missing_fonts` (from `embed-font`); their output unchanged. Dead `unimplemented_stub` removed; README 276 working subcommands, 0 stubs. No `Cargo.toml` change.

@@ -112,6 +112,12 @@ wherever it appears.*
 
 ## Shipped
 
+### `59865db8` CI fix (no Pass), 2026-12-01: `check-public-fns-documented` green after `Pass 729.1` (1779th filing); unreleased
+
+Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `59865db8`, `fix(core): document pdfx_claim text_object and name`. `bd729d8b` (`Pass 729.1`) made `text_object` and `name` in `crates/pdfcer-core/src/edit/pdfx_claim.rs` `pub(super)` for `pdfa_claim` without doc comments, so `check-public-fns-documented` went red on GitHub CI runs `46735317937` (head `015a6dba`) and `46741272716` (head `09c8ed63`). Run `46735317937` was also red on `check-string-gaps` (the `SignedInputRefused` message), already fixed in `143a0e58` (`Pass 729.2`). Doc comments only; no behaviour change, no test count changed.
+- **Lesson:** the pre-push sweep for `729.1` and `729.2` ran a hand-picked subset of gates, not the full CI list. The full list is `python tools/check-ci-parity.py --list`. Third recurrence of "a gate sweep certifies the tree it ran on" (after `ec1278fc` and `5c5fc4d2`); no new rule.
+- *FEATURES:* no rows affected (`xc: none`).
+
 ### `Pass 729.2`: CLI `to-pdfa`, PDF/A conversion at 1b, 2b and 3b; `143a0e58`, 2026-12-01 (1778th filing); unreleased
 
 Engineer-reported; no shell here, so git, CI and the gates were not checked from here. Commit `143a0e58`, `feat(cli): to-pdfa converts to PDF/A-1b/2b/3b (Pass 729.2)`, local `x-filing`; push state not checked from here. **Unreleased; rides the next release.** No `Cargo.toml` changed (so `cargo tree` is not applicable). core none new (uses `Pass 729.1`); cli `to-pdfa`; gui none. Reasoning is in the commit message.
