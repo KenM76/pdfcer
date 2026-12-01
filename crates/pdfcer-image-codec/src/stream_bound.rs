@@ -12,6 +12,10 @@
 //! 128), ASCII85 4 (§7.4.3: `z` gives four zeros), ASCIIHex 1/2 (§7.4.2).
 //! LZW and Brotli admit no useful bound, so a chain containing either
 //! relies on the memory budget alone. Predictors never expand.
+//!
+//! Only a chain with a compressing filter (Flate, RunLength) is checked.
+//! Raw or ASCII-only data that falls short is a truncated image, which the
+//! renderer draws and marks truncated; its size is held by the budget.
 
 use pdfcer_model::filters;
 use pdfcer_model::object::Dict;
@@ -52,8 +56,17 @@ fn max_output(names: &[Vec<u8>], have: u64) -> Option<u128> {
 }
 
 /// Refuse an uncoded image whose stream cannot decode to `expected`
-/// bytes through `names`.
+/// bytes through `names`, when the chain compresses.
 pub(crate) fn check(names: &[Vec<u8>], raw: &[u8], expected: u64) -> Result<(), ImageCodecError> {
+    let compresses = names.iter().any(|n| {
+        matches!(
+            n.as_slice(),
+            b"FlateDecode" | b"Fl" | b"RunLengthDecode" | b"RL"
+        )
+    });
+    if !compresses {
+        return Ok(());
+    }
     let have = u64::try_from(raw.len()).unwrap_or(u64::MAX);
     let Some(max) = max_output(names, have) else {
         return Ok(());

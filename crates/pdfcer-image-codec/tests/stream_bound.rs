@@ -152,6 +152,17 @@ fn data_past_the_expected_length_is_never_decoded() {
 }
 
 #[test]
+fn a_short_unfiltered_image_is_a_truncation_not_an_evidence_refusal() {
+    // 100 x 100 gray needs 10,000 bytes; 9,999 is a truncated image that
+    // the renderer draws and marks, not a fabricated size.
+    let dict = image_dict(None, 100, 100, 8, b"DeviceGray");
+    let img = decode(&dict, &[0x80; 9_999]).expect("decodes");
+    assert_eq!(img.samples.len(), 9_999);
+    let hex = image_dict(Some(b"ASCIIHexDecode"), 100, 100, 8, b"DeviceGray");
+    assert!(decode(&hex, b"8080>").is_ok());
+}
+
+#[test]
 fn a_chain_with_lzw_is_left_to_the_memory_budget() {
     let dict = image_dict(Some(b"LZWDecode"), 65_536, 32_768, 8, b"DeviceGray");
     let e = decode_within(&dict, &[0x80; 1024], DecodeLimits::new(1 << 30)).expect_err("refused");
