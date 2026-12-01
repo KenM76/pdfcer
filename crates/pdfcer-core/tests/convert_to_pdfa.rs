@@ -331,3 +331,94 @@ fn need_appearances_is_resolved_by_generating_and_disclosed() {
         .expect("acroform");
     assert!(form.get(b"NeedAppearances").is_none());
 }
+
+/// A hidden Square with a down appearance, a direct Text annotation whose
+/// `/N` is a state dictionary, and a pushbutton whose `/N` is a stream.
+fn odd_annotations() -> Vec<u8> {
+    build(
+        &[
+            (
+                5,
+                "<< /Type /Annot /Subtype /Square /Rect [10 10 50 50] /F 2 \
+                 /AP << /N 7 0 R /D 7 0 R >> >>",
+            ),
+            (
+                7,
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 40 40] /Length 3 >>\nstream\n0 g\nendstream",
+            ),
+            (
+                8,
+                "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) \
+                 /Rect [100 100 150 120] /P 3 0 R /F 4 /AP << /N 7 0 R >> >>",
+            ),
+        ],
+        "/AcroForm << /Fields [8 0 R] >>",
+        "/Annots [5 0 R << /Type /Annot /Subtype /Text /Rect [60 60 80 80] /AS /On \
+         /AP << /N << /On 7 0 R /Off 7 0 R >> >> >> 8 0 R]",
+    )
+}
+
+fn trips(findings: impl IntoIterator<Item = String>, row: &str) -> bool {
+    findings
+        .into_iter()
+        .any(|f| f.split(':').next().is_some_and(|id| id.ends_with(row)))
+}
+
+#[test]
+fn annotation_flags_and_appearances_are_settled_and_disclosed() {
+    for (level, rows) in [
+        (
+            PdfaLevel::A2b,
+            ["IA-5", "IA-6", "IA-8", "IA-9", "IA-10"].as_slice(),
+        ),
+        (PdfaLevel::A1b, ["IA-4", "IA-8", "IA-9", "IA-10"].as_slice()),
+    ] {
+        let mut s = session(odd_annotations());
+        let before: Vec<String> = validate_pdfa(&s.view(), level)
+            .preflight
+            .findings
+            .iter()
+            .map(|f| format!("{}: {}", f.rule_id, f.message))
+            .collect();
+        for row in rows {
+            assert!(
+                trips(before.clone(), row),
+                "{level:?}: the fixture trips {row}: {before:?}"
+            );
+        }
+        let keep = conversion().with_keep_partial(true);
+        let report = s.convert_to_pdfa(level, &keep).expect("runs");
+        for row in rows {
+            assert!(
+                !trips(failures(&report), row),
+                "{level:?} {row}: {:?}",
+                failures(&report)
+            );
+        }
+        assert!(
+            report.disclosures.iter().any(|l| l.contains("now shown")),
+            "{:?}",
+            report.disclosures
+        );
+        assert!(
+            report
+                .disclosures
+                .iter()
+                .any(|l| l.contains("Rollover and down")),
+            "{:?}",
+            report.disclosures
+        );
+        let button = s
+            .value(pdfcer_core::object::ObjId::new(8, 0))
+            .and_then(Object::as_dict)
+            .cloned()
+            .expect("button");
+        assert_eq!(
+            button
+                .get(b"AS")
+                .and_then(Object::as_name)
+                .map(|n| n.as_bytes().to_vec()),
+            Some(b"Off".to_vec())
+        );
+    }
+}

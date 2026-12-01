@@ -146,6 +146,7 @@ mod history_kind;
 mod history_transfer;
 mod ink_manager;
 mod pdfa_actions;
+mod pdfa_annots;
 mod pdfa_claim;
 mod pdfa_convert;
 mod pdfx_claim;
