@@ -704,6 +704,7 @@ impl Writer<'_> {
                 texels,
                 quality,
                 transform,
+                opacity,
             } => {
                 self.images += 1;
                 // The fill path clips the image (the paint's pattern shader
@@ -745,7 +746,7 @@ impl Writer<'_> {
                     } else {
                         ""
                     },
-                    opacity_attr("opacity", 255),
+                    opacity_attr("opacity", (opacity.clamp(0.0, 1.0) * 255.0).round() as u8),
                     base64(&png)
                 );
                 self.body.push('\n');

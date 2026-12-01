@@ -9225,6 +9225,7 @@ impl<'a> Interpreter<'a> {
             spot_source,
             geom.quality,
             geom.image_to_user,
+            self.gs.current.fill_alpha,
             blend,
             geom.anti_alias,
             self.gs.current.ctm,

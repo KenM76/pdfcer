@@ -126,6 +126,8 @@ pub enum Brush {
         quality: FilterQuality,
         /// Image space to user space (the unit-square flip).
         transform: Transform,
+        /// The fill's constant alpha, `/ca` (§11.6.4.4): 1.0 for opaque.
+        opacity: f32,
     },
 }
 
@@ -325,6 +327,7 @@ impl BrushSpec {
                 texels,
                 quality: FilterQuality::Nearest,
                 transform,
+                opacity: 1.0,
             },
             blend: BlendMode::SourceOver,
             anti_alias: false,
@@ -421,12 +424,13 @@ impl BrushSpec {
                 texels,
                 quality,
                 transform,
+                opacity,
             } => Paint {
                 shader: Pattern::new(
                     texels.as_ref().as_ref(),
                     SpreadMode::Pad,
                     *quality,
-                    1.0,
+                    *opacity,
                     *transform,
                 ),
                 blend_mode: self.blend,
@@ -482,7 +486,24 @@ impl BrushSpec {
                 },
                 f32::from(rgba[3]) / 255.0,
             ),
-            Brush::Image { .. } | Brush::Gradient(_) => (self.clone(), 1.0),
+            Brush::Image {
+                texels,
+                quality,
+                transform,
+                opacity,
+            } => (
+                Self {
+                    brush: Brush::Image {
+                        texels: Arc::clone(texels),
+                        quality: *quality,
+                        transform: *transform,
+                        opacity: 1.0,
+                    },
+                    ..self.clone()
+                },
+                *opacity,
+            ),
+            Brush::Gradient(_) => (self.clone(), 1.0),
         }
     }
 
@@ -931,11 +952,15 @@ impl<'a> Canvas<'a> {
         spot_source: crate::cmyk_buffer::SpotSource,
         quality: FilterQuality,
         image_to_user: Transform,
+        // §11.6.4.4: the fill's constant alpha `/ca`, which an image paint
+        // takes exactly as a path fill does (§11.3.7.2).
+        alpha: f32,
         blend: BlendMode,
         anti_alias: bool,
         ctm: Transform,
         clip: ClipRef<'_>,
     ) {
+        let alpha = alpha.clamp(0.0, 1.0);
         match self {
             Self::Record(r) => {
                 r.push_masked(
@@ -950,6 +975,7 @@ impl<'a> Canvas<'a> {
                                 texels: Arc::new(texels.clone()),
                                 quality,
                                 transform: image_to_user,
+                                opacity: alpha,
                             },
                             blend,
                             anti_alias,
@@ -978,7 +1004,7 @@ impl<'a> Canvas<'a> {
                         texels.as_ref(),
                         SpreadMode::Pad,
                         quality,
-                        1.0,
+                        alpha,
                         image_to_user,
                     ),
                     blend_mode: blend,
@@ -1085,7 +1111,7 @@ impl<'a> Canvas<'a> {
                                     &k,
                                     &pairs,
                                     region,
-                                    1.0,
+                                    alpha,
                                     crate::compositor::blend_from_tiny_skia(blend)
                                         .unwrap_or(crate::compositor::Blend::Normal),
                                     spot_source,
@@ -1131,7 +1157,7 @@ impl<'a> Canvas<'a> {
                             &k,
                             &[],
                             region,
-                            1.0,
+                            alpha,
                             crate::compositor::blend_from_tiny_skia(blend)
                                 .unwrap_or(crate::compositor::Blend::Normal),
                             spot_source,
@@ -1167,7 +1193,7 @@ impl<'a> Canvas<'a> {
                         b.composite_srgb_with(
                             &scratch,
                             region,
-                            1.0,
+                            alpha,
                             crate::compositor::blend_from_tiny_skia(blend)
                                 .unwrap_or(crate::compositor::Blend::Normal),
                             spot_source,
@@ -1182,7 +1208,7 @@ impl<'a> Canvas<'a> {
                 // otherwise. So `q_s = 1` and the scratch's alpha channel
                 // is `f_s` directly.
                 let bounds = fill_bounds(path, ctm);
-                k.element(bounds, 1.0, blend, |scratch| {
+                k.element(bounds, alpha, blend, |scratch| {
                     let paint = Paint {
                         shader: Pattern::new(
                             texels.as_ref(),

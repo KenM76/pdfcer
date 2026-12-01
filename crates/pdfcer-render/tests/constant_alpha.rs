@@ -159,3 +159,113 @@ fn q_and_q_restore_the_alpha() {
         "an alpha set inside q/Q must not survive the Q"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Images take `/ca` too (§11.3.7.2: an image's source opacity is the
+// non-stroking constant alpha times its own soft mask). G345: an image
+// XObject painted under `/ca 0.5` used to render opaque while Acrobat and
+// the saved file both showed it half transparent.
+// ---------------------------------------------------------------------------
+
+/// Four red pixels, as ASCII hex so the fixture stays text.
+const RED_2X2: &str = "FF0000FF0000FF0000FF0000>";
+
+fn hex_image(extra: &str, data: &str) -> String {
+    format!(
+        "<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB \
+         /BitsPerComponent 8 /Filter /ASCIIHexDecode{extra} /Length {} >>\nstream\n{data}\nendstream",
+        data.len() + 1
+    )
+}
+
+/// A page whose resources carry `/GS0` and `/Im0` (object 5, with an
+/// optional soft mask at object 6), painting `content`.
+fn image_page(gs_dict: &str, content: &str, smask: bool) -> Vec<u8> {
+    let stream = format!("{content}\n");
+    let smask_ref = if smask { " /SMask 6 0 R" } else { "" };
+    let image = hex_image(smask_ref, RED_2X2);
+    let mask = "<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray \
+                /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 10 >>\nstream\nFFFFFFFF>\nendstream";
+    let mut objects: Vec<(u32, String)> = vec![
+        (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
+        (
+            2,
+            format!(
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 60 60] \
+                 /Resources << /ExtGState << /GS0 {gs_dict} >> /XObject << /Im0 5 0 R >> >> >>"
+            ),
+        ),
+        (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".into()),
+        (
+            4,
+            format!("<< /Length {} >>\nstream\n{stream}endstream", stream.len()),
+        ),
+        (5, image),
+    ];
+    if smask {
+        objects.push((6, mask.into()));
+    }
+    let refs: Vec<(u32, &str)> = objects.iter().map(|(n, s)| (*n, s.as_str())).collect();
+    build(&refs)
+}
+
+const IMAGE_OVER_WHITE: &str = "/GS0 gs q 60 0 0 60 0 0 cm /Im0 Do Q";
+const IMAGE_OVER_BLUE: &str = "0 0 1 rg 0 0 60 60 re f /GS0 gs q 60 0 0 60 0 0 cm /Im0 Do Q";
+const INLINE_OVER_BLUE: &str = "0 0 1 rg 0 0 60 60 re f /GS0 gs q 60 0 0 60 0 0 cm \
+     BI /W 2 /H 2 /CS /RGB /BPC 8 /F /AHx ID FF0000FF0000FF0000FF0000> EI Q";
+
+fn near(got: (u8, u8, u8), want: (u8, u8, u8)) -> bool {
+    let d = |a: u8, b: u8| a.abs_diff(b) <= 2;
+    d(got.0, want.0) && d(got.1, want.1) && d(got.2, want.2)
+}
+
+#[test]
+fn a_half_opacity_image_shows_the_backdrop_through_it() {
+    let opaque = centre(&render(image_page("<< >>", IMAGE_OVER_BLUE, false)));
+    assert_eq!(opaque, (255, 0, 0), "the control must be solid red");
+    let half = centre(&render(image_page("<< /ca 0.5 >>", IMAGE_OVER_BLUE, false)));
+    assert!(
+        near(half, (128, 0, 127)),
+        "red at 0.5 over blue, got {half:?}"
+    );
+    let white = centre(&render(image_page(
+        "<< /ca 0.5 >>",
+        IMAGE_OVER_WHITE,
+        false,
+    )));
+    assert!(
+        near(white, (255, 127, 127)),
+        "red at 0.5 over white, got {white:?}"
+    );
+}
+
+#[test]
+fn a_half_opacity_inline_image_shows_the_backdrop_through_it() {
+    let opaque = centre(&render(image_page("<< >>", INLINE_OVER_BLUE, false)));
+    assert_eq!(opaque, (255, 0, 0), "the control must be solid red");
+    let half = centre(&render(image_page(
+        "<< /ca 0.5 >>",
+        INLINE_OVER_BLUE,
+        false,
+    )));
+    assert!(near(half, (128, 0, 127)), "got {half:?}");
+}
+
+#[test]
+fn a_soft_masked_image_multiplies_its_mask_by_the_constant_alpha() {
+    let opaque = centre(&render(image_page("<< >>", IMAGE_OVER_BLUE, true)));
+    assert_eq!(
+        opaque,
+        (255, 0, 0),
+        "an all-opaque mask leaves the image solid"
+    );
+    let half = centre(&render(image_page("<< /ca 0.5 >>", IMAGE_OVER_BLUE, true)));
+    assert!(near(half, (128, 0, 127)), "got {half:?}");
+}
+
+#[test]
+fn uppercase_ca_does_not_fade_an_image() {
+    // An image is a non-stroking paint: only `/ca` applies.
+    let stroke_only = centre(&render(image_page("<< /CA 0.5 >>", IMAGE_OVER_BLUE, false)));
+    assert_eq!(stroke_only, (255, 0, 0));
+}

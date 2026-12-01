@@ -101,10 +101,15 @@ fn samplers(
         texels,
         quality,
         transform,
+        opacity,
     } = brush
     else {
         return Ok(None);
     };
+    // The GPU image sampler has no constant-alpha input; the CPU paints it.
+    if *opacity < 1.0 {
+        return Err(GpuRefusal::Image);
+    }
     let v = image::per_tile(frame, texels, *quality, *transform, ts)?;
     for (e, i) in edges.iter().zip(&v) {
         if let (Some(e), Some(i)) = (e, i)
