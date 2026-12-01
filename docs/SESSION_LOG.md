@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1769th filing) — Pass 780.4 (fuzz limits and tripwire) + predictor overflow fix
+
+**Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `9d01cf7c` (harness `fuzz/decode_limits.rs`, five `image_codec_*` targets switched, counting allocator asserts peak <= predicted + 16 MiB) and `5e1aad33` (`predict_peak` summed with `Iterator::sum`, overflowed on a JPX SIZ of two 2^32-1 components; now `.fold(0, u64::saturating_add)`, same in `peak/dct.rs`). Local on `x-filing`, parent `2ddc63b1`, not pushed; unreleased.
+- **Evidence:** self-test `PDFCER_FUZZ_UNDERCOUNT` tripped dct ("measured 107098 > predicted 63290 + 0"); one clean hour per target (dct 829,862 runs; ccitt 1,550,899; jbig2 2,104,411; jpx 3,342,907; jxl 928,208). jxl's first two hours hit the 60 s libFuzzer timeout under 100% CPU from an unrelated build; units replay in 0.3-1.3 s alone; recorded as an engineer's reading (starvation), not a proven cause.
+- **Not covered:** `predict_peak` is `None` for JXL, filter-in-front, JBIG2 with a symbol dictionary; the `780.1.a` note is annotated (only partly covered). Nightly config not run.
+- **Decisions:** none. RAG: two new `D:\dev\rag\rust\` findings (libFuzzer timeout vs starvation; `Iterator::sum` vs saturating fold). `ROADMAP.md`: one Shipped entry, banner amended. `FEATURES.md`: no change. **Next:** `Pass 780.5`.
+- **Follow-up (same filing):** the Backlog `Pass 780.1.a` sentence "`780.4`'s allocator tripwire should cover these cases meanwhile" was narrowed to match the Shipped annotation: the tripwire checks only where `predict_peak` returns a figure, and this Pass's own measurement acceptance still stands.
+
 ## 2026-12-01 (1768th filing) — v0.185.0 PUBLISHED
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** tag `v0.185.0` (annotated) on `5ed54f4a` (1767th filing), pushed with the pre-push hook; CI run `46590324553` success. Carries `Pass 780.3` (`07f03b42`), `Pass 795.0` (`3bb44d43`, `G345`), `Pass 796.0` (`dc0fbd0f`, `G344`) and fix `24d03c5d`; bump `e18989cb`.
