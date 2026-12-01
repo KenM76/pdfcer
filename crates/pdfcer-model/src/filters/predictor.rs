@@ -112,7 +112,7 @@ impl Params {
 
     /// `row_data_bytes` (module docs) — the byte-padded row length,
     /// EXCLUDING any PNG tag byte.
-    fn row_data_bytes(self) -> usize {
+    pub(super) fn row_data_bytes(self) -> usize {
         let bits = self.columns as u64 * self.colors as u64 * self.bits_per_component as u64;
         usize::try_from(bits.div_ceil(8)).unwrap_or(usize::MAX)
     }

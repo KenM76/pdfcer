@@ -60,7 +60,7 @@
 
 use ::brotli::{BrotliDecompressStream, BrotliResult, BrotliState, HeapAlloc, HuffmanCode};
 
-use super::{FilterError, predictor};
+use super::FilterError;
 use crate::object::Dict;
 
 /// Decompress `data` and apply any predictor from `parms`.
@@ -76,20 +76,22 @@ use crate::object::Dict;
 /// [`FilterError`] — corrupt or truncated Brotli data, the output ceiling
 /// crossed, or invalid/inconsistent predictor parameters.
 pub fn decode(data: &[u8], parms: Option<&Dict>) -> Result<Vec<u8>, FilterError> {
-    decode_polled(data, parms, &super::never_cancelled)
+    decode_polled(data, parms, super::Bound::Ceiling, &super::never_cancelled)
 }
 
 /// [`decode`] under a cancel poll ([`super::decode_stream_cancellable`]).
 pub(super) fn decode_polled(
     data: &[u8],
     parms: Option<&Dict>,
+    bound: super::Bound,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, FilterError> {
-    let plain = decompress_bounded(data, cancelled)?;
-    match predictor::Params::from_dict(parms)? {
-        None => Ok(plain),
-        Some(p) => predictor::unpredict_polled(plain, &p, cancelled),
-    }
+    super::drain_predicted(
+        &mut Unbrotli::new(std::borrow::Cow::Borrowed(data)),
+        parms,
+        bound,
+        cancelled,
+    )
 }
 
 /// Compress `data` as raw RFC 7932 Brotli at `quality` (0 to 11; higher
@@ -112,11 +114,11 @@ pub fn encode(data: &[u8], quality: u32) -> std::io::Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Incremental, ceiling-bounded Brotli decompression.
+/// One Brotli stream decompressed a chunk at a time ([`super::Pull`]).
 ///
 /// # Why the raw state machine and not `brotli::Decompressor`
 ///
-/// For the reason `flate::inflate_bounded` gives, which applies identically
+/// For the reason `flate::Inflate` gives, which applies identically
 /// here: the `std::io::Read` wrapper reports a **truncated** stream as a clean
 /// `Ok(0)` EOF, which is indistinguishable from success. That is the
 /// silent-partial-data failure the fail-clean contract forbids — a truncated
@@ -135,14 +137,6 @@ pub fn encode(data: &[u8], quality: u32) -> std::io::Result<Vec<u8>> {
 /// The check is applied **per chunk, before extending**, so a hostile stream
 /// costs at most [`super::MAX_DECODED_LEN`] plus one chunk rather than whatever it
 /// claimed.
-fn decompress_bounded(data: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Vec<u8>, FilterError> {
-    super::drain(
-        &mut Unbrotli::new(std::borrow::Cow::Borrowed(data)),
-        cancelled,
-    )
-}
-
-/// One Brotli stream decompressed a chunk at a time ([`super::Pull`]).
 pub(super) struct Unbrotli<'a> {
     data: std::borrow::Cow<'a, [u8]>,
     state: BrotliState<HeapAlloc<u8>, HeapAlloc<u32>, HeapAlloc<HuffmanCode>>,

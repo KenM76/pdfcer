@@ -118,10 +118,45 @@ pub(crate) trait Pull {
     fn pull(&mut self, out: &mut Vec<u8>) -> Result<bool, FilterError>;
 }
 
-/// Run `p` to its end under [`MAX_DECODED_LEN`], asking `cancelled`
-/// before every [`CHUNK`]-sized pull.
+/// How far one filter stage may decode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Bound {
+    /// Decode to the end; crossing [`MAX_DECODED_LEN`] is an error.
+    Ceiling,
+    /// Decode this many bytes and stop: the caller knows the stage's
+    /// output length (an image's `h * ceil(w*nc*bpc/8)`), so bytes past it
+    /// are never produced and the ceiling does not apply.
+    StopAt(usize),
+}
+
+impl Bound {
+    /// The bound on the bytes a stage produces BEFORE its predictor runs.
+    /// A PNG predictor adds one tag byte per row, so the pre-predictor
+    /// length is `rows * (row + 1)` with `rows = ceil(n / row)`.
+    fn before(self, params: Option<&predictor::Params>) -> Self {
+        match (self, params) {
+            (Self::StopAt(n), Some(p)) if p.predictor >= 10 => {
+                let row = p.row_data_bytes().max(1);
+                Self::StopAt(n.div_ceil(row).saturating_mul(row.saturating_add(1)))
+            }
+            (b, _) => b,
+        }
+    }
+
+    /// Cut a stage's output to the bound.
+    fn clip(self, mut out: Vec<u8>) -> Vec<u8> {
+        if let Self::StopAt(n) = self {
+            out.truncate(n);
+        }
+        out
+    }
+}
+
+/// Run `p` to its end, or to `bound`, asking `cancelled` before every
+/// [`CHUNK`]-sized pull.
 pub(crate) fn drain(
     p: &mut impl Pull,
+    bound: Bound,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, FilterError> {
     let mut out = Vec::new();
@@ -130,13 +165,34 @@ pub(crate) fn drain(
             return Err(FilterError::Cancelled);
         }
         let done = p.pull(&mut out)?;
-        if out.len() > MAX_DECODED_LEN {
-            return Err(FilterError::OutputTooLarge);
+        match bound {
+            Bound::StopAt(n) if out.len() >= n => return Ok(bound.clip(out)),
+            Bound::Ceiling if out.len() > MAX_DECODED_LEN => {
+                return Err(FilterError::OutputTooLarge);
+            }
+            _ => {}
         }
         if done {
             return Ok(out);
         }
     }
+}
+
+/// [`drain`] followed by the stage's `/Predictor` from `parms`, with the
+/// bound applied to the predicted output.
+pub(crate) fn drain_predicted(
+    p: &mut impl Pull,
+    parms: Option<&Dict>,
+    bound: Bound,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, FilterError> {
+    let params = predictor::Params::from_dict(parms)?;
+    let raw = drain(p, bound.before(params.as_ref()), cancelled)?;
+    let out = match params {
+        None => raw,
+        Some(p) => predictor::unpredict_polled(raw, &p, cancelled)?,
+    };
+    Ok(bound.clip(out))
 }
 
 /// The poll the uncancellable entry points pass: never cancelled.
@@ -332,6 +388,29 @@ pub fn decode_prefix(
     decode_prefix_polled(dict, raw, take, notes, &never_cancelled)
 }
 
+/// [`decode_prefix_polled`] for a prefix whose output length the caller
+/// already knows (an uncoded image's `h * ceil(w*nc*bpc/8)`, decision
+/// 227): the last stage stops after `expected` bytes and never decodes
+/// the rest, and [`MAX_DECODED_LEN`] does not apply to it, so a
+/// legitimate image larger than the ceiling decodes. Earlier stages keep
+/// the ceiling. The caller refuses an `expected` the raw bytes could not
+/// produce, and budgets the memory.
+///
+/// # Errors
+///
+/// As [`decode_prefix_polled`].
+#[doc(hidden)] // workspace-internal: called by pdfcer-image-codec, not API
+pub fn decode_prefix_bounded(
+    dict: &Dict,
+    raw: &[u8],
+    take: usize,
+    expected: usize,
+    notes: &mut FilterNotes,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, FilterError> {
+    decode_prefix_inner(dict, raw, take, Some(expected), notes, cancelled)
+}
+
 /// [`decode_prefix`] under a cancel poll, as [`decode_stream_cancellable`]
 /// describes.
 ///
@@ -346,14 +425,30 @@ pub fn decode_prefix_polled(
     notes: &mut FilterNotes,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, FilterError> {
+    decode_prefix_inner(dict, raw, take, None, notes, cancelled)
+}
+
+fn decode_prefix_inner(
+    dict: &Dict,
+    raw: &[u8],
+    take: usize,
+    expected: Option<usize>,
+    notes: &mut FilterNotes,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, FilterError> {
     let filters = filter_names(dict)?;
+    let take = take.min(filters.len());
     let mut data: Vec<u8> = raw.to_vec();
     for (i, name) in filters.iter().enumerate().take(take) {
         if cancelled() {
             return Err(FilterError::Cancelled);
         }
         let parms = decode_parms_for(dict, i, filters.len());
-        data = apply_one(name, parms, &data, notes, cancelled)?;
+        let bound = match expected {
+            Some(n) if i + 1 == take => Bound::StopAt(n),
+            _ => Bound::Ceiling,
+        };
+        data = apply_one(name, parms, &data, bound, notes, cancelled)?;
     }
     Ok(data)
 }
@@ -368,11 +463,12 @@ fn apply_one(
     name: &[u8],
     parms: Option<&Dict>,
     data: &[u8],
+    bound: Bound,
     notes: &mut FilterNotes,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, FilterError> {
     match name {
-        b"FlateDecode" | b"Fl" => flate::decode_polled(data, parms, cancelled),
+        b"FlateDecode" | b"Fl" => flate::decode_polled(data, parms, bound, cancelled),
         // EXTN-BROTLI-1 §5.2. NO ABBREVIATION: the extension defines none,
         // and Table 92's abbreviations exist for inline images, which this
         // filter `SHALL NOT` be used for. MuPDF accepts a `/Br` alias that
@@ -380,14 +476,14 @@ fn apply_one(
         // the specification, and pdfcer does not follow it. Accepting `/Br`
         // would make pdfcer read files no conformant writer produces and no
         // other reader agrees on.
-        b"BrotliDecode" => brotli::decode_polled(data, parms, cancelled),
+        b"BrotliDecode" => brotli::decode_polled(data, parms, bound, cancelled),
         // §7.4.2/§7.4.3 — parameterless (Table 6), so `parms` is
         // deliberately not forwarded.
-        b"ASCIIHexDecode" | b"AHx" => ascii::decode_hex(data),
-        b"ASCII85Decode" | b"A85" => ascii::decode_85(data),
-        b"LZWDecode" | b"LZW" => lzw::decode_polled(data, parms, notes, cancelled),
+        b"ASCIIHexDecode" | b"AHx" => ascii::decode_hex(data).map(|d| bound.clip(d)),
+        b"ASCII85Decode" | b"A85" => ascii::decode_85(data).map(|d| bound.clip(d)),
+        b"LZWDecode" | b"LZW" => lzw::decode_polled(data, parms, bound, notes, cancelled),
         // §7.4.5 — parameterless (Table 6).
-        b"RunLengthDecode" | b"RL" => runlength::decode_polled(data, cancelled),
+        b"RunLengthDecode" | b"RL" => runlength::decode_polled(data, bound, cancelled),
         // Image codecs are a TERMINAL stage, not a byte-stream filter
         // (R23). Named separately so the operator-facing message says
         // "wrong entry point", not "unsupported".
@@ -454,6 +550,44 @@ mod tests {
         d
     }
 
+    fn png_flate(columns: i64) -> Dict {
+        let mut parms = Dict::new();
+        parms.insert(Name::from(b"Predictor"), Object::Integer(10));
+        parms.insert(Name::from(b"Columns"), Object::Integer(columns));
+        let mut d = dict_with_filter(Object::Name(Name::from(b"FlateDecode")));
+        d.insert(Name::from(b"DecodeParms"), Object::Dict(parms));
+        d
+    }
+
+    #[test]
+    fn a_bounded_prefix_stops_at_the_expected_length_through_a_png_predictor() {
+        // Four PNG `None` rows of two bytes; the caller expects five.
+        let rows = [0u8, 1, 2, 0, 3, 4, 0, 5, 6, 0, 7, 8];
+        let raw = flate::encode(&rows);
+        let mut notes = FilterNotes::default();
+        let out =
+            decode_prefix_bounded(&png_flate(2), &raw, 1, 5, &mut notes, &never_cancelled).unwrap();
+        assert_eq!(out, [1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn a_bounded_prefix_bounds_only_its_last_stage() {
+        // ASCIIHex then Flate: the hex stage decodes whole, the Flate stage
+        // stops at three bytes.
+        let inner = flate::encode(b"abcdef");
+        let hex: Vec<u8> = inner
+            .iter()
+            .flat_map(|b| format!("{b:02x}").into_bytes())
+            .collect();
+        let d = dict_with_filter(Object::Array(vec![
+            Object::Name(Name::from(b"ASCIIHexDecode")),
+            Object::Name(Name::from(b"FlateDecode")),
+        ]));
+        let mut notes = FilterNotes::default();
+        let out = decode_prefix_bounded(&d, &hex, 2, 3, &mut notes, &never_cancelled).unwrap();
+        assert_eq!(out, b"abc");
+    }
+
     #[test]
     fn no_filter_is_identity() {
         let d = Dict::new();
@@ -511,7 +645,15 @@ mod tests {
     #[test]
     fn br_is_not_accepted_as_an_abbreviation_for_brotli() {
         let mut notes = FilterNotes::default();
-        let e = apply_one(b"Br", None, b"anything", &mut notes, &never_cancelled).unwrap_err();
+        let e = apply_one(
+            b"Br",
+            None,
+            b"anything",
+            Bound::Ceiling,
+            &mut notes,
+            &never_cancelled,
+        )
+        .unwrap_err();
         assert_eq!(e, FilterError::UnsupportedFilter("Br".into()));
     }
 
@@ -533,6 +675,7 @@ mod tests {
             b"BrotliDecode",
             None,
             &[0xff; 32],
+            Bound::Ceiling,
             &mut notes,
             &never_cancelled,
         )

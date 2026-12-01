@@ -254,7 +254,7 @@ pub(crate) fn byte_pushed_peak(n: u64) -> u64 {
 /// Colour components per sample of an uncoded image (ISO 32000-1 8.6,
 /// 8.9.5): 1 for an image mask. `None` for a colour space that is a
 /// resource name or a `/Pattern`, which an image cannot use.
-fn sample_components(doc: &DocumentView<'_>, dict: &Dict) -> Option<u64> {
+pub(crate) fn sample_components(doc: &DocumentView<'_>, dict: &Dict) -> Option<u64> {
     if is_image_mask(doc, dict) {
         return Some(1);
     }
@@ -285,7 +285,7 @@ fn colour_space_components(doc: &DocumentView<'_>, space: &Object) -> Option<u64
     }
 }
 
-fn bits_per_component(doc: &DocumentView<'_>, dict: &Dict) -> Option<u64> {
+pub(crate) fn bits_per_component(doc: &DocumentView<'_>, dict: &Dict) -> Option<u64> {
     if is_image_mask(doc, dict) {
         return Some(1);
     }
@@ -298,7 +298,7 @@ fn is_image_mask(doc: &DocumentView<'_>, dict: &Dict) -> bool {
 }
 
 /// A non-negative integer entry under its full or inline-abbreviated key.
-fn dim(doc: &DocumentView<'_>, dict: &Dict, key: &[u8], short: &[u8]) -> Option<u64> {
+pub(crate) fn dim(doc: &DocumentView<'_>, dict: &Dict, key: &[u8], short: &[u8]) -> Option<u64> {
     let entry = dict.get(key).or_else(|| dict.get(short))?;
     u64::try_from(doc.resolve(entry).as_int()?).ok()
 }

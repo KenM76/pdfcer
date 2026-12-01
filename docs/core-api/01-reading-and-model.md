@@ -3118,6 +3118,14 @@ anything is sized from it; `Display` names both figures.
 `DeclaredGeometry` (`#[non_exhaustive]`): `Pixels{width,height} |
 Tiles{count} | Rows{rows}`. `ImageCodecError::refusal_key() -> Option<&'static
 str>` gives `image/evidence/{dct,jpx,ccitt}` for it, `None` otherwise.
+`DeclaredSizeExceedsStream { expected_bytes, max_bytes, have_bytes }`
+(`stream_bound.rs`, decision 227) refuses an image with no terminal codec
+whose stream cannot decode to `h * ceil(w*nc*bpc/8)`: `max_bytes` is the
+stream length times each filter's largest expansion (Flate 1032, RunLength
+64, ASCII85 4, ASCIIHex 1/2); a chain with LZW or Brotli is never refused
+this way. Key `image/evidence/stream`. A stream that passes decodes only to
+the expected length, so a legitimate image past `MAX_DECODED_LEN` decodes and
+bytes after the image are never decoded.
 Render surfaces it as `ImageError::UnsupportedFilter(message)`.
 `LimitExceeded { limit: SizeLimit, needed, allowed }` (`limits.rs`, decision
 227) refuses an image over the caller's `DecodeLimits` before the filter
@@ -3306,7 +3314,8 @@ f.eval_into(&inputs, &mut buf)?;                           // function.rs
 
 | Guard | Constant / value | Error |
 |---|---|---|
-| Decoded byte-stream ceiling (incremental) | `filters::MAX_DECODED_LEN` = 256 MiB | `FilterError::OutputTooLarge` |
+| Decoded byte-stream ceiling (incremental) | `filters::MAX_DECODED_LEN` = 256 MiB; an uncoded image's last stage stops at its expected length instead | `FilterError::OutputTooLarge` |
+| Uncoded image stream vs. its expected length (evidence) | `h * ceil(w*nc*bpc/8)` <= stream length x product of filter expansions (Flate 1032, RL 64, A85 4, AHx 1/2; LZW/Brotli unbounded) | `DeclaredSizeExceedsStream` |
 | Image decode memory (dictionary geometry before the filters, each codec's declared geometry inside it) | `DecodeLimits::memory_budget`, default 4 GiB (64-bit) / 1 GiB (32-bit); no fixed pixel ceiling (decision 227) | `ImageCodecError::LimitExceeded{MemoryBudget}` |
 | JPEG dimension | `MAX_IMAGE_DIMENSION` = 65,535: T.81's 16-bit SOF field, a format fact | `Corrupt` |
 | DCT progressive scans | `dct::MAX_PROGRESSIVE_SCANS` = 100 *(private)* | `Corrupt` |

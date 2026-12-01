@@ -86,7 +86,7 @@ use weezl::BitOrder;
 use weezl::decode::Decoder;
 use weezl::{LzwError, LzwStatus};
 
-use super::{FilterError, FilterNotes, predictor};
+use super::{FilterError, FilterNotes};
 use crate::object::Dict;
 
 /// The LZW code width a PDF/TIFF stream starts at, in bits, expressed
@@ -146,28 +146,34 @@ pub fn encode(data: &[u8]) -> Result<Vec<u8>, FilterError> {
 ///
 /// [`FilterError::Corrupt`] for an invalid code, [`FilterError::OutputTooLarge`]
 /// when [`super::MAX_DECODED_LEN`] is crossed mid-decode, and whatever
-/// [`predictor::unpredict`] reports for inconsistent predictor
+/// [`super::predictor::unpredict`] reports for inconsistent predictor
 /// parameters or ragged rows.
 pub fn decode(
     data: &[u8],
     parms: Option<&Dict>,
     notes: &mut FilterNotes,
 ) -> Result<Vec<u8>, FilterError> {
-    decode_polled(data, parms, notes, &super::never_cancelled)
+    decode_polled(
+        data,
+        parms,
+        super::Bound::Ceiling,
+        notes,
+        &super::never_cancelled,
+    )
 }
 
 /// [`decode`] under a cancel poll ([`super::decode_stream_cancellable`]).
 pub(super) fn decode_polled(
     data: &[u8],
     parms: Option<&Dict>,
+    bound: super::Bound,
     notes: &mut FilterNotes,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, FilterError> {
-    let decompressed = decompress_bounded(data, early_change(parms), notes, cancelled)?;
-    match predictor::Params::from_dict(parms)? {
-        None => Ok(decompressed),
-        Some(p) => predictor::unpredict_polled(decompressed, &p, cancelled),
-    }
+    let mut lzw = Lzw::new(std::borrow::Cow::Borrowed(data), early_change(parms));
+    let out = super::drain_predicted(&mut lzw, parms, bound, cancelled);
+    notes.lzw_framing_anomalies += lzw.anomalies;
+    out
 }
 
 /// Read Table 8's `EarlyChange`, defaulting to **1**.
@@ -189,19 +195,6 @@ pub(super) fn early_change(parms: Option<&Dict>) -> bool {
         .and_then(|d| d.get(b"EarlyChange"))
         .and_then(crate::object::Object::as_int)
         .is_none_or(|v| v != 0)
-}
-
-/// Incremental, ceiling-bounded LZW decompression (module docs).
-fn decompress_bounded(
-    data: &[u8],
-    early_change: bool,
-    notes: &mut FilterNotes,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<Vec<u8>, FilterError> {
-    let mut lzw = Lzw::new(std::borrow::Cow::Borrowed(data), early_change);
-    let out = super::drain(&mut lzw, cancelled);
-    notes.lzw_framing_anomalies += lzw.anomalies;
-    out
 }
 
 /// One LZW stream decoded a chunk at a time ([`super::Pull`]).

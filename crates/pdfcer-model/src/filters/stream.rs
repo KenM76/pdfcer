@@ -196,6 +196,7 @@ fn whole<'a>(
             name,
             parms,
             &input,
+            super::Bound::Ceiling,
             notes,
             &super::never_cancelled,
         )?),

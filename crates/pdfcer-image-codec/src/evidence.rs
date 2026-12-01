@@ -3,8 +3,8 @@
 //! that geometry. Every bound is the fewest bytes a conforming encoder can
 //! spend, so a file that passes is never one these checks could misjudge.
 //!
-//! JBIG2 and JXL admit no such bound; Flate-coded image streams are bounded
-//! separately by their expected length.
+//! JBIG2 and JXL admit no such bound; an uncoded image's stream is bounded
+//! separately by its expected length (`stream_bound`).
 
 use crate::peak::dct::header;
 use crate::{Codec, ImageCodecError};
@@ -57,6 +57,8 @@ impl ImageCodecError {
     /// counting refusals by cause: `image/evidence/dct`, `image/evidence/jpx`
     /// or `image/evidence/ccitt` for
     /// [`ImageCodecError::DeclaredGeometryExceedsData`];
+    /// `image/evidence/stream` for
+    /// [`ImageCodecError::DeclaredSizeExceedsStream`];
     /// `image/limit/memory-budget` or `image/limit/pixel-cap` for
     /// [`ImageCodecError::LimitExceeded`]. `None` for errors
     /// that carry no refusal key.
@@ -85,6 +87,7 @@ impl ImageCodecError {
                 Codec::Jbig2 => "image/evidence/jbig2",
                 Codec::Jxl => "image/evidence/jxl",
             }),
+            Self::DeclaredSizeExceedsStream { .. } => Some("image/evidence/stream"),
             Self::LimitExceeded { limit, .. } => Some(limit.refusal_key()),
             _ => None,
         }

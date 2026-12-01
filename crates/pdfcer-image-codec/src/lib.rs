@@ -128,6 +128,7 @@ pub use evidence::DeclaredGeometry;
 
 /// The memory budget and pixel cap, checked before a decode starts.
 mod limits;
+mod stream_bound;
 pub use limits::{DecodeOptions, SizeLimit};
 
 /// Shared 1-bit sample packing for the two fax codecs. Private: it is an
@@ -504,6 +505,23 @@ pub enum ImageCodecError {
         /// Bytes the codec was given.
         have_bytes: u64,
     },
+    /// An image with no terminal codec declares more sample bytes than
+    /// its stream could decode to (decision 227): `expected_bytes` is
+    /// `h * ceil(w * nc * bpc / 8)`, and `max_bytes` is `have_bytes` times
+    /// each filter's largest expansion (Flate 1032, RunLength 64, ASCII85
+    /// 4, ASCIIHex 1/2). Refused before anything is sized from the
+    /// geometry. A chain containing LZW or Brotli is never refused this way.
+    #[error(
+        "image declares {expected_bytes} sample bytes but its {have_bytes}-byte stream          decodes to at most {max_bytes}"
+    )]
+    DeclaredSizeExceedsStream {
+        /// `h * ceil(w * nc * bpc / 8)` from the image dictionary.
+        expected_bytes: u64,
+        /// Most bytes the stream's filters could produce.
+        max_bytes: u64,
+        /// Bytes in the stream.
+        have_bytes: u64,
+    },
     /// The allocator refused a buffer the image needed. The image is
     /// within pdfcer's ceilings; the machine lacks the memory (decision
     /// 226). Never an abort, because on wasm32 an abort traps the module.
@@ -810,12 +828,34 @@ pub fn decode_image_view_cancellable(
         return Err(ImageCodecError::BrotliNotAllowedInline);
     }
 
+    // An uncoded image's decoded length is known, so its stream is held
+    // to it: refused if it cannot reach it, and never decoded past it.
+    let expected = match codec {
+        None => stream_bound::expected_len(doc, dict),
+        Some(_) => None,
+    };
+    if let Some(expected) = expected {
+        stream_bound::check(&names, raw, expected)?;
+    }
+
     limits::check(doc, dict, raw, &options.limits)?;
+    // The last stage is no longer held to `MAX_DECODED_LEN`, so its output
+    // is charged to the budget even where no peak is predicted (LZW, Brotli).
+    if let Some(expected) = expected {
+        limits::admit(&options.limits, expected)?;
+    }
 
     // Byte-stream prefix: everything except the terminal codec.
     let prefix_len = names.len() - usize::from(codec.is_some());
     let mut filter_notes = FilterNotes::default();
-    let data = filters::decode_prefix_polled(dict, raw, prefix_len, &mut filter_notes, cancelled)?;
+    let data = stream_bound::decode(
+        dict,
+        raw,
+        prefix_len,
+        expected,
+        &mut filter_notes,
+        cancelled,
+    )?;
 
     let mut notes = CodecNotes {
         lzw_framing_anomalies: filter_notes.lzw_framing_anomalies,

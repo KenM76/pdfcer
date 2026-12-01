@@ -27,7 +27,7 @@
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 
-use super::{FilterError, predictor};
+use super::FilterError;
 use crate::object::Dict;
 
 /// Inflate `data` and apply any predictor from `parms` (Table 8:
@@ -39,26 +39,20 @@ use crate::object::Dict;
 /// [`FilterError`] — corrupt/truncated zlib data, ceiling crossed, or
 /// invalid/inconsistent predictor parameters.
 pub fn decode(data: &[u8], parms: Option<&Dict>) -> Result<Vec<u8>, FilterError> {
-    decode_polled(data, parms, &super::never_cancelled)
+    decode_polled(data, parms, super::Bound::Ceiling, &super::never_cancelled)
 }
 
 /// [`decode`] under a cancel poll ([`super::decode_stream_cancellable`]).
 pub(super) fn decode_polled(
     data: &[u8],
     parms: Option<&Dict>,
+    bound: super::Bound,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, FilterError> {
-    let inflated = inflate_bounded(data, cancelled)?;
-    match predictor::Params::from_dict(parms)? {
-        None => Ok(inflated),
-        Some(p) => predictor::unpredict_polled(inflated, &p, cancelled),
-    }
-}
-
-/// Incremental, ceiling-bounded zlib inflation (module docs).
-fn inflate_bounded(data: &[u8], cancelled: &dyn Fn() -> bool) -> Result<Vec<u8>, FilterError> {
-    super::drain(
+    super::drain_predicted(
         &mut Inflate::new(std::borrow::Cow::Borrowed(data)),
+        parms,
+        bound,
         cancelled,
     )
 }
