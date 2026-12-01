@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1775th filing) — v0.186.0 version bump, release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `7fa486d0`, `chore: bump version to 0.186.0` (parent `548bba62`, the 1774th filing). All 17 workspace crates and the `pdfcer-host` workspace dependency go to 0.186.0 in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`. `main` pushed to `548bba62`; CI run `46702808960` green on it. Unreleased.
+- **Carries since `v0.185.0`:** `Pass 780.4`-`780.8` (`9d01cf7c`/`5e1aad33`, `f4548aa6`, `0284a440`/`ffb670b3`, `052a268a`/`2cb5e247`, `13bdc0bc`) and CI fix `5c5fc4d2`: the whole image-decode-bounds arc of decision 227. Hashes match the ROADMAP Shipped entries; the dispatch omitted `780.7`'s fix-up `2cb5e247`, which ROADMAP records. Crates changed: core, image-codec, model, render.
+- **Breaking for crates consumers:** removed `ImageCodecError::TooLarge`, `pdfcer_render::image::MAX_IMAGE_PIXELS`, `pdfcer_render::MAX_DISPLAY_LIST_BYTES`; added `RenderOptions::image_texel_dpi`.
+- **OneDrive:** writes `pdfcer1`; next writes `pdfcer2`. **Plan:** CI green on the filing commit, tag, portable and fresh-folder smoke, gh-release, deploy, `verify-release.py`, crates.io, GUI notice.
+- `ROADMAP.md`: one Shipped entry, Next up banner amended. `FEATURES.md`: no change. **Next:** the publish steps, then `Pass 729.1`.
+
 ## 2026-12-01 (1774th filing) — Pass 780.8 (display-resolution texels; arc `780.1`-`780.8` complete)
 
 **Filed (engineer-reported; no shell here, git, CI, push not checked from here):** `13bdc0bc`, `feat(render): hold image texels at a viewer's resolution (Pass 780.8)`. New `RenderOptions::image_texel_dpi: Option<f32>` (builder `with_image_texel_dpi`, carried in `RenderPolicy::image_texel_dpi`, default `None`): each decoded image is box-reduced to at most that many texels per inch of the rendered page, same filter as `MinifyFilter::AreaAverage`, before `area_averaged`. Only the page entry points set the device resolution (crate-private `RenderPolicy::device_dpi` via `RenderOptions::policy_for_page`); export, bare content streams, XFA layout and the edit preview stay full resolution, and the CLI never sets the field. No `Cargo.toml` change.
