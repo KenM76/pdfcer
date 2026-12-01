@@ -1,0 +1,149 @@
+//! The options and report of
+//! [`EditSession::convert_to_pdfa`](crate::edit::EditSession::convert_to_pdfa).
+
+use super::{PdfaLevel, PdfaReport, PdfaVerdict};
+use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
+
+/// How [`crate::edit::EditSession::convert_to_pdfa`] converts.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub struct PdfaConversion {
+    /// An RGB ICC profile (sRGB is the usual choice) for the `/GTS_PDFA1`
+    /// output intent, used only when the document has no output intent to
+    /// share a profile with. pdfcer ships no profile (decision 064), so
+    /// `None` adds no intent, and a page painting device colour then fails
+    /// validation.
+    pub output_profile: Option<Vec<u8>>,
+    /// Fonts to embed first ([`crate::edit::EditSession::embed_fonts`]).
+    /// `None` embeds nothing.
+    pub embed: Option<EmbedRequest>,
+    /// Seconds since 1970-01-01 UTC, written as `/ModDate` and
+    /// `xmp:ModifyDate`, and as the creation date when there is none.
+    /// `None` writes no date; pdfcer-core never reads the clock.
+    pub at: Option<i64>,
+    /// Convert a signed document. Off by default: the conversion changes
+    /// what every signature covers (spec RAG `pdfa__req__interactive.md`
+    /// IA-X2), so a signed input is refused.
+    pub allow_signed: bool,
+    /// Write the claim only on [`PdfaVerdict::Conforms`]. Off by default:
+    /// every level has rows pdfcer cannot check yet, so `Conforms` is
+    /// unreachable today and the default claims on
+    /// [`PdfaVerdict::Unconfirmed`], disclosed.
+    pub require_conforms: bool,
+    /// When the claim is refused, keep the conversion steps (one undo
+    /// entry) without the claim. Off by default: a refused conversion
+    /// changes nothing.
+    pub keep_partial: bool,
+}
+
+impl PdfaConversion {
+    /// No profile, no font embedding, no date; a signed input refused.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set [`Self::output_profile`].
+    #[must_use]
+    pub fn with_output_profile(mut self, icc: Vec<u8>) -> Self {
+        self.output_profile = Some(icc);
+        self
+    }
+
+    /// Set [`Self::embed`].
+    #[must_use]
+    pub fn with_embed(mut self, request: EmbedRequest) -> Self {
+        self.embed = Some(request);
+        self
+    }
+
+    /// Set [`Self::at`].
+    #[must_use]
+    pub const fn with_time(mut self, unix_seconds: i64) -> Self {
+        self.at = Some(unix_seconds);
+        self
+    }
+
+    /// Set [`Self::allow_signed`].
+    #[must_use]
+    pub const fn with_allow_signed(mut self, allow: bool) -> Self {
+        self.allow_signed = allow;
+        self
+    }
+
+    /// Set [`Self::require_conforms`].
+    #[must_use]
+    pub const fn with_require_conforms(mut self, require: bool) -> Self {
+        self.require_conforms = require;
+        self
+    }
+
+    /// Set [`Self::keep_partial`].
+    #[must_use]
+    pub const fn with_keep_partial(mut self, keep: bool) -> Self {
+        self.keep_partial = keep;
+        self
+    }
+}
+
+/// One action, or entry holding actions, the conversion removed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RemovedAction {
+    /// The object it was removed from (`12 0`).
+    pub holder: String,
+    /// The key it was under: `A`, `AA`, `OpenAction`, `Next` or
+    /// `JavaScript`.
+    pub key: String,
+    /// Why: the action type, or the rule that forbids the entry.
+    pub reason: String,
+}
+
+/// What [`crate::edit::EditSession::convert_to_pdfa`] did.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct PdfaConversionReport {
+    /// The level converted to.
+    pub level: PdfaLevel,
+    /// The verdict on the document as it was.
+    pub before: PdfaVerdict,
+    /// The verdict on the converted document with the claim written.
+    pub after: PdfaVerdict,
+    /// The claim is in the document (one undo entry).
+    pub claimed: bool,
+    /// The claim was refused and the steps were kept without it
+    /// ([`PdfaConversion::keep_partial`]).
+    pub kept_partial: bool,
+    /// The font embedding, when asked for and anything was embedded.
+    pub fonts: Option<EmbedPlan>,
+    /// Every action and action entry removed.
+    pub removed_actions: Vec<RemovedAction>,
+    /// One sentence per step taken, in order.
+    pub steps: Vec<String>,
+    /// Everything inferred, removed, left or refused, one sentence each
+    /// (rule 4).
+    pub disclosures: Vec<String>,
+    /// The validation of the converted document with the claim written:
+    /// on a refusal, what remains.
+    pub validation: PdfaReport,
+}
+
+impl PdfaConversionReport {
+    /// An empty report for `level`, with `validation` standing for both
+    /// verdicts until the conversion runs.
+    pub(crate) fn new(level: PdfaLevel, validation: PdfaReport) -> Self {
+        let before = validation.verdict();
+        Self {
+            level,
+            before,
+            after: before,
+            claimed: false,
+            kept_partial: false,
+            fonts: None,
+            removed_actions: Vec::new(),
+            steps: Vec::new(),
+            disclosures: Vec::new(),
+            validation,
+        }
+    }
+}

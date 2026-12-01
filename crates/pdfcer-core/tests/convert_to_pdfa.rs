@@ -1,0 +1,269 @@
+//! `EditSession::convert_to_pdfa` over synthetic fixtures. ISO 19005-1/-2/-3;
+//! spec RAG `pdfa__req__*.md`.
+
+use pdfcer_core::document::Document;
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
+use pdfcer_core::graph::ObjectGraph;
+use pdfcer_core::object::Object;
+use pdfcer_core::preflight::{
+    PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaVerdict, Severity, validate_pdfa,
+};
+use pdfcer_core::writer::SaveOptions;
+
+/// The RGB v2.1 monitor profile fixture.
+fn srgb() -> Vec<u8> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/synthetic/icc-rgb/swap-rg.icc"
+    );
+    std::fs::read(path).expect("profile fixture")
+}
+
+/// Objects 1 to 4 make one page drawing DeviceRGB; no `/ID`, no Info.
+fn build(extra: &[(u32, &str)], catalog: &str, page: &str) -> Vec<u8> {
+    let content = "1 0 0 rg 0 0 10 10 re f";
+    let mut objects: Vec<(u32, String)> = vec![
+        (1, format!("<< /Type /Catalog /Pages 2 0 R {catalog} >>")),
+        (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into()),
+        (
+            3,
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R \
+                 /Resources << >> {page} >>"
+            ),
+        ),
+        (
+            4,
+            format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ),
+        ),
+        (9, "<< /Note (untouched) >>".into()),
+    ];
+    objects.extend(extra.iter().map(|(n, b)| (*n, (*b).to_owned())));
+    let mut buf = b"%PDF-1.6\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offsets = Vec::new();
+    for (num, body) in &objects {
+        offsets.push((*num, buf.len()));
+        buf.extend_from_slice(format!("{num} 0 obj\n{body}\nendobj\n").as_bytes());
+    }
+    let xref_at = buf.len();
+    let max = objects.iter().map(|(n, _)| *n).max().unwrap_or(0);
+    buf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", max + 1).as_bytes());
+    for num in 1..=max {
+        match offsets.iter().find(|(n, _)| *n == num) {
+            Some((_, off)) => buf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes()),
+            None => buf.extend_from_slice(b"0000000000 65535 f \n"),
+        }
+    }
+    buf.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n",
+            max + 1
+        )
+        .as_bytes(),
+    );
+    buf
+}
+
+fn plain() -> Vec<u8> {
+    build(&[], "", "")
+}
+
+/// JavaScript as the open action, in the name tree, and on the page.
+fn scripted() -> Vec<u8> {
+    build(
+        &[
+            (5, "<< /S /JavaScript /JS (app.alert(1)) >>"),
+            (6, "<< /Names [(a) 5 0 R] >>"),
+        ],
+        "/OpenAction 5 0 R /Names << /JavaScript 6 0 R >>",
+        "/AA << /O 5 0 R >>",
+    )
+}
+
+fn session(bytes: Vec<u8>) -> EditSession {
+    EditSession::new(Document::from_bytes(bytes).expect("loads"))
+}
+
+fn conversion() -> PdfaConversion {
+    PdfaConversion::new()
+        .with_output_profile(srgb())
+        .with_time(1_700_000_000)
+}
+
+fn catalog(s: &EditSession) -> pdfcer_core::object::Dict {
+    let view = s.view();
+    let id = view.trailer_entry(b"Root").and_then(Object::as_reference);
+    match id.and_then(|id| view.graph().value(id).cloned()) {
+        Some(Object::Dict(d)) => d,
+        other => panic!("catalog: {other:?}"),
+    }
+}
+
+fn packet(s: &EditSession) -> String {
+    let id = catalog(s)
+        .get(b"Metadata")
+        .and_then(Object::as_reference)
+        .expect("metadata");
+    let view = s.view();
+    let Some(Object::Stream(st)) = view.graph().value(id).cloned() else {
+        panic!("metadata stream");
+    };
+    assert!(!st.dict.contains_key(b"Filter"), "MD-2: unfiltered");
+    String::from_utf8(view.slice(st.data_span).expect("data").to_vec()).expect("utf-8")
+}
+
+fn failures(report: &PdfaConversionReport) -> Vec<String> {
+    report
+        .validation
+        .preflight
+        .findings
+        .iter()
+        .filter(|f| f.severity == Severity::Error)
+        .map(|f| format!("{}: {}", f.rule_id, f.message))
+        .collect()
+}
+
+#[test]
+fn a_plain_document_converts_to_every_level_and_is_claimed() {
+    for level in [PdfaLevel::A1b, PdfaLevel::A2b, PdfaLevel::A3b] {
+        let mut s = session(plain());
+        let before = validate_pdfa(&s.view(), level).verdict();
+        assert_eq!(before, PdfaVerdict::Fails);
+        let report = s.convert_to_pdfa(level, &conversion()).expect("converts");
+        assert!(report.claimed, "{level:?}: {:?}", failures(&report));
+        assert_ne!(report.after, PdfaVerdict::Fails);
+        assert!(s.view().trailer_entry(b"ID").is_some(), "FS-3");
+        let xmp = packet(&s);
+        assert!(
+            xmp.contains(&format!(">{}</pdfaid:part>", level.part())),
+            "{xmp}"
+        );
+        assert!(xmp.contains(">B</pdfaid:conformance>"));
+        assert!(
+            xmp.contains("2023-11-14T22:13:20"),
+            "ModDate mirrored: {xmp}"
+        );
+        assert!(catalog(&s).get(b"OutputIntents").is_some());
+        assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
+        assert!(!s.can_undo(), "one undo step");
+        assert_eq!(
+            validate_pdfa(&s.view(), level).verdict(),
+            PdfaVerdict::Fails
+        );
+    }
+}
+
+#[test]
+fn forbidden_actions_are_removed_and_listed() {
+    let mut s = session(scripted());
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion())
+        .expect("converts");
+    assert!(report.claimed, "{:?}", failures(&report));
+    let keys: Vec<&str> = report
+        .removed_actions
+        .iter()
+        .map(|r| r.key.as_str())
+        .collect();
+    assert!(keys.contains(&"OpenAction"), "{keys:?}");
+    assert!(keys.contains(&"AA"), "{keys:?}");
+    assert!(keys.contains(&"Names/JavaScript"), "{keys:?}");
+    let cat = catalog(&s);
+    assert!(cat.get(b"OpenAction").is_none());
+    let names = cat.get(b"Names").and_then(Object::as_dict).expect("names");
+    assert!(names.get(b"JavaScript").is_none());
+}
+
+#[test]
+fn a_failing_result_is_not_claimed_and_changes_nothing() {
+    // Helvetica, unembedded: FT-11 still fails after the conversion.
+    let font = "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 \
+                /BaseFont /Helvetica >> >> >>";
+    let bytes = build(&[], "", font);
+    let mut s = session(bytes);
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion())
+        .expect("runs");
+    assert!(!report.claimed);
+    assert_eq!(report.after, PdfaVerdict::Fails);
+    assert!(!s.can_undo(), "a refused conversion changes nothing");
+    assert!(s.view().trailer_entry(b"ID").is_none());
+
+    let mut s = session(build(&[], "", font));
+    let keep = conversion().with_keep_partial(true);
+    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    assert!(!report.claimed && report.kept_partial);
+    assert!(s.view().trailer_entry(b"ID").is_some(), "steps kept");
+    assert!(catalog(&s).get(b"Metadata").is_none(), "no claim");
+    assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
+    assert!(!s.can_undo());
+}
+
+#[test]
+fn a_signed_document_is_refused_unless_allowed() {
+    let sig = "<< /Type /Sig /Filter /Adobe.PPKLite /ByteRange [0 1 2 3] /Contents <00> >>";
+    let field = "<< /FT /Sig /T (s) /V 7 0 R >>";
+    let bytes = build(
+        &[(7, sig), (8, field)],
+        "/AcroForm << /Fields [8 0 R] >>",
+        "",
+    );
+    let mut s = session(bytes.clone());
+    let err = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion())
+        .expect_err("refused");
+    assert!(matches!(
+        err,
+        EditError::SignedInputRefused { signatures: 1 }
+    ));
+    assert!(!s.can_undo());
+
+    let mut s = session(bytes);
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_allow_signed(true))
+        .expect("converts");
+    assert!(report.disclosures.iter().any(|d| d.contains("signature")));
+}
+
+#[test]
+fn an_unusable_profile_is_disclosed_and_not_embedded() {
+    let mut v4 = srgb();
+    v4[8] = 4;
+    let mut s = session(plain());
+    let c = PdfaConversion::new().with_output_profile(v4);
+    let report = s.convert_to_pdfa(PdfaLevel::A1b, &c).expect("runs");
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|d| d.contains("ICC version 4")),
+        "{:?}",
+        report.disclosures
+    );
+    assert!(!report.claimed, "DeviceRGB with no intent still fails");
+}
+
+#[test]
+fn an_incremental_save_appends_only_and_holds() {
+    let source = plain();
+    let mut s = session(source.clone());
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion())
+        .expect("converts");
+    assert!(report.claimed);
+    let (inc, _) = s
+        .to_incremental_bytes(&SaveOptions::identity())
+        .expect("saves");
+    assert!(inc.starts_with(&source), "incremental save appends only");
+    let appended = &inc[source.len()..];
+    assert!(
+        !appended.windows(8).any(|w| w == b"\n9 0 obj"),
+        "untouched object 9 was re-emitted"
+    );
+    let reopened = Document::from_bytes(inc).expect("reopens");
+    let check = validate_pdfa(&reopened.view(), PdfaLevel::A2b);
+    assert_ne!(check.verdict(), PdfaVerdict::Fails, "the saved file holds");
+}

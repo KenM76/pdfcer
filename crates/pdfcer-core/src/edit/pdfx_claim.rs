@@ -13,13 +13,13 @@ const PDFXID_NS: &str = "http://www.npes.org/pdfx/ns/id/";
 /// `pdfx:`, where custom Info keys are mirrored (XMP Part 3 §2.2.1).
 const PDFX_NS: &str = "http://ns.adobe.com/pdfx/1.3/";
 /// `pdf:` (Adobe PDF schema).
-const PDF_NS: &str = "http://ns.adobe.com/pdf/1.3/";
+pub(super) const PDF_NS: &str = "http://ns.adobe.com/pdf/1.3/";
 /// `xmp:` (XMP basic schema).
-const XMP_NS: &str = "http://ns.adobe.com/xap/1.0/";
+pub(super) const XMP_NS: &str = "http://ns.adobe.com/xap/1.0/";
 /// `dc:` (Dublin Core).
-const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
+pub(super) const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 /// A new packet (ISO 16684-1 §7.3; spec RAG `xmp__ref__packet_and_dates.md`).
-const SKELETON: &str = "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
+pub(super) const SKELETON: &str = "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
 <x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
 xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/>\
 </rdf:RDF></x:xmpmeta>\n<?xpacket end=\"w\"?>";
@@ -42,16 +42,16 @@ struct Claimed {
     created: Option<String>,
 }
 
-fn text_object(s: &str) -> Object {
+pub(super) fn text_object(s: &str) -> Object {
     Object::String(encode_text_string(s))
 }
 
-fn name(n: &[u8]) -> Object {
+pub(super) fn name(n: &[u8]) -> Object {
     Object::Name(Name::from(n))
 }
 
 /// `D:YYYYMMDDHHmmSSZ` (ISO 32000-1 §7.9.4) and `YYYY-MM-DDTHH:MM:SSZ`.
-fn dates(at: i64) -> (String, String) {
+pub(super) fn dates(at: i64) -> (String, String) {
     let rfc = crate::civil_time::format_rfc3339_utc(at);
     let digits: String = rfc.chars().filter(char::is_ascii_digit).collect();
     (format!("D:{digits}Z"), rfc)
@@ -192,6 +192,17 @@ impl EditSession {
     /// existing intent whose profile is `profile` (convert colours embeds
     /// nothing when the destination already is the output intent).
     fn intent_from_same_profile(&self, items: &[Object], profile: &[u8]) -> Option<Dict> {
+        self.intent_sharing(items, b"GTS_PDFX", |bytes| bytes == profile)
+    }
+
+    /// A `subtype` intent pointing at the `/DestOutputProfile` of the
+    /// first existing intent whose decoded profile passes `wanted`.
+    pub(super) fn intent_sharing(
+        &self,
+        items: &[Object],
+        subtype: &[u8],
+        wanted: impl Fn(&[u8]) -> bool,
+    ) -> Option<Dict> {
         items.iter().find_map(|item| {
             let dict = match item {
                 Object::Reference(id) => self.value(*id).and_then(Object::as_dict),
@@ -205,12 +216,12 @@ impl EditSession {
                 .view()
                 .slice(s.data_span)
                 .and_then(|raw| crate::filters::decode_stream(&s.dict, raw).ok())?;
-            if bytes != profile {
+            if !wanted(&bytes) {
                 return None;
             }
             let mut d = Dict::new();
             d.insert(Name::from(b"Type"), name(b"OutputIntent"));
-            d.insert(Name::from(b"S"), name(b"GTS_PDFX"));
+            d.insert(Name::from(b"S"), name(subtype));
             for key in [&b"OutputConditionIdentifier"[..], b"Info"] {
                 if let Some(v) = dict.get(key) {
                     d.insert(Name::from(key), v.clone());
@@ -231,7 +242,7 @@ impl EditSession {
     }
 
     /// The write that makes `id` hold `after`.
-    fn write_of(&self, id: ObjId, after: Object) -> ObjectWrite {
+    pub(super) fn write_of(&self, id: ObjId, after: Object) -> ObjectWrite {
         ObjectWrite {
             id,
             before: self.state.get(&id).cloned(),
@@ -346,23 +357,28 @@ impl EditSession {
                 let stream = self.unfiltered_stream(dict, &new);
                 objects.push(self.write_of(id, Object::Stream(stream)));
             }
-            None => self.create_packet(&new, objects, report)?,
+            None => {
+                if self.create_packet(&new, objects)? {
+                    report
+                        .steps
+                        .push("Created an XMP metadata packet, which PDF/X-4 requires.".to_owned());
+                }
+            }
         }
         Ok(())
     }
 
     /// A new `/Metadata` stream holding `packet`, and the catalog entry.
-    fn create_packet(
+    pub(super) fn create_packet(
         &mut self,
         packet: &[u8],
         objects: &mut Vec<ObjectWrite>,
-        report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
+    ) -> Result<bool, EditError> {
         let Some(catalog_id) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
-            return Ok(());
+            return Ok(false);
         };
         let Some(Object::Dict(mut catalog)) = self.value(catalog_id).cloned() else {
-            return Ok(());
+            return Ok(false);
         };
         let id = ObjId::new(self.alloc_number()?, 0);
         let mut dict = Dict::new();
@@ -376,10 +392,7 @@ impl EditSession {
         });
         catalog.insert(Name::from(b"Metadata"), Object::Reference(id));
         objects.push(self.write_of(catalog_id, Object::Dict(catalog)));
-        report
-            .steps
-            .push("Created an XMP metadata packet, which PDF/X-4 requires.".to_owned());
-        Ok(())
+        Ok(true)
     }
 }
 

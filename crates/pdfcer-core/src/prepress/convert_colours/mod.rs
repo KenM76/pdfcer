@@ -18,7 +18,7 @@ mod sources;
 use crate::color::RenderingIntent;
 use crate::object::ObjId;
 
-pub(crate) use embed::embed_writes;
+pub(crate) use embed::{describe, embed_writes};
 pub(crate) use objects::{ConvertPlan, PlanError, plan_convert_colours};
 
 /// The colour engine behind [`crate::edit::EditSession::convert_colours`].

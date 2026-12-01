@@ -264,6 +264,7 @@ kind_codec! {
     SpotToProcess,
     ConvertColours,
     ConvertToPdfx,
+    ConvertToPdfa,
     PurgePasswordValues,
     PromoteInlineDrFonts,
     AddValidationMaterial,

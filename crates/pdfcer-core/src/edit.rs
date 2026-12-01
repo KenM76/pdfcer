@@ -145,6 +145,9 @@ mod history_codec;
 mod history_kind;
 mod history_transfer;
 mod ink_manager;
+mod pdfa_actions;
+mod pdfa_claim;
+mod pdfa_convert;
 mod pdfx_claim;
 mod pdfx_convert;
 mod radio_state;
@@ -886,6 +889,9 @@ pub enum CommandKind {
     /// [`EditSession::convert_to_pdfx`] converted the document to a PDF/X
     /// level and wrote its claim, with the verbs it ran folded in.
     ConvertToPdfx,
+    /// [`EditSession::convert_to_pdfa`] converted the document to a PDF/A
+    /// level and wrote its claim, with the verbs it ran folded in.
+    ConvertToPdfa,
     /// [`EditSession::purge_password_values`] — §12.7.4.3 Table 228 bit 14.
     PurgePasswordValues,
     /// [`EditSession::promote_inline_dr_fonts`] moved inline `/AcroForm /DR
@@ -9336,6 +9342,17 @@ pub enum EditError {
     NoFontsToEmbed {
         /// How many fonts were examined and refused.
         blocked: usize,
+    },
+    /// [`EditSession::convert_to_pdfa`] was asked to convert a signed
+    /// document without [`crate::preflight::PdfaConversion::allow_signed`]:
+    /// the conversion changes what every signature covers (spec RAG
+    /// `pdfa__req__interactive.md` IA-X2).
+    #[error(
+        "the document carries {signatures} signature(s), which a PDF/A conversion would \n         invalidate; allow signed input to convert it anyway"
+    )]
+    SignedInputRefused {
+        /// How many signature dictionaries the document holds.
+        signatures: usize,
     },
     /// A text-bearing annotation's variable-text appearance could not be
     /// generated (Pass 6.2, §12.7.3.3) — e.g. a symbolic font was chosen

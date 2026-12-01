@@ -16,7 +16,9 @@ pub use convert_colours::{
     ConvertColoursReport, ConvertFailure, ConvertScope, ConvertedColour, ImageConversion,
     IntentChoice, OutputIntentChange, SourceCount, SourceFamily, Unconverted,
 };
-pub(crate) use convert_colours::{ConvertPlan, PlanError, embed_writes, plan_convert_colours};
+pub(crate) use convert_colours::{
+    ConvertPlan, PlanError, describe as describe_profile, embed_writes, plan_convert_colours,
+};
 pub(crate) use ink_alias::plan_alias;
 pub use inks::{
     InkEditReport, InkKind, InkList, InkRefusal, InkSelection, InkUse, ink_name_bytes, inks,

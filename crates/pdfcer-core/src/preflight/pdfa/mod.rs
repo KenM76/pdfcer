@@ -7,6 +7,7 @@
 //! that is checked. Neither is a pass, so [`PdfaVerdict::Conforms`] is not
 //! reachable while any such row applies, and today every level has some.
 
+mod conversion;
 mod doc_rows;
 mod fonts;
 mod gstates;
@@ -30,6 +31,7 @@ use super::{
     Check, Finding, FindingKind, FindingTarget, PreflightReport, Profile, ProfileRule, RunOptions,
     Severity,
 };
+pub use conversion::{PdfaConversion, PdfaConversionReport, RemovedAction};
 use rows::{How, Row, State};
 
 /// A PDF/A conformance level pdfcer validates against.
