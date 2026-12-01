@@ -42,10 +42,12 @@ struct Claimed {
     created: Option<String>,
 }
 
+/// `s` as a PDF text string object (PDFDocEncoding, else UTF-16BE).
 pub(super) fn text_object(s: &str) -> Object {
     Object::String(encode_text_string(s))
 }
 
+/// `n` as a name object.
 pub(super) fn name(n: &[u8]) -> Object {
     Object::Name(Name::from(n))
 }
