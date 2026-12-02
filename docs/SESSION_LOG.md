@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1814th filing) — Pass 780.6.a shipped (LZW bound 2560x; drain overshoot is the contract) + string-gaps gate fix
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.6.a` as `9ee3b62c`, plus gate fix `2360809c` for `3033d49b` (`780.5.b`). Local, unpushed, unreleased. Core only.
+- **Shipped:** LZW bounded at 2560x by evidence (`image/evidence/stream`); derived from TIFF 6.0 §13 (3839 bytes per 12 bits, under 2560 per input byte at any EarlyChange; hand-packed worst case about 1990x pinned by test). `Bound::StopAt` overshoot (CHUNK 64 KiB, +127 RunLength) documented and pinned. `docs/core-api/01` updated.
+- **Decision:** Brotli stays budget-only permanently (RFC 7932 copy lengths reach about 2^24 from a few bytes); filed as the answer, not a gap.
+- **Gate fix:** the probe's column-header `println` carries `string-gap-exempt:`; CI on `main` was probably red on string-gaps since the `780.5.b` push (not checked).
+- **Files:** `ROADMAP.md` (Shipped entry; Backlog `780.6.a` deleted; `780.6` Next-up line updated). `FEATURES.md`: Gaps pointer on the "No fixed image-size ceiling" row only (dropped `780.6.a` and the already-shipped `780.7.a`; `xc` tag kept). `NEXT_SESSION.md` untouched as instructed; it may still list `780.6.a` as open (not checked).
+- **Survivors (hard rule 11, history, not edited):** the `780.6` Shipped entry's "Not covered" line and the `780.8` State-after line list `780.6.a` as open residue; true when filed, superseded now.
+- **Gates:** `check-register-entry-size`, `check-ledger-numbers`, `check-control-bytes`, `check-cross-cutting` NOT run by this role. Premise checked: `1814th` absent from `docs/` is not verified beyond the log head being `1813th`.
+
 ## 2026-12-02 (1813th filing) — Pass 780.7.a shipped (display-list guard re-run with texels counted)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.7.a` shipped as `a3e2e92b`, single commit, unpushed, unreleased. `pdfcer-render` only.
