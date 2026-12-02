@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1792nd filing) — Pass 729.1.e PARTIAL (default colour spaces at 2b/3b)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `b6d9066a`, `feat(pdfa): default colour spaces cover uncovered device families (Pass 729.1.e)`, unreleased, no manifest change (`cargo tree` unaffected). `convert_to_pdfa` at 2b/3b installs each `PdfaConversion::default_profiles` entry (`with_default_profile`) as `/DefaultRGB`/`/DefaultCMYK`/`/DefaultGray` (class by ICC header) in every resource dictionary when a page paints an uncovered device family. Sources: ISO 19005-2 §6.2.4.3 (PAI-CS-4..6), ISO 32000-2 §8.6.5.6 (DEF-4). Existing Default* kept; shared colour-space dict edited once; a PAI-CS-2 failure (class, v5+, under 128 bytes) is disclosed, not installed; 1b: profile unused and disclosed (Default* at PDF/A-1 NOT SOURCED). Same single `ConvertToPdfa` undo entry. CLI `to-pdfa --default-icc <ICC>`, repeatable.
+- **Delivered:** core + cli; gui not delivered.
+- **Tests (engineer-reported):** 3 new core (`convert_to_pdfa_defaults.rs`), 1 new CLI (`a_default_icc_covers_device_cmyk_at_2b`); 24/24 `convert_to_pdfa*`, 8/8 CLI `to_pdfa`. Clippy `-D warnings` (core, CLI), fmt, core-api-verbs, code-structure, control-bytes, cross-cutting clean.
+- **Still open under `729.1.e`:** converter half (PAI-CS-X1): 1b with both RGB and CMYK needs `convert_colours` / `ColourDestination::OutputIntent`; only RGB, Lab, grey sources convert today.
+- `ROADMAP.md`: Backlog `729.1.e` marked PARTIAL (no Shipped entry; Pass stays open). `FEATURES.md`: "PDF/A conversion" row names default colour spaces and `--default-icc`, `[x]/[x]/[ ]`, `xc: none` kept; Planned residue row narrowed to the 1b converter half. **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned).
+
 ## 2026-12-01 (1791st filing) — Pass 729.1.d (1b transparency flattening in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `3a73d75b`, `feat(pdfa): flatten transparency when converting to PDF/A-1b (Pass 729.1.d)`, unreleased (latest release `v0.188.0`), no manifest change. New `pub` verb `EditSession::convert_to_pdfa_flattening(level, &PdfaConversion, &dyn TransparencyFlattener)`: at `A1b` only, flattens every page first (ISO 19005-1 §6.4; spec RAG TG-1..TG-6) per `PdfaConversion::flatten` (`with_flatten`), reports `PdfaConversionReport::flatten` and "Flattened transparency on N of M page(s)."; annotations using transparency left, disclosed. 2b/3b never call the flattener; `convert_to_pdfa` unchanged. Shared private `flatten_every_page` with `convert_to_pdfx`. `PdfaConversion` lost `Eq` (holds `f64`), still `PartialEq`.
