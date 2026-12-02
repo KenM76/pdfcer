@@ -112,6 +112,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 799.0 — ce dimension sidecar read from a second writer (`X129`) — SHIPPED `0738db62`, 2026-12-02 (1822nd filing); unreleased
+
+Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X129_dimension_sidecar_reads_a_second_writer.md`. Reasoning is in the commit message.
+- **Read order:** sidecar readers try `/PieceInfo /pdfcer`, then `/PieceInfo /PCft_Measure` (another writer, same `/Private` layout; second-class name, ISO 32000-2 §14.5, Annex E). `/pdfcer` wins when both exist. Writes go to `/pdfcer` only; the other key is left as found. Covers `EditSession::dimension_model`, the sidecar version guard, page assembly and dimension merge.
+- **Text strings:** group `/Name` and `/Unit` are read as PDF text strings (§7.9.2.2: UTF-16BE or UTF-8 BOM, else PDFDocEncoding); `/Name` is written with `encode_text_string`. **Pre-release-only break** (no-back-compat rule): an older pdfcer file with non-ASCII UTF-8 group names now mis-decodes. `SIDECAR_VERSION` stays 11.
+- **Geometry reconcile** (new `pub(crate)` `dimension::reconcile`), applied **only** to a sidecar read from `/PCft_Measure`: a linear record's geometry follows its `/Line` annotation's `/L` (equal length: rigid rotation and translation; otherwise each pick moves with its end); a perimeter's `/Points` follow `/Polygon` or `/PolyLine` `/Vertices`; tolerance 0.01 pt; missing or unreadable geometry or the wrong `/Subtype` keeps the stored values. pdfcer's own sidecar is read unchanged.
+- **Not done:** the request's optional item 4, preserving unknown keys on a group or dimension entry across a pdfcer rewrite, filed as Backlog `Pass 799.1`.
+- **Tests (engineer-reported):** new `crates/pdfcer-core/tests/dimension_second_writer.rs`, 5 integration tests; sabotage (no-op reconcile) fails 3 of 5; 282 dimension tests green; clippy `-D warnings` clean. No manifest or dependency change. `docs/core-api/02` `dimension_model` row updated by the engineer.
+- **Shells:** core `[x]`, cli `[x]` (the existing `dimension-list` and `dimension` verbs read the model; no new subcommand), gui `[ ]`.
+- **Cross-cutting:** no new kind or op; xc tag `annot.ce_dimension`.
+- `FEATURES.md`: the ce dimension "Author a ce dimension with snapping" row's sidecar-key sentence replaced (it said `/pdfcer` was "one key, read and written", now false).
+
 ### Pass 798.0 — drafting symbols in ce dimension captions (`X128`, operator ask `O473`) — SHIPPED `d2246bbd`, 2026-12-02 (1821st filing); unreleased
 
 Engineer-reported; git, CI not checked from here. Goes out with the next release, together with `Pass 797.0`. Reasoning is in the commit message.
@@ -123,6 +135,7 @@ Engineer-reported; git, CI not checked from here. Goes out with the next release
 - **Shells:** core `[x]`, cli `[x]`, gui `[ ]` (the symbol palette is `pdfcer-gui`'s).
 - **Cross-cutting:** no new kind or op; symbols ride the existing `annot.ce_dimension` baked `/AP`, so copy/paste/undo/save/export carry them unchanged.
 - `FEATURES.md`: "Override a ce dimension's printed text" row extended; `dimension-symbols` mentioned there.
+- **Follow-up `ba84ae61` (1822nd filing):** `d2246bbd` indexed a stroke's points, which core's `clippy::indexing_slicing` deny rejects; it was pushed because the recheck chained clippy after `cargo fmt --all`, which errors in this worktree, so clippy never ran. Now uses `split_first`; no behaviour change.
 
 ### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); unreleased
 
@@ -30115,7 +30128,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Next up has no head: `Pass 797.0` (X127, `691bebd2`) and `Pass 798.0` (X128, `d2246bbd`) are SHIPPED (1820th/1821st filings); full entries at the top of *Shipped*.** (1821st filing)
+> **Next up has no head: `Pass 797.0` (X127, `691bebd2`), `Pass 798.0` (X128, `d2246bbd`, follow-up `ba84ae61`) and `Pass 799.0` (X129, `0738db62`) are SHIPPED (1820th-1822nd filings); full entries at the top of *Shipped*.** (1822nd filing)
 
 > **OPERATOR HOLD LIFTED for the engine session (1753rd filing, 2026-11-29).** Ken, in chat, 2026-11-29: *"Continue working on the backlog, but monitor resource usage. Pdfcraft is also being worked on as well and if you two end up freezing the PC I might not be able to restart it remotely."* The hold of 2026-11-28 (Ken's note `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\note_2026-11-28_operator_hold_all_but_X_requests.md`) therefore no longer binds this session; the note file stays where it is because it also governs the `pdfcer-gui` session, and only Ken lifts it there. The older "held by operator 2026-11-28" markers below are governed by this banner and are not rewritten, except where an item is now workable.
 >
@@ -41597,6 +41610,7 @@ nothing gets forgotten, not as a commitment to build in this order.
 
 > **Hold of 2026-11-28 LIFTED 2026-11-29 for the engine session** (see the banner at the top of *Next up*, which also carries the resource constraint). Items below keep their old marker text: `Pass 784.1`, `784.2.a`, `780.1.a`, `780.2.a`, `781.x`/`782.x` and every other Backlog item below, until Ken's go-ahead.
 
+- **`Pass 799.1` (filed 1822nd, ID grep-checked unused across `docs/`; optional item 4 of `X129`, request file `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X129_dimension_sidecar_reads_a_second_writer.md`): preserve unknown keys on a sidecar group or dimension entry across a pdfcer rewrite.** Core. Acceptance: a key pdfcer does not model, on a group or dimension entry of the sidecar (either writer's), survives a pdfcer save byte-for-byte or value-for-value. *FEATURES:* none new.
 - **`Pass 729.1.a` to `729.1.h` (filed 1777th, residue of `729.1`, IDs grep-checked unused across `docs/`): what `convert_to_pdfa` did not do.** All **core**; each acceptance is "converted, re-validated, and the matching validator rows move from unchecked or failing to measured, disclosed in `PdfaConversionReport`". *FEATURES:* none new (the "PDF/A conversion (core only)" row names them).
   - **`729.1.a`** annotation appearance streams and flags (IA-1..IA-12). **COMPLETE (parts 1-3 shipped; see *Shipped*): part 1 (1783rd, `b2a8ef17`) IA-4, IA-5, IA-6, IA-8, IA-9, IA-10; part 2 (1784th, `82b839ed`) IA-1/IA-2, IA-3; part 3 (1785th, `706448e0`) IA-7 for markup annotations.**
   - **`729.1.i`** (filed 1785th; residue of `729.1.a`; ID `729.1.h` was already taken by the Producer trap, so not reused). **DONE (1795th): `02c90b74`; core + cli; see *Shipped*.** Was: IA-12 widgets with no appearance outside `/NeedAppearances` were reported by validation, not generated. Now every indirect widget gets one. **Residue, no Pass ID:** a radio button with no on-state name in a multi-kid field or no `/V` (the direct-object widget was closed by `729.1.k`, 1799th; callouts without a valid `/CL` by `729.1.l`, 1800th; a lone radio named by its `/V` by `729.1.m`, 1801st).

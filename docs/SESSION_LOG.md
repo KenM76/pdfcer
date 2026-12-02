@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1822nd filing) — Pass 798.0 follow-up `ba84ae61`; Pass 799.0 shipped (second writer's ce dimension sidecar)
+
+**Shipped (engineer-reported; git, CI not checked from here; not committed by this role):**
+- **`ba84ae61`, follow-up to `Pass 798.0`:** `d2246bbd` indexed a stroke's points, rejected by core's `clippy::indexing_slicing` deny; now `split_first`, no behaviour change. One line added to the 798.0 *Shipped* entry.
+- **`Pass 799.0`** (`X129`) at `0738db62`, unreleased: sidecar read tries `/PieceInfo /pdfcer` then `/PieceInfo /PCft_Measure` (`/pdfcer` wins; writes `/pdfcer` only); group `/Name`/`/Unit` read as PDF text strings (pre-release-only break for non-ASCII UTF-8 names, `SIDECAR_VERSION` 11); new `dimension::reconcile` re-fits geometry to `/L` or `/Vertices`, only for a `/PCft_Measure` sidecar. 5 integration tests, sabotage fails 3 of 5, 282 dimension tests green. Full entry at the top of `ROADMAP.md` *Shipped*.
+- **Filed:** `ROADMAP.md` (799.0 Shipped; Backlog `Pass 799.1` = request item 4, unknown-key preservation; Next up banner updated, still no head); `FEATURES.md` ce dimension authoring row: sentence "one key, read and written" replaced (it became false), `xc: annot.ce_dimension` kept. cli ticked via existing verbs, gui unchanged. **Decisions:** none.
+
+**Lesson:** an `&&`-chained gate after a command that fails silently skips the gate. Here `cargo fmt --all` errors in this worktree (`vendor/ocrcer-core` workspace mismatch), so the chained clippy never ran and a deny-level violation was pushed. Run each gate separately or with `;`, and check every result.
+
+**Not done by this role:** no shell; `check-register-entry-size.py` not run. The FEATURES row edited is already far over 1,200 characters and is longer again; the engineer should run the gate. Hard-rule-11 sweep: the "one key" claim in `FEATURES.md` was found and fixed; a sweep of `ARCHITECTURE.md`, `docs/core-api/` and source rustdoc for "sidecar is keyed `/pdfcer`" wording was not run exhaustively; owed.
+
 ## 2026-12-02 (1821st filing) — Pass 798.0 shipped (drafting symbols in ce dimension captions)
 
 **Shipped (engineer-reported; git, CI not checked from here; not committed by this role):** `Pass 798.0` (`X128`, `O473`) at `d2246bbd`, unreleased; goes out with the next release together with `Pass 797.0`. Full entry at the top of `ROADMAP.md` *Shipped*, reasoning in the commit message.
