@@ -7,8 +7,8 @@
 //! button, a signature box, or a text/choice field the generator draws
 //! nothing for (no value). Check boxes and push buttons get the artwork
 //! pdfcer authors for its own buttons; a radio button whose on-state name is
-//! unknown is left, because the name is the field's value and cannot be
-//! invented. Everything else gets an empty appearance, which draws what
+//! unknown (no `/AS`, and not the field's only kid with a `/V`) is left,
+//! because the name is the field's value and cannot be invented. Everything else gets an empty appearance, which draws what
 //! pdfcer already drew for it: nothing.
 
 use std::collections::HashMap;
@@ -224,10 +224,19 @@ impl EditSession {
                     on: Some(named_on.or(from_value).unwrap_or_else(|| b"Yes".to_vec())),
                 })
             }
-            Some(ButtonKind::Radio) => named_on.map(|on| Fill::Button {
-                kind: ButtonKind::Radio,
-                on: Some(on),
-            }),
+            // §12.7.4.2.4: the parent's `/V` is the on-state name of the
+            // selected kid, so a lone kid's name is `/V` when it is not `Off`.
+            Some(ButtonKind::Radio) => named_on
+                .or_else(|| match &field.value {
+                    FieldValue::Name(v) if field.widgets.len() == 1 && v.as_slice() != b"Off" => {
+                        Some(v.clone())
+                    }
+                    _ => None,
+                })
+                .map(|on| Fill::Button {
+                    kind: ButtonKind::Radio,
+                    on: Some(on),
+                }),
             None => Some(Fill::Empty),
         }
     }

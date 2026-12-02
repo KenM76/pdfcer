@@ -999,6 +999,67 @@ fn widgets_without_an_appearance_get_one_and_are_disclosed() {
     assert_eq!(ia12.len(), 1, "only the radio still trips IA-12: {ia12:?}");
 }
 
+/// §12.7.4.2.4: `/V` names the selected kid's on state. A lone radio takes
+/// it; a two-kid field cannot say which kid `/V` belongs to, so both stay.
+#[test]
+fn a_lone_radio_takes_its_on_state_from_the_field_value() {
+    use pdfcer_core::object::ObjId;
+    let w = "/Type /Annot /Subtype /Widget /P 3 0 R /F 4";
+    let bytes = build(
+        &[
+            (
+                5,
+                &format!("<< {w} /FT /Btn /Ff 32768 /T (r) /V /Pick /Rect [10 10 24 24] >>"),
+            ),
+            (
+                6,
+                "<< /FT /Btn /Ff 32768 /T (g) /V /A /Kids [7 0 R 8 0 R] >>",
+            ),
+            (7, &format!("<< {w} /Parent 6 0 R /Rect [40 10 54 24] >>")),
+            (8, &format!("<< {w} /Parent 6 0 R /Rect [60 10 74 24] >>")),
+        ],
+        "/AcroForm << /Fields [5 0 R 6 0 R] >>",
+        "/Annots [5 0 R 7 0 R 8 0 R]",
+    );
+    let mut s = session(bytes);
+    let keep = conversion().with_keep_partial(true);
+    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    let widget = |n: u32| {
+        s.value(ObjId::new(n, 0))
+            .and_then(Object::as_dict)
+            .cloned()
+            .expect("widget")
+    };
+    let lone = widget(5);
+    let states = lone
+        .get(b"AP")
+        .and_then(Object::as_dict)
+        .and_then(|ap| ap.get(b"N"))
+        .and_then(Object::as_dict)
+        .cloned()
+        .expect("a radio /N is a state dictionary");
+    assert!(states.contains_key(b"Pick") && states.contains_key(b"Off"));
+    assert_eq!(
+        lone.get(b"AS")
+            .and_then(Object::as_name)
+            .map(|n| n.as_bytes()),
+        Some(b"Pick".as_slice()),
+        "/V selects it"
+    );
+    for n in [7, 8] {
+        assert!(!widget(n).contains_key(b"AP"), "{n} 0 R is left");
+    }
+    let lines = report.disclosures.join("\n");
+    assert!(
+        lines.contains("Radio button 7 0 R has no appearance"),
+        "{lines}"
+    );
+    assert!(
+        lines.contains("pdfcer drew its own check box or"),
+        "{lines}"
+    );
+}
+
 #[test]
 fn a_direct_widget_is_moved_into_an_object_and_given_an_appearance() {
     let bytes = build(
