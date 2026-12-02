@@ -5,10 +5,10 @@
 use super::{CommandKind, EditError, EditSession};
 use crate::document::Document;
 use crate::preflight::{
-    PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaReport, PdfaVerdict, Severity,
-    validate_pdfa,
+    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, PdfaVerdict,
+    Severity, validate_pdfa,
 };
-use crate::transparency::TransparencyFlattener;
+
 use crate::writer::SaveOptions;
 
 impl EditSession {
@@ -45,14 +45,17 @@ impl EditSession {
     /// appearances generated, forbidden subtypes flattened or deleted,
     /// flags and 1b opacity fixed; IA-1 to IA-10) and, at 2b/3b, the
     /// attachment keys supplied (EO-3, EO-5 to EO-7); each is disclosed.
-    /// At 1b, [`Self::convert_to_pdfa_flattening`] also flattens every
+    /// After step 3, [`Self::convert_to_pdfa_using`] converts uncovered
+    /// `DeviceRGB` to the intent, and [`PdfaConversion::default_profiles`]
+    /// cover the rest at 2b/3b. At 1b, it also flattens every
     /// page's transparency first (ISO 19005-1 §6.4; TG-1 to TG-6).
     /// A static XFA form's `/XFA` and any `/NeedsRendering` are removed
     /// (IA-13, IA-14), leaving its AcroForm fields; disclosed.
     ///
     /// Not converted, so still reported by the validation: annotations
     /// held as direct objects or whose appearance cannot be derived,
-    /// transparency at 1b (unless flattened), device colour beyond what the intent covers,
+    /// transparency at 1b (unless flattened), device colour beyond what the intent covers
+    /// (unless converted or given a default space),
     /// attachments PDF/A forbids (EO-1, EO-2, EO-4) unless
     /// [`PdfaConversion::remove_attachments`], a dynamic XFA form (write
     /// its pages with [`Self::materialize_xfa`] first). A full-rewrite save that
@@ -90,35 +93,34 @@ impl EditSession {
         level: PdfaLevel,
         conversion: &PdfaConversion,
     ) -> Result<PdfaConversionReport, EditError> {
-        self.convert_to_pdfa_with(level, conversion, None)
+        self.convert_to_pdfa_using(level, conversion, PdfaEngines::new())
     }
 
-    /// [`Self::convert_to_pdfa`], and at [`PdfaLevel::A1b`], which forbids
-    /// transparency (ISO 19005-1 §6.4), every page's content is first
-    /// flattened through `flattener` by [`PdfaConversion::flatten`]
-    /// ([`Self::flatten_transparency`]); reported in
-    /// [`PdfaConversionReport::flatten`]. Annotations using transparency
-    /// are left and disclosed. At 2b and 3b, which allow transparency,
-    /// `flattener` is not used.
+    /// [`Self::convert_to_pdfa`], with the engines it cannot do without:
+    ///
+    /// - [`PdfaEngines::flattener`]: at [`PdfaLevel::A1b`], which forbids
+    ///   transparency (ISO 19005-1 §6.4), every page's content is first
+    ///   flattened by [`PdfaConversion::flatten`]
+    ///   ([`Self::flatten_transparency`]); reported in
+    ///   [`PdfaConversionReport::flatten`]. Annotations using transparency
+    ///   are left and disclosed. Not used at 2b and 3b.
+    /// - [`PdfaEngines::converter`]: `DeviceRGB` the output intent does not
+    ///   cover (a CMYK or grey intent; PAI-CS-4) is converted to the
+    ///   intent's profile ([`Self::convert_colours`]), unless a
+    ///   [`PdfaConversion::default_profiles`] entry covers it at 2b/3b;
+    ///   reported in [`PdfaConversionReport::colours`]. `DeviceCMYK`
+    ///   beside an RGB intent is not converted (no CMYK source), and is
+    ///   disclosed.
     ///
     /// # Errors
     ///
-    /// Those of [`Self::convert_to_pdfa`] and of
-    /// [`Self::flatten_transparency`]; nothing is changed on any error.
-    pub fn convert_to_pdfa_flattening(
+    /// Those of [`Self::convert_to_pdfa`], [`Self::flatten_transparency`]
+    /// and [`Self::convert_colours`]; nothing is changed on any error.
+    pub fn convert_to_pdfa_using(
         &mut self,
         level: PdfaLevel,
         conversion: &PdfaConversion,
-        flattener: &dyn TransparencyFlattener,
-    ) -> Result<PdfaConversionReport, EditError> {
-        self.convert_to_pdfa_with(level, conversion, Some(flattener))
-    }
-
-    fn convert_to_pdfa_with(
-        &mut self,
-        level: PdfaLevel,
-        conversion: &PdfaConversion,
-        flattener: Option<&dyn TransparencyFlattener>,
+        engines: PdfaEngines<'_>,
     ) -> Result<PdfaConversionReport, EditError> {
         debug_assert!(
             !self.in_undo_group(),
@@ -142,7 +144,7 @@ impl EditSession {
         let kind = CommandKind::ConvertToPdfa;
         let start = self.undo_top_serial();
         let ran = self.grouped(kind, |s| {
-            s.pdfa_steps(level, conversion, flattener, &mut report)
+            s.pdfa_steps(level, conversion, engines, &mut report)
         });
         let stepped = self.undo_top_serial() != start;
         if let Err(e) = ran {
@@ -190,7 +192,7 @@ impl EditSession {
         &mut self,
         level: PdfaLevel,
         conversion: &PdfaConversion,
-        flattener: Option<&dyn TransparencyFlattener>,
+        engines: PdfaEngines<'_>,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
         if let Some(request) = &conversion.embed {
@@ -207,7 +209,7 @@ impl EditSession {
                 Err(e) => return Err(e),
             }
         }
-        if let (PdfaLevel::A1b, Some(flattener)) = (level, flattener) {
+        if let (PdfaLevel::A1b, Some(flattener)) = (level, engines.flattener) {
             let flat = self.flatten_every_page(
                 &conversion.flatten,
                 flattener,
@@ -237,6 +239,7 @@ impl EditSession {
         self.settle_pdfa_files(level, report)?;
         self.settle_pdfa_xfa(report);
         self.settle_pdfa_intent(level, conversion, report)?;
+        self.convert_pdfa_colours(level, conversion, engines.converter, report)?;
         self.settle_pdfa_defaults(level, conversion, report)?;
         self.resolve_need_appearances(report);
         self.ensure_document_id(report)

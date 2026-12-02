@@ -5,7 +5,7 @@ use super::*;
 
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::font_embed_missing::EmbedRequest;
-use pdfcer_core::preflight::{PdfaConversion, PdfaLevel};
+use pdfcer_core::preflight::{PdfaConversion, PdfaEngines, PdfaLevel};
 
 use crate::convert_pdfx_cmd::{ClaimOutcome, ClaimSave, finish_claim};
 use crate::fonts::supply_missing_fonts;
@@ -102,6 +102,10 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
 /// - At `1b`, every page's transparency is flattened first (300 ppi for
 ///   anything rasterised), reported as a step; annotations using
 ///   transparency are left and noted.
+/// - `DeviceRGB` beside a CMYK or grey output intent is converted to the
+///   intent's profile by icccer (a step line), unless `--default-icc`
+///   covers it at 2b/3b. `DeviceCMYK` beside an RGB intent is noted, not
+///   converted.
 pub(crate) fn cmd_to_pdfa(
     input: &Path,
     args: &PdfaArgs<'_>,
@@ -118,7 +122,11 @@ pub(crate) fn cmd_to_pdfa(
         Err(code) => return code,
     };
     let flattener = pdfcer_emf::RecordingFlattener::new();
-    let report = match session.convert_to_pdfa_flattening(args.level, &conversion, &flattener) {
+    let converter = pdfcer_render::convert_colours::IcccerConverter::new();
+    let engines = PdfaEngines::new()
+        .with_flattener(&flattener)
+        .with_converter(&converter);
+    let report = match session.convert_to_pdfa_using(args.level, &conversion, engines) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

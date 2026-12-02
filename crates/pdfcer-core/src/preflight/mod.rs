@@ -43,8 +43,8 @@ pub(crate) use pdfa::annotation_subtype_permitted;
 pub(crate) use pdfa::pdfa_intent as pdfa_intent_space;
 pub(crate) use pdfa::{EmbeddedPdfa, Intent as PdfaIntent, embedded_pdfa_1_or_2};
 pub use pdfa::{
-    PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaReport, PdfaVerdict, RemovedAction,
-    validate_pdfa, validate_pdfa_with,
+    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, PdfaVerdict,
+    RemovedAction, validate_pdfa, validate_pdfa_with,
 };
 pub use pdfua::{
     DecidedBy, PdfuaPart, PdfuaReport, PdfuaVerdict, Requirement, requirement, requirements,

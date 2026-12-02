@@ -34,7 +34,7 @@ use super::{
     Check, Finding, FindingKind, FindingTarget, PreflightReport, Profile, ProfileRule, RunOptions,
     Severity,
 };
-pub use conversion::{PdfaConversion, PdfaConversionReport, RemovedAction};
+pub use conversion::{PdfaConversion, PdfaConversionReport, PdfaEngines, RemovedAction};
 use rows::{How, Row, State};
 
 /// A PDF/A conformance level pdfcer validates against.

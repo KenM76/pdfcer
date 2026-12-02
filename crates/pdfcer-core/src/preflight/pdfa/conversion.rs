@@ -3,7 +3,56 @@
 
 use super::{PdfaLevel, PdfaReport, PdfaVerdict};
 use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
-use crate::transparency::{FlattenOptions, FlattenTransparencyReport};
+use crate::prepress::{ColourConverter, ConvertColoursReport};
+use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
+
+/// The engines [`crate::edit::EditSession::convert_to_pdfa_using`] may call.
+/// pdfcer-core rasterises and converts colour through nothing else; a step
+/// whose engine is `None` is skipped and what it would have fixed is
+/// disclosed.
+#[derive(Clone, Copy, Default)]
+#[non_exhaustive]
+pub struct PdfaEngines<'a> {
+    /// Flattens transparency at PDF/A-1b (ISO 19005-1 §6.4).
+    pub flattener: Option<&'a dyn TransparencyFlattener>,
+    /// Converts device colour the output intent does not cover to the
+    /// intent's profile (ISO 19005-1 §6.2.3.3, -2/-3 §6.2.4.3).
+    pub converter: Option<&'a dyn ColourConverter>,
+}
+
+impl<'a> PdfaEngines<'a> {
+    /// No engines.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            flattener: None,
+            converter: None,
+        }
+    }
+
+    /// Set [`Self::flattener`].
+    #[must_use]
+    pub const fn with_flattener(mut self, flattener: &'a dyn TransparencyFlattener) -> Self {
+        self.flattener = Some(flattener);
+        self
+    }
+
+    /// Set [`Self::converter`].
+    #[must_use]
+    pub const fn with_converter(mut self, converter: &'a dyn ColourConverter) -> Self {
+        self.converter = Some(converter);
+        self
+    }
+}
+
+impl std::fmt::Debug for PdfaEngines<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PdfaEngines")
+            .field("flattener", &self.flattener.is_some())
+            .field("converter", &self.converter.is_some())
+            .finish()
+    }
+}
 
 /// How [`crate::edit::EditSession::convert_to_pdfa`] converts.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -43,7 +92,7 @@ pub struct PdfaConversion {
     pub remove_attachments: bool,
     /// How transparency is flattened at PDF/A-1b, which forbids it
     /// (ISO 19005-1 §6.4). Used only by
-    /// [`crate::edit::EditSession::convert_to_pdfa_flattening`].
+    /// [`crate::edit::EditSession::convert_to_pdfa_using`] with a flattener.
     pub flatten: FlattenOptions,
     /// ICC profiles to install as default colour spaces at PDF/A-2 and -3
     /// (ISO 19005-2 §6.2.4.3; ISO 32000-2 §8.6.5.6): one whose data
@@ -157,8 +206,10 @@ pub struct PdfaConversionReport {
     /// The font embedding, when asked for and anything was embedded.
     pub fonts: Option<EmbedPlan>,
     /// The transparency flatten, at PDF/A-1b through
-    /// [`crate::edit::EditSession::convert_to_pdfa_flattening`].
+    /// [`crate::edit::EditSession::convert_to_pdfa_using`] with a flattener.
     pub flatten: Option<FlattenTransparencyReport>,
+    /// The colour conversion to the output intent's profile, when one ran.
+    pub colours: Option<ConvertColoursReport>,
     /// Every action and action entry removed.
     pub removed_actions: Vec<RemovedAction>,
     /// One sentence per step taken, in order.
@@ -184,6 +235,7 @@ impl PdfaConversionReport {
             kept_partial: false,
             fonts: None,
             flatten: None,
+            colours: None,
             removed_actions: Vec::new(),
             steps: Vec::new(),
             disclosures: Vec::new(),

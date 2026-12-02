@@ -1,4 +1,6 @@
-//! PDF/A-2 and -3 default colour spaces: a device family the output intent
+//! PDF/A colour the output intent does not cover: `DeviceRGB` converted to
+//! the intent through a supplied converter, and at PDF/A-2 and -3 default
+//! colour spaces. With the latter, a device family the output intent
 //! does not cover becomes device-independent through a `/Default*` entry
 //! (ISO 19005-2 §6.2.4.3; spec RAG `pdfa__req__output_intent_colour.md`
 //! PAI-CS-4 to CS-6). The lookup is per resource dictionary (ISO 32000-2
@@ -14,6 +16,7 @@ use crate::preflight::walk::{self, Event};
 use crate::preflight::{
     ColourFamily, PdfaConversion, PdfaConversionReport, PdfaIntent, PdfaLevel, pdfa_intent_space,
 };
+use crate::prepress::{ColourConversion, ColourConverter, ColourDestination, ConvertScope};
 use crate::view::DocumentView;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -125,6 +128,71 @@ impl EditSession {
             objects.push(self.write_of(id, after));
         }
         self.commit_writes(CommandKind::ConvertToPdfa, objects);
+        Ok(())
+    }
+
+    /// Convert painted `DeviceRGB` the PDF/A output intent does not cover
+    /// to the intent's profile through `converter`, unless a
+    /// [`PdfaConversion::default_profiles`] entry will cover it at 2b/3b.
+    /// `DeviceCMYK` beside a non-CMYK intent cannot be converted (no CMYK
+    /// source) and is disclosed.
+    pub(super) fn convert_pdfa_colours(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        converter: Option<&dyn ColourConverter>,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        let (intent, used) = {
+            let view = self.view();
+            (pdfa_intent_space(&view), used_families(&view))
+        };
+        let PdfaIntent::Space(space) = intent else {
+            return Ok(());
+        };
+        let defaulted = |f: &Family| {
+            level != PdfaLevel::A1b
+                && conversion
+                    .default_profiles
+                    .iter()
+                    .any(|p| p.get(16..20) == Some(f.space.as_slice()))
+        };
+        let [rgb, cmyk, _] = &FAMILIES;
+        if used.contains(&cmyk.family) && &space != cmyk.space && !defaulted(cmyk) {
+            report.disclosures.push(
+                "DeviceCMYK is painted and the output intent is not CMYK; pdfcer cannot \
+                 convert CMYK colour, so it was left."
+                    .to_owned(),
+            );
+        }
+        if !used.contains(&rgb.family) || &space == rgb.space || defaulted(rgb) {
+            return Ok(());
+        }
+        let Some(converter) = converter else {
+            report.disclosures.push(
+                "DeviceRGB is painted and the output intent is not RGB; no colour \
+                 converter was supplied, so it was left."
+                    .to_owned(),
+            );
+            return Ok(());
+        };
+        let mut colours = ColourConversion::new(ColourDestination::OutputIntent);
+        colours.icc_rgb = false;
+        colours.cal_rgb = false;
+        colours.lab = false;
+        let done = self.convert_colours(&ConvertScope::All, &colours, converter)?;
+        report.steps.push(format!(
+            "Converted DeviceRGB to the output intent's profile ({} object(s) changed).",
+            done.changed.len()
+        ));
+        for u in &done.unconverted {
+            report.disclosures.push(match u.object {
+                Some(id) => format!("Not converted, {id} R: {}", u.reason),
+                None => format!("Not converted: {}", u.reason),
+            });
+        }
+        report.disclosures.extend(done.disclosures.iter().cloned());
+        report.colours = Some(done);
         Ok(())
     }
 

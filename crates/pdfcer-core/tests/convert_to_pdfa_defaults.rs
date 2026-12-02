@@ -3,10 +3,16 @@
 //! the output intent does not cover gets a `/Default*` from a supplied
 //! profile in every resource dictionary (ISO 32000-2 §8.6.5.6, `DEF-4`).
 
+use pdfcer_core::color::RenderingIntent;
 use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel, Severity};
+use pdfcer_core::preflight::{
+    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, Severity,
+};
+use pdfcer_core::prepress::{
+    ColourConverter, ColourSource, ColourTransform, ConvertFailure, ConvertedColour,
+};
 
 fn fixture(name: &str) -> Vec<u8> {
     let path = format!(
@@ -158,6 +164,144 @@ fn an_unusable_default_profile_is_disclosed_and_not_installed() {
     assert!(colour_spaces(&s, 3, false).is_empty());
     assert!(
         report.disclosures.iter().any(|l| l.contains("too short")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+/// RGB to CMYK as `1 - x`, no black.
+struct Mock;
+
+struct Invert;
+
+impl ColourConverter for Mock {
+    fn transform(
+        &self,
+        source: &ColourSource,
+        _destination: &[u8],
+        _intent: RenderingIntent,
+        _bpc: bool,
+    ) -> Result<Box<dyn ColourTransform>, ConvertFailure> {
+        match source {
+            ColourSource::DeviceRgb => Ok(Box::new(Invert)),
+            _ => Err(ConvertFailure::new("mock: unsupported")),
+        }
+    }
+}
+
+impl ColourTransform for Invert {
+    fn convert(&self, v: &[f64]) -> Option<ConvertedColour> {
+        Some(ConvertedColour::new(
+            vec![1.0 - v[0], 1.0 - v[1], 1.0 - v[2], 0.0],
+            false,
+        ))
+    }
+}
+
+/// A page painting DeviceRGB under a PDF/X output intent whose profile is
+/// CMYK (object 5), which the PDF/A intent will share.
+fn rgb_under_cmyk_intent() -> Vec<u8> {
+    let page = "0.2 0.4 0.6 rg 0 0 10 10 re f";
+    let icc = fixture("dest-cmyk.icc");
+    let bodies: [Vec<u8>; 5] = [
+        b"<< /Type /Catalog /Pages 2 0 R /OutputIntents [<< /Type /OutputIntent \
+          /S /GTS_PDFX /OutputConditionIdentifier (CMYK) /DestOutputProfile 5 0 R >>] >>"
+            .to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R \
+          /Resources << >> >>"
+            .to_vec(),
+        format!("<< /Length {} >>\nstream\n{page}\nendstream", page.len()).into_bytes(),
+        [
+            format!("<< /N 4 /Length {} >>\nstream\n", icc.len()).as_bytes(),
+            &icc,
+            b"\nendstream",
+        ]
+        .concat(),
+    ];
+    let mut buf = b"%PDF-1.6\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in bodies.iter().enumerate() {
+        offsets.push(buf.len());
+        buf.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        buf.extend_from_slice(body);
+        buf.extend_from_slice(b"\nendobj\n");
+    }
+    let xref_at = buf.len();
+    buf.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for off in offsets {
+        buf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    buf.extend_from_slice(
+        format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
+    );
+    buf
+}
+
+fn has_rule(report: &PdfaConversionReport, rule: &str) -> bool {
+    report
+        .validation
+        .preflight
+        .findings
+        .iter()
+        .any(|f| f.rule_id == rule && f.severity == Severity::Error)
+}
+
+#[test]
+fn at_1b_device_rgb_is_converted_to_a_cmyk_intent() {
+    let mut s = EditSession::new(Document::from_bytes(rgb_under_cmyk_intent()).expect("loads"));
+    let conversion = PdfaConversion::new().with_time(1_700_000_000);
+    let report = s
+        .convert_to_pdfa_using(
+            PdfaLevel::A1b,
+            &conversion,
+            PdfaEngines::new().with_converter(&Mock),
+        )
+        .expect("runs");
+    assert!(
+        !has_rule(&report, "PAI-CS-4"),
+        "{:?}",
+        report.validation.preflight.findings
+    );
+    assert!(
+        report
+            .steps
+            .iter()
+            .any(|l| l.starts_with("Converted DeviceRGB to the output intent's profile")),
+        "{:?}",
+        report.steps
+    );
+    assert!(report.colours.is_some());
+    assert!(report.claimed, "{:?}", report.validation.preflight.findings);
+}
+
+#[test]
+fn without_a_converter_device_rgb_is_left_and_disclosed() {
+    let mut s = EditSession::new(Document::from_bytes(rgb_under_cmyk_intent()).expect("loads"));
+    let conversion = PdfaConversion::new().with_time(1_700_000_000);
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A1b, &conversion)
+        .expect("runs");
+    assert!(has_rule(&report, "PAI-CS-4"));
+    assert!(report.colours.is_none());
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("no colour converter was supplied")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+#[test]
+fn device_cmyk_beside_an_rgb_intent_is_disclosed_not_converted() {
+    let (_, report) = convert(PdfaLevel::A1b, fixture("dest-cmyk.icc"));
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("pdfcer cannot convert CMYK colour")),
         "{:?}",
         report.disclosures
     );

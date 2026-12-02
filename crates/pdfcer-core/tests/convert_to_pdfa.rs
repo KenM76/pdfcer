@@ -6,7 +6,8 @@ use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::Object;
 use pdfcer_core::preflight::{
-    PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaVerdict, Severity, validate_pdfa,
+    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaVerdict, Severity,
+    validate_pdfa,
 };
 use pdfcer_core::writer::SaveOptions;
 
@@ -784,7 +785,11 @@ fn at_1b_transparency_is_flattened_and_the_claim_written() {
     );
     let flattener = Opaque::default();
     let report = s
-        .convert_to_pdfa_flattening(PdfaLevel::A1b, &conversion(), &flattener)
+        .convert_to_pdfa_using(
+            PdfaLevel::A1b,
+            &conversion(),
+            PdfaEngines::new().with_flattener(&flattener),
+        )
         .expect("runs");
     assert_eq!(flattener.calls.get(), 1);
     assert!(
@@ -811,7 +816,11 @@ fn at_2b_the_flattener_is_not_used() {
     let mut s = session(translucent());
     let flattener = Opaque::default();
     let report = s
-        .convert_to_pdfa_flattening(PdfaLevel::A2b, &conversion(), &flattener)
+        .convert_to_pdfa_using(
+            PdfaLevel::A2b,
+            &conversion(),
+            PdfaEngines::new().with_flattener(&flattener),
+        )
         .expect("runs");
     assert_eq!(flattener.calls.get(), 0);
     assert!(report.flatten.is_none());
