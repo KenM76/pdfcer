@@ -270,6 +270,7 @@ pub(crate) fn run() -> ExitCode {
             json,
             write_partial,
             require_conforms,
+            materialize_xfa,
             output,
             mode,
             verify_undo,
@@ -286,6 +287,7 @@ pub(crate) fn run() -> ExitCode {
                 json,
                 write_partial,
                 require_conforms,
+                materialize_xfa,
             };
             cmd_to_pdfa(&input, &args, &output, mode, verify_undo)
         }

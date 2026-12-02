@@ -2155,7 +2155,7 @@ pub(crate) enum Command {
     ///
     /// Not converted yet, so still reported as failures: a radio button
     /// with no appearance and no on-state name, DeviceCMYK beside a non-CMYK output intent, and a
-    /// dynamic XFA form (run `xfa-materialize` first).
+    /// dynamic XFA form, unless `--materialize-xfa`.
     ///
     /// Exit 0 when claimed; 18 when the claim was refused (with or without
     /// `--write-partial`); 9 for a signed input without `--allow-signed` or
@@ -2216,6 +2216,14 @@ pub(crate) enum Command {
         /// level can reach that yet, so this always refuses today.
         #[arg(long)]
         require_conforms: bool,
+        /// On a dynamic XFA form, first write its computed pages (as
+        /// `xfa-materialize` does: field values drawn, not fillable, fonts
+        /// embedded) so the form is converted rather than its placeholder
+        /// page. The layout is pdfcer's and is stated in the report. A
+        /// signed form also needs `--remove-signatures`. No effect on any
+        /// other document.
+        #[arg(long)]
+        materialize_xfa: bool,
         /// Output path.
         #[arg(short, long)]
         output: PathBuf,

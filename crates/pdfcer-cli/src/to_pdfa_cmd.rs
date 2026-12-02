@@ -35,6 +35,8 @@ pub(crate) struct PdfaArgs<'a> {
     pub write_partial: bool,
     /// Claim only on a `conforms` verdict.
     pub require_conforms: bool,
+    /// Write a dynamic XFA form's computed pages first.
+    pub materialize_xfa: bool,
 }
 
 fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversion, u8> {
@@ -112,6 +114,10 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
 ///   covers it at 2b/3b. `DeviceCMYK` beside an RGB or grey intent is
 ///   converted the same way, read as a CMYK `--default-icc` (an inferred
 ///   source, noted); with no CMYK `--default-icc` it is noted and left.
+/// - `--materialize-xfa` on a dynamic XFA form first writes its computed
+///   pages as `xfa-materialize` does (flat fields, embedded fonts), a step
+///   line plus a note disclosing the layout; a signed form is refused
+///   unless `--remove-signatures`. A no-op for any other document.
 pub(crate) fn cmd_to_pdfa(
     input: &Path,
     args: &PdfaArgs<'_>,
@@ -122,6 +128,20 @@ pub(crate) fn cmd_to_pdfa(
     let (source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
         Err(code) => return code,
+    };
+    let xfa = if args.materialize_xfa {
+        match crate::to_pdfa_xfa::materialize_first(
+            input,
+            &source,
+            &mut session,
+            args.font_dirs,
+            args.remove_signatures,
+        ) {
+            Ok(x) => x,
+            Err(code) => return code,
+        }
+    } else {
+        crate::to_pdfa_xfa::MaterializedXfa::default()
     };
     let conversion = match conversion(&session, args) {
         Ok(c) => c,
@@ -136,6 +156,16 @@ pub(crate) fn cmd_to_pdfa(
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };
+    let steps: Vec<String> = xfa
+        .steps
+        .into_iter()
+        .chain(report.steps.iter().cloned())
+        .collect();
+    let notes: Vec<String> = xfa
+        .notes
+        .into_iter()
+        .chain(report.disclosures.iter().cloned())
+        .collect();
     let outcome = ClaimOutcome {
         command: "to-pdfa",
         level: report.level.as_str(),
@@ -143,8 +173,8 @@ pub(crate) fn cmd_to_pdfa(
         after: report.after.as_str(),
         claimed: report.claimed,
         kept_partial: report.kept_partial,
-        steps: &report.steps,
-        notes: &report.disclosures,
+        steps: &steps,
+        notes: &notes,
         findings: &report.validation.preflight.findings,
     };
     let save = ClaimSave {

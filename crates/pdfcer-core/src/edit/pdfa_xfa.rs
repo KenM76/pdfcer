@@ -20,7 +20,8 @@ impl EditSession {
         if kind == XfaFormKind::Dynamic {
             report.disclosures.push(
                 "The document is a dynamic XFA form: its pages are a placeholder, so it was \
-                 not converted; write its computed pages first (xfa-materialize)."
+                 not converted; write its computed pages first (xfa-materialize, or to-pdfa \
+                 --materialize-xfa)."
                     .to_owned(),
             );
             return;

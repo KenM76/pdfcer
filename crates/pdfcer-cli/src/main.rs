@@ -680,6 +680,7 @@ mod group_unit;
 mod inks;
 mod preflight;
 mod to_pdfa_cmd;
+mod to_pdfa_xfa;
 mod validate_pdfa;
 mod validate_pdfua;
 mod validate_pdfx;

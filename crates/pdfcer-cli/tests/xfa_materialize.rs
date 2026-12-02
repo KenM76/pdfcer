@@ -129,3 +129,81 @@ fn fillable_writes_form_fields_and_notes() {
     );
     assert!(kind(&out).contains("f[0].a[0]"), "{}", kind(&out));
 }
+
+fn to_pdfa(name: &str, bytes: &[u8], extra: &[&str]) -> (u8, String, String, Vec<u8>) {
+    let dir =
+        std::env::temp_dir().join(format!("pdfcer-to-pdfa-xfa-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("in.pdf");
+    let output = dir.join("out.pdf");
+    std::fs::write(&input, bytes).unwrap();
+    let out = Command::new(BIN)
+        .arg("to-pdfa")
+        .arg(&input)
+        .args(["--level", "2b", "--write-partial", "-o"])
+        .arg(&output)
+        .args(extra)
+        .output()
+        .unwrap();
+    let written = std::fs::read(&output).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    (
+        u8::try_from(out.status.code().unwrap()).unwrap(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+        written,
+    )
+}
+
+#[test]
+fn to_pdfa_without_the_flag_leaves_a_dynamic_form_and_names_the_flag() {
+    let input = pdf_with_data(Some(&flowed()), "<f><a>Ken</a></f>");
+    let (_, stdout, stderr, out) = to_pdfa("plain", &input, &[]);
+    assert!(stdout.contains("--materialize-xfa"), "{stdout}\n{stderr}");
+    assert!(
+        kind(&out).contains("xfa_kind=dynamic"),
+        "{stdout}\n{stderr}"
+    );
+}
+
+#[test]
+fn to_pdfa_materialize_xfa_converts_the_computed_pages() {
+    let input = pdf_with_data(Some(&flowed()), "<f><a>Ken</a></f>");
+    let (code, stdout, stderr, out) =
+        to_pdfa("mat", &input, &["--materialize-xfa", "--verify-undo"]);
+    assert!(code == 0 || code == 18, "{code}\n{stdout}\n{stderr}");
+    assert!(
+        stdout.contains(
+            "step: Wrote the dynamic XFA form's 2 computed page(s) over 1 placeholder page(s)"
+        ),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("note: The pages written are pdfcer's layout"),
+        "{stdout}"
+    );
+    assert!(
+        !stdout.contains("dynamic XFA form: its pages are a placeholder"),
+        "{stdout}"
+    );
+    assert!(!out.is_empty(), "{stderr}");
+    assert!(!kind(&out).contains("xfa_kind=dynamic"), "{}", kind(&out));
+    assert!(out.starts_with(&input), "an incremental save appends");
+    assert!(stdout.contains("undo_identical=1"), "{stdout}");
+}
+
+#[test]
+fn to_pdfa_materialize_xfa_is_a_no_op_without_a_dynamic_form() {
+    let input = pdf_with_data(None, "");
+    let (_, a, _, plain) = to_pdfa("noop-a", &input, &[]);
+    let (_, b, _, flagged) = to_pdfa("noop-b", &input, &["--materialize-xfa"]);
+    assert!(!b.contains("Wrote the dynamic XFA"), "{b}");
+    let strip = |s: &str| {
+        s.lines()
+            .filter(|l| !l.contains("noop-"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_eq!(strip(&a), strip(&b));
+    assert_eq!(plain.len(), flagged.len());
+}
