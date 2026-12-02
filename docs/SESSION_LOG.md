@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1815th filing) — Pass 780.2.a shipped partial (DNL, arithmetic DCT pinned; JBIG2 unboundable); residue 780.2.b
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.2.a` items 2-4 as `0e66062d`, local, unpushed, unreleased. Core tests and docs only.
+- **Shipped:** DNL cannot set size (Y = 0 refused before sizing; tests pin none/2/60000); arithmetic DCT refused `FeatureUnsupported` before sizing (pinned at 65535 x 65535); JBIG2 recorded unboundable in the `evidence.rs` module doc (MQ Qe floor 0x0001, TPGDON row copy), held by the memory budget permanently.
+- **Residue:** minted `Pass 780.2.b` (ID grepped absent from `docs/` first): (1) 1109-file corpus and A3 CAD set NOT run, absent from this machine; (2) JXL bound, needs ISO/IEC 18181-1 into the spec RAG via `pdfcer-spec-librarian`. The Backlog `780.2.a` entry was replaced by `780.2.b`.
+- **Files:** `ROADMAP.md` (Shipped entry; Backlog swap); `FEATURES.md` Gaps pointer on the "No fixed image-size ceiling" row to `780.2.b`, `xc` kept, no box ticked. `NEXT_SESSION.md` untouched as instructed; it lists `780.2.a` as open in places (4 hits, not read).
+- **Backlog `780.1.a` left as-is** (substance unchanged; the engineer's next item).
+- **Survivors (hard rule 11, history, not edited):** the `780.2` Shipped entry (lines "Not met, filed as Backlog `780.2.a`", corpus line), the `780.7.a`/`780.8` Shipped entries and the Next up `780.2` line name `780.2.a` as the open residue; true when filed, superseded now. The Backlog hold banner lists `780.2.a` among held items (stale name; held-list text not edited).
+- **Gates:** `check-register-entry-size`, `check-ledger-numbers`, `check-control-bytes`, `check-cross-cutting` NOT run by this role.
+
 ## 2026-12-02 (1814th filing) — Pass 780.6.a shipped (LZW bound 2560x; drain overshoot is the contract) + string-gaps gate fix
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.6.a` as `9ee3b62c`, plus gate fix `2360809c` for `3033d49b` (`780.5.b`). Local, unpushed, unreleased. Core only.
