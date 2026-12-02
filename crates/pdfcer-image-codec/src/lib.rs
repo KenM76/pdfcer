@@ -1124,6 +1124,64 @@ mod tests {
         )
     }
 
+    /// `GRAY_2X2` with its frame header's `Y` and `X` replaced, its SOF
+    /// marker set to `sof`, and `tail` inserted before EOI.
+    fn gray_with_frame(sof: u8, width: u16, height: u16, tail: &[u8]) -> Vec<u8> {
+        let mut d = fixtures::GRAY_2X2.to_vec();
+        let at = d.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+        d[at + 1] = sof;
+        d[at + 5..at + 7].copy_from_slice(&height.to_be_bytes());
+        d[at + 7..at + 9].copy_from_slice(&width.to_be_bytes());
+        let eoi = d.len() - 2;
+        d.splice(eoi..eoi, tail.iter().copied());
+        d
+    }
+
+    /// 780.2.a item 2: the evidence bound trusts the frame header's `Y`
+    /// because the decoder sizes from it; a DNL-deferred height (`Y = 0`,
+    /// T.81 B.2.2) is refused before anything is sized, whatever the DNL
+    /// segment claims.
+    #[test]
+    fn a_dnl_deferred_height_is_refused_before_sizing() {
+        for dnl in [None, Some(2u16), Some(60_000)] {
+            let tail = dnl.map_or(Vec::new(), |y| {
+                let [hi, lo] = y.to_be_bytes();
+                vec![0xFF, 0xDC, 0, 4, hi, lo]
+            });
+            let data = gray_with_frame(0xC0, 2, 0, &tail);
+            let height = i64::from(dnl.unwrap_or(2));
+            let e = decode_fixture_unbudgeted(&data, &dct_dict(2, height)).unwrap_err();
+            assert!(
+                matches!(
+                    e,
+                    ImageCodecError::Corrupt {
+                        codec: Codec::Dct,
+                        ..
+                    }
+                ),
+                "DNL {dnl:?}: {e:?}"
+            );
+        }
+    }
+
+    /// 780.2.a item 3: arithmetic-coded DCT has no evidence bound (an
+    /// adaptive coder spends next to nothing on a uniform block), and needs
+    /// none: the frame is refused as unsupported before anything is sized.
+    #[test]
+    fn arithmetic_dct_at_any_declared_size_is_refused_unsupported() {
+        for sof in [0xC9u8, 0xCA] {
+            let data = gray_with_frame(sof, 65_535, 65_535, &[]);
+            let e = decode_fixture_unbudgeted(&data, &dct_dict(65_535, 65_535)).unwrap_err();
+            assert_eq!(
+                e,
+                ImageCodecError::FeatureUnsupported {
+                    feature: "DCT/arithmetic"
+                },
+                "SOF {sof:#X}"
+            );
+        }
+    }
+
     #[test]
     fn grayscale_jpeg_decodes_to_one_component_per_pixel() {
         let img = decode_fixture(fixtures::GRAY_2X2, &dct_dict(2, 2)).unwrap();

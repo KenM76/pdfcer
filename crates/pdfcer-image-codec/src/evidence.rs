@@ -3,8 +3,18 @@
 //! that geometry. Every bound is the fewest bytes a conforming encoder can
 //! spend, so a file that passes is never one these checks could misjudge.
 //!
-//! JBIG2 and JXL admit no such bound; an uncoded image's stream is bounded
-//! separately by its expected length (`stream_bound`).
+//! Codecs with no bound, held by the memory budget alone:
+//!
+//! - **JBIG2**: the MQ coder's probability floor (Qe `0x0001`, T.88 Table
+//!   E.1 state 45) codes a likely decision in about 2^-15 bits, and typical
+//!   prediction (TPGDON, §6.2.5.7) copies a whole row on one such decision,
+//!   so a blank region of any declared size fits in a few bytes.
+//! - **Arithmetic-coded DCT** (SOF9/SOF10): unboundable for the same
+//!   reason, and never sized: the frame is refused as unsupported.
+//! - **JXL**: no bound derived; ISO/IEC 18181-1 is not in the spec RAG.
+//!
+//! An uncoded image's stream is bounded separately by its expected length
+//! (`stream_bound`).
 
 use crate::peak::dct::header;
 use crate::{Codec, ImageCodecError};
@@ -119,9 +129,9 @@ fn refuse(
 /// word per block; its AC scans can cover thousands of blocks with one
 /// EOBRUN code (G.1.2.2), so only the first scan is counted.
 ///
-/// A DNL segment after the first scan may redefine a non-zero `Y` (B.2.5);
-/// the bound trusts the frame header's figure, which is what the decoder
-/// sizes its buffers from.
+/// The bound trusts the frame header's `Y`, which is what the decoder sizes
+/// its buffers from; the decoder refuses `Y = 0`, so a DNL segment (B.2.5)
+/// never sets the size.
 ///
 /// `Ok(None)` means no bound applies: a DNL-deferred height (`Y = 0`,
 /// B.2.2), an unparsed header, or an inconsistent one the decoder will
