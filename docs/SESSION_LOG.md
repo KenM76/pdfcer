@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1820th filing) — Pass 797.0 shipped (multi-line ce dimension captions)
+
+**Shipped (engineer-reported; git, CI not checked from here; not committed by this role):** `Pass 797.0` (`X127`, `O472`) at `691bebd2`, unreleased; goes out with the next release together with `Pass 798.0`. All six acceptance criteria met; full entry at the top of `ROADMAP.md` *Shipped*, reasoning in the commit message.
+- **What it does:** newline (LF/CRLF) in an override or in `<DIM>`'s expansion starts a new baked `/AP` line (1.2x pitch, centred on the widest); ISO grows upward from a fixed bottom line, centred placements centre the block; one-line captions bake byte-identical. New `dimension/label_block.rs`; CLI `--text` decodes `\n`/`\\`.
+- **Tests (engineer-reported):** 4 integration + 1 CLI unit; 103 lib + 274 integration dimension tests green; fmt/clippy/structure gates clean; no manifest change.
+- **Filed:** `ROADMAP.md` (797.0 moved to Shipped, removed from Next up; 798.0 now head, IN PROGRESS), `FEATURES.md` override row extended (core `[x]`, cli `[x]`, gui unchanged). **Decisions:** none. GUI half is `pdfcer-gui`'s.
+- **Not done by this role:** `check-register-entry-size.py` not run (no shell); the override row was already over 1,200 characters before this edit and is now longer, so the engineer should run the gate. The row's `xc:` tag was not visible on its line and was not touched.
+
 ## 2026-12-02 (1819th filing) — Pass 797.0 and 798.0 filed under Next up
 
 **Filed (engineer-reported; git, CI not checked from here; no shell; not committed by this role):** `Pass 797.0` (`X127`, operator ask `O472`, multi-line ce dimension caption) IN PROGRESS and `Pass 798.0` (`X128`, operator ask `O473`, drafting symbols in ce dimension text) NEXT. Both IDs were grep-checked unused by the engineer before filing. **Nothing shipped.**

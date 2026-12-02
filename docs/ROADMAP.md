@@ -112,6 +112,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); unreleased
+
+Engineer-reported; git, CI not checked from here. Goes out with the next release, together with `Pass 798.0`. All six acceptance criteria met. Reasoning is in the commit message.
+- **Behaviour:** a newline (LF or CRLF) in a `set_dimension_label` override, or in the text `<DIM>` expands into, starts a new line in the baked `/AP`; pitch 1.2x the label size, each line centred on the widest. ISO (above the line): bottom line fixed, block grows upward. Centred placements (ANSI break, angular push-out, perimeter, circular under ANSI): block centred. `label_quad`/`label_rect()`, `/Rect`, the ANSI line break, angular clearance, the circular leader text box and the BASIC box cover every line. One-line captions bake byte-identical.
+- **Refusals:** `set_dimension_label` no longer refuses LF/CR; the newline counts toward the 128 cap; a bare `\n` is still `DimensionLabelEmpty`.
+- **Code:** new `crates/pdfcer-core/src/dimension/label_block.rs` (layout moved out of `author.rs`). CLI: `dimension-label --text` decodes `\n` and `\\`; `dimension-label` and `dimension-list` reports print a break as `\n` (`crates/pdfcer-cli/src/dimension/caption_text.rs`). `docs/core-api/02-editing-and-saving.md` `set_dimension_label` row updated; `check-core-api-verbs` PASS.
+- **Tests (engineer-reported):** 4 new integration tests in `crates/pdfcer-core/tests/dimension_label_override.rs` + 1 CLI unit test; 103 lib + 274 integration dimension tests green; fmt, clippy `-D warnings`, code-structure gate clean. No manifest change (`cargo tree` unchanged), no new dependency.
+- **Shells:** core + cli; the GUI half (multi-line override box) is `pdfcer-gui`'s.
+- **Cross-cutting:** `annot.ce_dimension` x copy/paste/save/undo carried by the existing override string; no new kind or op.
+- `FEATURES.md`: "Override a ce dimension's printed text" row extended (core `[x]`, cli `[x]`, gui unchanged).
+
 ### `v0.192.0` PUBLISHED, 2026-12-02 (1818th filing); the latest release
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.192.0` is on `40e60cab4de32d55d3df72a0f9eb248845a1aae3`, the 1817th filing commit; bump `7c1e4b6d`. CI on `40e60cab`: success, run 46895480726, 46m55s. **Carries** (`v0.191.0..v0.192.0`): `Pass 647.3h` (`03f8fdef`), `780.5.a` (`2f6cbf3b`), `780.5.b` (`3033d49b`), `780.7.a` (`a3e2e92b`), `780.6.a` (`9ee3b62c`), the string-gaps exemption fix `2360809c`, `780.2.a` (`0e66062d`), `780.1.a` (`270a4c6c`), bump `7c1e4b6d`. Their Shipped headings now read "released in `v0.192.0`".
@@ -30092,7 +30103,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head of Next up: `Pass 797.0` (X127, multi-line ce dimension caption) IN PROGRESS, then `Pass 798.0` (X128, drafting symbols in ce dimension text); their entries are under their own headings below, before *Known limits*.** (1819th filing)
+> **Head of Next up: `Pass 798.0` (X128, drafting symbols in ce dimension text) IN PROGRESS; its entry is under its own heading below, before *Known limits*. `Pass 797.0` (X127) SHIPPED `691bebd2` (1820th filing); full entry at the top of *Shipped*.** (1820th filing)
 
 > **OPERATOR HOLD LIFTED for the engine session (1753rd filing, 2026-11-29).** Ken, in chat, 2026-11-29: *"Continue working on the backlog, but monitor resource usage. Pdfcraft is also being worked on as well and if you two end up freezing the PC I might not be able to restart it remotely."* The hold of 2026-11-28 (Ken's note `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\note_2026-11-28_operator_hold_all_but_X_requests.md`) therefore no longer binds this session; the note file stays where it is because it also governs the `pdfcer-gui` session, and only Ken lifts it there. The older "held by operator 2026-11-28" markers below are governed by this banner and are not rewritten, except where an item is now workable.
 >
@@ -32414,23 +32425,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 > `Pass 659.0` (`X037`) SHIPPED and has left this section (1416th filing, `c102b748`); full entry at the top of *Shipped*. Request `X038` (same defect in `pdfcer-gui`'s `gui-base`) is addressed to `pdfcer-gui`, not a pdfcer Pass.
 
-### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — IN PROGRESS (filed 1819th filing, 2026-12-02)
-
-Source: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X127_dimension_caption_multiple_lines.md` (`pdfcer-gui`; Ken: "multiple lines of text like Solidworks allows in editing"). ID `797.0` grep-checked unused across `docs/`, `crates/` and the request tree before filing (highest was `796.0`). Today `dimension::author` lays the caption out as one `show_text` per label, so a newline is not a break and the label box is one line tall. Order: **head of Next up, in progress now**; `Pass 798.0` follows.
-
-Acceptance:
-1. A newline (LF; CRLF treated the same) in `set_dimension_label` text, or in the text `<DIM>` expands into, starts a new line in the baked `/AP`. Lines stack at the label size with a pitch of 1.2x the label size, each line centred on the widest.
-2. Placement matches today's single-line rule. Where the caption sits above the dimension line (ISO), the bottom line sits where a single line would and the block grows away from the line. Where the caption is centred on the line (ANSI break, angular, perimeter, circular under ANSI), the whole block is centred. A single-line caption bakes byte-identical to before.
-3. `label_quad` / `label_rect()`, the ANSI line break, the angular push-out, the circular leader's text box, the BASIC tolerance box and `/Rect` all cover every line.
-4. The override round-trips through the sidecar `/LabelOverride` and reopen unchanged.
-5. Disclosure of what a plain viewer sees: `/Contents` carries the caption with its line breaks; a portable `/Measure` reader still sees only the scale (it never read the caption). State this in the doc comment and `docs/core-api/`.
-6. The 128-character cap counts the newline as a character. **No line limit is invented**: the existing refusals stay as they are, except that a newline must not be refused as non-WinAnsi (it is a layout character, not a printed one).
-
-Shells: **core + cli.** `dimension-label --text` already passes the string; the CLI accepts a literal `\n` escape in `--text` so a script can type two lines (the Pass says so in its help). The GUI half is `pdfcer-gui`'s (it turns the override box multi-line once this ships; it does not fake breaks with separate annotations).
-
-Cross-cutting (R-xcut, decision 228): `annot.ce_dimension` x copy / paste / save / undo, carried by the existing override carry (the override string carries the newline); no new kind and no new op. `FEATURES.md` row to tick on shipping: "Override a ce dimension's printed text", tag `<!-- xc: annot.ce_dimension -->` stays.
-
-### Pass 798.0 — drafting symbols in ce dimension text (`X128`, operator ask `O473`) — NEXT after `797.0` (filed 1819th filing, 2026-12-02)
+### Pass 798.0 — drafting symbols in ce dimension text (`X128`, operator ask `O473`) — IN PROGRESS (filed 1819th filing, 2026-12-02; head of Next up since the 1820th filing)
 
 Source: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X128_dimension_caption_drafting_symbols.md` (`pdfcer-gui`; Ken: "a symbol library you can click on like Solidworks"). ID `798.0` grep-checked unused before filing. The label font is Standard 14 Helvetica with `/WinAnsiEncoding` and `vartext::encode_winansi` drops what WinAnsi lacks, so `⌀` (U+2300) cannot print; `DimensionKind::caption_prefix` already notes the gap ("`DIA` where a symbol font is not guaranteed"). Until this ships the GUI palette offers only the WinAnsi set (° ± × ² ³ µ ¼ ½ ¾).
 
