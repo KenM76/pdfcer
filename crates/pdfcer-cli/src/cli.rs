@@ -11881,6 +11881,15 @@ pub(crate) enum Command {
         #[arg(long)]
         verify_undo: bool,
     },
+    /// List the drafting symbols a ce dimension caption can print beyond
+    /// the WinAnsi characters (diameter, square, counterbore, countersink,
+    /// depth, centreline, the 14 GD&T characteristics and the circled
+    /// modifiers).
+    ///
+    /// One line each: the character, its code point and its name. Type the
+    /// character itself in `dimension-label --text`; spherical diameter is
+    /// `S` followed by the diameter sign.
+    DimensionSymbols,
     /// List the dimension groups and dimensions stored in a document —
     /// reads the authoritative `/PieceInfo` sidecar.
     DimensionList {
@@ -13245,8 +13254,10 @@ pub(crate) enum Command {
     /// `label=` side by side.
     ///
     /// Refused for text that is empty, longer than 128 characters, or contains
-    /// a character the caption cannot draw (the label font is Helvetica with
-    /// WinAnsiEncoding, so a glyph outside it would print as a question mark).
+    /// a character the caption cannot draw: it prints Helvetica's WinAnsi
+    /// characters plus the drafting symbols listed by `dimension-symbols`
+    /// (diameter, GD&T and so on), and anything else would print as a
+    /// question mark.
     DimensionLabel {
         /// Input PDF.
         input: PathBuf,

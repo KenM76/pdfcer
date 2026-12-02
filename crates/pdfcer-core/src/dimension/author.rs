@@ -384,6 +384,12 @@ pub struct AuthoredDimension {
     /// own estimate, the one `/Rect` is sized from. A shell hit-tests a
     /// press against it to tell "on the text" from "on the line".
     pub label_quad: [Point; 4],
+    /// How many characters of [`Self::label`] the caption could not draw
+    /// and printed as `?` instead: neither WinAnsi nor one of
+    /// [`crate::dimension::caption_symbols::symbols`] (`Pass 798.0`). Zero
+    /// for every caption pdfcer formats and every override
+    /// `set_dimension_label` admits; a shell discloses it when non-zero.
+    pub undrawable: usize,
 }
 
 impl AuthoredDimension {
@@ -758,7 +764,7 @@ pub fn author_dimension_with_label(
         p: (px, py),
     };
     let boxed = style.tolerance.is_boxed();
-    let (label_quad, _unmapped) =
+    let (label_quad, undrawable) =
         label_block::emit(&mut b, &mut bounds, &block, frame, (FONT_RESOURCE, boxed));
 
     let rect = bounds.into_rect();
@@ -874,6 +880,7 @@ pub fn author_dimension_with_label(
         label,
         label_overridden,
         label_quad,
+        undrawable,
     }
 }
 

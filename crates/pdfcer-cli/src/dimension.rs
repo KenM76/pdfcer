@@ -1716,7 +1716,23 @@ pub(crate) fn cmd_dimension_label(
         u32::from(outcome.undo_verified),
         u32::from(outcome.undo_identical),
     );
+    if change.undrawable > 0 {
+        println!(
+            "  note: {} character(s) of the printed caption cannot be drawn and print as '?'",
+            change.undrawable
+        );
+    }
     finish_edit(input, &outcome)
+}
+
+/// `dimension-symbols` — list the drafting symbols a ce dimension caption
+/// draws beyond the WinAnsi characters, one `<char> U+<hex> <name>` line
+/// each, so a script or a palette can offer exactly what prints.
+pub(crate) fn cmd_dimension_symbols() -> u8 {
+    for s in pdfcer_core::dimension::caption_symbols::symbols() {
+        println!("{} U+{:04X} {}", s.ch, u32::from(s.ch), s.name);
+    }
+    0
 }
 
 /// `dimension-delete` — remove one ce dimension and every trace of it.

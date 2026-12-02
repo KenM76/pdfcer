@@ -8379,7 +8379,7 @@ pub enum EditError {
     /// inherit one guessed at here." An operator-typed override is exactly
     /// that change, and this refusal is that decision.
     #[error(
-        "a ce dimension's text override cannot contain {chars} -- its caption is drawn in Helvetica with WinAnsiEncoding, which has no code for it, so it would print as a question mark"
+        "a ce dimension's text override cannot contain {chars} -- its caption prints Helvetica's WinAnsiEncoding characters and a fixed set of drafting symbols, and this is neither, so it would print as a question mark"
     )]
     DimensionLabelUnprintable {
         /// The offending characters, quoted and comma-separated, in the order
@@ -24794,6 +24794,10 @@ pub struct DimensionLabelChange {
     /// entry was pushed. See [`EditSession::set_dimension_label`] for why an
     /// empty command is worse than no command.
     pub changed: bool,
+    /// How many characters of [`Self::printed`] the caption could not draw
+    /// and printed as `?` (`Pass 798.0`). Zero for any override this verb
+    /// admits; a shell discloses it when it is not.
+    pub undrawable: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57467,9 +57471,10 @@ impl EditSession {
     /// - [`EditError::DimensionNotFound`] for an unknown id.
     /// - [`EditError::DimensionLabelEmpty`] for an override that is empty or
     ///   all whitespace — pass `None` to restore the measurement instead.
-    /// - [`EditError::DimensionLabelUnprintable`] for a character outside
-    ///   `WinAnsiEncoding`, which the baked caption cannot draw and which
-    ///   would silently print as a question mark. A line break (LF, or CRLF) is
+    /// - [`EditError::DimensionLabelUnprintable`] for a character the baked
+    ///   caption cannot draw, which would silently print as a question mark:
+    ///   anything outside `WinAnsiEncoding` and outside the drafting symbols
+    ///   drawn as paths ([`crate::dimension::caption_symbols::can_draw`]). A line break (LF, or CRLF) is
     ///   not refused: it starts a new caption line, each centred on the
     ///   widest, stacked at 1.2x the label size. A caption above the
     ///   dimension line grows upward from it; one centred on the line stays
@@ -57538,9 +57543,9 @@ impl EditSession {
             let mut offenders: Vec<char> = Vec::new();
             // A line break is layout, not a printed character (`Pass 797.0`):
             // the baker starts a new line at LF and drops a CR before it.
+            // Drafting symbols outside WinAnsi are drawn as paths (`Pass 798.0`).
             for ch in text.chars().filter(|c| !matches!(c, '\n' | '\r')) {
-                if crate::vartext::encode_winansi(&ch.to_string()).1 > 0 && !offenders.contains(&ch)
-                {
+                if !crate::dimension::caption_symbols::can_draw(ch) && !offenders.contains(&ch) {
                     // Deduplicated in first-appearance order: a caption that
                     // pastes the same unsupported glyph forty times should say
                     // so once.
@@ -57575,8 +57580,8 @@ impl EditSession {
         let style = crate::dimension::resolve_style(group, &record.style)
             .on_user_unit(self.dimension_user_unit(record));
         let measured = crate::dimension::author_dimension(&record.kind, style).label;
-        let printed =
-            crate::dimension::author_dimension_with_label(&record.kind, style, label).label;
+        let baked = crate::dimension::author_dimension_with_label(&record.kind, style, label);
+        let (printed, undrawable) = (baked.label, baked.undrawable);
 
         let previous = record.label_override.clone();
         let applied = label.map(str::to_owned);
@@ -57589,6 +57594,7 @@ impl EditSession {
                 previous,
                 applied,
                 changed: false,
+                undrawable,
             });
         }
         if let Some(d) = model.dimension_mut(dimension) {
@@ -57611,6 +57617,7 @@ impl EditSession {
             previous,
             applied,
             changed: true,
+            undrawable,
         })
     }
 

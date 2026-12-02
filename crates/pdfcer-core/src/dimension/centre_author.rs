@@ -91,6 +91,7 @@ pub(super) fn author_centre_geometry(
         label: label.to_owned(),
         label_overridden: false,
         label_quad: [at; 4],
+        undrawable: 0,
     }
 }
 

@@ -366,13 +366,14 @@ fn an_unusable_override_is_refused_by_name_and_changes_nothing() {
     assert!(s.set_dimension_label(id, Some(&at_limit)).is_ok());
     s.set_dimension_label(id, None).unwrap();
 
-    // U+2300 DIAMETER SIGN has no WinAnsi code; U+00B0 DEGREE SIGN does, and
-    // is included to prove the check is not simply rejecting non-ASCII.
-    match s.set_dimension_label(id, Some("\u{2300}12\u{00B0}\u{2300}")) {
+    // U+2605 BLACK STAR is neither WinAnsi nor a drawn drafting symbol; U+00B0
+    // DEGREE SIGN is WinAnsi and U+2300 DIAMETER SIGN is drawn (Pass 798.0),
+    // so neither may be named.
+    match s.set_dimension_label(id, Some("\u{2605}12\u{00B0}\u{2300}\u{2605}")) {
         Err(EditError::DimensionLabelUnprintable { chars }) => {
             assert_eq!(
-                chars, "'\u{2300}'",
-                "the offender is NAMED and deduplicated; the degree sign is fine and must not appear"
+                chars, "'\u{2605}'",
+                "the offender is NAMED and deduplicated; the degree and diameter signs print and must not appear"
             );
         }
         other => panic!("an unprintable override must be refused by name, got {other:?}"),
@@ -682,4 +683,67 @@ fn a_multi_line_override_is_accepted_and_round_trips() {
         s.set_dimension_label(id, Some("\n")),
         Err(EditError::DimensionLabelEmpty)
     ));
+}
+
+// ---------------------------------------------------------------------------
+// Drafting symbols (`Pass 798.0`).
+// ---------------------------------------------------------------------------
+
+/// **A drafting symbol bakes as paths beside the text, advances the run, and
+/// `/Contents` keeps the Unicode.**
+#[test]
+fn a_drafting_symbol_bakes_as_paths_in_line_with_the_text() {
+    let plain = baked(DimStandard::Ansi, "D12");
+    let sym = baked(DimStandard::Ansi, "\u{2300}12");
+    let ap = String::from_utf8_lossy(&sym.ap_content).into_owned();
+    assert!(ap.contains("(12)") && !ap.contains('?'), "{ap}");
+    assert!(
+        ap.contains(" c\n"),
+        "the diameter circle is drawn as curves: {ap}"
+    );
+    assert_eq!(sym.undrawable, 0);
+    assert_eq!(sym.label, "\u{2300}12");
+    // The text run starts after the symbol's advance, not at the line start.
+    let x = |a: &AuthoredDimension| -> Vec<f64> {
+        String::from_utf8_lossy(&a.ap_content)
+            .lines()
+            .filter(|l| l.ends_with(" Tm"))
+            .map(|l| l.split_whitespace().nth(4).unwrap().parse().unwrap())
+            .collect()
+    };
+    assert_eq!(x(&sym).len(), 1, "one text run after the symbol: {ap}");
+    assert!(
+        sym.label_rect().urx - sym.label_rect().llx
+            > plain.label_rect().urx - plain.label_rect().llx,
+        "the symbol is wider than a letter"
+    );
+    // Every symbol on the list draws, with or without text around it.
+    for s in pdfcer_core::dimension::caption_symbols::symbols() {
+        let a = baked(DimStandard::Iso, &format!("A{}B\n{}", s.ch, s.ch));
+        assert_eq!(a.undrawable, 0, "{:?}", s.ch);
+        assert_eq!(line_origins(&a.ap_content).len(), 2, "{:?}", s.ch);
+    }
+}
+
+/// **A character the caption cannot draw is counted for disclosure.**
+#[test]
+fn an_undrawable_character_is_counted() {
+    assert_eq!(baked(DimStandard::Iso, "\u{2605}1\u{2605}").undrawable, 2);
+    assert_eq!(baked(DimStandard::Iso, "45\u{00B0}").undrawable, 0);
+}
+
+/// **The override admits the symbol set and round-trips it.**
+#[test]
+fn a_symbol_override_is_accepted_and_round_trips() {
+    let (mut s, id) = placed();
+    let change = s
+        .set_dimension_label(id, Some("\u{2300}<DIM> \u{24C2}"))
+        .unwrap();
+    assert_eq!(change.undrawable, 0);
+    assert!(change.printed.starts_with('\u{2300}'), "{}", change.printed);
+    let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
+    assert_eq!(
+        reopened.dimension_model().label_override(id),
+        Some("\u{2300}<DIM> \u{24C2}")
+    );
 }

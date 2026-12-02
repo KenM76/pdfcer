@@ -3447,6 +3447,7 @@ pub(crate) fn run() -> ExitCode {
             angle,
         }),
         Command::DimensionList { input, style } => cmd_dimension_list(&input, style),
+        Command::DimensionSymbols => crate::dimension::cmd_dimension_symbols(),
         Command::DimensionDelete {
             input,
             dimension,

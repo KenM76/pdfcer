@@ -68,6 +68,7 @@ pub mod anchor;
 pub mod area;
 pub mod author;
 /// Centre lines and centre marks (`Pass 739.0`, `Pass 740.0`).
+pub mod caption_symbols;
 pub mod centre;
 pub(crate) mod centre_author;
 /// A centre line's and centre mark's own stroke, and which style fields each
