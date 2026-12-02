@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1789th filing) — v0.188.0 published
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.188.0` PUBLISHED. Annotated tag on `a99d032b` (the 1788th filing commit); bump `8c3ad669`. CI on `a99d032b` success; tag pushed through the pre-push hook.
+- **Release:** portable `D:\builds\rel188\pdfcer-20261201-2040-a99d032` (`pdfcer.exe` 55,738,368 bytes, revision `v0.188.0`), fresh-folder smoke passed (version; `to-pdfa --help` shows `--remove-attachments`; `to-pdfa` refused exit 18 naming an unembedded font; certified file refused exit 9). GitHub: 8 assets, `gh-release.py` PASS (`pdfcer-v0.188.0-windows-x64.zip` 33,727,740 bytes; `ocr-addon-ocrcer.zip` 3,789,155 reused unchanged; `ocr-addon-ocrs.zip` 11,352,276; `ocr-addon-tesseract.zip` 4,483,685; each with `.sha256`). OneDrive `pdfcer1` = 0.188.0 (5 items, 71,680,701 bytes), `pdfcer2` = 0.187.0; next release writes `pdfcer2`. crates.io: 17 crates at 0.188.0 in one round. `verify-release.py`: all ok except "working tree clean" (agent-memory notes only). GUI notice `notice_2026-12-01_release_v0.188.0.md`, no reply owed.
+- `ROADMAP.md`: new `v0.188.0` PUBLISHED entry; 1788th entry marked superseded; `v0.187.0` no longer "the latest release"; the carried Shipped entries (`729.1.b`, `729.1.a` x3, `729.1.f` x2) flipped to "released in `v0.188.0`"; Next up banner amended. `FEATURES.md`: no change. **Decisions:** none. `NEXT_SESSION.md` untouched. **Next:** next item in *Next up* not marked shipped.
+- **Correction (same filing):** the Shipped headings for `Pass 729.1` (`bd729d8b`), `Pass 729.2` (`143a0e58`) and the CI fix `59865db8` still read "unreleased" though they shipped in `v0.187.0` (tag on `aff5060c`, engineer-reported); flipped to "released in `v0.187.0`" in `ROADMAP.md`.
+
 ## 2026-12-01 (1788th filing) — v0.188.0 release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
