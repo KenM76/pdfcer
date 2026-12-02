@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1816th filing) — Pass 780.1.a shipped complete (tiled JPX, progressive CMYK, capped remux)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.1.a` as `270a4c6c`, local, unpushed, unreleased. Core only (`pdfcer-image-codec`, `pdfcer-jpeg-remux`); no cli, no gui.
+- **Shipped:** per-tile JPX sizing (multi-tile over-prediction 2.6x down to at most 1.121x over five cases); progressive CMYK measured at 1.010 and 1.022 on two synthetic fixtures; JPEG remux output enforced by `interleave_within` and `RemuxError::OutputTooLarge`, cap 5/4 of input + 1 KiB (encoder output 1.06x to 1.14x). Judged COMPLETE: all three cases in the acceptance text are measured within the contract or bounded.
+- **Finding:** the remux re-codes with T.81 Annex K standard tables, so a crafted stream can grow about 9.6x; the older comment saying "the stream's own tables" was wrong. Reasoning is in the commit message.
+- **Note, no Pass minted:** `pdfcer-3d` `texture.rs` still calls uncapped `interleave()`; outside the predictor's scope.
+- **Files:** `ROADMAP.md` (Shipped entry; Backlog `780.1.a` deleted; the Next-up `780.1` bullet repointed). `FEATURES.md`: no row touched (the arc row's Gaps pointer already names only `780.2.b`).
+- **Survivors (hard rule 11, history, not edited):** the `780.1` Shipped entry and its residue line name `780.1.a` as open; true when filed. The Backlog hold banner still lists `780.1.a` among held items (stale name; list text not edited). `NEXT_SESSION.md` not read; it may list `780.1.a` as open.
+- **Gates:** `check-register-entry-size`, `check-ledger-numbers`, `check-control-bytes`, `check-cross-cutting` NOT run by this role.
+
 ## 2026-12-02 (1815th filing) — Pass 780.2.a shipped partial (DNL, arithmetic DCT pinned; JBIG2 unboundable); residue 780.2.b
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.2.a` items 2-4 as `0e66062d`, local, unpushed, unreleased. Core tests and docs only.
