@@ -422,3 +422,85 @@ fn annotation_flags_and_appearances_are_settled_and_disclosed() {
         );
     }
 }
+
+/// A printable Polygon (forbidden at 1b only), a Movie (forbidden at every
+/// level) and a translucent Square.
+fn forbidden_annotations() -> Vec<u8> {
+    build(
+        &[
+            (
+                5,
+                "<< /Type /Annot /Subtype /Polygon /Rect [10 10 50 50] /F 4 \
+                 /Vertices [10 10 50 10 30 50] /AP << /N 7 0 R >> >>",
+            ),
+            (
+                6,
+                "<< /Type /Annot /Subtype /Movie /Rect [60 60 90 90] /F 4 /Movie << /F (m.mov) >> >>",
+            ),
+            (
+                7,
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 40 40] /Length 3 >>\nstream\n0 g\nendstream",
+            ),
+            (
+                8,
+                "<< /Type /Annot /Subtype /Square /Rect [100 100 150 150] /F 4 /CA 0.5 \
+                 /AP << /N 7 0 R >> >>",
+            ),
+        ],
+        "",
+        "/Annots [5 0 R 6 0 R 8 0 R]",
+    )
+}
+
+#[test]
+fn forbidden_annotations_are_burned_or_deleted_and_translucency_removed_at_1b() {
+    let mut s = session(forbidden_annotations());
+    let before: Vec<String> = validate_pdfa(&s.view(), PdfaLevel::A1b)
+        .preflight
+        .findings
+        .iter()
+        .map(|f| format!("{}: {}", f.rule_id, f.message))
+        .collect();
+    for row in ["IA-1", "IA-3"] {
+        assert!(
+            trips(before.clone(), row),
+            "the fixture trips {row}: {before:?}"
+        );
+    }
+    let keep = conversion().with_keep_partial(true);
+    let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
+    for row in ["IA-1", "IA-3"] {
+        assert!(
+            !trips(failures(&report), row),
+            "{row}: {:?}",
+            failures(&report)
+        );
+    }
+    let said = |needle: &str| report.disclosures.iter().any(|l| l.contains(needle));
+    assert!(said("now page content"), "{:?}", report.disclosures);
+    assert!(
+        said("/Movie annotation (6 0 R) is forbidden and was deleted"),
+        "{:?}",
+        report.disclosures
+    );
+    assert!(said("now drawn opaque"), "{:?}", report.disclosures);
+}
+
+#[test]
+fn a_subtype_permitted_at_2b_is_kept() {
+    let mut s = session(forbidden_annotations());
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_keep_partial(true))
+        .expect("runs");
+    assert!(
+        !report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("now page content"))
+    );
+    assert!(!report.disclosures.iter().any(|l| l.contains("opaque")));
+    assert!(
+        s.value(pdfcer_core::object::ObjId::new(5, 0))
+            .is_some_and(|o| o.as_dict().is_some())
+    );
+}

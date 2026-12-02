@@ -175,6 +175,7 @@ impl EditSession {
             }
         }
         report.removed_actions = removed;
+        self.remove_forbidden_annotations(level, report)?;
         self.settle_pdfa_annotations(level, report)?;
         self.settle_pdfa_intent(level, conversion, report)?;
         self.resolve_need_appearances(report);

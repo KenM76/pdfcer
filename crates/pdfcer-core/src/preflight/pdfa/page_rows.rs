@@ -45,6 +45,12 @@ const SUBTYPES_2: [&[u8]; 6] = [
     b"Redact",
 ];
 
+/// Whether PDF/A part `part` permits an annotation of `subtype` (IA-1,
+/// IA-2).
+pub(crate) fn annotation_subtype_permitted(part: u8, subtype: &[u8]) -> bool {
+    SUBTYPES_1.contains(&subtype) || (part > 1 && SUBTYPES_2.contains(&subtype))
+}
+
 /// Annotation flag bits (ISO 32000-1 Table 165).
 const INVISIBLE: i64 = 1;
 const HIDDEN: i64 = 2;
@@ -243,8 +249,8 @@ fn annotation(ctx: &Ctx<'_>, p: &PageCtx<'_, '_>, a: &Dict) -> Option<String> {
     let bad_flags = f & PRINT == 0 || f & (HIDDEN | INVISIBLE | NO_VIEW) != 0;
     match ctx.row.id {
         "PAI-IA-1" | "PAI-IA-2" => {
-            let ok = SUBTYPES_1.contains(&subtype)
-                || (ctx.row.id == "PAI-IA-2" && SUBTYPES_2.contains(&subtype));
+            let part = if ctx.row.id == "PAI-IA-2" { 2 } else { 1 };
+            let ok = annotation_subtype_permitted(part, subtype);
             (!ok).then(|| format!("is not permitted in {}", ctx.level.claim()))
         }
         "PAI-IA-3" => {

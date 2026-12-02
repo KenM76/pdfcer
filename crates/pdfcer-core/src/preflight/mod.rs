@@ -39,6 +39,7 @@ pub use fixup::{
 };
 pub(crate) use hairlines::hairlines_in;
 pub use hairlines::{HAIRLINES_NOT_COVERED, Hairline, hairlines};
+pub(crate) use pdfa::annotation_subtype_permitted;
 pub use pdfa::{
     PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaReport, PdfaVerdict, RemovedAction,
     validate_pdfa, validate_pdfa_with,

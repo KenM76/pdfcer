@@ -1,13 +1,13 @@
 //! The annotation step of [`EditSession::convert_to_pdfa`]: annotation
 //! flags and the shape of the appearance dictionary (spec RAG
-//! `pdfa__req__interactive.md` rows IA-4 to IA-6 and IA-8 to IA-10).
+//! `pdfa__req__interactive.md` rows IA-1 to IA-6 and IA-8 to IA-10).
 //!
 //! A changed `/AP` is written as a direct dictionary on the annotation, so
 //! an appearance dictionary shared with another annotation is never edited.
 
 use super::{CommandKind, EditError, EditSession};
-use crate::object::{Dict, Name, Object};
-use crate::preflight::{PdfaConversionReport, PdfaLevel};
+use crate::object::{Dict, Name, ObjId, Object};
+use crate::preflight::{PdfaConversionReport, PdfaLevel, annotation_subtype_permitted};
 use std::collections::HashSet;
 
 const INVISIBLE: i64 = 1;
@@ -24,6 +24,7 @@ const MAX_PARENTS: usize = 32;
 struct Tally {
     flagged: usize,
     revealed: usize,
+    opaque: usize,
     trimmed: usize,
     wrapped: usize,
     picked: usize,
@@ -98,12 +99,103 @@ impl EditSession {
         Ok(())
     }
 
+    /// IA-1, IA-2: burn each annotation of a subtype `level` forbids into
+    /// its page ([`Self::flatten_annotations`]), or delete it when it cannot
+    /// be burned; both disclosed. A direct one is left and disclosed.
+    pub(super) fn remove_forbidden_annotations(
+        &mut self,
+        level: PdfaLevel,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        let mut burned = 0;
+        let mut popups = 0;
+        for (index, page) in self.pages()?.into_iter().enumerate() {
+            let forbidden: Vec<(Option<ObjId>, Vec<u8>)> = self
+                .page_annots(page.id)
+                .iter()
+                .filter_map(|item| {
+                    let d = self.deref(item)?.as_dict()?;
+                    let subtype = self.name_of(d, b"Subtype").unwrap_or_default();
+                    (!annotation_subtype_permitted(level.part(), &subtype))
+                        .then(|| (item.as_reference(), subtype))
+                })
+                .collect();
+            for (id, subtype) in forbidden {
+                let what = format!("A /{} annotation", String::from_utf8_lossy(&subtype));
+                let Some(id) = id else {
+                    report.disclosures.push(format!(
+                        "{what} on page {} is forbidden but is a direct object; it was left.",
+                        index + 1
+                    ));
+                    continue;
+                };
+                match self.flatten_annotations(index, Some(&[id])) {
+                    Ok(outcome) => {
+                        burned += outcome.flattened;
+                        popups += outcome.popups_removed;
+                    }
+                    Err(EditError::AnnotationNotFlattenable { reason, .. }) => {
+                        let line = match self.delete_annotation(id) {
+                            Ok(_) => format!(
+                                "{what} ({id} R) is forbidden and was deleted: it could not be \
+                                 burned into the page because {reason}."
+                            ),
+                            Err(e) => format!("{what} ({id} R) is forbidden and was left: {e}."),
+                        };
+                        report.disclosures.push(line);
+                    }
+                    Err(e) => report
+                        .disclosures
+                        .push(format!("{what} ({id} R) is forbidden and was left: {e}.")),
+                }
+            }
+        }
+        if burned > 0 {
+            report.steps.push(format!(
+                "Burned {burned} annotation(s) of a subtype PDF/A forbids into the page."
+            ));
+            report.disclosures.push(format!(
+                "{burned} annotation(s) of a forbidden subtype are now page content, no \
+                 longer annotations; {popups} pop-up(s) went with them."
+            ));
+        }
+        Ok(())
+    }
+
+    /// The page's `/Annots` entries, through one reference.
+    fn page_annots(&self, page: ObjId) -> Vec<Object> {
+        let annots = self
+            .value(page)
+            .and_then(Object::as_dict)
+            .and_then(|d| d.get(b"Annots"));
+        match annots.and_then(|o| self.deref(o)) {
+            Some(Object::Array(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
     /// `annot` with its `/F` and `/AP` settled; `None` when unchanged.
     fn settle_annotation(&self, level: PdfaLevel, annot: &Dict, t: &mut Tally) -> Option<Dict> {
         let mut out = annot.clone();
+        let opacity_changed = level.part() == 1 && self.settle_opacity(&mut out, t);
         let flags_changed = self.settle_flags(level, &mut out, t);
         let ap_changed = self.settle_appearance(&mut out, t);
-        (flags_changed || ap_changed).then_some(out)
+        (opacity_changed || flags_changed || ap_changed).then_some(out)
+    }
+
+    /// IA-3 (1b): `/CA` absent or 1.0; a translucent annotation is made
+    /// opaque (disclosed: its appearance changes).
+    fn settle_opacity(&self, a: &mut Dict, t: &mut Tally) -> bool {
+        let ca = a
+            .get(b"CA")
+            .and_then(|o| self.deref(o))
+            .and_then(Object::as_number);
+        if ca.is_none_or(|v| v >= 1.0) {
+            return false;
+        }
+        a.insert(Name::from(b"CA"), Object::Real(1.0));
+        t.opaque += 1;
+        true
     }
 
     /// IA-4 (1b), IA-5 and IA-6 (2b/3b): `/F` present with Print set and
@@ -274,6 +366,17 @@ impl Tally {
                 "{} annotation(s) were hidden or not viewable and are now shown and \
                  printed: PDF/A requires every annotation to print.",
                 self.revealed
+            ));
+        }
+        if self.opaque > 0 {
+            report.steps.push(format!(
+                "Made {} translucent annotation(s) opaque.",
+                self.opaque
+            ));
+            report.disclosures.push(format!(
+                "{} annotation(s) were translucent and are now drawn opaque: PDF/A-1 \
+                 forbids annotation transparency.",
+                self.opaque
             ));
         }
         if self.trimmed > 0 {

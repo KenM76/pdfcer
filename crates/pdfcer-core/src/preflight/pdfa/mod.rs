@@ -14,6 +14,7 @@ mod gstates;
 mod icc;
 mod objects;
 mod page_rows;
+pub(crate) use page_rows::annotation_subtype_permitted;
 mod rows;
 mod spaces;
 #[cfg(test)]
