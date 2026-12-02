@@ -460,6 +460,47 @@ mod tests {
         );
     }
 
+    /// The worst case `stream_bound`'s 2560 rests on: after a clear, grow
+    /// the table by KwKwK codes (code == next entry, one byte longer each)
+    /// to entry 4095, then repeat 4095 (3839 bytes per 12-bit code)
+    /// without ever clearing.
+    #[test]
+    fn the_worst_case_expansion_stays_under_2560_per_input_byte() {
+        let (mut acc, mut bits, mut out) = (0u64, 0u32, Vec::new());
+        let mut put = |code: u64, width: u32| {
+            acc = (acc << width) | code;
+            bits += width;
+            while bits >= 8 {
+                bits -= 8;
+                out.push((acc >> bits) as u8);
+            }
+        };
+        // EarlyChange 1: the width covers next + 1 (TIFF 6.0 §13).
+        let width = |next: u64| (64 - (next + 1).leading_zeros()).max(9);
+        put(256, 9);
+        put(0, 9);
+        let mut next = 258u64;
+        while next < 4096 {
+            put(next, width(next));
+            next += 1;
+        }
+        for _ in 0..4000 {
+            put(4095, 12);
+        }
+        put(257, 12);
+        put(0, 7);
+        let mut notes = FilterNotes::default();
+        let decoded = decode(&out, None, &mut notes).unwrap();
+        let ratio = decoded.len() as f64 / out.len() as f64;
+        assert!(decoded.iter().all(|&b| b == 0));
+        assert!(ratio < 2560.0, "ratio {ratio}");
+        // The table build-up dilutes the 2559 steady state; 4000 repeats give ~1990.
+        assert!(
+            ratio > 1900.0,
+            "the stream should approach the bound: {ratio}"
+        );
+    }
+
     #[test]
     fn predictor_applies_over_lzw_output() {
         // §7.4.4.4: predictors apply identically to LZW and Flate

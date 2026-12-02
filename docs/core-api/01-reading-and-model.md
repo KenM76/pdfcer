@@ -3122,11 +3122,12 @@ str>` gives `image/evidence/{dct,jpx,ccitt}` for it, `None` otherwise.
 (`stream_bound.rs`, decision 227) refuses an image with no terminal codec
 whose stream cannot decode to `h * ceil(w*nc*bpc/8)`: `max_bytes` is the
 stream length times each filter's largest expansion (Flate 1032, RunLength
-64, ASCII85 4, ASCIIHex 1/2). Only a chain with a Flate or RunLength stage
-is checked: short raw or ASCII-only data is a truncated image, drawn and
-marked truncated; a chain with LZW or Brotli is never refused this way. Key `image/evidence/stream`. A stream that passes decodes only to
+64, LZW 2560, ASCII85 4, ASCIIHex 1/2). Only a chain with a Flate, RunLength
+or LZW stage is checked: short raw or ASCII-only data is a truncated image, drawn and
+marked truncated; a chain with Brotli (no useful bound) is never refused
+this way. Key `image/evidence/stream`. A stream that passes decodes only to
 the expected length, so a legitimate image past `MAX_DECODED_LEN` decodes and
-bytes after the image are never decoded.
+at most one decoder pull (64 KiB) after the image is decoded.
 Render surfaces it as `ImageError::UnsupportedFilter(message)`.
 `LimitExceeded { limit: SizeLimit, needed, allowed }` (`limits.rs`, decision
 227) refuses an image over the caller's `DecodeLimits` before the filter

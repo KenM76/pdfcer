@@ -124,8 +124,14 @@ pub(crate) enum Bound {
     /// Decode to the end; crossing [`MAX_DECODED_LEN`] is an error.
     Ceiling,
     /// Decode this many bytes and stop: the caller knows the stage's
-    /// output length (an image's `h * ceil(w*nc*bpc/8)`), so bytes past it
-    /// are never produced and the ceiling does not apply.
+    /// output length (an image's `h * ceil(w*nc*bpc/8)`), so the ceiling
+    /// does not apply and only `n` bytes are returned.
+    ///
+    /// The stop is pull-granular, and that is the contract: decoding ends
+    /// after the first pull that reaches `n`, so up to one pull's output
+    /// past `n` is produced and dropped. A pull yields at most [`CHUNK`]
+    /// bytes (RunLength: `CHUNK + 127`, a run is not split), so at most
+    /// that much of a corrupt or hostile tail is ever decoded.
     StopAt(usize),
 }
 
@@ -543,6 +549,27 @@ fn decode_parms_for(dict: &Dict, i: usize, total: usize) -> Option<&Dict> {
 mod tests {
     use super::*;
     use crate::object::Name;
+
+    /// An endless stream that counts what it produces.
+    struct Endless(usize);
+
+    impl Pull for Endless {
+        fn pull(&mut self, out: &mut Vec<u8>) -> Result<bool, FilterError> {
+            out.resize(out.len() + CHUNK, 0);
+            self.0 += CHUNK;
+            Ok(false)
+        }
+    }
+
+    #[test]
+    fn a_stop_at_bound_decodes_at_most_one_pull_past_it() {
+        for n in [1, CHUNK - 1, CHUNK, CHUNK + 1, 10 * CHUNK + 7] {
+            let mut p = Endless(0);
+            let out = drain(&mut p, Bound::StopAt(n), &never_cancelled).unwrap();
+            assert_eq!(out.len(), n);
+            assert!(p.0 >= n && p.0 < n + CHUNK, "n {n}: produced {}", p.0);
+        }
+    }
 
     fn dict_with_filter(filter: Object) -> Dict {
         let mut d = Dict::new();

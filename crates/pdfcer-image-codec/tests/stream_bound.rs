@@ -163,8 +163,15 @@ fn a_short_unfiltered_image_is_a_truncation_not_an_evidence_refusal() {
 }
 
 #[test]
-fn a_chain_with_lzw_is_left_to_the_memory_budget() {
+fn a_1_kib_lzw_stream_declaring_2_gpx_is_refused_by_evidence() {
     let dict = image_dict(Some(b"LZWDecode"), 65_536, 32_768, 8, b"DeviceGray");
+    let e = decode_within(&dict, &[0x80; 1024], DecodeLimits::new(1 << 30)).expect_err("refused");
+    assert_eq!(e.refusal_key(), Some("image/evidence/stream"), "{e:?}");
+}
+
+#[test]
+fn a_chain_with_brotli_is_left_to_the_memory_budget() {
+    let dict = image_dict(Some(b"BrotliDecode"), 65_536, 32_768, 8, b"DeviceGray");
     let e = decode_within(&dict, &[0x80; 1024], DecodeLimits::new(1 << 30)).expect_err("refused");
     assert_eq!(e.refusal_key(), Some("image/limit/memory-budget"), "{e:?}");
 }
