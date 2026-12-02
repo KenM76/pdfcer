@@ -51,7 +51,7 @@ fn side_for(factor: f32) -> u32 {
 
 fn main() {
     println!("MAX_OUTPUT_PIXELS = {MAX_OUTPUT_PIXELS}");
-    println!("filter   factor  input        output         out_px      secs   peak_MiB  peak/out");
+    println!("filter   factor  input        output         out_px      secs   peak_MiB  peak/out"); // string-gap-exempt: column header aligned with the rows below
     for filter in [UpscaleFilter::Bicubic, UpscaleFilter::Lanczos] {
         for factor in [4.0_f32, 2.0, 1.5] {
             let side = side_for(factor);
