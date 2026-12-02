@@ -55,6 +55,54 @@ pub enum XfaFillError {
     /// The packet stream holding the value is not an indirect object.
     #[error("the packet stream holding the value is not an indirect object")]
     DirectStream,
+    /// The container is a page-background field that keeps a value per
+    /// page ([`super::PageBackgroundData::PerPage`]): name the page
+    /// instance ([`XfaFieldRef::page_instance`]).
+    #[error("the field is on the page background and has a value per page: name the page instance")]
+    PageInstanceRequired,
+    /// A page instance was named for a container outside every `pageArea`.
+    #[error("a page instance was named for a field that is not on a page background")]
+    NotPageBackground,
+    /// A container outside the page set binds by the `pageArea`'s name,
+    /// so per-page data would be read as its data.
+    #[error("the form has a container named `{name}`, the page area's per-page data name")]
+    PageDataCollision {
+        /// The `pageArea` name.
+        name: String,
+    },
+}
+
+/// Which XFA container a fill writes: a template path (as
+/// [`crate::xfa::LayoutItem::path`]) and, for a page-background field that
+/// keeps a value per page, which laid instance of its `pageArea`
+/// ([`crate::xfa::LayoutPage::instance`]).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub struct XfaFieldRef {
+    /// Child indices from the `template` element.
+    pub template: Vec<usize>,
+    /// The page instance, from 0; `None` for a field off the page
+    /// background. A `global` or data-reference field on the page
+    /// background accepts one and shares its value across pages.
+    pub page_instance: Option<usize>,
+}
+
+impl XfaFieldRef {
+    /// The container at template `path`, no page instance.
+    #[must_use]
+    pub fn new(path: Vec<usize>) -> Self {
+        Self {
+            template: path,
+            page_instance: None,
+        }
+    }
+
+    /// Set [`Self::page_instance`].
+    #[must_use]
+    pub fn with_page_instance(mut self, instance: usize) -> Self {
+        self.page_instance = Some(instance);
+        self
+    }
 }
 
 /// What [`crate::edit::EditSession::fill_xfa_field`] wrote.
@@ -90,14 +138,20 @@ pub(crate) struct FillPlan {
     pub(crate) new_packet: bool,
 }
 
-/// Plan writing `value` for the container at template `path`.
+/// Plan writing `value` for the container `field` names.
 pub(crate) fn plan_fill(
     xdp: &XdpDocument,
     template: &Template,
-    path: &[usize],
+    field: &XfaFieldRef,
     value: &str,
     opts: &MergeOptions,
 ) -> Result<FillPlan, XfaFillError> {
+    let path = field.template.as_slice();
+    if let Some(plan) =
+        super::page_bg::plan_page_fill(xdp, template, path, field.page_instance, value, opts)
+    {
+        return plan;
+    }
     let (merged, unbound) = merge_planned(template, xdp, opts)?;
     let doc = parse_xml(xdp.text())?;
     let root = read_data(&doc, opts.data_attributes)?;
@@ -136,17 +190,6 @@ pub(crate) fn plan_fill(
             None => XfaFillError::Unbound,
         });
     };
-    create(xdp.text(), &doc, root.as_ref(), u, &escaped)
-}
-
-/// The edit creating `u`'s data node, holding the escaped value.
-fn create(
-    text: &str,
-    doc: &roxmltree::Document<'_>,
-    root: Option<&super::data::DataNode>,
-    u: &Unbound,
-    escaped: &str,
-) -> Result<FillPlan, XfaFillError> {
     let names: Vec<&str> = u
         .groups
         .iter()
@@ -156,14 +199,27 @@ fn create(
     if !names.iter().all(|n| is_xml_name(n)) {
         return Err(XfaFillError::Unbound);
     }
-    let mut markup = escaped.to_owned();
+    let mut markup = escaped;
     for n in names.iter().rev() {
         markup = format!("<{n}>{markup}</{n}>");
     }
     let created = names.iter().map(|n| (*n).to_owned()).collect();
+    create_markup(xdp.text(), &doc, root.as_ref(), &u.scope, markup, created)
+}
+
+/// The edit appending `markup` to the data group at `scope`, creating
+/// `xfa:data` and the `datasets` packet first when there is no data.
+pub(super) fn create_markup(
+    text: &str,
+    doc: &roxmltree::Document<'_>,
+    root: Option<&super::data::DataNode>,
+    scope: &[usize],
+    mut markup: String,
+    created: Vec<String>,
+) -> Result<FillPlan, XfaFillError> {
     let mut new_packet = false;
     let body = if let Some(root) = root {
-        node_at(root, &u.scope).map(|n| n.body.clone())
+        node_at(root, scope).map(|n| n.body.clone())
     } else {
         let top = doc.root_element();
         let datasets = if top.tag_name().name() == "datasets" {
@@ -199,7 +255,7 @@ fn create(
 
 /// The edit appending `markup` to an element's content: after its last
 /// child, or by opening a self-closing element.
-fn insert(text: &str, body: &ValueSpan, markup: &str) -> Option<TextEdit> {
+pub(super) fn insert(text: &str, body: &ValueSpan, markup: &str) -> Option<TextEdit> {
     match body {
         ValueSpan::Content(r) => Some(TextEdit {
             range: r.end..r.end,
@@ -218,14 +274,14 @@ fn insert(text: &str, body: &ValueSpan, markup: &str) -> Option<TextEdit> {
 }
 
 /// Whether `name` can be written as an unprefixed XML element name.
-fn is_xml_name(name: &str) -> bool {
+pub(super) fn is_xml_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|c| c.is_alphabetic() || c == '_')
         && chars.all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
 /// XML-escape for both element content and a quoted attribute value.
-fn escape(value: &str) -> String {
+pub(super) fn escape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for c in value.chars() {
         match c {

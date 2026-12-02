@@ -19,6 +19,7 @@ pub(super) mod fill;
 mod items;
 mod normal;
 mod occur;
+pub(super) mod page_bg;
 mod set;
 mod som;
 
@@ -28,10 +29,12 @@ use super::packets::{XdpDocument, XfaError, parse_xml};
 use super::template::{ContainerKind, Template, XfaNode};
 
 pub use items::{BindItemsMissing, BindItemsRepeat, BindItemsUnbound};
+pub use page_bg::{PageBackgroundData, PageValue};
 pub use set::ChoiceInstances;
 
 use data::{DataNode, node_at};
 use normal::{Found, Globals, Search};
+use page_bg::set_value;
 
 /// How an unqualified reference finds its first name (gap G-SOM3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -138,6 +141,8 @@ pub struct MergeOptions {
     pub bind_items_search: ScopeSearch,
     /// See [`ChoiceInstances`].
     pub choice_instances: ChoiceInstances,
+    /// See [`PageBackgroundData`].
+    pub page_background: PageBackgroundData,
 }
 
 impl MergeOptions {
@@ -221,6 +226,13 @@ impl MergeOptions {
     #[must_use]
     pub const fn with_choice_instances(mut self, v: ChoiceInstances) -> Self {
         self.choice_instances = v;
+        self
+    }
+
+    /// Set [`Self::page_background`].
+    #[must_use]
+    pub const fn with_page_background(mut self, v: PageBackgroundData) -> Self {
+        self.page_background = v;
         self
     }
 }
@@ -445,6 +457,8 @@ pub(super) fn merge_planned(
         }
     }
     let unbound_values = data::count_values(&root, &m.bound_nodes);
+    let page_values = page_bg::page_values(template, &root, &record, opts);
+    out.set_page_values(page_values);
     let form = MergedForm {
         template: out,
         bound: m.bound,
@@ -756,39 +770,6 @@ impl Merger<'_> {
             return Err(MergeWarningKind::WrongType);
         }
         Ok(at)
-    }
-}
-
-/// Set a field's value, or each member's of an exclusion group (whose
-/// members are on when their value is their on-value, p.715).
-fn set_value(node: &mut XfaNode, value: &str) {
-    if node.tag == "exclGroup" {
-        for member in node.children.iter_mut().filter(|c| c.tag == "field") {
-            set_value(member, value);
-        }
-        return;
-    }
-    if !node.children.iter().any(|c| c.tag == "value") {
-        node.children.push(element("value"));
-    }
-    let Some(holder) = node.children.iter_mut().find(|c| c.tag == "value") else {
-        return;
-    };
-    if holder.children.is_empty() {
-        holder.children.push(element("text"));
-    }
-    if let Some(content) = holder.children.first_mut() {
-        content.text = value.to_owned();
-        content.children.clear();
-    }
-}
-
-fn element(tag: &str) -> XfaNode {
-    XfaNode {
-        tag: tag.to_owned(),
-        attributes: Vec::new(),
-        text: String::new(),
-        children: Vec::new(),
     }
 }
 

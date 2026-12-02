@@ -1101,6 +1101,21 @@ file.
   up to `occur@max`. Setting: `MergeOptions::with_choice_instances(
   ChoiceInstances::{Occur (default), One})` — how many copies the chosen
   member gets (G-SS5). An absent `occur@max` is `max(1, min)` (G-SS9).
+- **Page-background data per page** (decision 229, gaps G-PB1..6). A
+  named field or exclusion group in a named `pageArea`, neither `global`
+  nor bound by a data reference, keeps one value per laid instance of that
+  page area at `record/<pageAreaName>[n]/<named subforms>/<name>`, `n` the
+  0-based instance across the whole layout. XFA 3.3 p.271 leaves such
+  content unbound; that reading is `MergeOptions::with_page_background(
+  PageBackgroundData::Unbound)`, the default is `PerPage`.
+  `Template::page_values() -> &[PageValue]` after a merge;
+  `PageValue { page_area, instance, path, value, data }`
+  (`#[non_exhaustive]`). Layout hands each page its own:
+  `LayoutPage::instance` and `LayoutPage::values`, and painting
+  (`paint_page*`, render, materialize) shows them. Fillable materialize
+  still keys its AcroForm fields by template path, so every instance shares
+  one widget value there (follow-up). Acrobat's handling of such data is
+  untested: disclose it. The `form` packet is not read.
   Spec slice: `D:\Dev\Rag-Specialized\PDF_Spec\adobe_ext\adobe_ext__xfa_subformset_merge.md`.
 - **CLI.** `xfa-layout` merges before laying out: bound items end with
   `value="…"`, each warning prints as `warning kind=data-ref-<kind> path= ref="…"`
@@ -1244,6 +1259,8 @@ with every `warnings` entry.
   - `items: Vec<LayoutItem>`, background first and then in document order,
     parent before child.
   - `number` (1-based) and `count`: this page's place in the layout.
+  - `instance`: how many earlier pages used the same `page_area` (0-based),
+    and `values: Vec<PageValue>`, that instance's page-background values.
 - **`LayoutItem`.** `kind`, `name`, `path`, and `rect` (points, page top-left
   origin, y down). `background` is true for direct `pageArea` content.
   `visible` is false for `presence="invisible"`. `content_area` indexes the

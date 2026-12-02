@@ -4,8 +4,8 @@ use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::xfa::{
-    MergeOptions, XfaFillError, XfaFillOutcome, merge_data, parse_xdp, plan_fill, read_template,
-    read_xdp_sources,
+    MergeOptions, XdpDocument, XfaFieldRef, XfaFillError, XfaFillOutcome, merge_data, parse_xdp,
+    plan_fill, read_template, read_xdp_sources,
 };
 
 /// The UTF-8 byte-order mark a rewritten first packet stream keeps.
@@ -65,10 +65,45 @@ impl EditSession {
     /// - [`XfaFillError::SplitAcrossStreams`] or
     ///   [`XfaFillError::DirectStream`]: the value's packet stream cannot be
     ///   rewritten on its own;
-    /// - [`XfaFillError::Xfa`]: the XDP does not read.
+    /// - [`XfaFillError::Xfa`]: the XDP does not read;
+    /// - [`XfaFillError::PageInstanceRequired`]: the field keeps a value
+    ///   per page; use [`Self::fill_xfa_field_at`].
     pub fn fill_xfa_field(
         &mut self,
         path: &[usize],
+        value: &str,
+        opts: &MergeOptions,
+    ) -> Result<XfaFillOutcome, EditError> {
+        self.fill_xfa_field_at(&XfaFieldRef::new(path.to_vec()), value, opts)
+    }
+
+    /// [`Self::fill_xfa_field`] for the container `field` names, which may
+    /// be one page instance of a page-background field (decision 229).
+    ///
+    /// Under [`crate::xfa::PageBackgroundData::PerPage`] a named field in a
+    /// named `pageArea` that is neither `global` nor a data reference keeps
+    /// instance `n`'s value at `<record>/<pageArea>[n]/<named
+    /// subforms…>/<field>` (gaps G-PB1, G-PB3). Missing groups are created,
+    /// appended last to the record, with an empty `<pageArea/>` group for
+    /// each earlier instance that has none; [`XfaFillOutcome::created`]
+    /// names them. A `global` or data-reference field on the page
+    /// background accepts a page instance and shares one value.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::fill_xfa_field`], plus:
+    /// - [`XfaFillError::PageInstanceRequired`]: no instance named for a
+    ///   per-page field;
+    /// - [`XfaFillError::NotPageBackground`]: an instance named for a field
+    ///   outside every `pageArea`;
+    /// - [`XfaFillError::PageDataCollision`]: a container outside the page
+    ///   set has the `pageArea`'s name;
+    /// - [`XfaFillError::Unbound`]: the field is a page-background field
+    ///   under [`crate::xfa::PageBackgroundData::Unbound`], or its
+    ///   `pageArea` or a name on the way is not an XML name.
+    pub fn fill_xfa_field_at(
+        &mut self,
+        field: &XfaFieldRef,
         value: &str,
         opts: &MergeOptions,
     ) -> Result<XfaFillOutcome, EditError> {
@@ -77,7 +112,7 @@ impl EditSession {
             dict,
             bytes,
             outcome,
-        } = self.plan_xfa_rewrite(path, value, opts)?;
+        } = self.plan_xfa_rewrite(field, value, opts)?;
         let after = self.xfa_packet_stream(dict, &bytes);
         let objects = vec![ObjectWrite {
             id,
@@ -93,12 +128,12 @@ impl EditSession {
         Ok(outcome)
     }
 
-    /// The `datasets` rewrite that puts `value` in the node bound to template
-    /// `path`, planned without committing; shared by `fill_xfa_field` and the
-    /// AcroForm fills that keep a static-XFA hybrid in step.
+    /// The `datasets` rewrite that puts `value` in the node bound to
+    /// `field`, planned without committing; shared by `fill_xfa_field_at`
+    /// and the AcroForm fills that keep a static-XFA hybrid in step.
     pub(super) fn plan_xfa_rewrite(
         &self,
-        path: &[usize],
+        field: &XfaFieldRef,
         value: &str,
         opts: &MergeOptions,
     ) -> Result<Rewrite, XfaFillError> {
@@ -108,7 +143,7 @@ impl EditSession {
             return Err(XfaFillError::Utf16);
         }
         let template = read_template(&xdp)?.ok_or(XfaFillError::NoXfa)?;
-        let plan = plan_fill(&xdp, &template, path, value, opts)?;
+        let plan = plan_fill(&xdp, &template, field, value, opts)?;
         if plan.new_packet && sources.len() > 1 {
             return Err(XfaFillError::NoDatasetsPacket);
         }
@@ -139,20 +174,7 @@ impl EditSession {
             slice(edit.range.end..text.len()),
         ];
         let edited = parse_xdp(edited.concat())?;
-        let template = read_template(&edited)?.ok_or(XfaFillError::NoXfa)?;
-        let merged = merge_data(&template, &edited, opts)?;
-        let data = merged
-            .bound
-            .iter()
-            .find(|b| b.path == path)
-            .map(|b| b.data.clone())
-            .ok_or(XfaFillError::Unbound)?;
-        let shared_with = merged
-            .bound
-            .iter()
-            .filter(|b| b.data == data && b.path != path)
-            .map(|b| b.path.clone())
-            .collect();
+        let (data, shared_with) = read_back(&edited, field, opts)?;
         let outcome = XfaFillOutcome {
             stream: id,
             data,
@@ -195,4 +217,42 @@ impl EditSession {
             data_span: self.stage_bytes(data),
         }
     }
+}
+
+/// The data node `field` binds to in `edited`, and the other containers
+/// sharing it.
+fn read_back(
+    edited: &XdpDocument,
+    field: &XfaFieldRef,
+    opts: &MergeOptions,
+) -> Result<(Vec<usize>, Vec<Vec<usize>>), XfaFillError> {
+    let template = read_template(edited)?.ok_or(XfaFillError::NoXfa)?;
+    let merged = merge_data(&template, edited, opts)?;
+    let path = field.template.as_slice();
+    let per_page = field.page_instance.and_then(|n| {
+        merged
+            .template
+            .page_values()
+            .iter()
+            .find(|v| v.path == path && v.instance == n)
+    });
+    let (data, shared_with) = match per_page {
+        Some(v) => (v.data.clone(), Vec::new()),
+        None => {
+            let data = merged
+                .bound
+                .iter()
+                .find(|b| b.path == path)
+                .map(|b| b.data.clone())
+                .ok_or(XfaFillError::Unbound)?;
+            let shared = merged
+                .bound
+                .iter()
+                .filter(|b| b.data == data && b.path != path)
+                .map(|b| b.path.clone())
+                .collect();
+            (data, shared)
+        }
+    };
+    Ok((data, shared_with))
 }

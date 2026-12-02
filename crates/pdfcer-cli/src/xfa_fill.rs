@@ -2,8 +2,11 @@
 
 use super::*;
 
-/// `xfa-fill`: apply each `PATH=VALUE` through
-/// `EditSession::fill_xfa_field` in one session, then save. A refused set
+use pdfcer_core::xfa::XfaFieldRef;
+
+/// `xfa-fill`: apply each `PATH=VALUE` (or `PATH@N=VALUE`, page instance
+/// `N` of a page-background field) through `EditSession::fill_xfa_field_at`
+/// in one session, then save. A refused set
 /// returns before the save, so a failed run writes nothing.
 pub(crate) fn cmd_xfa_fill(
     input: &Path,
@@ -22,12 +25,15 @@ pub(crate) fn cmd_xfa_fill(
             eprintln!("pdfcer: --set must be PATH=VALUE, got {set:?}");
             return exit::EDIT_REFUSED;
         };
-        let Some(path) = parse_dotted(path) else {
-            eprintln!("pdfcer: --set path must be dotted numbers (0.1.2), got {path:?}");
+        let Some(field) = parse_field(path) else {
+            eprintln!(
+                "pdfcer: --set path must be dotted numbers (0.1.2), with @N for a page \
+                 instance (0.1.2@3), got {path:?}"
+            );
             return exit::EDIT_REFUSED;
         };
-        match session.fill_xfa_field(&path, value, opts) {
-            Ok(out) => print_set(&path, &out),
+        match session.fill_xfa_field_at(&field, value, opts) {
+            Ok(out) => print_set(&field, &out),
             Err(err) => return report_edit_error(input, &err),
         }
     }
@@ -85,7 +91,20 @@ fn parse_dotted(text: &str) -> Option<Vec<usize>> {
     text.split('.').map(|p| p.trim().parse().ok()).collect()
 }
 
-fn print_set(path: &[usize], out: &pdfcer_core::xfa::XfaFillOutcome) {
+/// `0.1.2` or `0.1.2@3` as a field reference.
+fn parse_field(text: &str) -> Option<XfaFieldRef> {
+    let (path, instance) = match text.split_once('@') {
+        Some((p, n)) => (p, Some(n.trim().parse().ok()?)),
+        None => (text, None),
+    };
+    let field = XfaFieldRef::new(parse_dotted(path)?);
+    Some(match instance {
+        Some(n) => field.with_page_instance(n),
+        None => field,
+    })
+}
+
+fn print_set(field: &XfaFieldRef, out: &pdfcer_core::xfa::XfaFillOutcome) {
     let shared = if out.shared_with.is_empty() {
         "-".to_owned()
     } else {
@@ -100,9 +119,13 @@ fn print_set(path: &[usize], out: &pdfcer_core::xfa::XfaFillOutcome) {
     } else {
         out.created.join("/")
     };
+    let page = field
+        .page_instance
+        .map_or_else(|| "-".to_owned(), |n| n.to_string());
     println!(
-        "xfa-set path={} data={} stream={} shared_with={shared} created={created}",
-        dotted(path),
+        "xfa-set path={} data={} stream={} shared_with={shared} created={created} \
+         page_instance={page}",
+        dotted(&field.template),
         dotted(&out.data),
         out.stream.num
     );

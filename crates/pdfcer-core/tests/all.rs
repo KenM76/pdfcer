@@ -359,6 +359,7 @@ mod xfa_fill;
 mod xfa_fillable;
 mod xfa_fonts;
 mod xfa_materialize;
+mod xfa_page_background;
 mod xfa_static_sync;
 mod xfa_widget;
 mod xref_eol;

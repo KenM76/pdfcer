@@ -4,8 +4,8 @@
 use super::{EditSession, ObjectWrite};
 use crate::object::Object;
 use crate::xfa::{
-    FieldWidget, MergeOptions, XfaFillError, XfaFillOutcome, XfaFormKind, field_widget, form_kind,
-    read_template, read_xdp, template_path_for_field,
+    FieldWidget, MergeOptions, XfaFieldRef, XfaFillError, XfaFillOutcome, XfaFormKind,
+    field_widget, form_kind, read_template, read_xdp, template_path_for_field,
 };
 
 /// What an AcroForm fill did to the XFA half of the form.
@@ -77,7 +77,7 @@ impl EditSession {
             Ok(text) => text,
             Err(sync) => return (sync, None),
         };
-        match self.plan_xfa_rewrite(&path, &text, &MergeOptions::new()) {
+        match self.plan_xfa_rewrite(&XfaFieldRef::new(path.clone()), &text, &MergeOptions::new()) {
             Ok(rewrite) => {
                 let after = self.xfa_packet_stream(rewrite.dict, &rewrite.bytes);
                 let write = ObjectWrite {

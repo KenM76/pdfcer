@@ -171,6 +171,7 @@ pub fn paint_page_with(
     images: &XfaImages,
     fonts: &XfaFonts,
 ) -> PaintedPage {
+    let template = &*super::merge::page_bg::page_template(template, page);
     let mut p = Painter {
         images,
         faces: fonts,

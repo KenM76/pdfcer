@@ -13,6 +13,7 @@ use super::packets::{MAX_XML_DEPTH, XdpDocument, XfaError, parse_xml};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Template {
     root: XfaNode,
+    page_values: Vec<super::PageValue>,
 }
 
 impl Template {
@@ -39,6 +40,18 @@ impl Template {
     /// The `template` element, for a merge to set field values in.
     pub(super) fn element_mut(&mut self) -> &mut XfaNode {
         &mut self.root
+    }
+
+    /// The per-page values of page-background fields a merge read
+    /// ([`super::PageBackgroundData::PerPage`]); layout gives each page its
+    /// own ([`super::LayoutPage::values`]). Empty for an unmerged template.
+    #[must_use]
+    pub fn page_values(&self) -> &[super::PageValue] {
+        &self.page_values
+    }
+
+    pub(super) fn set_page_values(&mut self, values: Vec<super::PageValue>) {
+        self.page_values = values;
     }
 }
 
@@ -355,7 +368,12 @@ pub fn read_template(xdp: &XdpDocument) -> Result<Option<Template>, XfaError> {
         None
     };
     element
-        .map(|e| convert(e, 0, false).map(|root| Template { root }))
+        .map(|e| {
+            convert(e, 0, false).map(|root| Template {
+                root,
+                page_values: Vec::new(),
+            })
+        })
         .transpose()
 }
 

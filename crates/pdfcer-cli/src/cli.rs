@@ -7397,7 +7397,9 @@ pub(crate) enum Command {
     XfaFill {
         /// Input PDF.
         input: PathBuf,
-        /// A field assignment PATH=VALUE, PATH dotted (0.1.2). Repeatable.
+        /// A field assignment PATH=VALUE, PATH dotted (0.1.2). A field on
+        /// a page area that keeps a value per page takes the page
+        /// instance after @, counted from 0 (0.1.2@3=VALUE). Repeatable.
         #[arg(long = "set", value_name = "PATH=VALUE", required = true)]
         sets: Vec<String>,
         /// Output path.

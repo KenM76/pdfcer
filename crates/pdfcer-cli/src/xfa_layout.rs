@@ -157,6 +157,16 @@ pub(crate) enum ChoiceInstancesArg {
     One,
 }
 
+/// `--page-background` (decision 229; gaps G-PB1, G-PB3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub(crate) enum PageBackgroundArg {
+    /// A page-background field keeps one value per page instance.
+    #[default]
+    PerPage,
+    /// It binds only by data reference or global, as XFA 3.3 p.271 reads.
+    Unbound,
+}
+
 /// `xfa-layout --view-match` (gap G-RV1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
 pub(crate) enum ViewMatchArg {
@@ -233,6 +243,12 @@ pub(crate) struct XfaMergeFlags {
     /// subforms or copies.
     #[arg(long, value_enum, default_value_t)]
     pub(crate) choice_instances: ChoiceInstancesArg,
+    /// Whether a named field on a named page area that is neither global
+    /// nor a data reference keeps a value per page, under a data group
+    /// named as the page area, one per page instance (pdfcer's reading;
+    /// XFA 3.3 does not say), or binds nothing, as p.271 reads.
+    #[arg(long, value_enum, default_value_t)]
+    pub(crate) page_background: PageBackgroundArg,
 }
 
 /// The settings `xfa-layout` merges and lays the template with.
@@ -253,7 +269,7 @@ impl XfaMergeFlags {
     pub(crate) fn options(self) -> MergeOptions {
         use pdfcer_core::xfa::{
             BareRef, BindItemsMissing, BindItemsRepeat, BindItemsUnbound, ChoiceInstances,
-            DataAttributes, GlobalExclGroup, GlobalScope, ScopeSearch,
+            DataAttributes, GlobalExclGroup, GlobalScope, PageBackgroundData, ScopeSearch,
         };
         MergeOptions::new()
             .with_scope_search(match self.scope_search {
@@ -295,6 +311,10 @@ impl XfaMergeFlags {
             .with_choice_instances(match self.choice_instances {
                 ChoiceInstancesArg::Occur => ChoiceInstances::Occur,
                 ChoiceInstancesArg::One => ChoiceInstances::One,
+            })
+            .with_page_background(match self.page_background {
+                PageBackgroundArg::PerPage => PageBackgroundData::PerPage,
+                PageBackgroundArg::Unbound => PageBackgroundData::Unbound,
             })
     }
 }
@@ -430,7 +450,9 @@ fn print_layout(layout: &XfaLayout, merged: &MergedForm) {
     for (i, page) in layout.pages.iter().enumerate() {
         print_page(i, page);
         for item in &page.items {
-            print_item(i, item, merged.value_at(&item.path));
+            let own = page.values.iter().find(|v| v.path == item.path);
+            let value = own.map(|v| v.value.as_str());
+            print_item(i, item, value.or_else(|| merged.value_at(&item.path)));
             if item.kind == ContainerKind::Field {
                 print_widget(merged, &item.path);
             }
@@ -456,13 +478,15 @@ fn print_layout(layout: &XfaLayout, merged: &MergedForm) {
 
 fn print_page(i: usize, page: &LayoutPage) {
     println!(
-        "page index={i} name={:?} width={} height={} page_area={} content_areas={} items={}",
+        "page index={i} name={:?} width={} height={} page_area={} content_areas={} items={} \
+         instance={}",
         page.name.as_deref().unwrap_or(""),
         page.width,
         page.height,
         dotted(&page.page_area),
         page.content_areas.len(),
-        page.items.len()
+        page.items.len(),
+        page.instance
     );
 }
 

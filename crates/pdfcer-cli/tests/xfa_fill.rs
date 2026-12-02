@@ -15,8 +15,16 @@ const TEMPLATE: &str = r#"<subform name="form1" layout="tb"><pageSet><pageArea><
 const DATA: &str = "<form1><a>one</a><c>three</c></form1>";
 
 fn pdf() -> Vec<u8> {
+    pdf_with(TEMPLATE, DATA)
+}
+
+/// A named page area `P` holding a page-number field `n`, laid over three
+/// pages by three 150pt body subforms: template path 0.0.0.1.
+const PAGED: &str = r#"<subform name="form1" layout="tb"><pageSet><pageArea name="P"><contentArea y="20" w="200" h="160"/><field name="n" w="50" h="10"/></pageArea></pageSet><subform w="100" h="150"/><subform w="100" h="150"/><subform w="100" h="150"/></subform>"#;
+
+fn pdf_with(template: &str, data: &str) -> Vec<u8> {
     let xdp = format!(
-        r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template>{TEMPLATE}</template><xfa:datasets xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/"><xfa:data>{DATA}</xfa:data></xfa:datasets></xdp:xdp>"#
+        r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template>{template}</template><xfa:datasets xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/"><xfa:data>{data}</xfa:data></xfa:datasets></xdp:xdp>"#
     );
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /XFA 4 0 R >> >>".to_owned(),
@@ -140,6 +148,47 @@ fn a_field_with_no_data_node_gets_one_created_and_disclosed() {
     let (code, layout) = run(&["xfa-layout", output_s]);
     assert_eq!(code, 0, "{layout}");
     assert!(layout.contains("value=\"dee\""), "{layout}");
+    let _ = std::fs::remove_file(&input);
+    let _ = std::fs::remove_file(&output);
+}
+
+#[test]
+fn a_page_instance_after_at_fills_that_page_only() {
+    let input = temp("page-in");
+    let output = temp("page-out");
+    std::fs::write(&input, pdf_with(PAGED, "")).unwrap();
+    let (input_s, output_s) = (input.to_str().unwrap(), output.to_str().unwrap());
+    let (code, stdout) = run(&["xfa-fill", input_s, "--set", "0.0.0.1=1", "-o", output_s]);
+    assert_ne!(code, 0, "a per-page field needs @N: {stdout}");
+    assert!(!output.exists());
+
+    let (code, stdout) = run(&[
+        "xfa-fill",
+        input_s,
+        "--set",
+        "0.0.0.1@0=1",
+        "--set",
+        "0.0.0.1@2=3",
+        "-o",
+        output_s,
+    ]);
+    assert_eq!(code, 0, "{stdout}");
+    assert!(stdout.contains("page_instance=2"), "{stdout}");
+    let (code, layout) = run(&["xfa-layout", output_s]);
+    assert_eq!(code, 0, "{layout}");
+    let lines: Vec<&str> = layout
+        .lines()
+        .filter(|l| l.contains("name=\"n\""))
+        .collect();
+    assert_eq!(lines.len(), 3, "{layout}");
+    assert!(lines[0].contains("value=\"1\""), "{layout}");
+    assert!(!lines[1].contains("value="), "{layout}");
+    assert!(lines[2].contains("value=\"3\""), "{layout}");
+    assert!(layout.contains("instance=2"), "{layout}");
+
+    let (code, layout) = run(&["xfa-layout", output_s, "--page-background", "unbound"]);
+    assert_eq!(code, 0, "{layout}");
+    assert!(!layout.contains("value="), "{layout}");
     let _ = std::fs::remove_file(&input);
     let _ = std::fs::remove_file(&output);
 }

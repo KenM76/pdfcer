@@ -17,7 +17,7 @@ const XDP: &str = r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template xml
 
 /// A one-page PDF whose `/AcroForm /XFA` is `xfa`, with `streams` as
 /// objects 4 onward (each `(dict extras, data)`).
-fn pdf(xfa: &str, streams: &[(&str, Vec<u8>)]) -> Vec<u8> {
+pub(super) fn pdf(xfa: &str, streams: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut objects: Vec<Vec<u8>> = vec![
         format!("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /XFA {xfa} >> >>")
             .into_bytes(),
@@ -77,11 +77,11 @@ fn path_of(form: &MergedForm, value: &str) -> Vec<usize> {
         .clone()
 }
 
-fn session(bytes: Vec<u8>) -> EditSession {
+pub(super) fn session(bytes: Vec<u8>) -> EditSession {
     EditSession::new(Document::from_bytes(bytes).unwrap())
 }
 
-fn saved(s: &EditSession) -> Vec<u8> {
+pub(super) fn saved(s: &EditSession) -> Vec<u8> {
     s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0
 }
 

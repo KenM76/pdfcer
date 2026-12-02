@@ -115,6 +115,13 @@ pub struct LayoutPage {
     pub number: usize,
     /// How many pages the layout has.
     pub count: usize,
+    /// Which instance of [`Self::page_area`] this page is, from 0, counted
+    /// over the whole layout.
+    pub instance: usize,
+    /// The per-page values of its page-background fields
+    /// ([`super::PageBackgroundData::PerPage`]), which painting sets in
+    /// place of the merged template's.
+    pub values: Vec<super::PageValue>,
 }
 
 /// Something layout did that the template did not say exactly. Each one is
@@ -358,6 +365,7 @@ pub fn layout_template_with(
     for (i, p) in run.pages.iter_mut().enumerate() {
         (p.number, p.count) = (i + 1, count);
     }
+    super::merge::page_bg::number_instances(template, &mut run.pages);
     Ok(XfaLayout {
         pages: run.pages,
         warnings: run.ctx.warnings,
@@ -728,6 +736,8 @@ fn page_for(ctx: &mut Ctx<'_>, area: &Area<'_>) -> LayoutPage {
         items,
         number: 0,
         count: 0,
+        instance: 0,
+        values: Vec::new(),
     }
 }
 
