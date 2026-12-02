@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1798th filing) — v0.189.0 published
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.189.0` PUBLISHED. Annotated tag (object `f68b5ef3`) on `93b7dae2` (the 1797th filing commit); bump `049104cb` is its parent. Pushed; `origin/main` = `93b7dae2`; CI on it success.
+- **Release:** portable `D:\builds\pdfcer-20261202-0010-93b7dae` (`pdfcer.exe` 55,854,080 bytes, `--version` 0.189.0, revision `v0.189.0`); fresh-folder smoke in `D:\builds\rel189-smoke` passed (`--version`, `render-page`, `extract-text`, `to-pdfa --level 2b` claimed but unconfirmed, certified input refused). GitHub: 8 assets, `gh-release.py` PASS (`pdfcer-v0.189.0-windows-x64.zip` 33,866,774 bytes; add-ons 3,789,155 / 11,352,276 / 4,483,685, all freshly built; `.sha256` each); notes corrected once after publishing to name `PdfaConversion::with_remove_signatures`. OneDrive `pdfcer2` = 0.189.0 (6 items, 91,421,522 bytes), `pdfcer1` = 0.188.0; next release writes `pdfcer1`. crates.io: 17 crates at 0.189.0 in one round; `pdfcer-cli` not published. `verify-release.py`: all ok except "working tree clean" (2 agent-memory files). GUI notice `notice_2026-12-02_release_v0.189.0.md`, no reply owed.
+- **Gate note:** `check-fmt-excluded.py` fails only inside a worktree (`vendor/ocrcer-core` sees the parent workspace); `rustfmt --check --edition 2021` over its files is clean. Environmental, already recorded.
+- `ROADMAP.md`: new `v0.189.0` PUBLISHED entry; 1797th entry marked superseded; `v0.188.0` no longer "the latest release"; Shipped headings for `729.1.c`, `.d`, `.e`, `.g`, `.i`, `.j` and the gate fix `b48a5712` flipped to "released in `v0.189.0`". `FEATURES.md`: no change (no "unreleased" wording tied to these Passes; no row changes state). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer wrote its head).
+
 ## 2026-12-01 (1797th filing) — v0.189.0 release in progress
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
