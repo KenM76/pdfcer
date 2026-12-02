@@ -999,6 +999,54 @@ fn widgets_without_an_appearance_get_one_and_are_disclosed() {
     assert_eq!(ia12.len(), 1, "only the radio still trips IA-12: {ia12:?}");
 }
 
+#[test]
+fn a_direct_widget_is_moved_into_an_object_and_given_an_appearance() {
+    let bytes = build(
+        &[],
+        "",
+        "/Annots [<< /Type /Annot /Subtype /Widget /F 4 /Rect [10 10 60 30] >>]",
+    );
+    let mut s = session(bytes);
+    let ia12 = |r: &PdfaConversionReport| {
+        failures(r)
+            .into_iter()
+            .filter(|f| f.split(':').next().is_some_and(|id| id.ends_with("IA-12")))
+            .count()
+    };
+    let keep = conversion().with_keep_partial(true);
+    let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
+    let page = s
+        .value(pdfcer_core::object::ObjId::new(3, 0))
+        .and_then(Object::as_dict)
+        .cloned()
+        .expect("page");
+    let annots = page
+        .get(b"Annots")
+        .and_then(Object::as_array)
+        .expect("/Annots");
+    let id = annots[0]
+        .as_reference()
+        .expect("the widget is now indirect");
+    let widget = s.value(id).and_then(Object::as_dict).expect("widget");
+    let ap = widget.get(b"AP").and_then(Object::as_dict).expect("/AP");
+    assert!(ap.contains_key(b"N"), "IA-12: /AP /N");
+    let lines = report.steps.join("\n");
+    assert!(
+        lines.contains("Moved 1 widget(s) stored inline"),
+        "the move is reported: {lines}"
+    );
+    assert!(lines.contains("Gave 1 widget(s) an empty appearance."));
+    assert_eq!(ia12(&report), 0, "nothing trips IA-12");
+    assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
+    let restored = s
+        .value(pdfcer_core::object::ObjId::new(3, 0))
+        .and_then(Object::as_dict)
+        .and_then(|p| p.get(b"Annots"))
+        .and_then(Object::as_array)
+        .map(|a| a[0].as_dict().is_some());
+    assert_eq!(restored, Some(true), "undo restores the inline widget");
+}
+
 /// `attached()` with the file specification written inline in the name tree.
 fn attached_inline() -> Vec<u8> {
     build(

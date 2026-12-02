@@ -32,13 +32,15 @@ enum Fill {
 
 impl EditSession {
     /// Give every indirect widget with no `/AP /N` an appearance, each kind
-    /// disclosed. A direct widget, or a radio button with no on-state name,
-    /// is left and disclosed for the validation to report.
+    /// disclosed. A direct widget is first moved into an object of its own;
+    /// a radio button with no on-state name is left and disclosed for the
+    /// validation to report.
     pub(super) fn settle_pdfa_widgets(
         &mut self,
         report: &mut crate::preflight::PdfaConversionReport,
     ) -> Result<(), EditError> {
-        let missing = self.widgets_missing_appearance(report)?;
+        self.promote_direct_widgets(report)?;
+        let missing = self.widgets_missing_appearance()?;
         if missing.is_empty() {
             return Ok(());
         }
@@ -102,14 +104,72 @@ impl EditSession {
         Ok(())
     }
 
-    /// The indirect widgets on every page with no `/AP /N`; a direct one is
-    /// disclosed instead.
-    fn widgets_missing_appearance(
-        &self,
+    /// Move every direct widget with no `/AP /N` out of its page's `/Annots`
+    /// into an object of its own, so the appearance step can write it.
+    /// The array keeps its order; the move is reported.
+    fn promote_direct_widgets(
+        &mut self,
         report: &mut crate::preflight::PdfaConversionReport,
-    ) -> Result<Vec<ObjId>, EditError> {
+    ) -> Result<(), EditError> {
+        let mut writes: Vec<ObjectWrite> = Vec::new();
+        let mut moved = 0usize;
+        let mut seen = std::collections::HashSet::new();
+        for page in self.pages()? {
+            let Some(Object::Dict(page_dict)) = self.value(page.id).cloned() else {
+                continue;
+            };
+            let (holder, mut items) = match page_dict.get(b"Annots") {
+                Some(Object::Reference(r)) if !seen.insert(*r) => continue,
+                Some(Object::Reference(r)) => match self.value(*r) {
+                    Some(Object::Array(a)) => (Some(*r), a.clone()),
+                    _ => continue,
+                },
+                Some(Object::Array(a)) => (None, a.clone()),
+                _ => continue,
+            };
+            let mut changed = false;
+            for item in &mut items {
+                let Object::Dict(d) = item else { continue };
+                if self.name_of(d, b"Subtype").as_deref() != Some(b"Widget".as_slice())
+                    || self.has_normal_appearance(d)
+                {
+                    continue;
+                }
+                let id = ObjId::new(self.alloc_number()?, 0);
+                writes.push(ObjectWrite {
+                    id,
+                    before: None,
+                    after: Some(Object::Dict(std::mem::take(d))),
+                });
+                *item = Object::Reference(id);
+                changed = true;
+                moved += 1;
+            }
+            if !changed {
+                continue;
+            }
+            match holder {
+                Some(id) => writes.push(self.write_of(id, Object::Array(items))),
+                None => {
+                    let mut updated = page_dict;
+                    updated.insert(Name::from(b"Annots"), Object::Array(items));
+                    writes.push(self.write_of(page.id, Object::Dict(updated)));
+                }
+            }
+        }
+        if moved > 0 {
+            self.commit_writes(CommandKind::ConvertToPdfa, writes);
+            report.steps.push(format!(
+                "Moved {moved} widget(s) stored inline in a page's annotation list into objects of their own."
+            ));
+        }
+        Ok(())
+    }
+
+    /// The indirect widgets on every page with no `/AP /N`.
+    fn widgets_missing_appearance(&self) -> Result<Vec<ObjId>, EditError> {
         let mut out = Vec::new();
-        for (index, page) in self.pages()?.into_iter().enumerate() {
+        for page in self.pages()? {
             for item in self.page_annots(page.id) {
                 let Some(d) = self.deref(&item).and_then(Object::as_dict) else {
                     continue;
@@ -119,13 +179,8 @@ impl EditSession {
                 {
                     continue;
                 }
-                match item.as_reference() {
-                    Some(id) if !out.contains(&id) => out.push(id),
-                    Some(_) => {}
-                    None => report.disclosures.push(format!(
-                        "A widget on page {} has no appearance but is a direct object; it was left.",
-                        index + 1
-                    )),
+                if let Some(id) = item.as_reference().filter(|id| !out.contains(id)) {
+                    out.push(id);
                 }
             }
         }
