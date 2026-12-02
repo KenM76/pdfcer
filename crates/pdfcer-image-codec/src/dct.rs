@@ -185,6 +185,14 @@ fn max_remux_blocks(limits: &DecodeLimits) -> usize {
     usize::try_from(limits.memory_budget / 128).unwrap_or(usize::MAX)
 }
 
+/// The remux output ceiling for an `input`-byte stream, which the peak
+/// predictor assumes. Re-coding with the Annex K tables measures 1.06x
+/// (YCbCr) and 1.14x (CMYK) on encoder output, but a crafted stream can
+/// reach about 9.6x, so the ceiling is enforced, not estimated.
+pub(crate) fn remux_ceiling(input: usize) -> usize {
+    input.saturating_mul(5) / 4 + 1024
+}
+
 /// Decode a `DCTDecode` codestream.
 ///
 /// `data` is the codestream *after* any byte-stream filter prefix has
@@ -222,9 +230,13 @@ pub(super) fn decode(
     // remux error falls back to the original bytes for zune to judge. A
     // block is 64 `i16` coefficients (128 bytes), so the block budget keeps
     // the coefficient grid inside the memory budget.
-    let remuxed = pdfcer_jpeg_remux::interleave(data, max_remux_blocks(limits))
-        .ok()
-        .flatten();
+    let remuxed = pdfcer_jpeg_remux::interleave_within(
+        data,
+        max_remux_blocks(limits),
+        remux_ceiling(data.len()),
+    )
+    .ok()
+    .flatten();
     let data = remuxed.as_deref().unwrap_or(data);
     if cancelled() {
         return Err(ImageCodecError::Cancelled);

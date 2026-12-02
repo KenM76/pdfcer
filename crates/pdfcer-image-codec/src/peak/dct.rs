@@ -46,10 +46,9 @@ pub(super) fn working_bytes(data: &[u8]) -> Option<u64> {
     let Some(blocks) = geometry.remux_blocks(&h) else {
         return Some(output.saturating_add(rows).saturating_add(planes));
     };
-    // The remux re-encodes every block with the stream's own tables plus
-    // one interleaved scan header. Its length is not in any header; 5/4 of
-    // the input covers the measured 1.06 (YCbCr) and 1.14 (CMYK) ratios.
-    let remuxed = len(data).saturating_mul(5) / 4 + 1024;
+    // The remux re-codes every block with the Annex K tables, refusing
+    // past this ceiling (zune then gets the original, covered below).
+    let remuxed = u64::try_from(crate::dct::remux_ceiling(data.len())).unwrap_or(u64::MAX);
     // Grid, plus the bit writer and the output it is copied into, which
     // then doubles once for the trailing EOI.
     let remux = blocks

@@ -118,6 +118,11 @@ impl BitWriter {
         self.acc &= (1 << self.nbits) - 1;
     }
 
+    /// Bytes written so far, stuffing included.
+    pub(crate) fn len(&self) -> usize {
+        self.out.len()
+    }
+
     /// Pads the last byte with 1-bits (T.81 F.1.2.3) and returns the bytes.
     pub(crate) fn finish(mut self) -> Vec<u8> {
         if self.nbits > 0 {

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use crate::{RemuxError, interleave};
+use crate::{RemuxError, interleave, interleave_within};
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
@@ -142,6 +142,20 @@ fn streams_that_need_no_rewrite_return_none() {
     let full = encode(32, 32, ColorType::Rgb, SamplingFactor::F_1_1, true, 0);
     assert_eq!(interleave(&full, CEILING), Ok(None), "no subsampling");
     assert_eq!(interleave(b"not a jpeg", CEILING), Ok(None));
+}
+
+#[test]
+fn the_byte_ceiling_is_enforced_and_inclusive() {
+    let opt = encode(64, 64, ColorType::Rgb, SamplingFactor::F_2_2, true, 0);
+    let fixed = interleave(&opt, CEILING).unwrap().expect("rewritten");
+    let at = interleave_within(&opt, CEILING, fixed.len());
+    assert_eq!(at, Ok(Some(fixed.clone())));
+    assert_eq!(
+        interleave_within(&opt, CEILING, fixed.len() - 1),
+        Err(RemuxError::OutputTooLarge {
+            ceiling: fixed.len() - 1
+        })
+    );
 }
 
 #[test]

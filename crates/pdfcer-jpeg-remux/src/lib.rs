@@ -52,6 +52,14 @@ pub enum RemuxError {
         /// The `max_blocks` the caller passed.
         ceiling: usize,
     },
+    /// The rewritten stream outgrew the caller's byte ceiling. The Annex K
+    /// tables can code a symbol in 16 bits that the stream's own tables
+    /// code in 1, so the output is not bounded by the input's length.
+    #[error("rewritten JPEG exceeds the ceiling of {ceiling} bytes")]
+    OutputTooLarge {
+        /// The `max_bytes` the caller passed.
+        ceiling: usize,
+    },
     /// The allocator refused the coefficient grid.
     #[error("could not allocate {blocks} coefficient blocks")]
     AllocationFailed {
@@ -79,10 +87,25 @@ pub enum RemuxError {
 /// [`RemuxError::Malformed`] when the stream needed the rewrite but breaks
 /// a rule it depends on; [`RemuxError::TooLarge`] past `max_blocks`.
 pub fn interleave(data: &[u8], max_blocks: usize) -> Result<Option<Vec<u8>>, RemuxError> {
+    interleave_within(data, max_blocks, usize::MAX)
+}
+
+/// [`interleave`], refusing once the output passes `max_bytes`. The check
+/// runs per MCU row, so the writer's buffer exceeds `max_bytes` by at most
+/// one row before the refusal.
+///
+/// # Errors
+///
+/// As [`interleave`], plus [`RemuxError::OutputTooLarge`] past `max_bytes`.
+pub fn interleave_within(
+    data: &[u8],
+    max_blocks: usize,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, RemuxError> {
     let Some(parsed) = frame::read(data, max_blocks)? else {
         return Ok(None);
     };
-    scan::write(&parsed).map(Some)
+    scan::write(&parsed, max_bytes).map(Some)
 }
 
 #[cfg(test)]

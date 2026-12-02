@@ -243,6 +243,67 @@ fn dct_gray_cmyk_ycck() {
     }
 }
 
+/// Progressive CMYK from Pillow (`tools/gen-peak-memory-fixtures.py`), the
+/// shape `dct_gray_cmyk_ycck` cannot encode. Pillow writes no YCCK.
+#[test]
+fn dct_cmyk_progressive() {
+    for (name, data) in [
+        (
+            "4:4:4",
+            &include_bytes!("../../../fixtures/synthetic/peak-memory/cmyk-progressive-444.jpg")[..],
+        ),
+        (
+            "4:2:0",
+            include_bytes!("../../../fixtures/synthetic/peak-memory/cmyk-progressive-420.jpg"),
+        ),
+    ] {
+        let dict = image_dict(Some(b"DCTDecode"), 1200, 1000, 8, b"DeviceCMYK");
+        check(&format!("DCT CMYK {name} progressive"), &dict, data);
+    }
+}
+
+/// The remux ceiling the predictor assumes (5/4 of the input + 1 KiB) is
+/// enforced, so it must never refuse encoder output: every non-interleaved
+/// encode is rewritten within it and decodes to the baseline's samples
+/// (same quantized coefficients, different Huffman tables).
+#[test]
+fn the_remux_ceiling_admits_encoder_output() {
+    use jpeg_encoder::{ColorType as C, SamplingFactor as S};
+    let doc = empty_document();
+    // jpeg-encoder's YCCK leaves nothing for the remux to rewrite.
+    for (colour, channels, cs) in [(C::Rgb, 3, &b"DeviceRGB"[..]), (C::Cmyk, 4, b"DeviceCMYK")] {
+        for (s, luma_blocks) in [
+            (S::F_2_1, 2),
+            (S::F_1_2, 2),
+            (S::F_2_2, 4),
+            (S::F_4_1, 4),
+            (S::F_4_2, 8),
+            (S::F_1_4, 4),
+            (S::F_2_4, 8),
+        ] {
+            // One interleaved scan holds at most 10 blocks per MCU (T.81
+            // B.2.3), so the remux leaves wider frames alone.
+            if luma_blocks + channels - 1 > 10 {
+                continue;
+            }
+            let split = jpeg(JPEG_W, JPEG_H, colour, channels, s, false, true);
+            let ceiling = split.len() * 5 / 4 + 1024;
+            let fixed = pdfcer_jpeg_remux::interleave_within(&split, usize::MAX, ceiling)
+                .unwrap_or_else(|e| panic!("{colour:?} {s:?}: {e}"))
+                .unwrap_or_else(|| panic!("{colour:?} {s:?}: not rewritten"));
+            eprintln!(
+                "| remux {colour:?} {s:?} | {:.3} |",
+                fixed.len() as f64 / split.len() as f64
+            );
+            let plain = jpeg(JPEG_W, JPEG_H, colour, channels, s, false, false);
+            let dict = image_dict(Some(b"DCTDecode"), JPEG_W, JPEG_H, 8, cs);
+            let a = decode_image(&doc, &dict, &split, false).expect("split decodes");
+            let b = decode_image(&doc, &dict, &plain, false).expect("plain decodes");
+            assert!(a.samples == b.samples, "{colour:?} {s:?}: samples differ");
+        }
+    }
+}
+
 fn be32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_be_bytes());
 }
@@ -252,10 +313,23 @@ fn be32(out: &mut Vec<u8>, v: u32) {
 /// are sized by regardless.
 #[cfg(feature = "jpx")]
 pub(crate) fn j2k(width: u32, height: u32, comps: u16, levels: u8) -> Vec<u8> {
+    j2k_tiled(width, height, width, height, comps, levels)
+}
+
+/// [`j2k`] cut into `tw x th` tiles, one tile-part each, in raster order.
+#[cfg(feature = "jpx")]
+pub(crate) fn j2k_tiled(
+    width: u32,
+    height: u32,
+    tw: u32,
+    th: u32,
+    comps: u16,
+    levels: u8,
+) -> Vec<u8> {
     let mut o = vec![0xFF, 0x4F, 0xFF, 0x51];
     o.extend_from_slice(&(38 + 3 * comps).to_be_bytes());
     o.extend_from_slice(&[0, 0]);
-    for v in [width, height, 0, 0, width, height, 0, 0] {
+    for v in [width, height, 0, 0, tw, th, 0, 0] {
         be32(&mut o, v);
     }
     o.extend_from_slice(&comps.to_be_bytes());
@@ -272,10 +346,14 @@ pub(crate) fn j2k(width: u32, height: u32, comps: u16, levels: u8) -> Vec<u8> {
         o.push(10 << 3);
     }
     let packets = u32::from(comps) * (u32::from(levels) + 1);
-    o.extend_from_slice(&[0xFF, 0x90, 0, 10, 0, 0]);
-    be32(&mut o, 12 + 2 + packets);
-    o.extend_from_slice(&[0, 1, 0xFF, 0x93]);
-    o.extend(std::iter::repeat_n(0u8, packets as usize));
+    let tiles = width.div_ceil(tw) * height.div_ceil(th);
+    for tile in 0..tiles {
+        o.extend_from_slice(&[0xFF, 0x90, 0, 10]);
+        o.extend_from_slice(&u16::try_from(tile).expect("few tiles").to_be_bytes());
+        be32(&mut o, 12 + 2 + packets);
+        o.extend_from_slice(&[0, 1, 0xFF, 0x93]);
+        o.extend(std::iter::repeat_n(0u8, packets as usize));
+    }
     o.extend_from_slice(&[0xFF, 0xD9]);
     o
 }
@@ -370,7 +448,7 @@ pub(crate) fn coded(filter: &[u8], width: u32, height: u32, bpc: i64, cs: &[u8])
     image_dict(Some(filter), width, height, bpc, cs)
 }
 
-/// Single-tile codestreams; multi-tile files are not measured.
+/// Single-tile codestreams; `jpx_multi_tile` covers tiling.
 #[cfg(feature = "jpx")]
 #[test]
 fn jpx_one_to_four_components() {
@@ -390,6 +468,31 @@ fn jpx_one_to_four_components() {
             &format!("JPX {w}x{h}x{n} L{levels}"),
             &dict,
             &j2k(w, h, n, levels),
+        );
+    }
+}
+
+/// Tiled codestreams, including edge tiles narrower than the grid.
+#[cfg(feature = "jpx")]
+#[test]
+fn jpx_multi_tile() {
+    for (w, h, t, n, levels) in [
+        (1000u32, 1000u32, 256u32, 1u16, 3u8),
+        (1000, 1000, 256, 3, 3),
+        (2000, 1000, 512, 3, 5),
+        (1000, 1000, 128, 4, 2),
+        (1000, 1000, 500, 3, 5),
+    ] {
+        let cs: &[u8] = match n {
+            1 => b"DeviceGray",
+            3 => b"DeviceRGB",
+            _ => b"DeviceCMYK",
+        };
+        let dict = coded(b"JPXDecode", w, h, 8, cs);
+        check(
+            &format!("JPX {w}x{h}x{n} L{levels} tile {t}"),
+            &dict,
+            &j2k_tiled(w, h, t, t, n, levels),
         );
     }
 }

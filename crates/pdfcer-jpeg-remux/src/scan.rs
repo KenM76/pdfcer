@@ -138,7 +138,7 @@ fn extend(v: u32, t: u32) -> i32 {
 }
 
 /// Writes the parsed stream back out as one interleaved scan.
-pub(crate) fn write(p: &Parsed<'_>) -> Result<Vec<u8>, RemuxError> {
+pub(crate) fn write(p: &Parsed<'_>, max_bytes: usize) -> Result<Vec<u8>, RemuxError> {
     let mut out = vec![0xFF, 0xD8];
     for seg in &p.kept {
         out.extend_from_slice(seg);
@@ -179,9 +179,15 @@ pub(crate) fn write(p: &Parsed<'_>) -> Result<Vec<u8>, RemuxError> {
                 }
             }
         }
+        if out.len().saturating_add(w.len()) > max_bytes {
+            return Err(RemuxError::OutputTooLarge { ceiling: max_bytes });
+        }
     }
     out.extend(w.finish());
     out.extend([0xFF, 0xD9]);
+    if out.len() > max_bytes {
+        return Err(RemuxError::OutputTooLarge { ceiling: max_bytes });
+    }
     Ok(out)
 }
 
