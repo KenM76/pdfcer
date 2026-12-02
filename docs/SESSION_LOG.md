@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1799th filing) — Pass 729.1.k DONE (PDF/A direct widgets)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `389751b0`, `feat(core): PDF/A conversion moves direct widgets into objects (Pass 729.1.k)`, after the 1798th filing. Unreleased; rides the next release (writes OneDrive `pdfcer1`). No manifest change. `convert_to_pdfa` moves each direct widget with no `/AP /N` out of its page's `/Annots` into its own object (`promote_direct_widgets`, `edit/pdfa_widgets.rs`) before the widget-appearance step, so it gets an appearance (IA-12 at 1b, IA-7 at 2b/3b). Array order kept; shared indirect `/Annots` array rewritten once; step line reports the count; the old "left" disclosure removed; one undo entry restores the inline widget. `docs/core-api/02-editing-and-saving.md` updated.
+- **Delivered:** core; cli `to-pdfa` inherits; gui untouched.
+- **Tests (engineer-reported):** new `a_direct_widget_is_moved_into_an_object_and_given_an_appearance`, fails with the move removed; core `convert_to_pdfa` 33 pass; fmt, clippy, code-structure, cross-cutting, core-api-verbs clean. Not run against veraPDF.
+- **Residue:** radio buttons with no on-state name, callouts without a valid `/CL`, CMYK-source conversion, auto-materializing dynamic XFA.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.k` minted as DONE; `729.1.i` residue text amended. `FEATURES.md`: "PDF/A conversion" row stays `[x]/[x]/[ ]`, `xc: none` kept, "direct widgets" dropped from its not-built list and the Planned residue row. **Decisions:** none. `NEXT_SESSION.md` untouched.
+
 ## 2026-12-02 (1798th filing) — v0.189.0 published
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.189.0` PUBLISHED. Annotated tag (object `f68b5ef3`) on `93b7dae2` (the 1797th filing commit); bump `049104cb` is its parent. Pushed; `origin/main` = `93b7dae2`; CI on it success.
