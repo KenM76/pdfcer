@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1817th filing) — v0.192.0 release in progress
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):**
+- Bump `7c1e4b6d` (`chore: bump version to 0.192.0`; parent `d7c5f3fc`, the 1816th filing): workspace 0.191.0 to 0.192.0. Not yet tagged or published. Premise checked: `1817th` was absent from `docs/` before this filing.
+- Carries since `v0.191.0`: `Pass 647.3h` (`03f8fdef`), `780.5.a` (`2f6cbf3b`), `780.5.b` (`3033d49b`), `780.7.a` (`a3e2e92b`), `780.6.a` (`9ee3b62c`) + gate fix `2360809c`, `780.2.a` (`0e66062d`), `780.1.a` (`270a4c6c`). OneDrive: writes `pdfcer1` (`pdfcer2` keeps 0.191.0).
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: not affected (version-only). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). **Next:** CI green on the filing commit, tag, gh-release, `pdfcer1`, `verify-release.py`, crates.io, GUI notice.
+- **Gates:** NOT run by this role.
+
 ## 2026-12-02 (1816th filing) — Pass 780.1.a shipped complete (tiled JPX, progressive CMYK, capped remux)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.1.a` as `270a4c6c`, local, unpushed, unreleased. Core only (`pdfcer-image-codec`, `pdfcer-jpeg-remux`); no cli, no gui.

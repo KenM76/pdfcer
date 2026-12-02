@@ -112,6 +112,13 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.192.0` version bump `7c1e4b6d`; release IN PROGRESS, 2026-12-02 (1817th filing)
+
+Engineer-reported; git, push and CI were not checked from here (no shell). `7c1e4b6d` (`chore: bump version to 0.192.0`; parent `d7c5f3fc`, the 1816th filing) moves the workspace from 0.191.0 to 0.192.0. The commit's file list was not supplied; the `v0.191.0` bump (`ac6c964a`) changed `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` only. **Unreleased: the release is in progress, not yet tagged or published.** The latest published release is still `v0.191.0`.
+- **Carries since `v0.191.0`** (every `unreleased` entry above): `Pass 647.3h` (`03f8fdef`), `Pass 780.5.a` (`2f6cbf3b`), `Pass 780.5.b` (`3033d49b`), `Pass 780.7.a` (`a3e2e92b`), `Pass 780.6.a` (`9ee3b62c`) with its gate fix `2360809c`, `Pass 780.2.a` (`0e66062d`), `Pass 780.1.a` (`270a4c6c`).
+- **OneDrive:** this release writes `pdfcer1` (`pdfcer2` keeps 0.191.0).
+- **Plan:** tag `v0.192.0` once CI on the filing commit is green; gh-release; deploy to `pdfcer1`; `verify-release.py`; crates.io; GUI notice. The PUBLISHED entry follows and flips the `unreleased` entries. `FEATURES.md`: no release row, no change.
+
 ### `Pass 780.1.a`: the peak predictor covers tiled JPX, progressive CMYK DCT and a capped JPEG remux (core only; no cli, no gui); `270a4c6c`, 2026-12-02 (1816th filing); unreleased
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell). Commit `270a4c6c` (`feat(image-codec): Pass 780.1.a, peak predictor covers tiled JPX, progressive CMYK and a capped remux`); local. Touches `pdfcer-image-codec` and `pdfcer-jpeg-remux`. **COMPLETE against its acceptance text:** all three unmeasured cases are now measured inside `measured <= predicted <= 1.5 x measured`, or bounded by construction.
