@@ -179,14 +179,15 @@ pub use shading_op::{ShadingArea, ShadingOp};
 /// A caller that hits it gets [`RenderError::PageNotRecordable`] with
 /// [`PoisonReason::TooLarge`], and should render that page directly.
 ///
-/// # Measured (op storage, before texels were counted)
+/// # Measured (texels counted)
 ///
-/// `examples/guard_probe.rs` over 3,245 files (veraPDF, every synthetic
-/// fixture, the project's working documents) refused **0** at 256 MiB. The
-/// largest list was 41.9 MiB (`veraPDF … 6.1.12 … t03-fail-c.pdf`), the
-/// reference A3 CAD sheet 29.5 MiB: 6x headroom at the smallest share.
-/// Firing is demonstrated only synthetically. The sweep has not been re-run
-/// with texels counted.
+/// `examples/guard_probe.rs` at the 256 MiB share, first page of 3,341
+/// files (veraPDF, pdf20examples, every synthetic fixture): **0** refused
+/// as too large. The largest list was 48.4 MiB (`veraPDF … 6.1.12 …
+/// t03-fail-c.pdf`), 5.3x headroom. Op storage alone had measured 41.9 MiB
+/// on the same file. Not swept: the working-document set (the A3 CAD
+/// sheet, 29.5 MiB op-only) and the 1109-file real-world corpus, neither
+/// on this machine. Firing is demonstrated only synthetically.
 #[must_use]
 pub fn display_list_budget(limits: &DecodeLimits) -> usize {
     usize::try_from(limits.memory_budget / 4).unwrap_or(usize::MAX)

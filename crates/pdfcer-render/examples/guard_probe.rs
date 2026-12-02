@@ -86,6 +86,7 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::document::Document;
+use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_core::page_tree;
 use pdfcer_render::{RenderError, RenderOptions, display_list_budget, record_page};
 
@@ -102,7 +103,9 @@ fn main() {
     files.sort();
     println!("walking {} file(s)", files.len());
 
-    let options = RenderOptions::default();
+    // The smallest share: the 32-bit fallback budget (1 GiB), so the ceiling
+    // is the 256 MiB the measurement on `display_list_budget` is taken at.
+    let options = RenderOptions::default().with_decode_limits(DecodeLimits::new(1 << 30));
     let ceiling = display_list_budget(&options.decode_limits);
     let (mut recorded, mut too_large, mut refused, mut unloadable) = (0, 0, 0, 0);
     let mut largest: (usize, String) = (0, String::new());
