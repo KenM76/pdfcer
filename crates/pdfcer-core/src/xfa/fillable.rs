@@ -4,8 +4,10 @@
 //! §12.7.3.2, `/Ff` Tables 221, 226, 228, 230); XFA access p.605, presence
 //! p.68, nullTest p.866.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
+use super::merge::page_bg::page_template;
 use super::paint::{PaintedWidget, plain_text, widget};
 use super::{BoundValue, ChoiceOpen, ContainerKind, FieldWidget, LayoutPage, Template, XfaNode};
 use super::{field_widget, widget::widget_tag};
@@ -99,11 +101,14 @@ pub(crate) fn plan(
         .map(|b| (b.path.as_slice(), b.data.as_slice()))
         .collect();
     let mut first_for_data: HashMap<&[usize], usize> = HashMap::new();
-    let mut by_key: HashMap<Vec<usize>, usize> = HashMap::new();
+    let mut by_key: HashMap<(Vec<usize>, Option<usize>), usize> = HashMap::new();
     let mut fields: Vec<FillField> = Vec::new();
+    let tpls = page_templates(template, pages);
     for (page, list) in widgets.iter().enumerate() {
+        let laid = pages.get(page);
+        let tpl = tpls.get(page).map_or(template, |t| t);
         for (i, w) in list.iter().enumerate() {
-            let Some(fw) = field_widget(template, &w.path) else {
+            let Some(fw) = field_widget(tpl, &w.path) else {
                 continue;
             };
             let key = match &fw {
@@ -114,16 +119,20 @@ pub(crate) fn plan(
                 FieldWidget::CheckButton { on, .. } => Some(on.clone()),
                 _ => None,
             };
+            let instance = laid.and_then(|p| per_page_instance(p, &key));
             let slot = (page, i, on);
-            if let Some(f) = by_key.get(&key).and_then(|&f| fields.get_mut(f)) {
+            let id = (key, instance);
+            if let Some(f) = by_key.get(&id).and_then(|&f| fields.get_mut(f)) {
                 f.widgets.push(slot);
                 continue;
             }
-            let Some(mut field) = field_of(template, &key, &w.path, &fw, &mut notes) else {
+            let (key, instance) = id;
+            let Some(mut field) = field_of(tpl, &key, &w.path, &fw, instance, &mut notes) else {
                 continue;
             };
             let shared = data
                 .get(key.as_slice())
+                .filter(|_| instance.is_none())
                 .and_then(|d| first_for_data.get(d).copied())
                 .filter(|&f| {
                     field.kind != FillKind::Radio
@@ -133,20 +142,34 @@ pub(crate) fn plan(
                 && let Some(g) = fields.get_mut(f)
             {
                 g.widgets.push(slot);
-                by_key.insert(key, f);
+                by_key.insert((key, instance), f);
                 continue;
             }
             field.widgets.push(slot);
-            if let Some(d) = data.get(key.as_slice()) {
+            if let Some(d) = data.get(key.as_slice()).filter(|_| instance.is_none()) {
                 first_for_data.entry(d).or_insert(fields.len());
             }
-            by_key.insert(key, fields.len());
+            by_key.insert((key, instance), fields.len());
             fields.push(field);
         }
     }
-    radio_values(template, widgets, &mut fields);
+    radio_values(template, &tpls, widgets, &mut fields);
     notes.dedup();
     (fields, notes)
+}
+
+/// Each laid page's template with its per-page values set (decision 229).
+fn page_templates<'a>(template: &'a Template, pages: &[LayoutPage]) -> Vec<Cow<'a, Template>> {
+    pages.iter().map(|p| page_template(template, p)).collect()
+}
+
+/// The page instance a page-background field at `key` takes on `page`,
+/// `None` for a field whose value is shared across pages.
+fn per_page_instance(page: &LayoutPage, key: &[usize]) -> Option<usize> {
+    page.values
+        .iter()
+        .any(|v| v.path == key)
+        .then_some(page.instance)
 }
 
 /// Notes for laid-out fields that stay on the page.
@@ -185,6 +208,7 @@ fn field_of(
     key: &[usize],
     path: &[usize],
     fw: &FieldWidget,
+    instance: Option<usize>,
     notes: &mut Vec<XfaFieldNote>,
 ) -> Option<FillField> {
     let node = template.node_at(path)?;
@@ -241,7 +265,7 @@ fn field_of(
     };
     carried_notes(node, path, notes);
     Some(FillField {
-        name: partial_names(template, key),
+        name: partial_names(template, key, instance),
         kind,
         flags,
         value,
@@ -367,7 +391,14 @@ fn carried_notes(node: &XfaNode, path: &[usize], notes: &mut Vec<XfaFieldNote>) 
 /// The SOM-style partial names down to `path`: `name[k]` for each named
 /// subform, exclusion group and field, `k` counting earlier same-named
 /// siblings; an unnamed field or group is `#field[k]` / `#exclGroup[k]`.
-pub(crate) fn partial_names(template: &Template, path: &[usize]) -> Vec<String> {
+/// With `instance`, a named `pageArea` on the way is `name[instance]`, so
+/// each page instance of a page-background field is its own field
+/// (decision 229).
+pub(crate) fn partial_names(
+    template: &Template,
+    path: &[usize],
+    instance: Option<usize>,
+) -> Vec<String> {
     let mut parts = Vec::new();
     let mut parent = template.element();
     for (depth, &i) in path.iter().enumerate() {
@@ -376,7 +407,11 @@ pub(crate) fn partial_names(template: &Template, path: &[usize]) -> Vec<String> 
         };
         let earlier = parent.children.get(..i).unwrap_or_default();
         let last = depth + 1 == path.len();
-        if matches!(node.tag.as_str(), "subform" | "exclGroup" | "field") {
+        if node.tag == "pageArea"
+            && let (Some(n), Some(name)) = (instance, node.attr("name"))
+        {
+            parts.push(format!("{name}[{n}]"));
+        } else if matches!(node.tag.as_str(), "subform" | "exclGroup" | "field") {
             match node.attr("name") {
                 Some(name) => {
                     let k = earlier
@@ -402,11 +437,17 @@ pub(crate) fn partial_names(template: &Template, path: &[usize]) -> Vec<String> 
 
 /// A radio group's value: the on state of the member whose value is its
 /// on value (p.715).
-fn radio_values(template: &Template, widgets: &[&[PaintedWidget]], fields: &mut [FillField]) {
+fn radio_values(
+    template: &Template,
+    tpls: &[Cow<'_, Template>],
+    widgets: &[&[PaintedWidget]],
+    fields: &mut [FillField],
+) {
     for f in fields.iter_mut().filter(|f| f.kind == FillKind::Radio) {
         let selected = f.widgets.iter().find_map(|(page, i, on)| {
             let w = widgets.get(*page)?.get(*i)?;
-            let value = template.node_at(&w.path).and_then(plain_text)?;
+            let tpl = tpls.get(*page).map_or(template, |t| t);
+            let value = tpl.node_at(&w.path).and_then(plain_text)?;
             on.as_deref().filter(|on| *on == value).map(str::to_owned)
         });
         if let Some(on) = selected {

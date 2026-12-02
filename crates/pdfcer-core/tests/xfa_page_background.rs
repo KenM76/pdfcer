@@ -211,3 +211,65 @@ fn filling_a_body_field_creates_no_page_groups() {
     let form = merged_with(bytes, &MergeOptions::new());
     assert!(form.template.page_values().is_empty());
 }
+
+/// Each page instance of a page-background field is its own fillable
+/// AcroForm field holding that page's value, through save and reopen
+/// (Pass 647.3h); a global field on the page background stays one field.
+#[test]
+fn a_fillable_materialize_keeps_one_field_per_page_instance() {
+    use pdfcer_core::edit::XfaSignatures;
+    use pdfcer_core::forms::{FieldValue, parse_acroform};
+    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_core::xfa::{FieldOutput, XfaFonts};
+
+    let record = "<Page><pg>1</pg><hdr><num>a</num></hdr></Page>\
+                  <Page><pg>2</pg><hdr><num>b</num></hdr></Page>\
+                  <Page><pg>3</pg><hdr><num>c</num></hdr></Page><g>all</g>";
+    let xdp_text = xdp("", "Page", &datasets(record));
+    let bytes = crate::xfa_materialize::pdf_with(
+        &xdp_text,
+        crate::xfa_materialize::DYNAMIC,
+        "",
+        &["<< >>"],
+    );
+    let form = merged_with(bytes.clone(), &MergeOptions::new());
+    let layout = layout_template(&form.template, &LayoutOptions::new()).unwrap();
+    assert_eq!(layout.pages.len(), 3);
+    let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
+    let out = s
+        .materialize_merged_xfa(
+            &form,
+            &layout.pages,
+            &PaintOptions::new().with_fields(FieldOutput::Fillable),
+            &XfaFonts::new(),
+            XfaSignatures::Refuse,
+        )
+        .unwrap();
+    let reopened =
+        Document::from_bytes(s.to_full_bytes(&SaveOptions::identity()).unwrap().0).unwrap();
+    let acro = parse_acroform(&reopened).unwrap();
+    let text = |name: &str| {
+        let f = acro
+            .field_by_name(name)
+            .unwrap_or_else(|| panic!("no {name} among {} fields", out.fields_written));
+        assert_eq!(f.widgets.len(), 1, "{name} has one widget");
+        f.value.clone()
+    };
+    for (n, (pg, num)) in [("1", "a"), ("2", "b"), ("3", "c")].iter().enumerate() {
+        assert_eq!(
+            text(&format!("form1[0].Page[{n}].pg[0]")),
+            FieldValue::Text(pg.as_bytes().to_vec())
+        );
+        assert_eq!(
+            text(&format!("form1[0].Page[{n}].hdr[0].num[0]")),
+            FieldValue::Text(num.as_bytes().to_vec())
+        );
+    }
+    let g = acro.field_by_name("form1[0].g[0]").unwrap();
+    assert_eq!(
+        g.widgets.len(),
+        3,
+        "the global field is one field on three pages"
+    );
+    assert_eq!(g.value, FieldValue::Text(b"all".to_vec()));
+}
