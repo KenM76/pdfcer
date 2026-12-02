@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1794th filing) — Pass 729.1.g DONE (PDF/A signature stripping)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `9b45c325`, `feat(pdfa): remove signatures to convert a signed PDF (729.1.g)`, after `7c7b770b` (filed 1793rd as `2b43e88d`). Unreleased. No manifest change. New `PdfaConversion::remove_signatures` / `with_remove_signatures`; CLI `to-pdfa --remove-signatures`; off by default. Strips `/V` from signed fields (appearance kept), catalog `/Perms`, AcroForm `/SigFlags`; each removal disclosed; implies `allow_signed`, lifts the certification gate; encryption still refuses; one undo entry. Spec RAG PAI-IA-X2. `to-pdfa --help` "Not converted yet" list corrected.
+- **Delivered:** core + cli; gui not built.
+- **Tests (engineer-reported):** core `convert_to_pdfa` 28 pass (1 new, certified DocMDP P=1 input converts and claims at 2b, census 0, undo restores 1); CLI `to_pdfa` 9 pass (1 new). clippy, fmt, code-structure, cross-cutting, core-api-verbs (463 unchanged), public-fns-documented, control-bytes clean. Not run against veraPDF.
+- **Residue:** none for `.g`. Remaining `729.1`: `.i` widget/callout appearances, direct-object file specs (`.f`), CMYK-source conversion.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.g` DONE; Next up banner unchanged (does not name `.g`). `FEATURES.md`: row stays `[x]/[x]/[ ]`, `xc: none` kept, text updated; Planned residue row narrowed. **Decisions:** none. `NEXT_SESSION.md`, `docs/core-api` untouched.
+
 ## 2026-12-01 (1793rd filing) — Pass 729.1.e DONE (converter half; DeviceRGB to the output intent)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `7c7b770b`, `feat(pdfa): convert uncovered DeviceRGB to the output intent (729.1.e)`, with Default* half `b6d9066a` (1792nd). Unreleased; the next release writes OneDrive slot `pdfcer2`. No manifest change. New `EditSession::convert_to_pdfa_using(level, conversion, PdfaEngines)` **replaces** the unreleased `convert_to_pdfa_flattening` (`729.1.d`); new `preflight::PdfaEngines` (`new`, `with_flattener`, `with_converter`) and `PdfaConversionReport::colours`. DeviceRGB converts to a CMYK or grey output intent (PAI-CS-4) via `convert_colours`; skipped at 2b/3b where an RGB default profile covers it; no converter: disclosed. DeviceCMYK beside a non-CMYK intent: disclosed, never converted. CLI passes the icccer converter.
