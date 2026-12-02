@@ -50,6 +50,7 @@ impl Template {
         &self.page_values
     }
 
+    /// Record the per-page values a merge read; only the merge sets them.
     pub(super) fn set_page_values(&mut self, values: Vec<super::PageValue>) {
         self.page_values = values;
     }
