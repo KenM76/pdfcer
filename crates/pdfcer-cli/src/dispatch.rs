@@ -3572,6 +3572,7 @@ pub(crate) fn run() -> ExitCode {
             input,
             profile,
             from,
+            cmyk_source,
             intent,
             convert_black,
             no_bpc,
@@ -3584,6 +3585,7 @@ pub(crate) fn run() -> ExitCode {
             let args = ConvertArgs {
                 profile: profile.as_deref(),
                 from: &from,
+                cmyk_source: cmyk_source.as_deref(),
                 intent,
                 convert_black,
                 no_bpc,

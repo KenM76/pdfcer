@@ -18,7 +18,14 @@ fn path(tag: &str) -> PathBuf {
 
 /// One page with a DeviceRGB fill and stroke.
 fn fixture(tag: &str) -> PathBuf {
-    let content = "0.2 0.4 0.8 rg 10 10 50 40 re f 1 0 0 RG 5 5 20 20 re S\n";
+    page_painting(
+        tag,
+        "0.2 0.4 0.8 rg 10 10 50 40 re f 1 0 0 RG 5 5 20 20 re S\n",
+    )
+}
+
+/// One page whose content is `content`.
+fn page_painting(tag: &str, content: &str) -> PathBuf {
     let bodies = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
@@ -119,4 +126,41 @@ fn no_destination_is_refused() {
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(stderr.contains("output intent"), "{stderr}");
     let _ = std::fs::remove_file(input);
+}
+
+#[test]
+fn device_cmyk_converts_through_a_cmyk_source_profile() {
+    let input = page_painting(
+        "cmyk",
+        "0 0 0 1 k 10 10 50 40 re f 0 1 0 0 K 5 5 20 20 re S\n",
+    );
+    let out = path("cmyk_out");
+    let icc = |name: &str| root().join("fixtures/synthetic/icc-rgb").join(name);
+    let run = pdfcer(&[
+        "convert-colours",
+        input.to_str().unwrap(),
+        "--profile",
+        icc("swap-rg.icc").to_str().unwrap(),
+        "--cmyk-source",
+        icc("dest-cmyk.icc").to_str().unwrap(),
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert!(
+        run.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(
+        stdout.contains("source=\"DeviceCMYK\" paints=2"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("note: DeviceCMYK colours were read as the supplied CMYK profile"),
+        "{stdout}"
+    );
+    for p in [input, out] {
+        let _ = std::fs::remove_file(p);
+    }
 }

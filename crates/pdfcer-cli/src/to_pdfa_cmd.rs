@@ -109,8 +109,9 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
 ///   transparency are left and noted.
 /// - `DeviceRGB` beside a CMYK or grey output intent is converted to the
 ///   intent's profile by icccer (a step line), unless `--default-icc`
-///   covers it at 2b/3b. `DeviceCMYK` beside an RGB intent is noted, not
-///   converted.
+///   covers it at 2b/3b. `DeviceCMYK` beside an RGB or grey intent is
+///   converted the same way, read as a CMYK `--default-icc` (an inferred
+///   source, noted); with no CMYK `--default-icc` it is noted and left.
 pub(crate) fn cmd_to_pdfa(
     input: &Path,
     args: &PdfaArgs<'_>,

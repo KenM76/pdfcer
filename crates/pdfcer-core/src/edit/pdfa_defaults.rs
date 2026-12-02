@@ -134,8 +134,9 @@ impl EditSession {
     /// Convert painted `DeviceRGB` the PDF/A output intent does not cover
     /// to the intent's profile through `converter`, unless a
     /// [`PdfaConversion::default_profiles`] entry will cover it at 2b/3b.
-    /// `DeviceCMYK` beside a non-CMYK intent cannot be converted (no CMYK
-    /// source) and is disclosed.
+    /// Uncovered `DeviceCMYK` beside a non-CMYK intent converts the same
+    /// way when a CMYK profile was supplied, read as that profile's device
+    /// values (PAI-CS-5); without one it is disclosed and left.
     pub(super) fn convert_pdfa_colours(
         &mut self,
         level: PdfaLevel,
@@ -150,39 +151,50 @@ impl EditSession {
         let PdfaIntent::Space(space) = intent else {
             return Ok(());
         };
-        let defaulted = |f: &Family| {
-            level != PdfaLevel::A1b
-                && conversion
-                    .default_profiles
-                    .iter()
-                    .any(|p| p.get(16..20) == Some(f.space.as_slice()))
+        let supplied = |f: &Family| {
+            conversion
+                .default_profiles
+                .iter()
+                .find(|p| p.get(16..20) == Some(f.space.as_slice()))
         };
+        let defaulted = |f: &Family| level != PdfaLevel::A1b && supplied(f).is_some();
         let [rgb, cmyk, _] = &FAMILIES;
-        if used.contains(&cmyk.family) && &space != cmyk.space && !defaulted(cmyk) {
+        let rgb_due = used.contains(&rgb.family) && &space != rgb.space && !defaulted(rgb);
+        let cmyk_due = used.contains(&cmyk.family) && &space != cmyk.space && !defaulted(cmyk);
+        let cmyk_source = supplied(cmyk).filter(|_| cmyk_due).cloned();
+        if cmyk_due && cmyk_source.is_none() {
             report.disclosures.push(
-                "DeviceCMYK is painted and the output intent is not CMYK; pdfcer cannot \
-                 convert CMYK colour, so it was left."
+                "DeviceCMYK is painted and the output intent is not CMYK; no CMYK profile \
+                 was supplied to read it through, so it was left."
                     .to_owned(),
             );
         }
-        if !used.contains(&rgb.family) || &space == rgb.space || defaulted(rgb) {
+        if !rgb_due && cmyk_source.is_none() {
             return Ok(());
         }
         let Some(converter) = converter else {
             report.disclosures.push(
-                "DeviceRGB is painted and the output intent is not RGB; no colour \
+                "Device colour is painted that the output intent does not cover; no colour \
                  converter was supplied, so it was left."
                     .to_owned(),
             );
             return Ok(());
         };
+        let inferred_cmyk = cmyk_source.is_some();
         let mut colours = ColourConversion::new(ColourDestination::OutputIntent);
         colours.icc_rgb = false;
         colours.cal_rgb = false;
         colours.lab = false;
+        colours.device_rgb = rgb_due;
+        colours.device_cmyk = cmyk_source;
         let done = self.convert_colours(&ConvertScope::All, &colours, converter)?;
+        let what = match (rgb_due, inferred_cmyk) {
+            (true, true) => "DeviceRGB and DeviceCMYK",
+            (false, _) => "DeviceCMYK",
+            (true, false) => "DeviceRGB",
+        };
         report.steps.push(format!(
-            "Converted DeviceRGB to the output intent's profile ({} object(s) changed).",
+            "Converted {what} to the output intent's profile ({} object(s) changed).",
             done.changed.len()
         ));
         for u in &done.unconverted {

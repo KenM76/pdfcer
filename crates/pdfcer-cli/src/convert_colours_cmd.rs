@@ -1,5 +1,5 @@
-//! `convert-colours`: move every colour drawn in RGB, Lab, calibrated or
-//! grey spaces to one destination profile (`EditSession::convert_colours`,
+//! `convert-colours`: move every colour drawn in RGB, Lab, calibrated, grey
+//! or (through a supplied profile) CMYK spaces to one destination profile (`EditSession::convert_colours`,
 //! converted by icccer through pdfcer-render's `IcccerConverter`).
 
 use super::*;
@@ -59,6 +59,8 @@ pub(crate) struct ConvertArgs<'a> {
     pub profile: Option<&'a Path>,
     /// Source families; empty keeps the defaults (RGB and Lab).
     pub from: &'a [ConvertSourceArg],
+    /// The CMYK profile DeviceCMYK is read through; `None` leaves CMYK.
+    pub cmyk_source: Option<&'a Path>,
     /// The rendering intent.
     pub intent: ConvertIntentArg,
     /// Convert pure black to the destination's black too.
@@ -90,6 +92,15 @@ fn conversion(args: &ConvertArgs<'_>) -> Result<ColourConversion, u8> {
         c.lab = has(ConvertSourceArg::Lab);
         c.cal_rgb = has(ConvertSourceArg::CalRgb);
         c.grey = has(ConvertSourceArg::Grey);
+    }
+    if let Some(path) = args.cmyk_source {
+        match std::fs::read(path) {
+            Ok(bytes) => c.device_cmyk = Some(bytes),
+            Err(err) => {
+                eprintln!("pdfcer: {}: --cmyk-source: {err}", path.display());
+                return Err(exit::EDIT_REFUSED);
+            }
+        }
     }
     c.intent = args.intent.choice();
     c.keep_pure_black = !args.convert_black;

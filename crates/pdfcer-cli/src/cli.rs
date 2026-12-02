@@ -2175,7 +2175,10 @@ pub(crate) enum Command {
         /// At 2b and 3b, an RGB, CMYK or grey ICC profile installed as that
         /// family's default colour space when the document paints it and
         /// the output intent does not cover it (for example a CMYK profile
-        /// for DeviceCMYK beside an sRGB intent). Repeatable. Unused at 1b.
+        /// for DeviceCMYK beside an sRGB intent). Repeatable. At 1b, where
+        /// defaults do not count, a CMYK profile is instead the CMYK that
+        /// DeviceCMYK is read as when converted to the intent (noted as
+        /// inferred); RGB and grey ones are unused.
         #[arg(long = "default-icc", value_name = "ICC")]
         default_icc: Vec<PathBuf>,
         /// A folder searched for the programs of unembedded fonts.
@@ -12242,7 +12245,7 @@ pub(crate) enum Command {
         #[arg(long)]
         verify_undo: bool,
     },
-    /// Convert RGB, Lab, calibrated and grey colours to one ICC profile.
+    /// Convert RGB, Lab, calibrated, grey and CMYK colours to one ICC profile.
     ///
     /// Every colour drawn in a chosen source space becomes the destination
     /// profile's device colour: content colours, images (re-encoded as 8-bit
@@ -12263,6 +12266,11 @@ pub(crate) enum Command {
         /// lab and cal-rgb.
         #[arg(long, value_enum, value_delimiter = ',')]
         from: Vec<crate::convert_colours_cmd::ConvertSourceArg>,
+        /// Also convert DeviceCMYK, reading its colours as this CMYK ICC
+        /// profile's values. A page's own DefaultCMYK is kept; the result is
+        /// inferred, and a note says so.
+        #[arg(long, value_name = "PROFILE")]
+        cmyk_source: Option<PathBuf>,
         /// Rendering intent, or `own` for each object's own.
         #[arg(long, value_enum, default_value_t = crate::convert_colours_cmd::ConvertIntentArg::Relative)]
         intent: crate::convert_colours_cmd::ConvertIntentArg,

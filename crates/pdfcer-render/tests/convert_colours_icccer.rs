@@ -119,3 +119,23 @@ fn notes_and_refusals_are_named() {
         .expect("refused");
     assert!(err.message().contains("embedded profile"), "{err}");
 }
+
+#[test]
+fn a_cmyk_source_profile_reaches_an_rgb_destination() {
+    let c = IcccerConverter::new();
+    let cmyk = ColourSource::IccBased {
+        profile: DEST.to_vec(),
+        components: 4,
+    };
+    let to_rgb = |input: &[f64]| {
+        let t = c
+            .transform(&cmyk, SWAP_RG, RenderingIntent::RelativeColorimetric, false)
+            .expect("builds");
+        t.convert(input).expect("converts").values
+    };
+    let paper = to_rgb(&[0.0, 0.0, 0.0, 0.0]);
+    let black = to_rgb(&[0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(paper.len(), 3);
+    let light = |v: &[f64]| v.iter().sum::<f64>();
+    assert!(light(&paper) > light(&black) + 1.0, "{paper:?} {black:?}");
+}

@@ -295,13 +295,119 @@ fn without_a_converter_device_rgb_is_left_and_disclosed() {
 }
 
 #[test]
-fn device_cmyk_beside_an_rgb_intent_is_disclosed_not_converted() {
+fn device_cmyk_beside_an_rgb_intent_without_a_converter_is_disclosed() {
     let (_, report) = convert(PdfaLevel::A1b, fixture("dest-cmyk.icc"));
+    assert!(cs5(&report));
     assert!(
         report
             .disclosures
             .iter()
-            .any(|l| l.contains("pdfcer cannot convert CMYK colour")),
+            .any(|l| l.contains("no colour converter was supplied")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+#[test]
+fn device_cmyk_without_a_cmyk_profile_is_disclosed_not_converted() {
+    let mut s = EditSession::new(Document::from_bytes(cmyk_page()).expect("loads"));
+    let conversion = PdfaConversion::new()
+        .with_output_profile(fixture("swap-rg.icc"))
+        .with_time(1_700_000_000);
+    let report = s
+        .convert_to_pdfa_using(
+            PdfaLevel::A1b,
+            &conversion,
+            PdfaEngines::new().with_converter(&CmykMock),
+        )
+        .expect("runs");
+    assert!(cs5(&report));
+    assert!(report.colours.is_none());
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("no CMYK profile was supplied")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+/// CMYK read through a 4-component profile to RGB as `1 - x`, ignoring K.
+struct CmykMock;
+
+struct CmykToRgb;
+
+impl ColourConverter for CmykMock {
+    fn transform(
+        &self,
+        source: &ColourSource,
+        _destination: &[u8],
+        _intent: RenderingIntent,
+        _bpc: bool,
+    ) -> Result<Box<dyn ColourTransform>, ConvertFailure> {
+        match source {
+            ColourSource::IccBased { components: 4, .. } => Ok(Box::new(CmykToRgb)),
+            _ => Err(ConvertFailure::new("mock: unsupported")),
+        }
+    }
+}
+
+impl ColourTransform for CmykToRgb {
+    fn convert(&self, v: &[f64]) -> Option<ConvertedColour> {
+        Some(ConvertedColour::new(
+            vec![1.0 - v[0], 1.0 - v[1], 1.0 - v[2]],
+            false,
+        ))
+    }
+}
+
+fn decoded(s: &EditSession, num: u32) -> String {
+    let view = s.view();
+    let Some(Object::Stream(st)) = view.graph().value(ObjId::new(num, 0)) else {
+        panic!("object {num} is not a stream");
+    };
+    let raw = view.slice(st.data_span).expect("stream data");
+    let bytes = pdfcer_core::filters::decode_stream(&st.dict, raw).expect("decodes");
+    String::from_utf8(bytes).expect("ascii content")
+}
+
+#[test]
+fn at_1b_device_cmyk_is_read_through_the_supplied_profile_and_converted() {
+    let mut s = EditSession::new(Document::from_bytes(cmyk_page()).expect("loads"));
+    let conversion = PdfaConversion::new()
+        .with_output_profile(fixture("swap-rg.icc"))
+        .with_default_profile(fixture("dest-cmyk.icc"))
+        .with_time(1_700_000_000);
+    let report = s
+        .convert_to_pdfa_using(
+            PdfaLevel::A1b,
+            &conversion,
+            PdfaEngines::new().with_converter(&CmykMock),
+        )
+        .expect("runs");
+    assert!(!cs5(&report), "{:?}", report.validation.preflight.findings);
+    let page = decoded(&s, 4);
+    let form = decoded(&s, 5);
+    assert!(
+        !page.contains(" k") && !form.contains(" k"),
+        "{page} | {form}"
+    );
+    assert!(page.contains("1 1 1 rg"), "{page}");
+    assert!(form.contains("1 0 1 rg"), "{form}");
+    assert!(
+        report
+            .steps
+            .iter()
+            .any(|l| l.starts_with("Converted DeviceCMYK to the output intent's profile")),
+        "{:?}",
+        report.steps
+    );
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("read as the supplied CMYK profile's values")),
         "{:?}",
         report.disclosures
     );

@@ -229,22 +229,18 @@ impl Walker<'_, '_, '_> {
                 }
                 None => None,
             },
-            b"g" | b"G" | b"rg" | b"RG" => {
+            b"g" | b"G" | b"rg" | b"RG" | b"k" | b"K" => {
                 *slot(state, stroke) = None;
-                let device: &[u8] = if name.len() == 1 {
-                    b"DeviceGray"
-                } else {
-                    b"DeviceRGB"
+                let device: &[u8] = match name {
+                    b"g" | b"G" => b"DeviceGray",
+                    b"k" | b"K" => b"DeviceCMYK",
+                    _ => b"DeviceRGB",
                 };
                 let device = Object::Name(Name::from(device));
                 let src = self
                     .reg
                     .lookup(&device, Some(ctx.resources), Some(ctx.id))?;
                 self.set_colour(ctx.id, op, src, state.intent, stroke)
-            }
-            b"k" | b"K" => {
-                *slot(state, stroke) = None;
-                None
             }
             b"ri" => {
                 if let Some(Object::Name(n)) = first_operand(op) {
@@ -394,7 +390,9 @@ impl Walker<'_, '_, '_> {
         };
         let object = match cs {
             Object::Name(n) => match n.as_bytes() {
-                b"G" | b"RGB" | b"DeviceGray" | b"DeviceRGB" => cs.clone(),
+                b"G" | b"RGB" | b"CMYK" | b"DeviceGray" | b"DeviceRGB" | b"DeviceCMYK" => {
+                    cs.clone()
+                }
                 other => match resource(view, resources, b"ColorSpace", other) {
                     Some(o) => o,
                     None => return,

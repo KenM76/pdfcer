@@ -103,6 +103,10 @@ impl Source {
     }
 }
 
+/// Rule 4: the document never said which CMYK its device colours are.
+const CMYK_INFERRED: &str = "DeviceCMYK colours were read as the supplied CMYK profile's values; \
+     the document did not say which CMYK they were, so the converted colours are inferred.";
+
 /// A transform memo entry: built, or why not.
 type Built = Result<Box<dyn ColourTransform>, String>;
 
@@ -149,8 +153,8 @@ impl<'a, 'd> Registry<'a, 'd> {
 
     /// The source index for colour space `cs`, or `None` when it does not
     /// convert. In content, a device space is first replaced by the
-    /// `/DefaultRGB` or `/DefaultGray` of `resources` (ISO 32000-2
-    /// §8.6.5.6).
+    /// `/DefaultRGB`, `/DefaultGray` or `/DefaultCMYK` of `resources`
+    /// (ISO 32000-2 §8.6.5.6).
     pub(crate) fn lookup(
         &mut self,
         cs: &Object,
@@ -163,6 +167,7 @@ impl<'a, 'd> Registry<'a, 'd> {
             let default: &[u8] = match n.as_bytes() {
                 b"DeviceRGB" | b"RGB" => b"DefaultRGB",
                 b"DeviceGray" | b"G" => b"DefaultGray",
+                b"DeviceCMYK" | b"CMYK" => b"DefaultCMYK",
                 _ => b"",
             };
             if let Some(d) = super::super::rewrite::resource(view, res, b"ColorSpace", default) {
@@ -174,6 +179,9 @@ impl<'a, 'd> Registry<'a, 'd> {
         }
         let hit = match self.classify(&resolved) {
             Ok(Some(source)) if self.conversion.selects(source.family) => {
+                if source.family == SourceFamily::DeviceCmyk {
+                    self.report.disclose(CMYK_INFERRED.to_owned());
+                }
                 self.sources.push(source);
                 Some(self.sources.len() - 1)
             }
@@ -205,6 +213,17 @@ impl<'a, 'd> Registry<'a, 'd> {
                 b"DeviceGray" | b"G" => {
                     source(SourceFamily::DeviceGray, ColourSource::DeviceGray, unit(1))
                 }
+                b"DeviceCMYK" | b"CMYK" => match &self.conversion.device_cmyk {
+                    Some(profile) if *profile != self.dest.profile => source(
+                        SourceFamily::DeviceCmyk,
+                        ColourSource::IccBased {
+                            profile: profile.clone(),
+                            components: 4,
+                        },
+                        unit(4),
+                    ),
+                    _ => Ok(None),
+                },
                 _ => Ok(None),
             },
             Object::Array(items) => self.classify_array(items),

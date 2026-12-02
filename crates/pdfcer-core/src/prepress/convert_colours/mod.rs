@@ -1,6 +1,7 @@
 //! Convert colours: move every colour a document draws in a chosen set of
 //! source spaces (`DeviceRGB`, `ICCBased` RGB and grey, `Lab`, `CalRGB`,
-//! `CalGray`, `DeviceGray`) into one destination profile's device space,
+//! `CalGray`, `DeviceGray`, and `DeviceCMYK` read through a supplied
+//! profile) into one destination profile's device space,
 //! for [`crate::edit::EditSession::convert_colours`].
 //!
 //! pdfcer does not convert colour itself (decision 064): it finds every
@@ -175,6 +176,8 @@ pub enum SourceFamily {
     IccGray,
     /// `CalGray`.
     CalGray,
+    /// `DeviceCMYK`, read through [`ColourConversion::device_cmyk`].
+    DeviceCmyk,
 }
 
 impl SourceFamily {
@@ -189,6 +192,7 @@ impl SourceFamily {
             Self::DeviceGray => "DeviceGray",
             Self::IccGray => "ICCBased grey",
             Self::CalGray => "CalGray",
+            Self::DeviceCmyk => "DeviceCMYK",
         }
     }
 }
@@ -262,6 +266,11 @@ pub struct ColourConversion {
     /// subtype (`GTS_PDFX`, `GTS_PDFA1`, ...), replacing an existing intent
     /// of the same subtype. `None` (the default) embeds nothing.
     pub embed_output_intent: Option<String>,
+    /// Convert `DeviceCMYK`, reading its colours as this CMYK profile's
+    /// device values. `None` (the default) leaves CMYK alone; a document's
+    /// own `/DefaultCMYK` is never overridden, and `ICCBased` CMYK never
+    /// converts.
+    pub device_cmyk: Option<Vec<u8>>,
 }
 
 impl ColourConversion {
@@ -280,6 +289,7 @@ impl ColourConversion {
             keep_pure_black: true,
             black_point_compensation: true,
             embed_output_intent: None,
+            device_cmyk: None,
         }
     }
 
@@ -292,11 +302,17 @@ impl ColourConversion {
             SourceFamily::CalRgb => self.cal_rgb,
             SourceFamily::Lab => self.lab,
             SourceFamily::DeviceGray | SourceFamily::IccGray | SourceFamily::CalGray => self.grey,
+            SourceFamily::DeviceCmyk => self.device_cmyk.is_some(),
         }
     }
 
     fn selects_any(&self) -> bool {
-        self.device_rgb || self.icc_rgb || self.lab || self.cal_rgb || self.grey
+        self.device_rgb
+            || self.icc_rgb
+            || self.lab
+            || self.cal_rgb
+            || self.grey
+            || self.device_cmyk.is_some()
     }
 }
 
