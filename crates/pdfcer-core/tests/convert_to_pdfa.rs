@@ -607,3 +607,71 @@ fn at_2b_only_the_file_names_are_supplied() {
     assert!(catalog(&s).get(b"AF").is_none());
     assert!(!report.disclosures.iter().any(|l| l.contains("MIME")));
 }
+
+#[test]
+fn a_1b_attachment_is_kept_and_refused_by_default() {
+    let mut s = session(attached());
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A1b, &conversion())
+        .expect("runs");
+    assert!(!report.claimed);
+    assert!(trips(failures(&report), "EO-1"), "{:?}", failures(&report));
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("not allowed in PDF/A-1b and were kept")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+#[test]
+fn removing_attachments_clears_eo_1_and_2_at_1b() {
+    let mut s = session(attached());
+    let report = s
+        .convert_to_pdfa(
+            PdfaLevel::A1b,
+            &conversion()
+                .with_keep_partial(true)
+                .with_remove_attachments(true),
+        )
+        .expect("runs");
+    for row in ["EO-1", "EO-2"] {
+        assert!(
+            !trips(failures(&report), row),
+            "{row}: {:?}",
+            failures(&report)
+        );
+    }
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("Removed the embedded file of attachment \"data.csv\" (5 0 R)")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+#[test]
+fn removing_attachments_at_2b_drops_a_non_pdf_file() {
+    let mut s = session(attached());
+    let report = s
+        .convert_to_pdfa(
+            PdfaLevel::A2b,
+            &conversion()
+                .with_keep_partial(true)
+                .with_remove_attachments(true),
+        )
+        .expect("runs");
+    assert!(!trips(failures(&report), "EO-4"), "{:?}", failures(&report));
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("this is not a PDF")),
+        "{:?}",
+        report.disclosures
+    );
+}

@@ -58,13 +58,7 @@ impl EditSession {
         if level.part() == 1 {
             return Ok(());
         }
-        let specs: Vec<(ObjId, Dict)> = crate::prepress::live_ids(&self.view())
-            .into_iter()
-            .filter_map(|id| {
-                let d = self.value(id)?.as_dict()?;
-                d.contains_key(b"EF").then(|| (id, d.clone()))
-            })
-            .collect();
+        let specs = self.file_specs();
         let mut t = Tally::default();
         let mut writes = Vec::new();
         for (id, mut spec) in specs {

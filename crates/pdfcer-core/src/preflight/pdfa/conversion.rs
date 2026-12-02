@@ -34,6 +34,12 @@ pub struct PdfaConversion {
     /// entry) without the claim. Off by default: a refused conversion
     /// changes nothing.
     pub keep_partial: bool,
+    /// Remove the embedded files the level forbids: every one at PDF/A-1
+    /// (with the `/EmbeddedFiles` name tree), and at PDF/A-2 each that is
+    /// not itself a PDF/A-1 or -2 file. The file specifications stay, so
+    /// links to them still name the file. Off by default: the files are
+    /// kept, disclosed, and the claim is refused.
+    pub remove_attachments: bool,
 }
 
 impl PdfaConversion {
@@ -75,6 +81,13 @@ impl PdfaConversion {
     #[must_use]
     pub const fn with_require_conforms(mut self, require: bool) -> Self {
         self.require_conforms = require;
+        self
+    }
+
+    /// Set [`Self::remove_attachments`].
+    #[must_use]
+    pub const fn with_remove_attachments(mut self, remove: bool) -> Self {
+        self.remove_attachments = remove;
         self
     }
 

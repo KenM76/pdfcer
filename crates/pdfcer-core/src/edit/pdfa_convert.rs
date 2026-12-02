@@ -48,7 +48,8 @@ impl EditSession {
     /// Not converted, so still reported by the validation: annotations
     /// held as direct objects or whose appearance cannot be derived,
     /// transparency at 1b, device colour beyond what the intent covers,
-    /// attachments PDF/A forbids (EO-1, EO-2, EO-4), XFA. A full-rewrite save that
+    /// attachments PDF/A forbids (EO-1, EO-2, EO-4) unless
+    /// [`PdfaConversion::remove_attachments`], XFA. A full-rewrite save that
     /// sets the producer breaks the `pdf:Producer` mirror; save
     /// incrementally or preserve the producer.
     ///
@@ -184,6 +185,7 @@ impl EditSession {
         self.bake_pdfa_appearances(report)?;
         self.remove_forbidden_annotations(level, report)?;
         self.settle_pdfa_annotations(level, report)?;
+        self.remove_pdfa_files(level, conversion, report);
         self.settle_pdfa_files(level, report)?;
         self.settle_pdfa_intent(level, conversion, report)?;
         self.resolve_need_appearances(report);

@@ -23,6 +23,8 @@ pub(crate) struct PdfaArgs<'a> {
     pub use_bundled_fonts: bool,
     /// Convert a signed document, invalidating its signatures.
     pub allow_signed: bool,
+    /// Remove the attachments the level forbids.
+    pub remove_attachments: bool,
     /// Print one JSON object.
     pub json: bool,
     /// Save the conversion without the claim when the claim is refused.
@@ -39,6 +41,7 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
         .with_time(now)
         .with_allow_signed(args.allow_signed)
         .with_keep_partial(args.write_partial)
+        .with_remove_attachments(args.remove_attachments)
         .with_require_conforms(args.require_conforms);
     if let Some(icc) = args.icc {
         let profile = std::fs::read(icc).map_err(|err| {

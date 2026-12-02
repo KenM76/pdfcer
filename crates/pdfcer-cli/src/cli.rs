@@ -2181,6 +2181,12 @@ pub(crate) enum Command {
         /// which is stated in the report.
         #[arg(long)]
         allow_signed: bool,
+        /// Remove the attachments the level forbids: all of them at 1b,
+        /// and at 2b each that is not itself a PDF/A-1 or -2 file. Each
+        /// removal is listed. Without it they are kept and the claim is
+        /// refused.
+        #[arg(long)]
+        remove_attachments: bool,
         /// Print one JSON object instead of report lines.
         #[arg(long)]
         json: bool,

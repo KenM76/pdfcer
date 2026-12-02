@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use crate::document::Document;
 use crate::font_unembed::{PdfaClaim, detect_pdfa};
 use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
+use crate::object::{Dict, ObjId, Object, Stream};
 use crate::preflight::FindingTarget;
 use crate::preflight::checks::Sink;
 use crate::preflight::cos::{decoded, each_dict, name};
@@ -356,20 +356,45 @@ fn embedded<'a>(p: &Probe<'a, '_>) -> Vec<&'a crate::object::Stream> {
 /// EO-4 (2b): an embedded file is itself PDF/A-1 or PDF/A-2, judged by its
 /// own claim.
 fn embedded_claim(p: &Probe<'_, '_>) -> Option<Hit> {
-    embedded(p).into_iter().find_map(|s| {
-        let Some(bytes) = decoded(p.view, s) else {
-            return Some(Hit::Unread(
+    embedded(p)
+        .into_iter()
+        .find_map(|s| match embedded_pdfa_1_or_2(p.view, s) {
+            EmbeddedPdfa::Unread => Some(Hit::Unread(
                 "has an embedded file that could not be decoded".into(),
-            ));
-        };
-        let Ok(doc) = Document::from_bytes(bytes) else {
-            return found("embeds a file that is not a readable PDF");
-        };
-        let claim = detect_pdfa(&doc.view());
-        let ok =
-            matches!(&claim, PdfaClaim::Identified { part: Some(n), .. } if n == "1" || n == "2");
-        (!ok).then(|| hit("embeds a PDF that does not claim PDF/A-1 or PDF/A-2"))
-    })
+            )),
+            EmbeddedPdfa::NotPdf => found("embeds a file that is not a readable PDF"),
+            EmbeddedPdfa::Unclaimed => found("embeds a PDF that does not claim PDF/A-1 or PDF/A-2"),
+            EmbeddedPdfa::Claimed => None,
+        })
+}
+
+/// What EO-4 makes of one embedded file stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EmbeddedPdfa {
+    /// The stream could not be decoded.
+    Unread,
+    /// Not a readable PDF.
+    NotPdf,
+    /// A PDF without a PDF/A-1 or PDF/A-2 claim.
+    Unclaimed,
+    /// A PDF claiming PDF/A-1 or PDF/A-2.
+    Claimed,
+}
+
+/// EO-4's judgement of `stream`, shared with the converter.
+pub(crate) fn embedded_pdfa_1_or_2(view: &DocumentView<'_>, stream: &Stream) -> EmbeddedPdfa {
+    let Some(bytes) = decoded(view, stream) else {
+        return EmbeddedPdfa::Unread;
+    };
+    let Ok(doc) = Document::from_bytes(bytes) else {
+        return EmbeddedPdfa::NotPdf;
+    };
+    match detect_pdfa(&doc.view()) {
+        PdfaClaim::Identified { part: Some(n), .. } if n == "1" || n == "2" => {
+            EmbeddedPdfa::Claimed
+        }
+        _ => EmbeddedPdfa::Unclaimed,
+    }
 }
 
 /// EO-5 (3b): an embedded file stream's `/Subtype` is a MIME type.

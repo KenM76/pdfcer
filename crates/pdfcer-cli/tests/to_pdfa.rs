@@ -245,3 +245,43 @@ fn an_unreadable_profile_is_refused() {
     assert!(!out.exists());
     let _ = std::fs::remove_file(&input);
 }
+
+#[test]
+fn remove_attachments_lets_a_1b_claim_through() {
+    let input = fixture(
+        "attach",
+        "/Names << /EmbeddedFiles << /Names [(data.csv) 5 0 R] >> >>",
+        "",
+        &[
+            "<< /Type /Filespec /F (data.csv) /EF << /F 6 0 R >> >>",
+            "<< /Type /EmbeddedFile /Length 5 >>\nstream\na,b,c\nendstream",
+        ],
+    );
+    let out = path("attach-out", "pdf");
+    let icc = profile();
+    let mut args = vec![
+        "to-pdfa",
+        input.to_str().unwrap(),
+        "--level",
+        "1b",
+        "--icc",
+        &icc,
+        "-o",
+        out.to_str().unwrap(),
+    ];
+    let run = pdfcer(&args);
+    assert_eq!(run.status.code(), Some(18), "{}", text(&run.stdout));
+    assert!(!out.exists());
+
+    args.push("--remove-attachments");
+    let run = pdfcer(&args);
+    let stdout = text(&run.stdout);
+    assert_eq!(run.status.code(), Some(0), "{stdout}");
+    assert!(stdout.contains("claimed=1"), "{stdout}");
+    assert!(
+        stdout.contains("data.csv"),
+        "the removal is listed: {stdout}"
+    );
+    let _ = std::fs::remove_file(&input);
+    let _ = std::fs::remove_file(&out);
+}
