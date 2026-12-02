@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1809th filing) — Pass 647.3h shipped (fillable XFA materialize keeps one field per page instance)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell):** `Pass 647.3h` shipped as `03f8fdef`, **unreleased and NOT in `v0.191.0`** (lands after the release candidate `7344ea53`; the next release carries it). Premise checked: `1809th` was absent from `docs/` before this filing.
+- **Shipped:** `--fillable` materialize writes one AcroForm field per page-background instance (`form1[0].Page[n].pg[0]`), each with that page's value; `global`/`dataRef` fields stay one field. 1 new test, 2 sabotages; core lib `xfa` 279, `xfa_` 52. Tests in the ROADMAP entry. No CLI-level test for the per-page case.
+- **Files:** `ROADMAP.md` (Shipped entry; `Pass 647.3` heading and blockquote). `FEATURES.md`: Planned row removed; two XFA rows updated (cli `[x]` via the same core call, gui `[ ]`); xc `none "XFA data binding; no new object kind or op"` on both. **Decisions:** none. Next free sub-ID `647.3i`.
+- **Open:** DD 214 check (operator asked `pdfcer-gui` for a GUI end-to-end test; closes when it names the test; goes in the `v0.191.0` `X016` reply); event-guard note on `Pass 131.3`. `NEXT_SESSION.md` untouched (engineer-owned).
+- **Gates:** `check-register-entry-size.py`, `check-ledger-numbers.py`, `check-cross-cutting.py` NOT run by this role.
+
 ## 2026-12-02 (1808th filing) — gate fix `b408d891` (doc comment on `Template::set_page_values`)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell):**

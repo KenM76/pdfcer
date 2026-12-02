@@ -112,6 +112,16 @@ wherever it appears.*
 
 ## Shipped
 
+### `Pass 647.3h`: fillable XFA materialize keeps one field per page instance (core, cli; gui owed); `03f8fdef`, 2026-12-02 (1809th filing); unreleased
+
+Engineer-reported; git, push, CI and the gates were not checked from here (no shell; the engineer runs them). Commit `03f8fdef6517b241e134819004432569c72a4c62`, `feat(xfa): fillable materialize keeps one field per page instance (Pass 647.3h)`. **Unreleased, and NOT in `v0.191.0`:** it lands after the release candidate `7344ea53` (the tag goes on `7344ea53`), so the next release carries it. Closes the residue `Pass 647.3g` filed. Decision 229 stands; no manifest change, no new dependency, no pub API change (`docs/core-api/` unaffected).
+- **Rule:** in `xfa-materialize --fillable` (core `PaintOptions::with_fields(FieldOutput::Fillable)`), a page-background field (decision 229) becomes one AcroForm field per page instance, named `form1[0].Page[n].pg[0]` with the `pageArea` named at its instance, each holding that page's value. Before, one field keyed by template path carried all widgets and one value. Values come from each laid page's template with its per-page values set, the same template painting uses. `match="global"` and `dataRef` fields still share one field across pages. Nothing is merged, so there is no disclosure.
+- **Code:** `crates/pdfcer-core/src/xfa/fillable.rs`: `plan` keys by (path, instance); `partial_names` gains an `instance` argument; new private `page_templates` and `per_page_instance`.
+- **Tests (engineer-reported):** 1 new, `tests/xfa_page_background.rs::a_fillable_materialize_keeps_one_field_per_page_instance` (synthetic three-instance template; three distinct fields and values through save and reopen; a global field stays one field with three widgets). Two sabotages each fail it: dropping the instance key, and reading values from the unpaged template. Core lib `xfa` 279; core `--test all xfa_` 52 (was 51). Clippy `-D warnings` clean on core `--all-targets`; `check-code-structure`, `check-public-fns-documented`, `check-cross-cutting` clean.
+- **Acceptance (from the `647.3h` entry):** three distinct widget values that round-trip per page: MET, synthetic templates only. **CLI:** `xfa-materialize --fillable` already existed and reaches this through the same core call; **no CLI-level test was added for the per-page case.** **GUI:** not done.
+- **Still OPEN, from `647.3g` (not rounded up):** the DD Form 214 "Page __" manual check (the operator has asked `pdfcer-gui` to add a GUI end-to-end test for it; the request goes in the `v0.191.0` `X016` reply, and the item closes when `pdfcer-gui` names its test); the event-guard note on `Pass 131.3`.
+- **FEATURES:** Planned row "fillable materialize keeps page-background values per page" removed; "materialize with fillable fields" and "page-background fields bind per page" updated (core `[x]`, cli `[x]`, gui `[ ]`). xc: `none "XFA data binding; no new object kind or op"` on both (the fillable row had no tag; the sibling's form was copied).
+
 ### `v0.191.0` version bump `ac6c964a`; release IN PROGRESS, 2026-12-02 (1807th filing)
 
 Engineer-reported; git, push and CI were not checked from here (no shell). `ac6c964af83a38393aca81243af03f0864f8a3ac` (`chore: bump version to 0.191.0`; parent `55b8bdb3`, the 1806th filing) moves the workspace from 0.190.0 to 0.191.0; it changes `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` only. **Unreleased: the release is in progress, not yet tagged or published.** The latest published release is still `v0.190.0`.
@@ -32387,11 +32397,11 @@ These come from the format, not from pdfcer. glTF normal and metallic-roughness 
 
 Original scope: flowed containers, break and overflow rules, leaders/trailers. Content dropped on overflow is reported in the layout model and surfaced by 647.4/647.5 (disclosure, not silent). Table and row layouts are `647.7`. Spec: `xfa_layout_algorithm`.
 
-### Pass 647.3 — Normal data merge (`647.3a` to `647.3g` SHIPPED; residue is `Pass 647.3h`, filed 1806th filing)
+### Pass 647.3 — Normal data merge (`647.3a` to `647.3h` SHIPPED; `647.3h` `03f8fdef`, 1809th filing; next free sub-ID `647.3i`)
 
 > **`Pass 647.3g` SHIPPED `c5b0ba7e` (1806th filing; see *Shipped*, decision 229):** page-background fields keep one value per page instance. **Open from its criteria:** the DD 214 manual check; the event-guard note (`Pass 131.3`).
 >
-> **`Pass 647.3h` (NEW, Next up, 1806th filing): fillable materialize keeps one widget value per page instance.** `fillable::plan` keys AcroForm fields by template path, so all page instances of a page-background field share one widget value in a fillable materialize. Acceptance: a fillable materialize of a three-page-instance synthetic template gives three distinct widget values that round-trip per page; decision 229's data layout and `XfaFieldRef::page_instance` are the source of truth; any merge of instances is disclosed (rule 4). Core + cli; gui separate. Synthetic templates only.
+> **`Pass 647.3h` SHIPPED `03f8fdef` (1809th filing; see *Shipped*; unreleased, not in `v0.191.0`):** fillable materialize keeps one AcroForm field and one value per page instance; acceptance met with synthetic templates (core, cli; no CLI-level test for the per-page case; gui owed). The open items above (DD 214 check, `Pass 131.3` event guard) stay open.
 
 *Status corrected 1588th filing: the heading read "NOT STARTED" after `647.3a` to `647.3f` had shipped (see *Shipped*). The text below is the original scope and the `X016` criteria, kept as written.*
 
