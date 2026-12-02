@@ -75,6 +75,13 @@ pub struct PdfaConversion {
     /// what every signature covers (spec RAG `pdfa__req__interactive.md`
     /// IA-X2), so a signed input is refused.
     pub allow_signed: bool,
+    /// Remove every signature first, so a signed document converts and the
+    /// result claims no signature it no longer satisfies: each signed
+    /// field loses its value but keeps its appearance, and the
+    /// certification, usage rights and `/SigFlags` go; each disclosed
+    /// (IA-X2). Implies [`Self::allow_signed`], and lifts the certification
+    /// gate. Off by default.
+    pub remove_signatures: bool,
     /// Write the claim only on [`PdfaVerdict::Conforms`]. Off by default:
     /// every level has rows pdfcer cannot check yet, so `Conforms` is
     /// unreachable today and the default claims on
@@ -136,6 +143,13 @@ impl PdfaConversion {
     #[must_use]
     pub const fn with_allow_signed(mut self, allow: bool) -> Self {
         self.allow_signed = allow;
+        self
+    }
+
+    /// Set [`Self::remove_signatures`].
+    #[must_use]
+    pub const fn with_remove_signatures(mut self, remove: bool) -> Self {
+        self.remove_signatures = remove;
         self
     }
 

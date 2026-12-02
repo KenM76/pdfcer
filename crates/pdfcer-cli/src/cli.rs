@@ -2150,13 +2150,14 @@ pub(crate) enum Command {
     /// fail, the claim is not written and, unless `--write-partial`, nothing
     /// is saved.
     ///
-    /// Not converted yet, so still reported as failures: annotation
-    /// appearances and flags, transparency at 1b, device colour the output
-    /// intent does not cover, attachments, XFA.
+    /// Not converted yet, so still reported as failures: form fields with
+    /// no appearance, DeviceCMYK beside a non-CMYK output intent, and a
+    /// dynamic XFA form (run `xfa-materialize` first).
     ///
     /// Exit 0 when claimed; 18 when the claim was refused (with or without
-    /// `--write-partial`); 9 for a signed input without `--allow-signed`, an
-    /// encrypted or certified input, or an unreadable `--icc`.
+    /// `--write-partial`); 9 for a signed input without `--allow-signed` or
+    /// `--remove-signatures`, an encrypted input, a certified input without
+    /// `--remove-signatures`, or an unreadable `--icc`.
     ToPdfa {
         /// Input PDF.
         input: PathBuf,
@@ -2187,6 +2188,12 @@ pub(crate) enum Command {
         /// which is stated in the report.
         #[arg(long)]
         allow_signed: bool,
+        /// Remove every signature first, so a signed PDF converts and the
+        /// result is no longer signed. Each signed field keeps its
+        /// appearance; the certification and usage rights go too. Each
+        /// removal is listed. Also converts a certified PDF.
+        #[arg(long)]
+        remove_signatures: bool,
         /// Remove the attachments the level forbids: all of them at 1b,
         /// and at 2b each that is not itself a PDF/A-1 or -2 file. Each
         /// removal is listed. Without it they are kept and the claim is

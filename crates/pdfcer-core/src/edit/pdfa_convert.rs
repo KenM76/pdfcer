@@ -49,6 +49,8 @@ impl EditSession {
     /// `DeviceRGB` to the intent, and [`PdfaConversion::default_profiles`]
     /// cover the rest at 2b/3b. At 1b, it also flattens every
     /// page's transparency first (ISO 19005-1 §6.4; TG-1 to TG-6).
+    /// With [`PdfaConversion::remove_signatures`], every signature is
+    /// removed before step 1 (IA-X2), each disclosed.
     /// A static XFA form's `/XFA` and any `/NeedsRendering` are removed
     /// (IA-13, IA-14), leaving its AcroForm fields; disclosed.
     ///
@@ -66,8 +68,9 @@ impl EditSession {
     ///
     /// Nothing is changed on any error.
     /// [`EditError::SignedInputRefused`] for a signed document without
-    /// [`PdfaConversion::allow_signed`]; [`EditError::DocumentEncrypted`]
-    /// and the certification gate;
+    /// [`PdfaConversion::allow_signed`] or
+    /// [`PdfaConversion::remove_signatures`]; [`EditError::DocumentEncrypted`]
+    /// and the certification gate (lifted by `remove_signatures`);
     /// [`EditError::ObjectCreationWouldExposeHiddenObjects`]; any error of
     /// [`Self::embed_fonts`] except [`EditError::NoFontsToEmbed`].
     ///
@@ -126,17 +129,26 @@ impl EditSession {
             !self.in_undo_group(),
             "convert_to_pdfa reverts its own entries"
         );
-        self.check_ink_edit()?;
+        if conversion.remove_signatures {
+            if crate::encryption_gate::forbids(
+                &self.base,
+                &[crate::crypto::PermissionBit::ModifyContents],
+            ) {
+                return Err(EditError::DocumentEncrypted);
+            }
+        } else {
+            self.check_ink_edit()?;
+        }
         let suppressed = self.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
         let signatures = self.signature_census().signatures;
-        if signatures > 0 && !conversion.allow_signed {
+        if signatures > 0 && !conversion.allow_signed && !conversion.remove_signatures {
             return Err(EditError::SignedInputRefused { signatures });
         }
         let mut report = PdfaConversionReport::new(level, validate_pdfa(&self.view(), level));
-        if signatures > 0 {
+        if signatures > 0 && !conversion.remove_signatures {
             report.disclosures.push(format!(
                 "The document carries {signatures} signature(s); the conversion invalidates them."
             ));
@@ -195,6 +207,9 @@ impl EditSession {
         engines: PdfaEngines<'_>,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
+        if conversion.remove_signatures {
+            self.strip_pdfa_signatures(report);
+        }
         if let Some(request) = &conversion.embed {
             match self.embed_fonts(request) {
                 Ok(plan) => {

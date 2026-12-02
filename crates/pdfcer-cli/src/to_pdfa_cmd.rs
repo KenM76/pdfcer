@@ -25,6 +25,8 @@ pub(crate) struct PdfaArgs<'a> {
     pub use_bundled_fonts: bool,
     /// Convert a signed document, invalidating its signatures.
     pub allow_signed: bool,
+    /// Remove every signature first.
+    pub remove_signatures: bool,
     /// Remove the attachments the level forbids.
     pub remove_attachments: bool,
     /// Print one JSON object.
@@ -42,6 +44,7 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
     let mut conversion = PdfaConversion::new()
         .with_time(now)
         .with_allow_signed(args.allow_signed)
+        .with_remove_signatures(args.remove_signatures)
         .with_keep_partial(args.write_partial)
         .with_remove_attachments(args.remove_attachments)
         .with_require_conforms(args.require_conforms);
@@ -96,8 +99,10 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
 /// - The claim is never written for a file that fails. When it is refused
 ///   nothing is written unless `--write-partial`, and the exit is
 ///   `PREFLIGHT_FAILED` (18) either way.
-/// - A signed input without `--allow-signed`, or an unreadable `--icc` or `--default-icc`, is
-///   refused before anything is written (`EDIT_REFUSED`).
+/// - A signed input without `--allow-signed` or `--remove-signatures`, a
+///   certified one without `--remove-signatures`, or an unreadable `--icc`
+///   or `--default-icc`, is refused before anything is written
+///   (`EDIT_REFUSED`). `--remove-signatures` lists each signature removed.
 /// - The producer is preserved, so `--mode full` keeps the XMP mirror.
 /// - At `1b`, every page's transparency is flattened first (300 ppi for
 ///   anything rasterised), reported as a step; annotations using

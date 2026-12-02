@@ -363,3 +363,43 @@ fn a_default_icc_covers_device_cmyk_at_2b() {
     let _ = std::fs::remove_file(&input);
     let _ = std::fs::remove_file(&out);
 }
+
+#[test]
+fn remove_signatures_converts_a_certified_input() {
+    let input = fixture(
+        "certified",
+        "/AcroForm << /Fields [6 0 R] /SigFlags 3 >> /Perms << /DocMDP 5 0 R >>",
+        "",
+        &[
+            "<< /Type /Sig /Filter /Adobe.PPKLite /ByteRange [0 1 2 3] /Contents <00> \
+             /Reference [<< /Type /SigRef /TransformMethod /DocMDP \
+             /TransformParams << /P 1 >> >>] >>",
+            "<< /FT /Sig /T (s) /V 5 0 R >>",
+        ],
+    );
+    let out = path("certified-out", "pdf");
+    let icc = profile();
+    let run = pdfcer(&[
+        "to-pdfa",
+        input.to_str().unwrap(),
+        "--level",
+        "2b",
+        "--icc",
+        &icc,
+        "--remove-signatures",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    let stdout = text(&run.stdout);
+    assert_eq!(run.status.code(), Some(0), "{stdout}{}", text(&run.stderr));
+    assert!(
+        stdout.contains("Removed the signature of field s"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("no longer signed"), "{stdout}");
+    let doc = pdfcer_core::document::Document::load(&out).expect("loads");
+    let edit = pdfcer_core::edit::EditSession::new(doc);
+    assert_eq!(edit.signature_census().signatures, 0);
+    let _ = std::fs::remove_file(&input);
+    let _ = std::fs::remove_file(&out);
+}

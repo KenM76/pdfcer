@@ -841,3 +841,43 @@ fn without_a_flattener_1b_transparency_still_fails() {
     assert!(!report.claimed);
     assert!(!transparency_rows(&report).is_empty());
 }
+
+#[test]
+fn remove_signatures_strips_a_certified_document_and_claims() {
+    let sig = "<< /Type /Sig /Filter /Adobe.PPKLite /ByteRange [0 1 2 3] /Contents <00> \
+               /Reference [<< /Type /SigRef /TransformMethod /DocMDP \
+               /TransformParams << /P 1 >> >>] >>";
+    let field = "<< /FT /Sig /T (s) /V 7 0 R >>";
+    let bytes = build(
+        &[(7, sig), (8, field)],
+        "/AcroForm << /Fields [8 0 R] /SigFlags 3 >> /Perms << /DocMDP 7 0 R >>",
+        "",
+    );
+    let mut s = session(bytes);
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_remove_signatures(true))
+        .expect("converts");
+    assert!(report.claimed, "{:?}", report.disclosures);
+    assert_eq!(s.signature_census().signatures, 0);
+    let cat = catalog(&s);
+    assert!(cat.get(b"Perms").is_none());
+    let acro = cat
+        .get(b"AcroForm")
+        .and_then(Object::as_dict)
+        .expect("form");
+    assert!(acro.get(b"SigFlags").is_none());
+    let field_ref = Object::Reference(pdfcer_core::object::ObjId::new(8, 0));
+    let graph = s.graph();
+    let field = graph.resolve(&field_ref).as_dict().expect("field");
+    assert!(field.get(b"V").is_none());
+    for want in ["Removed the signature of field s", "certification"] {
+        assert!(
+            report.disclosures.iter().any(|d| d.contains(want)),
+            "{want}: {:?}",
+            report.disclosures
+        );
+    }
+    assert!(!report.disclosures.iter().any(|d| d.contains("invalidates")));
+    assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
+    assert_eq!(s.signature_census().signatures, 1);
+}
