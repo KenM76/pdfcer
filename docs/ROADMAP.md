@@ -112,6 +112,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 800.0 — a never-set ce dimension group keeps each member's own `/Measure`; `/NextGroup` (`X130`) — SHIPPED `fb981064`, 2026-12-02 (1823rd filing); unreleased
+
+Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X130_dimension_sidecar_never_set_group_keeps_each_measure.md`. Reasoning is in the commit message.
+- **Never-set group adopts `/Measure`:** only for a sidecar read from `/PieceInfo /PCft_Measure` (Pass 799.0). A never-set group takes its members' own rectilinear annotation `/Measure` (ISO 32000-2 §12.9; first `/X` element's `/C` and `/U`; units mm cm m km in ft yd mi, ft+in = feet-inches). Non-`/RL`, unknown unit, non-positive `/C` or an unresolvable reference gives no scale, never guessed. pdfcer's scale is group-only by design (`dimension/style.rs` "divergence 3": a per-dimension scale would be wrong in a way nothing discloses), so: one shared scale calibrates the group in place; several scales split it into one calibrated group per scale, named `<group> (1 pt = <C> <unit>)`, members moved; members with no readable `/Measure` stay in the never-set group (raw points). `/one` and calibrated groups untouched; pdfcer's own sidecar read as stored. Example: a 90 pt `/Line` with `/X [<< /U (m) /C 2 >>]` reads 180 m, not 90 pt.
+- **`/NextGroup`:** the group id counter survives a reload, stored in `/Private` (written only when above highest live id + 1; read as a floor when a non-negative integer). Delete the highest group, save, reload, add a group: the id is not reused. Optional key, no `SIDECAR_VERSION` bump.
+- **Fixed in the same commit:** `dimension/mod.rs` had attached the centre module's `///` doc to `pub mod caption_symbols` (inserted by `d2246bbd`, Pass 798.0), which broke `cargo doc -D rustdoc::broken_intra_doc_links` (the `run-gates.sh` failure for the 1822nd filing's tree); `deserialize_model`'s stranded doc comment restored.
+- **Tests (engineer-reported):** new `crates/pdfcer-core/tests/dimension_own_measure.rs`, 5 tests; sabotage (no-op adoption, no-op counter floor) fails 3 of 5, the 2 guard tests pass by design; 287 dimension tests green; clippy `-D warnings`, `cargo doc`, `check-code-structure` clean. No dependency change. `docs/core-api/02` `dimension_model` row updated by the engineer.
+- **Shells:** core `[x]`, cli `[x]` (existing `dimension-list`/`dimension` readers show it; no new subcommand), gui `[ ]`.
+- **Cross-cutting:** no new kind or op; xc tag `annot.ce_dimension`.
+- `FEATURES.md`: "Author a ce dimension with snapping" row extended by one clause.
+
 ### Pass 799.0 — ce dimension sidecar read from a second writer (`X129`) — SHIPPED `0738db62`, 2026-12-02 (1822nd filing); unreleased
 
 Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X129_dimension_sidecar_reads_a_second_writer.md`. Reasoning is in the commit message.
@@ -136,6 +147,7 @@ Engineer-reported; git, CI not checked from here. Goes out with the next release
 - **Cross-cutting:** no new kind or op; symbols ride the existing `annot.ce_dimension` baked `/AP`, so copy/paste/undo/save/export carry them unchanged.
 - `FEATURES.md`: "Override a ce dimension's printed text" row extended; `dimension-symbols` mentioned there.
 - **Follow-up `ba84ae61` (1822nd filing):** `d2246bbd` indexed a stroke's points, which core's `clippy::indexing_slicing` deny rejects; it was pushed because the recheck chained clippy after `cargo fmt --all`, which errors in this worktree, so clippy never ran. Now uses `split_first`; no behaviour change.
+- **Doc-link fix `fb981064` (1823rd filing):** `d2246bbd` also inserted `pub mod caption_symbols` between the centre module's `///` doc and its module, so the doc attached to the wrong module and broke `cargo doc -D rustdoc::broken_intra_doc_links`; fixed in `fb981064` (Pass 800.0).
 
 ### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); unreleased
 

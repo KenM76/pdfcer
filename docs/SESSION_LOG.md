@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1823rd filing) — Pass 800.0 shipped (never-set group keeps each member's `/Measure`; `/NextGroup`)
+
+**Shipped (engineer-reported; git, CI not checked from here; not committed by this role):** `Pass 800.0` (`X130`) at `fb981064`, unreleased. Full entry at the top of `ROADMAP.md` *Shipped*, reasoning in the commit message.
+- **What it does:** for a `/PCft_Measure` sidecar only, a never-set group adopts its members' own rectilinear `/Measure` (one scale calibrates in place; several split into one calibrated group per scale; none readable stays raw points); `/NextGroup` in `/Private` keeps group ids from being reused after reload. No `SIDECAR_VERSION` bump.
+- **Also fixed:** `dimension/mod.rs` doc-link break from `d2246bbd` (line added to the 798.0 entry); `deserialize_model` doc restored.
+- **Tests (engineer-reported):** 5 new, sabotage fails 3 of 5 (2 guards by design); 287 dimension tests green; clippy, `cargo doc`, structure gates clean.
+- **Filed:** `ROADMAP.md`, `FEATURES.md` row 320 (one clause; boxes and `xc` tag unchanged). **Decisions:** none.
+
+**Lesson:** the "insert before an anchor orphans its doc comment" pattern again. A new `pub mod` inserted between a `///` block and the item it documents silently re-attaches the doc; only `cargo doc` with broken-link denial catches it, and it surfaced one filing late in `run-gates.sh`. Insert after the anchor's item, or re-read the lines above the insertion point.
+
+**Not done by this role:** no shell; `check-register-entry-size.py` not run (row length measured by Grep below). Hard-rule-11 sweep of `ARCHITECTURE.md`/source rustdoc for "never-set group reads raw points" wording not run exhaustively; owed.
+
 ## 2026-12-02 (1822nd filing) — Pass 798.0 follow-up `ba84ae61`; Pass 799.0 shipped (second writer's ce dimension sidecar)
 
 **Shipped (engineer-reported; git, CI not checked from here; not committed by this role):**
