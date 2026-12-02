@@ -112,6 +112,14 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.190.0` version bump `861e79b4`; release IN PROGRESS, 2026-12-02 (1803rd filing)
+
+Engineer-reported; git, push and CI were not checked from here. `861e79b4` (`chore: bump version to 0.190.0`; parent `1a1592ee`, the 1802nd filing) moves the workspace from 0.189.0 to 0.190.0. **Unreleased: the release is in progress.** The latest published release is still `v0.189.0`.
+- **Carries since `v0.189.0`** (every `unreleased` entry above): `Pass 729.1.k` (`389751b0`), `729.1.l` (`ea543686`), `729.1.m` (`1f670b78`), `729.1.n` (`35ab3fb1`). Crates changed: core, render, cli.
+- **Local pre-release (engineer-reported):** core, render and cli tests green (about 9,300 tests, 0 failed). CI run 46827413355 on `1a1592ee`: success. Portable `D:\builds\pdfcer-20261202-0157-861e79b` built; fresh-folder smoke passed (`--version` 0.190.0, `convert-colours --cmyk-source` present, `rotate` incremental and `preflight` ran).
+- **OneDrive:** this release writes `pdfcer1` (`pdfcer2` holds 0.189.0).
+- **Plan:** tag `v0.190.0` once CI on the filing commit is green; gh-release; deploy to `pdfcer1`; `verify-release.py`; crates.io; GUI notice. The PUBLISHED entry follows and flips the `unreleased` entries. `FEATURES.md`: no release row, no change.
+
 ### `Pass 729.1.n`: DeviceCMYK converts through a supplied CMYK profile (core; cli `convert-colours --cmyk-source`, `to-pdfa --default-icc`); `35ab3fb1`, 2026-12-02 (1802nd filing)
 
 Engineer-reported; git, push, CI and the gates were not checked from here. Commit `35ab3fb1`, `feat(pdfa): convert DeviceCMYK through a supplied CMYK profile (Pass 729.1.n)`. **Unreleased; rides the next release (writes OneDrive `pdfcer1`).** No `Cargo.toml` changed (`cargo tree` unchanged). core + cli; gui untouched. Reasoning is in the commit message.

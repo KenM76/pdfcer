@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1803rd filing) — v0.190.0 release in progress
+
+**Filed (engineer-reported; git, push, CI not checked from here):**
+- Bump `861e79b4` (`chore: bump version to 0.190.0`; parent `1a1592ee`, the 1802nd filing): workspace 0.189.0 to 0.190.0.
+- Carries since `v0.189.0`: `Pass 729.1.k` (`389751b0`), `729.1.l` (`ea543686`), `729.1.m` (`1f670b78`), `729.1.n` (`35ab3fb1`). Crates changed: core, render, cli.
+- Local pre-release (engineer-reported): about 9,300 tests, 0 failed; CI run 46827413355 on `1a1592ee` green; portable `D:\builds\pdfcer-20261202-0157-861e79b`, fresh-folder smoke passed (0.190.0, `convert-colours --cmyk-source`, `rotate` incremental, `preflight`). OneDrive: writes `pdfcer1`.
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change. **Decisions:** none. `NEXT_SESSION.md` untouched. **Next:** CI green on the filing commit, tag, gh-release, `pdfcer1`, `verify-release.py`, crates.io, GUI notice.
+
 ## 2026-12-02 (1802nd filing) — Pass 729.1.n DONE (DeviceCMYK converts through a supplied CMYK profile)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `35ab3fb1`, `feat(pdfa): convert DeviceCMYK through a supplied CMYK profile (Pass 729.1.n)`, after the 1801st filing. Unreleased; rides the next release. No manifest change. core + cli; gui untouched.
