@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1824th filing) — file the v0.193.0 bump 5e87aff8, release in progress
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):**
+- Bump `5e87aff8` (`chore: bump version to 0.193.0`): workspace 0.192.0 to 0.193.0; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`. Not yet tagged or published. Premise checked: `1824th` was absent from `docs/` before this filing and `1823rd` was the newest entry.
+- Carries since `v0.192.0`: `Pass 797.0` (`691bebd2`, `X127`), `798.0` (`d2246bbd` + `ba84ae61`, `X128`), `799.0` (`0738db62`, `X129`), `800.0` (`fb981064` + `79fa9fa4`, `X130`). OneDrive: writes `pdfcer2` (`pdfcer1` holds 0.192.0).
+- `ROADMAP.md`: Shipped entry for the bump (v0.192.0 precedent). `FEATURES.md`: not affected (version-only). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). **Next:** CI green on the filing commit, tag, gh-release, `pdfcer2`, `verify-release.py`, crates.io, GUI notice.
+- **Gates:** NOT run by this role; entry is 5 lines, under the 200 cap.
+
 ## 2026-12-02 (1823rd filing) — Pass 800.0 shipped (never-set group keeps each member's `/Measure`; `/NextGroup`)
 
 **Shipped (engineer-reported; git, CI not checked from here; not committed by this role):** `Pass 800.0` (`X130`) at `fb981064`, unreleased. Full entry at the top of `ROADMAP.md` *Shipped*, reasoning in the commit message.

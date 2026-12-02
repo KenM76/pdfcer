@@ -112,6 +112,13 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.193.0` version bump `5e87aff8`; release IN PROGRESS, 2026-12-02 (1824th filing)
+
+Engineer-reported; git, push and CI were not checked from here (no shell). `5e87aff8` (`chore: bump version to 0.193.0`; changes `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) moves the workspace from 0.192.0 to 0.193.0. **Unreleased: the release is in progress, not yet tagged or published.** The latest published release is still `v0.192.0`.
+- **Carries since `v0.192.0`:** `Pass 797.0` (`691bebd2`, `X127`), `Pass 798.0` (`d2246bbd` + `ba84ae61`, `X128`), `Pass 799.0` (`0738db62`, `X129`), `Pass 800.0` (`fb981064` + `79fa9fa4`, `X130`).
+- **OneDrive:** this release writes `pdfcer2` (`pdfcer1` holds 0.192.0).
+- `FEATURES.md`: no release row, no change.
+
 ### Pass 800.0 — a never-set ce dimension group keeps each member's own `/Measure`; `/NextGroup` (`X130`) — SHIPPED `fb981064`, 2026-12-02 (1823rd filing); unreleased
 
 Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X130_dimension_sidecar_never_set_group_keeps_each_measure.md`. Reasoning is in the commit message.
