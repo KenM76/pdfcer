@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1805th filing) — Pass 729.1.o filed and shipped (`to-pdfa --materialize-xfa`)
+
+**Filed (engineer-reported; git, push and CI not checked from here):** `Pass 729.1.o` shipped as `cb253330`, unreleased. The filing began as a Next up item (never committed), failed `check-register-entry-size.py` (a `###` heading in Next up swallowed 2,323 lines; FEATURES "PDF/A conversion" row 1,236 chars against the 1,200 cap) and `check-cross-cutting.py` (row without an xc tag); the completion was folded into this same filing.
+- **Shipped:** opt-in `pdfcer to-pdfa --materialize-xfa` runs the `xfa-materialize` pipeline on a dynamic XFA form in the same session, then converts; two undo entries; no-op on other documents; `--remove-signatures` maps to `XfaSignatures::Remove`, else a signed form is refused (exit 9). Disclosure by `step:` and `note:` lines; `--json` reuses its steps/notes arrays (divergence from the filed criteria, no new keys). Core change is the disclosure string only. 3 new CLI tests; sabotage fails the main one.
+- **Files:** `ROADMAP.md`: new Shipped entry; Next up item replaced by a one-line SHIPPED blockquote (matching neighbours). `FEATURES.md`: "PDF/A conversion" row trimmed under 1,200 (now about 1,160 characters, measured by `Grep` regex, not a script) and stated as built; "Dynamic XFA, materialize" row names the route and gains an xc tag `none`; residue Planned row no longer lists dynamic XFA (xc tag already present). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). **Open:** `729.1` residue is multi-kid radios with no on-state name (spec-blocked).
+- **Gates:** no shell tool in this dispatch; `check-control-bytes.py`, `check-ledger-numbers.py`, `check-register-entry-size.py` and `check-cross-cutting.py` NOT run by this role.
+
 ## 2026-12-02 (1804th filing) — v0.190.0 published
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.190.0` PUBLISHED. Annotated tag on `de4b19e7` (the 1803rd filing commit); bump `861e79b4` is its parent. Tag pushed with the pre-push hook; CI on `de4b19e7` success.
