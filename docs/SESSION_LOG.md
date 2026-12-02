@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1785th filing) — Pass 729.1.a part 3 (missing markup appearances in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `706448e0`, `feat(core): convert_to_pdfa generates missing markup appearances (Pass 729.1.a part 3)`, local at filing. IA-7 (ISO 19005-2 §6.3.3): `bake_missing_appearances` runs inside the ConvertToPdfa undo group before the forbidden-subtype step; disclosed as inferred with widened `/Rect` and bake notes.
+- **Tests (engineer-reported):** `convert_to_pdfa.rs` now 11 tests (new `a_missing_markup_appearance_is_generated_and_disclosed`); sabotage fails it; clippy, fmt, string-gaps, code-structure, core-api-verbs green. No manifest change. `docs/core-api/02-editing-and-saving.md` updated.
+- **CLI:** `to-pdfa` inherits; gui not done. **`729.1.a` COMPLETE (parts 1-3).**
+- **ID collision caught:** dispatch asked for residue `729.1.h`, already used (Producer trap, resolved by `729.2`); minted `729.1.i` instead (grep of `docs/` found no `729.1.i`). Residue: IA-12 widgets, callouts, declined subtypes. Open: c to g.
+- `ROADMAP.md`: new Shipped entry; Backlog `729.1.a` marked complete, `729.1.i` added. `FEATURES.md`: "PDF/A conversion" row updated, `[x]/[x]/[ ]`, `xc: none` kept, length about 1,170 chars (measured by regex on the live line); Planned residue row repointed. **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned).
+
 ## 2026-12-01 (1784th filing) — Pass 729.1.a part 2 (forbidden annotations and 1b opacity in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `82b839ed`, `feat(core): convert_to_pdfa removes forbidden annotations and 1b translucency (Pass 729.1.a part 2)`, local at filing. IA-1/IA-2 (ISO 19005-1 §6.5.2; -2 §6.3.1): forbidden-subtype annotations burned in via `flatten_annotations`, else deleted via `delete_annotation`, disclosed; a forbidden direct annotation is left and disclosed. IA-3 (1b): `/CA` below 1 set to 1.0, disclosed. Allowlist is one crate-private `annotation_subtype_permitted` shared by validator and converter.

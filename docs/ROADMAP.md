@@ -112,6 +112,15 @@ wherever it appears.*
 
 ## Shipped
 
+### `Pass 729.1.a` (part 3): `convert_to_pdfa` generates missing markup-annotation appearances (core); `706448e0`, 2026-12-01 (1785th filing); unreleased
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `706448e0`, `feat(core): convert_to_pdfa generates missing markup appearances (Pass 729.1.a part 3)`, local at filing. **Unreleased; rides the next release.** No `Cargo.toml` changed. core only; **cli: none new** (`pdfcer to-pdfa` inherits); gui none. **`729.1.a` is now COMPLETE (parts 1-3).** Reasoning is in the commit message.
+- **What it does:** IA-7 (ISO 19005-2 §6.3.3): inside the ConvertToPdfa undo group, `bake_missing_appearances` runs BEFORE the forbidden-subtype step, so a forbidden subtype with no `/AP` is burned rather than deleted. Disclosed as inferred, with any widened `/Rect` and bake notes.
+- **Tests (engineer-reported):** `crates/pdfcer-core/tests/convert_to_pdfa.rs` now 11 tests; new `a_missing_markup_appearance_is_generated_and_disclosed`. Sabotage (call removed) fails it. clippy, fmt, string-gaps, code-structure, core-api-verbs gates green.
+- **Docs:** `docs/core-api/02-editing-and-saving.md` updated in the same commit.
+- **Residue (Backlog `729.1.i`, new):** IA-12 widgets with no appearance outside `/NeedAppearances`, callouts, subtypes `derive_appearance` declines; still reported by validation. Rest of `729.1`: c XFA, d 1b transparency, e colour, f attachments, g signatures. **ID note:** the engineer asked for `729.1.h`, but that ID is the resolved Producer trap (`729.2`); IDs are never reused, so minted `729.1.i`.
+- **FEATURES:** row "PDF/A conversion" stays `[x] core / [x] cli / [ ] gui`, now names missing-markup-appearance generation (trimmed to under 1,200 chars), `xc: none` kept; Planned residue row points at `729.1.c`-`g`, `729.1.i`. Cross-cutting cells: none new.
+
 ### `Pass 729.1.a` (part 2): `convert_to_pdfa` removes forbidden annotations and 1b translucency (core); `82b839ed`, 2026-12-01 (1784th filing); unreleased
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `82b839ed`, `feat(core): convert_to_pdfa removes forbidden annotations and 1b translucency (Pass 729.1.a part 2)`, local at filing. **Unreleased; rides the next release.** No `Cargo.toml` changed (`cargo tree` unaffected). core only; **cli: none new** (existing `pdfcer to-pdfa` calls `convert_to_pdfa`, so it inherits); gui none. **`729.1.a` stays OPEN** (part 3 below). Reasoning is in the commit message.
@@ -41246,7 +41255,8 @@ nothing gets forgotten, not as a commitment to build in this order.
 > **Hold of 2026-11-28 LIFTED 2026-11-29 for the engine session** (see the banner at the top of *Next up*, which also carries the resource constraint). Items below keep their old marker text: `Pass 784.1`, `784.2.a`, `780.1.a`, `780.2.a`, `781.x`/`782.x` and every other Backlog item below, until Ken's go-ahead.
 
 - **`Pass 729.1.a` to `729.1.h` (filed 1777th, residue of `729.1`, IDs grep-checked unused across `docs/`): what `convert_to_pdfa` did not do.** All **core**; each acceptance is "converted, re-validated, and the matching validator rows move from unchecked or failing to measured, disclosed in `PdfaConversionReport`". *FEATURES:* none new (the "PDF/A conversion (core only)" row names them).
-  - **`729.1.a`** annotation appearance streams and flags (IA-1..IA-12). **PART 1 SHIPPED (1783rd, `b2a8ef17`): IA-4, IA-5, IA-6, IA-8, IA-9, IA-10. PART 2 SHIPPED (1784th, `82b839ed`): IA-1/IA-2, IA-3; see *Shipped*. STILL OPEN, part 3:** IA-7/IA-12 (synthesise missing annotation/widget appearances).
+  - **`729.1.a`** annotation appearance streams and flags (IA-1..IA-12). **COMPLETE (parts 1-3 shipped; see *Shipped*): part 1 (1783rd, `b2a8ef17`) IA-4, IA-5, IA-6, IA-8, IA-9, IA-10; part 2 (1784th, `82b839ed`) IA-1/IA-2, IA-3; part 3 (1785th, `706448e0`) IA-7 for markup annotations.**
+  - **`729.1.i`** (filed 1785th; residue of `729.1.a`; ID `729.1.h` was already taken by the Producer trap, so not reused): IA-12 widgets with no appearance outside `/NeedAppearances`, callouts, and any subtype `derive_appearance` declines are still reported by validation, not generated. **core.**
   - **`729.1.b`** SHIPPED (1782nd, `ae67e2b9`); see *Shipped*. Was: `/NeedAppearances` true on the AcroForm was not cleared or resolved by generating appearances.
   - **`729.1.c`** XFA: a document carrying XFA is not stripped or flattened for PDF/A.
   - **`729.1.d`** level 1b transparency (a transparency group, soft mask or non-`Normal` blend) is not flattened.
