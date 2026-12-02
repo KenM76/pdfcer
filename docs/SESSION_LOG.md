@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1810th filing) — v0.191.0 published
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here; no shell):** `v0.191.0` PUBLISHED. Annotated tag (object `af8db67b`) on `7344ea53` (the 1808th filing commit); bump `ac6c964a`. CI on `7344ea53` success before tagging. Premise checked: `1810th` was absent from `docs/` before this filing.
+- **Carries:** `cb253330` (`Pass 729.1.o`), `c5b0ba7e` (`Pass 647.3g`), `b408d891` (doc comment). **Not in it:** `03f8fdef` (`Pass 647.3h`, 1809th at `77d5c34f`); next release.
+- **Release:** portable `D:\builds\pdfcer-20261202-0455-7344ea5`, fresh-folder smoke passed (`--version` 0.191.0, `render-page`, `extract-text`, `to-pdfa` 2b with ICC and fonts). GitHub: 8 assets (zip, 3 OCR add-ons with ocrcer carried from `rel190`, 4 `.sha256`), `gh-release.py` PASS. OneDrive `pdfcer2` = 0.191.0 (6 items, 87,730,683 bytes), `pdfcer1` = 0.190.0. `verify-release.py` all ok except "working tree clean" (local agent-memory and lockfile edits; tag is an ancestor of HEAD). crates.io: 17 crates at 0.191.0 in 2 rounds (14, then core, render, emf), published from a detached checkout of the tag because HEAD carried `647.3h`.
+- **Channel:** `notice_2026-12-02_release_v0.191.0.md` and `reply_X016_item1_page_background_values_per_page_SHIPPED.md` (asks `pdfcer-gui` for a DD 214 end-to-end test; the `647.3g` acceptance item closes when it names the test).
+- `ROADMAP.md`: new `v0.191.0` PUBLISHED entry; 1807th entry marked superseded; `v0.190.0` no longer "the latest release"; Shipped headings for `729.1.o` and `647.3g` flipped to "released in `v0.191.0`" (`647.3h` stays unreleased). `FEATURES.md`: no change (no release row). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). **Open:** DD 214 test; `Pass 131.3` event guard.
+- **Gates:** NOT run by this role.
+
 ## 2026-12-02 (1809th filing) — Pass 647.3h shipped (fillable XFA materialize keeps one field per page instance)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell):** `Pass 647.3h` shipped as `03f8fdef`, **unreleased and NOT in `v0.191.0`** (lands after the release candidate `7344ea53`; the next release carries it). Premise checked: `1809th` was absent from `docs/` before this filing.
