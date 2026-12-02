@@ -1047,6 +1047,34 @@ fn a_direct_widget_is_moved_into_an_object_and_given_an_appearance() {
     assert_eq!(restored, Some(true), "undo restores the inline widget");
 }
 
+#[test]
+fn a_callout_with_a_malformed_cl_gets_its_box_as_an_appearance() {
+    let bytes = build(
+        &[(
+            5,
+            "<< /Type /Annot /Subtype /FreeText /F 4 /Rect [20 20 180 80] \
+             /IT /FreeTextCallout /CL [30 30 60] /DA (/Helv 10 Tf 0 g) /Contents (Note) >>",
+        )],
+        "",
+        "/Annots [5 0 R]",
+    );
+    let mut s = session(bytes);
+    let keep = conversion().with_keep_partial(true);
+    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    let annot = s
+        .value(pdfcer_core::object::ObjId::new(5, 0))
+        .and_then(Object::as_dict)
+        .cloned()
+        .expect("callout");
+    let ap = annot.get(b"AP").and_then(Object::as_dict).expect("/AP");
+    assert!(ap.contains_key(b"N"), "IA-7: /AP /N");
+    let lines = report.disclosures.join("\n");
+    assert!(
+        lines.contains("callout line (/CL) not drawn"),
+        "the dropped line is disclosed: {lines}"
+    );
+}
+
 /// `attached()` with the file specification written inline in the name tree.
 fn attached_inline() -> Vec<u8> {
     build(

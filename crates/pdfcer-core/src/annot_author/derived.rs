@@ -178,9 +178,9 @@ fn subtype_of<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> String {
 /// [`NotDerived`] for a subtype outside [`DERIVED_SUBTYPES`]; a `/Line` that
 /// is a pdf dimension (`/Cap true`, `/LL` or `/IT /LineDimension`); no device
 /// colour (a closed shape: neither `/C` nor `/IC`); malformed geometry or a
-/// 2.0 `/Path`-only shape; a FreeText callout (`/IT /FreeTextCallout`)
-/// whose `/CL` is not four or six numbers, rich text with no plain
-/// `/Contents`, or a missing or unreadable `/DA`.
+/// 2.0 `/Path`-only shape; a FreeText with rich text and no plain
+/// `/Contents`, or a missing or unreadable `/DA`. A callout whose `/CL` is
+/// not four or six numbers is drawn as its box alone, noted.
 pub fn derive_appearance<G: ObjectGraph + ?Sized>(
     graph: &G,
     dict: &Dict,
@@ -297,13 +297,6 @@ fn resolve_font<G: ObjectGraph + ?Sized>(graph: &G, da: &[u8]) -> (Std14, Option
 
 /// Why this FreeText cannot be drawn without guessing, if it cannot.
 fn free_text_decline<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Option<NotDerived> {
-    if name_is(graph, dict, b"IT", b"FreeTextCallout")
-        && super::free_text_callout::read_callout(graph, dict).is_none()
-    {
-        return Some(NotDerived::new(
-            "it is a callout whose /CL is not four or six numbers",
-        ));
-    }
     let plain_empty = string_bytes(graph, dict, b"Contents").is_none_or(|s| s.is_empty());
     if plain_empty && dict.get(b"RC").is_some() {
         return Some(NotDerived::new(
@@ -328,13 +321,14 @@ fn callout_notes<G: ObjectGraph + ?Sized>(
             notes.push("callout line (/CL) drawn; its /LE ending sized by pdfcer".to_owned());
         }
         Some(_) => notes.push("callout line (/CL) drawn".to_owned()),
-        None if dict.get(b"CL").is_some() => {
+        None if dict.get(b"CL").is_some() && !name_is(graph, dict, b"IT", b"FreeTextCallout") => {
             notes.push("/CL not drawn: no /IT /FreeTextCallout".to_owned());
         }
         None => {}
     }
     for key in super::free_text_keys_not_drawn(graph, dict) {
         notes.push(match key.as_str() {
+            "CL" => "callout line (/CL) not drawn: not four or six numbers".to_owned(),
             "LE" => "callout ending (/LE) not drawn: not a Table 179 style".to_owned(),
             "BE" => "border effect (/BE) drawn straight".to_owned(),
             other => format!("/{other} not drawn"),

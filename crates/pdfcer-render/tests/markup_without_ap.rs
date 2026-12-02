@@ -250,9 +250,20 @@ fn ic_makes_c_the_border() {
 }
 
 #[test]
-fn a_malformed_callout_rich_only_or_daless_free_text_is_declined() {
+fn a_malformed_callout_draws_its_box_and_notes_the_line() {
+    let out = one(&free_text("/IT /FreeTextCallout /CL [10 10 40]"));
+    assert!(ink(&out) > 0, "the box and text are drawn");
+    assert_eq!(drawn(&out, "FreeText"), 1);
+    assert!(
+        notes(&out).contains("callout line (/CL) not drawn"),
+        "{}",
+        notes(&out)
+    );
+}
+
+#[test]
+fn a_rich_only_or_daless_free_text_is_declined() {
     for (annot, why) in [
-        (free_text("/IT /FreeTextCallout /CL [10 10 40]"), "callout"),
         (
             "<< /Type /Annot /Subtype /FreeText /RC (<body>Hi</body>) /DA (/Helv 12 Tf 0 g) \
              /Rect [40 40 260 120] >>"

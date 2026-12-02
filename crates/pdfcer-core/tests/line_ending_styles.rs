@@ -259,14 +259,24 @@ fn cl_without_the_callout_intent_draws_the_box_and_names_cl() {
     assert!(notes.iter().any(|n| n.contains("/CL")), "{notes:?}");
 }
 
-/// An unreadable `/CL` on a callout is geometry pdfcer would have to guess.
+/// An unreadable `/CL` on a callout draws the box alone, the same as the
+/// restyle; the undrawn line is noted, never guessed.
 #[test]
-fn a_callout_with_malformed_cl_is_declined() {
+fn a_callout_with_malformed_cl_draws_the_box_and_notes_the_line() {
     let annot = "<< /Type /Annot /Subtype /FreeText /Rect [50 50 300 200] \
                  /IT /FreeTextCallout /CL [100 100 200] /C [1 0 0] \
                  /DA (/Helv 10 Tf 0 g) /Contents (Note) >>";
-    let why = derived(annot).expect_err("declined");
-    assert!(why.contains("/CL"), "{why}");
+    let (content, notes) = derived(annot).expect("drawn as a box");
+    let ops = tokens(&content);
+    assert!(ops.iter().any(|t| t == "Tj" || t == "TJ"), "{ops:?}");
+    assert!(!ops.iter().any(|t| t == "l"), "no callout line: {ops:?}");
+    assert!(
+        notes
+            .iter()
+            .any(|n| n == "callout line (/CL) not drawn: not four or six numbers"),
+        "{notes:?}"
+    );
+    assert!(!notes.iter().any(|n| n.contains("no /IT /FreeTextCallout")));
 }
 
 /// A name outside Table 179 draws nothing, and the derived callout says the
