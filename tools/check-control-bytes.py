@@ -25,7 +25,7 @@ Every tracked (and untracked, non-ignored) file under ``docs/``,
 binary by suffix), the whole ``crates/`` tree and the repository-root
 Markdown files is scanned for bytes in ``0x00-0x08``,
 ``0x0B``, ``0x0E-0x1F`` and ``0x7F``. TAB (0x09), LF (0x0A), FF (0x0C) and
-CR (0x0D) are legitimate and skipped. Binary files (a suffix in the binary
+CR (0x0D) as half of a CRLF are legitimate and skipped; a bare CR is not. Binary files (a suffix in the binary
 list, or a NUL in the first 8 KiB of a file whose suffix is not a known text
 suffix) are skipped, because a PNG legitimately contains every byte value.
 A known text suffix is never sniffed, or a NUL early in a text file would
@@ -103,10 +103,12 @@ def first_offence(data: bytes, known_text: bool) -> tuple[int, int] | None:
     if not known_text and b"\0" in data[:8192]:
         return None  # binary by content
     line = 1
-    for b in data:
+    for i, b in enumerate(data):
         if b == 0x0A:
             line += 1
             continue
+        if b == 0x0D and data[i + 1 : i + 2] != b"\n":
+            return line, b  # a bare CR: a swallowed `\r` escape
         if b < 0x20 and b not in ALLOWED or b == 0x7F:
             return line, b
     return None
