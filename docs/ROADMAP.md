@@ -112,6 +112,14 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.189.0` version bump `049104cb`; release IN PROGRESS, 2026-12-01 (1797th filing)
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `049104cb14e59683e720b98f0729f7110e564981` (`chore: bump version to 0.189.0`; parent `6ca78ab2`, the 1796th filing, pushed to `main` per the engineer) moves the workspace from 0.188.0 to 0.189.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`. No dependency change. **Unreleased: the release is in progress.** The latest published release is still `v0.188.0`.
+- **Carries since `v0.188.0`** (every `unreleased` Shipped entry above, hashes as in those entries): `Pass 729.1.c` static XFA removal (`5fe5ddc4`), `Pass 729.1.d` 1b transparency flattening (`3a73d75b`), `Pass 729.1.e` Default* spaces (`b6d9066a`) and colour converter (`7c7b770b`), `Pass 729.1.g` signature removal (`9b45c325`), `Pass 729.1.i` widget appearances (`02c90b74`), `Pass 729.1.j` inline file specifications (`64fd5557`), plus the gate fix `b48a5712` (control-bytes flags a bare CR; shipped as an `unreleased` entry below). Crates changed: `pdfcer-core`, `pdfcer-cli`.
+- **Gates (engineer-reported):** core and CLI test suites all green at `6ca78ab2` (3652 + 1222 + others, 0 failed).
+- **OneDrive:** this release writes `pdfcer2` (`pdfcer1` holds 0.188.0); the release after writes `pdfcer1`.
+- **Plan:** tag `v0.189.0` on the filing commit once CI is green; build the portable at the tag (read the stamp from the built `--version`) and smoke it in a fresh folder; gh-release; deploy to `pdfcer2`; `verify-release.py`; crates.io; then the GUI notice. The PUBLISHED entry follows and flips the `unreleased` entries. `FEATURES.md`: no release row, no change.
+
 ### `Pass 729.1.j`: `convert_to_pdfa` moves inline file specifications into objects of their own (core + cli); `64fd5557`, 2026-12-01 (1796th filing); unreleased
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `64fd5557`, `feat(pdfa): move inline file specifications into their own objects (Pass 729.1.j)`, on top of filing `1fc5698f`. **Unreleased; rides the next release.** No `Cargo.toml` changed (`cargo tree` not applicable). core + cli; gui untouched. Reasoning is in the commit message.

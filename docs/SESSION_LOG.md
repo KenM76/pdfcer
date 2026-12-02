@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1797th filing) — v0.189.0 release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
+- Bump `049104cb` (`chore: bump version to 0.189.0`; parent `6ca78ab2`, the 1796th filing, pushed to `main`): workspace 0.188.0 to 0.189.0 in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; no dependency change.
+- Carries since `v0.188.0`: `Pass 729.1.c` (`5fe5ddc4`), `729.1.d` (`3a73d75b`), `729.1.e` (`b6d9066a`, `7c7b770b`), `729.1.g` (`9b45c325`), `729.1.i` (`02c90b74`), `729.1.j` (`64fd5557`), gate fix `b48a5712`. Crates changed: core, cli. Core + CLI suites green at `6ca78ab2` (3652 + 1222 + others, 0 failed; engineer-reported). OneDrive: writes `pdfcer2` (`pdfcer1` holds 0.188.0).
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change. **Decisions:** none. `NEXT_SESSION.md` untouched. **Next:** CI green on the filing commit, tag, portable + smoke, gh-release, `pdfcer2`, `verify-release.py`, crates.io.
+
 ## 2026-12-01 (1796th filing) — Pass 729.1.j DONE (PDF/A inline file specifications)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `64fd5557`, `feat(pdfa): move inline file specifications into their own objects (Pass 729.1.j)`, on top of filing `1fc5698f`. Unreleased. No manifest change. `convert_to_pdfa` moves every inline file specification (annotation `/FS`, name-tree value, `/AF` entry) into its own object before the attachment steps, so 1b `--remove-attachments` removes them (EO-1, EO-2) and 2b/3b settle them (`/F`+`/UF`, MIME, `/AFRelationship`, catalog `/AF`; EO-3, EO-5 to EO-7). Depth-bounded (64); step line reports the count; structural, nothing inferred. `promote_inline_file_specs` in `edit/pdfa_files.rs`; `docs/core-api/02-editing-and-saving.md` updated.
