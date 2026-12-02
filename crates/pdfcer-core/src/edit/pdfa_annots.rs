@@ -1,6 +1,6 @@
 //! The annotation step of [`EditSession::convert_to_pdfa`]: annotation
 //! flags and the shape of the appearance dictionary (spec RAG
-//! `pdfa__req__interactive.md` rows IA-1 to IA-6 and IA-8 to IA-10).
+//! `pdfa__req__interactive.md` rows IA-1 to IA-10).
 //!
 //! A changed `/AP` is written as a direct dictionary on the annotation, so
 //! an appearance dictionary shared with another annotation is never edited.
@@ -96,6 +96,42 @@ impl EditSession {
         }
         self.commit_writes(CommandKind::ConvertToPdfa, writes);
         tally.report(report);
+        Ok(())
+    }
+
+    /// IA-7: write the look pdfcer draws as the `/AP` of every markup
+    /// annotation with none ([`Self::bake_missing_appearances`]), disclosed
+    /// as inferred. Runs before IA-1/2, so a forbidden one is burned rather
+    /// than deleted. One that cannot be derived is left for the validation.
+    pub(super) fn bake_pdfa_appearances(
+        &mut self,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        let outcome = self.bake_missing_appearances(Default::default())?;
+        if outcome.baked.is_empty() {
+            return Ok(());
+        }
+        let n = outcome.baked.len();
+        report
+            .steps
+            .push(format!("Generated {n} missing annotation appearance(s)."));
+        report.disclosures.push(format!(
+            "{n} annotation(s) had no appearance; pdfcer generated one from the annotation's \
+             own geometry and colours, the look it already drew on screen."
+        ));
+        for b in &outcome.baked {
+            if b.rect_changed {
+                report.disclosures.push(format!(
+                    "The /Rect of /{} {} R was widened to hold its generated appearance.",
+                    b.subtype, b.annot_id
+                ));
+            }
+            for note in &b.notes {
+                report
+                    .disclosures
+                    .push(format!("/{} {} R: {note}", b.subtype, b.annot_id));
+            }
+        }
         Ok(())
     }
 

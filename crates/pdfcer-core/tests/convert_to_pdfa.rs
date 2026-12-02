@@ -504,3 +504,38 @@ fn a_subtype_permitted_at_2b_is_kept() {
             .is_some_and(|o| o.as_dict().is_some())
     );
 }
+
+#[test]
+fn a_missing_markup_appearance_is_generated_and_disclosed() {
+    let pdf = build(
+        &[(
+            5,
+            "<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /F 4 /C [1 0 0] /Border [0 0 2] >>",
+        )],
+        "",
+        "/Annots [5 0 R]",
+    );
+    let mut s = session(pdf);
+    let before: Vec<String> = validate_pdfa(&s.view(), PdfaLevel::A2b)
+        .preflight
+        .findings
+        .iter()
+        .map(|f| format!("{}: {}", f.rule_id, f.message))
+        .collect();
+    assert!(
+        trips(before.clone(), "IA-7"),
+        "the fixture trips IA-7: {before:?}"
+    );
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_keep_partial(true))
+        .expect("runs");
+    assert!(!trips(failures(&report), "IA-7"), "{:?}", failures(&report));
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("had no appearance")),
+        "{:?}",
+        report.disclosures
+    );
+}
