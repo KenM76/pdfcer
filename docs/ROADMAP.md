@@ -112,14 +112,25 @@ wherever it appears.*
 
 ## Shipped
 
-### `v0.192.0` version bump `7c1e4b6d`; release IN PROGRESS, 2026-12-02 (1817th filing)
+### `v0.192.0` PUBLISHED, 2026-12-02 (1818th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.192.0` is on `40e60cab4de32d55d3df72a0f9eb248845a1aae3`, the 1817th filing commit; bump `7c1e4b6d`. CI on `40e60cab`: success, run 46895480726, 46m55s. **Carries** (`v0.191.0..v0.192.0`): `Pass 647.3h` (`03f8fdef`), `780.5.a` (`2f6cbf3b`), `780.5.b` (`3033d49b`), `780.7.a` (`a3e2e92b`), `780.6.a` (`9ee3b62c`), the string-gaps exemption fix `2360809c`, `780.2.a` (`0e66062d`), `780.1.a` (`270a4c6c`), bump `7c1e4b6d`. Their Shipped headings now read "released in `v0.192.0`".
+- **Portable:** `D:\builds\pdfcer-20261202-0815-7c1e4b6`; `pdfcer.exe` 55,943,680 B. Fresh-folder smoke passed: `--version` 0.192.0, `rotate`, `add-image` of a progressive CMYK JPEG (disclosures printed), `render-page`.
+- **GitHub release** "pdfcer v0.192.0": 8 assets uploaded at local size (`gh-release.py` PASS): `pdfcer-v0.192.0-windows-x64.zip` 33,894,910 B; `ocr-addon-ocrs.zip` 11,352,276; `ocr-addon-tesseract.zip` 4,483,685; `ocr-addon-ocrcer.zip` 3,789,155 (carried from `v0.191.0`; no verified OCRcer model was built); each with a `.sha256`.
+- **OneDrive:** `pdfcer1` = 0.192.0 (deployed 2026-12-02T14:43:13Z, 6 items, 87,721,980 bytes); `pdfcer2` keeps 0.191.0. The next release writes `pdfcer2`.
+- **crates.io:** all 17 crates at 0.192.0, published in 1 round, no failures.
+- **`verify-release.py` v0.192.0:** all checks ok except "working tree clean" (4 uncommitted local agent-memory / `Cargo.lock` EOL paths, not part of the release); the standing exception.
+- **Channel:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\notice_2026-12-02_release_v0.192.0.md`. Two new `pdfcer-gui` requests arrived, `X127` (ce dimensions caption on multiple lines) and `X128` (ce dimensions caption drafting symbols): received, NOT yet filed as Passes.
+- `FEATURES.md`: no release row, no change.
+
+### `v0.192.0` version bump `7c1e4b6d`; release IN PROGRESS (superseded by the PUBLISHED entry above), 2026-12-02 (1817th filing)
 
 Engineer-reported; git, push and CI were not checked from here (no shell). `7c1e4b6d` (`chore: bump version to 0.192.0`; parent `d7c5f3fc`, the 1816th filing) moves the workspace from 0.191.0 to 0.192.0. The commit's file list was not supplied; the `v0.191.0` bump (`ac6c964a`) changed `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` only. **Unreleased: the release is in progress, not yet tagged or published.** The latest published release is still `v0.191.0`.
 - **Carries since `v0.191.0`** (every `unreleased` entry above): `Pass 647.3h` (`03f8fdef`), `Pass 780.5.a` (`2f6cbf3b`), `Pass 780.5.b` (`3033d49b`), `Pass 780.7.a` (`a3e2e92b`), `Pass 780.6.a` (`9ee3b62c`) with its gate fix `2360809c`, `Pass 780.2.a` (`0e66062d`), `Pass 780.1.a` (`270a4c6c`).
 - **OneDrive:** this release writes `pdfcer1` (`pdfcer2` keeps 0.191.0).
 - **Plan:** tag `v0.192.0` once CI on the filing commit is green; gh-release; deploy to `pdfcer1`; `verify-release.py`; crates.io; GUI notice. The PUBLISHED entry follows and flips the `unreleased` entries. `FEATURES.md`: no release row, no change.
 
-### `Pass 780.1.a`: the peak predictor covers tiled JPX, progressive CMYK DCT and a capped JPEG remux (core only; no cli, no gui); `270a4c6c`, 2026-12-02 (1816th filing); unreleased
+### `Pass 780.1.a`: the peak predictor covers tiled JPX, progressive CMYK DCT and a capped JPEG remux (core only; no cli, no gui); `270a4c6c`, 2026-12-02 (1816th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell). Commit `270a4c6c` (`feat(image-codec): Pass 780.1.a, peak predictor covers tiled JPX, progressive CMYK and a capped remux`); local. Touches `pdfcer-image-codec` and `pdfcer-jpeg-remux`. **COMPLETE against its acceptance text:** all three unmeasured cases are now measured inside `measured <= predicted <= 1.5 x measured`, or bounded by construction.
 - **Multi-tile JPX:** `hayro-jpeg2000` decodes one tile at a time, so coefficient planes and wavelet scratch are now sized per tile from SIZ `XTsiz`/`YTsiz`; the interleaved buffer, output and bookkeeping stay whole-image. Before, multi-tile over-predicted 2.6x, failing the 1.5x contract. Five multi-tile cases measured, worst 1.121x.
@@ -129,7 +140,7 @@ Engineer-reported; git, push, CI and the gates were not checked from here (no sh
 - **Tests (engineer-reported):** jpeg-remux 12 unit + 1 doctest; image-codec `--all-features` 128 unit + 34 integration (new: `dct_cmyk_progressive`, `jpx_multi_tile`, `the_remux_ceiling_admits_encoder_output`, `the_byte_ceiling_is_enforced_and_inclusive`). `cargo tree`: no manifest change. fmt and clippy `-D warnings` clean on both crates. The remux is already fuzzed via the `image_codec_dct` target.
 - **State after:** Backlog `780.1.a` deleted. *FEATURES:* no row touched (the "No fixed image-size ceiling" row's Gaps already names only `780.2.b`; the engine-crates row is unaffected).
 
-### `Pass 780.2.a` (PARTIAL, items 2-4): DCT DNL and arithmetic DCT pinned as refused before sizing; JBIG2 recorded unboundable (core, tests and docs only); `0e66062d`, 2026-12-02 (1815th filing); unreleased
+### `Pass 780.2.a` (PARTIAL, items 2-4): DCT DNL and arithmetic DCT pinned as refused before sizing; JBIG2 recorded unboundable (core, tests and docs only); `0e66062d`, 2026-12-02 (1815th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell). Commit `0e66062d` (`test: Pass 780.2.a, DNL and arithmetic DCT pinned; JBIG2 recorded unboundable`); local. Touches `pdfcer-image-codec` `lib.rs` tests and the `evidence.rs` docs only: no behaviour, manifest or writer change.
 - **(2) DNL, settled:** a probe showed the DCT decoder refuses a frame header with Y = 0 before anything is sized, whatever a later DNL segment says, so a DNL never sets the size and the evidence bound's trust in the frame-header Y is sound. Test `a_dnl_deferred_height_is_refused_before_sizing` pins no DNL, DNL 2 and DNL 60000.
@@ -139,7 +150,7 @@ Engineer-reported; git, push, CI and the gates were not checked from here (no sh
 - **Tests (engineer-reported):** image-codec 128 lib + 31 + 8. clippy `--all-features -D warnings`, fmt, rustdoc, check-code-structure, check-string-gaps green.
 - **State after:** `780.2.a` closed except as above; *FEATURES:* no box ticked; the "No fixed image-size ceiling" row's Gaps pointer now names `780.2.b` (`xc` tag kept).
 
-### `Pass 780.6.a`: LZW image streams bounded at 2560x by evidence; drain overshoot documented as the contract; Brotli budget-only for good (core); `9ee3b62c` + gate fix `2360809c`, 2026-12-02 (1814th filing); unreleased
+### `Pass 780.6.a`: LZW image streams bounded at 2560x by evidence; drain overshoot documented as the contract; Brotli budget-only for good (core); `9ee3b62c` + gate fix `2360809c`, 2026-12-02 (1814th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell). Commits `9ee3b62c` (`feat: Pass 780.6.a, LZW image streams bounded at 2560x; drain overshoot is the contract`) and `2360809c` (`fix: exempt the upscale probe's aligned column header from string-gaps`); local, unpushed. **Unreleased, after `v0.191.0`.** Residue of `780.6`. Core only (no cli/gui surface, no writer change, no manifest change so `cargo tree` is unaffected).
 - **LZW bound:** `pdfcer-image-codec` `stream_bound::max_output` bounds LZW at `(2560, 1)`, and LZW joins the chains checked by evidence. A 1 KiB LZW stream declaring a 2 Gpx image is refused with key `image/evidence/stream`, not left to the memory budget.
@@ -150,7 +161,7 @@ Engineer-reported; git, push, CI and the gates were not checked from here (no sh
 - **Tests (engineer-reported):** pdfcer-model filters 94, image-codec 31+8, core optimize 374, image_import 123, cli optimize 60. clippy `-D warnings`, fmt, check-code-structure, check-core-api-verbs, check-string-gaps green.
 - **State after:** `780.6` residue closed. *FEATURES:* no row restated; the "No fixed image-size ceiling" row's Gaps pointer dropped `780.6.a` and the already-shipped `780.7.a` (`xc` tag kept).
 
-### `Pass 780.7.a`: display-list guard probe re-run with texels counted; no legitimate page refuses, quarter share stands (render); `a3e2e92b`, 2026-12-02 (1813th filing); unreleased
+### `Pass 780.7.a`: display-list guard probe re-run with texels counted; no legitimate page refuses, quarter share stands (render); `a3e2e92b`, 2026-12-02 (1813th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell). Commit `a3e2e92b`, `perf(render): re-run the display-list guard sweep with texels counted (Pass 780.7.a)`; single commit, local, not pushed. **Unreleased, after `v0.191.0`.** Residue of `780.7`. `pdfcer-render` only (core untouched), no cli/gui. Measurement plus a doc rewrite; no new tests, no dependency change.
 - **Change:** `crates/pdfcer-render/examples/guard_probe.rs` now pins `DecodeLimits::new(1 << 30)` (the 32-bit fallback budget), so the ceiling is the 256 MiB share `display_list_budget` cites. Before, `RenderOptions::default()` gave the 4 GiB fallback budget and a 1 GiB ceiling.
@@ -159,7 +170,7 @@ Engineer-reported; git, push, CI and the gates were not checked from here (no sh
 - **Not covered (honest gap):** the project's working-document set (the A3 CAD sheet, 29.5 MiB op-only) and the 1109-file real-world corpus were not present on this machine and were not swept; recorded on the doc. It is the same missing corpus as Backlog `780.2.a` item (1), so no new Pass: `780.2.a` is annotated instead.
 - **Gates (engineer-reported):** fmt, clippy `-D warnings` (pdfcer-render incl. examples), control-bytes clean. *FEATURES:* none (same row; `xc: none`).
 
-### `Pass 780.5.b`: the OCR upscaler's 2^27 output bound measured and kept (core); `3033d49b`, 2026-12-02 (1812th filing); unreleased
+### `Pass 780.5.b`: the OCR upscaler's 2^27 output bound measured and kept (core); `3033d49b`, 2026-12-02 (1812th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell; the engineer runs them). Commit `3033d49b`, `perf(ocr): measure the upscaler output bound; keep 2^27 (Pass 780.5.b)`; single commit, local, not pushed. **Unreleased, after `v0.191.0`.** Residue of `780.5`. Code only: a probe example and a doc comment; no behaviour change, no manifest change (so `cargo tree` is unaffected), no new tests.
 - **Probe:** `crates/pdfcer-core/examples/upscale_bound_probe.rs` times `ocr::upscale::upscale_grey` at `MAX_OUTPUT_PIXELS` (2^27 = 134,217,728) under a counting global allocator, with square inputs sized so the output sits at the bound.
@@ -180,7 +191,7 @@ Engineer-reported; git, push, CI and the gates were not checked from here (no sh
 - **Acceptance:** a measurement of time and peak memory at the bound, then the figure kept with the evidence recorded: MET in full.
 - **FEATURES:** none (the Backlog entry said so); `xc: none`.
 
-### `Pass 780.5.a`: image import takes a configurable budget (core, cli); `2f6cbf3b`, 2026-12-02 (1811th filing); unreleased
+### `Pass 780.5.a`: image import takes a configurable budget (core, cli); `2f6cbf3b`, 2026-12-02 (1811th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell; the engineer runs them). Commit `2f6cbf3b`, `feat(image_import): ImportOptions carries DecodeLimits; --max-image-memory on add-image/replace-image (Pass 780.5.a)`; single commit, not pushed. **Unreleased, after `v0.191.0`.** Residue of `780.5`. Decision 227 stands. No manifest change, so `cargo tree` is unaffected; no writer change.
 - **Rule:** image import refuses (`ImageImportError::TooLarge`) when `samples x 2 > limits.memory_budget`, or when the pixel count passes `limits.max_pixels` (if set). Before, only the default budget applied and nothing could raise or lower it.
@@ -191,7 +202,7 @@ Engineer-reported; git, push, CI and the gates were not checked from here (no sh
 - **Not covered (no new Pass; judged not to need one):** `paste` (PNG/DIB), image stamp and 3D poster still import at the core's fixed fallback (`DecodeLimits::default()`, 4 GiB on 64-bit; not the machine-derived budget), so they refuse nothing the machine could hold. If an operator needs them tunable, file it then.
 - **FEATURES:** the "No fixed image-size ceiling" row (cli and core `[x]`, gui `[ ]`) said "Gaps: Backlog `780.5.a` (import takes only the default budget)"; that clause was corrected and the two verbs named. Boxes unchanged; xc tag `content.image_xobject, content.inline_image` kept. The entry's "none (same row)" ruling held for the boxes, not the text.
 
-### `v0.191.0` PUBLISHED, 2026-12-02 (1810th filing); the latest release
+### `v0.191.0` PUBLISHED, 2026-12-02 (1810th filing); superseded as the latest release by `v0.192.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.191.0` (tag object `af8db67b30ea501325240d8273fe94790e918d19`) is on `7344ea53472f29162d12d8d1892a1f4c2dca3f89`, the 1808th filing commit (it filed `b408d891`); bump `ac6c964a`. CI on `7344ea53`: success, before tagging. **Carries** `Pass 729.1.o` (`cb253330`), `Pass 647.3g` (`c5b0ba7e`, decision 229), and `b408d891` (doc comment on `Template::set_page_values`). **NOT in this release:** `Pass 647.3h` (`03f8fdef`, filed 1809th at `77d5c34f`); it ships in the next release.
 - **Portable:** `D:\builds\pdfcer-20261202-0455-7344ea5`. Fresh-folder smoke passed: `--version` 0.191.0, `render-page`, `extract-text`, and `to-pdfa` 2b with an ICC and bundled fonts.
@@ -202,7 +213,7 @@ Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive we
 - **Channel (`D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`):** `notice_2026-12-02_release_v0.191.0.md`; and `reply_X016_item1_page_background_values_per_page_SHIPPED.md`, which asks `pdfcer-gui`, at the operator's request, for a DD 214 end-to-end test (type `1 2 3 4` into the "Page __" boxes, save, reopen, assert). **The `647.3g` DD 214 acceptance item closes when `pdfcer-gui` names the test.** `FEATURES.md`: no release row, no change.
 - **Open after this:** DD 214 test (above); event-guard note on `Pass 131.3`; `Pass 647.3h` unreleased.
 
-### `Pass 647.3h`: fillable XFA materialize keeps one field per page instance (core, cli; gui owed); `03f8fdef`, 2026-12-02 (1809th filing); unreleased
+### `Pass 647.3h`: fillable XFA materialize keeps one field per page instance (core, cli; gui owed); `03f8fdef`, 2026-12-02 (1809th filing); released in `v0.192.0`
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell; the engineer runs them). Commit `03f8fdef6517b241e134819004432569c72a4c62`, `feat(xfa): fillable materialize keeps one field per page instance (Pass 647.3h)`. **Unreleased, and NOT in `v0.191.0`:** it lands after the release candidate `7344ea53` (the tag goes on `7344ea53`), so the next release carries it. Closes the residue `Pass 647.3g` filed. Decision 229 stands; no manifest change, no new dependency, no pub API change (`docs/core-api/` unaffected).
 - **Rule:** in `xfa-materialize --fillable` (core `PaintOptions::with_fields(FieldOutput::Fillable)`), a page-background field (decision 229) becomes one AcroForm field per page instance, named `form1[0].Page[n].pg[0]` with the `pageArea` named at its instance, each holding that page's value. Before, one field keyed by template path carried all widgets and one value. Values come from each laid page's template with its per-page values set, the same template painting uses. `match="global"` and `dataRef` fields still share one field across pages. Nothing is merged, so there is no disclosure.

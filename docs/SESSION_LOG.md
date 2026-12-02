@@ -4,7 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
-## 2026-12-02 (1817th filing) — v0.192.0 release in progress
+## 2026-12-02 (1818th filing) — v0.192.0 published
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here; no shell; not committed by this role):** `v0.192.0` PUBLISHED. Annotated tag on `40e60cab4de32d55d3df72a0f9eb248845a1aae3` (the 1817th filing commit); bump `7c1e4b6d`. CI on `40e60cab` success, run 46895480726, 46m55s. Premise checked: `1818th` was absent from `docs/` before this filing.
+- **Carries:** `03f8fdef` (`647.3h`), `2f6cbf3b` (`780.5.a`), `3033d49b` (`780.5.b`), `a3e2e92b` (`780.7.a`), `2360809c` (string-gaps exemption fix), `9ee3b62c` (`780.6.a`), `0e66062d` (`780.2.a`), `270a4c6c` (`780.1.a`), `7c1e4b6d` (bump).
+- **Release:** portable `D:\builds\pdfcer-20261202-0815-7c1e4b6`, `pdfcer.exe` 55,943,680 B; smoke passed (`--version` 0.192.0, `rotate`, `add-image` of a progressive CMYK JPEG with disclosures, `render-page`). GitHub: 8 assets at local size, `gh-release.py` PASS (zip 33,894,910 B; ocrs 11,352,276; tesseract 4,483,685; ocrcer 3,789,155, carried from `v0.191.0`, no verified OCRcer model built; each with `.sha256`). OneDrive `pdfcer1` = 0.192.0 (2026-12-02T14:43:13Z, 6 items, 87,721,980 B), `pdfcer2` keeps 0.191.0. crates.io: 17 crates at 0.192.0, 1 round, no failures. `verify-release.py` all ok except "working tree clean" (4 uncommitted local agent-memory / `Cargo.lock` EOL paths; accepted as on prior releases).
+- **Channel:** `notice_2026-12-02_release_v0.192.0.md` written to `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`. **Two new `pdfcer-gui` requests arrived: `X127` (ce dimensions caption on multiple lines) and `X128` (ce dimensions caption drafting symbols). Received, not yet filed as Passes.**
+- `ROADMAP.md`: new `v0.192.0` PUBLISHED entry; 1817th entry marked superseded; `v0.191.0` no longer "the latest release"; Shipped headings of `647.3h`, `780.5.a`, `780.5.b`, `780.7.a`, `780.6.a`, `780.2.a`, `780.1.a` flipped to "released in `v0.192.0`". `FEATURES.md`: no change (no release row). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned).
+- **Survivors (hard rule 11, history, not edited):** each flipped Pass's body still says "Unreleased" (true when filed); the Next-up banner near `Pass 647.3h` says "unreleased, not in `v0.191.0`"; the `780.1` residue and Backlog hold-banner wording noted in the 1816th entry stands. `NEXT_SESSION.md` may still call these unreleased.
+- **Gates:** `check-register-entry-size` NOT run by this role; entry is 11 lines, well under the 150 cap.
+
+## 2026-12-02 (1817th filing) — v0.192.0 release in progress (superseded by the 1818th filing)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):**
 - Bump `7c1e4b6d` (`chore: bump version to 0.192.0`; parent `d7c5f3fc`, the 1816th filing): workspace 0.191.0 to 0.192.0. Not yet tagged or published. Premise checked: `1817th` was absent from `docs/` before this filing.
