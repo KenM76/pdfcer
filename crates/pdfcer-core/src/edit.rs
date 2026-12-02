@@ -151,6 +151,7 @@ mod pdfa_claim;
 mod pdfa_convert;
 mod pdfa_detach;
 mod pdfa_files;
+mod pdfa_xfa;
 mod pdfx_claim;
 mod pdfx_convert;
 mod radio_state;

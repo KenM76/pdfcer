@@ -44,12 +44,15 @@ impl EditSession {
     /// appearances generated, forbidden subtypes flattened or deleted,
     /// flags and 1b opacity fixed; IA-1 to IA-10) and, at 2b/3b, the
     /// attachment keys supplied (EO-3, EO-5 to EO-7); each is disclosed.
+    /// A static XFA form's `/XFA` and any `/NeedsRendering` are removed
+    /// (IA-13, IA-14), leaving its AcroForm fields; disclosed.
     ///
     /// Not converted, so still reported by the validation: annotations
     /// held as direct objects or whose appearance cannot be derived,
     /// transparency at 1b, device colour beyond what the intent covers,
     /// attachments PDF/A forbids (EO-1, EO-2, EO-4) unless
-    /// [`PdfaConversion::remove_attachments`], XFA. A full-rewrite save that
+    /// [`PdfaConversion::remove_attachments`], a dynamic XFA form (write
+    /// its pages with [`Self::materialize_xfa`] first). A full-rewrite save that
     /// sets the producer breaks the `pdf:Producer` mirror; save
     /// incrementally or preserve the producer.
     ///
@@ -187,6 +190,7 @@ impl EditSession {
         self.settle_pdfa_annotations(level, report)?;
         self.remove_pdfa_files(level, conversion, report);
         self.settle_pdfa_files(level, report)?;
+        self.settle_pdfa_xfa(report);
         self.settle_pdfa_intent(level, conversion, report)?;
         self.resolve_need_appearances(report);
         self.ensure_document_id(report)

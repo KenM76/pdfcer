@@ -675,3 +675,62 @@ fn removing_attachments_at_2b_drops_a_non_pdf_file() {
         report.disclosures
     );
 }
+
+/// An AcroForm with one XFA packet; `needs` adds `/NeedsRendering true`.
+fn xfa_form(needs: bool) -> Vec<u8> {
+    let flag = if needs { "/NeedsRendering true" } else { "" };
+    build(
+        &[
+            (5, "<< /Length 7 >>\nstream\n<xdp/>\nendstream"),
+            (6, "<< /Fields [] /XFA 5 0 R >>"),
+        ],
+        &format!("/AcroForm 6 0 R {flag}"),
+        "",
+    )
+}
+
+#[test]
+fn a_static_xfa_form_keeps_its_acroform_and_loses_the_xfa() {
+    let mut s = session(xfa_form(false));
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion())
+        .expect("runs");
+    for row in ["IA-13", "IA-14"] {
+        assert!(
+            !trips(failures(&report), row),
+            "{row}: {:?}",
+            failures(&report)
+        );
+    }
+    assert!(report.claimed, "{:?}", failures(&report));
+    let Some(Object::Dict(acro)) = s.value(pdfcer_core::object::ObjId::new(6, 0)).cloned() else {
+        panic!("acroform");
+    };
+    assert!(!acro.contains_key(b"XFA"));
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("XFA form data was removed")),
+        "{:?}",
+        report.disclosures
+    );
+}
+
+#[test]
+fn a_dynamic_xfa_form_is_disclosed_and_left_for_the_validation() {
+    let mut s = session(xfa_form(true));
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion())
+        .expect("runs");
+    assert!(!report.claimed);
+    assert!(trips(failures(&report), "IA-13"), "{:?}", failures(&report));
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("dynamic XFA form")),
+        "{:?}",
+        report.disclosures
+    );
+}
