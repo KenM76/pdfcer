@@ -1343,6 +1343,17 @@ impl DimensionModel {
         self.dimensions.iter_mut().find(|d| d.id == id)
     }
 
+    /// The id [`Self::add_group`] gives next.
+    pub(crate) fn next_group_id(&self) -> u32 {
+        self.next_group
+    }
+
+    /// Never give out an id below `next`: a stored counter keeps a deleted
+    /// group's id from being reused after a reload.
+    pub(crate) fn reserve_group_ids(&mut self, next: u32) {
+        self.next_group = self.next_group.max(next);
+    }
+
     /// Create a new named group with `unit`'s default format, returning its
     /// fresh id. The group starts scale-never-set (ui-spec §4.3) and visible.
     pub fn add_group(&mut self, name: impl Into<String>, unit: Unit) -> GroupId {

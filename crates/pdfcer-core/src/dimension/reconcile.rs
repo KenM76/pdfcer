@@ -108,11 +108,13 @@ fn near(p: Point, q: Point) -> bool {
 }
 
 /// Apply [`reconciled_kind`] to every record in `model` whose annotation
-/// `annot` resolves to a dictionary.
+/// `annot` resolves to a dictionary, then
+/// [`super::own_measure::adopt_own_measures`].
 pub(crate) fn reconcile_model(
     model: &mut super::DimensionModel,
     annot: impl Fn(crate::object::ObjId) -> Option<Dict>,
 ) {
+    super::own_measure::adopt_own_measures(model, &annot);
     let ids: Vec<_> = model.dimensions().iter().map(|r| r.id).collect();
     for id in ids {
         let Some(record) = model.dimension_mut(id) else {

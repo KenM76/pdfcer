@@ -67,8 +67,8 @@ pub mod anchor;
 /// scale squared (ISO 32000-1 §12.9 Table 262 `/A`).
 pub mod area;
 pub mod author;
-/// Centre lines and centre marks (`Pass 739.0`, `Pass 740.0`).
 pub mod caption_symbols;
+/// Centre lines and centre marks (`Pass 739.0`, `Pass 740.0`).
 pub mod centre;
 pub(crate) mod centre_author;
 /// A centre line's and centre mark's own stroke, and which style fields each
@@ -89,6 +89,7 @@ pub mod line_type;
 pub mod measure_dict;
 /// A typed scaled length back to page user space.
 pub mod measurement_parse;
+pub(crate) mod own_measure;
 /// The stroke of one drawn part of a ce dimension (a circle), cascaded per
 /// field.
 pub mod part_stroke;

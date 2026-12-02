@@ -250,12 +250,18 @@ pub fn serialize_model(model: &DimensionModel) -> Object {
         Name::from(b"Dimensions"),
         Object::Array(model.dimensions().iter().map(serialize_dimension).collect()),
     );
+    // `/NextGroup`: written only when a deleted group's id would otherwise
+    // be given out again after a reload.
+    let live = model.groups().iter().map(|g| g.id.0 + 1).max().unwrap_or(0);
+    if model.next_group_id() > live {
+        d.insert(
+            Name::from(b"NextGroup"),
+            Object::Integer(i64::from(model.next_group_id())),
+        );
+    }
     Object::Dict(d)
 }
 
-/// Parse a [`DimensionModel`] back from a stored sidecar `Object`. `None` if
-/// the object is not a dict, is not the recognised schema, or is missing the
-/// group/dimension arrays (the caller then starts a fresh model).
 /// The schema version a sidecar object declares, or `None` if it is not a
 /// recognisable sidecar at all.
 ///
@@ -269,6 +275,12 @@ pub fn sidecar_version(obj: &Object) -> Option<i64> {
     obj.as_dict()?.get(b"Version").and_then(Object::as_int)
 }
 
+/// Parse a [`DimensionModel`] back from a stored sidecar `Object`. `None` if
+/// the object is not a dict, is not the recognised schema, or is missing the
+/// group/dimension arrays (the caller then starts a fresh model).
+///
+/// `/NextGroup`, when a non-negative integer, keeps the next new group's id
+/// at or above it.
 #[must_use]
 pub fn deserialize_model(obj: &Object) -> Option<DimensionModel> {
     let d = obj.as_dict()?;
@@ -310,6 +322,13 @@ pub fn deserialize_model(obj: &Object) -> Option<DimensionModel> {
                 model.insert_dimension(record);
             }
         }
+    }
+    if let Some(next) = d
+        .get(b"NextGroup")
+        .and_then(Object::as_int)
+        .and_then(|n| u32::try_from(n).ok())
+    {
+        model.reserve_group_ids(next);
     }
     // A model with at least the default group is required to be coherent.
     model.group(super::group::DEFAULT_GROUP_ID)?;
