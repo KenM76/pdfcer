@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1804th filing) — v0.190.0 published
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.190.0` PUBLISHED. Annotated tag on `de4b19e7` (the 1803rd filing commit); bump `861e79b4` is its parent. Tag pushed with the pre-push hook; CI on `de4b19e7` success.
+- **Release:** portable `D:\builds\pdfcer-20261202-0318-de4b19e` (`--version` revision `v0.190.0`); fresh-folder smoke passed (`--version`, `render-page`, `extract-text`, `convert-colours --cmyk-source` in help). GitHub: 8 assets, zip `pdfcer-v0.190.0-windows-x64.zip` 33,873,719 bytes (`D:\builds\rel190`); all 3 OCR add-ons built via the temporary OCRcer junction, since removed. OneDrive `pdfcer1` = 0.190.0, `pdfcer2` = 0.189.0; next release writes `pdfcer2`. crates.io: 17 crates at 0.190.0 in one round (each `max_version` checked via the API). `verify-release.py`: all ok except "working tree clean" (uncommitted agent-memory files). GUI notice `notice_2026-12-02_release_v0.190.0.md`, no reply owed.
+- `ROADMAP.md`: new `v0.190.0` PUBLISHED entry; 1803rd entry marked superseded; `v0.189.0` no longer "the latest release"; Shipped headings for `729.1.k`, `.l`, `.m`, `.n` flipped to "released in `v0.190.0`". `FEATURES.md`: no change (no release row). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). **Open:** 729.1 residue (radios in multi-kid fields with no on-state name, spec-blocked; auto-materializing dynamic XFA).
+
 ## 2026-12-02 (1803rd filing) — v0.190.0 release in progress
 
 **Filed (engineer-reported; git, push, CI not checked from here):**
