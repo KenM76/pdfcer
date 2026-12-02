@@ -112,6 +112,22 @@ wherever it appears.*
 
 ## Shipped
 
+### `Pass 729.1.c`: `convert_to_pdfa` drops a static or hybrid XFA form's XFA layer (core); `5fe5ddc4`, 2026-12-01 (1790th filing); unreleased
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `5fe5ddc4`, `feat(core): PDF/A conversion drops a static XFA form's XFA layer`. **Unreleased; rides the next release.** No manifest change (`cargo tree` not applicable). core; **cli: none new** (`to-pdfa` prints the new disclosures, no new flag); gui none. Reasoning is in the commit message. **`729.1.c` is PARTLY shipped**: static and hybrid done, dynamic is residue (below).
+- **What it does:** new private module `crates/pdfcer-core/src/edit/pdfa_xfa.rs`, run in `EditSession::convert_to_pdfa` after the attachment steps. For a static or hybrid XFA form (no `/NeedsRendering true`) it removes the AcroForm `/XFA` and any `/NeedsRendering` in the catalog or AcroForm, keeping AcroForm fields and pages (spec RAG `pdfa__req__interactive.md` PAI-IA-13, IA-14, IA-X1; ISO 19005-2/-3 §6.4.2); disclosed. A **dynamic** form is NOT converted, because its pages are a placeholder: it is disclosed with a pointer to `xfa-materialize` (`materialize_xfa`) and left for validation to refuse. No new `pub` item; `docs/core-api/02-editing-and-saving.md` `convert_to_pdfa` row updated.
+- **Tests (engineer-reported):** 2 new in `crates/pdfcer-core/tests/convert_to_pdfa.rs` (static converts and claims 2b with IA-13/IA-14 clear; dynamic is disclosed, IA-13 still fails, no claim); module 18/18 green. fmt, clippy `-D warnings`, code-structure, core-api-verbs, control-bytes clean.
+- **Residue (Backlog `729.1.c`, open):** dynamic XFA is not auto-materialized inside conversion; the operator runs `xfa-materialize` first. Rest of `729.1`: `.d`, `.e`, `.g`, `.i`, and direct-object file specs.
+- **FEATURES:** row "PDF/A conversion" stays `[x] core / [x] cli / [ ] gui`, now names static/hybrid XFA removal and the dynamic refusal, `xc: none` kept; Planned residue row narrowed to `.d`, `.e`, `.g`, `.i`, direct-object file specs and dynamic XFA. Cross-cutting cells: none new.
+- **Docs commit `6bee8d35`:** repaired a stray `\x08` backspace in `NEXT_SESSION.md` that blocked the pre-push control-bytes hook. The 1789th filing commit `57466038` is not yet pushed and goes out with this one (engineer-reported).
+
+### Gate fix (not a Pass): `tools/check-control-bytes.py` flags a bare CR; `b48a5712`, 2026-12-01 (1790th filing); unreleased
+
+Engineer-reported; no shell here, nothing re-run from here. Commit `b48a5712`, `fix(tools): control-bytes gate flags a bare CR`. Unreleased. Not a Pass; FEATURES unaffected (no row touched).
+- **Defect:** the gate treated every `0x0D` as legitimate, so a swallowed `\r` escape (backslash lost before "r" in a Windows path through a Bash heredoc) passed silently while its `\b` twin was caught. Two such bare CRs sat in `docs/NEXT_SESSION.md`; repaired in this filing's NEXT_SESSION edit.
+- **Fix:** a CR is legitimate only as half of a CRLF.
+- **Sabotage (engineer-reported):** pre-repair `NEXT_SESSION.md` at HEAD fails (line 8, `\x0D`); current tree clean (2955 files).
+
 ### `v0.188.0` PUBLISHED, 2026-12-01 (1789th filing); the latest release
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.188.0` is on `a99d032b` (the 1788th filing commit); bump `8c3ad669`. CI on `a99d032b`: success. Tag pushed through the pre-push hook (not `--no-verify`). **Carries** `Pass 729.1.b` (`ae67e2b9`), `Pass 729.1.a` parts 1-3 (`b2a8ef17`, `82b839ed`, `706448e0`), `Pass 729.1.f` part 1 (`796b35ca`, `40f5daab`) and part 2 (`af72239a`), and docs-only `29b8b15d`.
@@ -41292,7 +41308,7 @@ nothing gets forgotten, not as a commitment to build in this order.
   - **`729.1.a`** annotation appearance streams and flags (IA-1..IA-12). **COMPLETE (parts 1-3 shipped; see *Shipped*): part 1 (1783rd, `b2a8ef17`) IA-4, IA-5, IA-6, IA-8, IA-9, IA-10; part 2 (1784th, `82b839ed`) IA-1/IA-2, IA-3; part 3 (1785th, `706448e0`) IA-7 for markup annotations.**
   - **`729.1.i`** (filed 1785th; residue of `729.1.a`; ID `729.1.h` was already taken by the Producer trap, so not reused): IA-12 widgets with no appearance outside `/NeedAppearances`, callouts, and any subtype `derive_appearance` declines are still reported by validation, not generated. **core.**
   - **`729.1.b`** SHIPPED (1782nd, `ae67e2b9`); see *Shipped*. Was: `/NeedAppearances` true on the AcroForm was not cleared or resolved by generating appearances.
-  - **`729.1.c`** XFA: a document carrying XFA is not stripped or flattened for PDF/A.
+  - **`729.1.c`** XFA. **SHIPPED for static and hybrid forms (1790th, `5fe5ddc4`); see *Shipped*.** Was: a document carrying XFA is not stripped or flattened for PDF/A. **Residue (open, same ID):** a DYNAMIC XFA form is disclosed and left for validation to refuse; conversion does not auto-materialize it (the operator runs `xfa-materialize` first). **core; cli inherits.**
   - **`729.1.d`** level 1b transparency (a transparency group, soft mask or non-`Normal` blend) is not flattened.
   - **`729.1.e`** colour conversion beyond the output intent: device colours without a matching intent are left as they are.
   - **`729.1.f`** attachments (EO rows). **COMPLETE (core + cli; gui not done).** Part 1 (1786th, `796b35ca`): EO-3 `/F`+`/UF` at 2b/3b; EO-5/6/7 at 3b. Part 2 (1787th, `af72239a`): opt-in `remove_attachments` / `--remove-attachments` for EO-1/EO-2 at 1b and EO-4 at 2b. **Small residue, no Pass ID:** file specs held as direct objects are handled by neither part.

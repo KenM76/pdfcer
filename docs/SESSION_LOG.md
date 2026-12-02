@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1790th filing) — Pass 729.1.c (static/hybrid XFA removal in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `5fe5ddc4`, `feat(core): PDF/A conversion drops a static XFA form's XFA layer`, unreleased, no manifest change. New private `crates/pdfcer-core/src/edit/pdfa_xfa.rs`, run after the attachment steps: static/hybrid forms lose AcroForm `/XFA` and any `/NeedsRendering` (PAI-IA-13, IA-14, IA-X1; ISO 19005-2/-3 §6.4.2), disclosed. A dynamic form is not converted (placeholder pages): disclosed with a pointer to `xfa-materialize`, left for validation to refuse.
+- **Tests (engineer-reported):** 2 new in `convert_to_pdfa.rs`, module 18/18; fmt, clippy, code-structure, core-api-verbs, control-bytes clean.
+- **Residue, not rounded up:** dynamic XFA is not auto-materialized in conversion (kept under Backlog `729.1.c`); rest of `729.1` is `.d`, `.e`, `.g`, `.i` and direct-object file specs.
+- Docs commit `6bee8d35` repaired a stray `\x08` in `NEXT_SESSION.md` that blocked the pre-push control-bytes hook; `57466038` (1789th) unpushed, goes out with this.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.c` marked partly shipped. `FEATURES.md`: "PDF/A conversion" row updated, `[x]/[x]/[ ]`, `xc: none` kept; Planned residue row narrowed. **Decisions:** none. `NEXT_SESSION.md` untouched.
+- **Also filed, `b48a5712` (`fix(tools): control-bytes gate flags a bare CR`, unreleased, engineer-reported):** `tools/check-control-bytes.py` treated every `0x0D` as legitimate, so a swallowed `\r` passed while its `\b` twin was caught; two bare CRs sat in `NEXT_SESSION.md` (repaired this filing). A CR is now legitimate only inside a CRLF. Sabotage: pre-repair `NEXT_SESSION.md` fails (line 8, `\x0D`); current tree clean (2955 files). ROADMAP Shipped entry added below `729.1.c`; FEATURES unaffected. **Finding:** the gate under-reported, and a gate that under-reports looks green; the fix covers the class (bare CR), not just the two bytes found. **Docs correction:** the `\x08` repair noted above was the `\b` twin; the `\r` twin slipped through the same gate until this fix.
+
 ## 2026-12-01 (1789th filing) — v0.188.0 published
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here):** `v0.188.0` PUBLISHED. Annotated tag on `a99d032b` (the 1788th filing commit); bump `8c3ad669`. CI on `a99d032b` success; tag pushed through the pre-push hook.
