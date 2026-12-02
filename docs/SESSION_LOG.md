@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1786th filing) — Pass 729.1.f part 1 (attachment keys in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `796b35ca`, `feat(core): convert_to_pdfa supplies the attachment keys PDF/A-2/3 require (Pass 729.1.f part 1)`, local at filing, unreleased. Second commit `40f5daab` (rustdoc-only): `convert_to_pdfa`'s doc now names the annotation IA-1..10 and attachment EO-3/5/6/7 steps, and its "Not converted" list names direct-object annotations, underivable appearances, 1b transparency, colour, forbidden attachments EO-1/2/4, XFA. New `crates/pdfcer-core/src/edit/pdfa_files.rs`: at 2b/3b every file spec with `/EF` gets `/F` and `/UF` (EO-3, ISO 19005-2/-3 §6.8); at 3b also MIME `/Subtype` (extension, else `application/octet-stream`; inferred, disclosed; EO-5), `/AFRelationship /Unspecified` (disclosed; EO-6), catalog `/AF` append (EO-7). Lossless, inside the ConvertToPdfa undo entry.
+- **Tests (engineer-reported):** `convert_to_pdfa.rs` now 13 (new `attachment_keys_are_supplied_at_3b_and_disclosed`, `at_2b_only_the_file_names_are_supplied`); sabotage fails both; clippy, fmt, string-gaps, code-structure, public-fns, core-api-verbs green. No manifest change. core-api updated in the commit. **Not run against veraPDF.**
+- **CLI:** `to-pdfa` inherits; gui not done. **`729.1.f` OPEN, part 2:** attachment removal at 1b (EO-1/EO-2), non-PDF/A attachments at 2b (EO-4), direct-object file specs. Intended design: opt-in removal, refuse-by-default.
+- `ROADMAP.md`: new Shipped entry (parenthesised `(part 1)` qualifier for the ledger gate); Backlog `729.1.f` marked part 1 shipped / part 2 open. `FEATURES.md`: "PDF/A conversion" row names attachment keys, `[x]/[x]/[ ]`, `xc: none` kept, trimmed to under 1,200 chars (regex-measured on the live line: tail 1105-1149 after a 42-char prefix); Planned residue row names attachment removal. **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned).
+
 ## 2026-12-01 (1785th filing) — Pass 729.1.a part 3 (missing markup appearances in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `706448e0`, `feat(core): convert_to_pdfa generates missing markup appearances (Pass 729.1.a part 3)`, local at filing. IA-7 (ISO 19005-2 §6.3.3): `bake_missing_appearances` runs inside the ConvertToPdfa undo group before the forbidden-subtype step; disclosed as inferred with widened `/Rect` and bake notes.
