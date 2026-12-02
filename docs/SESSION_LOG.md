@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1787th filing) — Pass 729.1.f part 2 (opt-in attachment removal in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `af72239a`, `feat(core,cli): convert_to_pdfa can remove the attachments PDF/A forbids (Pass 729.1.f part 2)`, unreleased, no manifest change. New `PdfaConversion::remove_attachments` (default off) and `pdfcer to-pdfa --remove-attachments` (`crates/pdfcer-core/src/edit/pdfa_detach.rs`): at 1b strips `/EF`/`/RF` and `/EmbeddedFiles` (EO-1/EO-2); at 2b strips `/EF` from non-PDF/A-1/-2 files (EO-4). Specs stay, removals disclosed by name; without the option files are kept and the claim refused; undecodable files kept and disclosed. EO-4 judgement extracted to `preflight::embedded_pdfa_1_or_2`, shared with the validator.
+- **Tests (engineer-reported):** core 16, CLI 6 (exit 18 without flag, 0 with); sabotage fails both removal tests; veraPDF passes 1b/2b (removed) and 3b (kept), the first veraPDF confirmation of part 1 too. Gates named in the ROADMAP entry green.
+- **`729.1.f` COMPLETE** (core + cli; gui not done) except direct-object file specs, a small residue with no new Pass ID. `ROADMAP.md`: Shipped entry `(part 2)` plus Backlog marked complete. `FEATURES.md`: row updated, `[x]/[x]/[ ]`, `xc: none` kept; Planned residue row drops `729.1.f`. **Decisions:** none. `NEXT_SESSION.md` untouched.
+
 ## 2026-12-01 (1786th filing) — Pass 729.1.f part 1 (attachment keys in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `796b35ca`, `feat(core): convert_to_pdfa supplies the attachment keys PDF/A-2/3 require (Pass 729.1.f part 1)`, local at filing, unreleased. Second commit `40f5daab` (rustdoc-only): `convert_to_pdfa`'s doc now names the annotation IA-1..10 and attachment EO-3/5/6/7 steps, and its "Not converted" list names direct-object annotations, underivable appearances, 1b transparency, colour, forbidden attachments EO-1/2/4, XFA. New `crates/pdfcer-core/src/edit/pdfa_files.rs`: at 2b/3b every file spec with `/EF` gets `/F` and `/UF` (EO-3, ISO 19005-2/-3 §6.8); at 3b also MIME `/Subtype` (extension, else `application/octet-stream`; inferred, disclosed; EO-5), `/AFRelationship /Unspecified` (disclosed; EO-6), catalog `/AF` append (EO-7). Lossless, inside the ConvertToPdfa undo entry.

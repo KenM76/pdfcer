@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-12-01 update (Pass 729.1.f part 1; newest; filed 1786th).** `796b35ca` + rustdoc `40f5daab`: `convert_to_pdfa` supplies attachment keys (EO-3 at 2b/3b; EO-5 MIME from extension, EO-6 `/AFRelationship /Unspecified`, EO-7 catalog `/AF` at 3b) in `edit/pdfa_files.rs`; unreleased; not run against veraPDF. Part 2 open: opt-in removal of attachments at 1b (EO-1/2) and non-PDF/A ones at 2b (EO-4); default keeps them and the claim is refused. Release goes to `pdfcer1`.
+**2026-12-01 update (Pass 729.1.f part 2; newest; filed 1787th).** `af72239a`: `PdfaConversion::remove_attachments` / `to-pdfa --remove-attachments` (default off) strips forbidden embedded files (all at 1b + `/EmbeddedFiles`; non-PDF/A-1/2 at 2b) in `edit/pdfa_detach.rs`; default keeps them and the claim is refused. veraPDF passes a csv-attachment file at 1b/2b/3b. 729.1.f done bar direct-object file specs. Unreleased; release goes to `pdfcer1`. Residue: `729.1.c` XFA, `.d` 1b transparency, `.e` colour, `.g` signatures, `.i` widget/callout appearances.
+
+**2026-12-01 update (Pass 729.1.f part 1; previous; filed 1786th).** `796b35ca` + rustdoc `40f5daab`: `convert_to_pdfa` supplies attachment keys (EO-3 at 2b/3b; EO-5 MIME from extension, EO-6 `/AFRelationship /Unspecified`, EO-7 catalog `/AF` at 3b) in `edit/pdfa_files.rs`; unreleased; not run against veraPDF. Part 2 open: opt-in removal of attachments at 1b (EO-1/2) and non-PDF/A ones at 2b (EO-4); default keeps them and the claim is refused. Release goes to `pdfcer1`.
 
 **2026-12-01 update (Pass 729.1.a part 3; previous; filed 1785th).** `706448e0`: `convert_to_pdfa` bakes missing markup appearances (IA-7) before the forbidden-subtype step; 729.1.a is complete; unreleased. Residue `729.1.c`-`g` and `729.1.i` (widget/callout appearances; `729.1.h` is taken). Release goes to `pdfcer1`.
 
