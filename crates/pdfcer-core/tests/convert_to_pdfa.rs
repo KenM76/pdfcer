@@ -881,3 +881,120 @@ fn remove_signatures_strips_a_certified_document_and_claims() {
     assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
     assert_eq!(s.signature_census().signatures, 1);
 }
+
+/// Widgets with no `/AP` and no `/NeedAppearances` (IA-12): a filled text
+/// field (5), an empty one (7), a ticked check box (8), a push button (10),
+/// an unsigned signature box (11) and a radio button with no state (12).
+fn bare_widgets() -> Vec<u8> {
+    let w = "/Type /Annot /Subtype /Widget /P 3 0 R /F 4";
+    build(
+        &[
+            (
+                5,
+                &format!(
+                    "<< {w} /FT /Tx /T (a) /V (Ada) /Rect [10 10 110 30] /DA (/Helv 10 Tf 0 g) >>"
+                ),
+            ),
+            (
+                6,
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica \
+                 /Encoding /WinAnsiEncoding >>",
+            ),
+            (7, &format!("<< {w} /FT /Tx /T (b) /Rect [10 40 110 60] >>")),
+            (
+                8,
+                &format!("<< {w} /FT /Btn /T (c) /V /Yes /Rect [10 70 24 84] >>"),
+            ),
+            (
+                10,
+                &format!("<< {w} /FT /Btn /Ff 65536 /T (d) /Rect [40 70 90 90] >>"),
+            ),
+            (
+                11,
+                &format!("<< {w} /FT /Sig /T (e) /Rect [10 100 110 130] >>"),
+            ),
+            (
+                12,
+                &format!("<< {w} /FT /Btn /Ff 32768 /T (f) /Rect [100 70 114 84] >>"),
+            ),
+        ],
+        "/AcroForm << /Fields [5 0 R 7 0 R 8 0 R 10 0 R 11 0 R 12 0 R] \
+         /DR << /Font << /Helv 6 0 R >> >> /DA (/Helv 0 Tf 0 g) >>",
+        "/Annots [5 0 R 7 0 R 8 0 R 10 0 R 11 0 R 12 0 R]",
+    )
+}
+
+#[test]
+fn widgets_without_an_appearance_get_one_and_are_disclosed() {
+    use pdfcer_core::object::ObjId;
+    let mut s = session(bare_widgets());
+    let before: Vec<String> = validate_pdfa(&s.view(), PdfaLevel::A1b)
+        .preflight
+        .findings
+        .iter()
+        .map(|f| format!("{}: {}", f.rule_id, f.message))
+        .collect();
+    let ia12_before = before.iter().filter(|f| f.contains("IA-12:")).count();
+    assert_eq!(ia12_before, 6, "every widget trips IA-12: {before:?}");
+    let keep = conversion().with_keep_partial(true);
+    let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
+    let widget = |n: u32| {
+        s.value(ObjId::new(n, 0))
+            .and_then(Object::as_dict)
+            .cloned()
+            .expect("widget")
+    };
+    for n in [5, 7, 8, 10, 11] {
+        let ap = widget(n).get(b"AP").and_then(Object::as_dict).cloned();
+        assert!(
+            ap.is_some_and(|ap| ap.contains_key(b"N")),
+            "{n} 0 R has /AP /N"
+        );
+    }
+    assert!(
+        !widget(12).contains_key(b"AP"),
+        "the stateless radio is left"
+    );
+    let name = |d: &pdfcer_core::object::Dict| {
+        d.get(b"AS")
+            .and_then(Object::as_name)
+            .map(|n| n.as_bytes().to_vec())
+    };
+    assert_eq!(
+        name(&widget(8)),
+        Some(b"Yes".to_vec()),
+        "/V selects the on state"
+    );
+    let check_states = widget(8)
+        .get(b"AP")
+        .and_then(Object::as_dict)
+        .and_then(|ap| ap.get(b"N"))
+        .and_then(Object::as_dict)
+        .cloned()
+        .expect("a check box /N is a state dictionary");
+    assert!(check_states.contains_key(b"Yes") && check_states.contains_key(b"Off"));
+    let push = widget(10);
+    let push_n = push
+        .get(b"AP")
+        .and_then(Object::as_dict)
+        .and_then(|ap| ap.get(b"N"))
+        .and_then(Object::as_dict)
+        .cloned()
+        .expect("IA-9: a push button /N is a state dictionary");
+    let state = name(&push).expect("/AS");
+    assert!(push_n.contains_key(&state[..]), "/AS names a state /N has");
+    let lines = report.steps.join("\n") + "\n" + &report.disclosures.join("\n");
+    for want in [
+        "Generated 1 field appearance(s).",
+        "Drew 2 check box or button appearance(s).",
+        "Gave 2 widget(s) an empty appearance.",
+        "Radio button 12 0 R has no appearance",
+    ] {
+        assert!(lines.contains(want), "{want}: {lines}");
+    }
+    let ia12: Vec<String> = failures(&report)
+        .into_iter()
+        .filter(|f| f.split(':').next().is_some_and(|id| id.ends_with("IA-12")))
+        .collect();
+    assert_eq!(ia12.len(), 1, "only the radio still trips IA-12: {ia12:?}");
+}

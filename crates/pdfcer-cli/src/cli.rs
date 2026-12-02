@@ -2150,8 +2150,11 @@ pub(crate) enum Command {
     /// fail, the claim is not written and, unless `--write-partial`, nothing
     /// is saved.
     ///
-    /// Not converted yet, so still reported as failures: form fields with
-    /// no appearance, DeviceCMYK beside a non-CMYK output intent, and a
+    /// Form widgets with no appearance get one (pdfcer's own check box or
+    /// button artwork, or an empty one), each disclosed as a `note:` line.
+    ///
+    /// Not converted yet, so still reported as failures: a radio button
+    /// with no appearance and no on-state name, DeviceCMYK beside a non-CMYK output intent, and a
     /// dynamic XFA form (run `xfa-materialize` first).
     ///
     /// Exit 0 when claimed; 18 when the claim was refused (with or without

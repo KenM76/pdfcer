@@ -153,6 +153,7 @@ mod pdfa_defaults;
 mod pdfa_detach;
 mod pdfa_files;
 mod pdfa_signatures;
+mod pdfa_widgets;
 mod pdfa_xfa;
 mod pdfx_claim;
 mod pdfx_convert;

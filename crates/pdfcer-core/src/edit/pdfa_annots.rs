@@ -199,7 +199,7 @@ impl EditSession {
     }
 
     /// The page's `/Annots` entries, through one reference.
-    fn page_annots(&self, page: ObjId) -> Vec<Object> {
+    pub(super) fn page_annots(&self, page: ObjId) -> Vec<Object> {
         let annots = self
             .value(page)
             .and_then(Object::as_dict)
@@ -356,7 +356,7 @@ impl EditSession {
     }
 
     /// The name at `key`, following one reference.
-    fn name_of(&self, d: &Dict, key: &[u8]) -> Option<Vec<u8>> {
+    pub(super) fn name_of(&self, d: &Dict, key: &[u8]) -> Option<Vec<u8>> {
         d.get(key)
             .and_then(|o| self.deref(o))
             .and_then(Object::as_name)
@@ -364,7 +364,7 @@ impl EditSession {
     }
 
     /// `value`, following one reference.
-    fn deref<'v>(&'v self, value: &'v Object) -> Option<&'v Object> {
+    pub(super) fn deref<'v>(&'v self, value: &'v Object) -> Option<&'v Object> {
         match value {
             Object::Reference(id) => self.value(*id),
             other => Some(other),

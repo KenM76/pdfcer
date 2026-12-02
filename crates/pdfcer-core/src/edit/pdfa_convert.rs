@@ -30,7 +30,11 @@ impl EditSession {
     ///    printer profile of an ICC version the level allows.
     /// 4. When the AcroForm sets `/NeedAppearances` (IA-11), every text and
     ///    choice field appearance is generated from its value and the flag
-    ///    removed ([`Self::regenerate_appearances`]); disclosed as inferred.
+    ///    removed ([`Self::regenerate_appearances`]); without the flag, only
+    ///    fields with no appearance. Any widget still without one (IA-12,
+    ///    IA-7) then gets pdfcer's check box or push button artwork, or an
+    ///    empty appearance (signature boxes, empty fields); all disclosed as
+    ///    inferred. A radio button with no on-state name is left, disclosed.
     /// 5. A trailer `/ID` when there is none (FS-3).
     /// 6. The claim: Info dates as asked, and an unfiltered XMP packet
     ///    (created when absent) with `pdfaid:part`, `pdfaid:conformance`
@@ -55,7 +59,8 @@ impl EditSession {
     /// (IA-13, IA-14), leaving its AcroForm fields; disclosed.
     ///
     /// Not converted, so still reported by the validation: annotations
-    /// held as direct objects or whose appearance cannot be derived,
+    /// held as direct objects or whose appearance cannot be derived, a
+    /// radio button with no appearance and no on-state name,
     /// transparency at 1b (unless flattened), device colour beyond what the intent covers
     /// (unless converted or given a default space),
     /// attachments PDF/A forbids (EO-1, EO-2, EO-4) unless
@@ -257,22 +262,38 @@ impl EditSession {
         self.convert_pdfa_colours(level, conversion, engines.converter, report)?;
         self.settle_pdfa_defaults(level, conversion, report)?;
         self.resolve_need_appearances(report);
+        self.settle_pdfa_widgets(report)?;
         self.ensure_document_id(report)
     }
 
-    /// IA-11: regenerate every variable-text appearance from its value and
-    /// drop `/NeedAppearances` ([`Self::regenerate_appearances`]). The
+    /// IA-11, IA-12: regenerate every variable-text appearance from its
+    /// value and drop `/NeedAppearances` ([`Self::regenerate_appearances`]);
+    /// without the flag, only fields with no appearance are drawn. The
     /// appearances are inferred, so they are disclosed (rule 4); a form the
     /// generator refuses is disclosed and left for the validation to report.
     fn resolve_need_appearances(&mut self, report: &mut PdfaConversionReport) {
-        let needs = crate::forms::parse_acroform(&self.graph()).is_some_and(|f| f.need_appearances);
+        let needs = crate::forms::parse_acroform(&self.graph()).is_some_and(|f| {
+            f.need_appearances
+                || f.fields.iter().any(|field| {
+                    matches!(
+                        field.field_type,
+                        Some(crate::forms::FieldType::Text | crate::forms::FieldType::Choice)
+                    ) && !field.widgets.is_empty()
+                        && !field.has_appearance()
+                })
+        });
         if !needs {
             return;
         }
         match self.regenerate_appearances() {
             Ok(regen) => {
+                let cleared = if regen.need_appearances_cleared {
+                    " and removed /NeedAppearances"
+                } else {
+                    ""
+                };
                 report.steps.push(format!(
-                    "Generated {} field appearance(s) and removed /NeedAppearances.",
+                    "Generated {} field appearance(s){cleared}.",
                     regen.regenerated
                 ));
                 report.disclosures.push(
@@ -295,7 +316,7 @@ impl EditSession {
                 }
             }
             Err(e) => report.disclosures.push(format!(
-                "/NeedAppearances is set but the field appearances could not be generated: {e}."
+                "The field appearances could not be generated: {e}."
             )),
         }
     }
