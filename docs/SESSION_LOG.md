@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1806th filing) — Pass 647.3g shipped (XFA page-background fields keep one value per page instance)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell):** `Pass 647.3g` shipped as `c5b0ba7e`, unreleased; request `X016` item 1; decision 229 (file already committed). Premises checked against disk: `647.3g` was in Next up under `Pass 647.3`; decision ceiling was 228, `229` unused in `ARCHITECTURE.md` §12; the decision file exists. The dispatch's "next filing after 1762" was stale: the newest entry was the 1805th, so this is the 1806th.
+- **Shipped:** per-page values for page-background fields (`record/<pageArea>[n]/...`), `MergeOptions::with_page_background`, `fill_xfa_field_at`, three new `XfaFillError` variants, `xfa-fill --set PATH@N=VALUE`, `--page-background per-page|unbound`. Tests and sabotage in the ROADMAP entry. Divergence: `PATH@N` instead of the proposed `--page-instance`.
+- **Files:** `ROADMAP.md` (Shipped entry; `Pass 647.3` Next up heading updated, new `Pass 647.3h`: fillable materialize per-instance values). `FEATURES.md`: "page-background fields bind per page" moved Planned to Implemented (core, cli; gui `[ ]`, xc `none`); new Planned row "fillable materialize keeps page-background values per page". `ARCHITECTURE.md` §12: decision 229. **Decisions:** 229; next free `230`. Next free Pass sub-id in the arc: `647.3i`.
+- **Open:** DD 214 manual check; event-guard note awaits `Pass 131.3`; `X016` reply to `pdfcer-gui` owed by the engineer; `NEXT_SESSION.md` untouched (engineer-owned).
+- **Gates:** `check-register-entry-size.py`, `check-ledger-numbers.py`, `check-cross-cutting.py`, `check-control-bytes.py` NOT run by this role.
+
 ## 2026-12-02 (1805th filing) — Pass 729.1.o filed and shipped (`to-pdfa --materialize-xfa`)
 
 **Filed (engineer-reported; git, push and CI not checked from here):** `Pass 729.1.o` shipped as `cb253330`, unreleased. The filing began as a Next up item (never committed), failed `check-register-entry-size.py` (a `###` heading in Next up swallowed 2,323 lines; FEATURES "PDF/A conversion" row 1,236 chars against the 1,200 cap) and `check-cross-cutting.py` (row without an xc tag); the completion was folded into this same filing.

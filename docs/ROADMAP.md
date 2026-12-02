@@ -112,6 +112,18 @@ wherever it appears.*
 
 ## Shipped
 
+### `Pass 647.3g`: XFA page-background fields keep one value per page instance (core, cli; gui owed); `c5b0ba7e`, 2026-12-02 (1806th filing); unreleased
+
+Engineer-reported; git, push, CI and the gates were not checked from here (no shell; the engineer runs them). Commit `c5b0ba7ec47262925f64e3ef98e5d2dd5c01cd59`, `feat(xfa): page-background fields keep one value per page instance (Pass 647.3g)`, 20 files, +1077/-106. **Unreleased.** Request `X016` item 1 (pdfcer-gui). **Decision 229** (`docs/decisions/229-xfa-page-background-per-page-data.md`); decision 204 stands. No manifest change, no packaging change.
+- **Rule:** a named `field`/`exclGroup` in a named `pageArea` that binds by name (no `bind`, `match="once"`, bare `ref`) reads and writes `record/<pageAreaName>[n]/<named subforms>/<name>`, `n` the 0-based instance of that `pageArea` across the whole layout. `global` and `dataRef` fields are unchanged: one shared value.
+- **Setting:** `MergeOptions::with_page_background(PageBackgroundData { PerPage (default), Unbound })`; `Unbound` is the literal XFA 3.3 p.271 reading and refuses a fill.
+- **Core API:** `XfaFieldRef { template, page_instance }`, `EditSession::fill_xfa_field_at`, `XfaFillError::{PageInstanceRequired, NotPageBackground, PageDataCollision}`, `LayoutPage.instance` and `.values`; `PageValue` and `PageBackgroundData` re-exported from `xfa`. A fill creates missing groups and pads earlier instances with empty `<pageAreaName/>` elements, read as empty groups although XFA 3.3 p.98 reads an empty element as a value (recorded reading, decision 229). Created names are disclosed in `XfaFillOutcome::created` (rule 4). Each page paints its own values (render, `xfa layout`, flat materialize).
+- **CLI:** `pdfcer xfa-fill --set PATH@N=VALUE`; `--page-background per-page|unbound` on every merging command; the `xfa-set` output line gains a trailing `page_instance=`; layout output shows `instance=`. **Divergence:** the consultant proposed `--page-instance n`; `PATH@n=VALUE` shipped because one global flag cannot address several `--set` on different pages.
+- **Tests (engineer-reported):** core lib `xfa` 279 pass; core `--test all xfa_` 51 pass (9 new in `tests/xfa_page_background.rs`); cli `--test all xfa_` 44 pass (1 new, `a_page_instance_after_at_fills_that_page_only`). Sabotage (`page_template` always `Borrowed`) failed the three-page-instance test, then restored. Clippy `-D warnings` clean (core, cli, render, `--all-targets`); fmt clean; code-structure gate clean (two functions split under 80 lines); `check-core-api-verbs` PASS (464 verbs). `docs/core-api/` updated (`02-editing-and-saving.md`, `03-capabilities.md`, `index.md`).
+- **NOT done, filed as `Pass 647.3h`** (Next up, under `Pass 647.3`): fillable materialize (`fillable::plan`) still keys AcroForm fields by template path, so all page instances share one widget value there.
+- **Acceptance still OPEN (not rounded up):** the DD Form 214 "Page __" boxes check (`1 2 3 4` reopens as `1 2 3 4`) is a later manual check; the event-guard side-effect note waits for `Pass 131.3`. The `pdfcer-gui` reply to `X016` is owed by the engineer.
+- **FEATURES:** "page-background fields bind per page" row moved Planned to Implemented (core, cli; gui `[ ]`); "`--page-background` setting" folded into it. Cross-cutting: `none`, XFA data binding, no new `ObjectKind` or `Op` (no XFA kind in `docs/cross-cutting.md`).
+
 ### `Pass 729.1.o`: `to-pdfa --materialize-xfa` converts a dynamic XFA form in one step (cli; core string only); `cb253330`, 2026-12-02 (1805th filing); unreleased
 
 Engineer-reported; git, push, CI and the gates were not checked from here (the engineer ran them). Commit `cb253330`, `feat(cli): to-pdfa --materialize-xfa converts a dynamic XFA form in one step (Pass 729.1.o)`. **Unreleased** (writes OneDrive `pdfcer2` at the next release). No manifest change (`cargo tree` unchanged), no new dependency. Filed and shipped in the same filing; the Next up item (filed earlier in this filing, never committed) was removed. Reasoning is in the commit message.
@@ -32367,7 +32379,11 @@ These come from the format, not from pdfcer. glTF normal and metallic-roughness 
 
 Original scope: flowed containers, break and overflow rules, leaders/trailers. Content dropped on overflow is reported in the layout model and surfaced by 647.4/647.5 (disclosure, not silent). Table and row layouts are `647.7`. Spec: `xfa_layout_algorithm`.
 
-### Pass 647.3 — Normal data merge (`647.3a` to `647.3f` SHIPPED; only `X016` item 1, page-background per-page binding, remains: filed as `Pass 647.3g`, 1588th filing)
+### Pass 647.3 — Normal data merge (`647.3a` to `647.3g` SHIPPED; residue is `Pass 647.3h`, filed 1806th filing)
+
+> **`Pass 647.3g` SHIPPED `c5b0ba7e` (1806th filing; see *Shipped*, decision 229):** page-background fields keep one value per page instance. **Open from its criteria:** the DD 214 manual check; the event-guard note (`Pass 131.3`).
+>
+> **`Pass 647.3h` (NEW, Next up, 1806th filing): fillable materialize keeps one widget value per page instance.** `fillable::plan` keys AcroForm fields by template path, so all page instances of a page-background field share one widget value in a fillable materialize. Acceptance: a fillable materialize of a three-page-instance synthetic template gives three distinct widget values that round-trip per page; decision 229's data layout and `XfaFieldRef::page_instance` are the source of truth; any merge of instances is disclosed (rule 4). Core + cli; gui separate. Synthetic templates only.
 
 *Status corrected 1588th filing: the heading read "NOT STARTED" after `647.3a` to `647.3f` had shipped (see *Shipped*). The text below is the original scope and the `X016` criteria, kept as written.*
 
