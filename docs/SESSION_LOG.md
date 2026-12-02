@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1795th filing) — Pass 729.1.i DONE (PDF/A widgets with no appearance)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `02c90b74`, `feat(pdfa): give every widget with no appearance one (Pass 729.1.i)`, on top of `2b43e88d`. Unreleased. No manifest change. `convert_to_pdfa` gives every indirect widget with no `/AP /N` one (IA-12 at 1b, IA-7 at 2b/3b): own artwork for check boxes (state from `/AS`, else `/V`, else `Yes`) and push buttons (one-state `/N` dictionary), an empty form XObject for the rest; each kind disclosed as inferred. Variable-text regeneration now also runs without `/NeedAppearances`. New `edit/pdfa_widgets.rs`. `to-pdfa --help` and `docs/core-api/02-editing-and-saving.md` updated.
+- **Delivered:** core + cli (disclosures print as `note:`); gui untouched.
+- **Tests (engineer-reported):** 1 new sabotage-checked test; core `convert_to_pdfa` 29/29, CLI `to_pdfa` 9/9; clippy, fmt, code-structure, cross-cutting, core-api-verbs, public-fns-documented, control-bytes clean. Not run against veraPDF.
+- **Residue:** a radio button with no on-state name (cannot be invented), a direct-object widget, callouts without a valid `/CL`; plus direct-object file specs, CMYK-source conversion.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.i` DONE. `FEATURES.md`: "PDF/A conversion" row stays `[x]/[x]/[ ]`, `xc: none` kept, now 1,182-1,191 chars (measured by regex; it was over 1,200 after the edit and was trimmed); Planned residue row repointed. **Decisions:** none. `NEXT_SESSION.md` untouched.
+
 ## 2026-12-01 (1794th filing) — Pass 729.1.g DONE (PDF/A signature stripping)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `9b45c325`, `feat(pdfa): remove signatures to convert a signed PDF (729.1.g)`, after `7c7b770b` (filed 1793rd as `2b43e88d`). Unreleased. No manifest change. New `PdfaConversion::remove_signatures` / `with_remove_signatures`; CLI `to-pdfa --remove-signatures`; off by default. Strips `/V` from signed fields (appearance kept), catalog `/Perms`, AcroForm `/SigFlags`; each removal disclosed; implies `allow_signed`, lifts the certification gate; encryption still refuses; one undo entry. Spec RAG PAI-IA-X2. `to-pdfa --help` "Not converted yet" list corrected.
