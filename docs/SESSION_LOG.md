@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1796th filing) — Pass 729.1.j DONE (PDF/A inline file specifications)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `64fd5557`, `feat(pdfa): move inline file specifications into their own objects (Pass 729.1.j)`, on top of filing `1fc5698f`. Unreleased. No manifest change. `convert_to_pdfa` moves every inline file specification (annotation `/FS`, name-tree value, `/AF` entry) into its own object before the attachment steps, so 1b `--remove-attachments` removes them (EO-1, EO-2) and 2b/3b settle them (`/F`+`/UF`, MIME, `/AFRelationship`, catalog `/AF`; EO-3, EO-5 to EO-7). Depth-bounded (64); step line reports the count; structural, nothing inferred. `promote_inline_file_specs` in `edit/pdfa_files.rs`; `docs/core-api/02-editing-and-saving.md` updated.
+- **Delivered:** core + cli (`to-pdfa` inherits); gui untouched.
+- **Tests (engineer-reported):** 2 new tests, both fail with the step disabled; core `convert_to_pdfa` 31/31; clippy, fmt, code-structure, cross-cutting, core-api-verbs, public-fns-documented, control-bytes clean. Not run against veraPDF.
+- **Residue:** direct widgets, radio buttons with no on-state name, callouts without a valid `/CL`, CMYK-source conversion.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.j` minted as DONE (ID grep-checked unused by the engineer). `FEATURES.md`: "PDF/A conversion" row stays `[x]/[x]/[ ]`, `xc: none` kept; Planned residue row narrowed. **Decisions:** none. `NEXT_SESSION.md` untouched.
+
 ## 2026-12-01 (1795th filing) — Pass 729.1.i DONE (PDF/A widgets with no appearance)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `02c90b74`, `feat(pdfa): give every widget with no appearance one (Pass 729.1.i)`, on top of `2b43e88d`. Unreleased. No manifest change. `convert_to_pdfa` gives every indirect widget with no `/AP /N` one (IA-12 at 1b, IA-7 at 2b/3b): own artwork for check boxes (state from `/AS`, else `/V`, else `Yes`) and push buttons (one-state `/N` dictionary), an empty form XObject for the rest; each kind disclosed as inferred. Variable-text regeneration now also runs without `/NeedAppearances`. New `edit/pdfa_widgets.rs`. `to-pdfa --help` and `docs/core-api/02-editing-and-saving.md` updated.
