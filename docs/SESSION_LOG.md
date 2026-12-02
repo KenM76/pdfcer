@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1788th filing) — v0.188.0 release in progress
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):**
+- Bump `8c3ad669` (`chore: bump version to 0.188.0`; parent `265b66ee`): workspace to 0.188.0 in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, 58 version lines (engineer-reported); no dependency change. Local on `x-filing`.
+- Carries since `v0.187.0`: `Pass 729.1.b`, `Pass 729.1.a` parts 1-3, `Pass 729.1.f` part 1 (`796b35ca`, `40f5daab`) and part 2 (`af72239a`), docs-only `29b8b15d`. Crates changed: core, cli. OneDrive: writes `pdfcer1`; the next writes `pdfcer2`.
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: no change. **Decisions:** none. `NEXT_SESSION.md` untouched. **Next:** CI green on the filing commit, tag, portable + smoke, gh-release, `pdfcer1`, `verify-release.py`, crates.io.
+
 ## 2026-12-01 (1787th filing) — Pass 729.1.f part 2 (opt-in attachment removal in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `af72239a`, `feat(core,cli): convert_to_pdfa can remove the attachments PDF/A forbids (Pass 729.1.f part 2)`, unreleased, no manifest change. New `PdfaConversion::remove_attachments` (default off) and `pdfcer to-pdfa --remove-attachments` (`crates/pdfcer-core/src/edit/pdfa_detach.rs`): at 1b strips `/EF`/`/RF` and `/EmbeddedFiles` (EO-1/EO-2); at 2b strips `/EF` from non-PDF/A-1/-2 files (EO-4). Specs stay, removals disclosed by name; without the option files are kept and the claim refused; undecodable files kept and disclosed. EO-4 judgement extracted to `preflight::embedded_pdfa_1_or_2`, shared with the validator.

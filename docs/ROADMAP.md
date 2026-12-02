@@ -112,6 +112,13 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.188.0` version bump `8c3ad669`; release IN PROGRESS, 2026-12-01 (1788th filing)
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. `8c3ad669` (`chore: bump version to 0.188.0`; parent `265b66ee`, the 1787th filing) moves the workspace to 0.188.0 in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` (58 version lines, engineer-reported count). No dependency change. **Unreleased: the release is in progress.** The bump is local on `x-filing`.
+- **Carries since `v0.187.0`** (every `unreleased` Shipped entry above, hashes as in those entries): `Pass 729.1.b` (`ae67e2b9`), `Pass 729.1.a` parts 1-3 (`b2a8ef17`, `82b839ed`, `706448e0`), `Pass 729.1.f` part 1 (`796b35ca`, rustdoc `40f5daab`) and part 2 (`af72239a`), and the docs-only `29b8b15d` (core-api `to-pdfa` caller). Crates changed: `pdfcer-core`, `pdfcer-cli`.
+- **OneDrive:** this release writes `pdfcer1` (`pdfcer2` holds 0.187.0); the release after writes `pdfcer2`.
+- **Plan:** tag `v0.188.0` on this filing commit once CI is green; build the portable at the tag (read the stamp from the built `--version`) and smoke it in a fresh folder; gh-release; deploy to `pdfcer1`; `verify-release.py`; crates.io; then the GUI notice. The PUBLISHED entry follows and flips the `unreleased` entries. `FEATURES.md`: no release row, no change.
+
 ### `Pass 729.1.f` (part 2): `convert_to_pdfa` can remove the attachments PDF/A forbids, opt-in (core + cli); `af72239a`, 2026-12-01 (1787th filing); unreleased
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `af72239a`, `feat(core,cli): convert_to_pdfa can remove the attachments PDF/A forbids (Pass 729.1.f part 2)`. **Unreleased.** No manifest change. core + cli; gui not done. **`729.1.f` is now COMPLETE** except file specs held as direct objects (neither part handles them; small residue, no new Pass ID). Reasoning is in the commit message.
