@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1793rd filing) — Pass 729.1.e DONE (converter half; DeviceRGB to the output intent)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `7c7b770b`, `feat(pdfa): convert uncovered DeviceRGB to the output intent (729.1.e)`, with Default* half `b6d9066a` (1792nd). Unreleased; the next release writes OneDrive slot `pdfcer2`. No manifest change. New `EditSession::convert_to_pdfa_using(level, conversion, PdfaEngines)` **replaces** the unreleased `convert_to_pdfa_flattening` (`729.1.d`); new `preflight::PdfaEngines` (`new`, `with_flattener`, `with_converter`) and `PdfaConversionReport::colours`. DeviceRGB converts to a CMYK or grey output intent (PAI-CS-4) via `convert_colours`; skipped at 2b/3b where an RGB default profile covers it; no converter: disclosed. DeviceCMYK beside a non-CMYK intent: disclosed, never converted. CLI passes the icccer converter.
+- **Delivered:** core + cli; gui not touched.
+- **Tests (engineer-reported):** 27 core PDF/A (3 new, mock converter), 8 CLI `to_pdfa`; clippy, fmt, structure, cross-cutting, control-bytes clean; core-api-verbs 463 unchanged. Not run against veraPDF for this half.
+- **Residue:** CMYK-source conversion. Remaining `729.1`: `.g`, `.i`, direct-object file specs (`.f`).
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.e` DONE; the `729.1.d` entry annotated as superseded verb. `FEATURES.md`: row updated, residue row narrowed. **Decisions:** none. `NEXT_SESSION.md`, `docs/core-api` untouched (engineer-owned).
+
 ## 2026-12-01 (1792nd filing) — Pass 729.1.e PARTIAL (default colour spaces at 2b/3b)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `b6d9066a`, `feat(pdfa): default colour spaces cover uncovered device families (Pass 729.1.e)`, unreleased, no manifest change (`cargo tree` unaffected). `convert_to_pdfa` at 2b/3b installs each `PdfaConversion::default_profiles` entry (`with_default_profile`) as `/DefaultRGB`/`/DefaultCMYK`/`/DefaultGray` (class by ICC header) in every resource dictionary when a page paints an uncovered device family. Sources: ISO 19005-2 §6.2.4.3 (PAI-CS-4..6), ISO 32000-2 §8.6.5.6 (DEF-4). Existing Default* kept; shared colour-space dict edited once; a PAI-CS-2 failure (class, v5+, under 128 bytes) is disclosed, not installed; 1b: profile unused and disclosed (Default* at PDF/A-1 NOT SOURCED). Same single `ConvertToPdfa` undo entry. CLI `to-pdfa --default-icc <ICC>`, repeatable.
