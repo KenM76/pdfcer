@@ -6,6 +6,7 @@ mod add_caret;
 mod add_emf;
 mod add_fields;
 mod add_image_gif;
+mod add_image_memory_budget;
 mod add_ltv;
 mod add_screen;
 mod add_sound;

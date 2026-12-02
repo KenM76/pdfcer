@@ -8525,6 +8525,16 @@ pub(crate) enum Command {
         /// Encoder quality for `--compression jpeg`, 1-100.
         #[arg(long, default_value_t = 85, value_parser = clap::value_parser!(u8).range(1..=100))]
         quality: u8,
+        /// Memory one image may use while it is imported, for this run
+        /// only: `8gib`, `512mb`, `1073741824`, or `auto`.
+        ///
+        /// `auto` (the default, also the `max_image_memory` setting's
+        /// default) is half this machine's physical memory. A picture whose
+        /// decoded samples plus their re-encoded stream would need more is
+        /// refused before the document is touched. The `max_image_pixels`
+        /// setting, when on, also applies.
+        #[arg(long, value_name = "SIZE")]
+        max_image_memory: Option<String>,
         /// Output path.
         #[arg(short, long)]
         output: PathBuf,
@@ -15740,6 +15750,16 @@ pub(crate) enum Command {
         /// library callers, refused by name rather than clamped.
         #[arg(long, default_value_t = 85, value_parser = clap::value_parser!(u8).range(1..=100))]
         quality: u8,
+        /// Memory one image may use while it is imported, for this run
+        /// only: `8gib`, `512mb`, `1073741824`, or `auto`.
+        ///
+        /// `auto` (the default, also the `max_image_memory` setting's
+        /// default) is half this machine's physical memory. A picture whose
+        /// decoded samples plus their re-encoded stream would need more is
+        /// refused before the document is touched. The `max_image_pixels`
+        /// setting, when on, also applies.
+        #[arg(long, value_name = "SIZE")]
+        max_image_memory: Option<String>,
         /// Output path.
         #[arg(short, long)]
         output: PathBuf,

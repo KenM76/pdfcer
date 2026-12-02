@@ -76,6 +76,7 @@ use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, RecompressReason, check_dimensions, flate_encode, row_bytes,
 };
+use crate::image_codec::peak::DecodeLimits;
 
 /// Parse a BMP into a PDF-ready image XObject payload.
 ///
@@ -83,10 +84,10 @@ use super::{
 ///
 /// See [`ImageImportError`]. Every compression method and bit depth pdfcer
 /// declines is [`ImageImportError::Unsupported`] with a stable key.
-pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, ImageImportError> {
     let h = read_header(data)?;
     let (color_space, components, out_bits) = colour_space(data, &h)?;
-    check_dimensions(h.width, h.height, components, out_bits)?;
+    check_dimensions(h.width, h.height, components, out_bits, limits)?;
 
     // BMP rows are padded to a 4-byte boundary; PDF rows are padded to a
     // whole byte (§8.9.3). They agree only by accident, so the payload is
@@ -373,6 +374,11 @@ const fn unsupported_compression(value: u32) -> Option<&'static str> {
 )]
 mod tests {
     use super::*;
+
+    /// The importer at the default limits.
+    fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+        super::import(data, &DecodeLimits::default())
+    }
     use crate::filters::flate;
 
     /// Build a BITMAPINFOHEADER bitmap. `rows` are given in FILE order.

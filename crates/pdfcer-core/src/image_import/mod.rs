@@ -340,9 +340,10 @@ pub enum ImageImportError {
         detail: String,
     },
 
-    /// Importing the image would cross the default memory budget
-    /// ([`DecodeLimits::default`], decision 227): its decoded samples plus
-    /// the re-encoded stream, or a size past `usize`.
+    /// Importing the image would cross the memory budget
+    /// ([`ImportOptions::limits`], decision 227): its decoded samples plus
+    /// the re-encoded stream, a pixel count past `max_pixels`, or a size
+    /// past `usize`.
     #[error("this image is too large for the memory budget")]
     TooLarge,
 
@@ -742,14 +743,21 @@ impl ImageCompression {
 pub struct ImportOptions {
     /// How the image's pixels are stored.
     pub compression: ImageCompression,
+    /// The memory budget an import is refused past: decoded samples plus the
+    /// re-encoded stream must fit `memory_budget`, and the pixel count must
+    /// fit `max_pixels` when set (decision 227). Default
+    /// [`DecodeLimits::default`].
+    pub limits: DecodeLimits,
 }
 
 impl ImportOptions {
-    /// The defaults: [`ImageCompression::Passthrough`].
+    /// The defaults: [`ImageCompression::Passthrough`] and the default
+    /// [`DecodeLimits`].
     #[must_use]
     pub const fn new() -> Self {
         Self {
             compression: ImageCompression::Passthrough,
+            limits: DecodeLimits::new(DecodeLimits::FALLBACK_MEMORY_BUDGET),
         }
     }
 
@@ -757,6 +765,21 @@ impl ImportOptions {
     #[must_use]
     pub const fn with_compression(mut self, compression: ImageCompression) -> Self {
         self.compression = compression;
+        self
+    }
+
+    /// Set the memory budget an import is refused past.
+    ///
+    /// ```
+    /// use pdfcer_core::image_codec::peak::DecodeLimits;
+    /// use pdfcer_core::image_import::ImportOptions;
+    ///
+    /// let options = ImportOptions::new().with_limits(DecodeLimits::new(64 << 20));
+    /// assert_eq!(options.limits.memory_budget, 64 << 20);
+    /// ```
+    #[must_use]
+    pub const fn with_limits(mut self, limits: DecodeLimits) -> Self {
+        self.limits = limits;
         self
     }
 }
@@ -1469,13 +1492,13 @@ pub fn import_with(
     }
 
     let mut img = match sniff(data)? {
-        ImageFormat::Png => png::import(data)?,
-        ImageFormat::Jpeg => jpeg::import(data)?,
-        ImageFormat::Bmp => bmp::import(data)?,
-        ImageFormat::Tiff => tiff::import(data)?,
-        ImageFormat::Gif => gif::import(data)?,
+        ImageFormat::Png => png::import(data, &options.limits)?,
+        ImageFormat::Jpeg => jpeg::import(data, &options.limits)?,
+        ImageFormat::Bmp => bmp::import(data, &options.limits)?,
+        ImageFormat::Tiff => tiff::import(data, &options.limits)?,
+        ImageFormat::Gif => gif::import(data, &options.limits)?,
         #[cfg(feature = "jxl")]
-        ImageFormat::Jxl => jxl::import(data)?,
+        ImageFormat::Jxl => jxl::import(data, &options.limits)?,
         #[cfg(not(feature = "jxl"))]
         ImageFormat::Jxl => return Err(ImageImportError::UnsupportedFormat { format: "JPEG XL" }),
         ImageFormat::Pixels => return Err(ImageImportError::NotAnImage),
@@ -1618,9 +1641,10 @@ fn to_lossless(img: &ImportedImage) -> Result<ImportedImage, ImageImportError> {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-/// Refuse a zero side, and a raster whose decoded samples plus their
-/// re-encoded stream (which can approach the samples' size, so counted at
-/// the same) cross the default memory budget, before allocating either.
+/// Refuse a zero side, a pixel count past `limits.max_pixels`, and a raster
+/// whose decoded samples plus their re-encoded stream (which can approach
+/// the samples' size, so counted at the same) cross `limits.memory_budget`,
+/// before allocating either.
 ///
 /// The decode path's budget, not a second policy: there is no fixed pixel
 /// ceiling (decision 227).
@@ -1629,14 +1653,19 @@ pub(crate) fn check_dimensions(
     height: u32,
     components: u32,
     bits: u32,
+    limits: &DecodeLimits,
 ) -> Result<(), ImageImportError> {
     if width == 0 || height == 0 {
         return Err(ImageImportError::Empty { width, height });
     }
-    let samples = (u64::from(width) * u64::from(height))
+    let pixels = u64::from(width) * u64::from(height);
+    if limits.max_pixels.is_some_and(|max| pixels > max) {
+        return Err(ImageImportError::TooLarge);
+    }
+    let samples = pixels
         .saturating_mul(u64::from(components))
         .saturating_mul(u64::from(bits).div_ceil(8));
-    if samples.saturating_mul(2) > DecodeLimits::default().memory_budget {
+    if samples.saturating_mul(2) > limits.memory_budget {
         return Err(ImageImportError::TooLarge);
     }
     Ok(())

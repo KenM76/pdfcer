@@ -87,6 +87,7 @@ use super::{
     flate_encode, raise_version, row_bytes,
 };
 use crate::filters::{flate, predictor};
+use crate::image_codec::peak::DecodeLimits;
 
 /// PNG's 8-byte signature (RFC 2083 §3.1).
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -135,7 +136,7 @@ impl Png {
 /// See [`ImageImportError`]; in particular
 /// [`ImageImportError::Unsupported`] with feature `"PNG/interlaced"` for an
 /// Adam7 file, which pdfcer declines rather than mis-decoding.
-pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, ImageImportError> {
     let png = walk(data)?;
 
     if png.interlaced {
@@ -151,7 +152,13 @@ pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
     }
 
     let channels = png.channels();
-    check_dimensions(png.width, png.height, channels, u32::from(png.bit_depth))?;
+    check_dimensions(
+        png.width,
+        png.height,
+        channels,
+        u32::from(png.bit_depth),
+        limits,
+    )?;
 
     let mut notes = ImportNotes {
         colour_profile_dropped: png.colour_claim,
@@ -662,6 +669,11 @@ fn split_alpha(png: &Png, mut notes: ImportNotes) -> Result<ImportedImage, Image
 )]
 mod tests {
     use super::*;
+
+    /// The importer at the default limits.
+    fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+        super::import(data, &DecodeLimits::default())
+    }
 
     /// Build a minimal PNG from raw (unfiltered) rows, all filter tag 0.
     fn png_bytes(

@@ -25,6 +25,7 @@ use super::{
 };
 use crate::image_codec::ImageCodecError;
 use crate::image_codec::jxl::decode_pixels;
+use crate::image_codec::peak::DecodeLimits;
 
 #[cfg(all(test, feature = "jxl"))]
 // Shared with the codec crate's tests; this crate uses only some of them.
@@ -38,7 +39,7 @@ mod fixtures;
 ///
 /// [`ImageImportError::Unsupported`] (`JXL/cmyk`), [`ImageImportError::TooLarge`],
 /// [`ImageImportError::Empty`] or [`ImageImportError::Corrupt`].
-pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, ImageImportError> {
     let px = decode_pixels(data).map_err(|e| match e {
         ImageCodecError::LimitExceeded { .. } => ImageImportError::TooLarge,
         ImageCodecError::FeatureUnsupported { feature } => {
@@ -48,7 +49,13 @@ pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
             detail: other.to_string(),
         },
     })?;
-    check_dimensions(px.width, px.height, u32::from(px.colour_channels) + 1, 8)?;
+    check_dimensions(
+        px.width,
+        px.height,
+        u32::from(px.colour_channels) + 1,
+        8,
+        limits,
+    )?;
 
     let mut notes = ImportNotes {
         recompressed: Some(RecompressReason::SourceCodecNotReusable),

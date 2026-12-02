@@ -151,6 +151,7 @@ mod history_transfer;
 mod image_alpha_hit;
 mod image_fade;
 mod image_gif;
+mod image_import_limits;
 mod image_pixels;
 mod image_placement;
 mod image_replace;

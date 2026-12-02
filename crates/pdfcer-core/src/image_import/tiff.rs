@@ -234,6 +234,7 @@ use super::{
     flate_encode, raise_version, row_bytes,
 };
 use crate::filters::{FilterNotes, flate, lzw, predictor};
+use crate::image_codec::peak::DecodeLimits;
 
 // ---------------------------------------------------------------------------
 // Header and directory primitives (TIFF 6.0 §2)
@@ -444,12 +445,12 @@ const TAG_ICC_PROFILE: u16 = 34675;
 /// [`ImageImportError::Unsupported`] with a stable key (the table in the
 /// module docs is the complete list); a directory that does not parse is
 /// [`ImageImportError::Corrupt`].
-pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, ImageImportError> {
     let (order, first_ifd) = read_header(data)?;
     let tiff = Tiff { data, order };
     let (entries, pages) = walk_ifds(&tiff, first_ifd)?;
     let raster = Raster::read(&tiff, &entries)?;
-    assemble(&tiff, &raster, pages.saturating_sub(1))
+    assemble(&tiff, &raster, pages.saturating_sub(1), limits)
 }
 
 /// Read the 8-byte image file header (TIFF 6.0 §2).
@@ -1147,8 +1148,15 @@ fn assemble(
     tiff: &Tiff<'_>,
     raster: &Raster,
     pages_ignored: usize,
+    limits: &DecodeLimits,
 ) -> Result<ImportedImage, ImageImportError> {
-    check_dimensions(raster.width, raster.height, raster.samples, raster.bits)?;
+    check_dimensions(
+        raster.width,
+        raster.height,
+        raster.samples,
+        raster.bits,
+        limits,
+    )?;
 
     let stride = row_bytes(raster.width, raster.samples, raster.bits);
     let plan = Plan {
@@ -1430,6 +1438,11 @@ const fn recover(v: u32, a: u32, max: u32) -> u32 {
 )]
 mod tests {
     use super::*;
+
+    /// The importer at the default limits.
+    fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+        super::import(data, &DecodeLimits::default())
+    }
 
     // -----------------------------------------------------------------
     // A TIFF builder, so every fixture in this file is bytes THIS project

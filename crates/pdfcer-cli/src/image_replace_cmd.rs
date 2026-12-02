@@ -12,6 +12,8 @@ pub(crate) struct ReplaceImageArgs<'a> {
     pub(crate) image: &'a Path,
     pub(crate) stretch: bool,
     pub(crate) compression: image_import::ImageCompression,
+    /// `--max-image-memory` as typed.
+    pub(crate) max_image_memory: Option<&'a str>,
     pub(crate) output: &'a Path,
     pub(crate) mode: SaveMode,
 }
@@ -30,7 +32,11 @@ pub(crate) fn cmd_replace_image(a: &ReplaceImageArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let options = image_import::ImportOptions::new().with_compression(a.compression);
+    let options =
+        match crate::image::import_options("replace-image", a.compression, a.max_image_memory) {
+            Ok(options) => options,
+            Err(code) => return code,
+        };
     let img = match image_import::import_with(&bytes, &options) {
         Ok(img) => img,
         Err(err) => {

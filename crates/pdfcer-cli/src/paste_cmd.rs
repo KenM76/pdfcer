@@ -327,6 +327,7 @@ fn place(args: &PasteClipboardArgs<'_>, format: PasteFormat, file: &Path, rect: 
             stretch: args.fit == PasteFit::Stretch,
             natural: false,
             compression: pdfcer_core::image_import::ImageCompression::default(),
+            max_image_memory: None,
             output: args.output,
             mode: args.mode,
             verify_undo: args.verify_undo,

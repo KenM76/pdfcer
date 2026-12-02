@@ -5,6 +5,7 @@ use super::{
     Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions, flate_encode,
     raise_version,
 };
+use crate::image_codec::peak::DecodeLimits;
 
 impl ImportedImage {
     /// An 8-bit `/DeviceRGB` image from straight (not premultiplied) RGBA
@@ -45,7 +46,7 @@ impl ImportedImage {
     /// # Ok::<(), pdfcer_core::image_import::ImageImportError>(())
     /// ```
     pub fn from_rgba8(width: u32, height: u32, rgba: &[u8]) -> Result<Self, ImageImportError> {
-        check_dimensions(width, height, 4, 8)?;
+        check_dimensions(width, height, 4, 8, &DecodeLimits::default())?;
         let pixels = width as usize * height as usize;
         let expected = pixels * 4;
         if rgba.len() != expected {

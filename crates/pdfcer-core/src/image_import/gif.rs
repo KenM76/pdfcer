@@ -57,6 +57,7 @@ use super::{
     ImportedImage, Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions, corrupt,
     flate_encode, raise_version,
 };
+use crate::image_codec::peak::DecodeLimits;
 
 const EXTENSION: u8 = 0x21;
 const IMAGE_DESCRIPTOR: u8 = 0x2C;
@@ -75,12 +76,12 @@ const GRAPHIC_CONTROL: u8 = 0xF9;
 /// [`ImageImportError::Unsupported`] for a frame with no colour table, and
 /// [`ImageImportError::TooLarge`] / [`ImageImportError::Empty`] for a
 /// screen or frame outside the decode ceilings, checked before allocating.
-pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, ImageImportError> {
     let mut reader = Reader { data, pos: 0 };
     let screen = Screen::read(&mut reader)?;
-    let (frame, transparent) = first_frame(&mut reader)?;
+    let (frame, transparent) = first_frame(&mut reader, limits)?;
     let ignored = count_frames(&mut reader);
-    assemble(&screen, &frame, transparent, ignored)
+    assemble(&screen, &frame, transparent, ignored, limits)
 }
 
 fn truncated(what: &str) -> ImageImportError {
@@ -187,7 +188,10 @@ struct Frame<'a> {
 
 /// Read blocks up to and including the first image. Returns the frame and
 /// the transparent index its Graphic Control Extension declared, if any.
-fn first_frame<'a>(r: &mut Reader<'a>) -> Result<(Frame<'a>, Option<u8>), ImageImportError> {
+fn first_frame<'a>(
+    r: &mut Reader<'a>,
+    limits: &DecodeLimits,
+) -> Result<(Frame<'a>, Option<u8>), ImageImportError> {
     let mut transparent = None;
     loop {
         match r.byte("block sequence")? {
@@ -198,7 +202,7 @@ fn first_frame<'a>(r: &mut Reader<'a>) -> Result<(Frame<'a>, Option<u8>), ImageI
                     r.sub_blocks("extension", |_| {})?;
                 }
             }
-            IMAGE_DESCRIPTOR => return Ok((read_frame(r)?, transparent)),
+            IMAGE_DESCRIPTOR => return Ok((read_frame(r, limits)?, transparent)),
             TRAILER => return Err(corrupt("the GIF ends before its first image")),
             other => {
                 return Err(corrupt(&format!(
@@ -222,7 +226,10 @@ fn read_graphic_control(r: &mut Reader<'_>) -> Result<Option<u8>, ImageImportErr
     })
 }
 
-fn read_frame<'a>(r: &mut Reader<'a>) -> Result<Frame<'a>, ImageImportError> {
+fn read_frame<'a>(
+    r: &mut Reader<'a>,
+    limits: &DecodeLimits,
+) -> Result<Frame<'a>, ImageImportError> {
     let left = r.u16("image descriptor")?;
     let top = r.u16("image descriptor")?;
     let width = r.u16("image descriptor")?;
@@ -233,7 +240,7 @@ fn read_frame<'a>(r: &mut Reader<'a>) -> Result<Frame<'a>, ImageImportError> {
     let mut compressed = Vec::new();
     r.sub_blocks("image data", |b| compressed.extend_from_slice(b))?;
 
-    check_dimensions(u32::from(width), u32::from(height), 1, 8)?;
+    check_dimensions(u32::from(width), u32::from(height), 1, 8, limits)?;
     let mut indices = decode_lzw(
         min_code_size,
         &compressed,
@@ -336,6 +343,7 @@ fn assemble(
     frame: &Frame<'_>,
     transparent: Option<u8>,
     frames_ignored: u32,
+    limits: &DecodeLimits,
 ) -> Result<ImportedImage, ImageImportError> {
     let table = frame
         .local
@@ -345,7 +353,7 @@ fn assemble(
         })?;
     let width = u32::from(screen.width).max(u32::from(frame.left) + u32::from(frame.width));
     let height = u32::from(screen.height).max(u32::from(frame.top) + u32::from(frame.height));
-    check_dimensions(width, height, 1, 8)?;
+    check_dimensions(width, height, 1, 8, limits)?;
 
     let canvas = composite(
         frame,
@@ -446,6 +454,11 @@ fn composite(
 )]
 mod tests {
     use super::*;
+
+    /// The importer at the default limits.
+    fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+        super::import(data, &DecodeLimits::default())
+    }
     use crate::filters::flate;
 
     const BLACK_WHITE: &[u8] = &[0, 0, 0, 255, 255, 255];

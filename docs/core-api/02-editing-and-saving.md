@@ -4679,6 +4679,16 @@ pdfcer never writes `/JXLDecode`) and `colour_profile_dropped` when the
 image is not sRGB; built without the feature, `sniff` declines it as
 `UnsupportedFormat { format: "JPEG XL" }`. Everything else refuses by name.
 
+**The import budget is the caller's** (decision 227): `import_with(data,
+&ImportOptions::new().with_limits(limits))`, where `ImportOptions.limits:
+DecodeLimits` (default `DecodeLimits::default()`, as `import` uses). An image
+whose decoded samples × 2 (samples plus the re-encoded stream) exceed
+`limits.memory_budget`, or whose pixel count exceeds `limits.max_pixels` when
+set, is refused `TooLarge` before anything is allocated. A shell derives the
+limits as for rendering (`pdfcer_host::decode_limits`); `ImportedImage::from_rgba8`
+keeps the default budget. The CLI's `add-image` and `replace-image` take
+`--max-image-memory`.
+
 **Pixels already in memory** (a 3D render, a clipboard bitmap) skip the file
 encoding: `ImportedImage::from_rgba8(width: u32, height: u32, rgba: &[u8]) ->
 Result<ImportedImage, ImageImportError>` takes straight 8-bit RGBA, top-left

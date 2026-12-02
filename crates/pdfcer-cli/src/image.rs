@@ -17,6 +17,8 @@ pub(crate) struct AddImageArgs<'a> {
     pub(crate) stretch: bool,
     pub(crate) natural: bool,
     pub(crate) compression: pdfcer_core::image_import::ImageCompression,
+    /// `--max-image-memory` as typed.
+    pub(crate) max_image_memory: Option<&'a str>,
     pub(crate) output: &'a Path,
     pub(crate) mode: SaveMode,
     pub(crate) verify_undo: bool,
@@ -66,7 +68,10 @@ pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let options = image_import::ImportOptions::new().with_compression(args.compression);
+    let options = match import_options("add-image", args.compression, args.max_image_memory) {
+        Ok(options) => options,
+        Err(code) => return code,
+    };
     let img = match image_import::import_with(&bytes, &options) {
         Ok(img) => img,
         Err(err) => {
@@ -503,4 +508,28 @@ fn report_tiff_conversions(name: &str, d: &pdfcer_core::edit::ImageAuthorDisclos
             "pdfcer: {name}: this TIFF's palette values all fit 0-255, so pdfcer read them as 8-bit, as libtiff does. If the colours look nearly black, the palette really was 16-bit and very dark."
         );
     }
+}
+
+/// The import options for an image-placing verb: `compression` plus the
+/// decode budget from `--max-image-memory`, its setting, or the machine
+/// (decision 227), as the render verbs resolve it.
+///
+/// # Errors
+///
+/// The exit code, after naming the flag, when its value cannot be read.
+pub(crate) fn import_options(
+    verb: &str,
+    compression: pdfcer_core::image_import::ImageCompression,
+    max_image_memory: Option<&str>,
+) -> Result<pdfcer_core::image_import::ImportOptions, u8> {
+    let (settings, _) =
+        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+    let flags = crate::render_export::image_limits::ImageLimitFlags {
+        max_image_memory,
+        max_image_pixels: None,
+    };
+    let limits = crate::render_export::image_limits::resolve(verb, &settings, flags)?;
+    Ok(pdfcer_core::image_import::ImportOptions::new()
+        .with_compression(compression)
+        .with_limits(limits))
 }

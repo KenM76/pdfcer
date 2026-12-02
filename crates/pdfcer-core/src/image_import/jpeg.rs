@@ -132,6 +132,7 @@ use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, PdfFeature, check_dimensions, raise_version,
 };
+use crate::image_codec::peak::DecodeLimits;
 
 /// What the marker walk learned. Everything the PDF dictionary needs comes
 /// from here; nothing is inferred from the file name or guessed.
@@ -164,37 +165,17 @@ struct Frame {
 /// See [`ImageImportError`]. Every unsupported frame type or precision is
 /// [`ImageImportError::Unsupported`] with a stable key, never a generic
 /// failure.
-pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, ImageImportError> {
     let frame = walk(data)?;
 
-    // §8.6.4 has device colour spaces at 1, 3 and 4 components. §7.4.8
-    // permits a two-component JPEG, but there is no two-component space to
-    // put in `/ColorSpace`, so it is refused rather than mapped onto
-    // something it is not.
-    let color_space = match frame.components {
-        1 => ImportColorSpace::DeviceGray,
-        3 => ImportColorSpace::DeviceRgb,
-        4 => ImportColorSpace::DeviceCmyk,
-        2 => {
-            return Err(ImageImportError::Unsupported {
-                feature: "JPEG/2-component",
-            });
-        }
-        _ => {
-            return Err(ImageImportError::Corrupt {
-                detail: format!(
-                    "the JPEG declares {} colour components; 1, 3 or 4 are placeable",
-                    frame.components
-                ),
-            });
-        }
-    };
+    let color_space = color_space_for(frame.components)?;
 
     check_dimensions(
         frame.width,
         frame.height,
         u32::from(frame.components),
         u32::from(frame.precision),
+        limits,
     )?;
 
     // Table 13's precedence chain, for the R30 diagnostic ONLY — this value
@@ -243,6 +224,28 @@ pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
         dpi: frame.dpi,
         notes,
     })
+}
+
+/// The device colour space for a frame's component count.
+///
+/// §8.6.4 has device colour spaces at 1, 3 and 4 components. §7.4.8
+/// permits a two-component JPEG, but there is no two-component space to
+/// put in `/ColorSpace`, so it is refused rather than mapped onto
+/// something it is not.
+fn color_space_for(components: u8) -> Result<ImportColorSpace, ImageImportError> {
+    match components {
+        1 => Ok(ImportColorSpace::DeviceGray),
+        3 => Ok(ImportColorSpace::DeviceRgb),
+        4 => Ok(ImportColorSpace::DeviceCmyk),
+        2 => Err(ImageImportError::Unsupported {
+            feature: "JPEG/2-component",
+        }),
+        _ => Err(ImageImportError::Corrupt {
+            detail: format!(
+                "the JPEG declares {components} colour components; 1, 3 or 4 are placeable"
+            ),
+        }),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -574,6 +577,11 @@ fn read_exif(frame: &mut Frame, payload: &[u8]) {
 )]
 mod tests {
     use super::*;
+
+    /// The importer at the default limits.
+    fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
+        super::import(data, &DecodeLimits::default())
+    }
 
     /// Assemble a codestream: SOI, the given segments, a SOF, then SOS.
     fn codestream(segments: &[(u8, Vec<u8>)], sof: (u8, u8, u16, u16, u8)) -> Vec<u8> {
