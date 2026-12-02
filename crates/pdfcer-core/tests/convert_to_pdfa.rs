@@ -734,3 +734,101 @@ fn a_dynamic_xfa_form_is_disclosed_and_left_for_the_validation() {
         report.disclosures
     );
 }
+
+/// Paints the page opaque, counting its calls.
+#[derive(Default)]
+struct Opaque {
+    calls: std::cell::Cell<usize>,
+}
+
+impl pdfcer_core::transparency::TransparencyFlattener for Opaque {
+    fn flatten_page(
+        &self,
+        _view: &pdfcer_core::view::DocumentView<'_>,
+        _page: usize,
+        _options: &pdfcer_core::transparency::FlattenOptions,
+    ) -> Result<pdfcer_core::transparency::FlattenedPage, pdfcer_core::transparency::FlattenFailure>
+    {
+        use pdfcer_core::transparency::{FlattenMode, FlattenedPage};
+        self.calls.set(self.calls.get() + 1);
+        let mut page = FlattenedPage::new(FlattenMode::Rebuilt);
+        page.content = b"0.5 0.5 1 rg 10 10 50 50 re f".to_vec();
+        page.vector_regions = 1;
+        Ok(page)
+    }
+}
+
+/// A page with a transparency group (TG-3 at 1b).
+fn translucent() -> Vec<u8> {
+    build(&[], "", "/Group << /S /Transparency /CS /DeviceRGB >>")
+}
+
+fn transparency_rows(report: &PdfaConversionReport) -> Vec<String> {
+    failures(report)
+        .into_iter()
+        .filter(|f| f.starts_with("PAI-TG-"))
+        .collect()
+}
+
+#[test]
+fn at_1b_transparency_is_flattened_and_the_claim_written() {
+    let mut s = session(translucent());
+    let before = validate_pdfa(&s.view(), PdfaLevel::A1b);
+    assert!(
+        before
+            .preflight
+            .findings
+            .iter()
+            .any(|f| f.rule_id.starts_with("PAI-TG-") && f.severity == Severity::Error),
+        "the fixture uses transparency"
+    );
+    let flattener = Opaque::default();
+    let report = s
+        .convert_to_pdfa_flattening(PdfaLevel::A1b, &conversion(), &flattener)
+        .expect("runs");
+    assert_eq!(flattener.calls.get(), 1);
+    assert!(
+        transparency_rows(&report).is_empty(),
+        "{:?}",
+        failures(&report)
+    );
+    assert!(report.claimed, "{:?}", failures(&report));
+    let flat = report.flatten.as_ref().expect("flatten report");
+    assert_eq!(flat.pages.len(), 1);
+    assert!(
+        report
+            .steps
+            .iter()
+            .any(|l| l == "Flattened transparency on 1 of 1 page(s)."),
+        "{:?}",
+        report.steps
+    );
+    assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
+}
+
+#[test]
+fn at_2b_the_flattener_is_not_used() {
+    let mut s = session(translucent());
+    let flattener = Opaque::default();
+    let report = s
+        .convert_to_pdfa_flattening(PdfaLevel::A2b, &conversion(), &flattener)
+        .expect("runs");
+    assert_eq!(flattener.calls.get(), 0);
+    assert!(report.flatten.is_none());
+    assert!(
+        transparency_rows(&report).is_empty(),
+        "{:?}",
+        failures(&report)
+    );
+}
+
+#[test]
+fn without_a_flattener_1b_transparency_still_fails() {
+    let mut s = session(translucent());
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A1b, &conversion())
+        .expect("runs");
+    assert!(report.flatten.is_none());
+    assert!(!report.claimed);
+    assert!(!transparency_rows(&report).is_empty());
+}

@@ -285,3 +285,35 @@ fn remove_attachments_lets_a_1b_claim_through() {
     let _ = std::fs::remove_file(&input);
     let _ = std::fs::remove_file(&out);
 }
+
+#[test]
+fn a_1b_conversion_flattens_a_transparency_group() {
+    let input = fixture(
+        "group",
+        "",
+        "/Group << /S /Transparency /CS /DeviceRGB >>",
+        &[],
+    );
+    let out = path("group-out", "pdf");
+    let icc = profile();
+    let run = pdfcer(&[
+        "to-pdfa",
+        input.to_str().unwrap(),
+        "--level",
+        "1b",
+        "--icc",
+        &icc,
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    let stdout = text(&run.stdout);
+    assert_eq!(run.status.code(), Some(0), "{stdout}{}", text(&run.stderr));
+    assert!(
+        stdout.contains("step: Flattened transparency on 1 of 1 page(s)."),
+        "{stdout}"
+    );
+    assert!(stdout.contains("claimed=1"), "{stdout}");
+    assert_ne!(verdict(&out, "1b"), "fails", "the saved file holds");
+    let _ = std::fs::remove_file(&input);
+    let _ = std::fs::remove_file(&out);
+}

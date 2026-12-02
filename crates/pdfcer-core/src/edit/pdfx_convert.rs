@@ -199,22 +199,12 @@ impl EditSession {
         report: &mut PdfxConversionReport,
     ) -> Result<(), EditError> {
         if level != PdfxLevel::X4 {
-            let pages: Vec<usize> = (0..self.pages()?.len()).collect();
-            let flat = self.flatten_transparency(&pages, &conversion.flatten, flattener)?;
-            let flattened = flat.pages.iter().filter(|p| p.mode.is_some()).count();
-            report.steps.push(format!(
-                "Flattened transparency on {flattened} of {} page(s).",
-                pages.len()
-            ));
-            for p in &flat.pages {
-                for annot in &p.annotations_left {
-                    report.disclosures.push(format!(
-                        "Page {}: annotation {annot} R uses transparency and was not flattened.",
-                        p.page + 1
-                    ));
-                }
-            }
-            report.disclosures.extend(flat.disclosures.iter().cloned());
+            let flat = self.flatten_every_page(
+                &conversion.flatten,
+                flattener,
+                &mut report.steps,
+                &mut report.disclosures,
+            )?;
             report.flatten = Some(flat);
         }
         if let Some(inks) = &conversion.spot_to_process {

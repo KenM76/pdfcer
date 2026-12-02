@@ -8,6 +8,7 @@ use crate::preflight::{
     PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaReport, PdfaVerdict, Severity,
     validate_pdfa,
 };
+use crate::transparency::TransparencyFlattener;
 use crate::writer::SaveOptions;
 
 impl EditSession {
@@ -44,12 +45,14 @@ impl EditSession {
     /// appearances generated, forbidden subtypes flattened or deleted,
     /// flags and 1b opacity fixed; IA-1 to IA-10) and, at 2b/3b, the
     /// attachment keys supplied (EO-3, EO-5 to EO-7); each is disclosed.
+    /// At 1b, [`Self::convert_to_pdfa_flattening`] also flattens every
+    /// page's transparency first (ISO 19005-1 §6.4; TG-1 to TG-6).
     /// A static XFA form's `/XFA` and any `/NeedsRendering` are removed
     /// (IA-13, IA-14), leaving its AcroForm fields; disclosed.
     ///
     /// Not converted, so still reported by the validation: annotations
     /// held as direct objects or whose appearance cannot be derived,
-    /// transparency at 1b, device colour beyond what the intent covers,
+    /// transparency at 1b (unless flattened), device colour beyond what the intent covers,
     /// attachments PDF/A forbids (EO-1, EO-2, EO-4) unless
     /// [`PdfaConversion::remove_attachments`], a dynamic XFA form (write
     /// its pages with [`Self::materialize_xfa`] first). A full-rewrite save that
@@ -87,6 +90,36 @@ impl EditSession {
         level: PdfaLevel,
         conversion: &PdfaConversion,
     ) -> Result<PdfaConversionReport, EditError> {
+        self.convert_to_pdfa_with(level, conversion, None)
+    }
+
+    /// [`Self::convert_to_pdfa`], and at [`PdfaLevel::A1b`], which forbids
+    /// transparency (ISO 19005-1 §6.4), every page's content is first
+    /// flattened through `flattener` by [`PdfaConversion::flatten`]
+    /// ([`Self::flatten_transparency`]); reported in
+    /// [`PdfaConversionReport::flatten`]. Annotations using transparency
+    /// are left and disclosed. At 2b and 3b, which allow transparency,
+    /// `flattener` is not used.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::convert_to_pdfa`] and of
+    /// [`Self::flatten_transparency`]; nothing is changed on any error.
+    pub fn convert_to_pdfa_flattening(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        flattener: &dyn TransparencyFlattener,
+    ) -> Result<PdfaConversionReport, EditError> {
+        self.convert_to_pdfa_with(level, conversion, Some(flattener))
+    }
+
+    fn convert_to_pdfa_with(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        flattener: Option<&dyn TransparencyFlattener>,
+    ) -> Result<PdfaConversionReport, EditError> {
         debug_assert!(
             !self.in_undo_group(),
             "convert_to_pdfa reverts its own entries"
@@ -108,7 +141,9 @@ impl EditSession {
         }
         let kind = CommandKind::ConvertToPdfa;
         let start = self.undo_top_serial();
-        let ran = self.grouped(kind, |s| s.pdfa_steps(level, conversion, &mut report));
+        let ran = self.grouped(kind, |s| {
+            s.pdfa_steps(level, conversion, flattener, &mut report)
+        });
         let stepped = self.undo_top_serial() != start;
         if let Err(e) = ran {
             if stepped {
@@ -155,6 +190,7 @@ impl EditSession {
         &mut self,
         level: PdfaLevel,
         conversion: &PdfaConversion,
+        flattener: Option<&dyn TransparencyFlattener>,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
         if let Some(request) = &conversion.embed {
@@ -170,6 +206,15 @@ impl EditSession {
                 )),
                 Err(e) => return Err(e),
             }
+        }
+        if let (PdfaLevel::A1b, Some(flattener)) = (level, flattener) {
+            let flat = self.flatten_every_page(
+                &conversion.flatten,
+                flattener,
+                &mut report.steps,
+                &mut report.disclosures,
+            )?;
+            report.flatten = Some(flat);
         }
         let removed = self.strip_pdfa_actions(level)?;
         if !removed.is_empty() {

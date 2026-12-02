@@ -90,6 +90,9 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
 /// - A signed input without `--allow-signed`, or an unreadable `--icc`, is
 ///   refused before anything is written (`EDIT_REFUSED`).
 /// - The producer is preserved, so `--mode full` keeps the XMP mirror.
+/// - At `1b`, every page's transparency is flattened first (300 ppi for
+///   anything rasterised), reported as a step; annotations using
+///   transparency are left and noted.
 pub(crate) fn cmd_to_pdfa(
     input: &Path,
     args: &PdfaArgs<'_>,
@@ -105,7 +108,8 @@ pub(crate) fn cmd_to_pdfa(
         Ok(c) => c,
         Err(code) => return code,
     };
-    let report = match session.convert_to_pdfa(args.level, &conversion) {
+    let flattener = pdfcer_emf::RecordingFlattener::new();
+    let report = match session.convert_to_pdfa_flattening(args.level, &conversion, &flattener) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

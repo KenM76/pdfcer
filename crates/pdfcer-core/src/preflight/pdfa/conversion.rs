@@ -3,9 +3,10 @@
 
 use super::{PdfaLevel, PdfaReport, PdfaVerdict};
 use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
+use crate::transparency::{FlattenOptions, FlattenTransparencyReport};
 
 /// How [`crate::edit::EditSession::convert_to_pdfa`] converts.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
 pub struct PdfaConversion {
     /// An RGB ICC profile (sRGB is the usual choice) for the `/GTS_PDFA1`
@@ -40,6 +41,10 @@ pub struct PdfaConversion {
     /// links to them still name the file. Off by default: the files are
     /// kept, disclosed, and the claim is refused.
     pub remove_attachments: bool,
+    /// How transparency is flattened at PDF/A-1b, which forbids it
+    /// (ISO 19005-1 §6.4). Used only by
+    /// [`crate::edit::EditSession::convert_to_pdfa_flattening`].
+    pub flatten: FlattenOptions,
 }
 
 impl PdfaConversion {
@@ -91,6 +96,13 @@ impl PdfaConversion {
         self
     }
 
+    /// Set [`Self::flatten`].
+    #[must_use]
+    pub fn with_flatten(mut self, flatten: FlattenOptions) -> Self {
+        self.flatten = flatten;
+        self
+    }
+
     /// Set [`Self::keep_partial`].
     #[must_use]
     pub const fn with_keep_partial(mut self, keep: bool) -> Self {
@@ -129,6 +141,9 @@ pub struct PdfaConversionReport {
     pub kept_partial: bool,
     /// The font embedding, when asked for and anything was embedded.
     pub fonts: Option<EmbedPlan>,
+    /// The transparency flatten, at PDF/A-1b through
+    /// [`crate::edit::EditSession::convert_to_pdfa_flattening`].
+    pub flatten: Option<FlattenTransparencyReport>,
     /// Every action and action entry removed.
     pub removed_actions: Vec<RemovedAction>,
     /// One sentence per step taken, in order.
@@ -153,6 +168,7 @@ impl PdfaConversionReport {
             claimed: false,
             kept_partial: false,
             fonts: None,
+            flatten: None,
             removed_actions: Vec::new(),
             steps: Vec::new(),
             disclosures: Vec::new(),
