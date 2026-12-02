@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1813th filing) — Pass 780.7.a shipped (display-list guard re-run with texels counted)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.7.a` shipped as `a3e2e92b`, single commit, unpushed, unreleased. `pdfcer-render` only.
+- **Shipped:** `examples/guard_probe.rs` pins `DecodeLimits::new(1 << 30)` so the ceiling is the 256 MiB share (before: 4 GiB budget, 1 GiB ceiling). Over 3,341 files (first page each): recorded 3,137, TOO-LARGE 0, refused 188 (capability), unloadable 16. Largest list 50,728,100 bytes (48.38 MiB), `veraPDF test suite 6-1-12-t03-fail-c.pdf`; headroom 5.3x (was 6x).
+- **Decision:** no legitimate page refuses; quarter share stands. `display_list_budget` "# Measured" rewritten.
+- **Gap:** working-document set (A3 CAD sheet) and the 1109-file corpus absent; folded into Backlog `780.2.a` item (1) by annotation, no new Pass.
+- **Files:** `ROADMAP.md` (Shipped entry; Backlog entry deleted; `780.7` line in Next up updated; `780.2.a` annotated). `FEATURES.md`: none. `NEXT_SESSION.md` untouched as instructed; it likely still lists `780.7.a` as open (not checked).
+- **Survivor (hard rule 11, not edited, history):** the `780.8` Shipped entry's "Not covered" line says `780.7.a` "is still open"; true when filed, now superseded by this entry.
+- **Gates:** `check-control-bytes`, `check-ledger-numbers`, `check-register-entry-size`, `check-cross-cutting` NOT run by this role. Premise checked: `1813th` absent from `docs/` before this filing.
+
 ## 2026-12-02 (1812th filing) — Pass 780.5.b shipped (OCR upscaler 2^27 bound measured, kept)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.5.b` shipped as `3033d49b`, single commit, unpushed, unreleased. Premise checked: `1812th` was absent from `docs/` before this filing.
