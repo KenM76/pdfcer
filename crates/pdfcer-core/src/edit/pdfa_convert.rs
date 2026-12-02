@@ -255,6 +255,7 @@ impl EditSession {
         self.bake_pdfa_appearances(report)?;
         self.remove_forbidden_annotations(level, report)?;
         self.settle_pdfa_annotations(level, report)?;
+        self.promote_inline_file_specs(report)?;
         self.remove_pdfa_files(level, conversion, report);
         self.settle_pdfa_files(level, report)?;
         self.settle_pdfa_xfa(report);

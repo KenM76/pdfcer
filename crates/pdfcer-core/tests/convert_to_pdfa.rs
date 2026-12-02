@@ -998,3 +998,90 @@ fn widgets_without_an_appearance_get_one_and_are_disclosed() {
         .collect();
     assert_eq!(ia12.len(), 1, "only the radio still trips IA-12: {ia12:?}");
 }
+
+/// `attached()` with the file specification written inline in the name tree.
+fn attached_inline() -> Vec<u8> {
+    build(
+        &[(
+            6,
+            "<< /Type /EmbeddedFile /Length 5 >>\nstream\na,b,c\nendstream",
+        )],
+        "/Names << /EmbeddedFiles << /Names [(data.csv) \
+         << /Type /Filespec /F (data.csv) /EF << /F 6 0 R >> >>] >> >>",
+        "",
+    )
+}
+
+#[test]
+fn an_inline_file_specification_is_moved_and_settled_at_3b() {
+    let mut s = session(attached_inline());
+    let rows = ["EO-3", "EO-6", "EO-7"];
+    let before: Vec<String> = validate_pdfa(&s.view(), PdfaLevel::A3b)
+        .preflight
+        .findings
+        .iter()
+        .map(|f| format!("{}: {}", f.rule_id, f.message))
+        .collect();
+    for row in ["EO-3", "EO-6"] {
+        assert!(
+            trips(before.clone(), row),
+            "the fixture trips {row}: {before:?}"
+        );
+    }
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A3b, &conversion().with_keep_partial(true))
+        .expect("runs");
+    for row in rows {
+        assert!(
+            !trips(failures(&report), row),
+            "{row}: {:?}",
+            failures(&report)
+        );
+    }
+    assert!(
+        report
+            .steps
+            .iter()
+            .any(|l| l.contains("Moved 1 attachment file specification(s) stored inline")),
+        "{:?}",
+        report.steps
+    );
+    let af = catalog(&s).get(b"AF").cloned();
+    assert!(
+        matches!(&af, Some(Object::Array(a)) if a.iter().all(|o| o.as_reference().is_some()) && a.len() == 1),
+        "{af:?}"
+    );
+}
+
+/// An inline specification only the catalog `/AF` holds, which dropping
+/// the `/EmbeddedFiles` tree cannot reach.
+fn associated_inline() -> Vec<u8> {
+    build(
+        &[(
+            6,
+            "<< /Type /EmbeddedFile /Length 5 >>\nstream\na,b,c\nendstream",
+        )],
+        "/AF [<< /Type /Filespec /F (data.csv) /EF << /F 6 0 R >> >>]",
+        "",
+    )
+}
+
+#[test]
+fn an_inline_file_specification_is_removed_at_1b() {
+    let mut s = session(associated_inline());
+    let report = s
+        .convert_to_pdfa(
+            PdfaLevel::A1b,
+            &conversion()
+                .with_keep_partial(true)
+                .with_remove_attachments(true),
+        )
+        .expect("runs");
+    for row in ["EO-1", "EO-2"] {
+        assert!(
+            !trips(failures(&report), row),
+            "{row}: {:?}",
+            failures(&report)
+        );
+    }
+}

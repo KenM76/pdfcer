@@ -45,7 +45,93 @@ struct Tally {
     unnamed: usize,
 }
 
+/// Deepest nesting searched for an inline file specification
+/// (`ARCHITECTURE.md` §10); direct objects cannot cycle, so this only
+/// bounds a hostile file.
+const MAX_INLINE_DEPTH: usize = 64;
+
 impl EditSession {
+    /// Move every file specification held inline (a direct dictionary with
+    /// `/EF`: an annotation's `/FS`, a name-tree value, an `/AF` entry) into
+    /// its own object, so the removal and key steps, which see indirect
+    /// specifications only, reach it and EO-7 can name it. Every level.
+    pub(super) fn promote_inline_file_specs(
+        &mut self,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        let mut writes = Vec::new();
+        let mut moved = 0usize;
+        for id in crate::prepress::live_ids(&self.view()) {
+            let Some(mut value) = self.value(id).cloned() else {
+                continue;
+            };
+            let children: Vec<&mut Object> = match &mut value {
+                Object::Dict(d) if d.contains_key(b"EF") => continue,
+                Object::Dict(d) => d.0.iter_mut().map(|(_, v)| v).collect(),
+                Object::Stream(s) => s.dict.0.iter_mut().map(|(_, v)| v).collect(),
+                Object::Array(a) => a.iter_mut().collect(),
+                _ => continue,
+            };
+            let mut lifted = Vec::new();
+            for child in children {
+                self.lift_inline_specs(child, 0, &mut lifted)?;
+            }
+            if lifted.is_empty() {
+                continue;
+            }
+            moved += lifted.len();
+            writes.extend(
+                lifted
+                    .into_iter()
+                    .map(|(spec_id, spec)| super::ObjectWrite {
+                        id: spec_id,
+                        before: None,
+                        after: Some(Object::Dict(spec)),
+                    }),
+            );
+            writes.push(self.write_of(id, value));
+        }
+        if moved > 0 {
+            self.commit_writes(CommandKind::ConvertToPdfa, writes);
+            report.steps.push(format!(
+                "Moved {moved} attachment file specification(s) stored inline into objects of their own."
+            ));
+        }
+        Ok(())
+    }
+
+    /// Replace each inline specification under `o` with a reference to a
+    /// newly numbered object, pushed to `lifted`.
+    fn lift_inline_specs(
+        &mut self,
+        o: &mut Object,
+        depth: usize,
+        lifted: &mut Vec<(ObjId, Dict)>,
+    ) -> Result<(), EditError> {
+        if depth >= MAX_INLINE_DEPTH {
+            return Ok(());
+        }
+        match o {
+            Object::Dict(d) if d.contains_key(b"EF") => {
+                let id = ObjId::new(self.alloc_number()?, 0);
+                lifted.push((id, std::mem::take(d)));
+                *o = Object::Reference(id);
+            }
+            Object::Dict(d) => {
+                for (_, v) in d.0.iter_mut() {
+                    self.lift_inline_specs(v, depth + 1, lifted)?;
+                }
+            }
+            Object::Array(a) => {
+                for v in a.iter_mut() {
+                    self.lift_inline_specs(v, depth + 1, lifted)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// EO-3 (2b, 3b): give each file specification with `/EF` both `/F`
     /// and `/UF`. EO-5, EO-6, EO-7 (3b): a MIME `/Subtype` on each embedded
     /// stream, `/AFRelationship /Unspecified`, and the specification named
