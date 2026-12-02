@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1819th filing) — Pass 797.0 and 798.0 filed under Next up
+
+**Filed (engineer-reported; git, CI not checked from here; no shell; not committed by this role):** `Pass 797.0` (`X127`, operator ask `O472`, multi-line ce dimension caption) IN PROGRESS and `Pass 798.0` (`X128`, operator ask `O473`, drafting symbols in ce dimension text) NEXT. Both IDs were grep-checked unused by the engineer before filing. **Nothing shipped.**
+- **Placement fix:** the first draft put both `###` entries at the very top of `## Next up`, so `tools/check-register-entry-size.py` counted `### Pass 798.0` as running to the next heading (2340 lines against the 80 cap), swallowing all the blockquote banners. Next up's convention is banners without `###` until `### Known limits recorded from the gap audit`. Both entries moved, text unchanged, to sit immediately before that heading (now `ROADMAP.md` lines 32417 and 32433; 16 and 20 lines); one short banner at line 30095 (top of Next up, before the OPERATOR HOLD LIFTED banner) names the head. The gate was NOT re-run by this role (no shell); the engineer should run it.
+- `FEATURES.md`: no change (both rows already exist; they tick on shipping). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). The 1818th entry's "received, not yet filed" note for `X127`/`X128` is history and now superseded by this filing.
+
 ## 2026-12-02 (1818th filing) — v0.192.0 published
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here; no shell; not committed by this role):** `v0.192.0` PUBLISHED. Annotated tag on `40e60cab4de32d55d3df72a0f9eb248845a1aae3` (the 1817th filing commit); bump `7c1e4b6d`. CI on `40e60cab` success, run 46895480726, 46m55s. Premise checked: `1818th` was absent from `docs/` before this filing.
