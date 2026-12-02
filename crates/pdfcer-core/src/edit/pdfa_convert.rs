@@ -40,9 +40,15 @@ impl EditSession {
     /// the claim is taken back and, unless [`PdfaConversion::keep_partial`],
     /// every step too. A claim is never left on a file that fails.
     ///
-    /// Not converted, so still reported by the validation: annotation
-    /// appearances and flags, transparency at 1b, device colour beyond
-    /// what the intent covers, attachments, XFA. A full-rewrite save that
+    /// Between steps 2 and 3, annotations are settled (missing markup
+    /// appearances generated, forbidden subtypes flattened or deleted,
+    /// flags and 1b opacity fixed; IA-1 to IA-10) and, at 2b/3b, the
+    /// attachment keys supplied (EO-3, EO-5 to EO-7); each is disclosed.
+    ///
+    /// Not converted, so still reported by the validation: annotations
+    /// held as direct objects or whose appearance cannot be derived,
+    /// transparency at 1b, device colour beyond what the intent covers,
+    /// attachments PDF/A forbids (EO-1, EO-2, EO-4), XFA. A full-rewrite save that
     /// sets the producer breaks the `pdf:Producer` mirror; save
     /// incrementally or preserve the producer.
     ///
