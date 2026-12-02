@@ -57469,7 +57469,11 @@ impl EditSession {
     ///   all whitespace — pass `None` to restore the measurement instead.
     /// - [`EditError::DimensionLabelUnprintable`] for a character outside
     ///   `WinAnsiEncoding`, which the baked caption cannot draw and which
-    ///   would silently print as a question mark.
+    ///   would silently print as a question mark. A line break (LF, or CRLF) is
+    ///   not refused: it starts a new caption line, each centred on the
+    ///   widest, stacked at 1.2x the label size. A caption above the
+    ///   dimension line grows upward from it; one centred on the line stays
+    ///   centred as a block. The newline counts towards the length cap.
     /// - [`EditError::DimensionLabelTooLong`] past
     ///   [`Self::MAX_DIMENSION_LABEL`].
     /// - Plus the encryption, enforced-certification and newer-sidecar guards
@@ -57532,7 +57536,9 @@ impl EditSession {
             // what is wrong. "3 characters cannot be drawn" sends an operator
             // hunting through what they typed; naming them does not.
             let mut offenders: Vec<char> = Vec::new();
-            for ch in text.chars() {
+            // A line break is layout, not a printed character (`Pass 797.0`):
+            // the baker starts a new line at LF and drops a CR before it.
+            for ch in text.chars().filter(|c| !matches!(c, '\n' | '\r')) {
                 if crate::vartext::encode_winansi(&ch.to_string()).1 > 0 && !offenders.contains(&ch)
                 {
                     // Deduplicated in first-appearance order: a caption that

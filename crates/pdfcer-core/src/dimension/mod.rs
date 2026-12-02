@@ -79,6 +79,7 @@ pub(crate) mod combine;
 pub mod dash;
 pub mod fit;
 pub mod group;
+mod label_block;
 /// Parse a real-world length written the way a drawing writes it
 /// (`55 5/8"`, `4'-7 1/2"`), for the scale-by-known-dimension workflow.
 pub mod length_parse;

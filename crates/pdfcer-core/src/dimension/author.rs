@@ -40,6 +40,7 @@ use crate::vector::Point;
 use crate::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
 
 use super::group::{DimStandard, DimensionKind};
+use super::label_block::{self, LabelBlock, TextFrame};
 use super::measure_dict::build_measure_dict;
 use super::part_stroke::ResolvedStroke;
 use super::style::{ArrowForm, StyleDefaults, StyleOverrides};
@@ -587,7 +588,8 @@ pub fn author_dimension_with_label(
     // The label's metrics are needed BEFORE the line is stroked, because under
     // ANSI the line is broken to make room for it. Computing them here rather
     // than after drawing is what lets one function serve both standards.
-    let text_w = estimate_text_width(&label, label_size);
+    let block = LabelBlock::new(&label, label_size);
+    let text_w = block.width;
     let mut anchor = kind.label_anchor().unwrap_or_else(|| l0.midpoint(l1));
     // An angle's anchor is ON the arc; the label is centred just outside it,
     // pushed along the radius far enough that its box clears the arc.
@@ -596,7 +598,10 @@ pub fn author_dimension_with_label(
             let (dx, dy) = ((anchor.x - apex.x) / radius, (anchor.y - apex.y) / radius);
             let clear = TEXT_ABOVE_GAP
                 + dx.abs() * text_w / 2.0
-                + dy.abs() * label_size * ANGULAR_HALF_HEIGHT;
+                + dy.abs() * label_size * ANGULAR_HALF_HEIGHT
+                // Separate term, not a fused one, so a one-line caption (extra
+                // = 0) rounds exactly as before.
+                + dy.abs() * block.extra() / 2.0;
             anchor = Point::new(dx.mul_add(clear, anchor.x), dy.mul_add(clear, anchor.y));
             true
         }
@@ -640,7 +645,7 @@ pub fn author_dimension_with_label(
             // frame), so its box is axis-aligned; `lift` is the same rule the
             // label below uses, since a circle is never angular or perimeter.
             let lift = if style.breaks_line_for_text() {
-                -label_size * 0.35
+                -label_size * 0.35 - block.extra() / 2.0
             } else {
                 TEXT_ABOVE_GAP
             };
@@ -649,7 +654,7 @@ pub fn author_dimension_with_label(
                 tx - TEXT_BREAK_PAD,
                 label_size.mul_add(-0.3, ty) - TEXT_BREAK_PAD,
                 tx + text_w + TEXT_BREAK_PAD,
-                ty + label_size + TEXT_BREAK_PAD,
+                ty + label_size + block.extra() + TEXT_BREAK_PAD,
             ];
             draw_circular(
                 &mut b,
@@ -722,10 +727,13 @@ pub fn author_dimension_with_label(
     };
     // Perpendicular to the text direction, for the ISO standoff.
     let (px, py) = (-uy, ux);
+    // A centred caption centres its whole block on the anchor; one above the
+    // line keeps its bottom line where a single line sits and grows upward.
+    let centred = -label_size * 0.35 - block.extra() / 2.0;
     let lift = if angular_out {
         // Centred on the pushed-out anchor under both standards: the push
         // already cleared the arc.
-        -label_size * 0.35
+        centred
     } else if matches!(kind, DimensionKind::Perimeter { .. }) {
         // A perimeter's anchor is a FREE POINT the operator dropped (the
         // vertex centroid, displaced by the placement pair), not a line the
@@ -734,85 +742,24 @@ pub fn author_dimension_with_label(
         // dimension line to be above here, and applying it anyway would lift
         // the label off the point it was dropped at — the drag would feel
         // like it missed by a few points, every time, for no visible reason.
-        -label_size * 0.35
+        centred
     } else if style.breaks_line_for_text() {
         // Centred ON the line: drop the baseline by roughly half a cap height
         // so the glyphs straddle it rather than sit on it.
-        -label_size * 0.35
+        centred
     } else {
         TEXT_ABOVE_GAP
     };
     let tx = anchor.x - ux * text_w / 2.0 + px * lift;
     let ty = anchor.y - uy * text_w / 2.0 + py * lift;
-    // Bounds from the rotated box's four corners, not an axis-aligned guess —
-    // an under-sized /Rect clips the value in every conforming reader.
-    for (du, dv) in [
-        (0.0, 0.0),
-        (text_w, 0.0),
-        (0.0, label_size),
-        (text_w, label_size),
-    ] {
-        bounds.add(Point::new(tx + ux * du + px * dv, ty + uy * du + py * dv));
-        bounds.add(Point::new(
-            tx + ux * du - px * label_size * 0.3,
-            ty + uy * du - py * label_size * 0.3,
-        ));
-    }
-    // The BASIC box (Pass 69.1): a theoretically-exact value is drawn inside a
-    // rectangle, and the box IS the notation - `Tolerance::Basic` prints no
-    // text of its own. Drawn BEFORE the text so a future filled box cannot
-    // paint over the glyphs, and sized off the same `text_w`/`label_size` the
-    // text uses so the two cannot disagree.
-    if style.tolerance.is_boxed() {
-        let pad = label_size * 0.25;
-        let (bw, bh) = (text_w + pad * 2.0, label_size + pad * 2.0);
-        // In the text's own frame, so a rotated (ISO-aligned) label gets a
-        // rotated box rather than an axis-aligned one that no longer fits.
-        let corner = |du: f64, dv: f64| Point::new(tx + ux * du + px * dv, ty + uy * du + py * dv);
-        let quad = [
-            corner(-pad, -pad - label_size * 0.25),
-            corner(bw - pad, -pad - label_size * 0.25),
-            corner(bw - pad, bh - pad - label_size * 0.25),
-            corner(-pad, bh - pad - label_size * 0.25),
-        ];
-        b.move_to(quad[0].x, quad[0].y);
-        for q in &quad[1..] {
-            b.line_to(q.x, q.y);
-        }
-        b.close_subpath();
-        b.paint(Paint::Stroke);
-        for q in quad {
-            bounds.add(q);
-        }
-    }
-
-    let label_quad = [
-        (0.0, -label_size * 0.3),
-        (text_w, -label_size * 0.3),
-        (text_w, label_size),
-        (0.0, label_size),
-    ]
-    .map(|(du, dv)| Point::new(tx + ux * du + px * dv, ty + uy * du + py * dv));
-
-    b.begin_text();
-    b.set_font(FONT_RESOURCE, label_size);
-    b.set_text_matrix(ux, uy, -uy, ux, tx, ty);
-    // WinAnsi, not raw UTF-8. The label font is declared
-    // `/WinAnsiEncoding` (`standard14_font_dict`), so a multi-byte UTF-8
-    // character is read as one byte per byte: a degree sign (U+00B0, UTF-8
-    // `C2 B0`) drew as `Â°`. Harmless for as long as every label was ASCII,
-    // which it was until angular ce dimensions arrived.
-    //
-    // The substitution count is deliberately ignored HERE rather than
-    // discarded silently: nothing a ce-dimension label can contain is outside
-    // WinAnsi (digits, the unit words, the decimal marker, the foot and inch
-    // marks, and the degree sign all have codes), so a miss would mean the
-    // formatter had started emitting something new — which is a change that
-    // should come with its own disclosure decision rather than inherit one
-    // guessed at here.
-    let (label_bytes, _unmapped) = crate::vartext::encode_winansi(&label);
-    b.show_text(&label_bytes);
-    b.end_text();
+    let frame = TextFrame {
+        origin: Point::new(tx, ty),
+        u: (ux, uy),
+        p: (px, py),
+    };
+    let boxed = style.tolerance.is_boxed();
+    let (label_quad, _unmapped) =
+        label_block::emit(&mut b, &mut bounds, &block, frame, (FONT_RESOURCE, boxed));
 
     let rect = bounds.into_rect();
 
@@ -1586,12 +1533,6 @@ fn unit_vector(a: Point, b: Point) -> (f64, f64) {
     } else {
         (dx / len, dy / len)
     }
-}
-
-/// A coarse text-width estimate (Helvetica averages ~0.5em per character) —
-/// good enough to centre the baked label; exact centring is not load-bearing.
-fn estimate_text_width(label: &str, size: f64) -> f64 {
-    label.chars().count() as f64 * size * 0.5
 }
 
 /// The `/AP` form-XObject dict for a dimension: `/BBox` = the page-space

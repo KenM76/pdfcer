@@ -1,6 +1,7 @@
 use super::*;
 
 mod anchor_cmd;
+mod caption_text;
 pub(crate) use anchor_cmd::*;
 
 /// Parse a `x,y x,y ...` (space/`;`-separated) point list into page-space
@@ -1679,11 +1680,14 @@ pub(crate) fn cmd_dimension_label(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let change =
-        match session.set_dimension_label(pdfcer_core::dimension::DimensionId(dimension), label) {
-            Ok(change) => change,
-            Err(err) => return report_edit_error(input, &err),
-        };
+    let label = label.map(caption_text::unescape);
+    let change = match session.set_dimension_label(
+        pdfcer_core::dimension::DimensionId(dimension),
+        label.as_deref(),
+    ) {
+        Ok(change) => change,
+        Err(err) => return report_edit_error(input, &err),
+    };
     let outcome = match save_edited(
         &mut session,
         &source,
@@ -1701,8 +1705,8 @@ pub(crate) fn cmd_dimension_label(
         input.display(),
         u32::from(change.applied.is_some()),
         u32::from(change.changed),
-        change.measured.replace('"', "'"),
-        change.printed.replace('"', "'"),
+        caption_text::for_report(&change.measured),
+        caption_text::for_report(&change.printed),
         mode.name(),
         output.display(),
         outcome.changed,
@@ -2688,7 +2692,7 @@ pub(crate) fn cmd_dimension_list(input: &Path, show_style: bool) -> u8 {
         // byte-identical to what this command printed before this Pass and no
         // existing script parsing it breaks.
         let label = model.label_override(d.id).map_or_else(String::new, |t| {
-            format!(" label=\"{}\"", t.replace('"', "'"))
+            format!(" label=\"{}\"", caption_text::for_report(t))
         });
         println!(
             "  dim {} group={} kind={kind} value=\"{value}\"{label}{placement} overrides={}",

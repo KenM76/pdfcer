@@ -13254,7 +13254,9 @@ pub(crate) enum Command {
         #[arg(long)]
         dimension: u32,
         /// The caption to print instead of the measurement. May contain
-        /// `<DIM>`, which is replaced by the measured caption.
+        /// `<DIM>`, which is replaced by the measured caption. Type `\n`
+        /// to start a new line (lines stack centred on the widest) and `\\`
+        /// for a literal backslash.
         #[arg(long, conflicts_with = "clear", required_unless_present = "clear")]
         text: Option<String>,
         /// Clear the override and restore the measured caption.

@@ -40,7 +40,8 @@
 )]
 
 use pdfcer_core::dimension::{
-    DEFAULT_GROUP_ID, DimensionId, DimensionKind, NumberFormat, ScaleState, Unit, deserialize_model,
+    AuthoredDimension, DEFAULT_GROUP_ID, DimStandard, DimensionId, DimensionKind, DimensionStyle,
+    NumberFormat, ScaleState, Unit, author_dimension_with_label, deserialize_model,
 };
 use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
@@ -570,4 +571,115 @@ fn the_override_round_trips_through_the_sidecar_codec() {
         model.label_override(id),
         "the codec is its own inverse for this key"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Multi-line captions (`Pass 797.0`).
+// ---------------------------------------------------------------------------
+
+fn baked(standard: DimStandard, label: &str) -> AuthoredDimension {
+    let style = DimensionStyle::new(
+        ScaleState::Calibrated { scale: 0.01 },
+        NumberFormat::decimal(Unit::Meter, 2),
+        standard,
+    );
+    author_dimension_with_label(&linear(), style, Some(label))
+}
+
+/// The y of every `Tm` origin in a baked appearance, in order.
+fn line_origins(ap: &[u8]) -> Vec<f64> {
+    String::from_utf8_lossy(ap)
+        .lines()
+        .filter(|l| l.ends_with(" Tm"))
+        .map(|l| l.split_whitespace().nth(5).unwrap().parse().unwrap())
+        .collect()
+}
+
+/// **A newline starts a new line, every line is drawn, and the caption's box
+/// covers all of them.**
+#[test]
+fn a_newline_in_the_override_draws_one_line_per_line() {
+    for standard in [DimStandard::Iso, DimStandard::Ansi] {
+        let one = baked(standard, "2X 6.35");
+        let two = baked(standard, "2X 6.35\nTHRU ALL");
+        let ap = String::from_utf8_lossy(&two.ap_content).into_owned();
+        assert!(
+            ap.contains("(2X 6.35)") && ap.contains("(THRU ALL)"),
+            "{ap}"
+        );
+        let ys = line_origins(&two.ap_content);
+        assert_eq!(ys.len(), 2, "one text matrix per line: {ap}");
+        let pitch = ys[0] - ys[1];
+        let size = DimensionStyle::new(
+            ScaleState::NeverSet,
+            NumberFormat::decimal(Unit::Meter, 2),
+            standard,
+        )
+        .text_height;
+        assert!(
+            (pitch - 1.2 * size).abs() < 1e-3,
+            "{standard:?}: pitch {pitch}"
+        );
+        let (r1, r2) = (one.label_rect(), two.label_rect());
+        assert!(
+            (r2.ury - r2.lly) - (r1.ury - r1.lly) > 1.2 * size - 1e-3,
+            "{standard:?}: the label box must grow by a line"
+        );
+        assert!(
+            two.rect.ury >= r2.ury && two.rect.lly <= r2.lly,
+            "{standard:?}: /Rect"
+        );
+    }
+}
+
+/// **ISO grows upward from the line; ANSI stays centred on it.**
+#[test]
+fn iso_keeps_the_bottom_line_and_ansi_centres_the_block() {
+    let iso = (
+        baked(DimStandard::Iso, "A"),
+        baked(DimStandard::Iso, "A\nB"),
+    );
+    assert_eq!(
+        line_origins(&iso.0.ap_content)[0],
+        *line_origins(&iso.1.ap_content).last().unwrap(),
+        "ISO: the bottom line sits where a single line sits"
+    );
+    let ansi = (
+        baked(DimStandard::Ansi, "A"),
+        baked(DimStandard::Ansi, "A\nB"),
+    );
+    let mid = |r: pdfcer_core::page_tree::Rect| (r.lly + r.ury) / 2.0;
+    assert!(
+        (mid(ansi.0.label_rect()) - mid(ansi.1.label_rect())).abs() < 1e-6,
+        "ANSI: the block stays centred on the dimension line"
+    );
+}
+
+/// **A one-line caption is unchanged by the line layout**, and CRLF is the
+/// same as LF.
+#[test]
+fn crlf_is_lf_and_a_trailing_cr_never_prints() {
+    let lf = baked(DimStandard::Iso, "A\nB");
+    let crlf = baked(DimStandard::Iso, "A\r\nB");
+    assert_eq!(lf.ap_content, crlf.ap_content);
+}
+
+/// **A newline is not refused as unprintable, and it survives save and
+/// reopen.**
+#[test]
+fn a_multi_line_override_is_accepted_and_round_trips() {
+    let (mut s, id) = placed();
+    s.set_dimension_label(id, Some("<DIM>\r\nTYP")).unwrap();
+    let ap = baked_appearance(&s);
+    assert!(ap.contains("(2.00 m)") && ap.contains("(TYP)"), "{ap}");
+    let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
+    assert_eq!(
+        reopened.dimension_model().label_override(id),
+        Some("<DIM>\r\nTYP")
+    );
+    // A bare newline is still empty text.
+    assert!(matches!(
+        s.set_dimension_label(id, Some("\n")),
+        Err(EditError::DimensionLabelEmpty)
+    ));
 }
