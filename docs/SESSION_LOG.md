@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1801st filing) — Pass 729.1.m DONE (PDF/A lone radio named by field /V)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `1f670b78`, `feat(core): PDF/A conversion draws a lone radio named by its field /V (Pass 729.1.m)`, after the 1800th filing. Unreleased; rides the next release (writes OneDrive `pdfcer1`). No manifest change. `convert_to_pdfa`'s `widget_fill` (`edit/pdfa_widgets.rs`) now gives a radio widget that is its field's only kid, with field `/V` a name other than `Off`, drawn artwork `/AP /N << /<V> .. /Off .. >>` and `/AS /<V>` (ISO 32000-1 §12.7.4.2.4), disclosed with the other drawn buttons. Multi-kid radios with no `/AS`, and radios with `/V` `Off` or absent, are still left and disclosed.
+- **Decision (no number minted):** positional (`/Kids`-index) on-state naming is not inferred. The spec librarian verified today that 32000-1 Table 227's sentence has no verb and 32000-2 Table 230 says writers "may use" positional names, so an index-derived name can be wrong for a valid file (spec RAG `iso32000__s__12.7.4.md`, "/Opt ON-STATE NAMING AXIS").
+- **Tests (engineer-reported):** `a_lone_radio_takes_its_on_state_from_the_field_value`, sabotage-verified; 34 `convert_to_pdfa` tests pass; fmt, clippy, code-structure, cross-cutting, core-api-verbs clean. `docs/core-api` 02 updated.
+- **Residue:** radio buttons in a multi-kid field or with no `/V`, CMYK-source conversion, auto-materializing dynamic XFA.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.m` minted as DONE (ID grep-checked unused across `docs/`); `.i`/`.k`/`.l` residue text amended. `FEATURES.md`: "PDF/A conversion" row and Planned residue row narrowed, boxes unchanged. PDF-domain lesson: see below. `NEXT_SESSION.md` untouched.
+
 ## 2026-12-02 (1800th filing) — Pass 729.1.l DONE (callout with malformed /CL draws its box)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `ea543686`, `feat(core): a callout with a malformed /CL draws its box (Pass 729.1.l)`, after the 1799th filing. Unreleased; rides the next release (writes OneDrive `pdfcer1`). No manifest change. `derive_appearance` no longer declines a FreeText callout whose `/CL` is not four or six numbers: it draws the box and text in `/RD` with no line and notes "callout line (/CL) not drawn: not four or six numbers", matching the restyle path's `keys_not_drawn`. Render draws the box, `bake_missing_appearances` bakes it, `convert_to_pdfa` gives it an appearance with the note as a disclosure (IA-7 at 2b/3b).
