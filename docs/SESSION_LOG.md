@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1802nd filing) — Pass 729.1.n DONE (DeviceCMYK converts through a supplied CMYK profile)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `35ab3fb1`, `feat(pdfa): convert DeviceCMYK through a supplied CMYK profile (Pass 729.1.n)`, after the 1801st filing. Unreleased; rides the next release. No manifest change. core + cli; gui untouched.
+- **What shipped:** `ColourConversion::device_cmyk` and `SourceFamily::DeviceCmyk`; DeviceCMYK converts as that profile's device values (inferred, disclosed). `convert_to_pdfa` converts uncovered DeviceCMYK beside an RGB or grey intent when a CMYK `default_profiles` entry is supplied, at 1b too; without one it is disclosed and left. CLI `convert-colours --cmyk-source ICC`.
+- **Tests (engineer-reported):** core pdfa 37, cli pdfa 17, render and core convert_colours 6 each; sabotage-verified; clippy, code-structure, cross-cutting, core-api-verbs clean.
+- **Residue:** unnamed radios in multi-kid fields (spec forbids inferring the name), auto-materializing dynamic XFA.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.n` minted as DONE (ID grep-checked unused). `FEATURES.md`: "PDF/A conversion" and "Convert colours" rows updated (core, cli ticked, gui unchanged; xc tag added to the latter), Planned residue row drops CMYK-source. `NEXT_SESSION.md` untouched. No RAG finding.
+
 ## 2026-12-02 (1801st filing) — Pass 729.1.m DONE (PDF/A lone radio named by field /V)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `1f670b78`, `feat(core): PDF/A conversion draws a lone radio named by its field /V (Pass 729.1.m)`, after the 1800th filing. Unreleased; rides the next release (writes OneDrive `pdfcer1`). No manifest change. `convert_to_pdfa`'s `widget_fill` (`edit/pdfa_widgets.rs`) now gives a radio widget that is its field's only kid, with field `/V` a name other than `Off`, drawn artwork `/AP /N << /<V> .. /Off .. >>` and `/AS /<V>` (ISO 32000-1 §12.7.4.2.4), disclosed with the other drawn buttons. Multi-kid radios with no `/AS`, and radios with `/V` `Off` or absent, are still left and disclosed.
