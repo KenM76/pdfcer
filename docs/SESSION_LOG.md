@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1791st filing) — Pass 729.1.d (1b transparency flattening in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `3a73d75b`, `feat(pdfa): flatten transparency when converting to PDF/A-1b (Pass 729.1.d)`, unreleased (latest release `v0.188.0`), no manifest change. New `pub` verb `EditSession::convert_to_pdfa_flattening(level, &PdfaConversion, &dyn TransparencyFlattener)`: at `A1b` only, flattens every page first (ISO 19005-1 §6.4; spec RAG TG-1..TG-6) per `PdfaConversion::flatten` (`with_flatten`), reports `PdfaConversionReport::flatten` and "Flattened transparency on N of M page(s)."; annotations using transparency left, disclosed. 2b/3b never call the flattener; `convert_to_pdfa` unchanged. Shared private `flatten_every_page` with `convert_to_pdfx`. `PdfaConversion` lost `Eq` (holds `f64`), still `PartialEq`.
+- **Delivered:** core + cli (`to-pdfa --level 1b` uses `pdfcer_emf::RecordingFlattener`, default 300 ppi, no new flag); gui not delivered.
+- **Tests (engineer-reported):** core `convert_to_pdfa` 21 pass (3 new), `convert_to_pdfx` 5 green; CLI `to_pdfa` 7 pass (1 new, real flattener, saved file re-validates not-fails). fmt, clippy, code-structure, core-api-verbs (463), control-bytes, cross-cutting clean.
+- **Residue, not rounded up:** `.e` colour, `.g` signatures, `.i` widget/callout appearances, direct-object file specs, dynamic-XFA auto-materialize (`.c`).
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.d` marked SHIPPED. `FEATURES.md`: "PDF/A conversion" row names 1b flattening, `[x]/[x]/[ ]`, `xc: none` kept; Planned residue row drops `.d`. **Decisions:** none. `NEXT_SESSION.md` and `docs/core-api` untouched (engineer-owned).
+
 ## 2026-12-01 (1790th filing) — Pass 729.1.c (static/hybrid XFA removal in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `5fe5ddc4`, `feat(core): PDF/A conversion drops a static XFA form's XFA layer`, unreleased, no manifest change. New private `crates/pdfcer-core/src/edit/pdfa_xfa.rs`, run after the attachment steps: static/hybrid forms lose AcroForm `/XFA` and any `/NeedsRendering` (PAI-IA-13, IA-14, IA-X1; ISO 19005-2/-3 §6.4.2), disclosed. A dynamic form is not converted (placeholder pages): disclosed with a pointer to `xfa-materialize`, left for validation to refuse.
