@@ -45,6 +45,14 @@ pub struct PdfaConversion {
     /// (ISO 19005-1 §6.4). Used only by
     /// [`crate::edit::EditSession::convert_to_pdfa_flattening`].
     pub flatten: FlattenOptions,
+    /// ICC profiles to install as default colour spaces at PDF/A-2 and -3
+    /// (ISO 19005-2 §6.2.4.3; ISO 32000-2 §8.6.5.6): one whose data
+    /// colour space is RGB, CMYK or grey becomes `/DefaultRGB`,
+    /// `/DefaultCMYK` or `/DefaultGray` in every resource dictionary, when
+    /// the document paints that device family and the output intent does
+    /// not cover it. Unused at PDF/A-1, where whether a default space
+    /// satisfies the requirement is not sourced. Empty by default.
+    pub default_profiles: Vec<Vec<u8>>,
 }
 
 impl PdfaConversion {
@@ -93,6 +101,13 @@ impl PdfaConversion {
     #[must_use]
     pub const fn with_remove_attachments(mut self, remove: bool) -> Self {
         self.remove_attachments = remove;
+        self
+    }
+
+    /// Add one of [`Self::default_profiles`].
+    #[must_use]
+    pub fn with_default_profile(mut self, icc: Vec<u8>) -> Self {
+        self.default_profiles.push(icc);
         self
     }
 

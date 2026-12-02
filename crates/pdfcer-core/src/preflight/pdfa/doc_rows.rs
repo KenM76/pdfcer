@@ -211,7 +211,7 @@ fn all_intents<'v>(view: &'v DocumentView<'_>) -> Vec<&'v Dict> {
 
 /// The file's PDF/A output intent, as the page colour rows need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Intent {
+pub(crate) enum Intent {
     /// No `GTS_PDFA1` output intent.
     Absent,
     /// One is present, but its destination profile could not be read.
@@ -221,7 +221,7 @@ pub(super) enum Intent {
 }
 
 /// The first `GTS_PDFA1` output intent's profile colour space.
-pub(super) fn pdfa_intent(view: &DocumentView<'_>) -> Intent {
+pub(crate) fn pdfa_intent(view: &DocumentView<'_>) -> Intent {
     let gts = all_intents(view).into_iter().find(|d| {
         d.get(b"S")
             .map(|o| view.resolve(o))

@@ -317,3 +317,49 @@ fn a_1b_conversion_flattens_a_transparency_group() {
     let _ = std::fs::remove_file(&input);
     let _ = std::fs::remove_file(&out);
 }
+
+#[test]
+fn a_default_icc_covers_device_cmyk_at_2b() {
+    let form = "0 0 0 1 k 0 0 5 5 re f";
+    let appearance = format!(
+        "<< /Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << >> \
+         /Length {} >>\nstream\n{form}\nendstream",
+        form.len()
+    );
+    let input = fixture(
+        "cmyk",
+        "",
+        "/Annots [5 0 R]",
+        &[
+            "<< /Type /Annot /Subtype /Square /Rect [0 0 10 10] /F 4 /AP << /N 6 0 R >> >>",
+            &appearance,
+        ],
+    );
+    let out = path("cmyk-out", "pdf");
+    let icc = profile();
+    let cmyk = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/synthetic/icc-rgb/dest-cmyk.icc");
+    let run = pdfcer(&[
+        "to-pdfa",
+        input.to_str().unwrap(),
+        "--level",
+        "2b",
+        "--icc",
+        &icc,
+        "--default-icc",
+        cmyk.to_str().unwrap(),
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    let stdout = text(&run.stdout);
+    assert_eq!(run.status.code(), Some(0), "{stdout}{}", text(&run.stderr));
+    assert!(
+        stdout.contains("step: Added 1 default colour space(s)"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("PAI-CS-5"), "{stdout}");
+    assert!(stdout.contains("claimed=1"), "{stdout}");
+    assert_ne!(verdict(&out, "2b"), "fails", "the saved file holds");
+    let _ = std::fs::remove_file(&input);
+    let _ = std::fs::remove_file(&out);
+}

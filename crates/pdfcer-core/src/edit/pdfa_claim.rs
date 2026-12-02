@@ -78,7 +78,7 @@ impl EditSession {
                 return Ok(());
             };
             let id = ObjId::new(self.alloc_number()?, 0);
-            objects.push(self.profile_stream(id, icc));
+            objects.push(self.profile_stream(id, icc, 3));
             items.push(Object::Dict(pdfa_intent(icc, id)));
             let label = crate::prepress::describe_profile(icc).unwrap_or_else(|| "Custom".into());
             report.steps.push(format!(
@@ -105,10 +105,10 @@ impl EditSession {
         dict.get(b"S").and_then(Object::as_name).map(Name::as_bytes)
     }
 
-    /// The new profile object: Flate-compressed, `/N 3`.
-    fn profile_stream(&mut self, id: ObjId, icc: &[u8]) -> ObjectWrite {
+    /// A new profile object of `n` components, Flate-compressed.
+    pub(super) fn profile_stream(&mut self, id: ObjId, icc: &[u8], n: i64) -> ObjectWrite {
         let mut dict = Dict::new();
-        dict.insert(Name::from(b"N"), Object::Integer(3));
+        dict.insert(Name::from(b"N"), Object::Integer(n));
         dict.insert(Name::from(b"Filter"), name(b"FlateDecode"));
         let data = crate::filters::flate::encode(icc);
         dict.insert(

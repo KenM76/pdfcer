@@ -40,7 +40,8 @@ pub use fixup::{
 pub(crate) use hairlines::hairlines_in;
 pub use hairlines::{HAIRLINES_NOT_COVERED, Hairline, hairlines};
 pub(crate) use pdfa::annotation_subtype_permitted;
-pub(crate) use pdfa::{EmbeddedPdfa, embedded_pdfa_1_or_2};
+pub(crate) use pdfa::pdfa_intent as pdfa_intent_space;
+pub(crate) use pdfa::{EmbeddedPdfa, Intent as PdfaIntent, embedded_pdfa_1_or_2};
 pub use pdfa::{
     PdfaConversion, PdfaConversionReport, PdfaLevel, PdfaReport, PdfaVerdict, RemovedAction,
     validate_pdfa, validate_pdfa_with,

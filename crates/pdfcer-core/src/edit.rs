@@ -149,6 +149,7 @@ mod pdfa_actions;
 mod pdfa_annots;
 mod pdfa_claim;
 mod pdfa_convert;
+mod pdfa_defaults;
 mod pdfa_detach;
 mod pdfa_files;
 mod pdfa_xfa;

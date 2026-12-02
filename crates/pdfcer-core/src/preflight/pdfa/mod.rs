@@ -14,6 +14,7 @@ mod gstates;
 mod icc;
 mod objects;
 mod page_rows;
+pub(crate) use doc_rows::{Intent, pdfa_intent};
 pub(crate) use objects::{EmbeddedPdfa, embedded_pdfa_1_or_2};
 pub(crate) use page_rows::annotation_subtype_permitted;
 mod rows;

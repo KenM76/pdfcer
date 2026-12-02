@@ -17,6 +17,8 @@ pub(crate) struct PdfaArgs<'a> {
     pub level: PdfaLevel,
     /// An RGB ICC profile for the output intent when the document has none.
     pub icc: Option<&'a Path>,
+    /// Profiles to install as default colour spaces at 2b and 3b.
+    pub default_icc: &'a [PathBuf],
     /// Folders searched for the programs of unembedded fonts.
     pub font_dirs: &'a [PathBuf],
     /// Also offer pdfcer's bundled standard-14 substitutes.
@@ -49,6 +51,13 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
             exit::EDIT_REFUSED
         })?;
         conversion = conversion.with_output_profile(profile);
+    }
+    for icc in args.default_icc {
+        let profile = std::fs::read(icc).map_err(|err| {
+            eprintln!("pdfcer: {}: --default-icc: {err}", icc.display());
+            exit::EDIT_REFUSED
+        })?;
+        conversion = conversion.with_default_profile(profile);
     }
     if !args.font_dirs.is_empty() || args.use_bundled_fonts {
         let (env, _, notes) = build_font_environment(args.font_dirs);
@@ -87,7 +96,7 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
 /// - The claim is never written for a file that fails. When it is refused
 ///   nothing is written unless `--write-partial`, and the exit is
 ///   `PREFLIGHT_FAILED` (18) either way.
-/// - A signed input without `--allow-signed`, or an unreadable `--icc`, is
+/// - A signed input without `--allow-signed`, or an unreadable `--icc` or `--default-icc`, is
 ///   refused before anything is written (`EDIT_REFUSED`).
 /// - The producer is preserved, so `--mode full` keeps the XMP mirror.
 /// - At `1b`, every page's transparency is flattened first (300 ppi for

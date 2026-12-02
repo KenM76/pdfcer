@@ -2168,6 +2168,12 @@ pub(crate) enum Command {
         /// without one a page painting device colour still fails.
         #[arg(long)]
         icc: Option<PathBuf>,
+        /// At 2b and 3b, an RGB, CMYK or grey ICC profile installed as that
+        /// family's default colour space when the document paints it and
+        /// the output intent does not cover it (for example a CMYK profile
+        /// for DeviceCMYK beside an sRGB intent). Repeatable. Unused at 1b.
+        #[arg(long = "default-icc", value_name = "ICC")]
+        default_icc: Vec<PathBuf>,
         /// A folder searched for the programs of unembedded fonts.
         /// Repeatable; later folders win a duplicate name. Each font found
         /// is named on stderr.

@@ -237,6 +237,7 @@ impl EditSession {
         self.settle_pdfa_files(level, report)?;
         self.settle_pdfa_xfa(report);
         self.settle_pdfa_intent(level, conversion, report)?;
+        self.settle_pdfa_defaults(level, conversion, report)?;
         self.resolve_need_appearances(report);
         self.ensure_document_id(report)
     }

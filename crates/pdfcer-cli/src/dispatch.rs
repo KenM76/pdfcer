@@ -261,6 +261,7 @@ pub(crate) fn run() -> ExitCode {
             input,
             level,
             icc,
+            default_icc,
             font_dirs,
             use_bundled_fonts,
             allow_signed,
@@ -275,6 +276,7 @@ pub(crate) fn run() -> ExitCode {
             let args = PdfaArgs {
                 level,
                 icc: icc.as_deref(),
+                default_icc: &default_icc,
                 font_dirs: &font_dirs,
                 use_bundled_fonts,
                 allow_signed,
