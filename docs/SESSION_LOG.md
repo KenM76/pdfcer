@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1812th filing) — Pass 780.5.b shipped (OCR upscaler 2^27 bound measured, kept)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.5.b` shipped as `3033d49b`, single commit, unpushed, unreleased. Premise checked: `1812th` was absent from `docs/` before this filing.
+- **Shipped:** `examples/upscale_bound_probe.rs` measures `upscale_grey` at 2^27 output pixels. Bicubic 4x/2x/1.5x: 1.72 / 2.23 / 2.76 s, 168.5 / 224.5 / 270.7 MiB peak; lanczos 2.38 / 3.11 / 3.21 s, 168.6 / 224.6 / 270.8 MiB. Peak = out x (1 + 1/factor) + in, within 1%.
+- **Decision:** figure kept as the upscaler's own work bound (worst case about a quarter of the smallest 1 GiB budget share); evidence is in the `MAX_OUTPUT_PIXELS` doc comment. No new tests (probe, no behaviour change). No decision-log entry.
+- **Files:** `ROADMAP.md` (Shipped entry; Backlog entry deleted; `780.5` banner in Next up updated). `FEATURES.md`: none. `NEXT_SESSION.md` untouched as instructed; it likely still lists `780.5.b` as open residue (not checked).
+- **Gates:** `check-control-bytes`, `check-ledger-numbers`, `check-register-entry-size`, `check-cross-cutting` NOT run by this role.
+
 ## 2026-12-02 (1811th filing) — Pass 780.5.a shipped (image import takes a configurable budget)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.5.a` shipped as `2f6cbf3b`, single commit, unpushed, unreleased (lands after `v0.191.0`). Premise checked: `1811th` was absent from `docs/` before this filing.
