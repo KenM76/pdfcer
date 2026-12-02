@@ -356,9 +356,12 @@ pub(super) fn draw(
     for stroke in glyph.strokes {
         match *stroke {
             Open(pts) | Closed(pts) => {
-                let p = to(pts[0].0, pts[0].1);
+                let Some((&(x0, y0), rest)) = pts.split_first() else {
+                    continue;
+                };
+                let p = to(x0, y0);
                 b.move_to(p.x, p.y);
-                for &(x, y) in &pts[1..] {
+                for &(x, y) in rest {
                     let p = to(x, y);
                     b.line_to(p.x, p.y);
                 }
