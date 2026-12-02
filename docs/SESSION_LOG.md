@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1821st filing) — Pass 798.0 shipped (drafting symbols in ce dimension captions)
+
+**Shipped (engineer-reported; git, CI not checked from here; not committed by this role):** `Pass 798.0` (`X128`, `O473`) at `d2246bbd`, unreleased; goes out with the next release together with `Pass 797.0`. Full entry at the top of `ROADMAP.md` *Shipped*, reasoning in the commit message.
+- **What it does:** new `dimension::caption_symbols` (`symbols()`, `can_draw`); symbols outside WinAnsi bake as stroked vector paths after the text object, no font; `/Contents` keeps Unicode; `undrawable` counts on `AuthoredDimension`/`DimensionLabelChange`, CLI prints a note; new `dimension-symbols` subcommand (README 276 to 277). Three circled modifiers beyond the request (free state, tangent plane, unequally disposed).
+- **Behaviour change:** the `set_dimension_label` refusal widens to `can_draw`; tab/control characters, previously admitted, are now refused.
+- **Tests (engineer-reported):** 3 integration + 2 unit; 277 integration dimension tests green; fmt/clippy/structure/doc gates clean; no manifest change.
+- **Filed:** `ROADMAP.md` (798.0 to Shipped, removed from Next up, which now has no head), `FEATURES.md` override row extended (core `[x]`, cli `[x]`, gui unchanged). **Decisions:** none. GUI palette is `pdfcer-gui`'s.
+- **Not done by this role:** no shell; `check-register-entry-size.py` not run. The override row was already over 1,200 characters and is longer again, so the engineer should run the gate. Hard-rule-11 sweep: grep of `docs/` for "WinAnsi" refusal wording was not run exhaustively; owed.
+
 ## 2026-12-02 (1820th filing) — Pass 797.0 shipped (multi-line ce dimension captions)
 
 **Shipped (engineer-reported; git, CI not checked from here; not committed by this role):** `Pass 797.0` (`X127`, `O472`) at `691bebd2`, unreleased; goes out with the next release together with `Pass 798.0`. All six acceptance criteria met; full entry at the top of `ROADMAP.md` *Shipped*, reasoning in the commit message.

@@ -112,6 +112,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 798.0 — drafting symbols in ce dimension captions (`X128`, operator ask `O473`) — SHIPPED `d2246bbd`, 2026-12-02 (1821st filing); unreleased
+
+Engineer-reported; git, CI not checked from here. Goes out with the next release, together with `Pass 797.0`. Reasoning is in the commit message.
+- **Behaviour:** a ce dimension caption prints drafting symbols outside WinAnsi as stroked vector paths drawn after the text object (paths cannot sit in BT/ET, ISO 32000-1 §8.2), advancing like a glyph. No font embedded; `/Contents` keeps the Unicode. Set: diameter, square, counterbore, countersink, depth, centreline (spherical diameter = `S` + diameter); all 14 GD&T characteristics; circled modifiers MMC, LMC, projected zone, plus free state, tangent plane, unequally disposed (the last three beyond the request: an addition). A caption line with no symbol bakes byte-identical to before.
+- **API:** new pub module `pdfcer_core::dimension::caption_symbols`: `symbols() -> &'static [CaptionSymbol { ch, name }]`, `can_draw(char)`. `AuthoredDimension::undrawable` and `DimensionLabelChange::undrawable` count characters printed as `?`; the CLI prints a note when non-zero.
+- **Behaviour change:** `set_dimension_label`'s printability refusal widens from WinAnsi to `can_draw`; a tab or other control character, previously admitted, is now refused.
+- **CLI:** new `dimension-symbols` subcommand (`<char> U+<hex> <name>`); README subcommand count 276 to 277; `dimension-label` prints the undrawable note. `docs/core-api/02-editing-and-saving.md` updated; `check-core-api-verbs` PASS.
+- **Tests (engineer-reported):** 3 new integration tests in `crates/pdfcer-core/tests/dimension_label_override.rs` + 2 unit tests in `caption_symbols.rs`; the existing refusal test now uses U+2605; 277 integration dimension tests green; clippy `-D warnings`, fmt, code-structure, public-fns-documented, clap-help clean. No manifest change (`cargo tree` unchanged), no new dependency.
+- **Shells:** core `[x]`, cli `[x]`, gui `[ ]` (the symbol palette is `pdfcer-gui`'s).
+- **Cross-cutting:** no new kind or op; symbols ride the existing `annot.ce_dimension` baked `/AP`, so copy/paste/undo/save/export carry them unchanged.
+- `FEATURES.md`: "Override a ce dimension's printed text" row extended; `dimension-symbols` mentioned there.
+
 ### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); unreleased
 
 Engineer-reported; git, CI not checked from here. Goes out with the next release, together with `Pass 798.0`. All six acceptance criteria met. Reasoning is in the commit message.
@@ -30103,7 +30115,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head of Next up: `Pass 798.0` (X128, drafting symbols in ce dimension text) IN PROGRESS; its entry is under its own heading below, before *Known limits*. `Pass 797.0` (X127) SHIPPED `691bebd2` (1820th filing); full entry at the top of *Shipped*.** (1820th filing)
+> **Next up has no head: `Pass 797.0` (X127, `691bebd2`) and `Pass 798.0` (X128, `d2246bbd`) are SHIPPED (1820th/1821st filings); full entries at the top of *Shipped*.** (1821st filing)
 
 > **OPERATOR HOLD LIFTED for the engine session (1753rd filing, 2026-11-29).** Ken, in chat, 2026-11-29: *"Continue working on the backlog, but monitor resource usage. Pdfcraft is also being worked on as well and if you two end up freezing the PC I might not be able to restart it remotely."* The hold of 2026-11-28 (Ken's note `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\note_2026-11-28_operator_hold_all_but_X_requests.md`) therefore no longer binds this session; the note file stays where it is because it also governs the `pdfcer-gui` session, and only Ken lifts it there. The older "held by operator 2026-11-28" markers below are governed by this banner and are not rewritten, except where an item is now workable.
 >
@@ -32425,25 +32437,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 > `Pass 659.0` (`X037`) SHIPPED and has left this section (1416th filing, `c102b748`); full entry at the top of *Shipped*. Request `X038` (same defect in `pdfcer-gui`'s `gui-base`) is addressed to `pdfcer-gui`, not a pdfcer Pass.
 
-### Pass 798.0 — drafting symbols in ce dimension text (`X128`, operator ask `O473`) — IN PROGRESS (filed 1819th filing, 2026-12-02; head of Next up since the 1820th filing)
-
-Source: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X128_dimension_caption_drafting_symbols.md` (`pdfcer-gui`; Ken: "a symbol library you can click on like Solidworks"). ID `798.0` grep-checked unused before filing. The label font is Standard 14 Helvetica with `/WinAnsiEncoding` and `vartext::encode_winansi` drops what WinAnsi lacks, so `⌀` (U+2300) cannot print; `DimensionKind::caption_prefix` already notes the gap ("`DIA` where a symbol font is not guaranteed"). Until this ships the GUI palette offers only the WinAnsi set (° ± × ² ³ µ ¼ ½ ¾).
-
-Design (engineer's, planned): characters outside WinAnsi are drawn as **vector paths in the `/AP`** at the label size, in line with the text. No new font, so no font-licence question. `/Contents` carries the Unicode.
-
-Symbol set:
-- Dimension symbols: diameter ⌀ U+2300, square □ U+25A1, counterbore ⌴ U+2334, countersink ⌵ U+2335, depth ↧ U+21A7, centreline ℄ U+2104; spherical diameter written `S⌀`.
-- The 14 GD&T characteristic symbols: straightness ⏤ U+23E4, flatness ⏥ U+23E5, circularity ○ U+25CB, cylindricity ⌭ U+232D, line profile ⌒ U+2312, surface profile ⌓ U+2313, angularity ∠ U+2220, perpendicularity ⟂ U+27C2, parallelism ∥ U+2225, position ⌖ U+2316, concentricity ◎ U+25CE, symmetry ⌯ U+232F, circular runout ↗ U+2197, total runout ⌰ U+2330.
-- Modifiers: MMC Ⓜ U+24C2, LMC Ⓛ U+24C1, projected tolerance zone Ⓟ U+24C5.
-
-Acceptance:
-1. Each listed character bakes as a vector path in the caption, sized to the label size and advancing the text run like a glyph; a label mixing WinAnsi text and symbols stays one line (or composes with `797.0`'s lines).
-2. A public `can_draw(char) -> bool` and a list of the drawable characters, so the GUI palette offers exactly what the engine prints and nothing that prints as a gap.
-3. The WinAnsi substitution count `encode_winansi` returns, which the label path ignores today, is surfaced as a disclosure when anything is dropped (off-canvas: the command's report, the CLI prints it; fuzzy-never-sneaky, rule 4).
-4. The printability refusal in `set_dimension_label` widens from WinAnsi to WinAnsi plus this symbol set (a newline stays admitted per `797.0`).
-5. `/Contents` carries the Unicode; the override round-trips through the sidecar `/LabelOverride`.
-
-Shells: **core + cli** (the GUI palette is `pdfcer-gui`'s). `FEATURES.md` rows to touch on shipping: the "Override a ce dimension's printed text" row and whichever row lists the WinAnsi refusal. Cross-cutting: `annot.ce_dimension` x copy / paste / save / undo, carried by the override string as in `797.0`; no new kind or op.
+> `Pass 798.0` (`X128`) SHIPPED and has left this section (1821st filing, `d2246bbd`); full entry at the top of *Shipped*.
 
 ### Known limits recorded from the gap audit (NOT being done)
 
