@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1800th filing) — Pass 729.1.l DONE (callout with malformed /CL draws its box)
+
+**Filed (engineer-reported; git, push, CI not checked from here):** `ea543686`, `feat(core): a callout with a malformed /CL draws its box (Pass 729.1.l)`, after the 1799th filing. Unreleased; rides the next release (writes OneDrive `pdfcer1`). No manifest change. `derive_appearance` no longer declines a FreeText callout whose `/CL` is not four or six numbers: it draws the box and text in `/RD` with no line and notes "callout line (/CL) not drawn: not four or six numbers", matching the restyle path's `keys_not_drawn`. Render draws the box, `bake_missing_appearances` bakes it, `convert_to_pdfa` gives it an appearance with the note as a disclosure (IA-7 at 2b/3b).
+- **Behaviour change:** reverses one decline listed by `Pass 781.2.d` (consistency with the restyle; the line is not guessed). `docs/core-api` 02 and 03 updated; 03's `index.md` line count corrected to 7,595.
+- **Tests (engineer-reported):** 3 tests (core `line_ending_styles`, render `markup_without_ap`, core `convert_to_pdfa`); core filtered 79 pass, render markup 17 pass; fmt, clippy, code-structure, cross-cutting, core-api-verbs clean.
+- **Residue:** radio buttons with no on-state name, CMYK-source conversion, auto-materializing dynamic XFA.
+- `ROADMAP.md`: Shipped entry; Backlog `729.1.l` minted as DONE (ID grep-checked unused); `729.1.i`/`.k` residue text amended. `FEATURES.md`: "PDF/A conversion" row and Planned residue row narrowed; callout restyle row updated (boxes unchanged, xc tags kept). **Decisions:** none. `NEXT_SESSION.md` untouched.
+
 ## 2026-12-02 (1799th filing) — Pass 729.1.k DONE (PDF/A direct widgets)
 
 **Filed (engineer-reported; git, push, CI not checked from here):** `389751b0`, `feat(core): PDF/A conversion moves direct widgets into objects (Pass 729.1.k)`, after the 1798th filing. Unreleased; rides the next release (writes OneDrive `pdfcer1`). No manifest change. `convert_to_pdfa` moves each direct widget with no `/AP /N` out of its page's `/Annots` into its own object (`promote_direct_widgets`, `edit/pdfa_widgets.rs`) before the widget-appearance step, so it gets an appearance (IA-12 at 1b, IA-7 at 2b/3b). Array order kept; shared indirect `/Annots` array rewritten once; step line reports the count; the old "left" disclosure removed; one undo entry restores the inline widget. `docs/core-api/02-editing-and-saving.md` updated.
