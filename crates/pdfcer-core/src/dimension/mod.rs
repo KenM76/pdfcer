@@ -92,6 +92,7 @@ pub mod measurement_parse;
 /// The stroke of one drawn part of a ce dimension (a circle), cascaded per
 /// field.
 pub mod part_stroke;
+pub(crate) mod reconcile;
 pub mod sidecar;
 mod sidecar_centre;
 /// The factory -> group -> ce-dimension STYLE CASCADE (`Pass 69.0`): the

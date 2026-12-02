@@ -9,6 +9,8 @@
 
 use crate::dimension::combine::combine;
 use crate::dimension::measure_dict::{mentions, rebuild_ocproperties};
+use crate::dimension::reconcile::reconcile_model;
+use crate::dimension::sidecar::PIECE_KEYS;
 use crate::dimension::{
     DimensionModel, SIDECAR_VERSION, deserialize_model, serialize_model, sidecar_version,
 };
@@ -16,16 +18,32 @@ use crate::object::{Dict, Name, ObjId, Object};
 use crate::pageops::PageOpError;
 use crate::pageops::assemble::{AssembleOptions, AssembleReport, Copier, DocumentView};
 
-/// `view`'s sidecar: the `/PieceInfo` `pdfcer` dictionary and its `/Private`.
+/// `view`'s sidecar: the `/PieceInfo` dictionary it was found under (see
+/// [`PIECE_KEYS`]) and its `/Private`. One under another writer's key comes
+/// back with its geometry reconciled against the annotations
+/// ([`crate::dimension::reconcile`]), so a carried copy is right under
+/// pdfcer's key.
 pub(crate) fn sidecar(view: &DocumentView<'_>) -> Option<(Dict, Object)> {
     let graph = view.graph();
     let entry = |dict: &Dict, key: &[u8]| dict.get(key).map(|v| graph.resolve(v).clone());
     let piece = entry(graph.catalog_dict()?, b"PieceInfo")?;
-    let Object::Dict(data) = entry(piece.as_dict()?, b"pdfcer")? else {
+    let piece = piece.as_dict()?;
+    let (i, found) = PIECE_KEYS
+        .iter()
+        .enumerate()
+        .find_map(|(i, k)| Some((i, entry(piece, k)?)))?;
+    let Object::Dict(data) = found else {
         return None;
     };
     let private = entry(&data, b"Private")?;
-    Some((data, private))
+    if i == 0 || sidecar_version(&private).is_some_and(|v| v > SIDECAR_VERSION) {
+        return Some((data, private));
+    }
+    let mut model = deserialize_model(&private)?;
+    reconcile_model(&mut model, |id| {
+        graph.resolve(&Object::Reference(id)).as_dict().cloned()
+    });
+    Some((data, serialize_model(&model)))
 }
 
 /// The annotation of every ce-dimension record in `view`'s sidecar. One

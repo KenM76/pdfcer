@@ -128,6 +128,12 @@ use crate::annot_author::Color;
 ///   dimension stops following its target. Emitted only when one is set.
 pub const SIDECAR_VERSION: i64 = 11;
 
+/// The `/PieceInfo` keys a sidecar is read from, in priority order: pdfcer's
+/// own, then `PCft_Measure` (a second-class name, ISO 32000-2 §14.5 and
+/// Annex E), which another writer fills in the same `/Private` layout. Only
+/// the first is written; the second is left as found.
+pub(crate) const PIECE_KEYS: [&[u8]; 2] = [b"pdfcer", b"PCft_Measure"];
+
 /// The schema version a document needs when a named line type or line-type
 /// scale is used but no anchor.
 const SIDECAR_VERSION_PRE_ANCHORS: i64 = 10;
@@ -317,7 +323,7 @@ fn serialize_group(g: &Group) -> Object {
     d.insert(Name::from(b"Id"), Object::Integer(i64::from(g.id.0)));
     d.insert(
         Name::from(b"Name"),
-        Object::String(g.name.as_bytes().to_vec()),
+        Object::String(crate::textstring::encode_text_string(&g.name)),
     );
     match g.scale {
         ScaleState::NeverSet => {
@@ -1453,9 +1459,12 @@ fn parse_constraint(bytes: &[u8]) -> Option<AxisConstraint> {
     }
 }
 
+/// A PDF text string (ISO 32000-2 §7.9.2.2): UTF-16BE or UTF-8 behind a
+/// byte-order mark, else PDFDocEncoding. Another writer shares this layout
+/// (`/PieceInfo /PCft_Measure`), so a group name is a text string, not UTF-8.
 fn string_of(obj: &Object) -> Option<String> {
     match obj {
-        Object::String(bytes) => Some(String::from_utf8_lossy(bytes).into_owned()),
+        Object::String(bytes) => Some(crate::textstring::decode_text_string(bytes).text),
         _ => None,
     }
 }

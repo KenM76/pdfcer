@@ -81,6 +81,7 @@ mod dimension_label_override;
 mod dimension_preview;
 mod dimension_rotate;
 mod dimension_roundtrip;
+mod dimension_second_writer;
 mod dimension_user_unit;
 mod drawing_on_layer;
 mod dxf_export;

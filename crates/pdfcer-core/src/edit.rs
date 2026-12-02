@@ -52130,7 +52130,8 @@ const SIDECAR_DATE: &str = "D:20260801000000Z";
 /// The `/PieceInfo` key the ce-dimension sidecar is written under: the
 /// product name, per ISO 32000-1 §14.5 ("the name of the application").
 ///
-/// Only this key is read or written. Pre-release builds (code name
+/// Only this key is written; reads fall back to another writer's key
+/// ([`crate::dimension::sidecar::PIECE_KEYS`]). Pre-release builds (code name
 /// `pdfce`, v0.5.1–v0.27.0) wrote `/pdfce`; a fallback reader for it was
 /// shipped in `Pass 247.1` and REMOVED the same day on the operator's
 /// ruling — nobody had used the software in production, so there was
@@ -58850,13 +58851,8 @@ impl EditSession {
             return Ok(());
         };
         let found = self
-            .value(cid)
-            .and_then(Object::as_dict)
-            .cloned()
-            .and_then(|catalog| self.deref_dict(catalog.get(b"PieceInfo")))
-            .and_then(|piece| self.deref_dict(piece.get(SIDECAR_KEY)))
-            .and_then(|pdfcer| self.deref_value(pdfcer.get(b"Private")))
-            .and_then(|private| crate::dimension::sidecar_version(&private));
+            .sidecar_private(cid)
+            .and_then(|(private, _)| crate::dimension::sidecar_version(&private));
         match found {
             Some(v) if v > crate::dimension::SIDECAR_VERSION => {
                 Err(EditError::SidecarWrittenByNewerBuild {
@@ -58868,13 +58864,32 @@ impl EditSession {
         }
     }
 
+    /// The model from the first sidecar [`crate::dimension::sidecar::PIECE_KEYS`]
+    /// finds. One read from another writer's key has its geometry checked
+    /// against each annotation, because that writer does not refresh it on a
+    /// move ([`crate::dimension::reconcile`]); pdfcer's own is taken as stored.
     fn try_read_dimension_model(&self) -> Option<DimensionModel> {
-        let cid = self.graph().catalog_id()?;
+        let (private, own) = self.sidecar_private(self.graph().catalog_id()?)?;
+        let mut model = deserialize_model(&private)?;
+        if !own {
+            crate::dimension::reconcile::reconcile_model(&mut model, |id| {
+                self.value(id)?.as_dict().cloned()
+            });
+        }
+        Some(model)
+    }
+
+    /// The sidecar's `/Private` under the first `/PieceInfo` key present,
+    /// and whether that key is pdfcer's own.
+    fn sidecar_private(&self, cid: ObjId) -> Option<(Object, bool)> {
         let catalog = self.value(cid)?.as_dict()?.clone();
         let piece = self.deref_dict(catalog.get(b"PieceInfo"))?;
-        let pdfcer = self.deref_dict(piece.get(SIDECAR_KEY))?;
-        let private = self.deref_value(pdfcer.get(b"Private"))?;
-        deserialize_model(&private)
+        let keys = crate::dimension::sidecar::PIECE_KEYS;
+        let (i, data) = keys
+            .iter()
+            .enumerate()
+            .find_map(|(i, k)| Some((i, self.deref_dict(piece.get(k))?)))?;
+        Some((self.deref_value(data.get(b"Private"))?, i == 0))
     }
 
     /// Resolve an optional object (following one indirect reference) to an
