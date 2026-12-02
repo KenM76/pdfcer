@@ -112,14 +112,26 @@ wherever it appears.*
 
 ## Shipped
 
-### `v0.193.0` version bump `5e87aff8`; release IN PROGRESS, 2026-12-02 (1824th filing)
+### `v0.193.0` PUBLISHED, 2026-12-02 (1825th filing); the latest release
 
-Engineer-reported; git, push and CI were not checked from here (no shell). `5e87aff8` (`chore: bump version to 0.193.0`; changes `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) moves the workspace from 0.192.0 to 0.193.0. **Unreleased: the release is in progress, not yet tagged or published.** The latest published release is still `v0.192.0`.
+Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.193.0` is on `2f2c86b7` (the 1824th filing commit); bump `5e87aff8`. CI run 46935509133: success, headSha `2f2c86b7c6dcd8a8977fe6c30190c8bda59746c4`. **Carries** (`v0.192.0..v0.193.0`): `Pass 797.0` (`691bebd2`), `798.0` (`d2246bbd` + `ba84ae61`), `799.0` (`0738db62`), `800.0` (`fb981064` + `79fa9fa4`), filings `9468f1f5`, `7304539a`, bump `5e87aff8`. Their Shipped headings now read "released in `v0.193.0`".
+- **Portable:** `D:\builds\pdfcer-20261202-1304-2f2c86b`. Fresh-folder smoke passed: `--version` 0.193.0, `render-page`, `extract-text`, `dimension-symbols`.
+- **GitHub release** "pdfcer v0.193.0": 8 assets. `pdfcer-v0.193.0-windows-x64.zip` 33,928,950 B in `D:\builds\rel193`; `ocrs` and `tesseract` add-ons built fresh, `ocrcer` add-on carried from `rel192`; each with a `.sha256`. **Release notes corrected after publication:** the draft said degree and plus/minus are drawn symbols; they are ordinary WinAnsi glyphs. The drawn set is the diameter sign, the GD&T characteristic symbols and the circled modifiers.
+- **OneDrive:** `pdfcer2` = 0.193.0; `pdfcer1` keeps 0.192.0. The next release writes `pdfcer1`.
+- **crates.io:** all 17 publishable crates at 0.193.0, one round.
+- **Channel:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\notice_2026-12-02_release_v0.193.0.md`.
+- **`verify-release.py` v0.193.0: 2 FAILs, neither a release defect.** (1) Working tree not clean: agent-memory files and `THIRD_PARTY_LICENSES.md`, deliberately uncommitted (the standing exception). (2) "CI ran at the tagged commit" is a **false failure**: `gh run list --commit <sha>` and the REST `actions/runs?head_sha=` filter both returned 0 runs for this sha (and for `v0.192.0`'s `40e60cab`), while `gh run view 46935509133` shows headSha equals the tag. **Open tooling item, not yet a Pass (no number minted here):** `verify-release.py` should fall back to listing runs on `main` and matching `headSha`.
+- **BACKLOG PAUSED (operator, Ken, 2026-12-02):** "Once you're finished the build pause work on anything required for the next build." No backlog work until Ken resumes.
+- `FEATURES.md`: no release row, no change.
+
+### `v0.193.0` version bump `5e87aff8`; release IN PROGRESS (superseded by the PUBLISHED entry above), 2026-12-02 (1824th filing)
+
+Engineer-reported; git, push and CI were not checked from here (no shell). `5e87aff8` (`chore: bump version to 0.193.0`; changes `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) moves the workspace from 0.192.0 to 0.193.0. Was unreleased at filing.
 - **Carries since `v0.192.0`:** `Pass 797.0` (`691bebd2`, `X127`), `Pass 798.0` (`d2246bbd` + `ba84ae61`, `X128`), `Pass 799.0` (`0738db62`, `X129`), `Pass 800.0` (`fb981064` + `79fa9fa4`, `X130`).
 - **OneDrive:** this release writes `pdfcer2` (`pdfcer1` holds 0.192.0).
 - `FEATURES.md`: no release row, no change.
 
-### Pass 800.0 — a never-set ce dimension group keeps each member's own `/Measure`; `/NextGroup` (`X130`) — SHIPPED `fb981064`, 2026-12-02 (1823rd filing); unreleased
+### Pass 800.0 — a never-set ce dimension group keeps each member's own `/Measure`; `/NextGroup` (`X130`) — SHIPPED `fb981064`, 2026-12-02 (1823rd filing); released in `v0.193.0`
 
 Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X130_dimension_sidecar_never_set_group_keeps_each_measure.md`. Reasoning is in the commit message.
 - **Never-set group adopts `/Measure`:** only for a sidecar read from `/PieceInfo /PCft_Measure` (Pass 799.0). A never-set group takes its members' own rectilinear annotation `/Measure` (ISO 32000-2 §12.9; first `/X` element's `/C` and `/U`; units mm cm m km in ft yd mi, ft+in = feet-inches). Non-`/RL`, unknown unit, non-positive `/C` or an unresolvable reference gives no scale, never guessed. pdfcer's scale is group-only by design (`dimension/style.rs` "divergence 3": a per-dimension scale would be wrong in a way nothing discloses), so: one shared scale calibrates the group in place; several scales split it into one calibrated group per scale, named `<group> (1 pt = <C> <unit>)`, members moved; members with no readable `/Measure` stay in the never-set group (raw points). `/one` and calibrated groups untouched; pdfcer's own sidecar read as stored. Example: a 90 pt `/Line` with `/X [<< /U (m) /C 2 >>]` reads 180 m, not 90 pt.
@@ -130,7 +142,7 @@ Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureR
 - **Cross-cutting:** no new kind or op; xc tag `annot.ce_dimension`.
 - `FEATURES.md`: "Author a ce dimension with snapping" row extended by one clause.
 
-### Pass 799.0 — ce dimension sidecar read from a second writer (`X129`) — SHIPPED `0738db62`, 2026-12-02 (1822nd filing); unreleased
+### Pass 799.0 — ce dimension sidecar read from a second writer (`X129`) — SHIPPED `0738db62`, 2026-12-02 (1822nd filing); released in `v0.193.0`
 
 Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X129_dimension_sidecar_reads_a_second_writer.md`. Reasoning is in the commit message.
 - **Read order:** sidecar readers try `/PieceInfo /pdfcer`, then `/PieceInfo /PCft_Measure` (another writer, same `/Private` layout; second-class name, ISO 32000-2 §14.5, Annex E). `/pdfcer` wins when both exist. Writes go to `/pdfcer` only; the other key is left as found. Covers `EditSession::dimension_model`, the sidecar version guard, page assembly and dimension merge.
@@ -142,7 +154,7 @@ Engineer-reported; git, CI not checked from here. Request file: `D:\Dev\FeatureR
 - **Cross-cutting:** no new kind or op; xc tag `annot.ce_dimension`.
 - `FEATURES.md`: the ce dimension "Author a ce dimension with snapping" row's sidecar-key sentence replaced (it said `/pdfcer` was "one key, read and written", now false).
 
-### Pass 798.0 — drafting symbols in ce dimension captions (`X128`, operator ask `O473`) — SHIPPED `d2246bbd`, 2026-12-02 (1821st filing); unreleased
+### Pass 798.0 — drafting symbols in ce dimension captions (`X128`, operator ask `O473`) — SHIPPED `d2246bbd`, 2026-12-02 (1821st filing); released in `v0.193.0`
 
 Engineer-reported; git, CI not checked from here. Goes out with the next release, together with `Pass 797.0`. Reasoning is in the commit message.
 - **Behaviour:** a ce dimension caption prints drafting symbols outside WinAnsi as stroked vector paths drawn after the text object (paths cannot sit in BT/ET, ISO 32000-1 §8.2), advancing like a glyph. No font embedded; `/Contents` keeps the Unicode. Set: diameter, square, counterbore, countersink, depth, centreline (spherical diameter = `S` + diameter); all 14 GD&T characteristics; circled modifiers MMC, LMC, projected zone, plus free state, tangent plane, unequally disposed (the last three beyond the request: an addition). A caption line with no symbol bakes byte-identical to before.
@@ -157,7 +169,7 @@ Engineer-reported; git, CI not checked from here. Goes out with the next release
 - **Doc-link fix `fb981064` (1823rd filing):** `d2246bbd` also inserted `pub mod caption_symbols` between the centre module's `///` doc and its module, so the doc attached to the wrong module and broke `cargo doc -D rustdoc::broken_intra_doc_links`; fixed in `fb981064` (Pass 800.0).
 - **Gate follow-up `79fa9fa4`** "chore(gates): drop deserialize_model from the undocumented-fns baseline (Pass 800.0)": `fb981064` restored `deserialize_model`'s stranded doc comment, so its row in `tools/public-fns-undocumented-baseline.txt` went stale and `check-public-fns-documented` failed in run-gates; the row was deleted, baseline now 21 entries.
 
-### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); unreleased
+### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); released in `v0.193.0`
 
 Engineer-reported; git, CI not checked from here. Goes out with the next release, together with `Pass 798.0`. All six acceptance criteria met. Reasoning is in the commit message.
 - **Behaviour:** a newline (LF or CRLF) in a `set_dimension_label` override, or in the text `<DIM>` expands into, starts a new line in the baked `/AP`; pitch 1.2x the label size, each line centred on the widest. ISO (above the line): bottom line fixed, block grows upward. Centred placements (ANSI break, angular push-out, perimeter, circular under ANSI): block centred. `label_quad`/`label_rect()`, `/Rect`, the ANSI line break, angular clearance, the circular leader text box and the BASIC box cover every line. One-line captions bake byte-identical.
@@ -168,7 +180,7 @@ Engineer-reported; git, CI not checked from here. Goes out with the next release
 - **Cross-cutting:** `annot.ce_dimension` x copy/paste/save/undo carried by the existing override string; no new kind or op.
 - `FEATURES.md`: "Override a ce dimension's printed text" row extended (core `[x]`, cli `[x]`, gui unchanged).
 
-### `v0.192.0` PUBLISHED, 2026-12-02 (1818th filing); the latest release
+### `v0.192.0` PUBLISHED, 2026-12-02 (1818th filing); superseded as the latest release by `v0.193.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.192.0` is on `40e60cab4de32d55d3df72a0f9eb248845a1aae3`, the 1817th filing commit; bump `7c1e4b6d`. CI on `40e60cab`: success, run 46895480726, 46m55s. **Carries** (`v0.191.0..v0.192.0`): `Pass 647.3h` (`03f8fdef`), `780.5.a` (`2f6cbf3b`), `780.5.b` (`3033d49b`), `780.7.a` (`a3e2e92b`), `780.6.a` (`9ee3b62c`), the string-gaps exemption fix `2360809c`, `780.2.a` (`0e66062d`), `780.1.a` (`270a4c6c`), bump `7c1e4b6d`. Their Shipped headings now read "released in `v0.192.0`".
 - **Portable:** `D:\builds\pdfcer-20261202-0815-7c1e4b6`; `pdfcer.exe` 55,943,680 B. Fresh-folder smoke passed: `--version` 0.192.0, `rotate`, `add-image` of a progressive CMYK JPEG (disclosures printed), `render-page`.

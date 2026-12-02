@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1825th filing) — v0.193.0 published; backlog paused
+
+**Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here; not committed by this role):**
+- Tag `v0.193.0` on `2f2c86b7`; CI run 46935509133 success at that headSha. Carries Passes 797.0 to 800.0. Portable smoke passed; GitHub release 8 assets (zip 33,928,950 B); `pdfcer2` = 0.193.0 (`pdfcer1` keeps 0.192.0, next release writes `pdfcer1`); crates.io 17 crates in one round; GUI notice filed. Release notes were corrected after publication (degree and plus/minus are WinAnsi glyphs, not drawn symbols). Detail in the `ROADMAP.md` Shipped entry.
+- **`verify-release.py`: 2 FAILs, neither a release defect:** dirty tree (deliberate), and a false "CI ran at the tagged commit" (`gh run list --commit` and `actions/runs?head_sha=` return 0 runs though `gh run view` shows headSha equals the tag). **Open tooling item**, no Pass number minted: fall back to listing runs on `main` and matching `headSha`.
+- **Operator instruction (Ken, 2026-12-02): pause work on anything required for the next build; backlog PAUSED until he resumes.**
+- `FEATURES.md`: no capability rows change (publication only). Decisions: none. `NEXT_SESSION.md` untouched (engineer-owned). Gates not run by this role; entry under the 200 cap. Flipped the four Pass 797.0 to 800.0 headings from unreleased to released.
+
 ## 2026-12-02 (1824th filing) — file the v0.193.0 bump 5e87aff8, release in progress
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):**
