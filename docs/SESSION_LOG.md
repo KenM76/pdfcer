@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1811th filing) — Pass 780.5.a shipped (image import takes a configurable budget)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell; not committed by this role):** `Pass 780.5.a` shipped as `2f6cbf3b`, single commit, unpushed, unreleased (lands after `v0.191.0`). Premise checked: `1811th` was absent from `docs/` before this filing.
+- **Shipped:** `ImportOptions::limits` (`DecodeLimits`) and `with_limits`; `check_dimensions` refuses on `samples x 2 > memory_budget` or past `max_pixels`; `add-image` and `replace-image` take `--max-image-memory SIZE|auto` (flag, then setting, then machine; decision 227). **Public API break:** `image_import::{png,jpeg,bmp,tiff,gif,jxl}::import` now take `(data, &DecodeLimits)`. Tests: core 4, cli 3; core 3671 passed / 2 ignored, cli 1232 passed / 2 ignored.
+- **Not covered, no Pass minted:** `paste` (PNG/DIB), image stamp and 3D poster still import at the core's fixed fallback (`DecodeLimits::default()`, 4 GiB on 64-bit, not the machine-derived budget; so no refusal below that limit); recorded in the entry. The Backlog acceptance named "the import verbs"; met for the two verbs that take a file, partial for the rest.
+- **Files:** `ROADMAP.md` (Shipped entry; Backlog entry deleted; `780.5` banner in Next up). `FEATURES.md`: the "No fixed image-size ceiling" row text corrected (the `780.5.a` gap clause was no longer true), no box change, xc tag kept. **Decisions:** none. Left alone as history: ROADMAP lines naming `780.5.a` inside the `780.5` Shipped entry. **Survivor for the engineer:** `docs/NEXT_SESSION.md` line 58 (engineer-owned) still lists `780.5.a` as open residue.
+- **Gates:** `check-control-bytes`, `check-ledger-numbers`, `check-register-entry-size`, `check-cross-cutting` NOT run by this role.
+
 ## 2026-12-02 (1810th filing) — v0.191.0 published
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here; no shell):** `v0.191.0` PUBLISHED. Annotated tag (object `af8db67b`) on `7344ea53` (the 1808th filing commit); bump `ac6c964a`. CI on `7344ea53` success before tagging. Premise checked: `1810th` was absent from `docs/` before this filing.
