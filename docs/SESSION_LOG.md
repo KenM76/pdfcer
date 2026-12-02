@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1807th filing) — v0.191.0 release in progress
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell):**
+- Bump `ac6c964a` (`chore: bump version to 0.191.0`; parent `55b8bdb3`, the 1806th filing): workspace 0.190.0 to 0.191.0; changes `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock` only. Not yet tagged or published.
+- Carries since `v0.190.0`: `Pass 729.1.o` (`cb253330`), `Pass 647.3g` (`c5b0ba7e`). OneDrive: writes `pdfcer2` (`pdfcer1` holds 0.190.0).
+- `ROADMAP.md`: Shipped entry for the bump. `FEATURES.md`: not affected (no release row). **Decisions:** none. `NEXT_SESSION.md` untouched (engineer-owned). **Next:** CI green on the filing commit, tag, gh-release, `pdfcer2`, `verify-release.py`, crates.io, GUI notice.
+- **Gates:** NOT run by this role.
+
 ## 2026-12-02 (1806th filing) — Pass 647.3g shipped (XFA page-background fields keep one value per page instance)
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell):** `Pass 647.3g` shipped as `c5b0ba7e`, unreleased; request `X016` item 1; decision 229 (file already committed). Premises checked against disk: `647.3g` was in Next up under `Pass 647.3`; decision ceiling was 228, `229` unused in `ARCHITECTURE.md` §12; the decision file exists. The dispatch's "next filing after 1762" was stale: the newest entry was the 1805th, so this is the 1806th.

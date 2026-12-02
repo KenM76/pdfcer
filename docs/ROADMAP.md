@@ -112,6 +112,13 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.191.0` version bump `ac6c964a`; release IN PROGRESS, 2026-12-02 (1807th filing)
+
+Engineer-reported; git, push and CI were not checked from here (no shell). `ac6c964af83a38393aca81243af03f0864f8a3ac` (`chore: bump version to 0.191.0`; parent `55b8bdb3`, the 1806th filing) moves the workspace from 0.190.0 to 0.191.0; it changes `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock` only. **Unreleased: the release is in progress, not yet tagged or published.** The latest published release is still `v0.190.0`.
+- **Carries since `v0.190.0`** (every `unreleased` entry above): `Pass 729.1.o` (`cb253330`, `to-pdfa --materialize-xfa`), `Pass 647.3g` (`c5b0ba7e`, XFA page-background values per page).
+- **OneDrive:** this release writes `pdfcer2` (`pdfcer1` holds 0.190.0).
+- **Plan:** tag `v0.191.0` once CI on the filing commit is green; gh-release; deploy to `pdfcer2`; `verify-release.py`; crates.io; GUI notice. The PUBLISHED entry follows and flips the `unreleased` entries. `FEATURES.md`: no release row, no change.
+
 ### `Pass 647.3g`: XFA page-background fields keep one value per page instance (core, cli; gui owed); `c5b0ba7e`, 2026-12-02 (1806th filing); unreleased
 
 Engineer-reported; git, push, CI and the gates were not checked from here (no shell; the engineer runs them). Commit `c5b0ba7ec47262925f64e3ef98e5d2dd5c01cd59`, `feat(xfa): page-background fields keep one value per page instance (Pass 647.3g)`, 20 files, +1077/-106. **Unreleased.** Request `X016` item 1 (pdfcer-gui). **Decision 229** (`docs/decisions/229-xfa-page-background-per-page-data.md`); decision 204 stands. No manifest change, no packaging change.
