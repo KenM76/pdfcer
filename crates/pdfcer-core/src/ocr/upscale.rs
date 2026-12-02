@@ -23,6 +23,12 @@ pub const MAX_FACTOR: f32 = 4.0;
 /// enlargement is sixteen times its input, so without one a modest scan
 /// becomes an unbounded resample. Not the decoder's limit, which is the
 /// memory budget alone (decision 227).
+///
+/// Measured at the bound (`examples/upscale_bound_probe.rs`, release build):
+/// 1.7-3.2 s and 168-271 MiB peak heap, about `out * (1 + 1/factor) + in`
+/// bytes; Lanczos is the slower kernel, factor 1.5 the costliest. That is a
+/// quarter of the smallest (1 GiB) budget share, so the figure is kept as a
+/// work bound rather than derived from the budget.
 pub const MAX_OUTPUT_PIXELS: usize = 1 << 27;
 
 /// The interpolation kernel.
