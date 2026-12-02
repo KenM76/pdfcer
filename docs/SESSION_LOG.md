@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-02 (1808th filing) — gate fix `b408d891` (doc comment on `Template::set_page_values`)
+
+**Filed (engineer-reported; git, push, CI not checked from here; no shell):**
+- `b408d891` (`docs(xfa): document Template::set_page_values (Pass 647.3g)`): adds the one missing doc comment to `pub(super) fn Template::set_page_values` in `crates/pdfcer-core/src/xfa/template.rs`, which `c5b0ba7e` (Pass 647.3g, 1806th) added without one; caught by `check-public-fns-documented` during the v0.191.0 release gates. Lands after the bump `ac6c964a` and the 1807th filing `6f9a851d`; ships in `v0.191.0`.
+- `ROADMAP.md`: added to the `v0.191.0` in-progress entry's carried list. `FEATURES.md`: not affected. **Decisions:** none. **Gates:** NOT run by this role.
+
 ## 2026-12-02 (1807th filing) — v0.191.0 release in progress
 
 **Filed (engineer-reported; git, push, CI not checked from here; no shell):**
