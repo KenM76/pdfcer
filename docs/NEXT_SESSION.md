@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-12-01 update (Pass 729.1.a part 1; newest; filed 1783rd).** `b2a8ef17`: `convert_to_pdfa` settles annotation `/F` and `/AP` shape (IA-4..6, IA-8..10) in `edit/pdfa_annots.rs`; unreleased. Part 2 open: IA-1/2 forbidden subtypes (flatten AP then drop), IA-3 `/CA` at 1b, IA-7/12 missing appearances.
+**2026-12-01 update (Pass 729.1.a part 2; newest; filed 1784th).** `82b839ed`: `convert_to_pdfa` burns forbidden-subtype annotations into the page (deletes ones that cannot be burned; IA-1/2) and makes 1b annotations opaque (IA-3), all disclosed; the allowlist is shared with the validator (`annotation_subtype_permitted`); unreleased. Part 3 open: IA-7/12 synthesising missing appearances. Release goes to `pdfcer1`.
+
+**2026-12-01 update (Pass 729.1.a part 1; previous; filed 1783rd).** `b2a8ef17`: `convert_to_pdfa` settles annotation `/F` and `/AP` shape (IA-4..6, IA-8..10) in `edit/pdfa_annots.rs`; unreleased. Part 2 open: IA-1/2 forbidden subtypes (flatten AP then drop), IA-3 `/CA` at 1b, IA-7/12 missing appearances.
 
 **2026-12-01 update (Pass 729.1.b; previous; filed 1782nd).** `ae67e2b9`: `convert_to_pdfa` resolves `/NeedAppearances` (IA-11) via `regenerate_appearances`, disclosed as inferred; unreleased. Residue: `729.1.a`, `729.1.c`-`g`. **Gotcha (again):** a Python heredoc splice dropped `\` continuations in two Rust string literals; `check-string-gaps.sh` caught it. Write wrapped literals with the Edit tool.
 

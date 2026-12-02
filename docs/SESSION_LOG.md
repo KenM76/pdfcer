@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-01 (1784th filing) — Pass 729.1.a part 2 (forbidden annotations and 1b opacity in `convert_to_pdfa`)
+
+**Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `82b839ed`, `feat(core): convert_to_pdfa removes forbidden annotations and 1b translucency (Pass 729.1.a part 2)`, local at filing. IA-1/IA-2 (ISO 19005-1 §6.5.2; -2 §6.3.1): forbidden-subtype annotations burned in via `flatten_annotations`, else deleted via `delete_annotation`, disclosed; a forbidden direct annotation is left and disclosed. IA-3 (1b): `/CA` below 1 set to 1.0, disclosed. Allowlist is one crate-private `annotation_subtype_permitted` shared by validator and converter.
+- **Tests (engineer-reported):** `convert_to_pdfa.rs` now 10 tests (2 new); sabotage fails the 1b test; clippy, fmt, string-gaps, code-structure, core-api-verbs green. No manifest change. `docs/core-api/02-editing-and-saving.md` updated.
+- **CLI:** `to-pdfa` inherits; gui not done. **`729.1.a` stays OPEN; part 3:** IA-7/IA-12 (synthesise missing appearances). Rest of 729.1 unchanged (c to g).
+- `ROADMAP.md`: new Shipped entry; Backlog `729.1.a` annotated. `FEATURES.md`: "PDF/A conversion" row text updated (hashes trimmed to stay under the 1,200-char cap), `[x]/[x]/[ ]`, `xc: none` kept; Planned residue row narrowed. **Decisions:** none. **Next:** next unshipped Next up item; `NEXT_SESSION.md` untouched (engineer-owned).
+
 ## 2026-12-01 (1783rd filing) — Pass 729.1.a part 1 (annotation flags and `/AP` shape in `convert_to_pdfa`)
 
 **Filed (engineer-reported; no shell here, git, push, CI not checked from here):** `b2a8ef17`, `feat(core): convert_to_pdfa settles annotation flags and /AP shape (Pass 729.1.a, part 1)`, local, not yet pushed. New step after the action strip, in the new private module `crates/pdfcer-core/src/edit/pdfa_annots.rs`: PAI-IA-4 (1b), IA-5, IA-6 (2b/3b), IA-8 to IA-10 (ISO 19005-1 §6.5.3; -2/-3 §6.3.2, §6.3.3; spec RAG `pdfa/pdfa__req__interactive.md`). `/F` gets Print and loses Invisible/Hidden/NoView (plus ToggleNoView at 2b/3b); an absent `/F` is written except on a Popup at 2b/3b. `/AP` keeps only `/N`; a Btn widget's `/N` is wrapped under `/AS`, else `/V`, else `/Off`; other annotations' state-dict `/N` is reduced to the `/AS`-selected stream, or disclosed and left. A changed `/AP` is written as a direct dict (a shared AP is never edited). One commit in the single `ConvertToPdfa` undo entry. Disclosed (rule 4): hidden-made-visible, removed rollover/down states, unselectable state dict.

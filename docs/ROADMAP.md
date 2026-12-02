@@ -112,7 +112,16 @@ wherever it appears.*
 
 ## Shipped
 
-### `Pass 729.1.a` part 1: `convert_to_pdfa` settles annotation flags and `/AP` shape (core); `b2a8ef17`, 2026-12-01 (1783rd filing); unreleased
+### `Pass 729.1.a` (part 2): `convert_to_pdfa` removes forbidden annotations and 1b translucency (core); `82b839ed`, 2026-12-01 (1784th filing); unreleased
+
+Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `82b839ed`, `feat(core): convert_to_pdfa removes forbidden annotations and 1b translucency (Pass 729.1.a part 2)`, local at filing. **Unreleased; rides the next release.** No `Cargo.toml` changed (`cargo tree` unaffected). core only; **cli: none new** (existing `pdfcer to-pdfa` calls `convert_to_pdfa`, so it inherits); gui none. **`729.1.a` stays OPEN** (part 3 below). Reasoning is in the commit message.
+- **What it does:** IA-1/IA-2 (ISO 19005-1 §6.5.2; -2 §6.3.1): each annotation of a subtype the target level forbids is burned into its page via `flatten_annotations`; one that cannot be burned is deleted (`delete_annotation`); both disclosed. A forbidden DIRECT annotation is left and disclosed. IA-3 (1b only): annotation `/CA` below 1 set to 1.0, disclosed as an appearance change. The subtype allowlist is one crate-private function `annotation_subtype_permitted`, shared by validator and converter.
+- **Tests (engineer-reported):** `crates/pdfcer-core/tests/convert_to_pdfa.rs` now 10 tests; 2 new: `forbidden_annotations_are_burned_or_deleted_and_translucency_removed_at_1b`, `a_subtype_permitted_at_2b_is_kept`. Sabotage (removing the call) fails the 1b test. clippy `-D warnings`, fmt, string-gaps, code-structure, core-api-verbs gates green.
+- **Docs:** `docs/core-api/02-editing-and-saving.md` updated in the same commit.
+- **Residue, `729.1.a` part 3 (Backlog, open):** IA-7/IA-12 (synthesise missing annotation/widget appearances). Rest of `729.1` unchanged: c XFA, d 1b transparency, e colour, f attachments, g signatures.
+- **FEATURES:** row "PDF/A conversion" stays `[x] core / [x] cli / [ ] gui`, text now names forbidden-subtype removal and 1b opacity, `xc: none` kept (Planned residue row narrowed to part 3). Cross-cutting cells: none new.
+
+### `Pass 729.1.a` (part 1): `convert_to_pdfa` settles annotation flags and `/AP` shape (core); `b2a8ef17`, 2026-12-01 (1783rd filing); unreleased
 
 Engineer-reported; no shell here, so git, push, CI and the gates were not checked from here. Commit `b2a8ef17`, `feat(core): convert_to_pdfa settles annotation flags and /AP shape (Pass 729.1.a, part 1)`, local, not yet pushed. **Unreleased; rides the next release.** No `Cargo.toml` changed (so `cargo tree` is not applicable). core only; **cli: none new** (`to-pdfa` inherits the step, same verb, no new flag); gui none. **`729.1.a` stays OPEN** (part 2 below). Reasoning is in the commit message.
 - **What it does:** a new step after the action strip, in the new private module `crates/pdfcer-core/src/edit/pdfa_annots.rs`. Covers validator rows PAI-IA-4 (1b), IA-5, IA-6 (2b/3b) and IA-8 to IA-10 (spec RAG `pdfa/pdfa__req__interactive.md`; ISO 19005-1 §6.5.3, -2/-3 §6.3.2, §6.3.3).
@@ -41237,7 +41246,7 @@ nothing gets forgotten, not as a commitment to build in this order.
 > **Hold of 2026-11-28 LIFTED 2026-11-29 for the engine session** (see the banner at the top of *Next up*, which also carries the resource constraint). Items below keep their old marker text: `Pass 784.1`, `784.2.a`, `780.1.a`, `780.2.a`, `781.x`/`782.x` and every other Backlog item below, until Ken's go-ahead.
 
 - **`Pass 729.1.a` to `729.1.h` (filed 1777th, residue of `729.1`, IDs grep-checked unused across `docs/`): what `convert_to_pdfa` did not do.** All **core**; each acceptance is "converted, re-validated, and the matching validator rows move from unchecked or failing to measured, disclosed in `PdfaConversionReport`". *FEATURES:* none new (the "PDF/A conversion (core only)" row names them).
-  - **`729.1.a`** annotation appearance streams and flags (IA-1..IA-12). **PART 1 SHIPPED (1783rd, `b2a8ef17`; see *Shipped*): IA-4, IA-5, IA-6, IA-8, IA-9, IA-10. STILL OPEN, part 2:** IA-1/IA-2 (forbidden subtypes: flatten the normal AP into the page, then drop, disclosed), IA-3 (`/CA` at 1b), IA-7/IA-12 (synthesise missing appearances).
+  - **`729.1.a`** annotation appearance streams and flags (IA-1..IA-12). **PART 1 SHIPPED (1783rd, `b2a8ef17`): IA-4, IA-5, IA-6, IA-8, IA-9, IA-10. PART 2 SHIPPED (1784th, `82b839ed`): IA-1/IA-2, IA-3; see *Shipped*. STILL OPEN, part 3:** IA-7/IA-12 (synthesise missing annotation/widget appearances).
   - **`729.1.b`** SHIPPED (1782nd, `ae67e2b9`); see *Shipped*. Was: `/NeedAppearances` true on the AcroForm was not cleared or resolved by generating appearances.
   - **`729.1.c`** XFA: a document carrying XFA is not stripped or flattened for PDF/A.
   - **`729.1.d`** level 1b transparency (a transparency group, soft mask or non-`Normal` blend) is not flattened.
