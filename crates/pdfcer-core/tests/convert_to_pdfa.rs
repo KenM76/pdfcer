@@ -539,3 +539,71 @@ fn a_missing_markup_appearance_is_generated_and_disclosed() {
         report.disclosures
     );
 }
+
+/// One attachment, `data.csv`, with only `/F`, no MIME type, no
+/// relationship and no `/AF`.
+fn attached() -> Vec<u8> {
+    build(
+        &[
+            (5, "<< /Type /Filespec /F (data.csv) /EF << /F 6 0 R >> >>"),
+            (
+                6,
+                "<< /Type /EmbeddedFile /Length 5 >>\nstream\na,b,c\nendstream",
+            ),
+        ],
+        "/Names << /EmbeddedFiles << /Names [(data.csv) 5 0 R] >> >>",
+        "",
+    )
+}
+
+#[test]
+fn attachment_keys_are_supplied_at_3b_and_disclosed() {
+    let mut s = session(attached());
+    let rows = ["EO-3", "EO-5", "EO-6", "EO-7"];
+    let before: Vec<String> = validate_pdfa(&s.view(), PdfaLevel::A3b)
+        .preflight
+        .findings
+        .iter()
+        .map(|f| format!("{}: {}", f.rule_id, f.message))
+        .collect();
+    for row in rows {
+        assert!(
+            trips(before.clone(), row),
+            "the fixture trips {row}: {before:?}"
+        );
+    }
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A3b, &conversion().with_keep_partial(true))
+        .expect("runs");
+    for row in rows {
+        assert!(
+            !trips(failures(&report), row),
+            "{row}: {:?}",
+            failures(&report)
+        );
+    }
+    assert!(
+        report
+            .disclosures
+            .iter()
+            .any(|l| l.contains("6 0 R as text/csv")),
+        "{:?}",
+        report.disclosures
+    );
+    let af = catalog(&s).get(b"AF").cloned();
+    assert!(
+        matches!(&af, Some(Object::Array(a)) if a.contains(&Object::Reference(pdfcer_core::object::ObjId::new(5, 0)))),
+        "{af:?}"
+    );
+}
+
+#[test]
+fn at_2b_only_the_file_names_are_supplied() {
+    let mut s = session(attached());
+    let report = s
+        .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_keep_partial(true))
+        .expect("runs");
+    assert!(!trips(failures(&report), "EO-3"), "{:?}", failures(&report));
+    assert!(catalog(&s).get(b"AF").is_none());
+    assert!(!report.disclosures.iter().any(|l| l.contains("MIME")));
+}

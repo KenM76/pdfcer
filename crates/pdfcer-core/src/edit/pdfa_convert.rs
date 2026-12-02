@@ -178,6 +178,7 @@ impl EditSession {
         self.bake_pdfa_appearances(report)?;
         self.remove_forbidden_annotations(level, report)?;
         self.settle_pdfa_annotations(level, report)?;
+        self.settle_pdfa_files(level, report)?;
         self.settle_pdfa_intent(level, conversion, report)?;
         self.resolve_need_appearances(report);
         self.ensure_document_id(report)
