@@ -148,6 +148,7 @@ Engineer-reported; git, CI not checked from here. Goes out with the next release
 - `FEATURES.md`: "Override a ce dimension's printed text" row extended; `dimension-symbols` mentioned there.
 - **Follow-up `ba84ae61` (1822nd filing):** `d2246bbd` indexed a stroke's points, which core's `clippy::indexing_slicing` deny rejects; it was pushed because the recheck chained clippy after `cargo fmt --all`, which errors in this worktree, so clippy never ran. Now uses `split_first`; no behaviour change.
 - **Doc-link fix `fb981064` (1823rd filing):** `d2246bbd` also inserted `pub mod caption_symbols` between the centre module's `///` doc and its module, so the doc attached to the wrong module and broke `cargo doc -D rustdoc::broken_intra_doc_links`; fixed in `fb981064` (Pass 800.0).
+- **Gate follow-up `79fa9fa4`** "chore(gates): drop deserialize_model from the undocumented-fns baseline (Pass 800.0)": `fb981064` restored `deserialize_model`'s stranded doc comment, so its row in `tools/public-fns-undocumented-baseline.txt` went stale and `check-public-fns-documented` failed in run-gates; the row was deleted, baseline now 21 entries.
 
 ### Pass 797.0 — multi-line ce dimension caption (`X127`, operator ask `O472`) — SHIPPED `691bebd2`, 2026-12-02 (1820th filing); unreleased
 

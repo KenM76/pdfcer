@@ -11,6 +11,7 @@ the affected entry. Maintained by `pdfce-librarian`.
 - **Also fixed:** `dimension/mod.rs` doc-link break from `d2246bbd` (line added to the 798.0 entry); `deserialize_model` doc restored.
 - **Tests (engineer-reported):** 5 new, sabotage fails 3 of 5 (2 guards by design); 287 dimension tests green; clippy, `cargo doc`, structure gates clean.
 - **Filed:** `ROADMAP.md`, `FEATURES.md` row 320 (one clause; boxes and `xc` tag unchanged). **Decisions:** none.
+- **Gate follow-up `79fa9fa4`** "chore(gates): drop deserialize_model from the undocumented-fns baseline (Pass 800.0)": `fb981064` restored `deserialize_model`'s stranded doc comment, so its row in `tools/public-fns-undocumented-baseline.txt` went stale and `check-public-fns-documented` failed in run-gates; the row was deleted, baseline now 21 entries.
 
 **Lesson:** the "insert before an anchor orphans its doc comment" pattern again. A new `pub mod` inserted between a `///` block and the item it documents silently re-attaches the doc; only `cargo doc` with broken-link denial catches it, and it surfaced one filing late in `run-gates.sh`. Insert after the anchor's item, or re-read the lines above the insertion point.
 
