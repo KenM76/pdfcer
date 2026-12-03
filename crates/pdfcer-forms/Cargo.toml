@@ -1,0 +1,30 @@
+[package]
+autotests = false
+name = "pdfcer-forms"
+description = "pdfcer AcroForm reader: the field tree, widgets, values, flags and appearance characteristics. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "acroform", "forms", "fields"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# §7.9.2 text strings and the variable-text quadding.
+pdfcer-fonts.workspace = true
+# Annotation flags, border/caption value types, the widget free-turn reader.
+pdfcer-annot.workspace = true
+# Matrix, for a widget's /MK /R turn.
+pdfcer-geom.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

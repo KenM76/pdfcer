@@ -1147,6 +1147,7 @@ dependencies = [
  "pdfcer-attach",
  "pdfcer-color",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-function",
  "pdfcer-geom",
  "pdfcer-image-codec",
@@ -1205,6 +1206,16 @@ version = "0.193.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-forms"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-model",
 ]
 
 [[package]]

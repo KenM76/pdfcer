@@ -36,7 +36,7 @@ file pdfcer-core/src/fdf.rs
 file pdfcer-core/src/font_embed_missing.rs
 file pdfcer-core/src/font_unembed.rs
 file pdfcer-core/src/formclip.rs
-file pdfcer-core/src/forms.rs
+file pdfcer-forms/src/forms.rs
 file pdfcer-core/src/forms_author.rs
 file pdfcer-import/src/image_import/mod.rs
 file pdfcer-import/src/image_import/tiff.rs
@@ -341,11 +341,11 @@ fn pdfcer-core/src/font_embed_missing.rs::reason
 fn pdfcer-core/src/font_embed_missing.rs::target_edits
 fn pdfcer-core/src/font_unembed.rs::plan
 fn pdfcer-core/src/form_script/recompute.rs::plan
-fn pdfcer-core/src/forms.rs::model_widget
-fn pdfcer-core/src/forms.rs::parse_acroform
-fn pdfcer-core/src/forms.rs::retarget_inner
-fn pdfcer-core/src/forms.rs::scan_javascript
-fn pdfcer-core/src/forms.rs::walk_field
+fn pdfcer-forms/src/forms.rs::model_widget
+fn pdfcer-forms/src/forms.rs::parse_acroform
+fn pdfcer-forms/src/forms.rs::retarget_inner
+fn pdfcer-forms/src/forms.rs::scan_javascript
+fn pdfcer-forms/src/forms.rs::walk_field
 fn pdfcer-core/src/forms_author.rs::resolve_field_path
 fn pdfcer-import/src/image_import/jpeg.rs::read_exif
 fn pdfcer-import/src/image_import/jpeg.rs::walk

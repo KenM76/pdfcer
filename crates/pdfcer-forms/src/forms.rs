@@ -2,13 +2,13 @@
 //!
 //! The **read/model half** of Pass 7 (docs/decisions/008, candidate B). It
 //! sits on the same *"core decodes and models, render paints / edit
-//! mutates"* axis (R26) as [`crate::annot`]: this module walks a
+//! mutates"* axis (R26) as [`pdfcer_annot::annot`]: this module walks a
 //! document's `/AcroForm` field tree, resolves each terminal field's
 //! inherited attributes, constructs its fully-qualified name, decodes its
 //! `/Ff` flags and per-type `/V`, and models the field-vs-widget MERGE —
 //! but it **never** paints, mutates, or generates an appearance. Filling
-//! and flattening are [`crate::edit`] commands that build on this model;
-//! painting a widget's appearance is [`crate::annot`] + `pdfcer-render`
+//! and flattening are `pdfcer_core::edit` commands that build on this model;
+//! painting a widget's appearance is [`pdfcer_annot::annot`] + `pdfcer-render`
 //! (R49 — *a widget is an annotation first, and there is exactly one
 //! appearance pipeline*).
 //!
@@ -55,14 +55,18 @@
 //! `/DA`, `/Q`) inherit **down the field tree via `/Parent`** — never the
 //! page tree.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::HashSet;
 
-use crate::annot::AnnotFlags;
-use crate::edit::{BorderSpec, BorderStyle, Visibility};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::page_tree::Rect;
-use crate::vartext::Quadding;
+use pdfcer_annot::annot::AnnotFlags;
+use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 /// Maximum terminal fields modelled from one document's field tree
 /// (pdfcer policy, ARCHITECTURE.md §10.1 adversarial-input posture).
@@ -75,14 +79,14 @@ use crate::vartext::Quadding;
 /// bound is beyond any measured document and the excess is dropped rather
 /// than allowed to pin unbounded allocation. Sized far above the corpus
 /// maximum so the veraPDF §6.1.12 suite reports comfortable headroom, in
-/// the same spirit as [`crate::annot::MAX_ANNOTS_PER_PAGE`].
+/// the same spirit as [`pdfcer_annot::annot::MAX_ANNOTS_PER_PAGE`].
 pub const MAX_FORM_FIELDS: usize = 500_000;
 
 /// Maximum depth the `/Kids` field-tree walk descends before refusing to
 /// recurse further (pdfcer policy). Bounds a hostile deeply-nested — or
 /// `/Kids`-cyclic — field tree. A cycle is *also* caught by the visited-id
 /// set, but a depth cap is the cheaper first guard and mirrors
-/// [`crate::document::MAX_RESOLVE_DEPTH`]'s role for reference chains.
+/// [`pdfcer_model::document::MAX_RESOLVE_DEPTH`]'s role for reference chains.
 pub const MAX_FIELD_TREE_DEPTH: usize = 64;
 
 // ---------------------------------------------------------------------------
@@ -258,7 +262,8 @@ impl FieldType {
     /// merge a check box into. Not `pub`: the public surface stays as
     /// shipped (rule 10) — an outside caller has `Field::field_type` already.
     #[must_use]
-    pub(crate) fn from_name(name: &[u8]) -> Option<Self> {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn from_name(name: &[u8]) -> Option<Self> {
         match name {
             b"Btn" => Some(Self::Button),
             b"Tx" => Some(Self::Text),
@@ -296,7 +301,8 @@ impl ButtonKind {
     /// resolver must decide "is this the same kind of button?" exactly as the
     /// reader decides "what kind of button is this?".
     #[must_use]
-    pub(crate) fn from_flags(flags: FieldFlags) -> Self {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn from_flags(flags: FieldFlags) -> Self {
         if flags.has(FieldFlags::PUSHBUTTON) {
             Self::Push
         } else if flags.has(FieldFlags::RADIO) {
@@ -330,7 +336,7 @@ pub enum FieldValue {
     /// several (`MultiSelect`). Each is a raw text-string's bytes.
     Choice(Vec<Vec<u8>>),
     /// A signature dictionary is present as the field's `/V` (§12.7.4.5).
-    /// Recognition only — the signature is validated by [`crate::signature`],
+    /// Recognition only — the signature is validated by `pdfcer_core::signature`,
     /// not created or verified here.
     Signature,
 }
@@ -347,7 +353,7 @@ impl FieldValue {
     ///
     /// Names render as their raw bytes lossily; text and choice values are
     /// decoded through the §7.9.2 / Annex D.3 text-string decoder
-    /// ([`crate::textstring::decode_text_string`]); a signature renders as
+    /// ([`pdfcer_fonts::textstring::decode_text_string`]); a signature renders as
     /// `<signature>`. This is a *display* helper — round-trip and export use
     /// the raw bytes, never this string.
     #[must_use]
@@ -355,10 +361,10 @@ impl FieldValue {
         match self {
             Self::Absent => String::new(),
             Self::Name(b) => String::from_utf8_lossy(b).into_owned(),
-            Self::Text(b) => crate::textstring::decode_text_string(b).text,
+            Self::Text(b) => pdfcer_fonts::textstring::decode_text_string(b).text,
             Self::Choice(items) => items
                 .iter()
-                .map(|b| crate::textstring::decode_text_string(b).text)
+                .map(|b| pdfcer_fonts::textstring::decode_text_string(b).text)
                 .collect::<Vec<_>>()
                 .join(", "),
             Self::Signature => "<signature>".to_owned(),
@@ -440,7 +446,7 @@ impl MkColor {
     /// the same reasoning that keeps [`Self::from_array`] from flattening it.
     #[must_use]
     pub fn to_array(self) -> Object {
-        let n = |v: f32| Object::Real(crate::annot_author::mk_component(v));
+        let n = |v: f32| Object::Real(pdfcer_annot::style::mk_component(v));
         Object::Array(match self {
             Self::None => Vec::new(),
             Self::Gray(g) => vec![n(g)],
@@ -582,7 +588,7 @@ pub struct Widget {
     ///
     /// `/MK /R` agrees with PDF's own positive-angle convention (§8.3.4's
     /// rotation matrix is counterclockwise, and is literally
-    /// [`crate::vector::Matrix::rotate`]); the page's `/Rotate` is the
+    /// `pdfcer_core::vector::Matrix::rotate`); the page's `/Rotate` is the
     /// outlier. **So no sign flip is needed between this value and pdfcer's
     /// internal angle** — which is the opposite of what a reader who
     /// remembers page rotation would assume.
@@ -605,7 +611,7 @@ pub struct Widget {
     /// Reported exactly as the file states it. The standard's whole constraint
     /// is *"shall be a multiple of 90"* — **unbounded**, so `-90`, `270` and
     /// `450` are all conforming and all mean the same rendered result.
-    /// [`crate::edit::EditSession::rotate_widget`] normalises what it WRITES
+    /// `pdfcer_core::edit::EditSession::rotate_widget` normalises what it WRITES
     /// into `[0, 360)` as a pdfcer product rule and says so; a reader that
     /// normalised as well would make the model disagree with the file and hide
     /// that a producer wrote `-90`.
@@ -616,7 +622,7 @@ pub struct Widget {
     pub rotation: Option<i64>,
     /// The free angle on top of [`Self::rotation`]: counterclockwise degrees
     /// in (-180, 180], read from the first normal appearance stream's
-    /// `/Matrix` by the rule [`crate::edit::EditSession::turn_widget`] reads
+    /// `/Matrix` by the rule `pdfcer_core::edit::EditSession::turn_widget` reads
     /// it by. `None` for an upright widget, a `/Matrix` that is not a pure
     /// rotation, or a remainder that is a multiple of 90.
     pub free_angle: Option<f64>,
@@ -635,7 +641,7 @@ pub struct Widget {
     /// `/MK /TP` — a push button's caption position (Table 189), as the file
     /// states it; `None` when absent or outside `0..=6` (the reader default
     /// is then caption only).
-    pub caption_position: Option<crate::annot_author::CaptionPosition>,
+    pub caption_position: Option<pdfcer_annot::style::CaptionPosition>,
     /// `/BS` (Table 166) or the older `/Border` array (Table 164) — the
     /// widget's border **as the file states it**, or `None` when the file
     /// states none (`Pass 146.0`).
@@ -663,9 +669,9 @@ pub struct Widget {
     /// `/BS` is preferred when present (§12.5.4 says a `/BS` supersedes
     /// `/Border`). Failing that, `/Border` `[hRadius vRadius width]` — or its
     /// four-element form with a dash array — yields the width, and the style is
-    /// [`BorderStyle::Dashed`](crate::edit::BorderStyle::Dashed) when a
+    /// `BorderStyle::Dashed` when a
     /// **non-empty** dash array is present and
-    /// [`Solid`](crate::edit::BorderStyle::Solid) otherwise. That is a faithful
+    /// `Solid` otherwise. That is a faithful
     /// reading of Table 164, not an inference: the array form has no style key,
     /// and the dash array is the only thing in it that distinguishes the two.
     ///
@@ -680,18 +686,18 @@ pub struct Widget {
     /// Table 166's default `[3]`. Reporting `[3]` there would be the
     /// substitution [`Self::border`] refuses: a control seeded with it writes
     /// `/D [3]` on its next press. `None` is exactly what
-    /// [`WidgetEdit::with_border_dash`](crate::edit::WidgetEdit::with_border_dash)`(None)`
+    /// `WidgetEdit::with_border_dash``(None)`
     /// writes, so the field round-trips. Read regardless of
     /// [`Self::border`]'s style.
-    pub border_dash: Option<crate::annot_author::BorderDash>,
+    pub border_dash: Option<pdfcer_annot::style::BorderDash>,
     /// `/F` (Table 165) mapped onto the four combinations pdfcer **writes** —
     /// or `None` when the file's flags are not one of them (`Pass 146.0`).
     ///
     /// # Why `Option`, and why [`Self::annot_flags`] sits beside it
     ///
-    /// [`Visibility`](crate::edit::Visibility) is deliberately the small,
+    /// `Visibility` is deliberately the small,
     /// decidable surface: four combinations of the visibility bits
-    /// ([`Visibility::FLAG_MASK`](crate::edit::Visibility::FLAG_MASK)). Other
+    /// (`Visibility::FLAG_MASK`). Other
     /// bits (`NoZoom`, `Locked`, ...) are ignored here and preserved by an edit
     /// that sets visibility. A file may still carry visibility bits that are
     /// none of the four (`Print | Hidden`, `Hidden | NoView`).
@@ -703,7 +709,7 @@ pub struct Widget {
     /// can set"* rather than show nothing or show a lie.
     ///
     /// Note `/F` absent is `0` per Table 164, which **is** one of the four
-    /// ([`Visibility::ScreenOnly`](crate::edit::Visibility::ScreenOnly)) — so
+    /// (`Visibility::ScreenOnly`) — so
     /// `None` here means *"present and unmappable"*, never *"absent"*.
     pub visibility: Option<Visibility>,
     /// The widget annotation's raw `/F` flag word (§12.5.3, Table 165),
@@ -711,7 +717,7 @@ pub struct Widget {
     ///
     /// The unabridged truth behind [`Self::visibility`], so a caller never has
     /// to choose between an approximation and no answer. Reading it does **not**
-    /// mean re-deriving [`Visibility`](crate::edit::Visibility) by hand — that
+    /// mean re-deriving `Visibility` by hand — that
     /// mapping is pdfcer's and stays pdfcer's; this is for the case the mapping
     /// says it cannot express.
     pub annot_flags: AnnotFlags,
@@ -777,7 +783,7 @@ pub struct Field {
     /// A bare CSS declaration list (`font: 12pt Helvetica; color: #FF0000`)
     /// with **no element around it** — not XML, unlike [`Self::rich_value`].
     /// Feeding it to an XML reader is a natural mistake that produces
-    /// nothing useful and no error worth reading; [`crate::richtext::parse`]
+    /// nothing useful and no error worth reading; `pdfcer_core::richtext::parse`
     /// takes it as a separate parameter for that reason.
     ///
     /// # Not optional decoration — a required input
@@ -795,7 +801,7 @@ pub struct Field {
     /// **its precedence against `/DS` is undefined** when both could set
     /// the same attribute (RT-A6) — ISO 32000-1 states no rule and no
     /// Acrobat tiebreak has been found. That resolution is the
-    /// [`crate::richtext::RichStylePrecedence`] setting, applied when an
+    /// `pdfcer_core::richtext::RichStylePrecedence` setting, applied when an
     /// appearance is drawn; this field's presence deliberately does not
     /// imply it wins.
     pub default_style: Option<Vec<u8>>,
@@ -965,8 +971,8 @@ impl Field {
 /// Whether a document's `/AcroForm` carries an XFA layer, and in which of
 /// the two Table-218 / §12.7.8 shapes.
 ///
-/// This records only that a layer exists. [`crate::xfa::form_kind`] says
-/// whether it is static or dynamic, and [`crate::xfa::read_xdp`] reads its
+/// This records only that a layer exists. `pdfcer_core::xfa::form_kind` says
+/// whether it is static or dynamic, and `pdfcer_core::xfa::read_xdp` reads its
 /// packets (decision 204). The AcroForm `/Fields` side is modelled and
 /// rendered as usual either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1031,7 +1037,7 @@ pub struct FieldGroupNode {
     /// The grouping node's field dictionary.
     pub id: ObjId,
     /// Its fully-qualified name — the string
-    /// [`EditSession::rename_field`](crate::edit::EditSession::rename_field)
+    /// `EditSession::rename_field`
     /// takes to address it.
     pub fully_qualified_name: String,
     /// Its own `/T` (raw bytes). `None` for a `/T`-less intermediate, which
@@ -1099,7 +1105,7 @@ pub struct AcroForm {
     ///
     /// pdfcer does not execute the scripts `/CO` orders (R53/R54), but its
     /// native recompute
-    /// ([`form_script::recompute`](crate::form_script::recompute)) evaluates
+    /// (`form_script::recompute`) evaluates
     /// in this order precisely so its results match what a JavaScript-running
     /// reader would produce.
     ///
@@ -1173,8 +1179,8 @@ impl AcroForm {
     /// on the first form that happens to contain two fields whose names
     /// share a prefix.
     ///
-    /// It had one caller ([`EditSession::rename_field`](crate::edit::EditSession::rename_field),
-    /// for [`FieldRename::descendants_renamed`](crate::edit::FieldRename::descendants_renamed))
+    /// It had one caller (`EditSession::rename_field`,
+    /// for `FieldRename::descendants_renamed`)
     /// and now has more: a shell renaming a field must re-key any in-flight
     /// per-field state it holds under the old names, which needs the same
     /// notion of descendant and must not re-derive it. Project rule 2 —
@@ -1229,9 +1235,9 @@ struct Inherited {
 /// when the catalog has no `/AcroForm`.
 ///
 /// Generic over [`ObjectGraph`] so it runs over both a loaded
-/// [`Document`](crate::document::Document) and an
-/// [`EditSession`](crate::edit::EditSession) overlay — exactly like
-/// [`crate::annot::page_annotations`] and [`crate::page_tree::pages_in`].
+/// [`Document`](pdfcer_model::document::Document) and an
+/// `EditSession` overlay — exactly like
+/// [`pdfcer_annot::annot::page_annotations`] and [`pdfcer_model::page_tree::pages_in`].
 /// Every malformed shape is tolerated (skip and model what is there, never
 /// a panic): a non-array `/Fields`, a `/Kids` cycle (caught by a visited-id
 /// set), a dangling field reference, a `/T` that is not a string.
@@ -1239,8 +1245,8 @@ struct Inherited {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::forms::parse_acroform;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_forms::forms::parse_acroform;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
@@ -1466,7 +1472,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
     let has_own_name = partial_name.is_some();
     let this_fqn = match &partial_name {
         Some(t) => {
-            let seg = crate::textstring::decode_text_string(t).text;
+            let seg = pdfcer_fonts::textstring::decode_text_string(t).text;
             if parent_fqn.is_empty() {
                 seg
             } else {
@@ -1751,7 +1757,7 @@ fn model_widget<G: ObjectGraph + ?Sized>(
         .as_ref()
         .and_then(|mk| mk.get(b"TP").map(|o| graph.resolve(o)))
         .and_then(Object::as_int)
-        .and_then(crate::annot_author::CaptionPosition::from_tp);
+        .and_then(pdfcer_annot::style::CaptionPosition::from_tp);
     let (has_normal_appearance, on_states, has_off_appearance) = appearance_of(graph, dict);
     let border = read_widget_border(graph, dict);
     let border_dash = read_widget_dash(graph, dict);
@@ -1829,7 +1835,7 @@ fn read_widget_border<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Option
             // No `/S` but a usable `/D`: producers write this meaning dashed
             // and Acrobat draws it dashed, so it reads as dashed here too —
             // the same answer `annot_author::read_border_dash` gives.
-            None if crate::annot_author::read_border_dash(graph, dict).is_some() => {
+            None if pdfcer_annot::style::read_border_dash(graph, dict).is_some() => {
                 BorderStyle::Dashed
             }
             // Table 166 makes /S default to solid and names exactly these
@@ -1876,7 +1882,7 @@ fn read_widget_border<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Option
 fn read_widget_dash<G: ObjectGraph + ?Sized>(
     graph: &G,
     dict: &Dict,
-) -> Option<crate::annot_author::BorderDash> {
+) -> Option<pdfcer_annot::style::BorderDash> {
     let dash = if let Some(Object::Dict(bs)) = dict.get(b"BS").map(|o| graph.resolve(o)) {
         bs.get(b"D").map(|o| graph.resolve(o))
     } else {
@@ -1892,7 +1898,7 @@ fn read_widget_dash<G: ObjectGraph + ?Sized>(
         .iter()
         .filter_map(|o| graph.resolve(o).as_number())
         .collect();
-    crate::annot_author::BorderDash::new(pattern)
+    pdfcer_annot::style::BorderDash::new(pattern)
 }
 
 /// Map a raw `/F` flag word onto the four visibility combinations pdfcer
@@ -2079,13 +2085,13 @@ fn read_indices<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Vec<i64> {
 
 /// A rich-text value's bytes: a text string as-is, or a text stream
 /// (§12.7.3.4, Table 228 `/RV`) decoded through its filters, bounded by
-/// [`crate::filters::decode_stream`]'s output ceiling. `None` for any other
+/// [`pdfcer_model::filters::decode_stream`]'s output ceiling. `None` for any other
 /// type, a stream the graph cannot serve, or one that fails to decode.
 fn rich_text_bytes<G: ObjectGraph + ?Sized>(graph: &G, obj: &Object) -> Option<Vec<u8>> {
     match obj {
         Object::Stream(stream) => {
             let raw = graph.stream_raw(stream)?;
-            crate::filters::decode_stream(&stream.dict, raw).ok()
+            pdfcer_model::filters::decode_stream(&stream.dict, raw).ok()
         }
         other => string_bytes(other),
     }
@@ -2095,10 +2101,8 @@ fn rich_text_bytes<G: ObjectGraph + ?Sized>(graph: &G, obj: &Object) -> Option<V
 /// not decode, which [`Field::rich_value`] reads as absent. `None` for a
 /// stream that decodes and for any other shape (a string that will not
 /// parse is reported by the rich-text parser).
-pub(crate) fn rich_value_stream_error<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    id: ObjId,
-) -> Option<String> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn rich_value_stream_error<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> Option<String> {
     let dict = graph.resolve(graph.value(id)?).as_dict()?;
     let Object::Stream(stream) = graph.resolve(dict.get(b"RV")?) else {
         return None;
@@ -2106,7 +2110,7 @@ pub(crate) fn rich_value_stream_error<G: ObjectGraph + ?Sized>(
     let Some(raw) = graph.stream_raw(stream) else {
         return Some("its /RV stream's bytes cannot be read".to_owned());
     };
-    crate::filters::decode_stream(&stream.dict, raw)
+    pdfcer_model::filters::decode_stream(&stream.dict, raw)
         .err()
         .map(|e| format!("its /RV stream will not decode: {e}"))
 }
@@ -2392,7 +2396,7 @@ pub fn scan_javascript<G: ObjectGraph + ?Sized>(graph: &G) -> FormJavaScript {
     // has no way to reach the page dictionary that owns them. Scanning the
     // page tree reaches every annotation the file can actually present to
     // the operator, which is the population the question is about.
-    if let Ok(slots) = crate::page_tree::page_slots(graph) {
+    if let Ok(slots) = pdfcer_model::page_tree::page_slots(graph) {
         for slot in slots {
             if js.actions_scanned >= MAX_ACTIONS_SCANNED {
                 js.scan_truncated = true;
@@ -2698,7 +2702,7 @@ pub struct DeferredTargetList {
 /// renumbered or copied between documents where a reference does not. The
 /// cost of that choice is that a **rename** breaks them and a **delete**
 /// orphans them, and neither is visible to
-/// [`crate::pageops::references::census_dangling`]: a name string leaves no
+/// `pdfcer_core::pageops::references::census_dangling`: a name string leaves no
 /// dangling object reference, so a graph census is structurally blind to it.
 ///
 /// This is the traversal that makes both cases addressable. `f` is called
@@ -2806,7 +2810,7 @@ where
             let subtype = dict
                 .get(b"S")
                 .and_then(Object::as_name)
-                .map(crate::object::Name::as_bytes);
+                .map(pdfcer_model::object::Name::as_bytes);
             let target_key: Option<&[u8]> = match subtype {
                 Some(b"ResetForm" | b"SubmitForm") => Some(b"Fields"),
                 Some(b"Hide") => Some(b"T"),
@@ -2820,7 +2824,7 @@ where
                     }
                     Some(v) => {
                         if let Some(new) = rewrite_name_list(v, f) {
-                            updated.insert(crate::object::Name::from(key), new);
+                            updated.insert(pdfcer_model::object::Name::from(key), new);
                             changed = true;
                         }
                     }
@@ -2870,20 +2874,20 @@ where
     F: FnMut(&str) -> Option<String>,
 {
     match value {
-        Object::String(bytes) => f(&crate::textstring::decode_text_string(bytes).text)
-            .map(|new| Object::String(crate::textstring::encode_text_string(&new))),
+        Object::String(bytes) => f(&pdfcer_fonts::textstring::decode_text_string(bytes).text)
+            .map(|new| Object::String(pdfcer_fonts::textstring::encode_text_string(&new))),
         Object::Array(items) => {
             let mut changed = false;
             let mut out = Vec::with_capacity(items.len());
             for item in items {
                 match item {
                     Object::String(bytes) => {
-                        match f(&crate::textstring::decode_text_string(bytes).text) {
+                        match f(&pdfcer_fonts::textstring::decode_text_string(bytes).text) {
                             Some(new) => {
                                 changed = true;
-                                out.push(Object::String(crate::textstring::encode_text_string(
-                                    &new,
-                                )));
+                                out.push(Object::String(
+                                    pdfcer_fonts::textstring::encode_text_string(&new),
+                                ));
                             }
                             None => out.push(item.clone()),
                         }
@@ -3232,7 +3236,7 @@ fn count_name_tree_node<G: ObjectGraph + ?Sized>(
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
+    use pdfcer_model::document::Document;
 
     /// `/MK` `/BG` parsing: empty array is a stated "no colour" and NOT the
     /// same as absent; 1/3/4 components pick the implied device space; CMYK is
@@ -3240,7 +3244,7 @@ mod tests {
     /// rather than invented (`pdfcer-gui` request 2026-09-04).
     #[test]
     fn mk_bg_distinguishes_empty_from_absent_and_keeps_cmyk() {
-        use crate::object::Object;
+        use pdfcer_model::object::Object;
         let arr = |v: Vec<Object>| Object::Array(v);
         let num = |x: f64| Object::Real(x);
 

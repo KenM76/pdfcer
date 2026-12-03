@@ -76,7 +76,7 @@ pub mod font_unembed;
 pub mod form_script;
 pub mod formclip;
 pub mod formcsv;
-pub mod forms;
+pub use pdfcer_forms::forms;
 pub mod forms_author;
 pub mod hand_sig;
 pub use pdfcer_import::image_import;
