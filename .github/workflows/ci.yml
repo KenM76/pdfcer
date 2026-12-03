@@ -581,6 +581,10 @@ jobs:
       # must be deleted from the baseline, so the list only shrinks.
       - name: check code structure (fn/file length, duplicated helpers)
         run: python tools/check-code-structure.py
+      # No crate past 40k production lines; the ones already over carry a
+      # ceiling that only goes down (decision 230, the X161 split).
+      - name: check no crate grows past its size ceiling
+        run: python tools/check-crate-size.py
       - name: check engine crates deny panics and exemptions only shrink
         run: python tools/check-panic-allows.py
 

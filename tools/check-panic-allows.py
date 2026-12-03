@@ -32,6 +32,9 @@ PANIC_LINTS = (
     "unreachable",
     "todo",
     "unimplemented",
+    # Denied by crates created since decision 230; code moved into one carries
+    # a file-level allow, listed in the baseline as debt like any other.
+    "arithmetic_side_effects",
 )
 LINT_RE = re.compile(r"clippy::(" + "|".join(PANIC_LINTS) + r")\b")
 ATTR_RE = re.compile(r"^\s*#!?\[(?:allow|expect)\(")

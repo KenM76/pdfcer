@@ -2,7 +2,8 @@
 
 Engine crates parse untrusted input (ARCHITECTURE.md §10), so each denies
 `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `unreachable`,
-`todo` and `unimplemented` crate-wide and
+`todo`, `unimplemented` and (for crates created since decision 230)
+`arithmetic_side_effects` crate-wide and
 forbids `unsafe_code`. Splitting a module out of pdfcer-core into a new crate
 starts a fresh lib.rs, and nothing else notices the policy did not follow it.
 
@@ -28,10 +29,20 @@ DENY = (
     "unreachable",
     "todo",
     "unimplemented",
+    "arithmetic_side_effects",
 )
 NO_DENY = {"pdfcer-cli", "pdfcer-fetch"}
 NO_FORBID = {"pdfcer-print", "pdfcer-cli", "pdfcer-host"}
-WAIVED: dict[str, set[str]] = {}
+# Crates that predate the arithmetic_side_effects rule (decision 230). Every
+# crate created since denies it from its first commit; an entry here is debt
+# and goes when that crate adopts the lint.
+_PRE_ARITH = (
+    "pdfcer-3d pdfcer-3d-nav pdfcer-color pdfcer-core pdfcer-emf pdfcer-flatten "
+    "pdfcer-fonts pdfcer-function pdfcer-host pdfcer-image-codec pdfcer-ink "
+    "pdfcer-jpeg-remux pdfcer-json pdfcer-model pdfcer-ocr-host pdfcer-pkix "
+    "pdfcer-print pdfcer-render pdfcer-text pdfcer-vec3"
+)
+WAIVED: dict[str, set[str]] = {n: {"arithmetic_side_effects"} for n in _PRE_ARITH.split()}
 
 
 def main() -> int:
