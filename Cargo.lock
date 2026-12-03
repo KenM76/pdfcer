@@ -1140,6 +1140,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-pagemarks",
  "pdfcer-pkix",
  "pdfcer-session",
  "pdfcer-text",
@@ -1281,6 +1282,15 @@ name = "pdfcer-ocr-host"
 version = "0.193.0"
 dependencies = [
  "pdfcer-core",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-pagemarks"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
  "thiserror",
 ]
 

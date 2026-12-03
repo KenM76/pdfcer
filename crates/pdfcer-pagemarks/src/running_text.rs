@@ -2,7 +2,7 @@
 //! `/Artifact << /Type /Pagination /Subtype /Header >>` (or `/Footer`)
 //! marked-content sequence (ISO 32000-1 §14.8.2.2, Table 330).
 //!
-//! Pure types; [`crate::edit::EditSession::stamp_running_text`] writes it.
+//! Pure types; `pdfcer_core::edit::EditSession::stamp_running_text` writes it.
 //! Drawn exactly as a Bates label is ([`crate::bates`]): non-embedded
 //! Helvetica, `WinAnsiEncoding`, upright on the displayed page.
 
@@ -83,7 +83,7 @@ impl RunningText {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::running_text::{RunningText, RunningTextKind};
+    /// use pdfcer_pagemarks::running_text::{RunningText, RunningTextKind};
     ///
     /// let footer = RunningText::new(RunningTextKind::Footer, "Page {page} of {pages}");
     /// assert_eq!(footer.label(2, 7), "Page 2 of 7");
@@ -119,7 +119,8 @@ impl RunningText {
     }
 
     /// The Bates slot this kind and alignment draw at.
-    pub(crate) const fn position(&self) -> BatesPosition {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub const fn position(&self) -> BatesPosition {
         match (self.kind, self.align) {
             (RunningTextKind::Header, RunningTextAlign::Left) => BatesPosition::TopLeft,
             (RunningTextKind::Header, RunningTextAlign::Center) => BatesPosition::TopCenter,
@@ -131,7 +132,7 @@ impl RunningText {
     }
 }
 
-/// What [`crate::edit::EditSession::stamp_running_text`] wrote.
+/// What `pdfcer_core::edit::EditSession::stamp_running_text` wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RunningTextOutcome {
@@ -139,6 +140,15 @@ pub struct RunningTextOutcome {
     pub pages: Vec<usize>,
     /// The line on the first stamped page.
     pub first_label: String,
+}
+
+impl RunningTextOutcome {
+    /// An outcome with every field given.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub fn new(pages: Vec<usize>, first_label: String) -> Self {
+        Self { pages, first_label }
+    }
 }
 
 /// Why a header or footer could not be written.

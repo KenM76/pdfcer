@@ -9,11 +9,11 @@
 //! aids such as cut marks and colour bars) and stroked in the
 //! `/Separation /All` colour space (§8.6.6.4), so they image on every plate.
 //!
-//! Pure types and geometry; [`crate::edit::EditSession::add_printer_marks`]
+//! Pure types and geometry; `pdfcer_core::edit::EditSession::add_printer_marks`
 //! writes them.
 
 use crate::bates::{helvetica_width, winansi_bytes, winansi_code};
-use crate::page_tree::Rect;
+use pdfcer_model::page_tree::Rect;
 
 /// Which marks to draw and their geometry, in points.
 #[derive(Debug, Clone, PartialEq)]
@@ -154,7 +154,7 @@ pub enum PrinterMarksError {
     NoPages,
 }
 
-/// What [`crate::edit::EditSession::add_printer_marks`] did.
+/// What `pdfcer_core::edit::EditSession::add_printer_marks` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct PrinterMarksOutcome {
@@ -166,9 +166,23 @@ pub struct PrinterMarksOutcome {
     pub grown_by: f64,
 }
 
+impl PrinterMarksOutcome {
+    /// An outcome for `pages` with nothing assumed and no growth yet.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub fn new(pages: Vec<usize>) -> Self {
+        Self {
+            pages,
+            trim_assumed: Vec::new(),
+            grown_by: 0.0,
+        }
+    }
+}
+
 /// Where one page's marks go.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct MarksLayout {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct MarksLayout {
     pub trim: Rect,
     pub bleed: Rect,
     /// Gap from the trim edge to the marks band (offset, widened to clear
@@ -181,7 +195,8 @@ pub(crate) struct MarksLayout {
 impl MarksLayout {
     /// The layout for a page with `trim` and `bleed` (the bleed taken as at
     /// least the trim).
-    pub(crate) fn new(marks: &PrinterMarks, trim: Rect, bleed: Rect) -> Self {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn new(marks: &PrinterMarks, trim: Rect, bleed: Rect) -> Self {
         let bleed = union(trim, bleed);
         let reach = (trim.llx - bleed.llx)
             .max(trim.lly - bleed.lly)
@@ -204,7 +219,8 @@ impl MarksLayout {
     }
 
     /// Points added on each side of the trim.
-    pub(crate) fn band(&self) -> f64 {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn band(&self) -> f64 {
         self.trim.llx - self.sheet.llx
     }
 }
@@ -219,7 +235,8 @@ fn union(a: Rect, b: Rect) -> Rect {
 }
 
 /// The clip that opens the page: everything after it is cut to the bleed.
-pub(crate) fn clip_content(bleed: Rect) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn clip_content(bleed: Rect) -> Vec<u8> {
     format!(
         "q {} {} {} {} re W n\n",
         num(bleed.llx),
@@ -233,7 +250,8 @@ pub(crate) fn clip_content(bleed: Rect) -> Vec<u8> {
 /// The marks stream: closes the clip [`clip_content`] opened, then draws.
 /// `all` is the `/Separation /All` colour space resource name, `font` the
 /// Helvetica font resource name.
-pub(crate) fn marks_content(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn marks_content(
     marks: &PrinterMarks,
     layout: &MarksLayout,
     all: &[u8],
@@ -358,7 +376,8 @@ fn circle(s: &mut String, x: f64, y: f64, r: f64) {
 
 /// The patches, in `DeviceCMYK`: the four process inks, their overprints,
 /// then black at 75, 50 and 25 per cent.
-pub(crate) const BAR_PATCHES: [[f64; 4]; 10] = [
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub const BAR_PATCHES: [[f64; 4]; 10] = [
     [1.0, 0.0, 0.0, 0.0],
     [0.0, 1.0, 0.0, 0.0],
     [0.0, 0.0, 1.0, 0.0],

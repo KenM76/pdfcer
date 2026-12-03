@@ -906,6 +906,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-pagemarks",
  "pdfcer-pkix",
  "pdfcer-session",
  "pdfcer-text",
@@ -1031,6 +1032,15 @@ dependencies = [
  "sha2",
  "thiserror",
  "weezl",
+]
+
+[[package]]
+name = "pdfcer-pagemarks"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "thiserror",
 ]
 
 [[package]]

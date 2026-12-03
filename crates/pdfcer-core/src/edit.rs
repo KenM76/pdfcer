@@ -14181,13 +14181,13 @@ impl EditSession {
             removals: Vec::new(),
             trailer: None,
         });
-        Ok(BatesOutcome {
+        Ok(BatesOutcome::new(
             first,
-            next: last.saturating_add(1),
-            pages: selected,
+            last.saturating_add(1),
+            selected,
             first_label,
             last_label,
-        })
+        ))
     }
 
     /// **Remove Bates labels** that [`Self::stamp_bates`] wrote from the

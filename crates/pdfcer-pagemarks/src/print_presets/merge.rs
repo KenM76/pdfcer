@@ -115,7 +115,7 @@ pub enum PresetNote {
 /// `ignore` drops every preset, enforced or not, and says so.
 ///
 /// ```
-/// use pdfcer_core::print_presets::{
+/// use pdfcer_pagemarks::print_presets::{
 ///     merge_print_presets, PresetNote, PresetScaling, PrintPresets, PrintRequest, PrintScale,
 /// };
 ///

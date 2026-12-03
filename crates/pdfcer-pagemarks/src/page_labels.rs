@@ -3,24 +3,30 @@
 //! the range arithmetic that keeps labels in step through page edits.
 //!
 //! Read with [`page_labels`] and [`label_ranges`]; set with
-//! [`crate::edit::EditSession::set_page_labels`].
+//! `pdfcer_core::edit::EditSession::set_page_labels`.
+
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
 
 use std::collections::HashSet;
 use std::num::NonZeroU32;
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, Object};
-use crate::pageops::references::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// One label range: the page index it starts at and its label dictionary
 /// (Table 159), every value direct.
-pub(crate) type Range = (usize, Dict);
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub type Range = (usize, Dict);
 
 /// The ranges of the `/PageLabels` tree `tree`, sorted by start index, the
 /// first entry for a repeated index kept. Walks `/Kids` with the name-tree
 /// depth and node ceilings and a cycle guard; an entry whose key is not a
 /// non-negative integer or whose value is not a dictionary is skipped.
-pub(crate) fn ranges<G: ObjectGraph + ?Sized>(graph: &G, tree: &Object) -> Vec<Range> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn ranges<G: ObjectGraph + ?Sized>(graph: &G, tree: &Object) -> Vec<Range> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     let mut nodes = 0usize;
@@ -34,7 +40,7 @@ fn walk<G: ObjectGraph + ?Sized>(
     graph: &G,
     node: &Object,
     depth: usize,
-    seen: &mut HashSet<crate::object::ObjId>,
+    seen: &mut HashSet<pdfcer_model::object::ObjId>,
     nodes: &mut usize,
     out: &mut Vec<Range>,
 ) {
@@ -130,7 +136,8 @@ fn as_displayed(ranges: &[Range], count: usize) -> Vec<Range> {
 ///
 /// Empty when neither document has a tree: then there is nothing to keep,
 /// and writing a tree would state what viewers already display.
-pub(crate) fn splice(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn splice(
     target: &[Range],
     target_count: usize,
     source: &[Range],
@@ -179,7 +186,8 @@ pub(crate) fn splice(
 /// displayed in that document. A run of consecutive pages under one range
 /// stays one range; every other page starts a range whose `/St` is the
 /// number it showed.
-pub(crate) fn subset(source: &[Range], source_count: usize, pages: &[usize]) -> Vec<Range> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn subset(source: &[Range], source_count: usize, pages: &[usize]) -> Vec<Range> {
     let shown = as_displayed(source, source_count);
     let mut out = Vec::new();
     let mut prev: Option<(usize, usize)> = None;
@@ -214,7 +222,8 @@ pub(crate) fn subset(source: &[Range], source_count: usize, pages: &[usize]) -> 
 /// with the inserted pages joining the range that covers the page before
 /// them (the first range when `at` is 0) and numbering on through it; every
 /// later range keeps its labels. Empty when `target` has no tree.
-pub(crate) fn continue_covering(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn continue_covering(
     target: &[Range],
     target_count: usize,
     count: usize,
@@ -238,25 +247,26 @@ pub(crate) fn continue_covering(
 /// The ranges after inserting `pages` of `source` into `target` at `at`,
 /// under `policy`. The target's own pages keep their labels either way;
 /// empty when neither document has a tree.
-pub(crate) fn inserted(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn inserted(
     target: &[Range],
     target_count: usize,
     source: &[Range],
     source_count: usize,
     pages: &[usize],
     at: usize,
-    policy: crate::pageops::InsertedPageLabels,
+    policy: crate::page_labels::InsertedPageLabels,
 ) -> Vec<Range> {
     let at = at.min(target_count);
     match policy {
-        crate::pageops::InsertedPageLabels::Source => {
+        crate::page_labels::InsertedPageLabels::Source => {
             if target.is_empty() && source.is_empty() {
                 return Vec::new();
             }
             let own = subset(source, source_count, pages);
             splice(target, target_count, &own, pages.len(), at)
         }
-        crate::pageops::InsertedPageLabels::ContinueRange => {
+        crate::page_labels::InsertedPageLabels::ContinueRange => {
             continue_covering(target, target_count, pages.len(), at)
         }
     }
@@ -265,17 +275,18 @@ pub(crate) fn inserted(
 /// The ranges of `target` after the pages at `deleted` (sorted, distinct)
 /// are removed from its `target_count`, under `policy`. Empty when `target`
 /// is: a document without a tree is numbered from 1 before and after.
-pub(crate) fn removed(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn removed(
     target: &[Range],
     target_count: usize,
     deleted: &[usize],
-    policy: crate::pageops::DeletedPageLabels,
+    policy: crate::page_labels::DeletedPageLabels,
 ) -> Vec<Range> {
     if target.is_empty() {
         return Vec::new();
     }
     match policy {
-        crate::pageops::DeletedPageLabels::Renumber => {
+        crate::page_labels::DeletedPageLabels::Renumber => {
             let shown = as_displayed(target, target_count);
             let mut out = Vec::with_capacity(shown.len());
             for (i, (start, label)) in shown.iter().enumerate() {
@@ -288,7 +299,7 @@ pub(crate) fn removed(
             }
             out
         }
-        crate::pageops::DeletedPageLabels::KeepEach => {
+        crate::page_labels::DeletedPageLabels::KeepEach => {
             let kept: Vec<usize> = (0..target_count)
                 .filter(|p| deleted.binary_search(p).is_err())
                 .collect();
@@ -299,7 +310,8 @@ pub(crate) fn removed(
 
 /// A single-node `/PageLabels` tree (§7.9.7: a root carrying `Nums` alone)
 /// holding `ranges`.
-pub(crate) fn tree(ranges: &[Range]) -> Object {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn tree(ranges: &[Range]) -> Object {
     let mut nums = Vec::with_capacity(ranges.len() * 2);
     for (start, label) in ranges {
         nums.push(Object::Integer(i64::try_from(*start).unwrap_or(i64::MAX)));
@@ -315,7 +327,8 @@ pub(crate) fn tree(ranges: &[Range]) -> Object {
 /// `last + 1` keeps the label it displayed (its covering range re-opened
 /// there with `/St` advanced, as in [`splice`]), and later ranges are kept.
 /// A document with no tree gains one, decimal from 1 outside the range.
-pub(crate) fn relabelled(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn relabelled(
     target: &[Range],
     target_count: usize,
     first: usize,
@@ -514,7 +527,7 @@ impl LabelFormat {
                 .map(Name::as_bytes),
         );
         let prefix = match label.get(b"P") {
-            Some(Object::String(bytes)) => crate::edit::decode_text_string(bytes).text,
+            Some(Object::String(bytes)) => pdfcer_fonts::textstring::decode_text_string(bytes).text,
             _ => String::new(),
         };
         let start = label
@@ -532,7 +545,8 @@ impl LabelFormat {
 
     /// The Table 159 dictionary for this format, stating only what differs
     /// from the defaults.
-    pub(crate) fn to_dict(&self) -> Dict {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn to_dict(&self) -> Dict {
         let mut d = Dict::new();
         if let Some(name) = self.style.as_name() {
             d.insert(Name::from(b"S"), Object::Name(Name::from(name)));
@@ -540,7 +554,7 @@ impl LabelFormat {
         if !self.prefix.is_empty() {
             d.insert(
                 Name::from(b"P"),
-                Object::String(crate::edit::encode_text_string(&self.prefix)),
+                Object::String(pdfcer_fonts::textstring::encode_text_string(&self.prefix)),
             );
         }
         if self.start != NonZeroU32::MIN {
@@ -585,11 +599,11 @@ pub fn label_ranges<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<LabelRange> {
 ///
 /// # Errors
 ///
-/// [`crate::page_tree::PageTreeError`] when the page tree cannot be walked.
+/// [`pdfcer_model::page_tree::PageTreeError`] when the page tree cannot be walked.
 pub fn page_labels<G: ObjectGraph + ?Sized>(
     graph: &G,
-) -> Result<Vec<String>, crate::page_tree::PageTreeError> {
-    let count = crate::page_tree::page_slots(graph)?.len();
+) -> Result<Vec<String>, pdfcer_model::page_tree::PageTreeError> {
+    let count = pdfcer_model::page_tree::page_slots(graph)?.len();
     let shown = as_displayed(&stored(graph), count);
     let mut out = Vec::with_capacity(count);
     for (i, (start, d)) in shown.iter().enumerate() {
@@ -601,12 +615,55 @@ pub fn page_labels<G: ObjectGraph + ?Sized>(
 }
 
 /// The stored ranges of `graph`'s `/PageLabels` tree.
-pub(crate) fn stored<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<Range> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn stored<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<Range> {
     graph
         .catalog_dict()
         .and_then(|c| c.get(b"PageLabels"))
         .map(|t| ranges(graph, t))
         .unwrap_or_default()
+}
+
+/// How an insert labels the pages it adds (ISO 32000-1 §12.4.2). The
+/// target's own pages keep the labels they showed under either policy: its
+/// `/PageLabels` ranges are re-keyed past the inserted block, and the range
+/// that covered the insertion point resumes after it at the number the
+/// next target page showed.
+///
+/// Acrobat does neither: it overwrites every inserted page with the label
+/// of the page before the insertion point and leaves the target's later
+/// ranges stale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum InsertedPageLabels {
+    /// Each inserted page shows the label it showed in its source (a source
+    /// with no tree counts as decimal from 1).
+    #[default]
+    Source,
+    /// The inserted pages join the range covering the page before them (the
+    /// first range when inserting at the start) and number on through it;
+    /// the source's labels are dropped. With no target tree nothing is
+    /// written and the inserted pages take their physical numbers.
+    ContinueRange,
+}
+
+/// Which labels (ISO 32000-1 §12.4.2) the pages left behind by a delete
+/// show.
+///
+/// Either way the `/PageLabels` tree is rewritten in the same command, so a
+/// section never starts on the wrong page; Acrobat leaves the tree keyed to
+/// the old page indices. A document without a tree is left without one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum DeletedPageLabels {
+    /// Each section keeps its first page and numbers on through the pages
+    /// that remain, so deleting page `2` of `1 2 3 4` leaves `1 2 3`. A
+    /// section whose every page is deleted disappears.
+    #[default]
+    Renumber,
+    /// Each remaining page shows the label it showed before, so deleting
+    /// page `2` of `1 2 3 4` leaves `1 3 4`.
+    KeepEach,
 }
 
 #[cfg(test)]
@@ -719,7 +776,7 @@ mod tests {
 
     #[test]
     fn inserting_a_subset_keeps_both_documents_labels() {
-        use crate::pageops::InsertedPageLabels;
+        use crate::page_labels::InsertedPageLabels;
         let target = vec![(0, label(b"r", None, None)), (2, label(b"D", None, None))];
         let out = inserted(&target, 6, &[], 9, &[6, 7], 4, InsertedPageLabels::Source);
         let starts: Vec<usize> = out.iter().map(|r| r.0).collect();
@@ -730,7 +787,7 @@ mod tests {
 
     #[test]
     fn continue_range_numbers_through_and_shifts_later_ranges() {
-        use crate::pageops::InsertedPageLabels;
+        use crate::page_labels::InsertedPageLabels;
         let target = vec![(0, label(b"r", None, None)), (2, label(b"D", None, None))];
         let source = vec![(0, label(b"R", None, None))];
         let out = inserted(
@@ -750,7 +807,7 @@ mod tests {
 
     #[test]
     fn neither_tree_inserts_nothing_under_either_policy() {
-        use crate::pageops::InsertedPageLabels;
+        use crate::page_labels::InsertedPageLabels;
         for policy in [
             InsertedPageLabels::Source,
             InsertedPageLabels::ContinueRange,
@@ -770,7 +827,7 @@ mod tests {
 
     #[test]
     fn a_delete_renumbers_each_section_from_its_own_first_page() {
-        use crate::pageops::DeletedPageLabels;
+        use crate::page_labels::DeletedPageLabels;
         // i ii | 1 2 3 4 | A-1 A-2 ; 8 pages.
         let target = vec![
             (0, label(b"r", None, None)),
@@ -792,7 +849,7 @@ mod tests {
 
     #[test]
     fn keep_each_leaves_every_remaining_page_its_label() {
-        use crate::pageops::DeletedPageLabels;
+        use crate::page_labels::DeletedPageLabels;
         let target = vec![(0, label(b"r", None, None)), (2, label(b"D", None, None))];
         // i ii 1 2 3 4, delete "2": i ii 1 | 3 4.
         let out = removed(&target, 6, &[3], DeletedPageLabels::KeepEach);
@@ -803,7 +860,7 @@ mod tests {
 
     #[test]
     fn a_treeless_delete_writes_nothing_under_either_policy() {
-        use crate::pageops::DeletedPageLabels;
+        use crate::page_labels::DeletedPageLabels;
         for policy in [DeletedPageLabels::Renumber, DeletedPageLabels::KeepEach] {
             assert!(removed(&[], 4, &[1], policy).is_empty());
         }

@@ -47,7 +47,7 @@
 pub mod annot;
 pub mod annot_author;
 pub use pdfcer_attach as attachments;
-pub mod bates;
+pub use pdfcer_pagemarks::bates;
 /// Build provenance — what this binary is and when it was made
 /// (`Pass 101.0`; see the module's own docs for the `icccer` question).
 pub mod build;
@@ -91,7 +91,7 @@ pub mod ocr;
 pub mod offpage;
 pub mod optimize;
 pub mod outline;
-pub mod page_labels;
+pub use pdfcer_pagemarks::page_labels;
 pub mod pageops;
 pub mod paper;
 /// Password-field values stored in any of a file's revisions (ISO 32000-1
@@ -100,9 +100,9 @@ pub mod password_history;
 pub mod preflight;
 pub mod prepress;
 /// The print presets a document carries (ISO 32000-1 §12.2 Table 150).
-pub mod print_presets;
+pub use pdfcer_pagemarks::print_presets;
 /// Header and footer lines (ISO 32000-1 §14.8.2.2).
-pub mod printer_marks;
+pub use pdfcer_pagemarks::printer_marks;
 pub mod redact;
 mod redact_image;
 mod redact_overlay_trim;
@@ -110,7 +110,7 @@ mod redact_proof;
 mod redact_quad_inset;
 mod redact_vector;
 pub mod richtext;
-pub mod running_text;
+pub use pdfcer_pagemarks::running_text;
 pub mod settings;
 #[cfg(feature = "signing")]
 pub mod sign;

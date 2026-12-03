@@ -47,11 +47,7 @@ impl EditSession {
         }
         let mut objects = Vec::new();
         let shared = self.marks_shared(&mut objects)?;
-        let mut outcome = PrinterMarksOutcome {
-            pages: selected.clone(),
-            trim_assumed: Vec::new(),
-            grown_by: 0.0,
-        };
+        let mut outcome = PrinterMarksOutcome::new(selected.clone());
         for &index in &selected {
             let Some(page) = pages.get(index) else {
                 continue;

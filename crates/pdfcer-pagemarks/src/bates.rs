@@ -1,13 +1,17 @@
 //! Bates numbering: the label format and where a label sits on a page.
 //!
-//! Pure functions only; [`crate::edit::EditSession::stamp_bates`] writes the
+//! Pure functions only; `pdfcer_core::edit::EditSession::stamp_bates` writes the
 //! stamp. A label is drawn in Helvetica (a standard-14 font, never embedded)
 //! with `WinAnsiEncoding` (ISO 32000-1 §9.6.2.2, Annex D.2), so a label is
 //! limited to characters that encoding has; anything else is refused rather
 //! than drawn as a substitute glyph.
 
-use crate::fontdata::{self, BaseEncoding, Std14};
-use crate::page_tree::Rect;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use pdfcer_fonts::fontdata::{self, BaseEncoding, Std14};
+use pdfcer_model::page_tree::Rect;
 
 /// The most digits a Bates number may be padded to.
 pub const MAX_DIGITS: u8 = 15;
@@ -62,12 +66,12 @@ impl BatesNumbering {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::bates::BatesNumbering;
+    /// use pdfcer_pagemarks::bates::BatesNumbering;
     ///
     /// let n = BatesNumbering::new("ACME", 6, "");
     /// assert_eq!(n.label(123)?, "ACME000123");
     /// assert!(n.label(1_000_000).is_err());
-    /// # Ok::<(), pdfcer_core::bates::BatesError>(())
+    /// # Ok::<(), pdfcer_pagemarks::bates::BatesError>(())
     /// ```
     pub fn label(&self, number: u64) -> Result<String, BatesError> {
         self.check()?;
@@ -147,7 +151,7 @@ impl BatesPosition {
     }
 }
 
-/// A Bates stamping request for [`crate::edit::EditSession::stamp_bates`].
+/// A Bates stamping request for `pdfcer_core::edit::EditSession::stamp_bates`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct BatesStamp {
@@ -188,7 +192,7 @@ impl BatesStamp {
     }
 }
 
-/// What [`crate::edit::EditSession::stamp_bates`] did.
+/// What `pdfcer_core::edit::EditSession::stamp_bates` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BatesOutcome {
@@ -202,6 +206,27 @@ pub struct BatesOutcome {
     pub first_label: String,
     /// The last label written.
     pub last_label: String,
+}
+
+impl BatesOutcome {
+    /// An outcome with every field given.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub fn new(
+        first: u64,
+        next: u64,
+        pages: Vec<usize>,
+        first_label: String,
+        last_label: String,
+    ) -> Self {
+        Self {
+            first,
+            next,
+            pages,
+            first_label,
+            last_label,
+        }
+    }
 }
 
 /// Why a Bates label could not be made or placed.
@@ -239,7 +264,8 @@ pub enum BatesError {
 }
 
 /// `c`'s `WinAnsiEncoding` code (Annex D.2), if it has one.
-pub(crate) fn winansi_code(c: char) -> Option<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn winansi_code(c: char) -> Option<u8> {
     if c.is_ascii_graphic() || c == ' ' {
         return u8::try_from(c).ok();
     }
@@ -253,13 +279,15 @@ pub(crate) fn winansi_code(c: char) -> Option<u8> {
 /// `label` as `WinAnsiEncoding` bytes. Callers have run
 /// [`BatesNumbering::check`], so every character has a code; one without is
 /// skipped rather than drawn as something else.
-pub(crate) fn winansi_bytes(label: &str) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn winansi_bytes(label: &str) -> Vec<u8> {
     label.chars().filter_map(winansi_code).collect()
 }
 
 /// Width of `bytes` in Helvetica, in text-space units at size 1 (§9.2.4:
 /// glyph widths are in thousandths of a unit of text space).
-pub(crate) fn helvetica_width(bytes: &[u8]) -> f64 {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn helvetica_width(bytes: &[u8]) -> f64 {
     bytes
         .iter()
         .map(|&code| {
@@ -276,12 +304,14 @@ pub(crate) fn helvetica_width(bytes: &[u8]) -> f64 {
 /// (ISO 32000-2 §14.8.2.2.2, Table 363) in font resource `font` at size 1
 /// under text matrix `m`, black, with `label` as WinAnsi bytes.
 #[cfg(test)]
-pub(crate) fn label_content(font: &[u8], m: [f64; 6], label: &[u8]) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn label_content(font: &[u8], m: [f64; 6], label: &[u8]) -> Vec<u8> {
     label_content_as(b"Bates", font, m, label)
 }
 
 /// [`label_content`] under artifact `/Subtype` `subtype`.
-pub(crate) fn label_content_as(subtype: &[u8], font: &[u8], m: [f64; 6], label: &[u8]) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn label_content_as(subtype: &[u8], font: &[u8], m: [f64; 6], label: &[u8]) -> Vec<u8> {
     let mut out = b"q /Artifact <</Type /Pagination /Subtype /".to_vec();
     out.extend_from_slice(subtype);
     out.extend_from_slice(
@@ -309,11 +339,13 @@ pub(crate) fn label_content_as(subtype: &[u8], font: &[u8], m: [f64; 6], label: 
 
 /// How every label stream [`label_content`] writes begins. Removal
 /// recognises pdfcer's own labels by it, and nothing else.
-pub(crate) const LABEL_HEAD: &[u8] = b"q /Artifact <</Type /Pagination /Subtype /Bates>> BDC\n";
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub const LABEL_HEAD: &[u8] = b"q /Artifact <</Type /Pagination /Subtype /Bates>> BDC\n";
 
 /// The font resource name and label text of a stream [`label_content`]
 /// wrote, or `None` for any other stream.
-pub(crate) fn parse_label(content: &[u8]) -> Option<(Vec<u8>, String)> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn parse_label(content: &[u8]) -> Option<(Vec<u8>, String)> {
     let rest = content.strip_prefix(LABEL_HEAD)?.strip_prefix(b"BT /")?;
     let end = rest.iter().position(|&b| b == b' ')?;
     let font = rest.get(..end)?.to_vec();
@@ -342,7 +374,8 @@ pub(crate) fn parse_label(content: &[u8]) -> Option<(Vec<u8>, String)> {
 
 /// `true` when `content` has the name token `/name` (§7.3.5: a name ends
 /// at whitespace or a delimiter), so `/Bates` is not found in `/Bates2`.
-pub(crate) fn names_resource(content: &[u8], name: &[u8]) -> bool {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn names_resource(content: &[u8], name: &[u8]) -> bool {
     let mut token = vec![b'/'];
     token.extend_from_slice(name);
     content.windows(token.len()).enumerate().any(|(at, w)| {
@@ -363,7 +396,7 @@ fn winansi_char(code: u8) -> char {
         .unwrap_or('\u{FFFD}')
 }
 
-/// What [`crate::edit::EditSession::remove_bates`] took off.
+/// What `pdfcer_core::edit::EditSession::remove_bates` took off.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct BatesRemoval {
@@ -374,7 +407,8 @@ pub struct BatesRemoval {
 }
 
 /// A content-stream number: at most four decimals, no trailing zeros.
-pub(crate) fn number(v: f64) -> String {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn number(v: f64) -> String {
     let s = format!("{v:.4}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" {

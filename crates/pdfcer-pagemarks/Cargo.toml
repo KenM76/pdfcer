@@ -1,0 +1,27 @@
+[package]
+autotests = false
+name = "pdfcer-pagemarks"
+description = "pdfcer page marks: Bates numbering, header/footer lines, printer's marks, page labels and print presets. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "bates", "page-labels", "printing"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# Standard-14 metrics for stamped text, and §7.9.2 text strings.
+pdfcer-fonts.workspace = true
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

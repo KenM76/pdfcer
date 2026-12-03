@@ -153,10 +153,10 @@ impl EditSession {
             removals: Vec::new(),
             trailer: None,
         });
-        Ok(RunningTextOutcome {
-            pages: selected,
-            first_label: texts.into_iter().next().unwrap_or_default(),
-        })
+        Ok(RunningTextOutcome::new(
+            selected,
+            texts.into_iter().next().unwrap_or_default(),
+        ))
     }
 }
 

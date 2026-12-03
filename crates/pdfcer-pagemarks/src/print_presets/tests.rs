@@ -1,5 +1,65 @@
+// Test code: a panic is the failure report.
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
+
 use super::*;
-use crate::pageops::tests_support::build_pdf;
+use pdfcer_model::document::Document;
+
+/// An offset-consistent classic PDF from `(number, body)` pairs. The same
+/// shape as pdfcer-core's `pageops::tests_support`, which this crate cannot
+/// see; kept local like pdfcer-model's own test builders.
+fn build_pdf(objects: &[(u32, &str)]) -> Document {
+    let mut buf = b"%PDF-1.7
+"
+    .to_vec();
+    let mut offsets = Vec::new();
+    for (num, body) in objects {
+        offsets.push((*num, buf.len()));
+        buf.extend_from_slice(
+            format!(
+                "{num} 0 obj
+{body}
+endobj
+"
+            )
+            .as_bytes(),
+        );
+    }
+    let xref_at = buf.len();
+    let size = objects.iter().map(|(n, _)| *n).max().unwrap_or(0) + 1;
+    buf.extend_from_slice(
+        format!(
+            "xref
+0 {size}
+0000000000 65535 f 
+"
+        )
+        .as_bytes(),
+    );
+    for num in 1..size {
+        let entry = match offsets.iter().find(|(n, _)| *n == num) {
+            Some((_, off)) => format!(
+                "{off:010} 00000 n 
+"
+            ),
+            None => "0000000000 65535 f 
+"
+            .to_owned(),
+        };
+        buf.extend_from_slice(entry.as_bytes());
+    }
+    buf.extend_from_slice(
+        format!(
+            "trailer
+<< /Size {size} /Root 1 0 R >>
+startxref
+{xref_at}
+%%EOF
+"
+        )
+        .as_bytes(),
+    );
+    Document::from_bytes(buf).expect("fixture must load")
+}
 
 fn read(vp: &str) -> PrintPresets {
     let catalog = format!("<< /Type /Catalog /Pages 2 0 R {vp} >>");

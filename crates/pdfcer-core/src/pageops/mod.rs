@@ -649,47 +649,7 @@ pub fn insert(
     )
 }
 
-/// How an insert labels the pages it adds (ISO 32000-1 §12.4.2). The
-/// target's own pages keep the labels they showed under either policy: its
-/// `/PageLabels` ranges are re-keyed past the inserted block, and the range
-/// that covered the insertion point resumes after it at the number the
-/// next target page showed.
-///
-/// Acrobat does neither: it overwrites every inserted page with the label
-/// of the page before the insertion point and leaves the target's later
-/// ranges stale.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum InsertedPageLabels {
-    /// Each inserted page shows the label it showed in its source (a source
-    /// with no tree counts as decimal from 1).
-    #[default]
-    Source,
-    /// The inserted pages join the range covering the page before them (the
-    /// first range when inserting at the start) and number on through it;
-    /// the source's labels are dropped. With no target tree nothing is
-    /// written and the inserted pages take their physical numbers.
-    ContinueRange,
-}
-
-/// Which labels (ISO 32000-1 §12.4.2) the pages left behind by a delete
-/// show.
-///
-/// Either way the `/PageLabels` tree is rewritten in the same command, so a
-/// section never starts on the wrong page; Acrobat leaves the tree keyed to
-/// the old page indices. A document without a tree is left without one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum DeletedPageLabels {
-    /// Each section keeps its first page and numbers on through the pages
-    /// that remain, so deleting page `2` of `1 2 3 4` leaves `1 2 3`. A
-    /// section whose every page is deleted disappears.
-    #[default]
-    Renumber,
-    /// Each remaining page shows the label it showed before, so deleting
-    /// page `2` of `1 2 3 4` leaves `1 3 4`.
-    KeepEach,
-}
+pub use crate::page_labels::{DeletedPageLabels, InsertedPageLabels};
 
 /// Which labels (ISO 32000-1 §12.4.2) pages show after a reorder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

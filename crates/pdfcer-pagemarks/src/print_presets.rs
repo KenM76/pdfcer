@@ -5,8 +5,8 @@
 //! Read-only. A malformed entry reads as absent and is named in
 //! [`PrintPresets::ignored`](crate::print_presets::PrintPresets::ignored) so a shell can say what it did not use.
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 mod merge;
 
@@ -123,8 +123,8 @@ impl PrintPresets {
 /// Read the print presets of `graph`'s catalog.
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::print_presets::{print_presets, PresetScaling};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_pagemarks::print_presets::{print_presets, PresetScaling};
 ///
 /// let doc = Document::from_bytes(std::fs::read("drawing.pdf")?)?;
 /// let presets = print_presets(&doc);
