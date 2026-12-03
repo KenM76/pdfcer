@@ -318,7 +318,7 @@ fn settle_names(spec: &mut Dict, t: &mut Tally) -> bool {
 
 /// A PDF text string as Rust text (§7.9.2.2).
 fn text_of(s: &[u8]) -> String {
-    super::decode_text_string(s).text
+    crate::textstring::decode_text_string(s).text
 }
 
 /// `type/subtype`, both halves non-empty: the shape veraPDF checks.

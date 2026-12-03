@@ -51,10 +51,7 @@ use crate::object::{Dict, Name, ObjId, Object};
 
 pub use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
 
-/// Maximum outline items walked (pdfcer policy). Bounds both the
-/// dangling census and outline subsetting against a `/Next` chain that
-/// does not terminate.
-pub const MAX_OUTLINE_ITEMS: usize = 200_000;
+pub use crate::outline::MAX_OUTLINE_ITEMS;
 
 /// Resolves destinations to page object ids for one document.
 ///

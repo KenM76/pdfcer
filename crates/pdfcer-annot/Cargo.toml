@@ -1,0 +1,29 @@
+[package]
+autotests = false
+name = "pdfcer-annot"
+description = "pdfcer annotation and outline readers, plus the small annotation value types shared below the edit session. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "annotations", "outline", "bookmarks"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# §7.9.2 text strings.
+pdfcer-fonts.workspace = true
+# CMYK to sRGB for Color::to_device_rgb.
+pdfcer-color.workspace = true
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

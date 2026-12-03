@@ -8,12 +8,12 @@
 //! drawn is what the dictionary says, never whether it verifies.
 
 use crate::annot_author::{self, WidgetChrome};
-use crate::edit::decode_text_string;
 use crate::field_display::DisplayNotes;
 use crate::fontdata::{self, BaseEncoding, Std14};
 use crate::forms::{Field, FieldValue, MAX_FIELD_TREE_DEPTH};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
+use crate::textstring::decode_text_string;
 use crate::view::DocumentView;
 
 /// Smallest size the layout will use; below this the text is not legible in

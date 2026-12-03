@@ -1,12 +1,10 @@
 //! PDF/UA fixups: the language and tab-order verbs, and [`EditSession::fix_pdfua`],
 //! which runs every fixup in order and re-validates (ISO 14289-1, ISO 14289-2).
 
-use super::{
-    Command, CommandKind, EditError, EditSession, ObjectWrite, PageTabs, decode_text_string,
-    encode_text_string,
-};
+use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PageTabs};
 use crate::object::{Name, Object};
 use crate::preflight::{PdfuaPart, PdfuaReport, lang_well_formed};
+use crate::textstring::{decode_text_string, encode_text_string};
 
 /// One PDF/UA fixup, in the order [`EditSession::fix_pdfua`] runs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -266,6 +266,7 @@ use crate::annot_author::{
     self, CaretSpec, FileAttachmentSpec, MarkupSpec, ScreenSpec, SoundSpec, TextAnnotSpec,
 };
 use crate::crypto::PermissionBit;
+use crate::outline::dest_array;
 // `Pass 292.0`: the stamp-parameter types live in `annot`, where the parse
 // they describe lives, and are re-exported here because `EditSession` is where
 // a caller meets them.
@@ -416,80 +417,6 @@ fn adjust_outline_count(d: &mut Dict, delta: i64) -> bool {
     open
 }
 
-/// Build an **explicit** destination array (§12.3.2.2 Table 151) from a page
-/// and a parsed view.
-///
-/// The inverse of the reader in [`crate::outline`], and deliberately written
-/// as its mirror: each arm emits exactly the array the corresponding arm
-/// parses, so a read-modify-write round trip through pdfcer is lossless for
-/// every view type.
-///
-/// Returns the refusal word for [`EditError::UnsupportedDestination`] on the
-/// two shapes the reader produces but the writer must not emit — see the
-/// comment on those arms.
-///
-/// `None` parameters are written as `null` rather than omitted. Table 151's
-/// arrays are **positional** — `[page /FitR left bottom right top]` — so
-/// dropping a `None` would shift every later parameter into the wrong slot,
-/// turning "fit this rectangle, leave the top alone" into a different
-/// rectangle entirely.
-fn dest_array(page: ObjId, view: &crate::outline::DestView) -> Result<Vec<Object>, &'static str> {
-    use crate::outline::DestView;
-    fn num(v: Option<f64>) -> Object {
-        v.map_or(Object::Null, Object::Real)
-    }
-    let mut out = vec![Object::Reference(page)];
-    match view {
-        DestView::Xyz { left, top, zoom } => {
-            out.push(Object::Name(Name::from(b"XYZ")));
-            out.push(num(*left));
-            out.push(num(*top));
-            out.push(num(*zoom));
-        }
-        DestView::Fit => out.push(Object::Name(Name::from(b"Fit"))),
-        DestView::FitH { top } => {
-            out.push(Object::Name(Name::from(b"FitH")));
-            out.push(num(*top));
-        }
-        DestView::FitV { left } => {
-            out.push(Object::Name(Name::from(b"FitV")));
-            out.push(num(*left));
-        }
-        DestView::FitR {
-            left,
-            bottom,
-            right,
-            top,
-        } => {
-            out.push(Object::Name(Name::from(b"FitR")));
-            out.push(num(*left));
-            out.push(num(*bottom));
-            out.push(num(*right));
-            out.push(num(*top));
-        }
-        DestView::FitB => out.push(Object::Name(Name::from(b"FitB"))),
-        DestView::FitBH { top } => {
-            out.push(Object::Name(Name::from(b"FitBH")));
-            out.push(num(*top));
-        }
-        DestView::FitBV { left } => {
-            out.push(Object::Name(Name::from(b"FitBV")));
-            out.push(num(*left));
-        }
-        // The two reader-only shapes, refused rather than written.
-        //
-        // `Unknown` is the one that looks writable and is not: the reader
-        // keeps the extension's fit NAME but discards its parameters, so
-        // re-emitting it would produce `[page /FitSomething]` with the
-        // arguments silently gone. A destination that jumps to the right
-        // page with the wrong view is worse than a refusal, because nothing
-        // about it looks broken.
-        DestView::Unknown { .. } => return Err("unknown-fit"),
-        DestView::Absent => return Err("no-fit-style"),
-    }
-    Ok(out)
-}
-
 impl EditSession {
     /// The object a referrer writes to name the destination `name`, or
     /// [`EditError::NamedDestinationNotFound`] when nothing defines it.
@@ -510,14 +437,7 @@ impl EditSession {
 /// distinguishable in a log: they fail for different reasons and only two of
 /// them are ever likely to become supported.
 fn destination_kind(d: &crate::outline::Destination) -> &'static str {
-    use crate::outline::Destination;
-    match d {
-        Destination::Page { .. } => "explicit",
-        Destination::Named { .. } => "named",
-        Destination::Remote { .. } => "remote",
-        Destination::UnmappedPage { .. } => "unmapped-page",
-        Destination::NonNavigation { .. } => "non-navigation",
-    }
+    d.kind_token()
 }
 
 /// Where a bookmark should land when [`EditSession::move_outline_item`]
@@ -19736,67 +19656,8 @@ const fn normalize_rotation(degrees: i64) -> u16 {
     ((wrapped / 90) * 90) as u16
 }
 
-/// Encode operator-entered text as a PDF text string (§7.9.2).
-///
-/// Two forms, chosen by content:
-///
-/// - **Pure ASCII** (0x20–0x7E) is emitted as those bytes directly.
-///   Those code points are identical in PDFDocEncoding, so the value is
-///   unambiguous, and it keeps a title like `Quarterly Report` readable
-///   in a hex dump — which matters for a format whose files get
-///   diagnosed by eye.
-/// - **Anything else** becomes **UTF-16BE with a leading U+FEFF byte
-///   order mark**, which §7.9.2 defines as the escape hatch for text
-///   outside PDFDocEncoding and which every reader implements.
-///
-/// ## PDFDocEncoding IS used for the middle ground now, and this heading
-/// ## used to say the opposite
-///
-/// The previous text, kept legible because the shape matters more than the
-/// correction:
-///
-/// > ~~"**Why not PDFDocEncoding for the middle ground.** A Latin-1-ish title
-/// > (`Café`) is representable in PDFDocEncoding, and encoding it that way
-/// > would be two bytes shorter. pdfcer does not, because **the PDFDocEncoding
-/// > table is a recorded gap in the spec RAG** — Annex D.3 is listed as not
-/// > yet ingested … Guessing the table from memory is exactly the failure mode
-/// > the spec-fidelity rule exists to prevent."~~
-///
-/// **That was right, and its blocker expired.** `crate::textstring` carries
-/// Annex D.3 in both directions, so nothing is being guessed from memory —
-/// which was the entire objection. The rule it invoked (do not guess a table)
-/// is honoured by *using the table*, not by continuing to avoid it after it
-/// arrived.
-///
-/// `Pass 150.0` made both functions delegate to `crate::textstring`, so there
-/// is **one** implementation of §7.9.2 rather than two that disagree — and
-/// they already had: this module answered U+FFFD to bytes the other decoded
-/// exactly, which is what made every PDFDocEncoded annotation note unreadable.
-///
-/// # Examples
-///
-/// ```
-/// use pdfcer_core::edit::encode_text_string;
-///
-/// assert_eq!(encode_text_string("Report"), b"Report".to_vec());
-///
-/// // `Café` IS in the Annex D.3 table, so it is four bytes — not the ten
-/// // this example asserted until `Pass 150.0`, when the table arrived.
-/// assert_eq!(encode_text_string("Café"), vec![b'C', b'a', b'f', 0xE9]);
-///
-/// // Something genuinely outside the table takes UTF-16BE + BOM (§7.9.2).
-/// let kanji = encode_text_string("日");
-/// assert_eq!(kanji.get(..2), Some(&[0xFE, 0xFF][..]));
-/// ```
-#[must_use]
-pub fn encode_text_string(text: &str) -> Vec<u8> {
-    // Same delegation as `decode_text_string`, and for the same reason. The
-    // ASCII-only fast path this used to carry produced a UTF-16BE string for
-    // anything else — legal, and twice the bytes for Latin text that
-    // PDFDocEncoding holds in one byte per character. `"mesure — Ø 12,5 mm"`
-    // is 18 bytes through the table and 38 through UTF-16BE.
-    crate::textstring::encode_text_string(text)
-}
+/// §7.9.2 text-string encoder; one implementation, owned by `pdfcer-fonts`.
+pub use crate::textstring::encode_text_string;
 
 /// Decode a PDF text string (§7.9.2) for display, reporting whether the
 /// decode was exact.
@@ -59470,9 +59331,9 @@ impl EditSession {
         let outline = crate::outline::read_outline(&self.graph());
         let found = Self::find_outline_item(&outline.items, item_id)
             .ok_or(EditError::OutlineItemNotFound { id: item_id.num })?;
-        Ok(crate::outline::OutlineClip {
-            items: vec![Self::outline_item_to_clip(found)],
-        })
+        Ok(crate::outline::OutlineClip::new(vec![
+            crate::outline::OutlineClipItem::from_item(found),
+        ]))
     }
 
     /// **Cut a bookmark and everything under it** — copy it and remove it, as
@@ -59651,22 +59512,6 @@ impl EditSession {
             }
         }
         None
-    }
-
-    /// Project a read outline item onto the clipboard's model.
-    fn outline_item_to_clip(item: &crate::outline::OutlineItem) -> crate::outline::OutlineClipItem {
-        crate::outline::OutlineClipItem {
-            title: item.title.clone(),
-            destination: item.destination.clone(),
-            open: item.open,
-            color: item.color,
-            style_flags: item.style_flags,
-            children: item
-                .children
-                .iter()
-                .map(Self::outline_item_to_clip)
-                .collect(),
-        }
     }
 
     /// The parent of an outline item, or `None` when it is top level.

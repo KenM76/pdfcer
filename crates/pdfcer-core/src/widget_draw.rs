@@ -14,10 +14,11 @@ use std::collections::HashMap;
 
 use crate::annot::AppearanceKind;
 use crate::annot_author::{self, CheckStyle, WidgetChrome};
-use crate::edit::{EditSession, choice_display_text, decode_text_string};
+use crate::edit::{EditSession, choice_display_text};
 use crate::field_display::{self, DisplayNotes};
 use crate::forms::{self, ButtonKind, Field, FieldFlags, FieldType, FieldValue, Widget};
 use crate::object::{Dict, Name, ObjId, Object};
+use crate::textstring::decode_text_string;
 use crate::vartext::FontResource;
 use crate::view::DocumentView;
 

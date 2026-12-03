@@ -1,0 +1,121 @@
+//! Reader policy enums for spec ambiguities in annotation appearance and
+//! `/QuadPoints` order. Persisted and parsed by `pdfcer-core`'s settings,
+//! which re-exports both at their old paths.
+
+/// What to paint for an annotation whose `/AP` `/N` is a subdictionary of
+/// two or more entries and which carries **no `/AS`**
+/// (spec ambiguity `AS-A1`).
+///
+/// # The gap being filled
+///
+/// Table 164 makes `/AS` *required* in exactly that configuration, so such
+/// a file is **malformed**. §12.5.5 NOTE 3 covers only the neighbouring
+/// case — `/AS` present but naming an absent state — and states no
+/// recovery for `/AS` being absent altogether.
+///
+/// A single-entry subdictionary is **not** covered by this setting and
+/// never was: with one entry there are no alternatives to choose between,
+/// so painting it is not a guess. The forbidden case is specifically the
+/// multi-entry one.
+///
+/// # Default: [`Self::PaintNothing`] — **EVIDENCE TIER (d)**
+///
+/// Tier (d) — **a guess**, and deliberately the conservative one. The spec
+/// RAG's row is explicit that the other two options are *empirical*
+/// guesses belonging to `C:\personal_rag\pdf\`: *"do NOT silently pick
+/// first/`Off`/`On`."* Offering them as opt-ins is legitimate; making one
+/// the installed default would be exactly the "sneaky" failure rule 4
+/// forbids, because the operator would see a plausible appearance with no
+/// indication that pdfcer chose it.
+///
+/// Whatever is chosen, the case stays **counted** — pdfcer never repairs
+/// the file by writing an `/AS`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum MissingAppearanceState {
+    /// Paint nothing, and count the annotation as state-unresolved.
+    ///
+    /// **The shipped default.**
+    #[default]
+    PaintNothing,
+    /// Paint the subdictionary's first entry in key order.
+    ///
+    /// "First" is the dictionary's own iteration order, which pdfcer
+    /// preserves from the file, so this is *the producer's* first entry
+    /// and not an alphabetical invention.
+    FirstEntry,
+    /// Paint the `/Off` entry if there is one, otherwise nothing.
+    ///
+    /// The checkbox-shaped guess: for a widget the unchecked state is the
+    /// one that misleads least if it is wrong.
+    OffElseNothing,
+}
+
+/// Which corner order pdfcer writes into `/QuadPoints` (§12.5.6.10) —
+/// ambiguity **`QP-A1`**.
+///
+/// # The ambiguity
+///
+/// §12.5.6.10 states a corner order, and **essentially no producer follows
+/// it.** Acrobat, PDFBox and pdf.js all emit `Z` / reading order — upper-left,
+/// upper-right, lower-left, lower-right — while the clause describes a
+/// counterclockwise walk, which swaps the last two corners.
+///
+/// The ambiguity register calls this the **worst case in its table**, and
+/// the reason is worth keeping: it is a deliberate divergence from a
+/// `shall`-adjacent normative statement, and it is **invisible at runtime**.
+/// pdfcer bakes a full `/AP` (R44), so its own rendering never consults
+/// `/QuadPoints` — the order matters only to a *third-party* consumer that
+/// re-derives geometry from it, and a wrong order there produces a bow-tie
+/// rather than a rectangle.
+///
+/// # Why this is a setting rather than a fixed choice
+///
+/// The two readings serve genuinely different operators. Someone marking up
+/// a document for colleagues wants it to look right in **Acrobat**; someone
+/// producing a file for conformance checking wants it to match **the clause**.
+/// Neither is wrong, and the standard does not adjudicate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum QuadPointOrder {
+    /// `UL, UR, LL, LR` — what Acrobat, PDFBox and pdf.js emit and expect.
+    ///
+    /// **The shipped default**, chosen for interoperability: a markup
+    /// annotation is read by whatever the recipient already has, and that is
+    /// overwhelmingly one of these three. A file that is spec-literal and
+    /// draws a bow-tie in the reader the recipient actually opened has
+    /// helped nobody.
+    #[default]
+    ReadingOrder,
+    /// `UL, UR, LR, LL` — the counterclockwise walk §12.5.6.10 describes.
+    ///
+    /// For output destined for a conformance checker or a consumer that
+    /// implements the clause literally. Expect Acrobat to render markup
+    /// geometry re-derived from these quads incorrectly.
+    Counterclockwise,
+}
+
+impl MissingAppearanceState {
+    /// The settings-file token for this policy.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::PaintNothing => "paint_nothing",
+            Self::FirstEntry => "first_entry",
+            Self::OffElseNothing => "off_else_nothing",
+        }
+    }
+}
+
+impl QuadPointOrder {
+    /// The settings-file token for this policy.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::ReadingOrder => "reading_order",
+            Self::Counterclockwise => "counterclockwise",
+        }
+    }
+}

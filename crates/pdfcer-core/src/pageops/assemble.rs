@@ -1075,7 +1075,7 @@ fn rename_colliding_fields(copier: &mut Copier, top_level: &[(usize, u32)]) -> u
     for &(source_index, number) in top_level {
         let name = match copier.objects.get(&number).and_then(Object::as_dict) {
             Some(dict) => match dict.get(b"T") {
-                Some(Object::String(bytes)) => crate::edit::decode_text_string(bytes).text,
+                Some(Object::String(bytes)) => crate::textstring::decode_text_string(bytes).text,
                 _ => continue,
             },
             None => continue,
@@ -1518,7 +1518,7 @@ impl Copier {
 #[cfg(test)]
 mod prefix_tests {
     use super::prefix_text_string;
-    use crate::edit::decode_text_string;
+    use crate::textstring::decode_text_string;
 
     #[test]
     fn a_prefix_is_written_in_the_names_own_encoding() {

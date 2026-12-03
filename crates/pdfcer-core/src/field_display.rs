@@ -3,13 +3,14 @@
 //! box's row window and selection (§12.7.4.4 Table 231). `/V` is never
 //! changed; what pdfcer declined to infer is reported in [`DisplayNotes`].
 
-use crate::edit::{decode_text_string, match_option};
+use crate::edit::match_option;
 use crate::form_script::calc::CommaPolicy;
 use crate::form_script::format::{self, FormatOutcome};
 use crate::form_script::{ScriptClass, inventory};
 use crate::forms::{Field, FieldFlags, FieldType, FieldValue};
 use crate::graph::ObjectGraph;
 use crate::object::Object;
+use crate::textstring::decode_text_string;
 use crate::view::DocumentView;
 
 /// What one widget appearance drew instead of, or ignored from, the stored

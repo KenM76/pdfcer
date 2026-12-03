@@ -106,7 +106,7 @@ pub(crate) fn embed_writes(
 /// `<< /Type /OutputIntent /S .. /OutputConditionIdentifier .. /Info ..
 /// /DestOutputProfile .. >>`.
 fn intent_dict(plan: &EmbedPlan, profile_id: ObjId) -> Dict {
-    let text = |s: &str| Object::String(crate::edit::encode_text_string(s));
+    let text = |s: &str| Object::String(crate::textstring::encode_text_string(s));
     let mut d = Dict::default();
     d.insert(Name::from(b"Type"), name(b"OutputIntent"));
     d.insert(Name::from(b"S"), name(plan.subtype.as_bytes()));

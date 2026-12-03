@@ -156,7 +156,10 @@ fn file_name(spec: &Dict) -> String {
     [b"UF".as_slice(), b"F"]
         .iter()
         .find_map(|k| match spec.get(k) {
-            Some(Object::String(s)) => Some(format!("\"{}\"", super::decode_text_string(s).text)),
+            Some(Object::String(s)) => Some(format!(
+                "\"{}\"",
+                crate::textstring::decode_text_string(s).text
+            )),
             _ => None,
         })
         .unwrap_or_else(|| "(unnamed)".to_owned())

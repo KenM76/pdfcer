@@ -12,7 +12,7 @@
 //! is on the round-trip path (`CLAUDE.md` rule 3): the outline is parsed
 //! into a parallel value tree and the file's own objects are untouched.
 //! Outline *authoring* and outline *carryover across page operations*
-//! live elsewhere — see [`crate::pageops::outline`], which rebuilds an
+//! live elsewhere — see `crate::pageops::outline`, which rebuilds an
 //! outline for an assembled document and is a deliberately different job
 //! with different simplifications.
 //!
@@ -91,7 +91,7 @@
 //!   that names a page object not in the tree is a real corruption case
 //!   — surface it, do not silently drop the bookmark.*
 //!
-//! ## Relationship to [`crate::pageops::references`]
+//! ## Relationship to `crate::pageops::references`
 //!
 //! `pageops::references::DestinationResolver` already resolves a
 //! destination to a **page object id**, for the delete/extract dangling
@@ -111,11 +111,11 @@
 //! **The accessor is the better end state** — one flatten, one set of
 //! semantics — and the refactor is small: expose
 //! `DestinationResolver::lookup(&self, key: &[u8]) -> Option<&Object>`
-//! and have [`NamedDestinations`] become a thin wrapper over it. It is
+//! and have `NamedDestinations` become a thin wrapper over it. It is
 //! not done here only because this module was written under a file-
 //! ownership constraint that put `references.rs` off limits. Until then,
 //! the two flatteners are kept **behaviourally identical on purpose**,
-//! including the collision rule (see [`NamedDestinations::new`]), so
+//! including the collision rule (see `NamedDestinations::new`), so
 //! that a document cannot resolve one way for the bookmarks panel and a
 //! different way for the delete census.
 //!
@@ -164,7 +164,7 @@
 //! - **`OL-A1` — an item carrying both `/Dest` and `/A`.** Table 153
 //!   marks them mutually exclusive in *both* rows and then says nothing
 //!   about a file that carries both. See
-//!   [`resolve_item_destination`]; counted in
+//!   `resolve_item_destination`; counted in
 //!   [`OutlineDiagnostics::dest_and_action_both_present`].
 //! - **`DEST-A1` — a destination name defined in the "wrong"
 //!   namespace.** §12.3.2.3 gives no precedence or fallback rule between
@@ -173,7 +173,7 @@
 //!   string means the PDF 1.2 tree). pdfcer searches both regardless of
 //!   type, and counts the mismatches in
 //!   [`OutlineDiagnostics::cross_namespace_resolutions`]. See
-//!   [`NamedDestinations::new`].
+//!   `NamedDestinations::new`.
 //! - **`EF-A3` — `/UF` versus `/F` on a file specification.** No
 //!   precedence rule exists; the RAG's derived reading prefers `/UF` for
 //!   any textual use and recommends the choice be a setting. See
@@ -193,20 +193,29 @@
 //! [`Destination::NonNavigation`] names the action's `/S` and evaluates
 //! nothing.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::{HashMap, HashSet};
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::page_tree::{PageTreeError, page_slots};
-use crate::pageops::references::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES, MAX_OUTLINE_ITEMS};
-use crate::textstring::decode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::page_tree::{PageTreeError, page_slots};
+
+/// Maximum outline items walked (pdfcer policy). Bounds both the
+/// dangling census and outline subsetting against a `/Next` chain that
+/// does not terminate.
+pub const MAX_OUTLINE_ITEMS: usize = 200_000;
+use pdfcer_fonts::textstring::decode_text_string;
 
 /// Maximum outline nesting read (pdfcer policy, `ARCHITECTURE.md` §10).
 ///
 /// §12.3.3 imposes no nesting limit, and Annex C's implementation limits
 /// do not mention outlines either, so this is **pdfcer policy on
 /// untrusted input** rather than a spec constant. The value matches
-/// [`crate::pageops::outline`]'s own `MAX_OUTLINE_DEPTH` deliberately:
+/// `crate::pageops::outline`'s own `MAX_OUTLINE_DEPTH` deliberately:
 /// a tree the reader can display but the assembler would silently
 /// flatten is a worse failure than either limit alone.
 ///
@@ -275,7 +284,7 @@ pub struct OutlineItem {
     /// Surfaced rather than folded into `title` because of `CLAUDE.md`
     /// rule 4: a title pdfcer partly guessed at must be visibly distinct
     /// from one it read exactly. See
-    /// [`crate::textstring::DecodedText::exact`] for the three ways this
+    /// [`pdfcer_fonts::textstring::DecodedText::exact`] for the three ways this
     /// goes false.
     pub title_exact: bool,
     /// Where this bookmark navigates, as far as the file makes knowable.
@@ -425,7 +434,7 @@ pub enum Destination {
     /// the view to establish on arrival.
     Page {
         /// 0-based index into the page tree's document-order page list,
-        /// as produced by [`crate::page_tree::page_slots`].
+        /// as produced by [`pdfcer_model::page_tree::page_slots`].
         page_index: usize,
         /// The Table 151 fit style and its parameters.
         view: DestView,
@@ -552,7 +561,7 @@ impl Destination {
     /// [`Destination::Named::name`] for anything that must match or
     /// rewrite them, and a panel that cannot show a slightly-mangled
     /// name is worse than one that shows it with U+FFFD in it — the same
-    /// judgement [`crate::textstring::decode_text_string`] makes for
+    /// judgement [`pdfcer_fonts::textstring::decode_text_string`] makes for
     /// titles.
     #[must_use]
     pub fn name_lossy(&self) -> Option<String> {
@@ -782,7 +791,7 @@ impl DestView {
 /// must be visibly so.
 ///
 /// Counted rather than itemised, following
-/// [`crate::pageops::references::DanglingReport`]'s precedent: an
+/// `crate::pageops::references::DanglingReport`'s precedent: an
 /// outline with 300 broken destinations should say "300", and the list
 /// is what a future repair flow would need rather than something to
 /// carry unused now.
@@ -881,7 +890,7 @@ pub struct OutlineDiagnostics {
     /// How many items carried **both** `/Dest` and `/A`, which §12.3.3
     /// forbids.
     ///
-    /// See [`resolve_item_destination`] for which one wins and why.
+    /// See `resolve_item_destination` for which one wins and why.
     pub dest_and_action_both_present: usize,
     /// How many explicit destinations could not be mapped to a page
     /// index — the [`Destination::UnmappedPage`] count.
@@ -1091,9 +1100,9 @@ fn check_counts(items: &[OutlineItem], disagreements: &mut usize) -> usize {
 /// **Contract** section for exactly what "partial" is allowed to mean.
 ///
 /// Works over any [`ObjectGraph`], so it reads the **edited** state when
-/// handed an [`EditSession`](crate::edit::EditSession)'s overlay and the
-/// **base** file when handed a [`Document`](crate::document::Document) —
-/// the reason that trait exists at all (see [`crate::graph`]'s module
+/// handed an `EditSession`'s overlay and the
+/// **base** file when handed a [`Document`](pdfcer_model::document::Document) —
+/// the reason that trait exists at all (see [`pdfcer_model::graph`]'s module
 /// docs, which name the outline walk as one of its intended consumers).
 ///
 /// # Examples
@@ -1151,7 +1160,7 @@ fn check_counts(items: &[OutlineItem], disagreements: &mut usize) -> usize {
 ///
 /// # Why a model and not a raw dictionary
 ///
-/// The [`RawAnnotation`](crate::vector::clip::RawAnnotation) trick does not
+/// The `RawAnnotation` trick does not
 /// transfer. An outline item's dictionary is **all back-pointers**:
 /// `/Parent`, `/Prev`, `/Next`, `/First`, `/Last` are the tree, and `/Count`
 /// is derived from it. Carrying them would carry a shape that means nothing
@@ -1200,6 +1209,12 @@ pub struct OutlineClipItem {
 }
 
 impl OutlineClip {
+    /// A clip of the given items.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn new(items: Vec<OutlineClipItem>) -> Self {
+        Self { items }
+    }
+
     /// An empty clip — nothing copied.
     ///
     /// Exists because [`OutlineClip`] is `#[non_exhaustive]`, so nothing
@@ -1208,7 +1223,7 @@ impl OutlineClip {
     /// bookmarks"*, and without a constructor its only route was to copy
     /// something and hope.
     ///
-    /// Found the same way [`PageClip::from_bytes`](crate::pageops::PageClip::from_bytes)
+    /// Found the same way `PageClip::from_bytes`
     /// was: an out-of-crate test failing to compile. An in-crate test can
     /// build the struct and would never have noticed — which is the argument
     /// for integration tests living outside the crate they exercise.
@@ -1277,12 +1292,12 @@ impl OutlineClip {
             items.push(encode_item(item, 0, &mut loss));
         }
         let mut encoded = Vec::new();
-        crate::writer::serialize::write_object(
+        pdfcer_model::writer::serialize::write_object(
             &mut encoded,
             &Object::Array(items),
-            crate::object::ObjId::new(0, 0),
+            pdfcer_model::object::ObjId::new(0, 0),
             &[],
-            &crate::writer::encoder::IdentityEncoder,
+            &pdfcer_model::writer::encoder::IdentityEncoder,
         );
         out.extend_from_slice(&encoded);
         (out, loss)
@@ -1315,7 +1330,7 @@ impl OutlineClip {
         let Some(body) = bytes.strip_prefix(OUTLINE_CLIP_MAGIC.as_slice()) else {
             return Err(OutlineClipError::NotAClip);
         };
-        let value = crate::parser::Parser::at(body, 0)
+        let value = pdfcer_model::parser::Parser::at(body, 0)
             .parse_object()
             .map_err(|e| OutlineClipError::Content(e.to_string()))?;
         let Some(array) = value.as_array() else {
@@ -1369,7 +1384,7 @@ fn encode_item(item: &OutlineClipItem, depth: usize, loss: &mut OutlineClipLoss)
     let mut d = Dict::new();
     d.insert(
         Name::from(b"T"),
-        Object::String(crate::edit::encode_text_string(&item.title)),
+        Object::String(pdfcer_fonts::textstring::encode_text_string(&item.title)),
     );
     if item.open {
         d.insert(Name::from(b"O"), Object::Boolean(true));
@@ -1428,7 +1443,7 @@ fn decode_items(objs: &[Object], depth: usize, loss: &mut OutlineClipLoss) -> Ve
 fn decode_item(obj: &Object, depth: usize, loss: &mut OutlineClipLoss) -> Option<OutlineClipItem> {
     let d = obj.as_dict()?;
     let title = match d.get(b"T") {
-        Some(Object::String(bytes)) => crate::edit::decode_text_string(bytes).text,
+        Some(Object::String(bytes)) => pdfcer_fonts::textstring::decode_text_string(bytes).text,
         _ => String::new(),
     };
     let children = match d.get(b"K") {
@@ -1737,14 +1752,14 @@ pub fn parse_outline<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<OutlineItem> {
 /// tolerance and the `/GoToR` refusal are **the same rules on all
 /// three**. One resolver is therefore not a convenience; two would be a
 /// drift hazard of exactly the kind this module's header warns about
-/// between itself and [`crate::pageops::references`].
+/// between itself and `crate::pageops::references`.
 ///
 /// ## Why this exists as a type rather than a free function
 ///
 /// Resolving a destination needs two document-wide tables:
 ///
 /// 1. the page-object → 0-based-index map, from
-///    [`crate::page_tree::page_slots`], and
+///    [`pdfcer_model::page_tree::page_slots`], and
 /// 2. both §12.3.2.3 named-destination namespaces, flattened.
 ///
 /// Both are **O(document)** to build and neither depends on the carrier.
@@ -1767,7 +1782,7 @@ pub fn parse_outline<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<OutlineItem> {
 /// or a byte string into the PDF 1.2 `/Names → /Dests` name tree, and a
 /// `/GoTo` action's `/D` is the same three-way again. Handing a consumer
 /// the unresolved object would put the name-tree walk — with its
-/// collision rule, its cycle guard and its [`MAX_DEST_HOPS`] bound — into
+/// collision rule, its cycle guard and its `MAX_DEST_HOPS` bound — into
 /// every consumer that wanted to follow a link, and those copies would
 /// diverge from this one.
 ///
@@ -1825,7 +1840,7 @@ impl DestinationReader {
     /// first is worse for the operator than a link that reports it
     /// cannot find its page.
     ///
-    /// [`page_slots`] is used rather than [`crate::page_tree::pages`]
+    /// [`page_slots`] is used rather than [`pdfcer_model::page_tree::pages`]
     /// for the same reason [`read_outline`] gives: `pages` also resolves
     /// `/Resources` and `/MediaBox` and fails the whole walk for a page
     /// missing either, and a link should still know which page it points
@@ -1967,7 +1982,7 @@ impl DestinationReader {
     ///   defines.
     /// - `Some(`[`Destination::Remote`]`)` — `/GoToR`, a page of another
     ///   file. **Never resolved against this document's names**, by
-    ///   design; see [`read_remote`].
+    ///   design; see `read_remote`.
     /// - `Some(`[`Destination::NonNavigation`]`)` — an action that is not
     ///   a page jump: `/URI`, `/Launch`, `/JavaScript`, `/SubmitForm`,
     ///   `/Named`, `/GoToE`, anything else. **Recognised and disclosed,
@@ -2385,10 +2400,8 @@ fn read_action<G: ObjectGraph + ?Sized>(
 /// `/Win` `/P` — the parameter string *"passed to the application"* — is
 /// deliberately **not** returned. It is an argv, not a filename, and this
 /// function answers *"which file does this bookmark open"*.
-pub(crate) fn read_launch_file<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    action: &Dict,
-) -> Option<Vec<u8>> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn read_launch_file<G: ObjectGraph + ?Sized>(graph: &G, action: &Dict) -> Option<Vec<u8>> {
     if let Some(file) = action
         .get(b"F")
         .and_then(|spec| file_spec_bytes(graph, spec))
@@ -2505,10 +2518,8 @@ fn read_remote<G: ObjectGraph + ?Sized>(
 /// Anything not covered returns `None` rather than a guess, so a caller
 /// sees "pdfcer could not read this file reference" instead of a
 /// plausible wrong path.
-pub(crate) fn file_spec_bytes<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    spec: &Object,
-) -> Option<Vec<u8>> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn file_spec_bytes<G: ObjectGraph + ?Sized>(graph: &G, spec: &Object) -> Option<Vec<u8>> {
     match graph.resolve(spec) {
         Object::String(bytes) => Some(bytes.clone()),
         Object::Dict(dict) => {
@@ -2943,6 +2954,112 @@ fn flatten_name_tree<G: ObjectGraph + ?Sized>(
             }
         }
     }
+}
+
+impl OutlineClipItem {
+    /// Project a read outline item, with its subtree, onto the clipboard's
+    /// model.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub fn from_item(item: &OutlineItem) -> Self {
+        Self {
+            title: item.title.clone(),
+            destination: item.destination.clone(),
+            open: item.open,
+            color: item.color,
+            style_flags: item.style_flags,
+            children: item.children.iter().map(Self::from_item).collect(),
+        }
+    }
+}
+
+impl Destination {
+    /// A short log token naming this destination's kind.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn kind_token(&self) -> &'static str {
+        match self {
+            Self::Page { .. } => "explicit",
+            Self::Named { .. } => "named",
+            Self::Remote { .. } => "remote",
+            Self::UnmappedPage { .. } => "unmapped-page",
+            Self::NonNavigation { .. } => "non-navigation",
+        }
+    }
+}
+
+/// Build an **explicit** destination array (§12.3.2.2 Table 151) from a page
+/// and a parsed view.
+///
+/// The inverse of the reader in [`crate::outline`], and deliberately written
+/// as its mirror: each arm emits exactly the array the corresponding arm
+/// parses, so a read-modify-write round trip through pdfcer is lossless for
+/// every view type.
+///
+/// Returns the refusal word for `EditError::UnsupportedDestination` on the
+/// two shapes the reader produces but the writer must not emit — see the
+/// comment on those arms.
+///
+/// `None` parameters are written as `null` rather than omitted. Table 151's
+/// arrays are **positional** — `[page /FitR left bottom right top]` — so
+/// dropping a `None` would shift every later parameter into the wrong slot,
+/// turning "fit this rectangle, leave the top alone" into a different
+/// rectangle entirely.
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn dest_array(page: ObjId, view: &DestView) -> Result<Vec<Object>, &'static str> {
+    fn num(v: Option<f64>) -> Object {
+        v.map_or(Object::Null, Object::Real)
+    }
+    let mut out = vec![Object::Reference(page)];
+    match view {
+        DestView::Xyz { left, top, zoom } => {
+            out.push(Object::Name(Name::from(b"XYZ")));
+            out.push(num(*left));
+            out.push(num(*top));
+            out.push(num(*zoom));
+        }
+        DestView::Fit => out.push(Object::Name(Name::from(b"Fit"))),
+        DestView::FitH { top } => {
+            out.push(Object::Name(Name::from(b"FitH")));
+            out.push(num(*top));
+        }
+        DestView::FitV { left } => {
+            out.push(Object::Name(Name::from(b"FitV")));
+            out.push(num(*left));
+        }
+        DestView::FitR {
+            left,
+            bottom,
+            right,
+            top,
+        } => {
+            out.push(Object::Name(Name::from(b"FitR")));
+            out.push(num(*left));
+            out.push(num(*bottom));
+            out.push(num(*right));
+            out.push(num(*top));
+        }
+        DestView::FitB => out.push(Object::Name(Name::from(b"FitB"))),
+        DestView::FitBH { top } => {
+            out.push(Object::Name(Name::from(b"FitBH")));
+            out.push(num(*top));
+        }
+        DestView::FitBV { left } => {
+            out.push(Object::Name(Name::from(b"FitBV")));
+            out.push(num(*left));
+        }
+        // The two reader-only shapes, refused rather than written.
+        //
+        // `Unknown` is the one that looks writable and is not: the reader
+        // keeps the extension's fit NAME but discards its parameters, so
+        // re-emitting it would produce `[page /FitSomething]` with the
+        // arguments silently gone. A destination that jumps to the right
+        // page with the wrong view is worse than a refusal, because nothing
+        // about it looks broken.
+        DestView::Unknown { .. } => return Err("unknown-fit"),
+        DestView::Absent => return Err("no-fit-style"),
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

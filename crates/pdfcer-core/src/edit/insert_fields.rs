@@ -12,10 +12,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{EditError, EditSession, decode_text_string, encode_text_string, unique_field_name};
+use super::{EditError, EditSession, unique_field_name};
 use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
+use crate::textstring::{decode_text_string, encode_text_string};
 use crate::view::DocumentView;
 
 /// Deepest field tree walked. §12.7.3.1 sets no limit; real forms nest a

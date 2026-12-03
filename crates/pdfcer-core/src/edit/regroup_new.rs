@@ -79,7 +79,7 @@ impl EditSession {
         d.insert(Name::from(b"Ff"), Object::Integer(i64::from(flags.0)));
         d.insert(
             Name::from(b"T"),
-            Object::String(super::encode_text_string(&partial)),
+            Object::String(crate::textstring::encode_text_string(&partial)),
         );
         d.insert(
             Name::from(b"V"),

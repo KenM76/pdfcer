@@ -4,8 +4,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::{EditError, EditSession, ObjectWrite, encode_text_string};
+use super::{EditError, EditSession, ObjectWrite};
 use crate::object::{Dict, Name, ObjId, Object};
+use crate::textstring::encode_text_string;
 use crate::xfa::{FillField, FillKind, FillValue, PaintedWidget};
 
 /// A written page, as its widgets' appearances need it.

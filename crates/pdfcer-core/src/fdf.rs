@@ -82,7 +82,7 @@ use crate::parser::Parser;
 /// on-state name, single-select choice) and **several** for a multi-select
 /// choice (§12.7.4.4). Each value is the §7.9.2-decoded text of the stored
 /// `/V` (a checkbox's on-state name decodes to its ASCII bytes). Import
-/// re-encodes via [`crate::edit::encode_text_string`], so the round trip is
+/// re-encodes via [`crate::textstring::encode_text_string`], so the round trip is
 /// exact for the Latin/UTF-16 values pdfcer authors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldData {
@@ -166,10 +166,10 @@ impl FormData {
             let values = match &field.value {
                 FieldValue::Absent | FieldValue::Signature => continue,
                 FieldValue::Name(b) => vec![String::from_utf8_lossy(b).into_owned()],
-                FieldValue::Text(b) => vec![crate::edit::decode_text_string(b).text],
+                FieldValue::Text(b) => vec![crate::textstring::decode_text_string(b).text],
                 FieldValue::Choice(items) => items
                     .iter()
-                    .map(|b| crate::edit::decode_text_string(b).text)
+                    .map(|b| crate::textstring::decode_text_string(b).text)
                     .collect(),
             };
             if values.is_empty() {
@@ -181,7 +181,7 @@ impl FormData {
             let rich_value = field
                 .rich_value
                 .as_ref()
-                .map(|b| crate::edit::decode_text_string(b).text);
+                .map(|b| crate::textstring::decode_text_string(b).text);
             // Same-FQN duplicate representations export once.
             if fields.iter().any(|f| f.name == field.fully_qualified_name) {
                 continue;
@@ -211,7 +211,7 @@ impl FormData {
             out.extend_from_slice(b"\n<< /T ");
             crate::writer::serialize::write_string(
                 &mut out,
-                &crate::edit::encode_text_string(&field.name),
+                &crate::textstring::encode_text_string(&field.name),
             );
             out.extend_from_slice(b" /V ");
             if let [single] = field.values.as_slice() {
@@ -232,7 +232,7 @@ impl FormData {
                 out.extend_from_slice(b" /RV ");
                 crate::writer::serialize::write_string(
                     &mut out,
-                    &crate::edit::encode_text_string(rv),
+                    &crate::textstring::encode_text_string(rv),
                 );
             }
             out.extend_from_slice(b" >>");
@@ -240,7 +240,10 @@ impl FormData {
         out.extend_from_slice(b" ]");
         if let Some(src) = source {
             out.extend_from_slice(b" /F ");
-            crate::writer::serialize::write_string(&mut out, &crate::edit::encode_text_string(src));
+            crate::writer::serialize::write_string(
+                &mut out,
+                &crate::textstring::encode_text_string(src),
+            );
         }
         out.extend_from_slice(b" >> >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n");
         out
@@ -354,7 +357,7 @@ impl FormData {
 /// here; that is harmless because import re-dispatches by the target field's
 /// modelled type, so a text field receiving a bare token still fills as text.
 fn write_fdf_value(out: &mut Vec<u8>, value: &str) {
-    crate::writer::serialize::write_string(out, &crate::edit::encode_text_string(value));
+    crate::writer::serialize::write_string(out, &crate::textstring::encode_text_string(value));
 }
 
 /// Depth-first flatten one FDF `/Fields` entry (§12.7.7 Table 244).
@@ -367,7 +370,7 @@ fn walk_fdf_field(field: &Object, parent: &str, out: &mut Vec<FieldData>) {
         return;
     };
     let seg = dict.get(b"T").and_then(|o| match o {
-        Object::String(s) => Some(crate::edit::decode_text_string(s).text),
+        Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
         _ => None,
     });
     let fqn = match seg {
@@ -394,7 +397,7 @@ fn walk_fdf_field(field: &Object, parent: &str, out: &mut Vec<FieldData>) {
                 Object::String(b) => Some(b.as_slice()),
                 _ => None,
             })
-            .map(|b| crate::edit::decode_text_string(b).text);
+            .map(|b| crate::textstring::decode_text_string(b).text);
         if !values.is_empty() && !fqn.is_empty() {
             out.push(FieldData {
                 name: fqn,
@@ -408,12 +411,12 @@ fn walk_fdf_field(field: &Object, parent: &str, out: &mut Vec<FieldData>) {
 /// Decode an FDF `/V` object into value string(s).
 fn fdf_value_strings(v: &Object) -> Vec<String> {
     match v {
-        Object::String(s) => vec![crate::edit::decode_text_string(s).text],
+        Object::String(s) => vec![crate::textstring::decode_text_string(s).text],
         Object::Name(n) => vec![String::from_utf8_lossy(n.as_bytes()).into_owned()],
         Object::Array(items) => items
             .iter()
             .filter_map(|o| match o {
-                Object::String(s) => Some(crate::edit::decode_text_string(s).text),
+                Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
                 Object::Name(n) => Some(String::from_utf8_lossy(n.as_bytes()).into_owned()),
                 _ => None,
             })

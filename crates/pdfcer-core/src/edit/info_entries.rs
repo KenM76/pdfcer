@@ -13,10 +13,11 @@
 use super::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
 use super::{
     Command, CommandKind, EditError, EditSession, InfoField, InfoText, ObjectWrite,
-    decode_text_string, encode_text_string,
+    decode_text_string,
 };
 use crate::crypto::PermissionBit;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
+use crate::textstring::encode_text_string;
 
 const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 const PDF_NS: &str = "http://ns.adobe.com/pdf/1.3/";

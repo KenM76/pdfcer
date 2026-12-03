@@ -10,13 +10,14 @@
 //! weight and slant, then the standard 14.
 
 use super::{Align, Run, Style};
-use crate::edit::{EditSession, decode_text_string};
+use crate::edit::EditSession;
 use crate::field_display::DisplayNotes;
 use crate::fontdata::{Std14, basefont_to_std14, std14_base_font_name, std14_styled};
 use crate::forms::{Field, FieldFlags};
 use crate::graph::ObjectGraph;
 use crate::object::Object;
 use crate::text_edit::face_ladder::{family_key, strip_subset_tag};
+use crate::textstring::decode_text_string;
 use crate::vartext::{FontResource, Quadding, RichSpan, TextColor, parse_default_appearance};
 
 /// Which of `/DS` and `/DA` supplies the font, size or colour of a

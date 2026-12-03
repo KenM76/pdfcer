@@ -1,4 +1,7 @@
 crates/pdfcer-3d/src/prc/testw.rs | expect_used,indexing_slicing,unwrap_used | impl W
+crates/pdfcer-annot/src/annot.rs | arithmetic_side_effects | mod appearance_kind;
+crates/pdfcer-annot/src/outline.rs | arithmetic_side_effects | const MAX_OUTLINE_ITEMS
+crates/pdfcer-annot/src/style.rs | arithmetic_side_effects | enum Color
 crates/pdfcer-attach/src/read.rs | arithmetic_side_effects | const MAX_ATTACHMENTS
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn refine_geometric
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn solve3

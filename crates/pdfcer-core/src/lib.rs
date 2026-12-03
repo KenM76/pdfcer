@@ -44,7 +44,7 @@
     clippy::unimplemented
 )]
 
-pub mod annot;
+pub use pdfcer_annot::annot;
 pub mod annot_author;
 pub use pdfcer_attach as attachments;
 pub use pdfcer_pagemarks::bates;
@@ -90,7 +90,7 @@ pub mod mesh_shading;
 pub mod ocr;
 pub mod offpage;
 pub mod optimize;
-pub mod outline;
+pub use pdfcer_annot::outline;
 pub use pdfcer_pagemarks::page_labels;
 pub mod pageops;
 pub mod paper;

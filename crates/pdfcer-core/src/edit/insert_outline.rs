@@ -3,11 +3,12 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use super::{EditError, EditSession, encode_text_string, unique_dest_key};
+use super::{EditError, EditSession, unique_dest_key};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::pageops::references::{DestinationResolver, MAX_OUTLINE_ITEMS};
 use crate::pageops::{InsertOptions, InsertedOutline};
+use crate::textstring::encode_text_string;
 use crate::view::DocumentView;
 
 /// Deepest source outline level read (`ARCHITECTURE.md` §10).

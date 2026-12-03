@@ -13,11 +13,10 @@
 
 use std::collections::HashMap;
 
-use super::{
-    CommandKind, EditError, EditSession, ObjectWrite, PendingWidgetEdit, decode_text_string,
-};
+use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingWidgetEdit};
 use crate::forms::{self, ButtonKind, FieldType, FieldValue};
 use crate::object::{Dict, Name, ObjId, Object, Stream};
+use crate::textstring::decode_text_string;
 
 /// What one widget missing its appearance receives.
 enum Fill {

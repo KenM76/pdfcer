@@ -643,7 +643,7 @@ fn partial_name<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> Option<String>
         Object::String(s) => s.clone(),
         _ => return None,
     };
-    Some(crate::edit::decode_text_string(&bytes).text)
+    Some(crate::textstring::decode_text_string(&bytes).text)
 }
 
 /// How many of a node's `/Kids` are CHILD FIELDS — zero means **terminal**.

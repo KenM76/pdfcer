@@ -121,7 +121,7 @@ pub fn detect<G: ObjectGraph + ?Sized>(graph: &G) -> WrapperInfo {
                 .or_else(|| spec.get(b"F"))
                 .map(|o| graph.resolve(o))
                 .and_then(|o| match o {
-                    Object::String(s) => Some(crate::edit::decode_text_string(s).text),
+                    Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
                     _ => None,
                 });
         }

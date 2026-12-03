@@ -2,9 +2,9 @@
 //! §12.5.5 Table 168) instead of its normal one.
 
 use super::{Appearance, select_ap_entry};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::settings::MissingAppearanceState;
+use crate::options::MissingAppearanceState;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 /// Which of an annotation's three appearances to draw (ISO 32000-1 §12.5.5
 /// Table 168): `/N`, `/R` or `/D`.
@@ -103,8 +103,8 @@ fn down_is_overridden<G: ObjectGraph + ?Sized>(graph: &G, annot: &Dict) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::object::{Name, ObjId, Stream};
-    use crate::span::ByteSpan;
+    use pdfcer_model::object::{Name, ObjId, Stream};
+    use pdfcer_model::span::ByteSpan;
     use std::collections::BTreeMap;
 
     struct Graph(BTreeMap<ObjId, Object>);

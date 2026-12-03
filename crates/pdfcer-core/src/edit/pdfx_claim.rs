@@ -3,10 +3,11 @@
 
 use super::info_entries::{AltLanguages, AuthorItems, Metadata};
 use super::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, encode_text_string};
+use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::preflight::PdfxLevel;
 use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
+use crate::textstring::encode_text_string;
 
 /// `pdfxid:` (ISO 15930-7 §6.11.3; spec RAG `pdfx__ref__file_identification.md`).
 const PDFXID_NS: &str = "http://www.npes.org/pdfx/ns/id/";

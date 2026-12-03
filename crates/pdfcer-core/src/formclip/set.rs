@@ -272,11 +272,11 @@ fn rewrite_script(
 /// when nothing matched. A UTF-16BE script (BOM) is decoded and re-encoded.
 fn rewrite_js(js: &[u8], renames: &BTreeMap<String, String>) -> Option<Vec<u8>> {
     if js.starts_with(&[0xFE, 0xFF]) {
-        let text = crate::edit::decode_text_string(js).text;
+        let text = crate::textstring::decode_text_string(js).text;
         let out = rewrite_literals(text.as_bytes(), renames)?;
-        return Some(crate::edit::encode_text_string(&String::from_utf8_lossy(
-            &out,
-        )));
+        return Some(crate::textstring::encode_text_string(
+            &String::from_utf8_lossy(&out),
+        ));
     }
     rewrite_literals(js, renames)
 }

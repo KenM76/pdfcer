@@ -160,7 +160,7 @@ pub fn read(doc: &Document) -> StampCollection {
         .and_then(Object::as_dict)
         .and_then(|info| info.get(b"Title").map(|o| doc.resolve(o)))
         .and_then(|o| match o {
-            Object::String(s) => Some(crate::edit::decode_text_string(s).text),
+            Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
             _ => None,
         });
 
@@ -227,7 +227,7 @@ fn collect(
             let [Object::String(raw), value] = pair else {
                 continue;
             };
-            let stored = crate::edit::decode_text_string(raw).text;
+            let stored = crate::textstring::decode_text_string(raw).text;
             let (internal, display) = match stored.split_once('=') {
                 Some((i, d)) => (i.to_owned(), d.to_owned()),
                 // No `=` at all: the whole string is the identifier and there

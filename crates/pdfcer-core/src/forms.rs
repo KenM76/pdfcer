@@ -347,7 +347,7 @@ impl FieldValue {
     ///
     /// Names render as their raw bytes lossily; text and choice values are
     /// decoded through the §7.9.2 / Annex D.3 text-string decoder
-    /// ([`crate::edit::decode_text_string`]); a signature renders as
+    /// ([`crate::textstring::decode_text_string`]); a signature renders as
     /// `<signature>`. This is a *display* helper — round-trip and export use
     /// the raw bytes, never this string.
     #[must_use]
@@ -355,10 +355,10 @@ impl FieldValue {
         match self {
             Self::Absent => String::new(),
             Self::Name(b) => String::from_utf8_lossy(b).into_owned(),
-            Self::Text(b) => crate::edit::decode_text_string(b).text,
+            Self::Text(b) => crate::textstring::decode_text_string(b).text,
             Self::Choice(items) => items
                 .iter()
-                .map(|b| crate::edit::decode_text_string(b).text)
+                .map(|b| crate::textstring::decode_text_string(b).text)
                 .collect::<Vec<_>>()
                 .join(", "),
             Self::Signature => "<signature>".to_owned(),
@@ -1466,7 +1466,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
     let has_own_name = partial_name.is_some();
     let this_fqn = match &partial_name {
         Some(t) => {
-            let seg = crate::edit::decode_text_string(t).text;
+            let seg = crate::textstring::decode_text_string(t).text;
             if parent_fqn.is_empty() {
                 seg
             } else {
@@ -2870,18 +2870,20 @@ where
     F: FnMut(&str) -> Option<String>,
 {
     match value {
-        Object::String(bytes) => f(&crate::edit::decode_text_string(bytes).text)
-            .map(|new| Object::String(crate::edit::encode_text_string(&new))),
+        Object::String(bytes) => f(&crate::textstring::decode_text_string(bytes).text)
+            .map(|new| Object::String(crate::textstring::encode_text_string(&new))),
         Object::Array(items) => {
             let mut changed = false;
             let mut out = Vec::with_capacity(items.len());
             for item in items {
                 match item {
                     Object::String(bytes) => {
-                        match f(&crate::edit::decode_text_string(bytes).text) {
+                        match f(&crate::textstring::decode_text_string(bytes).text) {
                             Some(new) => {
                                 changed = true;
-                                out.push(Object::String(crate::edit::encode_text_string(&new)));
+                                out.push(Object::String(crate::textstring::encode_text_string(
+                                    &new,
+                                )));
                             }
                             None => out.push(item.clone()),
                         }

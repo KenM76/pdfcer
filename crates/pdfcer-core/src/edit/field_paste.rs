@@ -6,14 +6,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Command, CommandKind, EditError, EditSession, ObjectWrite, TooltipChoice, encode_text_string,
-    placed_rects, rect_array, rewrite_da_font,
+    Command, CommandKind, EditError, EditSession, ObjectWrite, TooltipChoice, placed_rects,
+    rect_array, rewrite_da_font,
 };
 use crate::formclip::{FieldClip, FieldPasteOutcome};
 use crate::forms;
 use crate::forms_author::{self, FieldPath};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::{self, PageSlot};
+use crate::textstring::encode_text_string;
 use crate::xcut::carry::{take_markers, unique_name};
 
 /// Widget keys a clip carries as `null` markers (they named source objects)

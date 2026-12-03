@@ -23,7 +23,7 @@
 //! **That scope is unchanged by `Pass 38.5`, which is worth saying
 //! because the Pass added four things here.** This module still only
 //! reads;
-//! [`EditSession::delete_annotation`](crate::edit::EditSession::delete_annotation)
+//! `EditSession::delete_annotation`
 //! does the writing and lives in `edit`. What arrived here is the model
 //! that verb needs, and each piece is a key this file previously skipped
 //! for being display-irrelevant:
@@ -93,6 +93,10 @@
 //!   note. A consumer that wants the resolved view builds it from the
 //!   links.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 mod appearance_kind;
 mod prints;
 
@@ -100,11 +104,11 @@ pub use appearance_kind::{AppearanceKind, SelectedAppearance, select_appearance}
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
+use crate::options::MissingAppearanceState;
 use crate::outline::{Destination, DestinationReader};
-use crate::page_tree::Rect;
-use crate::settings::MissingAppearanceState;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 pub use pdfcer_model::limits::MAX_ANNOTS_PER_PAGE;
 
@@ -194,7 +198,7 @@ impl AnnotFlags {
     /// annotation does**. That is why this bit is modelled at all: it is the
     /// one pattern under which a `NoView` annotation still belongs in a tab
     /// sequence, because being tabbed to is precisely the event that reveals
-    /// it. See [`crate::edit::TabExclusion::NoView`].
+    /// it. See `crate::edit::TabExclusion::NoView`.
     ///
     /// **No display consequence on its own** — pdfcer paints from `/AP`
     /// (R43) and has no hover or selection state to invert against.
@@ -365,7 +369,7 @@ pub struct Annotation {
     /// (there is no `/RD` on a Polygon to record the difference). A shell
     /// drawing anchors draws them here, not on the cloud's outline.
     ///
-    /// Reshaped through [`crate::edit::EditSession::reshape_annotation`]
+    /// Reshaped through `crate::edit::EditSession::reshape_annotation`
     /// and its three vertex wrappers.
     pub vertices: Option<Vec<(f64, f64)>>,
     /// `/L` — the two endpoints of a `/Line` (§12.5.6.7, Table 175),
@@ -422,7 +426,7 @@ pub struct Annotation {
     /// A typed enum would have to either refuse the two-component case,
     /// losing the annotation, or invent a space for it, losing the evidence.
     /// Authoring is where a type belongs, and
-    /// [`crate::annot_author::Color`] is that type.
+    /// [`crate::style::Color`] is that type.
     ///
     /// # An empty array is NOT the same as an absent key
     ///
@@ -477,7 +481,7 @@ pub struct Annotation {
     /// Neither key carries a *"shall be one of"* anywhere in either edition,
     /// so a value outside Table 171's vocabulary is **unhandled, not
     /// illegal**. Reporting it verbatim is therefore reading the file rather
-    /// than tolerating it. [`crate::edit::ReviewState`] is the closed set
+    /// than tolerating it. `crate::edit::ReviewState` is the closed set
     /// pdfcer AUTHORS; this is the open set it reads.
     ///
     /// # An absent `/State` is NOT independently interpretable
@@ -531,7 +535,7 @@ pub struct Annotation {
     /// with arbitrary orientation"*, and step (c) concatenates it with the
     /// placement matrix — so **this is the only place an annotation's
     /// orientation exists**, and it is where
-    /// [`crate::edit::EditSession::rotate_annotation`] writes it.
+    /// `crate::edit::EditSession::rotate_annotation` writes it.
     ///
     /// # `None`, and what it does and does not mean
     ///
@@ -617,7 +621,7 @@ pub struct Annotation {
     /// with `/S` absent reads as that pattern, as Acrobat draws it. This is
     /// the value restyle, resize, reshape and paste preserve. With no `/BS`
     /// it is `/Border`'s optional fourth element (Table 164).
-    pub border_dash: Option<crate::annot_author::BorderDash>,
+    pub border_dash: Option<crate::style::BorderDash>,
     /// `/Popup` — this markup annotation's pop-up window companion
     /// (Table 170, Optional, PDF 1.3). `None` when the annotation has no
     /// pop-up, which includes every non-markup subtype.
@@ -631,7 +635,7 @@ pub struct Annotation {
     /// parent must remove the pop-up in the same breath or leave the
     /// document violating that clause. Modelling it here rather than
     /// re-reading the dictionary at each call site is what lets
-    /// [`crate::edit::EditSession::delete_annotation`] and any future
+    /// `crate::edit::EditSession::delete_annotation` and any future
     /// mover/copier agree about the pair.
     ///
     /// The reference is surfaced **unresolved and unvalidated**: a
@@ -767,7 +771,7 @@ pub struct Annotation {
     /// own reason.
     ///
     /// **This does not follow `/Next`.** A chain is a document-level property
-    /// and is counted by [`crate::forms::scan_javascript`]; making a
+    /// and is counted by `crate::forms::scan_javascript`; making a
     /// per-annotation field mean "this one plus everything it leads to" would
     /// give one name to a set. What it does instead is say that the chain is
     /// there — see [`Self::action_chains`].
@@ -791,7 +795,7 @@ pub struct Annotation {
     ///
     /// A bool rather than the chain's contents, deliberately: this says
     /// **"there is more here than the name above"** and sends the reader to
-    /// [`crate::forms::scan_javascript`] for what it is. Summarising a whole
+    /// `crate::forms::scan_javascript` for what it is. Summarising a whole
     /// chain into one annotation's line is the set-of-names problem again.
     pub action_chains: bool,
 }
@@ -803,7 +807,7 @@ pub struct Annotation {
 /// # One function, two callers, on purpose
 ///
 /// [`Annotation::appearance_rotation_degrees`] (the read side) and
-/// [`crate::edit::EditSession::set_annotation_rotation`] (the write side)
+/// `crate::edit::EditSession::set_annotation_rotation` (the write side)
 /// must agree **exactly** about what the current angle is: the setter
 /// computes its delta as `wanted − current`, and a shell seeds the field it
 /// types into from the reader. If the two disagreed by so much as a
@@ -830,7 +834,7 @@ pub struct Annotation {
 ///
 /// # SIGNED, and pdfcer's OTHER rotation reader is NOT — read this
 ///
-/// This returns **`(−180, 180]`**. [`crate::edit::WidgetRotation`] reports
+/// This returns **`(−180, 180]`**. `crate::edit::WidgetRotation` reports
 /// `/MK /R` reduced into **`[0, 360)`**. Two rotation readers, one crate,
 /// **different conventions**, and a consumer who learns one and generalises
 /// to the other is wrong about every clockwise angle.
@@ -848,7 +852,7 @@ pub struct Annotation {
 /// function *decomposes a matrix* through `atan2`, whose natural range is
 /// signed — and forcing it positive would make a 1° clockwise nudge read as
 /// `359`, which is the wrong thing to show in a properties field and the
-/// wrong thing to subtract in [`crate::edit::EditSession::set_annotation_rotation`].
+/// wrong thing to subtract in `crate::edit::EditSession::set_annotation_rotation`.
 ///
 /// **A caller wanting `[0, 360)` writes `θ.rem_euclid(360.0)`** — one
 /// expression, at the boundary where the convention actually changes. pdfcer
@@ -926,7 +930,7 @@ pub enum RichText {
 #[must_use]
 pub fn rich_text_in<G: ObjectGraph + ?Sized>(
     graph: &G,
-    source: crate::view::StreamSource<'_>,
+    source: pdfcer_model::view::StreamSource<'_>,
     rich: &RichText,
 ) -> Option<String> {
     match rich {
@@ -936,9 +940,9 @@ pub fn rich_text_in<G: ObjectGraph + ?Sized>(
                 return None;
             };
             let raw = source.slice(stream.data_span)?;
-            let decoded =
-                crate::filters::decode_stream(&stream.dict, raw).unwrap_or_else(|_| raw.to_vec());
-            Some(crate::edit::decode_text_string(&decoded).text)
+            let decoded = pdfcer_model::filters::decode_stream(&stream.dict, raw)
+                .unwrap_or_else(|_| raw.to_vec());
+            Some(pdfcer_fonts::textstring::decode_text_string(&decoded).text)
         }
     }
 }
@@ -1142,15 +1146,15 @@ impl Annotation {
 /// (ISO 32000-1 §12.5.2).
 ///
 /// `page_id` is the page object's identity (from
-/// [`crate::page_tree::Page::id`]). `/Annots` is read off the page
+/// [`pdfcer_model::page_tree::Page::id`]). `/Annots` is read off the page
 /// dictionary directly — it is **not inheritable** (§7.7.3.4), so there is
 /// no page-tree walk: a page with no `/Annots` has no annotations, full
 /// stop.
 ///
 /// Generic over [`ObjectGraph`] so it works over both the loaded
-/// [`Document`](crate::document::Document) and an
-/// [`EditSession`](crate::edit::EditSession) overlay, exactly like
-/// [`crate::page_tree::pages_in`]. Every malformed shape is tolerated by
+/// [`Document`](pdfcer_model::document::Document) and an
+/// `EditSession` overlay, exactly like
+/// [`pdfcer_model::page_tree::pages_in`]. Every malformed shape is tolerated by
 /// skipping and modelling what is there — never a panic, never an abort
 /// (the crate's adversarial-input policy):
 ///
@@ -1178,7 +1182,7 @@ pub fn page_annotations<G: ObjectGraph + ?Sized>(graph: &G, page_id: ObjId) -> V
 /// Table 164 makes `/AS` *required* there, and NOTE 3 covers only the
 /// neighbouring case (`/AS` present, naming an absent state), so the
 /// standard states no recovery at all. Every other path through
-/// [`select_normal_appearance`] is spec-determined and this parameter
+/// `select_normal_appearance` is spec-determined and this parameter
 /// cannot reach it — a `/N` stream still wins outright, a present `/AS`
 /// still selects, an absent named state is still
 /// [`Appearance::StateUnresolved`], and a **single**-entry subdictionary
@@ -1472,11 +1476,11 @@ fn model_annotation<G: ObjectGraph + ?Sized>(
         .get(b"Vertices")
         .map(|o| graph.resolve(o))
         .filter(|o| o.as_array().is_some())
-        .map(|o| crate::annot_author::pairs_of(o, graph));
+        .map(|o| crate::style::pairs_of(o, graph));
     let line = dict.get(b"L").and_then(|o| {
         let o = graph.resolve(o);
         let arity_ok = o.as_array().is_some_and(|items| items.len() == 4);
-        match (arity_ok, crate::annot_author::pairs_of(o, graph).as_slice()) {
+        match (arity_ok, crate::style::pairs_of(o, graph).as_slice()) {
             (true, &[a, b]) => Some([a, b]),
             _ => None,
         }
@@ -1486,7 +1490,7 @@ fn model_annotation<G: ObjectGraph + ?Sized>(
         Some(
             strokes
                 .iter()
-                .map(|stroke| crate::annot_author::pairs_of(graph.resolve(stroke), graph))
+                .map(|stroke| crate::style::pairs_of(graph.resolve(stroke), graph))
                 .collect::<Vec<_>>(),
         )
     });
@@ -1505,7 +1509,7 @@ fn model_annotation<G: ObjectGraph + ?Sized>(
     // standard requires accepting any format, so it is surfaced verbatim.
     let text_of = |key: &[u8]| -> Option<String> {
         match graph.resolve(dict.get(key)?) {
-            Object::String(bytes) => Some(crate::edit::decode_text_string(bytes).text),
+            Object::String(bytes) => Some(pdfcer_fonts::textstring::decode_text_string(bytes).text),
             _ => None,
         }
     };
@@ -1577,7 +1581,7 @@ fn model_annotation<G: ObjectGraph + ?Sized>(
     let rich_contents = match dict.get(b"RC") {
         Some(o) => match graph.resolve(o) {
             Object::String(bytes) => Some(RichText::Inline(
-                crate::edit::decode_text_string(bytes).text,
+                pdfcer_fonts::textstring::decode_text_string(bytes).text,
             )),
             Object::Stream(_) => o.as_reference().map(RichText::Stream),
             _ => None,
@@ -1629,7 +1633,7 @@ fn model_annotation<G: ObjectGraph + ?Sized>(
         appearance_matrix,
         is_popup,
         oc,
-        border_dash: crate::annot_author::read_border_dash(graph, dict),
+        border_dash: crate::style::read_border_dash(graph, dict),
         contents,
         title,
         mod_date,
@@ -1756,7 +1760,7 @@ fn intent_set<G: ObjectGraph + ?Sized>(graph: &G, obj: Option<&Object>) -> Vec<V
 ///
 /// The standard sets no limit, and a boolean expression tree is a shape
 /// a hostile or broken file can nest arbitrarily. 32 matches
-/// [`crate::layers::MAX_ORDER_DEPTH`] deliberately — both are
+/// `crate::layers::MAX_ORDER_DEPTH` deliberately — both are
 /// optional-content trees walked from the same document, and two
 /// different caps would mean a file that renders but cannot be listed,
 /// or the reverse.
@@ -2386,7 +2390,8 @@ fn usage_application<G: ObjectGraph + ?Sized>(
 /// reference is accepted where Table 101 says array. Both callers must
 /// tolerate exactly the same malformed shapes, not merely the same
 /// well-formed ones.
-pub(crate) fn oc_refs<G: ObjectGraph + ?Sized>(graph: &G, obj: Option<&Object>) -> Vec<ObjId> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn oc_refs<G: ObjectGraph + ?Sized>(graph: &G, obj: Option<&Object>) -> Vec<ObjId> {
     match obj.map(|o| graph.resolve(o)) {
         Some(Object::Reference(r)) => vec![*r],
         Some(Object::Array(items)) => items.iter().filter_map(Object::as_reference).collect(),
@@ -2585,8 +2590,8 @@ pub fn need_appearances<G: ObjectGraph + ?Sized>(graph: &G) -> bool {
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
     use crate::outline::DestView;
+    use pdfcer_model::document::Document;
 
     /// Assemble a classic-xref PDF from numbered object bodies (raw bytes,
     /// so stream objects can be built by the same helper). Object 1 is the
@@ -4173,9 +4178,9 @@ pub enum StampSizeSource {
 /// custom stamps are artwork rather than a laid-out label and answer `None`
 /// here — the honest answer to *"what size is this stamp's text"*, not a
 /// failure.
-pub fn stamp_label_parameters_in<G: crate::graph::ObjectGraph + ?Sized>(
+pub fn stamp_label_parameters_in<G: pdfcer_model::graph::ObjectGraph + ?Sized>(
     graph: &G,
-    source: crate::view::StreamSource<'_>,
+    source: pdfcer_model::view::StreamSource<'_>,
     annot: &Dict,
 ) -> Option<StampLabelParameters> {
     let ap_id = normal_appearance_id(graph, annot)?;
@@ -4183,7 +4188,8 @@ pub fn stamp_label_parameters_in<G: crate::graph::ObjectGraph + ?Sized>(
         return None;
     };
     let raw = source.slice(stream.data_span)?;
-    let decoded = crate::filters::decode_stream(&stream.dict, raw).unwrap_or_else(|_| raw.to_vec());
+    let decoded =
+        pdfcer_model::filters::decode_stream(&stream.dict, raw).unwrap_or_else(|_| raw.to_vec());
     let text = String::from_utf8_lossy(&decoded).into_owned();
 
     // The size: `/DA` first (what `Pass 287.0` writes), else the baked `Tf`.
@@ -4201,9 +4207,9 @@ pub fn stamp_label_parameters_in<G: crate::graph::ObjectGraph + ?Sized>(
             Object::String(da) => Some(da),
             _ => None,
         });
-    let baked = crate::annot_author::tf_size_in(text.as_bytes());
+    let baked = crate::style::tf_size_in(text.as_bytes());
     let (size, size_source) = match da {
-        Some(da) => match crate::annot_author::tf_size_in(&da) {
+        Some(da) => match crate::style::tf_size_in(&da) {
             Some(size) => (size, StampSizeSource::DeclaredInDa),
             // A `/DA` that is there and yields no `Tf` size. The picture still
             // knows what it was drawn at, so the answer is recoverable — but
@@ -4233,7 +4239,7 @@ pub fn stamp_label_parameters_in<G: crate::graph::ObjectGraph + ?Sized>(
 /// A state SUBDICTIONARY (`/N << /Off 1 0 R /Yes 2 0 R >>`) answers `None`:
 /// that is a check box or a radio button, never a stamp, and picking one of
 /// its states here would be choosing an appearance nobody asked for.
-fn normal_appearance_id<G: crate::graph::ObjectGraph + ?Sized>(
+fn normal_appearance_id<G: pdfcer_model::graph::ObjectGraph + ?Sized>(
     graph: &G,
     annot: &Dict,
 ) -> Option<ObjId> {

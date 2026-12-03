@@ -11,10 +11,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::edit::encode_text_string;
 use crate::forms::AcroForm;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
+use crate::textstring::encode_text_string;
 
 /// How deep an action tree (`/Next` chains and arrays) is followed.
 const MAX_ACTION_DEPTH: usize = 32;
