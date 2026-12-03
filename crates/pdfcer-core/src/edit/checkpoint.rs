@@ -42,10 +42,13 @@ impl EditSession {
         cp::rollback(self, checkpoint)
     }
 
+    /// How many commands were pushed after `checkpoint`; see
+    /// [`cp::pushed_since`].
     pub(super) fn pushed_since(&self, checkpoint: &Checkpoint) -> usize {
         cp::pushed_since(&self.core, checkpoint)
     }
 
+    /// Undo a failed verb's partial work; see [`cp::abandon`].
     pub(super) fn abandon(&mut self, checkpoint: Checkpoint) {
         cp::abandon(self, checkpoint);
     }
