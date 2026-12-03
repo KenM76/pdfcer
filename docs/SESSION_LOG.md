@@ -4,6 +4,29 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1834th filing) — Pass 802.1 (`X163`) filed new and shipped `05136d8a`: dependency gate, `rsa 0.10.0`, revert-proof rule; decision 232
+
+**Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
+- **`Pass 802.1` SHIPPED `05136d8a`** (new request `X163`, filed and shipped together). `deny.toml` + CI job `dependency-gate` (`cargo deny check licenses advisories bans sources`), registered LOCAL in `check-ci-parity.py`. Fail-proof: a GPL-3.0-only path crate failed the licence check (exit 4). First run found six real advisories in the operator-fetch TLS stack, fixed by updating rustls, rustls-webpki, webpki-roots (plus clipboard-win, pin-project-lite).
+- **`rsa 0.10.0-rc.18` -> `0.10.0` closes `RUSTSEC-2023-0071`**; the ignore is removed (list now empty). Decision 137's "accepted" is closed, annotated in decision 232, history left as written. `ARCHITECTURE.md` §9 and `DEPENDENCIES.md` were updated by the commit itself.
+- Engineer agent file gains the revert-proof rule (`revert-proof: <test> — <assertion>` in the commit); `tools/mutants-on-diff.sh` is advisory.
+- Workspace 11,844 passed / 0 failed; clippy clean; wasm32 core check clean; `cargo tree` core/render unchanged in shape.
+- **Decision 232 minted** (`docs/decisions/232-dependency-gate-and-revert-proof.md`; §12 entry added). No standing rule. Next free decision `233`, next free `Pass 802.2`.
+- `FEATURES.md`: no row covers licence tooling; none touched.
+- **Owed to `pdfcer-gui`:** its half of `X163` (`run-all.sh`, hosted CI).
+- Sweep for "accepted debt" text on `RUSTSEC-2023-0071`: `ARCHITECTURE.md` lines near 4510 and 9338-9385 (decisions 137 / dependency-set section) still say OPEN/ACCEPTED as dated history, left deliberately; `docs/PRIOR_ART.md` (4 hits) and `docs/signing-crate-survey.md` (6 hits) were NOT read, so whether they present it as current is unverified. **Owed to the engineer.**
+
+## 2026-12-03 (1833rd filing) — Pass 801.1 seventh cut `cb603b71`: checkpoint/rollback and save-to-bytes move to `pdfcer-session`
+
+**Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
+- **`Pass 801.1` SEVENTH CUT `cb603b71`; 801.1 now complete except the survivors sweep** (X161, decision 230). `pdfcer_session::checkpoint` owns `Checkpoint`, `Rollback`, `CheckpointError` (`thiserror`) and `checkpoint`/`rollback`/`pushed_since`/`abandon`/`note_eviction`, generic over `SessionHost`. `SessionHost::on_evict` defaults to recording the evicted tail, so any host gets a restorable rollback; core's override is removed. `pdfcer_session::save` gains `to_incremental_bytes`/`to_full_bytes`; core keeps its redaction-pending refusal in front and delegates. Types re-exported unchanged; no behaviour change.
+- New facade-free tests: `crates/pdfcer-session/tests/checkpoint.rs` (4) and `an_unedited_incremental_save_is_the_base_file` in `tests/save.rs`. `thiserror` added to `pdfcer-session` (MIT OR Apache-2.0, already in the tree).
+- Workspace 11,844 passed / 0 failed (`--all-features --no-fail-fast`); clippy `-D warnings` clean. Core ceiling 313,410 -> 313,264 (146 lines).
+- `FEATURES.md`: no rows touched. `xc: none "internal crate split, no behaviour change"`. No decision, no standing rule.
+- **Owed to the engineer:** the survivors sweep (doc comments in `edit.rs`, `signature.rs`, `docs/core-api/`, `decisions/230` for text placing moved items in core) is not done; this filing did not perform it. `ARCHITECTURE.md` §3/§4 body update for `pdfcer-session` lands with the 801.1 close and is still outstanding.
+
+**Next:** 801.2 (`pdfcer-import`) onward.
+
 ## 2026-12-03 (1832nd filing) — Pass 801.1 sixth cut `78cd9d52`: read/write primitives move to `pdfcer-session`
 
 **Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
