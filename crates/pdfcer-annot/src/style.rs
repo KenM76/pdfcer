@@ -58,7 +58,7 @@ impl Color {
     /// key the standard types as RGB (a Redact `/IC`, Table 192).
     ///
     /// ```
-    /// use pdfcer_core::annot_author::Color;
+    /// use pdfcer_annot::style::Color;
     /// assert_eq!(Color::Gray(0.5).to_device_rgb(), [0.5, 0.5, 0.5]);
     /// let [r, g, b] = Color::Cmyk(0.0, 0.0, 0.0, 1.0).to_device_rgb();
     /// assert!(r < 0.3 && g < 0.3 && b < 0.3);
@@ -134,7 +134,7 @@ impl BorderDash {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::annot_author::BorderDash;
+    /// use pdfcer_annot::style::BorderDash;
     ///
     /// assert!(BorderDash::new(vec![3.0]).is_some());
     /// assert!(BorderDash::new(vec![4.0, 2.0]).is_some());

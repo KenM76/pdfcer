@@ -909,10 +909,10 @@ pub enum RichText {
 /// streams are read elsewhere in this module.
 ///
 /// ```no_run
-/// use pdfcer_core::annot::{page_annotations, rich_text_in};
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::page_tree::pages;
-/// use pdfcer_core::view::StreamSource;
+/// use pdfcer_annot::annot::{page_annotations, rich_text_in};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_model::page_tree::pages;
+/// use pdfcer_model::view::StreamSource;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::load(std::path::Path::new("input.pdf"))?;
@@ -1338,10 +1338,10 @@ pub struct PageLinks {
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::annot::page_link_destinations;
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::outline::{Destination, DestinationReader};
-/// use pdfcer_core::page_tree::pages;
+/// use pdfcer_annot::annot::page_link_destinations;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_annot::outline::{Destination, DestinationReader};
+/// use pdfcer_model::page_tree::pages;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::load(std::path::Path::new("input.pdf"))?;

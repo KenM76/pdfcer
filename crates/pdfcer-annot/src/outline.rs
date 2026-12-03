@@ -1108,8 +1108,8 @@ fn check_counts(items: &[OutlineItem], disagreements: &mut usize) -> usize {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::outline::read_outline;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_annot::outline::read_outline;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
@@ -1789,10 +1789,10 @@ pub fn parse_outline<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<OutlineItem> {
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::annot::page_annotations;
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::outline::{Destination, DestinationReader};
-/// use pdfcer_core::page_tree::pages;
+/// use pdfcer_annot::annot::page_annotations;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_annot::outline::{Destination, DestinationReader};
+/// use pdfcer_model::page_tree::pages;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::load(std::path::Path::new("input.pdf"))?;
