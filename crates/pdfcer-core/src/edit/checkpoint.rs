@@ -8,57 +8,10 @@
 //! or an undo that crossed it.
 
 use std::collections::VecDeque;
-use std::ops::{Deref, DerefMut};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::{Command, EditSession};
-
-/// How many commands the depth bound evicted most recently are kept, so a
-/// rollback can put them back. A gesture longer than this, run at full
-/// depth, loses the excess from the bottom of the history (reported in
-/// [`Rollback::history_lost`]); the document itself is always restored.
-pub(super) const EVICTED_TAIL: usize = 16;
-
-static SERIAL: AtomicU64 = AtomicU64::new(0);
-
-/// A fresh serial, greater than every serial issued before it.
-pub(super) fn next_serial() -> u64 {
-    SERIAL.fetch_add(1, Ordering::Relaxed) + 1
-}
-
-fn current_serial() -> u64 {
-    SERIAL.load(Ordering::Relaxed)
-}
-
-/// A command on the undo or redo stack.
-#[derive(Debug, Clone)]
-pub(super) struct Entry {
-    pub(super) serial: u64,
-    pub(super) command: Command,
-}
-
-impl Entry {
-    /// Wrap `command` with a fresh serial, as it goes onto the undo stack.
-    pub(super) fn new(command: Command) -> Self {
-        Self {
-            serial: next_serial(),
-            command,
-        }
-    }
-}
-
-impl Deref for Entry {
-    type Target = Command;
-    fn deref(&self) -> &Command {
-        &self.command
-    }
-}
-
-impl DerefMut for Entry {
-    fn deref_mut(&mut self) -> &mut Command {
-        &mut self.command
-    }
-}
+use super::EditSession;
+pub(super) use pdfcer_session::history::Entry;
+use pdfcer_session::history::{EVICTED_TAIL, current_serial};
 
 /// The session's history at one moment, for [`EditSession::rollback`].
 ///

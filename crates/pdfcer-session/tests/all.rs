@@ -3,3 +3,4 @@
 //! the gate fails when a test file is missing from this list.
 
 mod codec;
+mod session;

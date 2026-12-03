@@ -13,6 +13,8 @@
     clippy::unimplemented
 )]
 
+pub mod history;
 pub mod history_codec;
 pub mod history_kind;
 pub mod kind;
+pub mod session;
