@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1832nd filing) — Pass 801.1 sixth cut `78cd9d52`: read/write primitives move to `pdfcer-session`
+
+**Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
+- **`Pass 801.1` SIXTH CUT `78cd9d52`, still IN PROGRESS** (X161, decision 230). `SessionCore` gains `value(id)`, `alloc_number()` (checked, `None` on exhaustion), `stage_bytes(content) -> ByteSpan`, and `impl ObjectGraph for SessionCore` (`stream_raw` via `StreamSource::Split`). Core `EditSession::value/alloc_number/stage_bytes` and its `ObjectGraph` impl delegate; `None` maps to `EditError::ObjectNumbersExhausted`. No behaviour change.
+- New facade-free test `primitives_read_the_overlay_allocate_and_stage` (`crates/pdfcer-session/tests/session.rs`).
+- Workspace 11,839 passed / 0 failed; clippy, fmt, crate-size, code-structure, panic-allows, engine-lint-policy, tests-harnessed clean. `cargo tree -p pdfcer-session` unchanged (no GUI, no network). Core ceiling 313,425 -> 313,410 (15 lines).
+- Cells: no ObjectKind x Op cells driven (pure move). Delivered: core only; cli/gui unaffected.
+- `FEATURES.md`: no rows touched (internal refactor). No decision, no standing rule; next free `Pass 802.1`, decision `232`.
+- Sweep for text placing these primitives in core `edit.rs`: not performed beyond the ROADMAP 801.1 row (updated). **Owed to the engineer:** doc comments in `edit.rs`, `docs/core-api/` and `decisions/230` were not read.
+
+**Still open in 801.1:** checkpoint/rollback into the session crate (in the working tree, next cut); `pdfcer_session::save::to_incremental_bytes`/`to_full_bytes` (core keeps redaction-pending refusal in front). Then 801.2-801.16.
+
 ## 2026-12-03 (1831st filing) — Pass 801.1 fifth cut `0c141095`: the signature census moves to `pdfcer-session`
 
 **Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
