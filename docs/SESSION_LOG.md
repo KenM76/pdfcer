@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1831st filing) — Pass 801.1 fifth cut `0c141095`: the signature census moves to `pdfcer-session`
+
+**Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
+- **`Pass 801.1` FIFTH CUT `0c141095`, still IN PROGRESS.** Decision 230 item 7 (signature status query): `census`, `SignatureCensus`, `SignatureImpact`, `ImpactBasis`, `SaveMode`, `impact_of`, `MAX_FIELD_TREE_NODES` and the field-tree walk, with unit tests, moved to `pdfcer_session::signature_status`. `pdfcer_core::signature` glob re-exports it; public paths unchanged. Moved walk uses saturating counters under the session crate's `arithmetic_side_effects` deny. No behaviour change.
+- `/ByteRange` coverage (`byte_range_coverage`, `ByteRangeCoverage`) stays in core (needs the forms model); split into `nums_of` + `coverage_of` for the 80-line limit.
+- **Gate blind spot (engineer finding):** `check-code-structure` had not measured that function because it sat below the test module, where the gate stops counting. Not fixed here; engineer's call whether to file it.
+- Workspace 11,838 passed / 0 failed (`--no-fail-fast`); clippy `--all-targets --all-features` clean; `cargo tree -p pdfcer-session` = `pdfcer-model` + `flate2`. Core ceiling 313,798 -> 313,425 (373 lines).
+- `FEATURES.md`: no rows touched. No decision, no standing rule; next free `Pass 802.1`, decision `232`.
+- Sweep for text placing the census/impact types in core `signature.rs`: not performed beyond the ROADMAP 801.1 row (updated). **Owed to the engineer:** doc comments in `signature.rs`, `docs/core-api/` and `decisions/230` were not read.
+
+**Next:** 801.1 remainder (read/write primitives, decision 230 item 7), then 801.2-801.16.
+
 ## 2026-12-03 (1830th filing) — Pass 801.1 fourth cut `adc9b4e8`: the save diff moves to `pdfcer-session`
 
 **Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
