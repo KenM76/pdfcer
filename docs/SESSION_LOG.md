@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1835th filing) — Pass 801.1 SHIPPED, COMPLETE (sweep `f0b73740`); CI repair `17d24e92`; decision 233
+
+**Filed (engineer-reported; this role has no shell and checked no git state, CI colour or backups; not committed by this role):**
+- **`Pass 801.1` SHIPPED, COMPLETE**: cuts `39e969e6`, `f73825df`, `c04b5329`, `adc9b4e8`, `0c141095`, `78cd9d52`, `cb603b71`; the owed survivors sweep is `f0b73740` (edit.rs facade header, `pdfcer-session` crate doc, `signature_status` false re-export claim, `docs/core-api` index + 02, `ARCHITECTURE.md` §3/§4; decision 162's "undivided session layer" marked superseded by 230). `check-core-api-verbs` PASS; `broken_intra_doc_links` clean. New *Shipped* entry added; arc entry, table row and head banner under *Next up* updated. Head is now `Pass 801.2` (`pdfcer-import`), starting.
+- **CI repair `17d24e92` (not a Pass):** `main` CI was red from `57095127` through `9264c995`, three pushes. (1) `check-bypass-paths.sh` sanctions `pdfcer-session/src/save.rs`; (2) `ci.yml` decision-039 `sha2` guard allows `zeroize`, because `rsa 0.10.0` enables `sha2/oid` + `sha2/zeroize` unconditionally; (3) `fuzz/Cargo.lock` still pinned `rsa 0.10.0-rc.18` / `crypto-bigint 0.7.5`, now `0.10.0` / `0.7.11`. Local: fuzz workspace check clean, bypass-paths clean, no `sha2` `alloc` on host or wasm32.
+- **Decision 233 minted** (`docs/decisions/233-accept-sha2-zeroize.md`; §12 entry). It states plainly that `sha2/zeroize` is NOT a defence while `FileKey` holds keys in a plain `Vec<u8>`; `FileKey` zeroization stays open. No standing rule.
+- **Finding (process):** the prior session's pushes went out with CI red and it went unnoticed for three pushes. The lesson ("read CI's colour from GitHub", CLAUDE.md rule 8) already exists in engineer memory; logged here only, no new rule.
+- `FEATURES.md`: no row touched. Next free decision `234`, next free `Pass 802.2`.
+
+**Next:** `Pass 801.2` (`pdfcer-import`: `image_import`, `jpeg_write`, `emf_import`, `svg_import`).
+
 ## 2026-12-03 (1834th filing) — Pass 802.1 (`X163`) filed new and shipped `05136d8a`: dependency gate, `rsa 0.10.0`, revert-proof rule; decision 232
 
 **Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
