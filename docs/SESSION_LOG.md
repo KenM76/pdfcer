@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1826th filing) — X161 accepted (core split arc 801.x); Pass 801.0 shipped; decision 230
+
+**Filed (engineer-reported; git, CI not checked from here; no shell; not committed by this role):**
+- **Operator (Ken, 2026-12-03) resumed work for `X161` only**: *"Pdfcraft is filing a request. Please work on it. Somehow you ended up with a 380000 line crate again instead of following best practices."* The 1825th-filing backlog pause is lifted for `X161`; `X131`-`X160` stay queued and are now listed in `ROADMAP.md` Next up as received-not-started (the ROADMAP had no entry for them; not scoped).
+- **`X161` ACCEPTED** as the arc `Pass 801.0`-`801.16` (`pdfcer-session` base, then 15 feature crates, `pdfcer-core` as facade). Filed in `ROADMAP.md` Next up with the reply's order table and common acceptance lines; `801.1` is IN PROGRESS. Reply: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\reply_X161_split_core_into_feature_crates_ACCEPTED.md`.
+- **`Pass 801.0` SHIPPED `8c76a7db`** (tooling): `tools/check-crate-size.py` (cap 40,000 production lines per crate; ceilings `pdfcer-core` 316,060, `pdfcer-cli` 86,912, `pdfcer-render` 61,047 in `tools/crate-size-baseline.txt`, shrink-only), `arithmetic_side_effects` required in every new crate's lint block (20 existing engine crates waived as debt), `check-panic-allows.py` tracks it, `tools/crate-coupling.py` added. Engineer ran crate-size, engine-lint-policy (22 crates), panic-allows, ci-parity, code-structure: all clean. No Rust changed.
+- **Decision 230** (`docs/decisions/230-feature-crates-over-a-session-base.md`): layering; `EditSession` stays a core wrapper with inherent delegating methods (extension traits rejected: they force new imports on every caller); feature-to-feature edges only when listed (none yet); no app-settings type in a feature crate; cap and lint enforced by the 801.0 gates; cycles (optimize/prepress/preflight, forms+annotations, vector+text_edit) ship as one crate each. Premise checked by grep: `Pass 801.x` and decision `230` were absent from `docs/` and `docs/decisions/` before this filing.
+- `FEATURES.md`: no change (tooling; no engineering section, no capability row). `NEXT_SESSION.md` untouched (engineer-owned).
+- **Open:** `pdfcer-content-edit` (about 60k lines) exceeds the 40k cap; split or baseline ceiling decided at 801.16 (written in decision 230).
+- **Gates:** NOT run by this role; entry under the 200 cap.
+
 ## 2026-12-02 (1825th filing) — v0.193.0 published; backlog paused
 
 **Filed (engineer-reported; git, CI, GitHub, crates.io, OneDrive not checked from here; not committed by this role):**

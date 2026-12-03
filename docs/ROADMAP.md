@@ -112,6 +112,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 801.0 — crate-size cap, new-crate lint block, coupling report (`X161`, gates for the core split) — SHIPPED `8c76a7db`, 2026-12-03 (1826th filing); unreleased
+
+Engineer-reported (engineer's shell); git, CI not checked from here. Tooling only; no Rust code changed, so no `cargo tree` change. Request: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X161_split_core_into_feature_crates_over_a_small_document_base.md`; reply with the survey and order: `reply_X161_split_core_into_feature_crates_ACCEPTED.md` (same folder). Layering and rules: `docs/decisions/230-feature-crates-over-a-session-base.md`. Reasoning is in the commit message.
+- **`tools/check-crate-size.py`** (CI step and local sweep via `check-ci-parity.py`): cap **40,000 production lines per crate**. `tools/crate-size-baseline.txt` ceilings at filing: `pdfcer-core` 316,060, `pdfcer-cli` 86,912, `pdfcer-render` 61,047. Over the ceiling fails; more than 2,000 under it fails until the ceiling is lowered, so ceilings only ratchet down. Each split in the arc must lower the core ceiling.
+- **`tools/check-engine-lint-policy.py`:** every crate created from now on must deny `clippy::arithmetic_side_effects` in its lint block. The existing 20 engine crates are WAIVED as debt (22 crates checked, PASS).
+- **`tools/check-panic-allows.py`:** a file-level `arithmetic_side_effects` allow is tracked as baselined, shrink-only debt, like the other panic lints.
+- **`tools/crate-coupling.py`:** prints core module sizes and their edges; the arc order was read from it.
+- **Gates run by the engineer locally:** crate-size clean, engine-lint-policy PASS (22 crates), panic-allows clean, ci-parity clean, code-structure clean.
+- `FEATURES.md`: no capability rows change (tooling; the file has no engineering section). Decision `230` filed with this; opens the `801.1`-`801.16` arc (see *Next up*).
+
 ### `v0.193.0` PUBLISHED, 2026-12-02 (1825th filing); the latest release
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.193.0` is on `2f2c86b7` (the 1824th filing commit); bump `5e87aff8`. CI run 46935509133: success, headSha `2f2c86b7c6dcd8a8977fe6c30190c8bda59746c4`. **Carries** (`v0.192.0..v0.193.0`): `Pass 797.0` (`691bebd2`), `798.0` (`d2246bbd` + `ba84ae61`), `799.0` (`0738db62`), `800.0` (`fb981064` + `79fa9fa4`), filings `9468f1f5`, `7304539a`, bump `5e87aff8`. Their Shipped headings now read "released in `v0.193.0`".
@@ -30160,7 +30170,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Next up has no head: `Pass 797.0` (X127, `691bebd2`), `Pass 798.0` (X128, `d2246bbd`, follow-up `ba84ae61`) and `Pass 799.0` (X129, `0738db62`) are SHIPPED (1820th-1822nd filings); full entries at the top of *Shipped*.** (1822nd filing)
+> **Head: Pass 801.1 (X161, IN PROGRESS, 1826th filing)** — the feature-crate split; see the `### Pass 801.1-801.16` entry below the banners.
+
+> **Superseded head note (1822nd filing):** Next up had no head: `Pass 797.0` (X127, `691bebd2`), `Pass 798.0` (X128, `d2246bbd`, follow-up `ba84ae61`) and `Pass 799.0` (X129, `0738db62`) are SHIPPED (1820th-1822nd filings); full entries at the top of *Shipped*.** (1822nd filing)
 
 > **OPERATOR HOLD LIFTED for the engine session (1753rd filing, 2026-11-29).** Ken, in chat, 2026-11-29: *"Continue working on the backlog, but monitor resource usage. Pdfcraft is also being worked on as well and if you two end up freezing the PC I might not be able to restart it remotely."* The hold of 2026-11-28 (Ken's note `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\note_2026-11-28_operator_hold_all_but_X_requests.md`) therefore no longer binds this session; the note file stays where it is because it also governs the `pdfcer-gui` session, and only Ken lifts it there. The older "held by operator 2026-11-28" markers below are governed by this banner and are not rewritten, except where an item is now workable.
 >
@@ -32483,6 +32495,42 @@ closes out the *prior* filing's business rather than opening this one's.
 > `Pass 659.0` (`X037`) SHIPPED and has left this section (1416th filing, `c102b748`); full entry at the top of *Shipped*. Request `X038` (same defect in `pdfcer-gui`'s `gui-base`) is addressed to `pdfcer-gui`, not a pdfcer Pass.
 
 > `Pass 798.0` (`X128`) SHIPPED and has left this section (1821st filing, `d2246bbd`); full entry at the top of *Shipped*.
+
+### Pass 801.1-801.16 — split `pdfcer-core` into feature crates over a session base (`X161`; filed 1826th; `801.0` SHIPPED; `801.1` IN PROGRESS, the head of Next up)
+
+Operator, Ken, 2026-12-03: *"Pdfcraft is filing a request. Please work on it. Somehow you ended up with a 380000 line crate again instead of following best practices."* This lifts the 1825th-filing backlog pause **for `X161` only**; the other open requests stay queued (list below). Request and reply: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X161_split_core_into_feature_crates_over_a_small_document_base.md` and `reply_X161_split_core_into_feature_crates_ACCEPTED.md`. Layering, the wrapper rule and the feature-to-feature edge rule: `docs/decisions/230-feature-crates-over-a-session-base.md`. IDs `801.0`-`801.16` and decision `230` grep-checked unused across `docs/` before filing. **core + cli (no gui change; the facade keeps every caller's imports).** A channel reply follows each phase with its commit hash and `cargo tree` output.
+
+**Acceptance common to every phase (from the request's Acceptance section):**
+- `cargo tree -p <crate> -e normal` lists the base and leaf crates only, plus any edge named in decision 230 (none listed yet).
+- `cargo test -p <crate>` passes on its own; the base builds and passes with no feature crate present.
+- Behaviour-neutral: the full suite, the render-parity check and CLI output are unchanged across the split.
+- A feature crate with a whole-file entry point (`bytes + options -> bytes + report`, no app-settings type) has a test calling it on a synthetic file without the facade, where the operation allows one.
+- MIT, the lint block (`#![forbid(unsafe_code)]`; `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `arithmetic_side_effects` denied outside tests), published at the next release with the others.
+- `tools/crate-size-baseline.txt`: the `pdfcer-core` ceiling is lowered in the same commit. Moved violations enter the per-crate baselines as shrink-only debt.
+- Each phase stands on its own if the arc pauses. If a survey shows a seam is wrong, the phase reply says so and decision 230 is amended.
+
+| Pass | Crate | Contents | Note |
+|---|---|---|---|
+| **801.1** | `pdfcer-session` | The session engine: overlay, command log, undo/redo/checkpoint/rollback, `CommandKind`, save, read/write primitives. `EditSession` becomes a wrapper. | **IN PROGRESS.** About 700 direct field accesses across 50 files become accessors first. Signature *status* query lands in the base. |
+| 801.2 | `pdfcer-import` | `image_import`, `jpeg_write`, `emf_import`, `svg_import` | |
+| 801.3 | `pdfcer-pagemarks` | `bates`, `running_text`, `printer_marks`, `print_presets`, `page_labels` | |
+| 801.4 | `pdfcer-redact` | The `redact*` family | Redaction stays the one true-removal exception (§5). |
+| 801.5 | `pdfcer-sign` | `sign`, `signature_verify`, `tst_info` | |
+| 801.6 | `pdfcer-ocr` | `ocr`, `deskew`, `image_resample`, `hand_sig` | |
+| 801.7 | `pdfcer-pageops` | `pageops`, `outline`, `offpage` | |
+| 801.8 | `pdfcer-optimize` | optimize / prepress / preflight cycle, plus `space_audit`, `font_unembed`, `font_embed_missing`, `transparency` | The cycle ships as one crate. |
+| 801.9 | `pdfcer-xfa` | `xfa` | |
+| 801.10 | `pdfcer-forms` | `forms`, `annot`, `annot_author`, `richtext`, `widget_draw`, `field_display`, `form_script`, `formclip`, `fdf`, `formcsv`, `forms_author` | A cycle; one crate. |
+| 801.11 | `pdfcer-attach` | `attachments`, `layers`, `doc_metadata`, `password_history` | |
+| 801.12 | `pdfcer-structure` | `structure`, `struct_page`, `table_detect`, `export` | |
+| 801.13 | `pdfcer-compare` | `compare` | |
+| 801.14 | `pdfcer-3d-annot` | `threed`, `sound` | |
+| 801.15 | `pdfcer-dimension` | `dimension` | Depends on `vector`/`text_edit` (801.16); decision 230 "Known limits". |
+| 801.16 | `pdfcer-content-edit` | `vector`, `text_edit`, `editable`, `xcut` | About 60k lines, over the 40k cap: split further or baseline a ceiling, decided at the start of the phase. |
+
+- **`settings` stays in core.** Each feature takes its own options type; no app-settings type crosses into a feature crate.
+- *FEATURES (1826th):* no row for this arc. It adds no capability; the file has no engineering section and the split is behaviour-neutral. Left unchanged.
+- **Received, not started (operator: stay queued; not scoped here):** requests `X131` to `X160` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`, by filename: `X131` callout leader edit; `X132` free-text rich-text styles; `X133` ce dimension arrows and dimension line; `X134` ce dimension geometry change after creation; `X135` ce dimension label text style; `X136` ce dimension extension-line overshoot; `X137` ce dimension dual units and angle units; `X138` ce dimension ordinate, arc length, chain, baseline; `X139` measure count tool and takeoff schedule; `X140` measure area cutouts, volume, slope, xy calibration; `X141` ce dimension follows page geometry; `X142` item balloons; `X143` crop an image or object with a clip; `X144` path line cap, join, winding and paint operators; `X145` free-text alignment and cloud border; `X146` comments import, export and summary; `X147` ink partial erase and add stroke; `X148` popup position and size; `X149` replace an image (stamps, picture); `X150` watermark and background; `X151` header, footer and Bates editable; `X152` redaction mark restyle; `X153` bookmark destination, style and actions; `X154` attachment description, rename, replace; `X155` replace pages; `X156` create a signature field; `X157` field triggers and JavaScript launch actions; `X158` more snap kinds; `X159` markup type change and subject, author; `X160` line leader, caption and cloudy ellipse. (`X130` shipped as `Pass 800.0`.) The ROADMAP carried no entry for any of these before this filing.
 
 ### Known limits recorded from the gap audit (NOT being done)
 

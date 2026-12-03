@@ -1,0 +1,134 @@
+# 230 — Feature crates over a session base (X161)
+
+Consultant: autonomous-builder. Trigger: consumer request X161 (2026-12-03) and
+the operator's note the same day: `pdfcer-core` had regrown to about 380,000
+lines. Request and reply: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`
+(`request_X161_...` and `reply_X161_..._ACCEPTED.md`). Delivered by the arc
+`Pass 801.0`-`801.16`.
+
+## Decision
+
+1. **Layering.**
+
+   ```
+   pdfcer-model + leaf crates
+     -> pdfcer-session   (overlay, command log, undo/redo/checkpoint/rollback,
+                          CommandKind, incremental + full save, read/write primitives)
+       -> feature crates (one capability each, verbs over pdfcer_session::Session)
+         -> pdfcer-core  (facade: EditSession wrapper + re-exports)
+           -> shells     (pdfcer CLI, pdfcer-gui)
+   ```
+
+   `pdfcer-session` depends on `pdfcer-model` and the leaf crates only. A
+   feature crate depends on the session base, the model and the leaf crates,
+   and on no GUI or windowing crate (`ARCHITECTURE.md` rule 2).
+
+2. **`pdfcer-core` keeps `EditSession` as a wrapper type.** It holds a
+   `pdfcer_session::Session`. Every existing verb stays an inherent method on
+   the wrapper that delegates to the feature crate. Callers, the CLI and
+   `pdfcer-gui` add no `use` lines. Feature verbs live in feature crates as
+   functions over `&mut Session`. State owned by one feature (redaction
+   options, the anchor report) stays on the wrapper and is passed in.
+   - **Why a wrapper, not extension traits.** Rust allows inherent methods only
+     in the crate that defines the type, and `Session` is defined in the base.
+     Extension traits would force every caller to import each feature's trait,
+     which breaks X161 acceptance item 4 (a facade existing callers do not
+     notice).
+3. **Feature-to-feature edges** are allowed only when listed in this decision
+   with a reason. **None are listed yet.** An edge is added by a dated
+   amendment here, in the Pass that needs it, before the `Cargo.toml` line.
+   `cargo tree -p <crate> -e normal` shows the base, the leaves and listed
+   edges only.
+4. **No app-settings type crosses into a feature crate.** Each feature takes
+   its own options type; `pdfcer-core` keeps `settings` and converts at the
+   facade. A whole-file entry point (`bytes + options -> bytes + report`)
+   exists per feature crate where the operation allows one and has a test that
+   calls it on a synthetic file without the facade.
+5. **Size and lint are enforced, not hoped for** (Pass 801.0, `8c76a7db`).
+   - `tools/check-crate-size.py`: no crate above 40,000 production lines.
+     `tools/crate-size-baseline.txt` holds shrink-only ceilings
+     (`pdfcer-core` 316,060, `pdfcer-cli` 86,912, `pdfcer-render` 61,047):
+     over the ceiling fails; more than 2,000 under it fails until the ceiling
+     is lowered. Each split lowers the ceiling.
+   - Every crate created from now on denies `clippy::arithmetic_side_effects`
+     in its lint block (`tools/check-engine-lint-policy.py`); the 20 existing
+     engine crates are waived as debt. A file-level `arithmetic_side_effects`
+     allow on moved code is baselined, shrink-only debt
+     (`tools/check-panic-allows.py`).
+   - `tools/crate-coupling.py` prints core module sizes and their edges; the
+     arc's order is read from it.
+6. **Cycles ship as one crate.** Where the survey found a cycle, the cycle is
+   one crate unless it breaks cleanly:
+   - `optimize` / `prepress` / `preflight` (plus `space_audit`,
+     `font_unembed`, `font_embed_missing`, `transparency`): `pdfcer-optimize`.
+   - The forms and annotations cluster (`forms`, `annot`, `annot_author`,
+     `richtext`, `widget_draw`, `field_display`, `form_script`, `formclip`,
+     `fdf`, `formcsv`, `forms_author`): `pdfcer-forms`.
+   - `vector` + `text_edit` (60k lines) are content-editing infrastructure that
+     `dimension`, `redact`, `pageops` and `annot_author` build on, not a
+     capability: one crate, `pdfcer-content-edit`, last. Until it lands,
+     features that need it keep it through the facade or wait; no feature
+     crate depends on core.
+7. **Signature status** is read by `optimize`, `preflight`, `ocr`, `pageops`
+   and `text_edit` to refuse an edit that would break a signature. The status
+   query goes into the base; signing itself is `pdfcer-sign`.
+
+## Why
+
+- Survey at `36204273` (`tools/crate-coupling.py`): `pdfcer-model` (35k lines,
+  `Pass 325.0`) already is most of the document base. Core regrew on top of it
+  because the missing piece is the edit session: `edit` is 98k lines
+  (`edit.rs` 63k production lines), every seam calls into it and it calls into
+  every seam. Its undo log is generic (object writes, removals, the trailer, a
+  label enum), so it can move.
+- About 700 direct field accesses across 50 files must become accessor calls
+  before `Session` can move (the first half of `Pass 801.1`).
+- A crate boundary that cuts through shared state is worse than none; hence
+  rule 6.
+
+## Pass split
+
+| Pass | Crate | Contents |
+|---|---|---|
+| 801.0 | tools | Size cap, lint block, coupling report. Shipped `8c76a7db`. |
+| 801.1 | `pdfcer-session` | The session engine; `EditSession` becomes a wrapper. |
+| 801.2 | `pdfcer-import` | `image_import`, `jpeg_write`, `emf_import`, `svg_import` |
+| 801.3 | `pdfcer-pagemarks` | `bates`, `running_text`, `printer_marks`, `print_presets`, `page_labels` |
+| 801.4 | `pdfcer-redact` | The `redact*` family |
+| 801.5 | `pdfcer-sign` | `sign`, `signature_verify`, `tst_info` |
+| 801.6 | `pdfcer-ocr` | `ocr`, `deskew`, `image_resample`, `hand_sig` |
+| 801.7 | `pdfcer-pageops` | `pageops`, `outline`, `offpage` |
+| 801.8 | `pdfcer-optimize` | optimize / prepress / preflight cycle and its satellites |
+| 801.9 | `pdfcer-xfa` | `xfa` |
+| 801.10 | `pdfcer-forms` | Forms and annotations cluster |
+| 801.11 | `pdfcer-attach` | `attachments`, `layers`, `doc_metadata`, `password_history` |
+| 801.12 | `pdfcer-structure` | `structure`, `struct_page`, `table_detect`, `export` |
+| 801.13 | `pdfcer-compare` | `compare` |
+| 801.14 | `pdfcer-3d-annot` | `threed`, `sound` |
+| 801.15 | `pdfcer-dimension` | `dimension` |
+| 801.16 | `pdfcer-content-edit` | `vector`, `text_edit`, `editable`, `xcut` |
+
+Each phase is behaviour-neutral (full suite, render parity, CLI output
+unchanged) and stands on its own if the arc pauses. If a later survey shows a
+seam is wrong, the phase's reply says so and this decision is amended.
+
+## Rejected
+
+- **Extension traits per feature.** Callers must import each trait (item 2).
+- **A feature crate depending on `pdfcer-core`.** Re-creates the cycle the
+  split exists to remove.
+- **Moving `settings` into a feature crate.** App-settings state would reach
+  every consumer of the feature (item 4).
+- **Splitting a cycle by duplicating the shared code.** The structure gate
+  forbids a pasted helper in a second file.
+
+## Known limits
+
+- `pdfcer-content-edit` last means features that need `vector` or `text_edit`
+  (`dimension`, `redact`, `pageops`, `annot_author`) either keep that code in
+  core until 801.16 or name an edge here; the phase's reply states which.
+- The 40,000-line cap applies to production lines as `check-crate-size.py`
+  counts them. `vector` + `text_edit` are about 60k lines, so
+  `pdfcer-content-edit` exceeds it as one crate. **Open, decided at the start
+  of 801.16:** split it further, or enter a baselined shrink-only ceiling for
+  it (never an exemption).
