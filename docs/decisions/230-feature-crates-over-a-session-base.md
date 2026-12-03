@@ -144,3 +144,7 @@ the unpublished `pdfcer-session`, so the release recipe's 17-crate publish
 cannot include core or its dependents. Options: (1) stop crates.io publishing
 entirely (engineer's recommendation); (2) publish only crates not depending
 on core. Not decided here.
+
+**RESOLVED 2026-12-03 (1828th filing, `0876c2c2`; text above left as
+written):** Ken chose option (1). No crate is published; see
+`docs/decisions/231-stop-publishing-to-crates-io.md`.
