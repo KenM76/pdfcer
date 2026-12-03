@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1838th filing) — Pass 801.2 cut 4 `e7e1a0c7` (`svg_import` moves to `pdfcer-import`)
+
+**Filed (engineer-reported; local commit on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.2` IN PROGRESS, cuts 1, 2, 4 of 4 done, NOT shipped.** `svg_import` moved to `pdfcer-import` behind its new `svg` feature; core's `svg-import` forwards to it and core re-exports the module, so paths are unchanged. `SvgObject` now pub; `ImportedSvg::objects()`/`root()` replace crate-visible fields (core `edit/svg.rs` uses them). `usvg` =0.45.1 (Apache-2.0 OR MIT) moved from core's manifest to `pdfcer-import`'s; no new workspace dependency.
+- Moved files carry the file-level `arithmetic_side_effects` allow, baselined as debt (panic-allows baseline +6 entries, one `indexing_slicing` entry path-renamed); code-structure baseline paths renamed. Facade-free `tests/svg_import.rs` (2 tests). Core ceiling 306982 -> 305200 (1,782 lines).
+- Engineer verified: core 3688 + 2490 + 332 and import 125 + 10 + 5 passed / 0 failed; clippy all-features and no-default clean; wasm32 check and `cargo deny` ok; `cargo tree -p pdfcer-import`: flate2, jpeg-encoder, pdfcer-image-codec, pdfcer-model, thiserror, weezl (`usvg` only under `svg`; no GUI or network crate).
+- **Blocker unchanged:** cut 3 `emf_import` needs `fontdata` and `vartext` out of core first.
+- `FEATURES.md`: untouched, no row changed (pure refactor, no capability change, core/cli boxes unchanged), `xc: none "internal crate split"`. No new decision.
+
+**Next:** choose between unblocking `emf_import` (move `fontdata`/`vartext`) and `note_X161_consumer_priority_order.md`'s 801.10 (forms) then 801.11 (attach).
+
 ## 2026-12-03 (1837th filing) — Pass 801.2 cut 2 `9ba2341f` (`image_import` moves to `pdfcer-import`)
 
 **Filed (engineer-reported; local commit on `x-filing`; this role has no shell and checked no git state, CI or backups):**
