@@ -30,7 +30,7 @@ impl EditSession {
                 Some(w) => w.after = Some(value),
                 None => prior.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(value),
                 }),
             }

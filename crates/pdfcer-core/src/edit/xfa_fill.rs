@@ -116,7 +116,7 @@ impl EditSession {
         let after = self.xfa_packet_stream(dict, &bytes);
         let objects = vec![ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(Object::Stream(after)),
         }];
         self.commit(Command {

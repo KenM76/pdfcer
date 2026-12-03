@@ -114,7 +114,7 @@ impl EditSession {
         objects.extend(self.adopt_into_target(&target, member.id)?);
         objects.push(ObjectWrite {
             id: member.id,
-            before: self.state.get(&member.id).cloned(),
+            before: self.core.state.get(&member.id).cloned(),
             after: Some(Object::Dict(widget)),
         });
         self.commit(Command {
@@ -251,7 +251,7 @@ impl EditSession {
                 .into_iter()
                 .map(|id| Removal {
                     id,
-                    was_deleted: self.deleted.contains(&id),
+                    was_deleted: self.core.deleted.contains(&id),
                     is_deleted: true,
                 })
                 .collect();
@@ -282,7 +282,7 @@ impl EditSession {
         }
         let write = ObjectWrite {
             id: source.id,
-            before: self.state.get(&source.id).cloned(),
+            before: self.core.state.get(&source.id).cloned(),
             after: Some(Object::Dict(updated)),
         };
         Ok((vec![write], Vec::new(), 0))
@@ -339,7 +339,7 @@ impl EditSession {
         updated.insert(Name::from(b"Kids"), Object::Array(kids));
         writes.push(ObjectWrite {
             id: target.id,
-            before: self.state.get(&target.id).cloned(),
+            before: self.core.state.get(&target.id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         Ok(writes)

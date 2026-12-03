@@ -156,7 +156,7 @@ impl EditSession {
         page_index: usize,
         rect: Rect,
     ) -> Result<PlacedArtwork, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -247,7 +247,7 @@ impl EditSession {
         if rw <= 0.0 || rh <= 0.0 || rw.is_nan() || rh.is_nan() {
             return Err(EditError::ImageRectDegenerate { w: rw, h: rh });
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -291,7 +291,7 @@ impl EditSession {
         self.add_page_xobjects(&mut updated, page_id, &[(name, staged.form_id)], &slots);
         objects.push(ObjectWrite {
             id: page_id,
-            before: self.state.get(&page_id).cloned(),
+            before: self.core.state.get(&page_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         self.commit(Command {

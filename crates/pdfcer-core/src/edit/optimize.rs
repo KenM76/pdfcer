@@ -52,16 +52,16 @@ impl EditSession {
         settings: &OptimizeSettings,
     ) -> Result<OptimizePlan, OptimizeError> {
         let mut notes = self.optimize_gate(settings)?;
-        let audit = space_audit::audit(&self.base);
+        let audit = space_audit::audit(&self.core.base);
         let rows: BTreeMap<ObjId, &ObjectSpace> = audit.objects.iter().map(|o| (o.id, o)).collect();
         let ids: BTreeSet<ObjId> = rows
             .keys()
-            .chain(self.state.keys())
+            .chain(self.core.state.keys())
             .copied()
-            .filter(|id| !self.deleted.contains(id))
+            .filter(|id| !self.core.deleted.contains(id))
             .collect();
         let mut plan = OptimizePlan {
-            file_bytes: self.base.bytes().len() as u64,
+            file_bytes: self.core.base.bytes().len() as u64,
             changes: Vec::new(),
             skipped: Vec::new(),
             notes: Vec::new(),
@@ -213,7 +213,7 @@ impl EditSession {
     fn optimize_gate(&self, settings: &OptimizeSettings) -> Result<Vec<String>, OptimizeError> {
         let mut refusals = Vec::new();
         let mut notes = Vec::new();
-        if self.base.encryption().is_some() {
+        if self.core.base.encryption().is_some() {
             refusals.push(Refusal::Encrypted);
         }
         let census = crate::signature::census(self);
@@ -252,7 +252,7 @@ impl EditSession {
         if let Some(w) = plan
             .writes
             .iter()
-            .find(|w| self.value(w.id) != Some(&w.before) || self.deleted.contains(&w.id))
+            .find(|w| self.value(w.id) != Some(&w.before) || self.core.deleted.contains(&w.id))
         {
             return Err(OptimizeError::StalePlan { id: w.id });
         }
@@ -309,7 +309,7 @@ impl EditSession {
                 let view = self.view();
                 let redone = match self.value(w.id) {
                     Some(Object::Stream(s))
-                        if !self.deleted.contains(&w.id)
+                        if !self.core.deleted.contains(&w.id)
                             && streams::protected(&s.dict).is_none() =>
                     {
                         view.slice(s.data_span)
@@ -335,7 +335,7 @@ impl EditSession {
             let data_span = self.stage_bytes(&data);
             objects.push(ObjectWrite {
                 id: w.id,
-                before: self.state.get(&w.id).cloned(),
+                before: self.core.state.get(&w.id).cloned(),
                 after: Some(Object::Stream(Stream { dict, data_span })),
             });
         }
@@ -384,7 +384,7 @@ impl EditSession {
             let (rebuilt, report) = writer::rebuild(&doc, structure, options)?;
             (rebuilt, Some(report))
         };
-        let original = self.base.bytes().len() as u64;
+        let original = self.core.base.bytes().len() as u64;
         Ok((
             // A linearized file is written even when it is larger: the
             // operator asked for the layout, not only for fewer bytes.

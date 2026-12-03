@@ -269,7 +269,7 @@ impl EditSession {
                 count: slots.len(),
             })?
             .id;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -403,7 +403,7 @@ impl EditSession {
     }
 
     fn link_gates(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()
@@ -540,7 +540,7 @@ impl EditSession {
     ) {
         objects.push(ObjectWrite {
             id: annot_id,
-            before: self.state.get(&annot_id).cloned(),
+            before: self.core.state.get(&annot_id).cloned(),
             after: Some(Object::Dict(annot)),
         });
         self.commit(Command {

@@ -127,7 +127,11 @@ impl EditSession {
     /// installs it: the indirect name dictionary, or the catalog holding a
     /// direct one. `None` when there is no such entry.
     fn names_without_embedded_files(&self) -> Option<(ObjId, Object)> {
-        let root = self.trailer.get(b"Root").and_then(Object::as_reference)?;
+        let root = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)?;
         let catalog = self.value(root)?.as_dict()?;
         match catalog.get(b"Names")? {
             Object::Reference(r) => {

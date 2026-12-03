@@ -43,7 +43,7 @@ impl EditSession {
                 };
                 let write = self.merged_extensions(ext).map(|d| ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(Object::Dict(d)),
                 });
                 (false, write)

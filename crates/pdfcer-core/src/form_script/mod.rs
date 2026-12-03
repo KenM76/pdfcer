@@ -79,49 +79,7 @@ pub mod shape;
 
 use shape::{Call, Literal};
 
-/// Which `/AA` trigger a script hangs off (§12.6.3).
-///
-/// Carried alongside the classification because the *same* helper text means
-/// different things on different triggers, and the difference decides
-/// whether a value may be written at all. The pairing is checked rather than
-/// assumed: a format helper found on the calculate trigger is a
-/// contradiction, and pdfcer treats a contradiction as a reason not to act.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Trigger {
-    /// `/C` — calculate. The only trigger whose helper may change `/V`.
-    Calculate,
-    /// `/F` — format. Display only, never `/V`.
-    Format,
-    /// `/V` — validate. Advisory in pdfcer; never enforced by execution.
-    Validate,
-    /// `/K` — keystroke. Advisory; pdfcer's fills are operator-reviewed.
-    Keystroke,
-}
-
-impl Trigger {
-    /// The `/AA` dictionary key this trigger is stored under.
-    #[must_use]
-    pub const fn key(self) -> &'static [u8] {
-        match self {
-            Self::Calculate => b"C",
-            Self::Format => b"F",
-            Self::Validate => b"V",
-            Self::Keystroke => b"K",
-        }
-    }
-
-    /// A stable, locale-invariant token for CLI output and disclosure lines.
-    #[must_use]
-    pub const fn token(self) -> &'static str {
-        match self {
-            Self::Calculate => "calculate",
-            Self::Format => "format",
-            Self::Validate => "validate",
-            Self::Keystroke => "keystroke",
-        }
-    }
-}
-
+pub use pdfcer_session::kind::Trigger;
 /// The five `AFSimple_Calculate` operations (decision 009 §6).
 ///
 /// The wire spellings are Acrobat's, and matching is **case-sensitive and

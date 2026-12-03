@@ -19,19 +19,10 @@ impl EditSession {
     #[must_use]
     pub fn snapshot(&self) -> EditSession {
         Self {
-            base: std::sync::Arc::clone(&self.base),
-            state: self.state.clone(),
-            deleted: self.deleted.clone(),
-            trailer: self.trailer.clone(),
-            next_number: self.next_number,
+            core: self.core.snapshot(),
             staging: self.staging.clone(),
             structure_notes: Vec::new(),
             anchor_report: Vec::new(),
-            undo: Vec::new(),
-            redo: Vec::new(),
-            session_serial: super::checkpoint::next_serial(),
-            evictions: 0,
-            evicted_tail: std::collections::VecDeque::new(),
             undo_group: None,
             page_import: None,
             quad_point_order: self.quad_point_order,

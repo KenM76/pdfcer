@@ -1,4 +1,4 @@
-//! [`CommandKind`] by variant NAME for [`EditSession::export_history`], so a
+//! [`CommandKind`] by variant NAME for `EditSession::export_history`, so a
 //! history written by one build reads in another as long as every kind it
 //! names still exists; a renamed or removed kind is refused by name.
 //!
@@ -6,13 +6,12 @@
 //! encoder's `match` is exhaustive, so a new `CommandKind` variant does not
 //! compile until it is listed here.
 //!
-//! [`EditSession::export_history`]: super::EditSession::export_history
 
-use super::history_codec::{Reader, Res, Writer};
-use super::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
-use crate::dimension::DimensionEnd;
-use crate::form_script::Trigger;
-use crate::object::ObjId;
+use crate::history_codec::{Reader, Res, Writer};
+use crate::kind::{
+    AnnotKind, CommandKind, DimensionEnd, InfoField, InkEditKind, Trigger, VertexEditKind,
+};
+use pdfcer_model::object::ObjId;
 
 /// A value carried inside a [`CommandKind`] variant.
 trait Field: Sized {
@@ -154,7 +153,7 @@ named_enum!(DimensionEnd: A, B);
 
 /// What [`read_kind`] found: a known kind, or the name of one this build
 /// does not have.
-pub(super) enum ReadKind {
+pub enum ReadKind {
     Known(CommandKind),
     Unknown(String),
 }
@@ -162,7 +161,7 @@ pub(super) enum ReadKind {
 macro_rules! kind_codec {
     ($($name:ident $({ $($f:ident : $t:ty),* })? $(($b:ident : $bt:ty))?,)*) => {
         /// Append `kind` as its variant name followed by its fields.
-        pub(super) fn write_kind(w: &mut Writer, kind: CommandKind) {
+        pub fn write_kind(w: &mut Writer, kind: CommandKind) {
             match kind {
                 $(kind_codec!(@pat $name $({ $($f),* })? $(($b))?) => {
                     w.bytes(stringify!($name).as_bytes());
@@ -173,7 +172,7 @@ macro_rules! kind_codec {
         }
 
         /// Read a kind written by [`write_kind`].
-        pub(super) fn read_kind(r: &mut Reader<'_>) -> Res<ReadKind> {
+        pub fn read_kind(r: &mut Reader<'_>) -> Res<ReadKind> {
             let raw = r.bytes()?;
             $(if raw == stringify!($name).as_bytes() {
                 return Ok(ReadKind::Known(

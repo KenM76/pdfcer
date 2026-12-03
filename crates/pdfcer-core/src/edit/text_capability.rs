@@ -60,7 +60,7 @@ impl EditSession {
         object: u32,
     ) -> Result<crate::text_edit::edit::EditPlan, EditError> {
         if crate::encryption_gate::forbids(
-            &self.base,
+            &self.core.base,
             &[crate::crypto::PermissionBit::ModifyContents],
         ) {
             return Err(EditError::Encrypted);

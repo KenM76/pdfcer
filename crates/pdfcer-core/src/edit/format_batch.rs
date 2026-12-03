@@ -82,7 +82,7 @@ impl EditSession {
                 planned_once: true,
             });
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(at(0, FormatError::Encrypted));
         }
         match self.format_texts_once(reqs, opts)? {

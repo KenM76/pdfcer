@@ -184,7 +184,7 @@ impl EditSession {
     #[must_use]
     pub fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
         let mut report = validate_pdfua(&self.view(), part);
-        let header = self.base.view().bytes().is_some_and(pdfua_header_ok);
+        let header = self.core.base.view().bytes().is_some_and(pdfua_header_ok);
         if header {
             report
                 .findings
@@ -195,7 +195,7 @@ impl EditSession {
 
     /// The gate every catalog-level PDF/UA fixup passes.
     pub(super) fn check_metadata_edit(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -205,6 +205,7 @@ impl EditSession {
     /// The catalog's id and a copy of its dictionary.
     pub(super) fn catalog_entry(&self) -> Result<(ObjId, Dict), EditError> {
         let id = self
+            .core
             .trailer
             .get(b"Root")
             .and_then(Object::as_reference)
@@ -245,7 +246,7 @@ impl EditSession {
             kind: CommandKind::SetDisplayDocTitle,
             objects: vec![ObjectWrite {
                 id: target,
-                before: self.state.get(&target).cloned(),
+                before: self.core.state.get(&target).cloned(),
                 after: Some(Object::Dict(after)),
             }],
             removals: Vec::new(),
@@ -320,7 +321,7 @@ impl EditSession {
             kind,
             objects: vec![ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             }],
             removals: Vec::new(),
@@ -331,7 +332,7 @@ impl EditSession {
     /// A new `/Type /Metadata /Subtype /XML` stream (ISO 32000-1 §14.3.2
     /// Table 315), unfiltered, referenced from the catalog.
     fn commit_new_packet(&mut self, kind: CommandKind, data: &[u8]) -> Result<(), EditError> {
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -352,7 +353,7 @@ impl EditSession {
                 },
                 ObjectWrite {
                     id: catalog_id,
-                    before: self.state.get(&catalog_id).cloned(),
+                    before: self.core.state.get(&catalog_id).cloned(),
                     after: Some(Object::Dict(catalog)),
                 },
             ],

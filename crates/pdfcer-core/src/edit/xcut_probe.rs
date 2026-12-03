@@ -13,7 +13,7 @@ impl EditSession {
             kind: CommandKind::PasteObjects,
             objects: vec![ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             }],
             removals: Vec::new(),

@@ -99,7 +99,7 @@ impl EditSession {
             "convert_to_pdfx reverts its own entries"
         );
         self.check_ink_edit()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }

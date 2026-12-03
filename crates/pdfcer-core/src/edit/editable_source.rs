@@ -13,11 +13,12 @@ use std::collections::BTreeSet;
 impl EditableSource for EditSession {
     fn object_ids(&self) -> Vec<ObjId> {
         let ids: BTreeSet<(u32, u16)> = self
+            .core
             .base
             .objects()
             .map(|o| o.id)
-            .chain(self.state.keys().copied())
-            .filter(|id| !self.deleted.contains(id))
+            .chain(self.core.state.keys().copied())
+            .filter(|id| !self.core.deleted.contains(id))
             .map(|id| (id.num, id.generation))
             .collect();
         ids.into_iter().map(|(n, g)| ObjId::new(n, g)).collect()
@@ -29,22 +30,22 @@ impl EditableSource for EditSession {
 
     fn stream_bytes(&self, stream: &Stream) -> Option<&[u8]> {
         StreamSource::Split {
-            base: self.base.bytes(),
+            base: self.core.base.bytes(),
             staged: &self.staging,
         }
         .slice(stream.data_span)
     }
 
     fn pdf_version(&self) -> PdfVersion {
-        self.base.version()
+        self.core.base.version()
     }
 
     fn trailer_entry(&self, key: &[u8]) -> Option<&Object> {
-        self.trailer.get(key)
+        self.core.trailer.get(key)
     }
 
     fn is_encrypted(&self) -> bool {
-        self.base.encryption().is_some()
+        self.core.base.encryption().is_some()
     }
 }
 
@@ -83,7 +84,7 @@ impl EditSession {
     /// # }
     /// ```
     pub fn import_editable(&mut self, edited: &Document) -> Result<ImportReport, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -93,7 +94,7 @@ impl EditSession {
             let after = self.stage_imported(value, edited);
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             });
         }
@@ -103,17 +104,18 @@ impl EditSession {
             .iter()
             .map(|&id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
         if let Some(top) = found.report.added.iter().map(|id| id.num).max() {
             let floor = top.checked_add(1);
             if self
+                .core
                 .next_number
                 .is_some_and(|n| floor.is_none_or(|f| n < f))
             {
-                self.next_number = floor;
+                self.core.next_number = floor;
             }
         }
         if !objects.is_empty() || !removals.is_empty() {

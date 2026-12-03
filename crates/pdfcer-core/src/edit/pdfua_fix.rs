@@ -160,7 +160,7 @@ impl EditSession {
             kind: CommandKind::SetDocumentLanguage,
             objects: vec![ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(catalog)),
             }],
             removals: Vec::new(),

@@ -92,7 +92,7 @@ impl EditSession {
         let removals: Vec<Removal> = candidates
             .into_iter()
             .filter(|id| {
-                !live.contains(id) && !self.deleted.contains(id) && self.value(*id).is_some()
+                !live.contains(id) && !self.core.deleted.contains(id) && self.value(*id).is_some()
             })
             .map(|id| Removal {
                 id,
@@ -148,7 +148,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();

@@ -142,7 +142,7 @@ impl EditSession {
         updated.insert(Name::from(b"AP"), Object::Dict(ap));
         objects.push(ObjectWrite {
             id: widget_id,
-            before: self.state.get(&widget_id).cloned(),
+            before: self.core.state.get(&widget_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         Ok(())

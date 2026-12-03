@@ -49,7 +49,7 @@ impl EditSession {
         text: &str,
         opts: &BlockEditOptions,
     ) -> Result<BlockEditReport, BlockEditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(ReflowApplyError::Encrypted.into());
         }
         let pages = self.pages().map_err(ReflowApplyError::from)?;
@@ -104,7 +104,7 @@ impl EditSession {
         text: &str,
         opts: &BlockEditOptions,
     ) -> Result<BlockEditPreview, BlockEditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(ReflowApplyError::Encrypted.into());
         }
         Ok(plan_block_text(&self.view(), page_index, block_index, text, opts)?.preview)

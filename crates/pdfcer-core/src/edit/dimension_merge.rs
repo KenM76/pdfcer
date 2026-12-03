@@ -151,7 +151,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect()

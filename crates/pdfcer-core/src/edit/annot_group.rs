@@ -380,7 +380,7 @@ impl EditSession {
     }
 
     fn annotation_group_guards(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()
@@ -428,7 +428,7 @@ impl EditSession {
             edit(id, &mut updated);
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
         }

@@ -199,8 +199,14 @@ impl EditSession {
         let added = self.pushed_since(&before.history);
         // The gesture is labelled by its first command: a paste's own entry,
         // not the last annotation it placed.
-        let first = self.undo.len() - added;
-        let Some(kind) = self.undo.get(first).filter(|_| added > 0).map(|c| c.kind) else {
+        let first = self.core.undo.len() - added;
+        let Some(kind) = self
+            .core
+            .undo
+            .get(first)
+            .filter(|_| added > 0)
+            .map(|c| c.kind)
+        else {
             return Ok(());
         };
         let pages = self.pages()?;
@@ -262,7 +268,7 @@ impl EditSession {
                 continue;
             };
             let data = StreamSource::Split {
-                base: self.base.bytes(),
+                base: self.core.base.bytes(),
                 staged: &self.staging,
             }
             .slice(stream.data_span)

@@ -99,6 +99,7 @@ file pdfcer-render/src/profile.rs
 file pdfcer-render/src/shading.rs
 file pdfcer-render/src/svg.rs
 file pdfcer-render/src/text.rs
+file pdfcer-session/src/kind/command.rs
 file pdfcer-text/src/block_layout.rs
 file pdfcer-text/src/structure_tree.rs
 file pdfcer-text/src/tagged_layout.rs

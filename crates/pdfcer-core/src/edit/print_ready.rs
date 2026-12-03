@@ -177,7 +177,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending.into());
         }
-        check_print_permission(&self.base)?;
+        check_print_permission(&self.core.base)?;
         let mut report = PrintReadyReport::default();
         let mut fork = self.fork_for_print();
         report.signatures_dropped = {
@@ -192,9 +192,9 @@ impl EditSession {
                 .filter(|l| !matches!(l.print, Some(LayerOutputState::WhenVisible)))
                 .count();
         }
-        if self.base.encryption().is_some() {
-            std::sync::Arc::make_mut(&mut fork.base).clear_encryption();
-            fork.trailer.remove(b"Encrypt");
+        if self.core.base.encryption().is_some() {
+            std::sync::Arc::make_mut(&mut fork.core.base).clear_encryption();
+            fork.core.trailer.remove(b"Encrypt");
             report.decrypted = true;
         }
         fork.catalog_without(&[b"Perms"])?;
@@ -213,7 +213,12 @@ impl EditSession {
     /// `/OCProperties /D`, with no `/AS` left to change it. The count of groups
     /// that differ from the document's own default.
     fn fix_print_layers(&mut self, current: &BTreeSet<ObjId>) -> usize {
-        let Some(id) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
+        let Some(id) = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)
+        else {
             return 0;
         };
         let graph = self.graph();
@@ -244,7 +249,7 @@ impl EditSession {
         catalog.insert(Name::from(b"OCProperties"), Object::Dict(properties));
         let write = ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(Object::Dict(catalog)),
         };
         self.commit_print_step(vec![write], Vec::new());
@@ -253,7 +258,12 @@ impl EditSession {
 
     /// Commit the catalog with `keys` removed, if any is present.
     fn catalog_without(&mut self, keys: &[&[u8]]) -> Result<(), EditError> {
-        let Some(id) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
+        let Some(id) = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)
+        else {
             return Ok(());
         };
         let Some(Object::Dict(catalog)) = self.value(id) else {
@@ -268,7 +278,7 @@ impl EditSession {
         }
         let write = ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(Object::Dict(updated)),
         };
         self.commit_print_step(vec![write], Vec::new());
@@ -315,10 +325,10 @@ impl EditSession {
         self.refuse_if_in_page_tree("the annotation", &removing)?;
         let removals = removing
             .into_iter()
-            .filter(|id| self.base.get(*id).is_some() || self.state.contains_key(id))
+            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
@@ -408,9 +418,9 @@ impl EditSession {
         // bypass-exempt: this is `EditSession` saving its own state; a print copy
         // must be a full rewrite so nothing it removed stays in a prior revision.
         let (full, _) = if decrypted {
-            writer::save_full_decrypted(&self.base, &dirty, &options)?
+            writer::save_full_decrypted(&self.core.base, &dirty, &options)?
         } else {
-            writer::save_full(&self.base, &dirty, &options)?
+            writer::save_full(&self.core.base, &dirty, &options)?
         };
         let doc = Document::from_bytes(full).map_err(|e| WriteError::RewriteReload(Box::new(e)))?;
         let structure = RebuildOptions {

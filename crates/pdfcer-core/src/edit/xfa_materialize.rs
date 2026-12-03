@@ -205,7 +205,7 @@ impl EditSession {
         use crate::crypto::PermissionBit;
         use crate::encryption_gate::forbids;
         if forbids(
-            &self.base,
+            &self.core.base,
             &[PermissionBit::Assemble, PermissionBit::ModifyContents],
         ) {
             return Err(EditError::DocumentEncrypted);
@@ -511,7 +511,7 @@ impl EditSession {
     fn push_write(&self, id: ObjId, after: Object, objects: &mut Vec<ObjectWrite>) {
         objects.push(ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(after),
         });
     }

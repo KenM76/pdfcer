@@ -67,7 +67,12 @@ impl EditSession {
         intent: &PdfxOutputIntent,
         report: &mut PdfxConversionReport,
     ) -> Result<(), EditError> {
-        let Some(catalog_id) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
+        let Some(catalog_id) = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)
+        else {
             report
                 .disclosures
                 .push("The document has no catalog.".to_owned());
@@ -247,7 +252,7 @@ impl EditSession {
     pub(super) fn write_of(&self, id: ObjId, after: Object) -> ObjectWrite {
         ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(after),
         }
     }
@@ -279,14 +284,14 @@ impl EditSession {
             before: if created {
                 None
             } else {
-                self.state.get(&id).cloned()
+                self.core.state.get(&id).cloned()
             },
             after: Some(Object::Dict(info)),
         }];
         let trailer = created.then(|| {
-            let mut after = self.trailer.clone();
+            let mut after = self.core.trailer.clone();
             after.insert(Name::from(b"Info"), Object::Reference(id));
-            (self.trailer.clone(), after)
+            (self.core.trailer.clone(), after)
         });
         self.claim_xmp(level, &claimed, &mut objects, report)?;
         report.steps.push(format!(
@@ -376,7 +381,12 @@ impl EditSession {
         packet: &[u8],
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<bool, EditError> {
-        let Some(catalog_id) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
+        let Some(catalog_id) = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)
+        else {
             return Ok(false);
         };
         let Some(Object::Dict(mut catalog)) = self.value(catalog_id).cloned() else {

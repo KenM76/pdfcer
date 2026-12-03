@@ -462,7 +462,7 @@ impl EditSession {
             return Err(needs());
         }
         let shared = self.shared_appearance_ids(widget.id);
-        if self.base.encryption().is_some() && plan.iter().any(|t| shared.contains(&t.id)) {
+        if self.core.base.encryption().is_some() && plan.iter().any(|t| shared.contains(&t.id)) {
             return Err(EditError::WidgetTurnSharedAppearance {
                 name: fqn.to_owned(),
                 index,
@@ -524,7 +524,7 @@ impl EditSession {
             };
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Stream(stream)),
             });
         }
@@ -567,7 +567,7 @@ impl EditSession {
         }
         objects.push(ObjectWrite {
             id: widget.id,
-            before: self.state.get(&widget.id).cloned(),
+            before: self.core.state.get(&widget.id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         Ok(objects)

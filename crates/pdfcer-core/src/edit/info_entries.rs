@@ -280,7 +280,9 @@ fn property_for(key: &[u8]) -> Option<Property> {
         Some(InfoField::Subject) => (DC_NS, "dc", "description", Shape::LangAlt),
         Some(InfoField::Keywords) => (PDF_NS, "pdf", "Keywords", Shape::Simple),
         Some(InfoField::Creator) => (XMP_NS, "xmp", "CreatorTool", Shape::Simple),
-        None => {
+        // A key that is not a standard field, or a field added to the
+        // non-exhaustive `InfoField` after this table, is a custom key.
+        _ => {
             let local = xmp_rewrite::escape_key(std::str::from_utf8(key).ok()?);
             return Some(Property {
                 ns: PDFX_NS,
@@ -451,7 +453,7 @@ impl EditSession {
         value: Option<&str>,
         kind: CommandKind,
     ) -> Result<InfoEditOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let info = self.plan_info_write(key, value)?;
@@ -467,7 +469,7 @@ impl EditSession {
         let mut trailer = None;
         if let Some(info) = info {
             if info.trailer.is_some() {
-                self.next_number = self.next_number.and_then(|n| n.checked_add(1));
+                self.core.next_number = self.core.next_number.and_then(|n| n.checked_add(1));
             }
             objects.push(info.write);
             trailer = info.trailer;
@@ -516,7 +518,7 @@ impl EditSession {
         Ok(Some(InfoWrite {
             write: ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(updated)),
             },
             trailer: None,
@@ -527,17 +529,19 @@ impl EditSession {
     fn plan_new_info(&self, key: &[u8], text: &str) -> Result<InfoWrite, EditError> {
         // Creating an object raises /Size, which would expose every entry
         // this file's /Size suppresses; see `Document::suppressed_object_count`.
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
         let id = ObjId::new(
-            self.next_number.ok_or(EditError::ObjectNumbersExhausted)?,
+            self.core
+                .next_number
+                .ok_or(EditError::ObjectNumbersExhausted)?,
             0,
         );
         let mut info = Dict::new();
         info.insert(Name::from(key), Object::String(encode_text_string(text)));
-        let mut trailer_after = self.trailer.clone();
+        let mut trailer_after = self.core.trailer.clone();
         trailer_after.insert(Name::from(b"Info"), Object::Reference(id));
         Ok(InfoWrite {
             write: ObjectWrite {
@@ -545,13 +549,14 @@ impl EditSession {
                 before: None,
                 after: Some(Object::Dict(info)),
             },
-            trailer: Some((self.trailer.clone(), trailer_after)),
+            trailer: Some((self.core.trailer.clone(), trailer_after)),
         })
     }
 
     /// The catalog's `/Metadata` as it is now.
     pub(super) fn metadata(&self) -> Metadata {
         let catalog = self
+            .core
             .trailer
             .get(b"Root")
             .and_then(Object::as_reference)
@@ -612,7 +617,7 @@ impl EditSession {
             Ok(Some(bytes)) => {
                 let write = ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(Object::Stream(self.unfiltered_stream(stream.dict, &bytes))),
                 };
                 (XmpSync::Updated { property }, Some(write))

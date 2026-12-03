@@ -186,7 +186,8 @@ impl EditSession {
 
     /// How many undo entries were pushed after serial `mark`.
     fn entries_since(&self, mark: u64) -> usize {
-        self.undo
+        self.core
+            .undo
             .iter()
             .rev()
             .take_while(|e| e.serial > mark)

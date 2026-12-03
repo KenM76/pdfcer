@@ -131,12 +131,12 @@ impl EditSession {
     /// ```
     pub fn checkpoint(&self) -> Checkpoint {
         Checkpoint {
-            session: self.session_serial,
-            top: self.undo.last().map(|e| e.serial),
+            session: self.core.session_serial,
+            top: self.core.undo.last().map(|e| e.serial),
             mark: current_serial(),
-            depth: self.undo.len(),
-            evictions: self.evictions,
-            redo: self.redo.clone(),
+            depth: self.core.undo.len(),
+            evictions: self.core.evictions,
+            redo: self.core.redo.clone(),
         }
     }
 
@@ -156,10 +156,10 @@ impl EditSession {
     /// or when the gesture pushed more commands than the undo-depth bound
     /// keeps ([`CheckpointError::GestureEvicted`]).
     pub fn rollback(&mut self, checkpoint: Checkpoint) -> Result<Rollback, CheckpointError> {
-        if checkpoint.session != self.session_serial {
+        if checkpoint.session != self.core.session_serial {
             return Err(CheckpointError::ForeignSession);
         }
-        let evicted = usize::try_from(self.evictions.saturating_sub(checkpoint.evictions))
+        let evicted = usize::try_from(self.core.evictions.saturating_sub(checkpoint.evictions))
             .unwrap_or(usize::MAX);
         if evicted > checkpoint.depth {
             return Err(CheckpointError::GestureEvicted {
@@ -167,10 +167,10 @@ impl EditSession {
             });
         }
         let newer = self.pushed_since(&checkpoint);
-        let below = self.undo.len() - newer;
+        let below = self.core.undo.len() - newer;
         let top_now = below
             .checked_sub(1)
-            .and_then(|i| self.undo.get(i))
+            .and_then(|i| self.core.undo.get(i))
             .map(|e| e.serial);
         let expected = if evicted >= checkpoint.depth {
             None
@@ -183,7 +183,7 @@ impl EditSession {
         for _ in 0..newer {
             self.revert_last();
         }
-        self.redo = checkpoint.redo;
+        self.core.redo = checkpoint.redo;
         let restored = self.restore_evicted(evicted);
         Ok(Rollback {
             undone: newer,
@@ -193,7 +193,8 @@ impl EditSession {
 
     /// How many commands on the undo stack were pushed after `checkpoint`.
     pub(super) fn pushed_since(&self, checkpoint: &Checkpoint) -> usize {
-        self.undo
+        self.core
+            .undo
             .iter()
             .rev()
             .take_while(|e| e.serial > checkpoint.mark)
@@ -212,28 +213,31 @@ impl EditSession {
             for _ in 0..self.pushed_since(&checkpoint) {
                 self.revert_last();
             }
-            self.redo = checkpoint.redo;
+            self.core.redo = checkpoint.redo;
         }
     }
 
     /// Record a command the depth bound dropped from the bottom of the undo
     /// stack.
     pub(super) fn note_eviction(&mut self, entry: Entry) {
-        self.evictions += 1;
-        self.evicted_tail.push_back(entry);
-        if self.evicted_tail.len() > EVICTED_TAIL {
-            self.evicted_tail.pop_front();
+        self.core.evictions += 1;
+        self.core.evicted_tail.push_back(entry);
+        if self.core.evicted_tail.len() > EVICTED_TAIL {
+            self.core.evicted_tail.pop_front();
         }
     }
 
     /// Put back up to `count` of the most recently evicted commands at the
     /// bottom of the undo stack, oldest first; returns how many.
     fn restore_evicted(&mut self, count: usize) -> usize {
-        let k = count.min(self.evicted_tail.len());
-        let back: VecDeque<Entry> = self.evicted_tail.split_off(self.evicted_tail.len() - k);
-        self.evictions -= k as u64;
-        let rest = std::mem::take(&mut self.undo);
-        self.undo = back.into_iter().chain(rest).collect();
+        let k = count.min(self.core.evicted_tail.len());
+        let back: VecDeque<Entry> = self
+            .core
+            .evicted_tail
+            .split_off(self.core.evicted_tail.len() - k);
+        self.core.evictions -= k as u64;
+        let rest = std::mem::take(&mut self.core.undo);
+        self.core.undo = back.into_iter().chain(rest).collect();
         k
     }
 }

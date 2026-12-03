@@ -17,10 +17,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use sha2::{Digest, Sha256};
 
 use super::checkpoint::Entry;
-use super::history_codec::{Malformed, Reader, Writer};
-use super::history_kind::{ReadKind, read_kind, write_kind};
 use super::{Command, EditSession, ObjectWrite, Removal};
 use crate::object::{Dict, ObjId, Object};
+use pdfcer_session::history_codec::{Malformed, Reader, Writer};
+use pdfcer_session::history_kind::{ReadKind, read_kind, write_kind};
 
 const MAGIC: &[u8] = b"PDFCERHIST";
 const VERSION: u64 = 1;
@@ -107,25 +107,25 @@ impl EditSession {
         let mut w = Writer::default();
         w.out.extend_from_slice(MAGIC);
         w.uint(VERSION);
-        let base = self.base.bytes();
+        let base = self.core.base.bytes();
         w.usize(base.len());
         w.out.extend_from_slice(&Sha256::digest(base));
         w.bytes(&self.staging);
-        w.dict(&self.trailer);
-        w.bool(self.next_number.is_some());
-        w.uint(u64::from(self.next_number.unwrap_or(0)));
-        w.usize(self.state.len());
-        for (id, value) in &self.state {
+        w.dict(&self.core.trailer);
+        w.bool(self.core.next_number.is_some());
+        w.uint(u64::from(self.core.next_number.unwrap_or(0)));
+        w.usize(self.core.state.len());
+        for (id, value) in &self.core.state {
             w.id(*id);
             w.object(value);
         }
-        w.usize(self.deleted.len());
-        for id in &self.deleted {
+        w.usize(self.core.deleted.len());
+        for id in &self.core.deleted {
             w.id(*id);
         }
         w.bool(self.redacted);
         w.bool(self.redaction_pending);
-        for stack in [&self.undo, &self.redo] {
+        for stack in [&self.core.undo, &self.core.redo] {
             w.usize(stack.len());
             for entry in stack {
                 write_command(&mut w, entry);
@@ -157,14 +157,14 @@ impl EditSession {
             redo_steps: decoded.redo.len(),
         };
         self.staging = decoded.staging;
-        self.trailer = decoded.trailer;
-        self.next_number = decoded.next_number;
-        self.state = decoded.state;
-        self.deleted = decoded.deleted;
+        self.core.trailer = decoded.trailer;
+        self.core.next_number = decoded.next_number;
+        self.core.state = decoded.state;
+        self.core.deleted = decoded.deleted;
         self.redacted = decoded.redacted;
         self.redaction_pending = decoded.redaction_pending;
-        self.undo = decoded.undo.into_iter().map(Entry::new).collect();
-        self.redo = decoded.redo.into_iter().map(Entry::new).collect();
+        self.core.undo = decoded.undo.into_iter().map(Entry::new).collect();
+        self.core.redo = decoded.redo.into_iter().map(Entry::new).collect();
         self.page_objects_cache = None;
         *self
             .text_walk_cache
@@ -174,15 +174,15 @@ impl EditSession {
     }
 
     fn is_pristine(&self) -> bool {
-        self.undo.is_empty()
-            && self.redo.is_empty()
-            && self.state.is_empty()
-            && self.deleted.is_empty()
+        self.core.undo.is_empty()
+            && self.core.redo.is_empty()
+            && self.core.state.is_empty()
+            && self.core.deleted.is_empty()
             && self.staging.is_empty()
-            && self.evictions == 0
+            && self.core.evictions == 0
             && !self.redacted
             && !self.redaction_pending
-            && &self.trailer == self.base.trailer()
+            && &self.core.trailer == self.core.base.trailer()
     }
 
     fn decode_history(&self, bytes: &[u8]) -> Result<Decoded, HistoryError> {
@@ -197,7 +197,7 @@ impl EditSession {
                 supported: VERSION,
             });
         }
-        let base = self.base.bytes();
+        let base = self.core.base.bytes();
         let base_len = r.usize()?;
         let digest = r.take(32)?;
         if base_len != base.len() || digest != Sha256::digest(base).as_slice() {

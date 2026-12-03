@@ -29,7 +29,7 @@ impl EditSession {
     /// The earlier-revisions item reflects the file as opened.
     #[must_use]
     pub fn metadata_inventory(&self) -> MetadataInventory {
-        crate::doc_metadata::metadata_inventory(&self.view(), self.base.bytes())
+        crate::doc_metadata::metadata_inventory(&self.view(), self.core.base.bytes())
     }
 
     /// Remove the items `ids` names, taken from
@@ -75,7 +75,7 @@ impl EditSession {
         ids: &[MetadataItemId],
         options: &MetadataRemoveOptions,
     ) -> Result<MetadataRemoval, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let listed: HashSet<MetadataItemId> = self
@@ -172,7 +172,11 @@ impl EditSession {
                 self.strip_metadata_key(st, *owner, &[b"AA", trigger])
             }
             Target::JsNames => {
-                let catalog = self.trailer.get(b"Root").and_then(Object::as_reference);
+                let catalog = self
+                    .core
+                    .trailer
+                    .get(b"Root")
+                    .and_then(Object::as_reference);
                 self.strip_metadata_key(
                     st,
                     catalog.ok_or("no catalog")?,
@@ -189,10 +193,10 @@ impl EditSession {
     }
 
     fn stage_info(&self, key: &[u8], st: &mut Staged) -> Result<(), String> {
-        match self.trailer.get(b"Info") {
+        match self.core.trailer.get(b"Info") {
             Some(Object::Reference(info)) => self.strip_metadata_key(st, *info, &[key]),
             Some(Object::Dict(_)) => {
-                let trailer = st.trailer.get_or_insert_with(|| self.trailer.clone());
+                let trailer = st.trailer.get_or_insert_with(|| self.core.trailer.clone());
                 let mut info = trailer.remove(b"Info").ok_or("no document information")?;
                 let removed = match &mut info {
                     Object::Dict(d) => d.remove(key),
@@ -213,14 +217,14 @@ impl EditSession {
         st: &mut Staged,
         notes: &mut Vec<String>,
     ) -> Result<(), String> {
-        if self.trailer.get(b"Encrypt").is_some() {
+        if self.core.trailer.get(b"Encrypt").is_some() {
             return Err("an encrypted file's key is derived from its identifier".to_owned());
         }
-        let trailer = st.trailer.get_or_insert_with(|| self.trailer.clone());
+        let trailer = st.trailer.get_or_insert_with(|| self.core.trailer.clone());
         match action {
             DocumentIdAction::Remove => {
                 trailer.remove(b"ID").ok_or("already absent")?;
-                if self.base.version().major >= 2 {
+                if self.core.base.version().major >= 2 {
                     notes.push(
                         "PDF 2.0 requires a file identifier; this file now has none".to_owned(),
                     );
@@ -274,7 +278,12 @@ impl EditSession {
 
     /// An `/Info` emptied by the removals is dropped from the trailer.
     fn drop_emptied_info(&self, st: &mut Staged) {
-        let Some(info) = self.trailer.get(b"Info").and_then(Object::as_reference) else {
+        let Some(info) = self
+            .core
+            .trailer
+            .get(b"Info")
+            .and_then(Object::as_reference)
+        else {
             return;
         };
         let empty = st
@@ -284,7 +293,7 @@ impl EditSession {
             .is_some_and(Dict::is_empty);
         if empty {
             st.scratch.remove(&info);
-            let trailer = st.trailer.get_or_insert_with(|| self.trailer.clone());
+            let trailer = st.trailer.get_or_insert_with(|| self.core.trailer.clone());
             trailer.remove(b"Info");
             st.detached.push(Object::Reference(info));
         }
@@ -311,11 +320,11 @@ impl EditSession {
             .into_iter()
             .map(|(id, after)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             })
             .collect();
-        let trailer = st.trailer.map(|after| (self.trailer.clone(), after));
+        let trailer = st.trailer.map(|after| (self.core.trailer.clone(), after));
         self.commit(Command {
             kind: CommandKind::RemoveMetadata,
             objects,
@@ -332,7 +341,7 @@ impl EditSession {
             collect_references(value, false, 0, &mut seeds);
         }
         let candidates = reachable(&self.graph(), &seeds, &HashSet::new());
-        let trailer = st.trailer.as_ref().unwrap_or(&self.trailer);
+        let trailer = st.trailer.as_ref().unwrap_or(&self.core.trailer);
         let roots: Vec<ObjId> = [b"Root".as_slice(), b"Info"]
             .iter()
             .filter_map(|k| trailer.get(k).and_then(Object::as_reference))
@@ -347,7 +356,7 @@ impl EditSession {
         candidates
             .into_iter()
             .filter(|id| {
-                !live.contains(id) && !self.deleted.contains(id) && self.value(*id).is_some()
+                !live.contains(id) && !self.core.deleted.contains(id) && self.value(*id).is_some()
             })
             .collect()
     }

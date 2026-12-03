@@ -269,7 +269,7 @@ impl EditSession {
     }
 
     fn form_group_guards(&mut self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification().map(|_| ())
@@ -332,7 +332,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, after)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             })
             .collect();

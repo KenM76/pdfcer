@@ -98,11 +98,11 @@ impl EditSession {
         page_index: usize,
         object_index: usize,
     ) -> Result<ImageObject, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -170,7 +170,7 @@ impl EditSession {
         );
         prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(value),
         }));
         let mut disclosures = Vec::new();

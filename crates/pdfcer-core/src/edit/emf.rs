@@ -100,7 +100,7 @@ impl EditSession {
         emf: &ImportedEmf,
     ) -> Result<PlacedEmf, EditError> {
         let rect = normalised(rect)?;
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -142,7 +142,7 @@ impl EditSession {
         self.add_page_xobjects(&mut updated, page_id, &[(name, form_id)], &slots);
         objects.push(ObjectWrite {
             id: page_id,
-            before: self.state.get(&page_id).cloned(),
+            before: self.core.state.get(&page_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         self.commit(Command {
@@ -214,7 +214,7 @@ impl EditSession {
         options: &MarkupOptions,
     ) -> Result<PlacedEmf, EditError> {
         let rect = normalised(rect)?;
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -266,7 +266,7 @@ impl EditSession {
     /// Refuse to allocate object numbers while the base document has
     /// objects the reader suppressed: a new number could collide with one.
     pub(super) fn forbid_hidden_objects(&self) -> Result<(), EditError> {
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }

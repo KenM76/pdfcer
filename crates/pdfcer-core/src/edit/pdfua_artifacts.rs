@@ -50,7 +50,7 @@ impl EditSession {
         &mut self,
         pages: &[usize],
     ) -> Result<ArtifactMarkReport, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;

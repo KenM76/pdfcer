@@ -109,7 +109,7 @@ impl EditSession {
                 if let Some(after) = after {
                     out.push(ObjectWrite {
                         id: *id,
-                        before: self.state.get(id).cloned(),
+                        before: self.core.state.get(id).cloned(),
                         after: Some(after),
                     });
                 }
@@ -166,7 +166,7 @@ impl EditSession {
             .iter()
             .flat_map(|cut| &cut.targets)
             .flat_map(|t| &t.merged)
-            .filter(|id| !self.deleted.contains(id))
+            .filter(|id| !self.core.deleted.contains(id))
             .map(|&id| Removal {
                 id,
                 was_deleted: false,

@@ -82,7 +82,7 @@ impl EditSession {
                 let after = self.xfa_packet_stream(rewrite.dict, &rewrite.bytes);
                 let write = ObjectWrite {
                     id: rewrite.id,
-                    before: self.state.get(&rewrite.id).cloned(),
+                    before: self.core.state.get(&rewrite.id).cloned(),
                     after: Some(Object::Stream(after)),
                 };
                 (XfaSync::Written(rewrite.outcome), Some(write))

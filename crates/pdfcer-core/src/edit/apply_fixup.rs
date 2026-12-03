@@ -147,6 +147,7 @@ impl EditSession {
         let nested = self.in_undo_group();
         let steps = body(self);
         let own = self
+            .core
             .undo
             .iter()
             .rev()

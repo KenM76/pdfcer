@@ -45,7 +45,7 @@ fn has(bytes: &[u8], needle: &[u8]) -> bool {
 #[test]
 fn every_removable_font_goes_in_one_undo_entry_and_the_file_shrinks() {
     let mut s = open("text/subset-simple-embedded.pdf");
-    let original = s.base.bytes().len();
+    let original = s.core.base.bytes().len();
     let plan = s
         .plan_optimize(&unembed(UnembedRequest::all_removable()))
         .unwrap();
@@ -58,10 +58,10 @@ fn every_removable_font_goes_in_one_undo_entry_and_the_file_shrinks() {
         "{:?}",
         plan.notes
     );
-    let undo_before = s.undo.len();
+    let undo_before = s.core.undo.len();
     let n = s.apply_optimize(&plan).unwrap();
     assert!(n >= fonts.targets.len());
-    assert_eq!(s.undo.len(), undo_before + 1, "one gesture, one entry");
+    assert_eq!(s.core.undo.len(), undo_before + 1, "one gesture, one entry");
     let out = written(&s, &plan);
     assert!(out.len() < original, "{} !< {original}", out.len());
     assert!(!has(&out, b"/FontFile"), "a program survived");
@@ -151,12 +151,12 @@ fn fonts_unembedded_after_planning_make_the_plan_stale() {
         .plan_optimize(&unembed(UnembedRequest::all_removable()))
         .unwrap();
     s.unembed_fonts(&UnembedRequest::all_removable()).unwrap();
-    let undo = s.undo.len();
+    let undo = s.core.undo.len();
     assert!(matches!(
         s.apply_optimize(&plan),
         Err(OptimizeError::StalePlan { .. })
     ));
-    assert_eq!(s.undo.len(), undo, "nothing committed");
+    assert_eq!(s.core.undo.len(), undo, "nothing committed");
 }
 
 #[test]

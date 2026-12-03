@@ -176,7 +176,7 @@ impl EditSession {
         page_index: usize,
         leaf_index: usize,
     ) -> Result<FormTextLeaf, FmtError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         self.check_certification().map_err(to_format_error)?;

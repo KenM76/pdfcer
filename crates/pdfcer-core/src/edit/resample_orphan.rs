@@ -72,7 +72,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();
@@ -81,7 +81,7 @@ impl EditSession {
             objects,
             removals: vec![Removal {
                 id: old,
-                was_deleted: self.deleted.contains(&old),
+                was_deleted: self.core.deleted.contains(&old),
                 is_deleted: true,
             }],
             trailer: None,

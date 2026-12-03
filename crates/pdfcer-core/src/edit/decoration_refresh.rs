@@ -71,7 +71,7 @@ impl EditSession {
             {
                 return;
             }
-            let base = |id| self.base.get(id).map(|io| io.value.clone());
+            let base = |id| self.core.base.get(id).map(|io| io.value.clone());
             for (index, page) in pages.iter().enumerate() {
                 if !page.contents.iter().any(|c| written.contains(c)) {
                     continue;
@@ -95,7 +95,7 @@ impl EditSession {
             if self.view().value(id) == Some(&after) {
                 continue;
             }
-            let before = self.state.get(&id).cloned();
+            let before = self.core.state.get(&id).cloned();
             self.put_state(id, Some(after.clone()));
             command.objects.push(super::ObjectWrite {
                 id,

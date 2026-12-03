@@ -19,16 +19,16 @@ impl EditSession {
     /// `add_text` and the one-shot make them: encryption, certification,
     /// `/Size`-hidden objects, then a page named twice.
     pub(super) fn ocr_layer_guards(&self, pages: &[OcrPageLayer<'_>]) -> Result<(), OcrLayerError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(OcrLayerError::Encrypted);
         }
-        let census = crate::signature::census(&*self.base);
+        let census = crate::signature::census(&*self.core.base);
         if census.forbids_structural_change() {
             return Err(OcrLayerError::CertificationForbidsChange {
                 permission: census.certification_permission.unwrap_or(2),
             });
         }
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(OcrLayerError::HiddenObjects { count: suppressed });
         }
@@ -52,8 +52,8 @@ impl EditSession {
         let page_list = self.pages().map_err(OcrLayerError::PageTree)?;
         let uses = match opts.output {
             OcrOutput::EditableText(_) => {
-                let base_pages = crate::page_tree::pages(&self.base)?;
-                crate::redact_image::image_use_census(&self.base, &base_pages)
+                let base_pages = crate::page_tree::pages(&self.core.base)?;
+                crate::redact_image::image_use_census(&self.core.base, &base_pages)
             }
             _ => BTreeMap::new(),
         };

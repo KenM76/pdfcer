@@ -447,28 +447,7 @@ pub enum DimensionKind {
     },
 }
 
-/// One end of a linear ce dimension: [`Self::A`] is the end whose extension
-/// line reaches back to the first picked point `a`, [`Self::B`] the second.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DimensionEnd {
-    /// The end at the first picked point.
-    A,
-    /// The end at the second picked point.
-    B,
-}
-
-impl DimensionEnd {
-    /// The index of this end in [`DimensionKind::Linear`]'s `extension_gap`
-    /// and in [`DimensionKind::extension_segments`]'s result.
-    #[must_use]
-    pub const fn index(self) -> usize {
-        match self {
-            Self::A => 0,
-            Self::B => 1,
-        }
-    }
-}
-
+pub use pdfcer_session::kind::DimensionEnd;
 impl DimensionKind {
     /// This dimension's displayed value under a group's scale and format.
     ///

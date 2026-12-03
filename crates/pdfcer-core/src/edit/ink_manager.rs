@@ -138,7 +138,7 @@ impl EditSession {
 
     /// Refuses an ink edit on a file whose permissions forbid modifying contents.
     pub(super) fn check_ink_edit(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -172,7 +172,7 @@ impl EditSession {
             };
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             });
         }

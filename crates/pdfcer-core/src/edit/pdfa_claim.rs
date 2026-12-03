@@ -43,7 +43,12 @@ impl EditSession {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        let Some(catalog_id) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
+        let Some(catalog_id) = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)
+        else {
             return Ok(());
         };
         let Some(Object::Dict(mut catalog)) = self.value(catalog_id).cloned() else {
@@ -131,7 +136,7 @@ impl EditSession {
         &mut self,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        if self.trailer.get(b"ID").is_some() {
+        if self.core.trailer.get(b"ID").is_some() {
             return Ok(());
         }
         let pair = (
@@ -144,14 +149,14 @@ impl EditSession {
             );
             return Ok(());
         };
-        let mut after = self.trailer.clone();
+        let mut after = self.core.trailer.clone();
         let id = vec![Object::String(a.to_vec()), Object::String(b.to_vec())];
         after.insert(Name::from(b"ID"), Object::Array(id));
         self.commit(Command {
             kind: CommandKind::ConvertToPdfa,
             objects: Vec::new(),
             removals: Vec::new(),
-            trailer: Some((self.trailer.clone(), after)),
+            trailer: Some((self.core.trailer.clone(), after)),
         });
         report
             .steps
@@ -228,9 +233,9 @@ impl EditSession {
             }
             None => {
                 let id = ObjId::new(self.alloc_number()?, 0);
-                let mut after = self.trailer.clone();
+                let mut after = self.core.trailer.clone();
                 after.insert(Name::from(b"Info"), Object::Reference(id));
-                *trailer = Some((self.trailer.clone(), after));
+                *trailer = Some((self.core.trailer.clone(), after));
                 (id, Dict::new())
             }
         };
@@ -244,7 +249,7 @@ impl EditSession {
         info.insert(Name::from(b"ModDate"), text_object(&pdf));
         objects.push(ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(Object::Dict(info.clone())),
         });
         Ok(Some(info))

@@ -1129,6 +1129,7 @@ dependencies = [
  "pdfcer-json",
  "pdfcer-model",
  "pdfcer-pkix",
+ "pdfcer-session",
  "pdfcer-text",
  "pdfcer-vec3",
  "rand_core",
@@ -1302,6 +1303,13 @@ dependencies = [
  "tiny-skia",
  "usvg",
  "zune-jpeg",
+]
+
+[[package]]
+name = "pdfcer-session"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-model",
 ]
 
 [[package]]

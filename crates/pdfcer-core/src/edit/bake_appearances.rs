@@ -82,7 +82,7 @@ impl EditSession {
         &mut self,
         free_text_c: FreeTextC,
     ) -> Result<BakeAppearancesOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -106,7 +106,7 @@ impl EditSession {
         if derived.is_empty() {
             return Ok(outcome);
         }
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -185,7 +185,7 @@ impl EditSession {
         updated.insert(Name::from(b"AP"), Object::Dict(ap));
         objects.push(ObjectWrite {
             id: c.id,
-            before: self.state.get(&c.id).cloned(),
+            before: self.core.state.get(&c.id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         Ok(BakedAppearance {

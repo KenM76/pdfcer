@@ -34,13 +34,13 @@ impl EditSession {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn set_rc4_append(&mut self, policy: Rc4Append) {
-        std::sync::Arc::make_mut(&mut self.base).set_rc4_append(policy);
+        std::sync::Arc::make_mut(&mut self.core.base).set_rc4_append(policy);
     }
 
     /// The RC4 append policy in force, or `None` for a plain document.
     #[must_use]
     pub fn rc4_append(&self) -> Option<Rc4Append> {
-        self.base.encryption().map(|e| e.rc4_append())
+        self.core.base.encryption().map(|e| e.rc4_append())
     }
 
     /// Why an edit governed by any of `bits` would be refused on this
@@ -50,7 +50,10 @@ impl EditSession {
     /// for which verbs need which bit.
     #[must_use]
     pub fn encryption_refusal(&self, bits: &[PermissionBit]) -> Option<EncryptedRefusal> {
-        self.base.encryption().and_then(|e| e.edit_refusal(bits))
+        self.core
+            .base
+            .encryption()
+            .and_then(|e| e.edit_refusal(bits))
     }
 
     /// The cause of an encryption refusal an editing verb has already
@@ -72,6 +75,6 @@ impl EditSession {
     /// ```
     #[must_use]
     pub fn encryption_refusal_cause(&self) -> Option<EncryptedRefusal> {
-        self.base.encryption().map(|e| e.refusal_cause())
+        self.core.base.encryption().map(|e| e.refusal_cause())
     }
 }

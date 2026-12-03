@@ -1,0 +1,24 @@
+[package]
+autotests = false
+name = "pdfcer-session"
+description = "pdfcer edit-session base: the command-log labels (CommandKind and the enums it carries) and, as the X161 split proceeds, the object overlay, undo/redo/checkpoint and save that every pdfcer feature crate builds on. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "editing", "undo"]
+categories = ["data-structures"]
+
+# The base layer of decision 230: pdfcer-model and leaf crates only. A
+# feature crate here would invert the layering.
+[dependencies]
+pdfcer-model.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

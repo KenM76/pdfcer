@@ -145,7 +145,7 @@ impl EditSession {
         };
         let write = ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(after),
         };
         Ok((Some(write), merge))

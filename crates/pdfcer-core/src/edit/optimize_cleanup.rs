@@ -194,7 +194,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, after)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             })
             .collect();
@@ -243,7 +243,7 @@ impl Fold {
         Self {
             kind,
             started: false,
-            mark: session.undo.last().map(|e| e.serial),
+            mark: session.core.undo.last().map(|e| e.serial),
         }
     }
 
@@ -272,7 +272,7 @@ impl Fold {
 
     /// Fold the newest undo entry into the run's, if it is new.
     pub(super) fn absorb(&mut self, session: &mut EditSession) {
-        let top = session.undo.last().map(|e| e.serial);
+        let top = session.core.undo.last().map(|e| e.serial);
         if top.is_none() || top == self.mark {
             return;
         }
@@ -282,14 +282,14 @@ impl Fold {
             session.coalesce_last(1, self.kind)
         };
         self.started |= folded;
-        self.mark = session.undo.last().map(|e| e.serial);
+        self.mark = session.core.undo.last().map(|e| e.serial);
     }
 
     /// Fold the last commit and label the run's entry with `count`.
     pub(super) fn finish(&mut self, session: &mut EditSession, count: usize) {
         self.absorb(session);
         if self.started
-            && let Some(last) = session.undo.last_mut()
+            && let Some(last) = session.core.undo.last_mut()
         {
             last.command.kind = CommandKind::Optimize { count };
         }

@@ -37,7 +37,7 @@ impl EditSession {
         let span = self.stage_bytes(&payload);
         let mut objects = vec![ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(make_raw_stream(span, payload.len())),
         }];
         objects.append(prior);

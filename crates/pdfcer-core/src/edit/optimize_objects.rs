@@ -185,7 +185,7 @@ impl EditSession {
     pub(super) fn live_objects(&self) -> BTreeSet<ObjId> {
         let roots: Vec<ObjId> = [b"Root".as_slice(), b"Info"]
             .iter()
-            .filter_map(|k| self.trailer.get(k).and_then(Object::as_reference))
+            .filter_map(|k| self.core.trailer.get(k).and_then(Object::as_reference))
             .collect();
         super::reachable(&self.view(), &roots, &HashSet::new())
             .into_iter()

@@ -198,9 +198,12 @@ impl EditSession {
         let coded =
             resample_encode::encode(t, raw, samples, (width, height), encoding, note_prefix);
         let image_id = ObjId::new(self.alloc_number()?, 0);
-        let mut next = self.next_number.ok_or(EditError::ObjectNumbersExhausted)?;
+        let mut next = self
+            .core
+            .next_number
+            .ok_or(EditError::ObjectNumbersExhausted)?;
         let mut out = ImageOutcome::default();
-        let base_len = self.base.bytes().len();
+        let base_len = self.core.base.bytes().len();
         let mut alloc = Allocator {
             staging: &mut self.staging,
             base_len,
@@ -217,7 +220,7 @@ impl EditSession {
         dict.insert(Name::from(b"Width"), Object::Integer(i64::from(width)));
         dict.insert(Name::from(b"Height"), Object::Integer(i64::from(height)));
         let image = alloc.encoded_stream(dict, &coded.data, coded.filter, coded.parms);
-        self.next_number = Some(next);
+        self.core.next_number = Some(next);
         let new_bytes = match &image {
             Object::Stream(s) => s.data_span.len,
             _ => 0,

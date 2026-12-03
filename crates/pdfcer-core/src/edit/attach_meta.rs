@@ -15,11 +15,11 @@ impl EditSession {
     /// The guards every object-creating verb applies, in their order
     /// (encryption, certification, a filtering `/Size`), then the catalog.
     pub(super) fn attachment_catalog(&self) -> Result<(ObjId, Dict), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }

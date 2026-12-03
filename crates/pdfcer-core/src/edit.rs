@@ -141,8 +141,6 @@ mod block_text;
 mod button_icon;
 mod checkpoint;
 mod convert_colours;
-mod history_codec;
-mod history_kind;
 mod history_transfer;
 mod ink_manager;
 mod pdfa_actions;
@@ -195,6 +193,7 @@ mod page_import;
 mod print_content;
 mod print_decoration;
 mod print_ready;
+mod session_core;
 mod snapshot;
 pub use print_ready::{
     PrintReadyCopy, PrintReadyError, PrintReadyLoss, PrintReadyReport, check_print_permission,
@@ -390,1259 +389,7 @@ pub const MAX_UNDO_DEPTH: usize = 256;
 /// request that deserves an error.
 pub const MIN_DIMENSION_ARC_RADIUS: f64 = 4.0;
 
-/// The standard document-information-dictionary text fields an operator
-/// may edit (§14.3.3, Table 317). Any other key goes through
-/// [`EditSession::set_info_entry`].
-///
-/// A closed enum rather than an arbitrary key, for two reasons. The
-/// first is ordinary API hygiene: a typo'd key would silently create a
-/// dead entry. The second is R41 — `/Producer` is deliberately **absent
-/// from this list**, because pdfcer's producer identity is governed by
-/// [`ProducerPolicy`](crate::writer::ProducerPolicy) and is the one
-/// field whose no-fingerprint rule must not be reachable through a
-/// general-purpose metadata editor.
-///
-/// `/CreationDate` and `/ModDate` are absent for a different reason:
-/// they are §7.9.4 date strings, which need their own encoder and their
-/// own "does pdfcer set `/ModDate` automatically?" policy question (it
-/// should not, silently — that is a fingerprint). Both belong to a later
-/// Pass with the Acrobat-parity scoping the metadata bucket will get.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum InfoField {
-    /// `/Title` — the document's title.
-    Title,
-    /// `/Author` — the name of the person who created the document.
-    Author,
-    /// `/Subject` — the subject of the document.
-    Subject,
-    /// `/Keywords` — keywords associated with the document.
-    Keywords,
-    /// `/Creator` — the program that created the original document, as
-    /// distinct from `/Producer`, the one that converted it to PDF.
-    Creator,
-}
-
-impl InfoField {
-    /// The dictionary key this field is stored under.
-    #[must_use]
-    pub const fn key(self) -> &'static [u8] {
-        match self {
-            Self::Title => b"Title",
-            Self::Author => b"Author",
-            Self::Subject => b"Subject",
-            Self::Keywords => b"Keywords",
-            Self::Creator => b"Creator",
-        }
-    }
-
-    /// Every editable field, in the order a properties panel should show
-    /// them. Provided so a front end enumerates the real list instead of
-    /// hard-coding one that drifts when a field is added.
-    ///
-    /// Returns a **slice**, not `[Self; 4]` (`Pass 301.1`), and the doc
-    /// sentence above is why it had to change: this accessor's whole purpose
-    /// is that a front end not hard-code a list that drifts — and
-    /// `-> [Self; 4]` put the cardinality **into the signature**, so the
-    /// front end hard-coded it anyway, in a type, where it is harder to see.
-    #[must_use]
-    pub const fn all() -> &'static [Self] {
-        &[
-            Self::Title,
-            Self::Author,
-            Self::Subject,
-            Self::Keywords,
-            Self::Creator,
-        ]
-    }
-}
-
-/// What an undo-stack entry did, in structured form.
-///
-/// Deliberately **not** a display string. Decision 002 R1 keeps every
-/// user-facing string in `pdfce-gui`'s `ui_text` catalog, and R4 makes
-/// core diagnostics structured data a front end maps to its own text —
-/// so `pdfcer-core` returning "Set title" would put an English string in
-/// the wrong crate and make it invisible to a future localization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum CommandKind {
-    /// A bookmark was appended to the document outline (§12.3.3).
-    ///
-    /// Carries nothing: an undo-control label wants *"add bookmark"*,
-    /// and the title is a `String`, which `CommandKind`'s `Copy + Eq`
-    /// bound does not allow.
-    AddOutlineItem,
-    /// [`EditSession::set_outline_title`], [`EditSession::delete_outline_item`]
-    /// or [`EditSession::move_outline_item`] changed an existing bookmark.
-    ///
-    /// Distinct from adding one: undoing an add removes the item, undoing an
-    /// edit restores the previous title or the previous position of an item
-    /// that stays.
-    EditOutlineItem,
-    /// A named destination was defined in the `/Names` `/Dests` name tree
-    /// (§12.3.2.3).
-    AddNamedDestination,
-    /// An existing widget annotation was registered as a form field
-    /// (§12.7.3). Undoing it de-registers the field; the widget itself
-    /// stays on the page, which is where it was before.
-    AdoptWidget,
-    /// An entire document was merged into this one (`Pass 106.0`).
-    ///
-    /// Filed as `106.0`, though commit `9f663f9`'s subject line says
-    /// "Pass 104.0" and cannot be changed. `104.0` was already the
-    /// ce-dimension group verbs (`ad960f2`), shipped earlier the same day —
-    /// the engineer asserted a Pass ID from memory instead of grepping the
-    /// ledger, and the librarian caught the collision at filing time.
-    /// **`git log` and `ROADMAP.md` therefore disagree about this one Pass;
-    /// the ROADMAP is right.**
-    ///
-    /// Distinct from [`Self::InsertPages`] because undoing it removes the
-    /// merged field tree as well as the pages, and an undo label that said
-    /// "insert pages" would understate what is about to be reversed.
-    MergeDocument {
-        /// How many pages arrived.
-        count: usize,
-    },
-    /// The catalog's `/Names` → `/Pages` name tree was written, making the
-    /// document a stamp collection (`Pass 288.0`).
-    SetNamedPages,
-    /// A document-information field was given a value.
-    SetInfoField(InfoField),
-    /// A document-information field was removed.
-    ClearInfoField(InfoField),
-    /// A non-standard document-information entry was given a value.
-    SetInfoEntry,
-    /// A non-standard document-information entry was removed.
-    ClearInfoEntry,
-    /// One page's `/Rotate` was set. The index is into
-    /// [`EditSession::pages`]' document-order list.
-    SetPageRotation {
-        /// 0-based page index.
-        page_index: usize,
-        /// The rotation that was applied, normalized to {0, 90, 180, 270}.
-        degrees: u16,
-    },
-    /// One page's `/MediaBox` was set (§7.7.3.3).
-    ///
-    /// Carries only the page index, for two reasons. `CommandKind` is
-    /// `Copy + Eq` and a [`crate::page_tree::Rect`] is `f64`-valued, so
-    /// it cannot be `Eq`; and an undo-control label wants *which page
-    /// resized*, not the four numbers — the numbers are in the
-    /// [`MediaBoxChange`] the verb already returned.
-    SetMediaBox {
-        /// 0-based page index, into [`EditSession::pages`]' document-order
-        /// list.
-        page_index: usize,
-    },
-    /// An existing annotation's style was changed in place — its colour,
-    /// interior, width, opacity or line endings — keeping its object
-    /// identity (`Pass` for `pdfcer-gui`'s Format tab).
-    ///
-    /// Distinct from [`Self::AddAnnotation`] because undo means something
-    /// different: undoing an add removes the annotation, undoing a style
-    /// change puts the previous style back on an annotation that stays.
-    SetMarkupStyle,
-    /// One vertex of an existing markup annotation was moved, inserted or
-    /// removed, and its appearance re-baked from the new geometry
-    /// (`Pass 255.0`, `pdfcer-gui` request 2026-09-05).
-    ///
-    /// Distinct from [`Self::SetMarkupStyle`] for the Undo label's sake:
-    /// "Undo reshape" and "Undo restyle" are different promises to the
-    /// operator even though both rewrite the same two objects. Distinct
-    /// from [`Self::EditDimensionVertex`] because that one re-measures a
-    /// ce dimension and this one never touches a `/Measure`.
-    ReshapeAnnotation {
-        /// Which of the three vertex operations it was.
-        edit: VertexEditKind,
-    },
-    /// A text markup's `/QuadPoints` were replaced and its appearance
-    /// re-baked by [`EditSession::respan_text_markup`] (pdfcer-gui request
-    /// G152).
-    RespanTextMarkup,
-    /// [`EditSession::set_link_target`].
-    SetLinkTarget,
-    /// [`EditSession::set_link_border`].
-    SetLinkBorder,
-    /// A placed image's pixels were replaced by [`EditSession::replace_image`]
-    /// (pdfcer-gui request G156).
-    ReplaceImage,
-    /// A placed image was straightened by [`EditSession::deskew_image`]
-    /// (pdfcer-gui request G165).
-    DeskewImage,
-    /// A placed image's samples were enlarged by
-    /// [`EditSession::upscale_image`] (pdfcer-gui request G198).
-    UpscaleImage,
-    /// One `/Ink` stroke, or one point inside one stroke, was edited and the
-    /// annotation's appearance re-baked from the new `/InkList`
-    /// (`Pass 278.0`, `pdfcer-gui` request 2026-09-08).
-    ///
-    /// Distinct from [`Self::ReshapeAnnotation`] because an `/InkList` is a
-    /// list **of** lists: an undo label that said "reshape" without saying
-    /// which stroke would be describing a different gesture from the one the
-    /// operator made.
-    ReshapeInk {
-        /// Which of the six ink operations it was.
-        edit: InkEditKind,
-        /// Which stroke of the `/InkList` it touched.
-        stroke: usize,
-    },
-    /// A signature field with its (still zero-filled) signature dictionary
-    /// was staged by [`EditSession::sign`] (`Pass 10.9`). The command exists
-    /// so the session's history stays truthful about the objects it holds;
-    /// the SIGNED bytes are what `sign` returns, and a session that keeps
-    /// editing after a sign should be re-opened on them (see the verb).
-    AddSignatureField,
-    /// Several pages were given the same `/MediaBox` in one operation.
-    ///
-    /// Carries only a count, for the reason [`Self::ReorderPages`] does:
-    /// §11.3 makes one gesture one undo entry however many pages moved,
-    /// and a control labelling Undo needs a magnitude, not a list.
-    SetMediaBoxes {
-        /// How many page objects the one operation actually rewrote —
-        /// pages that already had the requested size are not counted,
-        /// because nothing was written for them.
-        count: usize,
-    },
-    /// Pages' `/CropBox` was set or reset in one operation
-    /// ([`EditSession::set_crop_boxes`]).
-    SetCropBoxes {
-        /// How many page objects were rewritten.
-        count: usize,
-    },
-    /// Pages' crop, bleed, trim or art boxes were set or reset in one
-    /// operation ([`EditSession::set_page_boxes`]).
-    SetPageBoxes {
-        /// How many page objects were rewritten.
-        count: usize,
-    },
-    /// Pages were resized with their crop boxes following
-    /// ([`EditSession::resize_pages`]).
-    ResizePages {
-        /// How many page objects were rewritten.
-        count: usize,
-    },
-    /// Pages' content was scaled to a new sheet size in one operation
-    /// ([`EditSession::scale_pages`]).
-    ScalePages {
-        /// How many pages the one operation scaled.
-        count: usize,
-    },
-    /// Pages were removed from the document (Pass 3.2).
-    DeletePages {
-        /// How many pages the one operation removed.
-        count: usize,
-    },
-    /// Pages from another document were inserted into this one.
-    ///
-    /// Carries a count for the same reason [`Self::ReorderPages`] does: a
-    /// front end labelling the Undo control needs a magnitude, and the
-    /// insertion is **one** undo entry however many pages arrived.
-    InsertPages {
-        /// How many pages the one operation added.
-        count: usize,
-    },
-    /// The document's page order changed (Pass 3.2).
-    ///
-    /// Carries only a count, because §11.3 makes a reorder **one**
-    /// undo entry however many pages moved (*"reordering 50 pages in one
-    /// drag operation"* is its named example) and a front end labelling
-    /// the Undo control needs a magnitude, not a permutation.
-    ReorderPages {
-        /// How many pages ended up somewhere different.
-        count: usize,
-    },
-    /// A page range's labels were set
-    /// ([`EditSession::set_page_labels`]).
-    SetPageLabels {
-        /// How many ranges the document's label tree holds afterwards.
-        ranges: usize,
-    },
-    /// The document's page labels were removed
-    /// ([`EditSession::clear_page_labels`]).
-    ClearPageLabels,
-    /// One page's `/Annots` array was put in a new order
-    /// ([`EditSession::reorder_annotations`]).
-    ///
-    /// Carries a count for the same reason [`Self::ReorderPages`] does: a
-    /// drag that rearranges a whole tab order is **one** undo entry, and
-    /// the Undo control wants a magnitude, not the permutation.
-    ReorderAnnotations {
-        /// How many annotations ended up at a different index.
-        count: usize,
-    },
-    /// One page's `/Tabs` entry was written or removed
-    /// ([`EditSession::set_page_tabs`]).
-    SetPageTabs,
-    /// Several pages were rotated in one operation (Pass 3.2).
-    RotatePages {
-        /// How many pages the one operation turned.
-        count: usize,
-        /// The turn that was applied, in degrees, signed.
-        delta: i32,
-    },
-    /// A geometric-markup annotation was authored onto a page (Pass 6.1).
-    /// One gesture — one annotation — is one undo entry (§11.3, R49): the
-    /// created appearance stream, the created annotation dictionary, and
-    /// the page's `/Annots` patch all undo together.
-    AddAnnotation {
-        /// Which markup subtype was added, for an undo-control label.
-        kind: AnnotKind,
-    },
-    /// A file was embedded into the document as an attachment
-    /// (ISO 32000-1 §7.11.4, route 2 — the `/EmbeddedFiles` name tree).
-    ///
-    /// One attachment is one undo entry: the embedded-file stream, the file
-    /// specification dictionary, and the catalog's name-tree patch all undo
-    /// together, exactly as [`CommandKind::AddAnnotation`]'s three writes do.
-    ///
-    /// Carries NO payload, deliberately. The attachment's name would make a
-    /// better undo label, but [`CommandKind`] is `Copy` and a `String` field
-    /// would remove that from every variant in the enum — a real cost paid
-    /// across the whole command log to improve one label. If a label ever
-    /// needs the name, the right move is an interned id, not `String`.
-    AttachFile,
-    /// A document-level attachment was removed: the name-tree entry, the file
-    /// specification and the embedded stream, as ONE undo entry.
-    DetachFile,
-    /// A NEW form field was authored onto a page: the merged field/widget
-    /// dictionary, its baked `/AP`, the page's `/Annots` patch and the
-    /// `/AcroForm` `/Fields` registration, all as ONE undo entry.
-    ///
-    /// Additive (R46): no existing content stream or object is rewritten.
-    /// Carries no payload: `CommandKind` is `Copy`, and a `String` name
-    /// would force that off for the sake of an undo LABEL — a bad trade,
-    /// since the label can be generic while `Copy` is relied on throughout.
-    AddFormField,
-    /// A COPIED form field was planted onto a page (`Pass 167.0`) — the field
-    /// half, its widgets, the `/Annots` patch, the `/AcroForm` registration
-    /// and any `/DR` font the clip carried, all as ONE undo entry.
-    ///
-    /// Distinct from [`Self::AddFormField`] on purpose, even though both add
-    /// a field: an undo control that says *"paste field"* tells the operator
-    /// which of their two gestures is about to be reversed, and a paste is
-    /// the gesture most likely to be repeated several times before anybody
-    /// looks at the undo stack.
-    PasteFormField,
-    /// A selection was CUT -- copied to the clipboard and removed -- as ONE
-    /// undo entry, however many objects and annotations it held
-    /// (`Pass 168.0`).
-    ///
-    /// Distinct from a plain delete so an undo control can say *"undo cut"*.
-    /// The distinction is not cosmetic: undoing a cut restores the page and
-    /// leaves the clipboard holding what was cut, which is a different
-    /// promise from undoing a delete, and an operator who reads "undo delete"
-    /// after pressing cut has been told the wrong thing about their
-    /// clipboard.
-    CutSelection,
-    /// A bookmark subtree was PASTED into the outline (`Pass 172.0`) — every
-    /// item, its colour and style patches, and its open state, as ONE undo
-    /// entry.
-    PasteOutlineItem,
-    /// A form field, or ONE of its widgets, was deleted (decision 020
-    /// §3.6.3): the widget(s) un-listed from their pages' `/Annots`, the
-    /// field's `/Kids` or `/AcroForm /Fields` registration patched, any
-    /// grouping node the removal emptied pruned, and — when the deleted
-    /// widget held the field's value — `/V` and the survivors' `/AS` cleared
-    /// to `/Off`, all as ONE undo entry.
-    ///
-    /// SUBTRACTIVE, and therefore the deliberate counterpart to
-    /// [`Self::AddFormField`]'s R46 additivity: this is one of the few
-    /// commands that removes objects rather than appending. Everything it
-    /// touches goes in one entry for the same reason creation does — a field
-    /// registered but not annotated, or annotated but not registered, is a
-    /// document no undo can repair.
-    ///
-    /// Carries no payload, matching `AddFormField`: `CommandKind` is `Copy`.
-    DeleteFormField,
-    /// A field's partial name `/T` was changed (decision 020's F6).
-    ///
-    /// Exactly one dictionary is written, however many fields the operator
-    /// sees renamed: §12.7.3.2 derives every descendant's fully-qualified
-    /// name from this node's, so the subtree follows without being touched.
-    /// One undo entry restores the whole apparent rename for the same reason.
-    RenameFormField,
-    /// One widget annotation's `/Rect` was translated (§12.5.2).
-    ///
-    /// Exactly one dictionary is written and **no appearance is
-    /// regenerated**, because none needs to be: §12.5.5 step b derives its
-    /// matrix **A** from the appearance box's corners and the `/Rect`
-    /// corners, so translating `/Rect` without changing its extent makes
-    /// **A** a pure translation and the existing artwork moves with it,
-    /// unscaled. A regeneration here would rewrite a stream to produce
-    /// bytes the placement algorithm already produces for free.
-    MoveWidget,
-    /// A radio button changed group — [`EditSession::move_widget_to_field`].
-    MoveWidgetToField,
-    /// A markup, link, redaction-mark, stamp or note annotation was
-    /// TRANSLATED (`Pass 149.0`) — [`EditSession::move_annotation`].
-    ///
-    /// Distinct from [`Self::MoveWidget`] although the `/Rect` arithmetic is
-    /// identical, because this one also translates the annotation's
-    /// **geometry keys** (`/L`, `/Vertices`, `/InkList`, `/QuadPoints`,
-    /// `/CL`). Those hold absolute page coordinates and are what any OTHER
-    /// tool regenerates an appearance from — so a move that touched only
-    /// `/Rect` would render in the new place and be reconstructed in the old
-    /// one. A widget has no such keys, which is why its variant does less and
-    /// is correct in doing so.
-    ///
-    /// One undo entry: the `/Rect` and every geometry key are one object's
-    /// worth of state, and restoring half of them would leave the annotation
-    /// describing two different positions at once.
-    MoveAnnotation,
-    /// [`EditSession::resize_annotation`] scaled an annotation's `/Rect`,
-    /// its geometry keys, and — where the options asked and pdfcer could
-    /// author the subtype — its `/BS` `/W`, `/RD` and appearance stream.
-    ResizeAnnotation,
-    /// [`EditSession::set_markup_note`] or
-    /// [`EditSession::clear_markup_note`] changed an annotation's
-    /// `/Contents`, `/T` or `/M`.
-    ///
-    /// Distinct from [`Self::SetMarkupStyle`] because the two are different
-    /// operator acts and bundling them would make one undo entry out of two.
-    /// `pdfcer-gui` argued this and declined to have `note` added to
-    /// `MarkupStyle`: that type is about how a thing LOOKS and its fields are
-    /// `StyleEdit<T>`, while `/Contents` is content.
-    ///
-    /// Distinct from [`Self::AddAnnotation`] for the reason that variant
-    /// already records: undoing an add removes the annotation; undoing a note
-    /// change restores the previous words on an annotation that stays.
-    SetMarkupNote,
-    /// [`EditSession::set_annotation_open`] wrote `/Open` on an annotation
-    /// and/or its `/Popup` companion.
-    ///
-    /// Its own variant rather than folded into [`Self::SetMarkupNote`]
-    /// because the two undo to different things: undoing a note change
-    /// restores words, undoing this restores a window state, and a shell
-    /// that labels its undo stack would otherwise tell the operator the
-    /// wrong one.
-    SetAnnotationOpen,
-    /// [`EditSession::set_annotation_flags`] rewrote an annotation's `/F`
-    /// display flags (Table 165).
-    ///
-    /// Its own variant for `SetAnnotationOpen`'s reason: undoing this
-    /// restores VISIBILITY, and a shell labelling its undo stack must not
-    /// call that "note" or "window state".
-    SetAnnotationFlags,
-    /// [`EditSession::set_3d_poster`] replaced a `/3D` annotation's
-    /// `/AP /N` poster.
-    SetThreeDPoster,
-    /// [`EditSession::set_3d_views`] rewrote a 3D stream's `/VA` and `/DV`
-    /// and its annotation's `/3DV`.
-    SetThreeDViews,
-    /// [`EditSession::set_text_annot_style`] changed a text-bearing
-    /// annotation's icon or colour and re-baked its appearance.
-    SetTextAnnotStyle,
-    /// [`EditSession::set_annot_opacity`] set or removed an annotation's
-    /// `/CA`.
-    SetAnnotOpacity,
-    /// [`EditSession::set_marker_style`] recoloured a caret, attachment,
-    /// sound or screen annotation and re-baked its icon.
-    SetMarkerStyle,
-    /// [`EditSession::add_review_state`] stamped `/State` + `/StateModel`
-    /// onto the state annotation it had just authored.
-    AddReviewState,
-    /// [`EditSession::rotate_annotation`] turned an annotation about a point:
-    /// its geometry keys, its appearance `/Matrix`, and the `/Rect` that
-    /// bounds the result.
-    RotateAnnotation,
-    /// [`EditSession::rotate_dimension`] turned a ce dimension about a point.
-    ///
-    /// Distinct from [`Self::MoveDimension`] because a rotation can relax an
-    /// axis constraint and a translation never can.
-    RotateDimension,
-    /// An existing field's **field-scope** properties were changed
-    /// (`Pass 134.0`) — `/Ff` flags, `/MaxLen`, `/TU`, `/Opt`.
-    ///
-    /// ONE undo entry for the whole set, however many properties the
-    /// operator touched. That is not a convenience: several of these
-    /// properties are gated against each other by the standard (Table 228's
-    /// comb precondition, Table 230's `Edit`-needs-`Combo`), so a per-property
-    /// undo could step BACKWARDS through a state the file may not be in.
-    EditFormField,
-    /// One widget annotation's **widget-scope** properties were changed
-    /// (`Pass 134.0`) — `/Rect`, `/BS`, `/F`, `/MK` `/CA`.
-    ///
-    /// Distinct from [`Self::MoveWidget`] because a `/Rect` change here may
-    /// alter the EXTENT, which §12.5.5 would scale the existing appearance
-    /// to; the appearance is rebuilt in the same command so that undo
-    /// restores geometry and artwork together.
-    EditWidget,
-    /// A text or choice field's value was set and its appearance
-    /// regenerated (Pass 7, §12.7.3.3). One fill — the field's `/V` and
-    /// every widget's `/AP` — is one undo entry.
-    FillTextField,
-    /// [`EditSession::fill_xfa_field`] rewrote one data value in an XFA
-    /// form's `datasets` packet.
-    FillXfaField,
-    /// [`EditSession::materialize_xfa`] replaced a dynamic XFA form's
-    /// placeholder pages with `pages` computed pages.
-    MaterializeXfa {
-        /// Pages written.
-        pages: usize,
-    },
-    /// [`EditSession::reset_form`] — §12.7.5.3.
-    ResetForm,
-    /// [`EditSession::remove_metadata`] removed metadata items, with the
-    /// verbs it ran folded in.
-    RemoveMetadata,
-    /// [`EditSession::alias_ink`] renamed a colorant.
-    AliasInk,
-    /// [`EditSession::spot_to_process`] converted spot inks to process.
-    SpotToProcess,
-    /// [`EditSession::convert_colours`] converted colours to a destination
-    /// profile.
-    ConvertColours,
-    /// [`EditSession::convert_to_pdfx`] converted the document to a PDF/X
-    /// level and wrote its claim, with the verbs it ran folded in.
-    ConvertToPdfx,
-    /// [`EditSession::convert_to_pdfa`] converted the document to a PDF/A
-    /// level and wrote its claim, with the verbs it ran folded in.
-    ConvertToPdfa,
-    /// [`EditSession::purge_password_values`] — §12.7.4.3 Table 228 bit 14.
-    PurgePasswordValues,
-    /// [`EditSession::promote_inline_dr_fonts`] moved inline `/AcroForm /DR
-    /// /Font` entries into indirect objects.
-    PromoteInlineDrFonts,
-    /// [`EditSession::add_validation_material`] wrote certificates, CRLs or
-    /// OCSP responses into the catalog's `/DSS` (PAdES B-LT, `Pass 10.18`).
-    AddValidationMaterial,
-    /// A push button's `/A` action was set, replaced or removed
-    /// (`Pass 182.0`). ONE undoable command. See
-    /// [`EditSession::set_button_action`].
-    SetButtonAction {
-        /// `true` when the action was REMOVED, leaving the button inert.
-        removed: bool,
-    },
-    /// A field's `/AA` format, validate or calculate script was set or
-    /// cleared (`Pass 308.6`). ONE undoable command, `/CO` included. See
-    /// [`EditSession::set_field_format`].
-    SetFieldScript {
-        /// Which `/AA` key, as a stable token.
-        trigger: &'static str,
-        /// `true` when the entry was REMOVED rather than written.
-        removed: bool,
-    },
-    /// A check-box or radio-button field's state was selected (Pass 7,
-    /// §12.7.4.2.3): the field's `/V` and the widgets' `/AS` set together,
-    /// with no appearance regeneration (state selection, not generation).
-    SetButtonState,
-    /// A choice (list/combo) field's selection was set (Pass 7.1,
-    /// §12.7.4.4): the field's `/V` (a string, or an array under
-    /// `MultiSelect`), its `/I` selected-index array, and every widget's
-    /// `/AP` regenerated to show the selected display value(s).
-    SetChoiceValue,
-    /// All widget appearances that needed regeneration were rebuilt and
-    /// `/NeedAppearances` cleared (Pass 7.1, R51). One save-side operation,
-    /// one undo entry.
-    RegenerateAppearances {
-        /// How many widget appearances were regenerated.
-        count: usize,
-    },
-    /// Markup annotations with no `/AP` were given one drawn from their own
-    /// keys ([`EditSession::bake_missing_appearances`]). One undo entry.
-    BakeAppearances {
-        /// How many annotations gained an `/AP`.
-        count: usize,
-    },
-    /// Form fields were flattened — their appearances burned into page
-    /// content and the fields removed from `/AcroForm` and `/Annots`
-    /// (Pass 7.1, R48). Destructive; one undo entry.
-    FlattenFields {
-        /// How many fields were flattened.
-        count: usize,
-    },
-    /// Annotations were burned into a page's content and removed
-    /// ([`EditSession::flatten_annotations`]). Destructive; one undo entry.
-    FlattenAnnotations {
-        /// How many annotations were flattened.
-        count: usize,
-    },
-    /// Transparency was flattened on pages
-    /// ([`EditSession::flatten_transparency`]). One undo entry.
-    FlattenTransparency {
-        /// How many pages were rewritten.
-        pages: usize,
-    },
-    /// One `/Redact` **mark** was removed from a page before it was ever
-    /// applied (Pass 8.1 review surface, R52).
-    ///
-    /// Deliberately its own kind rather than a generic "delete annotation":
-    /// the operator-facing meaning is *"I decided not to redact that after
-    /// all"*, and an Undo control that says so is a different sentence from
-    /// one that says "delete annotation". It is also the narrowest possible
-    /// command — [`EditSession::delete_redaction_mark`] refuses any
-    /// annotation that is not a `/Redact` — so this kind cannot be
-    /// repurposed later into a general annotation delete without the
-    /// compiler pointing at every reader.
-    ///
-    /// **Removing a mark removes nothing from the document's content.** The
-    /// mark was never applied; the covered content was always still there.
-    /// This command is the *reverse of marking*, not a reverse of redacting
-    /// (which has none — see [`crate::redact::apply_redactions`]).
-    DeleteRedactionMark,
-    /// A general annotation was DELETED (`Pass 38.5`): its `/Annots`
-    /// reference, its dictionary, any unshared appearance streams, and its
-    /// `/Popup` companion, together as ONE undoable command — plus the
-    /// `/IRT` patches on any reply or group subordinate that referenced
-    /// it. See [`EditSession::delete_annotation`].
-    ///
-    /// **Distinct from [`Self::DeleteRedactionMark`] and
-    /// [`Self::DeleteDimension`] on purpose, and the general verb ROUTES to
-    /// those rather than absorbing them.** That earlier kind's own doc
-    /// comment made the requirement explicit — it *"cannot be repurposed
-    /// later into a general annotation delete without the compiler pointing
-    /// at every reader"* — because the operator-facing sentence differs:
-    /// *"Undo delete redaction mark"* means "I changed my mind about
-    /// redacting", which is not what *"Undo delete annotation"* says. The
-    /// routing preserves both sentences instead of flattening them into
-    /// one.
-    DeleteAnnotation,
-    /// One in-place page-text REPLACE edit (Pass 14.3 §0.2): the page's
-    /// content stream object (+ any collapsed extra content streams) was
-    /// rewritten by the 14.1 advance-preserving surgery, recorded as ONE
-    /// undo-able command so the GUI's per-keystroke-accepted edits undo one
-    /// at a time exactly like every other mutation. The mutation lands on the
-    /// session's in-memory content object (staged bytes + `state` overlay),
-    /// NOT as pre-saved bytes — see
-    /// [`EditSession::edit_text`]. The verbatim disclosure/report is returned
-    /// by that method, not carried on the command (a front end labels its
-    /// Undo control from this kind alone).
-    EditText,
-    /// One in-place page-text FORMAT edit (size / fill-colour model / font
-    /// family; Pass 14.3 §0.2), recorded as ONE undo-able command by the same
-    /// session-integrated 14.2 surgery. See [`EditSession::format_text`].
-    FormatText,
-    /// One within-block reflow (Pass 15.1): a recognized paragraph was
-    /// re-wrapped to a new width/alignment/leading and its own
-    /// content-stream object re-emitted at the new per-line origins/breaks
-    /// (justified lines via `TJ` slack), recorded as ONE undo-able command so
-    /// the operator's accepted re-wrap undoes atomically exactly like every
-    /// other mutation (decision 015 §3.4, R75). Undo restores the
-    /// byte-identical pre-reflow stream. The line-count magnitudes label a
-    /// front end's Undo control; the verbatim disclosure/report is returned by
-    /// [`EditSession::reflow_block`], not carried on the command.
-    ReflowBlock {
-        /// Line count before the re-wrap.
-        lines_before: usize,
-        /// Line count after the re-wrap.
-        lines_after: usize,
-    },
-    /// One block-text replacement ([`EditSession::edit_block_text`]): a
-    /// block's text objects replaced by the new text, re-wrapped. Undo
-    /// restores the byte-identical content stream and font objects.
-    EditBlockText {
-        /// Line count before the edit.
-        lines_before: usize,
-        /// Line count after the edit.
-        lines_after: usize,
-    },
-    /// One recognised-block edit
-    /// ([`EditSession::edit_recognised_block_text`]): the changed words of an
-    /// OCR layer's paragraph rewritten in place. Undo restores the
-    /// byte-identical content stream and font objects.
-    EditRecognisedText {
-        /// Old words replaced or removed.
-        words_changed: usize,
-    },
-    /// One add-new-text operation (Pass 16.0 / FF-D): a fresh `BT…ET` run was
-    /// synthesized at operator coordinates and APPENDED as a new content stream
-    /// in the page `/Contents` array (§7.7.3.3), leaving every original content
-    /// stream byte-identical, with one new Standard-14 font dict added to the
-    /// page `/Resources` `/Font` (no embedding, R79). Recorded as ONE undo-able
-    /// command so the operator's placed run undoes atomically exactly like
-    /// every other mutation (decision 016 §3.5, R78); undo removes the two
-    /// created objects and restores the byte-identical original page dict. It
-    /// is page-content surgery, NEVER a FreeText annotation (R78) — see
-    /// [`EditSession::add_text`]. The verbatim disclosure/report (font
-    /// provenance, tagged-untagged, inheritance-safe resources) is returned by
-    /// that method, not carried on the command.
-    AddText,
-    /// One Bates numbering run ([`EditSession::stamp_bates`]): a shared
-    /// font and `q` stream plus one label stream per stamped page.
-    StampBates,
-    /// One Bates removal ([`EditSession::remove_bates`]): the stamped pages'
-    /// `/Contents` and `/Resources` restored without the labels.
-    RemoveBates,
-    /// One header or footer ([`EditSession::stamp_running_text`]): a shared
-    /// font and `q` stream plus one line stream per stamped page.
-    StampRunningText,
-    /// One printer's-marks pass ([`EditSession::add_printer_marks`]): a
-    /// shared font and colour space, then per page new boxes and a clip and
-    /// marks stream around the untouched content.
-    AddPrinterMarks,
-    /// One clear of a printed copy's pages
-    /// ([`EditSession::clear_page_content`]): every page's `/Contents`
-    /// removed and the rejected annotations unlinked from `/Annots`.
-    ClearPageContent,
-    /// One plain-text IMPORT: `pages` blank pages were created and the text was
-    /// poured into them, all as ONE undo entry
-    /// ([`EditSession::place_text`]).
-    ///
-    /// The whole point of the variant is the fold. An import is `1 + N`
-    /// commands underneath — one [`Self::InsertPages`] and one
-    /// [`Self::AddText`] per non-blank page — and a shell that surfaced those
-    /// would make `Ctrl+Z` peel an eleven-page import apart one page at a time
-    /// while the operator watched. `coalesce_last` relabels the group with
-    /// this, so an undo control reads *"undo import text"* and one press
-    /// removes the whole thing.
-    ///
-    /// Carries the page count because that is the one number an undo label
-    /// wants (*"undo import of 11 pages"*); everything else the import decided
-    /// is in the
-    /// [`PlaceTextReport`](crate::text_edit::PlaceTextReport) the method
-    /// returns, not on the command.
-    PlaceText {
-        /// How many pages the import created.
-        pages: usize,
-    },
-    /// An invisible OCR text layer (ISO 32000-1 §9.3.6 Table 106 rendering
-    /// mode 3) was written onto one **or more** pages by
-    /// [`EditSession::add_ocr_layer`]: a content stream and a Standard-14 font
-    /// per page, plus each page's rewritten dictionary.
-    ///
-    /// **One command for the whole run, however many pages.** Recognising
-    /// forty pages and then pressing undo forty times is not a feature, so the
-    /// verb accumulates every page's writes and commits once. Undo removes
-    /// every created object and restores every page dictionary
-    /// byte-identically.
-    AddOcrLayer,
-    /// One OCR layer pdfcer wrote was taken off its page by
-    /// [`EditSession::remove_ocr_layer`]: the page dictionary rewritten, the
-    /// layer's stream and font freed where nothing else references them.
-    RemoveOcrLayer,
-    /// A shared form XObject was cloned and **this page's** reference(s)
-    /// re-pointed at the copy, by [`EditSession::unshare_form`] — the
-    /// "option" half of decision 076's edit-in-place default.
-    ///
-    /// Two objects change: the new copy, and the page dictionary (whose
-    /// `/Resources` and `/XObject` are privatised in the same write if either
-    /// was inherited or shared). Undo removes the copy and restores the page
-    /// dictionary byte-identically, so the page goes back to sharing.
-    UnshareForm,
-    /// A dimension (Pass 12.M2) was authored onto a page: the `/Line`
-    /// `/IT /LineDimension` annotation + its baked `/AP`, its group's `/OCG`
-    /// (allocated on first use) registered in the catalog `/OCProperties`,
-    /// and the authoritative `/PieceInfo` sidecar updated — all ONE undo
-    /// entry (decision 011 §2.4, §12.9 / §8.11 / §14.5).
-    AddDimension,
-    /// A ce dimension was MOVED (Pass 25.5): its stored geometry was
-    /// translated and its annotation + baked `/AP` regenerated from it. ONE
-    /// undoable command. See [`EditSession::move_dimension`].
-    MoveDimension,
-    /// A ce dimension's VERTEX was moved, inserted or removed (`Pass 107.0`),
-    /// and its annotation + baked `/AP` were regenerated from the new
-    /// geometry. ONE undoable command per edit, so a corner drag is one
-    /// Ctrl+Z.
-    ///
-    /// The **first** ce-dimension command that changes what a ce dimension
-    /// MEASURES. [`Self::MoveDimension`] is a rigid motion and
-    /// [`Self::PlaceDimension`] writes only fields the value function does not
-    /// read; both are value-preserving by construction. This one is not, and
-    /// deliberately so — see [`EditSession::move_dimension_vertex`].
-    ///
-    /// The edit is carried rather than flattened so an undo stack can say
-    /// which of the three it would revert.
-    EditDimensionVertex {
-        /// Which of the three edits this entry performed.
-        ///
-        /// The fieldless [`VertexEditKind`] rather than the whole
-        /// [`VertexEdit`], because [`CommandKind`] is `Eq` and a `VertexEdit`
-        /// carries `f64` displacements. That is a constraint rather than a
-        /// preference, but the narrower type is the right one anyway: an undo
-        /// stack wants to say *which operation would be reverted*, and the
-        /// delta is neither displayable nor meaningful without the geometry it
-        /// applied to.
-        edit: VertexEditKind,
-        /// The vertex index the edit named.
-        index: usize,
-    },
-    /// A ce dimension was PLACED (Pass 27.1): its standoff and/or its text
-    /// position along the dimension line changed, and its appearance was
-    /// regenerated. What it MEASURES is untouched — this writes only fields the
-    /// value function does not read. ONE undoable command. See
-    /// [`EditSession::place_dimension`].
-    PlaceDimension,
-    /// One end's extension-line gap on a linear ce dimension was set or
-    /// cleared (`Pass 369.0`) and its appearance regenerated. What it
-    /// measures is untouched. See [`EditSession::set_dimension_extension_gap`].
-    SetDimensionExtensionGap {
-        /// Which end.
-        end: crate::dimension::DimensionEnd,
-        /// `true` ⇒ the gap was cleared back to the standard's.
-        cleared: bool,
-    },
-    /// A ce dimension's radius-versus-diameter DISPLAY changed (Pass 34.2):
-    /// the label now reports `2r` where it reported `r`, or the reverse, and
-    /// the baked `/AP` was regenerated to say so. ONE undoable command.
-    ///
-    /// The fitted circle itself — centre, radius, fit residual — is untouched.
-    /// This is a display property layered over immutable measured geometry,
-    /// exactly like [`Self::SetGroupScale`]'s number format is, which is why
-    /// changing it can never change what the ce dimension measures. See
-    /// [`EditSession::set_dimension_display`].
-    SetDimensionDisplay {
-        /// The resulting display: `true` ⇒ diameter, `false` ⇒ radius.
-        show_diameter: bool,
-    },
-    /// A radius/diameter ce dimension's circle shown or hidden, and its
-    /// `/AP` regenerated. ONE undoable command. See
-    /// [`EditSession::set_circular_circle_shown`].
-    SetCircularCircleShown {
-        /// The resulting state: `true` ⇒ the circle is drawn.
-        shown: bool,
-    },
-    /// A ce dimension's centre mark set, replaced or cleared, and its `/AP`
-    /// (and a standalone mark's `/InkList`) regenerated. ONE undoable
-    /// command. See [`EditSession::set_centre_mark`].
-    SetCentreMark {
-        /// Whether a mark is present afterwards.
-        present: bool,
-    },
-    /// A ce dimension's point anchored to another ce dimension, or its
-    /// anchor cleared, and its `/AP` regenerated. ONE undoable command. See
-    /// [`EditSession::set_dimension_anchor`].
-    SetDimensionAnchor {
-        /// Whether an anchor is set afterwards.
-        attached: bool,
-    },
-    /// A closed perimeter ce dimension switched between reporting its
-    /// perimeter and its enclosed area, and its `/AP`, `/Contents` and
-    /// `/Measure` were regenerated. ONE undoable command. See
-    /// [`EditSession::set_dimension_area`].
-    SetDimensionArea {
-        /// The resulting reading: `true` ⇒ area, `false` ⇒ perimeter.
-        area: bool,
-    },
-    /// A ce dimension GROUP's drafting standard changed (Pass 27.2) and every
-    /// wired member was regenerated to it. ONE undoable command. See
-    /// [`EditSession::set_group_standard`].
-    SetGroupStandard {
-        /// How many members were regenerated.
-        members: usize,
-    },
-    /// A ce dimension GROUP's **style defaults** changed (Pass 69.0) and every
-    /// wired member that does not override the changed properties was
-    /// regenerated. ONE undoable command. See [`EditSession::set_group_style`].
-    ///
-    /// `members` counts what was REGENERATED, which is every wired member —
-    /// not every member the change was VISIBLE on. Those differ whenever a
-    /// member overrides the property that moved, and the count deliberately
-    /// reports the cheaper, honest number: a regeneration that produced
-    /// identical bytes still happened. A surface that wants to tell the
-    /// operator how many ce dimensions actually MOVED must ask
-    /// [`crate::dimension::style_provenance`] per member, because only that
-    /// distinguishes "followed the group" from "overrode it".
-    SetGroupStyle {
-        /// How many wired members were regenerated.
-        members: usize,
-    },
-    /// ONE ce dimension's **style overrides** changed (Pass 69.0): its own
-    /// appearance/format overrides were replaced wholesale and its baked `/AP`
-    /// regenerated. ONE undoable command. See
-    /// [`EditSession::set_dimension_style`].
-    SetDimensionStyle {
-        /// How many properties the ce dimension overrides AFTER the change
-        /// (`0` ⇒ it now inherits everything from its group again).
-        overrides: usize,
-    },
-    /// A form-field **widget was rotated** (`Pass 177.0`): its `/MK /R` was
-    /// written and, where pdfcer authored the appearance, the `/AP` was redrawn
-    /// in the rotated frame. ONE undoable command.
-    ///
-    /// `/Rect` does not move — a rotated field turns its CONTENT inside the
-    /// box the operator placed. See [`EditSession::rotate_widget`].
-    RotateWidget {
-        /// The rotation stored, counterclockwise, reduced into `[0, 360)`.
-        degrees: i64,
-    },
-    /// A form-field widget was **turned to a free angle**: its appearance
-    /// streams' `/Matrix` and its `/Rect` were rewritten. ONE undoable
-    /// command. See [`EditSession::turn_widget`].
-    TurnWidget,
-    /// ONE ce dimension's **text override** was set, replaced or cleared
-    /// (`Pass 175.0`, decision 097) and its baked `/AP` regenerated. ONE
-    /// undoable command. See [`EditSession::set_dimension_label`].
-    ///
-    /// The measured geometry is untouched in every direction: setting an
-    /// override shadows the measurement, clearing one reveals it again with no
-    /// re-measurement. That is why `overridden` is the whole payload — there
-    /// is no measurement change to report, by construction.
-    SetDimensionLabel {
-        /// `true` ⇒ the ce dimension now prints an override; `false` ⇒ it now
-        /// prints its measurement again.
-        overridden: bool,
-    },
-    /// A ce dimension was DELETED (Pass 25.6): its `/Annots` reference, its
-    /// annotation dictionary, its `/AP` stream and its sidecar record were all
-    /// removed together. ONE undoable command. See
-    /// [`EditSession::delete_dimension`].
-    DeleteDimension,
-    /// A dimension group's scale/units/format changed and every wired
-    /// member's baked `/AP` label was regenerated (Pass 12.M2, the Pass 7.1
-    /// regenerate pattern) — ONE undo entry however many members updated.
-    /// A dimension group was renamed. Metadata only — no appearance is
-    /// regenerated, because the name is not drawn.
-    RenameDimensionGroup,
-    /// A dimension group was deleted, carrying `members` reassigned
-    /// dimensions with it. ONE undo entry: a half-undone group deletion
-    /// would leave dimensions pointing at an id that no longer resolves.
-    DeleteDimensionGroup {
-        /// How many member dimensions moved to another group.
-        members: usize,
-    },
-    /// A placed ce dimension moved to another group and was RE-MEASURED
-    /// against that group's scale and format.
-    SetDimensionGroup,
-    SetGroupScale {
-        /// How many member dimensions had their appearance regenerated.
-        members: usize,
-    },
-    /// A dimension group's optional-content layer visibility was toggled
-    /// (Pass 12.M2, §8.11 `/D` config `/OFF`) — ONE undo entry.
-    ToggleDimensionLayer {
-        /// The resulting default visibility.
-        visible: bool,
-    },
-    /// A layer's properties were edited ([`EditSession::set_layer_properties`],
-    /// §8.11.2.1 Table 98, §8.11.4.3 Table 101) — ONE undo entry.
-    SetLayerProperties {
-        /// The optional content group that was edited.
-        layer: ObjId,
-    },
-    /// A layer was created ([`EditSession::add_layer`], §8.11.2) — ONE undo
-    /// entry.
-    AddLayer {
-        /// The new optional content group.
-        layer: ObjId,
-    },
-    /// A layer was deleted ([`EditSession::delete_layer`], §8.11) — ONE undo
-    /// entry covering the configuration, resources and every rewritten
-    /// content stream.
-    DeleteLayer {
-        /// The optional content group that was deleted.
-        layer: ObjId,
-    },
-    /// Layers were merged into another ([`EditSession::merge_layers`],
-    /// §8.11) — ONE undo entry covering the configuration, the resource
-    /// bindings, annotations, XObjects and membership dictionaries.
-    MergeLayers {
-        /// The optional content group the others were merged into.
-        target: ObjId,
-    },
-    /// Every layer was flattened into the page ([`EditSession::flatten_layers`],
-    /// §8.11) — ONE undo entry.
-    FlattenLayers,
-    /// The layer panel's arrangement was edited — a folder added, renamed or
-    /// removed, or an entry moved ([`EditSession::add_layer_folder`] and its
-    /// siblings, §8.11.4.3 Table 101 `/Order`) — ONE undo entry.
-    EditLayerOrder,
-    /// An annotation was put on a layer or taken off one
-    /// ([`EditSession::set_annotation_layer`], `/OC`, §12.5.2 Table 164) —
-    /// ONE undo entry covering it and its `/Popup`.
-    SetAnnotationLayer {
-        /// The annotation.
-        annot: ObjId,
-    },
-    /// Page objects were put on a layer or taken off every layer
-    /// ([`EditSession::set_objects_layer`], `/OC` marked content,
-    /// §8.11.3.2) — ONE undo entry covering the content stream and the
-    /// resource binding.
-    SetObjectsLayer {
-        /// The page.
-        page_index: usize,
-    },
-    /// One vector object was **moved** (Pass 9c-min, decision 011 §2.5): all
-    /// of its path-construction operands were translated by a page-space
-    /// `(dx, dy)` through content-stream surgery (the R46/§5.7 named
-    /// exception — the mirror of redaction). ONE undoable command; undo
-    /// restores the byte-identical pre-move content stream (Pass 3.1 command
-    /// log). See [`EditSession::move_object`].
-    MoveObject,
-    /// A clipboard payload was **pasted** onto a page (`Pass 120.0`): its
-    /// resources imported at fresh object numbers, its content re-bound to
-    /// fresh names and appended as one new content stream. ONE undoable
-    /// command however many objects arrived.
-    PasteObjects,
-    /// A selection of vector objects was **transformed** (`Pass 113.0`):
-    /// each object's operator run was wrapped in `q <cm> … Q` so one
-    /// page-space matrix scaled, rotated, sheared or moved the whole
-    /// selection. ONE undoable command.
-    ///
-    /// **Deliberately not folded into [`Self::MoveObject`].** That variant is
-    /// already overloaded for the single- and multi-object move, and a
-    /// transform is a different operation by every measure a reader of the
-    /// undo stack cares about: it rewrites no operand, it applies to kinds a
-    /// move refuses outright, and its undo label should not say "move" when
-    /// the operator rotated something.
-    TransformObjects,
-    /// One vector object was **deleted** (Pass 9c-min, decision 011 §2.5):
-    /// its construction + painting operators were removed from the content
-    /// stream (surgery, R46/§5.7). ONE undoable command; undo restores the
-    /// byte-identical pre-delete content stream. See
-    /// [`EditSession::delete_object`].
-    DeleteObject,
-    /// One or more vector objects were **recoloured** (`Pass 219.0`): each
-    /// object's own bytes were wrapped in `q <colour> … Q` so the change is
-    /// confined to the objects the operator picked and every other byte on the
-    /// page stays verbatim. See [`EditSession::set_object_paint`].
-    SetObjectPaint,
-    /// [`EditSession::set_object_stroke_style`].
-    SetObjectStrokeStyle,
-    /// [`EditSession::fix_hairlines`].
-    FixHairlines,
-    /// [`EditSession::set_document_language`].
-    SetDocumentLanguage,
-    /// [`EditSession::set_display_doc_title`].
-    SetDisplayDocTitle,
-    /// [`EditSession::mark_untagged_as_artifacts`].
-    MarkUntaggedAsArtifacts,
-    /// [`EditSession::set_pdfua_tab_order`].
-    SetPdfuaTabOrder,
-    /// [`EditSession::write_pdfua_identification`].
-    WritePdfuaIdentification,
-    /// [`EditSession::fix_pdfua`].
-    FixPdfua,
-    /// [`EditSession::apply_fixup`] and [`EditSession::apply_profile_fixups`].
-    ApplyFixup,
-    /// [`EditSession::restack_objects`].
-    RestackObjects,
-    /// [`EditSession::group_objects`].
-    GroupObjects,
-    /// [`EditSession::ungroup_form`].
-    UngroupForm,
-    /// [`EditSession::group_annotations`].
-    GroupAnnotations,
-    /// [`EditSession::ungroup_annotations`].
-    UngroupAnnotations,
-    /// One anchor **node** of a path object was dragged (Pass 9c-min,
-    /// decision 011 §2.5): exactly one coordinate pair was rewritten in an
-    /// `m`/`l`/`c`/`v`/`y` operand list (surgery, R46/§5.7). ONE undoable
-    /// command; undo restores the byte-identical pre-drag content stream.
-    /// See [`EditSession::move_node`].
-    MoveNode,
-    /// One Bézier **handle** (control point) of a path object was dragged
-    /// (Pass 30.1): one control-point pair was rewritten, or a `v`/`y`
-    /// segment re-spelled as the equivalent `c` so a control point it left
-    /// implicit could hold its own value (surgery, R46/§5.7). ONE undoable
-    /// command; undo restores the byte-identical pre-drag content stream.
-    /// Distinct from [`CommandKind::MoveNode`] because it changes a curve's
-    /// SHAPE while the on-curve node stays put — a front end labelling its
-    /// Undo control from the kind alone must not call it "move point".
-    /// See [`EditSession::move_handle`].
-    MoveHandle,
-    /// ONE **subpath** of a path object was deleted (Pass 25.2): its
-    /// construction operators were removed from the content stream while the
-    /// object's other subpaths kept their exact bytes (surgery, R46/§5.7).
-    ///
-    /// A distinct kind from [`CommandKind::DeleteObject`] even though the
-    /// mechanism is the same splice, because the two are different things to
-    /// undo and different things to *read in a history*: "deleted a drawing
-    /// view" and "deleted one line of a drawing view" must not look alike to
-    /// an operator scanning what they did. See
-    /// [`EditSession::delete_subpath`].
-    DeleteSubpath,
-    /// ONE show operator was deleted out of a text object (`Pass 32.0`),
-    /// leaving its siblings inside the same `BT`…`ET` byte-verbatim.
-    ///
-    /// Its own kind rather than a reuse of [`Self::DeleteObject`], because
-    /// the operator-facing sentence differs and the difference is the whole
-    /// point of the Pass: *"delete this label"* against *"delete all 237
-    /// labels"*. An Undo tooltip that said "delete text object" over a
-    /// one-label removal would describe the very behaviour this Pass
-    /// exists to stop.
-    DeleteTextRun,
-    /// ONE **subpath** of a path object was moved (Pass 28.0): its
-    /// construction operands were translated while the object's other
-    /// subpaths kept their exact bytes. See [`EditSession::move_subpath`].
-    MoveSubpath,
-    /// ONE show operator was moved inside a text object (`G017`): its
-    /// positioning operator's operands were translated — or a `Td` inserted
-    /// where there was none to translate — while every other run inside the
-    /// same `BT`…`ET` kept its exact bytes and its exact place.
-    ///
-    /// Its own kind rather than a reuse of [`Self::MoveObject`], for the
-    /// reason [`Self::DeleteTextRun`] is its own kind: *"moved one line of
-    /// the title block"* and *"moved the title block"* are different things
-    /// to read in a history, and on CAD output the second is what the first
-    /// used to do. See [`EditSession::move_text_run`].
-    MoveTextRun,
-    /// One `BT`…`ET` **text object was cut into several**, so each piece can
-    /// be moved and styled on its own (`Pass 306.0`).
-    ///
-    /// Its own kind, for the reason [`Self::DeleteTextRun`] and
-    /// [`Self::MoveTextRun`] are theirs: what the operator did is *structural*
-    /// and reversible only as a unit. A history reading "moved text" over a
-    /// gesture that turned one object into forty would describe neither the
-    /// act nor what Undo will take back. See
-    /// [`EditSession::split_text_object`].
-    SplitTextObject,
-    /// Several consecutive **text runs were merged into one** show operator
-    /// (`G035`). Its own kind because it removes runs: a history reading
-    /// "formatted text" would not say that Undo brings them back. See
-    /// [`EditSession::merge_text_runs`].
-    MergeTextRuns,
-    /// ONE **anchor** was removed from a path object (Pass 36.1): the segment
-    /// operator that produced it was excised (or, for a subpath's first
-    /// anchor, its follower was promoted to the new `m`), joining its
-    /// neighbours directly.
-    ///
-    /// A distinct kind from [`CommandKind::DeleteSubpath`] for the same reason
-    /// that one is distinct from `DeleteObject`: "removed a point" and
-    /// "removed a line" must not read alike in a history. The operator who
-    /// pressed Delete meant exactly one of them, and before Pass 36.0 the GUI
-    /// gave them the wrong one.
-    DeleteNode,
-    /// A node was added on a segment without changing the shape
-    /// ([`EditSession::insert_node`]).
-    InsertNode,
-    /// A node's handles were reset to make it a corner, smooth or symmetric
-    /// node ([`EditSession::convert_node`]).
-    ConvertNode,
-    /// A segment was turned into a line or a curve
-    /// ([`EditSession::convert_segment`]).
-    ConvertSegment,
-    /// An open path was continued from one of its ends
-    /// ([`EditSession::extend_path`]).
-    ExtendPath,
-    /// A closed path was opened at a node ([`EditSession::open_subpath`]).
-    OpenSubpath,
-    /// A raster image was placed on a page: the image XObject, its optional
-    /// `/SMask`, the `q … cm … Do … Q` overlay stream, and the page's
-    /// `/Contents` + `/Resources /XObject` patches — all ONE undo entry.
-    ///
-    /// One gesture, one entry, for the same reason
-    /// [`Self::AddFormField`] is one: a page whose `/Resources` names an
-    /// XObject its content never invokes, or whose content invokes a name
-    /// its resources do not define, is a document no partial undo can
-    /// repair.
-    ///
-    /// Additive (R46): the page's existing content streams are not
-    /// re-serialized. A NEW stream is appended to the `/Contents` array
-    /// (§7.8.2) and the originals stay byte-verbatim.
-    AddImage,
-    /// An SVG drawing was placed in a page's content as a Form XObject
-    /// ([`EditSession::add_svg`]): the form and its resources, a new content
-    /// stream appended to `/Contents`, and the page's `/Resources`, as one
-    /// entry. Additive like [`Self::AddImage`].
-    AddSvg,
-    /// An EMF picture was placed in a page's content as a Form XObject
-    /// ([`EditSession::add_emf`]): the form, its images, a new content
-    /// stream appended to `/Contents`, and the page's `/Resources`, as one
-    /// entry. Additive like [`Self::AddImage`].
-    AddEmf,
-    /// A page of another document was placed in a page's content as a Form
-    /// XObject ([`EditSession::place_page_content`]): the form and its
-    /// imported resources, a new content stream appended to `/Contents`, and
-    /// the page's `/Resources`, as one entry. Additive like
-    /// [`Self::AddImage`].
-    PlacePageContent,
-    /// Embedded font programs were REMOVED (`Pass 67.0` phase B): the
-    /// `/FontFile*` entry struck from each descriptor, `/CIDSet` and
-    /// `/CharSet` struck with it, the §9.6.4 subset tag dropped from
-    /// `/BaseFont` and `/FontName` together, and the program streams freed
-    /// — all as ONE undo entry. See [`EditSession::unembed_fonts`].
-    ///
-    /// SUBTRACTIVE, and the first destructive operation pdfcer performs on a
-    /// font. One entry however many fonts, for the same reason
-    /// [`Self::FlattenFields`] is one: "unembed every removable font" is a
-    /// single gesture, and a partial undo of it would leave a document the
-    /// operator never asked for and could not describe.
-    ///
-    /// Carries a count so a front end can label its Undo control with the
-    /// magnitude. It cannot carry names: `CommandKind` is `Copy`, and a
-    /// `Vec<String>` would cost that for a label's sake.
-    UnembedFonts {
-        /// How many fonts lost their embedded program.
-        count: usize,
-    },
-    /// Font programs were ADDED for fonts the document referenced but did
-    /// not carry (`Pass 67.0` phase E): a `/FontFile2` or `/FontFile3`
-    /// stream created and named from each `/FontDescriptor`, plus — for a
-    /// standard-14 font that §9.6.2.2 let omit them — a synthesised
-    /// `/FontDescriptor`, `/Widths`, `/FirstChar`, `/LastChar` and
-    /// `/Encoding`, all as ONE undo entry. See
-    /// [`EditSession::embed_fonts`].
-    ///
-    /// ADDITIVE, and the constructive mirror of [`Self::UnembedFonts`]. One
-    /// entry however many fonts, for the same reason: "embed every font that
-    /// can be resolved" is a single gesture, and a partial undo of it would
-    /// leave a document the operator never asked for.
-    ///
-    /// Carries a count for an Undo label's magnitude; it cannot carry names
-    /// because `CommandKind` is `Copy`.
-    EmbedFonts {
-        /// How many fonts gained an embedded program.
-        count: usize,
-    },
-    /// A hand-edited export was compiled back into the session
-    /// ([`EditSession::import_editable`]).
-    ImportEditable,
-    /// [`EditSession::apply_optimize`] rewrote streams as an optimize plan
-    /// chose (decision 191). One entry for the whole plan.
-    Optimize {
-        /// How many objects the plan rewrote.
-        count: usize,
-    },
-    /// A comparison's marks were authored on the new document
-    /// ([`crate::compare::mark_changes`], [`crate::compare::mark_regions`]).
-    /// One entry for every mark and the summary page.
-    MarkComparison,
-}
-
-/// Which geometric-markup subtype [`EditSession::add_markup`] authored,
-/// for a [`CommandKind::AddAnnotation`] undo label. A projection of
-/// [`crate::annot_author::MarkupSpec`]'s variant, kept `Copy` so it fits
-/// the `Copy` [`CommandKind`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum AnnotKind {
-    /// `/Square`.
-    Square,
-    /// `/Circle`.
-    Circle,
-    /// `/Line`.
-    Line,
-    /// `/Ink`.
-    Ink,
-    /// `/Polygon`.
-    Polygon,
-    /// `/PolyLine`.
-    PolyLine,
-    /// `/Highlight`.
-    Highlight,
-    /// `/Underline`.
-    Underline,
-    /// `/StrikeOut`.
-    StrikeOut,
-    /// `/Squiggly`.
-    Squiggly,
-    /// `/FreeText` (Pass 6.2).
-    FreeText,
-    /// `/Text` (sticky note, Pass 6.2).
-    Text,
-    /// `/Stamp` (Pass 6.2).
-    Stamp,
-    /// `/Redact` — a redaction mark (Pass 8, §12.5.6.23). The
-    /// non-destructive MARK phase; removal is
-    /// [`crate::redact::apply_redactions`].
-    Redact,
-    /// `/FileAttachment` (Pass 261.0, §12.5.6.15).
-    FileAttachment,
-    /// `/Caret` (Pass 261.1, §12.5.6.11).
-    Caret,
-    /// A `/Caret` plus its grouped `/StrikeOut` — one Replace Text edit.
-    ReplaceText,
-    /// `/Sound` (Pass 261.2, §12.5.6.16).
-    Sound,
-    /// `/Screen` with its rendition chain (Pass 261.3, §12.5.6.18).
-    Screen,
-    /// `/3D` with its 3D stream (§13.6.2).
-    ThreeD,
-    /// `/Link` (§12.5.6.5).
-    Link,
-}
-
+pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
 /// One entry on the undo stack: the set of writes it performed, each
 /// paired with the value that was there before.
 ///
@@ -5007,24 +3754,6 @@ pub enum VertexEdit {
     },
 }
 
-/// Which of the three vertex edits an undo entry performed (`Pass 107.0`) —
-/// [`VertexEdit`] with the payload removed.
-///
-/// Exists because [`CommandKind`] is `Eq` and [`VertexEdit`] carries `f64`
-/// displacements, so the full value cannot ride in the command log. See
-/// [`CommandKind::EditDimensionVertex`] for why the narrower type is also the
-/// more honest one for that use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VertexEditKind {
-    /// A vertex was moved. The only one of the three that can change the
-    /// measured value without changing the vertex count.
-    Moved,
-    /// A vertex was inserted.
-    Inserted,
-    /// A vertex was removed.
-    Removed,
-}
-
 impl VertexEdit {
     /// Which of the three this is, without its payload — what rides in the
     /// undo log.
@@ -5034,19 +3763,6 @@ impl VertexEdit {
             Self::Move { .. } => VertexEditKind::Moved,
             Self::Insert { .. } => VertexEditKind::Inserted,
             Self::Remove { .. } => VertexEditKind::Removed,
-        }
-    }
-}
-
-impl VertexEditKind {
-    /// The operation as the lowercase verb a message or a CLI token uses
-    /// — `"move"`, `"insert"`, `"remove"`. Stable; the CLI prints it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Moved => "move",      // ui-text-exempt: stable output token
-            Self::Inserted => "insert", // ui-text-exempt: stable output token
-            Self::Removed => "remove",  // ui-text-exempt: stable output token
         }
     }
 }
@@ -5174,28 +3890,6 @@ pub enum InkEdit {
     },
 }
 
-/// Which of the six [`InkEdit`] operations an undo entry performed
-/// (`Pass 278.0`) — [`InkEdit`] with the payload removed.
-///
-/// Exists for the reason [`VertexEditKind`] does: [`CommandKind`] is `Eq`,
-/// and [`InkEdit`] carries `f64` displacements and an owned point list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum InkEditKind {
-    /// One point of one stroke was moved.
-    PointMoved,
-    /// A point was inserted into a stroke.
-    PointInserted,
-    /// A point was removed from a stroke.
-    PointRemoved,
-    /// A stroke's whole point list was replaced.
-    StrokeReplaced,
-    /// A whole stroke was translated.
-    StrokeMoved,
-    /// A whole stroke was removed from the `/InkList`.
-    StrokeRemoved,
-}
-
 impl InkEdit {
     /// Which of the six this is, without its payload — what rides in the
     /// undo log.
@@ -5228,26 +3922,6 @@ impl InkEdit {
     }
 }
 
-impl InkEditKind {
-    /// The operation as the stable lowercase token a message or a CLI prints.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::PointMoved => "move-point", // ui-text-exempt: stable output token
-            Self::PointInserted => "insert-point", // ui-text-exempt: stable output token
-            Self::PointRemoved => "remove-point", // ui-text-exempt: stable output token
-            Self::StrokeReplaced => "replace-stroke", // ui-text-exempt: stable output token
-            Self::StrokeMoved => "move-stroke", // ui-text-exempt: stable output token
-            Self::StrokeRemoved => "remove-stroke", // ui-text-exempt: stable output token
-        }
-    }
-
-    /// Whether this edit changes the number of strokes in the `/InkList`.
-    #[must_use]
-    pub const fn changes_stroke_count(self) -> bool {
-        matches!(self, Self::StrokeRemoved)
-    }
-}
 /// What a vertex edit did — or, from [`EditSession::vertex_edit_preview`],
 /// what it would do (`Pass 107.0`).
 ///
@@ -10731,27 +9405,8 @@ pub struct OcrPageLayer<'a> {
 /// ```
 #[derive(Debug)]
 pub struct EditSession {
-    /// The base revision. Never mutated; every `ByteSpan` in the
-    /// document indexes into its retained buffer, which is what keeps
-    /// verbatim re-emission available for untouched objects. Shared with
-    /// any [`Self::fork_for_print`] copy, which is why it is never mutated.
-    base: std::sync::Arc<Document>,
-    /// Current value of every object an edit has touched. An id absent
-    /// here reads through to `base`.
-    state: BTreeMap<ObjId, Object>,
-    /// Objects the session has **deleted**. Read as absent by
-    /// [`EditSession::value`], emitted as §7.5.4 free entries by the
-    /// writer, and restored by undo.
-    ///
-    /// A set rather than a sentinel in `state`, because `state`'s
-    /// `Option`-shaped absence already means *"read through to the
-    /// base"* — the opposite of what deletion means.
-    deleted: BTreeSet<ObjId>,
-    /// Working copy of the trailer, seeded from the base.
-    trailer: Dict,
-    /// The next object number to hand out for a created object. Cached
-    /// so two creations in one session cannot collide.
-    next_number: Option<u32>,
+    /// Base document, overlay, trailer and history (decision 230).
+    core: session_core::SessionCore,
     /// Authored stream bytes (R45, Pass 6.1) — the appearance content
     /// streams of annotations added this session. A created appearance
     /// [`Stream`](crate::object::Stream) keeps the span model: its
@@ -10768,14 +9423,6 @@ pub struct EditSession {
     /// The ce dimensions the last command re-solved or detached through
     /// their anchors; see [`EditSession::last_anchor_resolutions`].
     anchor_report: Vec<crate::dimension::Resolved>,
-    undo: Vec<Entry>,
-    redo: Vec<Entry>,
-    /// Identifies this session to a [`Checkpoint`].
-    session_serial: u64,
-    /// Commands the depth bound has dropped, ever.
-    evictions: u64,
-    /// The most recent of them, for [`Self::rollback`] to put back.
-    evicted_tail: std::collections::VecDeque<Entry>,
     /// Live inside `grouped`; see `undo_group`.
     undo_group: Option<undo_group::Group>,
     /// Live only inside `insert_pages_with` / `merge_document`; see
@@ -10990,27 +9637,16 @@ impl EditSession {
     /// [`EditSession::into_document`].
     #[must_use]
     pub fn new(doc: Document) -> Self {
-        let trailer = doc.trailer().clone();
-        let next_number = doc.next_object_number();
         // Walked ONCE, here, in debug builds only. See
         // `debug_assert_page_tree_still_walks` for why the postcondition needs
         // a before-state and cannot simply assert the after-state.
         #[cfg(debug_assertions)]
         let walkable = page_tree::pages(&doc).is_ok();
         Self {
-            base: std::sync::Arc::new(doc),
-            state: BTreeMap::new(),
-            deleted: BTreeSet::new(),
-            trailer,
-            next_number,
+            core: session_core::SessionCore::new(doc),
             staging: Vec::new(),
             structure_notes: Vec::new(),
             anchor_report: Vec::new(),
-            undo: Vec::new(),
-            redo: Vec::new(),
-            session_serial: checkpoint::next_serial(),
-            evictions: 0,
-            evicted_tail: std::collections::VecDeque::new(),
             undo_group: None,
             page_import: None,
             quad_point_order: QuadPointOrder::default(),
@@ -11175,13 +9811,13 @@ impl EditSession {
     /// wants exactly this.
     #[must_use]
     pub fn document(&self) -> &Document {
-        &self.base
+        &self.core.base
     }
 
     /// Give the base document back, discarding any unsaved edits.
     #[must_use]
     pub fn into_document(self) -> Document {
-        std::sync::Arc::try_unwrap(self.base).unwrap_or_else(|shared| (*shared).clone())
+        std::sync::Arc::try_unwrap(self.core.base).unwrap_or_else(|shared| (*shared).clone())
     }
 
     /// The current value of `id`: the session's overlay if an edit
@@ -11191,12 +9827,13 @@ impl EditSession {
     /// the in-memory view and the saved file agree about what exists.
     #[must_use]
     pub fn value(&self, id: ObjId) -> Option<&Object> {
-        if self.deleted.contains(&id) {
+        if self.core.deleted.contains(&id) {
             return None;
         }
-        self.state
+        self.core
+            .state
             .get(&id)
-            .or_else(|| self.base.get(id).map(|io: &IndirectObject| &io.value))
+            .or_else(|| self.core.base.get(id).map(|io: &IndirectObject| &io.value))
     }
 
     /// A read view of the document **as the operator currently has it**:
@@ -11254,7 +9891,7 @@ impl EditSession {
         DocumentView::with_source(
             self,
             StreamSource::Split {
-                base: self.base.bytes(),
+                base: self.core.base.bytes(),
                 staged: &self.staging,
             },
             self.effective_version(),
@@ -11280,15 +9917,15 @@ impl EditSession {
     #[must_use]
     pub fn dirty_set(&self) -> DirtySet {
         let mut dirty = DirtySet::empty();
-        for (id, value) in &self.state {
+        for (id, value) in &self.core.state {
             // A deleted id keeps its last value in `state` (undo needs it),
             // but `value()` reports it absent, and so must the save: an
             // object created and then freed in one session would otherwise
             // be written as an orphan.
-            if self.deleted.contains(id) {
+            if self.core.deleted.contains(id) {
                 continue;
             }
-            match self.base.get(*id) {
+            match self.core.base.get(*id) {
                 // Net-zero against the base: NOT dirty. The one line
                 // this whole module exists to make unavoidable.
                 Some(io) if io.value == *value => {}
@@ -11299,18 +9936,18 @@ impl EditSession {
         // never defined cannot be "deleted" into it, and emitting a free
         // entry for one would put a cross-reference entry in the update
         // section for an object §7.5.6 says has not changed.
-        for id in &self.deleted {
-            if self.base.get(*id).is_some() {
+        for id in &self.core.deleted {
+            if self.core.base.get(*id).is_some() {
                 dirty.delete(*id);
             }
         }
-        for (key, value) in self.trailer.iter() {
-            if self.base.trailer().get(key.as_bytes()) != Some(value) {
+        for (key, value) in self.core.trailer.iter() {
+            if self.core.base.trailer().get(key.as_bytes()) != Some(value) {
                 dirty.patch_trailer(key.clone(), value.clone());
             }
         }
-        for (key, _) in self.base.trailer().iter() {
-            if self.trailer.get(key.as_bytes()).is_none() {
+        for (key, _) in self.core.base.trailer().iter() {
+            if self.core.trailer.get(key.as_bytes()).is_none() {
                 dirty.remove_trailer_key(key.clone());
             }
         }
@@ -11336,7 +9973,7 @@ impl EditSession {
         if options.edited_stream_compression != EditedStreamCompression::KeepSourceFilter {
             return dirty;
         }
-        let base = self.base.bytes();
+        let base = self.core.base.bytes();
         let mut staging: Option<Vec<u8>> = None;
         let ids: Vec<ObjId> = dirty.iter().collect();
         for id in ids {
@@ -11346,7 +9983,7 @@ impl EditSession {
             if new.dict.contains_key(b"Filter") || new.dict.contains_key(b"DecodeParms") {
                 continue;
             }
-            let was_flate = self.base.get(id).is_some_and(|io| match &io.value {
+            let was_flate = self.core.base.get(id).is_some_and(|io| match &io.value {
                 Object::Stream(old) => is_single_flate(old.dict.get(b"Filter")),
                 _ => false,
             });
@@ -11413,9 +10050,9 @@ impl EditSession {
     #[must_use]
     pub fn authored_source(&self) -> std::borrow::Cow<'_, [u8]> {
         if self.staging.is_empty() {
-            std::borrow::Cow::Borrowed(self.base.bytes())
+            std::borrow::Cow::Borrowed(self.core.base.bytes())
         } else {
-            let base = self.base.bytes();
+            let base = self.core.base.bytes();
             let mut combined = Vec::with_capacity(base.len() + self.staging.len());
             combined.extend_from_slice(base);
             combined.extend_from_slice(&self.staging);
@@ -11439,26 +10076,26 @@ impl EditSession {
     /// Whether there is a command to undo.
     #[must_use]
     pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
+        !self.core.undo.is_empty()
     }
 
     /// Whether there is a command to redo.
     #[must_use]
     pub fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
+        !self.core.redo.is_empty()
     }
 
     /// What [`EditSession::undo`] would undo, without doing it — for a
     /// front end that labels its Undo control with the operation name.
     #[must_use]
     pub fn undo_kind(&self) -> Option<CommandKind> {
-        self.undo.last().map(|c| c.kind)
+        self.core.undo.last().map(|c| c.kind)
     }
 
     /// What [`EditSession::redo`] would redo, without doing it.
     #[must_use]
     pub fn redo_kind(&self) -> Option<CommandKind> {
-        self.redo.last().map(|c| c.kind)
+        self.core.redo.last().map(|c| c.kind)
     }
 
     /// Every undoable command, newest first: the first item is what
@@ -11473,14 +10110,14 @@ impl EditSession {
     /// # }
     /// ```
     pub fn undo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind> + '_ {
-        self.undo.iter().rev().map(|c| c.kind)
+        self.core.undo.iter().rev().map(|c| c.kind)
     }
 
     /// Every redoable command, newest first, as [`EditSession::undo_kinds`]
     /// is for undo. Its length is [`EditSession::redo_depth`]; any new edit
     /// empties it.
     pub fn redo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind> + '_ {
-        self.redo.iter().rev().map(|c| c.kind)
+        self.core.redo.iter().rev().map(|c| c.kind)
     }
 
     /// Undo the most recent command, returning what was undone.
@@ -11493,14 +10130,14 @@ impl EditSession {
         self.anchor_report.clear();
         let entry = self.revert_last()?;
         let kind = entry.kind;
-        self.redo.push(entry);
+        self.core.redo.push(entry);
         Some(kind)
     }
 
     /// Pop the newest undo entry and restore its `before` state, without
     /// offering it to Redo.
     fn revert_last(&mut self) -> Option<Entry> {
-        let command = self.undo.pop()?;
+        let command = self.core.undo.pop()?;
         for write in &command.objects {
             self.put_state(write.id, write.before.clone());
         }
@@ -11508,7 +10145,7 @@ impl EditSession {
             self.put_deleted(removal.id, removal.was_deleted);
         }
         if let Some((before, _)) = &command.trailer {
-            self.trailer = before.clone();
+            self.core.trailer = before.clone();
             self.forget_page_model_resume();
         }
         Some(command)
@@ -11517,7 +10154,7 @@ impl EditSession {
     /// Redo the most recently undone command, returning what was redone.
     pub fn redo(&mut self) -> Option<CommandKind> {
         self.anchor_report.clear();
-        let command = self.redo.pop()?;
+        let command = self.core.redo.pop()?;
         for write in &command.objects {
             self.put_state(write.id, write.after.clone());
         }
@@ -11525,11 +10162,11 @@ impl EditSession {
             self.put_deleted(removal.id, removal.is_deleted);
         }
         if let Some((_, after)) = &command.trailer {
-            self.trailer = after.clone();
+            self.core.trailer = after.clone();
             self.forget_page_model_resume();
         }
         let kind = command.kind;
-        self.undo.push(command);
+        self.core.undo.push(command);
         Some(kind)
     }
 
@@ -11537,13 +10174,13 @@ impl EditSession {
     /// [`MAX_UNDO_DEPTH`]).
     #[must_use]
     pub fn undo_depth(&self) -> usize {
-        self.undo.len()
+        self.core.undo.len()
     }
 
     /// How many undone commands can be redone.
     #[must_use]
     pub fn redo_depth(&self) -> usize {
-        self.redo.len()
+        self.core.redo.len()
     }
 
     // -- edits ---------------------------------------------------------
@@ -11573,7 +10210,7 @@ impl EditSession {
     /// dictionary wholesale would silently delete the document-level
     /// JavaScript that makes its dynamic stamps work.
     pub fn set_named_pages(&mut self, names: Vec<Object>) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
 
@@ -11603,7 +10240,7 @@ impl EditSession {
         let mut updated = catalog.clone();
         updated.insert(Name::from(b"Names"), Object::Dict(names_dict));
 
-        let before_catalog = self.state.get(&catalog_id).cloned();
+        let before_catalog = self.core.state.get(&catalog_id).cloned();
         self.commit(Command {
             kind: CommandKind::SetNamedPages,
             objects: vec![
@@ -11688,7 +10325,7 @@ impl EditSession {
     /// [`EditError::RotationNotMultipleOf90`], [`EditError::PageOutOfRange`],
     /// [`EditError::PageTree`], or [`EditError::NotADictionary`].
     pub fn set_page_rotation(&mut self, page_index: usize, degrees: i32) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         let write = self.rotation_write(page_index, degrees)?;
@@ -11778,6 +10415,7 @@ impl EditSession {
 
         // Rule 1: the base file's physical entry, if it means the target.
         let base_own = self
+            .core
             .base
             .get(id)
             .and_then(|io| io.value.as_dict())
@@ -11805,7 +10443,7 @@ impl EditSession {
         Ok(Some((
             ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(updated)),
             },
             normalized,
@@ -11824,7 +10462,7 @@ impl EditSession {
     ///
     /// As [`EditSession::set_page_rotation`].
     pub fn rotate_page_by(&mut self, page_index: usize, delta: i32) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         if delta % 90 != 0 {
@@ -12027,7 +10665,7 @@ impl EditSession {
         page_index: usize,
         rect: page_tree::Rect,
     ) -> Result<MediaBoxChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         // A page-attribute change is a document modification, so it takes
@@ -12078,7 +10716,7 @@ impl EditSession {
         indices: &[usize],
         rect: page_tree::Rect,
     ) -> Result<Vec<MediaBoxChange>, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -12521,7 +11159,7 @@ impl EditSession {
             }
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             });
         }
@@ -12666,6 +11304,7 @@ impl EditSession {
 
         // Rule 1: the base file's physical entry, if it denotes the target.
         let base_own = self
+            .core
             .base
             .get(id)
             .and_then(|io| io.value.as_dict())
@@ -12708,7 +11347,7 @@ impl EditSession {
             change,
             Some(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(updated)),
             }),
         ))
@@ -12760,7 +11399,7 @@ impl EditSession {
         indices: &[usize],
         edit: CropBoxEdit,
     ) -> Result<Vec<CropBoxChange>, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -12801,7 +11440,7 @@ impl EditSession {
             if updated != current {
                 writes.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
             }
@@ -12837,7 +11476,7 @@ impl EditSession {
         rect: page_tree::Rect,
         follow: CropFollow,
     ) -> Result<Vec<PageResize>, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -12887,7 +11526,7 @@ impl EditSession {
             if updated != current {
                 writes.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
             }
@@ -12946,6 +11585,7 @@ impl EditSession {
         };
 
         let base_own = self
+            .core
             .base
             .get(slot.id)
             .and_then(|io| io.value.as_dict())
@@ -13055,7 +11695,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        crate::writer::save_incremental(&self.base, &self.save_dirty_set(options), options)
+        crate::writer::save_incremental(&self.core.base, &self.save_dirty_set(options), options)
     }
 
     /// Rewrite the whole document as one revision, applying the current
@@ -13082,7 +11722,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        crate::writer::save_full(&self.base, &self.save_dirty_set(options), options)
+        crate::writer::save_full(&self.core.base, &self.save_dirty_set(options), options)
     }
 
     /// [`Self::to_full_bytes`], also dropping every §7.5.7 object stream that
@@ -13106,8 +11746,8 @@ impl EditSession {
             return Err(WriteError::RedactionPending);
         }
         let mut dirty = self.save_dirty_set(options);
-        let decomposition = decompose_object_stream_containers(&self.base, &mut dirty);
-        let (bytes, report) = crate::writer::save_full(&self.base, &dirty, options)?;
+        let decomposition = decompose_object_stream_containers(&self.core.base, &mut dirty);
+        let (bytes, report) = crate::writer::save_full(&self.core.base, &dirty, options)?;
         Ok((bytes, report, decomposition))
     }
 
@@ -13202,7 +11842,7 @@ impl EditSession {
         //    pending edit into a document the redactor can scan. Bypasses the
         //    pending-redaction save guard on purpose (see the doc comment).
         let (full, _) = crate::writer::save_full(
-            &self.base,
+            &self.core.base,
             &self.save_dirty_set(&SaveOptions::identity()),
             &SaveOptions::identity(),
         )
@@ -13371,7 +12011,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(EncryptError::RedactionPending);
         }
-        if self.base.encryption().is_some() {
+        if self.core.base.encryption().is_some() {
             return Err(EncryptError::AlreadyEncrypted);
         }
         if self.signature_census().any() {
@@ -13398,7 +12038,7 @@ impl EditSession {
             encrypt_metadata: settings.encrypt_metadata,
         };
         crate::writer::save_full_encrypted(
-            &self.base,
+            &self.core.base,
             &self.save_dirty_set(options),
             options,
             &params,
@@ -13439,7 +12079,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(EncryptError::RedactionPending);
         }
-        match self.base.encryption() {
+        match self.core.base.encryption() {
             None => return Err(EncryptError::NotEncrypted),
             Some(enc) => {
                 if enc.auth != crate::crypto::AuthKind::Owner {
@@ -13476,9 +12116,9 @@ impl EditSession {
         // (decrypt-in-place at load); dropping the `/Encrypt` field makes the
         // base a genuine plaintext document, so save_full_encrypted's
         // "already encrypted, refuse" guard is correct to pass.
-        std::sync::Arc::make_mut(&mut self.base).clear_encryption();
+        std::sync::Arc::make_mut(&mut self.core.base).clear_encryption();
         crate::writer::save_full_encrypted(
-            &self.base,
+            &self.core.base,
             &self.save_dirty_set(options),
             options,
             &params,
@@ -13510,7 +12150,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(EncryptError::RedactionPending);
         }
-        match self.base.encryption() {
+        match self.core.base.encryption() {
             None => return Err(EncryptError::NotEncrypted),
             Some(enc) => {
                 if enc.auth != crate::crypto::AuthKind::Owner {
@@ -13526,18 +12166,25 @@ impl EditSession {
         // trailer carrying `/Encrypt`, which the save-time trailer diff would
         // then re-add as an operator change — exactly the drift the dirty set
         // computes against the base to avoid.
-        std::sync::Arc::make_mut(&mut self.base).clear_encryption();
-        self.trailer.remove(b"Encrypt");
-        crate::writer::save_full_decrypted(&self.base, &self.save_dirty_set(options), options)
+        std::sync::Arc::make_mut(&mut self.core.base).clear_encryption();
+        self.core.trailer.remove(b"Encrypt");
+        crate::writer::save_full_decrypted(&self.core.base, &self.save_dirty_set(options), options)
             .map_err(EncryptError::Write)
     }
 
     /// The object number a fresh `/Encrypt` dictionary is allocated at: one
     /// past the highest number the base file defines or the session created.
     fn encrypt_dict_number(&self) -> u32 {
-        let base_max = self.base.xref().iter().map(|(n, _)| n).max().unwrap_or(0);
-        let state_max = self.state.keys().map(|id| id.num).max().unwrap_or(0);
-        let del_max = self.deleted.iter().map(|id| id.num).max().unwrap_or(0);
+        let base_max = self
+            .core
+            .base
+            .xref()
+            .iter()
+            .map(|(n, _)| n)
+            .max()
+            .unwrap_or(0);
+        let state_max = self.core.state.keys().map(|id| id.num).max().unwrap_or(0);
+        let del_max = self.core.deleted.iter().map(|id| id.num).max().unwrap_or(0);
         base_max.max(state_max).max(del_max).saturating_add(1)
     }
 
@@ -13598,7 +12245,7 @@ impl EditSession {
         use crate::text_edit::EditTarget;
         use crate::text_edit::edit::{EditPlanTarget, PlanMode, plan_edit_with_records};
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(TeError::Encrypted);
         }
         let pages = self.pages()?;
@@ -13763,7 +12410,7 @@ impl EditSession {
         use crate::text_edit::EditError as TeError;
         use crate::text_edit::edit::{EditPlanTarget, PlanMode, plan_edit_with_records};
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(TeError::Encrypted);
         }
         if matches!(req.target, crate::text_edit::EditTarget::Form { .. }) {
@@ -13981,14 +12628,16 @@ impl EditSession {
     ) -> Result<Vec<ObjectWrite>, crate::text_edit::edit::EditError> {
         // A program this session minted is replaced in place, never stacked
         // (decision 173 §6): its numbers are reused.
-        writes.assign(|old| match old.filter(|id| self.base.get(*id).is_none()) {
-            Some(id) => Ok(id),
-            None => self.alloc_number().map(|n| ObjId::new(n, 0)).map_err(|_| {
-                crate::text_edit::edit::EditError::Unsupported(
-                    crate::text_edit::cause::UnsupportedCause::ObjectNumbersExhausted,
-                )
-            }),
-        })?;
+        writes.assign(
+            |old| match old.filter(|id| self.core.base.get(*id).is_none()) {
+                Some(id) => Ok(id),
+                None => self.alloc_number().map(|n| ObjId::new(n, 0)).map_err(|_| {
+                    crate::text_edit::edit::EditError::Unsupported(
+                        crate::text_edit::cause::UnsupportedCause::ObjectNumbersExhausted,
+                    )
+                }),
+            },
+        )?;
         let mut objects = writes.objects;
         for (id, dict, bytes) in writes.streams {
             let data_span = self.stage_bytes(&bytes);
@@ -13998,7 +12647,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, after)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             })
             .collect())
@@ -14022,7 +12671,7 @@ impl EditSession {
         new_content: Vec<u8>,
     ) -> Command {
         use crate::text_edit::edit::make_form_stream;
-        let before = self.state.get(&form_id).cloned();
+        let before = self.core.state.get(&form_id).cloned();
         let len = new_content.len();
         let span = self.stage_bytes(&new_content);
         Command {
@@ -14086,7 +12735,7 @@ impl EditSession {
             self.alloc_number().map_err(|e| e.to_string())?;
         }
         let (font, rest) = created.build(font_id, |bytes| self.stage_bytes(bytes))?;
-        // `self.graph()`, not `self.base`: the resource dictionary may
+        // `self.graph()`, not `self.core.base`: the resource dictionary may
         // already have been edited earlier in this session, and binding
         // against the base revision would drop those edits when this write
         // replaces the object.
@@ -14103,7 +12752,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();
@@ -14146,7 +12795,7 @@ impl EditSession {
         if req.is_empty() {
             return Err(FmtError::NoOp);
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14374,7 +13023,7 @@ impl EditSession {
                 }
                 extra.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(value),
                 });
             }
@@ -14439,7 +13088,7 @@ impl EditSession {
         use crate::text_edit::FormatError as FmtError;
         use crate::text_edit::format::preview_style_resolution;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14507,7 +13156,7 @@ impl EditSession {
         use crate::text_edit::FormatError as FmtError;
         use crate::text_edit::format::preview_style_ladder;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14554,7 +13203,7 @@ impl EditSession {
         use crate::text_edit::FormatError as FmtError;
         use crate::text_edit::format::preview_style_ladder;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14632,7 +13281,7 @@ impl EditSession {
         use crate::text_edit::FormatError as FmtError;
         use crate::text_edit::format::preview_font_resources;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14683,7 +13332,7 @@ impl EditSession {
         use crate::text_edit::FormatError as FmtError;
         use crate::text_edit::format::preview_font_resources_for;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14803,7 +13452,7 @@ impl EditSession {
     ) -> Result<crate::text_edit::RunRepertoire, crate::text_edit::FormatError> {
         use crate::text_edit::FormatError as FmtError;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let pages = self.pages()?;
@@ -14880,7 +13529,7 @@ impl EditSession {
         use crate::text_edit::ReflowApplyError as RErr;
         use crate::text_edit::reflow_apply::plan_reflow_from_doc;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(RErr::Encrypted);
         }
         let pages = self.pages()?;
@@ -15045,11 +13694,11 @@ impl EditSession {
         page_index: usize,
         form: ObjId,
     ) -> Result<UnshareFormReport, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -15349,16 +13998,16 @@ impl EditSession {
     ) -> Result<crate::ocr::layer::OcrLayerRemoval, crate::ocr::layer::OcrLayerError> {
         use crate::ocr::layer::OcrLayerError as OlError;
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(OlError::Encrypted);
         }
-        let census = crate::signature::census(&*self.base);
+        let census = crate::signature::census(&*self.core.base);
         if census.forbids_structural_change() {
             return Err(OlError::CertificationForbidsChange {
                 permission: census.certification_permission.unwrap_or(2),
             });
         }
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(OlError::HiddenObjects { count: suppressed });
         }
@@ -15519,7 +14168,7 @@ impl EditSession {
             .filter(|id| !in_use.contains(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect())
@@ -15569,7 +14218,7 @@ impl EditSession {
         // Guards mirror the free function and `add_markup`, in the SAME order
         // (encryption → certification → /Size-hides-objects): each is a named
         // refusal made before any work.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(AtError::Encrypted);
         }
         // An enforced-DocMDP certification forbids adding page content
@@ -15582,7 +14231,7 @@ impl EditSession {
         // so neither operator-facing entry can add page content to an
         // enforced-certified document unguarded.
         crate::text_edit::addtext::refuse_if_certification_forbids(&self.graph())?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(AtError::HiddenObjects { count: suppressed });
         }
@@ -15805,7 +14454,7 @@ impl EditSession {
     ) -> Result<crate::bates::BatesRemoval, EditError> {
         use crate::bates::{BatesRemoval, parse_label};
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -17463,7 +16112,7 @@ impl EditSession {
         updated.insert(Name::from(b"Resources"), Object::Dict(resources));
         objects.push(ObjectWrite {
             id: page_id,
-            before: self.state.get(&page_id).cloned(),
+            before: self.core.state.get(&page_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
 
@@ -17738,7 +16387,7 @@ impl EditSession {
         // `coalesce_last` then correctly refused to fold, and the gesture
         // silently became N undo entries. Reading the stack's own depth
         // cannot drift from what the stack holds.
-        let depth_before = self.undo.len();
+        let depth_before = self.core.undo.len();
         if !object_indices.is_empty() {
             self.delete_objects(page_index, object_indices)?;
         }
@@ -17750,7 +16399,7 @@ impl EditSession {
             }
             self.delete_annotation(id)?;
         }
-        let committed = self.undo.len().saturating_sub(depth_before);
+        let committed = self.core.undo.len().saturating_sub(depth_before);
         let _ = self.coalesce_last(committed, CommandKind::CutSelection);
         Ok(clip)
     }
@@ -18498,7 +17147,7 @@ impl EditSession {
         run_index: usize,
         width_pts: f64,
     ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(crate::text_edit::FormatError::Encrypted);
         }
         use crate::text_edit::FormatError as FmtError;
@@ -18596,7 +17245,7 @@ impl EditSession {
         opts: &crate::text_edit::MergeOptions,
     ) -> Result<crate::text_edit::MergeReport, crate::text_edit::FormatError> {
         use crate::text_edit::FormatError as FmtError;
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(FmtError::Encrypted);
         }
         let model = self
@@ -18914,7 +17563,7 @@ impl EditSession {
         clip: &crate::vector::ObjectClip,
         at: crate::vector::Matrix,
     ) -> Result<(crate::vector::PastePlan, ObjId, Dict), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -19205,7 +17854,7 @@ impl EditSession {
         };
         objects.push(ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(value),
         });
         Ok(())
@@ -19312,7 +17961,7 @@ impl EditSession {
         // answer for a document the verb does not see -- so any change to the
         // guard set below belongs in `vector_surgery_inner` too, and both
         // carry this note.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -20028,7 +18677,7 @@ impl EditSession {
         // The same guard set the page path runs, in the same order. Any change
         // to one belongs in the other; `vector_surgery_inner` carries the twin
         // of this note.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -20225,7 +18874,7 @@ impl EditSession {
         new_content: Vec<u8>,
     ) -> Command {
         use crate::text_edit::edit::make_form_stream;
-        let before = self.state.get(&form_id).cloned();
+        let before = self.core.state.get(&form_id).cloned();
         let len = new_content.len();
         let span = self.stage_bytes(&new_content);
         Command {
@@ -20321,7 +18970,7 @@ impl EditSession {
     /// page's `/Contents` entries and the forms it paints. Two spellings of
     /// "has this stream changed" is how the two halves come to disagree.
     fn staged_span(&self, id: ObjId) -> Option<crate::span::ByteSpan> {
-        match self.state.get(&id) {
+        match self.core.state.get(&id) {
             Some(Object::Stream(st)) => Some(st.data_span),
             _ => None,
         }
@@ -20340,7 +18989,7 @@ impl EditSession {
                 .contents
                 .iter()
                 .map(|id| {
-                    let span = match self.state.get(id) {
+                    let span = match self.core.state.get(id) {
                         Some(Object::Stream(st)) => Some(st.data_span),
                         _ => None,
                     };
@@ -20486,7 +19135,7 @@ impl EditSession {
             }
         }
         ids.into_iter()
-            .map(|id| (id, self.state.get(&id).cloned()))
+            .map(|id| (id, self.core.state.get(&id).cloned()))
             .collect()
     }
 
@@ -20614,7 +19263,7 @@ impl EditSession {
             &crate::vector::PageObjects,
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<crate::vector::PlannedEdit, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         // An enforced-DocMDP certification forbids editing page content
@@ -20701,7 +19350,7 @@ impl EditSession {
     ///
     /// It used to be two. A content object already rewritten this session was
     /// read **directly** out of the staging buffer, and every other page fell
-    /// through to `ContentStream::from_page(&self.base.view(), page)` — a BASE
+    /// through to `ContentStream::from_page(&self.core.base.view(), page)` — a BASE
     /// read, justified on the ground that "base and session agree by
     /// definition" when the session has not touched the content object.
     ///
@@ -20809,7 +19458,7 @@ impl EditSession {
         {
             return Ok(self.refolded_command(kind, content_id, r, prior, disclosures));
         }
-        let content_before = self.state.get(&content_id).cloned();
+        let content_before = self.core.state.get(&content_id).cloned();
 
         let len = new_content.len();
         let span = self.stage_bytes(&new_content);
@@ -20851,7 +19500,7 @@ impl EditSession {
                 let empty = self.stage_bytes(&[]);
                 extras.push(ObjectWrite {
                     id: *id,
-                    before: self.state.get(id).cloned(),
+                    before: self.core.state.get(id).cloned(),
                     after: Some(make_raw_stream(empty, 0)),
                 });
             }
@@ -20901,7 +19550,7 @@ impl EditSession {
         let span = self.stage_bytes(new_content);
         let mut objects = vec![ObjectWrite {
             id: target,
-            before: self.state.get(&target).cloned(),
+            before: self.core.state.get(&target).cloned(),
             after: Some(make_raw_stream(span, new_content.len())),
         }];
         let mut emptied = 0u64;
@@ -20915,7 +19564,7 @@ impl EditSession {
                 let empty = self.stage_bytes(&[]);
                 objects.push(ObjectWrite {
                     id: *id,
-                    before: self.state.get(id).cloned(),
+                    before: self.core.state.get(id).cloned(),
                     after: Some(make_raw_stream(empty, 0)),
                 });
                 emptied += 1;
@@ -20925,7 +19574,7 @@ impl EditSession {
             Some(i) => prior.remove(i),
             None => ObjectWrite {
                 id: page.id,
-                before: self.state.get(&page.id).cloned(),
+                before: self.core.state.get(&page.id).cloned(),
                 after: self.value(page.id).cloned(),
             },
         };
@@ -20961,7 +19610,10 @@ impl EditSession {
     /// The `/Info` object id from the **working** trailer, so a
     /// just-created dictionary is visible immediately.
     fn info_id(&self) -> Option<ObjId> {
-        self.trailer.get(b"Info").and_then(Object::as_reference)
+        self.core
+            .trailer
+            .get(b"Info")
+            .and_then(Object::as_reference)
     }
 
     /// Fold the last `count` committed commands into **one undo entry**
@@ -21072,7 +19724,7 @@ impl EditSession {
         if count == 0 {
             return true;
         }
-        if self.undo.len() < count {
+        if self.core.undo.len() < count {
             return false;
         }
         if count == 1 {
@@ -21082,13 +19734,13 @@ impl EditSession {
             // rather than "undo delete". See `CommandKind::CutSelection` for
             // why that difference is a promise about the clipboard rather
             // than a wording preference.
-            if let Some(last) = self.undo.last_mut() {
+            if let Some(last) = self.core.undo.last_mut() {
                 last.kind = kind;
             }
             return true;
         }
-        let at = self.undo.len() - count;
-        let group: Vec<Entry> = self.undo.split_off(at);
+        let at = self.core.undo.len() - count;
+        let group: Vec<Entry> = self.core.undo.split_off(at);
 
         let mut objects: Vec<ObjectWrite> = Vec::new();
         let mut object_at: BTreeMap<ObjId, usize> = BTreeMap::new();
@@ -21133,7 +19785,7 @@ impl EditSession {
             }
         }
 
-        self.undo.push(Entry::new(Command {
+        self.core.undo.push(Entry::new(Command {
             kind,
             objects,
             removals,
@@ -21163,17 +19815,17 @@ impl EditSession {
             self.put_deleted(removal.id, removal.is_deleted);
         }
         if let Some((_, after)) = &command.trailer {
-            self.trailer = after.clone();
+            self.core.trailer = after.clone();
             self.forget_page_model_resume();
         }
-        self.redo.clear();
-        self.undo.push(Entry::new(command));
+        self.core.redo.clear();
+        self.core.undo.push(Entry::new(command));
         self.fold_into_group();
         // Bound the history (§11.1). Safe to drop the oldest ONLY
         // because the dirty set is a diff, never a replay — see the
         // module docs.
-        if self.undo.len() > MAX_UNDO_DEPTH {
-            let oldest = self.undo.remove(0);
+        if self.core.undo.len() > MAX_UNDO_DEPTH {
+            let oldest = self.core.undo.remove(0);
             self.note_eviction(oldest);
         }
         self.debug_assert_page_tree_still_walks();
@@ -21289,10 +19941,10 @@ impl EditSession {
         self.note_page_model_write(id);
         match value {
             Some(v) => {
-                self.state.insert(id, v);
+                self.core.state.insert(id, v);
             }
             None => {
-                self.state.remove(&id);
+                self.core.state.remove(&id);
             }
         }
     }
@@ -21301,9 +19953,9 @@ impl EditSession {
     fn put_deleted(&mut self, id: ObjId, is_deleted: bool) {
         self.forget_page_model_resume();
         if is_deleted {
-            self.deleted.insert(id);
+            self.core.deleted.insert(id);
         } else {
-            self.deleted.remove(&id);
+            self.core.deleted.remove(&id);
         }
     }
 }
@@ -21311,13 +19963,7 @@ impl EditSession {
 /// The `/Rotate` key name for an [`EditError::NotADictionary`] on an
 /// `/Info` field.
 pub(crate) const fn field_key_str(field: InfoField) -> &'static str {
-    match field {
-        InfoField::Title => "Title",
-        InfoField::Author => "Author",
-        InfoField::Subject => "Subject",
-        InfoField::Keywords => "Keywords",
-        InfoField::Creator => "Creator",
-    }
+    field.as_str()
 }
 
 /// Normalize a `/Rotate` value to {0, 90, 180, 270}.
@@ -21520,12 +20166,12 @@ impl ObjectGraph for EditSession {
     fn trailer_entry(&self, key: &[u8]) -> Option<&Object> {
         // The session's WORKING trailer, not the base's: an operator who
         // created `/Info` this session must see it here (Pass 3.1).
-        self.trailer.get(key)
+        self.core.trailer.get(key)
     }
 
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
         StreamSource::Split {
-            base: self.base.bytes(),
+            base: self.core.base.bytes(),
             staged: &self.staging,
         }
         .slice(stream.data_span)
@@ -21572,7 +20218,7 @@ impl ObjectGraph for PendingGraph<'_> {
     }
 
     fn trailer_entry(&self, key: &[u8]) -> Option<&Object> {
-        self.session.trailer.get(key)
+        self.session.core.trailer.get(key)
     }
 
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
@@ -23100,7 +21746,7 @@ pub struct AnnotationOpenChange {
 /// Passing the staged values explicitly is honest. The two alternatives are
 /// worse in specific ways:
 ///
-/// - **Re-reading `self.state`** would make a half-applied session a second
+/// - **Re-reading `self.core.state`** would make a half-applied session a second
 ///   source of truth for one fact, which `Pass 177.0` rejected by name.
 /// - **Re-parsing the `objects` vector** would work, but it makes the
 ///   regenerator depend on the shape of a command under construction, and
@@ -28103,10 +26749,10 @@ impl EditSession {
     /// was.
     #[must_use]
     pub fn changes_structure(&self) -> bool {
-        if !self.deleted.is_empty() {
+        if !self.core.deleted.is_empty() {
             return true;
         }
-        let (Ok(before), Ok(after)) = (page_tree::page_slots(&*self.base), self.page_slots())
+        let (Ok(before), Ok(after)) = (page_tree::page_slots(&*self.core.base), self.page_slots())
         else {
             // A tree that cannot be walked on one side is a change worth
             // reporting conservatively; the alternative is claiming
@@ -28506,7 +27152,7 @@ impl EditSession {
         if w <= 0.0 || h <= 0.0 {
             return Err(EditError::FieldRectDegenerate { w, h });
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -28561,7 +27207,7 @@ impl EditSession {
                 count: slots.len(),
             })?
             .id;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -28829,7 +27475,7 @@ impl EditSession {
         });
         writes.push(ObjectWrite {
             id: field_id,
-            before: self.state.get(&field_id).cloned(),
+            before: self.core.state.get(&field_id).cloned(),
             after: Some(Object::Dict(updated_field)),
         });
         if !appended_here {
@@ -28972,7 +27618,7 @@ impl EditSession {
                 updated.insert(Name::from(b"Annots"), Object::Array(kept));
                 Ok(vec![ObjectWrite {
                     id: page_id,
-                    before: self.state.get(&page_id).cloned(),
+                    before: self.core.state.get(&page_id).cloned(),
                     after: Some(Object::Dict(updated)),
                 }])
             }
@@ -28988,7 +27634,7 @@ impl EditSession {
                 }
                 Ok(vec![ObjectWrite {
                     id: arr_id,
-                    before: self.state.get(&arr_id).cloned(),
+                    before: self.core.state.get(&arr_id).cloned(),
                     after: Some(Object::Array(kept)),
                 }])
             }
@@ -29209,7 +27855,7 @@ impl EditSession {
                     .unwrap_or_default();
                 kids.push(Object::Reference(root_of_new_chain));
                 updated.insert(Name::from(b"Kids"), Object::Array(kids));
-                let before = self.state.get(&existing).cloned();
+                let before = self.core.state.get(&existing).cloned();
                 writes.push(ObjectWrite {
                     id: existing,
                     before,
@@ -29841,10 +28487,10 @@ impl EditSession {
         let removals: Vec<Removal> = std::iter::once(field.id)
             .chain(widget_ids.iter().copied())
             .chain(emptied.iter().copied())
-            .filter(|id| self.base.get(*id).is_some() || self.state.contains_key(id))
+            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
@@ -29976,10 +28622,10 @@ impl EditSession {
             .copied()
             .chain(widget_ids.iter().copied())
             .chain(emptied.iter().copied())
-            .filter(|id| self.base.get(*id).is_some() || self.state.contains_key(id))
+            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
@@ -30067,7 +28713,7 @@ impl EditSession {
         &mut self,
         fqn: &str,
     ) -> Result<(Vec<forms::Field>, FieldGroupDeletion), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         // STRICT, matching `deletion_preflight`: removing a subtree is a
@@ -30263,7 +28909,7 @@ impl EditSession {
         }
         objects.push(ObjectWrite {
             id: field.id,
-            before: self.state.get(&field.id).cloned(),
+            before: self.core.state.get(&field.id).cloned(),
             after: Some(Object::Dict(updated)),
         });
 
@@ -30291,7 +28937,7 @@ impl EditSession {
         } else {
             vec![Removal {
                 id: widget.id,
-                was_deleted: self.deleted.contains(&widget.id),
+                was_deleted: self.core.deleted.contains(&widget.id),
                 is_deleted: true,
             }]
         };
@@ -30623,7 +29269,7 @@ impl EditSession {
 
         let mut objects = vec![ObjectWrite {
             id: widget.id,
-            before: self.state.get(&widget.id).cloned(),
+            before: self.core.state.get(&widget.id).cloned(),
             after: Some(Object::Dict(updated)),
         }];
 
@@ -31033,7 +29679,7 @@ impl EditSession {
 
         let mut objects = vec![ObjectWrite {
             id: widget.id,
-            before: self.state.get(&widget.id).cloned(),
+            before: self.core.state.get(&widget.id).cloned(),
             after: Some(Object::Dict(updated)),
         }];
         objects.append(&mut icon_objects);
@@ -31596,7 +30242,7 @@ impl EditSession {
 
         let mut objects = vec![ObjectWrite {
             id: field.id,
-            before: self.state.get(&field.id).cloned(),
+            before: self.core.state.get(&field.id).cloned(),
             after: Some(Object::Dict(dict)),
         }];
         if let Some(w) = acroform_write {
@@ -31928,7 +30574,7 @@ impl EditSession {
     /// structural change to the form and that is precisely what a
     /// certification signature freezes.
     pub fn rename_field(&mut self, fqn: &str, new_partial: &str) -> Result<FieldRename, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -32043,7 +30689,7 @@ impl EditSession {
         action_writes.retain(|w| w.id != target);
         let mut objects = vec![ObjectWrite {
             id: target,
-            before: self.state.get(&target).cloned(),
+            before: self.core.state.get(&target).cloned(),
             after: Some(Object::Dict(dict)),
         }];
         objects.append(&mut action_writes);
@@ -32155,7 +30801,7 @@ impl EditSession {
             kind: CommandKind::MoveWidget,
             objects: vec![ObjectWrite {
                 id: widget.id,
-                before: self.state.get(&widget.id).cloned(),
+                before: self.core.state.get(&widget.id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
             removals: Vec::new(),
@@ -32170,7 +30816,7 @@ impl EditSession {
     }
 
     fn deletion_preflight(&mut self, fqn: &str) -> Result<(forms::Field, ()), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         // STRICT, not the `/P`-aware fill gate: removing a field changes the
@@ -32224,7 +30870,7 @@ impl EditSession {
             } else {
                 writes.push(ObjectWrite {
                     id: page_id,
-                    before: self.state.get(&page_id).cloned(),
+                    before: self.core.state.get(&page_id).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
             }
@@ -33229,7 +31875,7 @@ impl EditSession {
                 af.insert(Name::from(b"SigFlags"), Object::Integer(3));
                 Ok(ObjectWrite {
                     id: af_id,
-                    before: self.state.get(&af_id).cloned(),
+                    before: self.core.state.get(&af_id).cloned(),
                     after: Some(Object::Dict(af)),
                 })
             }
@@ -33243,7 +31889,7 @@ impl EditSession {
                 cat.insert(Name::from(b"AcroForm"), Object::Dict(af));
                 Ok(ObjectWrite {
                     id: catalog_id,
-                    before: self.state.get(&catalog_id).cloned(),
+                    before: self.core.state.get(&catalog_id).cloned(),
                     after: Some(Object::Dict(cat)),
                 })
             }
@@ -33411,7 +32057,7 @@ impl EditSession {
         }
         let mut ids = Vec::new();
         let mut writes = Vec::new();
-        let mut next = self.next_number;
+        let mut next = self.core.next_number;
         for face in faces {
             let key = Self::std14_resource_key(face);
             if present.iter().any(|k| k == key) {
@@ -33689,7 +32335,7 @@ impl EditSession {
         // Guard 1 (X10): encryption. Checked against the base trailer —
         // pdfcer does not yet load most encrypted files, but a defensive
         // named refusal here is the R37 seam the Pass-5 fix plugs into.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // Guard 2 (X11): enforced certification — the ANNOTATION-aware gate
@@ -33724,7 +32370,7 @@ impl EditSession {
 
         // Guard 3: creating objects raises /Size, which would expose any
         // entries a filtering /Size is hiding (§7.5.5). Refuse by name.
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -34156,7 +32802,7 @@ impl EditSession {
         &mut self,
         page_index: usize,
     ) -> Result<(Vec<page_tree::PageSlot>, ObjId), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -34169,7 +32815,7 @@ impl EditSession {
                 count,
             })?
             .id;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -34738,7 +33384,7 @@ impl EditSession {
     /// those live on a page's `/Annots` and are removed with
     /// [`EditSession::delete_annotation`] instead.
     pub fn detach_file(&mut self, key: &[u8]) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -34855,10 +33501,10 @@ impl EditSession {
 
         let removals: Vec<Removal> = doomed
             .into_iter()
-            .filter(|id| self.base.get(*id).is_some() || self.state.contains_key(id))
+            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
@@ -34895,7 +33541,7 @@ impl EditSession {
         page_index: usize,
         spec: &annot_author::RedactSpec,
     ) -> Result<ObjId, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // The ANNOTATION-aware gate (`Pass 38.5`), and the distinction it
@@ -34925,7 +33571,7 @@ impl EditSession {
             })?
             .id;
 
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -35028,7 +33674,7 @@ impl EditSession {
     /// [`EditError::CertificationForbidsChange`];
     /// [`EditError::PageTree`]. Every refusal happens before any mutation.
     pub fn delete_redaction_mark(&mut self, annot_id: ObjId) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // The ANNOTATION-aware gate (`Pass 38.5`) — removing a mark is
@@ -35119,10 +33765,10 @@ impl EditSession {
 
         let mut removals: Vec<Removal> = Vec::new();
         for id in std::iter::once(annot_id).chain(ap_id) {
-            if self.base.get(id).is_some() || self.state.contains_key(&id) {
+            if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
                 removals.push(Removal {
                     id,
-                    was_deleted: self.deleted.contains(&id),
+                    was_deleted: self.core.deleted.contains(&id),
                     is_deleted: true,
                 });
             }
@@ -35240,7 +33886,7 @@ impl EditSession {
         // code path could produce it. An audit found the same hole in five
         // verbs at once, so this is a class fix. Spelled inline to match the
         // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
@@ -35512,7 +34158,7 @@ impl EditSession {
             );
             objects.push(ObjectWrite {
                 id: ap_id,
-                before: self.state.get(&ap_id).cloned(),
+                before: self.core.state.get(&ap_id).cloned(),
                 after: Some(Object::Stream(stream)),
             });
             appearance_matrix_updated = true;
@@ -35520,7 +34166,7 @@ impl EditSession {
 
         objects.push(ObjectWrite {
             id: annot_id,
-            before: self.state.get(&annot_id).cloned(),
+            before: self.core.state.get(&annot_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         self.commit(Command {
@@ -35635,7 +34281,7 @@ impl EditSession {
         // code path could produce it. An audit found the same hole in five
         // verbs at once, so this is a class fix. Spelled inline to match the
         // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
 
@@ -35758,7 +34404,7 @@ impl EditSession {
         // code path could produce it. An audit found the same hole in five
         // verbs at once, so this is a class fix. Spelled inline to match the
         // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
@@ -36232,7 +34878,7 @@ impl EditSession {
                 AppearanceSlot::Allocate => {
                     // Only this path creates an object, so only this path pays
                     // the /Size guard `set_info_field` established.
-                    let suppressed = self.base.suppressed_object_count();
+                    let suppressed = self.core.base.suppressed_object_count();
                     if suppressed > 0 {
                         return Err(EditError::ObjectCreationWouldExposeHiddenObjects {
                             count: suppressed,
@@ -36285,7 +34931,7 @@ impl EditSession {
             let ap_span = self.stage_bytes(&authored_ap_content);
             objects.push(ObjectWrite {
                 id: ap_id,
-                before: self.state.get(&ap_id).cloned(),
+                before: self.core.state.get(&ap_id).cloned(),
                 after: Some(Object::Stream(Stream {
                     dict: ap_dict,
                     data_span: ap_span,
@@ -36295,7 +34941,7 @@ impl EditSession {
 
         objects.push(ObjectWrite {
             id: annot_id,
-            before: self.state.get(&annot_id).cloned(),
+            before: self.core.state.get(&annot_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         self.commit(Command {
@@ -37096,7 +35742,7 @@ impl EditSession {
         page_index: usize,
         new_order: &[ObjId],
     ) -> Result<AnnotsReorder, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -37300,7 +35946,7 @@ impl EditSession {
                 } else {
                     vec![ObjectWrite {
                         id: array_id,
-                        before: self.state.get(&array_id).cloned(),
+                        before: self.core.state.get(&array_id).cloned(),
                         after: Some(Object::Array(reordered)),
                     }]
                 }
@@ -37357,7 +36003,7 @@ impl EditSession {
             updated.insert(Name::from(b"AnnotStates"), Object::Array(permuted));
             objects.push(ObjectWrite {
                 id: trap_id,
-                before: self.state.get(&trap_id).cloned(),
+                before: self.core.state.get(&trap_id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
             annot_states_permuted = true;
@@ -37431,7 +36077,7 @@ impl EditSession {
         page_index: usize,
         tabs: PageTabs,
     ) -> Result<PageTabs, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -37465,7 +36111,7 @@ impl EditSession {
         };
 
         if let Some(value @ ("A" | "W")) = name {
-            let version = self.base.version();
+            let version = self.core.base.version();
             if version < (crate::PdfVersion { major: 2, minor: 0 }) {
                 return Err(EditError::TabsNeedPdf20 {
                     page: page_id,
@@ -37510,7 +36156,7 @@ impl EditSession {
             kind: CommandKind::SetPageTabs,
             objects: vec![ObjectWrite {
                 id: page_id,
-                before: self.state.get(&page_id).cloned(),
+                before: self.core.state.get(&page_id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
             removals: Vec::new(),
@@ -37638,11 +36284,11 @@ impl EditSession {
             fixed
         }
 
-        let mut ids: BTreeSet<ObjId> = self.base.objects().map(|o| o.id).collect();
-        ids.extend(self.state.keys().copied());
+        let mut ids: BTreeSet<ObjId> = self.core.base.objects().map(|o| o.id).collect();
+        ids.extend(self.core.state.keys().copied());
         let mut total = 0usize;
         for id in ids {
-            if self.deleted.contains(&id) {
+            if self.core.deleted.contains(&id) {
                 continue;
             }
             let Some(value) = self.value(id) else {
@@ -37671,7 +36317,7 @@ impl EditSession {
             } else {
                 objects.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(updated),
                 });
             }
@@ -37772,7 +36418,7 @@ impl EditSession {
         // code path could produce it. An audit found the same hole in five
         // verbs at once, so this is a class fix. Spelled inline to match the
         // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
@@ -37858,7 +36504,7 @@ impl EditSession {
             kind: CommandKind::MoveAnnotation,
             objects: vec![ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
             removals: Vec::new(),
@@ -38146,7 +36792,7 @@ impl EditSession {
                 updated.remove(b"Popup");
                 objects.push(ObjectWrite {
                     id: parent,
-                    before: self.state.get(&parent).cloned(),
+                    before: self.core.state.get(&parent).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
                 parent_popup_cleared = true;
@@ -38180,7 +36826,7 @@ impl EditSession {
             updated.remove(b"RT");
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
         }
@@ -38232,10 +36878,10 @@ impl EditSession {
             .iter()
             .copied()
             .chain(ap_ids.iter().copied())
-            .filter(|id| self.base.get(*id).is_some() || self.state.contains_key(id))
+            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
@@ -38757,7 +37403,7 @@ impl EditSession {
         annot_id: ObjId,
         style: &TextAnnotStyle,
     ) -> Result<TextAnnotStyleChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -38970,7 +37616,7 @@ impl EditSession {
         let (target, _all) = self.locate_annotation(annot_id)?;
         let subtype = target.subtype_label();
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         if target.subtype == b"Widget" {
@@ -38996,7 +37642,7 @@ impl EditSession {
             kind: CommandKind::SetAnnotationFlags,
             objects: vec![ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
             removals: Vec::new(),
@@ -39063,7 +37709,7 @@ impl EditSession {
         annot_id: ObjId,
         open: bool,
     ) -> Result<AnnotationOpenChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -39101,7 +37747,7 @@ impl EditSession {
             updated.insert(Name::from(b"Open"), Object::Boolean(open));
             objects.push(ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
         }
@@ -39114,7 +37760,7 @@ impl EditSession {
             popup.insert(Name::from(b"Open"), Object::Boolean(open));
             objects.push(ObjectWrite {
                 id: pid,
-                before: self.state.get(&pid).cloned(),
+                before: self.core.state.get(&pid).cloned(),
                 after: Some(Object::Dict(popup)),
             });
             popup_written = true;
@@ -39181,7 +37827,7 @@ impl EditSession {
         // code path could produce it. An audit found the same hole in five
         // verbs at once, so this is a class fix. Spelled inline to match the
         // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
 
@@ -39346,18 +37992,18 @@ impl EditSession {
             Some(regen) => vec![
                 ObjectWrite {
                     id: annot_id,
-                    before: self.state.get(&annot_id).cloned(),
+                    before: self.core.state.get(&annot_id).cloned(),
                     after: Some(Object::Dict(regen.updated)),
                 },
                 ObjectWrite {
                     id: regen.ap_id,
-                    before: self.state.get(&regen.ap_id).cloned(),
+                    before: self.core.state.get(&regen.ap_id).cloned(),
                     after: Some(regen.ap_stream),
                 },
             ],
             None => vec![ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
         };
@@ -39478,7 +38124,7 @@ impl EditSession {
         // ones that are about the DOCUMENT before the ones about this
         // annotation, so an operator working on an encrypted file is told
         // about the encryption rather than about a subtype.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // §12.8.2.2 Table 254 `P = 3`: "annotation creation, deletion, and
@@ -40146,7 +38792,7 @@ impl EditSession {
     fn ink_plan(&self, annot_id: ObjId, edit: &InkEdit) -> Result<InkPlan, EditError> {
         // Document gates before annotation gates — same order and same
         // reasoning as `reshape_plan`.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -40271,7 +38917,7 @@ impl EditSession {
     fn reshape_plan(&self, annot_id: ObjId, edit: VertexEdit) -> Result<ReshapePlan, EditError> {
         // Document gates before annotation gates — same order and same
         // reasoning as `set_markup_style`.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         // §12.8.2.2 Table 254 `P = 3` names annotation "modification".
@@ -40364,7 +39010,7 @@ impl EditSession {
             AppearanceSlot::Allocate => {
                 // Only these paths create an object, so only these pay the
                 // /Size guard `set_info_field` established.
-                let suppressed = self.base.suppressed_object_count();
+                let suppressed = self.core.base.suppressed_object_count();
                 if suppressed > 0 {
                     return Err(EditError::ObjectCreationWouldExposeHiddenObjects {
                         count: suppressed,
@@ -40626,12 +39272,12 @@ impl EditSession {
             objects: vec![
                 ObjectWrite {
                     id: annot_id,
-                    before: self.state.get(&annot_id).cloned(),
+                    before: self.core.state.get(&annot_id).cloned(),
                     after: Some(Object::Dict(regen.updated)),
                 },
                 ObjectWrite {
                     id: regen.ap_id,
-                    before: self.state.get(&regen.ap_id).cloned(),
+                    before: self.core.state.get(&regen.ap_id).cloned(),
                     after: Some(regen.ap_stream),
                 },
             ],
@@ -40707,7 +39353,7 @@ impl EditSession {
         crate::annot::stamp_label_parameters_in(
             &self.graph(),
             StreamSource::Split {
-                base: self.base.bytes(),
+                base: self.core.base.bytes(),
                 staged: &self.staging,
             },
             annot,
@@ -40768,7 +39414,7 @@ impl EditSession {
             return false;
         };
         StreamSource::Split {
-            base: self.base.bytes(),
+            base: self.core.base.bytes(),
             staged: &self.staging,
         }
         .slice(stream.data_span)
@@ -40975,7 +39621,12 @@ impl EditSession {
         if self
             .acroform_id()
             .into_iter()
-            .chain(self.trailer.get(b"Root").and_then(Object::as_reference))
+            .chain(
+                self.core
+                    .trailer
+                    .get(b"Root")
+                    .and_then(Object::as_reference),
+            )
             .any(|structural| structural == annot_id)
         {
             return Err(EditError::AnnotationObjectIsStructural {
@@ -41025,7 +39676,7 @@ impl EditSession {
                 .unwrap_or_else(|| "(unresolved)".to_owned());
             return Err(EditError::AnnotationIsWidget { id: annot_id, name });
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()
@@ -41505,7 +40156,7 @@ impl EditSession {
     /// ```
     #[must_use]
     pub fn annotation_deletion_refusal(&self) -> Option<EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Some(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation().err()
@@ -41919,7 +40570,7 @@ impl EditSession {
         //    extracts and scans every page, then throws all of it away at
         //    the first `add_redaction`. On a large document that is a long
         //    stall with no output — the worst shape of "no" there is.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -42452,7 +41103,7 @@ impl EditSession {
         // Table 254 `P = 3` permits. "Identical to add_markup" is load
         // bearing here; the two verbs author the same kind of object and a
         // divergence between their gates would be arbitrary.
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -42491,7 +41142,7 @@ impl EditSession {
             })?
             .id;
 
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -42768,14 +41419,14 @@ impl EditSession {
     /// be the same expression rather than a second transcription of it — the
     /// defect that made `fill_refusal` wrong for two of its three paths.
     fn flatten_guards(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         // STRICT gate: flatten removes structure, so it uses the same
         // conservative refusal the page ops use — a certified document is
         // refused by name.
         self.check_certification()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -42861,7 +41512,7 @@ impl EditSession {
     /// which is a genuinely different computation and not a variant of this
     /// one.
     fn structural_form_refusal(&self) -> Option<EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Some(EditError::DocumentEncrypted);
         }
         self.check_certification().err()
@@ -42884,13 +41535,13 @@ impl EditSession {
     /// (a fill creates appearance-stream objects for text/choice fields).
     fn fill_guards(&self) -> Result<(), EditError> {
         if crate::encryption_gate::forbids(
-            &self.base,
+            &self.core.base,
             &[PermissionBit::FillForms, PermissionBit::Annotate],
         ) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_fill()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -43186,7 +41837,7 @@ impl EditSession {
                     key: "V",
                 });
             };
-            let before = self.state.get(&field.id).cloned();
+            let before = self.core.state.get(&field.id).cloned();
             let mut updated = field_dict.clone();
             if withhold {
                 updated.remove(b"V");
@@ -43301,7 +41952,7 @@ impl EditSession {
         // Buttons author no new objects, so the /Size guard is not needed;
         // the encryption + certification guards still are.
         if crate::encryption_gate::forbids(
-            &self.base,
+            &self.core.base,
             &[PermissionBit::FillForms, PermissionBit::Annotate],
         ) {
             return Err(EditError::DocumentEncrypted);
@@ -43391,7 +42042,7 @@ impl EditSession {
                     key: "V",
                 });
             };
-            let before = self.state.get(&field.id).cloned();
+            let before = self.core.state.get(&field.id).cloned();
             let mut updated = field_dict.clone();
             updated.insert(Name::from(b"V"), v_name.clone());
             if let Some(w) = field.widgets.iter().find(|w| w.merged) {
@@ -43431,7 +42082,7 @@ impl EditSession {
                 key: "AP",
             });
         };
-        let before = self.state.get(&widget_id).cloned();
+        let before = self.core.state.get(&widget_id).cloned();
         let mut updated = dict.clone();
         // Preserve /R and /D if the /AP was a dict; overwrite /N only.
         let mut ap = self.deref_dict(updated.get(b"AP")).unwrap_or_default();
@@ -43453,7 +42104,7 @@ impl EditSession {
                 key: "AS",
             });
         };
-        let before = self.state.get(&widget_id).cloned();
+        let before = self.core.state.get(&widget_id).cloned();
         let mut updated = dict.clone();
         updated.insert(Name::from(b"AS"), Object::Name(Name(state.to_vec())));
         Ok(ObjectWrite {
@@ -43676,7 +42327,7 @@ impl EditSession {
         fqn: &str,
         helper: Option<crate::form_script::FormatHelper>,
     ) -> Result<FieldScriptChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.set_field_script(
@@ -43713,7 +42364,7 @@ impl EditSession {
         fqn: &str,
         helper: Option<crate::form_script::AdvisoryHelper>,
     ) -> Result<FieldScriptChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.set_field_script(
@@ -43748,7 +42399,7 @@ impl EditSession {
         fqn: &str,
         helper: Option<crate::form_script::CalcHelper>,
     ) -> Result<FieldScriptChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.set_field_script(
@@ -43774,7 +42425,7 @@ impl EditSession {
     ) -> Result<FieldScriptChange, EditError> {
         use crate::form_script::{ScriptClass, Trigger, emit};
 
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -43918,7 +42569,7 @@ impl EditSession {
 
         let mut objects = vec![ObjectWrite {
             id: field.id,
-            before: self.state.get(&field.id).cloned(),
+            before: self.core.state.get(&field.id).cloned(),
             after: Some(Object::Dict(updated)),
         }];
 
@@ -44157,7 +42808,7 @@ impl EditSession {
         fqn: &str,
         action: Option<ButtonAction>,
     ) -> Result<ButtonActionChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -44458,7 +43109,7 @@ impl EditSession {
 
         let objects = vec![ObjectWrite {
             id: widget.id,
-            before: self.state.get(&widget.id).cloned(),
+            before: self.core.state.get(&widget.id).cloned(),
             after: Some(Object::Dict(updated)),
         }];
         self.commit(Command {
@@ -44725,11 +43376,11 @@ impl EditSession {
     /// walk: an object no carrier reaches can still contain a stale field
     /// name, and rewriting it is harmless and right.
     fn live_object_ids(&self) -> Vec<ObjId> {
-        let mut ids: Vec<ObjId> = self.base.objects().map(|io| io.id).collect();
-        ids.extend(self.state.keys().copied());
+        let mut ids: Vec<ObjId> = self.core.base.objects().map(|io| io.id).collect();
+        ids.extend(self.core.state.keys().copied());
         ids.sort_unstable();
         ids.dedup();
-        ids.retain(|id| !self.deleted.contains(id));
+        ids.retain(|id| !self.core.deleted.contains(id));
         ids
     }
 
@@ -44785,7 +43436,7 @@ impl EditSession {
             if let Some(new) = rewritten {
                 writes.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(new),
                 });
             }
@@ -44814,7 +43465,7 @@ impl EditSession {
             if let Some(new) = forms::retarget_target_list(&value, &mut offer) {
                 writes.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(new),
                 });
             }
@@ -45191,7 +43842,7 @@ impl EditSession {
                 });
             };
             let field_dict = field_dict.clone();
-            let before = self.state.get(&field.id).cloned();
+            let before = self.core.state.get(&field.id).cloned();
             let mut updated = field_dict.clone();
 
             match field.field_type {
@@ -45436,7 +44087,7 @@ impl EditSession {
             }
             objects.push(ObjectWrite {
                 id: field.id,
-                before: self.state.get(&field.id).cloned(),
+                before: self.core.state.get(&field.id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
             out.fields_purged.push(field.fully_qualified_name.clone());
@@ -45476,7 +44127,9 @@ impl EditSession {
         let removals: Vec<Removal> = candidates
             .into_iter()
             .filter(|id| {
-                !live_after.contains(id) && !self.deleted.contains(id) && self.value(*id).is_some()
+                !live_after.contains(id)
+                    && !self.core.deleted.contains(id)
+                    && self.value(*id).is_some()
             })
             .map(|id| Removal {
                 id,
@@ -45550,7 +44203,7 @@ impl EditSession {
             return Ok(0);
         }
         // Plan the ids first, consume them only once the writes are built.
-        let mut next = self.next_number;
+        let mut next = self.core.next_number;
         let mut promoted: Vec<(Vec<u8>, ObjId)> = Vec::new();
         let mut objects: Vec<ObjectWrite> = Vec::new();
         for (key, dict) in inline {
@@ -45627,10 +44280,10 @@ impl EditSession {
         &mut self,
         material: &ValidationMaterial,
     ) -> Result<DssReport, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -45693,7 +44346,7 @@ impl EditSession {
             _ => (None, Dict::new()),
         };
         let source = StreamSource::Split {
-            base: self.base.bytes(),
+            base: self.core.base.bytes(),
             staged: &self.staging,
         };
         let mut seen: std::collections::HashSet<Vec<u8>> = std::collections::HashSet::new();
@@ -45724,7 +44377,7 @@ impl EditSession {
         }
 
         // Plan the new streams.
-        let mut next = self.next_number;
+        let mut next = self.core.next_number;
         let mut objects: Vec<ObjectWrite> = Vec::new();
         let mut staged: Vec<(ObjId, Vec<u8>)> = Vec::new();
         for (kind, bytes, from_signature) in incoming {
@@ -45786,7 +44439,7 @@ impl EditSession {
             match array_id {
                 Some(id) => objects.push(ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(Object::Array(items)),
                 }),
                 None => {
@@ -45797,7 +44450,7 @@ impl EditSession {
         match (dss_id, new_dss_id) {
             (Some(id), _) => objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(dss)),
             }),
             (None, Some(id)) => {
@@ -45811,7 +44464,7 @@ impl EditSession {
                 updated.insert(Name::from(b"DSS"), Object::Reference(id));
                 objects.push(ObjectWrite {
                     id: catalog_id,
-                    before: self.state.get(&catalog_id).cloned(),
+                    before: self.core.state.get(&catalog_id).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
             }
@@ -45820,7 +44473,7 @@ impl EditSession {
                 updated.insert(Name::from(b"DSS"), Object::Dict(dss));
                 objects.push(ObjectWrite {
                     id: catalog_id,
-                    before: self.state.get(&catalog_id).cloned(),
+                    before: self.core.state.get(&catalog_id).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
             }
@@ -45923,9 +44576,9 @@ impl EditSession {
                 continue;
             };
             if let Some(Object::Reference(n)) = ap.get(b"N")
-                && self.base.get(*n).is_none()
-                && self.state.contains_key(n)
-                && !self.deleted.contains(n)
+                && self.core.base.get(*n).is_none()
+                && self.core.state.contains_key(n)
+                && !self.core.deleted.contains(n)
                 && !out.iter().any(|r| r.id == *n)
             {
                 out.push(Removal {
@@ -46537,7 +45190,7 @@ impl EditSession {
     ) -> bool {
         let mut changed = false;
         for (id, content) in slots.iter().zip(redrawn) {
-            let before = self.state.get(id).cloned();
+            let before = self.core.state.get(id).cloned();
             let mut dict = content.ap_dict;
             self.bind_dr_fonts(&mut dict);
             dict.insert(
@@ -46890,7 +45543,7 @@ impl EditSession {
             return false;
         };
         StreamSource::Split {
-            base: self.base.bytes(),
+            base: self.core.base.bytes(),
             staged: &self.staging,
         }
         .slice(stream.data_span)
@@ -47167,7 +45820,7 @@ impl EditSession {
                     key: "V",
                 });
             };
-            let before = self.state.get(&field.id).cloned();
+            let before = self.core.state.get(&field.id).cloned();
             let mut updated = field_dict.clone();
             updated.insert(Name::from(b"V"), v_object.clone());
             // `/I` — the selected-index array (§12.7.4.4 Table 231). Written
@@ -47730,7 +46383,7 @@ impl EditSession {
             return Err(err);
         }
         if crate::encryption_gate::forbids(
-            &self.base,
+            &self.core.base,
             &[PermissionBit::FillForms, PermissionBit::Annotate],
         ) {
             return Err(EditError::DocumentEncrypted);
@@ -47911,7 +46564,7 @@ impl EditSession {
                 let Some(Object::Dict(fd)) = self.value(field.id) else {
                     continue;
                 };
-                let before = self.state.get(&field.id).cloned();
+                let before = self.core.state.get(&field.id).cloned();
                 let mut updated = fd.clone();
                 let mut ap = Dict::new();
                 ap.insert(Name::from(b"N"), Object::Reference(ap_id));
@@ -48138,7 +46791,7 @@ impl EditSession {
             }
             objects.push(ObjectWrite {
                 id: *page_id,
-                before: self.state.get(page_id).cloned(),
+                before: self.core.state.get(page_id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
         }
@@ -48161,7 +46814,7 @@ impl EditSession {
             } else {
                 objects.push(ObjectWrite {
                     id: *page_id,
-                    before: self.state.get(page_id).cloned(),
+                    before: self.core.state.get(page_id).cloned(),
                     after: Some(Object::Dict(updated)),
                 });
             }
@@ -48197,10 +46850,10 @@ impl EditSession {
         // Delete the flattened field/widget dictionaries (§7.5.4). Their
         // /AP appearance streams survive — they are now page resources.
         for id in delete_ids {
-            if self.base.get(id).is_some() || self.state.contains_key(&id) {
+            if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
                 removals.push(Removal {
                     id,
-                    was_deleted: self.deleted.contains(&id),
+                    was_deleted: self.core.deleted.contains(&id),
                     is_deleted: true,
                 });
             }
@@ -48438,17 +47091,17 @@ impl EditSession {
             updated.remove(b"RT");
             objects.push(ObjectWrite {
                 id: *id,
-                before: self.state.get(id).cloned(),
+                before: self.core.state.get(id).cloned(),
                 after: Some(Object::Dict(updated)),
             });
         }
         let removals: Vec<Removal> = removing
             .iter()
             .copied()
-            .filter(|id| self.base.get(*id).is_some() || self.state.contains_key(id))
+            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
             .map(|id| Removal {
                 id,
-                was_deleted: self.deleted.contains(&id),
+                was_deleted: self.core.deleted.contains(&id),
                 is_deleted: true,
             })
             .collect();
@@ -48903,7 +47556,7 @@ impl EditSession {
                     .collect();
                 Ok(Some(ObjectWrite {
                     id: array_id,
-                    before: self.state.get(&array_id).cloned(),
+                    before: self.core.state.get(&array_id).cloned(),
                     after: Some(Object::Array(kept)),
                 }))
             }
@@ -49176,7 +47829,7 @@ impl EditSession {
                     updated.insert(Name::from(b"Kids"), Object::Array(kept));
                     writes.push(ObjectWrite {
                         id: *parent_id,
-                        before: self.state.get(parent_id).cloned(),
+                        before: self.core.state.get(parent_id).cloned(),
                         after: Some(Object::Dict(updated)),
                     });
                 }
@@ -49286,7 +47939,7 @@ impl EditSession {
                         // /CO is its own indirect array object: patch it.
                         Some(arr_id) => writes.push(ObjectWrite {
                             id: arr_id,
-                            before: self.state.get(&arr_id).cloned(),
+                            before: self.core.state.get(&arr_id).cloned(),
                             after: Some(Object::Array(pruned)),
                         }),
                         // /CO is a direct array in the AcroForm dictionary.
@@ -49303,7 +47956,7 @@ impl EditSession {
                     Some(arr_id) => {
                         writes.push(ObjectWrite {
                             id: arr_id,
-                            before: self.state.get(&arr_id).cloned(),
+                            before: self.core.state.get(&arr_id).cloned(),
                             after: Some(Object::Array(kept)),
                         });
                         if acro_dirty {
@@ -49316,7 +47969,7 @@ impl EditSession {
                             };
                             writes.push(ObjectWrite {
                                 id: holder_id,
-                                before: self.state.get(&holder_id).cloned(),
+                                before: self.core.state.get(&holder_id).cloned(),
                                 after: Some(after),
                             });
                         }
@@ -49336,7 +47989,7 @@ impl EditSession {
                         };
                         writes.push(ObjectWrite {
                             id: holder_id,
-                            before: self.state.get(&holder_id).cloned(),
+                            before: self.core.state.get(&holder_id).cloned(),
                             after: Some(after),
                         });
                     }
@@ -49387,7 +48040,7 @@ impl EditSession {
             cat2.insert(Name::from(b"AcroForm"), Object::Dict(acro2));
             objects.push(ObjectWrite {
                 id: holder_id,
-                before: self.state.get(&holder_id).cloned(),
+                before: self.core.state.get(&holder_id).cloned(),
                 after: Some(Object::Dict(cat2)),
             });
             true
@@ -49402,7 +48055,7 @@ impl EditSession {
             acro2.remove(b"NeedAppearances");
             objects.push(ObjectWrite {
                 id: holder_id,
-                before: self.state.get(&holder_id).cloned(),
+                before: self.core.state.get(&holder_id).cloned(),
                 after: Some(Object::Dict(acro2)),
             });
             true
@@ -49416,8 +48069,11 @@ impl EditSession {
     /// a number, so a skipped one is harmless, and rewinding would risk a
     /// collision with a redo. Matches [`EditSession::set_info_field`].
     fn alloc_number(&mut self) -> Result<u32, EditError> {
-        let n = self.next_number.ok_or(EditError::ObjectNumbersExhausted)?;
-        self.next_number = self.next_number.and_then(|v| v.checked_add(1));
+        let n = self
+            .core
+            .next_number
+            .ok_or(EditError::ObjectNumbersExhausted)?;
+        self.core.next_number = self.core.next_number.and_then(|v| v.checked_add(1));
         Ok(n)
     }
 
@@ -49426,7 +48082,7 @@ impl EditSession {
     /// created appearance [`Stream`](crate::object::Stream) keeps the span
     /// model rather than owning bytes.
     fn stage_bytes(&mut self, content: &[u8]) -> ByteSpan {
-        let start = self.base.bytes().len() + self.staging.len();
+        let start = self.core.base.bytes().len() + self.staging.len();
         self.staging.extend_from_slice(content);
         ByteSpan::new(start, content.len())
     }
@@ -49509,7 +48165,7 @@ impl EditSession {
                 } else {
                     // Sole owner: edit the array object in place; the page
                     // dictionary is unchanged (no write for it).
-                    let before = self.state.get(&array_id).cloned();
+                    let before = self.core.state.get(&array_id).cloned();
                     Ok(vec![ObjectWrite {
                         id: array_id,
                         before,
@@ -49527,7 +48183,7 @@ impl EditSession {
     fn page_write(&self, page_id: ObjId, updated: Dict) -> ObjectWrite {
         ObjectWrite {
             id: page_id,
-            before: self.state.get(&page_id).cloned(),
+            before: self.core.state.get(&page_id).cloned(),
             after: Some(Object::Dict(updated)),
         }
     }
@@ -49600,7 +48256,7 @@ impl EditSession {
     ///   one page.
     /// - [`EditError::PageOutOfRange`], [`EditError::PageTree`].
     pub fn delete_pages(&mut self, indices: &[usize]) -> Result<DeleteOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.delete_pages_with(indices, SeparationPolicy::default())
@@ -49626,7 +48282,7 @@ impl EditSession {
         indices: &[usize],
         separations: SeparationPolicy,
     ) -> Result<DeleteOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.delete_pages_with_labels(indices, separations, DeletedPageLabels::default())
@@ -49900,7 +48556,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();
@@ -49908,7 +48564,7 @@ impl EditSession {
             .iter()
             .map(|id| Removal {
                 id: *id,
-                was_deleted: self.deleted.contains(id),
+                was_deleted: self.core.deleted.contains(id),
                 is_deleted: true,
             })
             .collect();
@@ -49996,7 +48652,7 @@ impl EditSession {
         last: usize,
         format: &crate::page_labels::LabelFormat,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -50026,7 +48682,7 @@ impl EditSession {
             },
             objects: vec![ObjectWrite {
                 id: catalog_id,
-                before: self.state.get(&catalog_id).cloned(),
+                before: self.core.state.get(&catalog_id).cloned(),
                 after: Some(Object::Dict(catalog)),
             }],
             removals: Vec::new(),
@@ -50043,7 +48699,7 @@ impl EditSession {
     ///
     /// [`EditError::CertificationForbidsChange`].
     pub fn clear_page_labels(&mut self) -> Result<bool, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -50060,7 +48716,7 @@ impl EditSession {
             kind: CommandKind::ClearPageLabels,
             objects: vec![ObjectWrite {
                 id: catalog_id,
-                before: self.state.get(&catalog_id).cloned(),
+                before: self.core.state.get(&catalog_id).cloned(),
                 after: Some(Object::Dict(catalog)),
             }],
             removals: Vec::new(),
@@ -50114,7 +48770,7 @@ impl EditSession {
     /// - [`EditError::NotAPermutation`] — `new_order` is not one.
     /// - [`EditError::PageTree`].
     pub fn reorder_pages(&mut self, new_order: &[usize]) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.reorder_pages_with_labels(new_order, ReorderedPageLabels::default())
@@ -50137,7 +48793,7 @@ impl EditSession {
         new_order: &[usize],
         labels: ReorderedPageLabels,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -50230,7 +48886,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();
@@ -50357,7 +49013,7 @@ impl EditSession {
         source: &DocumentView<'_>,
         position: crate::pageops::InsertPosition,
     ) -> Result<MergeOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -51306,7 +49962,7 @@ impl EditSession {
         source_pages: &[usize],
         position: crate::pageops::InsertPosition,
     ) -> Result<InsertOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.insert_pages_with_options(
@@ -51370,7 +50026,7 @@ impl EditSession {
         position: crate::pageops::InsertPosition,
         opts: &crate::pageops::InsertOptions,
     ) -> Result<InsertOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -51741,7 +50397,7 @@ impl EditSession {
     /// - [`EditError::RotationNotMultipleOf90`] (Table 30),
     ///   [`EditError::PageOutOfRange`], [`EditError::PageTree`].
     pub fn rotate_pages(&mut self, indices: &[usize], delta: i32) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -52250,7 +50906,7 @@ impl EditSession {
     ) -> Result<(ObjId, DimensionId), EditError> {
         check_area_kind(&kind)?;
         check_centre_kind(&kind)?;
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -52264,7 +50920,7 @@ impl EditSession {
                 count,
             })?
             .id;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -52609,7 +51265,7 @@ impl EditSession {
         name: Option<&str>,
         dr_fonts: &DrFonts,
     ) -> Result<(AdoptOutcome, Vec<ObjectWrite>), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -52703,7 +51359,7 @@ impl EditSession {
             );
             objects.push(ObjectWrite {
                 id: widget,
-                before: self.state.get(&widget).cloned(),
+                before: self.core.state.get(&widget).cloned(),
                 after: Some(Object::Dict(dict.clone())),
             });
         }
@@ -52815,7 +51471,7 @@ impl EditSession {
         name: &[u8],
         destination: crate::outline::Destination,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -52907,7 +51563,7 @@ impl EditSession {
         if let Some(Object::Reference(node_id)) = existing {
             objects.push(ObjectWrite {
                 id: node_id,
-                before: self.state.get(&node_id).cloned(),
+                before: self.core.state.get(&node_id).cloned(),
                 after: Some(Object::Dict(tree_node)),
             });
         } else {
@@ -52917,7 +51573,7 @@ impl EditSession {
         new_catalog.insert(Name::from(b"Names"), Object::Dict(new_names));
         objects.push(ObjectWrite {
             id: catalog_id,
-            before: self.state.get(&catalog_id).cloned(),
+            before: self.core.state.get(&catalog_id).cloned(),
             after: Some(Object::Dict(new_catalog)),
         });
 
@@ -52946,7 +51602,7 @@ impl EditSession {
     /// [`EditError::DocumentEncrypted`], the certification gate, and
     /// [`EditError::NotADictionary`] if the id is not an outline item.
     pub fn set_outline_title(&mut self, item_id: ObjId, title: &str) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -52965,7 +51621,7 @@ impl EditSession {
             kind: CommandKind::EditOutlineItem,
             objects: vec![ObjectWrite {
                 id: item_id,
-                before: self.state.get(&item_id).cloned(),
+                before: self.core.state.get(&item_id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
             removals: Vec::new(),
@@ -53004,7 +51660,7 @@ impl EditSession {
     /// outline ROOT: the root is not an item, has no `/Parent`, and deleting
     /// it means deleting the outline — a different act with a different verb.
     pub fn delete_outline_item(&mut self, item_id: ObjId) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -53066,7 +51722,7 @@ impl EditSession {
             f(&mut d);
             Some(ObjectWrite {
                 id,
-                before: me.state.get(&id).cloned(),
+                before: me.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(d)),
             })
         };
@@ -53156,7 +51812,7 @@ impl EditSession {
             };
             writes.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(d)),
             });
         }
@@ -53169,7 +51825,7 @@ impl EditSession {
                 .iter()
                 .map(|id| Removal {
                     id: *id,
-                    was_deleted: self.deleted.contains(id),
+                    was_deleted: self.core.deleted.contains(id),
                     is_deleted: true,
                 })
                 .collect(),
@@ -53317,7 +51973,7 @@ impl EditSession {
         title: &str,
         destination: Option<crate::outline::Destination>,
     ) -> Result<ObjId, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -53490,7 +52146,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();
@@ -53700,7 +52356,7 @@ impl EditSession {
     /// other quantity (it counts visible items at every level and *"cannot be
     /// negative"*), so it has no open/closed state to set.
     pub fn set_outline_open(&mut self, item_id: ObjId, open: bool) -> Result<bool, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -53762,7 +52418,7 @@ impl EditSession {
             }
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             });
         }
@@ -53897,7 +52553,7 @@ impl EditSession {
         item_id: ObjId,
         to: OutlinePlacement,
     ) -> Result<OutlineMove, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54202,7 +52858,7 @@ impl EditSession {
             }
             objects.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             });
         }
@@ -54253,7 +52909,7 @@ impl EditSession {
         group: crate::dimension::GroupId,
         name: &str,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54318,7 +52974,7 @@ impl EditSession {
         group: crate::dimension::GroupId,
         policy: GroupDeletion,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54433,7 +53089,7 @@ impl EditSession {
         dimension: crate::dimension::DimensionId,
         group: crate::dimension::GroupId,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54479,7 +53135,7 @@ impl EditSession {
         scale: ScaleState,
         format: NumberFormat,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54568,7 +53224,7 @@ impl EditSession {
         group: GroupId,
         visible: bool,
     ) -> Result<bool, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54665,7 +53321,7 @@ impl EditSession {
         layer: ObjId,
         edit: &LayerEdit,
     ) -> Result<LayerEditOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -54806,7 +53462,7 @@ impl EditSession {
             .filter(|(id, after)| self.value(*id) != Some(after))
             .map(|(id, after)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(after),
             })
             .collect();
@@ -54850,7 +53506,7 @@ impl EditSession {
     /// # Ok(()) }
     /// ```
     pub fn add_layer(&mut self, name: &str, edit: &LayerEdit) -> Result<ObjId, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -55145,7 +53801,7 @@ impl EditSession {
         &mut self,
         hidden: HiddenLayerPolicy,
     ) -> Result<LayerFlattenOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let read = crate::layers::read_layers(&self.graph());
@@ -55565,7 +54221,7 @@ impl EditSession {
         index: usize,
         label: &str,
     ) -> Result<LayerOrderOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         if label.is_empty() {
@@ -55632,7 +54288,7 @@ impl EditSession {
         at: &[usize],
         label: &str,
     ) -> Result<LayerOrderOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         if label.is_empty() {
@@ -55699,7 +54355,7 @@ impl EditSession {
     /// # Ok(()) }
     /// ```
     pub fn delete_layer_folder(&mut self, at: &[usize]) -> Result<LayerOrderOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let (catalog_id, mut root) = self.load_order()?;
@@ -55779,7 +54435,7 @@ impl EditSession {
         parent: &[usize],
         index: usize,
     ) -> Result<LayerOrderOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let from_missing = || EditError::LayerOrderPathNotFound {
@@ -55837,7 +54493,7 @@ impl EditSession {
     /// The catalog and the raw `/D /Order` of an editable document with
     /// `/OCProperties`; an absent `/Order` loads as an empty array.
     fn load_order(&self) -> Result<(ObjId, RawOrder), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -56023,7 +54679,7 @@ impl EditSession {
         layer: Option<ObjId>,
     ) -> Result<AnnotationLayerChange, EditError> {
         let (target, _all) = self.locate_annotation(annot_id)?;
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
@@ -56076,7 +54732,7 @@ impl EditSession {
                 .into_iter()
                 .map(|(id, after)| ObjectWrite {
                     id,
-                    before: self.state.get(&id).cloned(),
+                    before: self.core.state.get(&id).cloned(),
                     after: Some(Object::Dict(after)),
                 })
                 .collect();
@@ -56267,7 +54923,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect()
@@ -56295,7 +54951,7 @@ impl EditSession {
     /// The catalog id, when `layer` is a dictionary listed in
     /// `/OCProperties /OCGs` of an unencrypted, editable document.
     fn require_layer(&self, layer: ObjId) -> Result<ObjId, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -56802,7 +55458,7 @@ impl EditSession {
         offset: f64,
         text_along: f64,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -56952,7 +55608,7 @@ impl EditSession {
         end: crate::dimension::DimensionEnd,
         gap: Option<f64>,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57061,7 +55717,7 @@ impl EditSession {
         dimension: DimensionId,
         show_diameter: bool,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57132,7 +55788,7 @@ impl EditSession {
         dimension: DimensionId,
         area: bool,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57206,7 +55862,7 @@ impl EditSession {
         group: GroupId,
         standard: DimStandard,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57279,7 +55935,7 @@ impl EditSession {
         group: GroupId,
         style: crate::dimension::GroupStyle,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57353,7 +56009,7 @@ impl EditSession {
         dimension: DimensionId,
         style: crate::dimension::StyleOverrides,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57506,7 +56162,7 @@ impl EditSession {
         dimension: DimensionId,
         label: Option<&str>,
     ) -> Result<DimensionLabelChange, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57647,7 +56303,7 @@ impl EditSession {
     /// into a document, plus the encryption and enforced-certification guards.
     /// Every refusal happens before any mutation (rule 4).
     pub fn delete_dimension(&mut self, dimension: DimensionId) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -57711,10 +56367,10 @@ impl EditSession {
 
         let mut removals: Vec<Removal> = Vec::new();
         for id in std::iter::once(annot_id).chain(ap_id) {
-            if self.base.get(id).is_some() || self.state.contains_key(&id) {
+            if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
                 removals.push(Removal {
                     id,
-                    was_deleted: self.deleted.contains(&id),
+                    was_deleted: self.core.deleted.contains(&id),
                     is_deleted: true,
                 });
             }
@@ -57790,7 +56446,7 @@ impl EditSession {
     /// disclosed and confirmed.
     #[must_use]
     pub fn unembed_refusal(&self) -> Option<EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Some(EditError::DocumentEncrypted);
         }
         self.check_certification().err()
@@ -57965,10 +56621,10 @@ impl EditSession {
                 .into_iter()
                 .chain(target.cid_set_id.filter(|id| self.resolves_to_stream(*id)));
             for id in freed {
-                if self.base.get(id).is_some() || self.state.contains_key(&id) {
+                if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
                     removals.push(Removal {
                         id,
-                        was_deleted: self.deleted.contains(&id),
+                        was_deleted: self.core.deleted.contains(&id),
                         is_deleted: true,
                     });
                 }
@@ -57979,7 +56635,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, dict)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(dict)),
             })
             .collect();
@@ -58054,7 +56710,7 @@ impl EditSession {
     /// the claim for context and pdfcer validates none of it.
     #[must_use]
     pub fn embed_refusal(&self) -> Option<EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Some(EditError::DocumentEncrypted);
         }
         self.check_certification().err()
@@ -58231,7 +56887,7 @@ impl EditSession {
             .into_iter()
             .map(|(id, value)| ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(value),
             })
             .collect();
@@ -58287,7 +56943,7 @@ impl EditSession {
         dx: f64,
         dy: f64,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -58368,7 +57024,7 @@ impl EditSession {
         pivot: (f64, f64),
         degrees: f64,
     ) -> Result<DimensionRotate, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -58659,7 +57315,7 @@ impl EditSession {
         dimension: DimensionId,
         edit: VertexEdit,
     ) -> Result<(VertexOutcome, DimensionKind), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -58787,7 +57443,7 @@ impl EditSession {
             let ap_span = self.stage_bytes(&authored.ap_content);
             objects.push(ObjectWrite {
                 id: ap_id,
-                before: self.state.get(&ap_id).cloned(),
+                before: self.core.state.get(&ap_id).cloned(),
                 after: Some(Object::Stream(Stream {
                     dict: ap_dict,
                     data_span: ap_span,
@@ -58821,7 +57477,7 @@ impl EditSession {
             }
             objects.push(ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(annot)),
             });
         }
@@ -58962,7 +57618,7 @@ impl EditSession {
         }
         Ok(ObjectWrite {
             id: catalog_id,
-            before: self.state.get(&catalog_id).cloned(),
+            before: self.core.state.get(&catalog_id).cloned(),
             after: Some(Object::Dict(cat2)),
         })
     }
@@ -60507,11 +59163,11 @@ impl EditSession {
         if rw <= 0.0 || rh <= 0.0 || rw.is_nan() || rh.is_nan() {
             return Err(EditError::ImageRectDegenerate { w: rw, h: rh });
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
-        let suppressed = self.base.suppressed_object_count();
+        let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
@@ -60585,7 +59241,7 @@ impl EditSession {
         self.add_page_xobjects(&mut updated, page_id, &[(name.clone(), image_id)], &slots);
         objects.push(ObjectWrite {
             id: page_id,
-            before: self.state.get(&page_id).cloned(),
+            before: self.core.state.get(&page_id).cloned(),
             after: Some(Object::Dict(updated)),
         });
 
@@ -60901,7 +59557,7 @@ impl EditSession {
             && ((rw / rh) - (f64::from(px_w) / f64::from(px_h))).abs() > 0.01;
 
         let version_ahead_of_document = notes.requires_pdf_version.and_then(|feature| {
-            let doc = self.base.version();
+            let doc = self.core.base.version();
             let (major, minor) = feature.since();
             let needs = crate::PdfVersion { major, minor };
             (doc < needs).then_some((feature, doc))
@@ -61199,7 +59855,7 @@ impl EditSession {
         &mut self,
         item_id: ObjId,
     ) -> Result<crate::outline::OutlineClip, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         let clip = self.copy_outline_item(item_id)?;
@@ -61255,7 +59911,7 @@ impl EditSession {
         // stack. `coalesce_last` then refused to fold (its `undo.len() <
         // count` guard, correctly) and the paste silently became three undo
         // entries. A test caught it; nothing else would have.
-        let depth_before = self.undo.len();
+        let depth_before = self.core.undo.len();
 
         // The placement names WHERE the first root goes; every later root and
         // every child hangs off what has already been created, so the
@@ -61271,7 +59927,7 @@ impl EditSession {
         for item in &clip.items {
             self.paste_outline_subtree(item, parent, pages, &mut outcome)?;
         }
-        let committed = self.undo.len().saturating_sub(depth_before);
+        let committed = self.core.undo.len().saturating_sub(depth_before);
         let _ = self.coalesce_last(committed, CommandKind::PasteOutlineItem);
         Ok(outcome)
     }
@@ -61321,7 +59977,7 @@ impl EditSession {
                 if let Some(flags) = item.style_flags {
                     updated.insert(Name::from(b"F"), Object::Integer(flags));
                 }
-                let before = self.state.get(&id).cloned();
+                let before = self.core.state.get(&id).cloned();
                 self.commit(Command {
                     kind: CommandKind::EditOutlineItem,
                     objects: vec![ObjectWrite {
@@ -61447,7 +60103,7 @@ impl EditSession {
         &mut self,
         key: &[u8],
     ) -> Result<crate::attachments::AttachmentClip, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let clip = self.copy_attachment(key)?;
@@ -61468,7 +60124,7 @@ impl EditSession {
         &mut self,
         clip: &crate::attachments::AttachmentClip,
     ) -> Result<ObjId, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.attach_file(&clip.name, &clip.bytes, clip.description.as_deref())
@@ -61544,7 +60200,7 @@ impl EditSession {
     /// is not a document, so cutting all of them is refused rather than
     /// producing one.
     pub fn cut_pages(&mut self, indices: &[usize]) -> Result<crate::pageops::PageClip, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         let clip = self.copy_pages(indices)?;
@@ -61583,7 +60239,7 @@ impl EditSession {
         clip: &crate::pageops::PageClip,
         position: crate::pageops::InsertPosition,
     ) -> Result<InsertOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Assemble]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
             return Err(EditError::DocumentEncrypted);
         }
         let doc = crate::document::Document::from_bytes(clip.bytes.clone())
@@ -61632,7 +60288,7 @@ impl EditSession {
     /// **strict** certification guards. **The copy runs first**, so a field
     /// that cannot be carried is refused with nothing deleted.
     pub fn cut_field(&mut self, fqn: &str) -> Result<crate::formclip::FieldCut, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         let clip = self.copy_field(fqn)?;
@@ -61830,7 +60486,7 @@ impl EditSession {
         let main = match af_id {
             Some(af_id) => ObjectWrite {
                 id: af_id,
-                before: self.state.get(&af_id).cloned(),
+                before: self.core.state.get(&af_id).cloned(),
                 after: Some(Object::Dict(af)),
             },
             None => {
@@ -61838,7 +60494,7 @@ impl EditSession {
                 cat.insert(Name::from(b"AcroForm"), Object::Dict(af));
                 ObjectWrite {
                     id: catalog_id,
-                    before: self.state.get(&catalog_id).cloned(),
+                    before: self.core.state.get(&catalog_id).cloned(),
                     after: Some(Object::Dict(cat)),
                 }
             }
@@ -61855,7 +60511,7 @@ impl EditSession {
         if *now != held.original {
             writes.push(ObjectWrite {
                 id: held.id,
-                before: self.state.get(&held.id).cloned(),
+                before: self.core.state.get(&held.id).cloned(),
                 after: Some(now.clone()),
             });
         }
@@ -62271,10 +60927,10 @@ impl EditSession {
         if self.redaction_pending {
             return Err(SignApplyError::RedactionPending);
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(SignApplyError::Encrypted);
         }
-        if self.base.loaded_via_recovery() {
+        if self.core.base.loaded_via_recovery() {
             return Err(SignApplyError::RecoveredBase);
         }
         let prior_signatures = census(&self.graph()).signatures;
@@ -62387,7 +61043,7 @@ impl EditSession {
         });
 
         let (mut bytes, save) = self.to_incremental_bytes(options)?;
-        let revision_start = self.base.bytes().len();
+        let revision_start = self.core.base.bytes().len();
         let hole = apply::locate_hole(&bytes, revision_start, sig_id, reserve)?;
         let byte_range = apply::patch_byte_range(&mut bytes, hole);
         let covered = [
@@ -62402,7 +61058,7 @@ impl EditSession {
         let (token, info) = ts::accept_response(&response, &query)?;
         apply::back_patch(&mut bytes, hole, &token)?;
 
-        let reparsed = self.base.reopen_appended(bytes.clone()).map_err(|e| {
+        let reparsed = self.core.base.reopen_appended(bytes.clone()).map_err(|e| {
             SignApplyError::SelfVerificationFailed {
                 reason: format!("the time-stamped bytes did not re-parse: {e}"),
             }
@@ -62474,10 +61130,10 @@ impl EditSession {
         if self.redaction_pending {
             return Err(SignApplyError::RedactionPending);
         }
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(SignApplyError::Encrypted);
         }
-        if self.base.loaded_via_recovery() {
+        if self.core.base.loaded_via_recovery() {
             return Err(SignApplyError::RecoveredBase);
         }
         let found = census(&self.graph());
@@ -62843,7 +61499,7 @@ impl EditSession {
                 with_perms(&mut catalog);
                 objects.push(ObjectWrite {
                     id: catalog_id,
-                    before: self.state.get(&catalog_id).cloned(),
+                    before: self.core.state.get(&catalog_id).cloned(),
                     after: Some(Object::Dict(catalog)),
                 });
             }
@@ -62860,7 +61516,7 @@ impl EditSession {
 
         // --- 3. serialise ----------------------------------------------------
         let (mut bytes, save) = self.to_incremental_bytes(options)?;
-        let revision_start = self.base.bytes().len();
+        let revision_start = self.core.base.bytes().len();
 
         // --- 4. locate, patch /ByteRange, digest, CMS, back-patch ------------
         let hole = apply::locate_hole(&bytes, revision_start, sig_id, request.reserve.max(1))?;
@@ -62886,7 +61542,7 @@ impl EditSession {
         apply::back_patch(&mut bytes, hole, &cms.der)?;
 
         // --- 5. self-verify ----------------------------------------------------
-        let reparsed = self.base.reopen_appended(bytes.clone()).map_err(|e| {
+        let reparsed = self.core.base.reopen_appended(bytes.clone()).map_err(|e| {
             SignApplyError::SelfVerificationFailed {
                 reason: format!("the signed bytes did not re-parse: {e}"),
             }
@@ -65187,7 +63843,7 @@ mod tests {
     /// annotation the way a foreign producer would have (a `/NM`, a
     /// shared `/AP`, a `/Locked` flag) without a second authoring verb.
     fn poke(s: &mut EditSession, id: ObjId, value: Object) {
-        s.state.insert(id, value);
+        s.core.state.insert(id, value);
     }
 
     /// The raw appearance-stream bytes an annotation currently points at,
@@ -65570,7 +64226,7 @@ mod tests {
             // The staged appearance content: `stage_bytes` addresses in the
             // combined `base.len() + local` coordinate system, so subtract the
             // base length to index the staging buffer.
-            let start = ap.data_span.start - s.base.bytes().len();
+            let start = ap.data_span.start - s.core.base.bytes().len();
             appearances.push(s.staging[start..start + ap.data_span.len].to_vec());
             written.push(quads);
         }
@@ -69570,7 +68226,7 @@ mod text_edit_session_tests {
             Object::Array(vec![Object::Integer(116), Object::Name(Name::from(b"x"))]),
         );
         font.insert(Name::from(b"Encoding"), Object::Dict(enc));
-        session.state.insert(font_id, Object::Dict(font));
+        session.core.state.insert(font_id, Object::Dict(font));
 
         assert!(matches!(
             session.edit_text_preview(&req, &EditOptions::default()),

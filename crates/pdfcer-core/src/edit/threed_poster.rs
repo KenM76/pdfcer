@@ -62,7 +62,7 @@ impl EditSession {
     ) -> Result<ThreeDEmbedOutcome, EditError> {
         options.validate()?;
         spec.validate()?;
-        let document_version = self.base.version();
+        let document_version = self.core.base.version();
         self.on_layer_if(page_index, options.layer, |s| {
             let (slots, page_id) = s.annotation_author_target(page_index)?;
             let mut objects = Vec::new();
@@ -179,7 +179,7 @@ impl EditSession {
         annot.insert(Name::from(b"AP"), Object::Dict(ap));
         objects.push(ObjectWrite {
             id: annot_id,
-            before: self.state.get(&annot_id).cloned(),
+            before: self.core.state.get(&annot_id).cloned(),
             after: Some(Object::Dict(annot)),
         });
         self.commit(Command {

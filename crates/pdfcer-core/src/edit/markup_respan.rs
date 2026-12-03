@@ -70,7 +70,7 @@ impl EditSession {
         quads: &[Quad],
         modified: Option<&str>,
     ) -> Result<TextMarkupRespan, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;

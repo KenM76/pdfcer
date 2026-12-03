@@ -321,7 +321,7 @@ impl EditSession {
         updated.insert(Name::from(b"AP"), Object::Dict(ap));
         writes.push(ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(Object::Dict(updated)),
         });
         Ok(())

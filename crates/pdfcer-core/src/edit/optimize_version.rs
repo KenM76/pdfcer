@@ -10,7 +10,7 @@ impl EditSession {
     /// catalog `/Version` this session wrote (ISO 32000-2 §7.7.2, the
     /// greater of header and catalog).
     pub(crate) fn effective_version(&self) -> PdfVersion {
-        let base = self.base.version();
+        let base = self.core.base.version();
         let written = self
             .catalog_id()
             .and_then(|id| self.value(id))
@@ -54,7 +54,7 @@ impl EditSession {
         if changed {
             writes.push(ObjectWrite {
                 id,
-                before: self.state.get(&id).cloned(),
+                before: self.core.state.get(&id).cloned(),
                 after: Some(Object::Dict(catalog)),
             });
         }
@@ -76,7 +76,7 @@ impl EditSession {
         }
         let objects = vec![ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(Object::Dict(catalog)),
         }];
         self.commit(super::Command {

@@ -125,7 +125,7 @@ impl EditSession {
         targets: &[usize],
         style: &StrokeStyle,
     ) -> Result<Vec<String>, EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
@@ -233,7 +233,7 @@ impl EditSession {
         }
         prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
             id,
-            before: self.state.get(&id).cloned(),
+            before: self.core.state.get(&id).cloned(),
             after: Some(value),
         }));
         if shared && name.is_some() {

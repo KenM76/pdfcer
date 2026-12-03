@@ -136,12 +136,12 @@ impl EditSession {
         let mut objects = vec![
             ObjectWrite {
                 id: stream_id,
-                before: self.state.get(&stream_id).cloned(),
+                before: self.core.state.get(&stream_id).cloned(),
                 after: Some(Object::Stream(stream)),
             },
             ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(new_annot)),
             },
         ];
@@ -216,7 +216,7 @@ impl EditSession {
                 {
                     built.writes.push(ObjectWrite {
                         id: *id,
-                        before: self.state.get(id).cloned(),
+                        before: self.core.state.get(id).cloned(),
                         after: Some(Object::Dict(d)),
                     });
                     built.entries.push(entry.clone());

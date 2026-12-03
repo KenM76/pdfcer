@@ -24,7 +24,7 @@ impl EditSession {
         if self.undo_group.is_some() {
             return f(self);
         }
-        let mark = self.undo.last().map_or(0, |e: &Entry| e.serial);
+        let mark = self.core.undo.last().map_or(0, |e: &Entry| e.serial);
         self.undo_group = Some(Group { mark, kind });
         let out = f(self);
         self.undo_group = None;
@@ -34,7 +34,7 @@ impl EditSession {
     /// The serial of the newest undo entry, 0 when there is none. Serials
     /// only grow, so a change across a call means it committed something.
     pub(crate) fn undo_top_serial(&self) -> u64 {
-        self.undo.last().map_or(0, |e: &Entry| e.serial)
+        self.core.undo.last().map_or(0, |e: &Entry| e.serial)
     }
 
     /// Called by `commit` right after a push: merge the new top entry into
@@ -44,6 +44,7 @@ impl EditSession {
             return;
         };
         let own = self
+            .core
             .undo
             .iter()
             .rev()

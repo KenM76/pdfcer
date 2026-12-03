@@ -227,7 +227,11 @@ impl EditSession {
         if t.associated.is_empty() {
             return None;
         }
-        let root = self.trailer.get(b"Root").and_then(Object::as_reference)?;
+        let root = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)?;
         let mut catalog = self.value(root)?.as_dict()?.clone();
         let (holder, mut af) = match catalog.get(b"AF") {
             Some(Object::Reference(r)) => match self.value(*r) {

@@ -276,6 +276,7 @@ impl Walk<'_> {
         let is_root = depth == 0
             && self
                 .session
+                .core
                 .trailer
                 .get(b"Root")
                 .and_then(Object::as_reference)

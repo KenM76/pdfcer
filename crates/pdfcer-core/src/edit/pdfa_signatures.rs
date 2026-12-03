@@ -60,7 +60,12 @@ impl EditSession {
         writes: &mut Vec<ObjectWrite>,
         report: &mut PdfaConversionReport,
     ) {
-        let Some(root) = self.trailer.get(b"Root").and_then(Object::as_reference) else {
+        let Some(root) = self
+            .core
+            .trailer
+            .get(b"Root")
+            .and_then(Object::as_reference)
+        else {
             return;
         };
         let Some(mut catalog) = self.value(root).and_then(Object::as_dict).cloned() else {

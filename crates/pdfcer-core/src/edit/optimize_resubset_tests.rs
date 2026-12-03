@@ -112,9 +112,9 @@ fn the_cut_program_and_new_tag_are_saved_in_one_undo_entry() {
         "{:?}",
         plan.notes
     );
-    let undo = s.undo.len();
+    let undo = s.core.undo.len();
     s.apply_optimize(&plan).unwrap();
-    assert_eq!(s.undo.len(), undo + 1);
+    assert_eq!(s.core.undo.len(), undo + 1);
     let d = written(&s, &plan);
     assert_eq!(name(&d, id(5), b"BaseFont"), after);
     assert_eq!(name(&d, id(6), b"FontName"), after);

@@ -157,7 +157,7 @@ impl EditSession {
             kind: CommandKind::SetAnnotOpacity,
             objects: vec![ObjectWrite {
                 id: annot_id,
-                before: self.state.get(&annot_id).cloned(),
+                before: self.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(updated)),
             }],
             removals: Vec::new(),
@@ -278,7 +278,7 @@ impl EditSession {
         &self,
         annot_id: ObjId,
     ) -> Result<(Dict, crate::annot::Annotation), EditError> {
-        if crate::encryption_gate::forbids(&self.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification_for_annotation()?;
