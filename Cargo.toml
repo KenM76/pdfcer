@@ -178,6 +178,11 @@ pdfcer-fetch = { path = "crates/pdfcer-fetch", default-features = false }
 # `cargo test` debuginfo: file:line in panics and backtraces, no variable
 # info. Full debuginfo on ~600 linked test and example targets exhausted this
 # machine's memory at link time (Pass 328.0). Debugger builds use `dev`.
+# Line tables only: panics still name file and line, and a full workspace
+# build stays a fraction of the size. Set `debug = true` locally for a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.test]
 debug = "line-tables-only"
 

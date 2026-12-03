@@ -140,6 +140,23 @@ objects only — never leave redacted content recoverable. `ARCHITECTURE.md` §5
    parser/filter/decoder branch.
 6. Dispatch `pdfcer-ui-specialist` before any non-obvious UI change.
 
+### Builds and disk
+
+- One target folder per workspace, `D:\Dev\pdfcer	arget` (cross targets
+  under `target/<triple>`). A worktree builds there too:
+  `CARGO_TARGET_DIR=D:/Dev/pdfcer/target`, never its own `target/`. Cargo's
+  lock serializes parallel agents.
+- A one-off folder (probe, case study, `target/pub`) is deleted by the agent
+  that made it, before it finishes. Logs and screenshots go outside it.
+- Before a heavy build, check D: free space; under 40 GB, run
+  `python tools/clean-target-cache.py` and clear finished target folders first.
+- The compile cache is sccache, shared with pdfcer-gui and the sibling
+  workspaces through `D:\Dev\.cargo\config.toml` (not in the repo). Hits:
+  `D:/Dev/.bin/sccache.exe --show-stats` (the cache is PdfCraft's, one per
+  machine). A hit needs the same rustc version and flags.
+  `incremental = false` and dev `debug = "line-tables-only"` are committed;
+  set `debug = true` locally only when a debugger needs it.
+
 ### Workflow tool
 
 Solo by default. Use Workflow only for genuinely parallel research threads

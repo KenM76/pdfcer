@@ -18,3 +18,9 @@
 # care. Neither applies to the current all-Rust, statically-linked build.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# sccache (D:\Dev\.cargo\config.toml on the dev machine) cannot cache an
+# incremental compile, and incremental state is most of a target folder's
+# growth. CI turns it off as well.
+[build]
+incremental = false
