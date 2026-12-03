@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1837th filing) — Pass 801.2 cut 2 `9ba2341f` (`image_import` moves to `pdfcer-import`)
+
+**Filed (engineer-reported; local commit on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.2` IN PROGRESS, cut 2 of 4, NOT shipped.** The raster importer `image_import` (PNG/JPEG/BMP/TIFF/GIF/JXL/pixels/DCT re-encoder) moved from `pdfcer-core` to `crates/pdfcer-import`; core re-exports `pdfcer_import::image_import` at the old path, so no caller changed. New pub items: `image_import::xobject_dict` (was private `EditSession::image_xobject_dict`), `ImportedImage::from_rgb_alpha` (validating constructor for core's EMF alpha-blend raster path), and `row_bytes`, `flate_encode`, `raise_version`, `jpeg_encode::source_samples`/`SourceSamples` for core's remaining callers; `to_jpeg` stays crate-private.
+- Moved files carry a file-level `clippy::arithmetic_side_effects` allow, baselined as debt (8 entries in `tools/panic-allows-baseline.txt`) per `check-panic-allows.py` policy for code moved into a decision-230 crate; code-structure baseline paths renamed. `weezl` moved to `pdfcer-import` (core no longer uses it); `flate2` in both; core `jxl` forwards to `pdfcer-import/jxl`.
+- Facade-free `crates/pdfcer-import/tests/image_import.rs` (4 tests). Core ceiling 313019 -> 306982 (6,037 lines = 313019 - 306982).
+- Engineer verified: core+import 6,649 passed / 0 failed; workspace clippy all-features clean; wasm32, `cargo deny`, fuzz build, full CI audit list green; `cargo tree -p pdfcer-import`: flate2, jpeg-encoder, pdfcer-image-codec, pdfcer-model, thiserror, weezl (no GUI or network crate).
+- **Blocker recorded:** cut 3 `emf_import` cannot move until core's `fontdata` and `vartext` leave core (it uses `crate::fontdata`, `crate::vartext`). Cut 4 `svg_import` is the next candidate.
+- `FEATURES.md`: untouched, no row needs a change (pure refactor), `xc: none "internal crate split"`. No new decision.
+
+**Next:** `svg_import` (cut 4); `emf_import` after `fontdata`/`vartext` move.
+
 ## 2026-12-03 (1836th filing) — Pass 801.2 cut 1 `45f9b28c` (`pdfcer-import`, `jpeg_write`); CI audit fix `c3acc72c`
 
 **Filed (engineer-reported; two local commits on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
