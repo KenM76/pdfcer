@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1830th filing) — Pass 801.1 fourth cut `adc9b4e8`: the save diff moves to `pdfcer-session`
+
+**Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
+- **`Pass 801.1` FOURTH CUT `adc9b4e8`, still IN PROGRESS.** The R45 staging buffer moved onto `SessionCore` (`staging`, cloned by `snapshot`). New `pdfcer_session::save`: `dirty_set`, `save_dirty_set`, `flate_encode_for_save` (the last shared with two core callers). `EditSession::dirty_set` and its private `save_dirty_set` delegate. No behaviour change; public API unchanged.
+- `pdfcer-session` gains `flate2` (`rust_backend` only, MIT OR Apache-2.0, same spec as `pdfcer-model`; already in the tree, no `THIRD_PARTY_LICENSES.md` change). New `crates/pdfcer-session/tests/save.rs`, 4 tests, no facade. Core ceiling 313,901 -> 313,798 (103 lines). Workspace 11,838 passed / 0 failed; clippy `--workspace --all-targets --all-features` clean; `cargo tree -p pdfcer-session` = `pdfcer-model` + `flate2`.
+- `FEATURES.md`: no rows touched (core-internal refactor). No decision, no standing rule; next free `Pass 802.1`, decision `232`.
+- **Decision 230 wording, judged ambiguous, NOT edited:** item 1 says `pdfcer-session` "depends on `pdfcer-model` and the leaf crates only". In this project "leaf crates" reads as workspace crates (e.g. `pdfcer-function`), so an external crate like `flate2` is not clearly covered, though `pdfcer-model` already carries it. Engineer's call whether to add "and external crates `pdfcer-model` already depends on"; no amendment made here.
+- Sweep for text placing the save diff or staging buffer in core `edit.rs`: not performed beyond the ROADMAP 801.1 row (updated). **Owed to the engineer:** doc comments in `edit.rs` and `decisions/230` naming those locations were not read.
+
+**Next:** 801.1 remainder (read/write primitives, signature *status* query, decision 230 item 7), then 801.2-801.16.
+
 ## 2026-12-03 (1829th filing) — Pass 801.1 third cut `c04b5329`: commit/undo/redo move to `pdfcer-session`
 
 **Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
