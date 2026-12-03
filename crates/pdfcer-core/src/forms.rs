@@ -1762,7 +1762,7 @@ fn model_widget<G: ObjectGraph + ?Sized>(
             .and_then(|i| u32::try_from(i).ok())
             .unwrap_or(0),
     );
-    let free_turn = crate::edit::free_turn_of(graph, dict, rotation);
+    let free_turn = pdfcer_annot::widget_frame::free_turn_of(graph, dict, rotation);
     Widget {
         id,
         rect,

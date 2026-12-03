@@ -29,3 +29,5 @@ pub mod annot;
 pub mod options;
 pub mod outline;
 pub mod style;
+#[doc(hidden)]
+pub mod widget_frame;

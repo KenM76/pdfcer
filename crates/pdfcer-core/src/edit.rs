@@ -126,6 +126,7 @@ mod free_text_rebake;
 mod markup_rebake_keys;
 pub use dimension_centre_mark::{CentreMarkHost, CentreMarkOutcome};
 use dimension_vertex_kind::vertex_edited_kind;
+use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 mod dimension_merge;
 mod dimension_unit;
 mod editable_source;
@@ -223,7 +224,6 @@ pub use image_replace::ImageReplaceOutcome;
 mod text_form_reshape;
 pub use text_form_reshape::FormTextOutcome;
 pub use widget_angle::WidgetTurn;
-pub(crate) use widget_angle::free_turn_of;
 mod image_stamp;
 mod ocr_refold;
 mod page_artwork;
@@ -629,142 +629,7 @@ fn dash_array(dash: &annot_author::BorderDash) -> Object {
     Object::Array(dash.pattern().iter().map(|v| Object::Real(*v)).collect())
 }
 
-/// A widget's border style (§12.5.4, **Table 166**).
-///
-/// pdfcer wrote no `/BS` at all until now, which is not the same as writing
-/// nothing: Table 166 gives `/S` a default of `S` and `/W` a default of `1`,
-/// so every field pdfcer authored had a solid one-point border by omission.
-/// That was a real style choice made by not making one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BorderStyle {
-    /// `S` — a solid rectangle. Table 166's default, and pdfcer's.
-    #[default]
-    Solid,
-    /// `D` — dashed, using the `/D` dash array.
-    Dashed,
-    /// `B` — beveled, a solid border with an embossed highlight.
-    Beveled,
-    /// `I` — inset, a solid border with an engraved lowlight.
-    Inset,
-    /// `U` — underline, a single line along the bottom edge only.
-    Underline,
-}
-
-impl BorderStyle {
-    /// The `/S` name this style writes.
-    #[must_use]
-    pub const fn name(self) -> &'static [u8] {
-        match self {
-            Self::Solid => b"S",
-            Self::Dashed => b"D",
-            Self::Beveled => b"B",
-            Self::Inset => b"I",
-            Self::Underline => b"U",
-        }
-    }
-
-    /// A stable token for CLI arguments and disclosure lines.
-    #[must_use]
-    pub const fn token(self) -> &'static str {
-        match self {
-            Self::Solid => "solid",
-            Self::Dashed => "dashed",
-            Self::Beveled => "beveled",
-            Self::Inset => "inset",
-            Self::Underline => "underline",
-        }
-    }
-}
-
-/// A widget's border, as authored.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BorderSpec {
-    /// The line style.
-    pub style: BorderStyle,
-    /// `/W` — the border width in points. **Zero means no border**, which
-    /// Table 166 states explicitly; it is not a degenerate value to refuse.
-    pub width: f64,
-}
-
-impl Default for BorderSpec {
-    /// Table 166's own defaults: solid, one point. Chosen so that adding
-    /// this type changed no existing output — a field authored before border
-    /// styling existed is byte-identical to one authored with the default.
-    fn default() -> Self {
-        Self {
-            style: BorderStyle::Solid,
-            width: 1.0,
-        }
-    }
-}
-
-/// Where a widget is visible (§12.5.3, Table 165's `/F` flags).
-///
-/// Only the three combinations that make sense for a form field are offered.
-/// The flag word admits others — `Invisible`, `NoZoom`, `ToggleNoView` — and
-/// exposing every bit would let an operator author a field that is legal and
-/// meaningless. This is the smaller, decidable surface.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Visibility {
-    /// Visible on screen and printed. `/F 4` (`Print`) — pdfcer's long-standing
-    /// hard-coded value, and still the default.
-    #[default]
-    VisibleAndPrints,
-    /// On screen but never printed. `/F 0`.
-    ///
-    /// Table 165 on `Print`: *"If clear, never print the annotation,
-    /// regardless of whether it is displayed on the screen."*
-    ScreenOnly,
-    /// Printed but not shown on screen. `/F 36` (`Print` + `NoView`).
-    ///
-    /// The inverse of `ScreenOnly`, and genuinely useful: a field that
-    /// carries data onto paper without cluttering the working view.
-    PrintOnly,
-    /// Suppressed everywhere. `/F 2` (`Hidden`).
-    ///
-    /// Distinct from `NoView` and the distinction matters: Table 165 says
-    /// `Hidden` means *"do not display or print … regardless of its
-    /// annotation type"* — gone from screen AND print — whereas `NoView`
-    /// suppresses only the screen and leaves printing to the `Print` flag.
-    Hidden,
-}
-
-impl Visibility {
-    /// The `/F` bits a visibility choice owns: `Hidden` (2), `Print` (4) and
-    /// `NoView` (32), Table 165. Every other bit (`ReadOnly`, `Locked`,
-    /// `NoZoom`, `LockedContents`, ...) is independent of visibility, so an
-    /// edit that sets visibility preserves it and a reader ignores it.
-    pub const FLAG_MASK: i64 = 2 | 4 | 32;
-
-    /// `flags` with its visibility bits replaced by this choice's, every
-    /// other bit kept.
-    #[must_use]
-    pub const fn apply_to(self, flags: i64) -> i64 {
-        (flags & !Self::FLAG_MASK) | self.flags()
-    }
-
-    /// The `/F` value this choice writes.
-    #[must_use]
-    pub const fn flags(self) -> i64 {
-        match self {
-            Self::VisibleAndPrints => 4,
-            Self::ScreenOnly => 0,
-            Self::PrintOnly => 36,
-            Self::Hidden => 2,
-        }
-    }
-
-    /// A stable token for CLI arguments and disclosure lines.
-    #[must_use]
-    pub const fn token(self) -> &'static str {
-        match self {
-            Self::VisibleAndPrints => "visible",
-            Self::ScreenOnly => "screen-only",
-            Self::PrintOnly => "print-only",
-            Self::Hidden => "hidden",
-        }
-    }
-}
+pub use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
 
 /// What to author when creating a new **text** form field (§12.7.4.3).
 ///
@@ -26275,21 +26140,6 @@ fn form_dict(bbox: [f64; 4], resources: Dict) -> Dict {
     );
     d.insert(Name::from(b"Resources"), Object::Dict(resources));
     d
-}
-
-/// Read a four-number rectangle array (each element possibly indirect) as
-/// `[x0, y0, x1, y1]` (not normalised — the caller's fit handles corner
-/// order). `None` when it is not four numbers.
-fn read_rect_array<G: ObjectGraph + ?Sized>(graph: &G, obj: &Object) -> Option<[f64; 4]> {
-    let arr = graph.resolve(obj).as_array()?;
-    let nums: Vec<f64> = arr
-        .iter()
-        .filter_map(|o| graph.resolve(o).as_number())
-        .collect();
-    match nums.as_slice() {
-        &[a, b, c, d] => Some([a, b, c, d]),
-        _ => None,
-    }
 }
 
 impl EditSession {
@@ -68171,50 +68021,6 @@ fn transformed_box_bound(bbox: [f64; 4], m: crate::vector::geometry::Matrix) -> 
 /// appearance box, so pdfcer refuses to derive a placement from one rather
 /// than dividing by an extent of zero.
 const MIN_PLACEMENT_EXTENT: f64 = 1e-6;
-
-/// Read a form XObject's `/Matrix` (Table 97), defaulting to identity.
-///
-/// Table 97 makes `/Matrix` optional with an identity default, so an absent
-/// key is the ordinary case and not a defect. A malformed one -- wrong arity
-/// or a non-numeric element -- also yields identity rather than a refusal:
-/// this is read on the way to composing a rotation, and refusing to rotate
-/// because a producer wrote a five-element matrix would lose the operation to
-/// defend a value pdfcer is about to overwrite anyway.
-fn read_matrix<G: crate::graph::ObjectGraph + ?Sized>(
-    graph: &G,
-    dict: &Dict,
-) -> crate::vector::geometry::Matrix {
-    use crate::vector::geometry::Matrix;
-    let identity = Matrix {
-        a: 1.0,
-        b: 0.0,
-        c: 0.0,
-        d: 1.0,
-        e: 0.0,
-        f: 0.0,
-    };
-    let Some(Object::Array(items)) = dict.get(b"Matrix").map(|o| graph.resolve(o)) else {
-        return identity;
-    };
-    if items.len() != 6 {
-        return identity;
-    }
-    let mut v = [0.0f64; 6];
-    for (slot, item) in v.iter_mut().zip(items.iter()) {
-        match graph.resolve(item).as_number() {
-            Some(n) => *slot = n,
-            None => return identity,
-        }
-    }
-    Matrix {
-        a: v[0],
-        b: v[1],
-        c: v[2],
-        d: v[3],
-        e: v[4],
-        f: v[5],
-    }
-}
 
 /// Scale a flat `[x y x y …]` coordinate array about `anchor` by `(sx, sy)`.
 ///

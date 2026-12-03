@@ -496,6 +496,211 @@ impl From<Color> for pdfcer_fonts::vartext::TextColor {
     }
 }
 
+/// A widget's border style (§12.5.4, **Table 166**).
+///
+/// pdfcer wrote no `/BS` at all until now, which is not the same as writing
+/// nothing: Table 166 gives `/S` a default of `S` and `/W` a default of `1`,
+/// so every field pdfcer authored had a solid one-point border by omission.
+/// That was a real style choice made by not making one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BorderStyle {
+    /// `S` — a solid rectangle. Table 166's default, and pdfcer's.
+    #[default]
+    Solid,
+    /// `D` — dashed, using the `/D` dash array.
+    Dashed,
+    /// `B` — beveled, a solid border with an embossed highlight.
+    Beveled,
+    /// `I` — inset, a solid border with an engraved lowlight.
+    Inset,
+    /// `U` — underline, a single line along the bottom edge only.
+    Underline,
+}
+
+impl BorderStyle {
+    /// The `/S` name this style writes.
+    #[must_use]
+    pub const fn name(self) -> &'static [u8] {
+        match self {
+            Self::Solid => b"S",
+            Self::Dashed => b"D",
+            Self::Beveled => b"B",
+            Self::Inset => b"I",
+            Self::Underline => b"U",
+        }
+    }
+
+    /// A stable token for CLI arguments and disclosure lines.
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::Solid => "solid",
+            Self::Dashed => "dashed",
+            Self::Beveled => "beveled",
+            Self::Inset => "inset",
+            Self::Underline => "underline",
+        }
+    }
+}
+
+/// A widget's border, as authored.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BorderSpec {
+    /// The line style.
+    pub style: BorderStyle,
+    /// `/W` — the border width in points. **Zero means no border**, which
+    /// Table 166 states explicitly; it is not a degenerate value to refuse.
+    pub width: f64,
+}
+
+impl Default for BorderSpec {
+    /// Table 166's own defaults: solid, one point. Chosen so that adding
+    /// this type changed no existing output — a field authored before border
+    /// styling existed is byte-identical to one authored with the default.
+    fn default() -> Self {
+        Self {
+            style: BorderStyle::Solid,
+            width: 1.0,
+        }
+    }
+}
+
+/// Where a widget is visible (§12.5.3, Table 165's `/F` flags).
+///
+/// Only the three combinations that make sense for a form field are offered.
+/// The flag word admits others — `Invisible`, `NoZoom`, `ToggleNoView` — and
+/// exposing every bit would let an operator author a field that is legal and
+/// meaningless. This is the smaller, decidable surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Visibility {
+    /// Visible on screen and printed. `/F 4` (`Print`) — pdfcer's long-standing
+    /// hard-coded value, and still the default.
+    #[default]
+    VisibleAndPrints,
+    /// On screen but never printed. `/F 0`.
+    ///
+    /// Table 165 on `Print`: *"If clear, never print the annotation,
+    /// regardless of whether it is displayed on the screen."*
+    ScreenOnly,
+    /// Printed but not shown on screen. `/F 36` (`Print` + `NoView`).
+    ///
+    /// The inverse of `ScreenOnly`, and genuinely useful: a field that
+    /// carries data onto paper without cluttering the working view.
+    PrintOnly,
+    /// Suppressed everywhere. `/F 2` (`Hidden`).
+    ///
+    /// Distinct from `NoView` and the distinction matters: Table 165 says
+    /// `Hidden` means *"do not display or print … regardless of its
+    /// annotation type"* — gone from screen AND print — whereas `NoView`
+    /// suppresses only the screen and leaves printing to the `Print` flag.
+    Hidden,
+}
+
+impl Visibility {
+    /// The `/F` bits a visibility choice owns: `Hidden` (2), `Print` (4) and
+    /// `NoView` (32), Table 165. Every other bit (`ReadOnly`, `Locked`,
+    /// `NoZoom`, `LockedContents`, ...) is independent of visibility, so an
+    /// edit that sets visibility preserves it and a reader ignores it.
+    pub const FLAG_MASK: i64 = 2 | 4 | 32;
+
+    /// `flags` with its visibility bits replaced by this choice's, every
+    /// other bit kept.
+    #[must_use]
+    pub const fn apply_to(self, flags: i64) -> i64 {
+        (flags & !Self::FLAG_MASK) | self.flags()
+    }
+
+    /// The `/F` value this choice writes.
+    #[must_use]
+    pub const fn flags(self) -> i64 {
+        match self {
+            Self::VisibleAndPrints => 4,
+            Self::ScreenOnly => 0,
+            Self::PrintOnly => 36,
+            Self::Hidden => 2,
+        }
+    }
+
+    /// A stable token for CLI arguments and disclosure lines.
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::VisibleAndPrints => "visible",
+            Self::ScreenOnly => "screen-only",
+            Self::PrintOnly => "print-only",
+            Self::Hidden => "hidden",
+        }
+    }
+}
+
+/// Where a push button's caption goes relative to its icon: `/MK /TP`
+/// (ISO 32000-1 §12.5.6.19 Table 189).
+///
+/// # Examples
+///
+/// ```
+/// use pdfcer_core::annot_author::CaptionPosition;
+/// assert_eq!(CaptionPosition::from_tp(1), Some(CaptionPosition::IconOnly));
+/// assert_eq!(CaptionPosition::CaptionBelow.to_tp(), 2);
+/// assert_eq!(CaptionPosition::from_tp(7), None);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CaptionPosition {
+    /// `0` — caption only, no icon. The default when `/TP` is absent.
+    #[default]
+    CaptionOnly,
+    /// `1` — icon only, no caption.
+    IconOnly,
+    /// `2` — caption below the icon.
+    CaptionBelow,
+    /// `3` — caption above the icon.
+    CaptionAbove,
+    /// `4` — caption to the right of the icon.
+    CaptionRight,
+    /// `5` — caption to the left of the icon.
+    CaptionLeft,
+    /// `6` — caption overlaid directly on the icon.
+    Overlaid,
+}
+
+impl CaptionPosition {
+    /// The position a `/TP` integer names, or `None` outside `0..=6`.
+    #[must_use]
+    pub const fn from_tp(tp: i64) -> Option<Self> {
+        Some(match tp {
+            0 => Self::CaptionOnly,
+            1 => Self::IconOnly,
+            2 => Self::CaptionBelow,
+            3 => Self::CaptionAbove,
+            4 => Self::CaptionRight,
+            5 => Self::CaptionLeft,
+            6 => Self::Overlaid,
+            _ => return None,
+        })
+    }
+
+    /// The `/TP` integer.
+    #[must_use]
+    pub const fn to_tp(self) -> i64 {
+        match self {
+            Self::CaptionOnly => 0,
+            Self::IconOnly => 1,
+            Self::CaptionBelow => 2,
+            Self::CaptionAbove => 3,
+            Self::CaptionRight => 4,
+            Self::CaptionLeft => 5,
+            Self::Overlaid => 6,
+        }
+    }
+
+    /// Whether this position draws the icon (everything but
+    /// [`Self::CaptionOnly`]).
+    #[must_use]
+    pub const fn shows_icon(self) -> bool {
+        !matches!(self, Self::CaptionOnly)
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)] // A short slice is a failing test, not a crash in the engine.
 mod outside_tests {

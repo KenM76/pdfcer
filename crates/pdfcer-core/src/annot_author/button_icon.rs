@@ -18,73 +18,7 @@ pub(crate) const ICON_RESOURCE: &[u8] = b"Icon";
 /// the variable-text generator keeps from a box edge.
 const CAPTION_PAD: f64 = 2.0;
 
-/// Where a push button's caption goes relative to its icon: `/MK /TP`
-/// (ISO 32000-1 §12.5.6.19 Table 189).
-///
-/// # Examples
-///
-/// ```
-/// use pdfcer_core::annot_author::CaptionPosition;
-/// assert_eq!(CaptionPosition::from_tp(1), Some(CaptionPosition::IconOnly));
-/// assert_eq!(CaptionPosition::CaptionBelow.to_tp(), 2);
-/// assert_eq!(CaptionPosition::from_tp(7), None);
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum CaptionPosition {
-    /// `0` — caption only, no icon. The default when `/TP` is absent.
-    #[default]
-    CaptionOnly,
-    /// `1` — icon only, no caption.
-    IconOnly,
-    /// `2` — caption below the icon.
-    CaptionBelow,
-    /// `3` — caption above the icon.
-    CaptionAbove,
-    /// `4` — caption to the right of the icon.
-    CaptionRight,
-    /// `5` — caption to the left of the icon.
-    CaptionLeft,
-    /// `6` — caption overlaid directly on the icon.
-    Overlaid,
-}
-
-impl CaptionPosition {
-    /// The position a `/TP` integer names, or `None` outside `0..=6`.
-    #[must_use]
-    pub const fn from_tp(tp: i64) -> Option<Self> {
-        Some(match tp {
-            0 => Self::CaptionOnly,
-            1 => Self::IconOnly,
-            2 => Self::CaptionBelow,
-            3 => Self::CaptionAbove,
-            4 => Self::CaptionRight,
-            5 => Self::CaptionLeft,
-            6 => Self::Overlaid,
-            _ => return None,
-        })
-    }
-
-    /// The `/TP` integer.
-    #[must_use]
-    pub const fn to_tp(self) -> i64 {
-        match self {
-            Self::CaptionOnly => 0,
-            Self::IconOnly => 1,
-            Self::CaptionBelow => 2,
-            Self::CaptionAbove => 3,
-            Self::CaptionRight => 4,
-            Self::CaptionLeft => 5,
-            Self::Overlaid => 6,
-        }
-    }
-
-    /// Whether this position draws the icon (everything but
-    /// [`Self::CaptionOnly`]).
-    #[must_use]
-    pub const fn shows_icon(self) -> bool {
-        !matches!(self, Self::CaptionOnly)
-    }
-}
+pub use pdfcer_annot::style::CaptionPosition;
 
 /// When an icon is scaled to its box: `/IF /SW` (§12.7.7.3.2 Table 247).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
