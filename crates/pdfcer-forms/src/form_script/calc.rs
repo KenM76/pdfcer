@@ -439,9 +439,9 @@ pub fn render_value(value: f64) -> String {
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
+    use pdfcer_model::document::Document;
     use crate::forms::parse_acroform;
-    use crate::pageops::tests_support::build_pdf_bytes;
+    use crate::test_support::build_pdf_bytes;
 
     /// A form whose fields are `(name, value)` pairs, all text fields.
     fn form_with(fields: &[(&str, &str)]) -> AcroForm {

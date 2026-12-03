@@ -68,6 +68,10 @@
 //! the correct response to an unrecognised-but-legitimate script is a
 //! disclosed false negative — never a bigger parser.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 pub mod calc;
 pub mod datetime;
 pub mod disclose;

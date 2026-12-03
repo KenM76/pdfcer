@@ -24,6 +24,8 @@ pdfcer-fonts.workspace = true
 pdfcer-annot.workspace = true
 # Matrix, for a widget's /MK /R turn.
 pdfcer-geom.workspace = true
+# The script `Trigger` kind, for form_script.
+pdfcer-session.workspace = true
 
 [[test]]
 name = "all"

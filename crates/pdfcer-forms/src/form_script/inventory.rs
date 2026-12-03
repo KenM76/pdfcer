@@ -35,11 +35,11 @@
 //! Shape A/B merging, `/T`-less kids and the cycle/depth bounds — rather
 //! than a second, subtly different walk drifting from the first.
 
-use crate::filters;
+use pdfcer_model::filters;
 use crate::forms;
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
-use crate::view::DocumentView;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 use super::{ScriptClass, Trigger, classify};
 
@@ -225,7 +225,8 @@ pub fn inventory(view: &DocumentView<'_>) -> ScriptInventory {
 
 /// The classification of `field`'s `/AA` `/F` (format) JavaScript action,
 /// `None` when it has none. An unreadable `/JS` is [`ScriptClass::Custom`].
-pub(crate) fn format_class(view: &DocumentView<'_>, field: &forms::Field) -> Option<ScriptClass> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn format_class(view: &DocumentView<'_>, field: &forms::Field) -> Option<ScriptClass> {
     if !field.has_additional_actions {
         return None;
     }
@@ -285,8 +286,8 @@ fn read_js(view: &DocumentView<'_>, js: Option<&Object>) -> (ScriptSource, Optio
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
-    use crate::pageops::tests_support::build_pdf_bytes;
+    use pdfcer_model::document::Document;
+    use crate::test_support::build_pdf_bytes;
 
     /// A one-page document whose single text field `Total` carries the given
     /// `/AA` dictionary body, plus any extra numbered objects the `/AA`

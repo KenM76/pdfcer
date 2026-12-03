@@ -82,8 +82,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::forms::{AcroForm, FieldType, parse_acroform};
-use crate::object::ObjId;
-use crate::view::DocumentView;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::view::DocumentView;
 
 use super::calc::{self, CommaPolicy, Computation, Refusal};
 use super::disclose::{self, Disclosure};
@@ -544,8 +544,8 @@ fn dependency_order(calculations: &[&FieldScript], subset: &[usize]) -> (Vec<usi
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
-    use crate::pageops::tests_support::build_pdf_bytes;
+    use pdfcer_model::document::Document;
+    use crate::test_support::build_pdf_bytes;
 
     /// Whether the fixture's AcroForm carries a `/CO`.
     #[derive(Clone, Copy, PartialEq)]

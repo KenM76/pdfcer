@@ -73,7 +73,7 @@ pub mod fdf;
 pub mod field_display;
 pub mod font_embed_missing;
 pub mod font_unembed;
-pub mod form_script;
+pub use pdfcer_forms::form_script;
 pub mod formclip;
 pub mod formcsv;
 pub use pdfcer_forms::forms;
