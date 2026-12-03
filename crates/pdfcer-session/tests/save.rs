@@ -2,7 +2,7 @@
 
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
-use pdfcer_session::save::{dirty_set, flate_encode_for_save};
+use pdfcer_session::save::{self, dirty_set, flate_encode_for_save};
 use pdfcer_session::session::SessionCore;
 
 use crate::session::tiny_pdf;
@@ -49,5 +49,17 @@ fn only_base_objects_can_be_deleted() -> Result<(), Box<dyn std::error::Error>> 
 fn the_save_encoder_writes_zlib() -> Result<(), Box<dyn std::error::Error>> {
     let encoded = flate_encode_for_save(b"BT /F1 12 Tf (x) Tj ET").ok_or("encoder failed")?;
     assert_eq!(encoded.first(), Some(&0x78), "zlib header (RFC 1950)");
+    Ok(())
+}
+
+#[test]
+fn an_unedited_incremental_save_is_the_base_file() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = crate::session::tiny_pdf();
+    let core = SessionCore::new(Document::from_bytes(bytes.clone())?);
+    let (out, _) =
+        save::to_incremental_bytes(&core, &pdfcer_model::writer::SaveOptions::default())?;
+    assert_eq!(out, bytes, "nothing touched, nothing appended");
+    let (full, _) = save::to_full_bytes(&core, &pdfcer_model::writer::SaveOptions::default())?;
+    assert!(Document::from_bytes(full).is_ok());
     Ok(())
 }

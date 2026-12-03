@@ -11514,7 +11514,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        crate::writer::save_incremental(&self.core.base, &self.save_dirty_set(options), options)
+        pdfcer_session::save::to_incremental_bytes(&self.core, options)
     }
 
     /// Rewrite the whole document as one revision, applying the current
@@ -11541,7 +11541,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        crate::writer::save_full(&self.core.base, &self.save_dirty_set(options), options)
+        pdfcer_session::save::to_full_bytes(&self.core, options)
     }
 
     /// [`Self::to_full_bytes`], also dropping every §7.5.7 object stream that
@@ -19761,9 +19761,6 @@ impl SessionHost for EditSession {
     }
     fn after_push(&mut self) {
         self.fold_into_group();
-    }
-    fn on_evict(&mut self, entry: Entry) {
-        self.note_eviction(entry);
     }
     fn postcondition(&self) {
         self.debug_assert_page_tree_still_walks();

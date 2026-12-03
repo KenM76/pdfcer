@@ -3,6 +3,7 @@
 //! the gate fails when a test file is missing from this list.
 
 mod apply;
+mod checkpoint;
 mod codec;
 mod save;
 mod session;

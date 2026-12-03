@@ -1,73 +1,10 @@
 //! Abandoning a gesture of several verbs: [`EditSession::checkpoint`] and
-//! [`EditSession::rollback`].
-//!
-//! Every command on the undo and redo stacks carries a serial drawn from one
-//! process-wide counter, so a checkpoint finds its place in the history by
-//! identity rather than by depth. Depth alone cannot tell a command pushed
-//! after the checkpoint from one the depth bound evicted, nor notice a fold
-//! or an undo that crossed it.
-
-use std::collections::VecDeque;
+//! [`EditSession::rollback`], delegating to [`pdfcer_session::checkpoint`].
 
 use super::EditSession;
+use pdfcer_session::checkpoint as cp;
+pub use pdfcer_session::checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub(super) use pdfcer_session::history::Entry;
-use pdfcer_session::history::{EVICTED_TAIL, current_serial};
-
-/// The session's history at one moment, for [`EditSession::rollback`].
-///
-/// Holds a copy of the redo stack, so it costs what that stack costs. It
-/// belongs to the session that took it.
-#[derive(Debug, Clone)]
-#[must_use = "a checkpoint does nothing until it is passed to rollback"]
-pub struct Checkpoint {
-    session: u64,
-    top: Option<u64>,
-    mark: u64,
-    depth: usize,
-    evictions: u64,
-    redo: Vec<Entry>,
-}
-
-/// What [`EditSession::rollback`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub struct Rollback {
-    /// Commands undone: those pushed since the checkpoint, after any folding.
-    pub undone: usize,
-    /// Commands from before the checkpoint that the undo-depth bound
-    /// evicted during the gesture and could not be put back. The document
-    /// is restored regardless; only that much of the oldest undo history is
-    /// gone. Zero unless the gesture ran at full depth for more than
-    /// sixteen commands.
-    pub history_lost: usize,
-}
-
-/// Why [`EditSession::rollback`] refused. A refusal changes nothing.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum CheckpointError {
-    /// The checkpoint was taken on another session.
-    #[error("the checkpoint was taken on another edit session")]
-    ForeignSession,
-    /// The history below the checkpoint changed after it was taken: a
-    /// command from before it was undone, redone over, or folded together
-    /// with a later one.
-    #[error(
-        "the edit history before the checkpoint changed after it was taken \
-         (an undo, redo or fold crossed it), so it cannot be restored"
-    )]
-    HistoryChanged,
-    /// More commands were pushed after the checkpoint than the undo-depth
-    /// bound holds, so the oldest of them can no longer be undone.
-    #[error(
-        "{evicted} command(s) pushed after the checkpoint were evicted by the \
-         undo-depth bound and can no longer be undone"
-    )]
-    GestureEvicted {
-        /// How many post-checkpoint commands were evicted.
-        evicted: usize,
-    },
-}
 
 impl EditSession {
     /// Record the history as it is now, so a gesture of several verbs that
@@ -83,14 +20,7 @@ impl EditSession {
     /// # }
     /// ```
     pub fn checkpoint(&self) -> Checkpoint {
-        Checkpoint {
-            session: self.core.session_serial,
-            top: self.core.undo.last().map(|e| e.serial),
-            mark: current_serial(),
-            depth: self.core.undo.len(),
-            evictions: self.core.evictions,
-            redo: self.core.redo.clone(),
-        }
+        cp::checkpoint(&self.core)
     }
 
     /// Return the document, the undo stack and the redo stack to exactly
@@ -109,88 +39,14 @@ impl EditSession {
     /// or when the gesture pushed more commands than the undo-depth bound
     /// keeps ([`CheckpointError::GestureEvicted`]).
     pub fn rollback(&mut self, checkpoint: Checkpoint) -> Result<Rollback, CheckpointError> {
-        if checkpoint.session != self.core.session_serial {
-            return Err(CheckpointError::ForeignSession);
-        }
-        let evicted = usize::try_from(self.core.evictions.saturating_sub(checkpoint.evictions))
-            .unwrap_or(usize::MAX);
-        if evicted > checkpoint.depth {
-            return Err(CheckpointError::GestureEvicted {
-                evicted: evicted - checkpoint.depth,
-            });
-        }
-        let newer = self.pushed_since(&checkpoint);
-        let below = self.core.undo.len() - newer;
-        let top_now = below
-            .checked_sub(1)
-            .and_then(|i| self.core.undo.get(i))
-            .map(|e| e.serial);
-        let expected = if evicted >= checkpoint.depth {
-            None
-        } else {
-            checkpoint.top
-        };
-        if top_now != expected {
-            return Err(CheckpointError::HistoryChanged);
-        }
-        for _ in 0..newer {
-            self.revert_last();
-        }
-        self.core.redo = checkpoint.redo;
-        let restored = self.restore_evicted(evicted);
-        Ok(Rollback {
-            undone: newer,
-            history_lost: evicted - restored,
-        })
+        cp::rollback(self, checkpoint)
     }
 
-    /// How many commands on the undo stack were pushed after `checkpoint`.
     pub(super) fn pushed_since(&self, checkpoint: &Checkpoint) -> usize {
-        self.core
-            .undo
-            .iter()
-            .rev()
-            .take_while(|e| e.serial > checkpoint.mark)
-            .count()
+        cp::pushed_since(&self.core, checkpoint)
     }
 
-    /// Undo a verb's own partial work after it failed. When [`Self::rollback`]
-    /// refuses (a gesture of more than [`super::MAX_UNDO_DEPTH`] commands),
-    /// everything still undoable from the gesture is reverted instead.
     pub(super) fn abandon(&mut self, checkpoint: Checkpoint) {
-        if let Err(err) = self.rollback(checkpoint.clone()) {
-            debug_assert!(
-                matches!(err, CheckpointError::GestureEvicted { .. }),
-                "a verb's own rollback refused: {err}"
-            );
-            for _ in 0..self.pushed_since(&checkpoint) {
-                self.revert_last();
-            }
-            self.core.redo = checkpoint.redo;
-        }
-    }
-
-    /// Record a command the depth bound dropped from the bottom of the undo
-    /// stack.
-    pub(super) fn note_eviction(&mut self, entry: Entry) {
-        self.core.evictions += 1;
-        self.core.evicted_tail.push_back(entry);
-        if self.core.evicted_tail.len() > EVICTED_TAIL {
-            self.core.evicted_tail.pop_front();
-        }
-    }
-
-    /// Put back up to `count` of the most recently evicted commands at the
-    /// bottom of the undo stack, oldest first; returns how many.
-    fn restore_evicted(&mut self, count: usize) -> usize {
-        let k = count.min(self.core.evicted_tail.len());
-        let back: VecDeque<Entry> = self
-            .core
-            .evicted_tail
-            .split_off(self.core.evicted_tail.len() - k);
-        self.core.evictions -= k as u64;
-        let rest = std::mem::take(&mut self.core.undo);
-        self.core.undo = back.into_iter().chain(rest).collect();
-        k
+        cp::abandon(self, checkpoint);
     }
 }

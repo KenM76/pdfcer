@@ -21,6 +21,9 @@ pdfcer-model.workspace = true
 # flate2: re-Flate an edited stream at save (§7.4.4). Same spec as
 # pdfcer-model: pure-Rust backend only (wasm32, static binary). MIT OR Apache-2.0.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# thiserror: CheckpointError's derive (C-GOOD-ERR). Same version as
+# pdfcer-model. MIT OR Apache-2.0.
+thiserror = "2"
 
 [[test]]
 name = "all"

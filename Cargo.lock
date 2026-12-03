@@ -1311,6 +1311,7 @@ version = "0.193.0"
 dependencies = [
  "flate2",
  "pdfcer-model",
+ "thiserror",
 ]
 
 [[package]]

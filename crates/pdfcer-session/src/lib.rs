@@ -14,6 +14,7 @@
 )]
 
 pub mod apply;
+pub mod checkpoint;
 pub mod history;
 pub mod history_codec;
 pub mod history_kind;

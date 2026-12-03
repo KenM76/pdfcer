@@ -4,7 +4,9 @@
 
 use pdfcer_model::object::{Name, ObjId, Object};
 use pdfcer_model::span::ByteSpan;
-use pdfcer_model::writer::{DirtySet, EditedStreamCompression};
+use pdfcer_model::writer::{
+    self, DirtySet, EditedStreamCompression, SaveOptions, SaveReport, WriteError,
+};
 
 use crate::session::SessionCore;
 
@@ -139,4 +141,36 @@ pub fn flate_encode_for_save(data: &[u8]) -> Option<Vec<u8>> {
     );
     e.write_all(data).ok()?;
     e.finish().ok()
+}
+
+/// The session saved as an incremental update over its base file: the base
+/// bytes unchanged, then one appended revision holding only the
+/// [`save_dirty_set`] (ARCHITECTURE.md §5, §11.1).
+///
+/// Feature-owned refusals (an unapplied redaction) are the caller's to make
+/// before calling this.
+///
+/// # Errors
+///
+/// The writer's [`WriteError`].
+pub fn to_incremental_bytes(
+    core: &SessionCore,
+    options: &SaveOptions,
+) -> Result<(Vec<u8>, SaveReport), WriteError> {
+    let dirty = save_dirty_set(core, options.edited_stream_compression);
+    writer::save_incremental(&core.base, &dirty, options)
+}
+
+/// The session saved as a full rewrite: untouched objects re-emitted
+/// byte-identical, edited ones from the overlay (ARCHITECTURE.md §5).
+///
+/// # Errors
+///
+/// The writer's [`WriteError`].
+pub fn to_full_bytes(
+    core: &SessionCore,
+    options: &SaveOptions,
+) -> Result<(Vec<u8>, SaveReport), WriteError> {
+    let dirty = save_dirty_set(core, options.edited_stream_compression);
+    writer::save_full(&core.base, &dirty, options)
 }

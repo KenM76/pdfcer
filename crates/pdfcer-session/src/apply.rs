@@ -35,8 +35,11 @@ pub trait SessionHost {
     fn after_writes(&mut self, _command: &mut Command) {}
     /// After a commit's entry is on the undo stack.
     fn after_push(&mut self) {}
-    /// The oldest entry, dropped by the depth bound.
-    fn on_evict(&mut self, _entry: Entry) {}
+    /// The oldest entry, dropped by the depth bound. The default keeps it
+    /// in the evicted tail so [`crate::checkpoint::rollback`] can restore it.
+    fn on_evict(&mut self, entry: Entry) {
+        crate::checkpoint::note_eviction(self.core_mut(), entry);
+    }
     /// Checked last on every commit.
     fn postcondition(&self) {}
 }
