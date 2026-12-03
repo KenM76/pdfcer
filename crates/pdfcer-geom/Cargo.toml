@@ -1,0 +1,25 @@
+[package]
+autotests = false
+name = "pdfcer-geom"
+description = "pdfcer 2-D affine geometry: Point, Matrix, Bounds and the device Rgb they paint with. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "geometry", "matrix", "vector"]
+categories = ["graphics", "mathematics"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+# Device colour conversion for Rgb, and the CMYK intent it takes.
+pdfcer-color.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

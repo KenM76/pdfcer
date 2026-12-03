@@ -22,6 +22,8 @@ pdfcer-model.workspace = true
 pdfcer-fonts.workspace = true
 # CMYK to sRGB for Color::to_device_rgb.
 pdfcer-color.workspace = true
+# Rgb, for From<Rgb> for Color.
+pdfcer-geom.workspace = true
 thiserror = "2"
 
 [[test]]

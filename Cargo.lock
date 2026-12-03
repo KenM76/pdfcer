@@ -1090,6 +1090,7 @@ version = "0.193.0"
 dependencies = [
  "pdfcer-color",
  "pdfcer-fonts",
+ "pdfcer-geom",
  "pdfcer-model",
  "thiserror",
 ]
@@ -1147,6 +1148,7 @@ dependencies = [
  "pdfcer-color",
  "pdfcer-fonts",
  "pdfcer-function",
+ "pdfcer-geom",
  "pdfcer-image-codec",
  "pdfcer-import",
  "pdfcer-json",
@@ -1211,6 +1213,13 @@ version = "0.193.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-geom"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-color",
 ]
 
 [[package]]

@@ -53,7 +53,7 @@ pub mod centerline;
 pub mod clip;
 pub mod decompose;
 pub mod edit;
-pub mod geometry;
+pub use pdfcer_geom::geometry;
 mod group;
 pub mod hit;
 mod image_hit;

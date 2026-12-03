@@ -83,15 +83,6 @@ pub(crate) use pdfcer_annot::style::{
     mk_component, pairs_of, read_border_dash, read_numbers, tf_size_in,
 };
 
-/// A vector [`crate::vector::Rgb`] as DeviceRGB, so an RGB swatch passes
-/// straight to any verb taking a [`Color`]. Each `f32` component keeps its
-/// shortest spelling (`0.3`, not `0.30000001192092896`).
-impl From<crate::vector::Rgb> for Color {
-    fn from(c: crate::vector::Rgb) -> Self {
-        Self::Rgb(mk_component(c.r), mk_component(c.g), mk_component(c.b))
-    }
-}
-
 /// A Format colour ([`crate::text_edit::NewFill`]) in the device space it
 /// names. A missing component reads as 0.
 impl From<&crate::text_edit::NewFill> for Color {

@@ -477,6 +477,15 @@ impl Quad {
     }
 }
 
+/// A vector `pdfcer_geom::geometry::Rgb` as DeviceRGB, so an RGB swatch passes
+/// straight to any verb taking a [`Color`]. Each `f32` component keeps its
+/// shortest spelling (`0.3`, not `0.30000001192092896`).
+impl From<pdfcer_geom::geometry::Rgb> for Color {
+    fn from(c: pdfcer_geom::geometry::Rgb) -> Self {
+        Self::Rgb(mk_component(c.r), mk_component(c.g), mk_component(c.b))
+    }
+}
+
 impl From<Color> for pdfcer_fonts::vartext::TextColor {
     fn from(c: Color) -> Self {
         match c {

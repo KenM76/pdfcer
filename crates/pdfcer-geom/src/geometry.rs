@@ -44,6 +44,10 @@
 //! B"), matching `tiny-skia`'s `post_concat` and the render interpreter's
 //! `m.post_concat(ctm)` for the `cm` operator.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 /// A point in some 2-D coordinate space (PDF user space, or a page-space
 /// image of it under a CTM). Values are `f64` — content-stream operands
 /// are real numbers and the object model keeps full precision through the
@@ -57,7 +61,8 @@ pub struct Point {
 }
 
 /// `a - b`, componentwise.
-pub(crate) fn sub(a: Point, b: Point) -> Point {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn sub(a: Point, b: Point) -> Point {
     Point::new(a.x - b.x, a.y - b.y)
 }
 
@@ -479,7 +484,7 @@ impl Bounds {
     }
 
     /// Whether the two boxes overlap at all (the alternate, partial-
-    /// enclosure marquee test, selectable via [`crate::vector::hit`]).
+    /// enclosure marquee test, selectable via `pdfcer_core::vector::hit`).
     #[must_use]
     pub fn intersects(self, other: Self) -> bool {
         !self.is_empty()
@@ -495,7 +500,7 @@ impl Bounds {
 /// of an object's paint colour at paint time (§8.6.4 device colours),
 /// captured for display/inspection.
 ///
-/// Every constructor delegates to [`crate::color`], which is also what
+/// Every constructor delegates to [`pdfcer_color::color`], which is also what
 /// `pdfcer-render`'s graphics state calls, so a decomposed object's recorded
 /// colour is the pixel the renderer paints **by construction** rather than by
 /// two copies of a formula staying in sync. That mattered: until 2026-08-08
@@ -528,25 +533,25 @@ impl Rgb {
     /// From a DeviceGray value (`g`/`G`) — §8.6.4.2.
     #[must_use]
     pub fn from_gray(v: f32) -> Self {
-        Self::from_triple(crate::color::gray_to_srgb(v))
+        Self::from_triple(pdfcer_color::color::gray_to_srgb(v))
     }
 
     /// From DeviceRGB components (`rg`/`RG`) — §8.6.4.3.
     #[must_use]
     pub fn from_rgb(r: f32, g: f32, b: f32) -> Self {
-        Self::from_triple(crate::color::rgb_to_srgb(r, g, b))
+        Self::from_triple(pdfcer_color::color::rgb_to_srgb(r, g, b))
     }
 
     /// From DeviceCMYK components (`k`/`K`) — §8.6.4.4, under the **default**
-    /// [`CmykIntent`](crate::settings::CmykIntent).
+    /// [`CmykIntent`](pdfcer_color::color::CmykIntent).
     ///
     /// # Why the default and not the raw table
     ///
-    /// This called [`crate::color::cmyk_to_srgb`] directly, which is the
+    /// This called [`pdfcer_color::color::cmyk_to_srgb`] directly, which is the
     /// **calibrated** table unconditionally — and the renderer does not. Every
     /// paint path goes through `pdfcer_render::gstate::Rgb::from_cmyk(intent,
     /// …)`, honouring the operator's chosen intent, whose shipped default is
-    /// [`CmykIntent::NeutralBlack`](crate::settings::CmykIntent::NeutralBlack).
+    /// [`CmykIntent::NeutralBlack`](pdfcer_color::color::CmykIntent::NeutralBlack).
     ///
     /// The two disagree by up to **38/255** across the grey ramp, and worst
     /// exactly where this project's document population lives: pure-K line
@@ -562,31 +567,31 @@ impl Rgb {
     /// It closes the gap for the **default** intent, which is the shipped
     /// behaviour and the operator-visible case. A caller who has *changed*
     /// the intent still gets a decomposition that disagrees with their own
-    /// renderer, because [`fn@crate::vector::decompose`] takes no settings
+    /// renderer, because `pdfcer_core::vector::decompose` takes no settings
     /// parameter at all — threading one through would change three public
     /// entry points and 57 call sites, which is its own Pass rather than a
     /// drive-by. [`Self::from_cmyk_with`] is the door for callers who have an
     /// intent in hand.
     #[must_use]
     pub fn from_cmyk(c: f32, m: f32, y: f32, k: f32) -> Self {
-        Self::from_cmyk_with(crate::settings::CmykIntent::default(), c, m, y, k)
+        Self::from_cmyk_with(pdfcer_color::color::CmykIntent::default(), c, m, y, k)
     }
 
     /// From DeviceCMYK components under an explicit
-    /// [`CmykIntent`](crate::settings::CmykIntent).
+    /// [`CmykIntent`](pdfcer_color::color::CmykIntent).
     ///
     /// The mirror of `pdfcer_render::gstate::Rgb::from_cmyk`, so a caller
     /// holding a render policy can decompose to the same colours it will
     /// paint. See [`Self::from_cmyk`] for why the two ever differed.
     #[must_use]
     pub fn from_cmyk_with(
-        intent: crate::settings::CmykIntent,
+        intent: pdfcer_color::color::CmykIntent,
         c: f32,
         m: f32,
         y: f32,
         k: f32,
     ) -> Self {
-        Self::from_triple(crate::color::cmyk_to_srgb_with(intent, c, m, y, k))
+        Self::from_triple(pdfcer_color::color::cmyk_to_srgb_with(intent, c, m, y, k))
     }
 }
 
