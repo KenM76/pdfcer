@@ -69,3 +69,25 @@ fn serials_only_increase() {
     let b = next_serial();
     assert!(b > a && current_serial() >= b);
 }
+
+#[test]
+fn primitives_read_the_overlay_allocate_and_stage() -> Result<(), Box<dyn std::error::Error>> {
+    use pdfcer_model::graph::ObjectGraph;
+    let mut core = SessionCore::new(Document::from_bytes(tiny_pdf())?);
+    let first = core.alloc_number().ok_or("exhausted")?;
+    assert_eq!(core.alloc_number(), first.checked_add(1));
+    let id = ObjId::new(first, 0);
+    assert!(core.value(id).is_none());
+    core.state.insert(id, Object::Integer(9));
+    assert_eq!(ObjectGraph::value(&core, id), Some(&Object::Integer(9)));
+    core.deleted.insert(id);
+    assert!(core.value(id).is_none(), "a deleted object reads as absent");
+    let base_len = core.base.bytes().len();
+    let span = core.stage_bytes(b"abc");
+    assert_eq!(span.range(), base_len..base_len + 3);
+    assert_eq!(core.staging, b"abc");
+    core.next_number = Some(u32::MAX);
+    assert_eq!(core.alloc_number(), Some(u32::MAX));
+    assert_eq!(core.alloc_number(), None);
+    Ok(())
+}

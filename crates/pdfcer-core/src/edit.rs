@@ -332,7 +332,7 @@ use crate::forms_author::{self, FieldPath, FieldShape, FormAuthorError};
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::layers::OrderNode;
-use crate::object::{Dict, IndirectObject, Name, ObjId, Object, Stream};
+use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::page_tree::{self, Page, PageSlot, PageTreeError};
 use crate::pageops::references::{DanglingReport, census_dangling};
 use crate::pageops::separation::{SeparationImpact, SeparationPolicy, SeparationSplitRefused};
@@ -9773,13 +9773,7 @@ impl EditSession {
     /// the in-memory view and the saved file agree about what exists.
     #[must_use]
     pub fn value(&self, id: ObjId) -> Option<&Object> {
-        if self.core.deleted.contains(&id) {
-            return None;
-        }
-        self.core
-            .state
-            .get(&id)
-            .or_else(|| self.core.base.get(id).map(|io: &IndirectObject| &io.value))
+        self.core.value(id)
     }
 
     /// A read view of the document **as the operator currently has it**:
@@ -19980,17 +19974,13 @@ impl ObjectGraph for EditSession {
     }
 
     fn trailer_entry(&self, key: &[u8]) -> Option<&Object> {
-        // The session's WORKING trailer, not the base's: an operator who
-        // created `/Info` this session must see it here (Pass 3.1).
-        self.core.trailer.get(key)
+        // The WORKING trailer, not the base's: `/Info` created this
+        // session must be visible.
+        ObjectGraph::trailer_entry(&self.core, key)
     }
 
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
-        StreamSource::Split {
-            base: self.core.base.bytes(),
-            staged: &self.core.staging,
-        }
-        .slice(stream.data_span)
+        ObjectGraph::stream_raw(&self.core, stream)
     }
 }
 
@@ -47885,12 +47875,9 @@ impl EditSession {
     /// a number, so a skipped one is harmless, and rewinding would risk a
     /// collision with a redo. Matches [`EditSession::set_info_field`].
     fn alloc_number(&mut self) -> Result<u32, EditError> {
-        let n = self
-            .core
-            .next_number
-            .ok_or(EditError::ObjectNumbersExhausted)?;
-        self.core.next_number = self.core.next_number.and_then(|v| v.checked_add(1));
-        Ok(n)
+        self.core
+            .alloc_number()
+            .ok_or(EditError::ObjectNumbersExhausted)
     }
 
     /// Append `content` to the session staging buffer (R45) and return its
@@ -47898,9 +47885,7 @@ impl EditSession {
     /// created appearance [`Stream`](crate::object::Stream) keeps the span
     /// model rather than owning bytes.
     fn stage_bytes(&mut self, content: &[u8]) -> ByteSpan {
-        let start = self.core.base.bytes().len() + self.core.staging.len();
-        self.core.staging.extend_from_slice(content);
-        ByteSpan::new(start, content.len())
+        self.core.stage_bytes(content)
     }
 
     /// Compute the object write(s) that add `annot_ref_id` to `page_id`'s

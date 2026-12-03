@@ -7,7 +7,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use pdfcer_model::document::Document;
-use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, IndirectObject, ObjId, Object, Stream};
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::view::StreamSource;
 
 use crate::history::{self, Entry};
 
@@ -72,5 +75,56 @@ impl SessionCore {
             evicted_tail: VecDeque::new(),
             staging: self.staging.clone(),
         }
+    }
+
+    /// The current value of `id`: the overlay if an edit touched it,
+    /// otherwise the base document's. A deleted object reads as absent,
+    /// as its freed cross-reference entry will after the save (§7.5.4).
+    #[must_use]
+    pub fn value(&self, id: ObjId) -> Option<&Object> {
+        if self.deleted.contains(&id) {
+            return None;
+        }
+        self.state
+            .get(&id)
+            .or_else(|| self.base.get(id).map(|io: &IndirectObject| &io.value))
+    }
+
+    /// Allocate the next object number for a created object, or `None`
+    /// when the number space is exhausted. Never rewound on undo: §7.5.4
+    /// never reuses a number, and rewinding could collide with a redo.
+    pub fn alloc_number(&mut self) -> Option<u32> {
+        let n = self.next_number?;
+        self.next_number = n.checked_add(1);
+        Some(n)
+    }
+
+    /// Append `content` to the staging buffer (R45) and return its span in
+    /// the combined `base.len() + staging` coordinate system, so a created
+    /// stream keeps the span model rather than owning bytes.
+    pub fn stage_bytes(&mut self, content: &[u8]) -> ByteSpan {
+        let start = self.base.bytes().len().saturating_add(self.staging.len());
+        self.staging.extend_from_slice(content);
+        ByteSpan::new(start, content.len())
+    }
+}
+
+/// The session's working document: overlay over base, its working trailer,
+/// and stream bytes from the base file or the staging buffer.
+impl ObjectGraph for SessionCore {
+    fn value(&self, id: ObjId) -> Option<&Object> {
+        Self::value(self, id)
+    }
+
+    fn trailer_entry(&self, key: &[u8]) -> Option<&Object> {
+        self.trailer.get(key)
+    }
+
+    fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
+        StreamSource::Split {
+            base: self.base.bytes(),
+            staged: &self.staging,
+        }
+        .slice(stream.data_span)
     }
 }
