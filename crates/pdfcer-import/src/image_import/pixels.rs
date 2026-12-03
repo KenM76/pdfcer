@@ -1,11 +1,15 @@
 //! Pixels already in memory, as an [`ImportedImage`] with no file encoding.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes, ImportedImage,
     Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions, flate_encode,
     raise_version,
 };
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 impl ImportedImage {
     /// An 8-bit `/DeviceRGB` image from straight (not premultiplied) RGBA
@@ -34,7 +38,7 @@ impl ImportedImage {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::image_import::{ImageFormat, ImportedImage};
+    /// use pdfcer_import::image_import::{ImageFormat, ImportedImage};
     ///
     /// let opaque = ImportedImage::from_rgba8(2, 1, &[255, 0, 0, 255, 0, 0, 255, 255])?;
     /// assert_eq!(opaque.format, ImageFormat::Pixels);
@@ -43,7 +47,7 @@ impl ImportedImage {
     /// let half = ImportedImage::from_rgba8(1, 1, &[0, 0, 0, 128])?;
     /// assert!(half.soft_mask.is_some());
     /// assert!(half.notes.alpha_to_soft_mask);
-    /// # Ok::<(), pdfcer_core::image_import::ImageImportError>(())
+    /// # Ok::<(), pdfcer_import::image_import::ImageImportError>(())
     /// ```
     pub fn from_rgba8(width: u32, height: u32, rgba: &[u8]) -> Result<Self, ImageImportError> {
         check_dimensions(width, height, 4, 8, &DecodeLimits::default())?;

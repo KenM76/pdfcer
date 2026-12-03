@@ -79,7 +79,7 @@ pub mod formcsv;
 pub mod forms;
 pub mod forms_author;
 pub mod hand_sig;
-pub mod image_import;
+pub use pdfcer_import::image_import;
 mod image_resample;
 use pdfcer_import::jpeg_write;
 pub mod layers;

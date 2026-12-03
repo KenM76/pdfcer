@@ -14,4 +14,5 @@
     clippy::unimplemented
 )]
 
+pub mod image_import;
 pub mod jpeg_write;

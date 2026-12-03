@@ -7,10 +7,7 @@
 //! three constant-colour ROPs with no bitmap become fills. Other raster
 //! operations combine with the destination, which a PDF page cannot do.
 
-use crate::image_import::{
-    self, ImageFormat, ImportColorSpace, ImportFilter, ImportNotes, ImportedImage, Orientation,
-    PdfFeature, SoftMask,
-};
+use crate::image_import::{self, ImageFormat, ImportedImage};
 
 use super::EmfImportError;
 use super::dc::Affine;
@@ -257,28 +254,12 @@ fn premultiplied(bmi: &[u8], bits: &[u8], sca: u8) -> Option<ImportedImage> {
             alpha.push((u32::from(a) * u32::from(sca) / 255) as u8);
         }
     }
-    let mut notes = ImportNotes {
-        alpha_to_soft_mask: true,
-        ..ImportNotes::default()
-    };
-    image_import::raise_version(&mut notes.requires_pdf_version, PdfFeature::SoftMask);
-    Some(ImportedImage {
-        format: ImageFormat::Bmp,
-        width: u32::try_from(width).ok()?,
-        height: u32::try_from(height).ok()?,
-        bits_per_component: 8,
-        color_space: ImportColorSpace::DeviceRgb,
-        filter: ImportFilter::Flate,
-        data: image_import::flate_encode(&rgb).ok()?,
-        soft_mask: Some(SoftMask {
-            width: u32::try_from(width).ok()?,
-            height: u32::try_from(height).ok()?,
-            bits_per_component: 8,
-            data: image_import::flate_encode(&alpha).ok()?,
-        }),
-        color_key_mask: None,
-        orientation: Orientation::Identity,
-        dpi: None,
-        notes,
-    })
+    ImportedImage::from_rgb_alpha(
+        ImageFormat::Bmp,
+        u32::try_from(width).ok()?,
+        u32::try_from(height).ok()?,
+        &rgb,
+        &alpha,
+    )
+    .ok()
 }

@@ -909,7 +909,6 @@ dependencies = [
  "signature",
  "thiserror",
  "usvg",
- "weezl",
 ]
 
 [[package]]
@@ -980,7 +979,12 @@ dependencies = [
 name = "pdfcer-import"
 version = "0.193.0"
 dependencies = [
+ "flate2",
  "jpeg-encoder",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "thiserror",
+ "weezl",
 ]
 
 [[package]]

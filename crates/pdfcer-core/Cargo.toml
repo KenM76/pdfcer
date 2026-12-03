@@ -82,7 +82,7 @@ jpx = ["pdfcer-image-codec/jpx"]
 
 # JPEG XL image decoding (the non-standard `/JXLDecode`; no published PDF
 # document defines it). Without it such an image is refused by name.
-jxl = ["pdfcer-image-codec/jxl"]
+jxl = ["pdfcer-image-codec/jxl", "pdfcer-import/jxl"]
 
 # The `ocrs` text-recognition engine (`Pass 71.0` slice 3).
 #
@@ -211,23 +211,6 @@ thiserror = "2"
 # entry. License: MIT OR Apache-2.0 (permissive per docs/LEGAL.md §6).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
-
-# --- Pass 2.1 -------------------------------------------------------
-#
-
-# weezl: LZWDecode (§7.4.4 + TIFF 6.0 §13). MIT OR Apache-2.0,
-# #![forbid(unsafe_code)], zero required deps, 5 cargo-fuzz targets.
-# /EarlyChange maps to the constructor and nothing else:
-#   EarlyChange 1 (DEFAULT) -> Decoder::with_tiff_size_switch(Msb, 8)
-#   EarlyChange 0           -> Decoder::new(Msb, 8)
-# BitOrder::Msb is mandatory for PDF and TIFF; image_import/gif.rs uses
-# Lsb, which is GIF's own LZW packing (GIF89a Appendix F).
-# decode_bytes(inp, out) is what makes MAX_DECODED_LEN enforceable
-# INCREMENTALLY, as filters/mod.rs already promises for Flate.
-#
-# weezl's ENCODER backs filters::lzw::encode, written only for an explicit
-# `encode=lzw` and never chosen by pdfcer (R28, decision 193).
-weezl = "0.2"
 
 # --- Pass 2.2 -------------------------------------------------------
 #

@@ -187,8 +187,9 @@ fn an_image_without_a_resolution_takes_the_assumed_one() {
 
 #[test]
 fn an_href_resolves_only_in_xfa_images_and_wins_over_inline() {
-    let src = crate::image_import::import(&bmp(8, 8, [0, 128, 0], 2835)).unwrap();
-    let jpeg = crate::image_import::jpeg_encode::to_jpeg(&src, 90)
+    use crate::image_import::{ImageCompression, ImportOptions, import_with};
+    let opts = ImportOptions::new().with_compression(ImageCompression::Jpeg { quality: 90 });
+    let jpeg = import_with(&bmp(8, 8, [0, 128, 0], 2835), &opts)
         .unwrap()
         .data;
     let mut images = XfaImages::new();

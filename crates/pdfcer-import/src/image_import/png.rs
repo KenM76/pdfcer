@@ -38,7 +38,7 @@
 //!
 //! **The re-deflate is lossless.** Every sample is bit-identical; only the
 //! deflate encoding differs, and the parent module's
-//! [`flate_encode`](super::flate_encode) uses maximum compression, so the
+//! [`flate_encode`] uses maximum compression, so the
 //! result is usually *smaller* than the source. Nothing here is a quality
 //! trade — which is exactly why this branch is acceptable while a JPEG
 //! transcode would not be.
@@ -57,7 +57,7 @@
 //! entry as a deferred feature and paints the base image opaque. So a
 //! correctly-authored transparent PNG looks opaque in pdfcer's own preview
 //! while looking right in Acrobat. That gap is disclosed by
-//! [`EditSession::add_image`](crate::edit::EditSession::add_image) rather
+//! `pdfcer_core::edit::EditSession::add_image` rather
 //! than hidden, because an operator who is not told will reasonably conclude
 //! the transparency was lost.
 //!
@@ -81,13 +81,17 @@
 //!   (`/Indexed`), §8.9.3 (sample layout), §8.9.5 Table 89, §8.9.6.4
 //!   (colour-key `/Mask`)
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions,
     flate_encode, raise_version, row_bytes,
 };
-use crate::filters::{flate, predictor};
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_model::filters::{flate, predictor};
 
 /// PNG's 8-byte signature (RFC 2083 §3.1).
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -201,7 +205,7 @@ pub fn import(data: &[u8], limits: &DecodeLimits) -> Result<ImportedImage, Image
 /// *ancillary* chunks pdfcer does not even read, and refusing to place an
 /// otherwise-perfect image over a bad `tEXt` checksum would be a worse
 /// outcome than placing it. This is the same posture
-/// `crate::filters::flate` takes toward zlib's Adler-32: fail on the data,
+/// `pdfcer_model::filters::flate` takes toward zlib's Adler-32: fail on the data,
 /// not on the wrapper.
 fn walk(data: &[u8]) -> Result<Png, ImageImportError> {
     let corrupt = |detail: &str| ImageImportError::Corrupt {
@@ -566,7 +570,7 @@ fn read_packed_sample(row: &[u8], index: usize, bits: u32) -> u16 {
 
 /// Inflate and un-predict the `IDAT` into raw, byte-padded sample rows.
 ///
-/// Reuses `crate::filters` rather than reimplementing: the inflate is the
+/// Reuses `pdfcer_model::filters` rather than reimplementing: the inflate is the
 /// same ceiling-bounded one every PDF stream goes through, and the
 /// un-prediction is the same `unpredict` that has the two classic PNG bugs
 /// (Average's non-modular inner sum, Paeth's normative tie-break order)

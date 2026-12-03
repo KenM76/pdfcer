@@ -49,7 +49,7 @@
 //! first*. So a 16-bit `II` TIFF's pixels must be **byte-swapped**, and a
 //! reader that swaps the tags but not the samples produces an image whose
 //! every channel is scrambled into noise that still has the right dimensions.
-//! [`Plan::swap16`] is that swap, and it runs **before** un-prediction,
+//! `Plan::swap16` is that swap, and it runs **before** un-prediction,
 //! because TIFF 6.0 §14's horizontal differencing operates on the 16-bit
 //! sample *values* and [`predictor::unpredict`] reads them big-endian
 //! (§7.4.4.4 rule 3).
@@ -66,10 +66,10 @@
 //!
 //! TIFF has no end-of-data marker at all; a strip ends when the expected
 //! number of *decoded* bytes has been produced. So
-//! [`crate::filters::runlength::decode`] cannot be reused: handed a strip
+//! [`pdfcer_model::filters::runlength::decode`] cannot be reused: handed a strip
 //! containing a `0x80` no-op (which real writers do emit, as alignment
 //! padding), it would return a short buffer and the rest of the image would be
-//! silently lost. [`packbits`] is therefore a deliberate, documented
+//! silently lost. `packbits` is therefore a deliberate, documented
 //! divergence rather than a duplicated implementation — it is the same run
 //! grammar with TIFF's terminator rule and TIFF's length bound.
 //!
@@ -174,7 +174,7 @@
 //! | BigTIFF (version 43) | `TIFF/bigtiff` | 8-byte offsets and a different IFD layout — a different parser, not a superset. Refused at [`super::sniff`] as its own *format*, so the message names BigTIFF. |
 //! | Tiled | `TIFF/tiled` | `TileWidth`/`TileLength` replace strips with a 2-D grid whose tiles are padded to the tile size; reassembly is a different algorithm, and a tiled file read as strips is noise. |
 //! | `PlanarConfiguration 2` | `TIFF/planar-separate` | Channels stored in separate planes. PDF images are interleaved (§8.9.3), so this needs a re-interleave pass; read as chunky it produces three overlaid ghosts. |
-//! | CCITT G3/G4/RLE (2, 3, 4) | `TIFF/ccitt-g3` … | pdfcer **has** a fuzzed CCITT decoder ([`crate::image_codec`]) but it is reachable only through a PDF image dictionary, and `/CCITTFaxDecode` passthrough needs an [`ImportFilter`] variant the writer would have to learn. Named separately per `K`-class so the counts are meaningful; this is the single highest-value TIFF follow-up, since it is what fax-lineage scanners emit. |
+//! | CCITT G3/G4/RLE (2, 3, 4) | `TIFF/ccitt-g3` … | pdfcer **has** a fuzzed CCITT decoder ([`pdfcer_image_codec`]) but it is reachable only through a PDF image dictionary, and `/CCITTFaxDecode` passthrough needs an [`ImportFilter`] variant the writer would have to learn. Named separately per `K`-class so the counts are meaningful; this is the single highest-value TIFF follow-up, since it is what fax-lineage scanners emit. |
 //! | JPEG-in-TIFF (6, 7) | `TIFF/jpeg-old`, `TIFF/jpeg` | Compression 6 is the withdrawn, incompatible original; 7 is TechNote 2's. Both put tables in tags rather than in the codestream, so the strip bytes are not a self-contained `/DCTDecode` payload. |
 //! | Other compressions | `TIFF/thunderscan` … `TIFF/unknown-compression` | Need a decoder pdfcer does not have. Rule 13 makes adding one a licence-classified decision, not something a feature Pass does in passing. |
 //! | Photometric 4, 5, 6, 8–10, 32803, 34892 | `TIFF/photometric-cmyk` … | CMYK is the near miss — `/DeviceCMYK` exists and the ink polarity already agrees — but it carries its own `InkSet`/`NumberOfInks`/`DotRange` surface, and `YCbCr`/`CIELab` need colour conversions pdfcer would then own. Left out of the baseline deliberately. |
@@ -221,20 +221,24 @@
 //! and 65535 represents the maximum"* — yet a long tail of writers stores
 //! 0–255 in those `SHORT`s. A reader that trusts the spec renders such a
 //! palette almost entirely black; libtiff and every viewer built on it apply
-//! the heuristic in [`palette_from_colormap`] instead. pdfcer applies it too,
+//! the heuristic in `palette_from_colormap` instead. pdfcer applies it too,
 //! and **discloses when it fired**
 //! ([`ImportNotes::tiff_palette_assumed_8bit`]) rather than pretending the
 //! file was unambiguous. This is a genuine standard-vs-practice divergence and
 //! is a candidate for an operator setting under R169; it is hard-coded here
 //! only because this module cannot reach `pdfcer-core`'s settings surface.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions, corrupt,
     flate_encode, raise_version, row_bytes,
 };
-use crate::filters::{FilterNotes, flate, lzw, predictor};
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_model::filters::{FilterNotes, flate, lzw, predictor};
 
 // ---------------------------------------------------------------------------
 // Header and directory primitives (TIFF 6.0 §2)
@@ -1088,7 +1092,7 @@ fn decompress(compression: u64, raw: &[u8], expected: usize) -> Result<Vec<u8>, 
 
 /// PackBits (TIFF 6.0 §9), stopping at `expected` bytes.
 ///
-/// **Not** [`crate::filters::runlength::decode`], and the difference is one
+/// **Not** [`pdfcer_model::filters::runlength::decode`], and the difference is one
 /// byte value — see the module docs' trap 2. `128` is a **no-op** here, not
 /// end-of-data, and the stream ends when enough bytes have been produced
 /// rather than at a marker.
@@ -1711,7 +1715,9 @@ mod tests {
         same.push(3);
         same.extend_from_slice(&pixels[4..8]);
         assert_eq!(
-            crate::filters::runlength::decode(&same).unwrap().len(),
+            pdfcer_model::filters::runlength::decode(&same)
+                .unwrap()
+                .len(),
             4,
             "the PDF filter stops at 0x80 — which is why TIFF needs its own"
         );

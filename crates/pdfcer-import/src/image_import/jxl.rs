@@ -23,9 +23,9 @@ use super::{
     Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions, flate_encode,
     raise_version,
 };
-use crate::image_codec::ImageCodecError;
-use crate::image_codec::jxl::decode_pixels;
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::ImageCodecError;
+use pdfcer_image_codec::jxl::decode_pixels;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 #[cfg(all(test, feature = "jxl"))]
 // Shared with the codec crate's tests; this crate uses only some of them.

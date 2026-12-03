@@ -117,7 +117,7 @@
 //! | 2 components | `JPEG/2-component` | §7.4.8 permits two components, but §8.6 has no two-component device space to name in `/ColorSpace` |
 //! | APP14 transform ≥ 3 | `JPEG/adobe-transform-N` | Outside Table 13's 0–2; pdfcer's own decoder rejects it, so placing one would make a document pdfcer cannot display |
 //!
-//! The keys deliberately mirror `crate::image_codec::dct`'s R27 diagnostic
+//! The keys deliberately mirror `pdfcer_image_codec::dct`'s R27 diagnostic
 //! names, so a refusal on import and a refusal on render read the same.
 //!
 //! ## Spec sources
@@ -128,11 +128,15 @@
 //! - Adobe TN #5116 §18 (the APP14 layout) — reported, never quoted
 //! - `docs/decisions/006-cmyk-jpeg-inversion.md` (R29, R30)
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, PdfFeature, check_dimensions, raise_version,
 };
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 /// What the marker walk learned. Everything the PDF dictionary needs comes
 /// from here; nothing is inferred from the file name or guessed.

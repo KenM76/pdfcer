@@ -17,6 +17,17 @@ categories = ["multimedia::images"]
 # A feature crate of decision 230: model, codec and leaf crates only, never
 # pdfcer-core or an edit session.
 [dependencies]
+pdfcer-model.workspace = true
+# pdfcer-image-codec: the decoders image_import reads JPEG/JXL headers and
+# pixels through, and its peak-memory DecodeLimits.
+pdfcer-image-codec.workspace = true
+# thiserror: ImageImportError's derive (C-GOOD-ERR). MIT OR Apache-2.0.
+thiserror = "2"
+# flate2: /FlateDecode for imported samples (§7.4.4). Pure-Rust backend only,
+# as in pdfcer-model (wasm32, static binary). MIT OR Apache-2.0.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# weezl: the GIF LZW decoder. MIT OR Apache-2.0.
+weezl = "0.2"
 # --- Pass 46.x: the JPEG ENCODER (image_import's ImageCompression::Jpeg) ----
 #
 # jpeg-encoder: writes /DCTDecode (§7.4.8) for
@@ -83,6 +94,11 @@ categories = ["multimedia::images"]
 # See `image_import/jpeg_encode.rs` for the full argument and the tests that
 # assert it in SAMPLE VALUES.
 jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
+
+[features]
+# JPEG XL import (the non-standard `/JXLDecode`); forwarded by pdfcer-core's
+# `jxl` feature.
+jxl = ["pdfcer-image-codec/jxl"]
 
 [[test]]
 name = "all"

@@ -52,12 +52,16 @@
 //! the decode ceilings have bounded both, so a hostile code stream cannot
 //! decode past the frame.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, PdfFeature, RecompressReason, SoftMask, check_dimensions, corrupt,
     flate_encode, raise_version,
 };
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 const EXTENSION: u8 = 0x21;
 const IMAGE_DESCRIPTOR: u8 = 0x2C;
@@ -459,7 +463,7 @@ mod tests {
     fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
         super::import(data, &DecodeLimits::default())
     }
-    use crate::filters::flate;
+    use pdfcer_model::filters::flate;
 
     const BLACK_WHITE: &[u8] = &[0, 0, 0, 255, 255, 255];
     const FOUR: &[u8] = &[255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9];

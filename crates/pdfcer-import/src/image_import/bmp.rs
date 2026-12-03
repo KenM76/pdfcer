@@ -72,11 +72,15 @@
 //! - ISO 32000-1 §8.9.3 (sample layout), §8.9.4 (row order and the image
 //!   coordinate system), §8.6.6.3 (`/Indexed`)
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     DpiSource, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportNotes,
     ImportedImage, Orientation, RecompressReason, check_dimensions, flate_encode, row_bytes,
 };
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 /// Parse a BMP into a PDF-ready image XObject payload.
 ///
@@ -379,7 +383,7 @@ mod tests {
     fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
         super::import(data, &DecodeLimits::default())
     }
-    use crate::filters::flate;
+    use pdfcer_model::filters::flate;
 
     /// Build a BITMAPINFOHEADER bitmap. `rows` are given in FILE order.
     fn bmp(

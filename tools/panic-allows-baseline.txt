@@ -3,6 +3,14 @@ crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn refine_geometric
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn solve3
 crates/pdfcer-core/src/svg_import/prescan.rs | indexing_slicing | fn heights
 crates/pdfcer-fonts/src/textstring.rs | indexing_slicing | fn build_pdf_doc_encoding
+crates/pdfcer-import/src/image_import/bmp.rs | arithmetic_side_effects | fn import
+crates/pdfcer-import/src/image_import/gif.rs | arithmetic_side_effects | const EXTENSION
+crates/pdfcer-import/src/image_import/jpeg.rs | arithmetic_side_effects | struct Frame
+crates/pdfcer-import/src/image_import/jpeg_encode.rs | arithmetic_side_effects | const MIN_QUALITY
+crates/pdfcer-import/src/image_import/mod.rs | arithmetic_side_effects | mod bmp;
+crates/pdfcer-import/src/image_import/pixels.rs | arithmetic_side_effects | impl ImportedImage
+crates/pdfcer-import/src/image_import/png.rs | arithmetic_side_effects | const SIGNATURE
+crates/pdfcer-import/src/image_import/tiff.rs | arithmetic_side_effects | enum ByteOrder
 crates/pdfcer-model/src/crypto/bignum.rs | indexing_slicing | impl Uint
 crates/pdfcer-model/src/crypto/md5.rs | indexing_slicing | fn compress
 crates/pdfcer-model/src/crypto/md5.rs | indexing_slicing | fn finish

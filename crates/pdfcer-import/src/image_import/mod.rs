@@ -1,9 +1,9 @@
 //! # Raster-image import — turning a PNG/JPEG/BMP/TIFF file into a PDF image XObject
 //!
-//! The **write** direction of `crate::image_codec`. That module reads image
+//! The **write** direction of `pdfcer_image_codec`. That module reads image
 //! XObjects *out of* a document so `pdfcer-render` can paint them; this one
 //! builds an image XObject *from* an external raster file so
-//! [`EditSession::add_image`](crate::edit::EditSession::add_image) can place
+//! `pdfcer_core::edit::EditSession::add_image` can place
 //! it on a page. The two never share code, because they are not inverses:
 //! decoding must tolerate every producer's output, and importing must emit
 //! exactly one shape that pdfcer chose.
@@ -214,13 +214,18 @@
 //! `/Decode`. `pdfcer-spec-librarian` should be dispatched for §11.6.5.3
 //! before anything here is relaxed.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 pub mod bmp;
 pub mod gif;
 pub mod jpeg;
 /// The `/DCTDecode` **writer** behind [`ImageCompression::Jpeg`].
 ///
-/// The module is `pub` but exports **nothing**: its entry point is
-/// `pub(crate)` on purpose, because a second public way to produce an
+/// The module's encoder entry point is `pub(crate)` on purpose (it exports
+/// only [`jpeg_encode::source_samples`], which yields samples, never an
+/// image), because a second public way to produce an
 /// [`ImportedImage`] would be a way to skip [`import_with`]'s policy
 /// bookkeeping — and an image whose `applied_compression` disagrees with
 /// its bytes is precisely the disclosure failure rule 4 exists to prevent.
@@ -233,10 +238,12 @@ pub mod jpeg_encode;
 #[cfg(feature = "jxl")]
 pub mod jxl;
 mod pixels;
+mod xobject;
+pub use xobject::xobject_dict;
 pub mod png;
 pub mod tiff;
 
-use crate::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 /// The raster container formats pdfcer can place on a page.
 ///
@@ -262,7 +269,7 @@ pub enum ImageFormat {
     /// Graphics Interchange Format (`GIF87a` and `GIF89a`): the first frame,
     /// composited onto its logical screen. See [`gif`].
     Gif,
-    /// JPEG XL (ISO/IEC 18181), frame 0, transcoded to Flate: see [`jxl`].
+    /// JPEG XL (ISO/IEC 18181), frame 0, transcoded to Flate: see the `jxl` module.
     /// Only with the `jxl` feature; without it [`sniff`] declines it by name.
     Jxl,
     /// Samples handed over in memory, not a file:
@@ -668,7 +675,7 @@ impl RecompressReason {
 /// unannounced inference rule 4 forbids. It belongs in its own Pass with its
 /// own disclosure, next to the resampler choice. Placing an image at a size
 /// that implies a wasteful resolution is meanwhile **reported**, via
-/// [`ImageAuthorDisclosures::effective_dpi`](crate::edit::ImageAuthorDisclosures::effective_dpi).
+/// `pdfcer_core::edit::ImageAuthorDisclosures::effective_dpi`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum ImageCompression {
@@ -771,8 +778,8 @@ impl ImportOptions {
     /// Set the memory budget an import is refused past.
     ///
     /// ```
-    /// use pdfcer_core::image_codec::peak::DecodeLimits;
-    /// use pdfcer_core::image_import::ImportOptions;
+    /// use pdfcer_image_codec::peak::DecodeLimits;
+    /// use pdfcer_import::image_import::ImportOptions;
     ///
     /// let options = ImportOptions::new().with_limits(DecodeLimits::new(64 << 20));
     /// assert_eq!(options.limits.memory_budget, 64 << 20);
@@ -932,7 +939,7 @@ impl Orientation {
 
 /// Everything about an import the operator cannot see by looking at the
 /// result — the raw material for
-/// [`ImageAuthorDisclosures`](crate::edit::ImageAuthorDisclosures).
+/// `pdfcer_core::edit::ImageAuthorDisclosures`.
 ///
 /// These are computed by [`import`], **before** anything is written to a
 /// document, which is what lets a front end show them and let the operator
@@ -1016,7 +1023,7 @@ pub struct ImportNotes {
     pub bmp_pixel_offset_repaired: Option<(u32, u32)>,
     /// The image uses a feature that requires a PDF version newer than 1.0,
     /// with the version it requires. Compared against the document's own
-    /// header by [`EditSession::add_image`](crate::edit::EditSession::add_image).
+    /// header by `pdfcer_core::edit::EditSession::add_image`.
     pub requires_pdf_version: Option<PdfFeature>,
     /// Where the resolution in [`ImportedImage::dpi`] came from.
     pub dpi_source: DpiSource,
@@ -1219,7 +1226,7 @@ impl PdfFeature {
 /// dictionary values a PDF image XObject needs.
 ///
 /// Produced by [`import`] and consumed by
-/// [`EditSession::add_image`](crate::edit::EditSession::add_image). The two
+/// `pdfcer_core::edit::EditSession::add_image`. The two
 /// steps are separate on purpose: this one is pure and fallible, touches no
 /// document, and yields every disclosure — so a front end can show the
 /// operator what will happen *before* the document changes.
@@ -1414,7 +1421,7 @@ pub fn sniff(data: &[u8]) -> Result<ImageFormat, ImageImportError> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::image_import::{self, ImageImportError, SUPPORTED_FORMATS};
+/// use pdfcer_import::image_import::{self, ImageImportError, SUPPORTED_FORMATS};
 ///
 /// // Refusals name the format rather than failing generically.
 /// let err = image_import::import(b"RIFF\0\0\0\0WEBPVP8 ").unwrap_err();
@@ -1436,7 +1443,7 @@ pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
 /// # Why the policy lives here and not on the placement spec
 ///
 /// The coordinating brief proposed hanging it off
-/// [`NewImage`](crate::edit::NewImage). It belongs here instead, for a
+/// `pdfcer_core::edit::NewImage`. It belongs here instead, for a
 /// reason that is about rule 4 rather than about tidiness: **this function
 /// is where the stream bytes are produced, and it is pure.** A front end
 /// can import at one policy, show the operator the resulting size and every
@@ -1467,7 +1474,7 @@ pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::image_import::{self, ImageCompression, ImageImportError, ImportOptions};
+/// use pdfcer_import::image_import::{self, ImageCompression, ImageImportError, ImportOptions};
 ///
 /// // An out-of-range quality is refused BEFORE the file is parsed, so the
 /// // operator learns the real blocker rather than a complaint about bytes
@@ -1552,7 +1559,7 @@ pub fn import_with(
 /// R29's never-invert rule all have to apply identically. Reimplementing any
 /// of that here would create a second opinion about what a JPEG's pixels
 /// are, and the two would drift. So this calls
-/// [`decode_image_view`](crate::image_codec::decode_image_view) with a
+/// [`decode_image_view`](pdfcer_image_codec::decode_image_view) with a
 /// synthesised one-entry image dictionary and an **empty object graph** —
 /// the graph is consulted only to resolve an indirect
 /// `/DecodeParms /ColorTransform`, which a synthesised dictionary does not
@@ -1565,9 +1572,9 @@ pub fn import_with(
 /// colour space for, is the same three components `Passthrough` would have
 /// declared.
 fn to_lossless(img: &ImportedImage) -> Result<ImportedImage, ImageImportError> {
-    use crate::image_codec::{CodecColorModel, decode_image_view};
-    use crate::object::{Dict, Name, ObjId, Object};
-    use crate::view::DocumentView;
+    use pdfcer_image_codec::{CodecColorModel, decode_image_view};
+    use pdfcer_model::object::{Dict, Name, ObjId, Object};
+    use pdfcer_model::view::DocumentView;
 
     /// An object graph with nothing in it.
     ///
@@ -1575,7 +1582,7 @@ fn to_lossless(img: &ImportedImage) -> Result<ImportedImage, ImageImportError> {
     /// answers "no such object" — which is exactly §7.3.10's outcome for an
     /// unresolvable reference, so the decoder needs no special case.
     struct NoGraph;
-    impl crate::graph::ObjectGraph for NoGraph {
+    impl pdfcer_model::graph::ObjectGraph for NoGraph {
         fn value(&self, _id: ObjId) -> Option<&Object> {
             None
         }
@@ -1590,7 +1597,7 @@ fn to_lossless(img: &ImportedImage) -> Result<ImportedImage, ImageImportError> {
         Object::Name(Name::from(b"DCTDecode")),
     );
     let graph = NoGraph;
-    let view = DocumentView::new(&graph, &[], crate::PdfVersion { major: 1, minor: 7 });
+    let view = DocumentView::new(&graph, &[], pdfcer_model::PdfVersion { major: 1, minor: 7 });
     let coded = decode_image_view(&view, &dict, &img.data, false).map_err(|e| {
         ImageImportError::DecodeFailed {
             detail: e.to_string(),
@@ -1673,7 +1680,7 @@ pub(crate) fn check_dimensions(
 
 /// The byte-padded row stride for a sample grid (§8.9.3: *"each row … padded
 /// to a whole number of bytes"*; §7.4.4.4 says the same for predicted rows).
-pub(crate) fn row_bytes(width: u32, components: u32, bits: u32) -> usize {
+pub fn row_bytes(width: u32, components: u32, bits: u32) -> usize {
     let bits = u64::from(width) * u64::from(components) * u64::from(bits);
     usize::try_from(bits.div_ceil(8)).unwrap_or(usize::MAX)
 }
@@ -1689,7 +1696,7 @@ pub(crate) fn row_bytes(width: u32, components: u32, bits: u32) -> usize {
 /// milliseconds for permanently smaller documents is the right side of that
 /// trade, and it is the *only* branch where pdfcer chooses a compression
 /// level at all (the passthrough branches inherit the source's).
-pub(crate) fn flate_encode(data: &[u8]) -> Result<Vec<u8>, ImageImportError> {
+pub fn flate_encode(data: &[u8]) -> Result<Vec<u8>, ImageImportError> {
     use flate2::{Compress, Compression, FlushCompress, Status};
 
     let mut c = Compress::new(Compression::best(), true);
@@ -1727,7 +1734,7 @@ pub(crate) fn flate_encode(data: &[u8]) -> Result<Vec<u8>, ImageImportError> {
 }
 
 /// Fold a feature's version floor into a running maximum.
-pub(crate) fn raise_version(slot: &mut Option<PdfFeature>, feature: PdfFeature) {
+pub fn raise_version(slot: &mut Option<PdfFeature>, feature: PdfFeature) {
     *slot = Some(slot.map_or(feature, |cur| cur.max(feature)));
 }
 
@@ -1875,7 +1882,7 @@ mod tests {
     fn a_flate_round_trip_reproduces_the_input() {
         let data: Vec<u8> = (0..4096u32).map(|i| (i % 251) as u8).collect();
         let packed = flate_encode(&data).unwrap();
-        let back = crate::filters::flate::decode(&packed, None).unwrap();
+        let back = pdfcer_model::filters::flate::decode(&packed, None).unwrap();
         assert_eq!(back, data);
     }
 

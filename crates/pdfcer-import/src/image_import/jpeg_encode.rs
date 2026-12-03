@@ -150,6 +150,10 @@
 //! - Adobe TN #5116 §13.1 (the CMYK→YCCK forward transform), normative by
 //!   reference from ISO 32000-1 §7.4.8 footnote *a*
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::jpeg_write::{Chroma, JpegOptions, encode, unpack_to_bytes};
 
 use super::{
@@ -320,25 +324,27 @@ pub(crate) fn to_jpeg(img: &ImportedImage, quality: u8) -> Result<ImportedImage,
 /// A struct rather than a tuple because the three fields must agree — a
 /// component count that disagrees with the colour space is precisely the bug
 /// that renders as plausible-looking wrong colours.
-pub(crate) struct SourceSamples {
+pub struct SourceSamples {
     /// Interleaved, row-major, row 0 at the top, exactly
     /// `width × height × components` bytes with **no row padding** (the
     /// encoder's own buffer contract; §8.9.3's padding has been undone).
-    pub(crate) samples: Vec<u8>,
-    pub(crate) width: u32,
-    pub(crate) height: u32,
+    pub samples: Vec<u8>,
+    /// Pixels per row.
+    pub width: u32,
+    /// Rows.
+    pub height: u32,
     /// 1, 3 or 4 — the only component counts `/DCTDecode` expresses.
-    pub(crate) components: u8,
+    pub components: u8,
     /// The `/ColorSpace` the re-encoded image will declare, which is what
     /// the components *mean*.
-    pub(crate) space: ImportColorSpace,
+    pub space: ImportColorSpace,
 }
 
 /// Recover the source's pixels as 8-bit interleaved samples.
 ///
 /// # Why this goes back through the ordinary decode path
 ///
-/// Same argument as [`to_lossless`](super::to_lossless): the samples must be
+/// Same argument as `to_lossless`: the samples must be
 /// exactly the ones `pdfcer-render` would paint, which means Table 13's
 /// colour-transform precedence chain, the YCCK inverse and R29's never-invert
 /// rule all have to apply identically. A second opinion about what a JPEG's
@@ -350,16 +356,16 @@ pub(crate) struct SourceSamples {
 /// filter chain — including §7.4.4.4's PNG predictor, which the verbatim
 /// `IDAT` passthrough depends on. Re-implementing an un-predictor here would
 /// mean two of them.
-pub(crate) fn source_samples(img: &ImportedImage) -> Result<SourceSamples, ImageImportError> {
-    use crate::image_codec::{CodecColorModel, decode_image_view};
-    use crate::object::{Dict, Name, ObjId, Object};
-    use crate::view::DocumentView;
+pub fn source_samples(img: &ImportedImage) -> Result<SourceSamples, ImageImportError> {
+    use pdfcer_image_codec::{CodecColorModel, decode_image_view};
+    use pdfcer_model::object::{Dict, Name, ObjId, Object};
+    use pdfcer_model::view::DocumentView;
 
     /// An object graph with nothing in it — a standalone image file has no
     /// PDF objects, so every lookup honestly answers "no such object", which
     /// is §7.3.10's outcome for an unresolvable reference.
     struct NoGraph;
-    impl crate::graph::ObjectGraph for NoGraph {
+    impl pdfcer_model::graph::ObjectGraph for NoGraph {
         fn value(&self, _id: ObjId) -> Option<&Object> {
             None
         }
@@ -397,7 +403,7 @@ pub(crate) fn source_samples(img: &ImportedImage) -> Result<SourceSamples, Image
     }
 
     let graph = NoGraph;
-    let view = DocumentView::new(&graph, &[], crate::PdfVersion { major: 1, minor: 7 });
+    let view = DocumentView::new(&graph, &[], pdfcer_model::PdfVersion { major: 1, minor: 7 });
     let coded = decode_image_view(&view, &dict, &img.data, false).map_err(|e| {
         ImageImportError::DecodeFailed {
             detail: e.to_string(),
