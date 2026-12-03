@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1841st filing) — Pass 801.17 SHIPPED: foundation lift `pdfcer-annot` (`fa5fb341`, `fcf33465`)
+
+**Filed (engineer-reported; local commits on `x-filing`, main is `c8ff746d`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.17`** (ID grep-checked unused) SHIPPED: annotation and outline readers (`annot`, `outline`, `style`, `options`) moved to new `crates/pdfcer-annot`; core re-exports every item at its old path; no behaviour change. Executes the 1840th filing's planned "foundation-lift design step before 801.10". Summary and measurements are the *Shipped* entry in `ROADMAP.md`.
+- Core production lines (crate-size ratchet, excl. tests): 298,699 -> **295,032** (3,667 moved). Ken's standing request: quote this after every move.
+- Text-string encoders were already a single copy (`pdfcer-fonts`); `edit::encode_text_string` is now a `pub use`, `decode_text_string` stays as the `InfoText` adapter.
+- Engineer-reported checks: core all-features 2321 pass / 0 fail / 2 ignored; `pdfcer-annot` 3 + 6 doctests; clippy, wasm32, deny, fuzz, all repo gates clean; `cargo tree -p pdfcer-annot`: `pdfcer-color`, `pdfcer-fonts`, `pdfcer-model`, `thiserror`.
+- `FEATURES.md` untouched; `xc: none "internal crate split, no capability change"`. No new decision.
+
+**Next:** `Pass 801.10` (forms), after checking `vector`/`text_edit` ordering with `tools/crate-coupling.py`. The 801.10 table row and arc banner in `ROADMAP.md` updated in this filing.
+
 ## 2026-12-03 (1840th filing) — Pass 801.3 SHIPPED, COMPLETE (`807b7211`, `pdfcer-pagemarks`); Pass 801.11 PART 1 SHIPPED (`01563438`, `pdfcer-attach`)
 
 **Filed (engineer-reported; local commits on `x-filing`; this role has no shell and checked no git state, CI or backups):**
