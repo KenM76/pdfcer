@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1839th filing) — Pass 801.2 SHIPPED, COMPLETE: cut 3 `5c1028bc` (`emf_import` moves to `pdfcer-import`); correction to the 1838th
+
+**Filed (engineer-reported; local commit on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.2` SHIPPED, COMPLETE**: cuts 1 `45f9b28c` (`jpeg_write`), 2 `9ba2341f` (`image_import`), 3 `5c1028bc` (`emf_import`), 4 `e7e1a0c7` (`svg_import`). Core re-exports `emf_import`; `pdfcer_core::emf_import` paths unchanged; no behaviour change.
+- Cut 3: `pdfcer-import` gains a `pdfcer-fonts` dependency (workspace crate, MIT; no external dependency). `ImportedEmf::content()`/`images()`/`fonts()` replace crate-visible fields; core `edit/emf.rs` uses them. File-level `arithmetic_side_effects` allow baselined as debt (panic-allows +8); code-structure baseline paths renamed. Facade-free `tests/emf_import.rs` (2 tests). Core ceiling 305200 -> 302695 (2,505 lines).
+- Engineer verified: workspace clippy all-features and no-default clean; wasm32 ok; core + import tests 0 failed; `cargo deny` ok; rustdoc broken-links ok; fuzz bins ok; all CI audit gates green; no GUI or network crate in `pdfcer-import`'s tree.
+- **CORRECTION to the 1838th filing:** it recorded cut 3 as "blocked until `fontdata`/`vartext` leave core". Wrong: both already live in `pdfcer-fonts` (core only re-exports them). Source of the correction: the engineer's cut-3 commit `5c1028bc`, which needed only a dependency edge. The ROADMAP arc banner, the 801.2 header and the table row are amended in this filing (original wording struck through, not deleted).
+- `FEATURES.md`: untouched, no row changed (pure refactor), `xc: none "internal crate split"`. No decision needed.
+
+**Next:** `Pass 801.11` (`pdfcer-attach`), by `note_X161_consumer_priority_order.md` (forms 801.10 first, attach 801.11 second). Forms deferred: `forms.rs` is tightly coupled to `EditSession`, `xfa`, `vartext`/`richtext`, `annot`. Attach needs model + fonts plus `annot::MAX_ANNOTS_PER_PAGE` and `pageops::references::MAX_NAME_TREE_NODES`/`DEPTH` moved into `pdfcer-model`, re-exported at their old paths.
+
 ## 2026-12-03 (1838th filing) — Pass 801.2 cut 4 `e7e1a0c7` (`svg_import` moves to `pdfcer-import`)
 
 **Filed (engineer-reported; local commit on `x-filing`; this role has no shell and checked no git state, CI or backups):**
