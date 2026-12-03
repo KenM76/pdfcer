@@ -378,7 +378,7 @@ fn generate_key(alg: IdKeyAlgorithm) -> Result<KeyMaterial, IdError> {
             } else {
                 3072
             };
-            rsa::RsaPrivateKey::new(&mut rng, bits)
+            rsa::PrivateKey::new(&mut rng, bits)
                 .map(KeyMaterial::Rsa)
                 .map_err(|e| IdError::KeyOperation(e.to_string()))
         }

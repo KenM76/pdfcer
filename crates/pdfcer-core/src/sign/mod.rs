@@ -242,7 +242,7 @@ pub trait Signer: Send + Sync {
 /// pdfcer parsed, and the only thing it does is sign.
 pub(crate) enum KeyMaterial {
     /// RSA, any modulus size the crate accepts.
-    Rsa(rsa::RsaPrivateKey),
+    Rsa(rsa::PrivateKey),
     /// ECDSA over NIST P-256.
     P256(p256::ecdsa::SigningKey),
     /// ECDSA over NIST P-384.
@@ -278,7 +278,7 @@ impl KeyMaterial {
         };
         let key_err = |e: String| pkcs12::Pkcs12Error::PrivateKey { detail: e };
         match (oid.as_str(), curve.as_deref()) {
-            (crate::cms::oid::RSA_ENCRYPTION, _) => rsa::RsaPrivateKey::from_pkcs8_der(der)
+            (crate::cms::oid::RSA_ENCRYPTION, _) => rsa::PrivateKey::from_pkcs8_der(der)
                 .map(Self::Rsa)
                 .map_err(|e| key_err(e.to_string())),
             (crate::cms::oid::EC_PUBLIC_KEY, Some("1.2.840.10045.3.1.7")) => {
@@ -314,7 +314,7 @@ impl KeyMaterial {
     pub(crate) fn label(&self) -> String {
         use rsa::traits::PublicKeyParts as _;
         match self {
-            Self::Rsa(k) => format!("RSA-{}", k.n().bits()),
+            Self::Rsa(k) => format!("RSA-{}", k.n().bit_width()),
             Self::P256(_) => "EC P-256".to_owned(),
             Self::P384(_) => "EC P-384".to_owned(),
         }

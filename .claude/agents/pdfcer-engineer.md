@@ -138,7 +138,14 @@ objects only — never leave redacted content recoverable. `ARCHITECTURE.md` §5
    declaring a core/render/writer Pass done.
 5. Test alongside the code: a fixture-based test for every new
    parser/filter/decoder branch.
-6. Dispatch `pdfcer-ui-specialist` before any non-obvious UI change.
+6. **Revert-prove every bug-fix test** (X163). Run it once with the fix
+   reverted; it must fail. The commit message quotes the failing assertion
+   (`revert-proof: <test name> — <assertion message>`). A test whose fixture
+   never reaches the fixed path passes either way and proves nothing. Then
+   run `tools/mutants-on-diff.sh <base>` before filing; a surviving mutant
+   on a line the new test claims to cover marks that test hollow
+   (advisory, not a gate).
+7. Dispatch `pdfcer-ui-specialist` before any non-obvious UI change.
 
 ### Builds and disk
 

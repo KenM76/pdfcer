@@ -94,6 +94,9 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # --------------------------------------------------------------------------
 LOCAL = {
     "cargo fmt --all --check": "cargo fmt --all --check",
+    # Needs the cargo-deny binary on PATH; the advisory check fetches the
+    # RustSec database, so it can go red with no change to this tree.
+    "cargo deny check": "cargo deny check licenses advisories bans sources",
     "tools/check-fmt-excluded.py": "python tools/check-fmt-excluded.py",
     "tools/check-shipped-assets.py": "python tools/check-shipped-assets.py",
     "tools/check-msrv-floor.py": "python tools/check-msrv-floor.py",

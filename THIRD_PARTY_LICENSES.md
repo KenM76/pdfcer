@@ -62,7 +62,7 @@ alongside the other licenses harvested from `Cargo.lock`.
 ## License overview
 
 - **Apache License 2.0** — used by 161 crate(s)
-- **MIT License** — used by 37 crate(s)
+- **MIT License** — used by 20 crate(s)
 - **BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License** — used by 7 crate(s)
 - **ISC License** — used by 3 crate(s)
 - **Boost Software License 1.0** — used by 2 crate(s)
@@ -2441,7 +2441,7 @@ limitations under the License.
 ### Apache License 2.0
 
 Used by:
-- [rsa 0.10.0-rc.18](https://github.com/RustCrypto/RSA)
+- [rsa 0.10.0](https://github.com/RustCrypto/RSA)
 - [weezl 0.2.1](https://github.com/image-rs/weezl)
 
 ```
@@ -2675,7 +2675,7 @@ Used by:
 - [rayon 1.12.0](https://github.com/rayon-rs/rayon)
 - [ring 0.17.14](https://github.com/briansmith/ring)
 - [roxmltree 0.20.0](https://github.com/RazrFalcon/roxmltree)
-- [rustls 0.23.43](https://github.com/rustls/rustls)
+- [rustls 0.23.47](https://github.com/rustls/rustls)
 - [simplecss 0.2.2](https://github.com/linebender/simplecss)
 - [smallvec 1.15.2](https://github.com/servo/rust-smallvec)
 - [svgtypes 0.15.3](https://github.com/linebender/svgtypes)
@@ -3109,7 +3109,7 @@ Used by:
 - [const-oid 0.10.2](https://github.com/RustCrypto/formats)
 - [cpubits 0.1.1](https://github.com/RustCrypto/utils)
 - [cpufeatures 0.3.0](https://github.com/RustCrypto/utils)
-- [crypto-bigint 0.7.10](https://github.com/RustCrypto/crypto-bigint)
+- [crypto-bigint 0.7.11](https://github.com/RustCrypto/crypto-bigint)
 - [crypto-common 0.2.2](https://github.com/RustCrypto/traits)
 - [der 0.8.2](https://github.com/RustCrypto/formats)
 - [digest 0.11.3](https://github.com/RustCrypto/traits)
@@ -3121,7 +3121,7 @@ Used by:
 - [p384 0.14.0](https://github.com/RustCrypto/elliptic-curves)
 - [pbkdf2 0.13.0](https://github.com/RustCrypto/password-hashes)
 - [pem-rfc7468 1.0.0](https://github.com/RustCrypto/formats)
-- [pkcs1 0.8.0-rc.4](https://github.com/RustCrypto/formats)
+- [pkcs1 0.8.0](https://github.com/RustCrypto/formats)
 - [pkcs8 0.11.0](https://github.com/RustCrypto/formats)
 - [primefield 0.14.0](https://github.com/RustCrypto/elliptic-curves)
 - [primeorder 0.14.0](https://github.com/RustCrypto/elliptic-curves)
@@ -3129,7 +3129,7 @@ Used by:
 - [sha1 0.11.0](https://github.com/RustCrypto/hashes)
 - [sha2 0.11.0](https://github.com/RustCrypto/hashes)
 - [signature 3.0.0](https://github.com/RustCrypto/traits)
-- [spki 0.8.0](https://github.com/RustCrypto/formats)
+- [spki 0.8.1](https://github.com/RustCrypto/formats)
 - [wnaf 0.14.1](https://github.com/RustCrypto/elliptic-curves)
 
 ```
@@ -4127,7 +4127,7 @@ Used by:
 - [jxl-vardct 0.11.1](https://github.com/tirr-c/jxl-oxide.git)
 - [miniz_oxide 0.8.9](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide)
 - [ocrs 0.12.2](https://github.com/robertknight/ocrs)
-- [pin-project-lite 0.2.17](https://github.com/taiki-e/pin-project-lite)
+- [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite)
 - [proc-macro2 1.0.107](https://github.com/dtolnay/proc-macro2)
 - [quote 1.0.47](https://github.com/dtolnay/quote)
 - [rten-base 0.24.0](https://github.com/robertknight/rten)
@@ -4421,7 +4421,7 @@ DEALINGS IN THE SOFTWARE.
 ### Boost Software License 1.0
 
 Used by:
-- [clipboard-win 5.4.1](https://github.com/DoumanAsh/clipboard-win)
+- [clipboard-win 5.4.3](https://github.com/DoumanAsh/clipboard-win)
 
 ```
 Boost Software License - Version 1.0 - August 17th, 2003
@@ -4437,7 +4437,7 @@ THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRES
 ### Community Data License Agreement Permissive 2.0
 
 Used by:
-- [webpki-roots 1.0.9](https://github.com/rustls/webpki-roots)
+- [webpki-roots 1.0.12](https://github.com/rustls/webpki-roots)
 
 ```
 # Community Data License Agreement - Permissive - Version 2.0
@@ -4598,7 +4598,7 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ### ISC License
 
 Used by:
-- [rustls-webpki 0.103.14](https://github.com/rustls/webpki)
+- [rustls-webpki 0.103.17](https://github.com/rustls/webpki)
 
 ```
 Except as otherwise noted, this project is licensed under the following
@@ -4932,23 +4932,6 @@ SOFTWARE.
 ### MIT License
 
 Used by:
-- [pdfcer-3d 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-3d-nav 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-color 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-core 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-emf 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-flatten 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-fonts 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-function 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-image-codec 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-ink 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-jpeg-remux 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-json 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-model 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-pkix 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-render 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-text 0.184.0](https://github.com/KenM76/pdfcer)
-- [pdfcer-vec3 0.184.0](https://github.com/KenM76/pdfcer)
 - [i_key_sort 0.12.0](https://github.com/iShape-Rust/iKeySort)
 - [libm 0.2.16](https://github.com/rust-lang/compiler-builtins)
 

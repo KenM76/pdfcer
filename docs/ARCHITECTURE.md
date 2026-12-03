@@ -5310,9 +5310,9 @@ the signing path on reasoning recorded in decision 137 (the residual
 channel is a decryption de-padding oracle signing never runs; the modexp
 channel closed on `crypto-bigint 0.7`; pdfcer signs only through the
 blinded `Randomized*` paths; the `signing` feature OFF removes it from the
-tree). No `cargo audit`/`cargo deny` gate exists in CI; if one is added it
-carries `ignore = ["RUSTSEC-2023-0071"]` with that rationale, re-justified
-at each `rsa` bump.** `docs/DEPENDENCIES.md` updated in the same filing.
+tree). `rsa 0.10.0` (X163) is the first version the advisory lists as
+patched, so it is closed; the `cargo deny` gate (`deny.toml`, CI job
+`dependency-gate`) now fails on any open advisory not on its ignore list.** `docs/DEPENDENCIES.md` updated in the same filing.
 Not taken, with the survey's reasons in decision 137: `cms` (its `builder`
 does not compile against today's dependencies), `pkcs12` (no decryption,
 no MAC verify, pins `cms =0.3.0-pre.1`), `pkcs5`/`pkcs8[encryption]` (no

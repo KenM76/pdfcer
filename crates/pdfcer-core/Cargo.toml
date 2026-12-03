@@ -57,10 +57,8 @@ default = ["jpx", "jxl", "ocrs", "ocrcer", "paddle", "ocr-vl", "signing", "3d", 
 # exist in such a build (rule 2 is met by absence, not by a runtime refusal —
 # there is no half-present verb to refuse).
 #
-# Default ON for rule 1. Off is a legitimate lite build — and the build that
-# keeps `rsa`'s open RUSTSEC-2023-0071 out of the tree entirely (see the
-# dependency block's note: the advisory names a decryption oracle signing never
-# runs; a consumer who nonetheless wants it absent has this switch).
+# Default ON for rule 1. Off is a legitimate lite build with no RSA/ECDSA
+# crates in the tree.
 signing = [
     "dep:rsa",
     "dep:p256",
@@ -364,14 +362,13 @@ sha2 = { version = "0.11.0", default-features = false }
 # pre-release pin). Every crate below is MIT OR Apache-2.0 / Apache-2.0 OR MIT
 # (permissive — rule 13, no operator flag); THIRD_PARTY_LICENSES.md regenerated.
 #
-# rsa: RustCrypto, 0.10 release-candidate line — the ONLY constant-time pure-
-#   Rust RSA (crypto-bigint 0.7 Montgomery modexp; the 0.9 stable line is the
-#   NON-constant-time num-bigint-dig one and is not acceptable here).
-#   ★ RUSTSEC-2023-0071 ("Marvin") is still open against every version. Read the
-#   survey §2 before touching this: the residual channel (rsa#626/#680) is the
-#   PKCS#1 v1.5 DECRYPTION de-padding oracle, which signing never executes; the
-#   modexp channel (#19) was closed 2026-01-07. pdfcer signs ONLY through the
-#   `Randomized*` (blinded) paths — the plain `Signer` impls skip blinding.
+# rsa: RustCrypto 0.10 — the ONLY constant-time pure-Rust RSA (crypto-bigint
+#   0.7 Montgomery modexp; the 0.9 line is the NON-constant-time
+#   num-bigint-dig one and is not acceptable here). 0.10.0 is the first
+#   version RUSTSEC-2023-0071 ("Marvin") lists as patched. pdfcer still signs
+#   ONLY through the `Randomized*` (blinded) paths — the plain `Signer` impls
+#   skip blinding. sha2 is a mandatory dependency of 0.10.0, not a feature;
+#   `pkcs1v15` (no dependencies) gates the PKCS#1 v1.5 signing key.
 #   `getrandom` feature deliberately OFF (it drags getrandom 0.4 which breaks
 #   wasm32; pdfcer feeds its own crypto::rng through a rand_core adapter, and
 #   RSA signing refuses on wasm32 exactly as encryption authoring does).
@@ -384,7 +381,7 @@ sha2 = { version = "0.11.0", default-features = false }
 #   pdfcer never WRITES a .pfx and never authors a SHA-1 signature.
 # cbc gains `alloc` + `block-padding` for PKCS#7 unpadding of those bags.
 # ---------------------------------------------------------------------------
-rsa = { version = "0.10.0-rc.18", default-features = false, features = ["sha2", "encoding"], optional = true }
+rsa = { version = "0.10.0", default-features = false, features = ["encoding", "pkcs1v15"], optional = true }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8"], optional = true }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8"], optional = true }
 signature = { version = "3.0", default-features = false, optional = true }

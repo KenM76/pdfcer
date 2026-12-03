@@ -1,0 +1,62 @@
+# cargo-deny: licence, advisory and ban gate (X163). Run:
+#   cargo deny check licenses advisories bans
+# The licence allow-list is about.toml's `accepted` list, kept identical:
+# a licence cargo-about would refuse to attribute is a licence this gate
+# refuses to link. GPL/AGPL are never allowed (LEGAL.md §6.1); LGPL/MPL only
+# by a named `[[licenses.exceptions]]` entry carrying the operator's decision.
+
+[graph]
+# Every target pdfcer builds in CI, not only the one it distributes, so a
+# platform-only dependency cannot slip in unchecked.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "wasm32-unknown-unknown",
+]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.93
+# The list mirrors about.toml; ids no current crate uses are kept, not pruned.
+unused-allowed-license = "allow"
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "IJG",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Zlib",
+]
+
+[licenses.private]
+# pdfcer's own crates are MIT and unpublished.
+ignore = true
+
+[advisories]
+# Each entry is explicit DEBT: an id, the reason, and the date it is next
+# re-justified. Remove an entry when its advisory is fixed upstream.
+# Entry shape:
+#   { id = "RUSTSEC-YYYY-NNNN", reason = "<why it cannot reach pdfcer>. Review by YYYY-MM-DD." },
+ignore = []
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+# Workspace path dependencies carry no version; that is not a wildcard.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

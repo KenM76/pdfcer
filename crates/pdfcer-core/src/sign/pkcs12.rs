@@ -315,7 +315,7 @@ impl Pkcs12Signer {
         let keys: Vec<(&Bag, &KeyMaterial, &String)> = bags
             .iter()
             .filter_map(|b| match &b.kind {
-                BagKind::Key { material, scheme } => Some((b, material, scheme)),
+                BagKind::Key { material, scheme } => Some((b, material.as_ref(), scheme)),
                 BagKind::Cert(_) => None,
             })
             .collect();
@@ -404,7 +404,7 @@ impl Pkcs12Signer {
             return Err(Pkcs12Error::NoPrivateKey);
         };
         Ok(Self {
-            key: material,
+            key: *material,
             chain,
             report,
         })
@@ -441,7 +441,8 @@ impl Signer for Pkcs12Signer {
 
 enum BagKind {
     Key {
-        material: KeyMaterial,
+        // Boxed: an RSA private key is ~10x a certificate's Vec.
+        material: Box<KeyMaterial>,
         scheme: String,
     },
     Cert(Vec<u8>),
@@ -485,7 +486,7 @@ fn collect_bags(
                 let material = KeyMaterial::from_pkcs8_der(value)?;
                 out.push(Bag {
                     kind: BagKind::Key {
-                        material,
+                        material: Box::new(material),
                         scheme: "none".to_owned(),
                     },
                     local_key_id,
@@ -514,7 +515,7 @@ fn collect_bags(
                 let material = material?;
                 out.push(Bag {
                     kind: BagKind::Key {
-                        material,
+                        material: Box::new(material),
                         scheme: scheme.label,
                     },
                     local_key_id,
