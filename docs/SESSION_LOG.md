@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1836th filing) — Pass 801.2 cut 1 `45f9b28c` (`pdfcer-import`, `jpeg_write`); CI audit fix `c3acc72c`
+
+**Filed (engineer-reported; two local commits on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.2` IN PROGRESS, cut 1 of 4, NOT shipped.** `45f9b28c` creates `pdfcer-import` (MIT, `publish = false`, decision 231; only dependency `jpeg-encoder`) and moves `jpeg_write` (the `/DCTDecode` encoder) out of `pdfcer-core`. `JpegOptions`/`encode`/`unpack_to_bytes` went `pub(crate)` -> `pub`; core keeps a private `use pdfcer_import::jpeg_write;`. The `jpeg-encoder` dependency and its licence/IJG/simd comments moved to the new manifest. Crate lint block from the first commit; six arithmetic sites rewritten with identical results. Own tests `crates/pdfcer-import/tests/jpeg_write.rs` (4); `core/tests/deskew.rs` builds its JPEG through `pdfcer_import`. CI crate lists gained `pdfcer-import`. Core ceiling 313264 -> 313016. Behaviour-neutral. Engineer verified: clippy `-D warnings` (all-features, no-default-features), core+import tests 6645 passed / 0 failed, wasm32 check, `cargo deny`, fmt, crate-size, code-structure, panic-allows, engine-lint-policy (24 crates), tests-harnessed, ci-parity, core-api-verbs, bypass-paths; `cargo tree -p pdfcer-import` shows `jpeg-encoder` only.
+- **`c3acc72c` (CI repair, not a Pass):** `repository-audits` was red on pushed `c1a91131`: `check-public-fns-documented.py` found `EditSession::pushed_since` and `::abandon` (core `edit/checkpoint.rs`, `pub(super)` delegators from the 801.1 checkpoint cut) undocumented. One-line docs added; core ceiling 313016 -> 313019.
+- **Finding (process):** the local verification after 801.1 ran a hand-picked gate subset, not the full audit list, so this gate was missed. A recurrence of the existing "a gate sweep certifies the tree it ran on" lesson; no new rule.
+- `FEATURES.md`: untouched, `xc: none "internal crate split / CI"`. No new decision; next free `234`.
+
+**Next:** `Pass 801.2` remaining cuts in order: `image_import`, `emf_import`, `svg_import`.
+
 ## 2026-12-03 (1835th filing) — Pass 801.1 SHIPPED, COMPLETE (sweep `f0b73740`); CI repair `17d24e92`; decision 233
 
 **Filed (engineer-reported; this role has no shell and checked no git state, CI colour or backups; not committed by this role):**
