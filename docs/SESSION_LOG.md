@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1827th filing) — Pass 801.1 first cut `39e969e6` (X161, decision 230); crates.io publishing withdrawn for 801.x
+
+**Filed (engineer-reported; git, CI not checked from here; no shell; not committed by this role):**
+- **`Pass 801.1` FIRST CUT `39e969e6`, IN PROGRESS.** (A) `EditSession`'s ten document-generic fields moved into `edit::session_core::SessionCore` (`EditSession::core`), ~654 access sites, behaviour-neutral. (B) New crate `crates/pdfcer-session` (MIT, `publish = false`, depends on `pdfcer-model` only, lint block incl. `arithmetic_side_effects`): `kind`, `history_codec`, `history_kind`, new `InfoField::as_str`; `CommandKind` baselined in `tools/code-structure-baseline.txt` as relocated debt. Tests 8,027 / 0 failed (core, session, cli); `cargo test -p pdfcer-session` alone passes (5 codec tests); `cargo tree`, wasm32, rustdoc, clippy clean. `pdfcer-core` ceiling 316,060 -> 314,098.
+- **Also fixed in `39e969e6`:** `8c76a7db` (801.0) added a check to the `audits` CI job without renaming it; "(35 checks)" is now "(36 checks)".
+- **Operator ruling (Ken, 2026-12-03):** *"These crates don't need to be published to crates.io . They are going to be gifted as needed to the pdfcraft and craft libs projects. The other session is handling that part."* Amends X161's "published at the next release" criterion; every 801.x crate is `publish = false`. ROADMAP 801 entry, `ARCHITECTURE.md` section 12 (decision 230) and `docs/decisions/230-...md` amended.
+- **OPEN, awaiting Ken:** `pdfcer-core` now depends on unpublished `pdfcer-session`, so the 17-crate crates.io release recipe cannot publish core or its dependents. Options: (1) stop crates.io publishing (engineer's recommendation); (2) publish only crates not depending on core. Not decided.
+- `FEATURES.md` untouched (no capability change). Decision ceiling unchanged (next free `231`). No new standing rule.
+
+**Next:** continue `801.1` (overlay/undo engine, save, primitives, signature status query).
+
 ## 2026-12-03 (1826th filing) — X161 accepted (core split arc 801.x); Pass 801.0 shipped; decision 230
 
 **Filed (engineer-reported; git, CI not checked from here; no shell; not committed by this role):**

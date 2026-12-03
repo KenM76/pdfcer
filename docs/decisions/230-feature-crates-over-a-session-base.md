@@ -132,3 +132,15 @@ seam is wrong, the phase's reply says so and this decision is amended.
   `pdfcer-content-edit` exceeds it as one crate. **Open, decided at the start
   of 801.16:** split it further, or enter a baselined shrink-only ceiling for
   it (never an exemption).
+
+## §12 note, 2026-12-03 (1827th filing, `Pass 801.1` first cut `39e969e6`)
+
+Ken: *"These crates don't need to be published to crates.io . They are going
+to be gifted as needed to the pdfcraft and craft libs projects. The other
+session is handling that part."* Every 801.x crate, `pdfcer-session` first,
+carries `publish = false`; the request's "published at the next release"
+criterion is withdrawn. **Open, awaiting Ken:** `pdfcer-core` now depends on
+the unpublished `pdfcer-session`, so the release recipe's 17-crate publish
+cannot include core or its dependents. Options: (1) stop crates.io publishing
+entirely (engineer's recommendation); (2) publish only crates not depending
+on core. Not decided here.
