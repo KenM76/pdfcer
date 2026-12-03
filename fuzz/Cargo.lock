@@ -886,7 +886,6 @@ dependencies = [
  "des",
  "flate2",
  "hmac",
- "jpeg-encoder",
  "p256",
  "p384",
  "pbkdf2",
@@ -894,6 +893,7 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-function",
  "pdfcer-image-codec",
+ "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
  "pdfcer-pkix",
@@ -974,6 +974,13 @@ dependencies = [
  "pdfcer-model",
  "thiserror",
  "zune-jpeg",
+]
+
+[[package]]
+name = "pdfcer-import"
+version = "0.193.0"
+dependencies = [
+ "jpeg-encoder",
 ]
 
 [[package]]

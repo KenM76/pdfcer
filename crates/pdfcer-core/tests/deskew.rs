@@ -346,11 +346,14 @@ fn filter_of(image: &pdfcer_core::object::Stream) -> Option<&[u8]> {
 }
 
 fn jpeg_grey(grey: &[u8], quality: u8) -> Vec<u8> {
-    let mut out = Vec::new();
-    jpeg_encoder::Encoder::new(&mut out, quality)
-        .encode(grey, W as u16, H as u16, jpeg_encoder::ColorType::Luma)
-        .unwrap();
-    out
+    use pdfcer_import::jpeg_write::{Chroma, JpegOptions, encode};
+    let opts = JpegOptions {
+        quality,
+        chroma: Chroma::Auto,
+        progressive: false,
+        optimize_huffman: false,
+    };
+    encode(grey, W, H, 1, opts).unwrap()
 }
 
 #[test]

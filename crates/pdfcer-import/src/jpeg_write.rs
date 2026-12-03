@@ -52,13 +52,13 @@ impl fmt::Display for Chroma {
 
 /// How [`encode`] writes the codestream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct JpegOptions {
+pub struct JpegOptions {
     /// IJG quality, 1 to 100.
-    pub(crate) quality: u8,
-    pub(crate) chroma: Chroma,
-    pub(crate) progressive: bool,
+    pub quality: u8,
+    pub chroma: Chroma,
+    pub progressive: bool,
     /// Per-image Huffman tables: lossless, smaller, one more pass.
-    pub(crate) optimize_huffman: bool,
+    pub optimize_huffman: bool,
 }
 
 /// Encode `samples` (row-major, `width x height x components` bytes, no
@@ -68,7 +68,7 @@ pub(crate) struct JpegOptions {
 ///
 /// A message when `components` is not 1, 3 or 4, the buffer length does not
 /// match, a side exceeds 65 535, or the encoder fails.
-pub(crate) fn encode(
+pub fn encode(
     samples: &[u8],
     width: u32,
     height: u32,
@@ -106,7 +106,7 @@ pub(crate) fn encode(
         1 => (samples, ColorType::Luma),
         3 => (samples, ColorType::Rgb),
         4 => {
-            inverted = samples.iter().map(|&v| 255 - v).collect();
+            inverted = samples.iter().map(|&v| !v).collect();
             (inverted.as_slice(), ColorType::CmykAsYcck)
         }
         n => return Err(format!("{n} components have no /DCTDecode layout")),
@@ -140,7 +140,7 @@ pub(crate) fn encode(
 ///
 /// Everything past the last full row, and every bit past the last sample in
 /// a row, is padding the caller never sees.
-pub(crate) fn unpack_to_bytes(
+pub fn unpack_to_bytes(
     packed: &[u8],
     width: u32,
     height: u32,
@@ -164,18 +164,27 @@ pub(crate) fn unpack_to_bytes(
                 }
             }
             b @ (1 | 2 | 4) => {
-                let n = u32::from(b);
-                let max = (1u32 << n) - 1;
-                let per_byte = 8 / n as usize;
-                let mask = max as u8;
+                // (sample mask = 2ⁿ − 1, samples per byte)
+                let (max, per_byte): (u8, usize) = match b {
+                    1 => (1, 8),
+                    2 => (3, 4),
+                    _ => (15, 2),
+                };
+                let n = usize::from(b);
                 for i in 0..per_row {
-                    let byte = row.get(i / per_byte).copied().unwrap_or(0);
+                    let byte = row
+                        .get(i.checked_div(per_byte).unwrap_or(0))
+                        .copied()
+                        .unwrap_or(0);
                     // High-order first: sample 0 of a byte lives in its top
                     // `n` bits.
-                    let shift = 8 - n as usize - (i % per_byte) * n as usize;
-                    let v = u32::from((byte >> shift) & mask);
+                    let slot = i.checked_rem(per_byte).unwrap_or(0);
+                    let shift = per_byte.wrapping_sub(1).wrapping_sub(slot).wrapping_mul(n);
+                    let shift = u32::try_from(shift).unwrap_or(0);
+                    let v = u16::from(byte.checked_shr(shift).unwrap_or(0) & max);
                     // Exact endpoint mapping; see the doc comment.
-                    out.push(((v * 255) / max) as u8);
+                    let scaled = v.saturating_mul(255).checked_div(u16::from(max));
+                    out.push(scaled.and_then(|x| u8::try_from(x).ok()).unwrap_or(u8::MAX));
                 }
             }
             // Table 89 admits only 1, 2, 4, 8 and 16. Anything else has

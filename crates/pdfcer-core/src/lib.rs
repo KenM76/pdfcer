@@ -81,7 +81,7 @@ pub mod forms_author;
 pub mod hand_sig;
 pub mod image_import;
 mod image_resample;
-mod jpeg_write;
+use pdfcer_import::jpeg_write;
 pub mod layers;
 pub mod mesh_shading;
 /// OCR text layers — turning recognised words into an invisible, selectable
