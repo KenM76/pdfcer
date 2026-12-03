@@ -375,7 +375,7 @@ use crate::writer::{DirtySet, EditedStreamCompression, SaveOptions, SaveReport, 
 /// docs). Under a replay design, dropping a command would corrupt what
 /// gets saved; here it costs exactly what it appears to cost — the
 /// operator can no longer step back past that point.
-pub const MAX_UNDO_DEPTH: usize = 256;
+pub use pdfcer_session::apply::MAX_UNDO_DEPTH;
 
 /// The smallest arc radius a placement drag may leave an angular ce dimension
 /// with, in points (`Pass 68.0`).
@@ -388,8 +388,10 @@ pub const MAX_UNDO_DEPTH: usize = 256;
 /// request that deserves an error.
 pub const MIN_DIMENSION_ARC_RADIUS: f64 = 4.0;
 
+use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
+use pdfcer_session::session::SessionCore;
 
 /// Standard-14 faces to add to `/AcroForm /DR /Font`, each with its new
 /// object's id, plus the writes creating those objects
@@ -9360,7 +9362,7 @@ pub struct OcrPageLayer<'a> {
 #[derive(Debug)]
 pub struct EditSession {
     /// Base document, overlay, trailer and history (decision 230).
-    core: pdfcer_session::session::SessionCore,
+    core: SessionCore,
     /// Authored stream bytes (R45, Pass 6.1) — the appearance content
     /// streams of annotations added this session. A created appearance
     /// [`Stream`](crate::object::Stream) keeps the span model: its
@@ -9597,7 +9599,7 @@ impl EditSession {
         #[cfg(debug_assertions)]
         let walkable = page_tree::pages(&doc).is_ok();
         Self {
-            core: pdfcer_session::session::SessionCore::new(doc),
+            core: SessionCore::new(doc),
             staging: Vec::new(),
             structure_notes: Vec::new(),
             anchor_report: Vec::new(),
@@ -10081,47 +10083,18 @@ impl EditSession {
     /// restores read-through to the base or — for a created object —
     /// makes it not exist again.
     pub fn undo(&mut self) -> Option<CommandKind> {
-        self.anchor_report.clear();
-        let entry = self.revert_last()?;
-        let kind = entry.kind;
-        self.core.redo.push(entry);
-        Some(kind)
+        apply::undo(self)
     }
 
     /// Pop the newest undo entry and restore its `before` state, without
     /// offering it to Redo.
     fn revert_last(&mut self) -> Option<Entry> {
-        let command = self.core.undo.pop()?;
-        for write in &command.objects {
-            self.put_state(write.id, write.before.clone());
-        }
-        for removal in &command.removals {
-            self.put_deleted(removal.id, removal.was_deleted);
-        }
-        if let Some((before, _)) = &command.trailer {
-            self.core.trailer = before.clone();
-            self.forget_page_model_resume();
-        }
-        Some(command)
+        apply::revert_last(self)
     }
 
     /// Redo the most recently undone command, returning what was redone.
     pub fn redo(&mut self) -> Option<CommandKind> {
-        self.anchor_report.clear();
-        let command = self.core.redo.pop()?;
-        for write in &command.objects {
-            self.put_state(write.id, write.after.clone());
-        }
-        for removal in &command.removals {
-            self.put_deleted(removal.id, removal.is_deleted);
-        }
-        if let Some((_, after)) = &command.trailer {
-            self.core.trailer = after.clone();
-            self.forget_page_model_resume();
-        }
-        let kind = command.kind;
-        self.core.undo.push(command);
-        Some(kind)
+        apply::redo(self)
     }
 
     /// How many commands are currently undoable (bounded by
@@ -19759,30 +19732,8 @@ impl EditSession {
         into.append(&mut self.structure_notes);
     }
 
-    fn commit(&mut self, mut command: Command) {
-        self.anchor_report.clear();
-        for write in &command.objects {
-            self.put_state(write.id, write.after.clone());
-        }
-        self.refresh_decorations(&mut command);
-        for removal in &command.removals {
-            self.put_deleted(removal.id, removal.is_deleted);
-        }
-        if let Some((_, after)) = &command.trailer {
-            self.core.trailer = after.clone();
-            self.forget_page_model_resume();
-        }
-        self.core.redo.clear();
-        self.core.undo.push(Entry::new(command));
-        self.fold_into_group();
-        // Bound the history (§11.1). Safe to drop the oldest ONLY
-        // because the dirty set is a diff, never a replay — see the
-        // module docs.
-        if self.core.undo.len() > MAX_UNDO_DEPTH {
-            let oldest = self.core.undo.remove(0);
-            self.note_eviction(oldest);
-        }
-        self.debug_assert_page_tree_still_walks();
+    fn commit(&mut self, command: Command) {
+        apply::commit(self, command);
     }
 
     /// **In debug builds only**, re-walk the page tree after every committed
@@ -19892,25 +19843,38 @@ impl EditSession {
     /// for the edit → undo → save contract, and it must not depend on
     /// this function having tidied up.
     fn put_state(&mut self, id: ObjId, value: Option<Object>) {
-        self.note_page_model_write(id);
-        match value {
-            Some(v) => {
-                self.core.state.insert(id, v);
-            }
-            None => {
-                self.core.state.remove(&id);
-            }
-        }
+        apply::put_state(self, id, value);
     }
+}
 
-    /// Set or clear one object's deleted flag.
-    fn put_deleted(&mut self, id: ObjId, is_deleted: bool) {
+/// The session crate's apply loop calls back into the editor's features here.
+impl SessionHost for EditSession {
+    fn core(&self) -> &SessionCore {
+        &self.core
+    }
+    fn core_mut(&mut self) -> &mut SessionCore {
+        &mut self.core
+    }
+    fn before_apply(&mut self) {
+        self.anchor_report.clear();
+    }
+    fn on_write(&mut self, id: ObjId) {
+        self.note_page_model_write(id);
+    }
+    fn on_structure_change(&mut self) {
         self.forget_page_model_resume();
-        if is_deleted {
-            self.core.deleted.insert(id);
-        } else {
-            self.core.deleted.remove(&id);
-        }
+    }
+    fn after_writes(&mut self, command: &mut Command) {
+        self.refresh_decorations(command);
+    }
+    fn after_push(&mut self) {
+        self.fold_into_group();
+    }
+    fn on_evict(&mut self, entry: Entry) {
+        self.note_eviction(entry);
+    }
+    fn postcondition(&self) {
+        self.debug_assert_page_tree_still_walks();
     }
 }
 

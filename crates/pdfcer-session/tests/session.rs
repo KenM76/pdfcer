@@ -7,7 +7,7 @@ use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
 /// A one-page PDF with a correct cross-reference table.
-fn tiny_pdf() -> Vec<u8> {
+pub(crate) fn tiny_pdf() -> Vec<u8> {
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

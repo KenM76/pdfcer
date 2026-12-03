@@ -13,6 +13,7 @@
     clippy::unimplemented
 )]
 
+pub mod apply;
 pub mod history;
 pub mod history_codec;
 pub mod history_kind;
