@@ -22,7 +22,7 @@
 # generator. The cost is that moving a function does not re-check it.
 #
 # Sorted; one per line; `#` comments and blank lines ignored.
-crates/pdfcer-core/src/attachments.rs::list_attachments
+crates/pdfcer-attach/src/read.rs::list_attachments
 crates/pdfcer-core/src/dimension/group.rs::delete_group
 crates/pdfcer-core/src/formclip.rs::new
 crates/pdfcer-core/src/pageops/mod.rs::extract

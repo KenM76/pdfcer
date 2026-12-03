@@ -1,7 +1,7 @@
 [package]
 autotests = false
 name = "pdfcer-import"
-description = "pdfcer content import: the /DCTDecode encoder and, as the X161 split proceeds, the raster, EMF and SVG importers. Re-exported by pdfcer-core."
+description = "pdfcer content import: the /DCTDecode encoder and the raster image, EMF and SVG importers, as PDF objects. Re-exported by pdfcer-core."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

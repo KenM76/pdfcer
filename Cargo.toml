@@ -37,6 +37,7 @@ members = [
     "crates/pdfcer-model",
     "crates/pdfcer-session",
     "crates/pdfcer-import",
+    "crates/pdfcer-attach",
     "crates/pdfcer-json",
     "crates/pdfcer-vec3",
     "crates/pdfcer-jpeg-remux",
@@ -138,6 +139,7 @@ license = "MIT"
 pdfcer-model = { path = "crates/pdfcer-model", version = "0.193.0" }
 pdfcer-session = { path = "crates/pdfcer-session", version = "0.193.0" }
 pdfcer-import = { path = "crates/pdfcer-import", version = "0.193.0" }
+pdfcer-attach = { path = "crates/pdfcer-attach", version = "0.193.0" }
 # Internal path dependencies, declared once here and referenced by members
 # with `pdfcer-core.workspace = true` etc. External crates (thiserror, eframe,
 # rfd, clap) are declared in the individual member manifests that use them.

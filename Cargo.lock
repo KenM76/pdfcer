@@ -1085,6 +1085,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-attach"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-cli"
 version = "0.193.0"
 dependencies = [
@@ -1123,6 +1132,7 @@ dependencies = [
  "pbkdf2",
  "pdfcer-3d",
  "pdfcer-3d-nav",
+ "pdfcer-attach",
  "pdfcer-color",
  "pdfcer-fonts",
  "pdfcer-function",

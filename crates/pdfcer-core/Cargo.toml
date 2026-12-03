@@ -221,6 +221,9 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # pdfcer-import: content import (decision 230); the JPEG encoder and its
 # jpeg-encoder dependency moved there (Pass 801.2).
 pdfcer-import.workspace = true
+# pdfcer-attach: embedded-file reading (decision 230), re-exported as
+# `attachments`.
+pdfcer-attach.workspace = true
 aes = { version = "0.9.2", default-features = false }
 cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------

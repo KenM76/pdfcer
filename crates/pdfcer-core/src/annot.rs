@@ -106,20 +106,7 @@ use crate::outline::{Destination, DestinationReader};
 use crate::page_tree::Rect;
 use crate::settings::MissingAppearanceState;
 
-/// Maximum annotations modelled from one page's `/Annots` array
-/// (pdfcer policy, ARCHITECTURE.md §10.1 adversarial-input posture).
-///
-/// **No spec limit exists to inherit.** Annex C (informative) lists no
-/// annotation-count bound, and PDF/A §6.1.12 positively forbids a reader
-/// from imposing Annex C's implementation limits — so this is pure pdfcer
-/// policy and must clear any conformant corpus. It bounds only the linear
-/// allocation a hostile `/Annots` array (millions of tiny dictionaries)
-/// could pin; a page carrying more than this many real annotations is
-/// beyond any measured document. Chosen far above the corpus maximum
-/// (see `tools/annot-corpus-check.py`) so the veraPDF §6.1.12
-/// implementation-limits suite reports comfortable headroom, in the same
-/// spirit as [`crate::page_tree::MAX_PAGES`].
-pub const MAX_ANNOTS_PER_PAGE: usize = 1_000_000;
+pub use pdfcer_model::limits::MAX_ANNOTS_PER_PAGE;
 
 /// Decoded `/F` annotation flags (ISO 32000-1 §12.5.3, Table 165).
 ///

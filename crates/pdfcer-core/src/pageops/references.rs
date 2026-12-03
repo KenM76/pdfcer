@@ -49,14 +49,7 @@ use std::collections::{HashMap, HashSet};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 
-/// Maximum name-tree nodes walked while flattening `/Names → /Dests`
-/// (pdfcer policy, `ARCHITECTURE.md` §10 — untrusted input, unbounded in
-/// the spec).
-pub const MAX_NAME_TREE_NODES: usize = 100_000;
-
-/// Maximum name-tree depth (pdfcer policy). §7.9.6 balances these trees;
-/// anything this deep is damage or hostility.
-pub const MAX_NAME_TREE_DEPTH: usize = 64;
+pub use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
 
 /// Maximum outline items walked (pdfcer policy). Bounds both the
 /// dangling census and outline subsetting against a `/Next` chain that

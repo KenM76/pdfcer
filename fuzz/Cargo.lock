@@ -874,6 +874,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-attach"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-color"
 version = "0.193.0"
 
@@ -889,6 +898,7 @@ dependencies = [
  "p256",
  "p384",
  "pbkdf2",
+ "pdfcer-attach",
  "pdfcer-color",
  "pdfcer-fonts",
  "pdfcer-function",

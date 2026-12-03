@@ -206,7 +206,7 @@ use super::{DirtySet, ProducerPolicy, SaveOptions, WriteError, serialize, xref_o
 /// guards, and a count-based bound would let it through.
 ///
 /// Sized in the spirit of `pdfcer_core::forms::MAX_FORM_FIELDS` and
-/// [`crate::annot::MAX_ANNOTS_PER_PAGE`] — far above any conformant
+/// [`crate::limits::MAX_ANNOTS_PER_PAGE`] — far above any conformant
 /// corpus, so the veraPDF §6.1.12 implementation-limits suite keeps
 /// comfortable headroom.
 pub const MAX_REWRITE_OBJECT_NUMBER: u32 = 8_388_607;

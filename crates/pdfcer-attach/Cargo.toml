@@ -1,0 +1,27 @@
+[package]
+autotests = false
+name = "pdfcer-attach"
+description = "pdfcer embedded files: list, read and extract document-level attachments and file-attachment annotations, with safe extraction names. Re-exported by pdfcer-core as `attachments`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "attachment", "embedded-file"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# Text-string decoding for /UF and /Desc (§7.9.2).
+pdfcer-fonts.workspace = true
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

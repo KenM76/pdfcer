@@ -26,7 +26,7 @@ file pdfcer-cli/src/sign.rs
 file pdfcer-color/src/color/cmyk_table.rs
 file pdfcer-core/src/annot.rs
 file pdfcer-core/src/annot_author.rs
-file pdfcer-core/src/attachments.rs
+file pdfcer-attach/src/read.rs
 file pdfcer-core/src/dimension/author.rs
 file pdfcer-core/src/dimension/group.rs
 file pdfcer-core/src/dimension/sidecar.rs
@@ -215,10 +215,10 @@ fn pdfcer-core/src/annot_author.rs::stamp
 fn pdfcer-core/src/annot_author.rs::text_markup
 fn pdfcer-core/src/annot_author.rs::text_spec_from_dict
 fn pdfcer-core/src/annot_author.rs::transform_spec
-fn pdfcer-core/src/attachments.rs::collect_page_level
-fn pdfcer-core/src/attachments.rs::model_attachment
-fn pdfcer-core/src/attachments.rs::sanitize_attachment_name
-fn pdfcer-core/src/attachments.rs::walk_name_tree
+fn pdfcer-attach/src/read.rs::collect_page_level
+fn pdfcer-attach/src/read.rs::model_attachment
+fn pdfcer-attach/src/read.rs::sanitize_attachment_name
+fn pdfcer-attach/src/read.rs::walk_name_tree
 fn pdfcer-core/src/dimension/author.rs::author_dimension_with_label
 fn pdfcer-core/src/dimension/sidecar.rs::deserialize_dimension
 fn pdfcer-core/src/dimension/sidecar.rs::serialize_dimension

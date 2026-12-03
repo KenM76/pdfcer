@@ -39,6 +39,7 @@ pub mod document;
 pub mod filters;
 pub mod graph;
 pub mod lexer;
+pub mod limits;
 pub mod linearization;
 pub mod object;
 pub mod objstm;

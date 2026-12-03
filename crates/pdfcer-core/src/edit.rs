@@ -59714,11 +59714,11 @@ impl EditSession {
         // `/Filter` chain and re-deriving the same answer at paste time.
         let bytes = crate::attachments::attachment_bytes(&view, found)
             .ok_or(EditError::AttachmentNotFound)?;
-        Ok(crate::attachments::AttachmentClip {
-            name: found.name.clone(),
+        Ok(crate::attachments::AttachmentClip::new(
+            found.name.clone(),
             bytes,
-            description: found.description.clone(),
-        })
+            found.description.clone(),
+        ))
     }
 
     /// **Cut an embedded file** — copy it and detach it, as ONE undo entry
