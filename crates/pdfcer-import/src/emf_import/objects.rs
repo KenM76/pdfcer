@@ -2,6 +2,10 @@
 //! ([MS-EMF] §2.3.7 object creation, §2.3.8 object manipulation, §2.1.31
 //! stock objects).
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::HashMap;
 
 use super::EmfImportNotes;

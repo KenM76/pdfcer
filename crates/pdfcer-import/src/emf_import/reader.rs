@@ -2,6 +2,10 @@
 //! drawing ([MS-EMF] §2.3: every record is `Type u32, Size u32`, `Size` a
 //! multiple of 4 counting the 8 header bytes).
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::{
     EmfImportError, MAX_BITMAP_PIXELS, MAX_INPUT_BYTES, MAX_POINTS, MAX_RECORDS, MAX_SAVE_DEPTH,
 };

@@ -1,6 +1,10 @@
 //! The playback device context: transforms, map modes and the selected
 //! objects ([MS-EMF] §3.1, §2.2.28 XForm, §2.1.21 MapMode).
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::reader::{Header, Rec};
 
 /// `x' = a·x + c·y + e`, `y' = b·x + d·y + f` — XForm's M11, M12, M21, M22,

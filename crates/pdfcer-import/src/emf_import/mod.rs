@@ -2,7 +2,7 @@
 //!
 //! [`import`] plays an EMF's GDI records into one PDF content stream in the
 //! picture's own frame, placed by
-//! [`EditSession::add_emf`](crate::edit::EditSession::add_emf). Nothing is
+//! `pdfcer_core::edit::EditSession::add_emf`. Nothing is
 //! rasterised: paths stay paths, clips stay clips, bitmaps the file carries
 //! become image XObjects and text becomes text in a standard-14 face.
 //!
@@ -16,11 +16,15 @@
 //! [`MAX_INPUT_BYTES`], [`MAX_RECORDS`], [`MAX_POINTS`],
 //! [`MAX_BITMAP_PIXELS`], [`MAX_SAVE_DEPTH`], [`MAX_CONTENT_BYTES`].
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::fontdata::Std14;
 use crate::image_import::ImportedImage;
+use pdfcer_fonts::fontdata::Std14;
 
 mod dc;
 mod draw;
@@ -197,6 +201,25 @@ pub struct ImportedEmf {
 }
 
 impl ImportedEmf {
+    /// The decoded content stream of the picture's Form XObject.
+    #[must_use]
+    pub fn content(&self) -> &[u8] {
+        &self.content
+    }
+
+    /// Image resources the content names: (`Im1`, …) and the image.
+    #[must_use]
+    pub fn images(&self) -> &[(String, ImportedImage)] {
+        &self.images
+    }
+
+    /// Font resources the content names: (`F1`, …) and the standard-14 face,
+    /// to be written as a Type 1 font with `/WinAnsiEncoding`.
+    #[must_use]
+    pub fn fonts(&self) -> &[(String, Std14)] {
+        &self.fonts
+    }
+
     /// The picture frame's size in points (1/72 inch): [MS-EMF] §2.2.9
     /// `Frame`, in 0.01 mm.
     #[must_use]
@@ -233,8 +256,8 @@ impl ImportedEmf {
 /// # Examples
 ///
 /// ```
-/// # fn demo(emf: &[u8]) -> Result<(), pdfcer_core::emf_import::EmfImportError> {
-/// let picture = pdfcer_core::emf_import::import(emf)?;
+/// # fn demo(emf: &[u8]) -> Result<(), pdfcer_import::emf_import::EmfImportError> {
+/// let picture = pdfcer_import::emf_import::import(emf)?;
 /// let (w, h) = picture.natural_size_pt();
 /// assert!(w > 0.0 && h > 0.0);
 /// if !picture.notes().is_empty() {

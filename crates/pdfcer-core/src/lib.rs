@@ -66,7 +66,7 @@ pub mod dimension;
 pub mod doc_metadata;
 pub mod edit;
 pub mod editable;
-pub mod emf_import;
+pub use pdfcer_import::emf_import;
 mod encryption_gate;
 pub mod export;
 pub mod fdf;

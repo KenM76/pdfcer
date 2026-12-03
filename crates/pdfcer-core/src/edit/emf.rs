@@ -293,12 +293,12 @@ impl EditSession {
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<ObjId, EditError> {
         let mut xobjects = Dict::new();
-        for (name, img) in &emf.images {
+        for (name, img) in emf.images() {
             let (id, _) = self.stage_image_xobject(img, objects)?;
             xobjects.insert(Name::from(name.as_bytes()), Object::Reference(id));
         }
         let mut fonts = Dict::new();
-        for (name, face) in &emf.fonts {
+        for (name, face) in emf.fonts() {
             let mut f = Dict::new();
             f.insert(Name::from(b"Type"), Object::Name(Name::from(b"Font")));
             f.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Type1")));
@@ -318,7 +318,7 @@ impl EditSession {
             resources.insert(Name::from(b"Font"), Object::Dict(fonts));
         }
         let (w, h) = emf.natural_size_pt();
-        let data = crate::filters::flate::encode(&emf.content);
+        let data = crate::filters::flate::encode(emf.content());
         let mut dict = Dict::new();
         dict.insert(Name::from(b"Type"), Object::Name(Name::from(b"XObject")));
         dict.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Form")));

@@ -8,9 +8,13 @@
 //! narrowing is emitted inline; widening (RGN_COPY, EMR_RESTOREDC) closes
 //! the clip group with `Q q` and replays the list before the next paint.
 
-use crate::fontdata::Std14;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::image_import::ImportedImage;
-use crate::writer::content::emit_number;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_model::writer::content::emit_number;
 
 use super::dc::{Affine, ClipOp, Dc, Rgb, device_to_form};
 use super::objects::Objects;

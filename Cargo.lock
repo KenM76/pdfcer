@@ -1221,6 +1221,7 @@ version = "0.193.0"
 dependencies = [
  "flate2",
  "jpeg-encoder",
+ "pdfcer-fonts",
  "pdfcer-image-codec",
  "pdfcer-model",
  "thiserror",

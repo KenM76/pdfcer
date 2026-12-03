@@ -18,6 +18,8 @@ categories = ["multimedia::images"]
 # pdfcer-core or an edit session.
 [dependencies]
 pdfcer-model.workspace = true
+# Standard-14 metrics and WinAnsi encoding for EMF text records.
+pdfcer-fonts.workspace = true
 # pdfcer-image-codec: the decoders image_import reads JPEG/JXL headers and
 # pixels through, and its peak-memory DecodeLimits.
 pdfcer-image-codec.workspace = true

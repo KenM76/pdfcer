@@ -7,6 +7,10 @@
 //! three constant-colour ROPs with no bitmap become fills. Other raster
 //! operations combine with the destination, which a PDF page cannot do.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::image_import::{self, ImageFormat, ImportedImage};
 
 use super::EmfImportError;

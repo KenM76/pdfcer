@@ -2,6 +2,10 @@
 //! ellipses, path brackets and clips ([MS-EMF] §2.3.5 drawing, §2.3.10
 //! path bracket, §2.3.2 clipping).
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use super::dc::{ClipOp, Rgb};
 use super::draw::{Bracket, Player, num};
 use super::reader::Rec;

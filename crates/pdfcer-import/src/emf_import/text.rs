@@ -6,10 +6,14 @@
 //! where GDI put it (a `TJ` adjustment absorbs the width difference);
 //! without one the standard-14 widths are used and that is disclosed.
 
-use crate::fontdata::{
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use pdfcer_fonts::fontdata::{
     BaseEncoding, Std14, encoding_glyph_name, std14_base_font_name, std14_styled, std14_width,
 };
-use crate::vartext::encode_winansi;
+use pdfcer_fonts::vartext::encode_winansi;
 
 use super::dc::Font;
 use super::draw::{Player, num};
@@ -256,13 +260,13 @@ fn per_char_dx(run: &Run, text: &str, pdy: bool) -> Option<Vec<f64>> {
 /// `Tj`, or `TJ` with one adjustment per glyph that moves it by `dx`.
 fn show(s: &mut Vec<u8>, codes: &[u8], widths: &[f64], dx: Option<&[f64]>, em: f64) {
     let Some(dx) = dx.filter(|_| em > 0.0) else {
-        crate::writer::content::emit_literal_string(s, codes);
+        pdfcer_model::writer::content::emit_literal_string(s, codes);
         s.extend_from_slice(b" Tj\n");
         return;
     };
     s.push(b'[');
     for (i, (&c, &w)) in codes.iter().zip(widths).enumerate() {
-        crate::writer::content::emit_literal_string(s, &[c]);
+        pdfcer_model::writer::content::emit_literal_string(s, &[c]);
         let adj = w - dx.get(i).copied().unwrap_or(0.0) * 1000.0 / em;
         if adj.abs() > 1e-4 {
             s.push(b' ');

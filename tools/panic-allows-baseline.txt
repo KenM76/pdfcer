@@ -2,6 +2,14 @@ crates/pdfcer-3d/src/prc/testw.rs | expect_used,indexing_slicing,unwrap_used | i
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn refine_geometric
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn solve3
 crates/pdfcer-fonts/src/textstring.rs | indexing_slicing | fn build_pdf_doc_encoding
+crates/pdfcer-import/src/emf_import/dc.rs | arithmetic_side_effects | struct Affine
+crates/pdfcer-import/src/emf_import/draw.rs | arithmetic_side_effects | struct Bracket
+crates/pdfcer-import/src/emf_import/mod.rs | arithmetic_side_effects | mod dc;
+crates/pdfcer-import/src/emf_import/objects.rs | arithmetic_side_effects | enum Obj
+crates/pdfcer-import/src/emf_import/raster.rs | arithmetic_side_effects | const SRCCOPY
+crates/pdfcer-import/src/emf_import/reader.rs | arithmetic_side_effects | const EMR_HEADER
+crates/pdfcer-import/src/emf_import/shapes.rs | arithmetic_side_effects | enum Seg
+crates/pdfcer-import/src/emf_import/text.rs | arithmetic_side_effects | const ETO_OPAQUE
 crates/pdfcer-import/src/image_import/bmp.rs | arithmetic_side_effects | fn import
 crates/pdfcer-import/src/image_import/gif.rs | arithmetic_side_effects | const EXTENSION
 crates/pdfcer-import/src/image_import/jpeg.rs | arithmetic_side_effects | struct Frame
