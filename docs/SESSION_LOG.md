@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1842nd filing) — Pass 801.10 PART 1 SHIPPED: `pdfcer-forms` reader (`c505c3d1`) + `pdfcer-geom` (`f154702c`) + annot prep (`208031f5`) + doctest fix (`db0e8df4`)
+
+**Filed (engineer-reported; x-filing HEAD `db0e8df4`, local, not pushed; origin/main `80fef56f`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.10` PART 1** SHIPPED, NOT complete. `forms.rs` (the reader) moved to new `crates/pdfcer-forms`; `vector::geometry` to new `crates/pdfcer-geom`; border/visibility/caption types and the free-turn reader to `pdfcer-annot`. Core re-exports everything at its old path; no behaviour change. No separate ID (`801.18` unused). Summary and checks are the *Shipped* entry in `ROADMAP.md`.
+- **Why part 1:** the phase table scoped 801.10 as 11 modules; `forms_author` (couples to `EditSession`), `annot_author`, `richtext`, `widget_draw` and others remain in core.
+- Core production lines (crate-size ratchet, excl. tests): 295,032 -> **290,841** (4,191 moved).
+- **Hash correction:** `c505c3d1`'s message cites `cb0871ff` for the prep commit; that is a pre-cherry-pick hash, the real one is `208031f5`.
+- **Checked (engineer):** `fa5fb341` and `fcf33465` are the real 801.17 code commits (ancestors of HEAD); `80fef56f` is the 1841st filing's docs commit. Nothing to amend.
+- `FEATURES.md` untouched; `xc: none "internal crate split, no capability change"`. No new decision.
+
+**Next:** `tools/crate-coupling.py` survey to pick the next cut; re-check `801.11`'s remainder (`layers`, `doc_metadata`, `password_history`).
+
 ## 2026-12-03 (1841st filing) — Pass 801.17 SHIPPED: foundation lift `pdfcer-annot` (`fa5fb341`, `fcf33465`)
 
 **Filed (engineer-reported; local commits on `x-filing`, main is `c8ff746d`; this role has no shell and checked no git state, CI or backups):**
