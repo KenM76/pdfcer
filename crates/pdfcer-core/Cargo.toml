@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-publish = true
+publish = false
 repository.workspace = true
 # OCR weights are a runtime download (`ocr::models`), never package content.
 exclude = ["assets/models/*/*.onnx", "assets/models/*/*.rten"]

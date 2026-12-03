@@ -289,18 +289,14 @@ failure classes, probe recipes, release recipe detail) is in git:
 
 ## State
 
-- **Crate hardening (Passes 618.0, 618.1) shipped and replied to**
-  (`reply_operator_harden_and_ready_crates_for_publishing.md`). Engine crates
-  deny every panic lint; exemptions are in `tools/panic-allows-baseline.txt`
-  (shrink-only, `check-panic-allows.py`). color/model/pkix `cargo package` in
-  CI. **Bump the `pdfcer-model` version in `[workspace.dependencies]` with
-  every release.** The colour engine is now `icccer-*` at rev `7002353e` (v0.4.1,
-  Pass 623.0, the rename only); if Ken publishes, add `version = "0.4"` beside
-  the git dep in pdfcer-render. **zune-jpeg is stable crates.io 0.5.15** behind `pdfcer-jpeg-remux`
-  (Pass 690.1); the git rc3 pin of decisions 197/198 is gone. `tools/*/Cargo.lock` were refreshed
-  to the git rc3 graph (0145632a); refresh them again after any engine dependency change.** pkix full verify waits for model on a registry; decision 196 split precedes
-  pkix's first publish. All 14 engine crates are `publish = true` (Ken approved, 2026-11-08).
-  `cargo publish` is allowed for the agent (`19df5115`).
+- **No crates.io publishing (Ken, 2026-12-03).** Every crate is `publish = false`;
+  the split crates are gifted to the pdfcraft and craft-libs projects, and pdfcer
+  will come to rely on their maintained versions. Release = tag, package, smoke,
+  gh-release, OneDrive, verify-release; no `cargo publish`, no `cargo package` in CI.
+  Engine crates still deny every panic lint (`tools/panic-allows-baseline.txt`,
+  shrink-only). The colour engine is `icccer-*` at rev `7002353e`. zune-jpeg is
+  crates.io 0.5.15 behind `pdfcer-jpeg-remux`. Refresh `tools/*/Cargo.lock` after
+  any engine dependency change.
 - **Prepress readers (Pass 631.0) shipped and replied to** (`reply_document_uses_overprint_FIXED.md`, `reply_detect_pdfx_claim_FIXED.md`): `prepress::overprint_use`, `pdfx_claim`, `pdfx_output_intents`; `inspect` prints them. Open: which reading Acrobat's "Only for PDF/X files" uses (intent alone or a claim), unmeasured.
 - **Inserted/pasted pages carry their form fields (Pass 102.1, `3f180dd3`, filed `56105737`)**:
   wholly covered fields carried, partly covered groups pruned, split terminals counted
