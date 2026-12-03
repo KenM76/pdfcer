@@ -639,7 +639,7 @@ impl Visibility {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::annot_author::CaptionPosition;
+/// use pdfcer_annot::style::CaptionPosition;
 /// assert_eq!(CaptionPosition::from_tp(1), Some(CaptionPosition::IconOnly));
 /// assert_eq!(CaptionPosition::CaptionBelow.to_tp(), 2);
 /// assert_eq!(CaptionPosition::from_tp(7), None);

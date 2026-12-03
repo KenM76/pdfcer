@@ -231,7 +231,7 @@ impl Matrix {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::vector::{Matrix, Point};
+    /// use pdfcer_geom::geometry::{Matrix, Point};
     ///
     /// let pivot = Point::new(10.0, 10.0);
     /// // A half-turn about (10, 10) maps (11, 10) to (9, 10).
