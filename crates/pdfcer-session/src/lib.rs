@@ -1,6 +1,9 @@
 //! The edit-session base of pdfcer (decision 230): what every feature crate
-//! shares about an edit. Today that is [`kind`], the labels the command log
-//! records; `pdfcer-core` re-exports them from `pdfcer_core::edit`.
+//! shares about an edit — the overlay ([`session`]), the command log
+//! ([`history`], [`kind`], [`history_codec`]), commit/undo/redo ([`apply`]),
+//! [`checkpoint`], the save-time diff ([`save`]) and the signature census
+//! ([`signature_status`]). Depends on `pdfcer-model` only; `pdfcer-core`'s
+//! `EditSession` wraps it and re-exports its types at their old paths.
 #![forbid(unsafe_code)]
 #![deny(
     clippy::unwrap_used,

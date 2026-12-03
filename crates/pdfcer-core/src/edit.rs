@@ -1,17 +1,18 @@
-//! # The editing session — command log, undo/redo, and the save-time diff
+//! # The editing session — the feature façade over `pdfcer-session`
 //!
-//! `ARCHITECTURE.md` §11 in executable form. This module is the **only**
-//! mutation path in pdfcer: `pdfce-gui` and `pdfcer` both go through
-//! [`EditSession`], and nothing anywhere constructs a
-//! [`DirtySet`](crate::writer::DirtySet) with real changes except
-//! [`EditSession::dirty_set`].
+//! `ARCHITECTURE.md` §11 in executable form. [`EditSession`] is the **only**
+//! mutation path in pdfcer: the CLI and the GUI both edit through it, and
+//! nothing else builds a [`DirtySet`](crate::writer::DirtySet) with real
+//! changes. The document-generic machinery lives in `pdfcer-session`
+//! (decision 230); this module adds the feature verbs and implements its
+//! `SessionHost` hooks:
 //!
-//! §11.4 is why this lands in Pass 3.1 rather than later: *"the first
-//! Pass that introduces any editing capability must build the
-//! command-log/undo-stack mechanism as part of that Pass, not after"*.
-//! Retrofitting undo onto edit code written for direct mutation is the
-//! expensive move, so the very first two edits pdfcer ever performs go
-//! through the stack.
+//! - overlay, deletions, working trailer, stacks: [`pdfcer_session::session`]
+//! - command records: [`pdfcer_session::history`]; labels: [`pdfcer_session::kind`]
+//! - commit, undo, redo, the depth bound: [`pdfcer_session::apply`]
+//! - checkpoint and rollback: [`pdfcer_session::checkpoint`]
+//! - the save-time diff and save-to-bytes: [`pdfcer_session::save`]
+//! - signature census and change impact: [`pdfcer_session::signature_status`]
 //!
 //! ## The design in one picture
 //!
@@ -23,24 +24,23 @@
 //!            │
 //!            │  overlay
 //!            ▼
-//!   EditSession
+//!   SessionCore (inside EditSession)
 //!      state:   id -> CURRENT value       ← only for objects an edit touched
 //!      trailer: working copy
-//!      undo:    Vec<Command>              ← each carries its own inverse
-//!      redo:    Vec<Command>
+//!      undo:    Vec<Entry>                ← each command carries its own inverse
+//!      redo:    Vec<Entry>
 //!            │
 //!            │  dirty_set()  =  structural diff(state, base), at SAVE time
 //!            ▼
 //!   DirtySet  ──►  writer::save_incremental / save_full
 //! ```
 //!
-//! The base document is **never mutated**. An edit writes into `state`;
-//! an undo writes the recorded prior value back into `state`. That is
-//! not merely convenient — it is what makes §5's verbatim-re-emission
-//! path keep working while edits are in flight, because every untouched
-//! object still has its original bytes and its original `ByteSpan`.
+//! The base document is **never mutated**. An edit writes into `state`; an
+//! undo writes the recorded prior value back. Every untouched object keeps
+//! its original bytes and `ByteSpan`, so §5's verbatim re-emission works
+//! while edits are in flight.
 //!
-//! ## THE bug this module exists to prevent (§11.1)
+//! ## The rule the overlay makes structural (§11.1)
 //!
 //! > "the 'dirty set' … is computed as a **structural diff against the
 //! > base revision at save time** — it is *not* the union of every object
@@ -50,65 +50,17 @@
 //!
 //! §7.5.6 requirement 1 is the spec-side reason: an update section
 //! *"shall contain entries **only for** objects that have been changed,
-//! replaced, or deleted"* — a restriction, not permission.
+//! replaced, or deleted"*. [`EditSession::dirty_set`] compares values and
+//! never consults history, so edit → undo → save is byte-identical. Three
+//! consequences follow for free: the undo stack can be bounded
+//! ([`MAX_UNDO_DEPTH`]), N edits to one object coalesce into one written
+//! object, and [`EditSession::is_modified`] cannot disagree with a save.
 //!
-//! [`EditSession::dirty_set`] enforces it **structurally rather than by
-//! discipline**: it iterates `state` and *skips every entry whose value
-//! equals the base document's*. An edit-then-undo leaves an entry in
-//! `state` holding a value equal to the base, so it is skipped, and the
-//! save is byte-identical to the input. There is no code path that could
-//! do otherwise, because history is never consulted at save time at all.
-//!
-//! Three properties fall out of that, and each is worth naming because
-//! each would need its own defensive code under a history-replay design:
-//!
-//! - **Bounding the undo stack is free.** [`MAX_UNDO_DEPTH`] can drop the
-//!   oldest command without affecting what gets saved: the state is the
-//!   truth, and the dropped command only cost the operator the ability to
-//!   step back that far.
-//! - **Coalescing is free.** N edits to one object leave one entry in
-//!   `state`, so the update section carries that object once, not N
-//!   times. Not a special case — a consequence of keying by id.
-//! - **A "modified?" indicator cannot lie.** [`EditSession::is_modified`]
-//!   asks the same question the writer will: *does anything currently
-//!   differ from the base?* An edit-then-undo reports unmodified, which
-//!   is what the operator sees on screen.
-//!
-//! ## Why each command stores its prior value rather than an operation
-//!
-//! §11.1 asks for commands with `apply()` and an inverse. For a *value
-//! replacement* — which is all Pass 3.1 has — the inverse **is** the
-//! prior value, and storing it is strictly more robust than recomputing
-//! it: a recomputed inverse can drift from what was actually replaced if
-//! any other code path touches the same object in between.
-//!
-//! This is not §11.3's snapshot fallback in disguise. A snapshot is a
-//! copy of state the command did not itself change; a [`Command`] here
-//! records **exactly the entries it wrote**, and nothing else. When Pass
-//! 3.2 adds structural operations whose before-image is genuinely large
-//! (a page reorder), §11.3 permits a coarse before/after page-order
-//! snapshot as *one entry on this same stack* — the [`Command`] type is
-//! where that variant goes. Do not build a second, parallel undo system
-//! for it.
-//!
-//! ## Pass 3.1's mutation surface, and why it is this small
-//!
-//! Two edits only — document `/Info` metadata (§14.3.3) and page
-//! `/Rotate` (Table 30). Decision 007 §5.1 chose them deliberately:
-//! *"dictionary values only — no content stream, no appearance stream,
-//! no font. That isolates the dirty-set machinery so it can be tested
-//! without content re-emission confounding it."* Everything in this
-//! module is therefore about **when** an object is written, never about
-//! how its bytes are produced.
-//!
-//! One consequence to hold on to for Pass 3.2: because no Pass 3.1 edit
-//! touches a content stream, a resource, or the page tree's *shape*, the
-//! renderer may keep reading the **base** document's object graph and
-//! still be correct — the one rendering-relevant value an edit can change
-//! is `/Rotate`, and that travels in the [`Page`] value
-//! [`EditSession::pages`] hands out. The moment an edit can alter a
-//! content stream, that shortcut is gone and the renderer needs an
-//! overlay-aware view.
+//! Each command stores the **prior value**, not an operation: for a value
+//! replacement the inverse *is* the prior value, and a recomputed inverse
+//! can drift. A structural operation with a large before-image (a page
+//! reorder) is one more command on this same stack (§11.3) — never a
+//! second undo system.
 //!
 //! ## Spec sources
 //!
@@ -364,18 +316,8 @@ use crate::writer::content::ContentBuilder;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 use pdfcer_session::save::flate_encode_for_save;
 
-/// How many commands the undo stack keeps before the oldest is dropped.
-///
-/// `ARCHITECTURE.md` §11.1: *"Bound the undo history (a configurable max
-/// operation count) rather than keeping it unbounded — large documents
-/// with long editing sessions shouldn't accumulate unbounded command-
-/// object memory. Acrobat itself bounds undo."*
-///
-/// Dropping the oldest command is safe **only** because the dirty set is
-/// a diff against the base rather than a replay of history (module
-/// docs). Under a replay design, dropping a command would corrupt what
-/// gets saved; here it costs exactly what it appears to cost — the
-/// operator can no longer step back past that point.
+/// How many commands the undo stack keeps before the oldest is dropped
+/// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
 pub use pdfcer_session::apply::MAX_UNDO_DEPTH;
 
 /// The smallest arc radius a placement drag may leave an angular ce dimension
@@ -9843,7 +9785,8 @@ impl EditSession {
     /// Compute the dirty set: **what currently differs from the base
     /// revision**, right now, at save time.
     ///
-    /// This is the function §11.1 is about. It never consults the undo
+    /// This is the function §11.1 is about, computed by
+    /// [`pdfcer_session::save::dirty_set`]. It never consults the undo
     /// history; it compares values. An object edited and then undone
     /// holds a value equal to the base's and is skipped, so it does not
     /// appear in the update section — which is what makes
@@ -9973,7 +9916,7 @@ impl EditSession {
     /// Restores each write's recorded `before` value; a `None` before
     /// means the entry is removed from the overlay, which either
     /// restores read-through to the base or — for a created object —
-    /// makes it not exist again.
+    /// makes it not exist again. The loop is [`pdfcer_session::apply::undo`].
     pub fn undo(&mut self) -> Option<CommandKind> {
         apply::undo(self)
     }
@@ -11491,9 +11434,9 @@ impl EditSession {
 
     /// Save an incremental update (§7.5.6) and return the bytes.
     ///
-    /// pdfcer's default save mode. The dirty set is computed here, at save
-    /// time, from the current state — which is the whole point (module
-    /// docs).
+    /// pdfcer's default save mode. The dirty set is computed at save time
+    /// from the current state (module docs), by
+    /// [`pdfcer_session::save::to_incremental_bytes`].
     ///
     /// ⚠️ Incremental save **structurally preserves superseded content**
     /// (`ARCHITECTURE.md` §5.2): the old bytes of every replaced object

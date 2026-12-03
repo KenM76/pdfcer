@@ -36,16 +36,17 @@ Document (BASE revision)             ← immutable for the session's life
    trailer
         │  EditSession::new(doc)  — takes the Document BY VALUE
         ▼
-EditSession                                         edit.rs
+EditSession                                         edit.rs (feature verbs)
+ └ core: SessionCore                                pdfcer-session/src/session.rs
    base:        Document                            ← never mutated
    state:       BTreeMap<ObjId, Object>             ← overlay: touched objects only
    deleted:     BTreeSet<ObjId>                     ← existence changes
    trailer:     Dict                                ← working copy
    next_number: Option<u32>                         ← object-number allocator
    staging:     Vec<u8>                             ← authored stream bytes (R45)
-   undo:        Vec<Command>                        ← each carries its own inverse
-   redo:        Vec<Command>
-        │  dirty_set()  =  structural diff(state, base) COMPUTED AT SAVE TIME
+   undo:        Vec<Entry>                          ← each command carries its own inverse
+   redo:        Vec<Entry>
+        │  dirty_set()  (pdfcer-session/src/save.rs)  =  structural diff(state, base) COMPUTED AT SAVE TIME
         ▼
 DirtySet ──► writer::save_incremental / writer::save_full ──► (Vec<u8>, SaveReport)
 ```
@@ -63,9 +64,12 @@ Five consequences a GUI author must internalise before writing any code:
 4. **Every mutating verb is one undo entry** — with named exceptions
    (`import_form_data` is N entries; see §3.4).
 5. **`EditSession` is the only mutation path in the whole project.** Module doc,
-   `edit.rs`: *"`pdfce-gui` and `pdfcer` both go through `EditSession`,
-   and nothing anywhere constructs a `DirtySet` with real changes except
-   `EditSession::dirty_set`."*
+   `edit.rs`: *"the CLI and the GUI both edit through it, and nothing else
+   builds a `DirtySet` with real changes."* The document-generic half
+   (overlay, history, commit/undo/redo, checkpoint, save diff, signature
+   census) lives in `pdfcer-session` (decision 230); `EditSession` delegates
+   to it, and every type a consumer names is re-exported from `pdfcer_core`
+   unchanged.
 
 ---
 
@@ -162,7 +166,7 @@ Read the columns as: **I want to…** → **call this** → **returns / what tha
 | Label the Redo control | `redo_kind(&self) -> Option<CommandKind>` | |
 | Undo | `undo(&mut self) -> Option<CommandKind>` | What was undone. `None` ⇒ stack empty. |
 | Redo | `redo(&mut self) -> Option<CommandKind>` | What was redone. |
-| Show history depth | `undo_depth(&self) -> usize` | Bounded by `MAX_UNDO_DEPTH` = **256** (`edit.rs`). |
+| Show history depth | `undo_depth(&self) -> usize` | Bounded by `MAX_UNDO_DEPTH` = **256** (`pdfcer-session/src/apply.rs`). |
 | Show redo depth | `redo_depth(&self) -> usize` | Emptied by any new edit. |
 | List the whole undo history | `undo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind>` | Newest first: item `n` (0-based) is reached by `n + 1` undos. The page each touched is not carried. |
 | List the whole redo history | `redo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind>` | Newest first, as `undo_kinds`. |
@@ -5861,7 +5865,7 @@ drift from `undo_depth()` on the first and second of these.
 
 ### 3.5 History bounding, and why it is free
 
-`MAX_UNDO_DEPTH = 256` (`edit.rs`). Dropping the oldest command is safe
+`MAX_UNDO_DEPTH = 256` (`pdfcer-session/src/apply.rs`). Dropping the oldest command is safe
 **only** because the dirty set is a diff rather than a replay. `edit.rs`:
 *"Under a replay design, dropping a command would corrupt what gets saved; here
 it costs exactly what it appears to cost — the operator can no longer step back

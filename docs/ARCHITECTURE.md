@@ -520,6 +520,31 @@ D:\Dev\pdfcer\
                                    `pdfcer-core` re-exports it as
                                    `#[doc(hidden)] pub use pdfcer_json as
                                    json_lite;`.
+    pdfcer-session\             <- (decision 230, `Pass 801.1`, first cut `39e969e6`,
+                                   code complete at `cb603b71`) the document-
+                                   generic edit-session base: `SessionCore`
+                                   (base document, overlay, deletions, working
+                                   trailer, authored-stream staging, stacks),
+                                   `history` (command records), `kind`
+                                   (`CommandKind` and labels), `history_codec`
+                                   (`export_history`), `apply` (commit/undo/
+                                   redo over the `SessionHost` trait, depth
+                                   bound), `checkpoint` (checkpoint/rollback),
+                                   `save` (the §11.1 save-time diff and
+                                   save-to-bytes), `signature_status` (census
+                                   and change impact) and the object
+                                   read/write primitives. Depends on
+                                   `pdfcer-model` ONLY (plus `flate2`,
+                                   `thiserror`); MIT, `publish = false`
+                                   (decision 231), denies
+                                   `arithmetic_side_effects`/`indexing_slicing`,
+                                   wasm32-clean, its own façade-free tests.
+                                   `pdfcer-core`'s `EditSession` wraps a
+                                   `SessionCore`, implements `SessionHost`'s
+                                   feature hooks and delegates; every type is
+                                   re-exported at its old `pdfcer_core` path.
+                                   Feature crates (`Pass 801.2`-`801.16`) build
+                                   on it.
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
@@ -553,7 +578,12 @@ D:\Dev\pdfcer\
                                    dependence on core's `settings`/`annot`/
                                    `text_edit`/`edit` caps the payoff of
                                    splitting it further; decision 162 records
-                                   the revisit trigger.
+                                   the revisit trigger. **Superseded by
+                                   decision 230: the session base is now
+                                   `pdfcer-session` (entry above), and the
+                                   feature modules move out to feature
+                                   crates over it; `pdfcer-core` becomes the
+                                   façade.**
                                    This paragraph now describes the surface
                                    `pdfcer-core` keeps directly: the PDF
                                    colour-SPACE objects (`/DeviceRGB`,
@@ -3059,6 +3089,20 @@ annotation `/Rect`). Together they let a shell open a saved orthographic
 view at its own centre and scale instead of fitting the model to the
 viewport. Unit interpretation: decision 171, §12 — flagged there as
 unverified against Acrobat Reader.
+
+**The editing session (decision 230).** `pdfcer_core::edit::EditSession` is
+the only mutation path and the contract consumers build against
+(`docs/core-api/02-editing-and-saving.md`). Its document-generic half is
+`pdfcer_session::session::SessionCore`, driven by `pdfcer_session::apply`
+(commit, undo, redo) through the `SessionHost` trait: a host supplies
+`core()`/`core_mut()` and may override hooks that run at fixed points of
+each step; every hook defaults to nothing except `on_evict`, which records
+the evicted tail so `checkpoint::rollback` still works past the depth bound.
+What a save writes is `pdfcer_session::save` — a value diff against the base
+(§11.1), never a replay of history. Feature verbs and feature-owned state
+(redaction options, the anchor report) stay on the `EditSession` wrapper or
+move to feature crates; nothing below `pdfcer-session` knows about a
+feature.
 
 ## 4.2 Published model guarantees — properties consumers may rely on
 

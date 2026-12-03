@@ -2,8 +2,8 @@
 //!
 //! **This module verifies nothing itself.** It computes no digest, parses no
 //! PKCS#7 blob, and validates no certificate chain — integrity and coverage
-//! verification is the sibling `signature_verify` module (`Pass 10.1`),
-//! re-exported below as `verify`/`verify_all`; trust (chain, revocation,
+//! verification is `pdfcer_core::signature_verify` (`Pass 10.1`), re-exported
+//! from `pdfcer_core::signature` as `verify`/`verify_all`; trust (chain, revocation,
 //! time) is checked by nothing yet. What this file does is answer the one question a
 //! structural editor must answer *before* it writes: **what will this
 //! save do to the signatures already in this document?**

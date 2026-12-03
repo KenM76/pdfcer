@@ -14,7 +14,7 @@ index and ends with **Traps**.
 | file | covers | size |
 |---|---|---|
 | [`01-reading-and-model.md`](01-reading-and-model.md) | loading, the COS object model, pages, content streams, text extraction, fonts, vector picking/snapping, filters, colour, navigation, metadata | 6,089 lines · 280 clauses cited |
-| [`02-editing-and-saving.md`](02-editing-and-saving.md) | `EditSession` end to end — **all 464 public verbs**, the command/undo contract, the dirty set, the save path, the guard/refusal model, `EditError`'s 222 variants | 7,150 lines · 361 clauses cited |
+| [`02-editing-and-saving.md`](02-editing-and-saving.md) | `EditSession` end to end — **all 464 public verbs**, the command/undo contract, the dirty set, the save path, the guard/refusal model, `EditError`'s 222 variants | 7,154 lines · 361 clauses cited |
 | [`03-capabilities.md`](03-capabilities.md) | ce dimensions, forms, markup, redaction, **off-canvas content**, OCR, print/imposition, rasterising, raster export, space audit, optimize, prepress (overprint use, PDF/X claim), preflight (profiles and findings), PDF/UA, PDF/X and PDF/A validation, the Ink Manager, colour conversion, PDF/X conversion, preflight fixups and the text report, total area coverage, the cross-cutting coverage matrix (`xcut`) — each with **★ what the UI must disclose** | 7,612 lines · 267 clauses cited |
 | [`04-3d-navigation.md`](04-3d-navigation.md) | `pdfcer-3d-nav`: a 3D viewer's orbit, walk, lens, up axis, saved view and fit, plus the `pdfcer-3d` camera and vector helpers it uses — every `pub` item | 99 lines · 0 clauses cited |
 
@@ -58,6 +58,7 @@ another crate.
 | `color` | `crates/pdfcer-color/src/` |
 | `text_extract`, `text_state` | `crates/pdfcer-text/src/` |
 | `function` | `crates/pdfcer-function/src/` |
+| `edit`'s session machinery: `CommandKind` and its label enums, `Checkpoint`/`Rollback`/`CheckpointError`, `MAX_UNDO_DEPTH`, the history codec, the save-time diff; `signature`'s census and change impact (`SignatureCensus`, `SignatureImpact`, …). Types are unchanged; `EditSession` itself stays in core and delegates. | `crates/pdfcer-session/src/` |
 | everything else (`edit`, `forms`, `annot`, `redact`, `ocr`, …) | `crates/pdfcer-core/src/` |
 
 `#[doc(hidden)]` items commented "workspace-internal" are `pub` only so
