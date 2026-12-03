@@ -269,7 +269,7 @@ impl EditSession {
             };
             let data = StreamSource::Split {
                 base: self.core.base.bytes(),
-                staged: &self.staging,
+                staged: &self.core.staging,
             }
             .slice(stream.data_span)
             .map(<[u8]>::to_vec);

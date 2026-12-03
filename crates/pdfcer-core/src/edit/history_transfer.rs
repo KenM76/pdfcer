@@ -110,7 +110,7 @@ impl EditSession {
         let base = self.core.base.bytes();
         w.usize(base.len());
         w.out.extend_from_slice(&Sha256::digest(base));
-        w.bytes(&self.staging);
+        w.bytes(&self.core.staging);
         w.dict(&self.core.trailer);
         w.bool(self.core.next_number.is_some());
         w.uint(u64::from(self.core.next_number.unwrap_or(0)));
@@ -156,7 +156,7 @@ impl EditSession {
             undo_steps: decoded.undo.len(),
             redo_steps: decoded.redo.len(),
         };
-        self.staging = decoded.staging;
+        self.core.staging = decoded.staging;
         self.core.trailer = decoded.trailer;
         self.core.next_number = decoded.next_number;
         self.core.state = decoded.state;
@@ -178,7 +178,7 @@ impl EditSession {
             && self.core.redo.is_empty()
             && self.core.state.is_empty()
             && self.core.deleted.is_empty()
-            && self.staging.is_empty()
+            && self.core.staging.is_empty()
             && self.core.evictions == 0
             && !self.redacted
             && !self.redaction_pending

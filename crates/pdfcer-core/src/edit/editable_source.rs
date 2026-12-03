@@ -31,7 +31,7 @@ impl EditableSource for EditSession {
     fn stream_bytes(&self, stream: &Stream) -> Option<&[u8]> {
         StreamSource::Split {
             base: self.core.base.bytes(),
-            staged: &self.staging,
+            staged: &self.core.staging,
         }
         .slice(stream.data_span)
     }

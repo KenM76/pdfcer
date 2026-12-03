@@ -30,6 +30,11 @@ pub struct SessionCore {
     /// Commands dropped off the bottom of `undo` past the depth bound.
     pub evictions: u64,
     pub evicted_tail: VecDeque<Entry>,
+    /// Authored stream bytes (R45). A stream this session created keeps the
+    /// span model: its `data_span` is in the combined `base.len() + local`
+    /// coordinate system and resolves here. Empty until something is
+    /// authored, so a session that authors nothing saves exactly as before.
+    pub staging: Vec<u8>,
 }
 
 impl SessionCore {
@@ -48,6 +53,7 @@ impl SessionCore {
             session_serial: history::next_serial(),
             evictions: 0,
             evicted_tail: VecDeque::new(),
+            staging: Vec::new(),
         }
     }
 
@@ -64,6 +70,7 @@ impl SessionCore {
             session_serial: history::next_serial(),
             evictions: 0,
             evicted_tail: VecDeque::new(),
+            staging: self.staging.clone(),
         }
     }
 }

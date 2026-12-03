@@ -20,7 +20,6 @@ impl EditSession {
     pub fn snapshot(&self) -> EditSession {
         Self {
             core: self.core.snapshot(),
-            staging: self.staging.clone(),
             structure_notes: Vec::new(),
             anchor_report: Vec::new(),
             undo_group: None,

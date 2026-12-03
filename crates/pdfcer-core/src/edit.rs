@@ -361,7 +361,8 @@ use crate::vartext::FontResource;
 use crate::vector::Point;
 use crate::view::{DocumentView, StreamSource};
 use crate::writer::content::ContentBuilder;
-use crate::writer::{DirtySet, EditedStreamCompression, SaveOptions, SaveReport, WriteError};
+use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
+use pdfcer_session::save::flate_encode_for_save;
 
 /// How many commands the undo stack keeps before the oldest is dropped.
 ///
@@ -9363,16 +9364,6 @@ pub struct OcrPageLayer<'a> {
 pub struct EditSession {
     /// Base document, overlay, trailer and history (decision 230).
     core: SessionCore,
-    /// Authored stream bytes (R45, Pass 6.1) — the appearance content
-    /// streams of annotations added this session. A created appearance
-    /// [`Stream`](crate::object::Stream) keeps the span model: its
-    /// `data_span` points into this buffer, expressed in the combined
-    /// `base.len() + local` coordinate system (see
-    /// [`EditSession::stage_bytes`] and
-    /// [`crate::writer::DirtySet::combined_source`]). Empty until the
-    /// first annotation is authored, so a session that only performs
-    /// pre-6.1 edits carries no staging and its save path is unchanged.
-    staging: Vec<u8>,
     /// What the last commit's decoration sync could not record in the
     /// structure tree; drained into the verb's report.
     structure_notes: Vec<String>,
@@ -9600,7 +9591,6 @@ impl EditSession {
         let walkable = page_tree::pages(&doc).is_ok();
         Self {
             core: SessionCore::new(doc),
-            staging: Vec::new(),
             structure_notes: Vec::new(),
             anchor_report: Vec::new(),
             undo_group: None,
@@ -9848,7 +9838,7 @@ impl EditSession {
             self,
             StreamSource::Split {
                 base: self.core.base.bytes(),
-                staged: &self.staging,
+                staged: &self.core.staging,
             },
             self.effective_version(),
         )
@@ -9872,51 +9862,7 @@ impl EditSession {
     /// the cross-buffer case, which this is not).
     #[must_use]
     pub fn dirty_set(&self) -> DirtySet {
-        let mut dirty = DirtySet::empty();
-        for (id, value) in &self.core.state {
-            // A deleted id keeps its last value in `state` (undo needs it),
-            // but `value()` reports it absent, and so must the save: an
-            // object created and then freed in one session would otherwise
-            // be written as an orphan.
-            if self.core.deleted.contains(id) {
-                continue;
-            }
-            match self.core.base.get(*id) {
-                // Net-zero against the base: NOT dirty. The one line
-                // this whole module exists to make unavoidable.
-                Some(io) if io.value == *value => {}
-                _ => dirty.replace(*id, value.clone()),
-            }
-        }
-        // Deletions are a diff against the base too: an id the base
-        // never defined cannot be "deleted" into it, and emitting a free
-        // entry for one would put a cross-reference entry in the update
-        // section for an object §7.5.6 says has not changed.
-        for id in &self.core.deleted {
-            if self.core.base.get(*id).is_some() {
-                dirty.delete(*id);
-            }
-        }
-        for (key, value) in self.core.trailer.iter() {
-            if self.core.base.trailer().get(key.as_bytes()) != Some(value) {
-                dirty.patch_trailer(key.clone(), value.clone());
-            }
-        }
-        for (key, _) in self.core.base.trailer().iter() {
-            if self.core.trailer.get(key.as_bytes()).is_none() {
-                dirty.remove_trailer_key(key.clone());
-            }
-        }
-        // R45: hand the writer the authored-stream staging buffer so a
-        // replacement value that is an authored appearance Stream resolves
-        // its span (which points past the base into this buffer). Cloned
-        // because the DirtySet is the writer's owned input; empty for any
-        // session that authored nothing, which keeps the pre-6.1 save path
-        // byte-for-byte unchanged.
-        if !self.staging.is_empty() {
-            dirty.set_staging(self.staging.clone());
-        }
-        dirty
+        pdfcer_session::save::dirty_set(&self.core)
     }
 
     /// [`EditSession::dirty_set`] as a save writes it: under
@@ -9925,55 +9871,7 @@ impl EditSession {
     /// `/Filter` is Flate-encoded into the staging buffer. Kept out of
     /// `dirty_set` because that runs per frame (`is_modified`).
     fn save_dirty_set(&self, options: &SaveOptions) -> DirtySet {
-        let mut dirty = self.dirty_set();
-        if options.edited_stream_compression != EditedStreamCompression::KeepSourceFilter {
-            return dirty;
-        }
-        let base = self.core.base.bytes();
-        let mut staging: Option<Vec<u8>> = None;
-        let ids: Vec<ObjId> = dirty.iter().collect();
-        for id in ids {
-            let Some(Object::Stream(new)) = dirty.replacement(id) else {
-                continue;
-            };
-            if new.dict.contains_key(b"Filter") || new.dict.contains_key(b"DecodeParms") {
-                continue;
-            }
-            let was_flate = self.core.base.get(id).is_some_and(|io| match &io.value {
-                Object::Stream(old) => is_single_flate(old.dict.get(b"Filter")),
-                _ => false,
-            });
-            if !was_flate {
-                continue;
-            }
-            let span = new.data_span;
-            let raw = if span.start >= base.len() {
-                self.staging
-                    .get(span.start - base.len()..span.start - base.len() + span.len)
-            } else {
-                base.get(span.start..span.start + span.len)
-            };
-            let Some(raw) = raw.filter(|r| !r.is_empty()) else {
-                continue;
-            };
-            let Some(encoded) = flate_encode_for_save(raw) else {
-                continue;
-            };
-            let buf = staging.get_or_insert_with(|| self.staging.clone());
-            let start = base.len() + buf.len();
-            buf.extend_from_slice(&encoded);
-            let mut stream = new.clone();
-            stream.data_span = ByteSpan::new(start, encoded.len());
-            stream.dict.insert(
-                Name::from(b"Filter"),
-                Object::Name(Name::from(b"FlateDecode")),
-            );
-            dirty.replace(id, Object::Stream(stream));
-        }
-        if let Some(buf) = staging {
-            dirty.set_staging(buf);
-        }
-        dirty
+        pdfcer_session::save::save_dirty_set(&self.core, options.edited_stream_compression)
     }
 
     /// The buffer this session's stream spans index into (R45): the base
@@ -10005,13 +9903,13 @@ impl EditSession {
     /// get reintroduced on the hot path later.
     #[must_use]
     pub fn authored_source(&self) -> std::borrow::Cow<'_, [u8]> {
-        if self.staging.is_empty() {
+        if self.core.staging.is_empty() {
             std::borrow::Cow::Borrowed(self.core.base.bytes())
         } else {
             let base = self.core.base.bytes();
-            let mut combined = Vec::with_capacity(base.len() + self.staging.len());
+            let mut combined = Vec::with_capacity(base.len() + self.core.staging.len());
             combined.extend_from_slice(base);
-            combined.extend_from_slice(&self.staging);
+            combined.extend_from_slice(&self.core.staging);
             std::borrow::Cow::Owned(combined)
         }
     }
@@ -20090,7 +19988,7 @@ impl ObjectGraph for EditSession {
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
         StreamSource::Split {
             base: self.core.base.bytes(),
-            staged: &self.staging,
+            staged: &self.core.staging,
         }
         .slice(stream.data_span)
     }
@@ -39272,7 +39170,7 @@ impl EditSession {
             &self.graph(),
             StreamSource::Split {
                 base: self.core.base.bytes(),
-                staged: &self.staging,
+                staged: &self.core.staging,
             },
             annot,
         )
@@ -39333,7 +39231,7 @@ impl EditSession {
         };
         StreamSource::Split {
             base: self.core.base.bytes(),
-            staged: &self.staging,
+            staged: &self.core.staging,
         }
         .slice(stream.data_span)
         .is_some_and(|bytes| bytes == expected)
@@ -44265,7 +44163,7 @@ impl EditSession {
         };
         let source = StreamSource::Split {
             base: self.core.base.bytes(),
-            staged: &self.staging,
+            staged: &self.core.staging,
         };
         let mut seen: std::collections::HashSet<Vec<u8>> = std::collections::HashSet::new();
         let mut arrays: Vec<(MaterialKind, Option<ObjId>, Vec<Object>)> = Vec::new();
@@ -45462,7 +45360,7 @@ impl EditSession {
         };
         StreamSource::Split {
             base: self.core.base.bytes(),
-            staged: &self.staging,
+            staged: &self.core.staging,
         }
         .slice(stream.data_span)
         .is_some_and(|bytes| bytes == expected)
@@ -48000,8 +47898,8 @@ impl EditSession {
     /// created appearance [`Stream`](crate::object::Stream) keeps the span
     /// model rather than owning bytes.
     fn stage_bytes(&mut self, content: &[u8]) -> ByteSpan {
-        let start = self.core.base.bytes().len() + self.staging.len();
-        self.staging.extend_from_slice(content);
+        let start = self.core.base.bytes().len() + self.core.staging.len();
+        self.core.staging.extend_from_slice(content);
         ByteSpan::new(start, content.len())
     }
 
@@ -64145,7 +64043,7 @@ mod tests {
             // combined `base.len() + local` coordinate system, so subtract the
             // base length to index the staging buffer.
             let start = ap.data_span.start - s.core.base.bytes().len();
-            appearances.push(s.staging[start..start + ap.data_span.len].to_vec());
+            appearances.push(s.core.staging[start..start + ap.data_span.len].to_vec());
             written.push(quads);
         }
 
@@ -68694,29 +68592,6 @@ fn scale_flat(items: &[Object], anchor: (f64, f64), sx: f64, sy: f64) -> Vec<Obj
 /// A non-numeric element is copied through for the same reason.
 /// Whether a `/Filter` value is exactly `/FlateDecode`, bare or as a
 /// one-element array.
-fn is_single_flate(filter: Option<&Object>) -> bool {
-    match filter {
-        Some(Object::Name(n)) => n.as_bytes() == b"FlateDecode",
-        Some(Object::Array(a)) => {
-            matches!(a.as_slice(), [Object::Name(n)] if n.as_bytes() == b"FlateDecode")
-        }
-        _ => false,
-    }
-}
-
-/// Zlib-encode (§7.4.4, RFC 1950) at the default level: this runs at every
-/// save, on streams that can be tens of megabytes. `None` only if the
-/// in-memory encoder fails, in which case the stream is written unfiltered.
-fn flate_encode_for_save(data: &[u8]) -> Option<Vec<u8>> {
-    use std::io::Write as _;
-    let mut e = flate2::write::ZlibEncoder::new(
-        Vec::with_capacity(data.len() / 4),
-        flate2::Compression::default(),
-    );
-    e.write_all(data).ok()?;
-    e.finish().ok()
-}
-
 /// An annotation's geometry keys (`/L`, `/Vertices`, `/QuadPoints`, `/CL`,
 /// `/InkList`) translated by `(dx, dy)`, each resolved through `resolve`;
 /// keys absent or empty are omitted. In this fixed order so a disclosure

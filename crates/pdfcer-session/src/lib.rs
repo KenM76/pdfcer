@@ -18,4 +18,5 @@ pub mod history;
 pub mod history_codec;
 pub mod history_kind;
 pub mod kind;
+pub mod save;
 pub mod session;

@@ -205,7 +205,7 @@ impl EditSession {
         let mut out = ImageOutcome::default();
         let base_len = self.core.base.bytes().len();
         let mut alloc = Allocator {
-            staging: &mut self.staging,
+            staging: &mut self.core.staging,
             base_len,
             next_num: &mut next,
         };

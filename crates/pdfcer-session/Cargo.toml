@@ -18,6 +18,9 @@ categories = ["data-structures"]
 # feature crate here would invert the layering.
 [dependencies]
 pdfcer-model.workspace = true
+# flate2: re-Flate an edited stream at save (§7.4.4). Same spec as
+# pdfcer-model: pure-Rust backend only (wasm32, static binary). MIT OR Apache-2.0.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [[test]]
 name = "all"
