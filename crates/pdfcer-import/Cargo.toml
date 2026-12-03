@@ -28,6 +28,10 @@ thiserror = "2"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # weezl: the GIF LZW decoder. MIT OR Apache-2.0.
 weezl = "0.2"
+# usvg: SVG 1.1 to a simplified tree for the `svg` feature (decision 186);
+# text shaping, system fonts and file access stay off. Apache-2.0 OR MIT.
+# Pinned to the version pdfcer-render tests with.
+usvg = { version = "=0.45.1", default-features = false, optional = true }
 # --- Pass 46.x: the JPEG ENCODER (image_import's ImageCompression::Jpeg) ----
 #
 # jpeg-encoder: writes /DCTDecode (§7.4.8) for
@@ -99,6 +103,7 @@ jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
 # JPEG XL import (the non-standard `/JXLDecode`); forwarded by pdfcer-core's
 # `jxl` feature.
 jxl = ["pdfcer-image-codec/jxl"]
+svg = ["dep:usvg"]
 
 [[test]]
 name = "all"

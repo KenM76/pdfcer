@@ -2,6 +2,10 @@
 //! counts references (usvg's converter recurses through `use`, clip, mask,
 //! pattern and filter links), and the elements usvg drops without a trace.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::HashMap;
 
 use usvg::roxmltree::{Document, Node};

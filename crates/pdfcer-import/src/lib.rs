@@ -16,3 +16,5 @@
 
 pub mod image_import;
 pub mod jpeg_write;
+#[cfg(feature = "svg")]
+pub mod svg_import;

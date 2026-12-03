@@ -126,7 +126,7 @@ pub mod structure;
 /// SVG import as vector content (SVG 1.1 via `usvg`), placed by
 /// [`edit::EditSession::add_svg`].
 #[cfg(feature = "svg-import")]
-pub mod svg_import;
+pub use pdfcer_import::svg_import;
 pub mod table_detect;
 pub mod text_edit;
 pub mod threed;

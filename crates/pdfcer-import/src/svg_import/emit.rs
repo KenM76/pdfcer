@@ -2,6 +2,10 @@
 //! states, following resvg's order of effects (clip, then mask, then
 //! opacity and blend, on an isolated layer).
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::HashMap;
 
 use usvg::tiny_skia_path::{Path, PathBuilder};
@@ -12,7 +16,7 @@ use usvg::{
 use super::objects::{Canvas, GroupKind, ObjectTable, Res, SvgObject, finish_form, name, real};
 use super::{ImportedSvg, SvgFeature, SvgImportError, SvgImportNotes};
 use crate::image_import;
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// Whether paths are painted normally, or as opaque coverage for a clip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

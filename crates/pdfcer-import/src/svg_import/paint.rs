@@ -6,6 +6,10 @@
 //! and stitch copies of the stop function (§7.10.4, type 3), reversed on odd
 //! periods for `reflect`. Colour stops become type 2 (§7.10.3) segments.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use usvg::{Paint, SpreadMethod, Transform};
 
 use super::emit::{Emitter, Mode, invoke};
@@ -13,7 +17,7 @@ use super::objects::{
     Canvas, GroupKind, Res, SvgObject, finish_form, matrix_obj, name, real, reals,
 };
 use super::{SvgFeature, SvgImportError};
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// Most whole periods a `repeat`/`reflect` gradient is unrolled to.
 const MAX_PERIODS: i64 = 64;

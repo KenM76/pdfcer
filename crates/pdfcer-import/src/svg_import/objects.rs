@@ -1,8 +1,12 @@
 //! The importer's local object table and the per-form content writer.
 //!
 //! Objects are numbered locally (`ObjId::new(index + 1, 0)`) so an import is
-//! a pure value; [`crate::edit::EditSession::add_svg`] renumbers them into
+//! a pure value; `pdfcer_core::edit::EditSession::add_svg` renumbers them into
 //! the document at commit.
+
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
 
 use std::collections::HashMap;
 
@@ -11,19 +15,28 @@ use usvg::tiny_skia_path::{Path, PathSegment, Point};
 
 use super::{MAX_CONTENT_BYTES, SvgImportError};
 use crate::image_import::ImportedImage;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::writer::content::emit_number;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::writer::content::emit_number;
 
 /// Most objects one import may create.
 const MAX_OBJECTS: usize = 200_000;
 
-/// One object of an import, before it has a document number.
+/// One object of an import, before it has a document number. References
+/// between them use local numbers that the placing edit renumbers.
+///
+/// Deliberately exhaustive: the placing edit must handle every kind, and a
+/// new one should fail its compile rather than fall through a wildcard.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum SvgObject {
+pub enum SvgObject {
     /// A dictionary object.
     Dict(Dict),
     /// A stream: dictionary (without `/Length`) and the encoded payload.
-    Stream { dict: Dict, data: Vec<u8> },
+    Stream {
+        /// The stream dictionary, without `/Length`.
+        dict: Dict,
+        /// The encoded payload.
+        data: Vec<u8>,
+    },
     /// A raster image, staged through the image-import path at commit.
     Image(Box<ImportedImage>),
 }
@@ -306,7 +319,7 @@ pub(super) fn finish_form(
         }
         d.insert(Name::from(b"Group"), Object::Dict(g));
     }
-    let data = crate::filters::flate::encode(&canvas.out);
+    let data = pdfcer_model::filters::flate::encode(&canvas.out);
     d.insert(Name::from(b"Filter"), name(b"FlateDecode"));
     table.push(SvgObject::Stream { dict: d, data })
 }

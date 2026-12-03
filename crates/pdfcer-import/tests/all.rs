@@ -4,3 +4,4 @@
 
 mod image_import;
 mod jpeg_write;
+mod svg_import;

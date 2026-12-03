@@ -282,9 +282,9 @@ impl EditSession {
         svg: &ImportedSvg,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<ObjId, EditError> {
-        let mut ids: HashMap<ObjId, ObjId> = HashMap::with_capacity(svg.objects.len());
-        let mut numbered = Vec::with_capacity(svg.objects.len());
-        for (i, obj) in svg.objects.iter().enumerate() {
+        let mut ids: HashMap<ObjId, ObjId> = HashMap::with_capacity(svg.objects().len());
+        let mut numbered = Vec::with_capacity(svg.objects().len());
+        for (i, obj) in svg.objects().iter().enumerate() {
             let local = local_id(i);
             let id = match obj {
                 SvgObject::Image(img) => self.stage_image_xobject(img, objects)?.0,
@@ -295,7 +295,7 @@ impl EditSession {
             ids.insert(local, id);
             numbered.push(id);
         }
-        for (obj, id) in svg.objects.iter().zip(numbered) {
+        for (obj, id) in svg.objects().iter().zip(numbered) {
             let after = match obj {
                 SvgObject::Image(_) => continue,
                 SvgObject::Dict(d) => Object::Dict(remap_dict(d, &ids)),
@@ -315,7 +315,7 @@ impl EditSession {
             });
         }
         // The root form goes last so `objects.len() - 1` counts the rest.
-        let root = ids.get(&svg.root).copied().unwrap_or(svg.root);
+        let root = ids.get(&svg.root()).copied().unwrap_or(svg.root());
         if let Some(pos) = objects.iter().position(|w| w.id == root) {
             let w = objects.remove(pos);
             objects.push(w);

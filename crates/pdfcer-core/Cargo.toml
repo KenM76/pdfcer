@@ -161,7 +161,7 @@ ocr-vl = ["dep:rten", "dep:rten-tensor"]
 
 # SVG import (decision 186): usvg parses SVG to a simplified tree; text
 # shaping, system fonts and file access stay off.
-svg-import = ["dep:usvg"]
+svg-import = ["pdfcer-import/svg"]
 # NOTE: there is deliberately no `rten` feature. `cargo add --optional` writes
 # one automatically, and it was removed: `rten` alone compiles the inference
 # runtime and nothing that uses it, so it would be a public feature that adds
@@ -341,8 +341,6 @@ rten-tensor = { version = "0.24", optional = true }
 # feature). MIT, in-workspace.
 pdfcer-3d = { workspace = true, optional = true }
 pdfcer-3d-nav = { workspace = true, optional = true }
-# Apache-2.0 OR MIT. Pinned to the version pdfcer-render already tests with.
-usvg = { version = "=0.45.1", default-features = false, optional = true }
 
 # XFA packets (decision 204). MIT OR Apache-2.0, no dependencies of its own;
 # already in the graph via usvg. DTDs are refused (no entity expansion).

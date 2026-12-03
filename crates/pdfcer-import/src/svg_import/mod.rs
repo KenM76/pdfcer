@@ -1,10 +1,10 @@
 //! Import an SVG drawing as PDF vector content (decision 186).
 //!
-//! [`import`](crate::svg_import::import) parses SVG/SVGZ with `usvg` (no text shaping, no system
+//! [`import`] parses SVG/SVGZ with `usvg` (no text shaping, no system
 //! fonts, no file or network access) and converts the simplified tree into
 //! a Form XObject whose `/BBox` is the SVG's viewport, in SVG pixels
 //! (1 px = 0.75 pt at placement's natural size). The result is a pure value;
-//! [`crate::edit::EditSession::add_svg`] writes it into a document.
+//! `pdfcer_core::edit::EditSession::add_svg` writes it into a document.
 //!
 //! Carried as vector content: paths, fills, strokes (width, caps, joins,
 //! dashes, miter limit), linear and radial gradients (shading patterns,
@@ -12,7 +12,11 @@
 //! group and element opacity, blend modes and isolation (transparency
 //! groups and `ExtGState`, §11.4, §11.6.4), masks (soft masks, §11.6.5) and
 //! embedded PNG/JPEG `data:` images. Everything else is counted by name in
-//! [`SvgImportNotes`](crate::svg_import::SvgImportNotes) — never dropped silently.
+//! [`SvgImportNotes`] — never dropped silently.
+
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
 
 mod emit;
 mod objects;
@@ -27,9 +31,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use usvg::roxmltree;
 
-pub(crate) use objects::SvgObject;
+pub use objects::SvgObject;
 
-use crate::object::ObjId;
+use pdfcer_model::object::ObjId;
 
 /// Largest SVG or SVGZ file [`import`] reads, in bytes.
 pub const MAX_INPUT_BYTES: usize = 32 * 1024 * 1024;
@@ -179,17 +183,27 @@ impl SvgImportNotes {
 }
 
 /// An SVG converted to PDF objects, ready for
-/// [`EditSession::add_svg`](crate::edit::EditSession::add_svg).
+/// `pdfcer_core::edit::EditSession::add_svg`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportedSvg {
     width: f64,
     height: f64,
-    pub(crate) objects: Vec<SvgObject>,
-    pub(crate) root: ObjId,
+    objects: Vec<SvgObject>,
+    root: ObjId,
     notes: SvgImportNotes,
 }
 
 impl ImportedSvg {
+    /// The objects the import created, in local-number order.
+    pub fn objects(&self) -> &[SvgObject] {
+        &self.objects
+    }
+
+    /// The local number of the root Form XObject among [`Self::objects`].
+    pub fn root(&self) -> ObjId {
+        self.root
+    }
+
     /// The viewport size in SVG pixels — the Form XObject's `/BBox` is
     /// `[0 0 w h]`.
     #[must_use]
@@ -275,7 +289,7 @@ pub enum SvgImportError {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::svg_import::{import, SvgFeature};
+/// use pdfcer_import::svg_import::{import, SvgFeature};
 ///
 /// let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
 ///   <rect width="200" height="100" fill="teal"/>
@@ -284,7 +298,7 @@ pub enum SvgImportError {
 /// let imported = import(svg)?;
 /// assert_eq!(imported.size_px(), (200.0, 100.0));
 /// assert_eq!(imported.notes().skipped.get(&SvgFeature::Text), Some(&1));
-/// # Ok::<(), pdfcer_core::svg_import::SvgImportError>(())
+/// # Ok::<(), pdfcer_import::svg_import::SvgImportError>(())
 /// ```
 pub fn import(bytes: &[u8]) -> Result<ImportedSvg, SvgImportError> {
     let tally = Tally::default();
