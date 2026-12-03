@@ -43,6 +43,8 @@
 # THE SANCTIONED EXCEPTIONS, each with its reason
 # -----------------------------------------------
 # 1. `edit.rs` — this IS `EditSession`; it is the road, not a bypass.
+#    So is `pdfcer-session/src/save.rs`: the save diff `EditSession` delegates
+#    to (decision 230); it saves from a `SessionCore`, never a bare `DirtySet`.
 #
 # 2. `writer/` — the surface itself. A definition is not a use.
 #
@@ -113,6 +115,7 @@ report=""
 while IFS= read -r file; do
   case "$file" in
     */pdfcer-core/src/edit.rs) continue ;;
+    */pdfcer-session/src/save.rs) continue ;;
     */pdfcer-model/src/writer/*) continue ;;
     */pdfcer-core/src/redact.rs) continue ;;
     */pdfcer-model/src/document.rs) continue ;;

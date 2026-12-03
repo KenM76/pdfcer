@@ -340,25 +340,24 @@ jobs:
       #     (const-oid was already in the tree via `der`/`spki`). This step
       #     caught the widening on 8a18e53 exactly as designed; the record
       #     was minted and THEN this line changed, not the other way round.
-      #   - `zeroize` stays OFF for the SAME reason it does on `aes`, and the
-      #     reason is stronger here rather than weaker: `FileKey` holds the
-      #     file encryption key in an ordinary `Vec<u8>`, and at /R 5 the
-      #     SHA-256 output IS a key-unwrapping key. Zeroizing the hash state
-      #     while the key it produced sits in a plain Vec would be theatre.
-      #     Revisit at `FileKey`, in the same change, or not at all.
+      #   - `zeroize` is ON since decision 233: `rsa` 0.10.0 (the release that
+      #     closes RUSTSEC-2023-0071) enables `sha2/zeroize` unconditionally.
+      #     It adds a wiping Drop on hasher state only, no backend change;
+      #     `zeroize` was already in the tree. It is not a defence while
+      #     `FileKey` holds keys in a plain `Vec<u8>` -- that stays open.
       - name: decision 039 (extended) — assert `sha2` carries no extra features
         run: |
           set -e
           fail=0
           for t in "" "--target x86_64-pc-windows-msvc" "--target aarch64-apple-darwin" "--target wasm32-unknown-unknown"; do
             if cargo tree -p pdfcer-core -e features $t 2>/dev/null \
-                 | grep -E 'sha2 feature "(alloc|zeroize)"'; then
+                 | grep -E 'sha2 feature "alloc"'; then
               # Same no-backticks rule as the step above, and for the same
               # reason: this string is double-quoted, so a backtick would run
               # the enclosed word as a command and silently delete it from the
               # message. The comment is repeated rather than cross-referenced
               # because the mistake is made while typing THIS line.
-              echo "::error::pdfcer-core $t enables an extra feature on the sha2 crate. Decision 039 (extended to sha2) accepted ONLY the cfg-selected intrinsic backend, and decision 138 added oid for the signing arc; alloc/zeroize are separate widenings and need a new decision record."
+              echo "::error::pdfcer-core $t enables an extra feature on the sha2 crate. Decision 039 (extended to sha2) accepted ONLY the cfg-selected intrinsic backend, and decision 138 added oid for the signing arc and decision 233 zeroize; alloc is a separate widening and needs a new decision record."
               fail=1
             fi
           done
