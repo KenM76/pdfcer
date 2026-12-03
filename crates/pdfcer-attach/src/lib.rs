@@ -42,7 +42,7 @@
 //! is carried in the data.
 //!
 //! [`attachment_bytes`] / [`extract_attachment`] fetch the payload. They
-//! need a [`DocumentView`] rather than a bare [`ObjectGraph`] because a
+//! need a [`DocumentView`](pdfcer_model::view::DocumentView) rather than a bare `ObjectGraph` because a
 //! stream in pdfcer stores a [`ByteSpan`](pdfcer_model::span::ByteSpan) into a
 //! buffer, not the bytes themselves ([`pdfcer_model::view`] explains why), and an
 //! object graph alone has no buffer to slice.
@@ -194,7 +194,7 @@
 //!
 //! - §7.11.1–7.11.3, Table 44 — file specifications and the `/Type
 //!   /Filespec` dictionary. Note what is **not** there: no `/UF`-over-`/F`
-//!   precedence rule (see [`NAME_SLOT_ORDER`]).
+//!   precedence rule (see `read::NAME_SLOT_ORDER`).
 //! - §7.11.4, Tables 45/46 — embedded file streams (`/Type /EmbeddedFile`,
 //!   `/Subtype` as a `#`-escaped MIME type) and the `/Params` dictionary
 //!   (`/Size`, `/CreationDate`, `/ModDate`, `/CheckSum`, `/Mac`).
