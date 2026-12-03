@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1829th filing) — Pass 801.1 third cut `c04b5329`: commit/undo/redo move to `pdfcer-session`
+
+**Filed (engineer-reported; commit local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
+- **`Pass 801.1` THIRD CUT `c04b5329`, still IN PROGRESS.** The apply loop (`commit`, `undo`, `redo`, `revert_last`, `put_state`, `put_deleted`) and `MAX_UNDO_DEPTH` now live in `pdfcer_session::apply`, generic over `pub trait SessionHost` (required `core()`/`core_mut()`; default no-op hooks `before_apply`, `on_write`, `on_structure_change`, `after_writes`, `after_push`, `on_evict`, `postcondition`). Core implements it for `EditSession` and keeps the six feature hooks named in the 1828th filing. The hook trait that entry listed as next is this one. No behaviour change; `EditSession` public API unchanged.
+- New `crates/pdfcer-session/tests/apply.rs`, 4 tests, no facade. Core ceiling 313,937 -> 313,901 (36 lines). Workspace 11,834 passed / 0 failed; clippy `--workspace --all-targets --all-features -D warnings` clean; `cargo tree -p pdfcer-session`: `pdfcer-model` only; no new dependencies.
+- `FEATURES.md`: no row tracks the crate split; none touched (core-internal refactor, no `ObjectKind` or `Op`). No decision, no standing rule; next free `Pass 802.1`, decision `232`.
+- Sweep for text describing the apply loop as living in core `edit.rs`: not performed from here beyond the ROADMAP 801.1 row (its "Still in core" and "Next" lines now carry the third-cut result). **Owed to the engineer:** doc comments in `edit.rs` and `decisions/230` naming the apply loop's location were not read.
+
+**Next:** 801.1 remainder (save, read/write primitives, signature *status* query), then 801.2-801.16; 801.16 (about 60k lines) needs its own split.
+
 ## 2026-12-03 (1828th filing) — Pass 801.1 second cut `f73825df`; crates.io publishing stopped (decision 231, `0876c2c2`); Pass 802.0 / X162 shipped `78c182d0`
 
 **Filed (engineer-reported from the engineer's shell; all three commits local, not pushed, CI not run; this role has no shell and checked no git state; not committed by this role):**
