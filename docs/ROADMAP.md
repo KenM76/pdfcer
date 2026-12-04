@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 814.0 — a dimension record keeps its ids and unknown keys (`X172`, inbound from pdfcer-gui) — SHIPPED `b4427c6b`, 2026-12-04 (1852nd filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(814.0): a dimension record keeps its ids and unknown keys"). New module `crates/pdfcer-dimension/src/ids.rs`.
+- **Ids stay retired:** the ce dimension sidecar (`/PieceInfo /pdfcer /Private`) writes `/NextDim` (and `/NextGroup`, from `Pass 800.0`) whenever a deleted id would otherwise be reused after reload; a stored record that fails to parse keeps its `/Id` retired.
+- **Exhaustion refuses:** `DimensionModel::add_group`, `add_group_with_format` and `add_dimension` return `Result<_, ModelError>`; new `pdfcer_dimension::ModelError` (re-exported as `pdfcer_core::dimension::ModelError`: `GroupIdsExhausted`, `DimensionIdsExhausted`) so an exhausted counter refuses instead of wrapping onto a live id. `EditError` gains `DimensionModel(ModelError)` (224 variants). Merge/reconcile paths that run out of ids leave the record and count it in what they disclose.
+- **Unknown keys kept:** `/Private` keys this build does not own are preserved through save.
+- **Delivery:** core `[x]`; cli unchanged; gui unchanged. No manifest change (`cargo tree` unaffected).
+- **Tests (engineer-reported):** `pdfcer-dimension` 140, core lib 3,697, core integration suites and cli 1,230 green; 4 new tests, each shown failing with its fix reverted. **Gates (engineer-reported):** fmt, clippy (dimension/core/cli), code-structure, crate-size, panic-allows, core-api-verbs, lint-policy, control-bytes, rustdoc clean.
+- **FEATURES.md:** the *ce dimension* authoring row's sidecar sentence extended; xc `annot.ce_dimension` kept. The *Centre line between two lines* row (`Pass 813.0`) was missing its xc tag (failed `check-cross-cutting.py`); `annot.ce_dimension` added.
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `815.0`.
+
 ### Pass 813.0 — a centre line stays in the picked angle (`X173`, inbound from a crates consumer) — SHIPPED `223d913e`, 2026-12-04 (1851st filing); on `x-filing`, not pushed; unreleased (in the next release)
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(813.0): a centre line stays in the picked angle"). Crates `pdfcer-dimension` (`centre.rs`) and `pdfcer-vector` (`lines.rs`).
@@ -30463,7 +30474,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1851st filing; NEWEST): nothing changed in *Next up*.** `813.0` (`223d913e`, `X173`) shipped on `x-filing`, not pushed (engineer-reported). Next free Pass `814.0`; decision ceiling 234, next free 235. Release held until `805.0` / `X161` completes. Git and CI not checked from here.
+> **Head (1852nd filing; NEWEST): nothing changed in *Next up*.** `814.0` (`b4427c6b`, `X172`) shipped on `x-filing`, not pushed (engineer-reported). Next free Pass `815.0`; decision ceiling 234, next free 235. Owed: `G349`, `G348` follow-ups, then `805.0` steps c-f. Release held until `805.0` / `X161` completes. Git and CI not checked from here.
+>
+> **Superseded head (1851st filing):** `813.0` (`223d913e`, `X173`) shipped; nothing changed in *Next up*.
 >
 > **Superseded head (1849th filing): Pass 805.0 steps c-f are still the head of *Next up*; nothing else changed here.** Shipped since the 1848th filing, engineer-reported, on `x-filing` and being pushed to `main`: `809.0` (`4ab63c16`, `X168`, centre line and centre mark read from the annotation's own tag) and `810.0` (`6d18c104`, `X169`, OCR add-on folders never follow links and are bounded; new crate `pdfcer-ocr-addons`). **No release until `805.0` / `X161` is complete** (operator's standing rule). Next free Pass `813.0` (`811.0`, `812.0` shipped, 1850th filing); decision ceiling 234, next free 235 (none minted). Owed: the hash of local tag `pre-editsession-reshape-1`; `G348` (PaddleOCR-VL 1.8 builder, and a PP-DocLayoutV4 on `rten` assessment) received, still unfiled and pending. `X168` is no longer unfiled (see `809.0`). `X166` still names two requests (see the 1848th note). Engineer-reported; git and CI not checked from here.
 >

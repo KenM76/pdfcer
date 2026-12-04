@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1852nd filing) — Pass 814.0 (`b4427c6b`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
+- **`814.0` (inbound `X172`, `b4427c6b`):** a dimension record keeps its ids and unknown keys. Sidecar writes `/NextDim` (and `/NextGroup`) whenever a deleted id would be reused after reload; an unparseable stored record keeps its `/Id` retired; `add_group`, `add_group_with_format`, `add_dimension` return `Result<_, ModelError>` (new `ModelError`: `GroupIdsExhausted`, `DimensionIdsExhausted`) so exhaustion refuses instead of wrapping onto a live id; `EditError::DimensionModel` (224 variants); unknown `/Private` keys survive save. Merge/reconcile paths out of ids leave the record and disclose the count. New `pdfcer-dimension/src/ids.rs`. Core only.
+- **Tests / gates (engineer-reported):** dimension 140, core lib 3,697, cli 1,230, integration suites green; 4 new tests each fail with the fix reverted; fmt, clippy, code-structure, crate-size, panic-allows, core-api-verbs, lint-policy, control-bytes, rustdoc clean.
+- **`FEATURES.md`:** ce-dimension authoring row extended. **Gate fix owed from the 1851st filing:** the *Centre line between two lines* row had no xc tag (`check-cross-cutting.py` failed); `annot.ce_dimension` added.
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `815.0`.
+
+**Owed (engineer-supplied):** `G349`, `G348` follow-ups, then `805.0` steps c-f; release held until `X161` / `805.0`.
+
 ## 2026-12-04 (1851st filing) — Pass 813.0 (`223d913e`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
