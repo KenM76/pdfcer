@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1843rd filing) — Pass 801.10 PART 2 (`bd1df97e`, `845eb8eb`, `823ae81e`) + Pass 801.5 PART 1 (`4597bf2a`, `7dc81c7e`, `e2ec6afb`)
+
+**Filed (engineer-reported; hashes checked by the engineer; this role has no shell and checked no git state, CI or backups):**
+- **`801.10` PART 2:** `form_script`, `fdf`, `formcsv`, `field_display` joined `pdfcer-forms` (`edit::match_option` moved into `pdfcer_forms::forms`); `pdfcer-forms` gained a `pdfcer-session` dep. Remaining: `annot_author`, `richtext`, `widget_draw`, `formclip`, `forms_author`.
+- **`801.5` PART 1:** new `crates/pdfcer-sign` holds `signature`, `signature_verify`, `tst_info`; CI crate lists gained it; `7dc81c7e` fixed the no-default-features build; `e2ec6afb` rebaselined the ratchet. The signer (`sign/`, `signing`-gated) stays in core, so the phase row's `sign` is recorded as still owed.
+- **Core production lines (excl. tests): 290,841 -> 285,457 (part 2: -3,876, -1,235, -273) -> 283,835 (801.5) -> 283,837 after the fix. Current: 283,837.**
+- Checks (engineer): clippy all-features and no-default clean; wasm32 clean; core 3,688 / 2,182 / 311 and forms 138 green; `cargo deny` ok; no GUI crates in the feature crates' trees; fuzz builds; all python gates clean except `check-commits-filed` (this filing) and `check-fmt-excluded` (pre-existing, unrelated).
+- `FEATURES.md` untouched (no crate-layout note names the feature crates). `xc: none`. No new decision.
+
+**Next:** remaining `801.10` modules; the signer's move; `tools/crate-coupling.py` first.
+
 ## 2026-12-03 (1842nd filing) — Pass 801.10 PART 1 SHIPPED: `pdfcer-forms` reader (`c505c3d1`) + `pdfcer-geom` (`f154702c`) + annot prep (`208031f5`) + doctest fix (`db0e8df4`)
 
 **Filed (engineer-reported; x-filing HEAD `db0e8df4`, local, not pushed; origin/main `80fef56f`; this role has no shell and checked no git state, CI or backups):**
