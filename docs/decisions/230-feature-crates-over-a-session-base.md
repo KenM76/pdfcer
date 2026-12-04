@@ -148,3 +148,35 @@ on core. Not decided here.
 **RESOLVED 2026-12-03 (1828th filing, `0876c2c2`; text above left as
 written):** Ken chose option (1). No crate is published; see
 `docs/decisions/231-stop-publishing-to-crates-io.md`.
+
+## Amendment 2026-12-03 (1843rd filing): item 3, the first listed edge, and the foundation crates
+
+Item 3 said an edge is listed here before its `Cargo.toml` line. These edges
+were added without that; the amendment is filed late. Item 3's own words
+("None are listed yet") are left as written.
+
+**Foundation crates (item 1's "leaf crates", not feature crates).** An edge
+into one is a leaf edge and needs no listing. `pdfcer-geom` (`Pass 801.10`
+part 1, `f154702c`; depends only on `pdfcer-color`) and `pdfcer-annot`
+(`Pass 801.17`, the *Foundation lift*; depends on `pdfcer-model`,
+`pdfcer-fonts`, `pdfcer-color`, `pdfcer-geom`, never `pdfcer-session`) hold
+the small shared types and readers that sit below the edit session.
+`pdfcer-pkix` is a pre-existing leaf (depends on `pdfcer-model` only).
+Classification test: a crate that does not depend on `pdfcer-session` and is
+depended on by feature crates as shared vocabulary is foundation.
+
+Leaf edges, recorded here for the next reader, not as feature edges:
+`pdfcer-forms` -> `pdfcer-annot` (widget flags, border/caption types, free-turn
+reader; `801.10` part 1), `pdfcer-forms` -> `pdfcer-geom` (`Matrix` for
+`/MK /R`; `801.10` part 1), `pdfcer-annot` -> `pdfcer-geom` (`Matrix`, `Point`,
+`Rect`; `801.17`), `pdfcer-sign` -> `pdfcer-pkix` (DER/CMS/chain/trust/
+revocation; `801.5` part 1).
+
+**Listed feature-to-feature edges** (item 3):
+
+| Edge | Reason | Pass |
+|---|---|---|
+| `pdfcer-sign` -> `pdfcer-forms` | The signature reader walks the AcroForm field tree (`parse_acroform`, `FieldType::Signature`) to find signature fields. | `801.5` part 1, `4597bf2a` |
+
+Edges are checked by `cargo tree -p <crate> -e normal`; any further
+feature-to-feature edge is added here first.

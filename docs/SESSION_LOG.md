@@ -15,6 +15,8 @@ the affected entry. Maintained by `pdfce-librarian`.
 
 **Next:** remaining `801.10` modules; the signer's move; `tools/crate-coupling.py` first.
 
+**Addendum (same filing, no new ordinal):** decision 230 amended, dated 2026-12-03, and the one-line `ARCHITECTURE.md` §12 note added. It lists `pdfcer-sign` -> `pdfcer-forms` as the first feature-to-feature edge (reason: the signature reader walks the AcroForm field tree; `801.5` part 1). It classes `pdfcer-geom` and `pdfcer-annot` (the `801.17` foundation lift) with the leaf crates beside the pre-existing leaf `pdfcer-pkix`, so `forms` -> `annot`/`geom`, `annot` -> `geom` and `sign` -> `pkix` are leaf edges, recorded but not listed as feature edges. Item 3 required the listing before the `Cargo.toml` line; it was filed after. Edges read from the crates' `Cargo.toml` files by this role; `cargo tree` not run.
+
 ## 2026-12-03 (1842nd filing) — Pass 801.10 PART 1 SHIPPED: `pdfcer-forms` reader (`c505c3d1`) + `pdfcer-geom` (`f154702c`) + annot prep (`208031f5`) + doctest fix (`db0e8df4`)
 
 **Filed (engineer-reported; x-filing HEAD `db0e8df4`, local, not pushed; origin/main `80fef56f`; this role has no shell and checked no git state, CI or backups):**
