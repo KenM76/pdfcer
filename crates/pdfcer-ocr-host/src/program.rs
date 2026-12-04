@@ -12,7 +12,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::ocr::addon_manifest::AddonKind;
-use pdfcer_core::ocr::addons::{OcrModel, VerifyError, check_digest};
+use pdfcer_core::ocr::addons::{MAX_VERIFY_BYTES, OcrModel, VerifyError, check_opened};
 use pdfcer_core::ocr::{OcrPage, RecognizedWord};
 
 use crate::runner::RunOptions;
@@ -190,7 +190,9 @@ pub fn program_status(model: &OcrModel, policy: ProgramPolicy) -> Result<PathBuf
 #[derive(Debug, Clone)]
 pub struct ProgramEngine {
     program: PathBuf,
-    pinned: Vec<(PathBuf, [u8; 32])>,
+    /// The add-on whose `sha256` files are re-verified; `None` for an
+    /// operator folder.
+    pinned: Option<Box<OcrModel>>,
     source: ProgramSource,
     invocation: Invocation,
 }
@@ -208,19 +210,14 @@ impl ProgramEngine {
         let manifest = model.manifest.as_ref().ok_or(ProgramRefusal::NotAProgram {
             name: model.name.clone(),
         })?;
-        let pinned: Vec<(PathBuf, [u8; 32])> = manifest
-            .files
-            .iter()
-            .map(|f| (model.file_path(&f.file), f.sha256))
-            .collect();
         let source = ProgramSource::Addon {
             name: model.name.clone(),
-            hashed_files: pinned.len(),
+            hashed_files: manifest.files.len(),
         };
         let invocation = invocation(model, manifest.data.as_deref(), options)?;
         let engine = Self {
             program,
-            pinned,
+            pinned: Some(Box::new(model.clone())),
             source,
             invocation,
         };
@@ -261,7 +258,7 @@ impl ProgramEngine {
         .map_err(ProgramError::Setup)?;
         Ok(Self {
             program,
-            pinned: Vec::new(),
+            pinned: None,
             source: ProgramSource::OperatorFolder(dir.to_path_buf()),
             invocation,
         })
@@ -367,25 +364,38 @@ impl ProgramEngine {
         words
     }
 
-    /// Open and hash every pinned file, returning the open handles.
+    /// Open and hash every pinned file, returning the open handles. Each is
+    /// looked at without following a link, held open, then hashed through
+    /// the handle ([`check_opened`]), within [`MAX_VERIFY_BYTES`] in all.
     fn hold_verified(&self) -> Result<Vec<File>, ProgramError> {
-        let name = match &self.source {
-            ProgramSource::Addon { name, .. } => name.clone(),
-            ProgramSource::OperatorFolder(dir) => dir.display().to_string(),
+        let Some(model) = &self.pinned else {
+            return Ok(Vec::new());
         };
-        let mut held = Vec::with_capacity(self.pinned.len());
-        for (path, sha256) in &self.pinned {
-            let verified = open_shared_read(path)
-                .map_err(|e| VerifyError::Unreadable {
+        let files = model.manifest.as_ref().map_or(&[][..], |m| &m.files[..]);
+        let mut budget = MAX_VERIFY_BYTES;
+        let mut held = Vec::with_capacity(files.len());
+        for digest in files {
+            let verified = model.plain_file(&digest.file).and_then(|(path, seen)| {
+                let len = seen.len();
+                if len > budget {
+                    return Err(VerifyError::TooLarge {
+                        path,
+                        len,
+                        limit: budget,
+                    });
+                }
+                budget = budget.saturating_sub(len);
+                let mut f = open_shared_read(&path).map_err(|e| VerifyError::Unreadable {
                     path: path.clone(),
                     reason: e.to_string(),
-                })
-                .and_then(|mut f| check_digest(path, &mut f, sha256).map(|()| f));
+                })?;
+                check_opened(&path, &mut f, len, &digest.sha256).map(|()| f)
+            });
             match verified {
                 Ok(f) => held.push(f),
                 Err(source) => {
                     return Err(ProgramError::Verify {
-                        name: name.clone(),
+                        name: model.name.clone(),
                         source,
                     });
                 }

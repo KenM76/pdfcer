@@ -152,10 +152,10 @@ pub mod vl_pre;
 /// `tesseract.exe`, so this crate never spawns a process.
 pub mod tesseract_tsv;
 
-pub mod addon_manifest;
+pub use pdfcer_ocr_addons::addon_manifest;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub mod addons;
+pub use pdfcer_ocr_addons::addons;
 
 use crate::page_tree::Rect;
 pub use structure::{CellPosition, OcrBlock, OcrBlockKind, OcrLine, OcrStructureSource};

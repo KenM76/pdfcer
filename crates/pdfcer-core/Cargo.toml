@@ -195,6 +195,9 @@ pdfcer-json.workspace = true
 pdfcer-vec3.workspace = true
 # The pinned OCR download sets, re-exported as ocr::models (decision 230).
 pdfcer-ocr-pins.workspace = true
+# OCR add-on manifest, discovery and verification, re-exported as
+# ocr::addon_manifest and ocr::addons (decision 230).
+pdfcer-ocr-addons.workspace = true
 # pdfcer-function: split out and re-exported at the old path (Pass 325.0 step 3).
 pdfcer-function.workspace = true
 

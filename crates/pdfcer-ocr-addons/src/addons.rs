@@ -9,6 +9,11 @@
 //! listings and manifests; model bytes are read only by
 //! [`OcrModel::verify`].
 //!
+//! Add-on folders are untrusted. Below a root, a symbolic link or junction
+//! (to a folder, a manifest or a listed file) is never followed: discovery
+//! skips it with [`DiscoveryNote::Link`] and verification refuses it.
+//! Listings, folders, models and hashed bytes are each capped.
+//!
 //! A folder named after an in-process engine (`ocrs`, `ocrcer`, `paddle`)
 //! directly under a root, with no manifest, is a *bare* model of that engine
 //! named after it. A program is never bare: running one needs a manifest with
@@ -34,6 +39,19 @@ pub const MAX_FOLDERS_VISITED: usize = 2_000;
 
 /// Ceiling on models registered across all roots.
 pub const MAX_MODELS: usize = 256;
+
+/// Ceiling on entries read from one folder listing.
+pub const MAX_ENTRIES_PER_FOLDER: usize = 10_000;
+
+/// Ceiling on folder entries read across all roots.
+pub const MAX_ENTRIES_READ: usize = 100_000;
+
+/// Largest single file [`OcrModel::verify`] hashes: 1 GiB.
+pub const MAX_VERIFY_FILE_BYTES: u64 = 1 << 30;
+
+/// Bytes one [`OcrModel::verify`] call hashes at most, across its files:
+/// 4 GiB.
+pub const MAX_VERIFY_BYTES: u64 = 4 << 30;
 
 /// One discovered model folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,31 +106,135 @@ impl OcrModel {
         rel.split('/').fold(self.folder.clone(), |p, c| p.join(c))
     }
 
-    /// Whether every file in `required` (relative to the folder) exists.
+    /// Whether every file in `required` (relative to the folder,
+    /// `/`-separated) is a plain file reached without a link
+    /// ([`Self::plain_file`]).
     #[must_use]
     pub fn has_files(&self, required: &[&str]) -> bool {
-        required.iter().all(|f| self.folder.join(f).is_file())
+        required.iter().all(|f| self.plain_file(f).is_ok())
     }
 
-    /// Check every `sha256` line of the manifest against the file on disk.
-    /// Returns how many files were checked (0 for a bare folder or a
-    /// manifest without digests).
+    /// `rel` (a manifest path, `/`-separated) under the model folder, and
+    /// its metadata, when it is a plain file and neither it nor any folder
+    /// between it and the model folder is a symbolic link or junction. The
+    /// model folder itself may be one.
     ///
     /// # Errors
     ///
-    /// [`VerifyError`] for the first file that is missing, unreadable or
+    /// [`VerifyError::Link`] for a link on the way, [`VerifyError::NotAFile`]
+    /// for anything else that is not a plain file (a folder, a device, a
+    /// FIFO), [`VerifyError::Unreadable`] when a component cannot be looked
+    /// at.
+    pub fn plain_file(&self, rel: &str) -> Result<(PathBuf, std::fs::Metadata), VerifyError> {
+        let mut path = self.folder.clone();
+        let mut parts = rel.split('/').peekable();
+        while let Some(part) = parts.next() {
+            path.push(part);
+            let meta = std::fs::symlink_metadata(&path).map_err(|e| unreadable(&path, &e))?;
+            if is_link(&meta) {
+                return Err(VerifyError::Link { path });
+            }
+            let last = parts.peek().is_none();
+            if last && meta.is_file() {
+                return Ok((path, meta));
+            }
+            if last || !meta.is_dir() {
+                return Err(VerifyError::NotAFile { path });
+            }
+        }
+        Err(VerifyError::NotAFile { path })
+    }
+
+    /// Check every `sha256` line of the manifest against the file on disk,
+    /// within [`MAX_VERIFY_BYTES`]. Returns how many files were checked (0
+    /// for a bare folder or a manifest without digests).
+    ///
+    /// # Errors
+    ///
+    /// [`VerifyError`] for the first file that is refused, unreadable or
     /// does not match.
     pub fn verify(&self) -> Result<usize, VerifyError> {
+        let mut budget = MAX_VERIFY_BYTES;
+        self.verify_within(&mut budget)
+    }
+
+    /// [`Self::verify`], hashing at most `budget` bytes; `budget` is reduced
+    /// by each file's size, so one budget can span several models.
+    ///
+    /// Each file is looked at without following a link
+    /// ([`Self::plain_file`]), refused over [`MAX_VERIFY_FILE_BYTES`] or the
+    /// budget, then opened; the handle must still be a plain file of the size
+    /// seen, and exactly that many bytes must be read. A path swapped for
+    /// another plain file of the same size between the look and the open is
+    /// not caught: the digest then decides.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::verify`], plus [`VerifyError::TooLarge`] and
+    /// [`VerifyError::Changed`].
+    pub fn verify_within(&self, budget: &mut u64) -> Result<usize, VerifyError> {
         let Some(manifest) = &self.manifest else {
             return Ok(0);
         };
         for digest in &manifest.files {
-            let path = self.file_path(&digest.file);
+            let (path, seen) = self.plain_file(&digest.file)?;
+            let len = seen.len();
+            let limit = MAX_VERIFY_FILE_BYTES.min(*budget);
+            if len > limit {
+                return Err(VerifyError::TooLarge { path, len, limit });
+            }
+            *budget = budget.saturating_sub(len);
             let mut file = std::fs::File::open(&path).map_err(|e| unreadable(&path, &e))?;
-            check_digest(&path, &mut file, &digest.sha256)?;
+            check_opened(&path, &mut file, len, &digest.sha256)?;
         }
         Ok(manifest.files.len())
     }
+}
+
+/// Hash the opened `file`, which must still be a plain file of `len` bytes
+/// (at most [`MAX_VERIFY_FILE_BYTES`]), reading exactly `len` bytes, and
+/// compare it with `expected`. `path` only names the file in an error. For a
+/// shell that keeps the handle open while the file is used (decision 184):
+/// look first with [`OcrModel::plain_file`], open, then call this.
+///
+/// # Errors
+///
+/// [`VerifyError::Changed`] when the handle is not a plain file of `len`
+/// bytes or yields a different count, [`VerifyError::TooLarge`] over the
+/// per-file limit, [`VerifyError::Unreadable`] on a read error,
+/// [`VerifyError::Mismatch`] when the digest differs.
+pub fn check_opened(
+    path: &Path,
+    file: &mut std::fs::File,
+    len: u64,
+    expected: &[u8; 32],
+) -> Result<(), VerifyError> {
+    if len > MAX_VERIFY_FILE_BYTES {
+        return Err(VerifyError::TooLarge {
+            path: path.to_path_buf(),
+            len,
+            limit: MAX_VERIFY_FILE_BYTES,
+        });
+    }
+    let opened = file.metadata().map_err(|e| unreadable(path, &e))?;
+    let changed = || VerifyError::Changed {
+        path: path.to_path_buf(),
+    };
+    if !opened.is_file() || opened.len() != len {
+        return Err(changed());
+    }
+    let (actual, read) = hash_counted(path, &mut file.take(len.saturating_add(1)))?;
+    if read != len {
+        return Err(changed());
+    }
+    compare(path, &actual, expected)
+}
+
+/// Whether `meta` (from `symlink_metadata`) is a link. On Windows std
+/// reports junctions and mount points (name-surrogate reparse points) here
+/// too, but not cloud placeholders, so a synced add-on folder still loads.
+fn is_link(meta: &std::fs::Metadata) -> bool {
+    meta.file_type().is_symlink()
 }
 
 /// Why [`OcrModel::verify`] refused a model.
@@ -126,6 +248,39 @@ pub enum VerifyError {
         path: PathBuf,
         /// The I/O error, as text.
         reason: String,
+    },
+    /// A listed file, or a folder on the way to it inside the add-on, is a
+    /// symbolic link or junction.
+    #[error("{}: is a link; add-on files are not read through links", path.display())]
+    Link {
+        /// The link.
+        path: PathBuf,
+    },
+    /// A listed path is not a plain file (a folder, device or pipe), or a
+    /// component on the way to it is not a folder.
+    #[error("{}: is not a plain file", path.display())]
+    NotAFile {
+        /// The path.
+        path: PathBuf,
+    },
+    /// A listed file is larger than the per-file limit or what is left of
+    /// the call's byte budget.
+    #[error("{}: {len} bytes, over the {limit}-byte limit for checking", path.display())]
+    TooLarge {
+        /// The file.
+        path: PathBuf,
+        /// Its size.
+        len: u64,
+        /// The limit it exceeded.
+        limit: u64,
+    },
+    /// A listed file changed between being looked at and being read: the
+    /// opened handle is not a plain file of the size seen, or a different
+    /// number of bytes was read.
+    #[error("{}: changed while it was being checked", path.display())]
+    Changed {
+        /// The file.
+        path: PathBuf,
     },
     /// A listed file's SHA-256 differs from the manifest's.
     #[error("{}: SHA-256 is {actual}, the manifest says {expected}", path.display())]
@@ -159,23 +314,37 @@ pub fn check_digest(
     reader: &mut impl std::io::Read,
     expected: &[u8; 32],
 ) -> Result<(), VerifyError> {
+    let (actual, _) = hash_counted(path, reader)?;
+    compare(path, &actual, expected)
+}
+
+/// SHA-256 of everything `reader` yields, and how many bytes that was.
+fn hash_counted(
+    path: &Path,
+    reader: &mut impl std::io::Read,
+) -> Result<([u8; 32], u64), VerifyError> {
     let mut hasher = sha2::Sha256::new();
     let mut buf = vec![0u8; 1 << 16];
+    let mut count = 0u64;
     loop {
         let n = reader.read(&mut buf).map_err(|e| unreadable(path, &e))?;
         if n == 0 {
             break;
         }
         hasher.update(buf.get(..n).unwrap_or_default());
+        count = count.saturating_add(n as u64);
     }
-    let actual: [u8; 32] = hasher.finalize().into();
-    if actual == *expected {
+    Ok((hasher.finalize().into(), count))
+}
+
+fn compare(path: &Path, actual: &[u8; 32], expected: &[u8; 32]) -> Result<(), VerifyError> {
+    if actual == expected {
         return Ok(());
     }
     Err(VerifyError::Mismatch {
         path: path.to_path_buf(),
         expected: super::addon_manifest::to_hex(expected),
-        actual: super::addon_manifest::to_hex(&actual),
+        actual: super::addon_manifest::to_hex(actual),
     })
 }
 
@@ -220,7 +389,11 @@ pub enum DiscoveryNote {
         /// The keys.
         keys: Vec<String>,
     },
-    /// A ceiling stopped the walk; later folders were not searched.
+    /// A symbolic link or junction below a root (to a folder or a
+    /// manifest); it was not followed.
+    #[error("skipped {}: links below an OCR model folder are not followed", .0.display())]
+    Link(PathBuf),
+    /// A ceiling stopped the walk, or cut one folder's listing short.
     #[error("stopped searching for OCR models at {}: {limit}", at.display())]
     Ceiling {
         /// Where it stopped.
@@ -277,9 +450,10 @@ impl OcrModelDiscovery {
 /// folder whose subfolders, up to [`MAX_ADDON_DEPTH`] levels down, are
 /// searched. A folder with a manifest is a model and is not descended into;
 /// a bare engine folder directly under a root is a model; anything else is
-/// descended into. Symlink cycles are cut by canonical path. On a duplicate
-/// name the first model found wins and a [`DiscoveryNote::Shadowed`] is
-/// recorded.
+/// descended into. A root may itself be a link; nothing below one is
+/// followed ([`DiscoveryNote::Link`]). A root listed twice is walked once.
+/// On a duplicate name the first model found wins and a
+/// [`DiscoveryNote::Shadowed`] is recorded.
 #[must_use]
 pub fn discover_ocr_models(roots: &[PathBuf]) -> OcrModelDiscovery {
     let mut walk = Walk::default();
@@ -296,10 +470,10 @@ pub fn discover_ocr_models(roots: &[PathBuf]) -> OcrModelDiscovery {
         if !walk.enter(root) {
             continue;
         }
-        if root.join(MANIFEST_FILE).is_file() {
-            walk.manifest_folder(root, root);
-        } else {
-            walk.children(root, root, 1);
+        match walk.manifest_at(root) {
+            Some(true) => walk.manifest_folder(root, root),
+            Some(false) => walk.children(root, root, 1),
+            None => {}
         }
     }
     walk.out
@@ -310,6 +484,7 @@ struct Walk {
     out: OcrModelDiscovery,
     seen_dirs: HashSet<PathBuf>,
     visited: usize,
+    entries: usize,
     stopped: bool,
 }
 
@@ -323,7 +498,7 @@ impl Walk {
             self.stop(dir, format!("{MAX_FOLDERS_VISITED} folders visited"));
             return false;
         }
-        self.visited += 1;
+        self.visited = self.visited.saturating_add(1);
         let key = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
         self.seen_dirs.insert(key)
     }
@@ -336,7 +511,23 @@ impl Walk {
         });
     }
 
-    fn children(&mut self, root: &Path, dir: &Path, depth: usize) {
+    /// Whether `dir` holds a plain manifest file: `Some(true)`, none
+    /// `Some(false)`, a linked one `None` (noted).
+    fn manifest_at(&mut self, dir: &Path) -> Option<bool> {
+        let path = dir.join(MANIFEST_FILE);
+        match std::fs::symlink_metadata(&path) {
+            Ok(m) if is_link(&m) => {
+                self.out.notes.push(DiscoveryNote::Link(path));
+                None
+            }
+            Ok(m) => Some(m.is_file()),
+            Err(_) => Some(false),
+        }
+    }
+
+    /// The plain subfolders of `dir`, sorted, within the entry ceilings;
+    /// links are noted and left out.
+    fn subfolders(&mut self, dir: &Path) -> Vec<PathBuf> {
         let entries = match std::fs::read_dir(dir) {
             Ok(rd) => rd,
             Err(e) => {
@@ -344,25 +535,53 @@ impl Walk {
                     path: dir.to_path_buf(),
                     reason: e.to_string(),
                 });
-                return;
+                return Vec::new();
             }
         };
-        let mut subdirs: Vec<PathBuf> = entries
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| p.is_dir())
-            .collect();
+        let mut read = 0usize;
+        let mut subdirs = Vec::new();
+        for entry in entries {
+            if self.entries >= MAX_ENTRIES_READ {
+                self.stop(dir, format!("{MAX_ENTRIES_READ} folder entries read"));
+                break;
+            }
+            if read >= MAX_ENTRIES_PER_FOLDER {
+                self.out.notes.push(DiscoveryNote::Ceiling {
+                    at: dir.to_path_buf(),
+                    limit: format!("{MAX_ENTRIES_PER_FOLDER} entries in one folder"),
+                });
+                break;
+            }
+            read = read.saturating_add(1);
+            self.entries = self.entries.saturating_add(1);
+            let Ok(entry) = entry else { continue };
+            let Ok(meta) = std::fs::symlink_metadata(entry.path()) else {
+                continue;
+            };
+            if is_link(&meta) {
+                self.out.notes.push(DiscoveryNote::Link(entry.path()));
+            } else if meta.is_dir() {
+                subdirs.push(entry.path());
+            }
+        }
         subdirs.sort();
-        for sub in subdirs {
+        subdirs
+    }
+
+    fn children(&mut self, root: &Path, dir: &Path, depth: usize) {
+        for sub in self.subfolders(dir) {
             if !self.enter(&sub) {
                 continue;
             }
-            if sub.join(MANIFEST_FILE).is_file() {
+            let Some(has_manifest) = self.manifest_at(&sub) else {
+                continue;
+            };
+            if has_manifest {
                 self.manifest_folder(root, &sub);
             } else if let Some(engine) = bare_engine(&sub).filter(|_| depth == 1) {
                 self.register(root, &sub, engine.to_owned(), engine.to_owned(), None);
             } else if depth < MAX_ADDON_DEPTH {
-                self.children(root, &sub, depth + 1);
+                self.children(root, &sub, depth.saturating_add(1));
             }
         }
     }
@@ -371,7 +590,7 @@ impl Walk {
         let path = folder.join(MANIFEST_FILE);
         let read = std::fs::File::open(&path).and_then(|f| {
             let mut bytes = Vec::new();
-            let cap = super::addon_manifest::MAX_MANIFEST_BYTES as u64 + 1;
+            let cap = (super::addon_manifest::MAX_MANIFEST_BYTES as u64).saturating_add(1);
             f.take(cap).read_to_end(&mut bytes).map(|_| bytes)
         });
         let bytes = match read {
@@ -622,6 +841,123 @@ mod tests {
         assert!(matches!(
             found.models[0].verify(),
             Err(VerifyError::Unreadable { .. })
+        ));
+    }
+
+    /// A folder link at `link` to `target`: a symbolic link, else (Windows,
+    /// no symlink privilege) a junction. `false` where neither can be made.
+    fn link_dir(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(target, link).is_ok();
+        #[cfg(windows)]
+        {
+            if std::os::windows::fs::symlink_dir(target, link).is_ok() {
+                return true;
+            }
+            std::process::Command::new("cmd")
+                .arg("/C")
+                .arg("mklink")
+                .arg("/J")
+                .arg(link)
+                .arg(target)
+                .output()
+                .is_ok_and(|o| o.status.success())
+        }
+        #[cfg(not(any(unix, windows)))]
+        false
+    }
+
+    #[test]
+    fn a_link_below_a_root_is_skipped_with_a_note() {
+        let r = scratch("link-root");
+        let outside = scratch("link-outside");
+        addon(&outside.join("far"), "name = far\nengine = ocrs\n");
+        std::fs::create_dir_all(outside.join("ocrs")).unwrap();
+        let roots = r.join("roots");
+        std::fs::create_dir_all(&roots).unwrap();
+        if !link_dir(&outside, &roots.join("linked")) {
+            return;
+        }
+        let found = discover_ocr_models(std::slice::from_ref(&roots));
+        assert!(found.models.is_empty(), "{:?}", found.models);
+        assert_eq!(
+            found.notes,
+            [DiscoveryNote::Link(roots.join("linked"))],
+            "{:?}",
+            found.notes
+        );
+        // The caller may name a link as a root.
+        let found = discover_ocr_models(&[roots.join("linked")]);
+        assert_eq!(found.models.len(), 2, "{:?}", found.notes);
+    }
+
+    #[test]
+    fn verify_refuses_a_linked_folder_a_listed_folder_and_an_overrun_budget() {
+        let r = scratch("verify-refusals");
+        let outside = scratch("verify-outside");
+        std::fs::write(outside.join("f.bin"), b"abc").unwrap();
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let dir = r.join("m");
+        addon(
+            &dir,
+            &format!("name = m\nengine = ocrs\nsha256 = sub/f.bin {abc}\nsha256 = d {abc}\n"),
+        );
+        std::fs::create_dir_all(dir.join("d")).unwrap();
+        let model = discover_ocr_models(std::slice::from_ref(&r)).models[0].clone();
+
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("sub").join("f.bin"), b"abc").unwrap();
+        assert!(
+            matches!(model.verify(), Err(VerifyError::NotAFile { ref path }) if path.ends_with("d")),
+            "{:?}",
+            model.verify()
+        );
+        assert!(!model.has_files(&["d"]));
+        assert!(model.has_files(&["sub/f.bin"]));
+
+        let mut budget = 2;
+        assert!(matches!(
+            model.verify_within(&mut budget),
+            Err(VerifyError::TooLarge {
+                len: 3,
+                limit: 2,
+                ..
+            })
+        ));
+        let mut budget = 3;
+        assert!(matches!(
+            model.verify_within(&mut budget),
+            Err(VerifyError::NotAFile { .. })
+        ));
+        assert_eq!(budget, 0);
+
+        std::fs::remove_dir_all(dir.join("sub")).unwrap();
+        if !link_dir(&outside, &dir.join("sub")) {
+            return;
+        }
+        assert!(model.plain_file("sub/f.bin").is_err());
+        assert!(!model.has_files(&["sub/f.bin"]));
+        assert!(
+            matches!(model.verify(), Err(VerifyError::Link { ref path }) if path.ends_with("sub")),
+            "{:?}",
+            model.verify()
+        );
+    }
+
+    #[test]
+    fn check_opened_refuses_a_size_other_than_the_one_seen() {
+        let r = scratch("check-opened");
+        let path = r.join("f.bin");
+        std::fs::write(&path, b"abc").unwrap();
+        let mut f = std::fs::File::open(&path).unwrap();
+        assert!(matches!(
+            check_opened(&path, &mut f, 4, &[0; 32]),
+            Err(VerifyError::Changed { .. })
+        ));
+        let mut f = std::fs::File::open(&path).unwrap();
+        assert!(matches!(
+            check_opened(&path, &mut f, 3, &[0; 32]),
+            Err(VerifyError::Mismatch { .. })
         ));
     }
 }

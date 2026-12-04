@@ -166,11 +166,11 @@ pub fn parse_manifest_bytes(bytes: &[u8]) -> Result<OcrModelManifest, ManifestEr
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::ocr::addon_manifest::parse_manifest;
+/// use pdfcer_ocr_addons::addon_manifest::parse_manifest;
 /// let m = parse_manifest("name = demo-ja\nengine = paddle\nlanguages = ja, en\n")?;
 /// assert_eq!(m.engine, "paddle");
 /// assert_eq!(m.languages, ["ja", "en"]);
-/// # Ok::<(), pdfcer_core::ocr::addon_manifest::ManifestError>(())
+/// # Ok::<(), pdfcer_ocr_addons::addon_manifest::ManifestError>(())
 /// ```
 pub fn parse_manifest(text: &str) -> Result<OcrModelManifest, ManifestError> {
     let mut b = Builder::default();
@@ -180,7 +180,7 @@ pub fn parse_manifest(text: &str) -> Result<OcrModelManifest, ManifestError> {
             continue;
         }
         let at = |reason: String| ManifestError::Line {
-            line: index + 1,
+            line: index.saturating_add(1),
             reason,
         };
         let (key, value) = line
@@ -346,7 +346,9 @@ fn languages(value: &str) -> Result<Vec<String>, String> {
 
 /// A relative, `/`-separated path with no `..`, no `.`, no empty component,
 /// no drive or backslash. `\` would be a separator on Windows only, so it is
-/// refused everywhere to keep one manifest meaning one file on every OS.
+/// refused everywhere to keep one manifest meaning one file on every OS; so
+/// are a Windows device name and a component ending in `.` or a space
+/// ([`unportable_component`]).
 fn checked_path(key: &str, file: &str) -> Result<String, String> {
     let bad = file.is_empty()
         || file.len() > MAX_FILE_PATH
@@ -355,7 +357,7 @@ fn checked_path(key: &str, file: &str) -> Result<String, String> {
         || file.chars().any(char::is_control)
         || file
             .split('/')
-            .any(|c| c.is_empty() || c == "." || c == "..");
+            .any(|c| c.is_empty() || unportable_component(c));
     if bad {
         return Err(format!(
             "{key} {file:?} must be a relative path inside the add-on folder, `/`-separated"
@@ -373,12 +375,13 @@ fn checked_kind(value: &str) -> Result<AddonKind, String> {
 }
 
 /// A bare file name directly in the add-on folder: no separator, drive,
-/// `.`/`..` or control character, so the program cannot be outside it.
+/// control character or [`unportable_component`], so the program cannot be
+/// outside it or be a device.
 fn checked_program(value: &str) -> Result<String, String> {
-    let bad = value.len() > MAX_SHORT
+    let bad = value.is_empty()
+        || value.len() > MAX_SHORT
         || value.contains(['/', '\\', ':'])
-        || value == "."
-        || value == ".."
+        || unportable_component(value)
         || value.chars().any(char::is_control);
     if bad {
         return Err(format!(
@@ -386,6 +389,34 @@ fn checked_program(value: &str) -> Result<String, String> {
         ));
     }
     Ok(value.to_owned())
+}
+
+/// Whether one path component names different files on different systems:
+/// it ends in `.` or a space (so `.` and `..` too), which Windows trims, or
+/// it is a Windows device name.
+fn unportable_component(c: &str) -> bool {
+    c.ends_with(['.', ' ']) || is_device_name(c)
+}
+
+/// Whether Windows opens `component` as a device: `con`, `prn`, `aux`,
+/// `nul`, `com0`-`com9` or `lpt0`-`lpt9` (the digit also superscript 1-3),
+/// in any case, with or without an extension, trailing spaces ignored.
+fn is_device_name(component: &str) -> bool {
+    let stem = component
+        .split('.')
+        .next()
+        .unwrap_or(component)
+        .trim_end_matches(' ')
+        .to_ascii_lowercase();
+    if matches!(stem.as_str(), "con" | "prn" | "aux" | "nul") {
+        return true;
+    }
+    let mut chars = stem.chars();
+    let prefix: String = chars.by_ref().take(3).collect();
+    let digit = chars.next();
+    (prefix == "com" || prefix == "lpt")
+        && chars.next().is_none()
+        && digit.is_some_and(|d| d.is_ascii_digit() || matches!(d, '¹' | '²' | '³'))
 }
 
 fn parse_hex32(hex: &str) -> Option<[u8; 32]> {
@@ -397,7 +428,7 @@ fn parse_hex32(hex: &str) -> Option<[u8; 32]> {
     for (slot, &[hi, lo]) in out.iter_mut().zip(bytes.as_chunks::<2>().0) {
         let hi = char::from(hi).to_digit(16)?;
         let lo = char::from(lo).to_digit(16)?;
-        *slot = u8::try_from(hi * 16 + lo).ok()?;
+        *slot = u8::try_from(hi.checked_mul(16)?.checked_add(lo)?).ok()?;
     }
     Some(out)
 }
@@ -526,6 +557,45 @@ mod tests {
                 .to_string();
             assert!(err.contains(needle), "{text:?} -> {err}");
         }
+    }
+
+    #[test]
+    fn device_names_and_trailing_dots_are_refused_everywhere() {
+        let parse = |line: String| parse_manifest(&format!("name = n\nengine = e\n{line}"));
+        for file in [
+            "con",
+            "CON.onnx",
+            "models/nul.onnx",
+            "Aux",
+            "prn.txt",
+            "com1",
+            "LPT9.bin",
+            "com0",
+            "com\u{b9}",
+            "lpt\u{b3}.dat",
+            "con .onnx",
+            "model.",
+            "dir./m.onnx",
+            "sub /m.onnx",
+        ] {
+            assert!(parse(format!("sha256 = {file} {HEX}")).is_err(), "{file:?}");
+        }
+        for program in ["aux.exe", "nul", "COM3.exe", "tool."] {
+            let err = parse(format!("kind = program\nprogram = {program}"));
+            assert!(err.is_err(), "{program:?}");
+        }
+        for file in [
+            "console.onnx",
+            "com10",
+            "auxiliary.bin",
+            "lpt",
+            "nul_model.onnx",
+            "models/con-x.onnx",
+            "comA",
+        ] {
+            assert!(parse(format!("sha256 = {file} {HEX}")).is_ok(), "{file:?}");
+        }
+        assert!(parse("kind = program\nprogram = connect.exe".to_owned()).is_ok());
     }
 
     #[test]

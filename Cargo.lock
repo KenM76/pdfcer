@@ -1164,6 +1164,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-ocr-addons",
  "pdfcer-ocr-pins",
  "pdfcer-optimize",
  "pdfcer-pagemarks",
@@ -1337,6 +1338,14 @@ dependencies = [
  "sha2",
  "thiserror",
  "weezl",
+]
+
+[[package]]
+name = "pdfcer-ocr-addons"
+version = "0.193.0"
+dependencies = [
+ "sha2",
+ "thiserror",
 ]
 
 [[package]]

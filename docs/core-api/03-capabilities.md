@@ -45,9 +45,11 @@ one undo entry unless stated otherwise.
 **Terminology (project `CLAUDE.md` rule 15) — binding on any shell that
 renders these words.**
 
-- **ce dimension** — a dimension **pdfcer authors**: a `/Line` +
-  `/IT /LineDimension` annotation with a baked `/AP`, its group, its
-  `/Measure` dict and its `/PieceInfo` sidecar record. Authored, editable,
+- **ce dimension** — a dimension **pdfcer authors**: an annotation with a
+  baked `/AP` (a `/Line` + `/IT /LineDimension` with `/Measure` for a
+  length; a `/PolyLine`, `/Line` or `/Ink` tagged `/PCMeasureKind` for an
+  angle, centre line or centre mark), its group and its `/PieceInfo` sidecar
+  record. Authored, editable,
   deletable, re-measurable. Everything in §1.
 - **pdf dimension** — a dimension already in the file, exported by CAD or
   another authoring tool. Ordinary page content. pdfcer reads it and measures
@@ -3906,17 +3908,18 @@ reference caller.
 | `ModelsNotFound { engine, searched }` — **carries every path tried** | `models.rs` |
 | `FETCHABLE_MODELS`, `fetchable_model(name)` and `fetchable_models(engine)` (the first set for that engine) -> `Option<&'static FetchableModels>` (`Pass 500.2`, G120; `Pass 588.0`, G194) — the one pinned download list, plain data, no network. `FetchableModels { name, engine, folder, label, languages, version, files: &[PinnedModelFile { url, sha256, file_name }], licence, licence_url, creator, source, obligation }`, `#[non_exhaustive]`. Sets: `ocrs` (CC-BY-SA-4.0), `ppocrv5-latin` (engine `paddle`; PaddlePaddle's PP-OCRv5 det + Latin rec + `inference.yml`, as published; Apache-2.0), `ppocrv4-ch-en` (engine `paddle`; the set the portable folder bundles; Apache-2.0), `ppocrv6-tiny` / `ppocrv6-small` / `ppocrv6-medium` (engine `paddle`; PP-OCRv6 det + multilingual rec at that size, each with its `det.yml` and `inference.yml`; Apache-2.0; small det + medium rec measured best by pdfcer-gui, G347), `ocrcer` (MIT). The list lives in the dependency-free `pdfcer-ocr-pins` crate, re-exported here unchanged. Every set is a flat folder, so a relative-path file list suffices and no archive is pinned; Hugging Face URLs name a commit. Fetch: build a `pdfcer_fetch::PinnedArtifact::new(f.url, f.sha256, f.file_name)` per file into `<root>/<folder>`, then **after all verify** write `.manifest()` as `pdfcer-ocr-model.txt` there, so discovery finds it by name and `OcrModel::verify` re-checks it. `.attribution()` is the line to show after a fetch. Not listed: `paddle-vl` (built locally by `tools/build-paddle-vl-addon.py`, no public host), `tesseract` (a program add-on, installed from file; release asset `ocr-addon-tesseract.zip`). `pdfcer fetch-ocr-models --model NAME` is built on it | `pdfcer-ocr-pins` |
 
-**Piece 4b — model add-on folders** (`crates/pdfcer-core/src/ocr/addons.rs`, not on wasm32; `addon_manifest.rs`, everywhere; decision 182)
+**Piece 4b — model add-on folders** (crate `pdfcer-ocr-addons`, re-exported unchanged as `pdfcer_core::ocr::addons` (not on wasm32) and `ocr::addon_manifest`; decision 182)
 
 | I want to… | call this |
 |---|---|
 | list every installed model under my search roots | `addons::discover_ocr_models(&roots) -> OcrModelDiscovery { models, notes }` |
 | pick one by `--ocr-model` name | `OcrModelDiscovery::by_name(name) -> Option<&OcrModel>` |
 | pick the first usable one for an engine | `OcrModelDiscovery::for_engine(engine, &required_files) -> EngineMatch { chosen, incomplete }` |
-| check a model's files against its manifest | `OcrModel::verify() -> Result<usize, VerifyError>` (files hashed) |
+| check a model's files against its manifest | `OcrModel::verify() -> Result<usize, VerifyError>` (files hashed, within `MAX_VERIFY_BYTES`); `.verify_within(&mut budget)` shares one byte budget across several models |
+| reach one listed file safely | `OcrModel::plain_file(rel) -> Result<(PathBuf, Metadata), VerifyError>`: every component looked at without following a link; `Link` / `NotAFile` otherwise |
 | show what it is | `OcrModel { name, engine, folder, root, manifest }`, `.label()`, `.languages()`, `.licence()`, `.has_files(&[..])` |
 | is it data or a program? | `OcrModel::kind() -> AddonKind` (`Data` / `Program`), `.program() -> Option<&str>` (the bare file name), `OcrModelManifest::program_digest()` |
-| hash one file against a digest | `addons::check_digest(path, reader, &FileDigest) -> Result<(), VerifyError>` |
+| hash one file against a digest | `addons::check_digest(path, reader, &[u8; 32]) -> Result<(), VerifyError>`; for a file you opened after `plain_file`, `addons::check_opened(path, &mut file, len, &sha)`: the handle must still be a plain file of `len` bytes and exactly `len` bytes are hashed (`Changed` otherwise) |
 | parse a manifest myself | `addon_manifest::parse_manifest(&str)` / `parse_manifest_bytes(&[u8]) -> Result<OcrModelManifest, ManifestError>`; file name `MANIFEST_FILE` |
 
 - **Roots are yours.** Core never reads settings. The CLI passes `models/`
@@ -3929,7 +3932,18 @@ reference caller.
 - **★ What the UI must disclose:** every `DiscoveryNote` (a skipped folder, a
   bad manifest, unknown keys, shadowing, a ceiling hit), the chosen model's
   name, label and licence, and `verify()`'s result. **Call `verify()` before
-  loading**; a `VerifyError::Mismatch` must refuse, not warn.
+  loading**; every `VerifyError` must refuse, not warn: `Mismatch`, `Unreadable`,
+  `Link` (a listed file or a folder on its way is a link), `NotAFile`,
+  `TooLarge { len, limit }` (over `MAX_VERIFY_FILE_BYTES` = 1 GiB or the
+  remaining budget) and `Changed` (it changed between the look and the
+  read). A path swapped for another plain file of the same size in that
+  window is not caught.
+- **Links are not followed below a root.** A linked folder or manifest is
+  skipped as `DiscoveryNote::Link(path)`; a root you pass may itself be a
+  link.
+- **Manifest paths are portable.** A Windows device name (`con`, `nul`,
+  `com1`, `lpt3.bin`, any case or extension) or a component ending in `.` or a
+  space is refused in a `sha256` path and in `program`, on every system.
 - A folder directly under a root named `ocrs`/`ocrcer`/`paddle` with no
   manifest is a model named after its engine (`manifest: None`). A bare
   `tesseract` folder is **not** a model: a program needs a manifest with its
@@ -3937,7 +3951,9 @@ reference caller.
 - Manifest keys `kind = data|program`, `program = <bare file name>` and
   `data = <relative folder>` (decision 184). Discovery lists a program
   add-on even without a program hash; Piece 4c refuses to run it.
-- Bounded: depth 3 (`MAX_ADDON_DEPTH`), 2,000 folders, 256 models, a
+- Bounded: depth 3 (`MAX_ADDON_DEPTH`), 2,000 folders, 256 models,
+  10,000 entries per folder (`MAX_ENTRIES_PER_FOLDER`) and 100,000 in all
+  (`MAX_ENTRIES_READ`), each reported as a `DiscoveryNote::Ceiling`, a
   canonical-path cycle guard, and a 16 KiB manifest limit.
 
 **Piece 4c — running any model, data or program** (crate `pdfcer-ocr-host`; decision 184)
@@ -7608,6 +7624,7 @@ Traps:
 
 - `Pending` is not a promise of failure. The cell is unverified; the
   operation may work.
-- `classify_annot` treats any `/IT /LineDimension` line as a ce dimension,
+- `classify_annot` treats any `/IT /LineDimension` line, and any
+  `/PCMeasureKind` angle, centre-line or centre-mark form, as a ce dimension,
   including one another producer wrote (ISO 32000-1 Table 175 defines the
   intent generically).
