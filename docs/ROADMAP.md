@@ -112,6 +112,30 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 801.8 (part 1) — `pdfcer-optimize`, PART 1: `space_audit` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `461e7500`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; unreleased
+
+Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit message.
+- **`461e7500`:** new `crates/pdfcer-optimize` (MIT; depends on `pdfcer-model` only) holds the space audit. Core re-exports `space_audit` at the old path. The optimize/prepress/preflight cycle stays in core (the phase row ships the cycle as one crate, so it remains owed). Core 282,390 -> 281,028 production lines (-1,362).
+- **Non-obvious:** the `stream` fixture helper that 29 core test files borrowed from `space_audit`'s `cfg(test)` module now lives in core's own `cfg(test)` `test_pdf` module, because a `cfg(test)` item is invisible across crates.
+- **Tests:** 11 unit + 1 doctest in the new crate.
+- No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision. Checks: see `Pass 801.12 (part 1)` below (same batch).
+
+### Pass 801.14 (part 1) — `pdfcer-3d-annot`, PART 1: `sound` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `90e638d8`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; unreleased
+
+Engineer-reported (hashes checked by the engineer); git, CI and backups not checked from here.
+- **`90e638d8`:** new `crates/pdfcer-3d-annot` (MIT; depends on `pdfcer-model` + `thiserror`, already in the workspace) holds sound objects and the WAV importer. Core re-exports `sound`. `threed` stays in core (coupled to `edit`, `annot_author`), so it remains owed. Core 282,903 -> 282,390 (-513).
+- **Tests:** 1 doctest passes in the new crate.
+- No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision. Checks: see `Pass 801.12 (part 1)` below (same batch).
+
+### Pass 801.12 (part 1) — `pdfcer-structure`, PART 1: `structure` + `struct_page` leave `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4a4668ed`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; unreleased
+
+Engineer-reported (hashes checked by the engineer); git, CI and backups not checked from here.
+- **`4a4668ed`:** new `crates/pdfcer-structure` (MIT; depends on `pdfcer-model` only). `structure` (the COS/file-layout inspector) is re-exported by core at its old path. `struct_page` (structure-destination -> page resolution, ISO 32000-2 §12.3.2.3) is a doc-hidden module that core's page import, assembly and optimize code still call. `table_detect` and `export` stay in core (coupled to `vector`, `dimension`, `edit`), so they remain owed. Core 283,837 -> 282,903 (-934).
+- **Checks, whole batch (`801.12`, `801.14`, `801.8`; engineer):** gates clean: code-structure, reexport-closure, public-fns-documented, engine-lint-policy (33 crates), tests-harnessed, ci-crate-lists (6x23), lean-render-graph, crate-size. clippy `-D warnings` clean for `--all-features` and `--no-default-features`. Each new crate builds for wasm32. No new third-party dependency. `cargo tree`: each new crate depends only on `pdfcer-model` (plus `thiserror` for `3d-annot`); no GUI, no network. Only feature-to-foundation edges, so no decision 230 item-3 edge amendment is owed.
+- **Core size (production lines excl. tests):** 283,837 -> 282,903 -> 282,390 -> **281,028** (-2,809 over the batch = 934 + 513 + 1,362).
+- No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision.
+- **Next:** the remaining modules of each row (`table_detect`/`export`, `threed`, the optimize cycle), the signer, the remaining `801.10` modules; `tools/crate-coupling.py` first.
+
 ### Pass 801.5 (part 1) — `pdfcer-sign`, PART 1: the signature reader (`signature`, `signature_verify`, `tst_info`) leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4597bf2a` + fix `7dc81c7e` + gate `e2ec6afb`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
 
 Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit messages.
@@ -30276,7 +30300,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head: Pass 801.2 (X161, `pdfcer-import`) IN PROGRESS, cut 1 of 4 landed: `jpeg_write` `45f9b28c` (1836th filing); remaining in order `image_import`, `emf_import`, `svg_import`.** Not shipped. `c3acc72c` fixes the CI audit `check-public-fns-documented.py` (two undocumented `EditSession` delegators). Earlier: `Pass 801.1` (`pdfcer-session`) is SHIPPED, COMPLETE: cuts `39e969e6`, `f73825df`, `c04b5329`, `adc9b4e8`, `0c141095`, `78cd9d52`, `cb603b71`, survivors sweep `f0b73740`. The arc is the `### Pass 801.1-801.16` entry below the banners. Next free: `Pass 802.2`, decision `234`. Engineer-reported; git and CI not checked from here.
+> **Head (1844th filing): X161 / decision 230 core split in progress; core is 281,028 production lines (excl. tests).** Phases SHIPPED COMPLETE: `801.1`, `801.2`, `801.3`. PARTIAL (first part shipped, rest owed): `801.5` (signature reader; signer owed), `801.8` (`space_audit` `461e7500`; optimize cycle owed), `801.10` (parts 1-2; `annot_author`, `richtext`, `widget_draw`, `formclip`, `forms_author` owed), `801.11` (`attachments`; remainder owed), `801.12` (`structure` + `struct_page` `4a4668ed`; `table_detect`, `export` owed), `801.14` (`sound` `90e638d8`; `threed` owed). Foundation `801.17` SHIPPED. All local on `x-filing`, not pushed. Engineer-reported; git and CI not checked from here.
+
+> **Superseded head note (1836th filing, stale since 801.2 completed):** Head: Pass 801.2 (X161, `pdfcer-import`) IN PROGRESS, cut 1 of 4 landed: `jpeg_write` `45f9b28c` (1836th filing); remaining in order `image_import`, `emf_import`, `svg_import`.** Not shipped. `c3acc72c` fixes the CI audit `check-public-fns-documented.py` (two undocumented `EditSession` delegators). Earlier: `Pass 801.1` (`pdfcer-session`) is SHIPPED, COMPLETE: cuts `39e969e6`, `f73825df`, `c04b5329`, `adc9b4e8`, `0c141095`, `78cd9d52`, `cb603b71`, survivors sweep `f0b73740`. The arc is the `### Pass 801.1-801.16` entry below the banners. Next free: `Pass 802.2`, decision `234`. Engineer-reported; git and CI not checked from here.
 
 > **Superseded head note (1832nd filing):** Head: Pass 801.1, cuts through the sixth `78cd9d52`. Remaining: checkpoint/rollback and the session-level save entry points.
 

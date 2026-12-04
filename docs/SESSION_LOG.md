@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1844th filing) — Pass 801.12 PART 1 (`4a4668ed`), Pass 801.14 PART 1 (`90e638d8`), Pass 801.8 PART 1 (`461e7500`)
+
+**Filed (engineer-reported; hashes checked by the engineer; local on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`801.12` PART 1:** new `pdfcer-structure` (deps: `pdfcer-model`) holds `structure` and `struct_page` (doc-hidden; core's page import, assembly and optimize still call it). `table_detect`, `export` stay in core.
+- **`801.14` PART 1:** new `pdfcer-3d-annot` (`pdfcer-model` + `thiserror`) holds `sound`. `threed` stays in core.
+- **`801.8` PART 1:** new `pdfcer-optimize` (`pdfcer-model`) holds `space_audit`. The optimize/prepress/preflight cycle stays in core. The `stream` test fixture helper that 29 core test files borrowed from `space_audit`'s `cfg(test)` module moved to core's `cfg(test)` `test_pdf` module (a `cfg(test)` item is invisible across crates).
+- **Core production lines (excl. tests): 283,837 -> 282,903 -> 282,390 -> 281,028 (-934, -513, -1,362 = -2,809).**
+- Checks (engineer): all module gates clean (33 crates in engine-lint-policy, ci-crate-lists 6x23), clippy clean both feature configs, wasm32 builds, no new third-party dep, no GUI/network in the new crates' trees. Tests: 11 unit + 1 doctest (optimize), 1 doctest (3d-annot).
+- `FEATURES.md` untouched. `xc: none`. No new decision; only feature-to-foundation edges, so no decision 230 item-3 amendment. ARCHITECTURE §12 not edited.
+- ROADMAP Next-up head note rewritten to track phase status (the prior head still said `801.2` in progress; kept beneath as superseded).
+
+**Next:** remaining modules of each row; `tools/crate-coupling.py` first.
+
 ## 2026-12-03 (1843rd filing) — Pass 801.10 PART 2 (`bd1df97e`, `845eb8eb`, `823ae81e`) + Pass 801.5 PART 1 (`4597bf2a`, `7dc81c7e`, `e2ec6afb`)
 
 **Filed (engineer-reported; hashes checked by the engineer; this role has no shell and checked no git state, CI or backups):**
