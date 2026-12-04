@@ -17,15 +17,15 @@ use crate::writer::content::emit_number;
 /// The unit a [`StrokeStyle`]'s `width` and `dash` lengths are in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum StrokeUnits {
-    /// Each path's own user space, as [`PathObject::line_width`] and
-    /// [`PathObject::dash`] report them. One value means different page
+    /// Each path's own user space, as [`PathObject::line_width`](pdfcer_vector::decompose::PathObject::line_width) and
+    /// [`PathObject::dash`](pdfcer_vector::decompose::PathObject::dash) report them. One value means different page
     /// lengths on paths under different CTM scales.
     #[default]
     UserSpace,
     /// Points of default user space. Each path's value is divided by its
-    /// [`PathObject::stroke_scale`] before it is written, so "5 pt" strokes
+    /// [`PathObject::stroke_scale`](pdfcer_vector::decompose::PathObject::stroke_scale) before it is written, so "5 pt" strokes
     /// 5 pt on every path of a selection, and reads back through
-    /// [`PathObject::line_width_pt`] and [`PathObject::dash_pt`].
+    /// [`PathObject::line_width_pt`](pdfcer_vector::decompose::PathObject::line_width_pt) and [`PathObject::dash_pt`](pdfcer_vector::decompose::PathObject::dash_pt).
     Page,
 }
 
