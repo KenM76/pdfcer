@@ -207,6 +207,20 @@ pub(crate) fn plan_fill(
     create_markup(xdp.text(), &doc, root.as_ref(), &u.scope, markup, created)
 }
 
+/// The data root's empty element named `rec`, as Designer writes `<form1/>`.
+/// An empty element loads as a data value (XFA 3.3 p.150), so it is not the
+/// record; a fill that creates the record fills this element instead of
+/// adding a second one of the same name beside it.
+pub(super) fn record_placeholder<'a>(
+    root: Option<&'a super::data::DataNode>,
+    rec: &str,
+) -> Option<&'a super::data::DataNode> {
+    root?
+        .children
+        .iter()
+        .find(|c| !c.group && c.children.is_empty() && c.name == rec && c.value.trim().is_empty())
+}
+
 /// The edit appending `markup` to the data group at `scope`, creating
 /// `xfa:data` and the `datasets` packet first when there is no data.
 pub(super) fn create_markup(

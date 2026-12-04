@@ -17,7 +17,10 @@ use super::super::layout::LayoutPage;
 use super::super::packets::{XdpDocument, parse_xml};
 use super::super::template::{Template, XfaNode};
 use super::data::{DataNode, ValueSpan, read_data};
-use super::fill::{FillPlan, TextEdit, XfaFillError, create_markup, escape, insert, is_xml_name};
+use super::fill::{
+    FillPlan, TextEdit, XfaFillError, create_markup, escape, insert, is_xml_name,
+    record_placeholder,
+};
 use super::{BareRef, MergeOptions};
 
 /// Whether a page-background field keeps a value per page (decision 229;
@@ -397,6 +400,10 @@ fn plan_instance(
             .ok_or(XfaFillError::Unbound)?;
         let (inner, mut created) = padded(&f.area, n, &steps, &escaped);
         created.insert(0, rec.to_owned());
+        if let Some(p) = record_placeholder(root.as_ref(), rec) {
+            let edit = insert(text, &p.body, &inner).ok_or(XfaFillError::Unbound)?;
+            return Ok(plan(edit, created));
+        }
         let markup = format!("<{rec}>{inner}</{rec}>");
         return create_markup(text, &doc, root.as_ref(), &[], markup, created);
     };

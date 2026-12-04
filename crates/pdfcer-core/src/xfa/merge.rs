@@ -397,6 +397,19 @@ pub fn merge_data(
     merge_planned(template, xdp, opts).map(|(form, _)| form)
 }
 
+/// The record: the data root's first group (XFA 3.3 p.182), else an empty
+/// element named as the root subform (Designer's `<form1/>`, which loads as a
+/// value, p.150) so a fill writes into it rather than beside it.
+fn record_path(root: &DataNode, root_name: Option<&str>) -> Vec<usize> {
+    let group = root.children.iter().position(|c| c.group);
+    let placeholder = || {
+        let name = root_name?;
+        fill::record_placeholder(Some(root), name)
+            .and_then(|p| root.children.iter().position(|c| std::ptr::eq(c, p)))
+    };
+    group.or_else(placeholder).into_iter().collect()
+}
+
 /// [`merge_data`], plus every container a fill would create a node for.
 pub(super) fn merge_planned(
     template: &Template,
@@ -414,12 +427,13 @@ pub(super) fn merge_planned(
         span: data::ValueSpan::None,
         body: data::ValueSpan::None,
     });
-    let record: Vec<usize> = root
+    let root_name = template
+        .element()
         .children
         .iter()
-        .position(|c| c.group)
-        .into_iter()
-        .collect();
+        .find(|c| c.tag == "subform")
+        .and_then(XfaNode::name);
+    let record = record_path(&root, root_name);
     let mut m = Merger {
         root: &root,
         record: &record,
@@ -460,6 +474,8 @@ pub(super) fn merge_planned(
     }
     let (page_values, consumed) = page_bg::page_values(template, &root, &record, opts);
     m.bound_nodes.extend(consumed);
+    // An empty record placeholder is the record, not a stray value.
+    m.bound_nodes.insert(record.clone());
     let unbound_values = data::count_values(&root, &m.bound_nodes);
     out.set_page_values(page_values);
     let form = MergedForm {

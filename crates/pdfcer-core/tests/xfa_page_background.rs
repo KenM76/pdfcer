@@ -294,3 +294,21 @@ fn a_per_page_value_and_its_padding_are_not_counted_unbound() {
     let form = merged_with(doc_bytes(&xdp("", "Page", &data)), &opts);
     assert_eq!(form.unbound_values, 1);
 }
+
+#[test]
+fn an_empty_record_placeholder_is_filled_not_duplicated() {
+    // G349: Designer writes `<form1/>` as the data; an empty element is a
+    // data value (XFA 3.3 p.150), so a fill must replace it with the record
+    // instead of adding a second `form1` beside it.
+    let empty = r#"<xfa:datasets xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/"><xfa:data><form1/></xfa:data></xfa:datasets>"#;
+    for (field, value) in [(at(&PG, 1), "2"), (XfaFieldRef::new(BF.to_vec()), "b")] {
+        let mut s = session(doc_bytes(&xdp("", "Page", empty)));
+        fill(&mut s, &field, value).unwrap();
+        let bytes = saved(&s);
+        let doc = Document::from_bytes(bytes.clone()).unwrap();
+        let text = read_xdp(&doc.view()).unwrap().unwrap().text().to_owned();
+        assert_eq!(text.matches("<form1").count(), 1, "one record: {text}");
+        let form = merged_with(bytes, &MergeOptions::new());
+        assert_eq!(form.unbound_values, 0, "{field:?} {text}");
+    }
+}
