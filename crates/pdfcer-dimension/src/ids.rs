@@ -138,16 +138,21 @@ impl DimensionModel {
         self.dimensions.push(record);
     }
 
-    /// The id [`pdfcer_core::edit::DimensionsMut::add_dimension`] will hand out next.
+    /// The id [`Self::add_dimension`] will hand out next.
     #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
     pub const fn next_dimension_id(&self) -> DimensionId {
         DimensionId(self.next_dim)
     }
 
+    /// Raise the group counter to at least `next` (never lower it), so no id
+    /// below `next` -- a loaded group's, or one retired before a save -- is
+    /// handed out again.
     pub(crate) fn reserve_group_ids(&mut self, next: u32) {
         self.next_group = self.next_group.max(next);
     }
 
+    /// Raise the ce dimension counter to at least `next` (`/NextDim`); see
+    /// [`Self::reserve_group_ids`].
     pub(crate) fn reserve_dimension_ids(&mut self, next: u32) {
         self.next_dim = self.next_dim.max(next);
     }

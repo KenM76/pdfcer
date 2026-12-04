@@ -11,10 +11,13 @@ pub const MAX_PLACES: u32 = 12;
 /// `--denominator` range is `1..=MAX_DENOMINATOR`).
 pub const MAX_DENOMINATOR: u32 = 4096;
 
+/// A stored decimal-places value, or `None` when it is negative or above
+/// [`MAX_PLACES`] (the sidecar is untrusted input).
 pub(crate) fn bounded_places(v: i64) -> Option<u32> {
     u32::try_from(v).ok().filter(|p| *p <= MAX_PLACES)
 }
 
+/// A stored fraction denominator, or `None` outside `1..=MAX_DENOMINATOR`.
 pub(crate) fn bounded_denominator(v: i64) -> Option<u32> {
     u32::try_from(v)
         .ok()
