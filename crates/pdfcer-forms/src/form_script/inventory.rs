@@ -35,8 +35,8 @@
 //! Shape A/B merging, `/T`-less kids and the cycle/depth bounds — rather
 //! than a second, subtly different walk drifting from the first.
 
-use pdfcer_model::filters;
 use crate::forms;
+use pdfcer_model::filters;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::view::DocumentView;
@@ -286,8 +286,8 @@ fn read_js(view: &DocumentView<'_>, js: Option<&Object>) -> (ScriptSource, Optio
 )]
 mod tests {
     use super::*;
-    use pdfcer_model::document::Document;
     use crate::test_support::build_pdf_bytes;
+    use pdfcer_model::document::Document;
 
     /// A one-page document whose single text field `Total` carries the given
     /// `/AA` dictionary body, plus any extra numbered objects the `/AA`

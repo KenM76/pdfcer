@@ -70,7 +70,7 @@ pub use pdfcer_import::emf_import;
 mod encryption_gate;
 pub mod export;
 pub use pdfcer_forms::fdf;
-pub mod field_display;
+pub use pdfcer_forms::field_display;
 pub mod font_embed_missing;
 pub mod font_unembed;
 pub use pdfcer_forms::form_script;

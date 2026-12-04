@@ -3,15 +3,19 @@
 //! box's row window and selection (§12.7.4.4 Table 231). `/V` is never
 //! changed; what pdfcer declined to infer is reported in [`DisplayNotes`].
 
-use crate::edit::match_option;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::form_script::calc::CommaPolicy;
 use crate::form_script::format::{self, FormatOutcome};
 use crate::form_script::{ScriptClass, inventory};
+use crate::forms::match_option;
 use crate::forms::{Field, FieldFlags, FieldType, FieldValue};
-use crate::graph::ObjectGraph;
-use crate::object::Object;
-use crate::textstring::decode_text_string;
-use crate::view::DocumentView;
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::view::DocumentView;
 
 /// What one widget appearance drew instead of, or ignored from, the stored
 /// field state. Empty ([`Self::is_empty`]) for a plain draw.
@@ -90,7 +94,8 @@ pub struct DisplayCounts {
 
 impl DisplayCounts {
     /// Fold one field's notes in.
-    pub(crate) fn add(&mut self, notes: &DisplayNotes) {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn add(&mut self, notes: &DisplayNotes) {
         self.formatted += usize::from(notes.formatted);
         self.unformatted += usize::from(notes.unformatted.is_some());
         self.list_indices_ignored += notes.ignored_list_indices();
@@ -104,7 +109,8 @@ impl DisplayCounts {
 /// A list box's selection and `/TI` as the calling command is about to
 /// write them, for a redraw whose `Field` snapshot predates the write.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ListSelection {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct ListSelection {
     /// Selected `/Opt` indices.
     pub indices: Vec<i64>,
     /// The `/TI` being written; `None` = absent.
@@ -113,14 +119,16 @@ pub(crate) struct ListSelection {
 
 /// The rows a list box draws, resolved against its `/Opt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ListRows {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct ListRows {
     pub options: Vec<String>,
     pub selected: Vec<usize>,
     pub top_index: Option<usize>,
 }
 
 /// A choice field without the Combo flag (bit 18).
-pub(crate) fn is_list_box(field: &Field) -> bool {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn is_list_box(field: &Field) -> bool {
     field.field_type == Some(FieldType::Choice) && !field.flags.has(FieldFlags::COMBO)
 }
 
@@ -141,7 +149,8 @@ fn takes_format(field: &Field) -> bool {
 /// A recognised helper's output replaces `stored`; any other format action
 /// leaves `stored` and records why in `notes`. An empty value is drawn empty
 /// and is not reported.
-pub(crate) fn shown_value(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn shown_value(
     view: &DocumentView<'_>,
     field: &Field,
     stored: &str,
@@ -177,14 +186,16 @@ pub(crate) fn shown_value(
 
 /// `da` with a red non-stroking colour appended; the last colour operator in
 /// a `/DA` is the one the text is drawn in.
-pub(crate) fn red_da(da: &[u8]) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn red_da(da: &[u8]) -> Vec<u8> {
     let mut out = da.to_vec();
     out.extend_from_slice(b" 1 0 0 rg");
     out
 }
 
 /// The `/TI` written on `field`'s own dictionary, `None` when absent.
-pub(crate) fn raw_top_index(view: &DocumentView<'_>, field: &Field) -> Option<i64> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn raw_top_index(view: &DocumentView<'_>, field: &Field) -> Option<i64> {
     view.resolved(field.id)
         .as_dict()?
         .get(b"TI")
@@ -196,7 +207,8 @@ pub(crate) fn raw_top_index(view: &DocumentView<'_>, field: &Field) -> Option<i6
 /// first, then display); when `/V` names none, the in-range `/I` entries.
 /// Table 231: where `/I` and `/V` differ, `/V` is used. Out-of-range `/I`
 /// and `/TI` values are recorded in `notes` and ignored.
-pub(crate) fn list_rows(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn list_rows(
     field: &Field,
     over: Option<&ListSelection>,
     raw_ti: Option<i64>,

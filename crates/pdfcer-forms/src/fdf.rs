@@ -361,7 +361,10 @@ impl FormData {
 /// here; that is harmless because import re-dispatches by the target field's
 /// modelled type, so a text field receiving a bare token still fills as text.
 fn write_fdf_value(out: &mut Vec<u8>, value: &str) {
-    pdfcer_model::writer::serialize::write_string(out, &pdfcer_fonts::textstring::encode_text_string(value));
+    pdfcer_model::writer::serialize::write_string(
+        out,
+        &pdfcer_fonts::textstring::encode_text_string(value),
+    );
 }
 
 /// Depth-first flatten one FDF `/Fields` entry (§12.7.7 Table 244).

@@ -544,8 +544,8 @@ fn dependency_order(calculations: &[&FieldScript], subset: &[usize]) -> (Vec<usi
 )]
 mod tests {
     use super::*;
-    use pdfcer_model::document::Document;
     use crate::test_support::build_pdf_bytes;
+    use pdfcer_model::document::Document;
 
     /// Whether the fixture's AcroForm carries a `/CO`.
     #[derive(Clone, Copy, PartialEq)]

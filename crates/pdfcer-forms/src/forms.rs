@@ -3227,6 +3227,27 @@ fn count_name_tree_node<G: ObjectGraph + ?Sized>(
     }
 }
 
+/// Match a choice selection against a field's `/Opt` options, by export
+/// value first then display value (§12.7.4.4). Returns the option index and a
+/// reference to it. Comparison is on the §7.9.2-decoded text so a UTF-16
+/// option matches a decoded selection string.
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn match_option<'a>(
+    options: &'a [ChoiceOption],
+    sel: &str,
+) -> Option<(usize, &'a ChoiceOption)> {
+    options
+        .iter()
+        .enumerate()
+        .find(|(_, o)| pdfcer_fonts::textstring::decode_text_string(&o.export).text == sel)
+        .or_else(|| {
+            options
+                .iter()
+                .enumerate()
+                .find(|(_, o)| pdfcer_fonts::textstring::decode_text_string(&o.display).text == sel)
+        })
+}
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,

@@ -19,6 +19,7 @@
 )]
 
 pub mod fdf;
+pub mod field_display;
 pub mod form_script;
 pub mod formcsv;
 pub mod forms;

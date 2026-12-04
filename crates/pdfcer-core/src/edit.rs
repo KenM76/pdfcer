@@ -127,6 +127,7 @@ mod markup_rebake_keys;
 pub use dimension_centre_mark::{CentreMarkHost, CentreMarkOutcome};
 use dimension_vertex_kind::vertex_edited_kind;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
+use pdfcer_forms::forms::match_option;
 mod dimension_merge;
 mod dimension_unit;
 mod editable_source;
@@ -25965,26 +25966,6 @@ struct PageFlatten {
     invocations: Vec<(Vec<u8>, [f64; 6])>,
     /// `(resource-name, appearance-stream-id)` to register in `/XObject`.
     xobjects: Vec<(Vec<u8>, ObjId)>,
-}
-
-/// Match a choice selection against a field's `/Opt` options, by export
-/// value first then display value (§12.7.4.4). Returns the option index and a
-/// reference to it. Comparison is on the §7.9.2-decoded text so a UTF-16
-/// option matches a decoded selection string.
-pub(crate) fn match_option<'a>(
-    options: &'a [forms::ChoiceOption],
-    sel: &str,
-) -> Option<(usize, &'a forms::ChoiceOption)> {
-    options
-        .iter()
-        .enumerate()
-        .find(|(_, o)| decode_text_string(&o.export).text == sel)
-        .or_else(|| {
-            options
-                .iter()
-                .enumerate()
-                .find(|(_, o)| decode_text_string(&o.display).text == sel)
-        })
 }
 
 /// A choice field's `/DV` resolved against its `/Opt`: the display value of
