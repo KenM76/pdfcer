@@ -1556,15 +1556,15 @@ mod tests {
         assert_eq!(refused.base_font.as_deref(), Some("pdfceNoWidths"));
     }
 
-    /// Every one of phase A's nine verdict tokens gates correctly: exactly
+    /// Every verdict token gates correctly: exactly
     /// one proceeds, and the rest each carry a distinct reason sentence.
     ///
-    /// A table rather than nine fixtures because the gate under test is
+    /// A table rather than one fixture per verdict because the gate under test is
     /// `Removability::is_removable`, a pure function of the verdict — a
     /// document per verdict would be testing the classifier again, which
     /// `fontinfo`'s own tests already do.
     #[test]
-    fn exactly_one_of_the_nine_verdicts_proceeds() {
+    fn exactly_one_verdict_proceeds() {
         let all = [
             Removability::NotEmbedded,
             Removability::Removable,
@@ -1578,6 +1578,7 @@ mod tests {
             Removability::Unknown(RemovabilityUnknown::NoDescendant),
             Removability::Unknown(RemovabilityUnknown::UnknownSubtype),
             Removability::Unknown(RemovabilityUnknown::NoWidths),
+            Removability::Unknown(RemovabilityUnknown::NonstandardGlyphNames),
         ];
         let proceeds: Vec<_> = all.iter().filter(|v| v.is_removable()).collect();
         assert_eq!(proceeds.len(), 1);

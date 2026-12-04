@@ -100,10 +100,8 @@ fn to_unicode(
     if font.has_to_unicode {
         return;
     }
-    let standard = |e: &Option<String>| {
-        e.as_deref()
-            .is_some_and(|e| STANDARD_ENCODINGS.contains(&e))
-    };
+    let standard =
+        |e: &Option<String>| matches!(e.as_deref(), Some(e) if STANDARD_ENCODINGS.contains(&e));
     let verdict = match (&font.subtype, &font.encoding) {
         (_, Encoding::Predefined(e)) if STANDARD_ENCODINGS.contains(&e.as_str()) => return,
         (
