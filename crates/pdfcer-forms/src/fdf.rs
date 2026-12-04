@@ -9,7 +9,7 @@
 //!   `%FDF-1.2` header, one indirect object holding a catalog dictionary
 //!   `<< /FDF << /Fields [ … ] >> >>`, and a trailer. Because its object
 //!   syntax **is** COS syntax, the reader reuses pdfcer's own
-//!   [`crate::parser::Parser`] rather than a second, parallel tokenizer —
+//!   [`pdfcer_model::parser::Parser`] rather than a second, parallel tokenizer —
 //!   the `/FDF` dictionary is located and parsed with the exact object model
 //!   the rest of the engine uses (no new grammar, no new bug surface).
 //! - **XFDF** (XML Forms Data Format) — an XML document
@@ -26,7 +26,7 @@
 //! nothing more — it does **not** carry a field's type. That is deliberate:
 //! a data file names *what value* a field should hold, and the field's
 //! **type** (text vs. checkbox vs. choice) is a property of the *target
-//! document*, not of the data. On import, [`crate::edit::EditSession`]
+//! document*, not of the data. On import, `pdfcer_core::edit::EditSession`
 //! dispatches each value by the target field's modelled type — the same
 //! dispatch `pdfcer fill-field` already does — so importing the same FDF
 //! into two documents whose same-named field differs in type does the right
@@ -72,9 +72,13 @@
 //!   subset here matches the widely-implemented `xfdf`/`fields`/`field`/
 //!   `value` element shape Acrobat and pdftk both read and write.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::forms::{AcroForm, FieldValue};
-use crate::object::Object;
-use crate::parser::Parser;
+use pdfcer_model::object::Object;
+use pdfcer_model::parser::Parser;
 
 /// One field's exported data: its fully-qualified name and its value(s).
 ///
@@ -82,7 +86,7 @@ use crate::parser::Parser;
 /// on-state name, single-select choice) and **several** for a multi-select
 /// choice (§12.7.4.4). Each value is the §7.9.2-decoded text of the stored
 /// `/V` (a checkbox's on-state name decodes to its ASCII bytes). Import
-/// re-encodes via [`crate::textstring::encode_text_string`], so the round trip is
+/// re-encodes via [`pdfcer_fonts::textstring::encode_text_string`], so the round trip is
 /// exact for the Latin/UTF-16 values pdfcer authors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldData {
@@ -119,7 +123,7 @@ pub struct FieldData {
 /// FDF file by [`FormData::parse_fdf`], or from an XFDF file by
 /// [`FormData::parse_xfdf`]; serialized by [`FormData::to_fdf`] /
 /// [`FormData::to_xfdf`]; applied to a document by
-/// [`crate::edit::EditSession::import_form_data`].
+/// `pdfcer_core::edit::EditSession::import_form_data`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FormData {
     /// The exported fields, in document (or file) order. A field is present
@@ -166,10 +170,10 @@ impl FormData {
             let values = match &field.value {
                 FieldValue::Absent | FieldValue::Signature => continue,
                 FieldValue::Name(b) => vec![String::from_utf8_lossy(b).into_owned()],
-                FieldValue::Text(b) => vec![crate::textstring::decode_text_string(b).text],
+                FieldValue::Text(b) => vec![pdfcer_fonts::textstring::decode_text_string(b).text],
                 FieldValue::Choice(items) => items
                     .iter()
-                    .map(|b| crate::textstring::decode_text_string(b).text)
+                    .map(|b| pdfcer_fonts::textstring::decode_text_string(b).text)
                     .collect(),
             };
             if values.is_empty() {
@@ -181,7 +185,7 @@ impl FormData {
             let rich_value = field
                 .rich_value
                 .as_ref()
-                .map(|b| crate::textstring::decode_text_string(b).text);
+                .map(|b| pdfcer_fonts::textstring::decode_text_string(b).text);
             // Same-FQN duplicate representations export once.
             if fields.iter().any(|f| f.name == field.fully_qualified_name) {
                 continue;
@@ -209,9 +213,9 @@ impl FormData {
         let mut out = b"%FDF-1.2\n%\xE2\xE3\xCF\xD3\n1 0 obj\n<< /FDF << /Fields [".to_vec();
         for field in &self.fields {
             out.extend_from_slice(b"\n<< /T ");
-            crate::writer::serialize::write_string(
+            pdfcer_model::writer::serialize::write_string(
                 &mut out,
-                &crate::textstring::encode_text_string(&field.name),
+                &pdfcer_fonts::textstring::encode_text_string(&field.name),
             );
             out.extend_from_slice(b" /V ");
             if let [single] = field.values.as_slice() {
@@ -230,9 +234,9 @@ impl FormData {
             // what it was before this existed.
             if let Some(rv) = &field.rich_value {
                 out.extend_from_slice(b" /RV ");
-                crate::writer::serialize::write_string(
+                pdfcer_model::writer::serialize::write_string(
                     &mut out,
-                    &crate::textstring::encode_text_string(rv),
+                    &pdfcer_fonts::textstring::encode_text_string(rv),
                 );
             }
             out.extend_from_slice(b" >>");
@@ -240,9 +244,9 @@ impl FormData {
         out.extend_from_slice(b" ]");
         if let Some(src) = source {
             out.extend_from_slice(b" /F ");
-            crate::writer::serialize::write_string(
+            pdfcer_model::writer::serialize::write_string(
                 &mut out,
-                &crate::textstring::encode_text_string(src),
+                &pdfcer_fonts::textstring::encode_text_string(src),
             );
         }
         out.extend_from_slice(b" >> >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n");
@@ -357,7 +361,7 @@ impl FormData {
 /// here; that is harmless because import re-dispatches by the target field's
 /// modelled type, so a text field receiving a bare token still fills as text.
 fn write_fdf_value(out: &mut Vec<u8>, value: &str) {
-    crate::writer::serialize::write_string(out, &crate::textstring::encode_text_string(value));
+    pdfcer_model::writer::serialize::write_string(out, &pdfcer_fonts::textstring::encode_text_string(value));
 }
 
 /// Depth-first flatten one FDF `/Fields` entry (§12.7.7 Table 244).
@@ -370,7 +374,7 @@ fn walk_fdf_field(field: &Object, parent: &str, out: &mut Vec<FieldData>) {
         return;
     };
     let seg = dict.get(b"T").and_then(|o| match o {
-        Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
+        Object::String(s) => Some(pdfcer_fonts::textstring::decode_text_string(s).text),
         _ => None,
     });
     let fqn = match seg {
@@ -397,7 +401,7 @@ fn walk_fdf_field(field: &Object, parent: &str, out: &mut Vec<FieldData>) {
                 Object::String(b) => Some(b.as_slice()),
                 _ => None,
             })
-            .map(|b| crate::textstring::decode_text_string(b).text);
+            .map(|b| pdfcer_fonts::textstring::decode_text_string(b).text);
         if !values.is_empty() && !fqn.is_empty() {
             out.push(FieldData {
                 name: fqn,
@@ -411,12 +415,12 @@ fn walk_fdf_field(field: &Object, parent: &str, out: &mut Vec<FieldData>) {
 /// Decode an FDF `/V` object into value string(s).
 fn fdf_value_strings(v: &Object) -> Vec<String> {
     match v {
-        Object::String(s) => vec![crate::textstring::decode_text_string(s).text],
+        Object::String(s) => vec![pdfcer_fonts::textstring::decode_text_string(s).text],
         Object::Name(n) => vec![String::from_utf8_lossy(n.as_bytes()).into_owned()],
         Object::Array(items) => items
             .iter()
             .filter_map(|o| match o {
-                Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
+                Object::String(s) => Some(pdfcer_fonts::textstring::decode_text_string(s).text),
                 Object::Name(n) => Some(String::from_utf8_lossy(n.as_bytes()).into_owned()),
                 _ => None,
             })
@@ -613,7 +617,8 @@ const MAX_XML_DEPTH: usize = 256;
 ///
 /// A description string on any structural error (unterminated tag or string,
 /// mismatched end tag, no root element, depth overflow).
-pub(crate) fn parse_xml_document(input: &str) -> Result<XmlElement, String> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn parse_xml_document(input: &str) -> Result<XmlElement, String> {
     let bytes: Vec<char> = input.chars().collect();
     let mut p = XmlParser {
         chars: &bytes,

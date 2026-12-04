@@ -18,7 +18,9 @@
     clippy::unimplemented
 )]
 
+pub mod fdf;
 pub mod form_script;
+pub mod formcsv;
 pub mod forms;
 #[cfg(test)]
 mod test_support;

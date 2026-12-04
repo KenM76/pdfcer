@@ -1217,6 +1217,7 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-session",
+ "thiserror",
 ]
 
 [[package]]

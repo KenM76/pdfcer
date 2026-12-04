@@ -26,6 +26,8 @@ pdfcer-annot.workspace = true
 pdfcer-geom.workspace = true
 # The script `Trigger` kind, for form_script.
 pdfcer-session.workspace = true
+# FdfError, CsvError.
+thiserror = "2"
 
 [[test]]
 name = "all"

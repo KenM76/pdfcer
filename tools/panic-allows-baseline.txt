@@ -7,7 +7,9 @@ crates/pdfcer-attach/src/read.rs | arithmetic_side_effects | const MAX_ATTACHMEN
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn refine_geometric
 crates/pdfcer-core/src/dimension/fit.rs | indexing_slicing | fn solve3
 crates/pdfcer-fonts/src/textstring.rs | indexing_slicing | fn build_pdf_doc_encoding
+crates/pdfcer-forms/src/fdf.rs | arithmetic_side_effects | struct FieldData
 crates/pdfcer-forms/src/form_script/mod.rs | arithmetic_side_effects | mod calc;
+crates/pdfcer-forms/src/formcsv.rs | arithmetic_side_effects | const FORMULA_LEADS
 crates/pdfcer-forms/src/forms.rs | arithmetic_side_effects | const MAX_FORM_FIELDS
 crates/pdfcer-forms/src/test_support.rs | arithmetic_side_effects | fn build_pdf_bytes
 crates/pdfcer-geom/src/geometry.rs | arithmetic_side_effects | struct Point

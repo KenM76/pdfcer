@@ -32,7 +32,7 @@ file pdfcer-core/src/dimension/sidecar.rs
 file pdfcer-core/src/dimension/units.rs
 file pdfcer-core/src/edit.rs
 file pdfcer-core/src/export/dxf.rs
-file pdfcer-core/src/fdf.rs
+file pdfcer-forms/src/fdf.rs
 file pdfcer-core/src/font_embed_missing.rs
 file pdfcer-core/src/font_unembed.rs
 file pdfcer-core/src/formclip.rs
@@ -334,7 +334,7 @@ fn pdfcer-core/src/export/dxf.rs::tables
 fn pdfcer-core/src/export/ods.rs::sheet
 fn pdfcer-core/src/export/xlsx.rs::parse_number
 fn pdfcer-core/src/export/xlsx.rs::worksheet
-fn pdfcer-core/src/fdf.rs::parse_element
+fn pdfcer-forms/src/fdf.rs::parse_element
 fn pdfcer-core/src/font_embed_missing.rs::classify
 fn pdfcer-core/src/font_embed_missing.rs::plan
 fn pdfcer-core/src/font_embed_missing.rs::reason

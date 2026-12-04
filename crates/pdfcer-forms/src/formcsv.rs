@@ -63,6 +63,10 @@
 //! Line endings are `\r\n`, which the RFC specifies and which is also what
 //! Excel expects on Windows.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::fdf::{FieldData, FormData};
 
 /// The characters a spreadsheet reads as beginning a formula.
