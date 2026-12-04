@@ -104,10 +104,10 @@ const MAX_WIDTH_PT: f64 = 420.0;
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::export::ods::{OdsOptions, write_ods};
-/// use pdfcer_core::table_detect::{TableOptions, detect_tables};
-/// use pdfcer_core::text_extract::ExtractOptions;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_structure::export::ods::{OdsOptions, write_ods};
+/// use pdfcer_structure::table_detect::{TableOptions, detect_tables};
+/// use pdfcer_text::text_extract::ExtractOptions;
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let found = detect_tables(&doc.view(), &ExtractOptions::default(), &TableOptions::default())?;

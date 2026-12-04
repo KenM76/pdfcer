@@ -135,10 +135,10 @@ const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"ye
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::export::xlsx::{XlsxOptions, write_xlsx};
-/// use pdfcer_core::table_detect::{TableOptions, detect_tables};
-/// use pdfcer_core::text_extract::ExtractOptions;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_structure::export::xlsx::{XlsxOptions, write_xlsx};
+/// use pdfcer_structure::table_detect::{TableOptions, detect_tables};
+/// use pdfcer_text::text_extract::ExtractOptions;
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let found = detect_tables(&doc.view(), &ExtractOptions::default(), &TableOptions::default())?;

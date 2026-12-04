@@ -31,11 +31,11 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::ooxml_zip::{PackageError, ZipWriter, escape_into};
-use crate::block_layout::{
+use crate::table_detect::Table;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_text::block_layout::{
     Alignment, Block, BlockKind, BlockSource, DocumentLayout, PageGeometry, PageLayout,
 };
-use crate::page_tree::Rect;
-use crate::table_detect::Table;
 
 /// Options for [`write_docx`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -140,7 +140,7 @@ const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"ye
 /// Writes `layout` as a `.docx` document.
 ///
 /// `geometry[i]` belongs to `layout.pages[i]`, as for
-/// [`crate::block_layout::layout_text`]; the Word page size is the first
+/// [`pdfcer_text::block_layout::layout_text`]; the Word page size is the first
 /// page's crop box as displayed, US Letter when `geometry` is empty.
 /// `tables` are the document's detected tables; only those on a laid-out
 /// page are used, and none when [`DocxOptions::tables`] is off.
@@ -153,12 +153,12 @@ const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"ye
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::block_layout::{LayoutOptions, PageGeometry, analyze_layout};
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::export::docx::{DocxOptions, write_docx};
-/// use pdfcer_core::page_tree::pages_in;
-/// use pdfcer_core::table_detect::{TableOptions, detect_tables};
-/// use pdfcer_core::text_extract::ExtractOptions;
+/// use pdfcer_text::block_layout::{LayoutOptions, PageGeometry, analyze_layout};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_structure::export::docx::{DocxOptions, write_docx};
+/// use pdfcer_model::page_tree::pages_in;
+/// use pdfcer_structure::table_detect::{TableOptions, detect_tables};
+/// use pdfcer_text::text_extract::ExtractOptions;
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let view = doc.view();
@@ -802,11 +802,11 @@ fn styles(body_size: Option<f32>) -> String {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
-    use crate::block_layout::{LayoutOptions, analyze_layout};
-    use crate::document::Document;
     use crate::export::ooxml_zip::tests::read_zip;
     use crate::table_detect::{TableOptions, detect_tables};
-    use crate::text_extract::ExtractOptions;
+    use pdfcer_model::document::Document;
+    use pdfcer_text::block_layout::{LayoutOptions, analyze_layout};
+    use pdfcer_text::text_extract::ExtractOptions;
 
     fn build_pdf(contents: &[String]) -> Document {
         let n = contents.len();
@@ -1063,7 +1063,7 @@ mod tests {
 
     #[test]
     fn the_ocr_layer_filter_reaches_the_document() {
-        use crate::text_extract::OcrLayerFilter;
+        use pdfcer_text::text_extract::OcrLayerFilter;
         let page = line("F1", 12, 72, 700, "Printed heading text")
             + "/pdfc_OCR << /Producer (pdfcer) /Version 1 >> BDC\n"
             + &line("F1", 12, 72, 500, "Recognised scan words")

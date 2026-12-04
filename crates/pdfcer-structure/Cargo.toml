@@ -21,3 +21,6 @@ pdfcer-model.workspace = true
 pdfcer-text.workspace = true
 pdfcer-vector.workspace = true
 thiserror = "2"
+# flate2: the OOXML/ODS zip packager's deflate (moved from pdfcer-core with
+# export; same pure-Rust spec as pdfcer-model). MIT OR Apache-2.0.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

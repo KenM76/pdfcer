@@ -1157,6 +1157,7 @@ dependencies = [
 name = "pdfcer-structure"
 version = "0.193.0"
 dependencies = [
+ "flate2",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",
