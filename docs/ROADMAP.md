@@ -116,6 +116,37 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 819.0 — the OCR engine loads the bytes the manifest hashed (`X175`, inbound from pdfcer-gui) — SHIPPED `a601fdca`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("ocr: the engine loads the bytes the manifest hashed -- Pass 819.0 (X175)"). Reply: `reply_X175_SHIPPED.md`.
+- **Call shape:** `OcrModel::hold_verified(&mut budget, exclusive) -> HeldFiles` hashes every listed file and keeps the handles open through the engine load. Windows (`exclusive`): read-only sharing, so the engine's own open by path reads the hashed bytes. Unix: `HeldFiles::recheck` after the load refuses a path whose device, inode or change time moved, or that is no longer a plain file of the hashed length. `ocrcer` is built from `HeldFiles::read` (re-hashed bytes).
+- **Stated deviation:** `ocrs`, `paddle`, `paddle-vl` still open by path (a from-bytes route would push `pdfcer-core` past its size ceiling; `paddle-vl` reads external `.onnx.data`); held handles plus the Unix recheck are what cover them.
+- **New refusal `RunnerError::Unlisted`:** a manifest must list every file its engine reads (required, or optional and present: paddle's dictionary/configs, paddle-vl's `layout.onnx` under `--layout`). All shipped and fetchable manifests already do.
+- **Bare folder (no manifest)** stays loadable, unchecked (`files_verified` 0); the CLI now discloses "not checked against a SHA-256". Tesseract refuses a language file reached through a link.
+- **Delivery:** core `[x]`, cli `[x]` (one CLI test re-expectation); gui not wired (reply asks it to handle `Unlisted` and show "not checked"). `docs/core-api/03-capabilities.md` gained a row (`hold_verified`/`HeldFiles`/`Unlisted`/`open_seen`); its `index.md` count 7,667.
+- **Tests (engineer-reported):** 3 in `held.rs`, the `data_addons` test (`ocrcer` feature), `a_language_file_that_is_a_link_is_refused`; each failed under sabotage.
+- **FEATURES.md:** new row *OCR add-on files are loaded from the bytes the manifest hashed* (with `818.0`); boxes core `[x]` cli `[x]` gui `[ ]`; `xc: none`. **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
+
+### Pass 818.0 — OCR add-on files are opened without following a link swapped in after the look (`X174`, inbound from pdfcer-gui) — SHIPPED `fb44c06c`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("ocr: open add-on files without following a link swapped in after the look -- Pass 818.0 (X174)"). Reply: `reply_X174_SHIPPED.md`.
+- **New `open_seen(path, seen, exclusive)`** in `crates/pdfcer-ocr-addons/src/plain_open.rs` (re-exported from `addons`), tying the open to the earlier `symlink_metadata` look. Unix: same device and inode, else `VerifyError::Changed`. Windows: `FILE_FLAG_OPEN_REPARSE_POINT`, no delete sharing; a link, junction or mount point at the last name is `Changed`.
+- **Used by** `OcrModel::verify_within`, the manifest read in discovery (a swapped manifest gives `DiscoveryNote::Link` and is never parsed) and the program host's held handles.
+- **Deviation from the request:** the raw reparse-point attribute is NOT tested, because OneDrive/Dropbox placeholders carry it and every cloud-synced add-on would be refused; std's `is_file()` on the handle is used, and a placeholder is pinned by the first handle and read through a second, ordinary open. The placeholder path is unmeasured (no placeholder files on the engine machine).
+- **Documented gap:** on Windows a folder on the way swapped for a junction is still followed (a file-index comparison needs `unsafe`); the manifest SHA-256 still decides acceptance.
+- **Tests (engineer-reported):** `a_manifest_swapped_for_a_link_after_the_look_is_not_parsed` and a `plain_open` swap test; both fail under sabotage.
+- **Delivery:** core (add-on crate) `[x]`, cli `[x]` (`pdfcer ocr` / `ocr-models` use it); gui unchanged (may see a `Link` note).
+- **FEATURES.md:** covered by the new row filed with `819.0`. **Ledgers:** no decision (next free 235); no rule.
+
+### Pass 817.0 — `FreeTextPreview::layout_box` says where a callout's text sits (`G350`, inbound from pdfcer-gui) — SHIPPED `d99d923f` + `dd7a4e0a`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit messages. Reply: `reply_G350_SHIPPED.md`.
+- **New pub field `FreeTextPreview::layout_box: Rect`** (page user space): `authored.rect` for a plain box; the `/RD` inner rectangle for a callout, or the whole rectangle when the insets cross (the baker's own fallback). Caret = `layout_box` lower-left plus layout coordinates. `dd7a4e0a` made it a field rather than a method so `pdfcer-core` stays under its crate-size ceiling.
+- **Fixed on the way:** `clips()` and `rect_grown_downward()` measured a callout against the whole rectangle (a callout could report no clipping while its inner box hid text, and grew too short by its insets); both now use `layout_box`. Plain boxes unchanged.
+- **Docs/tests:** `docs/core-api/03-capabilities.md` §3.5.1 updated; 39 free_text tests pass (engineer-reported).
+- **Delivery:** core `[x]` only (no CLI caller; gui is the separate project, asked to place the caret from `layout_box`).
+- **FEATURES.md:** the *Live preview of a text box (FreeText)* row gains one clause; boxes unchanged; `xc: none`. **Ledgers:** no decision; no rule.
+
 ### Pass 805.0 (part 3, step c) — the ce dimension verbs move onto `Dimensions` / `DimensionsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `53f65131`, 2026-12-04 (1854th filing); on `x-filing`, not pushed (it will be pushed to `main` as-is); unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("core: move the 43 ce dimension verbs onto Dimensions/DimensionsMut handles -- Pass 805.0 step c"). The first feature handle of the `EditSession` reshape. `805.0` stays IN PROGRESS: forms, annotations, pages, text editing, redaction, signing, then the rest remain. **No release until `805.0` completes.**
@@ -129,6 +160,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Follow-up commit `33dfcda2` (pdfcer-dimension):** doc comments for four `pub(crate)` helpers (`bounded_places`, `bounded_denominator`, `reserve_group_ids`, `reserve_dimension_ids`). These turned CI's public-fns-documented gate red at `af3313d0`, the previous push. The commit also restores `next_dimension_id`'s doc link to the model's own `Self::add_dimension`, which `53f65131`'s doc-link rewrite had wrongly repointed at the session handle. CI at `af3313d0` was red only on that gate. The fix is verified locally (engineer-reported): the public-fns-documented gate is clean, and `cargo doc --workspace --no-deps` with broken intra-doc links denied is clean.
 - **Inbound to watch:** `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_dimensions.md` (old -> new list for all 43) asks `pdfcer-gui` for `reply_X166_migrated_dimensions.md`; the `X166` inventory reply is still owed.
 - **FEATURES.md:** no row change (pure API reshape). **Ledgers:** no decision (next free 235); no rule; next free Pass `817.0`.
+- **CI repair `aa5882e0` (1855th filing; not pushed; no Pass number):** "ci: rustfmt the nine files 805.0 step c left unformatted; audits job runs 37 checks". Pushed head `b3b1096f` was red on `cargo fmt --check` (nine files from this step: six in `crates/pdfcer-cli/src`, three in `crates/pdfcer-render/tests`) and on `ci-job-names` (`check-forwarders.py` made the audits job 37 checks, name said 36). Cause of the miss: in this nested worktree `cargo fmt --all --check` exits 0 without checking (`cargo metadata` fails inside the parent workspace); use `git ls-files '*.rs' | xargs rustfmt --edition 2024 --check -l`. No decision; no FEATURES change. Engineer-reported; CI after the repair not checked.
 
 ### Pass 816.0 — PP-DocLayoutV4 layout on `rten`, and a version-neutral add-on builder (`G348`, partial) — SHIPPED `a765ca77`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
 
@@ -30516,7 +30548,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1854th filing; NEWEST): `Pass 805.0` stays the head of *Next up*; step c shipped.** `53f65131` moved the 43 ce dimension verbs onto `Dimensions` / `DimensionsMut` handles (see *Shipped*, `Pass 805.0 (part 3, step c)`); the forwarder gate `tools/check-forwarders.py` now exists (the "check not yet built" wording below is superseded). **Owed:** the next feature handle, forms, same recipe, then annotations, pages, text editing, redaction, signing, the rest. Release HELD until `805.0` / `X161` completes. Next free Pass `817.0`; decision 235. Open inbound: `reply_X166_migrated_dimensions.md` from `pdfcer-gui`. Engineer-reported; git and CI not checked from here.
+> **Head (1855th filing; NEWEST): nothing changed in *Next up*; `Pass 805.0` is still the head.** `817.0` (`G350`, `d99d923f` + `dd7a4e0a`), `818.0` (`X174`, `fb44c06c`) and `819.0` (`X175`, `a601fdca`) shipped on `x-filing`, not pushed (engineer-reported). Next owed step of `805.0`: the forms handle. Release HELD until `805.0` / `X161` completes. Next free Pass `820.0`; decision ceiling 234, next free 235. Git and CI not checked from here.
+>
+> **Superseded head (1854th filing): `Pass 805.0` stays the head of *Next up*; step c shipped.** `53f65131` moved the 43 ce dimension verbs onto `Dimensions` / `DimensionsMut` handles (see *Shipped*, `Pass 805.0 (part 3, step c)`); the forwarder gate `tools/check-forwarders.py` now exists (the "check not yet built" wording below is superseded). **Owed:** the next feature handle, forms, same recipe, then annotations, pages, text editing, redaction, signing, the rest. Release HELD until `805.0` / `X161` completes. Next free Pass `817.0`; decision 235. Open inbound: `reply_X166_migrated_dimensions.md` from `pdfcer-gui`. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1853rd filing): nothing changed in *Next up*.** `815.0` (`83599143`) and `815.1` (`b949bb6e`) (`G349`) and `816.0` (`a765ca77`, `G348` partial) shipped on `x-filing`, not pushed (engineer-reported); `G348`'s remainder is Backlog `816.1`. Next free Pass `817.0`; decision ceiling 234, next free 235. Owed: `805.0` steps c-f. Release held until `805.0` / `X161` completes. Git and CI not checked from here.
 >

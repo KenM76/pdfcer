@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1855th filing) — Pass 817.0 (`d99d923f`, `dd7a4e0a`), Pass 818.0 (`fb44c06c`), Pass 819.0 (`a601fdca`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased):**
+- **`817.0` (`G350`):** `FreeTextPreview::layout_box: Rect` (a field; the `/RD` inner rect for a callout). `clips()` and `rect_grown_downward()` now measure a callout against it. Core only; `docs/core-api/03` §3.5.1; 39 free_text tests.
+- **`818.0` (`X174`):** `open_seen` in `pdfcer-ocr-addons/src/plain_open.rs` ties each add-on file open to the earlier look (Windows `FILE_FLAG_OPEN_REPARSE_POINT`, cloud placeholders still read; Unix dev/ino). Manifest parsing uses it. Gap documented: a folder on the way swapped for a junction on Windows. Placeholder path unmeasured.
+- **`819.0` (`X175`):** `OcrModel::hold_verified` / `HeldFiles` (hash and load see the same bytes; Unix `recheck`); `ocrcer` built from the hashed bytes; `RunnerError::Unlisted`; bare folder discloses "not checked against a SHA-256"; Tesseract refuses a linked language file. Stated deviation: `ocrs`/`paddle`/`paddle-vl` still open by path. Index count 7,667.
+- **CI repair `aa5882e0` (of `805.0` step c; no Pass number, no decision; not pushed; "ci: rustfmt the nine files 805.0 step c left unformatted; audits job runs 37 checks"):** pushed head `b3b1096f` went red in CI on `cargo fmt --check` (nine files from the step c migration: six in `crates/pdfcer-cli/src`, three in `crates/pdfcer-render/tests`) and on `ci-job-names` (`check-forwarders.py` made the audits job 37 checks; its name said 36). **Root cause:** in this nested worktree `cargo fmt --all --check` exits 0 WITHOUT checking anything, because `cargo metadata` fails (the worktree lies inside the parent workspace `D:\Dev\pdfcer`); a green local fmt was therefore no evidence. Use `git ls-files '*.rs' | xargs rustfmt --edition 2024 --check -l`. Recorded in `NEXT_SESSION.md` under distrust. CI colour after the repair not checked from here.
+- **Tests (engineer-reported):** sabotage-checked for `818.0` and `819.0`; one CLI test re-expectation.
+- **`FEATURES.md`:** one row touched (FreeText preview, clause added); one new row (OCR add-on files loaded from the hashed bytes). **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
+
+**Open inbound:** replies `reply_G350_SHIPPED.md`, `reply_X174_SHIPPED.md`, `reply_X175_SHIPPED.md` written; `reply_X166_migrated_dimensions.md` from `pdfcer-gui` still awaited.
+
+**Owed (engineer-supplied):** `805.0` forms handle next. Release held until `805.0` / `X161` completes.
+
 ## 2026-12-04 (1854th filing) — Pass 805.0 step c (`53f65131`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed, to be pushed to `main` as-is; this role has no shell and checked no git state, CI or backups; unreleased):**
