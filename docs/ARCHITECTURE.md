@@ -5096,6 +5096,16 @@ baseline line whose violation has since been fixed is ALSO a hard failure
 (stale); the baseline is never regenerated to admit a new violation — the
 same shrink-only shape as `tools/register-entry-size-baseline.txt`.
 
+**Ratchet, with sizes, and a god-type limit (decision 234, `Pass 803.0`,
+`35cb1b37`).** Baseline lines now read `<kind> <id> | <size>`. Besides NEW and
+STALE, a GREW entry (a listed item larger than its recorded size) fails.
+`--write-baseline` only lowers a size or drops a fixed entry; it never adds or
+raises one. A `type` kind fails any type with more than 50 inherent methods per
+crate (trait impls not counted); six god types are baselined, `EditSession`
+(1,177) first. A `git mv`'d file keeps its debt only by renaming its baseline line
+by hand. `tools/check-crate-size.py --write-baseline` likewise only lowers, and
+only for listed crates. The "640" above is the 2026-10-01 count, not the current one.
+
 **Why this exists.** `pdfcer-3d` (~4,700 production lines) was audited on
 Ken's question and found carrying four structural shortcuts — duplicated
 vector math across four files with no shared `Vec3` type, a renderer
@@ -14016,3 +14026,9 @@ Operator-relayed request `X163`. Full record in `docs/decisions/232-dependency-g
 Full record in `docs/decisions/233-accept-sha2-zeroize.md`. **Decides.** `rsa 0.10.0` enables `sha2/oid` and `sha2/zeroize` unconditionally, so the decision-039 `sha2` feature guard in `.github/workflows/ci.yml` allows `zeroize` (adding to 138's `oid`); `alloc` stays denied. The feature adds a wiping `Drop` on hasher state only: no backend change, no new `unsafe` beyond the `zeroize` crate already in the tree. Staying on `rsa` rc.18 would reopen `RUSTSEC-2023-0071` (decision 232). **Stated plainly: this is not a defence**; `FileKey` holds keys in a plain `Vec<u8>`, so `FileKey` zeroization remains an open item. Extends 039 (extended) and 138.
 
 **Body-section effect.** None. **Decision ceiling.** Fills `233`; next free decision `234`. **New standing rule.** None.
+
+### 2026-12-04 (1847th filing, `X161`, `Pass 803.0`, `35cb1b37`) — decision 234: structure gates are ratchets; EditSession is reshaped into feature handles
+
+Full record in `docs/decisions/234-structure-gates-are-ratchets-and-editsession-is-reshaped.md`. **Decides.** (1) `tools/check-code-structure.py` baselines carry sizes and fail a NEW, a GREW and a STALE entry; `--write-baseline` only lowers or drops; a new `type` kind fails a type with more than 50 inherent methods per crate (6 baselined god types, `EditSession` 1,177 the largest); `tools/check-crate-size.py` likewise only lowers. (2) Operator authorization, 2026-12-04, verbatim in the record: break up `EditSession`, make a revision before any big change, and do not stop work over a question best practice answers. (3) The plan: methods move by feature into borrowed handles (`session.dimensions().x()`), logic in the feature's crate where possible; each moved public method keeps a `#[deprecated]` forwarder recording `since` and whether its feature has a GUI (amended 2026-12-04, operator direction, record item 3a: a GUI feature's forwarder is deleted only when `pdfcer-gui` sends `reply_X166_migrated_<feature>.md`, never on a timer, and the engine pings the GUI channel if still unconfirmed two releases on; an engine-only or CLI-only feature's forwarder is deleted two releases after it ships, enforced by a check); order ce dimensions, forms, annotations, pages, text editing, redaction, signing, the rest; a revision is a local tag `pre-editsession-reshape-N` (not pushed); `docs/core-api/` updated in each move's commit. `pdfcer-gui` asked via `X166`. Extends 170 and 230.
+
+**Body-section effect.** §8.4 gains an amendment paragraph (sizes, GREW, the type gate); §4 and §3 get the handles as each slice ships (`Pass 805.0` first). **Decision ceiling.** Fills `234`; next free decision `235`. **New standing rule.** None.

@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1847th filing) — Pass 803.0 (`35cb1b37`), Pass 804.0 (`493201c2` + `31bc443f`), decision 234, Pass 805.0 filed
+
+**Filed (engineer-reported; hashes and test results supplied by the engineer; both commits local on `x-filing`, not pushed; origin/main is `c15967f6` per the engineer; this role has no shell and checked no git state, CI or backups):**
+- **`803.0` (part of `X161`):** the structure gates are ratchets. `check-code-structure.py` baselines carry sizes and fail a NEW, a GREW and a STALE entry; `--write-baseline` only lowers or drops; a `type` kind fails a type with over 50 inherent methods per crate. Six god types baselined, `EditSession` 1,177 (23.5x the limit of 50) the largest. `check-crate-size.py --write-baseline` only lowers. `FEATURES.md` none (`xc: none "tooling gate"`).
+- **`804.0` (answers `X165`):** `pdfcer-fonts` gains `Encoding::Dictionary::differences_standard` and the verdict `unknown-nonstandard-glyph-names`: unembed refuses a simple font whose `/Differences` names glyphs outside Standard, WinAnsi and MacRoman (ISO 32000-1 §9.6.6.1, Annex D.2). Removability code split into `fontinfo/removability.rs`. `list-fonts` prints it. Revert-proof test named in the Shipped entry. Reply `reply_X165_SHIPPED.md` written. `FEATURES.md`: the list-fonts and unembed rows carry the sentence and an `xc: none` tag; the unembed row's stale "8 of 9 verdicts refuse" reworded to "every verdict but `removable` refuses" (the count had been stale since `785.0`).
+- **Decision 234 (new):** ratchets plus a 50-method god-type limit; operator authorization of 2026-12-04 to break up `EditSession` (verbatim in the decision record); the feature-handle plan with `#[deprecated]` forwarders, a local `pre-editsession-reshape-N` tag before each big move, `docs/core-api/` updated per move. `ARCHITECTURE.md` §12 entry and §8.4 amendment written. Decision ceiling now 234; next free 235.
+- **`X166` sent** to `pdfcer-gui` (inventory of called methods, per-feature seam, deprecations as tasks, same ratchet and type gate there).
+- **`805.0` filed** as the Next up head banner: "EditSession reshape, slice 1: ce dimensions handle". Not started. Next free Pass `806.0`.
+- **Core size:** 271,128 production lines (excl. tests), engineer-reported; unchanged by `803.0` and `804.0` (tools, and `pdfcer-fonts`).
+- **Survivors reported, not edited (`crates/` and the user's global config are outside this role):** `crates/pdfcer-core/src/font_unembed.rs` test `exactly_one_of_the_nine_verdicts_proceeds` says "nine" and omits `NonstandardGlyphNames` (the enum has 11 variants by this role's count of `removability.rs`); the user's global `CLAUDE.md` "Code structure" section does not mention sizes or the type kind.
+- **`31bc443f` (second `804.0` commit, engineer-reported):** the PDF/UA font check in `preflight/pdfua/fonts.rs` now fits core's ceiling of 271,128 (the two `..` had added 2 lines; the standard-encoding closure is one expression); the unembed verdict test is `exactly_one_verdict_proceeds` and covers `NonstandardGlyphNames`, closing the survivor above.
+- No new standing rule. Unreleased.
+
+**Next:** `Pass 805.0`, after the local tag `pre-editsession-reshape-1`; push of the two local commits when the engineer chooses.
+
 ## 2026-12-03 (1846th filing) — Pass 801.18 (`0a71961f`), Pass 801.12 PART 3 (`044bb094`)
 
 **Filed (engineer-reported; git and CI checked by the engineer; this role has no shell and checked no git state, CI or backups):**
