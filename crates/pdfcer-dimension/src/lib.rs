@@ -91,6 +91,7 @@ pub mod combine;
 /// A ce dimension's stroke dash pattern (`Pass 541.0`).
 pub mod dash;
 pub mod fit;
+mod format_bounds;
 pub mod group;
 mod label_block;
 /// Parse a real-world length written the way a drawing writes it
@@ -140,6 +141,7 @@ pub use centre::{
 pub use centre_style::{CentreStyle, DashFit};
 pub use dash::{DimDash, MAX_DASH_RUNS, opacity_in_range};
 pub use fit::{FitCircle, fit_circle_taubin, fit_circle_taubin_refined};
+pub use format_bounds::{MAX_DENOMINATOR, MAX_PLACES};
 pub use group::{
     DEFAULT_GROUP_ID, DimStandard, DimensionEnd, DimensionId, DimensionKind, DimensionModel,
     DimensionRecord, Group, GroupId, transform_kind,

@@ -2413,23 +2413,9 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         style.unit = Some(unit);
     }
     if let Some(places) = args.places {
-        if places > 12 {
-            eprintln!(
-                "pdfcer: {}: --places {places} is not a precision (max 12)",
-                args.input.display()
-            );
-            return exit::EDIT_REFUSED;
-        }
         style.fraction = Some(pdfcer_core::dimension::FractionMode::Decimal { places });
     }
     if let Some(denominator) = args.denominator {
-        if denominator == 0 || denominator > 4096 {
-            eprintln!(
-                "pdfcer: {}: --denominator {denominator} is out of range (1-4096)",
-                args.input.display()
-            );
-            return exit::EDIT_REFUSED;
-        }
         style.fraction = Some(pdfcer_core::dimension::FractionMode::Fraction {
             denominator,
             reduce: args.reduce,

@@ -37,6 +37,7 @@ use super::centre::{CentreMarkSize, CentreMarkSpec};
 use super::centre_style::CentreStyle;
 use super::dash::DimDash;
 use super::fit::FitCircle;
+use super::format_bounds::{bounded_denominator, bounded_places};
 use super::group::{
     DimStandard, DimensionId, DimensionKind, DimensionModel, DimensionRecord, Group, GroupId,
 };
@@ -436,13 +437,15 @@ fn deserialize_group(obj: &Object) -> Option<Group> {
         },
         _ => return None,
     };
+    // Absent takes the default; present but not an integer, or out of
+    // bounds, makes the record unreadable rather than silently reformatted.
+    let int = |k: &[u8], default: i64| d.get(k).map_or(Some(default), Object::as_int);
     let fraction = match name_of(d.get(b"Frac"))?.as_slice() {
         b"decimal" => FractionMode::Decimal {
-            places: u32::try_from(d.get(b"Places").and_then(Object::as_int).unwrap_or(2)).ok()?,
+            places: bounded_places(int(b"Places", 2)?)?,
         },
         b"fraction" => FractionMode::Fraction {
-            denominator: u32::try_from(d.get(b"Denom").and_then(Object::as_int).unwrap_or(16))
-                .ok()?,
+            denominator: bounded_denominator(int(b"Denom", 16)?)?,
             reduce: bool_of(d.get(b"Reduce")).unwrap_or(false),
         },
         _ => return None,
@@ -1297,20 +1300,13 @@ fn put_override_keys(d: &mut Dict, o: &StyleOverrides) {
 /// silent substitution rule 4 forbids. It inherits instead.
 fn read_override_fraction(d: &Dict) -> Option<FractionMode> {
     match name_of(d.get(b"OvFrac"))?.as_slice() {
-        b"decimal" => {
-            let places = u32::try_from(d.get(b"OvPlaces").and_then(Object::as_int)?).ok()?;
-            // A fixed-decimal format with more than a dozen places is not a
-            // format, it is a corrupted integer; the formatter would emit a
-            // label nobody can read.
-            (places <= 12).then_some(FractionMode::Decimal { places })
-        }
-        b"fraction" => {
-            let denominator = u32::try_from(d.get(b"OvDenom").and_then(Object::as_int)?).ok()?;
-            (denominator > 0 && denominator <= 4096).then_some(FractionMode::Fraction {
-                denominator,
-                reduce: bool_of(d.get(b"OvReduce")).unwrap_or(false),
-            })
-        }
+        b"decimal" => Some(FractionMode::Decimal {
+            places: bounded_places(d.get(b"OvPlaces").and_then(Object::as_int)?)?,
+        }),
+        b"fraction" => Some(FractionMode::Fraction {
+            denominator: bounded_denominator(d.get(b"OvDenom").and_then(Object::as_int)?)?,
+            reduce: bool_of(d.get(b"OvReduce")).unwrap_or(false),
+        }),
         _ => None,
     }
 }
@@ -1908,5 +1904,61 @@ mod style_sidecar_tests {
         // Absurd precision is corruption, not a preference.
         d.insert(Name::from(b"OvPlaces"), Object::Integer(9999));
         assert!(read_override_fraction(&d).is_none());
+    }
+
+    /// X170 (a)(b): absent `/Places` or `/Denom` takes the default; present
+    /// but not an integer, or out of bounds, makes the group unreadable.
+    #[test]
+    fn a_wrong_typed_or_unbounded_precision_makes_the_group_unreadable() {
+        let group = DimensionModel::new()
+            .group(DEFAULT_GROUP_ID)
+            .cloned()
+            .expect("default group");
+        let Object::Dict(base) = serialize_group(&group) else {
+            panic!("a group record is a dict");
+        };
+        let with = |frac: &[u8], key: &[u8], v: Option<Object>| {
+            let mut d = base.clone();
+            d.insert(Name::from(b"Frac"), Object::Name(Name::from(frac)));
+            d.remove(b"Places");
+            d.remove(b"Denom");
+            if let Some(v) = v {
+                d.insert(Name::from(key), v);
+            }
+            deserialize_group(&Object::Dict(d)).map(|g| g.format.fraction)
+        };
+        assert_eq!(
+            with(b"decimal", b"Places", None),
+            Some(FractionMode::Decimal { places: 2 })
+        );
+        assert!(matches!(
+            with(b"fraction", b"Denom", None),
+            Some(FractionMode::Fraction {
+                denominator: 16,
+                ..
+            })
+        ));
+        let name = Object::Name(Name::from(b"three"));
+        assert_eq!(with(b"decimal", b"Places", Some(name)), None);
+        let text = Object::String(b"8".to_vec());
+        assert_eq!(with(b"fraction", b"Denom", Some(text)), None);
+        for bad in [13, 4_000_000_000, -1] {
+            assert_eq!(
+                with(b"decimal", b"Places", Some(Object::Integer(bad))),
+                None,
+                "{bad}"
+            );
+        }
+        for bad in [0, 4097, -16] {
+            assert_eq!(
+                with(b"fraction", b"Denom", Some(Object::Integer(bad))),
+                None,
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            with(b"decimal", b"Places", Some(Object::Integer(12))),
+            Some(FractionMode::Decimal { places: 12 })
+        );
     }
 }

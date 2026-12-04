@@ -121,6 +121,8 @@ mod dimension_annot_form;
 mod dimension_centre_mark;
 mod dimension_circle;
 mod dimension_paste_carry;
+mod dimension_regen;
+use dimension_regen::{check_storable, reauthored_annot, refuse_locked_dimensions};
 mod dimension_vertex_kind;
 mod flatten_dimensions;
 mod free_text_rebake;
@@ -274,9 +276,9 @@ use crate::outline::dest_array;
 // a caller meets them.
 pub use crate::annot::{StampLabelParameters, StampSizeSource};
 use crate::dimension::{
-    AUTHORED_ANNOT_KEYS, AUTHORED_MEASURE_KEY, DEFAULT_GROUP_ID, DimStandard, DimensionId,
-    DimensionKind, DimensionModel, DimensionStyle, GroupId, NumberFormat, ScaleState, Unit,
-    author_dimension, build_ocg, deserialize_model, serialize_model,
+    DEFAULT_GROUP_ID, DimStandard, DimensionId, DimensionKind, DimensionModel, DimensionStyle,
+    GroupId, NumberFormat, ScaleState, Unit, author_dimension, build_ocg, deserialize_model,
+    serialize_model,
 };
 use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
@@ -7337,6 +7339,19 @@ pub enum EditError {
         stream: ObjId,
         /// Why, in words.
         reason: &'static str,
+    },
+    /// A ce-dimension number format outside what the record may store: more
+    /// than [`crate::dimension::MAX_PLACES`] decimal places, or a denominator
+    /// outside `1..=`[`crate::dimension::MAX_DENOMINATOR`]. Refused because
+    /// the sidecar reader would refuse the record it produced.
+    #[error(
+        "{fraction:?} cannot be stored: at most {} decimal places, a denominator 1 to {}",
+        crate::dimension::MAX_PLACES,
+        crate::dimension::MAX_DENOMINATOR
+    )]
+    DimensionFormatOutOfRange {
+        /// The format that was asked for.
+        fraction: crate::dimension::FractionMode,
     },
     /// A ce-dimension operation named a group the sidecar model does not
     /// contain (Pass 25.5).
@@ -52533,6 +52548,7 @@ impl EditSession {
         self.check_certification()?;
 
         self.check_dimension_sidecar()?;
+        check_storable(Some(format.fraction))?;
         let mut model = self.read_dimension_model();
 
         // R235 instance 4 (`Pass 178.2`). `DimensionModel::set_group_scale`
@@ -55419,6 +55435,7 @@ impl EditSession {
             return Err(EditError::MarkupOpacityOutOfRange { value: a });
         }
         check_line_type_scale(style.line_type_scale)?;
+        check_storable(style.fraction)?;
         let mut model = self.read_dimension_model();
         // Refuse an unknown id BEFORE mutating anything (rule 4: a refusal
         // never leaves a half-written model behind).
@@ -56775,6 +56792,7 @@ impl EditSession {
         model: &DimensionModel,
         ids: &[DimensionId],
     ) -> Result<Vec<ObjectWrite>, EditError> {
+        refuse_locked_dimensions(self, model, ids)?;
         let mut objects = Vec::new();
         for &id in ids {
             let Some(record) = model.dimension(id) else {
@@ -56842,31 +56860,7 @@ impl EditSession {
                 })),
             });
 
-            // Start from the EXISTING dictionary so `/P`, `/OC`, `/F` and any
-            // foreign key survive, and overwrite only what authoring owns.
-            let existing = self
-                .value(annot_id)
-                .and_then(Object::as_dict)
-                .cloned()
-                .unwrap_or_default();
-            let mut annot = existing;
-            for key in AUTHORED_ANNOT_KEYS
-                .into_iter()
-                .chain(std::iter::once(AUTHORED_MEASURE_KEY))
-            {
-                match authored.annot.get(key) {
-                    Some(v) => {
-                        annot.insert(Name::from(key), v.clone());
-                    }
-                    // Authoring did not produce this key for the new state —
-                    // an uncalibrated group has no `/Measure` — so a stale one
-                    // must GO, not linger and claim a scale that no longer
-                    // applies.
-                    None => {
-                        annot.remove(key);
-                    }
-                }
-            }
+            let annot = reauthored_annot(self, annot_id, &authored.annot);
             objects.push(ObjectWrite {
                 id: annot_id,
                 before: self.core.state.get(&annot_id).cloned(),

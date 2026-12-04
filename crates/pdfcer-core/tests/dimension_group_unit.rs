@@ -227,3 +227,66 @@ fn a_group_added_with_a_format_undoes_in_one_step() {
     s.undo().unwrap();
     assert_eq!(s.dimension_model().groups().len(), before);
 }
+
+/// A group scale change with one locked member is refused, names that
+/// member's annotation, and changes no byte of any member (X170 c).
+#[test]
+fn a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing() {
+    use pdfcer_core::annot::AnnotFlags;
+    let (mut s, first) = placed();
+    let kind = DimensionKind::Linear {
+        a: Point::new(100.0, 100.0),
+        b: Point::new(300.0, 100.0),
+        constraint: AxisConstraint::Horizontal,
+        offset: 0.0,
+        text_along: 0.0,
+        extension_gap: [None; 2],
+    };
+    s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let locked = s.dimension_model().dimension(first).unwrap().annot.unwrap();
+    s.set_annotation_flags(locked, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::LOCKED))
+        .unwrap();
+    let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
+    let err = s
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 20.0 },
+            NumberFormat::decimal(Unit::Millimeter, 2),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, EditError::AnnotationLocked { id, .. } if id == locked),
+        "{err}"
+    );
+    let after = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
+    assert_eq!(before, after, "a refused group change wrote something");
+}
+
+/// A format the sidecar reader would refuse is refused at the write too.
+#[test]
+fn a_format_the_record_cannot_store_is_refused() {
+    let (mut s, id) = placed();
+    let err = s
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::OneToOne,
+            NumberFormat::decimal(Unit::Millimeter, 4_000_000_000),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(err, EditError::DimensionFormatOutOfRange { .. }),
+        "{err}"
+    );
+    let style = StyleOverrides {
+        fraction: Some(FractionMode::Fraction {
+            denominator: 0,
+            reduce: true,
+        }),
+        ..StyleOverrides::default()
+    };
+    let err = s.set_dimension_style(id, style).unwrap_err();
+    assert!(
+        matches!(err, EditError::DimensionFormatOutOfRange { .. }),
+        "{err}"
+    );
+}

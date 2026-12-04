@@ -1,6 +1,7 @@
 //! Tests binding the pinned download sets (`pdfcer-ocr-pins`) to what
 //! pdfcer-core's engines and bundled assets expect.
 
+#[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
     use crate::ocr::addon_manifest::{parse_manifest, to_hex};

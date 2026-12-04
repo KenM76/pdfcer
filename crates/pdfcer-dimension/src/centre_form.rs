@@ -3,8 +3,8 @@
 //!
 //! | Kind | Annotation | Geometry |
 //! |---|---|---|
-//! | [`CENTRE_LINE`] | `/Line` | `/L`, the line's ends |
-//! | [`CENTRE_MARK`] | `/Ink` | `/InkList`: the two arms (each through the centre, its first point at the arm's angle), then the extension strokes |
+//! | [`CENTRE_LINE`](crate::centre_form::CENTRE_LINE) | `/Line` | `/L`, the line's ends |
+//! | [`CENTRE_MARK`](crate::centre_form::CENTRE_MARK) | `/Ink` | `/InkList`: the two arms (each through the centre, its first point at the arm's angle), then the extension strokes |
 //!
 //! A mark's radius is not stored, so the farthest point any stroke reaches
 //! stands in for the rim (the arm's end for a bare cross).
