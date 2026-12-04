@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1857th filing) — Pass 819.0 follow-up (`f6e51f2c`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`f6e51f2c`:** `paddle_vl_addon.rs` (feature `ocr-vl`) wrote a manifest with no SHA-256, so after `819.0` (`a601fdca`) the engine got `Unlisted` instead of `RunnerError::Engine`; CI red on `8290a885` in `cargo test` (windows-latest, ubuntu-latest). Fixture now lists SHA-256("placeholder") per VL file. Test-only; `xc: none`; no FEATURES.md change.
+- **Same CI run:** code-structure growth in `pdfcer-cli` `dimension.rs`/`listing.rs` was already fixed by `66b9841a` (baseline lowered).
+- **Lesson:** an `ocr-vl`-gated test compiles only under `--all-features`; the local run had used default features. Feature-gated crates need an `--all-features` local run before push.
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
+
 ## 2026-12-04 (1856th filing) — Pass 805.0 step d, the forms handle (`66b9841a`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased):**
