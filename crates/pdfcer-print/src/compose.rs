@@ -342,7 +342,7 @@ fn burn_annotations(source: &mut EditSession, sequence: &[usize]) -> Vec<String>
     }
     let mut notes = Vec::new();
     if has_widgets && widgets_print {
-        if source.flatten_fields(None).is_err() {
+        if source.forms_mut().flatten_fields(None).is_err() {
             notes.push("form fields could not be drawn into the sheets and do not print.".into());
         }
     } else if has_widgets {

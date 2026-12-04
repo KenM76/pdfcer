@@ -7,6 +7,7 @@
 //! success folds every command pushed into one. A batch larger than
 //! [`MAX_UNDO_DEPTH`] could not fold, so it is refused before anything runs.
 
+use super::FormsMut;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
@@ -67,43 +68,6 @@ impl EditSession {
         let pushed = self.pushed_since(&before);
         let _ = self.coalesce_last(pushed, kind);
         Ok(done)
-    }
-
-    /// **Move several form-field widgets**, each by its own page-space
-    /// `(dx, dy)`, as ONE undo entry — the widget counterpart of
-    /// [`Self::move_objects_each`].
-    ///
-    /// Each entry is `(fqn, index, dx, dy)` with [`Self::move_widget`]'s
-    /// meaning. Results are in input order. A widget named twice moves by
-    /// the sum of its deltas.
-    ///
-    /// [`WidgetMove::siblings_left_behind`] counts only widgets of the field
-    /// that are **not** in this batch, so moving every box of a field
-    /// together discloses none left behind.
-    ///
-    /// # Errors
-    ///
-    /// Any [`Self::move_widget`] refusal, for the first target that refuses;
-    /// nothing is moved. [`EditError::SelectionTooLargeForOneUndo`] for more
-    /// than [`MAX_UNDO_DEPTH`] entries.
-    pub fn move_widgets_each(
-        &mut self,
-        moves: &[(&str, usize, f64, f64)],
-    ) -> Result<Vec<WidgetMove>, EditError> {
-        let mut moved: BTreeMap<&str, BTreeSet<usize>> = BTreeMap::new();
-        for &(fqn, index, _, _) in moves {
-            moved.entry(fqn).or_default().insert(index);
-        }
-        self.all_or_nothing(
-            moves,
-            CommandKind::MoveWidget,
-            |s, &(fqn, index, dx, dy)| {
-                let mut m = s.move_widget(fqn, index, dx, dy)?;
-                let also_moving = moved.get(fqn).map_or(0, |set| set.len() - 1);
-                m.siblings_left_behind = m.siblings_left_behind.saturating_sub(also_moving);
-                Ok(Some(m))
-            },
-        )
     }
 
     /// **Move several annotations**, each by its own page-space `(dx, dy)`,
@@ -187,56 +151,6 @@ impl EditSession {
         })
     }
 
-    /// **Delete several form-field boxes**, across fields, as ONE undo
-    /// entry, all-or-nothing.
-    ///
-    /// Each entry is `(fqn, index)` with the index **as the caller selected
-    /// it**, before any deletion: the verb deletes each field's boxes
-    /// highest index first, so [`Self::delete_widget`]'s renumbering of later
-    /// boxes never shifts a target. A box named twice is deleted once. The
-    /// result has one [`FieldDeletion`] per distinct box, in input order;
-    /// deleting a field's last box removes the field, as
-    /// [`Self::delete_widget`] does.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::FieldNotFound`] or [`EditError::WidgetIndexOutOfRange`]
-    /// for any entry, checked before anything is deleted; otherwise any
-    /// [`Self::delete_widget`] refusal, with nothing deleted.
-    /// [`EditError::SelectionTooLargeForOneUndo`] for more than
-    /// [`MAX_UNDO_DEPTH`] boxes.
-    pub fn delete_widgets(
-        &mut self,
-        boxes: &[(&str, usize)],
-    ) -> Result<Vec<FieldDeletion>, EditError> {
-        let mut distinct: Vec<(&str, usize)> = Vec::with_capacity(boxes.len());
-        for &b in boxes {
-            if !distinct.contains(&b) {
-                distinct.push(b);
-            }
-        }
-        for &(fqn, index) in &distinct {
-            let widgets = self.deletion_preflight(fqn)?.0.widgets.len();
-            if index >= widgets {
-                return Err(EditError::WidgetIndexOutOfRange {
-                    name: fqn.to_owned(),
-                    index,
-                    widgets,
-                });
-            }
-        }
-        let mut order = distinct.clone();
-        order.sort_by(|a, b| a.0.cmp(b.0).then(b.1.cmp(&a.1)));
-        let done = self.all_or_nothing(&order, CommandKind::DeleteFormField, |s, &(fqn, i)| {
-            s.delete_widget(fqn, i).map(|d| Some(((fqn, i), d)))
-        })?;
-        let by_box: BTreeMap<(&str, usize), FieldDeletion> = done.into_iter().collect();
-        Ok(distinct
-            .iter()
-            .filter_map(|b| by_box.get(b).copied())
-            .collect())
-    }
-
     /// Refuse to move or re-place a ce dimension whose annotation is locked
     /// (Table 165 bit 8 names position among what it forbids changing).
     pub(super) fn refuse_locked_dimension(&self, annot: Option<ObjId>) -> Result<(), EditError> {
@@ -271,5 +185,98 @@ impl<'a> Dimensions<'a> {
             .iter()
             .find(|r| r.annot == Some(annot))
             .map(|r| r.id)
+    }
+}
+
+impl FormsMut<'_> {
+    /// **Move several form-field widgets**, each by its own page-space
+    /// `(dx, dy)`, as ONE undo entry — the widget counterpart of
+    /// [`EditSession::move_objects_each`].
+    ///
+    /// Each entry is `(fqn, index, dx, dy)` with [`Self::move_widget`]'s
+    /// meaning. Results are in input order. A widget named twice moves by
+    /// the sum of its deltas.
+    ///
+    /// [`WidgetMove::siblings_left_behind`] counts only widgets of the field
+    /// that are **not** in this batch, so moving every box of a field
+    /// together discloses none left behind.
+    ///
+    /// # Errors
+    ///
+    /// Any [`Self::move_widget`] refusal, for the first target that refuses;
+    /// nothing is moved. [`EditError::SelectionTooLargeForOneUndo`] for more
+    /// than [`MAX_UNDO_DEPTH`] entries.
+    pub fn move_widgets_each(
+        &mut self,
+        moves: &[(&str, usize, f64, f64)],
+    ) -> Result<Vec<WidgetMove>, EditError> {
+        let mut moved: BTreeMap<&str, BTreeSet<usize>> = BTreeMap::new();
+        for &(fqn, index, _, _) in moves {
+            moved.entry(fqn).or_default().insert(index);
+        }
+        self.session.all_or_nothing(
+            moves,
+            CommandKind::MoveWidget,
+            |s, &(fqn, index, dx, dy)| {
+                let mut m = s.forms_mut().move_widget(fqn, index, dx, dy)?;
+                let also_moving = moved.get(fqn).map_or(0, |set| set.len() - 1);
+                m.siblings_left_behind = m.siblings_left_behind.saturating_sub(also_moving);
+                Ok(Some(m))
+            },
+        )
+    }
+
+    /// **Delete several form-field boxes**, across fields, as ONE undo
+    /// entry, all-or-nothing.
+    ///
+    /// Each entry is `(fqn, index)` with the index **as the caller selected
+    /// it**, before any deletion: the verb deletes each field's boxes
+    /// highest index first, so [`Self::delete_widget`]'s renumbering of later
+    /// boxes never shifts a target. A box named twice is deleted once. The
+    /// result has one [`FieldDeletion`] per distinct box, in input order;
+    /// deleting a field's last box removes the field, as
+    /// [`Self::delete_widget`] does.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::FieldNotFound`] or [`EditError::WidgetIndexOutOfRange`]
+    /// for any entry, checked before anything is deleted; otherwise any
+    /// [`Self::delete_widget`] refusal, with nothing deleted.
+    /// [`EditError::SelectionTooLargeForOneUndo`] for more than
+    /// [`MAX_UNDO_DEPTH`] boxes.
+    pub fn delete_widgets(
+        &mut self,
+        boxes: &[(&str, usize)],
+    ) -> Result<Vec<FieldDeletion>, EditError> {
+        let mut distinct: Vec<(&str, usize)> = Vec::with_capacity(boxes.len());
+        for &b in boxes {
+            if !distinct.contains(&b) {
+                distinct.push(b);
+            }
+        }
+        for &(fqn, index) in &distinct {
+            let widgets = self.session.deletion_preflight(fqn)?.0.widgets.len();
+            if index >= widgets {
+                return Err(EditError::WidgetIndexOutOfRange {
+                    name: fqn.to_owned(),
+                    index,
+                    widgets,
+                });
+            }
+        }
+        let mut order = distinct.clone();
+        order.sort_by(|a, b| a.0.cmp(b.0).then(b.1.cmp(&a.1)));
+        let done =
+            self.session
+                .all_or_nothing(&order, CommandKind::DeleteFormField, |s, &(fqn, i)| {
+                    s.forms_mut()
+                        .delete_widget(fqn, i)
+                        .map(|d| Some(((fqn, i), d)))
+                })?;
+        let by_box: BTreeMap<(&str, usize), FieldDeletion> = done.into_iter().collect();
+        Ok(distinct
+            .iter()
+            .filter_map(|b| by_box.get(b).copied())
+            .collect())
     }
 }

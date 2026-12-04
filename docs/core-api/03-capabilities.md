@@ -494,7 +494,8 @@ consumer migrates at its own pace; each is deleted once pdfcer-gui replies
 `reply_X166_migrated_dimensions.md` on the request channel. The tables below
 write `EditSession::<verb>` for brevity: read it as
 `EditSession::dimensions().<verb>` (read) or `dimensions_mut().<verb>`
-(mutate).
+(mutate). The form-field verbs follow the same shape through `forms()` /
+`forms_mut()`; see §2.
 
 **Read (no mutation).**
 
@@ -934,9 +935,18 @@ derivations of a display value: the properties pane read `77.5°` while the
 **Structural fact to absorb before reading anything else.** The modules
 named `forms`, `forms_author`, `fdf`, `formcsv`, `form_script`, `richtext`
 and `vartext` are **read / parse / serialise only**. *Every* mutating verb —
-fill, flatten, create, delete, rename, move, reset, import — is a method on
-**`EditSession`** in `crates/pdfcer-core/src/edit.rs`. A shell that goes
-looking for `forms::fill(…)` will not find it.
+fill, flatten, create, delete, rename, move, reset, import — is reached from
+**`EditSession`** through the forms handle (decision 234, `Pass 805.0`):
+`session.forms()` returns `Forms<'_>` (`Copy`, shared borrow) for the 6 read
+verbs `button_action`, `copy_field`, `copy_fields`, `export_form_data`,
+`field_defaults` and `widget_rects`; `session.forms_mut()` returns
+`FormsMut<'_>` (exclusive borrow) for the 41 mutating ones, e.g.
+`session.forms_mut().fill_text_field(..)?`. Names, arguments, returns and
+errors are unchanged; the old `EditSession::<verb>` spellings remain as
+`#[deprecated]` forwarders until pdfcer-gui replies
+`reply_X166_migrated_forms.md`. Tables below that write `EditSession::<verb>`
+mean the handle call. A shell that goes looking for `forms::fill(…)` will not
+find it.
 
 Nothing is re-exported at the crate root (`lib.rs` are plain
 `pub mod`), so spell the full path: `pdfcer_core::forms::parse_acroform`.

@@ -182,16 +182,17 @@ fn numbers(d: &pdfcer_core::object::Dict, key: &[u8]) -> Option<Vec<f64>> {
 #[test]
 fn rotating_a_check_box_changes_its_artwork() {
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
-        spec.style = CheckStyle::Check;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
+            spec.style = CheckStyle::Check;
+            spec
+        })
+        .unwrap();
     let before = ap_states(&s, "Agree");
     assert_eq!(before.len(), 2, "off and on");
 
-    let out = s.rotate_widget("Agree", 0, 90).unwrap();
+    let out = s.forms_mut().rotate_widget("Agree", 0, 90).unwrap();
     assert!(
         out.appearance_stale.is_none(),
         "pdfcer drew this box, so it can turn it: {:?}",
@@ -212,12 +213,13 @@ fn rotating_a_check_box_changes_its_artwork() {
 #[test]
 fn the_turned_states_carry_a_matrix_and_a_swapped_bbox() {
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
-        spec.style = CheckStyle::Check;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
+            spec.style = CheckStyle::Check;
+            spec
+        })
+        .unwrap();
 
     // Before: identity is the DEFAULT, so no `/Matrix` is written at all —
     // which is what keeps every unrotated button byte-identical (R34).
@@ -230,7 +232,7 @@ fn the_turned_states_carry_a_matrix_and_a_swapped_bbox() {
         );
     }
 
-    s.rotate_widget("Agree", 0, 90).unwrap();
+    s.forms_mut().rotate_widget("Agree", 0, 90).unwrap();
 
     for d in ap_dicts(&s, "Agree") {
         assert_eq!(
@@ -256,11 +258,12 @@ fn rotating_a_radio_button_changes_its_artwork() {
     // A radio's ring and dot are circular, but its BOX is not square — so the
     // turn still changes the geometry it is drawn into.
     let mut s = session();
-    s.add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
+    s.forms_mut()
+        .add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
         .unwrap();
     let before = ap_states(&s, "Choice");
 
-    s.rotate_widget("Choice", 0, 90).unwrap();
+    s.forms_mut().rotate_widget("Choice", 0, 90).unwrap();
     let after = ap_states(&s, "Choice");
     assert_ne!(before, after);
     for d in ap_dicts(&s, "Choice") {
@@ -271,12 +274,13 @@ fn rotating_a_radio_button_changes_its_artwork() {
 #[test]
 fn rotating_a_push_button_changes_its_plate() {
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
     let before = ap_states(&s, "Go");
     assert_eq!(before.len(), 1, "a push button has one state");
 
-    let out = s.rotate_widget("Go", 0, 270).unwrap();
+    let out = s.forms_mut().rotate_widget("Go", 0, 270).unwrap();
     assert!(out.appearance_stale.is_none());
 
     let after = ap_states(&s, "Go");
@@ -299,15 +303,16 @@ fn a_half_turn_changes_the_matrix_and_not_one_byte_of_the_stream() {
     // against a CORRECT fix, which is how the table in the module header got
     // written. Kept in this shape so nobody re-derives it.
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
-        spec.style = CheckStyle::Check;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
+            spec.style = CheckStyle::Check;
+            spec
+        })
+        .unwrap();
     let before = ap_states(&s, "Agree");
 
-    let out = s.rotate_widget("Agree", 0, 180).unwrap();
+    let out = s.forms_mut().rotate_widget("Agree", 0, 180).unwrap();
     assert!(out.appearance_stale.is_none());
 
     assert_eq!(
@@ -344,18 +349,19 @@ fn a_second_rotation_still_recognises_pdfcers_own_artwork() {
     // One rotation could pass on a broken build (the stored angle is 0 and so
     // is the artwork's). The SECOND is what catches it.
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
-        spec.style = CheckStyle::Check;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
+            spec.style = CheckStyle::Check;
+            spec
+        })
+        .unwrap();
 
-    let first = s.rotate_widget("Agree", 0, 90).unwrap();
+    let first = s.forms_mut().rotate_widget("Agree", 0, 90).unwrap();
     assert!(first.appearance_stale.is_none());
     let after_first = ap_states(&s, "Agree");
 
-    let second = s.rotate_widget("Agree", 0, 180).unwrap();
+    let second = s.forms_mut().rotate_widget("Agree", 0, 180).unwrap();
     assert!(
         second.appearance_stale.is_none(),
         "the 90° artwork is still pdfcer's own: {:?}",
@@ -370,18 +376,19 @@ fn turning_back_to_zero_restores_the_original_bytes() {
     // from the STAGED angle and the ownership test from the STORED one, so
     // 90 -> 0 must land exactly where it started, `/Matrix` removed.
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
-        spec.style = CheckStyle::Check;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
+            spec.style = CheckStyle::Check;
+            spec
+        })
+        .unwrap();
     let original = ap_states(&s, "Agree");
 
-    s.rotate_widget("Agree", 0, 90).unwrap();
+    s.forms_mut().rotate_widget("Agree", 0, 90).unwrap();
     assert_ne!(original, ap_states(&s, "Agree"));
 
-    s.rotate_widget("Agree", 0, 0).unwrap();
+    s.forms_mut().rotate_widget("Agree", 0, 0).unwrap();
     assert_eq!(
         original,
         ap_states(&s, "Agree"),
@@ -418,15 +425,16 @@ fn a_square_box_turns_by_matrix_alone_whatever_the_style() {
         ury: 124.0,
     };
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", square).declining_tooltip();
-        spec.style = CheckStyle::Check;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", square).declining_tooltip();
+            spec.style = CheckStyle::Check;
+            spec
+        })
+        .unwrap();
     let before = ap_states(&s, "Agree");
 
-    let out = s.rotate_widget("Agree", 0, 90).unwrap();
+    let out = s.forms_mut().rotate_widget("Agree", 0, 90).unwrap();
     assert!(
         out.appearance_stale.is_none(),
         "it redrew; the frame simply had the same size afterwards"
@@ -455,15 +463,16 @@ fn a_symmetric_style_in_an_oblong_box_does_change() {
     // its bytes change — because the authored frame went from 48x24 to 24x48
     // and a circle inscribed in one is not the circle inscribed in the other.
     let mut s = session();
-    s.add_check_box(&{
-        let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
-        spec.style = CheckStyle::Circle;
-        spec
-    })
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(&{
+            let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
+            spec.style = CheckStyle::Circle;
+            spec
+        })
+        .unwrap();
     let before = ap_states(&s, "Agree");
 
-    s.rotate_widget("Agree", 0, 90).unwrap();
+    s.forms_mut().rotate_widget("Agree", 0, 90).unwrap();
     assert_ne!(
         before,
         ap_states(&s, "Agree"),

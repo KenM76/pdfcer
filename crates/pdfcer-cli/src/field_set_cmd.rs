@@ -37,7 +37,7 @@ pub(crate) fn cmd_copy_fields(input: &Path, names: &[String], output: &Path) -> 
         Err(code) => return code,
     };
     let fqns: Vec<&str> = names.iter().map(String::as_str).collect();
-    let set = match session.copy_fields(&fqns) {
+    let set = match session.forms().copy_fields(&fqns) {
         Ok(set) => set,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -86,9 +86,13 @@ pub(crate) fn cmd_paste_fields(args: &PasteFieldsArgs<'_>) -> u8 {
     };
     let pasted = match &placing {
         Placing::Together { page_index, origin } => {
-            session.paste_fields(&set, *page_index, *origin, &policy)
+            session
+                .forms_mut()
+                .paste_fields(&set, *page_index, *origin, &policy)
         }
-        Placing::Each(placements) => session.paste_fields_each(&set, placements, &policy),
+        Placing::Each(placements) => session
+            .forms_mut()
+            .paste_fields_each(&set, placements, &policy),
     };
     let outcome = match pasted {
         Ok(outcome) => outcome,

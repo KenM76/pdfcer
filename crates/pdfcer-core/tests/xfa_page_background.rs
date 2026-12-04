@@ -56,7 +56,8 @@ fn at(path: &[usize], n: usize) -> XfaFieldRef {
 }
 
 fn fill(s: &mut EditSession, field: &XfaFieldRef, value: &str) -> Result<Vec<String>, EditError> {
-    s.fill_xfa_field_at(field, value, &MergeOptions::new())
+    s.forms_mut()
+        .fill_xfa_field_at(field, value, &MergeOptions::new())
         .map(|o| o.created)
 }
 
@@ -147,6 +148,7 @@ fn an_existing_instance_value_is_rewritten_in_place() {
 fn a_global_field_on_the_page_background_stays_one_shared_value() {
     let mut s = session(doc_bytes(&xdp("", "Page", &datasets(""))));
     let out = s
+        .forms_mut()
         .fill_xfa_field_at(&at(&G, 1), "shared", &MergeOptions::new())
         .unwrap();
     assert_eq!(out.created, ["g"]);
@@ -159,6 +161,7 @@ fn a_global_field_on_the_page_background_stays_one_shared_value() {
 fn a_per_page_field_needs_an_instance_and_a_body_field_refuses_one() {
     let mut s = session(doc_bytes(&xdp("", "Page", &datasets(""))));
     let none = s
+        .forms_mut()
         .fill_xfa_field(&PG, "v", &MergeOptions::new())
         .unwrap_err();
     assert!(matches!(
@@ -188,7 +191,10 @@ fn the_unbound_setting_and_an_unnamed_page_area_bind_nothing() {
     let unbound = MergeOptions::new().with_page_background(PageBackgroundData::Unbound);
     let data = datasets("<Page><pg>a</pg></Page>");
     let mut s = session(doc_bytes(&xdp("", "Page", &data)));
-    let err = s.fill_xfa_field_at(&at(&PG, 0), "v", &unbound).unwrap_err();
+    let err = s
+        .forms_mut()
+        .fill_xfa_field_at(&at(&PG, 0), "v", &unbound)
+        .unwrap_err();
     assert!(matches!(err, EditError::XfaFill(XfaFillError::Unbound)));
     let form = merged_with(doc_bytes(&xdp("", "Page", &data)), &unbound);
     assert!(form.template.page_values().is_empty());
@@ -201,7 +207,9 @@ fn the_unbound_setting_and_an_unnamed_page_area_bind_nothing() {
 #[test]
 fn filling_a_body_field_creates_no_page_groups() {
     let mut s = session(doc_bytes(&xdp("", "Page", &datasets(""))));
-    s.fill_xfa_field(&BF, "v", &MergeOptions::new()).unwrap();
+    s.forms_mut()
+        .fill_xfa_field(&BF, "v", &MergeOptions::new())
+        .unwrap();
     let bytes = saved(&s);
     let text = String::from_utf8_lossy(&bytes);
     assert!(
@@ -237,6 +245,7 @@ fn a_fillable_materialize_keeps_one_field_per_page_instance() {
     assert_eq!(layout.pages.len(), 3);
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
     let out = s
+        .forms_mut()
         .materialize_merged_xfa(
             &form,
             &layout.pages,

@@ -92,13 +92,14 @@ fn ap_bytes(s: &EditSession, name: &str) -> Vec<u8> {
 #[test]
 fn a_text_field_is_created_in_the_stated_face_size_and_colour() {
     let mut s = session();
-    s.add_text_field(
-        &NewTextField::new(0, "t", BOX)
-            .declining_tooltip()
-            .with_value("Hello")
-            .with_appearance(courier_red()),
-    )
-    .expect("create");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "t", BOX)
+                .declining_tooltip()
+                .with_value("Hello")
+                .with_appearance(courier_red()),
+        )
+        .expect("create");
     assert_eq!(
         da(&s, "t"),
         "/Cour 18 Tf
@@ -119,21 +120,24 @@ fn a_text_field_is_created_in_the_stated_face_size_and_colour() {
 #[test]
 fn creating_with_an_appearance_draws_what_editing_to_it_draws() {
     let mut one = session();
-    one.add_text_field(
-        &NewTextField::new(0, "t", BOX)
-            .declining_tooltip()
-            .with_value("Hello")
-            .with_appearance(courier_red()),
-    )
-    .expect("create styled");
+    one.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "t", BOX)
+                .declining_tooltip()
+                .with_value("Hello")
+                .with_appearance(courier_red()),
+        )
+        .expect("create styled");
     let mut two = session();
-    two.add_text_field(
-        &NewTextField::new(0, "t", BOX)
-            .declining_tooltip()
-            .with_value("Hello"),
-    )
-    .expect("create plain");
-    two.edit_field("t", &FieldEdit::new().with_appearance(courier_red()))
+    two.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "t", BOX)
+                .declining_tooltip()
+                .with_value("Hello"),
+        )
+        .expect("create plain");
+    two.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_appearance(courier_red()))
         .expect("restyle");
     assert_eq!(da(&one, "t"), da(&two, "t"));
     assert_eq!(ap_bytes(&one, "t"), ap_bytes(&two, "t"));
@@ -142,7 +146,8 @@ fn creating_with_an_appearance_draws_what_editing_to_it_draws() {
 #[test]
 fn no_appearance_keeps_the_creation_default() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
         .expect("create");
     assert_eq!(
         da(&s, "t"),
@@ -160,16 +165,17 @@ fn a_choice_field_is_created_in_the_stated_face() {
         export: "a".into(),
         display: "Apple".into(),
     }];
-    s.add_choice_field(
-        &NewChoiceField::new(0, "c", BOX, options)
-            .declining_tooltip()
-            .with_appearance(FieldAppearance::standard(
-                Std14::TimesBold,
-                12.0,
-                TextColor::Gray(0.25),
-            )),
-    )
-    .expect("create");
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "c", BOX, options)
+                .declining_tooltip()
+                .with_appearance(FieldAppearance::standard(
+                    Std14::TimesBold,
+                    12.0,
+                    TextColor::Gray(0.25),
+                )),
+        )
+        .expect("create");
     assert_eq!(
         da(&s, "c"),
         "/TiBo 12 Tf
@@ -193,7 +199,7 @@ fn an_absent_font_resource_is_refused_and_creates_nothing() {
             10.0,
             TextColor::Gray(0.0),
         ));
-    match s.add_text_field(&spec) {
+    match s.forms_mut().add_text_field(&spec) {
         Err(EditError::FieldFontNotInResources { name, .. }) => assert_eq!(name, "Nope"),
         other => panic!("expected FieldFontNotInResources, got {other:?}"),
     }
@@ -203,23 +209,25 @@ fn an_absent_font_resource_is_refused_and_creates_nothing() {
 #[test]
 fn a_present_font_resource_is_used() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "first", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "first", BOX).declining_tooltip())
         .expect("seed /DR with Helv");
     let r = Rect {
         lly: 600.0,
         ury: 620.0,
         ..BOX
     };
-    s.add_text_field(
-        &NewTextField::new(0, "t", r)
-            .declining_tooltip()
-            .with_appearance(FieldAppearance::resource(
-                b"Helv".to_vec(),
-                9.0,
-                TextColor::Gray(0.5),
-            )),
-    )
-    .expect("an existing key is accepted");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "t", r)
+                .declining_tooltip()
+                .with_appearance(FieldAppearance::resource(
+                    b"Helv".to_vec(),
+                    9.0,
+                    TextColor::Gray(0.5),
+                )),
+        )
+        .expect("an existing key is accepted");
     assert_eq!(
         da(&s, "t"),
         "/Helv 9 Tf
@@ -233,14 +241,15 @@ fn a_present_font_resource_is_used() {
 #[test]
 fn an_appearance_on_a_name_that_would_merge_is_refused() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
         .expect("create");
     let r = Rect {
         lly: 600.0,
         ury: 620.0,
         ..BOX
     };
-    match s.add_text_field(
+    match s.forms_mut().add_text_field(
         &NewTextField::new(0, "t", r)
             .declining_tooltip()
             .with_appearance(courier_red()),
@@ -262,19 +271,21 @@ fn an_appearance_on_a_name_that_would_merge_is_refused() {
 #[test]
 fn a_field_under_an_existing_parent_still_gains_its_font_resource() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "a.b", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "a.b", BOX).declining_tooltip())
         .expect("create a.b");
     let r = Rect {
         lly: 600.0,
         ury: 620.0,
         ..BOX
     };
-    s.add_text_field(
-        &NewTextField::new(0, "a.c", r)
-            .declining_tooltip()
-            .with_appearance(courier_red()),
-    )
-    .expect("create a.c");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "a.c", r)
+                .declining_tooltip()
+                .with_appearance(courier_red()),
+        )
+        .expect("create a.c");
     assert_eq!(
         da(&s, "a.c"),
         "/Cour 18 Tf
@@ -319,17 +330,18 @@ fn session_with_embedded_dr_font() -> EditSession {
 #[test]
 fn a_created_field_draws_with_the_embedded_dr_font() {
     let mut s = session_with_embedded_dr_font();
-    s.add_text_field(
-        &NewTextField::new(0, "t", BOX)
-            .declining_tooltip()
-            .with_value("H")
-            .with_appearance(FieldAppearance::resource(
-                b"F1".to_vec(),
-                12.0,
-                TextColor::Gray(0.0),
-            )),
-    )
-    .expect("create");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "t", BOX)
+                .declining_tooltip()
+                .with_value("H")
+                .with_appearance(FieldAppearance::resource(
+                    b"F1".to_vec(),
+                    12.0,
+                    TextColor::Gray(0.0),
+                )),
+        )
+        .expect("create");
     let g = s.graph();
     let widget = g
         .resolved(field(&s, "t").widgets[0].id)

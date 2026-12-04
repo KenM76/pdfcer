@@ -25,7 +25,10 @@ pub(crate) fn cmd_move_widget_to_field(a: &MoveWidgetToFieldArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let moved = match session.move_widget_to_field(a.name, a.index, a.into) {
+    let moved = match session
+        .forms_mut()
+        .move_widget_to_field(a.name, a.index, a.into)
+    {
         Ok(m) => m,
         Err(err) => return report_edit_error(a.input, &err),
     };

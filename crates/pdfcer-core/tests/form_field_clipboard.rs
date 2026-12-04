@@ -129,12 +129,13 @@ fn dr_fonts(s: &EditSession) -> Dict {
 #[test]
 fn a_pasted_field_keeps_the_appearance_string_quadding_and_length_limit() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     assert_eq!(clip.field_type(), Some(FieldType::Text));
     assert_eq!(clip.widget_count(), 1);
     assert_eq!(clip.source_name(), "TitleBlock.Revision");
 
-    s.paste_field(&clip, 0, rect(), &new_field("TitleBlock.Rev2"))
+    s.forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("TitleBlock.Rev2"))
         .expect("paste");
     let reloaded = reload(&s);
     let pasted = field_named(&reloaded, "TitleBlock.Rev2").expect("pasted field");
@@ -173,8 +174,9 @@ fn a_pasted_field_keeps_the_appearance_string_quadding_and_length_limit() {
 #[test]
 fn a_pasted_field_keeps_flags_no_authoring_spec_can_express() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
-    s.paste_field(&clip, 0, rect(), &new_field("Flags"))
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
+    s.forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("Flags"))
         .expect("paste");
     let reloaded = reload(&s);
     let pasted = field_named(&reloaded, "Flags").expect("field");
@@ -190,8 +192,9 @@ fn a_pasted_field_keeps_flags_no_authoring_spec_can_express() {
 #[test]
 fn a_pasted_widget_keeps_its_border_colour_background_and_style() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     let outcome = s
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("Blue"))
         .expect("paste");
     let reloaded = reload(&s);
@@ -236,10 +239,11 @@ fn a_pasted_widget_keeps_its_border_colour_background_and_style() {
 #[test]
 fn the_default_value_travels_even_when_the_value_does_not() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     assert!(clip.carries_value(), "precondition: the source has a /V");
 
     let outcome = s
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("Empty"))
         .expect("paste");
     assert!(
@@ -266,14 +270,16 @@ fn the_default_value_travels_even_when_the_value_does_not() {
 #[test]
 fn the_value_is_carried_when_asked() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     let with = FieldPastePolicy::NewField {
         name: "Filled".to_owned(),
         tooltip: PasteTooltip::Declined,
         copy_value: true,
         copy_actions: false,
     };
-    s.paste_field(&clip, 0, rect(), &with).expect("paste");
+    s.forms_mut()
+        .paste_field(&clip, 0, rect(), &with)
+        .expect("paste");
     let reloaded = reload(&s);
     assert_eq!(
         field_named(&reloaded, "Filled")
@@ -299,7 +305,10 @@ fn the_value_is_carried_when_asked() {
 #[test]
 fn the_font_the_appearance_string_names_travels_with_the_field() {
     let source = session("forms/rich-field-form.pdf");
-    let clip = source.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = source
+        .forms()
+        .copy_field("TitleBlock.Revision")
+        .expect("copy");
     assert_eq!(
         clip.carried_font(),
         Some(b"TB".as_slice()),
@@ -312,6 +321,7 @@ fn the_font_the_appearance_string_names_travels_with_the_field() {
         "precondition: the destination has no interactive form at all",
     );
     destination
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("Imported"))
         .expect("paste");
     let reloaded = reload(&destination);
@@ -346,7 +356,10 @@ fn the_font_the_appearance_string_names_travels_with_the_field() {
 #[test]
 fn a_colliding_font_resource_name_is_renamed_and_the_appearance_string_rewritten() {
     let source = session("forms/rich-field-form.pdf");
-    let clip = source.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = source
+        .forms()
+        .copy_field("TitleBlock.Revision")
+        .expect("copy");
 
     let mut destination = session("forms/rival-font-form.pdf");
     let before = dr_fonts(&destination);
@@ -364,6 +377,7 @@ fn a_colliding_font_resource_name_is_renamed_and_the_appearance_string_rewritten
     );
 
     let outcome = destination
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("Imported"))
         .expect("paste");
     assert!(
@@ -421,8 +435,9 @@ fn a_colliding_font_resource_name_is_renamed_and_the_appearance_string_rewritten
 #[test]
 fn pasting_as_a_new_field_refuses_a_name_that_is_taken() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     let err = s
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("TitleBlock.Revision"))
         .expect_err("a taken name must be refused");
     assert!(
@@ -440,8 +455,9 @@ fn pasting_as_an_additional_widget_adds_a_view_not_a_field() {
         .expect("form")
         .fields
         .len();
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     let outcome = s
+        .forms_mut()
         .paste_field(
             &clip,
             0,
@@ -489,9 +505,13 @@ fn pasting_as_an_additional_widget_adds_a_view_not_a_field() {
 #[test]
 fn pasting_as_an_additional_widget_refuses_when_the_field_is_not_here() {
     let source = session("forms/rich-field-form.pdf");
-    let clip = source.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = source
+        .forms()
+        .copy_field("TitleBlock.Revision")
+        .expect("copy");
     let mut destination = session("hello.pdf");
     let err = destination
+        .forms_mut()
         .paste_field(
             &clip,
             0,
@@ -513,9 +533,13 @@ fn pasting_as_an_additional_widget_refuses_when_the_field_is_not_here() {
 #[test]
 fn pasting_over_a_name_held_by_a_different_field_type_is_refused() {
     let source = session("forms/rich-field-form.pdf");
-    let clip = source.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = source
+        .forms()
+        .copy_field("TitleBlock.Revision")
+        .expect("copy");
     let mut destination = session("forms/demo-form.pdf");
     let err = destination
+        .forms_mut()
         .paste_field(
             &clip,
             0,
@@ -537,12 +561,16 @@ fn pasting_over_a_name_held_by_a_different_field_type_is_refused() {
 #[test]
 fn a_carried_calculation_reaches_the_calculation_order_and_a_dropped_one_is_disclosed() {
     let source = session("forms/rich-field-form.pdf");
-    let clip = source.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = source
+        .forms()
+        .copy_field("TitleBlock.Revision")
+        .expect("copy");
     assert!(clip.carries_actions(), "the source carries /AA");
     assert!(clip.carries_calculation(), "and one of them is /AA /C");
 
     let mut inert = session("forms/rich-field-form.pdf");
     let dropped = inert
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("Inert"))
         .expect("paste without actions");
     assert!(
@@ -575,7 +603,10 @@ fn a_carried_calculation_reaches_the_calculation_order_and_a_dropped_one_is_disc
         copy_value: false,
         copy_actions: true,
     };
-    let outcome = live.paste_field(&clip, 0, rect(), &carried).expect("paste");
+    let outcome = live
+        .forms_mut()
+        .paste_field(&clip, 0, rect(), &carried)
+        .expect("paste");
     assert!(
         outcome
             .disclosures
@@ -612,7 +643,7 @@ fn a_carried_calculation_reaches_the_calculation_order_and_a_dropped_one_is_disc
 #[test]
 fn a_radio_group_carries_every_button_and_lands_as_a_group() {
     let mut s = session("forms/radio-group-form.pdf");
-    let clip = s.copy_field("Priority").expect("copy");
+    let clip = s.forms().copy_field("Priority").expect("copy");
     assert_eq!(clip.widget_count(), 3, "all three buttons travelled");
     assert_eq!(clip.button_kind(), Some(ButtonKind::Radio));
 
@@ -624,6 +655,7 @@ fn a_radio_group_carries_every_button_and_lands_as_a_group() {
         .collect();
 
     let outcome = s
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("Priority2"))
         .expect("paste");
     assert_eq!(outcome.widget_ids.len(), 3);
@@ -683,9 +715,10 @@ fn a_radio_group_carries_every_button_and_lands_as_a_group() {
 #[test]
 fn a_multi_widget_text_field_pastes_all_of_its_views() {
     let mut s = session("forms/multi-widget-form.pdf");
-    let clip = s.copy_field("Reference").expect("copy");
+    let clip = s.forms().copy_field("Reference").expect("copy");
     assert_eq!(clip.widget_count(), 3);
-    s.paste_field(&clip, 0, rect(), &new_field("Reference2"))
+    s.forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("Reference2"))
         .expect("paste");
     let reloaded = reload(&s);
     let pasted = field_named(&reloaded, "Reference2").expect("field");
@@ -703,7 +736,7 @@ fn a_multi_widget_text_field_pastes_all_of_its_views() {
 #[test]
 fn copying_a_field_that_is_not_there_is_refused_by_name() {
     let s = session("forms/rich-field-form.pdf");
-    let err = s.copy_field("NoSuchField").expect_err("refused");
+    let err = s.forms().copy_field("NoSuchField").expect_err("refused");
     assert!(
         matches!(err, EditError::FieldNotFound { ref name } if name == "NoSuchField"),
         "got {err:?}",
@@ -714,7 +747,7 @@ fn copying_a_field_that_is_not_there_is_refused_by_name() {
 fn copying_from_a_document_with_no_form_is_refused_by_name() {
     let s = session("hello.pdf");
     assert!(matches!(
-        s.copy_field("Anything"),
+        s.forms().copy_field("Anything"),
         Err(EditError::NoInteractiveForm)
     ));
 }
@@ -731,15 +764,20 @@ fn copying_from_a_document_with_no_form_is_refused_by_name() {
 #[test]
 fn a_clip_through_bytes_pastes_identically_to_one_that_stayed_in_memory() {
     let source = session("forms/rich-field-form.pdf");
-    let clip = source.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = source
+        .forms()
+        .copy_field("TitleBlock.Revision")
+        .expect("copy");
     let wired = FieldClip::from_bytes(&clip.to_bytes()).expect("round trip");
     assert_eq!(wired, clip, "nothing is lost on the wire");
 
     let mut a = session("hello.pdf");
     let mut b = session("hello.pdf");
-    a.paste_field(&clip, 0, rect(), &new_field("Direct"))
+    a.forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("Direct"))
         .expect("paste in memory");
-    b.paste_field(&wired, 0, rect(), &new_field("Direct"))
+    b.forms_mut()
+        .paste_field(&wired, 0, rect(), &new_field("Direct"))
         .expect("paste from bytes");
     let (a_bytes, _) = a.to_full_bytes(&Default::default()).expect("save");
     let (b_bytes, _) = b.to_full_bytes(&Default::default()).expect("save");
@@ -757,8 +795,9 @@ fn a_clip_through_bytes_pastes_identically_to_one_that_stayed_in_memory() {
 #[test]
 fn an_undecided_accessibility_name_is_refused() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     let err = s
+        .forms_mut()
         .paste_field(
             &clip,
             0,
@@ -783,9 +822,10 @@ fn an_undecided_accessibility_name_is_refused() {
 #[test]
 fn carrying_the_accessibility_name_is_allowed_and_disclosed() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
     assert_eq!(clip.tooltip(), Some(b"Revision letter".as_slice()));
     let outcome = s
+        .forms_mut()
         .paste_field(
             &clip,
             0,
@@ -820,8 +860,9 @@ fn carrying_the_accessibility_name_is_allowed_and_disclosed() {
 #[test]
 fn declining_the_accessibility_name_does_not_leave_the_sources_behind() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
-    s.paste_field(&clip, 0, rect(), &new_field("Declined"))
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
+    s.forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("Declined"))
         .expect("paste");
     let reloaded = reload(&s);
     assert_eq!(
@@ -842,8 +883,9 @@ fn declining_the_accessibility_name_does_not_leave_the_sources_behind() {
 #[test]
 fn undoing_a_paste_removes_every_part_of_it() {
     let mut s = session("forms/radio-group-form.pdf");
-    let clip = s.copy_field("Priority").expect("copy");
-    s.paste_field(&clip, 0, rect(), &new_field("Priority2"))
+    let clip = s.forms().copy_field("Priority").expect("copy");
+    s.forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("Priority2"))
         .expect("paste");
     assert!(field_named(&s, "Priority2").is_some());
 
@@ -867,16 +909,17 @@ fn undoing_a_paste_removes_every_part_of_it() {
 #[test]
 fn undoing_an_additional_widget_paste_restores_the_merged_shape() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_field("TitleBlock.Revision").expect("copy");
-    s.paste_field(
-        &clip,
-        0,
-        rect(),
-        &FieldPastePolicy::AdditionalWidget {
-            existing: "TitleBlock.Revision".to_owned(),
-        },
-    )
-    .expect("paste");
+    let clip = s.forms().copy_field("TitleBlock.Revision").expect("copy");
+    s.forms_mut()
+        .paste_field(
+            &clip,
+            0,
+            rect(),
+            &FieldPastePolicy::AdditionalWidget {
+                existing: "TitleBlock.Revision".to_owned(),
+            },
+        )
+        .expect("paste");
     assert_eq!(
         field_named(&s, "TitleBlock.Revision")
             .expect("field")
@@ -908,7 +951,7 @@ fn undoing_an_additional_widget_paste_restores_the_merged_shape() {
 #[test]
 fn a_signed_signature_field_is_refused_at_the_copy() {
     let s = session("signature/signed-full-coverage.pdf");
-    let err = s.copy_field("Approval").expect_err("refused");
+    let err = s.forms().copy_field("Approval").expect_err("refused");
     assert!(
         matches!(err, EditError::SignedFieldNotCopyable { ref name } if name == "Approval"),
         "got {err:?}",

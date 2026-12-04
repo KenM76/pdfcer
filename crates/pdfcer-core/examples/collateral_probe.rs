@@ -340,7 +340,7 @@ fn main() {
             "flatten-field-is-page.pdf",
             false,
             |s| {
-                show(s.flatten_fields(None), |o| {
+                show(s.forms_mut().flatten_fields(None), |o| {
                     format!(
                         "Ok(fields={}, widgets={})",
                         o.fields_flattened, o.widgets_burned
@@ -353,7 +353,7 @@ fn main() {
             "flatten-control.pdf",
             true,
             |s| {
-                show(s.flatten_fields(None), |o| {
+                show(s.forms_mut().flatten_fields(None), |o| {
                     format!(
                         "Ok(fields={}, widgets={})",
                         o.fields_flattened, o.widgets_burned

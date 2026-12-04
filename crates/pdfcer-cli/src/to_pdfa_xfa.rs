@@ -50,6 +50,7 @@ pub(crate) fn materialize_first(
         XfaSignatures::Refuse
     };
     let out = session
+        .forms_mut()
         .materialize_merged_xfa(&merged, &layout.pages, &paint, &fonts, signatures)
         .map_err(|err| report_edit_error(input, &err))?;
     disclose_fonts(input, &fonts, &out.fonts);

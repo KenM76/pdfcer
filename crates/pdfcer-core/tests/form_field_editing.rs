@@ -63,7 +63,9 @@ fn field_named(s: &EditSession, name: &str) -> Option<forms::Field> {
 fn text_field(s: &mut EditSession, name: &str) {
     let mut spec = NewTextField::new(0, name, rect()).declining_tooltip();
     spec.value = "Hello".to_owned();
-    s.add_text_field(&spec).expect("author a text field");
+    s.forms_mut()
+        .add_text_field(&spec)
+        .expect("author a text field");
 }
 
 // ---------------------------------------------------------------------
@@ -78,6 +80,7 @@ fn the_universal_properties_can_all_be_changed_after_placing() {
     assert!(!before.flags.has(FieldFlags::REQUIRED));
 
     let out = s
+        .forms_mut()
         .edit_field(
             "Customer",
             &FieldEdit::new()
@@ -105,9 +108,11 @@ fn a_property_can_be_turned_back_off() {
     // leaves the operator unable to undo their own choice.
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
-    s.edit_field("Customer", &FieldEdit::new().with_required(true))
+    s.forms_mut()
+        .edit_field("Customer", &FieldEdit::new().with_required(true))
         .unwrap();
-    s.edit_field("Customer", &FieldEdit::new().with_required(false))
+    s.forms_mut()
+        .edit_field("Customer", &FieldEdit::new().with_required(false))
         .unwrap();
     assert!(
         !field_named(&s, "Customer")
@@ -125,9 +130,10 @@ fn an_untouched_property_is_left_alone() {
     let mut s = session("dimension/plain-base.pdf");
     let mut spec = NewTextField::new(0, "Customer", rect()).declining_tooltip();
     spec.multiline = true;
-    s.add_text_field(&spec).unwrap();
+    s.forms_mut().add_text_field(&spec).unwrap();
 
-    s.edit_field("Customer", &FieldEdit::new().with_required(true))
+    s.forms_mut()
+        .edit_field("Customer", &FieldEdit::new().with_required(true))
         .unwrap();
     assert!(
         field_named(&s, "Customer")
@@ -151,9 +157,10 @@ fn clearing_max_len_on_a_comb_field_is_refused_without_the_request_naming_comb()
     let mut spec = NewTextField::new(0, "Serial", rect()).declining_tooltip();
     spec.comb = true;
     spec.max_len = Some(10);
-    s.add_text_field(&spec).unwrap();
+    s.forms_mut().add_text_field(&spec).unwrap();
 
     let err = s
+        .forms_mut()
         .edit_field("Serial", &FieldEdit::new().with_max_len(None))
         .expect_err("a comb field with no /MaxLen has no defined rendering");
     assert!(
@@ -172,6 +179,7 @@ fn setting_comb_on_a_field_with_no_max_len_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Serial");
     let err = s
+        .forms_mut()
         .edit_field("Serial", &FieldEdit::new().with_comb(true))
         .expect_err("comb needs /MaxLen");
     assert!(
@@ -187,11 +195,12 @@ fn setting_comb_and_max_len_together_is_accepted() {
     // against the FILE's /MaxLen rather than the RESULT's would refuse this.
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Serial");
-    s.edit_field(
-        "Serial",
-        &FieldEdit::new().with_comb(true).with_max_len(Some(8)),
-    )
-    .expect("comb + /MaxLen in one edit is exactly Table 228's precondition met");
+    s.forms_mut()
+        .edit_field(
+            "Serial",
+            &FieldEdit::new().with_comb(true).with_max_len(Some(8)),
+        )
+        .expect("comb + /MaxLen in one edit is exactly Table 228's precondition met");
     let f = field_named(&s, "Serial").unwrap();
     assert!(f.flags.has(FieldFlags::COMB));
     assert_eq!(f.max_len, Some(8));
@@ -212,9 +221,10 @@ fn clearing_combo_on_an_editable_drop_down_is_refused() {
     .declining_tooltip();
     spec.combo = true;
     spec.editable = true;
-    s.add_choice_field(&spec).unwrap();
+    s.forms_mut().add_choice_field(&spec).unwrap();
 
     let err = s
+        .forms_mut()
         .edit_field("Country", &FieldEdit::new().with_combo(false))
         .expect_err("an editable list box is not a thing the standard defines");
     assert!(
@@ -230,9 +240,11 @@ fn clearing_combo_on_an_editable_drop_down_is_refused() {
 #[test]
 fn a_text_property_on_a_check_box_is_refused_by_name() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
     let err = s
+        .forms_mut()
         .edit_field("Agree", &FieldEdit::new().with_multiline(true))
         .expect_err("bit 13 is not defined for /Btn");
     match err {
@@ -257,6 +269,7 @@ fn a_choice_property_on_a_text_field_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
     let err = s
+        .forms_mut()
         .edit_field("Customer", &FieldEdit::new().with_multi_select(true))
         .expect_err("bit 22 is /Ch only");
     assert!(
@@ -274,6 +287,7 @@ fn shortening_max_len_below_the_stored_value_discloses_and_does_not_truncate() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer"); // value "Hello", 5 characters
     let out = s
+        .forms_mut()
         .edit_field("Customer", &FieldEdit::new().with_max_len(Some(3)))
         .expect("shortening a limit is a legitimate authoring act");
 
@@ -304,10 +318,11 @@ fn removing_a_selected_choice_option_discloses_and_does_not_repoint() {
         vec![ChoiceOption::plain("UK"), ChoiceOption::plain("US")],
     )
     .declining_tooltip();
-    s.add_choice_field(&spec).unwrap();
-    s.set_choice_value("Country", &["US"]).unwrap();
+    s.forms_mut().add_choice_field(&spec).unwrap();
+    s.forms_mut().set_choice_value("Country", &["US"]).unwrap();
 
     let out = s
+        .forms_mut()
         .edit_field(
             "Country",
             &FieldEdit::new()
@@ -329,6 +344,7 @@ fn a_value_that_still_fits_produces_no_complaint() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
     let out = s
+        .forms_mut()
         .edit_field("Customer", &FieldEdit::new().with_max_len(Some(50)))
         .unwrap();
     assert!(out.value_no_longer_fits.is_none());
@@ -343,6 +359,7 @@ fn a_widget_can_be_resized_and_the_appearance_is_rebuilt() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
     let out = s
+        .forms_mut()
         .edit_widget(
             "Customer",
             0,
@@ -375,6 +392,7 @@ fn a_pure_translation_is_not_reported_as_a_resize() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
     let out = s
+        .forms_mut()
         .edit_widget(
             "Customer",
             0,
@@ -395,6 +413,7 @@ fn a_widget_resized_to_nothing_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
     let err = s
+        .forms_mut()
         .edit_widget(
             "Customer",
             0,
@@ -416,17 +435,18 @@ fn a_widget_resized_to_nothing_is_refused() {
 fn border_and_visibility_are_widget_scope() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
-    s.edit_widget(
-        "Customer",
-        0,
-        &WidgetEdit::new()
-            .with_border(BorderSpec {
-                style: BorderStyle::Dashed,
-                width: 2.0,
-            })
-            .with_visibility(Visibility::PrintOnly),
-    )
-    .expect("edit the widget");
+    s.forms_mut()
+        .edit_widget(
+            "Customer",
+            0,
+            &WidgetEdit::new()
+                .with_border(BorderSpec {
+                    style: BorderStyle::Dashed,
+                    width: 2.0,
+                })
+                .with_visibility(Visibility::PrintOnly),
+        )
+        .expect("edit the widget");
 
     let graph = s.graph();
     let f = field_named(&s, "Customer").unwrap();
@@ -454,6 +474,7 @@ fn an_out_of_range_widget_index_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Customer");
     let err = s
+        .forms_mut()
         .edit_widget("Customer", 7, &WidgetEdit::new())
         .expect_err("there is one widget");
     assert!(
@@ -474,14 +495,15 @@ fn one_edit_is_one_undo_however_many_properties_it_touched() {
     // clearing comb, for instance.
     let mut s = session("dimension/plain-base.pdf");
     text_field(&mut s, "Serial");
-    s.edit_field(
-        "Serial",
-        &FieldEdit::new()
-            .with_comb(true)
-            .with_max_len(Some(8))
-            .with_required(true),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_field(
+            "Serial",
+            &FieldEdit::new()
+                .with_comb(true)
+                .with_max_len(Some(8))
+                .with_required(true),
+        )
+        .unwrap();
     assert!(s.undo().is_some(), "one command");
     let f = field_named(&s, "Serial").unwrap();
     assert!(!f.flags.has(FieldFlags::COMB));
@@ -496,17 +518,18 @@ fn a_widget_edit_undoes_geometry_and_artwork_together() {
     let before = field_named(&s, "Customer").unwrap().widgets[0]
         .rect
         .unwrap();
-    s.edit_widget(
-        "Customer",
-        0,
-        &WidgetEdit::new().with_rect(Rect {
-            llx: 20.0,
-            lly: 100.0,
-            urx: 420.0,
-            ury: 148.0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Customer",
+            0,
+            &WidgetEdit::new().with_rect(Rect {
+                llx: 20.0,
+                lly: 100.0,
+                urx: 420.0,
+                ury: 148.0,
+            }),
+        )
+        .unwrap();
     assert!(s.undo().is_some());
     let after = field_named(&s, "Customer").unwrap().widgets[0]
         .rect

@@ -54,9 +54,12 @@ fn session(action: &str) -> EditSession {
 /// Write `action`, save, reopen, and read it back.
 fn round_trip(action: ButtonAction) -> ButtonActionState {
     let mut s = session("");
-    s.set_button_action("Go", Some(action)).expect("authors");
+    s.forms_mut()
+        .set_button_action("Go", Some(action))
+        .expect("authors");
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     EditSession::new(Document::from_bytes(bytes).unwrap())
+        .forms()
         .button_action("Go")
         .unwrap()
 }
@@ -124,7 +127,7 @@ fn hide_and_show_read_back_for_one_target_and_several() {
 fn a_hide_without_h_hides() {
     let s = session("/A << /S /Hide /T (Name) >>");
     assert_eq!(
-        s.button_action("Go").unwrap(),
+        s.forms().button_action("Go").unwrap(),
         ButtonActionState::Known(ButtonAction::SetHidden {
             targets: vec!["Name".to_owned()],
             hidden: true,
@@ -136,7 +139,7 @@ fn a_hide_without_h_hides() {
 fn a_topleft_with_zoom_zero_is_the_same_as_null() {
     let s = session("/A << /S /GoTo /D [4 0 R /XYZ 10.5 780.25 0] >>");
     assert_eq!(
-        s.button_action("Go").unwrap(),
+        s.forms().button_action("Go").unwrap(),
         ButtonActionState::Known(ButtonAction::GoToPage {
             page_index: 1,
             view: PageView::TopLeft,
@@ -180,7 +183,7 @@ fn shapes_pdfcer_would_not_write_are_unmodelled() {
         ("/A << /S /Hide /T [(Name) 6 0 R] >>", "Hide"),
     ] {
         assert_eq!(
-            session(a).button_action("Go").unwrap(),
+            session(a).forms().button_action("Go").unwrap(),
             ButtonActionState::Unmodelled(subtype.to_owned()),
             "{a}"
         );

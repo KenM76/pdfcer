@@ -264,7 +264,7 @@ fn cutting_a_field_carries_it_and_removes_it_as_one_undo_entry() {
     let mut s = session("forms/rich-field-form.pdf");
     let depth_before = s.undo_depth();
 
-    let cut = s.cut_field("TitleBlock.Revision").expect("cut");
+    let cut = s.forms_mut().cut_field("TitleBlock.Revision").expect("cut");
     assert_eq!(cut.clip.source_name(), "TitleBlock.Revision");
     assert_eq!(
         cut.clip.carried_font(),
@@ -301,10 +301,14 @@ fn cutting_a_field_carries_it_and_removes_it_as_one_undo_entry() {
 fn a_cut_field_pastes_into_another_document() {
     use pdfcer_core::formclip::{FieldPastePolicy, PasteTooltip};
     let mut source = session("forms/rich-field-form.pdf");
-    let cut = source.cut_field("TitleBlock.Revision").expect("cut");
+    let cut = source
+        .forms_mut()
+        .cut_field("TitleBlock.Revision")
+        .expect("cut");
 
     let mut destination = session("hello.pdf");
     destination
+        .forms_mut()
         .paste_field(
             &cut.clip,
             0,
@@ -338,7 +342,10 @@ fn a_cut_field_pastes_into_another_document() {
 #[test]
 fn cutting_a_signed_signature_field_is_refused_with_nothing_deleted() {
     let mut s = session("signature/signed-full-coverage.pdf");
-    let err = s.cut_field("Approval").expect_err("must refuse");
+    let err = s
+        .forms_mut()
+        .cut_field("Approval")
+        .expect_err("must refuse");
     assert!(
         matches!(err, EditError::SignedFieldNotCopyable { .. }),
         "got {err:?}",
@@ -376,7 +383,9 @@ fn removing_a_calculated_field_prunes_the_calculation_order() {
         "precondition: the fixture's field is in /CO",
     );
 
-    s.delete_field("TitleBlock.Revision").expect("delete");
+    s.forms_mut()
+        .delete_field("TitleBlock.Revision")
+        .expect("delete");
     let after = forms::parse_acroform(&s.graph()).expect("form");
     assert!(after.fields.is_empty());
     assert!(
@@ -476,7 +485,7 @@ fn an_empty_selection_cuts_nothing_and_commits_nothing() {
 #[test]
 fn a_document_with_no_calculation_order_is_not_given_one() {
     let mut s = session("forms/demo-form.pdf");
-    s.delete_field("FullName").expect("delete");
+    s.forms_mut().delete_field("FullName").expect("delete");
     let graph = s.graph();
     let catalog = graph.catalog_dict().expect("catalog");
     let acroform = graph

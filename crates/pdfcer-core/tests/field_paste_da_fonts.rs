@@ -165,7 +165,7 @@ fn some(names: &[&str]) -> Vec<Option<String>> {
 
 #[test]
 fn the_clip_carries_every_font_a_widget_names() {
-    let clip = source().copy_field("f").unwrap();
+    let clip = source().forms().copy_field("f").unwrap();
     let fonts: Vec<&[u8]> = clip.carried_fonts();
     assert_eq!(fonts, [&b"Helv"[..], b"Cour", b"Cour_1"]);
     assert_eq!(clip.carried_font(), Some(&b"Helv"[..]));
@@ -173,9 +173,10 @@ fn the_clip_carries_every_font_a_widget_names() {
 
 #[test]
 fn every_widget_font_lands_and_a_collision_never_takes_a_name_the_clip_installs() {
-    let clip = source().copy_field("f").unwrap();
+    let clip = source().forms().copy_field("f").unwrap();
     let mut s = destination();
     let outcome = s
+        .forms_mut()
         .paste_field(&clip, 0, rect(), &new_field("pasted"))
         .unwrap();
     assert_eq!(
@@ -220,9 +221,12 @@ fn every_widget_font_lands_and_a_collision_never_takes_a_name_the_clip_installs(
 #[test]
 fn pasting_into_the_source_renames_nothing() {
     let mut s = source();
-    let clip = s.copy_field("f").unwrap();
+    let clip = s.forms().copy_field("f").unwrap();
     let before = dr_fonts(&s).len();
-    let outcome = s.paste_field(&clip, 0, rect(), &new_field("f2")).unwrap();
+    let outcome = s
+        .forms_mut()
+        .paste_field(&clip, 0, rect(), &new_field("f2"))
+        .unwrap();
     assert!(
         outcome.font_renames.is_empty(),
         "{:?}",
@@ -238,12 +242,15 @@ fn pasting_into_the_source_renames_nothing() {
 
 #[test]
 fn an_additional_widget_installs_its_own_font() {
-    let clip = source().copy_field("f").unwrap();
+    let clip = source().forms().copy_field("f").unwrap();
     let mut s = destination();
     let policy = FieldPastePolicy::AdditionalWidget {
         existing: "f".to_owned(),
     };
-    let outcome = s.paste_field(&clip, 0, rect(), &policy).unwrap();
+    let outcome = s
+        .forms_mut()
+        .paste_field(&clip, 0, rect(), &policy)
+        .unwrap();
     assert!(!outcome.created);
     assert_eq!(
         outcome.font_renames,
@@ -263,7 +270,7 @@ fn an_additional_widget_installs_its_own_font() {
 
 #[test]
 fn a_set_paste_installs_every_members_widget_fonts() {
-    let set = source().copy_fields(&["f", "g"]).unwrap();
+    let set = source().forms().copy_fields(&["f", "g"]).unwrap();
     let mut s = destination();
     let policy = FieldSetPastePolicy::NewFields {
         names: Some(vec!["f1".to_owned(), "g1".to_owned()]),
@@ -272,7 +279,10 @@ fn a_set_paste_installs_every_members_widget_fonts() {
         copy_value: false,
         copy_actions: false,
     };
-    let outcome = s.paste_fields(&set, 0, (100.0, 100.0), &policy).unwrap();
+    let outcome = s
+        .forms_mut()
+        .paste_fields(&set, 0, (100.0, 100.0), &policy)
+        .unwrap();
     assert_eq!(
         outcome.fields[0].font_renames,
         BTreeMap::from([("Cour".to_owned(), "Cour_2".to_owned())])

@@ -32,7 +32,8 @@ const BOX: Rect = Rect {
 };
 
 fn text(s: &mut EditSession) {
-    s.add_text_field(&NewTextField::new(0, "T", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "T", BOX).declining_tooltip())
         .unwrap();
 }
 
@@ -108,7 +109,7 @@ fn bound(deg: f64) -> Vec<f64> {
 fn a_turn_writes_the_matrix_and_the_bounding_rect() {
     let mut s = session();
     text(&mut s);
-    let out = s.turn_widget("T", 0, 30.0).unwrap();
+    let out = s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     assert!(out.changed);
     assert_eq!((out.was, out.now), (0.0, 30.0));
     for d in normal(&s, "T") {
@@ -130,11 +131,11 @@ fn a_turn_writes_the_matrix_and_the_bounding_rect() {
 fn the_angle_is_absolute_so_turning_twice_does_not_grow_the_box() {
     let mut s = session();
     text(&mut s);
-    s.turn_widget("T", 0, 30.0).unwrap();
-    let out = s.turn_widget("T", 0, 45.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
+    let out = s.forms_mut().turn_widget("T", 0, 45.0).unwrap();
     assert_eq!((out.was, out.now), (30.0, 45.0));
     assert!(close(&rect_of(&s, "T"), &bound(45.0)));
-    let again = s.turn_widget("T", 0, 45.0).unwrap();
+    let again = s.forms_mut().turn_widget("T", 0, 45.0).unwrap();
     assert!(!again.changed, "already there: nothing written");
     assert!(close(&rect_of(&s, "T"), &bound(45.0)));
 }
@@ -143,8 +144,8 @@ fn the_angle_is_absolute_so_turning_twice_does_not_grow_the_box() {
 fn turning_back_to_zero_restores_the_box_and_drops_the_matrix() {
     let mut s = session();
     text(&mut s);
-    s.turn_widget("T", 0, -70.0).unwrap();
-    let out = s.turn_widget("T", 0, 0.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, -70.0).unwrap();
+    let out = s.forms_mut().turn_widget("T", 0, 0.0).unwrap();
     assert!(out.disclosures.is_empty(), "upright needs no disclosure");
     assert!(close(&rect_of(&s, "T"), &[100.0, 100.0, 200.0, 120.0]));
     for d in normal(&s, "T") {
@@ -156,9 +157,9 @@ fn turning_back_to_zero_restores_the_box_and_drops_the_matrix() {
 fn a_fill_after_a_turn_keeps_the_angle_and_the_size() {
     let mut s = session();
     text(&mut s);
-    s.turn_widget("T", 0, 30.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     let rect = rect_of(&s, "T");
-    s.fill_text_field("T", "hello").unwrap();
+    s.forms_mut().fill_text_field("T", "hello").unwrap();
     for d in normal(&s, "T") {
         assert!(close(&nums(&d, b"Matrix").unwrap(), &turned(30.0)));
         assert!(
@@ -176,11 +177,11 @@ fn the_free_angle_reads_back_what_a_turn_wrote() {
     let mut s = session();
     text(&mut s);
     assert_eq!(widget(&s, "T").free_angle, None);
-    s.turn_widget("T", 0, 30.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     assert_eq!(widget(&s, "T").free_angle, Some(30.0));
-    s.turn_widget("T", 0, -135.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, -135.0).unwrap();
     assert_eq!(widget(&s, "T").free_angle, Some(-135.0));
-    s.turn_widget("T", 0, 0.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 0.0).unwrap();
     assert_eq!(widget(&s, "T").free_angle, None);
 }
 
@@ -191,17 +192,17 @@ fn the_unturned_size_reads_back_beside_the_free_angle() {
     let mut s = session();
     text(&mut s);
     assert_eq!(widget(&s, "T").free_size, None);
-    s.turn_widget("T", 0, 45.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 45.0).unwrap();
     let w = widget(&s, "T");
     let r = w.rect.unwrap();
     let (rw, rh) = (r.urx - r.llx, r.ury - r.lly);
     assert!((rw - rh).abs() < 1e-9, "a 45 degree turn's /Rect is square");
     assert_eq!(w.free_size, Some((100.0, 20.0)));
-    s.turn_widget("T", 0, 0.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 0.0).unwrap();
     assert_eq!(widget(&s, "T").free_size, None);
     // On a quarter turn the size is still the unswapped `/Rect` frame's.
-    s.rotate_widget("T", 0, 90).unwrap();
-    s.turn_widget("T", 0, 30.0).unwrap();
+    s.forms_mut().rotate_widget("T", 0, 90).unwrap();
+    s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     let (w, h) = widget(&s, "T").free_size.unwrap();
     assert!(
         (w - 100.0).abs() < 1e-9 && (h - 20.0).abs() < 1e-9,
@@ -213,12 +214,12 @@ fn the_unturned_size_reads_back_beside_the_free_angle() {
 fn a_free_turn_sits_on_top_of_a_quarter_turn() {
     let mut s = session();
     text(&mut s);
-    s.rotate_widget("T", 0, 90).unwrap();
-    let out = s.turn_widget("T", 0, 30.0).unwrap();
+    s.forms_mut().rotate_widget("T", 0, 90).unwrap();
+    let out = s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     assert_eq!(out.was, 0.0, "the quarter turn is /MK /R, not a free angle");
     let w = widget(&s, "T");
     assert_eq!((w.rotation, w.free_angle), (Some(90), Some(30.0)));
-    s.fill_text_field("T", "x").unwrap();
+    s.forms_mut().fill_text_field("T", "x").unwrap();
     for d in normal(&s, "T") {
         assert!(close(&nums(&d, b"Matrix").unwrap(), &turned(120.0)));
         assert!(close(&nums(&d, b"BBox").unwrap(), &[0.0, 0.0, 20.0, 100.0]));
@@ -228,9 +229,10 @@ fn a_free_turn_sits_on_top_of_a_quarter_turn() {
 #[test]
 fn a_check_box_turns_every_state_and_keeps_it_through_a_toggle() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "C", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "C", BOX).declining_tooltip())
         .unwrap();
-    s.turn_widget("C", 0, 15.0).unwrap();
+    s.forms_mut().turn_widget("C", 0, 15.0).unwrap();
     let states = normal(&s, "C");
     assert_eq!(states.len(), 2);
     for d in &states {
@@ -239,6 +241,7 @@ fn a_check_box_turns_every_state_and_keeps_it_through_a_toggle() {
     // A colour change redraws pdfcer's own button: still turned, still the
     // logical size.
     let out = s
+        .forms_mut()
         .edit_widget(
             "C",
             0,
@@ -260,19 +263,19 @@ fn quarter_turns_and_bad_angles_are_refused() {
     let mut s = session();
     text(&mut s);
     assert!(matches!(
-        s.turn_widget("T", 0, 90.0),
+        s.forms_mut().turn_widget("T", 0, 90.0),
         Err(EditError::WidgetTurnIsQuarterTurn { .. })
     ));
     assert!(matches!(
-        s.turn_widget("T", 0, -270.0),
+        s.forms_mut().turn_widget("T", 0, -270.0),
         Err(EditError::WidgetTurnIsQuarterTurn { .. })
     ));
     assert!(matches!(
-        s.turn_widget("T", 0, f64::NAN),
+        s.forms_mut().turn_widget("T", 0, f64::NAN),
         Err(EditError::ResizeFactorInvalid { .. })
     ));
     assert!(matches!(
-        s.turn_widget("T", 3, 10.0),
+        s.forms_mut().turn_widget("T", 3, 10.0),
         Err(EditError::WidgetIndexOutOfRange { .. })
     ));
     assert_eq!(rect_of(&s, "T"), vec![100.0, 100.0, 200.0, 120.0]);
@@ -282,9 +285,9 @@ fn quarter_turns_and_bad_angles_are_refused() {
 fn rotate_and_resize_refuse_a_turned_widget_but_a_move_does_not() {
     let mut s = session();
     text(&mut s);
-    s.turn_widget("T", 0, 30.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     assert!(matches!(
-        s.rotate_widget("T", 0, 90),
+        s.forms_mut().rotate_widget("T", 0, 90),
         Err(EditError::WidgetTurned { .. })
     ));
     let r = rect_of(&s, "T");
@@ -295,7 +298,7 @@ fn rotate_and_resize_refuse_a_turned_widget_but_a_move_does_not() {
         ury: r[3],
     });
     assert!(matches!(
-        s.edit_widget("T", 0, &grow),
+        s.forms_mut().edit_widget("T", 0, &grow),
         Err(EditError::WidgetTurned { .. })
     ));
     let slide = WidgetEdit::new().with_rect(Rect {
@@ -304,7 +307,7 @@ fn rotate_and_resize_refuse_a_turned_widget_but_a_move_does_not() {
         urx: r[2] + 5.0,
         ury: r[3],
     });
-    s.edit_widget("T", 0, &slide).unwrap();
+    s.forms_mut().edit_widget("T", 0, &slide).unwrap();
     for d in normal(&s, "T") {
         assert!(close(&nums(&d, b"Matrix").unwrap(), &turned(30.0)));
     }
@@ -315,7 +318,7 @@ fn a_turn_is_one_undo_step() {
     let mut s = session();
     text(&mut s);
     let depth = s.undo_depth();
-    s.turn_widget("T", 0, 30.0).unwrap();
+    s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     s.undo();
     assert_eq!(rect_of(&s, "T"), vec![100.0, 100.0, 200.0, 120.0]);
@@ -329,6 +332,7 @@ fn opacity_is_written_cleared_and_range_checked() {
     let mut s = session();
     text(&mut s);
     let out = s
+        .forms_mut()
         .edit_widget("T", 0, &WidgetEdit::new().with_opacity(0.4))
         .unwrap();
     assert_eq!(
@@ -338,16 +342,19 @@ fn opacity_is_written_cleared_and_range_checked() {
     assert_eq!(widget(&s, "T").opacity, Some(0.4));
     assert!(out.opacity_disclosure.is_some());
     let opaque = s
+        .forms_mut()
         .edit_widget("T", 0, &WidgetEdit::new().with_opacity(1.0))
         .unwrap();
     assert!(opaque.opacity_disclosure.is_none());
-    s.edit_widget("T", 0, &WidgetEdit::new().clearing_opacity())
+    s.forms_mut()
+        .edit_widget("T", 0, &WidgetEdit::new().clearing_opacity())
         .unwrap();
     assert!(widget_dict(&s, "T").get(b"CA").is_none());
     assert_eq!(widget(&s, "T").opacity, None);
     for bad in [1.5, -0.1, f64::NAN] {
         assert!(matches!(
-            s.edit_widget("T", 0, &WidgetEdit::new().with_opacity(bad)),
+            s.forms_mut()
+                .edit_widget("T", 0, &WidgetEdit::new().with_opacity(bad)),
             Err(EditError::WidgetOpacityOutOfRange { .. })
         ));
     }
@@ -381,7 +388,7 @@ fn shared() -> EditSession {
 #[test]
 fn a_shared_appearance_is_copied_so_the_other_widget_stays_upright() {
     let mut s = shared();
-    let out = s.turn_widget("A", 0, 30.0).unwrap();
+    let out = s.forms_mut().turn_widget("A", 0, 30.0).unwrap();
     assert!(
         out.disclosures.iter().any(|d| d.contains("shared")),
         "{:?}",
@@ -401,7 +408,7 @@ fn a_shared_appearance_is_copied_so_the_other_widget_stays_upright() {
 #[test]
 fn a_foreign_appearance_turns_without_a_redraw() {
     let mut s = shared();
-    s.turn_widget("B", 0, -20.0).unwrap();
+    s.forms_mut().turn_widget("B", 0, -20.0).unwrap();
     assert!(close(
         &nums(&normal(&s, "B")[0], b"Matrix").unwrap(),
         &turned(-20.0)

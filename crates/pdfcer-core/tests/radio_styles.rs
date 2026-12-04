@@ -84,7 +84,9 @@ fn authored(style: CheckStyle, rect: Rect) -> EditSession {
     let mut s = session();
     let mut spec = NewRadioButton::new(0, "rb", rect, "A").declining_tooltip();
     spec.style = style;
-    s.add_radio_button(&spec).expect("author the radio button");
+    s.forms_mut()
+        .add_radio_button(&spec)
+        .expect("author the radio button");
     s
 }
 
@@ -114,7 +116,8 @@ fn a_non_default_style_is_recorded_in_mk_ca() {
 #[test]
 fn the_default_is_the_dot_with_no_caption() {
     let mut s = session();
-    s.add_radio_button(&NewRadioButton::new(0, "rb", BOX, "A").declining_tooltip())
+    s.forms_mut()
+        .add_radio_button(&NewRadioButton::new(0, "rb", BOX, "A").declining_tooltip())
         .expect("author with no style set");
     assert_eq!(mk_ca(&s), None, "the default writes no /MK /CA");
     let on = on_state_bytes(&s);
@@ -130,6 +133,7 @@ fn the_default_is_the_dot_with_no_caption() {
 fn the_style_survives_a_resize() {
     let mut s = authored(CheckStyle::Star, BOX);
     let out = s
+        .forms_mut()
         .edit_widget("rb", 0, &WidgetEdit::new().with_rect(BIG))
         .expect("resize the widget");
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);

@@ -97,6 +97,7 @@ fn a_filled_value_reads_back_after_save_and_undo_restores_it() {
     let form = merged(&Document::from_bytes(original.clone()).unwrap());
     let a = path_of(&form, "old");
     let out = s
+        .forms_mut()
         .fill_xfa_field(&a, "new <&> \"q\"", &MergeOptions::new())
         .unwrap();
     assert_eq!(out.stream.num, 4);
@@ -124,8 +125,8 @@ fn an_empty_element_and_an_attribute_take_values() {
         .path
         .clone();
     let c = path_of(&form, "7");
-    s.fill_xfa_field(&b, "bee", &opts).unwrap();
-    s.fill_xfa_field(&c, "8\n9", &opts).unwrap();
+    s.forms_mut().fill_xfa_field(&b, "bee", &opts).unwrap();
+    s.forms_mut().fill_xfa_field(&c, "8\n9", &opts).unwrap();
     assert_eq!(values(saved(&s)), ["old", "bee", "8\n9"]);
 }
 
@@ -142,6 +143,7 @@ fn a_flate_split_xdp_with_a_bom_keeps_both() {
     let mut s = session(original.clone());
     let form = merged(&Document::from_bytes(original).unwrap());
     let out = s
+        .forms_mut()
         .fill_xfa_field(&path_of(&form, "old"), "flated", &MergeOptions::new())
         .unwrap();
     assert_eq!(out.stream.num, 5, "only the datasets stream is rewritten");
@@ -156,7 +158,8 @@ fn a_rewritten_stream_keeps_its_bom() {
     let mut s = session(original.clone());
     let base = original.len();
     let form = merged(&Document::from_bytes(original).unwrap());
-    s.fill_xfa_field(&path_of(&form, "old"), "bommed", &MergeOptions::new())
+    s.forms_mut()
+        .fill_xfa_field(&path_of(&form, "old"), "bommed", &MergeOptions::new())
         .unwrap();
     let bytes = saved(&s);
     let appended = &bytes[base..];
@@ -176,7 +179,8 @@ fn a_value_under_an_unbound_subform_saves_to_its_own_data_node() {
     let mut s = session(original.clone());
     let base = original.len();
     let form = merged(&Document::from_bytes(original).unwrap());
-    s.fill_xfa_field(&path_of(&form, "Teal"), "Red", &MergeOptions::new())
+    s.forms_mut()
+        .fill_xfa_field(&path_of(&form, "Teal"), "Red", &MergeOptions::new())
         .unwrap();
     let bytes = saved(&s);
     let appended = String::from_utf8_lossy(&bytes[base..]).into_owned();
@@ -193,12 +197,14 @@ fn refusals_are_named() {
     let original = pdf("4 0 R", &[("", XDP.as_bytes().to_vec())]);
     let mut s = session(original);
     let err = s
+        .forms_mut()
         .fill_xfa_field(&[0, 99], "x", &MergeOptions::new())
         .unwrap_err();
     assert!(matches!(err, EditError::XfaFill(XfaFillError::Unbound)));
 
     let mut plain = session(pdf("[]", &[]));
     let err = plain
+        .forms_mut()
         .fill_xfa_field(&[0], "x", &MergeOptions::new())
         .unwrap_err();
     assert!(matches!(err, EditError::XfaFill(_)), "{err:?}");
@@ -213,7 +219,10 @@ fn a_global_field_with_no_data_creates_one_shared_node() {
     let original = pdf("4 0 R", &[("", FORM_G.as_bytes().to_vec())]);
     let mut s = session(original.clone());
     let opts = MergeOptions::new();
-    let out = s.fill_xfa_field(&[0, 0, 0], "A. Tester", &opts).unwrap();
+    let out = s
+        .forms_mut()
+        .fill_xfa_field(&[0, 0, 0], "A. Tester", &opts)
+        .unwrap();
     assert_eq!(out.created, ["form1", "userName"]);
     assert_eq!(out.shared_with, [vec![0, 1, 0]]);
     let bytes = saved(&s);
@@ -222,7 +231,10 @@ fn a_global_field_with_no_data_creates_one_shared_node() {
     assert_eq!(form.bound[0].data, form.bound[1].data, "one node");
 
     let mut s = session(bytes);
-    let out = s.fill_xfa_field(&[0, 1, 0], "B", &opts).unwrap();
+    let out = s
+        .forms_mut()
+        .fill_xfa_field(&[0, 1, 0], "B", &opts)
+        .unwrap();
     assert!(out.created.is_empty());
     let bytes = saved(&s);
     let appended = String::from_utf8_lossy(&bytes).into_owned();
@@ -230,7 +242,10 @@ fn a_global_field_with_no_data_creates_one_shared_node() {
     assert_eq!(values(bytes), ["B", "B"]);
 
     let mut fresh = session(original);
-    fresh.fill_xfa_field(&[0, 0, 0], "x", &opts).unwrap();
+    fresh
+        .forms_mut()
+        .fill_xfa_field(&[0, 0, 0], "x", &opts)
+        .unwrap();
     assert_eq!(fresh.undo(), Some(CommandKind::FillXfaField));
     assert_eq!(values(saved(&fresh)), Vec::<String>::new());
 }
@@ -242,10 +257,14 @@ fn an_unmatched_subform_gets_its_data_group_inserted() {
     let base = original.len();
     let mut s = session(original.clone());
     let refuse = MergeOptions::new().with_data_creation(DataCreation::Refuse);
-    let err = s.fill_xfa_field(&[0, 1, 0], "v", &refuse).unwrap_err();
+    let err = s
+        .forms_mut()
+        .fill_xfa_field(&[0, 1, 0], "v", &refuse)
+        .unwrap_err();
     assert!(matches!(err, EditError::XfaFill(XfaFillError::Unbound)));
 
     let out = s
+        .forms_mut()
         .fill_xfa_field(&[0, 1, 0], "v & w", &MergeOptions::new())
         .unwrap();
     assert_eq!(out.created, ["sec", "x"]);
@@ -270,6 +289,7 @@ fn a_packet_array_with_no_datasets_stream_is_refused() {
     );
     let mut s = session(original);
     let err = s
+        .forms_mut()
         .fill_xfa_field(&[0, 0, 0], "x", &MergeOptions::new())
         .unwrap_err();
     assert!(
@@ -309,9 +329,12 @@ fn an_unresolved_data_reference_creates_the_node_it_names() {
     let original = pdf("4 0 R", &[("", xdp.into_bytes())]);
     let mut s = session(original);
     let opts = MergeOptions::new();
-    let out = s.fill_xfa_field(&[0, 1], "500", &opts).unwrap();
+    let out = s.forms_mut().fill_xfa_field(&[0, 1], "500", &opts).unwrap();
     assert_eq!(out.created, ["Deposit"]);
-    let out = s.fill_xfa_field(&[0, 2], "12-3", &opts).unwrap();
+    let out = s
+        .forms_mut()
+        .fill_xfa_field(&[0, 2], "12-3", &opts)
+        .unwrap();
     assert_eq!(out.created, ["Bank", "Acct"]);
     let bytes = saved(&s);
     let text = String::from_utf8_lossy(&bytes).into_owned();
@@ -329,6 +352,7 @@ fn a_data_reference_with_no_data_at_all_creates_the_record() {
     let original = pdf("4 0 R", &[("", by_ref(&["$.Deposit"], "").into_bytes())]);
     let mut s = session(original);
     let out = s
+        .forms_mut()
         .fill_xfa_field(&[0, 0], "9", &MergeOptions::new())
         .unwrap();
     assert_eq!(out.created, ["form1", "Deposit"]);
@@ -348,6 +372,7 @@ fn a_data_reference_that_does_not_say_where_is_refused_by_name() {
         .enumerate()
     {
         let err = s
+            .forms_mut()
             .fill_xfa_field(&[0, i], "x", &MergeOptions::new())
             .unwrap_err();
         let EditError::XfaFill(XfaFillError::DataRefAbsent { reference: r }) = err else {
@@ -358,7 +383,10 @@ fn a_data_reference_that_does_not_say_where_is_refused_by_name() {
     let refuse = MergeOptions::new().with_data_creation(DataCreation::Refuse);
     let xdp = by_ref(&["$.Deposit"], "<form1/>");
     let mut s = session(pdf("4 0 R", &[("", xdp.into_bytes())]));
-    let err = s.fill_xfa_field(&[0, 0], "x", &refuse).unwrap_err();
+    let err = s
+        .forms_mut()
+        .fill_xfa_field(&[0, 0], "x", &refuse)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::XfaFill(XfaFillError::Unbound)),
         "{err:?}"

@@ -153,7 +153,8 @@ fn close(a: f64, b: f64) -> bool {
 #[test]
 fn a_resized_check_box_is_redrawn_at_the_new_size() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", small()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", small()).declining_tooltip())
         .unwrap();
     let before = ap_boxes(&s, "Agree");
     assert_eq!(before.len(), 2, "a check box has an off and an on state");
@@ -164,6 +165,7 @@ fn a_resized_check_box_is_redrawn_at_the_new_size() {
     );
 
     let out = s
+        .forms_mut()
         .edit_widget("Agree", 0, &WidgetEdit::new().with_rect(big()))
         .expect("pdfcer drew this artwork, so pdfcer can redraw it");
     assert!(out.resized);
@@ -191,10 +193,11 @@ fn the_rebuild_keeps_the_state_names_and_their_object_ids() {
     let mut s = session();
     let mut spec = NewCheckBox::new(0, "Agree", small()).declining_tooltip();
     spec.on_state = "Yes".to_owned();
-    s.add_check_box(&spec).unwrap();
+    s.forms_mut().add_check_box(&spec).unwrap();
 
     let ids_before = state_ids(&s, "Agree");
-    s.edit_widget("Agree", 0, &WidgetEdit::new().with_rect(big()))
+    s.forms_mut()
+        .edit_widget("Agree", 0, &WidgetEdit::new().with_rect(big()))
         .unwrap();
     let ids_after = state_ids(&s, "Agree");
 
@@ -236,9 +239,11 @@ fn state_ids(s: &EditSession, name: &str) -> Vec<(Vec<u8>, pdfcer_core::object::
 #[test]
 fn a_resized_push_button_is_redrawn_at_the_new_size() {
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", small(), "Go").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", small(), "Go").declining_tooltip())
         .unwrap();
     let out = s
+        .forms_mut()
         .edit_widget("Go", 0, &WidgetEdit::new().with_rect(big()))
         .expect("pdfcer drew this plate");
     assert!(out.appearance_regenerated);
@@ -261,22 +266,24 @@ fn a_resized_push_button_is_redrawn_at_the_new_size() {
 #[test]
 fn a_resized_text_field_is_redrawn_at_the_new_size() {
     let mut s = session();
-    s.add_text_field(
-        &NewTextField::new(
-            0,
-            "Customer",
-            Rect {
-                llx: 20.0,
-                lly: 100.0,
-                urx: 120.0,
-                ury: 124.0,
-            },
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(
+                0,
+                "Customer",
+                Rect {
+                    llx: 20.0,
+                    lly: 100.0,
+                    urx: 120.0,
+                    ury: 124.0,
+                },
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
 
     let out = s
+        .forms_mut()
         .edit_widget(
             "Customer",
             0,
@@ -311,11 +318,13 @@ fn a_resized_text_field_is_redrawn_at_the_new_size() {
 #[test]
 fn changing_a_push_buttons_caption_redraws_its_plate() {
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", small(), "Send").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", small(), "Send").declining_tooltip())
         .unwrap();
     let before = ap_bytes(&s, "Go");
 
     let out = s
+        .forms_mut()
         .edit_widget("Go", 0, &WidgetEdit::new().with_caption("Cancel"))
         .unwrap();
     assert!(
@@ -392,6 +401,7 @@ fn a_shape_b_widget_keeps_the_resize_that_triggered_its_rebuild() {
         ury: 250.0,
     };
     let out = s
+        .forms_mut()
         .edit_widget("Reference", 0, &WidgetEdit::new().with_rect(target))
         .unwrap();
     assert!(out.resized && out.appearance_regenerated);
@@ -452,6 +462,7 @@ fn a_foreign_button_appearance_is_not_redrawn() {
         ury: 130.0,
     };
     let err = s
+        .forms_mut()
         .edit_widget("Subscribe", 0, &WidgetEdit::new().with_rect(target))
         .expect_err("resizing foreign artwork must refuse by default");
     assert!(
@@ -466,6 +477,7 @@ fn a_foreign_button_appearance_is_not_redrawn() {
 
     // ...and the escape hatch proceeds, with the distortion stated.
     let out = s
+        .forms_mut()
         .edit_widget(
             "Subscribe",
             0,
@@ -501,9 +513,11 @@ fn a_foreign_button_appearance_is_not_redrawn() {
 #[test]
 fn the_stroke_width_answer_reaches_a_widget() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "A", small()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "A", small()).declining_tooltip())
         .unwrap();
     let out = s
+        .forms_mut()
         .edit_widget("A", 0, &WidgetEdit::new().with_rect(big()))
         .unwrap();
     assert!(
@@ -512,9 +526,11 @@ fn the_stroke_width_answer_reaches_a_widget() {
     );
 
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "A", small()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "A", small()).declining_tooltip())
         .unwrap();
     let out = s
+        .forms_mut()
         .edit_widget(
             "A",
             0,
@@ -536,10 +552,12 @@ fn the_stroke_width_answer_reaches_a_widget() {
 #[test]
 fn a_pure_translation_still_rebuilds_nothing() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "A", small()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "A", small()).declining_tooltip())
         .unwrap();
     let before = ap_boxes(&s, "A");
     let out = s
+        .forms_mut()
         .edit_widget(
             "A",
             0,

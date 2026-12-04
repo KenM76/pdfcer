@@ -169,7 +169,7 @@ fn show(content: &[u8]) -> String {
 #[test]
 fn an_unsigned_signature_field_loses_its_border() {
     let mut s = sig_session(false);
-    let out = s.edit_widget("sig", 0, &no_border()).unwrap();
+    let out = s.forms_mut().edit_widget("sig", 0, &no_border()).unwrap();
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);
     let states = normal_states(&s);
     assert_eq!(states.len(), 1);
@@ -185,7 +185,7 @@ fn an_unsigned_signature_field_takes_a_two_point_red_border() {
             width: 2.0,
         })
         .with_border_color(MkColor::Rgb(1.0, 0.0, 0.0));
-    let out = s.edit_widget("sig", 0, &edit).unwrap();
+    let out = s.forms_mut().edit_widget("sig", 0, &edit).unwrap();
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);
     let body = show(&normal_states(&s)[0].1);
     assert!(body.contains("1 0 0 RG"), "{body}");
@@ -198,7 +198,7 @@ fn a_signed_signature_field_is_recorded_not_painted() {
     let mut s = sig_session(true);
     let before = normal_states(&s);
     let ap_before = widget_dict(&s).get(b"AP").cloned();
-    let out = s.edit_widget("sig", 0, &no_border()).unwrap();
+    let out = s.forms_mut().edit_widget("sig", 0, &no_border()).unwrap();
     assert!(
         matches!(&out.appearance, AppearanceOutcome::RecordedNotPainted(m) if m.contains("signer")),
         "{:?}",
@@ -217,7 +217,7 @@ fn replaced(out: &WidgetEditOutcome) {
 fn opting_in_replaces_a_foreign_check_box_without_its_frame() {
     let mut s = foreign_check_box();
     let edit = no_border().with_foreign_appearance(ForeignAppearance::Replace);
-    let out = s.edit_widget("cb", 0, &edit).unwrap();
+    let out = s.forms_mut().edit_widget("cb", 0, &edit).unwrap();
     replaced(&out);
     let states = normal_states(&s);
     let names: Vec<&[u8]> = states.iter().map(|(k, _)| k.as_slice()).collect();
@@ -244,7 +244,7 @@ fn opting_in_replaces_a_foreign_check_box_without_its_frame() {
 fn opting_in_keeps_the_edit_the_replacement_rode_on() {
     let mut s = foreign_check_box();
     let edit = no_border().with_foreign_appearance(ForeignAppearance::Replace);
-    s.edit_widget("cb", 0, &edit).unwrap();
+    s.forms_mut().edit_widget("cb", 0, &edit).unwrap();
     let w = widget_dict(&s);
     let bs = w.get(b"BS").and_then(Object::as_dict).cloned().unwrap();
     assert_eq!(bs.get(b"W").and_then(Object::as_number), Some(0.0));
@@ -256,7 +256,7 @@ fn opting_in_keeps_the_edit_the_replacement_rode_on() {
 fn without_the_opt_in_a_foreign_check_box_is_untouched() {
     let mut s = foreign_check_box();
     let before = normal_states(&s);
-    let out = s.edit_widget("cb", 0, &no_border()).unwrap();
+    let out = s.forms_mut().edit_widget("cb", 0, &no_border()).unwrap();
     assert!(!out.foreign_appearance_replaced);
     assert!(
         matches!(&out.appearance, AppearanceOutcome::RecordedNotPainted(m)
@@ -271,8 +271,9 @@ fn without_the_opt_in_a_foreign_check_box_is_untouched() {
 fn opting_in_on_pdfcer_artwork_is_an_ordinary_rebuild() {
     let mut s = foreign_check_box();
     let edit = no_border().with_foreign_appearance(ForeignAppearance::Replace);
-    s.edit_widget("cb", 0, &edit).unwrap();
+    s.forms_mut().edit_widget("cb", 0, &edit).unwrap();
     let out = s
+        .forms_mut()
         .edit_widget(
             "cb",
             0,
@@ -300,6 +301,7 @@ fn opting_in_replaces_a_foreign_radio_button_under_its_own_state_name() {
     ];
     let mut s = session(widget, &extra);
     let out = s
+        .forms_mut()
         .edit_widget(
             "r",
             0,

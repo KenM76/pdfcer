@@ -61,7 +61,8 @@ const BOX: Rect = Rect {
 fn with_text_field() -> EditSession {
     let doc = Document::load(&fixture("minimal.pdf")).expect("load minimal.pdf");
     let mut s = EditSession::new(doc);
-    s.add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
         .expect("author the text field");
     s
 }
@@ -101,7 +102,8 @@ fn quadding_round_trips_for_all_three_table_233_values() {
         (2, Quadding::Right),
     ] {
         let mut s = with_text_field();
-        s.edit_field("t", &FieldEdit::new().with_quadding(q))
+        s.forms_mut()
+            .edit_field("t", &FieldEdit::new().with_quadding(q))
             .expect("set quadding");
         assert_eq!(field(&s).quadding, want, "quadding {q} did not read back");
     }
@@ -115,11 +117,13 @@ fn quadding_round_trips_for_all_three_table_233_values() {
 #[test]
 fn clearing_quadding_removes_the_key_rather_than_writing_zero() {
     let mut s = with_text_field();
-    s.edit_field("t", &FieldEdit::new().with_quadding(2))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_quadding(2))
         .expect("set right-justified");
     assert!(raw(&s, b"Q").is_some(), "setup: /Q should be present");
 
-    s.edit_field("t", &FieldEdit::new().clearing_quadding())
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().clearing_quadding())
         .expect("clear quadding");
     assert!(
         raw(&s, b"Q").is_none(),
@@ -128,7 +132,8 @@ fn clearing_quadding_removes_the_key_rather_than_writing_zero() {
     );
 
     let mut s2 = with_text_field();
-    s2.edit_field("t", &FieldEdit::new().with_quadding(0))
+    s2.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_quadding(0))
         .expect("set left explicitly");
     assert_eq!(
         raw(&s2, b"Q"),
@@ -145,10 +150,14 @@ fn clearing_quadding_removes_the_key_rather_than_writing_zero() {
 #[test]
 fn an_out_of_range_quadding_is_refused_and_changes_nothing() {
     let mut s = with_text_field();
-    s.edit_field("t", &FieldEdit::new().with_quadding(1))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_quadding(1))
         .expect("set centred");
 
-    match s.edit_field("t", &FieldEdit::new().with_quadding(7)) {
+    match s
+        .forms_mut()
+        .edit_field("t", &FieldEdit::new().with_quadding(7))
+    {
         Err(EditError::QuaddingInvalid { given }) => assert_eq!(given, 7),
         other => panic!("expected QuaddingInvalid, got {other:?}"),
     }
@@ -173,13 +182,15 @@ fn an_out_of_range_quadding_is_refused_and_changes_nothing() {
 #[test]
 fn a_default_value_survives_a_reset_which_is_the_whole_point() {
     let mut s = with_text_field();
-    s.edit_field("t", &FieldEdit::new().with_default_value("factory"))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_default_value("factory"))
         .expect("set /DV");
     assert_eq!(field(&s).default_value.display_text(), "factory");
 
-    s.fill_text_field("t", "typed by the operator")
+    s.forms_mut()
+        .fill_text_field("t", "typed by the operator")
         .expect("fill");
-    s.reset_form(None).expect("reset");
+    s.forms_mut().reset_form(None).expect("reset");
 
     let after = field(&s);
     assert_eq!(
@@ -194,14 +205,16 @@ fn a_default_value_survives_a_reset_which_is_the_whole_point() {
 #[test]
 fn clearing_the_default_value_makes_a_reset_empty_the_field() {
     let mut s = with_text_field();
-    s.edit_field("t", &FieldEdit::new().with_default_value("factory"))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_default_value("factory"))
         .expect("set /DV");
-    s.edit_field("t", &FieldEdit::new().clearing_default_value())
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().clearing_default_value())
         .expect("clear /DV");
     assert!(raw(&s, b"DV").is_none(), "/DV must be gone");
 
-    s.fill_text_field("t", "typed").expect("fill");
-    s.reset_form(None).expect("reset");
+    s.forms_mut().fill_text_field("t", "typed").expect("fill");
+    s.forms_mut().reset_form(None).expect("reset");
     assert!(
         field(&s).value.display_text().is_empty(),
         "with no /DV a reset clears the field"
@@ -225,14 +238,16 @@ fn no_export_can_be_set_and_cleared() {
         "a freshly authored field does not carry NoExport"
     );
 
-    s.edit_field("t", &FieldEdit::new().with_no_export(true))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_no_export(true))
         .expect("set NoExport");
     assert!(
         field(&s).flags.0 & forms::FieldFlags::NO_EXPORT != 0,
         "NoExport did not take — check the bit position (Table 226 bit 3)"
     );
 
-    s.edit_field("t", &FieldEdit::new().with_no_export(false))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_no_export(false))
         .expect("clear NoExport");
     assert!(field(&s).flags.0 & forms::FieldFlags::NO_EXPORT == 0);
 }
@@ -245,16 +260,18 @@ fn no_export_can_be_set_and_cleared() {
 #[test]
 fn setting_no_export_leaves_the_other_flags_alone() {
     let mut s = with_text_field();
-    s.edit_field(
-        "t",
-        &FieldEdit::new()
-            .with_required(true)
-            .with_read_only(true)
-            .with_multiline(true),
-    )
-    .expect("set three flags");
+    s.forms_mut()
+        .edit_field(
+            "t",
+            &FieldEdit::new()
+                .with_required(true)
+                .with_read_only(true)
+                .with_multiline(true),
+        )
+        .expect("set three flags");
 
-    s.edit_field("t", &FieldEdit::new().with_no_export(true))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_no_export(true))
         .expect("set NoExport");
 
     let f = field(&s);
@@ -324,13 +341,15 @@ fn the_four_advisory_flags_round_trip_at_their_table_228_positions() {
             field(&s).flags.0 & bit == 0,
             "{name}: a fresh field should not carry it"
         );
-        s.edit_field("t", &set(FieldEdit::new(), true))
+        s.forms_mut()
+            .edit_field("t", &set(FieldEdit::new(), true))
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert!(
             field(&s).flags.0 & bit != 0,
             "{name} did not take — check the bit position against Table 228/230"
         );
-        s.edit_field("t", &set(FieldEdit::new(), false))
+        s.forms_mut()
+            .edit_field("t", &set(FieldEdit::new(), false))
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert!(field(&s).flags.0 & bit == 0, "{name} did not clear");
     }
@@ -347,11 +366,13 @@ fn the_mapping_name_is_written_and_removed() {
     let mut s = with_text_field();
     assert!(raw(&s, b"TM").is_none(), "setup: no /TM yet");
 
-    s.edit_field("t", &FieldEdit::new().with_mapping_name("total_due"))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_mapping_name("total_due"))
         .expect("set /TM");
     assert!(raw(&s, b"TM").is_some(), "/TM must be written");
 
-    s.edit_field("t", &FieldEdit::new().clearing_mapping_name())
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().clearing_mapping_name())
         .expect("clear /TM");
     assert!(
         raw(&s, b"TM").is_none(),

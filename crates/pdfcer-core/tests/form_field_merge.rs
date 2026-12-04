@@ -228,10 +228,12 @@ fn an_inherited_field_type_is_resolved_on_the_write_side_too() {
 fn a_second_add_merges_and_promotes_shape_a_to_shape_b() {
     let mut s = blank();
     let first = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("first")
         .field_id;
     let second = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
         .expect("merge")
         .field_id;
@@ -303,25 +305,28 @@ fn a_second_add_merges_and_promotes_shape_a_to_shape_b() {
 #[test]
 fn the_promotion_keeps_the_original_widgets_position_in_annots() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "First", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "First", r1()).declining_tooltip())
         .expect("A");
-    s.add_text_field(&NewTextField::new(0, "Second", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Second", r2()).declining_tooltip())
         .expect("B");
     // Now merge onto the FIRST one; it must stay first.
-    s.add_text_field(
-        &NewTextField::new(
-            0,
-            "First",
-            Rect {
-                llx: 200.0,
-                lly: 20.0,
-                urx: 360.0,
-                ury: 44.0,
-            },
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(
+                0,
+                "First",
+                Rect {
+                    llx: 200.0,
+                    lly: 20.0,
+                    urx: 360.0,
+                    ury: 44.0,
+                },
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .expect("merge onto the first field");
+        .expect("merge onto the first field");
     let page_id = s.page_slots().expect("pages")[0].id;
     let annots: Vec<ObjId> = dict_of(&s, page_id)
         .get(b"Annots")
@@ -351,9 +356,11 @@ fn the_promotion_keeps_the_original_widgets_position_in_annots() {
 #[test]
 fn an_authored_widget_kid_carries_no_field_keys() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("first");
-    s.add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
         .expect("merge");
     let f = field(&s, "Ref");
     assert_eq!(f.widgets.len(), 2);
@@ -394,7 +401,8 @@ fn a_third_add_appends_without_promoting_again() {
             ury: 44.0,
         },
     ] {
-        s.add_text_field(&NewTextField::new(0, "Ref", rect).declining_tooltip())
+        s.forms_mut()
+            .add_text_field(&NewTextField::new(0, "Ref", rect).declining_tooltip())
             .expect("add");
     }
     let f = field(&s, "Ref");
@@ -417,11 +425,14 @@ fn a_third_add_appends_without_promoting_again() {
 #[test]
 fn the_merged_field_fills_through_the_untouched_verb() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("first");
-    s.add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
         .expect("merge");
     let out = s
+        .forms_mut()
         .fill_text_field("Ref", "R-2000")
         .expect("the merged field fills");
     assert_eq!(
@@ -446,10 +457,12 @@ fn the_merged_field_fills_through_the_untouched_verb() {
 #[test]
 fn a_merge_adds_no_new_entry_to_the_fields_array() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("first");
     let before = fields_array_len(&s);
-    s.add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
         .expect("merge");
     assert_eq!(
         fields_array_len(&s),
@@ -486,11 +499,14 @@ fn fields_array_len(s: &EditSession) -> usize {
 #[test]
 fn every_authored_fields_entry_is_an_indirect_reference() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "A", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", r1()).declining_tooltip())
         .expect("a");
-    s.add_check_box(&NewCheckBox::new(0, "B", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "B", r2()).declining_tooltip())
         .expect("b");
-    s.add_text_field(&NewTextField::new(0, "Deep.Path.C", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Deep.Path.C", r1()).declining_tooltip())
         .expect("c");
     let graph = s.graph();
     let entries = graph
@@ -527,7 +543,8 @@ fn every_authored_fields_entry_is_an_indirect_reference() {
 #[test]
 fn a_dotted_path_creates_the_groups_it_needs() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Personal.Address.Zip", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Personal.Address.Zip", r1()).declining_tooltip())
         .expect("create through a path");
     let f = form(&s);
     assert_eq!(
@@ -579,9 +596,11 @@ fn a_dotted_path_creates_the_groups_it_needs() {
 #[test]
 fn a_second_field_under_a_group_reuses_it() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Personal.Address.Zip", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Personal.Address.Zip", r1()).declining_tooltip())
         .expect("zip");
-    s.add_text_field(&NewTextField::new(0, "Personal.Address.City", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Personal.Address.City", r2()).declining_tooltip())
         .expect("city");
     let f = form(&s);
     let mut names: Vec<_> = f
@@ -616,7 +635,8 @@ fn a_second_field_under_a_group_reuses_it() {
 fn a_new_group_coexists_with_existing_flat_fields() {
     let mut s = session("forms/demo-form.pdf");
     let before = fields_array_len(&s);
-    s.add_text_field(&NewTextField::new(0, "Extra.Nested", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Extra.Nested", r1()).declining_tooltip())
         .expect("add");
     assert_eq!(fields_array_len(&s), before + 1, "exactly one new root");
     let f = form(&s);
@@ -636,9 +656,11 @@ fn a_new_group_coexists_with_existing_flat_fields() {
 #[test]
 fn a_different_type_under_the_same_name_is_refused() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Shared", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Shared", r1()).declining_tooltip())
         .expect("text");
     let err = s
+        .forms_mut()
         .add_check_box(&NewCheckBox::new(0, "Shared", r2()).declining_tooltip())
         .expect_err("a check box may not take a text field's name");
     match err {
@@ -668,9 +690,11 @@ fn a_different_type_under_the_same_name_is_refused() {
 #[test]
 fn a_grouping_node_cannot_become_a_terminal_field() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Address.City", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Address.City", r1()).declining_tooltip())
         .expect("nested");
     let err = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Address", r2()).declining_tooltip())
         .expect_err("a container's name cannot become a field");
     match err {
@@ -692,6 +716,7 @@ fn a_grouping_node_cannot_become_a_terminal_field() {
 fn a_check_box_and_a_radio_button_do_not_merge() {
     let mut s = session("forms/radio-group-form.pdf");
     let err = s
+        .forms_mut()
         .add_check_box(&NewCheckBox::new(0, "Priority", r1()).declining_tooltip())
         .expect_err("a check box may not join a radio group");
     match err {
@@ -719,6 +744,7 @@ fn an_empty_path_segment_is_refused_by_the_authoring_verbs() {
     for bad in [".Leading", "Trailing.", "Doubled..Up", "."] {
         let mut s = blank();
         let err = s
+            .forms_mut()
             .add_text_field(&NewTextField::new(0, bad, r1()).declining_tooltip())
             .expect_err("an empty path segment must be refused");
         assert!(
@@ -803,7 +829,8 @@ fn authoring_a_field_leaves_the_javascript_carriers_intact() {
     }
 
     let mut s = session("forms/js-carriers-form.pdf");
-    s.add_text_field(&NewTextField::new(0, "Added", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Added", r1()).declining_tooltip())
         .expect("create a field alongside the carriers");
     let doc = Document::load(&fixture("forms/js-carriers-form.pdf")).expect("reload");
     // A FULL rewrite, deliberately: an incremental save keeps the base bytes,
@@ -850,7 +877,8 @@ fn authoring_a_field_leaves_the_javascript_carriers_intact() {
 fn creating_the_acroform_from_scratch_preserves_the_catalogs_other_entries() {
     let mut s = blank();
     let before = std::fs::read(fixture("dimension/plain-base.pdf")).expect("read");
-    s.add_text_field(&NewTextField::new(0, "First", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "First", r1()).declining_tooltip())
         .expect("create a form from nothing");
     let doc = Document::load(&fixture("dimension/plain-base.pdf")).expect("reload");
     let (saved, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
@@ -883,9 +911,11 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 #[test]
 fn one_undo_reverses_a_merge_including_the_promotion() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("first");
-    s.add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
         .expect("merge");
     assert_eq!(field(&s, "Ref").widgets.len(), 2);
 
@@ -904,7 +934,8 @@ fn one_undo_reverses_a_merge_including_the_promotion() {
 fn one_undo_removes_a_created_hierarchy() {
     let mut s = blank();
     let before = std::fs::read(fixture("dimension/plain-base.pdf")).expect("read");
-    s.add_text_field(&NewTextField::new(0, "A.B.C", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A.B.C", r1()).declining_tooltip())
         .expect("create");
     s.undo().expect("undo");
 
@@ -930,9 +961,11 @@ fn one_undo_removes_a_created_hierarchy() {
 #[test]
 fn one_check_box_can_appear_on_two_pages_and_toggles_together() {
     let mut s = session("forms/multi-widget-form.pdf"); // a two-page fixture
-    s.add_check_box(&NewCheckBox::new(0, "Agree", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", r1()).declining_tooltip())
         .expect("page 1");
-    s.add_check_box(&NewCheckBox::new(1, "Agree", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(1, "Agree", r1()).declining_tooltip())
         .expect("page 2 merges");
     let f = field(&s, "Agree");
     assert_eq!(f.widgets.len(), 2);
@@ -942,7 +975,9 @@ fn one_check_box_can_appear_on_two_pages_and_toggles_together() {
     assert_eq!(pages.len(), 2, "one field, two pages");
 
     // Ticking it sets the FIELD's value; every widget follows.
-    s.set_button_state("Agree", "Yes").expect("tick");
+    s.forms_mut()
+        .set_button_state("Agree", "Yes")
+        .expect("tick");
     let f = field(&s, "Agree");
     assert_eq!(f.value.display_text(), "Yes");
     for w in &f.widgets {
@@ -968,9 +1003,11 @@ fn a_merged_choice_field_keeps_one_option_list() {
         ]
     };
     let mut s = blank();
-    s.add_choice_field(&NewChoiceField::new(0, "Country", r1(), opts()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "Country", r1(), opts()).declining_tooltip())
         .expect("first");
-    s.add_choice_field(&NewChoiceField::new(0, "Country", r2(), opts()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "Country", r2(), opts()).declining_tooltip())
         .expect("merge");
     let f = field(&s, "Country");
     assert_eq!(f.widgets.len(), 2);
@@ -1004,9 +1041,11 @@ fn the_promotion_leaves_da_on_the_field_so_both_widgets_draw_alike() {
     );
 
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("first");
-    s.add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Ref", r2()).declining_tooltip())
         .expect("merge");
     let f = field(&s, "Ref");
     assert!(
@@ -1046,6 +1085,7 @@ fn the_promotion_leaves_da_on_the_field_so_both_widgets_draw_alike() {
 fn creation_is_refused_when_the_tooltip_decision_was_never_made() {
     let mut s = blank();
     let err = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "A", r1()))
         .expect_err("an undecided tooltip must be refused");
     assert!(
@@ -1054,6 +1094,7 @@ fn creation_is_refused_when_the_tooltip_decision_was_never_made() {
     );
 
     let err = s
+        .forms_mut()
         .add_check_box(&NewCheckBox::new(0, "B", r1()))
         .expect_err("check box too");
     assert!(
@@ -1062,6 +1103,7 @@ fn creation_is_refused_when_the_tooltip_decision_was_never_made() {
     );
 
     let err = s
+        .forms_mut()
         .add_choice_field(&NewChoiceField::new(0, "C", r1(), Vec::new()))
         .expect_err("choice field too");
     assert!(
@@ -1077,6 +1119,7 @@ fn creation_is_refused_when_the_tooltip_decision_was_never_made() {
 fn a_supplied_tooltip_is_written_as_tu() {
     let mut s = blank();
     let out = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Ref", r1()).with_tooltip("Reference number"))
         .expect("create");
     assert!(!out.disclosures.tooltip_declined);
@@ -1097,6 +1140,7 @@ fn a_supplied_tooltip_is_written_as_tu() {
 fn a_declined_tooltip_writes_nothing_and_is_recorded() {
     let mut s = blank();
     let out = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("create");
     assert!(
@@ -1128,6 +1172,7 @@ fn a_declined_tooltip_writes_nothing_and_is_recorded() {
 fn a_tagged_page_with_structure_tab_order_discloses_both() {
     let mut s = session("forms/tagged-struct-tabs.pdf");
     let out = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Ref", r1()).declining_tooltip())
         .expect("create");
 
@@ -1151,6 +1196,7 @@ fn a_tagged_page_with_structure_tab_order_discloses_both() {
 fn an_untagged_page_discloses_neither() {
     let mut s = blank();
     let out = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Ref", r1()).with_tooltip("Ref"))
         .expect("create");
     assert!(!out.disclosures.tagged_document);
@@ -1182,6 +1228,7 @@ fn tabs_declared_on_an_ancestor_still_counts() {
 
     // Author with `/Tabs` on the page: fires.
     let out = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "OnPage", r1()).declining_tooltip())
         .expect("create");
     assert!(out.disclosures.structure_tab_order);
@@ -1222,9 +1269,11 @@ fn tabs_declared_on_an_ancestor_still_counts() {
 #[test]
 fn a_dotted_path_may_not_nest_under_an_existing_terminal_field() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Text", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Text", r1()).declining_tooltip())
         .expect("the terminal");
     let err = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Text.2", r2()).declining_tooltip())
         .expect_err("nesting under a terminal stops it being a field");
     match err {
@@ -1252,12 +1301,16 @@ fn a_dotted_path_may_not_nest_under_an_existing_terminal_field() {
 #[test]
 fn a_refused_nesting_leaves_the_terminals_value_untouched() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Text", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Text", r1()).declining_tooltip())
         .expect("the terminal");
-    s.fill_text_field("Text", "K. Mantle").expect("fill");
+    s.forms_mut()
+        .fill_text_field("Text", "K. Mantle")
+        .expect("fill");
     assert_eq!(field(&s, "Text").value.display_text(), "K. Mantle");
 
     let _ = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Text.2", r2()).declining_tooltip())
         .expect_err("refused");
 
@@ -1279,9 +1332,11 @@ fn a_refused_nesting_leaves_the_terminals_value_untouched() {
 #[test]
 fn a_dotted_path_into_vacant_space_still_creates_its_group() {
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Addr.City", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Addr.City", r1()).declining_tooltip())
         .expect("a fresh two-level path");
-    s.add_text_field(&NewTextField::new(0, "Addr.Zip", r2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Addr.Zip", r2()).declining_tooltip())
         .expect("a sibling under the group the first call created");
 
     let f = form(&s);
@@ -1314,6 +1369,7 @@ fn each_name_refusal_is_reached_only_by_its_own_rule() {
     for bad in [".Leading", "Trailing.", "Doubled..Up"] {
         let mut s = blank();
         let err = s
+            .forms_mut()
             .add_text_field(&NewTextField::new(0, bad, r1()).declining_tooltip())
             .expect_err("an empty path segment must be refused");
         assert!(
@@ -1328,9 +1384,11 @@ fn each_name_refusal_is_reached_only_by_its_own_rule() {
     // A well-formed two-level path supplied where ONE segment was required.
     // `rename_field` is the verb whose `# Errors` named the wrong variant.
     let mut s = blank();
-    s.add_text_field(&NewTextField::new(0, "Plain", r1()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Plain", r1()).declining_tooltip())
         .expect("a plain name is authored");
     let err = s
+        .forms_mut()
         .rename_field("Plain", "Text.2")
         .expect_err("a dotted partial name must be refused");
     assert!(
@@ -1377,9 +1435,10 @@ fn the_public_validator_agrees_with_the_verbs_that_enforce_it() {
         let asked = pdfcer_core::forms_author::validate_partial_name(name);
 
         let mut s = blank();
-        s.add_text_field(&NewTextField::new(0, "Plain", r1()).declining_tooltip())
+        s.forms_mut()
+            .add_text_field(&NewTextField::new(0, "Plain", r1()).declining_tooltip())
             .expect("a plain name is authored");
-        let enforced = s.rename_field("Plain", name);
+        let enforced = s.forms_mut().rename_field("Plain", name);
 
         assert_eq!(
             asked.is_ok(),

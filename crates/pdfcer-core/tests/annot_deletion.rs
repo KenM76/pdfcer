@@ -575,7 +575,7 @@ fn p3_permits_deleting_a_comment_and_still_refuses_deleting_a_field() {
     assert_eq!(gone.subtype, "Square");
     assert!(
         matches!(
-            s.delete_field("FullName"),
+            s.forms_mut().delete_field("FullName"),
             Err(EditError::CertificationForbidsChange { permission: 3 })
         ),
         "and the field refusal must report the permission it read, so the \

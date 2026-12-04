@@ -91,8 +91,8 @@ fn a_field_with_no_q_reads_back_the_acroform_q() {
 fn a_fill_under_an_acroform_q_is_drawn_with_it() {
     let mut inherited = session("/Q 1", "");
     let mut own = session("", "/Q 1");
-    inherited.fill_text_field("t", "Hi").unwrap();
-    own.fill_text_field("t", "Hi").unwrap();
+    inherited.forms_mut().fill_text_field("t", "Hi").unwrap();
+    own.forms_mut().fill_text_field("t", "Hi").unwrap();
     assert_eq!(
         String::from_utf8_lossy(&normal_ap(&inherited)),
         String::from_utf8_lossy(&normal_ap(&own)),
@@ -103,7 +103,8 @@ fn a_fill_under_an_acroform_q_is_drawn_with_it() {
 #[test]
 fn clearing_a_fields_q_reads_back_the_acroform_q() {
     let mut s = session("/Q 2", "/Q 0");
-    s.edit_field("t", &FieldEdit::new().clearing_quadding())
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().clearing_quadding())
         .unwrap();
     assert_eq!(field(&s).quadding, Quadding::Right);
 }
@@ -112,14 +113,16 @@ fn clearing_a_fields_q_reads_back_the_acroform_q() {
 fn own_quadding_follows_setting_and_clearing_the_fields_q() {
     let mut s = session("/Q 1", "");
     assert_eq!(field(&s).own_quadding, None);
-    s.edit_field("t", &FieldEdit::new().with_quadding(1))
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().with_quadding(1))
         .unwrap();
     let f = field(&s);
     assert_eq!(
         (f.quadding, f.own_quadding),
         (Quadding::Center, Some(Quadding::Center))
     );
-    s.edit_field("t", &FieldEdit::new().clearing_quadding())
+    s.forms_mut()
+        .edit_field("t", &FieldEdit::new().clearing_quadding())
         .unwrap();
     let f = field(&s);
     assert_eq!((f.quadding, f.own_quadding), (Quadding::Center, None));

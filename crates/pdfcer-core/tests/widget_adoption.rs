@@ -290,6 +290,7 @@ fn a_merged_field_widget_adopts_losslessly() {
     let widget = named[0];
 
     let out = session
+        .forms_mut()
         .adopt_widget(widget, None)
         .expect("a merged field-widget must adopt");
     assert_eq!(out.field_id, widget, "a merged field-widget IS its field");
@@ -317,7 +318,10 @@ fn adoption_writes_no_geometry_appearance_or_value() {
     let widget = named[0];
     let before = widget_dict(&session, widget);
 
-    session.adopt_widget(widget, None).expect("must adopt");
+    session
+        .forms_mut()
+        .adopt_widget(widget, None)
+        .expect("must adopt");
 
     let after = widget_dict(&session, widget);
     assert_eq!(
@@ -334,6 +338,7 @@ fn a_rename_is_both_written_and_reported() {
     let (mut session, ..) = synthetic_orphaned_session();
     let (named, _) = widgets(&session);
     let out = session
+        .forms_mut()
         .adopt_widget(named[0], Some("Customer Name"))
         .expect("must adopt");
     assert!(out.renamed);
@@ -353,7 +358,10 @@ fn adopting_several_widgets_accumulates_rather_than_replacing() {
     let (mut session, ..) = synthetic_orphaned_session();
     let (named, _) = widgets(&session);
     for w in named.iter().take(4) {
-        session.adopt_widget(*w, None).expect("must adopt");
+        session
+            .forms_mut()
+            .adopt_widget(*w, None)
+            .expect("must adopt");
     }
     let names = saved_field_names(&session);
     assert_eq!(names.len(), 4, "all four must survive, got {names:?}");
@@ -378,7 +386,7 @@ fn a_bare_kid_widget_is_refused_rather_than_named() {
     let (_, bare) = widgets(&session);
     assert_eq!(bare.len(), 2, "fixture premise");
     for w in &bare {
-        match session.adopt_widget(*w, None) {
+        match session.forms_mut().adopt_widget(*w, None) {
             Err(EditError::WidgetHasNoFieldIdentity { id }) => assert_eq!(id, w.num),
             other => panic!("a bare kid must be refused, got {other:?}"),
         }
@@ -391,6 +399,7 @@ fn a_bare_kid_widget_is_refused_rather_than_named() {
     // With an explicit name the operator HAS chosen, it is allowed — the
     // refusal is about pdfcer guessing, not about the widget being unusable.
     let out = session
+        .forms_mut()
         .adopt_widget(bare[0], Some("RadioA"))
         .expect("an explicitly named kid must adopt");
     assert!(out.renamed);
@@ -408,9 +417,15 @@ fn a_bare_kid_widget_is_refused_rather_than_named() {
 fn a_colliding_name_is_refused() {
     let (mut session, ..) = synthetic_orphaned_session();
     let (named, _) = widgets(&session);
-    session.adopt_widget(named[0], None).expect("first adopts");
+    session
+        .forms_mut()
+        .adopt_widget(named[0], None)
+        .expect("first adopts");
 
-    match session.adopt_widget(named[1], Some("TextField")) {
+    match session
+        .forms_mut()
+        .adopt_widget(named[1], Some("TextField"))
+    {
         Err(EditError::FieldNameTaken { name }) => assert_eq!(name, "TextField"),
         other => panic!("a colliding name must be refused, got {other:?}"),
     }
@@ -427,8 +442,11 @@ fn a_colliding_name_is_refused() {
 fn adopting_the_same_widget_twice_is_refused() {
     let (mut session, ..) = synthetic_orphaned_session();
     let (named, _) = widgets(&session);
-    session.adopt_widget(named[0], None).expect("first adopts");
-    match session.adopt_widget(named[0], None) {
+    session
+        .forms_mut()
+        .adopt_widget(named[0], None)
+        .expect("first adopts");
+    match session.forms_mut().adopt_widget(named[0], None) {
         Err(EditError::WidgetAlreadyOwned { id }) => assert_eq!(id, named[0].num),
         other => panic!("a second adoption must be refused, got {other:?}"),
     }
@@ -442,11 +460,14 @@ fn adopting_the_same_widget_twice_is_refused() {
 fn a_non_widget_is_refused() {
     let (mut session, ..) = synthetic_orphaned_session();
     let page = session.page_slots().expect("pages")[0].id;
-    match session.adopt_widget(page, Some("NotAField")) {
+    match session.forms_mut().adopt_widget(page, Some("NotAField")) {
         Err(EditError::NotAWidget { id }) => assert_eq!(id, page.num),
         other => panic!("a page must be refused, got {other:?}"),
     }
-    match session.adopt_widget(ObjId::new(99_999, 0), Some("Nothing")) {
+    match session
+        .forms_mut()
+        .adopt_widget(ObjId::new(99_999, 0), Some("Nothing"))
+    {
         Err(EditError::NotAWidget { .. }) => {}
         other => panic!("a missing object must be refused, got {other:?}"),
     }
@@ -467,6 +488,7 @@ fn undo_removes_the_registration_and_the_rename_together() {
     let before = widget_dict(&session, widget);
 
     session
+        .forms_mut()
         .adopt_widget(widget, Some("Renamed"))
         .expect("must adopt");
     assert_eq!(saved_field_names(&session), vec!["Renamed".to_owned()]);
@@ -590,13 +612,13 @@ counting by /FT would say 1"
     for w in &bare {
         assert!(
             matches!(
-                session.adopt_widget(*w, None),
+                session.forms_mut().adopt_widget(*w, None),
                 Err(EditError::WidgetHasNoFieldIdentity { .. })
             ),
             "widget {w:?} is counted as unrecoverable, so it must also be refused"
         );
     }
-    assert!(session.adopt_widget(named[0], None).is_ok());
+    assert!(session.forms_mut().adopt_widget(named[0], None).is_ok());
 }
 
 // ---------------------------------------------------------------------------
@@ -915,7 +937,7 @@ fn the_preview_and_the_call_always_agree() {
                 return;
             };
             let previewed = s.adopt_preview(*widget, name);
-            let called = s.adopt_widget(*widget, name);
+            let called = s.forms_mut().adopt_widget(*widget, name);
             match (&previewed, &called) {
                 (Ok(p), Ok(c)) => assert_eq!(
                     p, c,
@@ -1049,7 +1071,10 @@ fn the_preview_doubles_as_the_refusal_predicate() {
     ));
 
     // And it tracks state: once a name is taken, the predicate says so.
-    session.adopt_widget(named[0], None).expect("adopts");
+    session
+        .forms_mut()
+        .adopt_widget(named[0], None)
+        .expect("adopts");
     assert!(matches!(
         session.adopt_preview(named[1], Some("TextField")).err(),
         Some(EditError::FieldNameTaken { .. })
@@ -1209,6 +1234,7 @@ fn a_dotted_name_is_refused_rather_than_authored() {
     let widget = synthetic_widget(&session);
 
     let err = session
+        .forms_mut()
         .adopt_widget(widget, Some("Text.2"))
         .expect_err("a dotted partial name must be refused, not authored");
 
@@ -1243,6 +1269,7 @@ fn an_undotted_name_is_still_adopted() {
     let widget = synthetic_widget(&session);
 
     session
+        .forms_mut()
         .adopt_widget(widget, Some("AdoptedPlainName"))
         .expect("an undotted name is still adopted");
 }

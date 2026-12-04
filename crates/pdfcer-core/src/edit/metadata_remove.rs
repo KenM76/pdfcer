@@ -133,7 +133,7 @@ impl EditSession {
                 .map(drop)
                 .map_err(text),
             Target::FormData => {
-                let reset = self.reset_form(None).map_err(text)?;
+                let reset = self.forms_mut().reset_form(None).map_err(text)?;
                 if reset.values_defaulted > 0 {
                     notes.push(format!(
                         "{} form field(s) went back to their default value, which stays in the file",

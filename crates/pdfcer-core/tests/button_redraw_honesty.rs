@@ -70,10 +70,12 @@ fn ap_spans(s: &EditSession, name: &str) -> Vec<String> {
 #[test]
 fn a_check_box_da_edit_is_recorded_not_redrawn() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
     let before = ap_spans(&s, "Agree");
     let out = s
+        .forms_mut()
         .edit_field("Agree", &FieldEdit::new().with_appearance(red_helv()))
         .unwrap();
     assert_eq!(
@@ -94,9 +96,11 @@ fn a_check_box_da_edit_is_recorded_not_redrawn() {
 #[test]
 fn a_radio_da_edit_is_recorded_not_redrawn() {
     let mut s = session();
-    s.add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
+    s.forms_mut()
+        .add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
         .unwrap();
     let out = s
+        .forms_mut()
         .edit_field("Choice", &FieldEdit::new().with_appearance(red_helv()))
         .unwrap();
     assert!(!out.appearance_regenerated);
@@ -106,11 +110,13 @@ fn a_radio_da_edit_is_recorded_not_redrawn() {
 #[test]
 fn a_radio_caption_edit_redraws_the_mark() {
     let mut s = session();
-    s.add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
+    s.forms_mut()
+        .add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
         .unwrap();
     let before = ap_spans(&s, "Choice");
     // `u` is the diamond's /MK /CA character.
     let out = s
+        .forms_mut()
         .edit_widget("Choice", 0, &WidgetEdit::new().with_caption("u"))
         .unwrap();
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);
@@ -120,9 +126,11 @@ fn a_radio_caption_edit_redraws_the_mark() {
 #[test]
 fn a_text_caption_edit_is_recorded_not_painted() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
     let out = s
+        .forms_mut()
         .edit_widget("Name", 0, &WidgetEdit::new().with_caption("X"))
         .unwrap();
     assert!(
@@ -135,9 +143,11 @@ fn a_text_caption_edit_is_recorded_not_painted() {
 #[test]
 fn a_real_redraw_still_reports_regenerated() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
     let out = s
+        .forms_mut()
         .edit_widget(
             "Agree",
             0,

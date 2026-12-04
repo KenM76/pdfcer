@@ -171,7 +171,7 @@ fn fill_one(
                 "off" | "false" | "0" | "no" | "" | "unchecked" => "Off".to_owned(),
                 _ => value.to_owned(),
             };
-            let out = session.set_button_state(name, &state)?;
+            let out = session.forms_mut().set_button_state(name, &state)?;
             disclose_xfa(
                 name,
                 &out.xfa,
@@ -182,7 +182,7 @@ fn fill_one(
         Some(FieldType::Choice) => {
             // A multi-select value is `|`-separated (`Red|Blue`).
             let sels: Vec<&str> = value.split('|').collect();
-            let out = session.set_choice_value(name, &sels)?;
+            let out = session.forms_mut().set_choice_value(name, &sels)?;
             disclose_fill(name, &out);
             Ok(false)
         }
@@ -200,7 +200,9 @@ fn fill_one(
                  (--downgrade-rich-text) — /RV removed, RichText flag \
                  cleared"
             );
-            let out = session.fill_text_field_downgrading_rich_text(name, value)?;
+            let out = session
+                .forms_mut()
+                .fill_text_field_downgrading_rich_text(name, value)?;
             disclose_fill(name, &out);
             Ok(false)
         }
@@ -208,18 +210,22 @@ fn fill_one(
             && field.is_some_and(pdfcer_core::forms::Field::is_rich_text) =>
         {
             let flat = policy.rich_text.unwrap_or_default();
-            let out = session.fill_rich_text_field(name, value, flat)?;
+            let out = session
+                .forms_mut()
+                .fill_rich_text_field(name, value, flat)?;
             disclose_fill(name, &out.fill);
             disclose_rich_notes(name, &out.notes);
             Ok(false)
         }
         _ if policy.store_password_values => {
-            let out = session.fill_text_field_storing_password(name, value)?;
+            let out = session
+                .forms_mut()
+                .fill_text_field_storing_password(name, value)?;
             disclose_fill(name, &out);
             Ok(false)
         }
         _ => {
-            let out = session.fill_text_field(name, value)?;
+            let out = session.forms_mut().fill_text_field(name, value)?;
             disclose_fill(name, &out);
             Ok(out.password_value_withheld)
         }

@@ -87,7 +87,10 @@ fn fill_refusal_and_the_fill_itself_agree_on_every_fixture() {
         // Attempt a fill against a field that may or may not exist; what is
         // being compared is the GUARD outcome, so a NoSuchField answer counts
         // as "the guards let it through".
-        let actual = session.fill_text_field("any-field-name", "x").err();
+        let actual = session
+            .forms_mut()
+            .fill_text_field("any-field-name", "x")
+            .err();
 
         match (&predicted, &actual) {
             (Some(p), Some(a)) => assert_eq!(
@@ -149,7 +152,7 @@ fn flatten_refusal_and_flatten_itself_agree() {
         let doc = Document::load(&fixture(rel)).expect("fixture loads");
         let mut session = EditSession::new(doc);
         let predicted = session.flatten_refusal();
-        let actual = session.flatten_fields(None).err();
+        let actual = session.forms_mut().flatten_fields(None).err();
         if let Some(p) = &predicted {
             let a = actual
                 .as_ref()
@@ -178,7 +181,10 @@ fn deletion_refusal_matches_deletion_and_must_not_gain_the_flatten_guard() {
     let doc = Document::load(&fixture("forms/demo-form.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let predicted = session.deletion_refusal();
-    let actual = session.delete_field("definitely-not-a-real-field").err();
+    let actual = session
+        .forms_mut()
+        .delete_field("definitely-not-a-real-field")
+        .err();
     if predicted.is_none() {
         assert!(
             !matches!(actual, Some(EditError::DocumentEncrypted)),
@@ -305,7 +311,7 @@ startxref
 fn a_widget_without_a_p_entry_is_still_found() {
     let doc = form_doc_with_no_p_on_the_widget();
     let session = EditSession::new(doc);
-    let rects = session.widget_rects(0);
+    let rects = session.forms().widget_rects(0);
     assert_eq!(
         rects.len(),
         1,
@@ -329,7 +335,7 @@ fn a_widget_without_a_p_entry_is_still_found() {
 fn widget_rects_finds_widgets_on_a_real_form() {
     let doc = Document::load(&fixture("forms/demo-form.pdf")).expect("fixture loads");
     let session = EditSession::new(doc);
-    let rects = session.widget_rects(0);
+    let rects = session.forms().widget_rects(0);
 
     assert!(
         !rects.is_empty(),
@@ -364,7 +370,7 @@ fn widget_rects_agrees_with_the_acroform_parse_it_replaces() {
         .flat_map(|f| f.widgets.iter().map(|w| w.id))
         .collect();
 
-    for (id, _) in session.widget_rects(0) {
+    for (id, _) in session.forms().widget_rects(0) {
         assert!(
             known.contains(&id),
             "widget_rects returned {id:?}, which the AcroForm parse does not \

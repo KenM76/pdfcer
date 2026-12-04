@@ -32,7 +32,7 @@ pub(crate) fn cmd_xfa_fill(
             );
             return exit::EDIT_REFUSED;
         };
-        match session.fill_xfa_field_at(&field, value, opts) {
+        match session.forms_mut().fill_xfa_field_at(&field, value, opts) {
             Ok(out) => print_set(&field, &out),
             Err(err) => return report_edit_error(input, &err),
         }

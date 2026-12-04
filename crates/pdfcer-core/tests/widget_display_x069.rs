@@ -348,7 +348,7 @@ fn a_combo_box_still_draws_only_its_value() {
 #[test]
 fn choosing_a_list_value_draws_the_new_selection() {
     let mut s = session(&list("/V (A)"));
-    s.set_choice_value("f", &["E"]).unwrap();
+    s.forms_mut().set_choice_value("f", &["E"]).unwrap();
     let d = drawn(&normal_ap(&s));
     assert_eq!(d.strings(), ["D", "E", "F"]);
     assert_eq!(d.highlighted(), ["E"]);

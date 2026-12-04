@@ -86,6 +86,7 @@ fn a_p2_certified_form_permits_filling_and_refuses_deletion() {
     // no gate: it disables a control that would have worked.
     let mut s = s;
     let err = s
+        .forms_mut()
         .delete_field("FullName")
         .expect_err("delete_field must refuse what deletion_refusal predicted");
     assert!(

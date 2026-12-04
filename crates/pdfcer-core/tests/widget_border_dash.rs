@@ -49,7 +49,9 @@ fn text_field(s: &mut EditSession, border: BorderSpec, chrome: WidgetChrome) {
     let mut spec = NewTextField::new(0, "Name", rect()).declining_tooltip();
     spec.border = border;
     spec.chrome = chrome;
-    s.add_text_field(&spec).expect("author a text field");
+    s.forms_mut()
+        .add_text_field(&spec)
+        .expect("author a text field");
 }
 
 fn widget_dict(s: &EditSession, name: &str) -> Dict {
@@ -102,15 +104,16 @@ fn a_dashed_text_field_records_its_pattern_and_keeps_it_through_a_resize() {
     );
     assert_eq!(bs_dash(&s, "Name"), Some(vec![6.0, 2.0]));
 
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_rect(Rect {
-            urx: 320.0,
-            ..rect()
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_rect(Rect {
+                urx: 320.0,
+                ..rect()
+            }),
+        )
+        .unwrap();
     let ap = ap_text(&s, "Name");
     assert!(ap.contains("[6 2] 0 d"), "{ap}");
 }
@@ -121,7 +124,9 @@ fn a_dashed_check_box_records_its_pattern() {
     let mut spec = NewCheckBox::new(0, "Agree", rect()).declining_tooltip();
     spec.border = dashed(1.0);
     spec.chrome = chrome().with_border_dash(dash(&[4.0, 1.0]));
-    s.add_check_box(&spec).expect("author a check box");
+    s.forms_mut()
+        .add_check_box(&spec)
+        .expect("author a check box");
     assert_eq!(bs_dash(&s, "Agree"), Some(vec![4.0, 1.0]));
 }
 
@@ -143,6 +148,7 @@ fn a_dash_can_be_set_and_removed_on_an_existing_widget() {
     assert_eq!(bs_dash(&s, "Name"), None);
 
     let out = s
+        .forms_mut()
         .edit_widget(
             "Name",
             0,
@@ -154,7 +160,8 @@ fn a_dash_can_be_set_and_removed_on_an_existing_widget() {
     let ap = ap_text(&s, "Name");
     assert!(ap.contains("[5 3] 0 d"), "{ap}");
 
-    s.edit_widget("Name", 0, &WidgetEdit::new().with_border_dash(None))
+    s.forms_mut()
+        .edit_widget("Name", 0, &WidgetEdit::new().with_border_dash(None))
         .unwrap();
     assert_eq!(bs_dash(&s, "Name"), None);
     let ap = ap_text(&s, "Name");
@@ -185,15 +192,17 @@ fn the_forms_model_reads_back_the_dash_an_edit_wrote() {
     text_field(&mut s, dashed(1.0), chrome());
     assert_eq!(model_dash(&s, "Name"), None);
 
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_border_dash(Some(dash(&[6.0, 2.0]))),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_border_dash(Some(dash(&[6.0, 2.0]))),
+        )
+        .unwrap();
     assert_eq!(model_dash(&s, "Name"), Some(vec![6.0, 2.0]));
 
-    s.edit_widget("Name", 0, &WidgetEdit::new().with_border_dash(None))
+    s.forms_mut()
+        .edit_widget("Name", 0, &WidgetEdit::new().with_border_dash(None))
         .unwrap();
     assert_eq!(model_dash(&s, "Name"), None);
 }

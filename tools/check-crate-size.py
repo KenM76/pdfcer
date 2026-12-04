@@ -3,7 +3,10 @@
 
 Counts PRODUCTION Rust lines per crate under `crates/`: each `src/` file up
 to its first `#[cfg(test)]`, skipping `tests.rs`, `*_tests.rs` and anything
-under a `tests/`, `benches/` or `examples/` directory.
+under a `tests/`, `benches/` or `examples/` directory. A deprecated
+forwarder (`#[deprecated(... forwarder: ...)]`, with its doc comment and body)
+is not counted: it is scaffolding whose deletion `check-forwarders.py`
+enforces, not capability (decision 234 item 3a).
 
 A crate over the cap is listed in tools/crate-size-baseline.txt with its
 ceiling. The baseline is DEBT, not an allowlist:
@@ -29,12 +32,37 @@ BASELINE = Path("tools/crate-size-baseline.txt")
 SKIP_DIRS = {"tests", "benches", "examples"}
 
 
+def forwarder_lines(lines: list[str]) -> int:
+    """Lines taken by deprecated forwarders: doc comment, attribute, body."""
+    total, i = 0, 0
+    while i < len(lines):
+        attr = " ".join(l.strip() for l in lines[i : i + 4])
+        if not (lines[i].strip().startswith("#[deprecated") and "forwarder:" in attr):
+            i += 1
+            continue
+        start = i
+        while start > 0 and lines[start - 1].strip().startswith("///"):
+            start -= 1
+        depth, opened, j = 0, False, i
+        while j < len(lines):
+            code = lines[j].split("//", 1)[0]
+            depth += code.count("{") - code.count("}")
+            opened = opened or "{" in code
+            if opened and depth <= 0:
+                break
+            j += 1
+        total += j - start + 1
+        i = j + 1
+    return total
+
+
 def production_line_count(text: str) -> int:
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if line.strip().startswith("#[cfg(test)]"):
-            return i
-    return len(lines)
+            lines = lines[:i]
+            break
+    return len(lines) - forwarder_lines(lines)
 
 
 def measure(root: Path) -> dict[str, int]:

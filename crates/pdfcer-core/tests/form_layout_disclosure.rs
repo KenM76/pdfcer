@@ -63,6 +63,7 @@ fn assert_auto_and_unencodable(l: &LayoutDisclosure, verb: &str) {
 fn edit_field_reports_its_redraw() {
     let mut s = session(AUTO);
     let out = s
+        .forms_mut()
         .edit_field("t", &FieldEdit::new().with_quadding(1))
         .unwrap();
     assert!(out.appearance_regenerated);
@@ -73,6 +74,7 @@ fn edit_field_reports_its_redraw() {
 fn edit_widget_reports_its_redraw() {
     let mut s = session(AUTO);
     let out = s
+        .forms_mut()
         .edit_widget(
             "t",
             0,
@@ -86,7 +88,7 @@ fn edit_widget_reports_its_redraw() {
 #[test]
 fn rotate_widget_reports_its_redraw() {
     let mut s = session(AUTO);
-    let out = s.rotate_widget("t", 0, 90).unwrap();
+    let out = s.forms_mut().rotate_widget("t", 0, 90).unwrap();
     assert!(out.appearance_regenerated);
     assert_auto_and_unencodable(&out.layout, "rotate_widget");
 }
@@ -94,7 +96,7 @@ fn rotate_widget_reports_its_redraw() {
 #[test]
 fn reset_form_reports_its_redraw() {
     let mut s = session(AUTO);
-    let out = s.reset_form(None).unwrap();
+    let out = s.forms_mut().reset_form(None).unwrap();
     // "t" already holds its default: redrawn, but not counted as reset.
     assert_eq!(out.fields_reset, 0);
     assert_eq!(out.widgets_updated, 1);
@@ -107,6 +109,7 @@ fn reset_form_reports_its_redraw() {
 fn an_unmodelled_colour_is_reported_without_an_auto_size() {
     let mut s = session("/Helv 12 Tf /CS0 cs 1 scn");
     let out = s
+        .forms_mut()
         .edit_field("t", &FieldEdit::new().with_quadding(2))
         .unwrap();
     assert!(out.appearance_regenerated);

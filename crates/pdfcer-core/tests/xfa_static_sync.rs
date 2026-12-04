@@ -81,7 +81,7 @@ fn xfa_values(s: &EditSession) -> Vec<String> {
 fn a_text_fill_writes_the_xfa_value_and_one_undo_restores_both() {
     let mut s = session("");
     assert_eq!(xfa_values(&s), ["old", "0", "", "S"]);
-    let out = s.fill_text_field(NAME, "Ada").unwrap();
+    let out = s.forms_mut().fill_text_field(NAME, "Ada").unwrap();
     assert!(matches!(out.xfa, XfaSync::Written(_)), "{:?}", out.xfa);
     assert!(!out.xfa_may_disagree);
     assert_eq!(xfa_values(&s), ["Ada", "0", "", "S"]);
@@ -97,10 +97,10 @@ fn a_text_fill_writes_the_xfa_value_and_one_undo_restores_both() {
 #[test]
 fn a_check_box_writes_the_check_buttons_on_and_off_values() {
     let mut s = session("");
-    let out = s.set_button_state(AGREE, "1").unwrap();
+    let out = s.forms_mut().set_button_state(AGREE, "1").unwrap();
     assert!(matches!(out.xfa, XfaSync::Written(_)), "{:?}", out.xfa);
     assert_eq!(xfa_values(&s), ["old", "1", "", "S"]);
-    s.set_button_state(AGREE, "Off").unwrap();
+    s.forms_mut().set_button_state(AGREE, "Off").unwrap();
     assert_eq!(xfa_values(&s), ["old", "0", "", "S"]);
 }
 
@@ -108,12 +108,14 @@ fn a_check_box_writes_the_check_buttons_on_and_off_values() {
 fn what_cannot_be_written_is_reported_and_left_alone() {
     let mut s = session("");
     let out = s
+        .forms_mut()
         .fill_text_field("form1[0].#subform[0].Other[0]", "x")
         .unwrap();
     assert_eq!(out.xfa, XfaSync::NoTemplateField);
     assert!(out.xfa_may_disagree);
 
     let out = s
+        .forms_mut()
         .fill_text_field("form1[0].#subform[0].Pin[0]", "1234")
         .unwrap();
     assert_eq!(out.xfa, XfaSync::PasswordWithheld);
@@ -123,7 +125,7 @@ fn what_cannot_be_written_is_reported_and_left_alone() {
 #[test]
 fn a_dynamic_form_is_not_kept_in_step() {
     let mut s = session("/NeedsRendering true");
-    let out = s.fill_text_field(NAME, "Ada").unwrap();
+    let out = s.forms_mut().fill_text_field(NAME, "Ada").unwrap();
     assert_eq!(out.xfa, XfaSync::NotApplicable);
     assert!(out.xfa_may_disagree);
     assert_eq!(xfa_values(&s), ["old", "0", "", "S"]);
@@ -133,6 +135,7 @@ fn a_dynamic_form_is_not_kept_in_step() {
 fn a_choice_writes_its_export_value() {
     let mut s = session("");
     let out = s
+        .forms_mut()
         .set_choice_value("form1[0].#subform[0].Size[0]", &["M"])
         .unwrap();
     assert!(matches!(out.xfa, XfaSync::Written(_)), "{:?}", out.xfa);

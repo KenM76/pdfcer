@@ -12,7 +12,7 @@ pub(crate) fn cmd_export_data(input: &Path, output: &Path, format: DataFormat) -
         }
     };
     let session = pdfcer_core::edit::EditSession::new(doc);
-    let Some(data) = session.export_form_data() else {
+    let Some(data) = session.forms().export_form_data() else {
         eprintln!(
             "pdfcer: {}: the document has no interactive form",
             input.display()
@@ -88,7 +88,7 @@ pub(crate) fn cmd_import_data(input: &Path, data_path: &Path, output: &Path, mod
     // Counted BEFORE the import: a skipped rich-text field leaves no trace
     // in the outcome to count after.
     let rich_targets = count_rich_text_targets(&session, &data);
-    let outcome = match session.import_form_data(&data) {
+    let outcome = match session.forms_mut().import_form_data(&data) {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };

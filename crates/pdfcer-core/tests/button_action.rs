@@ -90,6 +90,7 @@ fn saved(s: &EditSession) -> String {
 fn reset_all_omits_the_fields_array_entirely() {
     let mut s = session();
     let out = s
+        .forms_mut()
         .set_button_action(
             "DoReset",
             Some(ButtonAction::ResetForm {
@@ -120,23 +121,25 @@ fn reset_all_omits_the_fields_array_entirely() {
 #[test]
 fn only_and_except_differ_by_the_include_exclude_flag() {
     let mut a = session();
-    a.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::Only(vec!["Name".to_owned()]),
-        }),
-    )
-    .expect("sets");
+    a.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::Only(vec!["Name".to_owned()]),
+            }),
+        )
+        .expect("sets");
     let only = saved(&a);
 
     let mut b = session();
-    b.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::Except(vec!["Name".to_owned()]),
-        }),
-    )
-    .expect("sets");
+    b.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::Except(vec!["Name".to_owned()]),
+            }),
+        )
+        .expect("sets");
     let except = saved(&b);
 
     assert!(only.contains("/Fields"), "Only names its fields");
@@ -166,6 +169,7 @@ fn an_unknown_reset_target_is_refused_and_writes_nothing() {
     let mut s = session();
     let before = saved(&s);
     let err = s
+        .forms_mut()
         .set_button_action(
             "DoReset",
             Some(ButtonAction::ResetForm {
@@ -185,6 +189,7 @@ fn an_unknown_reset_target_is_refused_and_writes_nothing() {
 fn a_non_button_is_refused() {
     let mut s = session();
     let err = s
+        .forms_mut()
         .set_button_action(
             "Name",
             Some(ButtonAction::ResetForm {
@@ -207,15 +212,19 @@ fn a_non_button_is_refused() {
 #[test]
 fn removing_an_action_names_what_was_there_even_a_script() {
     let mut s = session();
-    s.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::All,
-        }),
-    )
-    .expect("sets");
+    s.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::All,
+            }),
+        )
+        .expect("sets");
 
-    let out = s.set_button_action("DoReset", None).expect("removes");
+    let out = s
+        .forms_mut()
+        .set_button_action("DoReset", None)
+        .expect("removes");
     assert_eq!(
         out.replaced.as_deref(),
         Some("ResetForm"),
@@ -233,13 +242,14 @@ fn removing_an_action_names_what_was_there_even_a_script() {
 fn setting_an_action_is_one_undoable_command() {
     let mut s = session();
     let depth = s.undo_depth();
-    s.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::All,
-        }),
-    )
-    .expect("sets");
+    s.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::All,
+            }),
+        )
+        .expect("sets");
     assert_eq!(s.undo_depth(), depth + 1, "exactly one command");
     assert!(saved(&s).contains("/S /ResetForm"));
 
@@ -258,13 +268,14 @@ fn setting_an_action_is_one_undoable_command() {
 #[test]
 fn a_written_reset_button_reads_back_as_an_action() {
     let mut s = session();
-    s.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::All,
-        }),
-    )
-    .expect("sets");
+    s.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::All,
+            }),
+        )
+        .expect("sets");
 
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let reopened = Document::from_bytes(bytes).expect("reopens");
@@ -329,7 +340,10 @@ fn form_with_javascript_button() -> Vec<u8> {
 #[test]
 fn a_button_with_no_action_reads_as_none() {
     let s = session();
-    assert_eq!(s.button_action("DoReset").unwrap(), ButtonActionState::None);
+    assert_eq!(
+        s.forms().button_action("DoReset").unwrap(),
+        ButtonActionState::None
+    );
 }
 
 /// THE ROUND TRIP. What the writer wrote, the reader reads back.
@@ -341,15 +355,16 @@ fn a_button_with_no_action_reads_as_none() {
 #[test]
 fn what_set_button_action_writes_the_reader_reads_back() {
     let mut s = session();
-    s.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::All,
-        }),
-    )
-    .expect("writes");
+    s.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::All,
+            }),
+        )
+        .expect("writes");
     assert_eq!(
-        s.button_action("DoReset").unwrap(),
+        s.forms().button_action("DoReset").unwrap(),
         ButtonActionState::Known(ButtonAction::ResetForm {
             scope: ResetScope::All
         }),
@@ -360,15 +375,16 @@ fn what_set_button_action_writes_the_reader_reads_back() {
     // `/Flags` bit 1 INVERTS `/Fields`, so `Only` and `Except` are the same
     // array with one bit between them -- the one thing a reader can most
     // easily get backwards.
-    s.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::Only(vec!["Name".to_owned()]),
-        }),
-    )
-    .expect("writes");
+    s.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::Only(vec!["Name".to_owned()]),
+            }),
+        )
+        .expect("writes");
     assert_eq!(
-        s.button_action("DoReset").unwrap(),
+        s.forms().button_action("DoReset").unwrap(),
         ButtonActionState::Known(ButtonAction::ResetForm {
             scope: ResetScope::Only(vec!["Name".to_owned()])
         }),
@@ -381,15 +397,21 @@ fn what_set_button_action_writes_the_reader_reads_back() {
 #[test]
 fn clearing_the_action_reads_as_none_again() {
     let mut s = session();
-    s.set_button_action(
-        "DoReset",
-        Some(ButtonAction::ResetForm {
-            scope: ResetScope::All,
-        }),
-    )
-    .expect("writes");
-    s.set_button_action("DoReset", None).expect("clears");
-    assert_eq!(s.button_action("DoReset").unwrap(), ButtonActionState::None);
+    s.forms_mut()
+        .set_button_action(
+            "DoReset",
+            Some(ButtonAction::ResetForm {
+                scope: ResetScope::All,
+            }),
+        )
+        .expect("writes");
+    s.forms_mut()
+        .set_button_action("DoReset", None)
+        .expect("clears");
+    assert_eq!(
+        s.forms().button_action("DoReset").unwrap(),
+        ButtonActionState::None
+    );
 }
 
 /// THE VARIANT THAT CARRIES THE VALUE. A JavaScript action must read as
@@ -404,7 +426,7 @@ fn clearing_the_action_reads_as_none_again() {
 fn a_javascript_action_reads_as_foreign_and_names_itself() {
     let s = EditSession::new(Document::from_bytes(form_with_javascript_button()).unwrap());
     assert_eq!(
-        s.button_action("DoReset").unwrap(),
+        s.forms().button_action("DoReset").unwrap(),
         ButtonActionState::Foreign("JavaScript".to_owned()),
         "a script action must be named, not reported as absent"
     );
@@ -420,11 +442,11 @@ fn a_javascript_action_reads_as_foreign_and_names_itself() {
 fn reading_a_non_button_is_refused_the_same_way_writing_is() {
     let s = session();
     assert!(matches!(
-        s.button_action("Name"),
+        s.forms().button_action("Name"),
         Err(EditError::ButtonActionWrongFieldType { .. })
     ));
     assert!(matches!(
-        s.button_action("NoSuchField"),
+        s.forms().button_action("NoSuchField"),
         Err(EditError::FieldNotFound { .. })
     ));
 }

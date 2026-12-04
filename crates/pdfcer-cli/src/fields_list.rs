@@ -123,7 +123,7 @@ fn push_button_actions(input: &Path, form: &AcroForm) -> HashMap<String, String>
     };
     let session = pdfcer_core::edit::EditSession::new(doc);
     for field in form.fields.iter().filter(push) {
-        let token = match session.button_action(&field.fully_qualified_name) {
+        let token = match session.forms().button_action(&field.fully_qualified_name) {
             Ok(ButtonActionState::None) => "none".to_owned(),
             Ok(ButtonActionState::Known(a)) => button_action_label(&a).to_owned(),
             Ok(ButtonActionState::Unmodelled(s)) => format!("unmodelled:{}", sanitize_token(&s)),

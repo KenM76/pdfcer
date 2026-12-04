@@ -67,7 +67,8 @@ const BOX: Rect = Rect {
 fn with_text_field() -> EditSession {
     let doc = Document::load(&fixture("minimal.pdf")).expect("load minimal.pdf");
     let mut s = EditSession::new(doc);
-    s.add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "t", BOX).declining_tooltip())
         .expect("author the text field");
     s
 }
@@ -148,15 +149,16 @@ fn ap_bytes(s: &EditSession) -> Vec<u8> {
 #[test]
 fn the_da_string_names_the_font_size_and_colour() {
     let mut s = with_text_field();
-    s.edit_field(
-        "t",
-        &FieldEdit::new().with_appearance(FieldAppearance::standard(
-            Std14::TimesBold,
-            14.0,
-            TextColor::Rgb(1.0, 0.0, 0.0),
-        )),
-    )
-    .expect("set /DA");
+    s.forms_mut()
+        .edit_field(
+            "t",
+            &FieldEdit::new().with_appearance(FieldAppearance::standard(
+                Std14::TimesBold,
+                14.0,
+                TextColor::Rgb(1.0, 0.0, 0.0),
+            )),
+        )
+        .expect("set /DA");
 
     let got = da(&s);
     assert!(
@@ -180,15 +182,16 @@ fn a_standard_font_is_added_to_the_acroform_default_resources() {
         "setup: Times-Bold should not be there yet"
     );
 
-    s.edit_field(
-        "t",
-        &FieldEdit::new().with_appearance(FieldAppearance::standard(
-            Std14::TimesBold,
-            12.0,
-            TextColor::Gray(0.0),
-        )),
-    )
-    .expect("set /DA");
+    s.forms_mut()
+        .edit_field(
+            "t",
+            &FieldEdit::new().with_appearance(FieldAppearance::standard(
+                Std14::TimesBold,
+                12.0,
+                TextColor::Gray(0.0),
+            )),
+        )
+        .expect("set /DA");
 
     assert!(
         dr_font_keys(&s).contains(&"TiBo".to_owned()),
@@ -206,11 +209,12 @@ fn a_standard_font_is_added_to_the_acroform_default_resources() {
 #[test]
 fn changing_the_appearance_redraws_the_baked_stream() {
     let mut s = with_text_field();
-    s.fill_text_field("t", "sample").expect("fill");
+    s.forms_mut().fill_text_field("t", "sample").expect("fill");
     let before = ap_bytes(&s);
     assert!(!before.is_empty(), "setup: there must be a baked stream");
 
     let out = s
+        .forms_mut()
         .edit_field(
             "t",
             &FieldEdit::new().with_appearance(FieldAppearance::standard(
@@ -240,7 +244,7 @@ fn an_unknown_font_resource_is_refused_and_changes_nothing() {
     let mut s = with_text_field();
     let before = da(&s);
 
-    match s.edit_field(
+    match s.forms_mut().edit_field(
         "t",
         &FieldEdit::new().with_appearance(FieldAppearance::resource(
             b"NotThere".to_vec(),
@@ -274,15 +278,16 @@ fn a_font_resource_that_exists_is_accepted() {
         "setup: authoring a field seeds /DR /Font with Helv"
     );
 
-    s.edit_field(
-        "t",
-        &FieldEdit::new().with_appearance(FieldAppearance::resource(
-            b"Helv".to_vec(),
-            9.0,
-            TextColor::Gray(0.5),
-        )),
-    )
-    .expect("an existing resource key is accepted");
+    s.forms_mut()
+        .edit_field(
+            "t",
+            &FieldEdit::new().with_appearance(FieldAppearance::resource(
+                b"Helv".to_vec(),
+                9.0,
+                TextColor::Gray(0.5),
+            )),
+        )
+        .expect("an existing resource key is accepted");
     assert!(da(&s).contains("/Helv"), "{}", da(&s));
 }
 
@@ -295,15 +300,16 @@ fn a_font_resource_that_exists_is_accepted() {
 #[test]
 fn auto_size_is_written_as_zero_and_not_rounded_away() {
     let mut s = with_text_field();
-    s.edit_field(
-        "t",
-        &FieldEdit::new().with_appearance(FieldAppearance::standard(
-            Std14::Helvetica,
-            0.0,
-            TextColor::Gray(0.0),
-        )),
-    )
-    .expect("set auto-size");
+    s.forms_mut()
+        .edit_field(
+            "t",
+            &FieldEdit::new().with_appearance(FieldAppearance::standard(
+                Std14::Helvetica,
+                0.0,
+                TextColor::Gray(0.0),
+            )),
+        )
+        .expect("set auto-size");
     let got = da(&s);
     assert!(
         got.contains("0 Tf") || got.contains("0.0 Tf") || got.contains("0 "),

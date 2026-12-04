@@ -162,7 +162,7 @@ fn the_outcome_reports_one_number_not_two() {
         ("group-delete-orphan-no-parent.pdf", "A"),
     ] {
         let mut s = session(name);
-        let Ok(out) = s.delete_field_group(group) else {
+        let Ok(out) = s.forms_mut().delete_field_group(group) else {
             // A refusal is a legitimate answer for a shape pdfcer declines to
             // touch; what must not happen is an inconsistent success.
             continue;
@@ -189,8 +189,8 @@ fn the_dry_run_and_the_real_run_agree() {
         ("group-delete-orphan-no-parent.pdf", "A"),
     ] {
         let mut s = session(name);
-        let preview = s.field_group_deletion_preview(group);
-        let real = s.delete_field_group(group);
+        let preview = s.forms_mut().field_group_deletion_preview(group);
+        let real = s.forms_mut().delete_field_group(group);
         match (preview, real) {
             (Ok(p), Ok(r)) => {
                 assert_eq!(
@@ -231,7 +231,7 @@ fn deleting_a_parentless_field_does_not_leave_a_dangling_kids_entry() {
 
     // Whether this succeeds or refuses is a separate question — what it must
     // never do is succeed and leave the file naming an object that is gone.
-    let _ = s.delete_field_group("A");
+    let _ = s.forms_mut().delete_field_group("A");
 
     assert!(
         dangling_kids(&s).is_empty(),
@@ -249,7 +249,7 @@ fn deleting_a_parentless_field_does_not_leave_a_dangling_kids_entry() {
 #[test]
 fn deleting_a_parentless_field_by_name_does_not_dangle_either() {
     let mut s = session("group-delete-orphan-no-parent.pdf");
-    let _ = s.delete_field("A.X");
+    let _ = s.forms_mut().delete_field("A.X");
     let after = dangling_kids_after_save(&mut s);
     assert!(
         after.is_empty(),
@@ -269,7 +269,7 @@ fn deleting_a_group_whose_child_has_no_partial_name_is_not_a_silent_no_op() {
     let before = group_names(&s);
     assert_eq!(before, vec!["A".to_owned()]);
 
-    match s.delete_field_group("A") {
+    match s.forms_mut().delete_field_group("A") {
         Ok(out) => {
             assert!(
                 out.nodes_removed > 0,
@@ -299,6 +299,7 @@ fn two_nodes_sharing_a_name_are_counted_as_two() {
     assert_eq!(group_names(&s).len(), 2, "two nodes, one name");
 
     let out = s
+        .forms_mut()
         .delete_field_group("A")
         .expect("both roots are named A and both are deletable");
     assert_eq!(
@@ -318,6 +319,7 @@ fn two_nodes_sharing_a_name_are_counted_as_two() {
 fn a_t_less_intermediate_node_is_counted_as_its_own_node() {
     let mut s = session("group-delete-t-less-intermediate.pdf");
     let out = s
+        .forms_mut()
         .delete_field_group("A")
         .expect("A is a resolvable grouping node");
     assert_eq!(

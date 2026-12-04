@@ -88,7 +88,7 @@ fn form_whose_field_is_a_page() -> Vec<u8> {
 #[test]
 fn deleting_a_field_that_is_a_page_never_produces_an_unreadable_file() {
     let mut s = EditSession::new(Document::from_bytes(form_whose_field_is_a_page()).unwrap());
-    let result = s.delete_field("");
+    let result = s.forms_mut().delete_field("");
 
     let bytes = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -115,7 +115,7 @@ fn deleting_a_field_that_is_a_page_never_produces_an_unreadable_file() {
 #[test]
 fn deleting_a_group_that_is_a_page_never_produces_an_unreadable_file() {
     let mut s = EditSession::new(Document::from_bytes(form_whose_field_is_a_page()).unwrap());
-    let result = s.delete_field_group("");
+    let result = s.forms_mut().delete_field_group("");
 
     let bytes = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -182,7 +182,7 @@ fn form_whose_field_is_the_catalog() -> Vec<u8> {
 #[test]
 fn deleting_a_field_that_is_the_catalog_never_produces_an_unreadable_file() {
     let mut s = EditSession::new(Document::from_bytes(form_whose_field_is_the_catalog()).unwrap());
-    let result = s.delete_field("");
+    let result = s.forms_mut().delete_field("");
 
     let bytes = s
         .to_incremental_bytes(&SaveOptions::identity())

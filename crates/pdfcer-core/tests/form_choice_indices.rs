@@ -130,6 +130,7 @@ fn int(s: &EditSession, id: ObjId, key: &[u8]) -> Option<i64> {
 fn the_selected_index_array_is_sorted_ascending_whatever_order_it_was_named_in() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", tall_rect(), countries())
                 .multi_select(true)
@@ -140,7 +141,8 @@ fn the_selected_index_array_is_sorted_ascending_whatever_order_it_was_named_in()
 
     // Named LAST-to-FIRST. The `/V` array keeps the caller's order (it is the
     // caller's list of values); `/I` does not (it is a spec-shaped index set).
-    s.set_choice_value("Country", &["Argentina", "Canada"])
+    s.forms_mut()
+        .set_choice_value("Country", &["Argentina", "Canada"])
         .expect("fill");
 
     assert_eq!(
@@ -175,6 +177,7 @@ fn the_selected_index_array_is_sorted_ascending_whatever_order_it_was_named_in()
 fn a_repeated_selection_does_not_produce_a_duplicate_index() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", tall_rect(), countries())
                 .multi_select(true)
@@ -182,7 +185,8 @@ fn a_repeated_selection_does_not_produce_a_duplicate_index() {
         )
         .expect("add")
         .field_id;
-    s.set_choice_value("Country", &["Canada", "Canada", "Mexico"])
+    s.forms_mut()
+        .set_choice_value("Country", &["Canada", "Canada", "Mexico"])
         .expect("fill");
     assert_eq!(ints(&s, id, b"I"), Some(vec![0, 1]));
 }
@@ -196,12 +200,15 @@ fn a_repeated_selection_does_not_produce_a_duplicate_index() {
 fn a_single_select_field_is_written_without_an_index_array() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", tall_rect(), countries()).declining_tooltip(),
         )
         .expect("add")
         .field_id;
-    s.set_choice_value("Country", &["Mexico"]).expect("fill");
+    s.forms_mut()
+        .set_choice_value("Country", &["Mexico"])
+        .expect("fill");
 
     assert!(
         dict_of(&s, id).get(b"I").is_none(),
@@ -225,6 +232,7 @@ fn a_single_select_field_is_written_without_an_index_array() {
 fn a_stale_index_array_is_cleared_when_the_field_becomes_single_select_shaped() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", tall_rect(), countries())
                 .multi_select(true)
@@ -232,11 +240,15 @@ fn a_stale_index_array_is_cleared_when_the_field_becomes_single_select_shaped() 
         )
         .expect("add")
         .field_id;
-    s.set_choice_value("Country", &["Argentina"]).expect("fill");
+    s.forms_mut()
+        .set_choice_value("Country", &["Argentina"])
+        .expect("fill");
     assert_eq!(ints(&s, id, b"I"), Some(vec![2]), "precondition: /I exists");
 
     // Clearing to nothing removes it rather than writing an empty array.
-    s.set_choice_value("Country", &[]).expect("clear");
+    s.forms_mut()
+        .set_choice_value("Country", &[])
+        .expect("clear");
     assert!(
         dict_of(&s, id).get(b"I").is_none(),
         "an empty selection leaves NO index array, not an empty one"
@@ -249,13 +261,17 @@ fn a_stale_index_array_is_cleared_when_the_field_becomes_single_select_shaped() 
 fn a_selection_below_the_fold_scrolls_the_list_box_to_it() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Pick", tall_rect(), many(50)).declining_tooltip(),
         )
         .expect("add")
         .field_id;
 
-    let out = s.set_choice_value("Pick", &["Option 40"]).expect("fill");
+    let out = s
+        .forms_mut()
+        .set_choice_value("Pick", &["Option 40"])
+        .expect("fill");
     let ti = out
         .top_index
         .expect("a selection this far down must scroll");
@@ -291,6 +307,7 @@ fn a_selection_below_the_fold_scrolls_the_list_box_to_it() {
 fn a_selection_in_the_first_window_leaves_the_key_absent() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Pick", tall_rect(), many(50)).declining_tooltip(),
         )
@@ -300,7 +317,10 @@ fn a_selection_in_the_first_window_leaves_the_key_absent() {
     // Option 2, not option 0: a rule that only ever leaves the key absent for
     // the very first option would pass a test written against index 0 while
     // scrolling every other in-window selection unnecessarily.
-    let out = s.set_choice_value("Pick", &["Option 2"]).expect("fill");
+    let out = s
+        .forms_mut()
+        .set_choice_value("Pick", &["Option 2"])
+        .expect("fill");
     assert_eq!(out.top_index, None);
     assert!(
         dict_of(&s, id).get(b"TI").is_none(),
@@ -318,19 +338,24 @@ fn a_selection_in_the_first_window_leaves_the_key_absent() {
 fn scrolling_back_to_the_top_removes_the_stale_window() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Pick", tall_rect(), many(50)).declining_tooltip(),
         )
         .expect("add")
         .field_id;
 
-    s.set_choice_value("Pick", &["Option 40"]).expect("fill");
+    s.forms_mut()
+        .set_choice_value("Pick", &["Option 40"])
+        .expect("fill");
     assert!(
         int(&s, id, b"TI").is_some_and(|ti| ti > 0),
         "precondition: the field is scrolled"
     );
 
-    s.set_choice_value("Pick", &["Option 1"]).expect("refill");
+    s.forms_mut()
+        .set_choice_value("Pick", &["Option 1"])
+        .expect("refill");
     assert!(
         dict_of(&s, id).get(b"TI").is_none(),
         "the stale window is gone — the new selection is in the first window"
@@ -348,13 +373,17 @@ fn scrolling_back_to_the_top_removes_the_stale_window() {
 fn a_selection_at_the_very_end_clamps_to_the_last_full_window() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Pick", short_rect(), many(50)).declining_tooltip(),
         )
         .expect("add")
         .field_id;
 
-    let out = s.set_choice_value("Pick", &["Option 49"]).expect("fill");
+    let out = s
+        .forms_mut()
+        .set_choice_value("Pick", &["Option 49"])
+        .expect("fill");
     let ti = out.top_index.expect("the last option must scroll");
     let h = short_rect().ury - short_rect().lly;
     let size = pdfcer_core::vartext::auto_size(h);
@@ -379,6 +408,7 @@ fn a_selection_at_the_very_end_clamps_to_the_last_full_window() {
 fn a_combo_box_is_never_given_a_top_index() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Pick", short_rect(), many(50))
                 .as_combo(false)
@@ -387,7 +417,10 @@ fn a_combo_box_is_never_given_a_top_index() {
         .expect("add")
         .field_id;
 
-    let out = s.set_choice_value("Pick", &["Option 40"]).expect("fill");
+    let out = s
+        .forms_mut()
+        .set_choice_value("Pick", &["Option 40"])
+        .expect("fill");
     assert_eq!(out.top_index, None, "a combo box has no scroll position");
     assert!(dict_of(&s, id).get(b"TI").is_none());
 }
@@ -399,21 +432,25 @@ fn a_combo_box_is_never_given_a_top_index() {
 fn a_taller_list_box_scrolls_less_for_the_same_selection() {
     let mut short = session("dimension/plain-base.pdf");
     short
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Pick", short_rect(), many(50)).declining_tooltip(),
         )
         .expect("add");
     let short_ti = short
+        .forms_mut()
         .set_choice_value("Pick", &["Option 2"])
         .expect("fill")
         .top_index;
 
     let mut tall = session("dimension/plain-base.pdf");
-    tall.add_choice_field(
-        &NewChoiceField::new(0, "Pick", tall_rect(), many(50)).declining_tooltip(),
-    )
-    .expect("add");
+    tall.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Pick", tall_rect(), many(50)).declining_tooltip(),
+        )
+        .expect("add");
     let tall_ti = tall
+        .forms_mut()
         .set_choice_value("Pick", &["Option 2"])
         .expect("fill")
         .top_index;

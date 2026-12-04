@@ -409,7 +409,7 @@ fn layer_plan(
 /// Step 3: fields first (their widgets are annotations too), then every
 /// other annotation on the page.
 fn flatten(session: &mut EditSession, report: &mut RegionReport) -> Result<(), RegionError> {
-    match session.flatten_fields(None) {
+    match session.forms_mut().flatten_fields(None) {
         Ok(done) => {
             report.fields_flattened = done.fields_flattened;
             report.widgets_flattened = done.widgets_burned;

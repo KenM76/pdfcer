@@ -224,7 +224,10 @@ fn three_widgets_of_one_field_read_back_as_one_field() {
 #[test]
 fn filling_a_three_widget_field_regenerates_every_widget() {
     let mut s = session("multi-widget-form.pdf");
-    let out = s.fill_text_field("Reference", "R-2000").expect("fill");
+    let out = s
+        .forms_mut()
+        .fill_text_field("Reference", "R-2000")
+        .expect("fill");
     assert_eq!(out.widgets_updated, 3);
 
     let f = form(&s);
@@ -246,8 +249,10 @@ fn filling_a_three_widget_field_regenerates_every_widget() {
 #[test]
 fn flatten_burns_every_widget_onto_its_own_page() {
     let mut s = session("multi-widget-form.pdf");
-    s.fill_text_field("Reference", "R-2000").expect("fill");
-    let out = s.flatten_fields(None).expect("flatten");
+    s.forms_mut()
+        .fill_text_field("Reference", "R-2000")
+        .expect("fill");
+    let out = s.forms_mut().flatten_fields(None).expect("flatten");
 
     assert_eq!(out.fields_flattened, 1);
     assert_eq!(out.widgets_burned, 3);
@@ -330,13 +335,17 @@ fn the_mixed_nodes_widget_is_the_kid_not_the_node_itself() {
 fn both_halves_of_a_mixed_node_fill_independently() {
     let mut s = session("mixed-kids-form.pdf");
     assert_eq!(
-        s.fill_text_field("Order", "ORD-99")
+        s.forms_mut()
+            .fill_text_field("Order", "ORD-99")
             .unwrap()
             .widgets_updated,
         1
     );
     assert_eq!(
-        s.fill_text_field("Order.Qty", "7").unwrap().widgets_updated,
+        s.forms_mut()
+            .fill_text_field("Order.Qty", "7")
+            .unwrap()
+            .widgets_updated,
         1
     );
 
@@ -367,7 +376,9 @@ fn selecting_one_radio_member_turns_the_others_off() {
         "Green"
     );
 
-    s.set_button_state("Priority", "Blue").expect("select Blue");
+    s.forms_mut()
+        .set_button_state("Priority", "Blue")
+        .expect("select Blue");
 
     let f = form(&s);
     let p = named(&f, "Priority");
@@ -397,7 +408,8 @@ fn an_xfa_hybrids_acroform_half_still_reads_and_fills() {
     );
     assert_eq!(named(&f, "Applicant").value.display_text(), "J. Doe");
 
-    s.fill_text_field("Applicant", "R. Roe")
+    s.forms_mut()
+        .fill_text_field("Applicant", "R. Roe")
         .expect("fill is allowed");
     assert_eq!(
         form(&s)
@@ -470,7 +482,8 @@ fn flattening_a_grouping_nodes_last_child_removes_the_node() {
     // Flatten ONLY the two fields under `Address`, leaving `Personal.Name`.
     // `Address` therefore empties and must go; `Personal` still has `Name`
     // and must NOT.
-    s.flatten_fields(Some(&["Personal.Address.Zip", "Personal.Address.City"]))
+    s.forms_mut()
+        .flatten_fields(Some(&["Personal.Address.Zip", "Personal.Address.City"]))
         .expect("flatten the Address subtree");
 
     let f = form(&s);
@@ -498,7 +511,9 @@ fn flattening_a_grouping_nodes_last_child_removes_the_node() {
 fn flattening_every_field_empties_the_whole_tree() {
     let mut s = session("nested-form.pdf");
     s.regenerate_appearances().expect("regen");
-    s.flatten_fields(None).expect("flatten everything");
+    s.forms_mut()
+        .flatten_fields(None)
+        .expect("flatten everything");
 
     let f = forms::parse_acroform(&s.graph());
     assert!(
@@ -547,7 +562,7 @@ fn flattening_every_field_empties_the_whole_tree() {
 #[test]
 fn flatten_clears_the_fields_array_in_the_saved_bytes() {
     let mut s = session("demo-form.pdf");
-    s.flatten_fields(None).expect("flatten");
+    s.forms_mut().flatten_fields(None).expect("flatten");
     let doc = Document::load(&fixture("demo-form.pdf")).expect("reload for the writer");
     let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
 
@@ -597,6 +612,7 @@ fn renaming_a_grouping_node_renames_its_whole_subtree() {
     );
 
     let outcome = s
+        .forms_mut()
         .rename_field("Personal.Address", "Location")
         .expect("renaming a grouping node is allowed");
 
@@ -643,6 +659,7 @@ fn a_renamed_partial_name_is_written_as_a_text_string() {
     ] {
         let mut s = session("nested-form.pdf");
         let outcome = s
+            .forms_mut()
             .rename_field("Personal.Address", new_partial)
             .expect("rename");
         assert_eq!(outcome.to, format!("Personal.{new_partial}"));
@@ -695,6 +712,7 @@ fn hex(bytes: &[u8]) -> String {
 fn renaming_onto_an_occupied_name_is_refused() {
     let mut s = session("nested-form.pdf");
     let err = s
+        .forms_mut()
         .rename_field("Personal.Address.City", "Zip")
         .expect_err("Personal.Address.Zip is taken");
     let msg = err.to_string();
@@ -723,6 +741,7 @@ fn a_dotted_partial_name_and_a_malformed_one_refuse_differently() {
     let mut s = session("nested-form.pdf");
 
     let dotted = s
+        .forms_mut()
         .rename_field("Personal.Name", "A.B")
         .expect_err("a partial name is one segment")
         .to_string();
@@ -732,6 +751,7 @@ fn a_dotted_partial_name_and_a_malformed_one_refuse_differently() {
     );
 
     let malformed = s
+        .forms_mut()
         .rename_field("Personal.Name", "A..B")
         .expect_err("an empty segment is malformed")
         .to_string();
@@ -765,6 +785,7 @@ fn moving_a_widget_writes_the_new_rect_into_the_file() {
         .expect("the fixture's widget has a /Rect");
 
     let moved = s
+        .forms_mut()
         .move_widget("FullName", 0, 25.0, -10.0)
         .expect("move applies");
     assert_eq!(moved.from, rect, "the outcome reports where it started");
@@ -808,7 +829,8 @@ fn a_move_rewrites_one_object_and_leaves_the_appearance_alone() {
     let before = named(&form(&s), "FullName");
     let ap_before = before.widgets[0].id;
 
-    s.move_widget("FullName", 0, 5.0, 5.0)
+    s.forms_mut()
+        .move_widget("FullName", 0, 5.0, 5.0)
         .expect("move applies");
 
     let dirty = s.dirty_set();
@@ -842,6 +864,7 @@ fn moving_one_widget_discloses_the_siblings_it_left_behind() {
     let untouched = field.widgets[1].rect.expect("sibling has a /Rect");
 
     let moved = s
+        .forms_mut()
         .move_widget("Reference", 0, 40.0, 0.0)
         .expect("move applies");
     assert_eq!(
@@ -863,6 +886,7 @@ fn moving_one_widget_discloses_the_siblings_it_left_behind() {
 fn a_widget_without_a_rect_is_refused_rather_than_placed() {
     let mut s = session("demo-form.pdf");
     let err = s
+        .forms_mut()
         .move_widget("FullName", 99, 1.0, 1.0)
         .expect_err("index 99 does not exist");
     let msg = err.to_string();
@@ -1002,6 +1026,7 @@ fn the_renames_disclosed_count_matches_the_descendant_list() {
     );
 
     let outcome = s
+        .forms_mut()
         .rename_field("Personal.Address", "Location")
         .expect("renaming a grouping node is allowed");
     assert_eq!(outcome.to, "Personal.Location");
@@ -1154,12 +1179,14 @@ fn every_reported_grouping_node_is_renameable_by_that_name() {
 
     // The deepest first, so renaming one does not invalidate the other's path.
     let outcome = s
+        .forms_mut()
         .rename_field("Personal.Address", "Location")
         .expect("the reported name resolves");
     assert_eq!(outcome.to, "Personal.Location");
     assert_eq!(outcome.descendants_renamed, 2);
 
     let outcome = s
+        .forms_mut()
         .rename_field("Personal", "Applicant")
         .expect("the reported name resolves");
     assert_eq!(outcome.to, "Applicant");
@@ -1215,6 +1242,7 @@ fn deleting_an_intermediate_node_spares_an_ancestor_that_still_has_a_child() {
     let mut s = session("nested-form.pdf");
 
     let preview = s
+        .forms_mut()
         .field_group_deletion_preview("Personal.Address")
         .expect("Personal.Address is a grouping node");
     assert_eq!(preview.group_name, "Personal.Address");
@@ -1240,6 +1268,7 @@ fn deleting_an_intermediate_node_spares_an_ancestor_that_still_has_a_child() {
     );
 
     let done = s
+        .forms_mut()
         .delete_field_group("Personal.Address")
         .expect("the deletion must succeed where the preview did");
     assert_eq!(done.terminals, preview.terminals);
@@ -1264,6 +1293,7 @@ fn deleting_the_root_group_removes_every_terminal_and_every_node() {
     let mut s = session("nested-form.pdf");
 
     let preview = s
+        .forms_mut()
         .field_group_deletion_preview("Personal")
         .expect("Personal is a grouping node");
     assert_eq!(preview.terminals.len(), 3, "{:?}", preview.terminals);
@@ -1276,7 +1306,10 @@ fn deleting_the_root_group_removes_every_terminal_and_every_node() {
     // invalidation, and the order `AcroForm::groups` already uses.
     assert_eq!(preview.nodes, vec!["Personal.Address", "Personal"]);
 
-    let done = s.delete_field_group("Personal").expect("deletion succeeds");
+    let done = s
+        .forms_mut()
+        .delete_field_group("Personal")
+        .expect("deletion succeeds");
     assert_eq!(done.nodes_removed, 2);
     assert!(
         names_sorted(&form(&s)).is_empty(),
@@ -1303,14 +1336,14 @@ fn a_terminal_name_is_not_a_grouping_node() {
     let mut s = session("nested-form.pdf");
     assert!(
         matches!(
-            s.field_group_deletion_preview("Personal.Name"),
+            s.forms_mut().field_group_deletion_preview("Personal.Name"),
             Err(pdfcer_core::edit::EditError::NotAGroupingNode { .. })
         ),
         "a terminal must be refused AS a terminal, not as a missing field"
     );
     assert!(
         matches!(
-            s.field_group_deletion_preview("Nope.Nothing"),
+            s.forms_mut().field_group_deletion_preview("Nope.Nothing"),
             Err(pdfcer_core::edit::EditError::FieldNotFound { .. })
         ),
         "an absent name is still FieldNotFound"
@@ -1331,7 +1364,9 @@ fn deleting_a_group_undoes_as_a_single_command() {
     let mut s = session("nested-form.pdf");
     let before = names_sorted(&form(&s));
 
-    s.delete_field_group("Personal").expect("deletion succeeds");
+    s.forms_mut()
+        .delete_field_group("Personal")
+        .expect("deletion succeeds");
     assert!(names_sorted(&form(&s)).is_empty());
 
     s.undo().expect("one undo must restore the whole subtree");
@@ -1349,9 +1384,11 @@ fn deleting_a_group_undoes_as_a_single_command() {
 fn a_second_flatten_on_the_same_page_keeps_the_first_burn() {
     let mut s = session("nested-form.pdf");
     s.regenerate_appearances().expect("regen");
-    s.flatten_fields(Some(&["Personal.Address.Zip"]))
+    s.forms_mut()
+        .flatten_fields(Some(&["Personal.Address.Zip"]))
         .expect("flatten Zip");
-    s.flatten_fields(Some(&["Personal.Address.City"]))
+    s.forms_mut()
+        .flatten_fields(Some(&["Personal.Address.City"]))
         .expect("flatten City");
     let graph = s.graph();
     let page = s.pages().expect("pages")[0].id;

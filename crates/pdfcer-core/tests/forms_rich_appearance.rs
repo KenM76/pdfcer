@@ -124,7 +124,8 @@ const MIXED: &str = "<body><p>plain <b>bold</b> <i>italic</i> \
 #[test]
 fn each_run_is_drawn_in_its_own_font_and_colour() {
     let mut s = EditSession::new(doc(RICH, ""));
-    s.fill_rich_text_field("t", MIXED, FlatText::default())
+    s.forms_mut()
+        .fill_rich_text_field("t", MIXED, FlatText::default())
         .unwrap();
     let (content, dict) = normal_ap(&s);
     let at = |needle: &str| {
@@ -161,14 +162,16 @@ fn each_run_is_drawn_in_its_own_font_and_colour() {
 #[test]
 fn a_centred_paragraph_is_drawn_centred() {
     let mut rich = EditSession::new(doc(RICH, ""));
-    rich.fill_rich_text_field(
-        "t",
-        "<body><p style=\"text-align:center\">Hi</p></body>",
-        FlatText::default(),
-    )
-    .unwrap();
+    rich.forms_mut()
+        .fill_rich_text_field(
+            "t",
+            "<body><p style=\"text-align:center\">Hi</p></body>",
+            FlatText::default(),
+        )
+        .unwrap();
     let mut left = EditSession::new(doc(RICH, ""));
-    left.fill_rich_text_field("t", "<body><p>Hi</p></body>", FlatText::default())
+    left.forms_mut()
+        .fill_rich_text_field("t", "<body><p>Hi</p></body>", FlatText::default())
         .unwrap();
     let centred = first_tm_x(&normal_ap(&rich).0);
     let left = first_tm_x(&normal_ap(&left).0);
@@ -183,6 +186,7 @@ fn a_centred_paragraph_is_drawn_centred() {
 fn an_unknown_tag_draws_its_text_in_the_default_style_and_is_reported() {
     let mut s = EditSession::new(doc(RICH, ""));
     let out = s
+        .forms_mut()
         .fill_rich_text_field(
             "t",
             "<body><p>a <u>under</u></p></body>",
@@ -203,6 +207,7 @@ fn an_unknown_tag_draws_its_text_in_the_default_style_and_is_reported() {
 fn an_unresolvable_font_uses_the_default_and_is_reported() {
     let mut s = EditSession::new(doc(RICH, ""));
     let out = s
+        .forms_mut()
         .fill_rich_text_field(
             "t",
             "<body><p style=\"font-family:Wingdings\">x</p></body>",
@@ -224,6 +229,7 @@ fn nesting_past_the_bound_is_an_error_not_an_overflow() {
     };
     let mut s = EditSession::new(doc(RICH, ""));
     let err = s
+        .forms_mut()
         .fill_rich_text_field("t", &nest(40), FlatText::default())
         .unwrap_err();
     assert!(
@@ -237,11 +243,13 @@ fn nesting_past_the_bound_is_an_error_not_an_overflow() {
         "{err:?}"
     );
     let err = s
+        .forms_mut()
         .fill_rich_text_field("t", &nest(100_000), FlatText::default())
         .unwrap_err();
     assert!(matches!(err, EditError::InvalidRichText { .. }), "{err:?}");
     assert!(!s.is_modified());
-    s.fill_rich_text_field("t", &nest(20), FlatText::default())
+    s.forms_mut()
+        .fill_rich_text_field("t", &nest(20), FlatText::default())
         .unwrap();
 }
 
@@ -281,17 +289,20 @@ fn an_undecodable_rv_stream_is_drawn_plain_and_counted() {
 #[test]
 fn filling_rich_text_keeps_v_as_its_plain_text() {
     let mut s = EditSession::new(doc(RICH, ""));
-    s.fill_rich_text_field("t", MIXED, FlatText::default())
+    s.forms_mut()
+        .fill_rich_text_field("t", MIXED, FlatText::default())
         .unwrap();
     assert_eq!(field(&s).value.display_text(), "plain bold italic red");
     let rv = field(&s).rich_value.unwrap();
     assert_eq!(String::from_utf8_lossy(&rv), MIXED);
 
     let two = "<body><p>a</p><p>b</p></body>";
-    s.fill_rich_text_field("t", two, FlatText::ParagraphLines)
+    s.forms_mut()
+        .fill_rich_text_field("t", two, FlatText::ParagraphLines)
         .unwrap();
     assert_eq!(field(&s).value.display_text(), "a\nb");
-    s.fill_rich_text_field("t", two, FlatText::Concatenated)
+    s.forms_mut()
+        .fill_rich_text_field("t", two, FlatText::Concatenated)
         .unwrap();
     assert_eq!(field(&s).value.display_text(), "ab");
 }
@@ -300,6 +311,7 @@ fn filling_rich_text_keeps_v_as_its_plain_text() {
 fn a_plain_field_is_not_given_rich_text() {
     let mut s = EditSession::new(doc(0, ""));
     let err = s
+        .forms_mut()
         .fill_rich_text_field("t", MIXED, FlatText::default())
         .unwrap_err();
     assert!(matches!(err, EditError::FieldNotRichText { .. }), "{err:?}");
@@ -327,7 +339,9 @@ fn regeneration_and_the_view_draw_the_stored_rich_text() {
 fn the_downgrade_draws_the_plain_text_not_the_old_rich_value() {
     let rv = "<body><p><b>OLD</b></p></body>";
     let mut s = EditSession::new(doc(RICH, &format!("/V (OLD) /RV ({rv})")));
-    s.fill_text_field_downgrading_rich_text("t", "new").unwrap();
+    s.forms_mut()
+        .fill_text_field_downgrading_rich_text("t", "new")
+        .unwrap();
     let (content, _) = normal_ap(&s);
     assert!(content.contains("(new) Tj"), "{content}");
     assert!(!content.contains("OLD"), "{content}");
@@ -349,7 +363,8 @@ fn a_family_resolves_to_its_dr_font_by_base_font() {
     let mut s = EditSession::new(doc_with(RICH, "", &[("CoBo", courier)], &[]));
     let rv = "<body><p><span style=\"font-family:Courier; font-weight:bold\">x</span>\
               </p></body>";
-    s.fill_rich_text_field("t", rv, FlatText::default())
+    s.forms_mut()
+        .fill_rich_text_field("t", rv, FlatText::default())
         .unwrap();
     assert_eq!(font_at(&normal_ap(&s).0, "(x) Tj"), "CoBo");
 }
@@ -362,6 +377,7 @@ fn a_run_takes_the_dr_face_of_its_family_in_its_own_weight() {
     let mut s = EditSession::new(doc_with(RICH, "", &dr, &[]));
     let rv = "<body><p style=\"font-family:'Gadget'\">plain <b>heavy</b></p></body>";
     let out = s
+        .forms_mut()
         .fill_rich_text_field("t", rv, FlatText::default())
         .unwrap();
     let (content, _) = normal_ap(&s);
@@ -455,6 +471,7 @@ fn a_rich_value_past_the_size_bound_is_refused() {
     let rv = format!("<body><p>{}</p></body>", "a".repeat(MAX_RICH_BYTES));
     let mut s = EditSession::new(doc(RICH, ""));
     let err = s
+        .forms_mut()
         .fill_rich_text_field("t", &rv, FlatText::default())
         .unwrap_err();
     assert!(
@@ -500,7 +517,8 @@ fn filling_from_runs_writes_their_xhtml_and_undoes() {
         },
     ];
     let mut s = EditSession::new(doc(RICH, ""));
-    s.fill_rich_text_field_runs("t", &runs, FlatText::ParagraphLines)
+    s.forms_mut()
+        .fill_rich_text_field_runs("t", &runs, FlatText::ParagraphLines)
         .unwrap();
     let rv = String::from_utf8(field(&s).rich_value.unwrap()).unwrap();
     assert_eq!(rv, richtext::to_xhtml(&runs));
@@ -540,7 +558,8 @@ fn an_empty_paragraph_is_drawn_as_a_blank_line() {
     let drop = |b_paragraph| {
         let mut s = EditSession::new(doc(RICH | (1 << 12), ""));
         let runs = [plain("a", 0), plain("b", b_paragraph)];
-        s.fill_rich_text_field_runs("t", &runs, FlatText::ParagraphLines)
+        s.forms_mut()
+            .fill_rich_text_field_runs("t", &runs, FlatText::ParagraphLines)
             .unwrap();
         let (content, _) = normal_ap(&s);
         -td_y_between(&content, "(a) Tj", "(b) Tj")

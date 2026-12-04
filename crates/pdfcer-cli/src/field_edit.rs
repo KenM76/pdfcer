@@ -209,9 +209,8 @@ pub(crate) fn cmd_add_check_box(args: &AddCheckBoxArgs<'_>) -> u8 {
         .with_border(args.border.into(), args.border_width)
         .with_visibility(args.visibility.into());
 
-    // `Pass 308.1`: the colours land on the SPEC, so the `/MK` dictionary and
-    // the `/AP` artwork are written from one value. Parsed before anything is
-    // staged, so a mistyped colour costs nothing.
+    // Colours land on the spec so `/MK` and `/AP` share one value; parsed
+    // before anything is staged.
     let chrome = match parse_creation_chrome(args.background, args.border_color) {
         Ok(c) => c,
         Err(code) => return code,
@@ -253,7 +252,7 @@ pub(crate) fn cmd_add_check_box(args: &AddCheckBoxArgs<'_>) -> u8 {
     let applied = defaults
         .map(|d| spec.apply_defaults(&d))
         .unwrap_or_default();
-    let authored = match session.add_check_box(&spec) {
+    let authored = match session.forms_mut().add_check_box(&spec) {
         Ok(o) => o,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -534,7 +533,7 @@ pub(crate) fn cmd_edit_field(args: &EditFieldArgs<'_>) -> u8 {
         edit = edit.with_options(parsed);
     }
 
-    let outcome = match session.edit_field(args.name, &edit) {
+    let outcome = match session.forms_mut().edit_field(args.name, &edit) {
         Ok(o) => o,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -856,14 +855,14 @@ pub(crate) fn cmd_set_field_script(args: &SetFieldScriptArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-
+    let mut forms = session.forms_mut();
     let outcome = match (format, validate, calculate, cleared) {
-        (Some(f), ..) => session.set_field_format(args.name, Some(f)),
-        (_, Some(v), ..) => session.set_field_validation(args.name, Some(v)),
-        (_, _, Some(c), _) => session.set_field_calculation(args.name, Some(c)),
-        (_, _, _, Some("format")) => session.set_field_format(args.name, None),
-        (_, _, _, Some("validate")) => session.set_field_validation(args.name, None),
-        (_, _, _, Some(_)) => session.set_field_calculation(args.name, None),
+        (Some(f), ..) => forms.set_field_format(args.name, Some(f)),
+        (_, Some(v), ..) => forms.set_field_validation(args.name, Some(v)),
+        (_, _, Some(c), _) => forms.set_field_calculation(args.name, Some(c)),
+        (_, _, _, Some("format")) => forms.set_field_format(args.name, None),
+        (_, _, _, Some("validate")) => forms.set_field_validation(args.name, None),
+        (_, _, _, Some(_)) => forms.set_field_calculation(args.name, None),
         // Unreachable: the count above admits exactly one, and every one of
         // them lands in a branch. Stated as a refusal rather than a panic --
         // this crate does not panic on a code path an operator can reach.
@@ -1051,7 +1050,10 @@ pub(crate) fn cmd_edit_widget(args: &EditWidgetArgs<'_>) -> u8 {
         Ok(edit) => edit,
         Err(code) => return code,
     };
-    let outcome = match session.edit_widget(args.name, args.index, &edit) {
+    let outcome = match session
+        .forms_mut()
+        .edit_widget(args.name, args.index, &edit)
+    {
         Ok(o) => o,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -1268,7 +1270,7 @@ pub(crate) fn cmd_rename_field(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let rename = match session.rename_field(name, to) {
+    let rename = match session.forms_mut().rename_field(name, to) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1282,12 +1284,9 @@ pub(crate) fn cmd_rename_field(
         );
     }
 
-    // `Pass 184.0`. Reset, submit and show/hide buttons name their targets by
-    // NAME, so a rename breaks them -- and this repairs them in the same
-    // undoable command. Reported because pdfcer edited objects the operator did
-    // not name, which is exactly what rule 4 is about, and because a form whose
-    // logic lives in a SCRIPT is NOT fixed by this and must not be implied to
-    // be.
+    // Buttons naming the field were repaired in the same command: reported
+    // because pdfcer edited objects the operator did not name (rule 4), and
+    // because a script naming it is not repaired.
     if rename.action_targets_retargeted > 0 {
         eprintln!(
             "pdfcer: field {name:?}: {} button-action target(s) named the old name and were repointed at {:?} in the same undoable step -- reset, submit and show/hide buttons name their fields by NAME, so a rename would otherwise have left them pointing at nothing. JavaScript is NOT rewritten: a script that names the old field is still broken.",
@@ -1365,7 +1364,10 @@ pub(crate) fn cmd_rotate_widget(args: &RotateWidgetArgs) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let rotation = match session.rotate_widget(args.name, args.index, args.degrees) {
+    let rotation = match session
+        .forms_mut()
+        .rotate_widget(args.name, args.index, args.degrees)
+    {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -1676,7 +1678,7 @@ remove its action"
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let change = match session.set_button_action(args.name, action) {
+    let change = match session.forms_mut().set_button_action(args.name, action) {
         Ok(c) => c,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -1889,7 +1891,7 @@ pub(crate) fn cmd_move_widget(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let moved = match session.move_widget(name, index, dx, dy) {
+    let moved = match session.forms_mut().move_widget(name, index, dx, dy) {
         Ok(m) => m,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1972,8 +1974,8 @@ pub(crate) fn cmd_delete_form_field(
         Err(code) => return code,
     };
     let outcome_of_delete = match index {
-        Some(i) => session.delete_widget(name, i),
-        None => session.delete_field(name),
+        Some(i) => session.forms_mut().delete_widget(name, i),
+        None => session.forms_mut().delete_field(name),
     };
     let deletion = match outcome_of_delete {
         Ok(d) => d,
@@ -2086,7 +2088,7 @@ pub(crate) fn cmd_delete_field_group(
 
     // The preview runs the same gates as the deletion, so a dry run that
     // succeeds is a promise the real run can keep.
-    let preview = match session.field_group_deletion_preview(name) {
+    let preview = match session.forms_mut().field_group_deletion_preview(name) {
         Ok(p) => p,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -2116,7 +2118,7 @@ pub(crate) fn cmd_delete_field_group(
         return exit::SUCCESS;
     }
 
-    let deletion = match session.delete_field_group(name) {
+    let deletion = match session.forms_mut().delete_field_group(name) {
         Ok(d) => d,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -2203,9 +2205,8 @@ pub(crate) fn cmd_add_radio_button(args: &AddRadioButtonArgs<'_>) -> u8 {
             .with_border(args.border.into(), args.border_width)
             .with_visibility(args.visibility.into());
 
-    // `Pass 308.1`: the colours land on the SPEC, so the `/MK` dictionary and
-    // the `/AP` artwork are written from one value. Parsed before anything is
-    // staged, so a mistyped colour costs nothing.
+    // Colours land on the spec so `/MK` and `/AP` share one value; parsed
+    // before anything is staged.
     let chrome = match parse_creation_chrome(args.background, args.border_color) {
         Ok(c) => c,
         Err(code) => return code,
@@ -2246,7 +2247,7 @@ pub(crate) fn cmd_add_radio_button(args: &AddRadioButtonArgs<'_>) -> u8 {
     let applied = defaults
         .map(|d| spec.apply_defaults(&d))
         .unwrap_or_default();
-    let authored = match session.add_radio_button(&spec) {
+    let authored = match session.forms_mut().add_radio_button(&spec) {
         Ok(o) => o,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -2343,9 +2344,8 @@ pub(crate) fn cmd_add_choice_field(args: &AddChoiceFieldArgs<'_>) -> u8 {
         .with_border(args.border.into(), args.border_width)
         .with_visibility(args.visibility.into());
 
-    // `Pass 308.1`: the colours land on the SPEC, so the `/MK` dictionary and
-    // the `/AP` artwork are written from one value. Parsed before anything is
-    // staged, so a mistyped colour costs nothing.
+    // Colours land on the spec so `/MK` and `/AP` share one value; parsed
+    // before anything is staged.
     match args.style.appearance() {
         Ok(Some(appearance)) => spec = spec.with_appearance(appearance),
         Ok(None) => {}
@@ -2394,7 +2394,7 @@ pub(crate) fn cmd_add_choice_field(args: &AddChoiceFieldArgs<'_>) -> u8 {
     let applied = defaults
         .map(|d| spec.apply_defaults(&d))
         .unwrap_or_default();
-    let authored = match session.add_choice_field(&spec) {
+    let authored = match session.forms_mut().add_choice_field(&spec) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -2492,9 +2492,8 @@ pub(crate) fn cmd_add_push_button(args: &AddPushButtonArgs<'_>) -> u8 {
         .with_border(args.border.into(), args.border_width)
         .with_visibility(args.visibility.into());
 
-    // `Pass 308.1`: the colours land on the SPEC, so the `/MK` dictionary and
-    // the `/AP` artwork are written from one value. Parsed before anything is
-    // staged, so a mistyped colour costs nothing.
+    // Colours land on the spec so `/MK` and `/AP` share one value; parsed
+    // before anything is staged.
     let chrome = match parse_creation_chrome(args.background, args.border_color) {
         Ok(c) => c,
         Err(code) => return code,
@@ -2531,7 +2530,7 @@ pub(crate) fn cmd_add_push_button(args: &AddPushButtonArgs<'_>) -> u8 {
     let applied = defaults
         .map(|d| spec.apply_defaults(&d))
         .unwrap_or_default();
-    let authored = match session.add_push_button(&spec) {
+    let authored = match session.forms_mut().add_push_button(&spec) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -2606,7 +2605,7 @@ pub(crate) fn read_defaults(
 ) -> Result<Option<pdfcer_core::edit::FieldDefaults>, u8> {
     match from {
         None => Ok(None),
-        Some(name) => match session.field_defaults(name) {
+        Some(name) => match session.forms().field_defaults(name) {
             Ok(defaults) => Ok(Some(defaults)),
             Err(err) => Err(report_edit_error(input, &err)),
         },
@@ -2709,9 +2708,8 @@ pub(crate) fn cmd_add_text_field(args: &AddTextFieldArgs<'_>) -> u8 {
         .with_visibility(args.visibility.into())
         .with_flags(args.multiline, args.read_only, args.required);
 
-    // `Pass 308.1`: the colours land on the SPEC, so the `/MK` dictionary and
-    // the `/AP` artwork are written from one value. Parsed before anything is
-    // staged, so a mistyped colour costs nothing.
+    // Colours land on the spec so `/MK` and `/AP` share one value; parsed
+    // before anything is staged.
     match args.style.appearance() {
         Ok(Some(appearance)) => spec = spec.with_appearance(appearance),
         Ok(None) => {}
@@ -2764,7 +2762,7 @@ pub(crate) fn cmd_add_text_field(args: &AddTextFieldArgs<'_>) -> u8 {
     let applied = defaults
         .map(|d| spec.apply_defaults(&d))
         .unwrap_or_default();
-    let authored = match session.add_text_field(&spec) {
+    let authored = match session.forms_mut().add_text_field(&spec) {
         Ok(o) => o,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -2860,12 +2858,12 @@ pub(crate) fn cmd_copy_field(args: &CopyFieldArgs<'_>) -> u8 {
     // undo entry -- not two calls here, for the reason `cut_field`'s own doc
     // gives: two commands is two undos for one gesture.
     let (clip, deletion) = if args.cut.is_some() {
-        match session.cut_field(args.name) {
+        match session.forms_mut().cut_field(args.name) {
             Ok(cut) => (cut.clip, Some(cut.deletion)),
             Err(err) => return report_edit_error(args.input, &err),
         }
     } else {
-        match session.copy_field(args.name) {
+        match session.forms().copy_field(args.name) {
             Ok(clip) => (clip, None),
             Err(err) => return report_edit_error(args.input, &err),
         }
@@ -3117,12 +3115,12 @@ pub(crate) fn cmd_paste_field(args: &PasteFieldArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let outcome = match session.paste_field(&clip, page_index, rect, &policy) {
+    let mut forms = session.forms_mut();
+    let outcome = match forms.paste_field(&clip, page_index, rect, &policy) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };
-    // Off-canvas by construction: stderr, never stdout, so a script's parsed
-    // line is unaffected and a human still sees every one of them.
+    // Stderr, so a script's parsed stdout line is unaffected.
     for disclosure in &outcome.disclosures {
         eprintln!("pdfcer: {}: {disclosure}", args.input.display());
     }

@@ -1395,7 +1395,7 @@ pub(crate) fn cmd_adopt_widget(
         return exit::EDIT_REFUSED;
     };
 
-    let outcome = match session.adopt_widget(widget_id, name) {
+    let outcome = match session.forms_mut().adopt_widget(widget_id, name) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(input, &err),
     };

@@ -90,7 +90,8 @@ fn acroform_entry(s: &EditSession, key: &[u8]) -> Object {
 #[test]
 fn adding_a_field_keeps_every_field_in_an_indirect_fields_array() {
     let mut s = indirect_form();
-    s.add_text_field(&NewTextField::new(0, "Extra", rect(200.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Extra", rect(200.0)).declining_tooltip())
         .expect("add a field");
     assert_eq!(names(&s), ["Extra", "Total"]);
     let g = s.graph();
@@ -109,7 +110,8 @@ fn adding_a_field_keeps_every_field_in_an_indirect_fields_array() {
 #[test]
 fn adding_a_field_keeps_the_fonts_in_an_indirect_dr() {
     let mut s = indirect_form();
-    s.add_text_field(&NewTextField::new(0, "Extra", rect(200.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Extra", rect(200.0)).declining_tooltip())
         .expect("add a field");
     let dr = acroform_entry(&s, b"DR");
     let font = dr
@@ -128,18 +130,21 @@ fn adding_a_field_keeps_the_fonts_in_an_indirect_dr() {
 #[test]
 fn a_calculation_appends_to_an_indirect_co_array() {
     let mut s = indirect_form();
-    s.add_text_field(&NewTextField::new(0, "A", rect(200.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect(200.0)).declining_tooltip())
         .expect("add a field");
-    s.add_text_field(&NewTextField::new(0, "B", rect(150.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "B", rect(150.0)).declining_tooltip())
         .expect("add a field");
-    s.set_field_calculation(
-        "B",
-        Some(CalcHelper::Simple {
-            op: SimpleOp::Sum,
-            operands: vec![b"A".to_vec()],
-        }),
-    )
-    .expect("set a calculation");
+    s.forms_mut()
+        .set_field_calculation(
+            "B",
+            Some(CalcHelper::Simple {
+                op: SimpleOp::Sum,
+                operands: vec![b"A".to_vec()],
+            }),
+        )
+        .expect("set a calculation");
     let co = acroform_entry(&s, b"CO");
     let co = co.as_array().expect("/CO array");
     assert_eq!(co.len(), 2, "Total kept, B appended: {co:?}");

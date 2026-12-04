@@ -58,7 +58,7 @@ fn form_naming(t: &str, button: &str, spare: [&str; 2]) -> EditSession {
 }
 
 fn copy(s: &EditSession) -> FieldClip {
-    FieldClip::from_bytes(&s.copy_field("go").unwrap().to_bytes()).unwrap()
+    FieldClip::from_bytes(&s.forms().copy_field("go").unwrap().to_bytes()).unwrap()
 }
 
 fn paste(s: &mut EditSession, clip: &FieldClip) -> FieldPasteOutcome {
@@ -74,7 +74,9 @@ fn paste(s: &mut EditSession, clip: &FieldClip) -> FieldPasteOutcome {
         urx: 200.0,
         ury: 130.0,
     };
-    s.paste_field(clip, 0, rect, &policy).expect("paste")
+    s.forms_mut()
+        .paste_field(clip, 0, rect, &policy)
+        .expect("paste")
 }
 
 /// The pasted (merged) field's dictionary, read back from the saved bytes,
@@ -397,7 +399,10 @@ fn declined_actions_disclose_no_left_out_count() {
         urx: 200.0,
         ury: 130.0,
     };
-    let outcome = s0.paste_field(&clip, 0, rect, &policy).expect("paste");
+    let outcome = s0
+        .forms_mut()
+        .paste_field(&clip, 0, rect, &policy)
+        .expect("paste");
     assert_eq!(outcome.dropped_actions, 0);
 }
 
@@ -414,7 +419,10 @@ fn an_added_view_counts_the_widget_it_planted() {
         urx: 400.0,
         ury: 130.0,
     };
-    let outcome = s0.paste_field(&clip, 1, rect, &policy).expect("paste");
+    let outcome = s0
+        .forms_mut()
+        .paste_field(&clip, 1, rect, &policy)
+        .expect("paste");
     assert_eq!(outcome.dropped_actions, 1);
     assert!(
         outcome

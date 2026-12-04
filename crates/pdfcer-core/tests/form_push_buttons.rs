@@ -94,7 +94,8 @@ fn a_push_button_parses_back_as_a_push_button() {
          creation from nothing rather than appending to something"
     );
 
-    s.add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("author a push button");
 
     let f = field_named(&s, "Submit").expect("the field parses back");
@@ -127,6 +128,7 @@ fn a_push_button_parses_back_as_a_push_button() {
 fn a_push_button_carries_no_value_keys_at_all() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("add")
         .field_id;
@@ -153,10 +155,12 @@ fn a_push_button_carries_no_value_keys_at_all() {
 fn the_appearance_is_a_plain_stream_not_a_state_subdictionary() {
     let mut s = session("dimension/plain-base.pdf");
     let push = s
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("add")
         .field_id;
     let check = s
+        .forms_mut()
         .add_check_box(&NewCheckBox::new(0, "Agree", second_rect()).declining_tooltip())
         .expect("add")
         .field_id;
@@ -199,6 +203,7 @@ fn the_appearance_is_a_plain_stream_not_a_state_subdictionary() {
 fn the_caption_is_mk_ca_and_is_independent_of_the_name_and_tooltip() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_push_button(
             &NewPushButton::new(0, "btnSubmit1", rect(), "Send it")
                 .with_tooltip("Submit this application"),
@@ -247,6 +252,7 @@ fn the_caption_is_mk_ca_and_is_independent_of_the_name_and_tooltip() {
 fn every_push_button_discloses_that_it_has_no_action() {
     let mut s = session("dimension/plain-base.pdf");
     let created = s
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("add");
     assert!(
@@ -255,6 +261,7 @@ fn every_push_button_discloses_that_it_has_no_action() {
     );
 
     let merged = s
+        .forms_mut()
         .add_push_button(
             &NewPushButton::new(0, "Submit", second_rect(), "Send").declining_tooltip(),
         )
@@ -288,9 +295,11 @@ fn every_push_button_discloses_that_it_has_no_action() {
 #[test]
 fn a_merged_push_button_widget_keeps_its_own_caption() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("add");
-    s.add_push_button(&NewPushButton::new(0, "Submit", second_rect(), "Go").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Submit", second_rect(), "Go").declining_tooltip())
         .expect("merge");
 
     let f = field_named(&s, "Submit").expect("parses");
@@ -309,6 +318,7 @@ fn a_merged_push_button_widget_keeps_its_own_caption() {
 fn an_empty_caption_is_allowed_and_disclosed() {
     let mut s = session("dimension/plain-base.pdf");
     let out = s
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Blank", rect(), "").declining_tooltip())
         .expect("an empty caption is not a refusal");
     assert!(out.disclosures.push_button_no_caption);
@@ -327,6 +337,7 @@ fn an_empty_caption_is_allowed_and_disclosed() {
     // A captioned button does NOT raise the disclosure — a flag that is
     // always true tests nothing.
     let out = s
+        .forms_mut()
         .add_push_button(
             &NewPushButton::new(0, "Labelled", second_rect(), "OK").declining_tooltip(),
         )
@@ -341,10 +352,12 @@ fn an_empty_caption_is_allowed_and_disclosed() {
 #[test]
 fn a_push_button_cannot_be_filled() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("add");
 
     let err = s
+        .forms_mut()
         .set_button_state("Submit", "Yes")
         .expect_err("a push button has no state to select");
     assert!(
@@ -366,9 +379,11 @@ fn a_push_button_cannot_be_filled() {
 #[test]
 fn a_push_button_will_not_merge_into_a_check_box_or_a_text_field() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .expect("add");
     let err = s
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Agree", second_rect(), "Go").declining_tooltip())
         .expect_err("a check box's name is not free for a push button");
     let msg = err.to_string();
@@ -378,9 +393,11 @@ fn a_push_button_will_not_merge_into_a_check_box_or_a_text_field() {
          rather than only that something did: {msg}"
     );
 
-    s.add_text_field(&NewTextField::new(0, "Notes", second_rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Notes", second_rect()).declining_tooltip())
         .expect("add");
-    s.add_push_button(&NewPushButton::new(0, "Notes", second_rect(), "Go").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Notes", second_rect(), "Go").declining_tooltip())
         .expect_err("nor a text field's");
 }
 
@@ -390,6 +407,7 @@ fn a_push_button_will_not_merge_into_a_check_box_or_a_text_field() {
 fn an_undecided_accessibility_name_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     let err = s
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it"))
         .expect_err("neither with_tooltip nor declining_tooltip was called");
     assert!(matches!(err, EditError::TooltipDecisionRequired { .. }));
@@ -403,13 +421,14 @@ fn an_undecided_accessibility_name_is_refused() {
 #[test]
 fn defaults_from_copies_the_caption_only_into_a_gap() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_push_button(
-        &NewPushButton::new(0, "Template", rect(), "Submit application")
-            .declining_tooltip()
-            .with_flags(true),
-    )
-    .expect("add the template");
-    let defaults = s.field_defaults("Template").expect("read defaults");
+    s.forms_mut()
+        .add_push_button(
+            &NewPushButton::new(0, "Template", rect(), "Submit application")
+                .declining_tooltip()
+                .with_flags(true),
+        )
+        .expect("add the template");
+    let defaults = s.forms().field_defaults("Template").expect("read defaults");
     assert_eq!(
         defaults.caption.as_deref(),
         Some(&b"Submit application"[..])
@@ -438,9 +457,10 @@ fn defaults_from_copies_the_caption_only_into_a_gap() {
 #[test]
 fn defaults_from_a_non_push_button_copies_nothing_and_reports_it() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .expect("add");
-    let defaults = s.field_defaults("Agree").expect("read defaults");
+    let defaults = s.forms().field_defaults("Agree").expect("read defaults");
     assert!(
         defaults.caption.is_none(),
         "a check box has no caption to offer"
@@ -461,7 +481,8 @@ fn defaults_from_a_non_push_button_copies_nothing_and_reports_it() {
 #[test]
 fn undoing_a_push_button_removes_every_trace_of_it() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .expect("add");
     assert!(field_named(&s, "Submit").is_some());
 
@@ -483,6 +504,7 @@ fn undoing_a_push_button_removes_every_trace_of_it() {
 fn read_only_is_the_only_flag_and_required_is_unrepresentable() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_push_button(
             &NewPushButton::new(0, "Inert", rect(), "Go")
                 .declining_tooltip()
@@ -527,11 +549,13 @@ fn a_push_button_da_edit_redraws_the_caption_and_a_second_edit_still_can() {
     use pdfcer_core::fontdata::Std14;
     use pdfcer_core::vartext::TextColor;
     let mut s = session("dimension/plain-base.pdf");
-    s.add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())
         .unwrap();
     let id = field_named(&s, "Submit").unwrap().widgets[0].id;
 
     let out = s
+        .forms_mut()
         .edit_field(
             "Submit",
             &FieldEdit::new().with_appearance(FieldAppearance::standard(
@@ -551,6 +575,7 @@ fn a_push_button_da_edit_redraws_the_caption_and_a_second_edit_still_can() {
     // The stored /DA now names a non-Helvetica face: the ownership test must
     // still recognise pdfcer's own artwork.
     let out = s
+        .forms_mut()
         .edit_field(
             "Submit",
             &FieldEdit::new().with_appearance(FieldAppearance::standard(

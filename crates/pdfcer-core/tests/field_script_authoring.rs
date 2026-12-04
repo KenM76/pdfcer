@@ -72,7 +72,8 @@ fn rect(n: f64) -> Rect {
 /// A session with one text field called `Total`.
 fn with_text_field() -> EditSession {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Total", rect(0.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Total", rect(0.0)).declining_tooltip())
         .unwrap();
     s
 }
@@ -145,7 +146,10 @@ fn a_number_format_reads_back_as_the_same_helper() {
         currency: b"$".to_vec(),
         prepend_currency: true,
     };
-    let out = s.set_field_format("Total", Some(helper.clone())).unwrap();
+    let out = s
+        .forms_mut()
+        .set_field_format("Total", Some(helper.clone()))
+        .unwrap();
     assert_eq!(out.trigger, "format");
     assert_eq!(out.replaced, None, "nothing was there before");
 
@@ -185,7 +189,9 @@ fn every_format_variant_survives_the_document_round_trip() {
     ];
     for helper in variants {
         let mut s = with_text_field();
-        s.set_field_format("Total", Some(helper.clone())).unwrap();
+        s.forms_mut()
+            .set_field_format("Total", Some(helper.clone()))
+            .unwrap();
         let (bytes, _) = s
             .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
             .unwrap();
@@ -204,14 +210,15 @@ fn inventory_reports_the_script_that_was_written() {
     // The consuming check named in the request: write a format, reopen, and
     // the census sees one `/F` script classified as that helper.
     let mut s = with_text_field();
-    s.set_field_format(
-        "Total",
-        Some(FormatHelper::Percent {
-            decimals: 2,
-            separator_style: 0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .set_field_format(
+            "Total",
+            Some(FormatHelper::Percent {
+                decimals: 2,
+                separator_style: 0,
+            }),
+        )
+        .unwrap();
     let (bytes, _) = s
         .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
         .unwrap();
@@ -241,6 +248,7 @@ fn inventory_reports_the_script_that_was_written() {
 fn a_format_writes_its_keystroke_twin_and_says_so() {
     let mut s = with_text_field();
     let out = s
+        .forms_mut()
         .set_field_format("Total", Some(FormatHelper::Date { index: 0 }))
         .unwrap();
     assert!(out.keystroke_paired, "the pair is disclosed, not silent");
@@ -266,13 +274,14 @@ fn the_ex_twin_is_recognised_too() {
     // a real Acrobat-authored explicit-date field lost its `/K` disclosure,
     // and pdfcer's own twin was one its reader would not take back.
     let mut s = with_text_field();
-    s.set_field_format(
-        "Total",
-        Some(FormatHelper::DateEx {
-            format: b"mmm d, yyyy".to_vec(),
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .set_field_format(
+            "Total",
+            Some(FormatHelper::DateEx {
+                format: b"mmm d, yyyy".to_vec(),
+            }),
+        )
+        .unwrap();
     let twin = js(&s, "Total", Trigger::Keystroke).expect("a /K filter");
     assert!(String::from_utf8_lossy(&twin).starts_with("AFDate_KeystrokeEx("));
     assert!(
@@ -288,11 +297,12 @@ fn the_ex_twin_is_recognised_too() {
 #[test]
 fn clearing_a_format_takes_the_twin_with_it_and_removes_an_emptied_aa() {
     let mut s = with_text_field();
-    s.set_field_format("Total", Some(FormatHelper::Date { index: 0 }))
+    s.forms_mut()
+        .set_field_format("Total", Some(FormatHelper::Date { index: 0 }))
         .unwrap();
     assert!(aa(&s, "Total").is_some());
 
-    let out = s.set_field_format("Total", None).unwrap();
+    let out = s.forms_mut().set_field_format("Total", None).unwrap();
     assert_eq!(out.applied, None);
     assert!(out.keystroke_paired, "the twin went with it");
     assert!(
@@ -308,11 +318,13 @@ fn clearing_a_format_takes_the_twin_with_it_and_removes_an_emptied_aa() {
 #[test]
 fn a_calculation_registers_itself_in_the_calculation_order() {
     let mut s = with_text_field();
-    s.add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
         .unwrap();
     assert!(co(&s).is_none(), "no /CO to begin with");
 
     let out = s
+        .forms_mut()
         .set_field_calculation(
             "Total",
             Some(CalcHelper::Simple {
@@ -338,18 +350,20 @@ fn a_calculation_registers_itself_in_the_calculation_order() {
 #[test]
 fn clearing_a_calculation_prunes_it_and_does_not_leave_an_empty_array() {
     let mut s = with_text_field();
-    s.add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
         .unwrap();
-    s.set_field_calculation(
-        "Total",
-        Some(CalcHelper::Simple {
-            op: SimpleOp::Sum,
-            operands: vec![b"A".to_vec()],
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .set_field_calculation(
+            "Total",
+            Some(CalcHelper::Simple {
+                op: SimpleOp::Sum,
+                operands: vec![b"A".to_vec()],
+            }),
+        )
+        .unwrap();
 
-    let out = s.set_field_calculation("Total", None).unwrap();
+    let out = s.forms_mut().set_field_calculation("Total", None).unwrap();
     let order = out.calculation_order.expect("a /CO disclosure");
     assert!(order.array_removed, "the array it gained, it loses");
     assert_eq!(order.entries, 0);
@@ -364,16 +378,19 @@ fn clearing_a_calculation_prunes_it_and_does_not_leave_an_empty_array() {
 fn a_second_calculated_field_appends_and_the_order_is_reported() {
     let mut s = with_text_field();
     for (i, n) in [(1.0, "A"), (2.0, "B")] {
-        s.add_text_field(&NewTextField::new(0, n, rect(i)).declining_tooltip())
+        s.forms_mut()
+            .add_text_field(&NewTextField::new(0, n, rect(i)).declining_tooltip())
             .unwrap();
     }
     let calc = |op| CalcHelper::Simple {
         op,
         operands: vec![b"A".to_vec()],
     };
-    s.set_field_calculation("Total", Some(calc(SimpleOp::Sum)))
+    s.forms_mut()
+        .set_field_calculation("Total", Some(calc(SimpleOp::Sum)))
         .unwrap();
     let second = s
+        .forms_mut()
         .set_field_calculation("B", Some(calc(SimpleOp::Maximum)))
         .unwrap();
 
@@ -390,15 +407,20 @@ fn a_second_calculated_field_appends_and_the_order_is_reported() {
 #[test]
 fn setting_the_same_calculation_twice_does_not_double_the_co_entry() {
     let mut s = with_text_field();
-    s.add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
         .unwrap();
     let calc = CalcHelper::Simple {
         op: SimpleOp::Sum,
         operands: vec![b"A".to_vec()],
     };
-    s.set_field_calculation("Total", Some(calc.clone()))
+    s.forms_mut()
+        .set_field_calculation("Total", Some(calc.clone()))
         .unwrap();
-    let again = s.set_field_calculation("Total", Some(calc)).unwrap();
+    let again = s
+        .forms_mut()
+        .set_field_calculation("Total", Some(calc))
+        .unwrap();
     assert_eq!(again.calculation_order.unwrap().entries, 1);
     assert_eq!(co(&s).unwrap().len(), 1);
 }
@@ -414,18 +436,21 @@ fn a_list_box_is_refused_and_a_combo_box_is_not() {
     // that they behave the same.
     let options = vec![pdfcer_core::edit::ChoiceOption::plain("One")];
     let mut s = session();
-    s.add_choice_field(
-        &NewChoiceField::new(0, "ListBox", rect(0.0), options.clone()).declining_tooltip(),
-    )
-    .unwrap();
-    s.add_choice_field(
-        &NewChoiceField::new(0, "Combo", rect(1.0), options)
-            .declining_tooltip()
-            .as_combo(false),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "ListBox", rect(0.0), options.clone()).declining_tooltip(),
+        )
+        .unwrap();
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Combo", rect(1.0), options)
+                .declining_tooltip()
+                .as_combo(false),
+        )
+        .unwrap();
 
     let err = s
+        .forms_mut()
         .set_field_format("ListBox", Some(FormatHelper::Date { index: 0 }))
         .unwrap_err()
         .to_string();
@@ -435,21 +460,25 @@ fn a_list_box_is_refused_and_a_combo_box_is_not() {
         "and it says what DOES carry one: {err}"
     );
 
-    s.set_field_format("Combo", Some(FormatHelper::Date { index: 0 }))
+    s.forms_mut()
+        .set_field_format("Combo", Some(FormatHelper::Date { index: 0 }))
         .expect("a combo box carries all three");
 }
 
 #[test]
 fn a_check_box_is_refused_by_kind_for_all_three_verbs() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect(0.0)).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect(0.0)).declining_tooltip())
         .unwrap();
 
     let e1 = s
+        .forms_mut()
         .set_field_format("Agree", Some(FormatHelper::Date { index: 0 }))
         .unwrap_err()
         .to_string();
     let e2 = s
+        .forms_mut()
         .set_field_validation(
             "Agree",
             Some(AdvisoryHelper::RangeValidate {
@@ -460,6 +489,7 @@ fn a_check_box_is_refused_by_kind_for_all_three_verbs() {
         .unwrap_err()
         .to_string();
     let e3 = s
+        .forms_mut()
         .set_field_calculation(
             "Agree",
             Some(CalcHelper::Simple {
@@ -483,9 +513,11 @@ fn an_operand_naming_no_field_is_refused_before_anything_is_written() {
     // `A` exists, `NoSuchField` does not — so the refusal must name the
     // SECOND operand. Without the real one the test would pass on a build
     // that refused the first thing it looked at for any reason at all.
-    s.add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
         .unwrap();
     let err = s
+        .forms_mut()
         .set_field_calculation(
             "Total",
             Some(CalcHelper::Simple {
@@ -508,6 +540,7 @@ fn a_keystroke_helper_cannot_be_written_as_a_validation() {
     // success — the defect shape this project met twice in one day.
     let mut s = with_text_field();
     let err = s
+        .forms_mut()
         .set_field_validation(
             "Total",
             Some(AdvisoryHelper::Keystroke {
@@ -530,9 +563,11 @@ fn a_keystroke_helper_cannot_be_written_as_a_validation() {
 #[test]
 fn replacing_a_recognised_script_names_what_it_displaced() {
     let mut s = with_text_field();
-    s.set_field_format("Total", Some(FormatHelper::Date { index: 0 }))
+    s.forms_mut()
+        .set_field_format("Total", Some(FormatHelper::Date { index: 0 }))
         .unwrap();
     let out = s
+        .forms_mut()
         .set_field_format("Total", Some(FormatHelper::Time { index: 2 }))
         .unwrap();
     assert_eq!(
@@ -552,26 +587,28 @@ fn setting_a_format_does_not_touch_the_stored_value() {
     // value is the first one. `form_script::format` is display-only by design;
     // this verb writes `/AA` and nothing else.
     let mut s = session();
-    s.add_text_field(
-        &NewTextField::new(0, "Total", rect(0.0))
-            .declining_tooltip()
-            .with_value("1234.56"),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "Total", rect(0.0))
+                .declining_tooltip()
+                .with_value("1234.56"),
+        )
+        .unwrap();
     let before = field_named(&s, "Total").value.clone();
 
-    s.set_field_format(
-        "Total",
-        Some(FormatHelper::Number {
-            decimals: 2,
-            separator_style: 0,
-            negative_style: 0,
-            currency_style: 0,
-            currency: b"$".to_vec(),
-            prepend_currency: true,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .set_field_format(
+            "Total",
+            Some(FormatHelper::Number {
+                decimals: 2,
+                separator_style: 0,
+                negative_style: 0,
+                currency_style: 0,
+                currency: b"$".to_vec(),
+                prepend_currency: true,
+            }),
+        )
+        .unwrap();
 
     assert_eq!(
         field_named(&s, "Total").value,
@@ -587,16 +624,18 @@ fn setting_a_format_does_not_touch_the_stored_value() {
 #[test]
 fn a_calculation_and_its_co_entry_undo_together() {
     let mut s = with_text_field();
-    s.add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect(1.0)).declining_tooltip())
         .unwrap();
-    s.set_field_calculation(
-        "Total",
-        Some(CalcHelper::Simple {
-            op: SimpleOp::Sum,
-            operands: vec![b"A".to_vec()],
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .set_field_calculation(
+            "Total",
+            Some(CalcHelper::Simple {
+                op: SimpleOp::Sum,
+                operands: vec![b"A".to_vec()],
+            }),
+        )
+        .unwrap();
     assert!(co(&s).is_some());
 
     s.undo().unwrap();
@@ -614,7 +653,8 @@ fn a_validation_reads_back_as_the_range_it_was_given() {
         lower: Some(1.0),
         upper: Some(100.0),
     };
-    s.set_field_validation("Total", Some(helper.clone()))
+    s.forms_mut()
+        .set_field_validation("Total", Some(helper.clone()))
         .unwrap();
     let written = js(&s, "Total", Trigger::Validate).expect("a /V script");
     assert_eq!(

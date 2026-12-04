@@ -132,7 +132,9 @@ fn authored(style: CheckStyle, rect: Rect) -> EditSession {
     // rule 4 applied to authoring. Not what this file tests.
     let mut spec = NewCheckBox::new(0, "cb", rect).declining_tooltip();
     spec.style = style;
-    s.add_check_box(&spec).expect("author the check box");
+    s.forms_mut()
+        .add_check_box(&spec)
+        .expect("author the check box");
     s
 }
 
@@ -196,7 +198,8 @@ fn the_style_is_recorded_in_mk_ca_with_adobes_character() {
 #[test]
 fn the_style_survives_a_resize() {
     let mut s = authored(CheckStyle::Star, BOX);
-    s.edit_widget("cb", 0, &WidgetEdit::new().with_rect(BIG))
+    s.forms_mut()
+        .edit_widget("cb", 0, &WidgetEdit::new().with_rect(BIG))
         .expect("resize the widget");
     let after = on_state_bytes(&s);
 
@@ -251,7 +254,8 @@ fn the_default_style_is_unchanged() {
     let explicit = on_state_bytes(&authored(CheckStyle::Check, BOX));
 
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "cb", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "cb", BOX).declining_tooltip())
         .expect("author with no style set");
     assert_eq!(
         on_state_bytes(&s),

@@ -81,12 +81,13 @@ fn widget_with_flags(flags: i64) -> EditSession {
 fn setting_visibility_keeps_the_widgets_other_annotation_flags() {
     // Print | Locked | NoZoom | ReadOnly(annot).
     let mut s = widget_with_flags(4 | 128 | 8 | 64);
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_visibility(Visibility::PrintOnly),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_visibility(Visibility::PrintOnly),
+        )
+        .unwrap();
     assert_eq!(
         obj_dict(&s, 4).get(b"F").and_then(Object::as_int),
         Some(36 | 128 | 8 | 64),
@@ -134,7 +135,8 @@ fn parent_and_kid(parent: &str, kid: &str) -> EditSession {
 fn clearing_a_kids_last_flag_does_not_inherit_the_parents_flags() {
     // Parent is ReadOnly (1); the kid overrides with its own Required (2).
     let mut s = parent_and_kid("/Ff 1", "/Ff 2");
-    s.edit_field("P.K", &FieldEdit::new().with_required(false))
+    s.forms_mut()
+        .edit_field("P.K", &FieldEdit::new().with_required(false))
         .unwrap();
     assert_eq!(
         obj_dict(&s, 5).get(b"Ff").and_then(Object::as_int),
@@ -147,7 +149,8 @@ fn clearing_a_kids_last_flag_does_not_inherit_the_parents_flags() {
 #[test]
 fn clearing_a_kids_last_flag_with_no_ancestor_flags_still_removes_the_key() {
     let mut s = parent_and_kid("", "/Ff 2");
-    s.edit_field("P.K", &FieldEdit::new().with_required(false))
+    s.forms_mut()
+        .edit_field("P.K", &FieldEdit::new().with_required(false))
         .unwrap();
     assert!(obj_dict(&s, 5).get(b"Ff").is_none());
 }
@@ -155,9 +158,10 @@ fn clearing_a_kids_last_flag_with_no_ancestor_flags_still_removes_the_key() {
 #[test]
 fn clearing_a_kids_default_does_not_inherit_the_parents_default() {
     let mut s = parent_and_kid("/DV (parent)", "/DV (kid) /V (typed)");
-    s.edit_field("P.K", &FieldEdit::new().clearing_default_value())
+    s.forms_mut()
+        .edit_field("P.K", &FieldEdit::new().clearing_default_value())
         .unwrap();
-    s.reset_form(None).unwrap();
+    s.forms_mut().reset_form(None).unwrap();
     let v = obj_dict(&s, 5).get(b"V").cloned();
     assert!(
         !matches!(&v, Some(Object::String(t)) if t.as_slice() == b"parent"),
@@ -194,14 +198,15 @@ fn renaming_the_selected_options_label_redraws_the_new_label() {
         "<< /Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (Fruit) /P 3 0 R          /Rect [20 300 220 324] /Opt [[(a) (Apple)] [(b) (Banana)]] /V (a)          /DA (/Helv 12 Tf 0 g) >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ]);
-    s.edit_field(
-        "Fruit",
-        &FieldEdit::new().with_options(vec![
-            ChoiceOption::new("a", "Avocado"),
-            ChoiceOption::new("b", "Banana"),
-        ]),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_field(
+            "Fruit",
+            &FieldEdit::new().with_options(vec![
+                ChoiceOption::new("a", "Avocado"),
+                ChoiceOption::new("b", "Banana"),
+            ]),
+        )
+        .unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(!ap.is_empty(), "the options change was redrawn");
     assert!(
@@ -236,7 +241,8 @@ fn times_form(form_da: &str, field_da: &str) -> EditSession {
 #[test]
 fn a_property_redraw_uses_the_acroform_default_appearance() {
     let mut s = times_form("/DA (/TiRo 11 Tf 0 g)", "");
-    s.edit_field("Name", &FieldEdit::new().with_multiline(true))
+    s.forms_mut()
+        .edit_field("Name", &FieldEdit::new().with_multiline(true))
         .unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(
@@ -249,7 +255,8 @@ fn a_property_redraw_uses_the_acroform_default_appearance() {
 #[test]
 fn a_property_edit_on_a_field_naming_a_dr_font_does_not_fail() {
     let mut s = times_form("", "/DA (/F1 10 Tf 0 g)");
-    s.edit_field("Name", &FieldEdit::new().with_multiline(true))
+    s.forms_mut()
+        .edit_field("Name", &FieldEdit::new().with_multiline(true))
         .unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(
@@ -284,6 +291,7 @@ endstream",
     ]);
     let before = obj_dict(&s, 6);
     let out = s
+        .forms_mut()
         .edit_widget(
             "Name",
             0,
@@ -330,15 +338,16 @@ fn state_ap_bytes(s: &EditSession, widget: u32, state: &[u8]) -> Vec<u8> {
 #[test]
 fn a_border_edit_draws_the_width_and_the_dash() {
     let mut s = bordered_text_field("");
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_border(BorderSpec {
-            style: BorderStyle::Dashed,
-            width: 3.0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_border(BorderSpec {
+                style: BorderStyle::Dashed,
+                width: 3.0,
+            }),
+        )
+        .unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(contains(&ap, b"3 w"), "{}", String::from_utf8_lossy(&ap));
     assert!(
@@ -356,17 +365,18 @@ fn a_border_edit_draws_the_width_and_the_dash() {
 #[test]
 fn a_resize_redraws_in_the_widgets_existing_border_style() {
     let mut s = bordered_text_field("/BS << /S /U /W 2 >>");
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_rect(pdfcer_core::page_tree::Rect {
-            llx: 20.0,
-            lly: 300.0,
-            urx: 120.0,
-            ury: 330.0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_rect(pdfcer_core::page_tree::Rect {
+                llx: 20.0,
+                lly: 300.0,
+                urx: 120.0,
+                ury: 330.0,
+            }),
+        )
+        .unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(contains(&ap, b"2 w"), "{}", String::from_utf8_lossy(&ap));
     // Underline: one bottom edge, no rectangle.
@@ -391,11 +401,13 @@ fn a_zero_width_border_draws_no_frame_on_a_check_box() {
         urx: 40.0,
         ury: 320.0,
     };
-    s.add_check_box(&NewCheckBox::new(0, "Ok", rect).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Ok", rect).declining_tooltip())
         .unwrap();
     let widget = field(&s, "Ok").widgets[0].id.num;
     assert!(contains(&state_ap_bytes(&s, widget, b"Off"), b"1 w"));
     let out = s
+        .forms_mut()
         .edit_widget(
             "Ok",
             0,
@@ -421,15 +433,16 @@ fn a_zero_width_border_draws_no_frame_on_a_check_box() {
 #[test]
 fn a_beveled_border_draws_its_light_and_shadow_bands() {
     let mut s = bordered_text_field("");
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_border(BorderSpec {
-            style: BorderStyle::Beveled,
-            width: 2.0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_border(BorderSpec {
+                style: BorderStyle::Beveled,
+                width: 2.0,
+            }),
+        )
+        .unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(contains(&ap, b"1 g"), "{}", String::from_utf8_lossy(&ap));
     assert!(contains(&ap, b"0.5 g"), "{}", String::from_utf8_lossy(&ap));
@@ -438,7 +451,7 @@ fn a_beveled_border_draws_its_light_and_shadow_bands() {
 #[test]
 fn filling_a_field_redraws_it_in_its_border_style() {
     let mut s = bordered_text_field("/BS << /S /D /W 2 >>");
-    s.fill_text_field("Name", "Typed").unwrap();
+    s.forms_mut().fill_text_field("Name", "Typed").unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(contains(&ap, b"2 w"), "{}", String::from_utf8_lossy(&ap));
     assert!(
@@ -451,15 +464,16 @@ fn filling_a_field_redraws_it_in_its_border_style() {
 #[test]
 fn re_setting_a_border_keeps_and_draws_the_widgets_dash_pattern() {
     let mut s = bordered_text_field("/BS << /S /D /D [4 2] /W 1 >>");
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_border(BorderSpec {
-            style: BorderStyle::Dashed,
-            width: 2.0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_border(BorderSpec {
+                style: BorderStyle::Dashed,
+                width: 2.0,
+            }),
+        )
+        .unwrap();
     let g = s.graph();
     let Some(Object::Dict(bs)) = obj_dict(&s, 4).get(b"BS").map(|o| g.resolve(o).clone()) else {
         panic!("no /BS");
@@ -477,7 +491,7 @@ fn re_setting_a_border_keeps_and_draws_the_widgets_dash_pattern() {
 #[test]
 fn a_fill_draws_the_widgets_own_dash_pattern() {
     let mut s = bordered_text_field("/BS << /S /D /D [5 1] >>");
-    s.fill_text_field("Name", "Typed").unwrap();
+    s.forms_mut().fill_text_field("Name", "Typed").unwrap();
     let ap = normal_ap_bytes(&s, 4);
     assert!(
         contains(&ap, b"[5 1] 0 d"),
@@ -496,12 +510,13 @@ fn a_dash_array_with_no_style_reads_as_dashed() {
 #[test]
 fn a_background_colour_is_stored_with_the_digits_it_was_given() {
     let mut s = bordered_text_field("");
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_background(forms::MkColor::Rgb(0.2, 0.4, 0.6)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_background(forms::MkColor::Rgb(0.2, 0.4, 0.6)),
+        )
+        .unwrap();
     let g = s.graph();
     let Some(Object::Dict(mk)) = obj_dict(&s, 4).get(b"MK").map(|o| g.resolve(o).clone()) else {
         panic!("no /MK");
@@ -521,6 +536,7 @@ fn a_background_colour_is_stored_with_the_digits_it_was_given() {
 fn a_resize_that_scales_the_border_draws_it_scaled() {
     let mut s = bordered_text_field("/BS << /S /S /W 2 >>");
     let out = s
+        .forms_mut()
         .edit_widget(
             "Name",
             0,

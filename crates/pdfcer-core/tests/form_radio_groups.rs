@@ -77,10 +77,11 @@ fn member_rect(i: usize) -> Rect {
 fn group_of(members: &[&str]) -> EditSession {
     let mut s = session("dimension/plain-base.pdf");
     for (i, v) in members.iter().enumerate() {
-        s.add_radio_button(
-            &NewRadioButton::new(0, "Colour", member_rect(i), *v).declining_tooltip(),
-        )
-        .unwrap_or_else(|e| panic!("member {v} joins the group: {e}"));
+        s.forms_mut()
+            .add_radio_button(
+                &NewRadioButton::new(0, "Colour", member_rect(i), *v).declining_tooltip(),
+            )
+            .unwrap_or_else(|e| panic!("member {v} joins the group: {e}"));
     }
     s
 }
@@ -162,7 +163,8 @@ fn each_member_offers_exactly_its_own_state_and_off() {
 #[test]
 fn selecting_one_member_clears_the_others_through_the_shipped_fill_path() {
     let mut s = group_of(&["Red", "Green", "Blue"]);
-    s.set_button_state("Colour", "Green")
+    s.forms_mut()
+        .set_button_state("Colour", "Green")
         .expect("the shipped fill path accepts an authored group");
 
     let g = the_group(&s, "Colour");
@@ -198,8 +200,8 @@ fn selecting_one_member_clears_the_others_through_the_shipped_fill_path() {
 #[test]
 fn clearing_the_group_turns_every_member_off() {
     let mut s = group_of(&["Red", "Green", "Blue"]);
-    s.set_button_state("Colour", "Red").unwrap();
-    s.set_button_state("Colour", "Off").unwrap();
+    s.forms_mut().set_button_state("Colour", "Red").unwrap();
+    s.forms_mut().set_button_state("Colour", "Off").unwrap();
 
     let g = the_group(&s, "Colour");
     let graph = s.graph();
@@ -223,16 +225,18 @@ fn clearing_the_group_turns_every_member_off() {
 #[test]
 fn an_initial_selection_survives_a_later_member_joining() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Colour", member_rect(0), "Red")
-            .declining_tooltip()
-            .selected(true),
-    )
-    .unwrap();
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Colour", member_rect(1), "Green").declining_tooltip(),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Colour", member_rect(0), "Red")
+                .declining_tooltip()
+                .selected(true),
+        )
+        .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Colour", member_rect(1), "Green").declining_tooltip(),
+        )
+        .unwrap();
 
     let g = the_group(&s, "Colour");
     assert_eq!(
@@ -247,11 +251,13 @@ fn an_initial_selection_survives_a_later_member_joining() {
 #[test]
 fn a_duplicate_export_value_is_refused_unless_radios_in_unison() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Colour", member_rect(0), "Red").declining_tooltip(),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Colour", member_rect(0), "Red").declining_tooltip(),
+        )
+        .unwrap();
     let err = s
+        .forms_mut()
         .add_radio_button(
             &NewRadioButton::new(0, "Colour", member_rect(1), "Red").declining_tooltip(),
         )
@@ -265,6 +271,7 @@ fn a_duplicate_export_value_is_refused_unless_radios_in_unison() {
     let mut unison = session("dimension/plain-base.pdf");
     for i in 0..2 {
         unison
+            .forms_mut()
             .add_radio_button(
                 &NewRadioButton::new(0, "Unison", member_rect(i), "Red")
                     .declining_tooltip()
@@ -291,11 +298,13 @@ fn a_duplicate_export_value_is_refused_unless_radios_in_unison() {
 #[test]
 fn a_check_box_cannot_join_a_radio_group() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Colour", member_rect(0), "Red").declining_tooltip(),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Colour", member_rect(0), "Red").declining_tooltip(),
+        )
+        .unwrap();
     let err = s
+        .forms_mut()
         .add_check_box(&NewCheckBox::new(0, "Colour", member_rect(1)).declining_tooltip())
         .expect_err("a check box merging into a radio group must be refused");
     assert!(
@@ -311,9 +320,11 @@ fn a_check_box_cannot_join_a_radio_group() {
 #[test]
 fn a_radio_member_cannot_join_a_check_box() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", member_rect(0)).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", member_rect(0)).declining_tooltip())
         .unwrap();
     let err = s
+        .forms_mut()
         .add_radio_button(
             &NewRadioButton::new(0, "Agree", member_rect(1), "Red").declining_tooltip(),
         )
@@ -332,13 +343,15 @@ fn a_radio_member_cannot_join_a_check_box() {
 #[test]
 fn disagreeing_group_flags_on_a_merge_are_disclosed_not_applied() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Colour", member_rect(0), "Red")
-            .declining_tooltip()
-            .with_group_flags(true, false),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Colour", member_rect(0), "Red")
+                .declining_tooltip()
+                .with_group_flags(true, false),
+        )
+        .unwrap();
     let out = s
+        .forms_mut()
         .add_radio_button(
             &NewRadioButton::new(0, "Colour", member_rect(1), "Green")
                 .declining_tooltip()
@@ -393,6 +406,7 @@ fn group_flags_ignored_alone_is_reported_by_any() {
     // a real tooltip. If this came out true, the positive case below would
     // prove nothing about `group_flags_ignored` specifically.
     let quiet = s
+        .forms_mut()
         .add_radio_button(
             &NewRadioButton::new(0, "Colour", member_rect(0), "Red")
                 .with_tooltip("Colour choice")
@@ -407,6 +421,7 @@ fn group_flags_ignored_alone_is_reported_by_any() {
     );
 
     let out = s
+        .forms_mut()
         .add_radio_button(
             &NewRadioButton::new(0, "Colour", member_rect(1), "Green")
                 .with_tooltip("Colour choice")
@@ -443,6 +458,7 @@ fn agreeing_group_flags_produce_no_disclosure() {
     let mut s = session("dimension/plain-base.pdf");
     for (i, v) in ["Red", "Green"].iter().enumerate() {
         let out = s
+            .forms_mut()
             .add_radio_button(
                 &NewRadioButton::new(0, "Colour", member_rect(i), *v)
                     .declining_tooltip()
@@ -462,6 +478,7 @@ fn agreeing_group_flags_produce_no_disclosure() {
 fn off_is_refused_as_an_export_value() {
     let mut s = session("dimension/plain-base.pdf");
     let err = s
+        .forms_mut()
         .add_radio_button(
             &NewRadioButton::new(0, "Colour", member_rect(0), "Off").declining_tooltip(),
         )
@@ -478,6 +495,7 @@ fn off_is_refused_as_an_export_value() {
 fn an_undecided_tooltip_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     let err = s
+        .forms_mut()
         .add_radio_button(&NewRadioButton::new(0, "Colour", member_rect(0), "Red"))
         .expect_err("R105: the accessibility name is a decision, not an option");
     assert!(
@@ -519,7 +537,10 @@ fn a_group_round_trips_through_save_and_reload() {
 #[test]
 fn deleting_a_mid_group_member_leaves_the_rest_untouched() {
     let mut s = group_of(&["Red", "Green", "Blue"]);
-    let out = s.delete_widget("Colour", 1).expect("delete member 1");
+    let out = s
+        .forms_mut()
+        .delete_widget("Colour", 1)
+        .expect("delete member 1");
 
     assert_eq!(out.widgets_removed, 1);
     assert!(
@@ -555,8 +576,8 @@ fn deleting_a_mid_group_member_leaves_the_rest_untouched() {
 #[test]
 fn a_group_reduced_to_one_member_does_not_collapse_to_shape_a() {
     let mut s = group_of(&["Red", "Green", "Blue"]);
-    s.delete_widget("Colour", 2).unwrap();
-    s.delete_widget("Colour", 1).unwrap();
+    s.forms_mut().delete_widget("Colour", 2).unwrap();
+    s.forms_mut().delete_widget("Colour", 1).unwrap();
 
     let g = the_group(&s, "Colour");
     assert_eq!(g.widgets.len(), 1);
@@ -574,7 +595,7 @@ fn a_group_reduced_to_one_member_does_not_collapse_to_shape_a() {
 #[test]
 fn deleting_the_selected_member_clears_the_value_and_discloses_it() {
     let mut s = group_of(&["Red", "Green", "Blue"]);
-    s.set_button_state("Colour", "Green").unwrap();
+    s.forms_mut().set_button_state("Colour", "Green").unwrap();
 
     // Find which widget offers Green, rather than assuming widget order.
     let g = the_group(&s, "Colour");
@@ -585,6 +606,7 @@ fn deleting_the_selected_member_clears_the_value_and_discloses_it() {
         .expect("some widget offers Green");
 
     let out = s
+        .forms_mut()
         .delete_widget("Colour", idx)
         .expect("delete the selection");
     assert!(
@@ -618,7 +640,7 @@ fn deleting_the_selected_member_clears_the_value_and_discloses_it() {
 #[test]
 fn deleting_an_unselected_member_keeps_the_selection() {
     let mut s = group_of(&["Red", "Green", "Blue"]);
-    s.set_button_state("Colour", "Red").unwrap();
+    s.forms_mut().set_button_state("Colour", "Red").unwrap();
     let g = the_group(&s, "Colour");
     let idx = g
         .widgets
@@ -626,7 +648,7 @@ fn deleting_an_unselected_member_keeps_the_selection() {
         .position(|w| w.on_states.iter().any(|st| st == b"Blue"))
         .unwrap();
 
-    let out = s.delete_widget("Colour", idx).unwrap();
+    let out = s.forms_mut().delete_widget("Colour", idx).unwrap();
     assert!(!out.selection_cleared);
     assert_eq!(
         the_group(&s, "Colour").value,
@@ -641,6 +663,7 @@ fn deleting_an_unselected_member_keeps_the_selection() {
 fn deleting_the_last_member_removes_the_field() {
     let mut s = group_of(&["Red"]);
     let out = s
+        .forms_mut()
         .delete_widget("Colour", 0)
         .expect("delete the only member");
     assert!(out.field_removed, "no members left means no field left");
@@ -658,6 +681,7 @@ fn deleting_the_last_member_removes_the_field() {
 fn a_widget_index_past_the_end_is_refused() {
     let mut s = group_of(&["Red", "Green"]);
     let err = s
+        .forms_mut()
         .delete_widget("Colour", 7)
         .expect_err("there is no widget 7");
     assert!(
@@ -687,7 +711,10 @@ fn deleting_a_group_leaves_no_dangling_reference_in_the_bytes() {
         .collect();
     let field_id = the_group(&s, "Colour").id.num;
 
-    let out = s.delete_field("Colour").expect("delete the whole group");
+    let out = s
+        .forms_mut()
+        .delete_field("Colour")
+        .expect("delete the whole group");
     assert_eq!(out.widgets_removed, 3);
     assert!(out.field_removed);
 
@@ -794,14 +821,16 @@ fn a_selected_member_that_cannot_be_selected_leaves_the_session_unchanged() {
     let mut s = session("dimension/plain-base.pdf");
     let mut first = NewRadioButton::new(0, "Locked", member_rect(0), "A").declining_tooltip();
     first.read_only = true;
-    s.add_radio_button(&first).expect("the group is created");
+    s.forms_mut()
+        .add_radio_button(&first)
+        .expect("the group is created");
     let depth = s.undo_depth();
     let before = s.to_incremental_bytes(&Default::default()).unwrap().0;
 
     let second = NewRadioButton::new(0, "Locked", member_rect(1), "B")
         .declining_tooltip()
         .selected(true);
-    let err = s.add_radio_button(&second).unwrap_err();
+    let err = s.forms_mut().add_radio_button(&second).unwrap_err();
     assert!(matches!(err, EditError::FieldNotFillable { .. }), "{err:?}");
     assert_eq!(s.undo_depth(), depth, "no command was left behind");
     assert_eq!(
@@ -819,12 +848,13 @@ fn a_selected_merge_is_one_undo_entry() {
     let mut s = group_of(&["Red", "Green"]);
     let depth = s.undo_depth();
     let before = s.to_incremental_bytes(&Default::default()).unwrap().0;
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Colour", member_rect(2), "Blue")
-            .declining_tooltip()
-            .selected(true),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Colour", member_rect(2), "Blue")
+                .declining_tooltip()
+                .selected(true),
+        )
+        .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     s.undo().unwrap();
     assert_eq!(

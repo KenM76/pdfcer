@@ -79,7 +79,10 @@ JavaScript-running reader still recomputes independently.",
     }
 
     for change in &plan.changes {
-        if let Err(err) = session.fill_text_field(&change.field, &change.proposed) {
+        if let Err(err) = session
+            .forms_mut()
+            .fill_text_field(&change.field, &change.proposed)
+        {
             return report_edit_error(input, &err);
         }
     }

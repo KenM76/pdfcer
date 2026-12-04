@@ -1,5 +1,22 @@
 use super::*;
 
+/// Overwrite each appearance field of `$style` that the resolved flags `$a`
+/// give. `dimension-style` and `group-style` edit different style types that
+/// name these fields alike.
+macro_rules! merge_appearance {
+    ($style:ident, $a:ident) => {
+        merge_appearance!(@ $style, $a: text_height, line_width, arrow_length, arrow_form,
+            color, tolerance, tolerance_places, dash, line_type_scale, opacity, centre_mark_size)
+    };
+    (@ $style:ident, $a:ident: $($f:ident),*) => {{
+        $(if let Some(v) = $a.$f {
+            $style.$f = Some(v);
+        })*
+        $style.circle = $a.circle.or($style.circle);
+        $style.centre = $a.centre.or($style.centre);
+    }};
+}
+
 mod anchor_cmd;
 mod caption_text;
 pub(crate) use anchor_cmd::*;
@@ -93,11 +110,8 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
                 return exit::EDIT_REFUSED;
             };
             DimensionKind::Linear {
-                // Pass 27.1: the placement the operator asked for. Defaults to
-                // 0.0/0.0 — the dimension line through the first picked point,
-                // text centred — which is what the GUI's own neutral placement
-                // produces, so the two surfaces still author identical bytes
-                // for identical inputs.
+                // Defaults to 0/0, the GUI's neutral placement, so both shells
+                // author identical bytes for identical inputs.
                 offset,
                 text_along,
                 a: *a,
@@ -161,14 +175,9 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
                 text_along,
             }
         }
-        // The two-line mode: pdfcer reads the geometry and decides.
-        //
-        // The reading AND the authoring both live in
-        // `pdfcer_core::dimension::two_lines`, shared verbatim with the GUI
-        // gesture. This arm is now only argument-shaping and disclosure —
-        // deliberately, because two copies of the sign convention and the arc
-        // default is how the two shells come to author visibly different ce
-        // dimensions from the same geometry.
+        // The two-line mode: the reading and the authoring live in
+        // `pdfcer_core::dimension::two_lines`, shared with the GUI gesture, so
+        // both shells author the same ce dimension from the same geometry.
         DimKindArg::TwoLines => {
             use pdfcer_core::dimension::{TwoLinePlacement, author_from_two_lines};
             use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
@@ -1301,14 +1310,7 @@ pub(crate) fn cmd_dimension_vertex(args: &DimensionVertexArgs<'_>) -> u8 {
                 );
                 return exit::EDIT_REFUSED;
             };
-            let Some(pts) = parse_dim_points(text) else {
-                eprintln!(
-                    "pdfcer: {}: --at must be `x,y` in points",
-                    args.input.display()
-                );
-                return exit::EDIT_REFUSED;
-            };
-            let Some(at) = pts.first().copied() else {
+            let Some(at) = parse_dim_points(text).and_then(|p| p.first().copied()) else {
                 eprintln!(
                     "pdfcer: {}: --at must be `x,y` in points",
                     args.input.display()
@@ -2117,43 +2119,7 @@ pub(crate) fn cmd_group_style(args: &GroupStyleArgs<'_>) -> u8 {
         }
     }
     match apply_appearance(&args.appearance) {
-        Ok(a) => {
-            if let Some(v) = a.text_height {
-                style.text_height = Some(v);
-            }
-            if let Some(v) = a.line_width {
-                style.line_width = Some(v);
-            }
-            if let Some(v) = a.arrow_length {
-                style.arrow_length = Some(v);
-            }
-            if let Some(v) = a.arrow_form {
-                style.arrow_form = Some(v);
-            }
-            if let Some(v) = a.color {
-                style.color = Some(v);
-            }
-            if let Some(v) = a.tolerance {
-                style.tolerance = Some(v);
-            }
-            if let Some(v) = a.tolerance_places {
-                style.tolerance_places = Some(v);
-            }
-            if let Some(v) = a.dash {
-                style.dash = Some(v);
-            }
-            if let Some(v) = a.line_type_scale {
-                style.line_type_scale = Some(v);
-            }
-            if let Some(v) = a.opacity {
-                style.opacity = Some(v);
-            }
-            if let Some(v) = a.centre_mark_size {
-                style.centre_mark_size = Some(v);
-            }
-            style.circle = a.circle.or(style.circle);
-            style.centre = a.centre.or(style.centre);
-        }
+        Ok(a) => merge_appearance!(style, a),
         Err(msg) => {
             eprintln!("pdfcer: {}: {msg}", args.input.display());
             return exit::EDIT_REFUSED;
@@ -2466,43 +2432,7 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         style.standard = Some(std.to_core());
     }
     match apply_appearance(&args.appearance) {
-        Ok(a) => {
-            if let Some(v) = a.text_height {
-                style.text_height = Some(v);
-            }
-            if let Some(v) = a.line_width {
-                style.line_width = Some(v);
-            }
-            if let Some(v) = a.arrow_length {
-                style.arrow_length = Some(v);
-            }
-            if let Some(v) = a.arrow_form {
-                style.arrow_form = Some(v);
-            }
-            if let Some(v) = a.color {
-                style.color = Some(v);
-            }
-            if let Some(v) = a.tolerance {
-                style.tolerance = Some(v);
-            }
-            if let Some(v) = a.tolerance_places {
-                style.tolerance_places = Some(v);
-            }
-            if let Some(v) = a.dash {
-                style.dash = Some(v);
-            }
-            if let Some(v) = a.line_type_scale {
-                style.line_type_scale = Some(v);
-            }
-            if let Some(v) = a.opacity {
-                style.opacity = Some(v);
-            }
-            if let Some(v) = a.centre_mark_size {
-                style.centre_mark_size = Some(v);
-            }
-            style.circle = a.circle.or(style.circle);
-            style.centre = a.centre.or(style.centre);
-        }
+        Ok(a) => merge_appearance!(style, a),
         Err(msg) => {
             eprintln!("pdfcer: {}: {msg}", args.input.display());
             return exit::EDIT_REFUSED;
@@ -2717,21 +2647,11 @@ pub(crate) fn cmd_dimension_list(input: &Path, show_style: bool) -> u8 {
         // dimensions will move when he edits the group and which will not.
         // Printing nothing unless `--style` is passed would hide exactly the
         // surprise the cascade exists to prevent.
-        // The TEXT OVERRIDE, printed unconditionally beside the measured
-        // `value=` rather than replacing it (`Pass 175.0`, decision 097).
-        //
-        // Both, always, because that is what discloses the divergence:
-        // `value=` stays the measurement and `label=` is what the page
-        // actually prints. Replacing `value=` with the override would make
-        // this listing agree with the page and disagree with the geometry,
-        // and an operator auditing a drawing for overridden dimensions would
-        // have nothing to compare. Omitting the override would do the reverse
-        // and is worse — a caption that is not its measurement is exactly the
-        // fact `CLAUDE.md` rule 4 says must not be silent.
-        //
-        // Absent when there is no override, so an un-overridden listing is
-        // byte-identical to what this command printed before this Pass and no
-        // existing script parsing it breaks.
+        // The text override is printed beside the measured `value=`, never in
+        // place of it (decision 097): `value=` is the measurement, `label=`
+        // what the page prints, and the pair discloses the divergence (rule
+        // 4). Absent when there is no override, so existing parsers see the
+        // same line.
         let label = model.label_override(d.id).map_or_else(String::new, |t| {
             format!(" label=\"{}\"", caption_text::for_report(t))
         });
@@ -3025,33 +2945,8 @@ pub(crate) fn cmd_group_set_scale(args: &GroupSetScaleArgs<'_>) -> u8 {
         );
         return exit::EDIT_REFUSED;
     };
-    // THE FORMAT IS BUILT AFTER THE SCALE BRANCH, NOT BEFORE IT
-    // (`Pass 176.0`), because `--real-length` can name a unit that `--unit`
-    // did not.
-    //
-    // It used to be built here, from `--unit` alone, and the `--real-length`
-    // branch below then SHADOWED `unit` with the one it read out of the text.
-    // The shadow was local to that block and the format had already been
-    // computed outside it, so the text-named unit reached the SCALE and never
-    // reached the LABEL.
-    //
-    // What that shipped, measured on the release binary 2026-08-30:
-    //
-    // ```text
-    //   group-set-scale --real-length '55 5/8"' --drawn 200
-    //   -> a 200 pt line reads   55.62 mm      (should be 55.62 in)
-    // ```
-    //
-    // The magnitude is the INCH value and the label says MILLIMETRES — a
-    // number that is neither, on a drawing, off by 25.4x. And this command's
-    // own `--help` promises the opposite in writing: *"A notation that names a
-    // unit sets the group's unit too … the same rule the GUI field follows, so
-    // a command and a click produce the same result from the same text."*
-    //
-    // So the branch now yields `(scale, effective_unit)` and the format is
-    // built from the unit that actually won. One binding, resolved once,
-    // consumed once -- there is no longer a second `unit` for a reader to pick
-    // the wrong one of.
+    // The branch yields the unit that won (`--real-length` text can name one
+    // `--unit` did not), and the number format is built from that unit.
     let (scale, unit) = if args.one_to_one {
         (ScaleState::OneToOne, unit)
     } else if let Some(ratio) = args.ratio {
@@ -3088,10 +2983,6 @@ pub(crate) fn cmd_group_set_scale(args: &GroupSetScaleArgs<'_>) -> u8 {
         // A unit named in the text wins over `--unit`, matching the GUI: the
         // operator said inches by typing `"`, and making them repeat it in a
         // flag would be asking the same question twice.
-        //
-        // This binding is no longer a SHADOW -- it is the value the whole
-        // expression yields, so it reaches the number format as well as the
-        // scale. See the note above the branch for what the shadow cost.
         let unit = if parsed.unit_from_text {
             parsed.unit
         } else {
@@ -3153,10 +3044,7 @@ pub(crate) fn cmd_group_set_scale(args: &GroupSetScaleArgs<'_>) -> u8 {
 changed={} objects={} appended={} out_bytes={}",
         args.input.display(),
         args.group,
-        // REPORTED (`Pass 176.0`), and its absence is part of why the unit
-        // bug survived: this line said what was set for every field except the
-        // one that was wrong. A caller passing `--real-length '55 5/8"'` saw a
-        // success line with no unit on it and had no reason to check.
+        // The unit that won, so a caller can see a text-named unit took effect.
         unit.token(),
         args.mode.name(),
         args.output.display(),

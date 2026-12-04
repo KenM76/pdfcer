@@ -1,9 +1,10 @@
 //! Filling a rich-text field from styled runs rather than markup.
 
-use super::{EditError, EditSession, RichFillOutcome};
+use super::{EditError, RichFillOutcome};
+use super::FormsMut;
 use crate::richtext::{self, FlatText, Run};
 
-impl EditSession {
+impl FormsMut<'_> {
     /// **Fill a rich-text field from styled runs** (§12.7.3.4): exactly
     /// [`Self::fill_rich_text_field`] with `rv` = [`richtext::to_xhtml`]`(runs)`,
     /// so it is one undoable fill, `/V` is the runs' plain text joined as
@@ -29,7 +30,7 @@ impl EditSession {
     ///     Run { text: "Total: ".into(), style: Style::default(), paragraph: 0 },
     ///     Run { text: "42".into(), style: bold, paragraph: 0 },
     /// ];
-    /// let out = session.fill_rich_text_field_runs("notes", &runs, FlatText::ParagraphLines)?;
+    /// let out = session.forms_mut().fill_rich_text_field_runs("notes", &runs, FlatText::ParagraphLines)?;
     /// // Show out.notes off-canvas, as for fill_rich_text_field.
     /// # let _ = out; Ok(()) }
     /// ```

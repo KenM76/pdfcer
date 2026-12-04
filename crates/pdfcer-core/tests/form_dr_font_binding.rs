@@ -104,7 +104,7 @@ fn ap_font(s: &EditSession, key: &[u8]) -> Object {
 #[test]
 fn a_winansi_dr_font_is_the_font_the_appearance_draws_with() {
     let mut s = session("F1");
-    s.fill_text_field("t", "Hi").unwrap();
+    s.forms_mut().fill_text_field("t", "Hi").unwrap();
     assert_eq!(
         ap_font(&s, b"F1"),
         Object::Reference(ObjId::new(5, 0)),
@@ -117,7 +117,7 @@ fn a_font_with_differences_keeps_the_standard_14_stand_in() {
     // The generator writes WinAnsi codes; under /Differences those would
     // select other glyphs, so the document's font is not used.
     let mut s = session("F2");
-    s.fill_text_field("t", "Hi").unwrap();
+    s.forms_mut().fill_text_field("t", "Hi").unwrap();
     assert!(
         matches!(ap_font(&s, b"F2"), Object::Dict(_)),
         "a re-encoded font was bound to WinAnsi bytes"
@@ -127,7 +127,7 @@ fn a_font_with_differences_keeps_the_standard_14_stand_in() {
 #[test]
 fn a_standard_14_dr_font_is_unchanged() {
     let mut s = session("Helv");
-    s.fill_text_field("t", "Hi").unwrap();
+    s.forms_mut().fill_text_field("t", "Hi").unwrap();
     assert!(matches!(ap_font(&s, b"Helv"), Object::Dict(_)));
 }
 
@@ -135,30 +135,32 @@ fn a_standard_14_dr_font_is_unchanged() {
 #[test]
 fn a_push_button_caption_draws_with_the_dr_font() {
     let mut s = session("F1");
-    s.add_push_button(
-        &NewPushButton::new(
-            0,
-            "Go",
-            Rect {
-                llx: 20.0,
-                lly: 100.0,
-                urx: 120.0,
-                ury: 124.0,
-            },
-            "Send",
+    s.forms_mut()
+        .add_push_button(
+            &NewPushButton::new(
+                0,
+                "Go",
+                Rect {
+                    llx: 20.0,
+                    lly: 100.0,
+                    urx: 120.0,
+                    ury: 124.0,
+                },
+                "Send",
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
-    s.edit_field(
-        "Go",
-        &FieldEdit::new().with_appearance(FieldAppearance::resource(
-            "F1",
-            12.0,
-            TextColor::Gray(0.0),
-        )),
-    )
-    .unwrap();
+        .unwrap();
+    s.forms_mut()
+        .edit_field(
+            "Go",
+            &FieldEdit::new().with_appearance(FieldAppearance::resource(
+                "F1",
+                12.0,
+                TextColor::Gray(0.0),
+            )),
+        )
+        .unwrap();
     let g = s.graph();
     let button = forms::parse_acroform(&g)
         .unwrap()
@@ -225,7 +227,7 @@ fn first_tm(s: &EditSession, i: usize) -> f64 {
 #[test]
 fn a_bound_font_is_laid_out_with_its_own_widths() {
     let mut s = session("F1");
-    s.fill_text_field("t", "HA").unwrap();
+    s.forms_mut().fill_text_field("t", "HA").unwrap();
     let x = first_x(&s);
     let want = (180.0 - 12.0 * 1.25) / 2.0;
     assert!(
@@ -239,7 +241,7 @@ fn a_bound_font_is_laid_out_with_its_own_widths() {
 #[test]
 fn a_bound_font_places_its_baseline_with_its_own_ascent() {
     let mut s = session("F1");
-    s.fill_text_field("t", "HA").unwrap();
+    s.forms_mut().fill_text_field("t", "HA").unwrap();
     let y = first_tm(&s, 5);
     let want = (22.0 - 900.0 * 12.0 / 1000.0 + 200.0 * 12.0 / 1000.0) / 2.0;
     assert!(
@@ -282,7 +284,7 @@ fn first_tj(s: &EditSession) -> Vec<u8> {
 #[test]
 fn a_font_with_differences_and_widths_draws_with_its_own_codes() {
     let mut s = session("F3");
-    s.fill_text_field("t", "HA").unwrap();
+    s.forms_mut().fill_text_field("t", "HA").unwrap();
     assert_eq!(ap_font(&s, b"F3"), Object::Reference(ObjId::new(8, 0)));
     assert_eq!(
         first_tj(&s),
@@ -298,7 +300,7 @@ fn a_font_with_differences_and_widths_draws_with_its_own_codes() {
 #[test]
 fn a_mac_roman_font_draws_with_mac_roman_codes() {
     let mut s = session("F4");
-    s.fill_text_field("t", "\u{e9}").unwrap();
+    s.forms_mut().fill_text_field("t", "\u{e9}").unwrap();
     assert_eq!(ap_font(&s, b"F4"), Object::Reference(ObjId::new(9, 0)));
     let shown = first_tj(&s);
     assert!(
@@ -312,7 +314,7 @@ fn a_mac_roman_font_draws_with_mac_roman_codes() {
 #[test]
 fn a_symbolic_font_keeps_the_standard_14_stand_in() {
     let mut s = session("F5");
-    s.fill_text_field("t", "HA").unwrap();
+    s.forms_mut().fill_text_field("t", "HA").unwrap();
     assert!(matches!(ap_font(&s, b"F5"), Object::Dict(_)));
 }
 
@@ -389,7 +391,7 @@ fn unescape(raw: &[u8]) -> Vec<u8> {
 #[test]
 fn an_identity_h_composite_font_draws_with_two_byte_codes() {
     let mut s = composite_session(&identity_h("Identity-H", "", true));
-    let out = s.fill_text_field("t", "HA").unwrap();
+    let out = s.forms_mut().fill_text_field("t", "HA").unwrap();
     assert_eq!(ap_font(&s, b"F1"), Object::Reference(ObjId::new(5, 0)));
     assert_eq!(unescape(&first_tj(&s)), [0x00, 0x2B, 0x00, 0x24]);
     assert_eq!(out.unencodable_chars, 0);
@@ -409,7 +411,7 @@ fn an_identity_h_composite_font_draws_with_two_byte_codes() {
 #[test]
 fn a_composite_font_counts_an_unmapped_character() {
     let mut s = composite_session(&identity_h("Identity-H", "", true));
-    let out = s.fill_text_field("t", "HZ").unwrap();
+    let out = s.forms_mut().fill_text_field("t", "HZ").unwrap();
     assert_eq!(unescape(&first_tj(&s)), [0x00, 0x2B, 0x00, 0x22]);
     assert_eq!(out.unencodable_chars, 1);
 }
@@ -425,7 +427,7 @@ fn an_unreadable_composite_font_keeps_the_standard_14_stand_in() {
         identity_h("Identity-H", "/W2 [43 [-1000 500 880]]", true),
     ] {
         let mut s = composite_session(&font);
-        s.fill_text_field("t", "HA").unwrap();
+        s.forms_mut().fill_text_field("t", "HA").unwrap();
         assert!(matches!(ap_font(&s, b"F1"), Object::Dict(_)), "{font}");
     }
 }

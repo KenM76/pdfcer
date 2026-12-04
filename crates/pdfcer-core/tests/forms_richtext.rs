@@ -79,6 +79,7 @@ fn the_fixture_field_really_is_rich_text_with_a_disagreeing_plain_twin() {
 fn a_plain_fill_of_a_rich_text_field_is_refused_by_name() {
     let mut s = session();
     let err = s
+        .forms_mut()
         .fill_text_field("Notes", "plain replacement")
         .expect_err("a plain fill must not silently corrupt a rich-text field");
     assert!(
@@ -101,7 +102,8 @@ fn a_plain_fill_of_a_rich_text_field_is_refused_by_name() {
 #[test]
 fn the_explicit_downgrade_converts_the_field_and_removes_every_rich_entry() {
     let mut s = session();
-    s.fill_text_field_downgrading_rich_text("Notes", "plain replacement")
+    s.forms_mut()
+        .fill_text_field_downgrading_rich_text("Notes", "plain replacement")
         .expect("the explicit downgrade accepts a rich-text field");
 
     let notes = notes_field(&s);
@@ -133,7 +135,8 @@ fn the_explicit_downgrade_converts_the_field_and_removes_every_rich_entry() {
 #[test]
 fn undoing_the_downgrade_restores_the_rich_text_field_whole() {
     let mut s = session();
-    s.fill_text_field_downgrading_rich_text("Notes", "plain replacement")
+    s.forms_mut()
+        .fill_text_field_downgrading_rich_text("Notes", "plain replacement")
         .unwrap();
     s.undo().expect("undo the downgrade");
 
@@ -152,7 +155,8 @@ fn undoing_the_downgrade_restores_the_rich_text_field_whole() {
 #[test]
 fn the_downgrade_round_trips_through_a_save() {
     let mut s = session();
-    s.fill_text_field_downgrading_rich_text("Notes", "plain replacement")
+    s.forms_mut()
+        .fill_text_field_downgrading_rich_text("Notes", "plain replacement")
         .unwrap();
     let bytes = s
         .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
@@ -176,7 +180,8 @@ fn the_downgrade_entry_point_is_harmless_on_a_plain_field() {
     let mut s = EditSession::new(
         Document::load(&fixture("demo-form.pdf")).expect("load the plain fixture"),
     );
-    s.fill_text_field_downgrading_rich_text("FullName", "Ken")
+    s.forms_mut()
+        .fill_text_field_downgrading_rich_text("FullName", "Ken")
         .expect("a plain field fills normally through this entry point too");
     let form = pdfcer_core::forms::parse_acroform(&s.graph()).unwrap();
     let f = form
@@ -223,6 +228,7 @@ fn importing_into_a_rich_text_field_is_skipped_rather_than_fatal() {
     };
 
     let outcome = s
+        .forms_mut()
         .import_form_data(&data)
         .expect("a rich-text entry must not fail the import");
     assert_eq!(outcome.applied, 0, "nothing was applied");
@@ -263,6 +269,7 @@ fn a_rich_text_entry_does_not_abandon_the_import_half_applied() {
     };
 
     let outcome = s
+        .forms_mut()
         .import_form_data(&data)
         .expect("the applicable entry must still be applied");
     assert_eq!(outcome.applied, 1, "Country landed");
@@ -285,6 +292,7 @@ fn a_rich_text_entry_does_not_abandon_the_import_half_applied() {
 fn fill_text_field_still_refuses_a_rich_text_field_directly() {
     let mut s = session();
     let err = s
+        .forms_mut()
         .fill_text_field("Notes", "plain text")
         .expect_err("the direct verb must still refuse");
     assert!(
@@ -314,6 +322,7 @@ fn a_refused_entry_of_any_kind_is_skipped_not_fatal() {
     };
 
     let outcome = s
+        .forms_mut()
         .import_form_data(&data)
         .expect("a per-entry refusal must not fail the whole import");
     assert_eq!(

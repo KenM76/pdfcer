@@ -139,7 +139,8 @@ fn ap_text(s: &EditSession, name: &str) -> String {
 #[test]
 fn a_background_colour_is_painted_into_a_check_box() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
     assert!(
         !ap_text(&s, "Agree").contains(" rg"),
@@ -147,6 +148,7 @@ fn a_background_colour_is_painted_into_a_check_box() {
     );
 
     let out = s
+        .forms_mut()
         .edit_widget(
             "Agree",
             0,
@@ -172,19 +174,21 @@ fn a_background_colour_is_painted_into_a_check_box() {
 #[test]
 fn a_border_colour_is_painted_into_a_check_box() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
     assert!(
         ap_text(&s, "Agree").contains("0 G"),
         "the default border is black"
     );
 
-    s.edit_widget(
-        "Agree",
-        0,
-        &WidgetEdit::new().with_border_color(MkColor::Rgb(1.0, 0.0, 0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Agree",
+            0,
+            &WidgetEdit::new().with_border_color(MkColor::Rgb(1.0, 0.0, 0.0)),
+        )
+        .unwrap();
     let art = ap_text(&s, "Agree");
     assert!(art.contains("1 0 0 RG"), "{art}");
     assert!(!art.contains("0 G"), "and the black stroke is gone: {art}");
@@ -197,16 +201,18 @@ fn a_radio_buttons_dot_takes_the_border_colour_not_the_background() {
     // pdfcer reads `/BC` as the control's ink — a choice, and one the
     // builder's doc comment states.
     let mut s = session();
-    s.add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
+    s.forms_mut()
+        .add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
         .unwrap();
-    s.edit_widget(
-        "Choice",
-        0,
-        &WidgetEdit::new()
-            .with_background(MkColor::Gray(0.9))
-            .with_border_color(MkColor::Rgb(0.0, 0.5, 0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Choice",
+            0,
+            &WidgetEdit::new()
+                .with_background(MkColor::Gray(0.9))
+                .with_border_color(MkColor::Rgb(0.0, 0.5, 0.0)),
+        )
+        .unwrap();
 
     let states = ap_streams(&s, "Choice");
     assert_eq!(states.len(), 2, "off and on");
@@ -235,7 +241,8 @@ fn a_text_field_still_draws_no_box_when_it_states_no_colour() {
     // produced a white rectangle would repaint every text field in every
     // document pdfcer touches.
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
     let art = ap_text(&s, "Name");
     // There IS one `re` — the variable-text generator's own clip, `re W n`.
@@ -248,16 +255,18 @@ fn a_text_field_still_draws_no_box_when_it_states_no_colour() {
 #[test]
 fn a_text_field_gains_a_box_only_when_it_asks_for_one() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new()
-            .with_background(MkColor::Gray(0.95))
-            .with_border_color(MkColor::Gray(0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new()
+                .with_background(MkColor::Gray(0.95))
+                .with_border_color(MkColor::Gray(0.0)),
+        )
+        .unwrap();
     let art = ap_text(&s, "Name");
     assert!(art.contains("0.95 g"), "{art}");
     assert!(art.contains("0 G"), "{art}");
@@ -277,7 +286,8 @@ fn a_push_buttons_default_plate_is_the_grey_it_has_always_been() {
     // same constant into `/MK` `/BG`. A default of "nothing" would erase
     // every plate pdfcer has ever drawn.
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
     let art = ap_text(&s, "Go");
     assert!(art.contains("0.85 g"), "the plate grey: {art}");
@@ -295,9 +305,11 @@ fn a_push_button_can_be_given_no_plate_at_all() {
     // key falls back to the plate grey; an empty one says, positively, that
     // there is no plate.
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
-    s.edit_widget("Go", 0, &WidgetEdit::new().with_background(MkColor::None))
+    s.forms_mut()
+        .edit_widget("Go", 0, &WidgetEdit::new().with_background(MkColor::None))
         .unwrap();
     let art = ap_text(&s, "Go");
     assert!(
@@ -322,14 +334,16 @@ fn a_cmyk_background_is_painted_as_cmyk() {
     // elsewhere. The operator's separation is what the file says; it is
     // therefore what the stream says.
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
-    s.edit_widget(
-        "Agree",
-        0,
-        &WidgetEdit::new().with_background(MkColor::Cmyk(0.1, 0.2, 0.3, 0.4)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Agree",
+            0,
+            &WidgetEdit::new().with_background(MkColor::Cmyk(0.1, 0.2, 0.3, 0.4)),
+        )
+        .unwrap();
     let art = ap_text(&s, "Agree");
     assert!(art.contains("0.1 0.2 0.3 0.4 k"), "{art}");
     assert!(
@@ -345,7 +359,8 @@ fn a_cmyk_background_is_painted_as_cmyk() {
 #[test]
 fn an_edit_that_changes_nothing_drawable_says_so() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
     // A pure move. The artwork is correct where it stands.
     let moved = Rect {
@@ -355,6 +370,7 @@ fn an_edit_that_changes_nothing_drawable_says_so() {
         ury: 324.0,
     };
     let out = s
+        .forms_mut()
         .edit_widget("Agree", 0, &WidgetEdit::new().with_rect(moved))
         .unwrap();
     assert_eq!(out.appearance, AppearanceOutcome::NotNeeded);
@@ -367,10 +383,12 @@ fn the_three_outcome_states_are_distinguishable() {
     // `false`+`None`, `true`+`None` and `false`+`Some` — and the caller had
     // to know that the first combination meant two different things.
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
 
     let redrawn = s
+        .forms_mut()
         .edit_widget(
             "Agree",
             0,
@@ -382,6 +400,7 @@ fn the_three_outcome_states_are_distinguishable() {
     assert!(redrawn.appearance_stale.is_none());
 
     let untouched = s
+        .forms_mut()
         .edit_widget(
             "Agree",
             0,
@@ -413,16 +432,18 @@ fn the_three_outcome_states_are_distinguishable() {
 #[test]
 fn a_coloured_widget_survives_save_and_reopen() {
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
-    s.edit_widget(
-        "Agree",
-        0,
-        &WidgetEdit::new()
-            .with_background(MkColor::Rgb(0.2, 0.4, 0.9))
-            .with_border_color(MkColor::Rgb(1.0, 0.0, 0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Agree",
+            0,
+            &WidgetEdit::new()
+                .with_background(MkColor::Rgb(0.2, 0.4, 0.9))
+                .with_border_color(MkColor::Rgb(1.0, 0.0, 0.0)),
+        )
+        .unwrap();
     let (bytes, _) = s
         .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
         .unwrap();

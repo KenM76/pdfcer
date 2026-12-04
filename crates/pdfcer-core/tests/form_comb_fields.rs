@@ -23,7 +23,9 @@ const BOX: Rect = Rect {
 fn session_with(spec: &NewTextField) -> EditSession {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf");
     let mut s = EditSession::new(Document::load(&path).expect("load minimal.pdf"));
-    s.add_text_field(spec).expect("author the field");
+    s.forms_mut()
+        .add_text_field(spec)
+        .expect("author the field");
     s
 }
 
@@ -85,7 +87,7 @@ fn a_comb_fill_draws_one_character_per_cell() {
             .with_comb(true)
             .declining_tooltip(),
     );
-    s.fill_text_field("c", "ABC").expect("fill");
+    s.forms_mut().fill_text_field("c", "ABC").expect("fill");
     assert_per_cell(&ap_bytes(&s));
 }
 
@@ -108,14 +110,16 @@ fn turning_comb_on_redraws_per_cell_and_off_redraws_as_a_run() {
             .with_max_len(5)
             .declining_tooltip(),
     );
-    s.fill_text_field("c", "ABC").expect("fill");
+    s.forms_mut().fill_text_field("c", "ABC").expect("fill");
     assert!(ap_bytes(&s).contains("(ABC) Tj"), "plain field not one run");
 
-    s.edit_field("c", &FieldEdit::new().with_comb(true))
+    s.forms_mut()
+        .edit_field("c", &FieldEdit::new().with_comb(true))
         .expect("comb on");
     assert_per_cell(&ap_bytes(&s));
 
-    s.edit_field("c", &FieldEdit::new().with_comb(false))
+    s.forms_mut()
+        .edit_field("c", &FieldEdit::new().with_comb(false))
         .expect("comb off");
     assert!(ap_bytes(&s).contains("(ABC) Tj"), "comb off not one run");
 }
@@ -128,8 +132,9 @@ fn changing_max_len_resizes_the_cells() {
             .with_comb(true)
             .declining_tooltip(),
     );
-    s.fill_text_field("c", "AB").expect("fill");
-    s.edit_field("c", &FieldEdit::new().with_max_len(Some(4)))
+    s.forms_mut().fill_text_field("c", "AB").expect("fill");
+    s.forms_mut()
+        .edit_field("c", &FieldEdit::new().with_max_len(Some(4)))
         .expect("max_len 4");
     // 200 / 4 = 50 pt cells.
     let ap = ap_bytes(&s);
@@ -144,7 +149,7 @@ fn a_value_past_max_len_is_stored_whole_drawn_to_the_limit_and_disclosed() {
             .with_comb(true)
             .declining_tooltip(),
     );
-    let out = s.fill_text_field("c", "ABCDEFG").expect("fill");
+    let out = s.forms_mut().fill_text_field("c", "ABCDEFG").expect("fill");
     assert_eq!(out.exceeds_max_len, Some(5), "over-length not disclosed");
     assert_eq!(
         out.unencodable_chars, 0,
@@ -154,6 +159,6 @@ fn a_value_past_max_len_is_stored_whole_drawn_to_the_limit_and_disclosed() {
     assert!(ap.contains("(E) Tj"), "fifth cell not drawn:\n{ap}");
     assert!(!ap.contains("(F) Tj"), "drawn past the last cell:\n{ap}");
 
-    let fits = s.fill_text_field("c", "ABCDE").expect("fill");
+    let fits = s.forms_mut().fill_text_field("c", "ABCDE").expect("fill");
     assert_eq!(fits.exceeds_max_len, None, "an exact fit was flagged");
 }

@@ -51,11 +51,12 @@ pub(crate) fn cmd_xfa_materialize(
     } else {
         XfaSignatures::Refuse
     };
-    let out =
-        match session.materialize_merged_xfa(&merged, &layout.pages, &paint, &fonts, signatures) {
-            Ok(out) => out,
-            Err(err) => return report_edit_error(input, &err),
-        };
+    let mut forms = session.forms_mut();
+    let out = match forms.materialize_merged_xfa(&merged, &layout.pages, &paint, &fonts, signatures)
+    {
+        Ok(out) => out,
+        Err(err) => return report_edit_error(input, &err),
+    };
     let outcome = match save_edited(
         &mut session,
         &source,

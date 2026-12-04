@@ -82,6 +82,7 @@ fn materialized(fonts: &XfaFonts, embedding: FontEmbedding) -> (XfaMaterializeOu
     let mut s = EditSession::new(doc);
     let paint = PaintOptions::new().with_font_embedding(embedding);
     let out = s
+        .forms_mut()
         .materialize_xfa(
             &template,
             &layout.pages,

@@ -88,12 +88,15 @@ fn calculate_js(s: &EditSession, id: ObjId) -> String {
 #[test]
 fn a_set_round_trips_through_bytes_and_shares_its_closure() {
     let s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total", "Pick", "Qty"]).unwrap();
+    let set = s
+        .forms()
+        .copy_fields(&["Qty", "Total", "Pick", "Qty"])
+        .unwrap();
     assert_eq!(set.source_names(), ["Qty", "Total", "Pick"], "deduplicated");
     assert_eq!(set.widget_count(), 4);
     let separate: usize = ["Qty", "Total", "Pick"]
         .iter()
-        .map(|f| s.copy_field(f).unwrap().object_count())
+        .map(|f| s.forms().copy_field(f).unwrap().object_count())
         .sum();
     assert!(
         set.object_count() < separate,
@@ -103,7 +106,7 @@ fn a_set_round_trips_through_bytes_and_shares_its_closure() {
 
     let back = FieldClipSet::from_bytes(&set.to_bytes()).unwrap();
     assert_eq!(back, set);
-    let single = s.copy_field("Qty").unwrap().to_bytes();
+    let single = s.forms().copy_field("Qty").unwrap().to_bytes();
     assert!(matches!(
         FieldClipSet::from_bytes(&single),
         Err(ClipError::NotAClip)
@@ -116,9 +119,10 @@ fn a_set_round_trips_through_bytes_and_shares_its_closure() {
 #[test]
 fn new_fields_get_distinct_free_names_in_one_undo_entry() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total", "Pick"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total", "Pick"]).unwrap();
     let depth = s.undo_depth();
     let out = s
+        .forms_mut()
         .paste_fields(&set, 0, (200.0, 100.0), &new_fields(false))
         .unwrap();
     assert_eq!(out.names, ["Qty2", "Total2", "Pick2"]);
@@ -149,8 +153,9 @@ fn new_fields_get_distinct_free_names_in_one_undo_entry() {
 #[test]
 fn a_calculation_naming_a_sibling_names_the_pasted_sibling() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let out = s
+        .forms_mut()
         .paste_fields(&set, 0, (200.0, 100.0), &new_fields(true))
         .unwrap();
     let js = calculate_js(&s, out.fields[1].field_id);
@@ -165,8 +170,9 @@ fn a_calculation_naming_a_sibling_names_the_pasted_sibling() {
 #[test]
 fn a_calculation_naming_a_field_outside_the_batch_is_left_alone() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Total"]).unwrap();
     let out = s
+        .forms_mut()
         .paste_fields(&set, 0, (200.0, 100.0), &new_fields(true))
         .unwrap();
     assert!(calculate_js(&s, out.fields[0].field_id).contains("\"Qty\""));
@@ -175,9 +181,10 @@ fn a_calculation_naming_a_field_outside_the_batch_is_left_alone() {
 #[test]
 fn two_radio_members_pasted_as_widgets_get_distinct_states() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Pick"]).unwrap();
+    let set = s.forms().copy_fields(&["Pick"]).unwrap();
     let depth = s.undo_depth();
     let out = s
+        .forms_mut()
         .paste_fields(
             &set,
             0,
@@ -215,12 +222,14 @@ fn a_refusal_mid_batch_writes_nothing() {
     let mut s = session("rival-font-form.pdf");
     // Qty exists here, Total does not: the first step succeeds, the second
     // refuses.
-    let qty = source.copy_fields(&["Qty"]).unwrap();
-    s.paste_fields(&qty, 0, (20.0, 20.0), &new_fields(false))
+    let qty = source.forms().copy_fields(&["Qty"]).unwrap();
+    s.forms_mut()
+        .paste_fields(&qty, 0, (20.0, 20.0), &new_fields(false))
         .unwrap();
     let depth = s.undo_depth();
-    let both = source.copy_fields(&["Qty", "Total"]).unwrap();
+    let both = source.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let err = s
+        .forms_mut()
         .paste_fields(
             &both,
             0,
@@ -238,8 +247,9 @@ fn a_font_two_fields_share_is_installed_once() {
     let source = session("field-set-form.pdf");
     let mut s = session("rival-font-form.pdf");
     let before = dr_fonts(&s).len();
-    let set = source.copy_fields(&["Qty", "Total"]).unwrap();
-    s.paste_fields(&set, 0, (20.0, 20.0), &new_fields(false))
+    let set = source.forms().copy_fields(&["Qty", "Total"]).unwrap();
+    s.forms_mut()
+        .paste_fields(&set, 0, (20.0, 20.0), &new_fields(false))
         .unwrap();
 
     let r = reload(&s);
@@ -284,19 +294,25 @@ fn a_taken_name_continues_its_number_or_takes_an_underscore() {
 #[test]
 fn underscore_naming_is_still_offered() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let policy = named(None, FieldCopyNaming::Underscore, false);
-    let out = s.paste_fields(&set, 0, (200.0, 100.0), &policy).unwrap();
+    let out = s
+        .forms_mut()
+        .paste_fields(&set, 0, (200.0, 100.0), &policy)
+        .unwrap();
     assert_eq!(out.names, ["Qty_2", "Total_2"]);
 }
 
 #[test]
 fn given_names_are_used_and_calculations_follow_them() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let names = vec!["Amount".to_owned(), "Sum".to_owned()];
     let policy = named(Some(names), FieldCopyNaming::ContinueNumber, true);
-    let out = s.paste_fields(&set, 0, (200.0, 100.0), &policy).unwrap();
+    let out = s
+        .forms_mut()
+        .paste_fields(&set, 0, (200.0, 100.0), &policy)
+        .unwrap();
     assert_eq!(out.names, ["Amount", "Sum"]);
     assert!(
         !out.disclosures
@@ -311,12 +327,13 @@ fn given_names_are_used_and_calculations_follow_them() {
 #[test]
 fn given_names_that_clash_or_miscount_write_nothing() {
     let mut s = session("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let depth = s.undo_depth();
     let try_names = |s: &mut EditSession, names: &[&str]| {
         let names = names.iter().map(|n| (*n).to_owned()).collect();
         let policy = named(Some(names), FieldCopyNaming::ContinueNumber, false);
-        s.paste_fields(&set, 0, (200.0, 100.0), &policy)
+        s.forms_mut()
+            .paste_fields(&set, 0, (200.0, 100.0), &policy)
             .unwrap_err()
     };
     assert!(matches!(
@@ -375,9 +392,10 @@ fn each_member_lands_on_its_own_page_in_one_undo_entry() {
     let mut s = three_pages("field-set-form.pdf");
     let (_, qty_at) = landed(&s, "Qty");
     let (_, total_at) = landed(&s, "Total");
-    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let depth = s.undo_depth();
     let out = s
+        .forms_mut()
         .paste_fields_each(
             &set,
             &[(0, (10.0, -10.0)), (2, (5.0, 7.0))],
@@ -406,8 +424,9 @@ fn a_shared_font_is_installed_once_across_pages() {
     let source = session("field-set-form.pdf");
     let mut s = three_pages("rival-font-form.pdf");
     let before = dr_fonts(&s).len();
-    let set = source.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = source.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let out = s
+        .forms_mut()
         .paste_fields_each(
             &set,
             &[(1, (0.0, 0.0)), (2, (0.0, 0.0))],
@@ -425,9 +444,10 @@ fn a_shared_font_is_installed_once_across_pages() {
 #[test]
 fn a_bad_placement_writes_nothing() {
     let mut s = three_pages("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Total"]).unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let depth = s.undo_depth();
     let err = s
+        .forms_mut()
         .paste_fields_each(
             &set,
             &[(0, (10.0, 0.0)), (3, (0.0, 0.0))],
@@ -440,6 +460,7 @@ fn a_bad_placement_writes_nothing() {
         "the first member was rolled back"
     );
     let err = s
+        .forms_mut()
         .paste_fields_each(&set, &[(0, (0.0, 0.0))], &new_fields(false))
         .unwrap_err();
     assert!(matches!(
@@ -456,13 +477,14 @@ fn a_bad_placement_writes_nothing() {
 #[test]
 fn additional_widgets_follow_their_members_page() {
     let mut s = three_pages("field-set-form.pdf");
-    let set = s.copy_fields(&["Qty", "Pick"]).unwrap();
-    s.paste_fields_each(
-        &set,
-        &[(1, (0.0, 0.0)), (2, (0.0, 0.0))],
-        &FieldSetPastePolicy::AdditionalWidgets,
-    )
-    .unwrap();
+    let set = s.forms().copy_fields(&["Qty", "Pick"]).unwrap();
+    s.forms_mut()
+        .paste_fields_each(
+            &set,
+            &[(1, (0.0, 0.0)), (2, (0.0, 0.0))],
+            &FieldSetPastePolicy::AdditionalWidgets,
+        )
+        .unwrap();
     let r = reload(&s);
     let pages = page_ids(&r);
     let on = |fqn: &str| -> Vec<Option<ObjId>> {

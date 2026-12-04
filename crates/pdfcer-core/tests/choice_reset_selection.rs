@@ -87,23 +87,26 @@ fn normal_ap(s: &EditSession) -> Vec<u8> {
 #[test]
 fn a_reset_reindexes_a_multi_select_default() {
     let mut s = session("/V [(b) (c)] /I [1 2]", "/DV [(a) (c)]");
-    s.reset_form(None).unwrap();
+    s.forms_mut().reset_form(None).unwrap();
     assert_eq!(indices(&dict(&s)), Some(vec![0, 2]), "stale /I after reset");
 }
 
 #[test]
 fn a_reset_to_a_single_default_reindexes_it() {
     let mut s = session("/V [(b) (c)] /I [1 2]", "/DV (a)");
-    s.reset_form(None).unwrap();
+    s.forms_mut().reset_form(None).unwrap();
     assert_eq!(indices(&dict(&s)), Some(vec![0]), "stale /I after reset");
 }
 
 #[test]
 fn a_reset_draws_the_default_selection() {
     let mut reset = session("/V [(b) (c)] /I [1 2]", "/DV [(a) (c)]");
-    reset.reset_form(None).unwrap();
+    reset.forms_mut().reset_form(None).unwrap();
     let mut chosen = session("/V [(b) (c)] /I [1 2]", "");
-    chosen.set_choice_value("L", &["a", "c"]).unwrap();
+    chosen
+        .forms_mut()
+        .set_choice_value("L", &["a", "c"])
+        .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&normal_ap(&reset)),
         String::from_utf8_lossy(&normal_ap(&chosen)),

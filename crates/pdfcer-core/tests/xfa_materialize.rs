@@ -73,14 +73,15 @@ fn laid_out(doc: &Document) -> (MergedForm, XfaLayout) {
 
 fn materialize(s: &mut EditSession, doc: &Document) -> Result<usize, EditError> {
     let (merged, layout) = laid_out(doc);
-    s.materialize_xfa(
-        &merged.template,
-        &layout.pages,
-        &PaintOptions::new(),
-        &pdfcer_core::xfa::XfaFonts::new(),
-        XfaSignatures::Refuse,
-    )
-    .map(|o| o.pages_written)
+    s.forms_mut()
+        .materialize_xfa(
+            &merged.template,
+            &layout.pages,
+            &PaintOptions::new(),
+            &pdfcer_core::xfa::XfaFonts::new(),
+            XfaSignatures::Refuse,
+        )
+        .map(|o| o.pages_written)
 }
 
 /// The decoded content of each page of `doc`.
@@ -113,6 +114,7 @@ fn the_computed_pages_replace_the_placeholder_and_survive_save() {
     let (merged, layout) = laid_out(&doc);
     assert_eq!(layout.pages.len(), 2);
     let out = s
+        .forms_mut()
         .materialize_xfa(
             &merged.template,
             &layout.pages,
@@ -210,6 +212,7 @@ fn signatures_are_removed_when_asked() {
     assert!(materialize(&mut s, &doc).is_err());
     let (merged, layout) = laid_out(&doc);
     let out = s
+        .forms_mut()
         .materialize_xfa(
             &merged.template,
             &layout.pages,

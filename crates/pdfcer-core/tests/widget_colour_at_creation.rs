@@ -142,13 +142,14 @@ fn has_mk(s: &EditSession, name: &str) -> bool {
 #[test]
 fn a_text_field_is_created_in_the_colours_it_was_asked_for() {
     let mut s = session();
-    s.add_text_field(
-        &NewTextField::new(0, "Name", rect())
-            .declining_tooltip()
-            .with_background(MkColor::Rgb(0.9, 0.95, 1.0))
-            .with_border_color(MkColor::Rgb(0.0, 0.0, 0.5)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "Name", rect())
+                .declining_tooltip()
+                .with_background(MkColor::Rgb(0.9, 0.95, 1.0))
+                .with_border_color(MkColor::Rgb(0.0, 0.0, 0.5)),
+        )
+        .unwrap();
 
     // The artwork — the half a broken build gets wrong.
     let art = ap_text(&s, "Name");
@@ -164,13 +165,14 @@ fn a_text_field_is_created_in_the_colours_it_was_asked_for() {
 #[test]
 fn a_check_box_is_created_in_the_colours_it_was_asked_for() {
     let mut s = session();
-    s.add_check_box(
-        &NewCheckBox::new(0, "Agree", rect())
-            .declining_tooltip()
-            .with_background(MkColor::Gray(0.9))
-            .with_border_color(MkColor::Rgb(0.8, 0.0, 0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(
+            &NewCheckBox::new(0, "Agree", rect())
+                .declining_tooltip()
+                .with_background(MkColor::Gray(0.9))
+                .with_border_color(MkColor::Rgb(0.8, 0.0, 0.0)),
+        )
+        .unwrap();
 
     let art = ap_text(&s, "Agree");
     assert!(art.contains("0.9 g"), "the box fill: {art}");
@@ -188,13 +190,14 @@ fn a_check_box_is_created_in_the_colours_it_was_asked_for() {
 #[test]
 fn a_radio_button_is_created_in_the_colours_it_was_asked_for() {
     let mut s = session();
-    s.add_radio_button(
-        &NewRadioButton::new(0, "Choice", rect(), "A")
-            .declining_tooltip()
-            .with_background(MkColor::Gray(0.9))
-            .with_border_color(MkColor::Rgb(0.0, 0.5, 0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_radio_button(
+            &NewRadioButton::new(0, "Choice", rect(), "A")
+                .declining_tooltip()
+                .with_background(MkColor::Gray(0.9))
+                .with_border_color(MkColor::Rgb(0.0, 0.5, 0.0)),
+        )
+        .unwrap();
 
     let art = ap_text(&s, "Choice");
     assert!(art.contains("0.9 g"), "the disc: {art}");
@@ -208,18 +211,19 @@ fn a_radio_button_is_created_in_the_colours_it_was_asked_for() {
 #[test]
 fn a_choice_field_is_created_in_the_colours_it_was_asked_for() {
     let mut s = session();
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![ChoiceOption::plain("Canada"), ChoiceOption::plain("Mexico")],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![ChoiceOption::plain("Canada"), ChoiceOption::plain("Mexico")],
+            )
+            .declining_tooltip()
+            .with_background(MkColor::Cmyk(0.0, 0.1, 0.2, 0.0))
+            .with_border_color(MkColor::Gray(0.25)),
         )
-        .declining_tooltip()
-        .with_background(MkColor::Cmyk(0.0, 0.1, 0.2, 0.0))
-        .with_border_color(MkColor::Gray(0.25)),
-    )
-    .unwrap();
+        .unwrap();
 
     let art = ap_text(&s, "Country");
     // CMYK is PAINTED as CMYK, never converted — pdfcer owns no rendering
@@ -232,13 +236,14 @@ fn a_choice_field_is_created_in_the_colours_it_was_asked_for() {
 #[test]
 fn a_push_button_is_created_in_the_colours_it_was_asked_for() {
     let mut s = session();
-    s.add_push_button(
-        &NewPushButton::new(0, "Go", rect(), "Submit")
-            .declining_tooltip()
-            .with_background(MkColor::Rgb(0.1, 0.3, 0.7))
-            .with_border_color(MkColor::Gray(1.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_push_button(
+            &NewPushButton::new(0, "Go", rect(), "Submit")
+                .declining_tooltip()
+                .with_background(MkColor::Rgb(0.1, 0.3, 0.7))
+                .with_border_color(MkColor::Gray(1.0)),
+        )
+        .unwrap();
 
     let art = ap_text(&s, "Go");
     assert!(art.contains("0.1 0.3 0.7 rg"), "the plate: {art}");
@@ -259,12 +264,13 @@ fn a_push_button_can_be_created_with_no_plate_at_all() {
     // for the same reason it is expressible at edit: an absent key falls back
     // to the plate grey, and only the empty one says there is no plate.
     let mut s = session();
-    s.add_push_button(
-        &NewPushButton::new(0, "Go", rect(), "Submit")
-            .declining_tooltip()
-            .with_background(MkColor::None),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_push_button(
+            &NewPushButton::new(0, "Go", rect(), "Submit")
+                .declining_tooltip()
+                .with_background(MkColor::None),
+        )
+        .unwrap();
 
     let art = ap_text(&s, "Go");
     assert!(!art.contains("0.85 g"), "no plate: {art}");
@@ -282,7 +288,8 @@ fn a_push_button_can_be_created_with_no_plate_at_all() {
 #[test]
 fn a_created_text_field_no_longer_claims_a_border_it_does_not_draw() {
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
 
     // The artwork is unchanged from before this Pass: one `re W n` clip from
@@ -313,19 +320,21 @@ fn resizing_a_created_text_field_does_not_conjure_a_frame() {
     // `Pass 308.0` — would redraw this field WITH a black frame that was
     // never in its appearance.
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new().with_rect(Rect {
-            llx: 20.0,
-            lly: 100.0,
-            urx: 140.0,
-            ury: 124.0,
-        }),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new().with_rect(Rect {
+                llx: 20.0,
+                lly: 100.0,
+                urx: 140.0,
+                ury: 124.0,
+            }),
+        )
+        .unwrap();
 
     let art = ap_text(&s, "Name");
     assert!(
@@ -337,11 +346,12 @@ fn resizing_a_created_text_field_does_not_conjure_a_frame() {
 #[test]
 fn a_created_choice_field_drops_the_phantom_border_too() {
     let mut s = session();
-    s.add_choice_field(
-        &NewChoiceField::new(0, "Country", rect(), vec![ChoiceOption::plain("Canada")])
-            .declining_tooltip(),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Country", rect(), vec![ChoiceOption::plain("Canada")])
+                .declining_tooltip(),
+        )
+        .unwrap();
 
     let art = ap_text(&s, "Country");
     assert!(!art.contains("\nS\n"), "nothing is stroked: {art}");
@@ -359,7 +369,8 @@ fn a_check_box_created_with_no_opinion_is_unchanged() {
     // NO `/BC`. Threading a colour through must not add either a key or a
     // paint operator when nobody asked for one.
     let mut s = session();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect()).declining_tooltip())
         .unwrap();
 
     let art = ap_text(&s, "Agree");
@@ -379,7 +390,8 @@ fn a_check_box_created_with_no_opinion_is_unchanged() {
 #[test]
 fn a_radio_button_created_with_no_opinion_writes_no_mk_at_all() {
     let mut s = session();
-    s.add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
+    s.forms_mut()
+        .add_radio_button(&NewRadioButton::new(0, "Choice", rect(), "A").declining_tooltip())
         .unwrap();
 
     let art = ap_text(&s, "Choice");
@@ -394,7 +406,8 @@ fn a_radio_button_created_with_no_opinion_writes_no_mk_at_all() {
 #[test]
 fn a_push_button_created_with_no_opinion_keeps_its_plate() {
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
 
     let art = ap_text(&s, "Go");
@@ -414,11 +427,13 @@ fn stating_the_push_buttons_own_defaults_is_identical_to_stating_nothing() {
     // something.
     let mut plain = session();
     plain
+        .forms_mut()
         .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
 
     let mut explicit = session();
     explicit
+        .forms_mut()
         .add_push_button(
             &NewPushButton::new(0, "Go", rect(), "Submit")
                 .declining_tooltip()
@@ -441,14 +456,16 @@ fn a_creation_colour_survives_a_resize_rather_than_being_redrawn_grey() {
     // reached the artwork but not the dictionary would fail it, and the
     // resize would report `RecordedNotPainted` instead of redrawing.
     let mut s = session();
-    s.add_push_button(
-        &NewPushButton::new(0, "Go", rect(), "Submit")
-            .declining_tooltip()
-            .with_background(MkColor::Rgb(0.1, 0.3, 0.7)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_push_button(
+            &NewPushButton::new(0, "Go", rect(), "Submit")
+                .declining_tooltip()
+                .with_background(MkColor::Rgb(0.1, 0.3, 0.7)),
+        )
+        .unwrap();
 
     let out = s
+        .forms_mut()
         .edit_widget(
             "Go",
             0,
@@ -476,13 +493,14 @@ fn a_creation_colour_survives_a_resize_rather_than_being_redrawn_grey() {
 #[test]
 fn a_creation_colour_survives_save_and_reopen() {
     let mut s = session();
-    s.add_check_box(
-        &NewCheckBox::new(0, "Agree", rect())
-            .declining_tooltip()
-            .with_background(MkColor::Rgb(0.2, 0.4, 0.9))
-            .with_border_color(MkColor::Rgb(1.0, 0.0, 0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_check_box(
+            &NewCheckBox::new(0, "Agree", rect())
+                .declining_tooltip()
+                .with_background(MkColor::Rgb(0.2, 0.4, 0.9))
+                .with_border_color(MkColor::Rgb(1.0, 0.0, 0.0)),
+        )
+        .unwrap();
     let (bytes, _) = s
         .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
         .unwrap();
@@ -503,12 +521,13 @@ fn a_second_widget_merged_into_one_field_carries_its_own_colour() {
     // and the colour has to reach the merge branch's dictionary, which is a
     // different code path from the create branch's.
     let mut s = session();
-    s.add_text_field(
-        &NewTextField::new(0, "Ref", rect())
-            .declining_tooltip()
-            .with_background(MkColor::Gray(0.9)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "Ref", rect())
+                .declining_tooltip()
+                .with_background(MkColor::Gray(0.9)),
+        )
+        .unwrap();
     let second = Rect {
         llx: 200.0,
         lly: 300.0,
@@ -516,6 +535,7 @@ fn a_second_widget_merged_into_one_field_carries_its_own_colour() {
         ury: 324.0,
     };
     let out = s
+        .forms_mut()
         .add_text_field(
             &NewTextField::new(0, "Ref", second)
                 .declining_tooltip()
@@ -550,7 +570,8 @@ fn a_second_widget_merged_into_one_field_carries_its_own_colour() {
 #[test]
 fn a_push_button_stripped_of_its_plate_can_get_it_back() {
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
     assert!(
         ap_text(&s, "Go").contains("0.85 g"),
@@ -558,7 +579,8 @@ fn a_push_button_stripped_of_its_plate_can_get_it_back() {
     );
 
     // Table 189's empty array: no plate, positively stated.
-    s.edit_widget("Go", 0, &WidgetEdit::new().with_background(MkColor::None))
+    s.forms_mut()
+        .edit_widget("Go", 0, &WidgetEdit::new().with_background(MkColor::None))
         .unwrap();
     assert!(!ap_text(&s, "Go").contains("0.85 g"), "the plate is gone");
     assert_eq!(
@@ -568,6 +590,7 @@ fn a_push_button_stripped_of_its_plate_can_get_it_back() {
 
     // And back — which had no spelling at all before this Pass.
     let out = s
+        .forms_mut()
         .edit_widget("Go", 0, &WidgetEdit::new().without_background())
         .unwrap();
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);
@@ -591,29 +614,32 @@ fn removing_the_last_mk_entry_removes_the_dictionary_with_it() {
     // then take both colours away: the widget must be back where it started,
     // not left holding an empty dictionary it never had.
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
     assert!(!has_mk(&s, "Name"), "nothing to begin with");
 
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new()
-            .with_background(MkColor::Gray(0.95))
-            .with_border_color(MkColor::Gray(0.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new()
+                .with_background(MkColor::Gray(0.95))
+                .with_border_color(MkColor::Gray(0.0)),
+        )
+        .unwrap();
     assert!(has_mk(&s, "Name"));
     assert!(ap_text(&s, "Name").contains("0.95 g"));
 
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new()
-            .without_background()
-            .without_border_color(),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new()
+                .without_background()
+                .without_border_color(),
+        )
+        .unwrap();
     assert!(
         !has_mk(&s, "Name"),
         "an /MK with nothing left in it is removed, not written empty"
@@ -629,13 +655,15 @@ fn a_removal_leaves_the_other_mk_entries_alone() {
     // in `/CA`, and a removal that replaced the dictionary would silently
     // delete it. Preserve-and-patch, asserted rather than assumed.
     let mut s = session();
-    s.add_check_box(
-        &NewCheckBox::new(0, "Agree", rect())
-            .declining_tooltip()
-            .with_background(MkColor::Gray(0.9)),
-    )
-    .unwrap();
-    s.edit_widget("Agree", 0, &WidgetEdit::new().without_background())
+    s.forms_mut()
+        .add_check_box(
+            &NewCheckBox::new(0, "Agree", rect())
+                .declining_tooltip()
+                .with_background(MkColor::Gray(0.9)),
+        )
+        .unwrap();
+    s.forms_mut()
+        .edit_widget("Agree", 0, &WidgetEdit::new().without_background())
         .unwrap();
 
     assert_eq!(field_named(&s, "Agree").widgets[0].background, None);
@@ -660,18 +688,20 @@ fn a_removal_leaves_the_other_mk_entries_alone() {
 fn removing_a_colour_that_was_never_there_changes_nothing() {
     // Idempotent, and it must not invent an `/MK` on the way past.
     let mut s = session();
-    s.add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Name", rect()).declining_tooltip())
         .unwrap();
     let before = ap_text(&s, "Name");
 
-    s.edit_widget(
-        "Name",
-        0,
-        &WidgetEdit::new()
-            .without_background()
-            .without_border_color(),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Name",
+            0,
+            &WidgetEdit::new()
+                .without_background()
+                .without_border_color(),
+        )
+        .unwrap();
 
     assert!(!has_mk(&s, "Name"), "no /MK was conjured to hold nothing");
     assert_eq!(ap_text(&s, "Name"), before, "and the artwork is unchanged");
@@ -681,7 +711,8 @@ fn removing_a_colour_that_was_never_there_changes_nothing() {
 fn the_three_mk_states_are_all_reachable_in_both_directions() {
     // The table `G021` drew: every cell that said "no route" now has one.
     let mut s = session();
-    s.add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", rect(), "Submit").declining_tooltip())
         .unwrap();
 
     let states = |s: &EditSession| field_named(s, "Go").widgets[0].background;
@@ -692,20 +723,24 @@ fn the_three_mk_states_are_all_reachable_in_both_directions() {
         Some(MkColor::Gray(0.85)),
         "created WITH a plate"
     );
-    s.edit_widget("Go", 0, &WidgetEdit::new().without_background())
+    s.forms_mut()
+        .edit_widget("Go", 0, &WidgetEdit::new().without_background())
         .unwrap();
     assert_eq!(states(&s), None);
-    s.edit_widget(
-        "Go",
-        0,
-        &WidgetEdit::new().with_background(MkColor::Rgb(0.0, 0.0, 1.0)),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_widget(
+            "Go",
+            0,
+            &WidgetEdit::new().with_background(MkColor::Rgb(0.0, 0.0, 1.0)),
+        )
+        .unwrap();
     assert_eq!(states(&s), Some(MkColor::Rgb(0.0, 0.0, 1.0)));
-    s.edit_widget("Go", 0, &WidgetEdit::new().with_background(MkColor::None))
+    s.forms_mut()
+        .edit_widget("Go", 0, &WidgetEdit::new().with_background(MkColor::None))
         .unwrap();
     assert_eq!(states(&s), Some(MkColor::None));
-    s.edit_widget("Go", 0, &WidgetEdit::new().without_background())
+    s.forms_mut()
+        .edit_widget("Go", 0, &WidgetEdit::new().without_background())
         .unwrap();
     assert_eq!(states(&s), None, "the transition that had no route");
 }

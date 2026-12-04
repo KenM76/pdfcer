@@ -266,7 +266,8 @@ fn saved(s: &EditSession) -> String {
 /// Author a submit with the given spec and return the appended bytes.
 fn submit_bytes(spec: SubmitSpec) -> String {
     let mut s = session();
-    s.set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
+    s.forms_mut()
+        .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect("authors");
     saved(&s)
 }
@@ -370,6 +371,7 @@ fn only_and_except_differ_by_the_include_exclude_bit() {
 fn the_disclosure_names_what_the_operator_cannot_see() {
     let mut s = session();
     let change = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SubmitForm(SubmitSpec::new(
@@ -412,6 +414,7 @@ fn no_export_beats_an_explicit_include() {
     spec.scope = SubmitScope::Only(vec!["Private".to_owned(), "Name".to_owned()]);
     let mut s = session();
     let d = s
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect("authors")
         .submit
@@ -431,6 +434,7 @@ fn no_export_beats_an_explicit_include() {
 fn push_buttons_ride_only_when_fields_is_present() {
     let mut s = session();
     let all = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SubmitForm(SubmitSpec::new("https://e.com/x"))),
@@ -448,6 +452,7 @@ fn push_buttons_ride_only_when_fields_is_present() {
     named.scope = SubmitScope::Only(vec!["Go".to_owned(), "Name".to_owned()]);
     let mut s2 = session();
     let listed = s2
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(named)))
         .expect("authors")
         .submit
@@ -468,6 +473,7 @@ fn push_buttons_ride_only_when_fields_is_present() {
 fn valueless_fields_ride_only_when_asked() {
     let mut s = session();
     let default = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SubmitForm(SubmitSpec::new("https://e.com/x"))),
@@ -482,6 +488,7 @@ fn valueless_fields_ride_only_when_asked() {
     spec.include_no_value_fields = true;
     let mut s2 = session();
     let widened = s2
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect("authors")
         .submit
@@ -508,6 +515,7 @@ fn a_whole_document_submit_is_categorical_not_counted() {
     spec.format = SubmitFormat::WholeDocument;
     let mut s = session();
     let d = s
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect("authors")
         .submit
@@ -534,6 +542,7 @@ fn a_whole_document_submit_is_categorical_not_counted() {
 fn an_unencrypted_destination_is_allowed_and_disclosed() {
     let mut s = session();
     let d = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SubmitForm(SubmitSpec::new(
@@ -558,6 +567,7 @@ fn an_undecidable_destination_is_refused_before_any_write() {
     for bad in ["collect.cgi", "/cgi/collect", "https://exämple.com/x", "  "] {
         let mut s = session();
         let err = s
+            .forms_mut()
             .set_button_action("Go", Some(ButtonAction::SubmitForm(SubmitSpec::new(bad))))
             .expect_err("refused");
         assert!(
@@ -571,6 +581,7 @@ fn an_undecidable_destination_is_refused_before_any_write() {
 
         let mut s2 = session();
         let err = s2
+            .forms_mut()
             .set_button_action(
                 "Go",
                 Some(ButtonAction::Uri {
@@ -589,6 +600,7 @@ fn an_unknown_submit_target_is_refused() {
     spec.scope = SubmitScope::Only(vec!["NoSuchField".to_owned()]);
     let mut s = session();
     let err = s
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect_err("refused");
     assert!(matches!(err, EditError::FieldNotFound { .. }));
@@ -610,6 +622,7 @@ fn a_flag_gate_the_type_could_not_close_is_refused_by_name() {
 
     let mut s = session();
     let err = s
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect_err("refused");
     assert!(matches!(err, EditError::ButtonActionSubmitFlags { .. }));
@@ -622,6 +635,7 @@ fn a_flag_gate_the_type_could_not_close_is_refused_by_name() {
     spec.format = SubmitFormat::Fdf(ok);
     let mut s2 = session();
     let d = s2
+        .forms_mut()
         .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect("authors")
         .submit
@@ -641,14 +655,15 @@ fn a_flag_gate_the_type_could_not_close_is_refused_by_name() {
 #[test]
 fn a_goto_names_its_page_by_reference_and_reads_its_crop_box() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::GoToPage {
-            page_index: 1,
-            view: PageView::FullWidth,
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::GoToPage {
+                page_index: 1,
+                view: PageView::FullWidth,
+            }),
+        )
+        .expect("authors");
     let text = saved(&s);
     assert!(text.contains("/S /GoTo"), "{text}");
     assert!(
@@ -657,14 +672,15 @@ fn a_goto_names_its_page_by_reference_and_reads_its_crop_box() {
     );
 
     let mut s2 = session();
-    s2.set_button_action(
-        "Go",
-        Some(ButtonAction::GoToPage {
-            page_index: 1,
-            view: PageView::TopLeft,
-        }),
-    )
-    .expect("authors");
+    s2.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::GoToPage {
+                page_index: 1,
+                view: PageView::TopLeft,
+            }),
+        )
+        .expect("authors");
     assert!(
         saved(&s2).contains("/XYZ 10.0 700.0 null"),
         "a null zoom is Table 151's `retain unchanged`: {}",
@@ -677,6 +693,7 @@ fn a_goto_names_its_page_by_reference_and_reads_its_crop_box() {
 fn a_goto_past_the_end_is_refused() {
     let mut s = session();
     let err = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::GoToPage {
@@ -706,7 +723,8 @@ fn a_named_action_writes_the_table_211_spelling() {
         (NamedAction::LastPage, "/N /LastPage"),
     ] {
         let mut s = session();
-        s.set_button_action("Go", Some(ButtonAction::Named(action)))
+        s.forms_mut()
+            .set_button_action("Go", Some(ButtonAction::Named(action)))
             .expect("authors");
         let text = saved(&s);
         assert!(text.contains("/S /Named"), "{text}");
@@ -722,13 +740,14 @@ fn a_named_action_writes_the_table_211_spelling() {
 #[test]
 fn a_uri_action_is_a_string_not_a_filespec() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::Uri {
-            uri: "https://example.com/help".to_owned(),
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::Uri {
+                uri: "https://example.com/help".to_owned(),
+            }),
+        )
+        .expect("authors");
     let text = saved(&s);
     assert!(text.contains("/S /URI"), "{text}");
     assert!(text.contains("/URI (https://example.com/help)"), "{text}");
@@ -759,7 +778,8 @@ fn each_action_is_one_undoable_command() {
     for action in actions {
         let mut s = session();
         let before = saved(&s);
-        s.set_button_action("Go", Some(action.clone()))
+        s.forms_mut()
+            .set_button_action("Go", Some(action.clone()))
             .expect("set");
         assert_ne!(saved(&s), before, "{action:?} changed nothing");
         s.undo().expect("undo");
@@ -783,14 +803,15 @@ fn each_action_is_one_undoable_command() {
 #[test]
 fn a_deleted_page_breaks_a_button_action_and_the_census_says_so() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::GoToPage {
-            page_index: 1,
-            view: PageView::WholePage,
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::GoToPage {
+                page_index: 1,
+                view: PageView::WholePage,
+            }),
+        )
+        .expect("authors");
     let outcome = s.delete_pages(&[1]).expect("deletes");
     assert_eq!(
         outcome.dangling.non_link_annotations, 1,
@@ -824,14 +845,15 @@ fn a_deleted_page_breaks_a_button_action_and_the_census_says_so() {
 fn the_hide_flag_is_written_explicitly_in_both_directions() {
     for (hidden, expected) in [(true, "/H true"), (false, "/H false")] {
         let mut s = session();
-        s.set_button_action(
-            "Go",
-            Some(ButtonAction::SetHidden {
-                targets: vec!["Name".to_owned()],
-                hidden,
-            }),
-        )
-        .expect("authors");
+        s.forms_mut()
+            .set_button_action(
+                "Go",
+                Some(ButtonAction::SetHidden {
+                    targets: vec!["Name".to_owned()],
+                    hidden,
+                }),
+            )
+            .expect("authors");
         let text = saved(&s);
         assert!(text.contains("/S /Hide"), "{text}");
         assert!(text.contains(expected), "expected {expected} in: {text}");
@@ -850,14 +872,15 @@ fn the_hide_flag_is_written_explicitly_in_both_directions() {
 #[test]
 fn several_hide_targets_become_an_array() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::SetHidden {
-            targets: vec!["Name".to_owned(), "Secret".to_owned()],
-            hidden: true,
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::SetHidden {
+                targets: vec!["Name".to_owned(), "Secret".to_owned()],
+                hidden: true,
+            }),
+        )
+        .expect("authors");
     let text = saved(&s);
     assert!(text.contains("/T [(Name) (Secret)]"), "{text}");
 }
@@ -874,6 +897,7 @@ fn several_hide_targets_become_an_array() {
 fn a_grouping_node_is_refused_because_table_210_has_no_descendant_rule() {
     let mut s = session();
     let err = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SetHidden {
@@ -891,14 +915,15 @@ fn a_grouping_node_is_refused_because_table_210_has_no_descendant_rule() {
     // …and the terminal beneath it is accepted, so the refusal is about the
     // node's KIND and not about the dotted name.
     let mut s2 = session();
-    s2.set_button_action(
-        "Go",
-        Some(ButtonAction::SetHidden {
-            targets: vec!["Group.Inner".to_owned()],
-            hidden: true,
-        }),
-    )
-    .expect("a terminal is fine");
+    s2.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::SetHidden {
+                targets: vec!["Group.Inner".to_owned()],
+                hidden: true,
+            }),
+        )
+        .expect("a terminal is fine");
     assert!(saved(&s2).contains("/T (Group.Inner)"));
 }
 
@@ -907,6 +932,7 @@ fn a_grouping_node_is_refused_because_table_210_has_no_descendant_rule() {
 fn an_empty_or_unknown_hide_target_is_refused() {
     let mut s = session();
     let err = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SetHidden {
@@ -922,6 +948,7 @@ fn an_empty_or_unknown_hide_target_is_refused() {
 
     let mut s2 = session();
     let err = s2
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SetHidden {
@@ -946,6 +973,7 @@ fn an_empty_or_unknown_hide_target_is_refused() {
 fn the_hide_disclosure_counts_widgets_and_names_the_ones_that_move_nothing() {
     let mut s = session();
     let d = s
+        .forms_mut()
         .set_button_action(
             "Go",
             Some(ButtonAction::SetHidden {
@@ -975,14 +1003,15 @@ fn the_hide_disclosure_counts_widgets_and_names_the_ones_that_move_nothing() {
 #[test]
 fn authoring_a_hide_reaches_nothing() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::SetHidden {
-            targets: vec!["Name".to_owned()],
-            hidden: true,
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::SetHidden {
+                targets: vec!["Name".to_owned()],
+                hidden: true,
+            }),
+        )
+        .expect("authors");
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
     let js = pdfcer_core::forms::scan_javascript(&doc);
@@ -1015,15 +1044,19 @@ fn authoring_a_hide_reaches_nothing() {
 #[test]
 fn a_same_prefix_sibling_is_not_a_descendant() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::ResetForm {
-            scope: pdfcer_core::edit::ResetScope::Only(vec!["Nameless".to_owned()]),
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::ResetForm {
+                scope: pdfcer_core::edit::ResetScope::Only(vec!["Nameless".to_owned()]),
+            }),
+        )
+        .expect("authors");
 
-    let out = s.rename_field("Name", "Renamed").expect("renames");
+    let out = s
+        .forms_mut()
+        .rename_field("Name", "Renamed")
+        .expect("renames");
     assert_eq!(
         out.action_targets_retargeted, 0,
         "`Nameless` is not beneath `Name`; only `Name.` would be"
@@ -1040,7 +1073,10 @@ fn a_same_prefix_sibling_is_not_a_descendant() {
 
     // A document with no actions at all reports zero for the plain reason.
     let mut clean = session();
-    let quiet = clean.rename_field("Name", "Renamed").expect("renames");
+    let quiet = clean
+        .forms_mut()
+        .rename_field("Name", "Renamed")
+        .expect("renames");
     assert_eq!(quiet.action_targets_retargeted, 0);
 }
 
@@ -1067,17 +1103,21 @@ fn a_same_prefix_sibling_is_not_a_descendant() {
 #[test]
 fn a_rename_repoints_the_actions_that_named_the_field() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::ResetForm {
-            scope: pdfcer_core::edit::ResetScope::Only(vec!["Name".to_owned()]),
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::ResetForm {
+                scope: pdfcer_core::edit::ResetScope::Only(vec!["Name".to_owned()]),
+            }),
+        )
+        .expect("authors");
     let before = saved(&s);
     assert!(before.contains("/Fields [(Name)]"), "{before}");
 
-    let out = s.rename_field("Name", "Renamed").expect("renames");
+    let out = s
+        .forms_mut()
+        .rename_field("Name", "Renamed")
+        .expect("renames");
     assert_eq!(out.action_targets_retargeted, 1);
 
     let after = saved(&s);
@@ -1108,16 +1148,20 @@ fn a_rename_repoints_the_actions_that_named_the_field() {
 #[test]
 fn a_rename_follows_descendants_and_stops_at_the_dot() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::SetHidden {
-            targets: vec!["Group.Inner".to_owned(), "Name".to_owned()],
-            hidden: true,
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::SetHidden {
+                targets: vec!["Group.Inner".to_owned(), "Name".to_owned()],
+                hidden: true,
+            }),
+        )
+        .expect("authors");
 
-    let out = s.rename_field("Group", "Renamed").expect("renames");
+    let out = s
+        .forms_mut()
+        .rename_field("Group", "Renamed")
+        .expect("renames");
     assert_eq!(
         out.action_targets_retargeted, 1,
         "only the descendant matched; `Name` is untouched"
@@ -1139,10 +1183,14 @@ fn a_rename_repoints_a_submit_target_too() {
     let mut spec = SubmitSpec::new("https://e.com/x");
     spec.scope = SubmitScope::Only(vec!["Name".to_owned()]);
     let mut s = session();
-    s.set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
+    s.forms_mut()
+        .set_button_action("Go", Some(ButtonAction::SubmitForm(spec)))
         .expect("authors");
 
-    let out = s.rename_field("Name", "Renamed").expect("renames");
+    let out = s
+        .forms_mut()
+        .rename_field("Name", "Renamed")
+        .expect("renames");
     assert_eq!(out.action_targets_retargeted, 1);
     assert!(saved(&s).contains("/Fields [(Renamed)]"));
 }
@@ -1167,7 +1215,10 @@ fn an_indirect_target_list_is_repaired_by_the_second_pass() {
 
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
 
-    let out = s.rename_field("Name", "Renamed").expect("renames");
+    let out = s
+        .forms_mut()
+        .rename_field("Name", "Renamed")
+        .expect("renames");
     assert_eq!(
         out.action_targets_retargeted, 1,
         "the name lives in its own object and must still be found"
@@ -1185,15 +1236,16 @@ fn an_indirect_target_list_is_repaired_by_the_second_pass() {
 #[test]
 fn a_delete_counts_orphaned_action_targets_and_repairs_nothing() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::ResetForm {
-            scope: pdfcer_core::edit::ResetScope::Only(vec!["Name".to_owned()]),
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::ResetForm {
+                scope: pdfcer_core::edit::ResetScope::Only(vec!["Name".to_owned()]),
+            }),
+        )
+        .expect("authors");
 
-    let deletion = s.delete_field("Name").expect("deletes");
+    let deletion = s.forms_mut().delete_field("Name").expect("deletes");
     assert_eq!(deletion.action_targets_orphaned, 1);
 
     // Asserted on the TARGET LIST, not on the bare name. `saved` returns the
@@ -1212,16 +1264,17 @@ fn a_delete_counts_orphaned_action_targets_and_repairs_nothing() {
 #[test]
 fn a_group_delete_counts_orphans_by_prefix() {
     let mut s = session();
-    s.set_button_action(
-        "Go",
-        Some(ButtonAction::SetHidden {
-            targets: vec!["Group.Inner".to_owned()],
-            hidden: true,
-        }),
-    )
-    .expect("authors");
+    s.forms_mut()
+        .set_button_action(
+            "Go",
+            Some(ButtonAction::SetHidden {
+                targets: vec!["Group.Inner".to_owned()],
+                hidden: true,
+            }),
+        )
+        .expect("authors");
 
-    let deletion = s.delete_field_group("Group").expect("deletes");
+    let deletion = s.forms_mut().delete_field_group("Group").expect("deletes");
     assert_eq!(
         deletion.action_targets_orphaned, 1,
         "the deleted subtree's terminal was named by the hide action"
@@ -1241,7 +1294,10 @@ fn a_group_delete_counts_orphans_by_prefix() {
 fn a_script_naming_the_field_is_left_byte_identical() {
     let bytes = form_with_a_script_naming_the_field();
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let out = s.rename_field("Name", "Renamed").expect("renames");
+    let out = s
+        .forms_mut()
+        .rename_field("Name", "Renamed")
+        .expect("renames");
     assert_eq!(
         out.action_targets_retargeted, 0,
         "a script is not a target list"

@@ -259,7 +259,7 @@ fn deleting_an_ordinary_redaction_mark_still_works() {
 #[test]
 fn flattening_a_field_that_is_also_a_page_is_refused() {
     let mut s = session("flatten-field-is-page.pdf");
-    let _ = s.flatten_fields(None);
+    let _ = s.forms_mut().flatten_fields(None);
     assert_document_survived(&s, "flatten_fields /Fields->/Page");
 }
 
@@ -268,7 +268,10 @@ fn flattening_a_field_that_is_also_a_page_is_refused() {
 #[test]
 fn flattening_an_ordinary_form_still_works() {
     let mut s = session("flatten-control.pdf");
-    let outcome = s.flatten_fields(None).expect("an ordinary AcroForm");
+    let outcome = s
+        .forms_mut()
+        .flatten_fields(None)
+        .expect("an ordinary AcroForm");
     assert!(
         outcome.fields_flattened > 0,
         "the control must flatten a field, or it is not controlling for anything"

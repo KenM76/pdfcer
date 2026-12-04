@@ -48,7 +48,10 @@ fn paste(s: &mut EditSession, clip: &FieldClip, copy_value: bool) -> Vec<String>
         urx: 300.0,
         ury: 130.0,
     };
-    let outcome = s.paste_field(clip, 0, rect, &policy).expect("paste");
+    let outcome = s
+        .forms_mut()
+        .paste_field(clip, 0, rect, &policy)
+        .expect("paste");
     let materialized = outcome.materialized_keys.clone();
     assert_eq!(outcome.dropped_keys.get("StructParent"), Some(&1));
     assert!(
@@ -84,7 +87,7 @@ fn saved_field(s: &EditSession) -> (forms::Field, Dict) {
 #[test]
 fn a_field_leaving_its_parent_carries_what_it_inherited() {
     let mut s = form();
-    let clip = FieldClip::from_bytes(&s.copy_field("grp.a").unwrap().to_bytes()).unwrap();
+    let clip = FieldClip::from_bytes(&s.forms().copy_field("grp.a").unwrap().to_bytes()).unwrap();
     // `/Q` is the kid's own, so the form's `/Q 2` must not replace it.
     assert_eq!(
         clip.inherited_keys(),
@@ -122,7 +125,7 @@ fn a_field_leaving_its_parent_carries_what_it_inherited() {
 #[test]
 fn a_declined_value_is_not_materialized_from_the_parent() {
     let mut s = form();
-    let clip = s.copy_field("grp.a").unwrap();
+    let clip = s.forms().copy_field("grp.a").unwrap();
     let materialized = paste(&mut s, &clip, false);
     assert_eq!(materialized, ["FT", "Ff", "DV", "MaxLen", "DA"]);
     let (_, dict) = saved_field(&s);

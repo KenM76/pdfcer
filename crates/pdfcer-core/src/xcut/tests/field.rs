@@ -49,7 +49,8 @@ fn paste(
         copy_value: true,
         copy_actions: true,
     };
-    s.paste_field(clip, page, rect, &policy)
+    s.forms_mut()
+        .paste_field(clip, page, rect, &policy)
         .map_err(|e| format!("paste: {e}"))
 }
 
@@ -66,7 +67,7 @@ fn carry(
     let before = dump(&s, id);
     let name = source_name(kind);
     let rect = moved_rect(offset(op));
-    let copied = || s.copy_field(name).map_err(|e| format!("copy: {e}"));
+    let copied = || s.forms().copy_field(name).map_err(|e| format!("copy: {e}"));
     let (session, outcome) = match op {
         Op::Copy => {
             let clip = through_bytes(&copied()?)?;
@@ -81,8 +82,11 @@ fn carry(
             (s, outcome)
         }
         Op::Cut => {
-            let cut = s.cut_field(name).map_err(|e| format!("cut: {e}"))?;
-            if s.copy_field(name).is_ok() {
+            let cut = s
+                .forms_mut()
+                .cut_field(name)
+                .map_err(|e| format!("cut: {e}"))?;
+            if s.forms().copy_field(name).is_ok() {
                 return Err("cut left the source field in place".to_owned());
             }
             let clip = through_bytes(&cut.clip)?;

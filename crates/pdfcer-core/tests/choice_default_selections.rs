@@ -82,11 +82,12 @@ fn strings(o: Option<&Object>) -> Vec<Vec<u8>> {
 #[test]
 fn a_multi_select_default_is_written_as_an_array_of_exports() {
     let mut s = session(MULTI);
-    s.edit_field(
-        "L",
-        &FieldEdit::new().with_default_selections(["Alpha", "C"]),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_field(
+            "L",
+            &FieldEdit::new().with_default_selections(["Alpha", "C"]),
+        )
+        .unwrap();
     let d = dict(&s);
     assert!(matches!(d.get(b"DV"), Some(Object::Array(_))), "{d:?}");
     assert_eq!(strings(d.get(b"DV")), vec![b"A".to_vec(), b"C".to_vec()]);
@@ -95,12 +96,13 @@ fn a_multi_select_default_is_written_as_an_array_of_exports() {
 #[test]
 fn a_reset_restores_the_multi_value_default_with_its_indices() {
     let mut s = session(MULTI);
-    s.edit_field(
-        "L",
-        &FieldEdit::new().with_default_selections(["Alpha", "Gamma"]),
-    )
-    .unwrap();
-    s.reset_form(None).unwrap();
+    s.forms_mut()
+        .edit_field(
+            "L",
+            &FieldEdit::new().with_default_selections(["Alpha", "Gamma"]),
+        )
+        .unwrap();
+    s.forms_mut().reset_form(None).unwrap();
     let d = dict(&s);
     assert_eq!(strings(d.get(b"V")), vec![b"A".to_vec(), b"C".to_vec()]);
     assert_eq!(
@@ -112,7 +114,8 @@ fn a_reset_restores_the_multi_value_default_with_its_indices() {
 #[test]
 fn a_single_select_default_is_a_string() {
     let mut s = session(0);
-    s.edit_field("L", &FieldEdit::new().with_default_selections(["Gamma"]))
+    s.forms_mut()
+        .edit_field("L", &FieldEdit::new().with_default_selections(["Gamma"]))
         .unwrap();
     assert_eq!(dict(&s).get(b"DV"), Some(&Object::String(b"C".to_vec())));
 }
@@ -122,6 +125,7 @@ fn several_defaults_on_a_single_select_field_are_refused_before_writing() {
     let mut s = session(0);
     let before = dict(&s);
     let err = s
+        .forms_mut()
         .edit_field("L", &FieldEdit::new().with_default_selections(["A", "B"]))
         .unwrap_err();
     assert!(
@@ -135,6 +139,7 @@ fn several_defaults_on_a_single_select_field_are_refused_before_writing() {
 fn a_default_no_option_matches_is_refused() {
     let mut s = session(MULTI);
     let err = s
+        .forms_mut()
         .edit_field("L", &FieldEdit::new().with_default_selections(["Delta"]))
         .unwrap_err();
     assert!(
@@ -146,13 +151,15 @@ fn a_default_no_option_matches_is_refused() {
 #[test]
 fn an_empty_selection_removes_the_default() {
     let mut s = session(MULTI);
-    s.edit_field("L", &FieldEdit::new().with_default_selections(["A"]))
+    s.forms_mut()
+        .edit_field("L", &FieldEdit::new().with_default_selections(["A"]))
         .unwrap();
-    s.edit_field(
-        "L",
-        &FieldEdit::new().with_default_selections(Vec::<String>::new()),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_field(
+            "L",
+            &FieldEdit::new().with_default_selections(Vec::<String>::new()),
+        )
+        .unwrap();
     assert_eq!(dict(&s).get(b"DV"), None);
 }
 

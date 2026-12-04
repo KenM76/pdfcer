@@ -38,8 +38,8 @@ fn add_member(
     s: &mut EditSession,
     fqn: &str,
 ) -> Result<pdfcer_core::formclip::FieldPasteOutcome, EditError> {
-    let clip = s.copy_field(fqn).expect("copy");
-    s.paste_field(
+    let clip = s.forms().copy_field(fqn).expect("copy");
+    s.forms_mut().paste_field(
         &clip,
         0,
         rect(),
@@ -161,8 +161,9 @@ fn a_group_with_an_opt_array_still_refuses_a_duplicate() {
 #[test]
 fn a_new_field_paste_reports_no_radio_state() {
     let mut s = session("forms/radio-group-form.pdf");
-    let clip = s.copy_field("Priority").unwrap();
+    let clip = s.forms().copy_field("Priority").unwrap();
     let out = s
+        .forms_mut()
         .paste_field(
             &clip,
             0,

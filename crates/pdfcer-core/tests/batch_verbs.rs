@@ -33,7 +33,8 @@ fn radio_group(states: &[&str]) -> EditSession {
     for (i, v) in states.iter().enumerate() {
         let top = 720.0 - (i as f64) * 30.0;
         let rect = Rect::from_corners(72.0, top - 20.0, 92.0, top);
-        s.add_radio_button(&NewRadioButton::new(0, "Colour", rect, *v).declining_tooltip())
+        s.forms_mut()
+            .add_radio_button(&NewRadioButton::new(0, "Colour", rect, *v).declining_tooltip())
             .unwrap();
     }
     s
@@ -106,6 +107,7 @@ fn moving_two_widgets_is_one_undo_entry_and_discloses_no_sibling_left_behind() {
     let depth = s.undo_depth();
 
     let moved = s
+        .forms_mut()
         .move_widgets_each(&[("Colour", 0, 10.0, 0.0), ("Colour", 2, 0.0, -5.0)])
         .unwrap();
     assert_eq!(moved.len(), 2);
@@ -132,6 +134,7 @@ fn a_refused_widget_move_moves_nothing_and_leaves_no_redo() {
     let depth = s.undo_depth();
 
     let err = s
+        .forms_mut()
         .move_widgets_each(&[("Colour", 0, 10.0, 0.0), ("Colour", 9, 10.0, 0.0)])
         .unwrap_err();
     assert!(
@@ -155,7 +158,10 @@ fn deleting_boxes_by_their_selected_indices_owns_the_renumbering() {
 
     // Ascending, as a selection would list them: deleting 0 first would
     // renumber C to 1 and make index 2 out of range.
-    let done = s.delete_widgets(&[("Colour", 0), ("Colour", 2)]).unwrap();
+    let done = s
+        .forms_mut()
+        .delete_widgets(&[("Colour", 0), ("Colour", 2)])
+        .unwrap();
     assert_eq!(done.len(), 2);
     assert_eq!(s.undo_depth(), depth + 1);
     let left = widgets(&s, "Colour");
@@ -175,6 +181,7 @@ fn deleting_every_box_of_a_field_removes_the_field_in_one_entry() {
     let mut s = radio_group(&["A", "B"]);
     let depth = s.undo_depth();
     let done = s
+        .forms_mut()
         .delete_widgets(&[("Colour", 1), ("Colour", 0), ("Colour", 1)])
         .unwrap();
     assert_eq!(done.len(), 2, "a box named twice is deleted once");
@@ -190,6 +197,7 @@ fn an_out_of_range_box_refuses_before_anything_is_deleted() {
     let mut s = radio_group(&["A", "B"]);
     let depth = s.undo_depth();
     let err = s
+        .forms_mut()
         .delete_widgets(&[("Colour", 0), ("Colour", 5)])
         .unwrap_err();
     assert!(

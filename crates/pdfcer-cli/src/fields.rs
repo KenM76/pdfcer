@@ -281,7 +281,7 @@ pub(crate) fn cmd_reset_form(
         return exit::SUCCESS;
     }
 
-    let out = match session.reset_form(only.map(<[String]>::as_ref)) {
+    let out = match session.forms_mut().reset_form(only.map(<[String]>::as_ref)) {
         Ok(out) => out,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -483,7 +483,7 @@ pub(crate) fn cmd_flatten(
     } else {
         Some(fields.iter().map(String::as_str).collect())
     };
-    let outcome = match session.flatten_fields(names.as_deref()) {
+    let outcome = match session.forms_mut().flatten_fields(names.as_deref()) {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };

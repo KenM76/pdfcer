@@ -38,10 +38,8 @@ pub(crate) fn cmd_verify_signatures(
             return exit_code_for_doc(&err);
         }
     };
-    // Trust is opt-in and AT THE OPERATOR'S RISK (Pass 10.3/10.4): read the
-    // installed Acrobat store either when --trust-from-acrobat is passed OR when
-    // the persistent `acrobat_trust_store = at_own_risk` setting is on. Absent
-    // both, trust stays NotChecked.
+    // Trust is opt-in and at the operator's risk: the installed Acrobat store
+    // is read for --trust-from-acrobat or `acrobat_trust_store = at_own_risk`.
     let (settings, _settings_report) =
         pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
     let setting_on =
@@ -2605,15 +2603,13 @@ pub(crate) fn cmd_layer_toggle(
     mode: SaveMode,
     verify_undo: bool,
 ) -> u8 {
-    use pdfcer_core::dimension::GroupId;
-
     let (source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
         Err(code) => return code,
     };
     let visible = match session
         .dimensions_mut()
-        .toggle_dimension_layer(GroupId(group), !hide)
+        .toggle_dimension_layer(pdfcer_core::dimension::GroupId(group), !hide)
     {
         Ok(v) => v,
         Err(err) => return report_edit_error(input, &err),

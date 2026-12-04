@@ -84,7 +84,10 @@ fn annots(s: &EditSession) -> Vec<ObjId> {
 fn a_selected_member_with_a_taken_state_moves_renamed_and_unselected() {
     let mut s = session();
     let depth = s.undo_depth();
-    let out = s.move_widget_to_field("Left", 0, "Right").expect("move");
+    let out = s
+        .forms_mut()
+        .move_widget_to_field("Left", 0, "Right")
+        .expect("move");
     assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
     assert_eq!(out.widget, id(11), "the object number is kept");
     assert_eq!(out.on_state.as_deref(), Some("Red1"));
@@ -112,7 +115,10 @@ fn a_selected_member_with_a_taken_state_moves_renamed_and_unselected() {
 #[test]
 fn a_free_state_moves_unchanged_and_the_source_keeps_its_selection() {
     let mut s = session();
-    let out = s.move_widget_to_field("Left", 1, "Right").unwrap();
+    let out = s
+        .forms_mut()
+        .move_widget_to_field("Left", 1, "Right")
+        .unwrap();
     assert_eq!(out.on_state.as_deref(), Some("Blue"));
     assert!(out.disclosures.is_empty(), "{:?}", out.disclosures);
     let s = reload(&s);
@@ -123,7 +129,10 @@ fn a_free_state_moves_unchanged_and_the_source_keeps_its_selection() {
 #[test]
 fn a_merged_last_member_leaves_its_field_behind_as_a_plain_widget() {
     let mut s = session();
-    let out = s.move_widget_to_field("Solo", 0, "Right").unwrap();
+    let out = s
+        .forms_mut()
+        .move_widget_to_field("Solo", 0, "Right")
+        .unwrap();
     assert!(out.source_removed);
     assert_eq!(out.on_state.as_deref(), Some("Yes"));
     let s = reload(&s);
@@ -144,7 +153,9 @@ fn a_merged_last_member_leaves_its_field_behind_as_a_plain_widget() {
 #[test]
 fn a_merged_target_is_split_and_keeps_its_place_on_the_page() {
     let mut s = session();
-    s.move_widget_to_field("Right", 0, "Solo").unwrap();
+    s.forms_mut()
+        .move_widget_to_field("Right", 0, "Solo")
+        .unwrap();
     let s = reload(&s);
     let members = widget_ids(&s, "Solo");
     assert_eq!(members.len(), 2);
@@ -165,7 +176,10 @@ fn a_merged_target_is_split_and_keeps_its_place_on_the_page() {
 #[test]
 fn an_emptied_grouping_node_goes_with_its_last_field() {
     let mut s = session();
-    let out = s.move_widget_to_field("Group.Lone", 0, "Right").unwrap();
+    let out = s
+        .forms_mut()
+        .move_widget_to_field("Group.Lone", 0, "Right")
+        .unwrap();
     assert!(out.source_removed);
     assert_eq!(out.on_state.as_deref(), Some("Red1"));
     let s = reload(&s);
@@ -182,7 +196,9 @@ fn an_emptied_grouping_node_goes_with_its_last_field() {
 fn undo_restores_the_document_exactly() {
     let mut s = session();
     let (before, _) = s.to_full_bytes(&Default::default()).unwrap();
-    s.move_widget_to_field("Left", 0, "Right").unwrap();
+    s.forms_mut()
+        .move_widget_to_field("Left", 0, "Right")
+        .unwrap();
     s.undo();
     let (after, _) = s.to_full_bytes(&Default::default()).unwrap();
     assert_eq!(before, after);
@@ -199,7 +215,10 @@ fn refusals_write_nothing() {
         ("Left", 5, "Right"),
     ];
     for (from, index, to) in cases {
-        let err = s.move_widget_to_field(from, index, to).unwrap_err();
+        let err = s
+            .forms_mut()
+            .move_widget_to_field(from, index, to)
+            .unwrap_err();
         let fitting = match (from, to) {
             ("Agree", _) | (_, "Agree") => matches!(err, EditError::NotARadioGroup { .. }),
             ("Left", "Left") => matches!(err, EditError::WidgetAlreadyInField { .. }),
@@ -208,7 +227,7 @@ fn refusals_write_nothing() {
         assert!(fitting, "{from}[{index}] -> {to}: {err:?}");
     }
     assert!(matches!(
-        s.move_widget_to_field("Nope", 0, "Right"),
+        s.forms_mut().move_widget_to_field("Nope", 0, "Right"),
         Err(EditError::FieldNotFound { .. })
     ));
     assert_eq!(s.undo_depth(), depth);
@@ -219,7 +238,10 @@ fn a_new_group_name_makes_the_button_its_first_member() {
     let mut s = session();
     let depth = s.undo_depth();
     let flags = field(&s, "Left").flags;
-    let out = s.move_widget_to_field("Left", 0, "Fresh").expect("move");
+    let out = s
+        .forms_mut()
+        .move_widget_to_field("Left", 0, "Fresh")
+        .expect("move");
     assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
     assert!(out.target_created && !out.source_removed);
     assert_eq!(out.widget, id(11), "the object number is kept");
@@ -254,7 +276,10 @@ fn a_new_group_name_makes_the_button_its_first_member() {
 #[test]
 fn a_merged_last_member_moves_into_a_new_nested_group() {
     let mut s = session();
-    let out = s.move_widget_to_field("Solo", 0, "New.Deep").unwrap();
+    let out = s
+        .forms_mut()
+        .move_widget_to_field("Solo", 0, "New.Deep")
+        .unwrap();
     assert!(out.target_created && out.source_removed);
     let s = reload(&s);
     assert!(fields(&s).iter().all(|f| f.fully_qualified_name != "Solo"));
@@ -266,7 +291,9 @@ fn a_merged_last_member_moves_into_a_new_nested_group() {
 fn undo_of_a_move_into_a_new_group_restores_the_document_exactly() {
     let mut s = session();
     let (before, _) = s.to_full_bytes(&Default::default()).unwrap();
-    s.move_widget_to_field("Left", 0, "Fresh").unwrap();
+    s.forms_mut()
+        .move_widget_to_field("Left", 0, "Fresh")
+        .unwrap();
     s.undo();
     let (after, _) = s.to_full_bytes(&Default::default()).unwrap();
     assert_eq!(before, after);
@@ -277,14 +304,18 @@ fn a_refused_move_into_a_new_group_creates_nothing() {
     let mut s = session();
     let depth = s.undo_depth();
     assert!(matches!(
-        s.move_widget_to_field("Left", 5, "Fresh"),
+        s.forms_mut().move_widget_to_field("Left", 5, "Fresh"),
         Err(EditError::WidgetIndexOutOfRange { .. })
     ));
     assert!(matches!(
-        s.move_widget_to_field("Agree", 0, "Fresh"),
+        s.forms_mut().move_widget_to_field("Agree", 0, "Fresh"),
         Err(EditError::NotARadioGroup { .. })
     ));
-    assert!(s.move_widget_to_field("Left", 0, "Right.Sub").is_err());
+    assert!(
+        s.forms_mut()
+            .move_widget_to_field("Left", 0, "Right.Sub")
+            .is_err()
+    );
     assert_eq!(s.undo_depth(), depth);
     assert!(fields(&s).iter().all(|f| f.fully_qualified_name != "Fresh"));
 }

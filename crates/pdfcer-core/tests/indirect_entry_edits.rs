@@ -152,7 +152,7 @@ fn widget_with_indirect_mk_and_ap() -> EditSession {
 #[test]
 fn rotating_a_widget_keeps_the_colours_in_an_indirect_mk() {
     let mut s = widget_with_indirect_mk_and_ap();
-    s.rotate_widget("Name", 0, 90).expect("rotates");
+    s.forms_mut().rotate_widget("Name", 0, 90).expect("rotates");
 
     let w = obj_dict(&s, 5);
     let mk = dict_of(&s, w.get(b"MK").expect("/MK present"));
@@ -168,7 +168,9 @@ fn rotating_a_widget_keeps_the_colours_in_an_indirect_mk() {
 #[test]
 fn regenerating_a_widget_appearance_keeps_the_other_states_of_an_indirect_ap() {
     let mut s = widget_with_indirect_mk_and_ap();
-    s.fill_text_field("Name", "hello").expect("fills");
+    s.forms_mut()
+        .fill_text_field("Name", "hello")
+        .expect("fills");
 
     for n in [5, 6] {
         let w = obj_dict(&s, n);

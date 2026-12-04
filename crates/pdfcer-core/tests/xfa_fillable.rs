@@ -37,6 +37,7 @@ fn materialized(fields: FieldOutput) -> (Document, XfaMaterializeOutcome) {
     let layout = layout_template(&merged.template, &LayoutOptions::new()).unwrap();
     let mut s = EditSession::new(doc);
     let out = s
+        .forms_mut()
         .materialize_merged_xfa(
             &merged,
             &layout.pages,
@@ -156,7 +157,9 @@ fn an_invisible_field_is_a_hidden_widget_and_a_page_lists_its_widgets() {
 fn a_written_field_can_be_filled() {
     let (doc, _) = materialized(FieldOutput::Fillable);
     let mut s = EditSession::new(doc);
-    s.fill_text_field("form1[0].name[0]", "Emily").unwrap();
+    s.forms_mut()
+        .fill_text_field("form1[0].name[0]", "Emily")
+        .unwrap();
     let bytes = s.to_full_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
     let f = form(&doc);

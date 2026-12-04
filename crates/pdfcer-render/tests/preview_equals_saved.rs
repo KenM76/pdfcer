@@ -828,6 +828,7 @@ fn node_move_preview_equals_saved() {
 fn fill_field_preview_equals_saved() {
     let mut s = session("forms", "demo-form.pdf");
     let outcome = s
+        .forms_mut()
         .fill_text_field("FullName", "Ada Lovelace")
         .expect("fill_text_field applies");
     assert!(
@@ -864,6 +865,7 @@ fn fill_field_preview_equals_saved() {
 fn fill_field_multi_widget_preview_equals_saved() {
     let mut s = session("forms", "multi-widget-form.pdf");
     let outcome = s
+        .forms_mut()
         .fill_text_field("Reference", "R-2000")
         .expect("fill_text_field applies");
     assert_eq!(
@@ -911,12 +913,14 @@ fn field_merge_preview_equals_saved() {
     let mut s = session("forms", "demo-form.pdf");
     // `FullName` exists in the fixture as a single-widget text field with no
     // value — Shape A, the input promotion is defined over.
-    s.add_text_field(
-        &NewTextField::new(0, "FullName", Rect::from_corners(72.0, 600.0, 340.0, 624.0))
-            .declining_tooltip(),
-    )
-    .expect("a same-name, same-type add merges rather than refusing");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "FullName", Rect::from_corners(72.0, 600.0, 340.0, 624.0))
+                .declining_tooltip(),
+        )
+        .expect("a same-name, same-type add merges rather than refusing");
     let outcome = s
+        .forms_mut()
         .fill_text_field("FullName", "Ada Lovelace")
         .expect("fill_text_field applies to the promoted field");
     assert_eq!(
@@ -964,18 +968,20 @@ fn radio_selection_preview_equals_saved() {
     // case assert on two identical blank rasters.
     for (i, value) in ["Red", "Green", "Blue"].iter().enumerate() {
         let top = 324.0 - (i as f64) * 40.0;
-        s.add_radio_button(
-            &NewRadioButton::new(
-                0,
-                "Pick",
-                Rect::from_corners(40.0, top - 24.0, 64.0, top),
-                *value,
+        s.forms_mut()
+            .add_radio_button(
+                &NewRadioButton::new(
+                    0,
+                    "Pick",
+                    Rect::from_corners(40.0, top - 24.0, 64.0, top),
+                    *value,
+                )
+                .declining_tooltip(),
             )
-            .declining_tooltip(),
-        )
-        .expect("each call adds a member to the one group");
+            .expect("each call adds a member to the one group");
     }
-    s.set_button_state("Pick", "Green")
+    s.forms_mut()
+        .set_button_state("Pick", "Green")
         .expect("the shipped fill path selects a member");
 
     check("radio-selection", &s, 0, Visible::Yes);
@@ -1015,6 +1021,7 @@ fn flatten_preview_equals_saved() {
     // Stage 1 — produce a genuinely filled document.
     let mut filling = session("forms", "demo-form.pdf");
     filling
+        .forms_mut()
         .fill_text_field("FullName", "Ada Lovelace")
         .expect("fill_text_field applies");
     let (filled_bytes, _report) = filling
@@ -1024,7 +1031,10 @@ fn flatten_preview_equals_saved() {
     // Stage 2 — a fresh session whose BASE is the filled form; flatten only.
     let filled = Document::from_bytes(filled_bytes).expect("the filled form reloads");
     let mut s = EditSession::new(filled);
-    let out = s.flatten_fields(None).expect("flatten_fields applies");
+    let out = s
+        .forms_mut()
+        .flatten_fields(None)
+        .expect("flatten_fields applies");
     assert!(
         out.widgets_burned >= 1,
         "the filled field's widget is burned into page content"

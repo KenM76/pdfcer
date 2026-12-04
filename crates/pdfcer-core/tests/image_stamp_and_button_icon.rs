@@ -151,7 +151,8 @@ fn widget(doc: &Document, field: &str) -> forms::Widget {
 
 fn with_button(caption: &str) -> EditSession {
     let mut s = EditSession::new(blank());
-    s.add_push_button(&NewPushButton::new(0, "Go", BUTTON, caption).declining_tooltip())
+    s.forms_mut()
+        .add_push_button(&NewPushButton::new(0, "Go", BUTTON, caption).declining_tooltip())
         .expect("push button");
     s
 }
@@ -235,6 +236,7 @@ fn icon_form_draws_an_image(doc: &Document, icon: ObjId) {
 fn a_push_button_icon_is_a_form_and_the_appearance_draws_it_alone() {
     let mut s = with_button("Go");
     let out = s
+        .forms_mut()
         .edit_widget(
             "Go",
             0,
@@ -270,12 +272,13 @@ fn a_push_button_icon_is_a_form_and_the_appearance_draws_it_alone() {
 fn undoing_a_button_icon_restores_mk_and_ap_exactly() {
     let mut s = with_button("Go");
     let before = saved(&s);
-    s.edit_widget(
-        "Go",
-        0,
-        &WidgetEdit::new().with_button_icon(&png("icon32.png")),
-    )
-    .expect("icon");
+    s.forms_mut()
+        .edit_widget(
+            "Go",
+            0,
+            &WidgetEdit::new().with_button_icon(&png("icon32.png")),
+        )
+        .expect("icon");
     assert_ne!(saved(&s), before);
     s.undo().expect("undo");
     assert_eq!(saved(&s), before);
@@ -285,12 +288,13 @@ fn undoing_a_button_icon_restores_mk_and_ap_exactly() {
 fn an_icon_without_a_position_goes_below_a_caption_or_alone_without_one() {
     for (caption, tp) in [("Go", 2), ("", 1)] {
         let mut s = with_button(caption);
-        s.edit_widget(
-            "Go",
-            0,
-            &WidgetEdit::new().with_button_icon(&png("icon32.png")),
-        )
-        .expect("icon");
+        s.forms_mut()
+            .edit_widget(
+                "Go",
+                0,
+                &WidgetEdit::new().with_button_icon(&png("icon32.png")),
+            )
+            .expect("icon");
         let doc = reload(&s);
         let mk = sub(&doc, &dict(&doc, widget(&doc, "Go").id), b"MK");
         assert_eq!(mk.get(b"TP"), Some(&Object::Integer(tp)), "{caption:?}");
@@ -300,13 +304,15 @@ fn an_icon_without_a_position_goes_below_a_caption_or_alone_without_one() {
 #[test]
 fn a_position_edit_redraws_and_a_second_edit_still_owns_the_artwork() {
     let mut s = with_button("Go");
-    s.edit_widget(
-        "Go",
-        0,
-        &WidgetEdit::new().with_button_icon(&png("icon32.png")),
-    )
-    .expect("icon");
+    s.forms_mut()
+        .edit_widget(
+            "Go",
+            0,
+            &WidgetEdit::new().with_button_icon(&png("icon32.png")),
+        )
+        .expect("icon");
     let out = s
+        .forms_mut()
         .edit_widget(
             "Go",
             0,
@@ -326,13 +332,15 @@ fn a_position_edit_redraws_and_a_second_edit_still_owns_the_artwork() {
 #[test]
 fn clearing_the_icon_removes_i_and_tp_and_draws_the_caption() {
     let mut s = with_button("Go");
-    s.edit_widget(
-        "Go",
-        0,
-        &WidgetEdit::new().with_button_icon(&png("icon32.png")),
-    )
-    .expect("icon");
+    s.forms_mut()
+        .edit_widget(
+            "Go",
+            0,
+            &WidgetEdit::new().with_button_icon(&png("icon32.png")),
+        )
+        .expect("icon");
     let out = s
+        .forms_mut()
         .edit_widget("Go", 0, &WidgetEdit::new().without_button_icon())
         .expect("clear");
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);
@@ -351,6 +359,7 @@ fn clearing_the_icon_removes_i_and_tp_and_draws_the_caption() {
 fn another_producers_icon_survives_an_edit_that_sets_none() {
     let mut s = EditSession::new(foreign_button());
     let out = s
+        .forms_mut()
         .edit_widget(
             "B",
             0,
@@ -371,12 +380,13 @@ fn another_producers_icon_survives_an_edit_that_sets_none() {
     assert_eq!(mk.get(b"TP"), Some(&Object::Integer(2)));
     assert_eq!(reference(&sub(&doc, &wd, b"AP"), b"N"), ObjId::new(6, 0));
 
-    s.edit_widget(
-        "B",
-        0,
-        &WidgetEdit::new().with_caption_position(CaptionPosition::CaptionAbove),
-    )
-    .expect("position");
+    s.forms_mut()
+        .edit_widget(
+            "B",
+            0,
+            &WidgetEdit::new().with_caption_position(CaptionPosition::CaptionAbove),
+        )
+        .expect("position");
     let doc = reload(&s);
     let mk = sub(&doc, &dict(&doc, ObjId::new(4, 0)), b"MK");
     assert_eq!(mk.get(b"I"), Some(&Object::Reference(ObjId::new(5, 0))));
@@ -402,14 +412,15 @@ fn an_indirect_icon_fit_value_is_honoured() {
         "[0 0]",
     ]);
     let mut s = EditSession::new(doc);
-    s.edit_widget(
-        "B",
-        0,
-        &WidgetEdit::new()
-            .with_caption("Go")
-            .with_foreign_appearance(ForeignAppearance::Replace),
-    )
-    .expect("edit");
+    s.forms_mut()
+        .edit_widget(
+            "B",
+            0,
+            &WidgetEdit::new()
+                .with_caption("Go")
+                .with_foreign_appearance(ForeignAppearance::Replace),
+        )
+        .expect("edit");
     let doc = reload(&s);
     let n = reference(&sub(&doc, &dict(&doc, ObjId::new(4, 0)), b"AP"), b"N");
     let (_, content) = stream(&doc, n);
@@ -425,6 +436,7 @@ fn an_indirect_icon_fit_value_is_honoured() {
 fn replacing_a_foreign_push_button_draws_its_own_icon() {
     let mut s = EditSession::new(foreign_button());
     let out = s
+        .forms_mut()
         .edit_widget(
             "B",
             0,
@@ -453,7 +465,8 @@ fn replacing_a_foreign_push_button_draws_its_own_icon() {
 #[test]
 fn an_icon_on_a_check_box_is_refused_and_changes_nothing() {
     let mut s = EditSession::new(blank());
-    s.add_check_box(&NewCheckBox::new(0, "Agree", BUTTON).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", BUTTON).declining_tooltip())
         .expect("check box");
     let before = saved(&s);
     let depth = s.undo_depth();
@@ -461,7 +474,10 @@ fn an_icon_on_a_check_box_is_refused_and_changes_nothing() {
         WidgetEdit::new().with_button_icon(&png("icon32.png")),
         WidgetEdit::new().with_caption_position(CaptionPosition::IconOnly),
     ] {
-        let err = s.edit_widget("Agree", 0, &edit).expect_err("refused");
+        let err = s
+            .forms_mut()
+            .edit_widget("Agree", 0, &edit)
+            .expect_err("refused");
         assert!(matches!(err, EditError::NotAPushButton { .. }), "{err:?}");
     }
     assert_eq!(s.undo_depth(), depth);
@@ -472,6 +488,7 @@ fn an_icon_on_a_check_box_is_refused_and_changes_nothing() {
 fn a_default_icon_edit_replaces_a_foreign_push_button() {
     let mut s = EditSession::new(foreign_button());
     let out = s
+        .forms_mut()
         .edit_widget(
             "B",
             0,
@@ -491,6 +508,7 @@ fn a_default_icon_edit_replaces_a_foreign_push_button() {
 fn a_default_caption_position_edit_replaces_a_foreign_push_button() {
     let mut s = EditSession::new(foreign_button());
     let out = s
+        .forms_mut()
         .edit_widget(
             "B",
             0,
@@ -504,6 +522,7 @@ fn a_default_caption_position_edit_replaces_a_foreign_push_button() {
 fn keep_leaves_a_foreign_push_button_unpainted_on_an_icon_edit() {
     let mut s = EditSession::new(foreign_button());
     let out = s
+        .forms_mut()
         .edit_widget(
             "B",
             0,

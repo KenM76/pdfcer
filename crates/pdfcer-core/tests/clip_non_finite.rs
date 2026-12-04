@@ -30,7 +30,7 @@ fn a_field_clip_with_an_infinite_coordinate_is_refused() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/forms/field-set-form.pdf");
     let s = EditSession::new(Document::load(&path).unwrap());
-    let mut bytes = s.copy_field("Total").unwrap().to_bytes();
+    let mut bytes = s.forms().copy_field("Total").unwrap().to_bytes();
     // Total's widget rect starts at x = 20.
     let twenty = 20.0f64.to_le_bytes();
     let at = bytes

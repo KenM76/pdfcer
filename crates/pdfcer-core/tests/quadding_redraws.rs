@@ -133,12 +133,13 @@ fn text_x(stream: &str) -> f64 {
 }
 
 fn text_field(s: &mut EditSession, name: &str, value: &str) {
-    s.add_text_field(
-        &NewTextField::new(0, name, rect())
-            .declining_tooltip()
-            .with_value(value),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, name, rect())
+                .declining_tooltip()
+                .with_value(value),
+        )
+        .unwrap();
 }
 
 /// A one-page form whose field tree is `Group` (`/Q 2`) → `Name` (`/Q 0`).
@@ -222,6 +223,7 @@ fn setting_the_quadding_moves_the_text() {
     let left_x = text_x(&ap_text(&s, "Name"));
 
     let out = s
+        .forms_mut()
         .edit_field("Name", &FieldEdit::new().with_quadding(2))
         .unwrap();
     assert!(
@@ -255,7 +257,8 @@ fn offsets_for_each_quadding() -> [f64; 3] {
     let mut xs = [0.0; 3];
     for (i, q) in [0, 1, 2].into_iter().enumerate() {
         let mut s = EditSession::new(Document::from_bytes(inherited_q_pdf()).unwrap());
-        s.edit_field("Group.Name", &FieldEdit::new().with_quadding(q))
+        s.forms_mut()
+            .edit_field("Group.Name", &FieldEdit::new().with_quadding(q))
             .unwrap();
         xs[i] = text_x(&ap_text(&s, "Group.Name"));
     }
@@ -275,7 +278,8 @@ fn the_redraw_uses_the_quadding_being_written_not_the_snapshots() {
     // absolute rather than relative — see the module header for why the first
     // version of it, which only compared two edits, passed on a broken build.
     let mut s = EditSession::new(Document::from_bytes(inherited_q_pdf()).unwrap());
-    s.edit_field("Group.Name", &FieldEdit::new().with_quadding(2))
+    s.forms_mut()
+        .edit_field("Group.Name", &FieldEdit::new().with_quadding(2))
         .unwrap();
 
     let x = text_x(&ap_text(&s, "Group.Name"));
@@ -330,11 +334,13 @@ fn clearing_the_quadding_with_nothing_above_it_gives_left() {
     text_field(&mut s, "Name", "AV");
     let left_x = text_x(&ap_text(&s, "Name"));
 
-    s.edit_field("Name", &FieldEdit::new().with_quadding(2))
+    s.forms_mut()
+        .edit_field("Name", &FieldEdit::new().with_quadding(2))
         .unwrap();
     assert!(text_x(&ap_text(&s, "Name")) > left_x);
 
     let out = s
+        .forms_mut()
         .edit_field("Name", &FieldEdit::new().clearing_quadding())
         .unwrap();
     assert!(out.appearance_regenerated, "clearing redraws too");
@@ -355,12 +361,14 @@ fn inheriting_a_parents_quadding_is_not_left() {
     let mut s = EditSession::new(Document::from_bytes(inherited_q_pdf()).unwrap());
 
     // The child states `/Q 0` explicitly, so it wins over the parent's 2.
-    s.edit_field("Group.Name", &FieldEdit::new().with_quadding(0))
+    s.forms_mut()
+        .edit_field("Group.Name", &FieldEdit::new().with_quadding(0))
         .unwrap();
     let left_x = text_x(&ap_text(&s, "Group.Name"));
 
     // Now REMOVE the child's own key. It inherits the parent's `/Q 2`.
     let out = s
+        .forms_mut()
         .edit_field("Group.Name", &FieldEdit::new().clearing_quadding())
         .unwrap();
     assert!(out.appearance_regenerated, "clearing redraws");
@@ -387,12 +395,14 @@ fn inheriting_a_parents_quadding_is_not_left() {
 fn an_edit_that_does_not_mention_quadding_leaves_the_stream_alone() {
     let mut s = session();
     text_field(&mut s, "Name", "AV");
-    s.edit_field("Name", &FieldEdit::new().with_quadding(2))
+    s.forms_mut()
+        .edit_field("Name", &FieldEdit::new().with_quadding(2))
         .unwrap();
     let before = ap_text(&s, "Name");
 
     // A pure tooltip change: nothing about the layout moved.
     let out = s
+        .forms_mut()
         .edit_field(
             "Name",
             &FieldEdit::new().with_tooltip(pdfcer_core::edit::TooltipChoice::Text(
@@ -411,6 +421,7 @@ fn a_quadding_outside_the_three_is_refused_before_anything_is_written() {
     let before = ap_text(&s, "Name");
 
     let err = s
+        .forms_mut()
         .edit_field("Name", &FieldEdit::new().with_quadding(7))
         .unwrap_err();
     let msg = err.to_string();
@@ -431,7 +442,8 @@ fn a_dictionary_only_assertion_cannot_see_this_bug() {
     // these and believe the property is covered.
     let mut s = session();
     text_field(&mut s, "Name", "AV");
-    s.edit_field("Name", &FieldEdit::new().with_quadding(1))
+    s.forms_mut()
+        .edit_field("Name", &FieldEdit::new().with_quadding(1))
         .unwrap();
 
     let g = s.graph();

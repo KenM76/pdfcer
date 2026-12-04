@@ -64,7 +64,8 @@ fn a_field_created_on_a_formless_page_parses_back_as_a_text_field() {
          creation from nothing rather than appending to something"
     );
 
-    s.add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .expect("author a text field");
     let f = field_named(&s, "Customer").expect("the field parses back");
     assert_eq!(f.field_type, Some(FieldType::Text));
@@ -86,6 +87,7 @@ fn a_field_created_on_a_formless_page_parses_back_as_a_text_field() {
 fn the_field_is_registered_annotated_and_given_an_appearance() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .unwrap()
         .field_id;
@@ -153,7 +155,8 @@ fn the_field_is_registered_annotated_and_given_an_appearance() {
 fn authoring_a_field_is_additive_and_the_result_reopens() {
     let original = std::fs::read(fixture("dimension/plain-base.pdf")).unwrap();
     let mut s = EditSession::new(Document::from_bytes(original.clone()).unwrap());
-    s.add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .unwrap();
     let out = s
         .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
@@ -174,15 +177,16 @@ fn authoring_a_field_is_additive_and_the_result_reopens() {
 #[test]
 fn the_requested_value_and_properties_are_what_gets_written() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_text_field(
-        &NewTextField::new(0, "Notes", rect())
-            .declining_tooltip()
-            .with_value("hello")
-            .with_max_len(40)
-            .with_tooltip("Your notes")
-            .with_flags(true, false, true),
-    )
-    .unwrap();
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "Notes", rect())
+                .declining_tooltip()
+                .with_value("hello")
+                .with_max_len(40)
+                .with_tooltip("Your notes")
+                .with_flags(true, false, true),
+        )
+        .unwrap();
     let f = field_named(&s, "Notes").unwrap();
     assert_eq!(f.value.display_text(), "hello");
     assert_eq!(f.max_len, Some(40));
@@ -202,9 +206,11 @@ fn the_requested_value_and_properties_are_what_gets_written() {
 #[test]
 fn a_created_field_can_immediately_be_filled_by_the_existing_verb() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .unwrap();
-    s.fill_text_field("Customer", "Ken Mantle")
+    s.forms_mut()
+        .fill_text_field("Customer", "Ken Mantle")
         .expect("the ordinary fill path accepts a field pdfcer just authored");
     assert_eq!(
         field_named(&s, "Customer").unwrap().value.display_text(),
@@ -218,7 +224,8 @@ fn a_created_field_can_immediately_be_filled_by_the_existing_verb() {
 fn one_undo_removes_the_entire_field() {
     let original = std::fs::read(fixture("dimension/plain-base.pdf")).unwrap();
     let mut s = EditSession::new(Document::from_bytes(original.clone()).unwrap());
-    s.add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .unwrap();
     assert!(s.is_modified());
 
@@ -241,7 +248,8 @@ fn one_undo_removes_the_entire_field() {
 fn adding_to_an_existing_form_appends_and_keeps_the_existing_fields() {
     let mut s = session("forms/demo-form.pdf");
     let before = forms::parse_acroform(&s.graph()).unwrap().fields.len();
-    s.add_text_field(&NewTextField::new(0, "Extra", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Extra", rect()).declining_tooltip())
         .unwrap();
     let form = forms::parse_acroform(&s.graph()).unwrap();
     assert_eq!(form.fields.len(), before + 1);
@@ -262,6 +270,7 @@ fn a_name_used_by_a_different_field_type_is_refused_by_name() {
     let mut s = session("forms/demo-form.pdf");
     // `Subscribe` is the fixture's check box.
     let err = s
+        .forms_mut()
         .add_text_field(&NewTextField::new(0, "Subscribe", rect()).declining_tooltip())
         .expect_err("a text field may not take a button's name");
     assert!(
@@ -284,7 +293,8 @@ fn a_name_used_by_a_different_field_type_is_refused_by_name() {
 fn an_empty_name_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     assert!(matches!(
-        s.add_text_field(&NewTextField::new(0, "   ", rect()).declining_tooltip()),
+        s.forms_mut()
+            .add_text_field(&NewTextField::new(0, "   ", rect()).declining_tooltip()),
         Err(EditError::FieldNameEmpty)
     ));
     assert!(!s.is_modified());
@@ -302,7 +312,8 @@ fn a_degenerate_rectangle_is_refused() {
         ury: 100.0,
     };
     assert!(matches!(
-        s.add_text_field(&NewTextField::new(0, "Flat", flat).declining_tooltip()),
+        s.forms_mut()
+            .add_text_field(&NewTextField::new(0, "Flat", flat).declining_tooltip()),
         Err(EditError::FieldRectDegenerate { .. })
     ));
     assert!(!s.is_modified());
@@ -314,7 +325,8 @@ fn a_degenerate_rectangle_is_refused() {
 fn a_page_out_of_range_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     assert!(
-        s.add_text_field(&NewTextField::new(99, "Customer", rect()).declining_tooltip())
+        s.forms_mut()
+            .add_text_field(&NewTextField::new(99, "Customer", rect()).declining_tooltip())
             .is_err()
     );
     assert!(!s.is_modified());
@@ -341,7 +353,8 @@ fn rect2() -> Rect {
 #[test]
 fn a_created_check_box_parses_back_as_a_check_box() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
         .expect("add check box");
     let f = field_named(&s, "Agree").expect("field parses back");
     assert_eq!(f.field_type, Some(FieldType::Button));
@@ -358,18 +371,20 @@ fn a_created_check_box_parses_back_as_a_check_box() {
 #[test]
 fn a_check_box_value_is_a_name_and_defaults_to_off() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
         .expect("add");
     let f = field_named(&s, "Agree").expect("parses");
     assert_eq!(f.value, FieldValue::Name(b"Off".to_vec()));
 
     let mut s2 = session("dimension/plain-base.pdf");
-    s2.add_check_box(
-        &NewCheckBox::new(0, "Agree", rect2())
-            .declining_tooltip()
-            .checked(true),
-    )
-    .expect("add");
+    s2.forms_mut()
+        .add_check_box(
+            &NewCheckBox::new(0, "Agree", rect2())
+                .declining_tooltip()
+                .checked(true),
+        )
+        .expect("add");
     let f2 = field_named(&s2, "Agree").expect("parses");
     assert_eq!(f2.value, FieldValue::Name(b"Yes".to_vec()));
 }
@@ -383,6 +398,7 @@ fn a_check_box_value_is_a_name_and_defaults_to_off() {
 fn both_appearance_states_exist_and_as_selects_one() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_check_box(
             &NewCheckBox::new(0, "Agree", rect2())
                 .declining_tooltip()
@@ -431,6 +447,7 @@ fn both_appearance_states_exist_and_as_selects_one() {
 fn the_on_state_name_is_overridable_and_reaches_both_v_and_ap() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_check_box(
             &NewCheckBox::new(0, "Colour", rect2())
                 .declining_tooltip()
@@ -469,15 +486,20 @@ fn the_on_state_name_is_overridable_and_reaches_both_v_and_ap() {
 #[test]
 fn a_created_check_box_can_immediately_be_toggled_by_the_existing_verb() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
         .expect("add");
-    s.set_button_state("Agree", "Yes").expect("tick it");
+    s.forms_mut()
+        .set_button_state("Agree", "Yes")
+        .expect("tick it");
     assert_eq!(
         field_named(&s, "Agree").expect("parses").value,
         FieldValue::Name(b"Yes".to_vec())
     );
 
-    s.set_button_state("Agree", "Off").expect("untick it");
+    s.forms_mut()
+        .set_button_state("Agree", "Off")
+        .expect("untick it");
     assert_eq!(
         field_named(&s, "Agree").expect("parses").value,
         FieldValue::Name(b"Off".to_vec())
@@ -490,6 +512,7 @@ fn a_created_check_box_can_immediately_be_toggled_by_the_existing_verb() {
 fn off_is_refused_as_an_on_state_name() {
     let mut s = session("dimension/plain-base.pdf");
     let err = s
+        .forms_mut()
         .add_check_box(
             &NewCheckBox::new(0, "Agree", rect2())
                 .declining_tooltip()
@@ -499,6 +522,7 @@ fn off_is_refused_as_an_on_state_name() {
     assert!(matches!(err, EditError::CheckBoxOnStateInvalid { .. }));
 
     let err = s
+        .forms_mut()
         .add_check_box(
             &NewCheckBox::new(0, "Agree", rect2())
                 .declining_tooltip()
@@ -515,7 +539,8 @@ fn off_is_refused_as_an_on_state_name() {
 fn one_undo_removes_the_entire_check_box() {
     let mut s = session("dimension/plain-base.pdf");
     let before = std::fs::read(fixture("dimension/plain-base.pdf")).unwrap();
-    s.add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
         .expect("add");
     assert!(field_named(&s, "Agree").is_some());
     s.undo().expect("undo");
@@ -546,7 +571,10 @@ fn countries() -> Vec<ChoiceOption> {
 #[test]
 fn a_created_choice_field_parses_back_with_its_options() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(&NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
+        )
         .expect("add choice");
     let f = field_named(&s, "Country").expect("parses back");
     assert_eq!(f.field_type, Some(FieldType::Choice));
@@ -570,6 +598,7 @@ fn a_created_choice_field_parses_back_with_its_options() {
 fn a_plain_option_is_written_as_a_bare_string() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
         )
@@ -594,6 +623,7 @@ fn a_plain_option_is_written_as_a_bare_string() {
 fn a_created_choice_field_has_no_selection() {
     let mut s = session("dimension/plain-base.pdf");
     let id = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
         )
@@ -613,9 +643,13 @@ fn a_created_choice_field_has_no_selection() {
 #[test]
 fn a_created_choice_field_can_immediately_be_filled_by_the_existing_verb() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(&NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
+        )
         .expect("add");
-    s.set_choice_value("Country", &["Mexico"])
+    s.forms_mut()
+        .set_choice_value("Country", &["Mexico"])
         .expect("the existing fill verb must accept a field we created");
     assert!(
         field_named(&s, "Country")
@@ -628,6 +662,7 @@ fn a_created_choice_field_can_immediately_be_filled_by_the_existing_verb() {
     // And a value that is not an option is still refused — creation did not
     // weaken the fill verb's own guard.
     let err = s
+        .forms_mut()
         .set_choice_value("Country", &["Atlantis"])
         .expect_err("not an option");
     assert!(matches!(err, EditError::ChoiceValueNotInOptions { .. }));
@@ -639,14 +674,15 @@ fn a_created_choice_field_can_immediately_be_filled_by_the_existing_verb() {
 #[test]
 fn the_choice_flags_reach_ff() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(0, "Country", rect(), countries())
-            .declining_tooltip()
-            .as_combo(true)
-            .multi_select(true)
-            .sorted(true),
-    )
-    .expect("add");
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Country", rect(), countries())
+                .declining_tooltip()
+                .as_combo(true)
+                .multi_select(true)
+                .sorted(true),
+        )
+        .expect("add");
     let f = field_named(&s, "Country").expect("parses");
     assert!(f.flags.has(FieldFlags::COMBO));
     assert!(f.flags.has(FieldFlags::EDIT));
@@ -660,12 +696,13 @@ fn the_choice_flags_reach_ff() {
 #[test]
 fn sorting_reorders_the_options_rather_than_only_flagging_them() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(0, "Country", rect(), countries())
-            .declining_tooltip()
-            .sorted(true),
-    )
-    .expect("add");
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Country", rect(), countries())
+                .declining_tooltip()
+                .sorted(true),
+        )
+        .expect("add");
     let f = field_named(&s, "Country").expect("parses");
     let display: Vec<_> = f
         .options
@@ -677,7 +714,8 @@ fn sorting_reorders_the_options_rather_than_only_flagging_them() {
     // And unsorted preserves the caller's order exactly.
     let mut s2 = session("dimension/plain-base.pdf");
     let reversed = vec![ChoiceOption::plain("Zulu"), ChoiceOption::plain("Alpha")];
-    s2.add_choice_field(&NewChoiceField::new(0, "C", rect(), reversed).declining_tooltip())
+    s2.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "C", rect(), reversed).declining_tooltip())
         .expect("add");
     let f2 = field_named(&s2, "C").expect("parses");
     assert_eq!(f2.options[0].display, b"Zulu".to_vec());
@@ -693,6 +731,7 @@ fn sorting_reorders_the_options_rather_than_only_flagging_them() {
 fn a_choice_field_with_no_options_is_allowed_and_disclosed() {
     let mut s = session("dimension/plain-base.pdf");
     let out = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", rect(), Vec::new()).declining_tooltip(),
         )
@@ -707,7 +746,7 @@ fn a_choice_field_with_no_options_is_allowed_and_disclosed() {
 
     // And it really is un-fillable — the disclosure is not merely cosmetic.
     assert!(matches!(
-        s.set_choice_value("Country", &["anything"]),
+        s.forms_mut().set_choice_value("Country", &["anything"]),
         Err(EditError::ChoiceValueNotInOptions { .. })
     ));
 }
@@ -718,6 +757,7 @@ fn a_choice_field_with_no_options_is_allowed_and_disclosed() {
 fn a_populated_choice_field_discloses_nothing() {
     let mut s = session("dimension/plain-base.pdf");
     let out = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
         )
@@ -732,7 +772,10 @@ fn an_editable_list_box_is_refused() {
     let mut s = session("dimension/plain-base.pdf");
     let mut spec = NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip();
     spec.editable = true; // without `combo`
-    let err = s.add_choice_field(&spec).expect_err("must refuse");
+    let err = s
+        .forms_mut()
+        .add_choice_field(&spec)
+        .expect_err("must refuse");
     assert!(matches!(err, EditError::ChoiceEditRequiresCombo));
 }
 
@@ -746,6 +789,7 @@ fn a_duplicate_export_value_is_refused() {
         ChoiceOption::new("CA", "Canada (again)"),
     ];
     let err = s
+        .forms_mut()
         .add_choice_field(&NewChoiceField::new(0, "Country", rect(), dupes).declining_tooltip())
         .expect_err("must refuse");
     assert!(matches!(err, EditError::ChoiceOptionDuplicate { .. }));
@@ -767,18 +811,20 @@ fn a_duplicate_export_value_is_refused() {
 #[test]
 fn a_duplicate_export_value_is_refused_by_edit_field_too() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![ChoiceOption::new("CA", "Canada")],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![ChoiceOption::new("CA", "Canada")],
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
 
     let err = s
+        .forms_mut()
         .edit_field(
             "Country",
             &FieldEdit::new().with_options(vec![
@@ -810,19 +856,20 @@ fn a_duplicate_export_value_is_refused_by_edit_field_too() {
 #[test]
 fn a_pre_existing_duplicate_does_not_block_an_unrelated_edit() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![
-                ChoiceOption::new("CA", "Canada"),
-                ChoiceOption::new("MX", "Mexico"),
-            ],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![
+                    ChoiceOption::new("CA", "Canada"),
+                    ChoiceOption::new("MX", "Mexico"),
+                ],
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
     let (bytes, _) = s
         .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
         .unwrap();
@@ -844,6 +891,7 @@ fn a_pre_existing_duplicate_does_not_block_an_unrelated_edit() {
 
     // An edit that does not touch `/Opt` goes through untroubled.
     reopened
+        .forms_mut()
         .edit_field("Country", &FieldEdit::new().with_read_only(true))
         .expect("a pre-existing duplicate is the file's problem, not this edit's");
 }
@@ -853,7 +901,10 @@ fn a_pre_existing_duplicate_does_not_block_an_unrelated_edit() {
 fn one_undo_removes_the_entire_choice_field() {
     let mut s = session("dimension/plain-base.pdf");
     let before = std::fs::read(fixture("dimension/plain-base.pdf")).unwrap();
-    s.add_choice_field(&NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
+        )
         .expect("add");
     s.undo().expect("undo");
     assert!(field_named(&s, "Country").is_none());
@@ -890,25 +941,31 @@ fn one_undo_removes_the_entire_choice_field() {
 fn a_name_already_used_by_the_same_type_merges_into_one_field() {
     // TEXT.
     let mut s = session("dimension/plain-base.pdf");
-    s.add_text_field(&NewTextField::new(0, "Dup", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Dup", rect()).declining_tooltip())
         .expect("first text field");
-    s.add_text_field(&NewTextField::new(0, "Dup", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Dup", rect2()).declining_tooltip())
         .expect("the second text field must MERGE, not be refused");
     assert_merged(&s, "Dup", "text");
 
     // CHECK BOX.
     let mut s = session("dimension/plain-base.pdf");
-    s.add_check_box(&NewCheckBox::new(0, "Dup", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Dup", rect2()).declining_tooltip())
         .expect("first check box");
-    s.add_check_box(&NewCheckBox::new(0, "Dup", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_check_box(&NewCheckBox::new(0, "Dup", rect()).declining_tooltip())
         .expect("the second check box must MERGE");
     assert_merged(&s, "Dup", "check box");
 
     // CHOICE.
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(&NewChoiceField::new(0, "Dup", rect(), countries()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "Dup", rect(), countries()).declining_tooltip())
         .expect("first choice field");
-    s.add_choice_field(&NewChoiceField::new(0, "Dup", rect2(), countries()).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "Dup", rect2(), countries()).declining_tooltip())
         .expect("the second choice field must MERGE");
     assert_merged(&s, "Dup", "choice");
 }
@@ -944,9 +1001,11 @@ fn assert_merged(s: &EditSession, fqn: &str, label: &str) {
 #[test]
 fn a_name_used_by_another_field_type_is_refused_for_both_new_types() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_text_field(&NewTextField::new(0, "Shared", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Shared", rect()).declining_tooltip())
         .expect("text field");
     let err = s
+        .forms_mut()
         .add_check_box(&NewCheckBox::new(0, "Shared", rect2()).declining_tooltip())
         .expect_err("check box must not steal a text field's name");
     assert!(matches!(
@@ -955,6 +1014,7 @@ fn a_name_used_by_another_field_type_is_refused_for_both_new_types() {
     ));
 
     let err = s
+        .forms_mut()
         .add_choice_field(
             &NewChoiceField::new(0, "Shared", rect2(), countries()).declining_tooltip(),
         )
@@ -977,29 +1037,35 @@ fn the_shared_preflight_refusals_apply_to_both_new_types() {
     };
     let mut s = session("dimension/plain-base.pdf");
     assert!(matches!(
-        s.add_check_box(&NewCheckBox::new(0, "A", degenerate).declining_tooltip()),
+        s.forms_mut()
+            .add_check_box(&NewCheckBox::new(0, "A", degenerate).declining_tooltip()),
         Err(EditError::FieldRectDegenerate { .. })
     ));
     assert!(matches!(
-        s.add_choice_field(
+        s.forms_mut().add_choice_field(
             &NewChoiceField::new(0, "A", degenerate, countries()).declining_tooltip()
         ),
         Err(EditError::FieldRectDegenerate { .. })
     ));
     assert!(matches!(
-        s.add_check_box(&NewCheckBox::new(0, "   ", rect2()).declining_tooltip()),
+        s.forms_mut()
+            .add_check_box(&NewCheckBox::new(0, "   ", rect2()).declining_tooltip()),
         Err(EditError::FieldNameEmpty)
     ));
     assert!(matches!(
-        s.add_choice_field(&NewChoiceField::new(0, "", rect(), countries()).declining_tooltip()),
+        s.forms_mut()
+            .add_choice_field(&NewChoiceField::new(0, "", rect(), countries()).declining_tooltip()),
         Err(EditError::FieldNameEmpty)
     ));
     assert!(matches!(
-        s.add_check_box(&NewCheckBox::new(9, "A", rect2()).declining_tooltip()),
+        s.forms_mut()
+            .add_check_box(&NewCheckBox::new(9, "A", rect2()).declining_tooltip()),
         Err(EditError::PageOutOfRange { .. })
     ));
     assert!(matches!(
-        s.add_choice_field(&NewChoiceField::new(9, "A", rect(), countries()).declining_tooltip()),
+        s.forms_mut().add_choice_field(
+            &NewChoiceField::new(9, "A", rect(), countries()).declining_tooltip()
+        ),
         Err(EditError::PageOutOfRange { .. })
     ));
 }
@@ -1010,34 +1076,37 @@ fn the_shared_preflight_refusals_apply_to_both_new_types() {
 #[test]
 fn all_three_field_types_coexist_and_the_result_reopens() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_text_field(
-        &NewTextField::new(0, "Name", rect())
-            .declining_tooltip()
-            .with_value("Ken Mantle"),
-    )
-    .expect("text");
-    s.add_check_box(
-        &NewCheckBox::new(0, "Agree", rect2())
-            .declining_tooltip()
-            .checked(true),
-    )
-    .expect("check");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            Rect {
-                llx: 250.0,
-                lly: 200.0,
-                urx: 400.0,
-                ury: 224.0,
-            },
-            countries(),
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "Name", rect())
+                .declining_tooltip()
+                .with_value("Ken Mantle"),
         )
-        .declining_tooltip()
-        .as_combo(false),
-    )
-    .expect("choice");
+        .expect("text");
+    s.forms_mut()
+        .add_check_box(
+            &NewCheckBox::new(0, "Agree", rect2())
+                .declining_tooltip()
+                .checked(true),
+        )
+        .expect("check");
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                Rect {
+                    llx: 250.0,
+                    lly: 200.0,
+                    urx: 400.0,
+                    ury: 224.0,
+                },
+                countries(),
+            )
+            .declining_tooltip()
+            .as_combo(false),
+        )
+        .expect("choice");
     let bytes = s
         .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
         .unwrap()
@@ -1083,6 +1152,7 @@ fn saved_bytes(session: &mut EditSession) -> Vec<u8> {
 fn a_choice_option_list_copies_into_the_saved_bytes() {
     let mut s = session("forms/radio-choice-form.pdf");
     let defaults = s
+        .forms()
         .field_defaults("Country")
         .expect("Country is a choice field");
     assert_eq!(
@@ -1095,7 +1165,7 @@ fn a_choice_option_list_copies_into_the_saved_bytes() {
     let mut spec = NewChoiceField::new(0, "Country2", rect(), Vec::new()).declining_tooltip();
     let applied = spec.apply_defaults(&defaults);
     assert!(!applied.type_mismatch, "choice -> choice is a match");
-    s.add_choice_field(&spec).expect("author");
+    s.forms_mut().add_choice_field(&spec).expect("author");
 
     let bytes = saved_bytes(&mut s);
     let text = String::from_utf8_lossy(&bytes);
@@ -1117,7 +1187,10 @@ fn a_choice_option_list_copies_into_the_saved_bytes() {
 #[test]
 fn a_different_type_copies_nothing_and_discloses_it() {
     let s = session("forms/radio-choice-form.pdf");
-    let from_text = s.field_defaults("Notes").expect("Notes is a text field");
+    let from_text = s
+        .forms()
+        .field_defaults("Notes")
+        .expect("Notes is a text field");
     assert_eq!(from_text.field_type, Some(FieldType::Text));
 
     let mut spec = NewChoiceField::new(0, "Mismatched", rect(), Vec::new()).declining_tooltip();
@@ -1142,7 +1215,10 @@ fn a_different_type_copies_nothing_and_discloses_it() {
 #[test]
 fn a_radio_template_contributes_nothing() {
     let s = session("forms/radio-choice-form.pdf");
-    let defaults = s.field_defaults("Colour").expect("Colour is a radio group");
+    let defaults = s
+        .forms()
+        .field_defaults("Colour")
+        .expect("Colour is a radio group");
     assert_eq!(defaults.button_kind, Some(ButtonKind::Radio));
 
     let mut spec = NewChoiceField::new(0, "FromRadio", rect(), Vec::new()).declining_tooltip();
@@ -1162,7 +1238,9 @@ fn the_accessibility_name_is_never_copied() {
     let mut s = session("forms/demo-form.pdf");
     let mut source = NewTextField::new(0, "Template", rect()).with_tooltip("Announce me");
     source.max_len = Some(42);
-    s.add_text_field(&source).expect("author the template");
+    s.forms_mut()
+        .add_text_field(&source)
+        .expect("author the template");
 
     let template = field_named(&s, "Template").expect("template exists");
     assert!(
@@ -1171,10 +1249,12 @@ fn the_accessibility_name_is_never_copied() {
          distinguish 'not copied' from 'nothing to copy'",
     );
 
-    let defaults = s.field_defaults("Template").expect("read defaults");
+    let defaults = s.forms().field_defaults("Template").expect("read defaults");
     let mut spec = NewTextField::new(0, "Copy", rect()).declining_tooltip();
     spec.apply_defaults(&defaults);
-    s.add_text_field(&spec).expect("author the copy");
+    s.forms_mut()
+        .add_text_field(&spec)
+        .expect("author the copy");
 
     let copy = field_named(&s, "Copy").expect("copy exists");
     assert_eq!(
@@ -1192,9 +1272,9 @@ fn an_explicit_value_is_not_overwritten_by_the_template() {
     let mut s = session("forms/demo-form.pdf");
     let mut source = NewTextField::new(0, "T", rect()).declining_tooltip();
     source.max_len = Some(10);
-    s.add_text_field(&source).expect("author");
+    s.forms_mut().add_text_field(&source).expect("author");
 
-    let defaults = s.field_defaults("T").expect("read");
+    let defaults = s.forms().field_defaults("T").expect("read");
     let mut spec = NewTextField::new(0, "Explicit", rect()).declining_tooltip();
     spec.max_len = Some(99);
     spec.apply_defaults(&defaults);
@@ -1210,7 +1290,7 @@ fn an_explicit_value_is_not_overwritten_by_the_template() {
 fn a_missing_template_is_refused() {
     let s = session("forms/demo-form.pdf");
     assert!(matches!(
-        s.field_defaults("NoSuchField"),
+        s.forms().field_defaults("NoSuchField"),
         Err(EditError::FieldNotFound { .. })
     ));
 }
@@ -1267,35 +1347,40 @@ fn every_authored_field_type_is_marked_printable() {
     let authored: Vec<(&str, pdfcer_core::object::ObjId)> = vec![
         (
             "text",
-            s.add_text_field(&NewTextField::new(0, "T", rect()).declining_tooltip())
+            s.forms_mut()
+                .add_text_field(&NewTextField::new(0, "T", rect()).declining_tooltip())
                 .expect("text field")
                 .field_id,
         ),
         (
             "check box",
-            s.add_check_box(&NewCheckBox::new(0, "C", rect()).declining_tooltip())
+            s.forms_mut()
+                .add_check_box(&NewCheckBox::new(0, "C", rect()).declining_tooltip())
                 .expect("check box")
                 .field_id,
         ),
         (
             "radio button",
-            s.add_radio_button(&NewRadioButton::new(0, "R", rect(), "on").declining_tooltip())
+            s.forms_mut()
+                .add_radio_button(&NewRadioButton::new(0, "R", rect(), "on").declining_tooltip())
                 .expect("radio button")
                 .field_id,
         ),
         (
             "push button",
-            s.add_push_button(&NewPushButton::new(0, "P", rect(), "Go").declining_tooltip())
+            s.forms_mut()
+                .add_push_button(&NewPushButton::new(0, "P", rect(), "Go").declining_tooltip())
                 .expect("push button")
                 .field_id,
         ),
         (
             "choice field",
-            s.add_choice_field(
-                &NewChoiceField::new(0, "L", rect(), countries()).declining_tooltip(),
-            )
-            .expect("choice field")
-            .field_id,
+            s.forms_mut()
+                .add_choice_field(
+                    &NewChoiceField::new(0, "L", rect(), countries()).declining_tooltip(),
+                )
+                .expect("choice field")
+                .field_id,
         ),
     ];
 
@@ -1335,18 +1420,20 @@ fn every_authored_field_type_is_marked_printable() {
 #[test]
 fn a_list_supplied_with_the_sort_claim_is_sorted() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![ChoiceOption::new("CA", "Canada")],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![ChoiceOption::new("CA", "Canada")],
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
 
     let out = s
+        .forms_mut()
         .edit_field(
             "Country",
             &FieldEdit::new()
@@ -1381,21 +1468,23 @@ fn a_list_supplied_with_the_sort_claim_is_sorted() {
 #[test]
 fn the_sort_flag_alone_reorders_nothing_and_says_the_claim_is_unmet() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![
-                ChoiceOption::new("MX", "Mexico"),
-                ChoiceOption::new("CA", "Canada"),
-            ],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![
+                    ChoiceOption::new("MX", "Mexico"),
+                    ChoiceOption::new("CA", "Canada"),
+                ],
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
 
     let out = s
+        .forms_mut()
         .edit_field("Country", &FieldEdit::new().with_sort(true))
         .unwrap();
 
@@ -1419,18 +1508,20 @@ fn the_sort_flag_alone_reorders_nothing_and_says_the_claim_is_unmet() {
 #[test]
 fn an_already_sorted_list_is_not_reported_as_reordered() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![ChoiceOption::new("CA", "Canada")],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![ChoiceOption::new("CA", "Canada")],
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
 
     let out = s
+        .forms_mut()
         .edit_field(
             "Country",
             &FieldEdit::new()
@@ -1455,16 +1546,17 @@ fn an_already_sorted_list_is_not_reported_as_reordered() {
 #[test]
 fn the_exported_sort_satisfies_the_engines_own_sorted_test() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(
-        &NewChoiceField::new(
-            0,
-            "Country",
-            rect(),
-            vec![ChoiceOption::new("CA", "Canada")],
+    s.forms_mut()
+        .add_choice_field(
+            &NewChoiceField::new(
+                0,
+                "Country",
+                rect(),
+                vec![ChoiceOption::new("CA", "Canada")],
+            )
+            .declining_tooltip(),
         )
-        .declining_tooltip(),
-    )
-    .unwrap();
+        .unwrap();
 
     let mut list = vec![
         ChoiceOption::new("ZW", "Zimbabwe"),
@@ -1476,6 +1568,7 @@ fn the_exported_sort_satisfies_the_engines_own_sorted_test() {
     // Sorted by the caller, sent WITHOUT the sort flag's help — the engine's
     // own gate must be satisfied by the exported order alone.
     let out = s
+        .forms_mut()
         .edit_field(
             "Country",
             &FieldEdit::new().with_options(list).with_sort(true),
@@ -1513,6 +1606,7 @@ fn the_exported_predicate_names_what_the_verb_refuses() {
 
     let mut s = session("dimension/plain-base.pdf");
     let err = s
+        .forms_mut()
         .add_choice_field(&NewChoiceField::new(0, "Country", rect(), list).declining_tooltip())
         .expect_err("must refuse");
     match err {
@@ -1534,7 +1628,8 @@ fn a_list_with_no_repeat_passes_the_predicate_and_the_verb() {
     assert!(pdfcer_core::edit::duplicate_choice_export(&list).is_none());
 
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(&NewChoiceField::new(0, "Country", rect(), list).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "Country", rect(), list).declining_tooltip())
         .expect("and the verb agrees");
 }
 
@@ -1556,7 +1651,8 @@ fn a_repeated_display_string_is_not_a_duplicate() {
     );
 
     let mut s = session("dimension/plain-base.pdf");
-    s.add_choice_field(&NewChoiceField::new(0, "Country", rect(), list).declining_tooltip())
+    s.forms_mut()
+        .add_choice_field(&NewChoiceField::new(0, "Country", rect(), list).declining_tooltip())
         .expect("two options may share a label");
 }
 
@@ -1588,7 +1684,8 @@ fn dr_fonts(s: &EditSession) -> pdfcer_core::object::Dict {
 #[test]
 fn a_font_pdfcer_adds_to_dr_is_one_indirect_object_per_face() {
     let mut s = session("dimension/plain-base.pdf");
-    s.add_text_field(&NewTextField::new(0, "A", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "A", rect()).declining_tooltip())
         .unwrap();
     let Some(Object::Reference(helv)) = dr_fonts(&s).get(b"Helv").cloned() else {
         panic!("/DR /Font /Helv is not an indirect reference");
@@ -1601,7 +1698,8 @@ fn a_font_pdfcer_adds_to_dr_is_one_indirect_object_per_face() {
         Some(b"Helvetica".to_vec())
     );
 
-    s.add_text_field(&NewTextField::new(0, "B", rect2()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "B", rect2()).declining_tooltip())
         .unwrap();
     assert_eq!(
         dr_fonts(&s).get(b"Helv"),
@@ -1627,15 +1725,16 @@ fn a_font_pdfcer_adds_to_dr_is_one_indirect_object_per_face() {
         "one Helvetica font object per document"
     );
 
-    s.edit_field(
-        "B",
-        &FieldEdit::new().with_appearance(pdfcer_core::edit::FieldAppearance::standard(
-            pdfcer_core::fontdata::Std14::TimesRoman,
-            12.0,
-            pdfcer_core::vartext::TextColor::Gray(0.0),
-        )),
-    )
-    .unwrap();
+    s.forms_mut()
+        .edit_field(
+            "B",
+            &FieldEdit::new().with_appearance(pdfcer_core::edit::FieldAppearance::standard(
+                pdfcer_core::fontdata::Std14::TimesRoman,
+                12.0,
+                pdfcer_core::vartext::TextColor::Gray(0.0),
+            )),
+        )
+        .unwrap();
     assert!(
         matches!(dr_fonts(&s).get(b"TiRo"), Some(Object::Reference(_))),
         "a face added by edit_field is indirect too"
@@ -1652,7 +1751,8 @@ fn an_authors_inline_dr_font_is_left_as_found() {
         matches!(before, Some(Object::Dict(_))),
         "setup: fixture's /Helv is inline"
     );
-    s.add_text_field(&NewTextField::new(0, "Extra", rect()).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "Extra", rect()).declining_tooltip())
         .unwrap();
     assert_eq!(dr_fonts(&s).get(b"Helv").cloned(), before);
 }

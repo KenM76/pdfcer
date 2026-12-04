@@ -25,12 +25,13 @@ const SECRET: &str = "hunter2";
 fn with_password_field() -> EditSession {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf");
     let mut s = EditSession::new(Document::load(&path).expect("load minimal.pdf"));
-    s.add_text_field(
-        &NewTextField::new(0, "pw", BOX)
-            .with_password(true)
-            .declining_tooltip(),
-    )
-    .expect("author the password field");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "pw", BOX)
+                .with_password(true)
+                .declining_tooltip(),
+        )
+        .expect("author the password field");
     s
 }
 
@@ -81,7 +82,7 @@ fn contains(hay: &[u8], needle: &str) -> bool {
 #[test]
 fn a_password_fill_is_drawn_masked_and_never_saved() {
     let mut s = with_password_field();
-    let out = s.fill_text_field("pw", SECRET).expect("fill");
+    let out = s.forms_mut().fill_text_field("pw", SECRET).expect("fill");
     assert!(
         out.password_value_withheld,
         "the withholding was not disclosed"
@@ -102,6 +103,7 @@ fn a_password_fill_is_drawn_masked_and_never_saved() {
 fn storing_a_password_is_explicit_and_still_masks_the_appearance() {
     let mut s = with_password_field();
     let out = s
+        .forms_mut()
         .fill_text_field_storing_password("pw", SECRET)
         .expect("fill");
     assert!(!out.password_value_withheld);
@@ -109,7 +111,7 @@ fn storing_a_password_is_explicit_and_still_masks_the_appearance() {
     assert!(!ap_bytes(&s).contains(SECRET), "plaintext drawn");
 
     // A later default fill removes the stored value rather than keeping it.
-    s.fill_text_field("pw", "x").expect("refill");
+    s.forms_mut().fill_text_field("pw", "x").expect("refill");
     assert_eq!(stored_v(&s), None, "a stale stored password survived");
 }
 
@@ -117,13 +119,14 @@ fn storing_a_password_is_explicit_and_still_masks_the_appearance() {
 fn a_password_field_created_with_a_value_is_masked_and_keeps_no_value() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf");
     let mut s = EditSession::new(Document::load(&path).expect("load minimal.pdf"));
-    s.add_text_field(
-        &NewTextField::new(0, "pw", BOX)
-            .with_password(true)
-            .with_value(SECRET)
-            .declining_tooltip(),
-    )
-    .expect("author");
+    s.forms_mut()
+        .add_text_field(
+            &NewTextField::new(0, "pw", BOX)
+                .with_password(true)
+                .with_value(SECRET)
+                .declining_tooltip(),
+        )
+        .expect("author");
     assert_eq!(stored_v(&s), None);
     assert!(ap_bytes(&s).contains("(*******)"));
     assert!(!contains(&saved(&s), SECRET));
@@ -134,12 +137,14 @@ fn turning_password_on_removes_the_stored_value_and_masks_it() {
     use pdfcer_core::edit::FieldEdit;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf");
     let mut s = EditSession::new(Document::load(&path).expect("load minimal.pdf"));
-    s.add_text_field(&NewTextField::new(0, "pw", BOX).declining_tooltip())
+    s.forms_mut()
+        .add_text_field(&NewTextField::new(0, "pw", BOX).declining_tooltip())
         .expect("author");
-    s.fill_text_field("pw", SECRET).expect("fill");
+    s.forms_mut().fill_text_field("pw", SECRET).expect("fill");
     assert!(stored_v(&s).is_some());
 
     let out = s
+        .forms_mut()
         .edit_field("pw", &FieldEdit::new().with_password(true))
         .expect("edit");
     assert!(out.password_value_removed);

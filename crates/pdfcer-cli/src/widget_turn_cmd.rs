@@ -21,7 +21,10 @@ pub(crate) fn cmd_turn_widget(args: &TurnWidgetArgs) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let turn = match session.turn_widget(args.name, args.index, args.degrees) {
+    let turn = match session
+        .forms_mut()
+        .turn_widget(args.name, args.index, args.degrees)
+    {
         Ok(t) => t,
         Err(err) => return report_edit_error(args.input, &err),
     };
