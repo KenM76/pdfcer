@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1846th filing) — Pass 801.18 (`0a71961f`), Pass 801.12 PART 3 (`044bb094`)
+
+**Filed (engineer-reported; git and CI checked by the engineer; this role has no shell and checked no git state, CI or backups):**
+- **`801.18` (new ID, grep-checked unused across `docs/`; deviates from the phase table):** `mesh_shading` (ISO 32000-1 §8.7.4.5.5–.8) and the `MeshPatchPadding` setting (MSH-A1) moved to the existing leaf crate `pdfcer-function`; core re-exports, paths unchanged. `settings_token` is workspace-internal (`#[non_exhaustive]` binds core now). `flate2` added to `pdfcer-function` (already in tree; no licence change). Core 274,757 -> 273,010.
+- **`801.12` PART 3:** docx/xlsx/ods writers + `ooxml_zip` moved to `pdfcer-structure`; `flate2` added there; 23 export unit tests run in the new crate. DXF writer stays (reads ce dimensions via `EditSession`; moves with `801.15`). `801.12` owed: `export::dxf` only. Core 273,010 -> **271,128**.
+- **Batch verify GREEN (engineer):** clippy both feature configs, wasm32 for every split crate, core lib 2,091 passed / 2 ignored, core integration 297 passed, no-default tests, `cargo deny`, `cargo tree` clean, fuzz build, `tools/check-*.py`. Known exceptions: `check-fmt-excluded` (vendor/ocrcer-core), `check-commits-filed` (until this filing), rustdoc private-link warnings in `annot_author.rs`.
+- **Stale state corrected:** `55302d6f` and everything before it are pushed to origin/main; CI green on `62d7ab42`. The 1845th filing's "local, not pushed" notes for `801.16` part 1 / `801.12` part 2 were updated in `ROADMAP.md` (their headers now say pushed). Earlier-filing entries (`801.17` through `801.8`) still carry their original "local on `x-filing`" wording: history, not rewritten.
+- **Survey recorded under *Next up* (not a Pass):** every remaining core module is coupled to the `edit` hub (`edit.rs` ~60k lines; `EditError` 3.3k lines wrapping ~20 error types). Further shrinking is a design step (feature logic onto `SessionCore`, lift `EditError` payloads), not a file move.
+- **Operator question, no Pass:** Ken asked whether PDF to PostScript printing is easy. Recorded as a Backlog candidate ("operator asked, not yet requested"); not filed as a Pass.
+- `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision, no new third-party dependency. Unreleased until X161 completes.
+
+**Next:** `export::dxf` with `801.15`; the `edit`-hub design step; remaining modules of each partial row.
+
 ## 2026-12-03 (1845th filing) — Pass 801.16 PART 1 (`09066eb3`), Pass 801.12 PART 2 (`632ed8c7`)
 
 **Filed (engineer-reported; hashes checked by the engineer; local on `x-filing`, not pushed; origin/main is `62d7ab42` = the 1844th filing, per the engineer; this role has no shell and checked no git state, CI or backups):**
