@@ -2,7 +2,9 @@
 //! retyped box previews exactly the appearance the commit writes
 //! (pdfcer-gui request G282).
 
-use pdfcer_core::annot_author::{Color, StickyIcon, TextAnnotSpec, free_text_preview};
+use pdfcer_core::annot_author::{
+    Color, FreeTextCallout, FreeTextFrame, LineEnding, StickyIcon, TextAnnotSpec, free_text_preview,
+};
 use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, MarkupNote};
 use pdfcer_core::fontdata::Std14;
@@ -211,4 +213,56 @@ fn a_box_someone_else_drew_and_a_non_text_box_have_no_retype_preview() {
     assert!(preview(4).unwrap().is_none());
     assert!(preview(6).unwrap().is_none());
     assert!(preview(99).is_err());
+}
+
+fn callout(text: &str, rect: Rect, inset: [f64; 4]) -> TextAnnotSpec {
+    let mut spec = free_text(text, rect, true, Quadding::Left);
+    if let TextAnnotSpec::FreeText { frame, .. } = &mut spec {
+        let mut f = FreeTextFrame::default();
+        f.callout = Some(FreeTextCallout::new(
+            (rect.llx + 1.0, rect.lly + 1.0),
+            None,
+            (rect.llx + inset[0], rect.lly + inset[3]),
+            LineEnding::None,
+            inset,
+        ));
+        *frame = f;
+    }
+    spec
+}
+
+// G350: a callout lays its text out in the `/RD` inner box, and the preview
+// says where that box is, and measures clipping and growth against it.
+#[test]
+fn a_callout_layout_sits_in_its_inner_box() {
+    let r = rect(100.0, 100.0, 300.0, 200.0);
+    let p = free_text_preview(&callout("Hi", r, [40.0, 5.0, 10.0, 20.0]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(p.layout_box(), rect(140.0, 120.0, 290.0, 195.0));
+    let plain = free_text_preview(&free_text("Hi", r, true, Quadding::Left))
+        .unwrap()
+        .unwrap();
+    assert_eq!(plain.layout_box(), r);
+    // Insets that cross fall back to the whole rectangle, as the baker does.
+    let crossed = free_text_preview(&callout("Hi", r, [150.0, 0.0, 150.0, 0.0]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(crossed.layout_box(), r);
+}
+
+#[test]
+fn a_callout_clips_and_grows_against_its_inner_box() {
+    // The text fits the full rectangle but not the inner box.
+    let r = rect(100.0, 100.0, 220.0, 160.0);
+    let spec = callout(WORDS, r, [10.0, 15.0, 10.0, 15.0]);
+    let p = free_text_preview(&spec).unwrap().unwrap();
+    assert!(p.needed_height() > p.layout_box().height());
+    assert!(p.clips());
+    let grown = p.rect_grown_downward();
+    assert_eq!(grown.ury, r.ury);
+    let again = free_text_preview(&callout(WORDS, grown, [10.0, 15.0, 10.0, 15.0]))
+        .unwrap()
+        .unwrap();
+    assert!(!again.clips(), "grown {grown:?} still clips");
 }
