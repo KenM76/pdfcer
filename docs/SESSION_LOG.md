@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1856th filing) — Pass 805.0 step d, the forms handle (`66b9841a`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased):**
+- **`805.0` step d (`66b9841a`, `X161`, decisions 230 + 234):** 47 form-field verbs moved from `EditSession` to `forms()` (`Forms`, `Copy`, 6 read verbs) and `forms_mut()` (`FormsMut`, 41 mutating verbs), module `edit/form_handle/`. Old names remain as 47 `#[deprecated(since = "0.194.0")]` `forwarder: gui` methods (90 forwarders in all with step c's 43); deleted on `pdfcer-gui`'s `reply_X166_migrated_forms.md`. Call sites in 83 files migrated. Names, arguments, returns, errors unchanged.
+- **Gate change:** `check-crate-size.py` stops counting deprecated forwarders; ceilings `pdfcer-core` 258,597 -> 258,463, `pdfcer-cli` 86,912 -> 86,884. `edit.rs` 66,089 -> 60,569 lines; `pdfcer-core` production lines 258,588 -> 258,405.
+- **Docs:** `docs/core-api/03` §2 documents the handle; verbs 466 -> 468.
+- **Tests/gates (engineer-reported):** 8,712 passed, 0 failed (core, cli, render, all features); clippy workspace clean; code-structure, crate-size, forwarders, core-api-verbs, public-fns-documented, panic-allows, tests-harnessed, cross-cutting, ci-parity, ci-job-names clean.
+- **`FEATURES.md`:** no change (API reshape; `xc: none`). **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
+
+**Open inbound:** `pdfcer-gui` still to be told the forms handle exists (engineer's channel); `reply_X166_migrated_dimensions.md` still awaited.
+
+**Owed (engineer-supplied):** `805.0` annotations, pages, text editing, redaction, signing handles. Release held until `805.0` / `X161` completes.
+
 ## 2026-12-04 (1855th filing) — Pass 817.0 (`d99d923f`, `dd7a4e0a`), Pass 818.0 (`fb44c06c`), Pass 819.0 (`a601fdca`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased):**

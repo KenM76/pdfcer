@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 805.0 (part 4, step d) — the 47 form-field verbs move onto `Forms` / `FormsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `66b9841a`, 2026-12-04 (1856th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("core: move the 47 form-field verbs onto Forms/FormsMut handles -- Pass 805.0 step d"). The second feature handle of the `EditSession` reshape, same recipe as step c (`53f65131`). `805.0` stays IN PROGRESS: annotations, pages, text editing, redaction, signing, then the rest remain. **No release until `805.0` completes.** (This "step d" is the forms handle, not the forwarder-gate "step d" of the original a-f list, which step c closed.)
+- **Call shape:** `EditSession::forms()` -> `Forms<'_>` (`Copy`, shared borrow, 6 read verbs: `button_action`, `copy_field`, `copy_fields`, `export_form_data`, `field_defaults`, `widget_rects`) and `EditSession::forms_mut()` -> `FormsMut<'_>` (exclusive borrow, 41 mutating verbs). New module `crates/pdfcer-core/src/edit/form_handle/`. Names, arguments, returns and errors are unchanged.
+- **Forwarders:** the old names stay as 47 `#[deprecated(since = "0.194.0", note = "...; forwarder: gui")]` methods on `EditSession`; deleted when `pdfcer-gui` sends `reply_X166_migrated_forms.md`, never on a timer. Call sites in 83 files migrated. `check-forwarders.py` reports 90 forwarders (43 dimension + 47 forms).
+- **Gate change:** `tools/check-crate-size.py` no longer counts deprecated forwarders (doc + attribute + body), so a forwarder does not charge the crate it is waiting to leave. Ceilings lowered: `pdfcer-core` 258,597 -> 258,463; `pdfcer-cli` 86,912 -> 86,884.
+- **Size:** `edit.rs` 66,089 -> 60,569 total lines; `pdfcer-core` production lines (crate-size measure) 258,588 -> 258,405.
+- **`docs/core-api/`:** `03-capabilities.md` §2 documents the forms handle; verb count 466 -> 468 (two accessors); `check-core-api-verbs.py` PASS.
+- **Delivery:** core `[x]` (reshape, no new capability); cli and gui unchanged. No manifest change.
+- **Tests (engineer-reported):** 8,712 passed, 0 failed across `pdfcer-core`, `pdfcer-cli`, `pdfcer-render` (all features). **Gates (engineer-reported):** clippy `--workspace --all-targets --all-features` clean; code-structure, crate-size, forwarders, core-api-verbs, public-fns-documented, panic-allows, tests-harnessed, cross-cutting, ci-parity, ci-job-names clean. Rustfmt was not reported here; in this nested worktree use `git ls-files '*.rs' | xargs rustfmt --edition 2024 --check -l`, since `cargo fmt --all --check` checks nothing.
+- **Inbound to send (engineer's channel):** `pdfcer-gui` must be told the forms handle exists (old -> new list for the 47); the `reply_X166_migrated_forms.md` reply is the deletion trigger.
+- **FEATURES.md:** no row change (pure API reshape). `xc: none "API reshaping, no capability change"`. **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
+
 ### Pass 819.0 — the OCR engine loads the bytes the manifest hashed (`X175`, inbound from pdfcer-gui) — SHIPPED `a601fdca`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("ocr: the engine loads the bytes the manifest hashed -- Pass 819.0 (X175)"). Reply: `reply_X175_SHIPPED.md`.
@@ -30548,7 +30561,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1855th filing; NEWEST): nothing changed in *Next up*; `Pass 805.0` is still the head.** `817.0` (`G350`, `d99d923f` + `dd7a4e0a`), `818.0` (`X174`, `fb44c06c`) and `819.0` (`X175`, `a601fdca`) shipped on `x-filing`, not pushed (engineer-reported). Next owed step of `805.0`: the forms handle. Release HELD until `805.0` / `X161` completes. Next free Pass `820.0`; decision ceiling 234, next free 235. Git and CI not checked from here.
+> **Head (1856th filing; NEWEST): `Pass 805.0` stays the head of *Next up*; step d (the forms handle) shipped.** `66b9841a` moved the 47 form-field verbs onto `Forms` / `FormsMut` (see *Shipped*, `Pass 805.0 (part 4, step d)`). **Owed:** the next feature handles: annotations, pages, text editing, redaction, signing, the rest, same recipe. Release HELD until `805.0` / `X161` completes. Next free Pass `820.0`; decision 235. Open inbound: `reply_X166_migrated_dimensions.md` and (once sent) `reply_X166_migrated_forms.md` from `pdfcer-gui`. Engineer-reported; not pushed; git and CI not checked from here.
+>
+> **Superseded head (1855th filing): nothing changed in *Next up*; `Pass 805.0` is still the head.** `817.0` (`G350`, `d99d923f` + `dd7a4e0a`), `818.0` (`X174`, `fb44c06c`) and `819.0` (`X175`, `a601fdca`) shipped on `x-filing`, not pushed (engineer-reported). Next owed step of `805.0`: the forms handle. Release HELD until `805.0` / `X161` completes. Next free Pass `820.0`; decision ceiling 234, next free 235. Git and CI not checked from here.
 >
 > **Superseded head (1854th filing): `Pass 805.0` stays the head of *Next up*; step c shipped.** `53f65131` moved the 43 ce dimension verbs onto `Dimensions` / `DimensionsMut` handles (see *Shipped*, `Pass 805.0 (part 3, step c)`); the forwarder gate `tools/check-forwarders.py` now exists (the "check not yet built" wording below is superseded). **Owed:** the next feature handle, forms, same recipe, then annotations, pages, text editing, redaction, signing, the rest. Release HELD until `805.0` / `X161` completes. Next free Pass `817.0`; decision 235. Open inbound: `reply_X166_migrated_dimensions.md` from `pdfcer-gui`. Engineer-reported; git and CI not checked from here.
 >
