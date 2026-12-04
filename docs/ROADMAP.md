@@ -112,7 +112,7 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 801.5 — `pdfcer-sign`, PART 1: the signature reader (`signature`, `signature_verify`, `tst_info`) leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4597bf2a` + fix `7dc81c7e` + gate `e2ec6afb`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.5 (part 1) — `pdfcer-sign`, PART 1: the signature reader (`signature`, `signature_verify`, `tst_info`) leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4597bf2a` + fix `7dc81c7e` + gate `e2ec6afb`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
 
 Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit messages.
 - **`4597bf2a`:** new `crates/pdfcer-sign` (MIT, `publish = false`; deps `pdfcer-model`, `pdfcer-pkix`, `pdfcer-fonts`, `pdfcer-forms`, `pdfcer-session`; no GUI/network deps) holds `signature`, `signature_verify`, `tst_info`. Core re-exports at the old paths. CI crate lists (GUI-dep tree, wasm32, no-network) gained `pdfcer-sign`. Core 285,457 -> 283,835.
@@ -124,7 +124,7 @@ Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI an
 - No behaviour change. `FEATURES.md` untouched (no crate-layout note names the feature crates). `xc: none "internal crate split, no capability change"`. No new decision.
 - **Next:** the signer's move (needs its own survey), or the remaining `801.10` modules.
 
-### Pass 801.10 — `pdfcer-forms`, PART 2: `form_script`, `fdf`, `formcsv`, `field_display` join `pdfcer-forms` (`X161`, decision 230) — PART 2 SHIPPED `bd1df97e`, `845eb8eb`, `823ae81e`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.10 (part 2) — `pdfcer-forms`, PART 2: `form_script`, `fdf`, `formcsv`, `field_display` join `pdfcer-forms` (`X161`, decision 230) — PART 2 SHIPPED `bd1df97e`, `845eb8eb`, `823ae81e`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
 
 Engineer-reported (hashes checked by the engineer); git, CI and backups not checked from here. Continues the PART 1 entry below. Core re-exports each module at its old path.
 - **`bd1df97e`:** `form_script` moved; `pdfcer-forms` gained a `pdfcer-session` dependency; 117 forms unit tests green. Core 290,841 -> 286,965.
@@ -133,7 +133,7 @@ Engineer-reported (hashes checked by the engineer); git, CI and backups not chec
 - **Remaining in 801.10:** `annot_author`, `richtext`, `widget_draw`, `formclip`, `forms_author` (`annot` was done under 801.17, `forms` in part 1). Checks are those listed under `Pass 801.5` above (same batch).
 - **Core size:** 290,841 -> **285,457** after part 2 (then 283,837 after 801.5). No behaviour change; `xc: none "internal crate split, no capability change"`; no `FEATURES.md` change.
 
-### Pass 801.10 — `pdfcer-forms`, PART 1: the AcroForm READER (`forms`) leaves `pdfcer-core`, plus its `pdfcer-geom` / `pdfcer-annot` foundation (`X161`, decision 230) — PART 1 SHIPPED `c505c3d1` (+ foundation `f154702c`, `208031f5`; doctest fix `db0e8df4`), 2026-12-03 (1842nd filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.10 (part 1) — `pdfcer-forms`, PART 1: the AcroForm READER (`forms`) leaves `pdfcer-core`, plus its `pdfcer-geom` / `pdfcer-annot` foundation (`X161`, decision 230) — PART 1 SHIPPED `c505c3d1` (+ foundation `f154702c`, `208031f5`; doctest fix `db0e8df4`), 2026-12-03 (1842nd filing); NOT complete; local on `x-filing`, not pushed; unreleased
 
 Engineer-reported (engineer's shell; x-filing HEAD `db0e8df4`, origin/main `80fef56f`, per the dispatch); git, CI and backups not checked from here. Foundation commits filed under this ID (no separate Pass; `801.18` was not needed). Reasoning is in the commit messages.
 - **`f154702c` (geom):** `vector::geometry` moved to new `crates/pdfcer-geom` (depends only on `pdfcer-color`). Core re-exports `pub use pdfcer_geom::geometry;` at `vector::geometry`. `From<Rgb> for Color` moved into `pdfcer-annot`'s `style.rs` (orphan rule); `pdfcer-annot` now depends on `pdfcer-geom`. Core 295,032 -> 294,378 production lines.
