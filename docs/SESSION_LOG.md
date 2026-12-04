@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1850th filing) — Pass 805.0 step a (`6282e97`), Pass 811.0 (`0724937e`), Pass 812.0 (`9961bec7`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
+- **`805.0` step a (`6282e97`):** pure line geometry moved to `pdfcer-vector`; committed but unfiled until `check-commits-filed` flagged it. `805.0` stays in progress (c-f remain). No FEATURES change.
+- **`811.0` (inbound `X170`, `0724937e`):** `set_group_scale` / `set_dimension_style` refuse the whole operation when a regenerated member is locked (named), nothing written; new `EditError::DimensionFormatOutOfRange { fraction }` (223 variants), bounds `MAX_PLACES` 12 / `MAX_DENOMINATOR` 4096, `FractionMode::is_storable()`; the sidecar reader makes a group with wrong-typed or out-of-range precision unreadable instead of clamping. Fixed on the way: CLI `group-set-scale --precision` unbounded; duplicate CLI range checks in `dimension-style`; `ocr/models/pinned.rs` test module missing `#[cfg(test)]`; two unresolved rustdoc links in `centre_form.rs`. Core + cli.
+- **`812.0` (inbound `X171`, `9961bec7`):** `parse_length` refuses trailing hyphen after feet, sign/second hyphen with feet+inches, sign inside a mixed number, decimal whole part in a mixed number, mis-grouped commas, `inf`/`nan`; `4' - 6"` still 4.5. New `TooLarge` (1e9) and `TooLong` (64 chars); non-finite is `Unrecognised`. Core only.
+- **Tests / gates (engineer-reported):** sidecar test `a_wrong_typed_or_unbounded_precision_makes_the_group_unreadable`; core `a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing`, `a_format_the_record_cannot_store_is_refused`; 7 new `length_parse` tests; each shown failing with its fix reverted. At `9961bec7`: core lib 3,697, cli 1,230, fmt, clippy `-D warnings`, code-structure (533 baseline), crate-size, panic-allows, core-api-verbs, cross-cutting, rustdoc links, all clean.
+- **`FEATURES.md`:** two new rows (group change refusals, `xc: annot.ce_dimension`; typed lengths read strictly, `xc: none "pure parser"`). The dispatch named `xc: dimension`; the real kind id in `docs/cross-cutting.md` and the other ce dimension rows is `annot.ce_dimension`, used.
+- **Ledgers:** no decision (ceiling 234, next free 235); no rule; next free Pass `813.0`. Release held until `805.0` / `X161` completes.
+
+**Owed (engineer-supplied):** `X172`, `X173`, `G349`, `G348` follow-ups, then `805.0` steps c-f; carried items of the 1849th entry unchanged.
+
 ## 2026-12-04 (1849th filing) — Pass 809.0 (`4ab63c16`), Pass 810.0 (`6d18c104`)
 
 **Filed (engineer-reported; hashes and test results supplied by the engineer; on `x-filing`, being pushed to `main`; this role has no shell and checked no git state, CI or backups):**

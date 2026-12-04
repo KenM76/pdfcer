@@ -116,6 +116,31 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 812.0 — `parse_length` refuses what it used to misread (`X171`, inbound) — SHIPPED `9961bec7`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(812.0): parse_length refuses what it used to misread").
+- **Refused now:** a trailing hyphen after feet (`12'-`); a sign or second hyphen with feet and inches; a sign inside a mixed number or under the bar; a decimal whole part in a mixed number (`1.5 1/2`); a comma not between whole groups of three (`1,5`); `inf` and `nan` spelled out. `4' - 6"` still reads 4.5. A no-break space before a fraction reads as a space.
+- **New errors:** `LengthParseError::TooLarge` (`MAX_LENGTH_VALUE` 1e9) and `TooLong` (`MAX_LENGTH_INPUT_CHARS` 64). A non-finite value is now `Unrecognised`, not `NotPositive`.
+- **Delivery:** core `[x]` only (a library function used by the scale-by-known-dimension workflow); cli `—`, gui `—`.
+- **Tests (engineer-reported):** 7 new in `length_parse`, each shown failing with its fix reverted.
+- **FEATURES.md:** new row (typed lengths read strictly), `xc: none "pure parser"`.
+
+### Pass 811.0 — a group change refuses locked members and unstorable formats (`X170`, inbound from a crates consumer) — SHIPPED `0724937e`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(811.0): a group change refuses locked members and unstorable formats").
+- **Refuse, write nothing:** `set_group_scale` and `set_dimension_style` refuse the whole operation if a regenerated member is locked, naming the annotation.
+- **New error:** `EditError::DimensionFormatOutOfRange { fraction }` (`EditError` now 223 variants). Bounds `MAX_PLACES` 12 and `MAX_DENOMINATOR` 4096 are exported from `pdfcer-dimension`; `FractionMode::is_storable()`.
+- **Sidecar reader:** a wrong-typed or out-of-range precision makes the group unreadable rather than clamping it.
+- **Fixed on the way:** CLI `group-set-scale --precision` was unbounded (pdfcer could write a record its own reader refuses); the duplicate CLI range checks in `dimension-style` were removed; `ocr/models/pinned.rs`'s test module lacked `#[cfg(test)]` (a panic-allows gate failure since `739a7659`); two unresolved rustdoc links in `pdfcer-dimension/src/centre_form.rs` (from `4ab63c16`, `X168`).
+- **Delivery:** core `[x]`, cli `[x]`, gui `[ ]` (no change).
+- **Tests (engineer-reported), each shown failing with its fix reverted:** `pdfcer-dimension` `a_wrong_typed_or_unbounded_precision_makes_the_group_unreadable`; core `a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing` and `a_format_the_record_cannot_store_is_refused`.
+- **Gates at `9961bec7`'s tree (engineer-reported):** tests green for `pdfcer-dimension`, core (lib 3,697), cli (1,230); fmt; clippy `-D warnings`; code-structure (533 baseline); crate-size; panic-allows; core-api-verbs; cross-cutting; rustdoc broken-links, all clean.
+- **FEATURES.md:** new row, `xc: annot.ce_dimension` (the existing kind id; `docs/cross-cutting.md` has no `dimension` id).
+
+### Pass 805.0 (part 2, step a) — pure line geometry moves to `pdfcer-vector` (`X161`) — SHIPPED `6282e97`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell. It was committed but unfiled (`check-commits-filed` flagged it). Commit "refactor(vector): move pure line geometry to pdfcer-vector (Pass 805.0 a)". This is step `a` of a-f of `Pass 805.0`'s remaining list (distinct from the `805.0` PART 1 entry below, whose "a" is `cdcdca94`); `805.0` stays in progress. A pure move: no `FEATURES.md` box change; `xc: none "internal crate move"`.
+
 ### Pass 810.0 — OCR add-on discovery and verification never follow a link and are bounded; new crate `pdfcer-ocr-addons` (`X169`, inbound) — SHIPPED `6d18c104`, 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; unreleased
 
 Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Reply: `reply_X169_SHIPPED.md` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`. Request: `request_X169_ocr_addons_do_not_follow_links_and_cap_hashing.md`.
@@ -172,7 +197,7 @@ Engineer-reported; this role has no shell. Reasoning is in the commit message. R
 - **FEATURES.md:** new row, `xc: annot.ce_dimension`.
 - **Survivors reported, not edited (outside this role's edit list):** `docs/core-api/03-capabilities.md` lines 48-51 still define a ce dimension as "`/Line` + `/IT /LineDimension` ... its `/Measure` dict", and line 7611 says `classify_annot` treats "any `/IT /LineDimension` line" as a ce dimension; both are now incomplete (an angle is a `/PolyLine` with no `/IT` or `/Measure`). Project `CLAUDE.md` rule 15 carries the same `/Line` + `/IT /LineDimension` ... `/Measure` definition.
 
-### Pass 805.0 PART 1 (steps a, b) — EditSession reshape: ce dimensions leave core as `pdfcer-dimension` (`X161`, decisions 230 + 234) — SHIPPED `cdcdca94` + `b4275cc5`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased; NOT COMPLETE
+### Pass 805.0 (part 1, steps a and b) — EditSession reshape: ce dimensions leave core as `pdfcer-dimension` (`X161`, decisions 230 + 234) — SHIPPED `cdcdca94` + `b4275cc5`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell. Reasoning is in the commit messages and `docs/decisions/234-structure-gates-are-ratchets-and-editsession-is-reshaped.md`. `Pass 805.0` stays at the head of *Next up* with steps c-f.
 - **a `cdcdca94`:** `cargo fmt` of the linepick re-export.
@@ -30428,7 +30453,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1849th filing; NEWEST): Pass 805.0 steps c-f are still the head of *Next up*; nothing else changed here.** Shipped since the 1848th filing, engineer-reported, on `x-filing` and being pushed to `main`: `809.0` (`4ab63c16`, `X168`, centre line and centre mark read from the annotation's own tag) and `810.0` (`6d18c104`, `X169`, OCR add-on folders never follow links and are bounded; new crate `pdfcer-ocr-addons`). **No release until `805.0` / `X161` is complete** (operator's standing rule). Next free Pass `811.0`; decision ceiling 234, next free 235 (none minted). Owed: the hash of local tag `pre-editsession-reshape-1`; `G348` (PaddleOCR-VL 1.8 builder, and a PP-DocLayoutV4 on `rten` assessment) received, still unfiled and pending. `X168` is no longer unfiled (see `809.0`). `X166` still names two requests (see the 1848th note). Engineer-reported; git and CI not checked from here.
+> **Head (1849th filing; NEWEST): Pass 805.0 steps c-f are still the head of *Next up*; nothing else changed here.** Shipped since the 1848th filing, engineer-reported, on `x-filing` and being pushed to `main`: `809.0` (`4ab63c16`, `X168`, centre line and centre mark read from the annotation's own tag) and `810.0` (`6d18c104`, `X169`, OCR add-on folders never follow links and are bounded; new crate `pdfcer-ocr-addons`). **No release until `805.0` / `X161` is complete** (operator's standing rule). Next free Pass `813.0` (`811.0`, `812.0` shipped, 1850th filing); decision ceiling 234, next free 235 (none minted). Owed: the hash of local tag `pre-editsession-reshape-1`; `G348` (PaddleOCR-VL 1.8 builder, and a PP-DocLayoutV4 on `rten` assessment) received, still unfiled and pending. `X168` is no longer unfiled (see `809.0`). `X166` still names two requests (see the 1848th note). Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1848th filing): Pass 805.0, EditSession reshape (`X161`, decisions 230 + 234), PART 1 SHIPPED (steps a, b); steps c-f remain.** Shipped, local on `x-filing`, engineer-reported (see *Shipped*, `Pass 805.0 PART 1`): a `cdcdca94` (cargo fmt of the linepick re-export), b `b4275cc5` (ce dimensions extracted into the new crate `pdfcer-dimension`, re-exported as `pdfcer_core::dimension`). **Owed, NOT shipped:** c the `Dimensions<'_>` handle (`session.dimensions().x()`) with `#[deprecated]` forwarders on `EditSession`; d the forwarder check (an engine-only or CLI-only feature's forwarder deleted two releases after it ships, enforced by a check; a GUI feature's only on `pdfcer-gui`'s migrated reply); e `docs/core-api/` updated for the handle; f gates, push, and the message to `pdfcer-gui`. Later slices unchanged (forms, annotations, ...). **No release until `805.0` completes.** Shipped in the same window and unrelated to the reshape: `806.0` (`X166` inbound), `807.0` (`X167`), `808.0` (`G346` + `G347`). Next free Pass `809.0`; decision ceiling 234, next free 235. **Owed:** the hash of the local tag `pre-editsession-reshape-1` (not supplied to this filing). **Number collision:** `X166` is both this reshape request to `pdfcer-gui` and the inbound polyline-angle request; the migrated reply this banner asks for is `reply_X166_migrated_<feature>.md`, distinct from `reply_X166_SHIPPED.md`. Received, unfiled: `X168` (read centre geometry tagged on the annotation), `G348` (PaddleOCR-VL 1.8). Engineer-reported; git and CI not checked from here.
 >
@@ -32811,7 +32836,7 @@ Operator, Ken, 2026-12-03: *"Pdfcraft is filing a request. Please work on it. So
 | 801.12 | `pdfcer-structure` | `structure`, `struct_page`, `table_detect`, `export` | **PART 2 SHIPPED (1845th filing, `632ed8c7`).** `structure`, `struct_page`, `table_detect` moved; `export` STAYS in core (owed): NOT complete. |
 | 801.13 | `pdfcer-compare` | `compare` | |
 | 801.14 | `pdfcer-3d-annot` | `threed`, `sound` | |
-| 801.15 | `pdfcer-dimension` | `dimension` | **SHIPPED (1848th filing) as step b of `Pass 805.0`, `b4275cc5`; summary is the *Shipped* entry `Pass 805.0 PART 1`.** Crate created, re-exported as `pdfcer_core::dimension`. Original note: depends on `vector`/`text_edit` (801.16); decision 230 "Known limits". |
+| 801.15 | `pdfcer-dimension` | `dimension` | **SHIPPED (1848th filing) as step b of `Pass 805.0`, `b4275cc5`; summary is the *Shipped* entry `Pass 805.0 (part 1, steps a and b)`.** Crate created, re-exported as `pdfcer_core::dimension`. Original note: depends on `vector`/`text_edit` (801.16); decision 230 "Known limits". |
 | 801.16 | `pdfcer-content-edit` | `vector`, `text_edit`, `editable`, `xcut` | About 60k lines, over the 40k cap: split further or baseline a ceiling, decided at the start of the phase. **PART 1 SHIPPED, DEVIATING (1845th filing, `09066eb3`):** the plan was one `pdfcer-content-edit` crate; part 1 instead lifts the read-only decomposer (`vector::decompose` + `decompose/resume.rs`, `vector::text_inherited`, the `Dash`/stroke-scale helpers) into a separate foundation crate `pdfcer-vector`. The edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is still in core: owed, NOT complete. |
 
 - **`settings` stays in core.** Each feature takes its own options type; no app-settings type crosses into a feature crate.
