@@ -1,10 +1,7 @@
 //! A text box's appearance and where its characters land, with nothing
 //! staged (pdfcer-gui request G282).
 
-use super::{
-    AuthoredTextAnnot, FreeTextFrame, TextAnnotSpec, build_text_annotation, free_text_da,
-    positive_rect,
-};
+use super::{AuthoredTextAnnot, TextAnnotSpec, build_text_annotation, free_text_da, positive_rect};
 use crate::page_tree::Rect;
 use crate::vartext::{self, TextLayout, VarTextError};
 
@@ -46,27 +43,13 @@ pub struct FreeTextPreview {
     pub authored: AuthoredTextAnnot,
     /// The lines of [`Self::authored`], top to bottom.
     pub layout: TextLayout,
+    /// Where [`Self::layout`] sits, in page user space: `authored.rect`, or
+    /// a callout's `/RD` inner rectangle (whole when the insets leave no
+    /// area).
+    pub layout_box: Rect,
 }
 
 impl FreeTextPreview {
-    /// Where [`Self::layout`] sits, in page user space: `authored.rect`, or
-    /// for a callout its `/RD` inner rectangle (the whole rectangle when the
-    /// insets leave no area).
-    #[must_use]
-    pub fn layout_box(&self) -> Rect {
-        let rect = self.authored.rect;
-        let Some(frame) = self.frame() else {
-            return rect;
-        };
-        let inner = super::free_text_callout::text_box(rect.width(), rect.height(), frame);
-        Rect {
-            llx: rect.llx + inner.llx,
-            lly: rect.lly + inner.lly,
-            urx: rect.llx + inner.urx,
-            ury: rect.lly + inner.ury,
-        }
-    }
-
     /// The [`Self::layout_box`] height that shows every line.
     #[must_use]
     pub fn needed_height(&self) -> f64 {
@@ -82,42 +65,23 @@ impl FreeTextPreview {
     /// Whether the box clips any of the text.
     #[must_use]
     pub fn clips(&self) -> bool {
-        let text = self.layout_box();
+        let text = self.layout_box;
         // A hair of slack: a box sized from `needed_height` must not report
         // clipping through rounding.
         self.needed_height() > text.height() + 1e-6 || self.needed_width() > text.width() + 1e-6
     }
 
     /// `authored.rect` with its bottom edge lowered so every line shows, the
-    /// top edge and width kept; a callout's top and bottom insets are kept
-    /// too. The rectangle itself when nothing is clipped vertically.
+    /// top edge, width and a callout's insets kept. The rectangle itself when
+    /// nothing is clipped vertically.
     #[must_use]
     pub fn rect_grown_downward(&self) -> Rect {
         let mut rect = self.authored.rect;
-        let need = self.needed_height() + self.vertical_inset(rect.width());
+        let need = self.needed_height() + rect.height() - self.layout_box.height();
         if need > rect.height() {
             rect.lly = rect.ury - need;
         }
         rect
-    }
-
-    /// The spec's frame; every preview is built from a `FreeText` spec.
-    fn frame(&self) -> Option<&FreeTextFrame> {
-        match &self.spec {
-            TextAnnotSpec::FreeText { frame, .. } => Some(frame),
-            _ => None,
-        }
-    }
-
-    /// The `/RD` top plus bottom inset a box `width` wide lays its text
-    /// inside once tall enough; 0 when the side insets leave no width.
-    fn vertical_inset(&self, width: f64) -> f64 {
-        match self.frame().and_then(|f| f.callout.as_ref()) {
-            Some(c) if width - c.text_inset[0] - c.text_inset[2] > 0.0 => {
-                c.text_inset[1] + c.text_inset[3]
-            }
-            _ => 0.0,
-        }
     }
 }
 
@@ -186,5 +150,11 @@ pub fn free_text_preview(spec: &TextAnnotSpec) -> Result<Option<FreeTextPreview>
         spec: spec.clone(),
         authored,
         layout,
+        layout_box: Rect {
+            llx: rect.llx + text_box.llx,
+            lly: rect.lly + text_box.lly,
+            urx: rect.llx + text_box.urx,
+            ury: rect.lly + text_box.ury,
+        },
     }))
 }

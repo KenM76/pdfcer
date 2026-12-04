@@ -239,16 +239,16 @@ fn a_callout_layout_sits_in_its_inner_box() {
     let p = free_text_preview(&callout("Hi", r, [40.0, 5.0, 10.0, 20.0]))
         .unwrap()
         .unwrap();
-    assert_eq!(p.layout_box(), rect(140.0, 120.0, 290.0, 195.0));
+    assert_eq!(p.layout_box, rect(140.0, 120.0, 290.0, 195.0));
     let plain = free_text_preview(&free_text("Hi", r, true, Quadding::Left))
         .unwrap()
         .unwrap();
-    assert_eq!(plain.layout_box(), r);
+    assert_eq!(plain.layout_box, r);
     // Insets that cross fall back to the whole rectangle, as the baker does.
     let crossed = free_text_preview(&callout("Hi", r, [150.0, 0.0, 150.0, 0.0]))
         .unwrap()
         .unwrap();
-    assert_eq!(crossed.layout_box(), r);
+    assert_eq!(crossed.layout_box, r);
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn a_callout_clips_and_grows_against_its_inner_box() {
     let r = rect(100.0, 100.0, 220.0, 160.0);
     let spec = callout(WORDS, r, [10.0, 15.0, 10.0, 15.0]);
     let p = free_text_preview(&spec).unwrap().unwrap();
-    assert!(p.needed_height() > p.layout_box().height());
+    assert!(p.needed_height() > p.layout_box.height());
     assert!(p.clips());
     let grown = p.rect_grown_downward();
     assert_eq!(grown.ury, r.ury);

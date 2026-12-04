@@ -2786,12 +2786,12 @@ let diag = paint_text_annotation_preview(
 | `FreeTextPreview::layout` | `vartext::TextLayout`: `font_size`, `ascent`, `descent`, `lines` top to bottom |
 | `LineLayout` | `start`, `end` (byte offsets into the text), `baseline` (y), `x0`, `x1` (drawn extent), `chars` |
 | `CharSpan` | `offset`, `end` (bytes), `x0`, `x1`; a caret before the character sits at `x0`, after it at `x1` |
-| `layout_box()` | where `layout` sits, in page space: `authored.rect`, or for a callout its `/RD` inner rectangle (the whole rectangle when the insets leave no area). Request G350 |
-| Coordinates | `layout`'s own box: origin at the lower-left of `layout_box()`, y up, points. Add `layout_box().llx`, `.lly` for page space, then `page_to_device` |
+| `FreeTextPreview::layout_box` | where `layout` sits, in page space: `authored.rect`, or for a callout its `/RD` inner rectangle (the whole rectangle when the insets leave no area). Request G350 |
+| Coordinates | `layout`'s own box: origin at the lower-left of `layout_box`, y up, points. Add `layout_box.llx`, `.lly` for page space, then `page_to_device` |
 | Characters not drawn | a space swallowed at a wrap, `\n`, `\r`: present in `chars` with `x0 == x1`, so every byte of the text belongs to exactly one line |
-| `needed_height()`, `needed_width()` | the `layout_box()` size that shows every line / the widest line whole, padding included |
-| `clips()` | whether `layout_box()` hides any text |
-| `rect_grown_downward()` | `authored.rect` with its bottom lowered until `layout_box()` is `needed_height()` tall; top, width and a callout's insets kept |
+| `needed_height()`, `needed_width()` | the `layout_box` size that shows every line / the widest line whole, padding included |
+| `clips()` | whether `layout_box` hides any text |
+| `rect_grown_downward()` | `authored.rect` with its bottom lowered until `layout_box` is `needed_height()` tall; top, width and a callout's insets kept |
 | `paint_text_annotation_preview` | paints `authored` at its rectangle over whatever the pixmap holds; `page_to_device` is the page render's, so rotation and scale are carried. Returns the interpreter's `Diagnostics` |
 
 **Overflow is clipped, never grown.** The baker clips to the box and does not
