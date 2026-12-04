@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1851st filing) — Pass 813.0 (`223d913e`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
+- **`813.0` (inbound `X173`, `223d913e`):** a centre line stays in the picked angle. Overlap low end clamped to the apex between crossing lines; apex pick turns the fallback arm so the smaller angle is bisected; both-on-apex bisector sign by larger overlap then +x/+y (no longer depends on segment a's direction, unlike the requester's suggested code); "on the apex" is relative (`max(length,1)*1e-9`) through new `pub PickedLine::side_from(apex)`, replacing an absolute `f64::EPSILON` test that reported 0 degrees. Core; CLI `centre-line` gains it with no flag change.
+- **Tests / gates (engineer-reported):** 4 new `picked_angle_tests`, each sabotage-verified; `pdfcer-dimension` 132 lib tests; fmt, clippy, code-structure, crate-size, panic-allows, core-api-verbs, cross-cutting, rustdoc links clean.
+- **`FEATURES.md`:** *Centre line between two lines* row's behaviour sentence tightened; no box change.
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `814.0`.
+
+**Owed (engineer-supplied):** `X172`, `G349`, `G348` follow-ups, then `805.0` steps c-f; release held until `X161`.
+
 ## 2026-12-04 (1850th filing) — Pass 805.0 step a (`6282e97`), Pass 811.0 (`0724937e`), Pass 812.0 (`9961bec7`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
