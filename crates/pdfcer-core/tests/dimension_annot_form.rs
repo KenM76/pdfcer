@@ -1,5 +1,6 @@
-//! The polyline angle form (`/PolyLine` + `/PCMeasureKind /Angle`): read with
-//! no sidecar, and written by pdfcer's own angular ce dimensions.
+//! Annotation forms that read as ce dimensions with no sidecar: the polyline
+//! angle form (`/PolyLine` + `/PCMeasureKind /Angle`) and the circular `/Line`
+//! (`/Subj (Radius)` / `(Diameter)`), each also written by pdfcer.
 
 #![allow(
     clippy::unwrap_used,
@@ -8,7 +9,7 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind, FitCircle};
 use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::object::{Name, Object};
@@ -114,4 +115,97 @@ fn an_authored_angle_saves_in_the_angle_form() {
     let model = reopened.dimension_model();
     assert_eq!(model.dimensions().len(), 1);
     assert!(model.dimension(id).unwrap().kind.is_angular());
+}
+
+/// Another writer's radius with rim picks and no sidecar: one circular ce
+/// dimension of the refitted circle, captioned with the `R` prefix.
+#[test]
+fn a_foreign_radius_reads_as_a_circular_ce_dimension() {
+    let s = session(
+        "<< /Type /Annot /Subtype /Line /IT /LineDimension /Subj (Radius) \
+         /Rect [150 290 250 350] /L [200 300 240 300] \
+         /PCMeasurePoints [240 300 200 340 160 300 228.2843 328.2843] >>",
+    );
+    let model = s.dimension_model();
+    let dims = model.dimensions();
+    assert_eq!(dims.len(), 1);
+    let DimensionKind::Circular {
+        ref fit,
+        show_diameter,
+        ..
+    } = dims[0].kind
+    else {
+        panic!("not circular: {:?}", dims[0].kind)
+    };
+    assert!(!show_diameter);
+    assert!((fit.radius - 40.0).abs() < 1e-3, "{fit:?}");
+    assert_eq!(dims[0].annot.map(|id| id.num), Some(4));
+    let shown = model.display(dims[0].id).unwrap().text;
+    assert!(shown.starts_with("40.00"), "{shown}");
+    assert_eq!(dims[0].kind.caption_prefix(), "R ");
+}
+
+/// A `/Line` dimension with another subject, or a radius whose picks fit no
+/// circle, is not adopted as circular.
+#[test]
+fn a_plain_or_collinear_line_dimension_reads_no_circle() {
+    for annot in [
+        "<< /Type /Annot /Subtype /Line /IT /LineDimension /Subj (Length) \
+         /Rect [0 0 50 50] /L [0 0 30 40] >>",
+        "<< /Type /Annot /Subtype /Line /IT /LineDimension /Subj (Radius) \
+         /Rect [0 0 50 50] /L [0 0 30 40] /PCMeasurePoints [0 0 1 0 2 0] >>",
+    ] {
+        let model = session(annot).dimension_model();
+        assert!(
+            model
+                .dimensions()
+                .iter()
+                .all(|d| !matches!(d.kind, DimensionKind::Circular { .. }))
+        );
+    }
+}
+
+/// pdfcer's own diameter saves `/Subj (Diameter)` and an `Ø` caption, and its
+/// `/L` alone recovers the circle.
+#[test]
+fn an_authored_diameter_names_itself_in_subj() {
+    let mut s = EditSession::new(
+        Document::from_bytes(pdf_with(
+            "<< /Type /Annot /Subtype /Square /Rect [0 0 1 1] >>",
+        ))
+        .unwrap(),
+    );
+    let kind = DimensionKind::Circular {
+        fit: FitCircle {
+            center: Point::new(200.0, 200.0),
+            radius: 30.0,
+            residual: 0.0,
+        },
+        show_diameter: true,
+        show_circle: true,
+        leader_angle: 45.0,
+        text_distance: None,
+        centre_mark: None,
+    };
+    let (annot, _) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
+    let doc = Document::from_bytes(bytes).unwrap();
+    let Object::Dict(d) = &doc.get(annot).unwrap().value else {
+        panic!("not a dictionary")
+    };
+    assert_eq!(d.get(b"Subj"), Some(&Object::String(b"Diameter".to_vec())));
+    let contents = match d.get(b"Contents") {
+        Some(Object::String(b)) => b.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(contents.first(), Some(&0xD8), "{contents:?}");
+    let back = pdfcer_core::dimension::annot_form::circular_form_kind(d, Clone::clone).unwrap();
+    let DimensionKind::Circular { fit, .. } = back else {
+        panic!("not circular")
+    };
+    assert!(
+        fit.center.distance(Point::new(200.0, 200.0)) < 1e-6,
+        "{fit:?}"
+    );
+    assert!((fit.radius - 30.0).abs() < 1e-6, "{fit:?}");
 }

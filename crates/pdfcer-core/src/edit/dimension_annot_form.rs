@@ -1,12 +1,13 @@
-//! The polyline angle form found on the pages, so another writer's angles
-//! read as ce dimensions ([`crate::dimension::annot_form`]).
+//! Annotations on the pages that read as ce dimensions without a sidecar
+//! record: another writer's angles, radii and diameters
+//! ([`crate::dimension::annot_form`]).
 
 use super::EditSession;
 use crate::dimension::DimensionModel;
 use crate::object::{Dict, Object};
 
-/// `model` plus a record for every unrecorded angle-form annotation on any page.
-pub(super) fn with_angle_forms(
+/// `model` plus a record for every such unrecorded annotation on any page.
+pub(super) fn with_sidecarless_forms(
     s: &EditSession,
     model: Option<DimensionModel>,
 ) -> Option<DimensionModel> {
@@ -15,7 +16,7 @@ pub(super) fn with_angle_forms(
         .flat_map(|slot| crate::annot::page_annotations(&graph, slot.id))
         .filter_map(|a| a.id)
         .collect();
-    crate::dimension::reconcile::adopt_angle_forms(model, annots, |id| s.value(id).cloned())
+    crate::dimension::reconcile::adopt_sidecarless_forms(model, annots, |id| s.value(id).cloned())
 }
 
 /// Whether `annot` is in the angle form, its names resolved through `s`.

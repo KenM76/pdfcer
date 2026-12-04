@@ -699,7 +699,7 @@ impl DimensionKind {
     ///
     /// An unset distance is `-radius / 2` (inside). With a centre mark it is
     /// outside instead, because inside the text would sit on the cross: one
-    /// radius past the rim, and at least 40 pt (half a 10 pt `DIA 60.00 pt`
+    /// radius past the rim, and at least 40 pt (half a 10 pt `Ø 60.00 pt`
     /// plus a gap), so the text centred there clears the rim.
     #[must_use]
     pub fn circular_text_distance(&self) -> Option<f64> {
@@ -1117,9 +1117,9 @@ impl DimensionKind {
         matches!(self, Self::Angular { .. })
     }
 
-    /// A short label prefix a circular dimension's caption carries (`R`/`⌀`);
-    /// empty for a linear dimension. ASCII-safe (`DIA` where a symbol font is
-    /// not guaranteed) — the caption generator prepends it.
+    /// A short label prefix a circular dimension's caption carries: `R ` or
+    /// `Ø ` (ISO 129-1's diameter sign, in WinAnsi as 0xD8, which U+2300 is
+    /// not); empty otherwise. The caption generator prepends it.
     #[must_use]
     pub const fn caption_prefix(&self) -> &'static str {
         match self {
@@ -1137,7 +1137,7 @@ impl DimensionKind {
             DimensionKind::CentreLine { .. } | DimensionKind::CentreMark { .. } => "",
             DimensionKind::Circular { show_diameter, .. } => {
                 if *show_diameter {
-                    "DIA "
+                    "Ø "
                 } else {
                     "R "
                 }
@@ -1621,7 +1621,7 @@ mod tests {
             centre_mark: None,
         };
         assert_eq!(dia.measured_points(), 20.0);
-        assert_eq!(dia.caption_prefix(), "DIA ");
+        assert_eq!(dia.caption_prefix(), "Ø ");
     }
 
     #[test]

@@ -177,12 +177,12 @@ pub fn reconcile_model(
     }
 }
 
-/// `model` with a record, in the default group, for every angle-form
-/// annotation among `annots` that no record names, so another writer's
-/// angles read as ce dimensions. `None` when `model` is `None` and none is
+/// `model` with a record, in the default group, for every annotation among
+/// `annots` that no record names and that reads as a ce dimension without one
+/// ([`super::annot_form::sidecarless_kind`]: angles, radii, diameters). `None` when `model` is `None` and none is
 /// found. `value` resolves an object number.
 #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
-pub fn adopt_angle_forms(
+pub fn adopt_sidecarless_forms(
     model: Option<super::DimensionModel>,
     annots: impl IntoIterator<Item = ObjId>,
     value: impl Fn(ObjId) -> Option<Object>,
@@ -196,7 +196,7 @@ pub fn adopt_angle_forms(
         let Some(Object::Dict(dict)) = value(id) else {
             continue;
         };
-        let Some(kind) = super::annot_form::angle_form_kind(&dict, deref) else {
+        let Some(kind) = super::annot_form::sidecarless_kind(&dict, deref) else {
             continue;
         };
         let m = model.get_or_insert_with(super::DimensionModel::default);

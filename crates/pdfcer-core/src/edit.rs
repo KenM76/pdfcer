@@ -117,7 +117,7 @@ mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor;
 mod dimension_anchor_paste;
-mod dimension_angle_form;
+mod dimension_annot_form;
 mod dimension_centre_mark;
 mod dimension_circle;
 mod dimension_paste_carry;
@@ -39138,7 +39138,7 @@ impl EditSession {
         {
             return true;
         }
-        if dimension_angle_form::is_angle_form(self, current) {
+        if dimension_annot_form::is_angle_form(self, current) {
             return true;
         }
         self.read_dimension_model()
@@ -50201,7 +50201,7 @@ const SIDECAR_KEY: &[u8] = b"pdfcer";
 // undoable command. Additive: no page content-stream byte is touched (§5.8).
 impl EditSession {
     /// The dimensioning model: the catalog `/PieceInfo` sidecar's, plus a
-    /// record for each polyline angle form no record names; a fresh model if
+    /// record for each angle, radius or diameter form no record names; a fresh model if
     /// neither exists. Overlay-aware — reflects edits made in this session.
     #[must_use]
     pub fn dimension_model(&self) -> DimensionModel {
@@ -56903,7 +56903,7 @@ impl EditSession {
     }
 
     /// The model from the first sidecar [`crate::dimension::sidecar::PIECE_KEYS`]
-    /// finds, plus any unrecorded polyline angle form on the pages. One read
+    /// finds, plus any unrecorded angle, radius or diameter form on the pages. One read
     /// from another writer's key has its geometry checked against each
     /// annotation ([`crate::dimension::reconcile`]); pdfcer's own is taken as
     /// stored.
@@ -56918,7 +56918,7 @@ impl EditSession {
             }
             Some(model)
         });
-        dimension_angle_form::with_angle_forms(self, read)
+        dimension_annot_form::with_sidecarless_forms(self, read)
     }
 
     /// The sidecar's `/Private` under the first `/PieceInfo` key present,

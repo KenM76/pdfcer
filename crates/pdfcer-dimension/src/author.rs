@@ -1782,10 +1782,10 @@ mod tests {
                 DimStandard::Ansi,
             ),
         );
-        assert!(dia.label.starts_with("DIA "), "{}", dia.label);
+        assert!(dia.label.starts_with("Ø "), "{}", dia.label);
         // Diameter reads twice the radius.
         assert_eq!(r.label, "R 1.00 cm"); // 20 pt * 0.05 = 1.0
-        assert_eq!(dia.label, "DIA 2.00 cm"); // 40 pt * 0.05 = 2.0
+        assert_eq!(dia.label, "Ø 2.00 cm"); // 40 pt * 0.05 = 2.0
     }
 
     #[test]

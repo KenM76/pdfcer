@@ -536,7 +536,7 @@ document. Every persistent change goes through an `EditSession` verb below.
 - `format_angle_degrees(degrees, NumberFormat) -> String` — `units.rs`
 - `format_area_measurement(square_points, ScaleState, NumberFormat) -> MeasurementDisplay` — `area.rs`; `area_unit_label(NumberFormat)` (`"m²"`) and `area_places(NumberFormat)` (a fraction or feet-inches format falls back to 2 decimals)
 - `parse_length(&str, default_unit: Unit) -> Result<ParsedLength, LengthParseError>` — `length_parse.rs`
-- `fit_circle_taubin(&[Point]) -> Option<FitCircle>` / `fit_circle_taubin_refined` — `fit.rs`, `fit.rs`
+- `fit_circle_taubin(&[Point]) -> Option<FitCircle>` / `fit_circle_taubin_refined` — `fit.rs`, `fit.rs`. `None` for a near-singular fit (relative test) or a circle whose centre ± radius leaves ±1e9 (Pass 807.0)
 - `author_from_two_lines(&PickedLine, &PickedLine, ParallelPolicy, TwoLinePlacement) -> Result<TwoLineAuthoring, TwoLineRefusal>` — `two_lines.rs`
 - `author_centre_line(&PickedLine, &PickedLine, ParallelPolicy, overshoot: f64) -> Result<CentreLineAuthoring, CentreLineRefusal>` — `centre.rs`; see §1.1 "Centre geometry"
 - `DimensionRecord::centre_snap_points(&self, &Group) -> Vec<CentreSnapPoint>` — `centre.rs`; the snap targets of a centre line or mark

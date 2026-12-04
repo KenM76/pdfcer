@@ -77,6 +77,25 @@ const REFINE_ITERS: usize = 20;
 /// fit needs at least three non-collinear points.
 const MIN_POINTS: usize = 3;
 
+/// A determinant at or below this fraction of the product of its diagonal
+/// scales is singular. Relative, so a tiny circle is not refused for having
+/// small moments, nor a huge near-line accepted for having large ones.
+const SINGULAR: f64 = 1e-12;
+
+/// A fit whose centre ± radius leaves this many units is refused: a
+/// near-collinear pick set yields a vast circle no page can hold. ISO 32000-2
+/// Annex C bounds integers near ±2^31 and a page at 14,400 units.
+const COORD_LIMIT: f64 = 1e9;
+
+/// Whether `center` ± `radius` is finite and within [`COORD_LIMIT`].
+fn within_limit(center: Point, radius: f64) -> bool {
+    center.is_finite()
+        && radius.is_finite()
+        && radius >= 0.0
+        && center.x.abs() + radius <= COORD_LIMIT
+        && center.y.abs() + radius <= COORD_LIMIT
+}
+
 /// Best-fit a circle to `points` by the **Taubin algebraic method**
 /// (decision 011 §2.3), returning the circle and its RMS residual.
 ///
@@ -109,6 +128,9 @@ const MIN_POINTS: usize = 3;
 #[must_use]
 pub fn fit_circle_taubin(points: &[Point]) -> Option<FitCircle> {
     let (center, radius) = taubin_center_radius(points)?;
+    if !within_limit(center, radius) {
+        return None;
+    }
     let residual = rms_residual(points, center, radius)?;
     Some(FitCircle {
         center,
@@ -132,7 +154,7 @@ pub fn fit_circle_taubin(points: &[Point]) -> Option<FitCircle> {
 pub fn fit_circle_taubin_refined(points: &[Point]) -> Option<FitCircle> {
     let base = fit_circle_taubin(points)?;
     match refine_geometric(points, base.center, base.radius) {
-        Some((center, radius)) => {
+        Some((center, radius)) if within_limit(center, radius) => {
             let residual = rms_residual(points, center, radius)?;
             // Keep the refinement only if it did not make the fit worse.
             if residual <= base.residual {
@@ -145,7 +167,7 @@ pub fn fit_circle_taubin_refined(points: &[Point]) -> Option<FitCircle> {
                 Some(base)
             }
         }
-        None => Some(base),
+        _ => Some(base),
     }
 }
 
@@ -276,7 +298,7 @@ fn taubin_center_radius(points: &[Point]) -> Option<(Point, f64)> {
     }
 
     let det = x * x - x * mz + cov_uv;
-    if det.abs() <= f64::EPSILON || !det.is_finite() {
+    if det.abs() <= SINGULAR * mz * mz || !det.is_finite() {
         return None; // singular — collinear points, no unique circle.
     }
     let uc = (m.muz * (m.mvv - x) - m.mvz * m.muv) / det / 2.0;
@@ -300,7 +322,7 @@ fn taubin_center_radius(points: &[Point]) -> Option<(Point, f64)> {
 fn fit_circle_kasa(points: &[Point]) -> Option<FitCircle> {
     let m = moments(points)?;
     let det = m.muu * m.mvv - m.muv * m.muv;
-    if det.abs() <= f64::EPSILON || !det.is_finite() {
+    if det.abs() <= SINGULAR * m.muu * m.mvv || !det.is_finite() {
         return None;
     }
     let bx = m.muz / 2.0;
@@ -383,7 +405,7 @@ fn solve3(a: [[f64; 3]; 3], b: [f64; 3]) -> Option<[f64; 3]> {
     let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
         - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
         + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
-    if det.abs() <= f64::EPSILON || !det.is_finite() {
+    if det.abs() <= SINGULAR * a[0][0] * a[1][1] * a[2][2] || !det.is_finite() {
         return None;
     }
     // Replace each column with b and take the ratio of determinants.
@@ -489,6 +511,34 @@ mod tests {
             Point::new(1.0, 1.0),
         ];
         assert!(fit_circle_taubin(&bad).is_none());
+    }
+
+    #[test]
+    fn a_tiny_circle_fits_exactly() {
+        let c = Point::new(1.0, 2.0);
+        let fit = fit_circle_taubin_refined(&arc_points(c, 1e-4, TAU * 0.75, 12)).unwrap();
+        assert!((fit.radius - 1e-4).abs() < 1e-10, "{fit:?}");
+        assert!(fit.center.distance(c) < 1e-10, "{fit:?}");
+    }
+
+    #[test]
+    fn noisy_picks_along_a_long_line_fit_nothing() {
+        let pts: Vec<Point> = (0..21)
+            .map(|i| {
+                let x = -1e6 + 1e5 * f64::from(i);
+                Point::new(x, if i % 2 == 0 { 0.5 } else { -0.5 })
+            })
+            .collect();
+        assert!(fit_circle_taubin(&pts).is_none());
+        assert!(fit_circle_taubin_refined(&pts).is_none());
+    }
+
+    #[test]
+    fn a_circle_past_the_coordinate_limit_is_refused() {
+        let picks = |k: f64| [Point::new(k, k), Point::new(0.0, 0.0), Point::new(k, -k)];
+        assert!(fit_circle_taubin_refined(&picks(6e8)).is_none());
+        let fit = fit_circle_taubin_refined(&picks(3e8)).unwrap();
+        assert!((fit.radius - 3e8).abs() < 1.0, "{fit:?}");
     }
 
     #[test]
