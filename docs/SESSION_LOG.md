@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1853rd filing) — Pass 815.0 (`83599143`), Pass 815.1 (`b949bb6e`), Pass 816.0 (`a765ca77`); Pass 816.1 filed
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
+- **`815.0` (inbound `G349`, `83599143`):** under `PageBackgroundData::PerPage` a page-background field's value on its page counts as bound in `unbound_values`; `pageArea` data groups (padding included) are never counted; a stray value in a page group still counts; under `Unbound` per-page values still count. Core; `xfa-layout` prints the corrected count.
+- **`815.1` (`G349`, `b949bb6e`):** Designer writes `<form1/>`; an empty element loads as a data value (XFA 3.3 p.150), so the merge found no record (page fill wrote a second `<form1>`, body fill wrote at the data root, `unbound-values=1`). `merge()` now takes an empty element named as the root subform as the record when no group exists. `815.0` alone still reported 1 on the GUI's repro; now 0 with one record. Tests: core lib 1,980; `all` 3,699 passed / 2 ignored, plus 266 and 1; clippy and code-structure clean (engineer-reported).
+- **`816.0` (`G348`, `a765ca77`):** `LayoutEngine` loads PP-DocLayoutV3 or V4 from `layout.onnx` (V4 detected by `fetch_name_3`; new `ocr/layout_v4.rs`; reading order from the pairwise logits); builder `rewrite_layout` retargets DOUBLE casts and constants to float32 (`rten` 0.24 has no f64); label and version read from the source, `--label` added. Real-model ignored test passes on a locally built add-on. cli: no new subcommand, `ocr --layout` uses whichever `layout.onnx` is present; gui unchanged.
+- **Filed new, Backlog `816.1`:** the PaddleOCR-VL 1.8 export in the 1.5 layout (no published export matches; needs re-export or weight transplant; hosting stays `G194`, Ken's call).
+- **Replies:** `reply_G349_SHIPPED.md`; `reply_G348_SHIPPED.md` (partial).
+- **`FEATURES.md`:** *page-background fields bind per page*, *instances created from data and unfilled counts*, *Layout-aware OCR* rows extended; no box change; `xc: none` on each (no object kind or op).
+- **RAG:** `D:/dev/rag/rust/rten_024_has_no_f64_tensor_so_retarget_double_casts_and_constants_offline.md`; `C:/personal_rag/pdf/lesson_20261204_xfa_designer_data_is_an_empty_root_named_element_which_loads_as_a_value_so_a_filler_must_treat_it_as_the_record.md` (new `personal_rag/pdf` entries also in `C:/personal_rag/index.md`).
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `817.0`.
+
+**Owed (engineer-supplied):** `805.0` steps c-f; release held until `X161` / `805.0`.
+
 ## 2026-12-04 (1852nd filing) — Pass 814.0 (`b4427c6b`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**

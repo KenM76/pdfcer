@@ -116,6 +116,34 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 816.0 — PP-DocLayoutV4 layout on `rten`, and a version-neutral add-on builder (`G348`, partial) — SHIPPED `a765ca77`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("feat(816.0): PP-DocLayoutV4 layout on rten, and a version-neutral builder (G348)"). Reply: `reply_G348_SHIPPED.md` (partial; the 1.8 export is `Pass 816.1`).
+- **Engine:** `LayoutEngine` (feature `ocr-vl`) loads PP-DocLayoutV3 or V4 from `layout.onnx`; V4 is detected by the output `fetch_name_3`. New `ocr/layout_v4.rs` decodes V4 rows `[class, score, 4 corner x,y pairs]` into V3's 7-wide rows (bounding box of the corners), ordered by the model's pairwise reading-order logits (`fetch_name_3` `[1,300,300]`; `m[a][b] > 0` means a reads before b), queries from `fetch_name_2`.
+- **Builder:** `tools/build-paddle-vl-addon.py` gains `rewrite_layout`, which retargets `Cast`-to-DOUBLE to FLOAT and DOUBLE constants to float32 (`rten` 0.24 has no f64; V4 has 2 casts and 2 constants, V3 none). The label and default version are read from the source (`config.json` `_name_or_path`, else the README heading); new `--label`.
+- **Verified (engineer):** an add-on built from `D:/Models/PaddleOCR-VL-1.5-ONNX` + `D:/Models/PP-DocLayoutV4_onnx` passes the ignored real-model test `engine_layout::tests::the_real_model_runs_and_its_boxes_are_in_bounds`.
+- **Delivery:** core `[x]`. cli: no new subcommand; `pdfcer ocr --layout` uses whichever `layout.onnx` the add-on holds, so V4 reaches the CLI with no CLI change (not rounded up to a new box). gui unchanged (separate project). `docs/core-api/03-capabilities.md` Piece 3f updated.
+- **Not done:** a PaddleOCR-VL 1.8 export (`Pass 816.1`, Backlog).
+- **FEATURES.md:** *Layout-aware OCR (PaddleOCR-VL)* row names V3 or V4; boxes unchanged; `xc: none`.
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `817.0` (`816.1` Backlog).
+
+### Pass 815.1 — an empty record placeholder is filled, not duplicated (`G349`) — SHIPPED `b949bb6e`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(815.1): an empty record placeholder is filled, not duplicated (G349)").
+- **Cause:** Designer writes data as `<form1/>`. An empty element loads as a data value (XFA 3.3 p.150), so the merge found no record: a page fill wrote a second `<form1>`, a body fill wrote at the data root, and `<form1/>` counted as 1 unbound value. `815.0` alone still reported `unbound-values=1` on the GUI's repro (`pdfcer-gui` `fixtures/page-number-xfa.pdf`, `pdfcer xfa-fill ... --set '0.0.0.1@1=2'`, then `pdfcer xfa-layout`).
+- **Fix:** `merge()` takes an empty element named as the root subform as the record when no group exists (`record_path` in `merge.rs`, `fill::record_placeholder`) and counts it bound. The repro now reports 0 with one record. New test `xfa_page_background::an_empty_record_placeholder_is_filled_not_duplicated`.
+- **Delivery:** core `[x]`; the CLI's `xfa-fill` and `xfa-layout` gain the fix with no flag change; gui unchanged.
+- **Tests (engineer-reported):** core lib 1,980 passed; `all` 3,699 passed / 2 ignored, plus 266 and 1; clippy `-D warnings` and code-structure clean.
+- **FEATURES.md:** same two XFA rows as `815.0`; `xc: none` kept.
+
+### Pass 815.0 — per-page values and padding are not counted unbound (`G349`) — SHIPPED `83599143`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(815.0): per-page values and padding are not counted unbound (G349)"). Reply: `reply_G349_SHIPPED.md`. Files: `xfa/merge.rs`, `xfa/merge/page_bg.rs`, `tests/xfa_page_background.rs`, `docs/core-api/03-capabilities.md`.
+- **Under `PageBackgroundData::PerPage`:** a value a page-background field takes on its page counts as bound in `MergeReport` / `MergedForm` `unbound_values`; `pageArea` data groups (empty padding groups included) are never counted; a stray value in a page group still counts.
+- **Under `PageBackgroundData::Unbound`:** per-page values still count as unbound.
+- **Delivery:** core `[x]`; cli `[x]` (`xfa-layout` prints the corrected `unbound-values=N`, no flag change); gui unchanged. On the GUI's repro `815.0` alone still reported 1; `Pass 815.1` closes it.
+- **FEATURES.md:** *page-background fields bind per page* and *instances created from data and unfilled counts* rows name the rule; boxes unchanged; `xc: none`.
+
 ### Pass 814.0 — a dimension record keeps its ids and unknown keys (`X172`, inbound from pdfcer-gui) — SHIPPED `b4427c6b`, 2026-12-04 (1852nd filing); on `x-filing`, not pushed; unreleased (in the next release)
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(814.0): a dimension record keeps its ids and unknown keys"). New module `crates/pdfcer-dimension/src/ids.rs`.
@@ -30474,7 +30502,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1852nd filing; NEWEST): nothing changed in *Next up*.** `814.0` (`b4427c6b`, `X172`) shipped on `x-filing`, not pushed (engineer-reported). Next free Pass `815.0`; decision ceiling 234, next free 235. Owed: `G349`, `G348` follow-ups, then `805.0` steps c-f. Release held until `805.0` / `X161` completes. Git and CI not checked from here.
+> **Head (1853rd filing; NEWEST): nothing changed in *Next up*.** `815.0` (`83599143`) and `815.1` (`b949bb6e`) (`G349`) and `816.0` (`a765ca77`, `G348` partial) shipped on `x-filing`, not pushed (engineer-reported); `G348`'s remainder is Backlog `816.1`. Next free Pass `817.0`; decision ceiling 234, next free 235. Owed: `805.0` steps c-f. Release held until `805.0` / `X161` completes. Git and CI not checked from here.
+>
+> **Superseded head (1852nd filing): nothing changed in *Next up*.** `814.0` (`b4427c6b`, `X172`) shipped on `x-filing`, not pushed (engineer-reported). Next free Pass `815.0`; decision ceiling 234, next free 235. Owed: `G349`, `G348` follow-ups, then `805.0` steps c-f. Release held until `805.0` / `X161` completes. Git and CI not checked from here.
 >
 > **Superseded head (1851st filing):** `813.0` (`223d913e`, `X173`) shipped; nothing changed in *Next up*.
 >
@@ -42030,6 +42060,7 @@ nothing gets forgotten, not as a commitment to build in this order.
 
 > **Hold of 2026-11-28 LIFTED 2026-11-29 for the engine session** (see the banner at the top of *Next up*, which also carries the resource constraint). Items below keep their old marker text: `Pass 784.1`, `784.2.a`, `780.1.a`, `780.2.a`, `781.x`/`782.x` and every other Backlog item below, until Ken's go-ahead.
 
+- **`Pass 816.1` (filed 1853rd, ID grep-checked unused across `docs/`; remainder of `G348`, reply `reply_G348_SHIPPED.md` was partial): produce a PaddleOCR-VL 1.8 ONNX export in the onnx-community 1.5 layout the engine loads** (`vision_encoder_q8`, `decoder_q8`, embedding + `.data`, tokenizer). Core tooling (`tools/build-paddle-vl-addon.py`) + add-on contents. No published 1.8 export matches: one has a split prefill/cached decoder, another is fp32 with a different vision/decoder interface. Needs a re-export or weight-transplant pipeline from the 1.8 safetensors (torch is present locally; `optimum` and `nncf` are not). The 1.8 tokenizer is byte-identical to 1.5; 1.8 adds the `<|TEXT_START|>` / `<|TEXT_END|>` tokens and a `Spotting:` task. Hosting the result remains `G194` (Ken's call). *FEATURES:* extends the *PaddleOCR-VL engine* row; no new row yet.
 - **Candidate, NO Pass ID (operator asked, not yet requested; 1846th filing, 2026-12-03): print or save a PDF as PostScript ("Print as PostScript" / Save as PostScript), a real Acrobat parity gap.** Ken asked whether it is easy; it is not a go-ahead. Engineer's answer: PDF is not PostScript, so a writer needs transparency flattening, font repackaging (TrueType to Type 42, CFF to Type 1 / CIDFontType0), JPX and JBIG2 re-encoding, ICC remap and some shading types. About one medium-to-large arc. Core + cli. File as a Pass only on Ken's request; scope with `pdfcer-acrobat-librarian` first. *FEATURES:* none yet (not requested).
 - **`Pass 799.1` (filed 1822nd, ID grep-checked unused across `docs/`; optional item 4 of `X129`, request file `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X129_dimension_sidecar_reads_a_second_writer.md`): preserve unknown keys on a sidecar group or dimension entry across a pdfcer rewrite.** Core. Acceptance: a key pdfcer does not model, on a group or dimension entry of the sidecar (either writer's), survives a pdfcer save byte-for-byte or value-for-value. *FEATURES:* none new.
 - **`Pass 729.1.a` to `729.1.h` (filed 1777th, residue of `729.1`, IDs grep-checked unused across `docs/`): what `convert_to_pdfa` did not do.** All **core**; each acceptance is "converted, re-validated, and the matching validator rows move from unchecked or failing to measured, disclosed in `PdfaConversionReport`". *FEATURES:* none new (the "PDF/A conversion (core only)" row names them).
