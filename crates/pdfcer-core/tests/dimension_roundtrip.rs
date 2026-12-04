@@ -102,7 +102,9 @@ fn dimension_is_additive_existing_content_byte_verbatim() {
     // original byte in place (incremental append), so the saved file starts
     // with the original file verbatim.
     let (original, mut s) = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     let out = save(&s);
     assert!(
         out.starts_with(&original),
@@ -118,13 +120,17 @@ fn dimension_is_additive_existing_content_byte_verbatim() {
 fn dimension_authors_line_it_oc_measure_and_registers_the_ocg() {
     let (_orig, mut s) = session();
     // Calibrate the default group first so the dimension carries a /Measure.
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
-    let (annot_id, _dim) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
+    let (annot_id, _dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
 
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
@@ -170,17 +176,21 @@ fn dimension_authors_line_it_oc_measure_and_registers_the_ocg() {
 #[test]
 fn sidecar_survives_the_save_round_trip_and_matches_the_session_model() {
     let (_orig, mut s) = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     let g = s
+        .dimensions_mut()
         .add_dimension_group("Floor Plan", Unit::FeetInches)
         .unwrap();
-    s.set_group_scale(
-        g,
-        ScaleState::Calibrated { scale: 0.002 },
-        NumberFormat::feet_inches(8, false),
-    )
-    .unwrap();
-    let expected = s.dimension_model();
+    s.dimensions_mut()
+        .set_group_scale(
+            g,
+            ScaleState::Calibrated { scale: 0.002 },
+            NumberFormat::feet_inches(8, false),
+        )
+        .unwrap();
+    let expected = s.dimensions().dimension_model();
 
     // Reload from disk and read the /PieceInfo /pdfcer /Private sidecar back.
     let reloaded = Document::from_bytes(save(&s)).unwrap();
@@ -212,8 +222,12 @@ fn sidecar_survives_the_save_round_trip_and_matches_the_session_model() {
 fn changing_group_scale_regenerates_all_member_labels() {
     // The decision-011 headline: change the group scale → all members update.
     let (_orig, mut s) = session();
-    let (a_id, _) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (a_id, _) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     let (b_id, _) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -230,6 +244,7 @@ fn changing_group_scale_regenerates_all_member_labels() {
 
     // Calibrate: 1 pt = 0.01 m. The 200-pt and 100-pt lines become 2 m and 1 m.
     let regenerated = s
+        .dimensions_mut()
         .set_group_scale(
             DEFAULT_GROUP_ID,
             ScaleState::Calibrated { scale: 0.01 },
@@ -268,13 +283,17 @@ fn changing_group_scale_regenerates_all_member_labels() {
 #[test]
 fn moving_a_ce_dimension_shifts_its_geometry_and_keeps_its_value() {
     let (_orig, mut s) = session();
-    let (annot_id, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
+    let (annot_id, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
 
     let read = |bytes: Vec<u8>| -> (Vec<f64>, Vec<f64>, String) {
         let doc = Document::from_bytes(bytes).unwrap();
@@ -301,7 +320,9 @@ fn moving_a_ce_dimension_shifts_its_geometry_and_keeps_its_value() {
         "a /Line annotation carries /L as [x1 y1 x2 y2]"
     );
 
-    s.move_dimension(dim_id, 25.0, -10.0).unwrap();
+    s.dimensions_mut()
+        .move_dimension(dim_id, 25.0, -10.0)
+        .unwrap();
     let (rect1, l1, label1) = read(save(&s));
 
     assert_eq!(
@@ -333,14 +354,19 @@ fn moving_a_ce_dimension_shifts_its_geometry_and_keeps_its_value() {
 #[test]
 fn dimension_rects_reports_the_current_position_not_the_opened_one() {
     let (_orig, mut s) = session();
-    let (_annot, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (_annot, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
 
-    let before = s.dimension_rects(0);
+    let before = s.dimensions().dimension_rects(0);
     assert_eq!(before.len(), 1, "the authored dimension is on page 0");
     assert_eq!(before[0].0, dim_id);
 
-    s.move_dimension(dim_id, 30.0, 15.0).unwrap();
-    let after = s.dimension_rects(0);
+    s.dimensions_mut()
+        .move_dimension(dim_id, 30.0, 15.0)
+        .unwrap();
+    let after = s.dimensions().dimension_rects(0);
     assert_eq!(after.len(), 1);
     for (i, (a, b)) in after[0].1.iter().zip(&before[0].1).enumerate() {
         let expected = b + if i % 2 == 0 { 30.0 } else { 15.0 };
@@ -352,7 +378,7 @@ fn dimension_rects_reports_the_current_position_not_the_opened_one() {
 
     // A page with no ce dimensions reports none rather than every page's.
     assert!(
-        s.dimension_rects(7).is_empty(),
+        s.dimensions().dimension_rects(7).is_empty(),
         "an out-of-range page must be empty, not a fallback to page 0"
     );
 }
@@ -366,23 +392,29 @@ fn dimension_rects_reports_the_current_position_not_the_opened_one() {
 #[test]
 fn deleting_a_ce_dimension_removes_the_annotation_and_the_sidecar_record() {
     let (_orig, mut s) = session();
-    let (annot_id, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
-    assert_eq!(s.dimension_rects(0).len(), 1);
+    let (annot_id, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
+    assert_eq!(s.dimensions().dimension_rects(0).len(), 1);
 
-    s.delete_dimension(dim_id).unwrap();
+    s.dimensions_mut().delete_dimension(dim_id).unwrap();
 
     assert!(
-        s.dimension_rects(0).is_empty(),
+        s.dimensions().dimension_rects(0).is_empty(),
         "nothing is left on the page to click"
     );
     assert!(
-        s.dimension_model().dimension(dim_id).is_none(),
+        s.dimensions().dimension_model().dimension(dim_id).is_none(),
         "the sidecar record must go too, or pdfcer keeps believing in it"
     );
     // The group survives on purpose — it carries a calibrated scale that is
     // not cheap to redo, and losing it as a side effect would be silent.
     assert!(
-        s.dimension_model().group(DEFAULT_GROUP_ID).is_some(),
+        s.dimensions()
+            .dimension_model()
+            .group(DEFAULT_GROUP_ID)
+            .is_some(),
         "removing the last member must not take the group with it"
     );
 
@@ -412,9 +444,12 @@ fn deleting_a_ce_dimension_removes_the_annotation_and_the_sidecar_record() {
 #[test]
 fn undoing_a_ce_dimension_delete_restores_it() {
     let (_orig, mut s) = session();
-    let (_annot, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (_annot, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     let before = save(&s);
-    s.delete_dimension(dim_id).unwrap();
+    s.dimensions_mut().delete_dimension(dim_id).unwrap();
     assert_ne!(save(&s), before, "the delete must actually change the file");
     s.undo().expect("undo the delete");
     assert_eq!(
@@ -423,7 +458,7 @@ fn undoing_a_ce_dimension_delete_restores_it() {
         "undoing a delete must restore the byte-identical prior save"
     );
     assert_eq!(
-        s.dimension_rects(0).len(),
+        s.dimensions().dimension_rects(0).len(),
         1,
         "and it must be clickable again"
     );
@@ -434,6 +469,7 @@ fn undoing_a_ce_dimension_delete_restores_it() {
 fn deleting_an_unknown_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
     let err = s
+        .dimensions_mut()
         .delete_dimension(pdfcer_core::dimension::DimensionId(999))
         .expect_err("an unknown id must refuse");
     assert!(
@@ -595,17 +631,20 @@ fn a_sidecar_without_the_offset_key_still_loads_every_group_and_dimension() {
     use pdfcer_core::object::{Dict, Name};
 
     let (_orig, mut s) = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
 
     // Serialise, then strip /Offset from every dimension — exactly the shape a
     // pre-27.0 build wrote.
-    let serialized = pdfcer_core::dimension::serialize_model(&s.dimension_model());
+    let serialized = pdfcer_core::dimension::serialize_model(&s.dimensions().dimension_model());
     let mut d: Dict = serialized.as_dict().unwrap().clone();
     let stripped: Vec<Object> = d
         .get(b"Dimensions")
@@ -656,19 +695,26 @@ fn a_sidecar_from_a_newer_build_refuses_writes_instead_of_discarding_it() {
     let mut s = EditSession::new(doc);
 
     for (what, result) in [
-        ("add", s.add_dimension(0, DEFAULT_GROUP_ID, linear()).err()),
+        (
+            "add",
+            s.dimensions_mut()
+                .add_dimension(0, DEFAULT_GROUP_ID, linear())
+                .err(),
+        ),
         (
             "scale",
-            s.set_group_scale(
-                DEFAULT_GROUP_ID,
-                ScaleState::Calibrated { scale: 0.01 },
-                NumberFormat::decimal(Unit::Meter, 2),
-            )
-            .err(),
+            s.dimensions_mut()
+                .set_group_scale(
+                    DEFAULT_GROUP_ID,
+                    ScaleState::Calibrated { scale: 0.01 },
+                    NumberFormat::decimal(Unit::Meter, 2),
+                )
+                .err(),
         ),
         (
             "delete",
-            s.delete_dimension(pdfcer_core::dimension::DimensionId(0))
+            s.dimensions_mut()
+                .delete_dimension(pdfcer_core::dimension::DimensionId(0))
                 .err(),
         ),
     ] {
@@ -740,15 +786,20 @@ fn ansi_breaks_the_dimension_line_for_the_value_and_iso_does_not() {
 #[test]
 fn switching_a_group_to_iso_sets_the_comma_in_the_label_and_the_measure_dict() {
     let (_orig, mut s) = session();
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
-    let (annot_id, _dim) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
+    let (annot_id, _dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
 
     let members = s
+        .dimensions_mut()
         .set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Iso)
         .expect("the group switches to ISO");
     assert_eq!(members, 1, "the member regenerates in the same command");
@@ -787,7 +838,8 @@ fn switching_a_group_to_iso_sets_the_comma_in_the_label_and_the_measure_dict() {
     );
 
     // Switching back restores the point, so the marker is not welded to ISO.
-    s.set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Ansi)
+    s.dimensions_mut()
+        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Ansi)
         .unwrap();
     let back = Document::from_bytes(save(&s)).unwrap();
     let Object::Dict(annot) = &back.get(annot_id).unwrap().value else {
@@ -804,16 +856,20 @@ fn switching_a_group_to_iso_sets_the_comma_in_the_label_and_the_measure_dict() {
 #[test]
 fn the_drafting_standard_round_trips_and_defaults_to_ansi() {
     let (_orig, mut s) = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     assert_eq!(
-        s.dimension_model()
+        s.dimensions()
+            .dimension_model()
             .group(DEFAULT_GROUP_ID)
             .unwrap()
             .standard,
         pdfcer_core::dimension::DimStandard::Ansi,
         "ANSI is the factory default (operator, 2026-08-04)"
     );
-    s.set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Iso)
+    s.dimensions_mut()
+        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Iso)
         .unwrap();
 
     let reloaded = Document::from_bytes(save(&s)).unwrap();
@@ -998,9 +1054,14 @@ fn iso_text_never_reads_upside_down_in_any_direction() {
 #[test]
 fn undoing_a_ce_dimension_move_restores_it() {
     let (_orig, mut s) = session();
-    let (_annot, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (_annot, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     let before = save(&s);
-    s.move_dimension(dim_id, 40.0, 40.0).unwrap();
+    s.dimensions_mut()
+        .move_dimension(dim_id, 40.0, 40.0)
+        .unwrap();
     assert_ne!(save(&s), before, "the move must actually change the file");
     s.undo().expect("undo the move");
     assert_eq!(
@@ -1015,6 +1076,7 @@ fn undoing_a_ce_dimension_move_restores_it() {
 fn moving_an_unknown_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
     let err = s
+        .dimensions_mut()
         .move_dimension(pdfcer_core::dimension::DimensionId(999), 1.0, 1.0)
         .expect_err("an unknown id must refuse");
     assert!(
@@ -1029,16 +1091,19 @@ fn moving_an_unknown_ce_dimension_is_refused_by_name() {
 #[test]
 fn toggling_a_layer_moves_the_group_ocg_into_d_off() {
     let (_orig, mut s) = session();
-    let g = s.add_dimension_group("Hidden", Unit::Millimeter).unwrap();
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("Hidden", Unit::Millimeter)
+        .unwrap();
     // Author a dimension so the group gets an OCG.
-    s.add_dimension(0, g, linear()).unwrap();
+    s.dimensions_mut().add_dimension(0, g, linear()).unwrap();
     // Hide the layer.
-    let visible = s.toggle_dimension_layer(g, false).unwrap();
+    let visible = s.dimensions_mut().toggle_dimension_layer(g, false).unwrap();
     assert!(!visible);
 
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     // The group's OCG must now be in /OCProperties /D /OFF.
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let ocg = model
         .groups()
         .iter()
@@ -1065,7 +1130,9 @@ fn toggling_a_layer_moves_the_group_ocg_into_d_off() {
 #[test]
 fn undo_of_a_dimension_removes_everything() {
     let (original, mut s) = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     assert!(s.is_modified());
     s.undo().expect("undo the dimension");
     assert!(!s.is_modified(), "undo restores the pristine session");
@@ -1105,6 +1172,7 @@ fn circular(show_diameter: bool) -> DimensionKind {
 fn a_placed_circular_ce_dimension_can_be_switched_to_diameter_after_the_fact() {
     let (_orig, mut s) = session();
     let (annot_id, dim_id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(false))
         .unwrap();
 
@@ -1137,7 +1205,9 @@ fn a_placed_circular_ce_dimension_can_be_switched_to_diameter_after_the_fact() {
     };
 
     let (before_label, before_ap) = label_and_ap(&s);
-    s.set_dimension_display(dim_id, true).unwrap();
+    s.dimensions_mut()
+        .set_dimension_display(dim_id, true)
+        .unwrap();
     let (after_label, after_ap) = label_and_ap(&s);
 
     // 50 pt radius under the default group's never-set scale prints as the
@@ -1165,7 +1235,7 @@ fn a_placed_circular_ce_dimension_can_be_switched_to_diameter_after_the_fact() {
          (radius {before_label:?} -> diameter {after_label:?})"
     );
 
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let DimensionKind::Circular {
         fit, show_diameter, ..
     } = model.dimension(dim_id).unwrap().kind
@@ -1188,8 +1258,12 @@ fn a_placed_circular_ce_dimension_can_be_switched_to_diameter_after_the_fact() {
 #[test]
 fn setting_the_display_of_a_linear_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
-    let (_annot, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (_annot, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     let err = s
+        .dimensions_mut()
         .set_dimension_display(dim_id, true)
         .expect_err("a linear ce dimension has no radius/diameter reading");
     assert!(
@@ -1210,7 +1284,10 @@ fn setting_the_display_of_a_linear_ce_dimension_is_refused_by_name() {
 #[test]
 fn an_angular_ce_dimensions_baked_label_is_in_degrees_not_points() {
     let (_orig, mut s) = session();
-    let (annot_id, _dim) = s.add_dimension(0, DEFAULT_GROUP_ID, angular()).unwrap();
+    let (annot_id, _dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, angular())
+        .unwrap();
 
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
@@ -1251,7 +1328,10 @@ fn an_angular_ce_dimensions_baked_label_is_in_degrees_not_points() {
 #[test]
 fn the_degree_sign_is_one_winansi_byte_in_the_appearance_stream() {
     let (_orig, mut s) = session();
-    let (annot_id, _dim) = s.add_dimension(0, DEFAULT_GROUP_ID, angular()).unwrap();
+    let (annot_id, _dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, angular())
+        .unwrap();
     let reloaded = Document::from_bytes(save(&s)).unwrap();
 
     let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
@@ -1291,8 +1371,12 @@ fn the_degree_sign_is_one_winansi_byte_in_the_appearance_stream() {
 #[test]
 fn the_displayed_value_and_the_baked_label_are_the_same_string() {
     let (_orig, mut s) = session();
-    let (annot_id, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, angular()).unwrap();
+    let (annot_id, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, angular())
+        .unwrap();
     let shown = s
+        .dimensions()
         .dimension_model()
         .display(dim_id)
         .expect("the model displays it")
@@ -1323,18 +1407,24 @@ fn the_displayed_value_and_the_baked_label_are_the_same_string() {
 #[test]
 fn placing_an_angular_ce_dimension_moves_its_arc_not_its_value() {
     let (_orig, mut s) = session();
-    let (_annot, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, angular()).unwrap();
+    let (_annot, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, angular())
+        .unwrap();
     let before = s
+        .dimensions()
         .dimension_model()
         .dimension(dim_id)
         .expect("just added")
         .kind
         .measured_points();
 
-    s.place_dimension(dim_id, 75.0, 12.0)
+    s.dimensions_mut()
+        .place_dimension(dim_id, 75.0, 12.0)
         .expect("an angular ce dimension has a standoff and a text position");
 
     let after = s
+        .dimensions()
         .dimension_model()
         .dimension(dim_id)
         .expect("still there")
@@ -1363,10 +1453,20 @@ fn placing_an_angular_ce_dimension_moves_its_arc_not_its_value() {
 #[test]
 fn placing_an_angular_ce_dimension_clamps_a_negative_arc_radius() {
     let (_orig, mut s) = session();
-    let (_annot, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, angular()).unwrap();
-    s.place_dimension(dim_id, -30.0, 0.0)
+    let (_annot, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, angular())
+        .unwrap();
+    s.dimensions_mut()
+        .place_dimension(dim_id, -30.0, 0.0)
         .expect("an overshot drag is a slip, not an error");
-    match &s.dimension_model().dimension(dim_id).unwrap().kind {
+    match &s
+        .dimensions()
+        .dimension_model()
+        .dimension(dim_id)
+        .unwrap()
+        .kind
+    {
         DimensionKind::Angular { radius, .. } => {
             let radius = *radius;
             assert!(radius > 0.0, "the arc must stay visible, got {radius}");
@@ -1378,9 +1478,16 @@ fn placing_an_angular_ce_dimension_clamps_a_negative_arc_radius() {
         other => panic!("expected Angular, got {other:?}"),
     }
 
-    s.place_dimension(dim_id, 0.0, 0.0)
+    s.dimensions_mut()
+        .place_dimension(dim_id, 0.0, 0.0)
         .expect("still placeable");
-    match &s.dimension_model().dimension(dim_id).unwrap().kind {
+    match &s
+        .dimensions()
+        .dimension_model()
+        .dimension(dim_id)
+        .unwrap()
+        .kind
+    {
         DimensionKind::Angular { radius, .. } => {
             let radius = *radius;
             assert!(
@@ -1397,6 +1504,7 @@ fn placing_an_angular_ce_dimension_clamps_a_negative_arc_radius() {
 fn setting_the_display_of_an_unknown_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
     let err = s
+        .dimensions_mut()
         .set_dimension_display(pdfcer_core::dimension::DimensionId(4242), true)
         .expect_err("no such ce dimension");
     assert!(
@@ -1411,11 +1519,14 @@ fn setting_the_display_of_an_unknown_ce_dimension_is_refused_by_name() {
 fn undoing_a_display_change_restores_the_previous_reading() {
     let (_orig, mut s) = session();
     let (_annot, dim_id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(false))
         .unwrap();
-    s.set_dimension_display(dim_id, true).unwrap();
+    s.dimensions_mut()
+        .set_dimension_display(dim_id, true)
+        .unwrap();
     s.undo().expect("undo the display change");
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let DimensionKind::Circular { show_diameter, .. } = model.dimension(dim_id).unwrap().kind
     else {
         panic!("the ce dimension stopped being circular");
@@ -1433,14 +1544,17 @@ fn undoing_a_display_change_restores_the_previous_reading() {
 fn a_display_change_round_trips_through_the_sidecar() {
     let (_orig, mut s) = session();
     let (_annot, dim_id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(false))
         .unwrap();
-    s.set_dimension_display(dim_id, true).unwrap();
+    s.dimensions_mut()
+        .set_dimension_display(dim_id, true)
+        .unwrap();
     let bytes = save(&s);
 
     let doc = Document::from_bytes(bytes).unwrap();
     let reopened = EditSession::new(doc);
-    let model = reopened.dimension_model();
+    let model = reopened.dimensions().dimension_model();
     let DimensionKind::Circular { show_diameter, .. } = model.dimension(dim_id).unwrap().kind
     else {
         panic!("the reopened ce dimension is not circular");
@@ -1456,25 +1570,38 @@ fn a_display_change_round_trips_through_the_sidecar() {
 fn a_dimension_group_can_be_renamed() {
     let (_orig, mut s) = session();
     let g = s
+        .dimensions_mut()
         .add_dimension_group("Floor Plan", Unit::Millimeter)
         .unwrap();
-    s.rename_dimension_group(g, "Ground Floor").unwrap();
-    let model = s.dimension_model();
+    s.dimensions_mut()
+        .rename_dimension_group(g, "Ground Floor")
+        .unwrap();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.group(g).unwrap().name, "Ground Floor");
     // Undo restores the old label -- one entry, like every other verb.
     s.undo().unwrap();
-    assert_eq!(s.dimension_model().group(g).unwrap().name, "Floor Plan");
+    assert_eq!(
+        s.dimensions().dimension_model().group(g).unwrap().name,
+        "Floor Plan"
+    );
 }
 
 /// Names are NOT unique, deliberately -- see the verb's docs.
 #[test]
 fn two_groups_may_share_a_name() {
     let (_orig, mut s) = session();
-    let a = s.add_dimension_group("Plan", Unit::Millimeter).unwrap();
-    let b = s.add_dimension_group("Other", Unit::Millimeter).unwrap();
-    s.rename_dimension_group(b, "Plan")
+    let a = s
+        .dimensions_mut()
+        .add_dimension_group("Plan", Unit::Millimeter)
+        .unwrap();
+    let b = s
+        .dimensions_mut()
+        .add_dimension_group("Other", Unit::Millimeter)
+        .unwrap();
+    s.dimensions_mut()
+        .rename_dimension_group(b, "Plan")
         .expect("a duplicate name is a label collision, not an error");
-    let m = s.dimension_model();
+    let m = s.dimensions().dimension_model();
     assert_eq!(m.group(a).unwrap().name, m.group(b).unwrap().name);
 }
 
@@ -1486,36 +1613,50 @@ fn two_groups_may_share_a_name() {
 #[test]
 fn deleting_a_populated_group_refuses_by_name() {
     let (_orig, mut s) = session();
-    let empty = s.add_dimension_group("Empty", Unit::Millimeter).unwrap();
-    s.delete_dimension_group(empty)
+    let empty = s
+        .dimensions_mut()
+        .add_dimension_group("Empty", Unit::Millimeter)
+        .unwrap();
+    s.dimensions_mut()
+        .delete_dimension_group(empty)
         .expect("an empty group deletes");
-    assert!(s.dimension_model().group(empty).is_none());
+    assert!(s.dimensions().dimension_model().group(empty).is_none());
 
-    let g = s.add_dimension_group("Held", Unit::Millimeter).unwrap();
-    s.add_dimension(0, g, linear()).unwrap();
-    match s.delete_dimension_group(g) {
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("Held", Unit::Millimeter)
+        .unwrap();
+    s.dimensions_mut().add_dimension(0, g, linear()).unwrap();
+    match s.dimensions_mut().delete_dimension_group(g) {
         Err(EditError::DimensionGroupNotEmpty { members, .. }) => {
             assert_eq!(members, 1);
         }
         other => panic!("a populated group must refuse by name; got {other:?}"),
     }
     // And the refusal left the model ALONE -- validated before mutating.
-    assert!(s.dimension_model().group(g).is_some());
+    assert!(s.dimensions().dimension_model().group(g).is_some());
 }
 
 /// Reassigning moves the members and then deletes the group.
 #[test]
 fn deleting_with_reassign_moves_the_members() {
     let (_orig, mut s) = session();
-    let from = s.add_dimension_group("From", Unit::Millimeter).unwrap();
-    let to = s.add_dimension_group("To", Unit::Millimeter).unwrap();
-    let (_a, d) = s.add_dimension(0, from, linear()).unwrap();
+    let from = s
+        .dimensions_mut()
+        .add_dimension_group("From", Unit::Millimeter)
+        .unwrap();
+    let to = s
+        .dimensions_mut()
+        .add_dimension_group("To", Unit::Millimeter)
+        .unwrap();
+    let (_a, d) = s.dimensions_mut().add_dimension(0, from, linear()).unwrap();
 
     let moved = s
+        .dimensions_mut()
         .delete_dimension_group_with(from, GroupDeletion::Reassign(to))
         .unwrap();
     assert_eq!(moved, 1);
-    let m = s.dimension_model();
+    let m = s.dimensions().dimension_model();
     assert!(m.group(from).is_none(), "the group is gone");
     assert_eq!(m.dimension(d).unwrap().group, to, "the member moved");
 }
@@ -1524,10 +1665,14 @@ fn deleting_with_reassign_moves_the_members() {
 #[test]
 fn reassigning_a_group_to_itself_is_refused() {
     let (_orig, mut s) = session();
-    let g = s.add_dimension_group("G", Unit::Millimeter).unwrap();
-    s.add_dimension(0, g, linear()).unwrap();
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("G", Unit::Millimeter)
+        .unwrap();
+    s.dimensions_mut().add_dimension(0, g, linear()).unwrap();
     assert!(matches!(
-        s.delete_dimension_group_with(g, GroupDeletion::Reassign(g)),
+        s.dimensions_mut()
+            .delete_dimension_group_with(g, GroupDeletion::Reassign(g)),
         Err(EditError::DimensionGroupSelfReassign { .. })
     ));
 }
@@ -1536,14 +1681,18 @@ fn reassigning_a_group_to_itself_is_refused() {
 #[test]
 fn reassigning_to_an_unknown_group_is_refused_and_changes_nothing() {
     let (_orig, mut s) = session();
-    let g = s.add_dimension_group("G", Unit::Millimeter).unwrap();
-    s.add_dimension(0, g, linear()).unwrap();
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("G", Unit::Millimeter)
+        .unwrap();
+    s.dimensions_mut().add_dimension(0, g, linear()).unwrap();
     assert!(matches!(
-        s.delete_dimension_group_with(g, GroupDeletion::Reassign(GroupId(9999))),
+        s.dimensions_mut()
+            .delete_dimension_group_with(g, GroupDeletion::Reassign(GroupId(9999))),
         Err(EditError::DimensionGroupNotFound { .. })
     ));
     assert!(
-        s.dimension_model().group(g).is_some(),
+        s.dimensions().dimension_model().group(g).is_some(),
         "a refused deletion must leave the group in place"
     );
 }
@@ -1570,22 +1719,30 @@ fn reassigning_to_an_unknown_group_is_refused_and_changes_nothing() {
 #[test]
 fn moving_a_dimension_between_groups_re_measures_it() {
     let (_orig, mut s) = session();
-    let a = s.add_dimension_group("A", Unit::Millimeter).unwrap();
-    let b = s.add_dimension_group("B", Unit::Millimeter).unwrap();
-    s.set_group_scale(
-        a,
-        ScaleState::OneToOne,
-        NumberFormat::decimal(Unit::Millimeter, 1),
-    )
-    .unwrap();
-    s.set_group_scale(
-        b,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
+    let a = s
+        .dimensions_mut()
+        .add_dimension_group("A", Unit::Millimeter)
+        .unwrap();
+    let b = s
+        .dimensions_mut()
+        .add_dimension_group("B", Unit::Millimeter)
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            a,
+            ScaleState::OneToOne,
+            NumberFormat::decimal(Unit::Millimeter, 1),
+        )
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            b,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
 
-    let (annot, d) = s.add_dimension(0, a, linear()).unwrap();
+    let (annot, d) = s.dimensions_mut().add_dimension(0, a, linear()).unwrap();
 
     let label = |s: &EditSession| -> String {
         let view = s.view();
@@ -1599,10 +1756,13 @@ fn moving_a_dimension_between_groups_re_measures_it() {
     };
 
     let before = label(&s);
-    s.set_dimension_group(d, b).unwrap();
+    s.dimensions_mut().set_dimension_group(d, b).unwrap();
     let after = label(&s);
 
-    assert_eq!(s.dimension_model().dimension(d).unwrap().group, b);
+    assert_eq!(
+        s.dimensions().dimension_model().dimension(d).unwrap().group,
+        b
+    );
     assert_ne!(
         before, after,
         "the label must be RE-MEASURED against the destination group: {before:?} \
@@ -1613,7 +1773,10 @@ fn moving_a_dimension_between_groups_re_measures_it() {
     // Undo restores both the group AND the label -- a half-undone move would
     // leave the right group with the wrong number on it.
     s.undo().unwrap();
-    assert_eq!(s.dimension_model().dimension(d).unwrap().group, a);
+    assert_eq!(
+        s.dimensions().dimension_model().dimension(d).unwrap().group,
+        a
+    );
     assert_eq!(
         label(&s),
         before,
@@ -1625,14 +1788,17 @@ fn moving_a_dimension_between_groups_re_measures_it() {
 #[test]
 fn set_dimension_group_refuses_unknown_ids() {
     let (_orig, mut s) = session();
-    let g = s.add_dimension_group("G", Unit::Millimeter).unwrap();
-    let (_a, d) = s.add_dimension(0, g, linear()).unwrap();
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("G", Unit::Millimeter)
+        .unwrap();
+    let (_a, d) = s.dimensions_mut().add_dimension(0, g, linear()).unwrap();
     assert!(matches!(
-        s.set_dimension_group(d, GroupId(9999)),
+        s.dimensions_mut().set_dimension_group(d, GroupId(9999)),
         Err(EditError::DimensionGroupNotFound { .. })
     ));
     assert!(matches!(
-        s.set_dimension_group(DimensionId(9999), g),
+        s.dimensions_mut().set_dimension_group(DimensionId(9999), g),
         Err(EditError::DimensionNotFound { .. })
     ));
 }
@@ -1716,16 +1882,18 @@ fn a_perimeter_sums_its_segments_and_closure_adds_exactly_one() {
 fn a_perimeter_scales_through_its_group_like_every_other_kind() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     // 1 pt = 0.01 m, so 320 pt = 3.20 m.
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
-    let shown = s.dimension_model().display(id).unwrap().text;
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
+    let shown = s.dimensions().dimension_model().display(id).unwrap().text;
     assert!(
         shown.starts_with("3.2"),
         "a perimeter must be scaled by its group, got {shown:?}"
@@ -1738,7 +1906,8 @@ fn a_perimeter_scales_through_its_group_like_every_other_kind() {
 #[test]
 fn a_perimeter_declares_a_sidecar_version_older_builds_refuse_to_overwrite() {
     let (_orig, mut s) = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     let sidecar = read_sidecar(&reloaded);
@@ -1755,9 +1924,10 @@ fn a_perimeter_declares_a_sidecar_version_older_builds_refuse_to_overwrite() {
 fn a_perimeter_round_trips_through_the_sidecar() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(false))
         .unwrap();
-    s.place_dimension(id, 17.0, -4.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 17.0, -4.0).unwrap();
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     let sidecar = read_sidecar(&reloaded);
     let model = deserialize_model(&sidecar).expect("a readable model");
@@ -1795,13 +1965,17 @@ fn a_perimeter_round_trips_through_the_sidecar() {
 fn moving_a_vertex_re_measures_and_reports_both_labels() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    let before = s.dimension_model().display(id).unwrap().text;
+    let before = s.dimensions().dimension_model().display(id).unwrap().text;
     // Drag the bottom-right corner 40 pt further right. TWO segments change,
     // which is the honest shape of a corner drag on a polygon: the bottom
     // lengthens and the right-hand side becomes a slant.
-    let out = s.move_dimension_vertex(id, 1, 40.0, 0.0).unwrap();
+    let out = s
+        .dimensions_mut()
+        .move_dimension_vertex(id, 1, 40.0, 0.0)
+        .unwrap();
     assert_eq!(out.vertices, 4, "a move changes no count");
     assert!(out.closed);
     assert_eq!(
@@ -1813,6 +1987,7 @@ fn moving_a_vertex_re_measures_and_reports_both_labels() {
         "a vertex move re-measures — that is the whole point of the verb"
     );
     let after = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -1828,7 +2003,7 @@ fn moving_a_vertex_re_measures_and_reports_both_labels() {
         "the new total must be the new geometry's, got {after} want {expected}"
     );
     assert_eq!(
-        s.dimension_model().display(id).unwrap().text,
+        s.dimensions().dimension_model().display(id).unwrap().text,
         out.label,
         "the reported label must be the label the model now holds"
     );
@@ -1840,17 +2015,22 @@ fn moving_a_vertex_re_measures_and_reports_both_labels() {
 fn a_vertex_move_is_exactly_one_undo_entry() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     let before = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
         .kind
         .measured_points();
-    s.move_dimension_vertex(id, 1, 40.0, 25.0).unwrap();
+    s.dimensions_mut()
+        .move_dimension_vertex(id, 1, 40.0, 25.0)
+        .unwrap();
     s.undo().expect("the move must be undoable");
     let after = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -1869,10 +2049,12 @@ fn a_vertex_move_is_exactly_one_undo_entry() {
 fn inserting_after_the_last_vertex_adds_a_point_on_the_closing_segment() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     // The midpoint of the closing segment (50,110) -> (50,50).
     let out = s
+        .dimensions_mut()
         .insert_dimension_vertex(id, 3, Point::new(50.0, 80.0))
         .unwrap();
     assert_eq!(out.vertices, 5);
@@ -1880,6 +2062,7 @@ fn inserting_after_the_last_vertex_adds_a_point_on_the_closing_segment() {
     // the strongest available check that it landed on the closing segment and
     // not somewhere else.
     let total = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -1898,11 +2081,17 @@ fn inserting_after_the_last_vertex_adds_a_point_on_the_closing_segment() {
 fn removing_a_vertex_refuses_below_the_minimum_for_the_shape() {
     let (_orig, mut s) = session();
     let (_annot, closed_id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     // 4 -> 3 is fine; 3 -> 2 is not, for a closed shape.
-    s.remove_dimension_vertex(closed_id, 0).unwrap();
-    let err = s.remove_dimension_vertex(closed_id, 0).unwrap_err();
+    s.dimensions_mut()
+        .remove_dimension_vertex(closed_id, 0)
+        .unwrap();
+    let err = s
+        .dimensions_mut()
+        .remove_dimension_vertex(closed_id, 0)
+        .unwrap_err();
     assert!(
         matches!(
             err,
@@ -1916,11 +2105,19 @@ fn removing_a_vertex_refuses_below_the_minimum_for_the_shape() {
     );
 
     let (_annot, open_id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(false))
         .unwrap();
-    s.remove_dimension_vertex(open_id, 0).unwrap();
-    s.remove_dimension_vertex(open_id, 0).unwrap();
-    let err = s.remove_dimension_vertex(open_id, 0).unwrap_err();
+    s.dimensions_mut()
+        .remove_dimension_vertex(open_id, 0)
+        .unwrap();
+    s.dimensions_mut()
+        .remove_dimension_vertex(open_id, 0)
+        .unwrap();
+    let err = s
+        .dimensions_mut()
+        .remove_dimension_vertex(open_id, 0)
+        .unwrap_err();
     assert!(
         matches!(
             err,
@@ -1943,17 +2140,26 @@ fn the_vertex_preview_predicts_the_verb_and_changes_nothing() {
     use pdfcer_core::edit::VertexEdit;
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    s.remove_dimension_vertex(id, 0).unwrap(); // now 3, at the minimum
+    s.dimensions_mut().remove_dimension_vertex(id, 0).unwrap(); // now 3, at the minimum
 
-    let predicted = s.vertex_edit_preview(id, VertexEdit::Remove { index: 0 });
+    let predicted = s
+        .dimensions()
+        .vertex_edit_preview(id, VertexEdit::Remove { index: 0 });
     assert!(
         predicted.is_err(),
         "the preview must refuse what the verb would refuse"
     );
     // Nothing moved.
-    let unchanged = s.dimension_model().dimension(id).unwrap().kind.clone();
+    let unchanged = s
+        .dimensions()
+        .dimension_model()
+        .dimension(id)
+        .unwrap()
+        .kind
+        .clone();
     assert_eq!(
         unchanged.polyline().map(|(p, _)| p.len()),
         Some(3),
@@ -1962,6 +2168,7 @@ fn the_vertex_preview_predicts_the_verb_and_changes_nothing() {
 
     // And the successful case predicts the successful outcome exactly.
     let forecast = s
+        .dimensions()
         .vertex_edit_preview(
             id,
             VertexEdit::Move {
@@ -1971,7 +2178,10 @@ fn the_vertex_preview_predicts_the_verb_and_changes_nothing() {
             },
         )
         .unwrap();
-    let actual = s.move_dimension_vertex(id, 0, 5.0, 5.0).unwrap();
+    let actual = s
+        .dimensions_mut()
+        .move_dimension_vertex(id, 0, 5.0, 5.0)
+        .unwrap();
     assert_eq!(
         forecast, actual,
         "preview and verb share one body; they cannot disagree"
@@ -1985,16 +2195,26 @@ fn the_vertex_preview_predicts_the_verb_and_changes_nothing() {
 fn a_fit_derived_ce_dimension_has_no_vertices_to_edit() {
     let (_orig, mut s) = session();
     let (_annot, circ) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(false))
         .unwrap();
-    let err = s.move_dimension_vertex(circ, 0, 1.0, 1.0).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .move_dimension_vertex(circ, 0, 1.0, 1.0)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::DimensionHasNoVertices { .. }),
         "a fitted circle has no picked points left to address, got {err:?}"
     );
 
-    let (_annot, ang) = s.add_dimension(0, DEFAULT_GROUP_ID, angular()).unwrap();
-    let err = s.move_dimension_vertex(ang, 0, 1.0, 1.0).unwrap_err();
+    let (_annot, ang) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, angular())
+        .unwrap();
+    let err = s
+        .dimensions_mut()
+        .move_dimension_vertex(ang, 0, 1.0, 1.0)
+        .unwrap_err();
     assert!(matches!(err, EditError::DimensionHasNoVertices { .. }));
 }
 
@@ -2005,12 +2225,18 @@ fn a_fit_derived_ce_dimension_has_no_vertices_to_edit() {
 #[test]
 fn a_linear_ce_dimension_can_have_an_endpoint_moved_and_keeps_its_constraint() {
     let (_orig, mut s) = session();
-    let (_annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (_annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     // 100,200 -> 300,200, Horizontal: 200 pt.
-    let out = s.move_dimension_vertex(id, 1, 50.0, 90.0).unwrap();
+    let out = s
+        .dimensions_mut()
+        .move_dimension_vertex(id, 1, 50.0, 90.0)
+        .unwrap();
     assert_eq!(out.vertices, 2, "a linear ce dimension is structurally two");
     assert!(!out.closed);
-    match &s.dimension_model().dimension(id).unwrap().kind {
+    match &s.dimensions().dimension_model().dimension(id).unwrap().kind {
         DimensionKind::Linear { constraint, .. } => {
             assert_eq!(
                 *constraint,
@@ -2021,6 +2247,7 @@ fn a_linear_ce_dimension_can_have_an_endpoint_moved_and_keeps_its_constraint() {
         other => panic!("expected Linear, got {other:?}"),
     }
     let measured = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -2033,13 +2260,17 @@ fn a_linear_ce_dimension_can_have_an_endpoint_moved_and_keeps_its_constraint() {
 
     // The count is structural: gaining or losing one is refused by name.
     let err = s
+        .dimensions_mut()
         .insert_dimension_vertex(id, 0, Point::new(10.0, 10.0))
         .unwrap_err();
     assert!(
         matches!(err, EditError::DimensionVertexCountFixed { count: 2, .. }),
         "got {err:?}"
     );
-    let err = s.remove_dimension_vertex(id, 0).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .remove_dimension_vertex(id, 0)
+        .unwrap_err();
     assert!(matches!(err, EditError::DimensionVertexCountFixed { .. }));
 }
 
@@ -2049,9 +2280,13 @@ fn a_linear_ce_dimension_can_have_an_endpoint_moved_and_keeps_its_constraint() {
 fn a_vertex_index_out_of_range_reports_the_count() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    let err = s.move_dimension_vertex(id, 9, 1.0, 1.0).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .move_dimension_vertex(id, 9, 1.0, 1.0)
+        .unwrap_err();
     assert!(
         matches!(
             err,
@@ -2072,14 +2307,19 @@ fn a_vertex_index_out_of_range_reports_the_count() {
 fn a_non_finite_vertex_is_refused_before_anything_moves() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    let err = s.move_dimension_vertex(id, 0, f64::NAN, 0.0).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .move_dimension_vertex(id, 0, f64::NAN, 0.0)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::VertexNotPlaceable { .. }),
         "got {err:?}"
     );
     let total = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -2097,18 +2337,26 @@ fn a_non_finite_vertex_is_refused_before_anything_moves() {
 fn placing_a_perimeter_moves_its_label_and_not_its_value() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    let before = s.dimension_model().display(id).unwrap().text;
-    s.place_dimension(id, 30.0, -12.0)
+    let before = s.dimensions().dimension_model().display(id).unwrap().text;
+    s.dimensions_mut()
+        .place_dimension(id, 30.0, -12.0)
         .expect("a perimeter is placeable");
     assert_eq!(
-        s.dimension_model().display(id).unwrap().text,
+        s.dimensions().dimension_model().display(id).unwrap().text,
         before,
         "placing must never change what a ce dimension reports"
     );
     // The anchor moved by exactly the pair, from the vertex centroid.
-    let kind = s.dimension_model().dimension(id).unwrap().kind.clone();
+    let kind = s
+        .dimensions()
+        .dimension_model()
+        .dimension(id)
+        .unwrap()
+        .kind
+        .clone();
     let c = kind.polyline_centroid().unwrap();
     let anchor = kind.label_anchor().unwrap();
     assert!(
@@ -2127,9 +2375,11 @@ fn placing_a_perimeter_moves_its_label_and_not_its_value() {
 fn the_label_anchor_drifts_with_an_edited_shape_rather_than_jumping() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     let before = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -2138,8 +2388,11 @@ fn the_label_anchor_drifts_with_an_edited_shape_rather_than_jumping() {
         .unwrap();
     // Make the SHORT side the long one: 60 -> 400. Under a longest-segment
     // convention the label's host axis would change identity here.
-    s.move_dimension_vertex(id, 2, 0.0, 340.0).unwrap();
+    s.dimensions_mut()
+        .move_dimension_vertex(id, 2, 0.0, 340.0)
+        .unwrap();
     let after = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -2160,12 +2413,13 @@ fn the_label_anchor_drifts_with_an_edited_shape_rather_than_jumping() {
 fn moving_a_whole_perimeter_preserves_its_value() {
     let (_orig, mut s) = session();
     let (_annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    let before = s.dimension_model().display(id).unwrap().text;
-    s.move_dimension(id, 25.0, -10.0).unwrap();
+    let before = s.dimensions().dimension_model().display(id).unwrap().text;
+    s.dimensions_mut().move_dimension(id, 25.0, -10.0).unwrap();
     assert_eq!(
-        s.dimension_model().display(id).unwrap().text,
+        s.dimensions().dimension_model().display(id).unwrap().text,
         before,
         "a translation preserves every distance"
     );
@@ -2187,6 +2441,7 @@ fn a_perimeter_authors_a_polygon_and_an_open_path_a_polyline() {
     ] {
         let (_orig, mut s) = session();
         let (annot_id, _id) = s
+            .dimensions_mut()
             .add_dimension(0, DEFAULT_GROUP_ID, perimeter(closed))
             .unwrap();
         let reloaded = Document::from_bytes(save(&s)).unwrap();
@@ -2237,6 +2492,7 @@ fn a_perimeter_authors_a_polygon_and_an_open_path_a_polyline() {
 fn a_perimeter_rect_equals_its_appearance_bbox() {
     let (_orig, mut s) = session();
     let (annot_id, _id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
     let reloaded = Document::from_bytes(save(&s)).unwrap();
@@ -2287,9 +2543,12 @@ fn a_perimeter_rect_equals_its_appearance_bbox() {
 fn a_vertex_edit_rewrites_the_vertices_and_preserves_foreign_keys() {
     let (_orig, mut s) = session();
     let (annot_id, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, perimeter(true))
         .unwrap();
-    s.move_dimension_vertex(id, 1, 40.0, 0.0).unwrap();
+    s.dimensions_mut()
+        .move_dimension_vertex(id, 1, 40.0, 0.0)
+        .unwrap();
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
         panic!("annotation is not a dict");
@@ -2313,7 +2572,7 @@ fn a_vertex_edit_rewrites_the_vertices_and_preserves_foreign_keys() {
     };
     assert_eq!(
         String::from_utf8_lossy(bytes),
-        s.dimension_model().display(id).unwrap().text,
+        s.dimensions().dimension_model().display(id).unwrap().text,
         "the baked caption and the model's value are one string"
     );
 }
@@ -2335,6 +2594,7 @@ fn restyling_a_perimeter_as_plain_markup_is_refused_by_name() {
     for closed in [true, false] {
         let (_orig, mut s) = session();
         let (annot_id, _id) = s
+            .dimensions_mut()
             .add_dimension(0, DEFAULT_GROUP_ID, perimeter(closed))
             .unwrap();
         let err = s
@@ -2360,22 +2620,26 @@ fn a_ce_dimension_colour_is_written_with_the_digits_it_was_given() {
     use pdfcer_core::dimension::StyleOverrides;
     use pdfcer_core::vector::Rgb;
     let (_, mut s) = session();
-    let (annot_id, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
-    s.set_dimension_style(
-        dim_id,
-        StyleOverrides {
-            color: Some(
-                Rgb {
-                    r: 0.2,
-                    g: 0.4,
-                    b: 0.6,
-                }
-                .into(),
-            ),
-            ..StyleOverrides::default()
-        },
-    )
-    .unwrap();
+    let (annot_id, dim_id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
+    s.dimensions_mut()
+        .set_dimension_style(
+            dim_id,
+            StyleOverrides {
+                color: Some(
+                    Rgb {
+                        r: 0.2,
+                        g: 0.4,
+                        b: 0.6,
+                    }
+                    .into(),
+                ),
+                ..StyleOverrides::default()
+            },
+        )
+        .unwrap();
     let saved = save(&s);
     let reloaded = Document::from_bytes(saved.clone()).unwrap();
     let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
@@ -2413,15 +2677,19 @@ fn a_grey_or_cmyk_ce_dimension_colour_stays_in_its_own_device_space() {
         (Color::Gray(0.5), "0.5 G", vec![0.5]),
     ] {
         let (_, mut s) = session();
-        let (annot_id, dim_id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
-        s.set_dimension_style(
-            dim_id,
-            StyleOverrides {
-                color: Some(color),
-                ..StyleOverrides::default()
-            },
-        )
-        .unwrap();
+        let (annot_id, dim_id) = s
+            .dimensions_mut()
+            .add_dimension(0, DEFAULT_GROUP_ID, linear())
+            .unwrap();
+        s.dimensions_mut()
+            .set_dimension_style(
+                dim_id,
+                StyleOverrides {
+                    color: Some(color),
+                    ..StyleOverrides::default()
+                },
+            )
+            .unwrap();
         let reloaded = Document::from_bytes(save(&s)).unwrap();
         let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
             panic!("annotation is not a dict");

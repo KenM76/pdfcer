@@ -138,7 +138,7 @@ impl DimensionModel {
         self.dimensions.push(record);
     }
 
-    /// The id [`Self::add_dimension`] will hand out next.
+    /// The id [`pdfcer_core::edit::DimensionsMut::add_dimension`] will hand out next.
     #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
     pub const fn next_dimension_id(&self) -> DimensionId {
         DimensionId(self.next_dim)

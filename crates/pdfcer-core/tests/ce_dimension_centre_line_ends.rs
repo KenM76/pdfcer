@@ -29,6 +29,7 @@ fn save(s: &EditSession) -> Vec<u8> {
 fn with_line() -> (EditSession, DimensionId) {
     let mut s = hello();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -42,7 +43,7 @@ fn with_line() -> (EditSession, DimensionId) {
 }
 
 fn ends(s: &EditSession, id: DimensionId) -> (Point, Point) {
-    match s.dimension_model().dimension(id).unwrap().kind {
+    match s.dimensions().dimension_model().dimension(id).unwrap().kind {
         DimensionKind::CentreLine { a, b } => (a, b),
         _ => panic!("not a centre line"),
     }
@@ -54,7 +55,10 @@ fn each_end_moves_saves_reopens_and_undoes_as_one_entry() {
     let before = save(&s);
     let depth = s.undo_depth();
 
-    let outcome = s.move_dimension_vertex(id, 0, -20.0, 0.0).unwrap();
+    let outcome = s
+        .dimensions_mut()
+        .move_dimension_vertex(id, 0, -20.0, 0.0)
+        .unwrap();
     assert_eq!(outcome.vertices, 2);
     assert!(!outcome.closed);
     // A centre line measures nothing: both labels are empty.
@@ -65,7 +69,9 @@ fn each_end_moves_saves_reopens_and_undoes_as_one_entry() {
         (Point::new(80.0, 200.0), Point::new(300.0, 200.0))
     );
 
-    s.move_dimension_vertex(id, 1, 15.0, 0.0).unwrap();
+    s.dimensions_mut()
+        .move_dimension_vertex(id, 1, 15.0, 0.0)
+        .unwrap();
     let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
     assert_eq!(
         ends(&reopened, id),
@@ -87,20 +93,21 @@ fn the_count_is_fixed_and_the_preview_says_so_first() {
     let remove = VertexEdit::Remove { index: 0 };
     for edit in [insert, remove] {
         assert!(matches!(
-            s.vertex_edit_preview(id, edit),
+            s.dimensions().vertex_edit_preview(id, edit),
             Err(EditError::DimensionVertexCountFixed { count: 2, .. })
         ));
     }
     assert!(matches!(
-        s.insert_dimension_vertex(id, 0, Point::new(200.0, 200.0)),
+        s.dimensions_mut()
+            .insert_dimension_vertex(id, 0, Point::new(200.0, 200.0)),
         Err(EditError::DimensionVertexCountFixed { count: 2, .. })
     ));
     assert!(matches!(
-        s.remove_dimension_vertex(id, 1),
+        s.dimensions_mut().remove_dimension_vertex(id, 1),
         Err(EditError::DimensionVertexCountFixed { count: 2, .. })
     ));
     assert!(matches!(
-        s.move_dimension_vertex(id, 2, 1.0, 0.0),
+        s.dimensions_mut().move_dimension_vertex(id, 2, 1.0, 0.0),
         Err(EditError::VertexIndexOutOfRange {
             index: 2,
             count: 2,
@@ -108,6 +115,7 @@ fn the_count_is_fixed_and_the_preview_says_so_first() {
         })
     ));
     let preview = s
+        .dimensions()
         .vertex_edit_preview(
             id,
             VertexEdit::Move {
@@ -127,7 +135,7 @@ fn coincident_ends_are_refused_before_anything_is_written() {
     let depth = s.undo_depth();
     for (index, dx) in [(1, -200.0), (0, 200.0)] {
         assert!(matches!(
-            s.move_dimension_vertex(id, index, dx, 0.0),
+            s.dimensions_mut().move_dimension_vertex(id, index, dx, 0.0),
             Err(EditError::CentreGeometryDegenerate { .. })
         ));
     }
@@ -139,6 +147,7 @@ fn coincident_ends_are_refused_before_anything_is_written() {
 fn a_centre_mark_still_has_no_vertices() {
     let mut s = hello();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -153,7 +162,7 @@ fn a_centre_mark_still_has_no_vertices() {
         )
         .unwrap();
     assert!(matches!(
-        s.move_dimension_vertex(id, 0, 1.0, 0.0),
+        s.dimensions_mut().move_dimension_vertex(id, 0, 1.0, 0.0),
         Err(EditError::DimensionHasNoVertices { .. })
     ));
 }

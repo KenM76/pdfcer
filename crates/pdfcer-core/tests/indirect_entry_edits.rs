@@ -242,7 +242,8 @@ fn a_dimension_edit_keeps_the_files_hidden_and_locked_layers() {
         "<< /OCGs [4 0 R 5 0 R] /D << /Order [4 0 R 5 0 R] /OFF [4 0 R] /Locked [5 0 R] >> >>",
         &[],
     );
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear())
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
         .expect("adds");
     assert_layers_survive(&s);
 }
@@ -257,7 +258,8 @@ fn a_dimension_edit_keeps_layers_held_in_indirect_ocgs_and_d() {
             "[4 0 R 5 0 R]",
         ],
     );
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear())
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
         .expect("adds");
     assert_layers_survive(&s);
 }

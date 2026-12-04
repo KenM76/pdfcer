@@ -60,7 +60,10 @@ fn circle() -> DimensionKind {
 /// anchored to the target's centre.
 fn anchored(target: DimensionKind) -> (EditSession, DimensionId, DimensionId) {
     let mut s = hello();
-    let (_, t) = s.add_dimension(0, DEFAULT_GROUP_ID, target).unwrap();
+    let (_, t) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, target)
+        .unwrap();
     let kind = DimensionKind::Linear {
         a: Point::new(100.0, 300.0),
         b: Point::new(250.0, 300.0),
@@ -69,14 +72,19 @@ fn anchored(target: DimensionKind) -> (EditSession, DimensionId, DimensionId) {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (_, d) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
-    s.set_dimension_anchor(d, 1, Some(Anchor::new(t, AnchorRole::MarkCentre)))
+    let (_, d) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
+    s.dimensions_mut()
+        .set_dimension_anchor(d, 1, Some(Anchor::new(t, AnchorRole::MarkCentre)))
         .unwrap();
     (s, t, d)
 }
 
 fn point(s: &EditSession, id: DimensionId, i: usize) -> Point {
-    s.dimension_model()
+    s.dimensions()
+        .dimension_model()
         .dimension(id)
         .unwrap()
         .kind
@@ -90,14 +98,15 @@ fn close(p: Point, q: Point) -> bool {
 
 /// Whether `d` is anchored to `t` and solved.
 fn follows(s: &EditSession, d: DimensionId, t: DimensionId) -> bool {
-    s.dimension_anchors(d)
+    s.dimensions()
+        .dimension_anchors(d)
         .iter()
         .any(|(_, a, st)| a.target == t && *st == AnchorState::Solved)
 }
 
 /// The page-annotation index of each ce dimension in `ids`, page 0.
 fn indices(s: &EditSession, ids: &[DimensionId]) -> Vec<usize> {
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let page = s.page_slots().unwrap()[0].id;
     let annots = pdfcer_core::annot::page_annotations(&s.graph(), page);
     ids.iter()
@@ -110,7 +119,8 @@ fn indices(s: &EditSession, ids: &[DimensionId]) -> Vec<usize> {
 
 /// The ce dimensions in the model that were not in `before`.
 fn new_ids(s: &EditSession, before: &[DimensionId]) -> Vec<DimensionId> {
-    s.dimension_model()
+    s.dimensions()
+        .dimension_model()
         .dimensions()
         .iter()
         .map(|r| r.id)
@@ -133,9 +143,9 @@ fn page_rotate_crop_and_resize_keep_the_anchor_following() {
     s.resize_pages(&[0], sheet, CropFollow::Always).unwrap();
     assert!(follows(&s, d, t));
     assert!(close(point(&s, d, 1), C));
-    s.move_dimension(t, 30.0, 0.0).unwrap();
+    s.dimensions_mut().move_dimension(t, 30.0, 0.0).unwrap();
     assert!(close(point(&s, d, 1), Point::new(330.0, 300.0)));
-    assert_eq!(s.last_anchor_resolutions().len(), 1);
+    assert_eq!(s.dimensions().last_anchor_resolutions().len(), 1);
 }
 
 /// Would catch: a scale route that rewrote a target's geometry without its
@@ -169,7 +179,7 @@ fn pasting_target_and_dependent_together_re_points_the_anchor() {
     assert_eq!(s.undo_depth(), depth + 1, "the paste is one undo entry");
 
     let pasted = new_ids(&s, &before);
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let new_d = *pasted
         .iter()
         .find(|id| !model.dimension(**id).unwrap().anchors.is_empty())
@@ -177,12 +187,12 @@ fn pasting_target_and_dependent_together_re_points_the_anchor() {
     let new_t = *pasted.iter().find(|id| **id != new_d).unwrap();
     assert!(follows(&s, new_d, new_t));
     assert!(close(point(&s, new_d, 1), Point::new(300.0, 400.0)));
-    let report = s.last_anchor_resolutions();
+    let report = s.dimensions().last_anchor_resolutions();
     assert_eq!(report.len(), 1);
     assert_eq!(report[0].id, new_d);
     assert!(!report[0].detached);
 
-    s.move_dimension(new_t, 20.0, 0.0).unwrap();
+    s.dimensions_mut().move_dimension(new_t, 20.0, 0.0).unwrap();
     assert!(close(point(&s, new_d, 1), Point::new(320.0, 400.0)));
     assert!(close(point(&s, d, 1), C), "the original is not touched");
 
@@ -209,9 +219,9 @@ fn pasting_only_the_dependent_drops_the_anchor_and_discloses_it() {
     assert_eq!(s.undo_depth(), depth + 1);
     let pasted = new_ids(&s, &[t, d]);
     assert_eq!(pasted.len(), 1);
-    assert!(s.dimension_anchors(pasted[0]).is_empty());
+    assert!(s.dimensions().dimension_anchors(pasted[0]).is_empty());
     assert!(close(point(&s, pasted[0], 1), Point::new(300.0, 400.0)));
-    let report = s.last_anchor_resolutions();
+    let report = s.dimensions().last_anchor_resolutions();
     assert_eq!(report.len(), 1);
     assert!(report[0].detached);
     assert!(
@@ -256,7 +266,7 @@ fn a_page_copy_and_paste_carries_the_anchor_to_the_pasted_target() {
     s.paste_pages(&clip, InsertPosition::End).unwrap();
     let pasted = new_ids(&s, &[t, d]);
     assert_eq!(pasted.len(), 2);
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let new_d = *pasted
         .iter()
         .find(|id| !model.dimension(**id).unwrap().anchors.is_empty())
@@ -272,26 +282,26 @@ fn a_page_copy_and_paste_carries_the_anchor_to_the_pasted_target() {
 fn clearing_or_changing_a_centre_mark_re_solves_its_dependents() {
     let (mut s, t, d) = anchored(circle());
     let depth = s.undo_depth();
-    s.set_centre_mark(t, None).unwrap();
+    s.dimensions_mut().set_centre_mark(t, None).unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     assert!(follows(&s, d, t));
     assert!(close(point(&s, d, 1), C));
-    let report = s.last_anchor_resolutions();
+    let report = s.dimensions().last_anchor_resolutions();
     assert_eq!(report.len(), 1);
     assert_eq!(report[0].id, d);
     assert!(!report[0].detached);
     s.undo().unwrap();
-    assert!(s.centre_mark_host(t).unwrap().mark().is_some());
+    assert!(s.dimensions().centre_mark_host(t).unwrap().mark().is_some());
     assert!(follows(&s, d, t));
 
     let (mut s, t, d) = anchored(mark());
     let turned = CentreMarkSpec::default().turned(45.0);
-    s.set_centre_mark(t, Some(turned)).unwrap();
+    s.dimensions_mut().set_centre_mark(t, Some(turned)).unwrap();
     assert!(follows(&s, d, t));
-    assert_eq!(s.last_anchor_resolutions().len(), 1);
+    assert_eq!(s.dimensions().last_anchor_resolutions().len(), 1);
     s.undo().unwrap();
     assert_eq!(
-        s.centre_mark_host(t).unwrap().mark(),
+        s.dimensions().centre_mark_host(t).unwrap().mark(),
         Some(CentreMarkSpec::default())
     );
 }
@@ -302,7 +312,13 @@ fn clearing_or_changing_a_centre_mark_re_solves_its_dependents() {
 #[test]
 fn flattening_a_target_detaches_its_dependents() {
     let (mut s, t, d) = anchored(mark());
-    let annot = s.dimension_model().dimension(t).unwrap().annot.unwrap();
+    let annot = s
+        .dimensions()
+        .dimension_model()
+        .dimension(t)
+        .unwrap()
+        .annot
+        .unwrap();
     let held = point(&s, d, 1);
     let out = s.flatten_annotations(0, Some(&[annot])).unwrap();
     assert_eq!(out.ce_dimensions_flattened, 1);
@@ -312,16 +328,16 @@ fn flattening_a_target_detaches_its_dependents() {
             .iter()
             .any(|m| m.contains("detached ce dimension"))
     );
-    let m = s.dimension_model();
+    let m = s.dimensions().dimension_model();
     assert!(
         m.dimension(t).is_none(),
         "a flattened ce dimension left the model"
     );
-    assert!(s.dimension_anchors(d).is_empty());
+    assert!(s.dimensions().dimension_anchors(d).is_empty());
     assert_eq!(point(&s, d, 1), held);
     s.undo().unwrap();
-    assert!(s.dimension_model().dimension(t).is_some());
-    assert_eq!(s.dimension_anchors(d).len(), 1);
+    assert!(s.dimensions().dimension_model().dimension(t).is_some());
+    assert_eq!(s.dimensions().dimension_anchors(d).len(), 1);
 }
 
 /// Flattening both leaves nothing to detach.
@@ -331,5 +347,5 @@ fn flattening_a_target_with_its_dependent_detaches_nothing() {
     let out = s.flatten_annotations(0, None).unwrap();
     assert_eq!(out.ce_dimensions_flattened, 2);
     assert_eq!(out.ce_dimension_anchors_detached, 0);
-    assert!(s.dimension_model().dimensions().is_empty());
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
 }

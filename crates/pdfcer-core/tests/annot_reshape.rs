@@ -704,6 +704,7 @@ fn undo_restores_vertices_rect_and_appearance_on_the_same_object() {
 fn a_ce_dimension_is_sent_to_its_own_verbs() {
     let mut s = session("annot/demo-annotated.pdf");
     let (annot_id, _dim) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,

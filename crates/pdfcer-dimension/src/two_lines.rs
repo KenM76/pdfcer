@@ -9,7 +9,7 @@
 //! anything drawable.
 //!
 //! This module is the step after: it turns that relation into the actual
-//! [`DimensionKind`] that `EditSession::add_dimension` stores. That involves a
+//! [`DimensionKind`] that `EditSession::dimensions_mut().add_dimension` stores. That involves a
 //! set of decisions no geometry function should be making on its own — which
 //! way the linear dimension's second point is signed, what arc radius an
 //! angular dimension defaults to, and which relations are refused outright.
@@ -135,7 +135,7 @@ pub enum TwoLineRefusal {
 /// vertex list. Nothing here changed shape; the derive simply cannot hold.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TwoLineAuthoring {
-    /// The ce dimension to hand to `EditSession::add_dimension`.
+    /// The ce dimension to hand to `EditSession::dimensions_mut().add_dimension`.
     pub kind: DimensionKind,
     /// What the two lines were read as. Never [`TwoLineRelation::Collinear`]
     /// here — that path returns [`TwoLineRefusal::Collinear`] instead, so a

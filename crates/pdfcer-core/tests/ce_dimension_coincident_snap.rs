@@ -88,7 +88,10 @@ fn hole(c: Point, drawn_r: f64, measured_r: f64) -> (EditSession, DimensionId) {
         text_distance: None,
         centre_mark: None,
     };
-    let (_, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (_, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     (s, id)
 }
 

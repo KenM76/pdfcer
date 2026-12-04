@@ -762,7 +762,7 @@ fn free_text_annotation_preview_equals_saved() {
 #[test]
 fn dimension_preview_equals_saved() {
     let mut s = session("dimension", "plain-base.pdf");
-    s.add_dimension(
+    s.dimensions_mut().add_dimension(
         0,
         DEFAULT_GROUP_ID,
         DimensionKind::Linear {

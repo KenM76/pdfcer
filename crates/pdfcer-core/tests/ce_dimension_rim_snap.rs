@@ -44,7 +44,10 @@ fn circular() -> DimensionKind {
 
 fn with(kind: DimensionKind) -> (EditSession, DimensionId) {
     let mut s = hello();
-    let (_, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (_, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     (s, id)
 }
 
@@ -175,7 +178,9 @@ fn a_ce_dimension_target_is_built_with_new_outside_the_crate() {
 #[test]
 fn a_hidden_circular_circle_snaps_but_is_tagged_not_drawn() {
     let (mut s, id) = with(circular());
-    s.set_circular_circle_shown(id, false).unwrap();
+    s.dimensions_mut()
+        .set_circular_circle_shown(id, false)
+        .unwrap();
     let t = 200f64.to_radians();
     let q = Point::new(C.x + (R + 1.0) * t.cos(), C.y + (R + 1.0) * t.sin());
     let c = near(&mut s, q, None);

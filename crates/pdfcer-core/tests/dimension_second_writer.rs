@@ -78,7 +78,13 @@ fn open(bytes: Vec<u8>) -> EditSession {
 }
 
 fn linear_a_b(s: &EditSession) -> (f64, f64) {
-    match s.dimension_model().dimension(DimensionId(1)).unwrap().kind {
+    match s
+        .dimensions()
+        .dimension_model()
+        .dimension(DimensionId(1))
+        .unwrap()
+        .kind
+    {
         DimensionKind::Linear { a, b, .. } => (a.x, b.x),
         ref other => panic!("linear, got {other:?}"),
     }
@@ -92,7 +98,7 @@ fn a_pcft_measure_sidecar_loads_and_pdfcer_wins() {
         "[10 10 10 100]",
         "[10 10 50 10 50 50]",
     ));
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.dimensions().len(), 2);
     assert_eq!(model.group(DEFAULT_GROUP_ID).unwrap().name, "Plan");
 
@@ -102,7 +108,7 @@ fn a_pcft_measure_sidecar_loads_and_pdfcer_wins() {
         private(GROUP_PLAN, "")
     );
     let s = open(pdf(&both, "[10 10 10 100]", "[10 10 50 10 50 50]"));
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.group(DEFAULT_GROUP_ID).unwrap().name, "Mine");
     assert!(model.dimensions().is_empty());
 }
@@ -117,10 +123,14 @@ fn a_text_string_group_name_decodes_and_writes_back_as_one() {
         "[10 10 50 10 50 50]",
     ));
     assert_eq!(
-        s.dimension_model().group(DEFAULT_GROUP_ID).unwrap().name,
+        s.dimensions()
+            .dimension_model()
+            .group(DEFAULT_GROUP_ID)
+            .unwrap()
+            .name,
         "\u{c9}bauche"
     );
-    let written = pdfcer_core::dimension::serialize_model(&s.dimension_model());
+    let written = pdfcer_core::dimension::serialize_model(&s.dimensions().dimension_model());
     let back = pdfcer_core::dimension::deserialize_model(&written).unwrap();
     assert_eq!(back.group(DEFAULT_GROUP_ID).unwrap().name, "\u{c9}bauche");
     let Object::Dict(d) = &written else { panic!() };
@@ -144,7 +154,7 @@ fn annotation_geometry_wins_over_a_lagging_sidecar() {
         "[10 10 60 10 60 70 10 70]",
     ));
     assert_eq!(linear_a_b(&s), (20.0, 20.0));
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let measured = model.display(DimensionId(1)).unwrap();
     let stored = open(pdf(
         &foreign(GROUP_PLAN),
@@ -153,7 +163,11 @@ fn annotation_geometry_wins_over_a_lagging_sidecar() {
     ));
     assert_eq!(
         measured,
-        stored.dimension_model().display(DimensionId(1)).unwrap(),
+        stored
+            .dimensions()
+            .dimension_model()
+            .display(DimensionId(1))
+            .unwrap(),
         "a move does not change the measurement"
     );
     match &model.dimension(DimensionId(2)).unwrap().kind {
@@ -166,7 +180,13 @@ fn annotation_geometry_wins_over_a_lagging_sidecar() {
     // Unreadable or missing geometry: the stored values stand.
     let s = open(pdf(&foreign(GROUP_PLAN), "(bad)", "[1]"));
     assert_eq!(linear_a_b(&s), (10.0, 10.0));
-    match &s.dimension_model().dimension(DimensionId(2)).unwrap().kind {
+    match &s
+        .dimensions()
+        .dimension_model()
+        .dimension(DimensionId(2))
+        .unwrap()
+        .kind
+    {
         DimensionKind::Perimeter { points, .. } => assert_eq!(points.len(), 3),
         other => panic!("perimeter, got {other:?}"),
     }
@@ -181,7 +201,13 @@ fn a_reshaped_line_moves_each_end() {
         "[10 10 10 150]",
         "[10 10 50 10 50 50]",
     ));
-    match s.dimension_model().dimension(DimensionId(1)).unwrap().kind {
+    match s
+        .dimensions()
+        .dimension_model()
+        .dimension(DimensionId(1))
+        .unwrap()
+        .kind
+    {
         DimensionKind::Linear { a, b, .. } => {
             assert_eq!((a.x, a.y, b.x, b.y), (10.0, 10.0, 10.0, 150.0));
         }
@@ -198,7 +224,8 @@ fn an_edit_writes_the_reconciled_geometry_under_pdfcer() {
         "[20 10 20 100]",
         "[10 10 50 10 50 50]",
     ));
-    s.set_dimension_label(DimensionId(1), Some("X <DIM>"))
+    s.dimensions_mut()
+        .set_dimension_label(DimensionId(1), Some("X <DIM>"))
         .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let text = String::from_utf8_lossy(&bytes).into_owned();
@@ -206,7 +233,10 @@ fn an_edit_writes_the_reconciled_geometry_under_pdfcer() {
     let reopened = open(bytes);
     assert_eq!(linear_a_b(&reopened), (20.0, 20.0));
     assert_eq!(
-        reopened.dimension_model().label_override(DimensionId(1)),
+        reopened
+            .dimensions()
+            .dimension_model()
+            .label_override(DimensionId(1)),
         Some("X <DIM>")
     );
 }

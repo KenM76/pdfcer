@@ -1025,9 +1025,11 @@ fn a_ce_dimension_carries_its_group_across_documents() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut source = EditSession::new(doc);
     let group = source
+        .dimensions_mut()
         .add_dimension_group("Site plan", Unit::Millimeter)
         .expect("a group");
     source
+        .dimensions_mut()
         .add_dimension(
             0,
             group,
@@ -1059,7 +1061,7 @@ fn a_ce_dimension_carries_its_group_across_documents() {
 
     // The GROUP arrived, by name and unit -- which is what makes the pasted
     // dimension measure the same thing it measured at home.
-    let model = session.dimension_model();
+    let model = session.dimensions().dimension_model();
     let landed = model
         .groups()
         .iter()

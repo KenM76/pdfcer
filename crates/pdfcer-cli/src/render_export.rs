@@ -3299,7 +3299,7 @@ pub(crate) fn cmd_export_dxf(args: ExportDxfArgs<'_>) -> u8 {
     // read as corroboration of itself.
     let mut groups: Vec<pdfcer_core::dimension::GroupId> = Vec::new();
     for index in &indices {
-        for id in doc.dimension_groups_on_page(*index) {
+        for id in doc.dimensions().dimension_groups_on_page(*index) {
             if !groups.contains(&id) {
                 groups.push(id);
             }
@@ -3307,7 +3307,7 @@ pub(crate) fn cmd_export_dxf(args: ExportDxfArgs<'_>) -> u8 {
     }
     let multi = indices.len() > 1;
     let scope = if multi { "these pages'" } else { "this page's" };
-    let suggestion = suggest_scale_for_groups(&doc.dimension_model(), &groups);
+    let suggestion = suggest_scale_for_groups(&doc.dimensions().dimension_model(), &groups);
     // Whether pdfcer chose this number or the operator did — read before
     // `scale` is shadowed. See the paper-scale disclosure at the end.
     let scale_was_derived = scale.is_none();

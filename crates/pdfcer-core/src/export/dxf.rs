@@ -1408,7 +1408,7 @@ const SCALE_AGREEMENT_TOLERANCE: f64 = 1e-9;
 /// set whose page 3 is a 1:5 detail will either refuse a perfectly
 /// unambiguous page-1 export or — worse, when page 1 has no calibration of
 /// its own — silently export it at page 3's scale. See
-/// [`crate::edit::EditSession::dimension_groups_on_page`] for the
+/// [`crate::edit::Dimensions::dimension_groups_on_page`] for the
 /// page-ownership resolution that produces the id list.
 #[must_use]
 pub fn suggest_scale(model: &crate::dimension::DimensionModel) -> DxfScaleSuggestion {
@@ -1420,7 +1420,7 @@ pub fn suggest_scale(model: &crate::dimension::DimensionModel) -> DxfScaleSugges
 /// The page-scoped sibling of [`suggest_scale`], and the one a shell
 /// exporting a specific page (or a specific selection of pages) should
 /// call. `groups` is normally
-/// [`EditSession::dimension_groups_on_page`](crate::edit::EditSession::dimension_groups_on_page)
+/// [`crate::edit::Dimensions::dimension_groups_on_page`](crate::edit::Dimensions::dimension_groups_on_page)
 /// for the page being exported — the union of that call over several pages
 /// when several are being exported at once, in which case a
 /// [`DxfScaleSuggestion::Conflicting`] result is exactly the statement

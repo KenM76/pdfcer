@@ -110,7 +110,9 @@ fn session() -> EditSession {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     s
 }
 

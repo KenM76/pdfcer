@@ -1,4 +1,4 @@
-//! `EditSession::dimension_preview`: a ce dimension drag preview is the
+//! `crate::edit::Dimensions::dimension_preview`: a ce dimension drag preview is the
 //! appearance the commit bakes, from `&self`, with nothing staged.
 
 #![allow(
@@ -74,12 +74,18 @@ fn committed_ap(s: &EditSession, annot: ObjId) -> Vec<u8> {
 fn the_preview_is_the_appearance_the_placement_commits() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear(0.0, 0.0))
         .unwrap();
-    s.set_dimension_label(id, Some("2X <DIM>")).unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("2X <DIM>"))
+        .unwrap();
     let before = committed_ap(&s, annot);
 
-    let preview = s.dimension_preview(id, &linear(30.0, 40.0)).unwrap();
+    let preview = s
+        .dimensions()
+        .dimension_preview(id, &linear(30.0, 40.0))
+        .unwrap();
     assert_eq!(
         committed_ap(&s, annot),
         before,
@@ -87,7 +93,7 @@ fn the_preview_is_the_appearance_the_placement_commits() {
     );
     assert!(preview.appearance.label.starts_with("2X "));
 
-    s.place_dimension(id, 30.0, 40.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 30.0, 40.0).unwrap();
     assert_eq!(preview.appearance.ap_content, committed_ap(&s, annot));
 }
 
@@ -96,13 +102,16 @@ fn the_preview_is_the_appearance_the_placement_commits() {
 fn the_label_rect_moves_with_the_text_and_lies_inside_the_rect() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear(20.0, 0.0))
         .unwrap();
     let centred = s
+        .dimensions()
         .dimension_preview(id, &linear(20.0, 0.0))
         .unwrap()
         .appearance;
     let slid = s
+        .dimensions()
         .dimension_preview(id, &linear(20.0, 50.0))
         .unwrap()
         .appearance;
@@ -119,7 +128,8 @@ fn the_label_rect_moves_with_the_text_and_lies_inside_the_rect() {
 fn previewing_an_unknown_ce_dimension_is_refused_by_name() {
     let s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     assert!(matches!(
-        s.dimension_preview(DimensionId(7), &linear(0.0, 0.0)),
+        s.dimensions()
+            .dimension_preview(DimensionId(7), &linear(0.0, 0.0)),
         Err(EditError::DimensionNotFound { id: 7 })
     ));
 }
@@ -130,18 +140,28 @@ fn previewing_an_unknown_ce_dimension_is_refused_by_name() {
 #[test]
 fn a_new_ce_dimension_previews_as_the_placement_commits_it() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
-    let g = s.add_dimension_group("Plan", Unit::Inch).unwrap();
-    s.set_group_scale(
-        g,
-        ScaleState::Calibrated { scale: 0.05 },
-        NumberFormat::decimal(Unit::Inch, 3),
-    )
-    .unwrap();
-    s.set_group_standard(g, DimStandard::Iso).unwrap();
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("Plan", Unit::Inch)
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            g,
+            ScaleState::Calibrated { scale: 0.05 },
+            NumberFormat::decimal(Unit::Inch, 3),
+        )
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_standard(g, DimStandard::Iso)
+        .unwrap();
     let kind = linear(25.0, 30.0);
 
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
-    let preview = s.new_dimension_preview(g, &kind).unwrap().appearance;
+    let preview = s
+        .dimensions()
+        .new_dimension_preview(g, &kind)
+        .unwrap()
+        .appearance;
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
         before,
@@ -151,10 +171,13 @@ fn a_new_ce_dimension_previews_as_the_placement_commits_it() {
     // scale, format and standard all reached it.
     assert_eq!(preview.label, "10,000 in");
 
-    let default = s.new_dimension_preview(DEFAULT_GROUP_ID, &kind).unwrap();
+    let default = s
+        .dimensions()
+        .new_dimension_preview(DEFAULT_GROUP_ID, &kind)
+        .unwrap();
     assert_ne!(default.appearance.ap_content, preview.ap_content);
 
-    let (annot, _) = s.add_dimension(0, g, kind).unwrap();
+    let (annot, _) = s.dimensions_mut().add_dimension(0, g, kind).unwrap();
     assert_eq!(preview.ap_content, committed_ap(&s, annot));
 }
 
@@ -162,7 +185,8 @@ fn a_new_ce_dimension_previews_as_the_placement_commits_it() {
 fn previewing_into_an_unknown_group_is_refused_by_name() {
     let s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     assert!(matches!(
-        s.new_dimension_preview(GroupId(9), &linear(0.0, 0.0)),
+        s.dimensions()
+            .new_dimension_preview(GroupId(9), &linear(0.0, 0.0)),
         Err(EditError::DimensionGroupNotFound { id: 9 })
     ));
 }

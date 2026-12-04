@@ -47,12 +47,13 @@ fn minimal_pdf() -> Vec<u8> {
 /// A session whose one 100 pt ce dimension reads `1000.00 mm`.
 fn placed() -> (EditSession, pdfcer_core::dimension::DimensionId) {
     let mut s = EditSession::new(Document::from_bytes(minimal_pdf()).unwrap());
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 10.0 },
-        NumberFormat::decimal(Unit::Millimeter, 2),
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 10.0 },
+            NumberFormat::decimal(Unit::Millimeter, 2),
+        )
+        .unwrap();
     let kind = DimensionKind::Linear {
         a: Point::new(100.0, 200.0),
         b: Point::new(200.0, 200.0),
@@ -61,7 +62,10 @@ fn placed() -> (EditSession, pdfcer_core::dimension::DimensionId) {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (_, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (_, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     (s, id)
 }
 
@@ -72,7 +76,9 @@ fn baked(session: &EditSession) -> String {
         .unwrap()
         .0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let annot_id = session.dimension_model().dimensions()[0].annot.unwrap();
+    let annot_id = session.dimensions().dimension_model().dimensions()[0]
+        .annot
+        .unwrap();
     let Object::Dict(annot) = &doc.get(annot_id).unwrap().value else {
         panic!("the annotation is a dict");
     };
@@ -93,7 +99,8 @@ fn a_group_unit_change_keeps_the_real_length() {
     let (mut s, _) = placed();
     assert!(baked(&s).contains("1000.00 mm"), "{}", baked(&s));
     assert_eq!(
-        s.set_group_unit(DEFAULT_GROUP_ID, Unit::DecimalFeet)
+        s.dimensions_mut()
+            .set_group_unit(DEFAULT_GROUP_ID, Unit::DecimalFeet)
             .unwrap(),
         1
     );
@@ -112,7 +119,7 @@ fn a_member_unit_override_keeps_the_real_length() {
         unit: Some(Unit::DecimalFeet),
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, over).unwrap();
+    s.dimensions_mut().set_dimension_style(id, over).unwrap();
     assert!(baked(&s).contains("3.28 ft"), "{}", baked(&s));
 }
 
@@ -120,7 +127,7 @@ fn a_member_unit_override_keeps_the_real_length() {
 fn an_unknown_group_is_refused() {
     let (mut s, _) = placed();
     assert!(matches!(
-        s.set_group_unit(GroupId(99), Unit::Inch),
+        s.dimensions_mut().set_group_unit(GroupId(99), Unit::Inch),
         Err(EditError::DimensionGroupNotFound { id: 99 })
     ));
 }
@@ -132,9 +139,17 @@ fn the_default_feet_inches_format_reduces() {
     assert_eq!(f.format(5.0 + 2.75 / 12.0), "5'-2 3/4\"");
     assert_eq!(f.format(0.5 / 12.0), "0'-0 1/2\"");
     let mut s = EditSession::new(Document::from_bytes(minimal_pdf()).unwrap());
-    let g = s.add_dimension_group("Arch", Unit::FeetInches).unwrap();
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group("Arch", Unit::FeetInches)
+        .unwrap();
     assert_eq!(
-        s.dimension_model().group(g).unwrap().format.fraction,
+        s.dimensions()
+            .dimension_model()
+            .group(g)
+            .unwrap()
+            .format
+            .fraction,
         FractionMode::Fraction {
             denominator: 8,
             reduce: true
@@ -160,19 +175,21 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
 
     let scale = ScaleState::Calibrated { scale: 0.5 };
     let a = s
+        .dimensions_mut()
         .add_dimension_group_with_scale("A", scale, format)
         .unwrap();
     assert_eq!(s.undo_depth(), 1);
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let made = model.group(a).unwrap();
     assert_eq!((made.scale, made.format), (scale, format));
 
-    s.set_group_standard(a, pdfcer_core::dimension::DimStandard::Iso)
+    s.dimensions_mut()
+        .set_group_standard(a, pdfcer_core::dimension::DimStandard::Iso)
         .unwrap();
     let depth = s.undo_depth();
-    let b = s.add_dimension_group_like("B", a).unwrap();
+    let b = s.dimensions_mut().add_dimension_group_like("B", a).unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let (from, copy) = (model.group(a).unwrap(), model.group(b).unwrap());
     assert_eq!(copy.name, "B");
     assert_eq!(
@@ -182,11 +199,12 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
     assert!(copy.visible && copy.ocg.is_none());
 
     assert!(matches!(
-        s.add_dimension_group_like("C", GroupId(99)),
+        s.dimensions_mut()
+            .add_dimension_group_like("C", GroupId(99)),
         Err(EditError::DimensionGroupNotFound { id: 99 })
     ));
     s.undo().unwrap();
-    assert!(s.dimension_model().group(b).is_none());
+    assert!(s.dimensions().dimension_model().group(b).is_none());
 }
 
 /// A unit change keeps the group's fraction where the new unit shows one,
@@ -195,24 +213,39 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
 fn a_unit_change_keeps_a_fraction_setting() {
     let mut s = EditSession::new(Document::from_bytes(minimal_pdf()).unwrap());
     let kept = NumberFormat::feet_inches(16, false);
-    let g = s.add_dimension_group_with_format("Arch", kept).unwrap();
-    assert_eq!(s.dimension_model().group(g).unwrap().format, kept);
+    let g = s
+        .dimensions_mut()
+        .add_dimension_group_with_format("Arch", kept)
+        .unwrap();
+    assert_eq!(
+        s.dimensions().dimension_model().group(g).unwrap().format,
+        kept
+    );
 
-    s.set_group_unit(g, Unit::FeetInches).unwrap();
-    assert_eq!(s.dimension_model().group(g).unwrap().format, kept);
+    s.dimensions_mut()
+        .set_group_unit(g, Unit::FeetInches)
+        .unwrap();
+    assert_eq!(
+        s.dimensions().dimension_model().group(g).unwrap().format,
+        kept
+    );
 
-    s.set_group_unit(g, Unit::Inch).unwrap();
-    let inch = s.dimension_model().group(g).unwrap().format;
+    s.dimensions_mut().set_group_unit(g, Unit::Inch).unwrap();
+    let inch = s.dimensions().dimension_model().group(g).unwrap().format;
     assert_eq!((inch.unit, inch.fraction), (Unit::Inch, kept.fraction));
 
-    s.set_group_unit(g, Unit::Millimeter).unwrap();
+    s.dimensions_mut()
+        .set_group_unit(g, Unit::Millimeter)
+        .unwrap();
     assert_eq!(
-        s.dimension_model().group(g).unwrap().format,
+        s.dimensions().dimension_model().group(g).unwrap().format,
         Unit::Millimeter.default_format()
     );
-    s.set_group_unit(g, Unit::FeetInches).unwrap();
+    s.dimensions_mut()
+        .set_group_unit(g, Unit::FeetInches)
+        .unwrap();
     assert_eq!(
-        s.dimension_model().group(g).unwrap().format,
+        s.dimensions().dimension_model().group(g).unwrap().format,
         Unit::FeetInches.default_format()
     );
 }
@@ -221,11 +254,12 @@ fn a_unit_change_keeps_a_fraction_setting() {
 #[test]
 fn a_group_added_with_a_format_undoes_in_one_step() {
     let mut s = EditSession::new(Document::from_bytes(minimal_pdf()).unwrap());
-    let before = s.dimension_model().groups().len();
-    s.add_dimension_group_with_format("Arch", NumberFormat::feet_inches(32, true))
+    let before = s.dimensions().dimension_model().groups().len();
+    s.dimensions_mut()
+        .add_dimension_group_with_format("Arch", NumberFormat::feet_inches(32, true))
         .unwrap();
     s.undo().unwrap();
-    assert_eq!(s.dimension_model().groups().len(), before);
+    assert_eq!(s.dimensions().dimension_model().groups().len(), before);
 }
 
 /// A group scale change with one locked member is refused, names that
@@ -242,12 +276,21 @@ fn a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing() {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
-    let locked = s.dimension_model().dimension(first).unwrap().annot.unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
+    let locked = s
+        .dimensions()
+        .dimension_model()
+        .dimension(first)
+        .unwrap()
+        .annot
+        .unwrap();
     s.set_annotation_flags(locked, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::LOCKED))
         .unwrap();
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let err = s
+        .dimensions_mut()
         .set_group_scale(
             DEFAULT_GROUP_ID,
             ScaleState::Calibrated { scale: 20.0 },
@@ -267,6 +310,7 @@ fn a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing() {
 fn a_format_the_record_cannot_store_is_refused() {
     let (mut s, id) = placed();
     let err = s
+        .dimensions_mut()
         .set_group_scale(
             DEFAULT_GROUP_ID,
             ScaleState::OneToOne,
@@ -284,7 +328,10 @@ fn a_format_the_record_cannot_store_is_refused() {
         }),
         ..StyleOverrides::default()
     };
-    let err = s.set_dimension_style(id, style).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .set_dimension_style(id, style)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::DimensionFormatOutOfRange { .. }),
         "{err}"

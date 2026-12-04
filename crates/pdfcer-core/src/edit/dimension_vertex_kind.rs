@@ -10,7 +10,7 @@ use crate::vector::Point;
 ///
 /// A free function rather than a method on the enum because its refusals name
 /// a [`DimensionId`], which belongs to the record, not the geometry. Pure, so
-/// [`super::EditSession::vertex_edit_preview`] and the three mutating verbs
+/// [`super::crate::edit::Dimensions::vertex_edit_preview`] and the three mutating verbs
 /// share it exactly.
 ///
 /// # The minimum vertex counts, and why they differ

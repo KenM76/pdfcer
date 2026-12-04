@@ -57,13 +57,19 @@ fn circle(show_diameter: bool) -> DimensionKind {
 fn setup(show_diameter: bool) -> (EditSession, ObjId, DimensionId) {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circle(show_diameter))
         .unwrap();
     (s, annot, id)
 }
 
 fn kind(s: &EditSession, id: DimensionId) -> DimensionKind {
-    s.dimension_model().dimension(id).unwrap().kind.clone()
+    s.dimensions()
+        .dimension_model()
+        .dimension(id)
+        .unwrap()
+        .kind
+        .clone()
 }
 
 /// The saved annotation's `/L` leader and its measured caption.
@@ -107,7 +113,7 @@ fn placing_outside_swings_the_leader_and_keeps_the_value() {
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let (_, caption0) = saved_leader(before, annot);
 
-    s.place_dimension(id, 20.0, 90.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 20.0, 90.0).unwrap();
     let k = kind(&s, id);
     let DimensionKind::Circular {
         leader_angle,
@@ -141,14 +147,16 @@ fn placing_outside_swings_the_leader_and_keeps_the_value() {
 #[test]
 fn an_inside_diameter_crosses_the_centre_and_is_clamped() {
     let (mut s, annot, id) = setup(true);
-    s.place_dimension(id, -1000.0, 180.0).unwrap();
+    s.dimensions_mut()
+        .place_dimension(id, -1000.0, 180.0)
+        .unwrap();
     assert_eq!(kind(&s, id).circular_text_distance(), Some(-100.0));
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let (l, _) = saved_leader(bytes, annot);
     assert!(close(&l, &[250.0, 200.0, 150.0, 200.0]), "{l:?}");
 
     // Switching to radius keeps the angle and clamps the text to the centre.
-    s.set_dimension_display(id, false).unwrap();
+    s.dimensions_mut().set_dimension_display(id, false).unwrap();
     let k = kind(&s, id);
     assert!(
         matches!(k, DimensionKind::Circular { leader_angle, .. } if (leader_angle - 180.0).abs() < 1e-9)
@@ -161,7 +169,7 @@ fn an_inside_diameter_crosses_the_centre_and_is_clamped() {
 fn undo_restores_the_unplaced_circle() {
     let (mut s, _annot, id) = setup(false);
     let before = kind(&s, id);
-    s.place_dimension(id, 30.0, 45.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 30.0, 45.0).unwrap();
     assert_ne!(kind(&s, id), before);
     s.undo().unwrap();
     assert_eq!(kind(&s, id), before);

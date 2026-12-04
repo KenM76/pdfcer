@@ -70,17 +70,21 @@ fn annot_of(bytes: Vec<u8>, id: ObjId) -> (pdfcer_core::object::Dict, String) {
 }
 
 fn mark_of(s: &EditSession, id: DimensionId) -> Option<CentreMarkSpec> {
-    s.centre_mark_host(id).and_then(CentreMarkHost::mark)
+    s.dimensions()
+        .centre_mark_host(id)
+        .and_then(CentreMarkHost::mark)
 }
 
 #[test]
 fn a_circular_gains_a_mark_its_label_moves_and_undo_restores_both() {
     let mut s = hello();
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(None))
         .unwrap();
     let before = annot_of(save(&s), annot).1;
     let anchor = s
+        .dimensions()
         .dimension_model()
         .dimension(id)
         .unwrap()
@@ -88,11 +92,15 @@ fn a_circular_gains_a_mark_its_label_moves_and_undo_restores_both() {
         .label_anchor();
     let depth = s.undo_depth();
 
-    let outcome = s.set_centre_mark(id, Some(EXTENDED)).unwrap();
+    let outcome = s
+        .dimensions_mut()
+        .set_centre_mark(id, Some(EXTENDED))
+        .unwrap();
     assert!(outcome.label_moved);
     assert_eq!(s.undo_depth(), depth + 1);
     assert_ne!(
-        s.dimension_model()
+        s.dimensions()
+            .dimension_model()
             .dimension(id)
             .unwrap()
             .kind
@@ -111,7 +119,7 @@ fn a_circular_gains_a_mark_its_label_moves_and_undo_restores_both() {
     s.redo().unwrap();
     assert_eq!(annot_of(save(&s), annot).1, after);
 
-    let cleared = s.set_centre_mark(id, None).unwrap();
+    let cleared = s.dimensions_mut().set_centre_mark(id, None).unwrap();
     assert!(cleared.label_moved);
     assert_eq!(mark_of(&s, id), None);
     assert_eq!(annot_of(save(&s), annot).1, before);
@@ -121,9 +129,11 @@ fn a_circular_gains_a_mark_its_label_moves_and_undo_restores_both() {
 fn a_stored_text_distance_keeps_the_label_where_it_is() {
     let mut s = hello();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(Some(60.0)))
         .unwrap();
     let outcome = s
+        .dimensions_mut()
         .set_centre_mark(id, Some(CentreMarkSpec::default()))
         .unwrap();
     assert_eq!(outcome, CentreMarkOutcome::default());
@@ -134,10 +144,11 @@ fn a_stored_text_distance_keeps_the_label_where_it_is() {
 fn setting_the_current_mark_still_commits_one_entry() {
     let mut s = hello();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(None))
         .unwrap();
     let depth = s.undo_depth();
-    let outcome = s.set_centre_mark(id, None).unwrap();
+    let outcome = s.dimensions_mut().set_centre_mark(id, None).unwrap();
     assert!(!outcome.label_moved);
     assert_eq!(s.undo_depth(), depth + 1);
 }
@@ -146,6 +157,7 @@ fn setting_the_current_mark_still_commits_one_entry() {
 fn a_standalone_mark_is_replaced_ink_and_all_but_never_cleared() {
     let mut s = hello();
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -165,19 +177,22 @@ fn a_standalone_mark_is_replaced_ink_and_all_but_never_cleared() {
     };
     assert_eq!(strokes(&s), 2);
 
-    let outcome = s.set_centre_mark(id, Some(EXTENDED)).unwrap();
+    let outcome = s
+        .dimensions_mut()
+        .set_centre_mark(id, Some(EXTENDED))
+        .unwrap();
     assert!(!outcome.label_moved);
     assert_eq!(strokes(&s), 6);
     let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
     assert_eq!(
-        reopened.centre_mark_host(id),
+        reopened.dimensions().centre_mark_host(id),
         Some(CentreMarkHost::Standalone { mark: EXTENDED })
     );
 
     let depth = s.undo_depth();
     let bytes = save(&s);
     assert!(matches!(
-        s.set_centre_mark(id, None),
+        s.dimensions_mut().set_centre_mark(id, None),
         Err(EditError::CentreMarkRequired { id: 0 })
     ));
     assert_eq!(s.undo_depth(), depth);
@@ -190,6 +205,7 @@ fn a_standalone_mark_is_replaced_ink_and_all_but_never_cleared() {
 fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
     let mut s = hello();
     let (_, linear) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -204,6 +220,7 @@ fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
         )
         .unwrap();
     let (_, circ) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(None))
         .unwrap();
     let depth = s.undo_depth();
@@ -211,12 +228,12 @@ fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
 
     for mark in [None, Some(CentreMarkSpec::default())] {
         assert!(matches!(
-            s.set_centre_mark(linear, mark),
+            s.dimensions_mut().set_centre_mark(linear, mark),
             Err(EditError::NotACentreMarkHost { .. })
         ));
     }
     assert!(matches!(
-        s.set_centre_mark(DimensionId(99), None),
+        s.dimensions_mut().set_centre_mark(DimensionId(99), None),
         Err(EditError::DimensionNotFound { id: 99 })
     ));
     let bad = CentreMarkSpec {
@@ -224,7 +241,7 @@ fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
         angle: f64::NAN,
     };
     assert!(matches!(
-        s.set_centre_mark(circ, Some(bad)),
+        s.dimensions_mut().set_centre_mark(circ, Some(bad)),
         Err(EditError::CentreGeometryDegenerate { .. })
     ));
     assert_eq!(s.undo_depth(), depth);
@@ -235,9 +252,11 @@ fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
 fn the_preflight_names_each_host_and_whether_it_can_clear() {
     let mut s = hello();
     let (_, circ) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(None))
         .unwrap();
     let (_, line) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -247,12 +266,12 @@ fn the_preflight_names_each_host_and_whether_it_can_clear() {
             },
         )
         .unwrap();
-    let host = s.centre_mark_host(circ).unwrap();
+    let host = s.dimensions().centre_mark_host(circ).unwrap();
     assert_eq!(host, CentreMarkHost::Circular { mark: None });
     assert!(host.can_clear());
     assert_eq!(host.mark(), None);
-    assert_eq!(s.centre_mark_host(line), None);
-    assert_eq!(s.centre_mark_host(DimensionId(99)), None);
+    assert_eq!(s.dimensions().centre_mark_host(line), None);
+    assert_eq!(s.dimensions().centre_mark_host(DimensionId(99)), None);
 
     // Out-of-crate construction: the enum's variants build from outside, and
     // the outcome only through `Default`.

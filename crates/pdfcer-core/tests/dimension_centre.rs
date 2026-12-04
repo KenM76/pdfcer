@@ -92,7 +92,10 @@ fn session() -> EditSession {
 }
 
 fn kind(s: &EditSession, id: DimensionId) -> Option<DimensionKind> {
-    s.dimension_model().dimension(id).map(|d| d.kind.clone())
+    s.dimensions()
+        .dimension_model()
+        .dimension(id)
+        .map(|d| d.kind.clone())
 }
 
 fn save(s: &EditSession) -> Vec<u8> {
@@ -240,6 +243,7 @@ fn a_degenerate_centre_line_or_mark_is_refused_before_anything_is_written() {
     let mut s = session();
     let p = Point::new(10.0, 10.0);
     let err = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -250,6 +254,7 @@ fn a_degenerate_centre_line_or_mark_is_refused_before_anything_is_written() {
     let mut flat = circle();
     flat.radius = 0.0;
     let err = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -267,6 +272,7 @@ fn a_degenerate_centre_line_or_mark_is_refused_before_anything_is_written() {
 fn a_centre_line_saves_reopens_and_reads_back_as_a_centre_line() {
     let mut s = session();
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
         .unwrap();
     let bytes = save(&s);
@@ -310,9 +316,10 @@ fn a_centre_line_saves_reopens_and_reads_back_as_a_centre_line() {
 fn a_centre_line_is_a_snap_target_at_its_ends_and_midpoint() {
     let mut s = session();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
         .unwrap();
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let record = model.dimension(id).unwrap();
     let snaps = record.centre_snap_points(model.group(record.group).unwrap());
     let at = |role| {
@@ -333,11 +340,12 @@ fn a_centre_line_is_a_snap_target_at_its_ends_and_midpoint() {
 fn a_centre_line_moves_deletes_and_undoes_as_one_step_each() {
     let mut s = session();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
         .unwrap();
     assert_eq!(s.undo_depth(), 1, "authoring is one undo step");
 
-    s.move_dimension(id, 10.0, -5.0).unwrap();
+    s.dimensions_mut().move_dimension(id, 10.0, -5.0).unwrap();
     let Some(DimensionKind::CentreLine { a, b }) = kind(&s, id) else {
         panic!("moved into something else")
     };
@@ -345,7 +353,7 @@ fn a_centre_line_moves_deletes_and_undoes_as_one_step_each() {
     s.undo();
     assert_eq!(kind(&s, id), Some(parallel_centre_line()));
 
-    s.delete_dimension(id).unwrap();
+    s.dimensions_mut().delete_dimension(id).unwrap();
     assert_eq!(kind(&s, id), None);
     s.undo();
     assert_eq!(kind(&s, id), Some(parallel_centre_line()));
@@ -355,14 +363,15 @@ fn a_centre_line_moves_deletes_and_undoes_as_one_step_each() {
 fn a_centre_line_has_no_label_to_edit_or_place() {
     let mut s = session();
     let (_, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
         .unwrap();
     assert!(matches!(
-        s.set_dimension_label(id, Some("CL")),
+        s.dimensions_mut().set_dimension_label(id, Some("CL")),
         Err(EditError::CentreGeometryHasNoLabel { .. })
     ));
     assert!(matches!(
-        s.place_dimension(id, 5.0, 0.0),
+        s.dimensions_mut().place_dimension(id, 5.0, 0.0),
         Err(EditError::CentreGeometryHasNoLabel { .. })
     ));
 }
@@ -374,7 +383,10 @@ fn a_standalone_centre_mark_is_an_ink_cross_and_reads_back() {
         fit: circle(),
         mark: CentreMarkSpec::default(),
     };
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, mark.clone()).unwrap();
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, mark.clone())
+        .unwrap();
     let bytes = save(&s);
     let reopened = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());
     assert_eq!(kind(&reopened, id), Some(mark));
@@ -404,7 +416,10 @@ fn extension_lines_are_off_by_default_and_run_past_the_rim_when_on() {
             angle: 0.0,
         },
     };
-    let (annot, _) = s.add_dimension(0, DEFAULT_GROUP_ID, mark).unwrap();
+    let (annot, _) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, mark)
+        .unwrap();
     let (dict, _) = saved(save(&s), annot);
     let strokes = ink_strokes(&dict);
     assert_eq!(strokes.len(), 6);
@@ -424,15 +439,19 @@ fn the_group_centre_mark_size_sets_the_arm() {
         fit: circle(),
         mark: CentreMarkSpec::default(),
     };
-    let (annot, _) = s.add_dimension(0, DEFAULT_GROUP_ID, mark).unwrap();
-    s.set_group_style(
-        DEFAULT_GROUP_ID,
-        GroupStyle {
-            centre_mark_size: Some(CentreMarkSize::Fixed(12.0)),
-            ..GroupStyle::default()
-        },
-    )
-    .unwrap();
+    let (annot, _) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, mark)
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_style(
+            DEFAULT_GROUP_ID,
+            GroupStyle {
+                centre_mark_size: Some(CentreMarkSize::Fixed(12.0)),
+                ..GroupStyle::default()
+            },
+        )
+        .unwrap();
     let (dict, _) = saved(save(&s), annot);
     assert_eq!(ink_strokes(&dict)[0], vec![212.0, 200.0, 188.0, 200.0]);
     assert_eq!(
@@ -452,8 +471,11 @@ fn a_diameter_with_its_centre_mark_is_one_object() {
         text_distance: None,
         centre_mark: Some(CentreMarkSpec::default()),
     };
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, dia.clone()).unwrap();
-    assert_eq!(s.dimension_model().dimensions().len(), 1);
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, dia.clone())
+        .unwrap();
+    assert_eq!(s.dimensions().dimension_model().dimensions().len(), 1);
     let bytes = save(&s);
     let reopened = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());
     assert_eq!(kind(&reopened, id), Some(dia.clone()));
@@ -465,7 +487,9 @@ fn a_diameter_with_its_centre_mark_is_one_object() {
     );
 
     // Rotating turns the mark with the leader; undo restores both.
-    s.rotate_dimension(id, (200.0, 200.0), 30.0).unwrap();
+    s.dimensions_mut()
+        .rotate_dimension(id, (200.0, 200.0), 30.0)
+        .unwrap();
     let Some(DimensionKind::Circular {
         centre_mark: Some(m),
         ..
@@ -476,25 +500,27 @@ fn a_diameter_with_its_centre_mark_is_one_object() {
     assert!((m.angle - 30.0).abs() < 1e-9, "{}", m.angle);
     s.undo();
     assert_eq!(kind(&s, id), Some(dia));
-    s.delete_dimension(id).unwrap();
-    assert!(s.dimension_model().dimensions().is_empty());
+    s.dimensions_mut().delete_dimension(id).unwrap();
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
 }
 
 #[test]
 fn an_incremental_save_leaves_untouched_objects_byte_identical() {
     let original = pdf();
     let mut s = session();
-    s.add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
         .unwrap();
-    s.add_dimension(
-        0,
-        DEFAULT_GROUP_ID,
-        DimensionKind::CentreMark {
-            fit: circle(),
-            mark: CentreMarkSpec::default(),
-        },
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .add_dimension(
+            0,
+            DEFAULT_GROUP_ID,
+            DimensionKind::CentreMark {
+                fit: circle(),
+                mark: CentreMarkSpec::default(),
+            },
+        )
+        .unwrap();
     let bytes = save(&s);
     assert_eq!(&bytes[..original.len()], &original[..]);
     let appended = String::from_utf8_lossy(&bytes[original.len()..]).into_owned();

@@ -63,16 +63,26 @@ fn linear(y: f64) -> DimensionKind {
 /// two in a calibrated "Arch" group.
 fn dimensioned() -> Document {
     let mut s = EditSession::new(Document::from_bytes(two_page_pdf()).unwrap());
-    let arch = s.add_dimension_group("Arch", Unit::FeetInches).unwrap();
-    s.set_group_scale(
-        arch,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::feet_inches(16, true),
-    )
-    .unwrap();
-    s.add_dimension(0, DEFAULT_GROUP_ID, linear(200.0)).unwrap();
-    s.add_dimension(1, arch, linear(150.0)).unwrap();
-    s.add_dimension(1, arch, linear(250.0)).unwrap();
+    let arch = s
+        .dimensions_mut()
+        .add_dimension_group("Arch", Unit::FeetInches)
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            arch,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::feet_inches(16, true),
+        )
+        .unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear(200.0))
+        .unwrap();
+    s.dimensions_mut()
+        .add_dimension(1, arch, linear(150.0))
+        .unwrap();
+    s.dimensions_mut()
+        .add_dimension(1, arch, linear(250.0))
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     Document::from_bytes(bytes).unwrap()
 }
@@ -88,7 +98,7 @@ fn extract_keeps_the_ce_dimensions_of_the_copied_pages() {
     );
 
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.groups().len(), 2, "every group is carried");
     let arch = model.groups().iter().find(|g| g.name == "Arch").unwrap();
     assert_eq!(arch.scale, ScaleState::Calibrated { scale: 0.01 });
@@ -98,10 +108,15 @@ fn extract_keeps_the_ce_dimensions_of_the_copied_pages() {
 
     // The records are wired to the copies: a group edit regenerates both.
     let arch = arch.id;
-    assert_eq!(s.set_group_unit(arch, Unit::Millimeter).unwrap(), 2);
-    let first = s.dimension_model().dimensions()[0].id;
-    s.delete_dimension(first).unwrap();
-    assert_eq!(s.dimension_model().dimensions().len(), 1);
+    assert_eq!(
+        s.dimensions_mut()
+            .set_group_unit(arch, Unit::Millimeter)
+            .unwrap(),
+        2
+    );
+    let first = s.dimensions().dimension_model().dimensions()[0].id;
+    s.dimensions_mut().delete_dimension(first).unwrap();
+    assert_eq!(s.dimensions().dimension_model().dimensions().len(), 1);
 }
 
 #[test]
@@ -112,7 +127,7 @@ fn the_sidecar_can_be_left_behind() {
     let (bytes, report) = pageops::assemble(&[view], &[(0, 1)], &options).unwrap();
     assert_eq!(report.ce_dimensions_carried, 0);
     let s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    assert!(s.dimension_model().dimensions().is_empty());
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
 }
 
 #[test]
@@ -174,7 +189,9 @@ fn layers(bytes: &[u8]) -> (usize, bool) {
         .and_then(|ocp| ocp.get(b"OCGs"))
         .and_then(|o| d.resolve(o).as_array())
         .map_or(0, <[Object]>::len);
-    let model = EditSession::new(Document::from_bytes(bytes.to_vec()).unwrap()).dimension_model();
+    let model = EditSession::new(Document::from_bytes(bytes.to_vec()).unwrap())
+        .dimensions()
+        .dimension_model();
     let on_layer = model.dimensions().iter().all(|record| {
         let layer = model.group(record.group).and_then(|g| g.ocg);
         let oc = d
@@ -216,16 +233,28 @@ fn a_file_merge_combines_the_sidecars() {
     // One layer per group: the second copy's layers are not kept.
     assert_eq!(layers(&bytes), (2, true));
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.groups().len(), 2);
     assert_eq!(model.dimensions().len(), 6);
     let arch = model.groups().iter().find(|g| g.name == "Arch").unwrap();
     assert_eq!(arch.scale, ScaleState::Calibrated { scale: 0.01 });
     // Both copies follow the one group.
-    assert_eq!(s.set_group_unit(arch.id, Unit::Millimeter).unwrap(), 4);
-    let first = s.dimension_model().dimensions()[0].id;
-    s.delete_dimension(first).unwrap();
-    assert_eq!(reopened(&s).dimension_model().dimensions().len(), 5);
+    assert_eq!(
+        s.dimensions_mut()
+            .set_group_unit(arch.id, Unit::Millimeter)
+            .unwrap(),
+        4
+    );
+    let first = s.dimensions().dimension_model().dimensions()[0].id;
+    s.dimensions_mut().delete_dimension(first).unwrap();
+    assert_eq!(
+        reopened(&s)
+            .dimensions()
+            .dimension_model()
+            .dimensions()
+            .len(),
+        5
+    );
 
     let (_, report) = pageops::extract(&of(&source), &[1]).unwrap();
     assert_eq!(report.ce_dimensions_as_lines, [0]);
@@ -242,7 +271,7 @@ fn a_file_merge_leaves_a_newer_sidecar_and_carries_the_rest() {
         (3, 3)
     );
     let s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    assert_eq!(s.dimension_model().dimensions().len(), 3);
+    assert_eq!(s.dimensions().dimension_model().dimensions().len(), 3);
 }
 
 #[test]
@@ -265,13 +294,13 @@ fn insert_carries_the_ce_dimensions_as_one_undo_step() {
         // Arch, and the default the plain destination adopted (G298).
         (2, 0, 0)
     );
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.groups().len(), 2);
     let arch = model.groups().iter().find(|g| g.name == "Arch").unwrap().id;
     assert!(model.dimensions().iter().all(|d| d.group == arch));
 
     s.undo().unwrap();
-    assert!(s.dimension_model().dimensions().is_empty());
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
     assert!(
         !reopened(&s)
             .to_incremental_bytes(&SaveOptions::identity())
@@ -283,8 +312,14 @@ fn insert_carries_the_ce_dimensions_as_one_undo_step() {
     s.redo().unwrap();
 
     let mut again = reopened(&s);
-    assert_eq!(again.dimension_model().dimensions().len(), 2);
-    assert_eq!(again.set_group_unit(arch, Unit::Millimeter).unwrap(), 2);
+    assert_eq!(again.dimensions().dimension_model().dimensions().len(), 2);
+    assert_eq!(
+        again
+            .dimensions_mut()
+            .set_group_unit(arch, Unit::Millimeter)
+            .unwrap(),
+        2
+    );
 }
 
 #[test]
@@ -330,23 +365,29 @@ fn a_merge_joins_a_group_of_the_same_settings() {
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert_eq!(layers(&saved), (2, true));
     let mut s = reopened(&s);
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!((model.groups().len(), model.dimensions().len()), (2, 6));
     let arch = model.groups().iter().find(|g| g.name == "Arch").unwrap().id;
-    assert_eq!(s.set_group_unit(arch, Unit::Millimeter).unwrap(), 4);
+    assert_eq!(
+        s.dimensions_mut()
+            .set_group_unit(arch, Unit::Millimeter)
+            .unwrap(),
+        4
+    );
 }
 
 #[test]
 fn a_merge_renames_a_group_whose_name_is_taken_by_other_settings() {
     let source = dimensioned();
     let mut s = EditSession::new(dimensioned());
-    let own = s.dimension_model().groups()[1].id;
-    s.set_group_scale(
-        own,
-        ScaleState::Calibrated { scale: 0.5 },
-        NumberFormat::feet_inches(16, true),
-    )
-    .unwrap();
+    let own = s.dimensions().dimension_model().groups()[1].id;
+    s.dimensions_mut()
+        .set_group_scale(
+            own,
+            ScaleState::Calibrated { scale: 0.5 },
+            NumberFormat::feet_inches(16, true),
+        )
+        .unwrap();
     let out = s
         .merge_document(&view_of(&source), pageops::InsertPosition::End)
         .unwrap();
@@ -361,7 +402,7 @@ fn a_merge_renames_a_group_whose_name_is_taken_by_other_settings() {
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert_eq!(layers(&saved), (3, true));
     let mut s = reopened(&s);
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let brought = model
         .groups()
         .iter()
@@ -380,7 +421,12 @@ fn a_merge_renames_a_group_whose_name_is_taken_by_other_settings() {
             .count()
     };
     assert_eq!((count(own), count(brought.id)), (2, 2));
-    assert_eq!(s.set_group_unit(brought.id, Unit::Millimeter).unwrap(), 2);
+    assert_eq!(
+        s.dimensions_mut()
+            .set_group_unit(brought.id, Unit::Millimeter)
+            .unwrap(),
+        2
+    );
 }
 
 #[test]
@@ -395,7 +441,7 @@ fn a_newer_sidecar_on_either_side_arrives_as_lines() {
         (0, 2)
     );
     assert!(out.ce_dimension_sidecar_newer);
-    assert!(s.dimension_model().dimensions().is_empty());
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
 
     let mut s = EditSession::new(newer);
     let out = s

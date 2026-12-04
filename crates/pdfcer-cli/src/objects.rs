@@ -715,7 +715,7 @@ pub(crate) fn cmd_object_paste(args: &ObjectPasteArgs<'_>) -> u8 {
             outcome
         }
     };
-    let anchors = session.last_anchor_resolutions().to_vec();
+    let anchors = session.dimensions().last_anchor_resolutions().to_vec();
     let Some(output) = args.output else {
         eprintln!("pdfcer: object-paste refused: --output is required unless --preview");
         return exit::EDIT_REFUSED;

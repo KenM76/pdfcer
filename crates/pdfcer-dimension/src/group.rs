@@ -232,7 +232,7 @@ pub enum DimensionKind {
         /// Stored on the kind, beside the placement scalars, because it is
         /// per-instance geometry: placement, re-bake and group restyle carry
         /// it the way they carry `text_along`. Set it through
-        /// `pdfcer_core::edit::EditSession::set_dimension_extension_gap`, which
+        /// `EditSession::dimensions_mut().set_dimension_extension_gap`, which
         /// refuses a value the extension line could not be drawn with.
         extension_gap: [Option<f64>; 2],
     },
@@ -247,7 +247,7 @@ pub enum DimensionKind {
         /// Whether the circle outline is drawn. `false` hides it and leaves
         /// the leader, label and any centre mark; a sidecar without the key
         /// reads `true`. Set it with
-        /// `pdfcer_core::edit::EditSession::set_circular_circle_shown`.
+        /// `EditSession::dimensions_mut().set_circular_circle_shown`.
         show_circle: bool,
         /// Direction of the leader from the centre, in degrees
         /// counter-clockwise from page +x. `0.0` is where every circular ce
@@ -360,7 +360,7 @@ pub enum DimensionKind {
         ///
         /// **At least two** for an open path and **at least three** for a
         /// closed one — enforced at the verbs that can shorten the list
-        /// (`pdfcer_core::edit::EditSession::remove_dimension_vertex`) rather
+        /// (`EditSession::dimensions_mut().remove_dimension_vertex`) rather
         /// than by this type, because a `Vec` cannot express the bound and a
         /// wrapper that could would have to be constructible by the shell
         /// anyway. [`Self::measured_points`] is defined for a shorter list
@@ -384,8 +384,8 @@ pub enum DimensionKind {
         /// recorded in the `/PieceInfo` sidecar.
         ///
         /// Meaningful only with `closed: true` and **at least three** vertices;
-        /// `pdfcer_core::edit::EditSession::add_dimension` and
-        /// `pdfcer_core::edit::EditSession::set_dimension_area` refuse anything
+        /// `EditSession::dimensions_mut().add_dimension` and
+        /// `EditSession::dimensions_mut().set_dimension_area` refuse anything
         /// else by name. The value is [`pdfcer_vector::lines::polygon_area`] in
         /// square points, scaled by the group's scale squared.
         area: bool,
@@ -406,14 +406,14 @@ pub enum DimensionKind {
         /// shape, which is what dragging a corner should look like.
         ///
         /// So the anchor is `centroid + (text_along, offset)` in page axes,
-        /// which also means `pdfcer_core::edit::EditSession::place_dimension`
+        /// which also means `EditSession::dimensions_mut().place_dimension`
         /// carries this kind with no new fields and no new semantics: a drag
         /// still resolves to one `(offset, text_along)` pair.
         offset: f64,
         /// The label's displacement from the vertex centroid, ALONG PAGE +x.
         ///
         /// Named `text_along` to match [`Self::Linear`] and [`Self::Angular`]
-        /// so `pdfcer_core::edit::EditSession::place_dimension`'s two arguments
+        /// so `EditSession::dimensions_mut().place_dimension`'s two arguments
         /// mean the same thing on every placeable kind. See [`Self::Perimeter::offset`]
         /// for why the pair is page-axis-relative here and frame-relative
         /// there.
@@ -806,7 +806,7 @@ impl DimensionKind {
     /// so the dimension lies about the drawing; or both change, so nothing was
     /// measured and the operator has drawn a number rather than taken one. The
     /// operation an operator actually wants is
-    /// `EditSession::set_group_scale`,
+    /// `EditSession::dimensions_mut().set_group_scale`,
     /// which changes the measurement RATIO — points per unit — and already
     /// ships. Rule 15's distinction is exactly this: a ce dimension's text IS
     /// its measurement.
@@ -833,7 +833,7 @@ impl DimensionKind {
     ///
     /// `constraint` is **not** handled here; it is a caller-level decision
     /// because it can be invalidated by the rotation. See
-    /// `EditSession::rotate_dimension`.
+    /// `EditSession::dimensions_mut().rotate_dimension`.
     #[must_use]
     pub fn rotated(self, pivot: Point, radians: f64) -> Self {
         let (sin, cos) = radians.sin_cos();
@@ -1317,7 +1317,7 @@ impl DimensionModel {
     /// Remove the group with `id`, returning whether it existed.
     ///
     /// **Does not touch its members.** Callers decide what happens to them
-    /// — see `EditSession::delete_dimension_group_with` and `GroupDeletion`,
+    /// — see `EditSession::dimensions_mut().delete_dimension_group_with` and `GroupDeletion`,
     /// where that decision is the operator's rather than this model's. A
     /// remover that silently orphaned dimensions would leave records whose
     /// `group` resolves to nothing, and every reader of this model would

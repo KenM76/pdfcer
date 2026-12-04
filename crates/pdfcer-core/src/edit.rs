@@ -128,6 +128,8 @@ mod flatten_dimensions;
 mod free_text_rebake;
 mod markup_rebake_keys;
 pub use dimension_centre_mark::{CentreMarkHost, CentreMarkOutcome};
+mod dimension_handle;
+pub use dimension_handle::{Dimensions, DimensionsMut};
 use dimension_vertex_kind::vertex_edited_kind;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::forms::match_option;
@@ -3408,7 +3410,7 @@ fn unique_field_name(base: &str, taken: &BTreeSet<String>) -> String {
 /// The three verbs are what a shell and a CLI want to call — `insert` reads as
 /// insert. But all three share one set of guards, one label recomputation and
 /// one undo entry, and they are all previewable by the same question. Routing
-/// them through one value lets [`EditSession::vertex_edit_preview`] be a
+/// them through one value lets [`crate::edit::Dimensions::vertex_edit_preview`] be a
 /// single method rather than three that must stay in step, and lets
 /// [`CommandKind::EditDimensionVertex`] say precisely which edit an undo entry
 /// would revert instead of collapsing all three into one label.
@@ -3610,7 +3612,7 @@ impl InkEdit {
     }
 }
 
-/// What a vertex edit did — or, from [`EditSession::vertex_edit_preview`],
+/// What a vertex edit did — or, from [`crate::edit::Dimensions::vertex_edit_preview`],
 /// what it would do (`Pass 107.0`).
 ///
 /// # This IS the rule-4 disclosure, and it is the reason the verb returns
@@ -3882,7 +3884,7 @@ pub struct AdoptOutcome {
 /// available as a quiet default, and an operator who deletes a group holding
 /// forty dimensions should be told that before it happens, not after.
 ///
-/// [`EditSession::delete_dimension_group`] takes [`Self::Refuse`]; the
+/// [`crate::edit::DimensionsMut::delete_dimension_group`] takes [`Self::Refuse`]; the
 /// `_with` variant takes whichever the operator chose, which is the same
 /// pairing `delete_pages` / `delete_pages_with` already uses for the
 /// separation question.
@@ -3897,7 +3899,7 @@ pub enum GroupDeletion {
     ///
     /// The members are re-measured and their appearances regenerated against
     /// the destination's scale and format, exactly as
-    /// [`EditSession::set_dimension_group`] does — a dimension that changed
+    /// [`crate::edit::DimensionsMut::set_dimension_group`] does — a dimension that changed
     /// group without changing what it reads would be showing a measurement
     /// its own group does not agree with.
     Reassign(crate::dimension::GroupId),
@@ -6401,7 +6403,7 @@ pub enum EditError {
     /// # What is new is SAYING SO
     ///
     /// The model enforced it by returning `true` — "still visible" — and
-    /// [`EditSession::toggle_dimension_layer`] passed that back as `Ok(true)`,
+    /// [`crate::edit::DimensionsMut::toggle_dimension_layer`] passed that back as `Ok(true)`,
     /// **committed a command anyway, and wrote an incremental revision.**
     /// Measured on the release binary 2026-08-30:
     ///
@@ -6454,7 +6456,7 @@ pub enum EditError {
     /// deletion paths. [`crate::dimension::DimensionModel::delete_group`] has
     /// guarded it since `Pass 25.7` (`if id == DEFAULT_GROUP_ID { return 0 }`)
     /// — but that is the pure-model helper, reached only by this crate's own
-    /// tests. [`EditSession::delete_dimension_group_with`], the verb every
+    /// tests. [`crate::edit::DimensionsMut::delete_dimension_group_with`], the verb every
     /// consumer actually calls, went straight to `remove_group` with no check
     /// at all.
     ///
@@ -6575,9 +6577,9 @@ pub enum EditError {
         /// The dimension id.
         id: u32,
     },
-    /// [`EditSession::set_centre_mark`] was asked to clear the mark of a
+    /// [`crate::edit::DimensionsMut::set_centre_mark`] was asked to clear the mark of a
     /// standalone centre mark, which is nothing without it; removing one is
-    /// [`EditSession::delete_dimension`].
+    /// [`crate::edit::DimensionsMut::delete_dimension`].
     #[error(
         "ce dimension {id} is a standalone centre mark; it cannot lose its mark, delete the ce dimension instead"
     )]
@@ -6585,7 +6587,7 @@ pub enum EditError {
         /// The dimension id.
         id: u32,
     },
-    /// [`EditSession::set_centre_mark`] named a ce dimension that carries no
+    /// [`crate::edit::DimensionsMut::set_centre_mark`] named a ce dimension that carries no
     /// centre mark: only a radius/diameter ce dimension or a standalone
     /// centre mark does.
     #[error(
@@ -6598,7 +6600,7 @@ pub enum EditError {
     /// A centre line with coincident or non-finite ends, a centre mark on a
     /// circle whose radius is not a positive finite length, or a centre mark
     /// whose angle is not finite, was handed to
-    /// [`EditSession::add_dimension`] or [`EditSession::set_centre_mark`].
+    /// [`crate::edit::DimensionsMut::add_dimension`] or [`crate::edit::DimensionsMut::set_centre_mark`].
     #[error("that centre line or centre mark is degenerate: {reason}")]
     CentreGeometryDegenerate {
         /// What is wrong with it.
@@ -6647,7 +6649,7 @@ pub enum EditError {
     /// whole ce dimension) is a decision the operator did not ask for.
     ///
     /// The shell is expected to grey the menu item instead of catching this —
-    /// [`EditSession::vertex_edit_preview`] answers the same question without
+    /// [`crate::edit::Dimensions::vertex_edit_preview`] answers the same question without
     /// mutating anything, which is what makes that possible.
     #[error(
         "removing that vertex would leave {remaining}, and a {shape} perimeter needs at least {minimum}"
@@ -8557,7 +8559,7 @@ pub enum EditError {
     /// the same act as removing it.
     ///
     /// Refused by name rather than handled, because the correct verb
-    /// already exists: [`EditSession::set_dimension_style`] restyles a ce
+    /// already exists: [`crate::edit::DimensionsMut::set_dimension_style`] restyles a ce
     /// dimension through the model that knows what one is. This is a
     /// signpost, not a limitation.
     /// A `/FreeText` was authored with a `MarkupOptions::note` whose words
@@ -9116,7 +9118,7 @@ pub struct EditSession {
     /// structure tree; drained into the verb's report.
     structure_notes: Vec<String>,
     /// The ce dimensions the last command re-solved or detached through
-    /// their anchors; see [`EditSession::last_anchor_resolutions`].
+    /// their anchors; see [`crate::edit::Dimensions::last_anchor_resolutions`].
     anchor_report: Vec<crate::dimension::Resolved>,
     /// Live inside `grouped`; see `undo_group`.
     undo_group: Option<undo_group::Group>,
@@ -14712,7 +14714,7 @@ impl EditSession {
     /// information.
     ///
     /// **It shares ONE body with the verb**, in the shape
-    /// [`Self::vertex_edit_preview`] established, so `preview(..).is_ok()`
+    /// [`crate::edit::Dimensions::vertex_edit_preview`] established, so `preview(..).is_ok()`
     /// **is** the predicate rather than a second implementation that agrees
     /// with it until somebody changes one. A preview that says yes and a call
     /// that then refuses is not a reachable state.
@@ -15508,7 +15510,9 @@ impl EditSession {
         if let Some(existing) = model.groups().iter().find(|g| g.name == name) {
             return Ok((existing.id, false));
         }
-        let id = self.add_dimension_group(name, format.unit)?;
+        let id = self
+            .dimensions_mut()
+            .add_dimension_group(name, format.unit)?;
         // Only what differs from a fresh group's defaults is written, so a
         // clip from an uncalibrated group does not stamp a redundant setting
         // onto the document it lands in.
@@ -15518,13 +15522,13 @@ impl EditSession {
         // defaults.
         let fresh = format.unit.default_format();
         if scale != crate::dimension::ScaleState::NeverSet || *format != fresh {
-            self.set_group_scale(id, scale, *format)?;
+            self.dimensions_mut().set_group_scale(id, scale, *format)?;
         }
         if standard != crate::dimension::DimStandard::default() {
-            self.set_group_standard(id, standard)?;
+            self.dimensions_mut().set_group_standard(id, standard)?;
         }
         if style != crate::dimension::GroupStyle::default() {
-            self.set_group_style(id, style)?;
+            self.dimensions_mut().set_group_style(id, style)?;
         }
         Ok((id, true))
     }
@@ -15552,7 +15556,7 @@ impl EditSession {
     ///
     /// A pasted ce dimension anchored to a target pasted with it follows the
     /// copy of the target; one whose target was not in the clip loses that
-    /// anchor, is listed detached by [`Self::last_anchor_resolutions`] and
+    /// anchor, is listed detached by [`crate::edit::Dimensions::last_anchor_resolutions`] and
     /// gets a `paste:` disclosure. A clip carrying anchors pastes as one undo
     /// entry with its annotations, so undo restores the anchors exactly.
     ///
@@ -19196,7 +19200,7 @@ impl EditSession {
     /// has to delegate to a per-target verb that commits for itself.
     ///
     /// [`Self::delete_annotation`] is exactly that shape: it routes a ce
-    /// dimension to [`Self::delete_dimension`] and a redaction mark to
+    /// dimension to [`crate::edit::DimensionsMut::delete_dimension`] and a redaction mark to
     /// `delete_redaction_mark`, each of which commits. Reimplementing all
     /// three cascades inside a multi-delete would be a second copy of the
     /// most intricate deletion logic in the crate — the kind of duplication
@@ -20308,7 +20312,7 @@ pub enum AnnotationDeletionRoute {
     /// unapplied `/Redact` mark, whose deletion means *"I decided not to
     /// redact that after all"* and gets its own undo sentence.
     RedactionMark,
-    /// Routed to [`EditSession::delete_dimension`]: the target was a ce
+    /// Routed to [`crate::edit::DimensionsMut::delete_dimension`]: the target was a ce
     /// dimension, and its `/PieceInfo` sidecar record must go with it or
     /// the document keeps a dimension the annotation no longer backs.
     Dimension,
@@ -20545,7 +20549,7 @@ pub struct AnnotationResize {
     pub rect_differences_scaled: Option<bool>,
 }
 
-/// What a [`rotate_dimension`](EditSession::rotate_dimension) call did
+/// What a [`rotate_dimension`](crate::edit::DimensionsMut::rotate_dimension) call did
 /// (`Pass 159.0`).
 ///
 /// Deliberately carries **no before/after value pair**, unlike
@@ -20564,7 +20568,7 @@ pub struct DimensionRotate {
     /// relaxed to `Aligned` because the rotation invalidated it.
     ///
     /// Not a failure and not a silent repair — see
-    /// [`EditSession::rotate_dimension`] for the three options and why this is
+    /// [`crate::edit::DimensionsMut::rotate_dimension`] for the three options and why this is
     /// the honest one.
     pub constraint_relaxed: bool,
 }
@@ -22885,7 +22889,7 @@ pub struct ButtonActionChange {
     pub hide: Option<HideDisclosure>,
 }
 
-/// What [`EditSession::set_dimension_label`] did, and the two captions a
+/// What [`crate::edit::DimensionsMut::set_dimension_label`] did, and the two captions a
 /// shell needs to disclose it (`Pass 175.0`, decision 097).
 ///
 /// # Why both captions are returned rather than just the new one
@@ -22930,7 +22934,7 @@ pub struct DimensionLabelChange {
     /// Whether anything was committed.
     ///
     /// `false` when the requested state already held, in which case no undo
-    /// entry was pushed. See [`EditSession::set_dimension_label`] for why an
+    /// entry was pushed. See [`crate::edit::DimensionsMut::set_dimension_label`] for why an
     /// empty command is worse than no command.
     pub changed: bool,
     /// How many characters of [`Self::printed`] the caption could not draw
@@ -23595,7 +23599,7 @@ pub struct AnnotationDeletion {
     ///
     /// **Not a count of zero — a "not tracked".** The specialised verbs
     /// [`EditSession::delete_redaction_mark`] and
-    /// [`EditSession::delete_dimension`] return `()`; they do not report
+    /// [`crate::edit::DimensionsMut::delete_dimension`] return `()`; they do not report
     /// what they collected, and a mark or ce dimension with no `/AP` at all
     /// collects nothing, so any fixed number here would be a guess that is
     /// sometimes false.
@@ -28594,7 +28598,7 @@ impl EditSession {
     /// The last unbuilt carrier of pdfcer's transform trio. Every other
     /// `/Rect`-carrying annotation rotates through
     /// [`Self::rotate_annotation`], which refuses widgets by name and points
-    /// here; a ce dimension goes to [`Self::rotate_dimension`].
+    /// here; a ce dimension goes to [`crate::edit::DimensionsMut::rotate_dimension`].
     ///
     /// # COUNTERCLOCKWISE — the page's `/Rotate` is the clockwise one
     ///
@@ -35984,7 +35988,7 @@ impl EditSession {
     /// it leaves behind handled in the same undoable command (`Pass 38.5`).
     ///
     /// This is the general verb the four specialised ones
-    /// ([`Self::delete_redaction_mark`], [`Self::delete_dimension`],
+    /// ([`Self::delete_redaction_mark`], [`crate::edit::DimensionsMut::delete_dimension`],
     /// [`Self::delete_field`], [`Self::delete_widget`]) were each carved out
     /// of. Until it existed, an operator could *author* a highlight, a
     /// square, a FreeText note or a stamp and had no way to remove one:
@@ -36000,7 +36004,7 @@ impl EditSession {
     /// | Target | Route | Why it cannot be generic |
     /// |---|---|---|
     /// | `/Redact`, unapplied | [`Self::delete_redaction_mark`] | The undo sentence is *"I decided not to redact that"*, a different claim from *"delete annotation"* — that verb's own doc comment requires the distinction be kept. |
-    /// | ce dimension | [`Self::delete_dimension`] | A `/PieceInfo` sidecar record backs it; leaving it would keep a dimension the annotation no longer supports. |
+    /// | ce dimension | [`crate::edit::DimensionsMut::delete_dimension`] | A `/PieceInfo` sidecar record backs it; leaving it would keep a dimension the annotation no longer supports. |
     /// | `/Widget` | **refused**, not routed | Widget-or-whole-field is the caller's choice, not a guess — see [`EditError::AnnotationIsWidget`]. |
     ///
     /// # First, the clause that reframes all three cascades
@@ -36094,7 +36098,7 @@ impl EditSession {
     /// - [`Self::delete_redaction_mark`] takes the **annotation** gate, same
     ///   as this verb. Removing an unapplied mark is annotation deletion and
     ///   nothing else.
-    /// - [`Self::delete_dimension`] keeps the **strict** gate, because it
+    /// - [`crate::edit::DimensionsMut::delete_dimension`] keeps the **strict** gate, because it
     ///   also rewrites the catalog `/PieceInfo` sidecar — not an annotation
     ///   change, and not in Table 254's `P = 3` list.
     ///
@@ -36176,7 +36180,7 @@ impl EditSession {
                     .find(|d| d.annot == Some(annot_id))
                     .map(|d| d.id)
                     .ok_or(EditError::AnnotationNotFound { id: annot_id })?;
-                self.delete_dimension(dim)?;
+                self.dimensions_mut().delete_dimension(dim)?;
                 return Ok(AnnotationDeletion {
                     subtype,
                     route: AnnotationDeletionRoute::Dimension,
@@ -37309,7 +37313,7 @@ impl EditSession {
                 //
                 // The gate is what makes that a mechanical fact rather than a
                 // remembered one — it fails if this string and
-                // `EditSession::set_dimension_label` ever come apart again,
+                // `crate::edit::DimensionsMut::set_dimension_label` ever come apart again,
                 // in either direction.
                 why: "a ce dimension's text IS its measurement, so writing it must go through the verb that keeps the two agreeing -- an override there SHADOWS the measured value rather than replacing it, and clearing the override restores the measurement exactly",
             });
@@ -37562,7 +37566,7 @@ impl EditSession {
     ///
     /// - [`EditError::AnnotationNotFound`] — no page's `/Annots` lists it.
     /// - [`EditError::AnnotationIsCeDimension`] — use
-    ///   [`EditSession::set_dimension_style`]; see that variant.
+    ///   [`crate::edit::DimensionsMut::set_dimension_style`]; see that variant.
     /// - [`EditError::MarkupSpec`] — an unmodelled subtype (`FreeText`,
     ///   `Stamp`, `Widget`, `Link`, …) or geometry pdfcer will not guess.
     /// - [`EditError::AppearanceHasStates`] — an `/AS`-selected `/AP`.
@@ -37867,7 +37871,7 @@ impl EditSession {
     ///
     /// - [`EditError::AnnotationNotFound`] — no page's `/Annots` lists it.
     /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension; use
-    ///   [`EditSession::move_dimension_vertex`] and its siblings, which
+    ///   [`crate::edit::DimensionsMut::move_dimension_vertex`] and its siblings, which
     ///   re-measure.
     /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
     /// - [`EditError::GeometryNotReshapable`] — the matrix's refusals.
@@ -39146,7 +39150,7 @@ impl EditSession {
     /// stripped by another product; the `/PieceInfo` sidecar survives a third
     /// party rewriting `/IT`, which is only a hint of intent (§12.5.2).
     /// Either "yes" refuses the restyle and signposts
-    /// [`Self::set_dimension_style`]: a false positive costs a signpost, a
+    /// [`crate::edit::DimensionsMut::set_dimension_style`]: a false positive costs a signpost, a
     /// false negative a measurement.
     fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
         if let Some(Object::Name(n)) = current.get(b"IT").map(|o| self.resolve_value(o))
@@ -50219,282 +50223,6 @@ const SIDECAR_KEY: &[u8] = b"pdfcer";
 // affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
 // undoable command. Additive: no page content-stream byte is touched (§5.8).
 impl EditSession {
-    /// The dimensioning model: the catalog `/PieceInfo` sidecar's, plus a
-    /// record for each angle, radius or diameter form no record names; a fresh model if
-    /// neither exists. Overlay-aware — reflects edits made in this session.
-    #[must_use]
-    pub fn dimension_model(&self) -> DimensionModel {
-        self.read_dimension_model()
-    }
-
-    /// The appearance ce dimension `id` would get if its geometry were
-    /// `moved` and committed, for a live drag preview. Read-only: nothing is
-    /// staged and no undo entry is made, so it takes `&self` and a shared
-    /// session can call it while a render holds a clone.
-    ///
-    /// Baked by the commit's own path: `id`'s resolved style cascade and
-    /// text override over `moved`, through
-    /// [`crate::dimension::author_dimension_with_label`]. Painting
-    /// `appearance.ap_content` therefore draws what `move_dimension` /
-    /// `place_dimension` / `rotate_dimension` would write for the same kind.
-    ///
-    /// `moved` is taken as given; the verbs that commit it apply their own
-    /// refusals.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`] for an unknown `id`;
-    /// [`EditError::DimensionGroupNotFound`] if its group is missing from
-    /// the sidecar.
-    pub fn dimension_preview(
-        &self,
-        id: DimensionId,
-        moved: &DimensionKind,
-    ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        let model = self.read_dimension_model();
-        let record = model
-            .dimension(id)
-            .ok_or(EditError::DimensionNotFound { id: id.0 })?;
-        let group = model
-            .group(record.group)
-            .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-        let style = crate::dimension::resolve_style(group, &record.style)
-            .on_user_unit(self.dimension_user_unit(record));
-        let appearance = crate::dimension::author_dimension_with_label(
-            moved,
-            style,
-            record.label_override.as_deref(),
-        );
-        Ok(crate::dimension::DimensionPreview::new(appearance))
-    }
-
-    /// The appearance [`EditSession::add_dimension`] would bake for `kind`
-    /// in `group`, for a placing preview of a ce dimension that has no id
-    /// yet. Read-only: nothing is staged and no undo entry is made.
-    ///
-    /// The style is `group`'s, derived exactly as `add_dimension` derives
-    /// it (a new ce dimension has no overrides and no text override), so
-    /// painting `appearance.ap_content` draws the bytes the placing click
-    /// writes. The page does not enter the appearance.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionGroupNotFound`] for an unknown `group`, as
-    /// `add_dimension` refuses it.
-    pub fn new_dimension_preview(
-        &self,
-        group: GroupId,
-        kind: &DimensionKind,
-    ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        let model = self.read_dimension_model();
-        let group = model
-            .group(group)
-            .ok_or(EditError::DimensionGroupNotFound { id: group.0 })?;
-        let appearance = author_dimension(kind, DimensionStyle::from(group));
-        Ok(crate::dimension::DimensionPreview::new(appearance))
-    }
-
-    /// Author a dimension onto a page: a `/Line` `/IT /LineDimension`
-    /// annotation with a baked `/AP` (leader + value label), placed on its
-    /// group's optional-content layer (`/OC` → the group `/OCG`, allocated on
-    /// first use and registered in `/OCProperties`), its scale mirrored into
-    /// a portable `/Measure` dict, and the authoritative `/PieceInfo` sidecar
-    /// updated — ALL additive, ALL one undo entry (decision 011 §2.4).
-    ///
-    /// Returns the created annotation's [`ObjId`] and the model's
-    /// [`DimensionId`]. If `group` is unknown, the dimension joins the
-    /// always-present default group (ui-spec §5.3).
-    ///
-    /// # Errors
-    ///
-    /// The same guards as [`EditSession::add_markup`]: encryption,
-    /// enforced certification, page range, and hidden-object exposure.
-    pub fn add_dimension(
-        &mut self,
-        page_index: usize,
-        group: GroupId,
-        kind: DimensionKind,
-    ) -> Result<(ObjId, DimensionId), EditError> {
-        check_area_kind(&kind)?;
-        check_centre_kind(&kind)?;
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        let slots = self.page_slots()?;
-        let count = slots.len();
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?
-            .id;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-
-        // THE NAMED GROUP MUST EXIST (`Pass 178.1`), refused before
-        // anything is written.
-        //
-        // `DimensionModel::add_dimension` FALLS BACK to the default group for
-        // an unknown id -- reasonable in the pure model, where a record whose
-        // `group` resolved to nothing would be an orphan every reader would
-        // then have to handle. But it is a model invariant expressed as a
-        // SILENT SUBSTITUTION, and this verb passed it through.
-        //
-        // Measured on the release binary before the fix, on a document whose
-        // only group is `0`:
-        //
-        //   dimension-add --group 99 ...
-        //     -> "dimension-add ... group=99 ... dim=1"   (exit 0)
-        //     -> dimension-list: dim 1 group=0
-        //
-        // So the success line NAMED A GROUP THE DIMENSION DID NOT GO INTO.
-        // And the group is the authority for scale, unit, precision and
-        // standard, so the ce dimension was measured against a scale the
-        // caller did not choose -- a wrong number on a drawing, from a
-        // mistyped id, with a green exit code.
-        //
-        // Third instance of the shape `Pass 176.0` and `Pass 178.0` fixed: a
-        // rule or policy living in the pure model, which has no channel to
-        // refuse, wrapped by a verb that did not add one.
-        //
-        // Safe to refuse: the only other caller is `paste_objects`, which
-        // passes a group it has just matched or created.
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-
-        // `.clone()` because `DimensionKind` stopped being `Copy` at
-        // `Pass 107.0` (a perimeter carries a vertex list) and `kind` is
-        // needed again below, by `author_dimension`.
-        let dim_id = model.add_dimension(group, kind.clone())?;
-        let gid = model
-            .dimension(dim_id)
-            .map_or(DEFAULT_GROUP_ID, |d| d.group);
-
-        // Ensure the group has an OCG (allocate one on first use).
-        let mut ocg_writes: Vec<ObjectWrite> = Vec::new();
-        let ocg_id = match model.group(gid).and_then(|g| g.ocg) {
-            Some(id) => id,
-            None => {
-                let id = ObjId::new(self.alloc_number()?, 0);
-                let name = model
-                    .group(gid)
-                    .map_or_else(|| "Dimensions".to_owned(), |g| g.name.clone());
-                ocg_writes.push(ObjectWrite {
-                    id,
-                    before: None,
-                    after: Some(build_ocg(&name)),
-                });
-                if let Some(g) = model.group_mut(gid) {
-                    g.ocg = Some(id);
-                }
-                id
-            }
-        };
-        // The group is the authority for every display property — scale,
-        // format, (Pass 27.2) drafting standard and (Pass 69.0) the appearance
-        // defaults — so the style is derived from it in one step rather than
-        // assembled field by field.
-        //
-        // A ce dimension being authored for the FIRST time carries no
-        // overrides yet (they are set afterwards, against its id), so the group
-        // tier is the whole answer here and `From<&Group>` is exact rather than
-        // lossy. Regeneration is the path that must consult the record's own
-        // overrides — see `regenerate_dimension_writes`.
-        let style = model.group(gid).map_or_else(
-            || {
-                DimensionStyle::new(
-                    ScaleState::NeverSet,
-                    Unit::Millimeter.default_format(),
-                    DimStandard::default(),
-                )
-            },
-            DimensionStyle::from,
-        );
-        let style = style.on_user_unit(self.page_user_unit(page_id));
-
-        // Author the /Line + baked /AP from the geometry and the group style.
-        let authored = author_dimension(&kind, style);
-        let ap_id = ObjId::new(self.alloc_number()?, 0);
-        let annot_id = ObjId::new(self.alloc_number()?, 0);
-
-        let mut ap_dict = authored.ap_dict;
-        ap_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-        );
-        let ap_span = self.stage_bytes(&authored.ap_content);
-        let ap_stream = Object::Stream(Stream {
-            dict: ap_dict,
-            data_span: ap_span,
-        });
-
-        let mut annot = authored.annot;
-        let mut ap = Dict::new();
-        ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-        annot.insert(Name::from(b"AP"), Object::Dict(ap));
-        annot.insert(Name::from(b"P"), Object::Reference(page_id));
-        annot.insert(
-            Name::from(b"F"),
-            Object::Integer(i64::from(AnnotFlags::PRINT)),
-        );
-        // The authored-layer /OC entry (§8.11.3.3) — pdfcer's render honours
-        // it, and any OCG-aware reader toggles the dimension by its layer.
-        annot.insert(Name::from(b"OC"), Object::Reference(ocg_id));
-
-        // Record the wiring handles so a later scale change can regenerate.
-        if let Some(d) = model.dimension_mut(dim_id) {
-            d.annot = Some(annot_id);
-            d.ap = Some(ap_id);
-        }
-
-        let catalog_write = self.catalog_dimension_write(&model)?;
-        let mut annots_writes = self.annots_writes(page_id, annot_id, &slots)?;
-
-        let mut objects = ocg_writes;
-        objects.push(ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(ap_stream),
-        });
-        objects.push(ObjectWrite {
-            id: annot_id,
-            before: None,
-            after: Some(Object::Dict(annot)),
-        });
-        objects.push(catalog_write);
-        objects.append(&mut annots_writes);
-
-        self.commit(Command {
-            kind: CommandKind::AddDimension,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok((annot_id, dim_id))
-    }
-
-    /// Create a new named dimension group with `unit`'s default number
-    /// format (Pass 12.M2). The group starts scale-never-set and visible;
-    /// its OCG is allocated lazily on the first dimension. Returns the new
-    /// [`GroupId`]. One undo entry.
-    ///
-    /// # Errors
-    ///
-    /// Encryption / enforced-certification guards, as the other dimension
-    /// operations.
-    pub fn add_dimension_group(&mut self, name: &str, unit: Unit) -> Result<GroupId, EditError> {
-        self.add_dimension_group_with_format(name, unit.default_format())
-    }
-
     /// Register an **existing** widget annotation as a form field in
     /// `/AcroForm` (§12.7.3), creating `/AcroForm` if the document has none.
     /// One undo entry.
@@ -52290,394 +52018,6 @@ impl EditSession {
             visible_items: visible,
         })
     }
-    /// Rename a dimension group. One undo entry.
-    ///
-    /// The group name is operator-facing metadata — it labels the group in a
-    /// shell's *Manage dimension groups* surface and appears nowhere on the
-    /// page — so **no appearance is regenerated**. That is the whole
-    /// difference between this and [`Self::set_group_scale`], and it is why
-    /// this verb is cheap: nothing it changes is drawn.
-    ///
-    /// # Names are not required to be unique, and that is deliberate
-    ///
-    /// Two groups may share a name. `GroupId` is the identity; the name is a
-    /// label. Refusing a duplicate would mean inventing a constraint the
-    /// sidecar format does not carry and the operator did not ask for — and
-    /// it would refuse a rename that is merely *in progress*, which is
-    /// exactly when a shell calls this.
-    ///
-    /// **The consequence belongs to the shell** and is stated so it is not
-    /// discovered: a list showing two identically-named groups is confusing,
-    /// and only the shell knows whether to disambiguate, warn, or leave it.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionGroupNotFound`] for an unknown group, plus the
-    /// encryption / certification / sidecar guards every dimension verb
-    /// carries.
-    pub fn rename_dimension_group(
-        &mut self,
-        group: crate::dimension::GroupId,
-        name: &str,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-        let Some(g) = model.group_mut(group) else {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        };
-        g.name = name.to_owned();
-        let catalog_write = self.catalog_dimension_write(&model)?;
-        self.commit(Command {
-            kind: CommandKind::RenameDimensionGroup,
-            objects: vec![catalog_write],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
-    }
-
-    /// Delete a dimension group, refusing if it still has members.
-    ///
-    /// The safe door. [`Self::delete_dimension_group_with`] is the one that
-    /// takes a [`GroupDeletion`] policy — see that type for why the fate of
-    /// the members is a decision and not a default.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionGroupNotEmpty`] naming the member count, and
-    /// everything `delete_dimension_group_with` returns.
-    pub fn delete_dimension_group(
-        &mut self,
-        group: crate::dimension::GroupId,
-    ) -> Result<(), EditError> {
-        // The count is discarded here BECAUSE the default policy refuses a
-        // non-empty group -- so a success from this door always means zero
-        // members moved, and returning a number that is always 0 would
-        // invite a caller to branch on it.
-        self.delete_dimension_group_with(group, GroupDeletion::default())?;
-        Ok(())
-    }
-
-    /// Delete a dimension group, answering the what-about-the-members
-    /// question explicitly.
-    ///
-    /// Returns how many member dimensions were deleted or reassigned.
-    /// One undo entry covering the group, its members and every regenerated
-    /// appearance — a half-undone group deletion would leave dimensions
-    /// pointing at an id that no longer resolves.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::DimensionGroupNotFound`] — unknown group, or an
-    ///   unknown destination for [`GroupDeletion::Reassign`].
-    /// - [`EditError::DimensionGroupNotEmpty`] — members exist and the policy
-    ///   is [`GroupDeletion::Refuse`].
-    /// - [`EditError::DimensionGroupSelfReassign`] — reassigning a group's
-    ///   members to itself, which would delete the group they were just put
-    ///   into.
-    /// - The encryption / certification / sidecar guards.
-    pub fn delete_dimension_group_with(
-        &mut self,
-        group: crate::dimension::GroupId,
-        policy: GroupDeletion,
-    ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-        // The default group is undeletable, refused BEFORE anything is
-        // touched (rule 4). See `EditError::DimensionGroupIsDefault` for what
-        // deleting it costs -- the sidecar it produces is well-formed and the
-        // READER rejects it as incoherent, so the whole measurement model is
-        // gone on the next open, silently.
-        //
-        // Checked here rather than inside `DimensionModel::remove_group`, and
-        // the distinction is deliberate: `remove_group`'s own docs say it
-        // "does not touch its members" and leave member fate to callers, so it
-        // is a primitive with no policy. This verb is the policy boundary. The
-        // sibling `DimensionModel::delete_group` guards the same rule for the
-        // reassign-to-default path it implements -- which is exactly the split
-        // that let this through.
-        if group == crate::dimension::DEFAULT_GROUP_ID {
-            return Err(EditError::DimensionGroupIsDefault { id: group.0 });
-        }
-        let mut model = self.read_dimension_model();
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-
-        let members: Vec<crate::dimension::DimensionId> =
-            model.members(group).map(|d| d.id).collect();
-
-        // Validate BEFORE mutating anything, so a refusal leaves the model
-        // exactly as it was rather than half-applied.
-        match policy {
-            GroupDeletion::Refuse if !members.is_empty() => {
-                return Err(EditError::DimensionGroupNotEmpty {
-                    id: group.0,
-                    members: members.len(),
-                });
-            }
-            GroupDeletion::Reassign(dest) => {
-                if dest == group {
-                    return Err(EditError::DimensionGroupSelfReassign { id: group.0 });
-                }
-                if model.group(dest).is_none() {
-                    return Err(EditError::DimensionGroupNotFound { id: dest.0 });
-                }
-            }
-            GroupDeletion::Refuse => {}
-        }
-
-        let mut objects = Vec::new();
-        let moved = members.len();
-
-        match policy {
-            GroupDeletion::Reassign(dest) => {
-                for id in &members {
-                    if let Some(d) = model.dimension_mut(*id) {
-                        d.group = dest;
-                    }
-                }
-                // Re-measured against the destination's scale and format --
-                // the same shared regenerate path `set_group_scale` uses
-                // (R92), never a second one.
-                let wired: Vec<crate::dimension::DimensionId> = members
-                    .iter()
-                    .copied()
-                    .filter(|id| {
-                        model
-                            .dimension(*id)
-                            .is_some_and(|d| d.annot.is_some() && d.ap.is_some())
-                    })
-                    .collect();
-                objects = self.regenerate_dimension_writes(&model, &wired)?;
-            }
-            GroupDeletion::Refuse => {}
-        }
-
-        model.remove_group(group);
-        let catalog_write = self.catalog_dimension_write(&model)?;
-        objects.push(catalog_write);
-        self.commit(Command {
-            kind: CommandKind::DeleteDimensionGroup { members: moved },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(moved)
-    }
-
-    /// Move a placed ce dimension into another group, **re-measuring it**.
-    ///
-    /// Returns `Ok(())`. One undo entry.
-    ///
-    /// # This is not a field assignment, and that is the whole of it
-    ///
-    /// A ce dimension's *appearance* is derived from its group: the scale it
-    /// is measured at, the precision and unit it is formatted with, and the
-    /// standard it is drawn to all live on the group, not on the dimension
-    /// (decision 011 §2.3's cascade). So re-parenting changes what the
-    /// dimension **reads**, not merely which list it appears in.
-    ///
-    /// A version of this verb that wrote `d.group = dest` and stopped would
-    /// leave a dimension displaying a measurement its own group disagrees
-    /// with — the number would be right for the group it left. The
-    /// regeneration goes through the one shared path (R92), so `/Rect`,
-    /// `/Contents`, `/Measure` and `/L` all move together.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::DimensionNotFound`] / [`EditError::DimensionGroupNotFound`].
-    /// - The encryption / certification / sidecar guards.
-    pub fn set_dimension_group(
-        &mut self,
-        dimension: crate::dimension::DimensionId,
-        group: crate::dimension::GroupId,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-        let Some(d) = model.dimension_mut(dimension) else {
-            return Err(EditError::DimensionNotFound { id: dimension.0 });
-        };
-        d.group = group;
-
-        let wired: Vec<crate::dimension::DimensionId> = model
-            .dimension(dimension)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .into_iter()
-            .collect::<Vec<_>>();
-        let mut objects = self.regenerate_dimension_writes(&model, &wired)?;
-        let catalog_write = self.catalog_dimension_write(&model)?;
-        objects.push(catalog_write);
-        self.commit(Command {
-            kind: CommandKind::SetDimensionGroup,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
-    }
-
-    /// Set a dimension group's scale + number format and **regenerate every
-    /// wired member's baked `/AP`** (the "change the group scale → all member
-    /// dimensions update" story, decision 011 §2.3, the Pass 7.1 regenerate
-    /// pattern). Returns how many members were regenerated. One undo entry.
-    ///
-    /// # Errors
-    ///
-    /// Encryption / enforced-certification guards.
-    pub fn set_group_scale(
-        &mut self,
-        group: GroupId,
-        scale: ScaleState,
-        format: NumberFormat,
-    ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        self.check_dimension_sidecar()?;
-        check_storable(Some(format.fraction))?;
-        let mut model = self.read_dimension_model();
-
-        // R235 instance 4 (`Pass 178.2`). `DimensionModel::set_group_scale`
-        // is documented "No-op for an unknown group" -- a pure-model setter
-        // returning `()`, so it cannot refuse -- and this verb called it
-        // without checking. Measured: `group-set-scale --group 99` printed a
-        // success line naming group 99 and changed nothing.
-        //
-        // Every sibling already refused (`set_group_style`,
-        // `set_group_standard`, `rename_dimension_group`,
-        // `delete_dimension_group_with`, `toggle_dimension_layer` since
-        // `Pass 178.0`); this one alone did not, which is the same
-        // inconsistency the layer toggle had.
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-        model.set_group_scale(group, scale, format);
-
-        // Regeneration goes through the ONE shared path (R92). This used to
-        // rewrite the annotation inline, and touched only `/Rect`,
-        // `/Contents` and `/Measure` — correct for a scale change, where the
-        // geometry does not move, and silently wrong for anything that DOES
-        // move it, because `/L` (the measured line, §12.5.6.7) would keep its
-        // old endpoints. Pass 25.5's move needs `/L` rewritten, and having two
-        // regenerators disagreeing about which keys authoring owns is exactly
-        // how that kind of staleness survives review.
-        let members: Vec<DimensionId> = model
-            .members(group)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .collect();
-        let mut objects = self.regenerate_dimension_writes(&model, &members)?;
-
-        let catalog_write = self.catalog_dimension_write(&model)?;
-        objects.push(catalog_write);
-        self.commit(Command {
-            kind: CommandKind::SetGroupScale {
-                members: members.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(members.len())
-    }
-
-    /// Toggle a dimension group's optional-content layer default visibility
-    /// (§8.11 `/D` config `/OFF`, Pass 12.M2). Returns the resulting
-    /// visibility. One undo entry.
-    ///
-    /// # The default group is UN-HIDEABLE, and asking is now a REFUSAL
-    ///
-    /// Every ce dimension falls back to the default group, so a document whose
-    /// default layer is off could carry measurements nothing in a layer list
-    /// can turn back on (ui-spec §5.3). The rule is old; **saying so is
-    /// `Pass 178.0`.** Until then this verb answered `Ok(true)`, committed a
-    /// command and wrote an incremental revision -- a success, a bigger file,
-    /// an undo entry that undoes nothing visible, and no change. See
-    /// [`EditError::DimensionGroupNotHideable`] for the measurement.
-    ///
-    /// # Commits even when nothing changed, deliberately
-    ///
-    /// Setting a group to the visibility it already has still records one undo
-    /// entry, matching [`Self::set_dimension_display`] and for its reason: a
-    /// TOGGLE whose undo behaviour is sometimes-present is worse than one that
-    /// always records. This is the opposite of [`Self::set_info_field`] and
-    /// [`Self::set_dimension_label`], which are not toggles.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::DimensionGroupNotFound`] — no such group. Every sibling
-    ///   group verb already refused this; until `Pass 178.0` this one alone
-    ///   returned `Ok(true)` for an id that resolved to nothing, so a script
-    ///   with a mistyped group got a green exit code.
-    /// - [`EditError::DimensionGroupNotHideable`] — hiding the default group.
-    /// - Encryption / enforced-certification / newer-sidecar guards.
-    ///
-    /// Both refusals happen before any mutation (rule 4).
-    pub fn toggle_dimension_layer(
-        &mut self,
-        group: GroupId,
-        visible: bool,
-    ) -> Result<bool, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-
-        // TWO REFUSALS THIS VERB DID NOT HAVE (`Pass 178.0`), both before
-        // anything is written (rule 4).
-        //
-        // `DimensionModel::set_group_visible` answers `true` for BOTH of these
-        // cases -- an un-hideable default group and an id that resolves to no
-        // group at all -- because it is a pure-model setter with no way to
-        // report anything but the resulting visibility. This verb passed that
-        // `true` back as `Ok(true)`, committed a command, and wrote an
-        // incremental revision, so an operator got a success, a larger file
-        // and no change.
-        //
-        // The unknown-group half was also an INCONSISTENCY: every sibling
-        // group verb -- `rename_dimension_group`, `set_group_scale`,
-        // `set_group_standard`, `set_group_style`,
-        // `delete_dimension_group_with` -- refuses an unknown id by name. A
-        // script that mistyped a group id got a green exit code from this one
-        // alone.
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-        if group == crate::dimension::DEFAULT_GROUP_ID && !visible {
-            return Err(EditError::DimensionGroupNotHideable { id: group.0 });
-        }
-
-        let result = model.set_group_visible(group, visible);
-        let catalog_write = self.catalog_dimension_write(&model)?;
-        self.commit(Command {
-            kind: CommandKind::ToggleDimensionLayer { visible: result },
-            objects: vec![catalog_write],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(result)
-    }
-
     /// Edit one layer's properties: its name, whether it is visible when the
     /// document opens, whether its visibility is locked in the layer panel,
     /// whether it prints or exports, and its intent. Only the fields set in
@@ -54618,71 +53958,11 @@ impl EditSession {
         }
     }
 
-    /// Every ce dimension wired onto `page_index`, with its page-space
-    /// `/Rect` as `[llx, lly, urx, ury]` — the query a shell hit-tests
-    /// against to let an operator click one (Pass 25.5).
-    ///
-    /// # Why this lives in the core rather than in the shell
-    ///
-    /// "Which ce dimensions are on this page, and where" needs the sidecar
-    /// model, the annotation objects, and the session overlay resolved
-    /// together. A GUI that assembled that itself would be reaching through
-    /// three layers to rebuild something the session already knows, and would
-    /// go stale the first time any of the three changed shape. It is also the
-    /// query a CLI needs to report what is on a page, so it belongs where both
-    /// shells can reach it (`ARCHITECTURE.md` §3).
-    ///
-    /// Returned in sidecar order, which is authoring order. Dimensions not yet
-    /// wired into a document, or whose annotation has no readable `/Rect`, are
-    /// omitted — there is nothing on the page to click.
-    ///
-    /// **Overlay-aware**: a dimension moved this session reports its NEW rect,
-    /// so a shell hit-tests what the operator can currently see rather than
-    /// what the file said on open (decision 018's discipline, applied to
-    /// annotations).
-    #[must_use]
-    pub fn dimension_rects(&self, page_index: usize) -> Vec<(DimensionId, [f64; 4])> {
-        let Ok(slots) = self.page_slots() else {
-            return Vec::new();
-        };
-        let Some(page_id) = slots.get(page_index).map(|s| s.id) else {
-            return Vec::new();
-        };
-        let model = self.read_dimension_model();
-        model
-            .dimensions()
-            .iter()
-            .filter_map(|record| {
-                let annot_id = record.annot?;
-                let dict = self.value(annot_id)?.as_dict()?;
-                // `/P` names the page the annotation lives on (§12.5.2). A
-                // dimension authored onto another page must not be clickable
-                // here, and comparing ids is the only honest test — the
-                // sidecar deliberately does not duplicate the page.
-                if dict.get(b"P").and_then(Object::as_reference) != Some(page_id) {
-                    return None;
-                }
-                let rect = dict.get(b"Rect")?.as_array()?;
-                let v: Vec<f64> = rect.iter().filter_map(Object::as_number).collect();
-                let [llx, lly, urx, ury] = v[..] else {
-                    return None;
-                };
-                // Normalised: §7.9.5 allows either corner order, and a shell
-                // that assumed min/max would silently fail to hit a rect
-                // written the other way round.
-                Some((
-                    record.id,
-                    [llx.min(urx), lly.min(ury), llx.max(urx), lly.max(ury)],
-                ))
-            })
-            .collect()
-    }
-
     /// Every form-field **widget** on `page_index`, with its page-space
     /// `/Rect` as `[llx, lly, urx, ury]` — the query a shell hit-tests against
     /// to let an operator click a field on the canvas.
     ///
-    /// The [`dimension_rects`](Self::dimension_rects) shape, for widgets. Both
+    /// The [`dimension_rects`](crate::edit::Dimensions::dimension_rects) shape, for widgets. Both
     /// answer "what is on this page, and where", and a shell that hit-tests one
     /// wants to hit-test the other with the same code.
     ///
@@ -54746,725 +54026,8 @@ impl EditSession {
             .collect()
     }
 
-    /// Every distinct ce dimension **group** with at least one dimension on
-    /// `page_index`, in the model's own group order (Pass 52.2).
-    ///
-    /// # Why this exists, and why it is not a shell-side filter
-    ///
-    /// [`DimensionModel`] is **document-global**: a `DimensionRecord` names
-    /// its group and its annotation, and nothing else. Page ownership is not
-    /// in the sidecar at all — it is carried by the annotation's `/P` entry
-    /// (§12.5.2), which means answering *"which groups are on this page"*
-    /// needs the sidecar, the annotation objects and the session overlay
-    /// resolved together. That is precisely the assembly
-    /// [`Self::dimension_rects`] already performs, and a shell reconstructing
-    /// it would be reaching through three layers to rebuild something the
-    /// session knows (project rule 2, `ARCHITECTURE.md` §3).
-    ///
-    /// # What it is FOR
-    ///
-    /// [`suggest_scale`](crate::export::dxf::suggest_scale) reads the whole
-    /// model, so a DXF export driven by it is document-wide. On a sheet set
-    /// that is wrong in two directions: an unambiguous page-1 export can be
-    /// refused because page 3 holds a 1:5 detail, and — the dangerous half —
-    /// a page 1 with no calibration of its own can be exported at page 3's
-    /// scale without anything looking odd. Feeding this list to
-    /// [`suggest_scale_for_groups`](crate::export::dxf::suggest_scale_for_groups)
-    /// scopes the inference to the pages actually being written.
-    ///
-    /// # Contract
-    ///
-    /// - **Deduplicated**, and in [`DimensionModel::groups`] order rather
-    ///   than in dimension order, so the result is stable across calls and a
-    ///   caller can pair it against the group list it already displays.
-    /// - **Overlay-aware**, exactly like [`Self::dimension_rects`]: a
-    ///   dimension authored or moved this session counts, because the
-    ///   annotation is read through the session rather than from the base
-    ///   revision.
-    /// - Dimensions **not yet wired into a document** (`annot` is `None`) are
-    ///   omitted — they belong to no page yet, and guessing one would be the
-    ///   invention this accessor exists to avoid.
-    /// - An out-of-range `page_index`, or a page tree that will not walk,
-    ///   yields an empty list rather than an error. Every caller's next move
-    ///   on "no groups" is the same as on "cannot tell": treat the page as
-    ///   uncalibrated and say so.
-    #[must_use]
-    pub fn dimension_groups_on_page(&self, page_index: usize) -> Vec<GroupId> {
-        let Ok(slots) = self.page_slots() else {
-            return Vec::new();
-        };
-        let Some(page_id) = slots.get(page_index).map(|s| s.id) else {
-            return Vec::new();
-        };
-        let model = self.read_dimension_model();
-        // Collected as a set of ids first, then emitted in group order. The
-        // other way round — pushing group ids as dimensions are walked and
-        // deduping afterwards — would order the result by AUTHORING order of
-        // the first member, which reshuffles when a dimension is deleted.
-        let mut present: Vec<GroupId> = Vec::new();
-        for record in model.dimensions() {
-            if present.contains(&record.group) {
-                continue;
-            }
-            let Some(annot_id) = record.annot else {
-                continue; // not wired into any page yet
-            };
-            let Some(dict) = self.value(annot_id).and_then(Object::as_dict) else {
-                continue;
-            };
-            // `/P` names the page the annotation lives on (§12.5.2) — the
-            // same test `dimension_rects` applies, and the only honest one:
-            // the sidecar deliberately does not duplicate the page.
-            if dict.get(b"P").and_then(Object::as_reference) != Some(page_id) {
-                continue;
-            }
-            present.push(record.group);
-        }
-        model
-            .groups()
-            .iter()
-            .map(|g| g.id)
-            .filter(|id| present.contains(id))
-            .collect()
-    }
-
-    /// **Place a ce dimension** — set where its line stands off and where its
-    /// number sits along that line — as one undoable command (Pass 27.1).
-    ///
-    /// # This, not `move_dimension`, is what dragging a dimension does
-    ///
-    /// The operator asked for SolidWorks behaviour, and SolidWorks stores a
-    /// dimension's placement as a POINT (its API takes one:
-    /// `AddDimension2(x, y, z)`, "the text-placement point"). Dragging a
-    /// dimension there never moves what it measures — the attachment points
-    /// stay on the geometry and the extension lines stretch. Only where the
-    /// dimension is DRAWN changes.
-    ///
-    /// So this writes two fields the value function does not read, which makes
-    /// it **value-preserving by construction** rather than by care: no
-    /// placement, however far it is dragged, can change the number. That is a
-    /// stronger guarantee than [`Self::move_dimension`] offers — that one
-    /// translates the measured points too, and while a rigid motion preserves
-    /// the distance, it does take the dimension off the feature it was
-    /// measuring.
-    ///
-    /// Both are kept. Placement is the drag; translation is for moving a
-    /// dimension bodily with the thing it annotates.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`]; [`EditError::AnnotationLocked`]
-    /// when its annotation is locked (Table 165 bit 8); plus the encryption
-    /// and enforced-certification guards.
-    ///
-    /// # What the two arguments mean per kind (`Pass 68.0`)
-    ///
-    /// | kind | `offset` | `text_along` |
-    /// |---|---|---|
-    /// | [`DimensionKind::Linear`] | standoff perpendicular to the axis, points | position along the dimension line from its midpoint, points |
-    /// | [`DimensionKind::Angular`] | **arc radius** from the apex, points, clamped to [`MIN_DIMENSION_ARC_RADIUS`] | position along the arc from its midpoint, **degrees** |
-    /// | [`DimensionKind::Circular`] | text distance past the rim, points; negative is inside, clamped at the centre (radius) or the opposite rim (diameter); non-finite resets it to the default | **leader angle**, degrees counter-clockwise from page +x, normalised to `[0, 360)`; non-finite keeps the current angle |
-    pub fn place_dimension(
-        &mut self,
-        dimension: DimensionId,
-        offset: f64,
-        text_along: f64,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        self.refuse_locked_dimension(record.annot)?;
-        // Every placeable kind carries the same two placement components, in
-        // its own geometry's terms: a standoff perpendicular to what is being
-        // measured, and a position for the text along it. Only the circular
-        // kind has neither — a circle has no axis for a caption to run along,
-        // and its label sits on the rim by construction.
-        //
-        // `Pass 107.0` added a third placeable kind, and it reads the pair in
-        // PAGE axes rather than in a frame of its own: see
-        // `DimensionKind::Perimeter::offset` for why a polyline is anchored on
-        // its vertex centroid instead of on its longest segment.
-        if record.kind.is_centre_geometry() {
-            return Err(EditError::CentreGeometryHasNoLabel { id: dimension.0 });
-        }
-        let placed = match record.kind {
-            DimensionKind::CentreLine { .. } | DimensionKind::CentreMark { .. } => {
-                record.kind.clone()
-            }
-            DimensionKind::Linear {
-                a,
-                b,
-                constraint,
-                extension_gap,
-                ..
-            } => DimensionKind::Linear {
-                a,
-                b,
-                constraint,
-                offset,
-                text_along,
-                extension_gap,
-            },
-            DimensionKind::Angular {
-                apex, dir_a, dir_b, ..
-            } => DimensionKind::Angular {
-                apex,
-                dir_a,
-                dir_b,
-                // The arc radius is the angular analogue of the standoff, and
-                // it is a RADIUS: a negative one has no meaning, and a zero
-                // one collapses the arc onto the vertex where it can neither
-                // be read nor grabbed again. Clamped rather than refused —
-                // dragging past the apex is an ordinary slip of the hand, not
-                // a request that deserves an error.
-                radius: offset.abs().max(MIN_DIMENSION_ARC_RADIUS),
-                text_along,
-            },
-            // Geometry untouched: only the two placement scalars move, and
-            // `measured_points` does not read them. So dragging a perimeter's
-            // label cannot re-measure it, which is the identical structural
-            // guarantee the linear arm gets, by the identical means.
-            DimensionKind::Perimeter {
-                ref points,
-                closed,
-                area,
-                ..
-            } => DimensionKind::Perimeter {
-                points: points.clone(),
-                closed,
-                area,
-                offset,
-                text_along,
-            },
-            // Polar placement: `offset` is the text distance past the rim and
-            // `text_along` the leader angle in degrees (`Pass 370.0`). The
-            // stored distance is clamped the same way the baker clamps it, so
-            // what the sidecar records is what is drawn.
-            DimensionKind::Circular {
-                fit,
-                show_diameter,
-                show_circle,
-                leader_angle,
-                centre_mark,
-                ..
-            } => {
-                let floor = if show_diameter {
-                    -2.0 * fit.radius
-                } else {
-                    -fit.radius
-                };
-                DimensionKind::Circular {
-                    fit,
-                    show_diameter,
-                    show_circle,
-                    leader_angle: if text_along.is_finite() {
-                        text_along.rem_euclid(360.0)
-                    } else {
-                        leader_angle
-                    },
-                    text_distance: offset.is_finite().then(|| offset.max(floor)),
-                    centre_mark,
-                }
-            }
-        };
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = placed;
-        }
-
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::PlaceDimension,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
-    }
-
-    /// **Set one end's extension-line gap on a linear ce dimension** — the
-    /// space between the picked point and where its extension line starts —
-    /// as one undoable command (`Pass 369.0`). `None` clears it back to the
-    /// drafting standard's gap
-    /// ([`DimensionStyle::extension_metrics`](crate::dimension::DimensionStyle::extension_metrics)).
-    ///
-    /// The gap is stored on the kind beside the placement scalars, so
-    /// [`Self::place_dimension`], a vertex move, a group restyle and a
-    /// sidecar round-trip all keep it. A later edit that brings the
-    /// dimension line within `gap + overshoot` of the point omits that
-    /// extension line, exactly as the standard gap does.
-    /// [`DimensionKind::extension_segments`] reports where each extension
-    /// line is drawn, for a handle; [`DimensionKind::extension_reach`] gives
-    /// the bound checked here.
-    ///
-    /// Setting the value it already has still commits (see
-    /// [`Self::set_dimension_display`]).
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`]; [`EditError::NoExtensionLines`] for a
-    /// ce dimension that is not linear;
-    /// [`EditError::ExtensionGapOutOfRange`] for a negative or non-finite
-    /// gap, or one leaving no extension line to draw; plus the encryption,
-    /// enforced-certification and newer-sidecar guards.
-    pub fn set_dimension_extension_gap(
-        &mut self,
-        dimension: DimensionId,
-        end: crate::dimension::DimensionEnd,
-        gap: Option<f64>,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let mut kind = record.kind.clone();
-        let DimensionKind::Linear { extension_gap, .. } = &mut kind else {
-            return Err(EditError::NoExtensionLines { id: dimension.0 });
-        };
-        if let Some(g) = gap {
-            let group = model
-                .group(record.group)
-                .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-            let style = crate::dimension::resolve_style(group, &record.style);
-            let reach = record.kind.extension_reach(end, style).unwrap_or(0.0);
-            if !g.is_finite() || g < 0.0 || g >= reach {
-                return Err(EditError::ExtensionGapOutOfRange {
-                    id: dimension.0,
-                    gap: g,
-                    reach,
-                });
-            }
-        }
-        let [gap_a, gap_b] = *extension_gap;
-        *extension_gap = match end {
-            crate::dimension::DimensionEnd::A => [gap, gap_b],
-            crate::dimension::DimensionEnd::B => [gap_a, gap],
-        };
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = kind;
-        }
-
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetDimensionExtensionGap {
-                end,
-                cleared: gap.is_none(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
-    }
-
-    /// **Set a placed ce dimension's radius-versus-diameter display** — as one
-    /// undoable command (Pass 34.2).
-    ///
-    /// # The gap this closes, in the operator's own words
-    ///
-    /// > *"the ce dimensions i add need to be editable as well."*
-    ///
-    /// Before this verb, radius-versus-diameter existed **only as a tool
-    /// setting read at draw time**: the measure tool's property bar carried the
-    /// toggle, [`Self::add_dimension`] baked the operator's choice into
-    /// [`DimensionKind::Circular::show_diameter`], and nothing could ever
-    /// change it again. An operator who placed a radius and wanted a diameter
-    /// had exactly one route: delete the ce dimension and draw it a second
-    /// time — which also loses its group membership, its placement, and its
-    /// id. That is not an editing model, it is a redraw.
-    ///
-    /// # Value-preserving by construction, like `place_dimension`
-    ///
-    /// The stored [`FitCircle`](crate::dimension::FitCircle) is not touched:
-    /// same centre, same radius, same fit residual. Only the flag that decides
-    /// whether the label prints `r` or `2r` moves. So this cannot silently
-    /// re-measure anything — the same structural guarantee
-    /// [`Self::place_dimension`] gets from writing only fields the value
-    /// function does not read, and the reason decision 022 §4.2's
-    /// anti-silent-re-measure argument does not bite here.
-    ///
-    /// # Exactly ONE `/AP` regenerates (R92)
-    ///
-    /// Unlike [`Self::set_group_scale`] and [`Self::set_group_standard`],
-    /// which are group-wide and regenerate every member, this is a
-    /// per-ce-dimension property, so `regenerate_dimension_writes` is handed a
-    /// single-element slice. It goes through that one shared regeneration path
-    /// rather than a second appearance builder (R92) — a second one is how the
-    /// baked `/AP` and the `/Contents` string start disagreeing about what the
-    /// same ce dimension says.
-    ///
-    /// # Setting it to what it already is still commits
-    ///
-    /// Deliberate, and stated because the alternative looks tidier: an
-    /// early-return on `show_diameter == current` would make an undo stack that
-    /// sometimes gains an entry from a control press and sometimes does not,
-    /// with nothing on screen to distinguish the two. Callers that want to
-    /// suppress a no-op press should compare before calling — the GUI's
-    /// selectable pair does exactly that, and can, because it already reads the
-    /// current value to show which half is selected.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`] for an unknown id;
-    /// [`EditError::NotACircularDimension`] for a linear target (which has no
-    /// circle, so neither reading exists); plus the encryption,
-    /// enforced-certification and newer-sidecar guards every ce-dimension
-    /// mutation carries.
-    pub fn set_dimension_display(
-        &mut self,
-        dimension: DimensionId,
-        show_diameter: bool,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        // Read the fit out BEFORE taking the mutable borrow, and refuse a
-        // linear target here rather than inside the mutation — so a refusal
-        // never leaves a half-written model behind.
-        let DimensionKind::Circular {
-            fit,
-            show_circle,
-            leader_angle,
-            text_distance,
-            centre_mark,
-            ..
-        } = record.kind
-        else {
-            return Err(EditError::NotACircularDimension { id: dimension.0 });
-        };
-        // The placement survives the switch: a diameter's leader crosses the
-        // centre along the same angle, and the text stays where it was
-        // (clamped at draw time when it no longer fits a radius).
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = DimensionKind::Circular {
-                fit,
-                show_diameter,
-                show_circle,
-                leader_angle,
-                text_distance,
-                centre_mark,
-            };
-        }
-
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetDimensionDisplay { show_diameter },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
-    }
-
-    /// **Switch a closed perimeter ce dimension between reporting its
-    /// perimeter and its enclosed area**, regenerating its `/AP`, `/Contents`
-    /// and `/Measure` as ONE undoable command.
-    ///
-    /// The vertices are untouched; only the measured quantity changes, so this
-    /// is a display property like [`Self::set_dimension_display`], and like it
-    /// commits even when `area` already has the requested value.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`] for an unknown id;
-    /// [`EditError::DimensionHasNoVertices`] for a linear, circular or angular
-    /// target; with `area: true`, [`EditError::AreaNeedsClosedOutline`] for an
-    /// open path and [`EditError::AreaNeedsThreeVertices`] for fewer than
-    /// three vertices; plus the encryption, enforced-certification and
-    /// newer-sidecar guards every ce-dimension mutation carries. A refusal
-    /// stages nothing.
-    pub fn set_dimension_area(
-        &mut self,
-        dimension: DimensionId,
-        area: bool,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let DimensionKind::Perimeter {
-            points,
-            closed,
-            offset,
-            text_along,
-            ..
-        } = record.kind.clone()
-        else {
-            return Err(EditError::DimensionHasNoVertices { id: dimension.0 });
-        };
-        let kind = DimensionKind::Perimeter {
-            points,
-            closed,
-            area,
-            offset,
-            text_along,
-        };
-        check_area_kind(&kind)?;
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = kind;
-        }
-
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetDimensionArea { area },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
-    }
-
-    /// **Set a ce dimension group's drafting standard** and regenerate every
-    /// member, as one undoable command (Pass 27.2). Returns how many members
-    /// were regenerated.
-    ///
-    /// # Why every member, immediately
-    ///
-    /// Exactly the precedent [`Self::set_group_scale`] set: a group exists so
-    /// that its members agree. A group whose members are drawn to two
-    /// different standards is not a group with a setting, it is a group with a
-    /// history — and the operator would have to remember which dimensions
-    /// predate the change. This is a LARGER visible change than a scale edit
-    /// (a scale edit changes numbers; this changes shapes), so the member
-    /// count is what a UI should disclose before applying it.
-    ///
-    /// # The decimal marker rides along, disclosed
-    ///
-    /// ISO 129-1:2018 cl. 4.1.1 mandates a comma decimal marker (a verified
-    /// "shall", and widely violated in practice). Switching to ISO therefore
-    /// sets `format.decimal_marker` as a side effect — but it is a normal
-    /// field the operator can set back afterwards, not something welded to the
-    /// standard. Switching to ANSI restores the point for the same reason.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionGroupNotFound`], plus the encryption,
-    /// certification and newer-sidecar guards.
-    pub fn set_group_standard(
-        &mut self,
-        group: GroupId,
-        standard: DimStandard,
-    ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        let mut model = self.read_dimension_model();
-        let Some(g) = model.group_mut(group) else {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        };
-        g.standard = standard;
-        g.format.decimal_marker = match standard {
-            DimStandard::Ansi => crate::dimension::DecimalMarker::Point,
-            DimStandard::Iso => crate::dimension::DecimalMarker::Comma,
-        };
-
-        let members: Vec<DimensionId> = model
-            .members(group)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .collect();
-        let mut objects = self.regenerate_dimension_writes(&model, &members)?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetGroupStandard {
-                members: members.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(members.len())
-    }
-
-    /// **Set a ce dimension GROUP's style defaults** and regenerate every wired
-    /// member, as one undoable command (Pass 69.0). Returns how many members
-    /// were regenerated.
-    ///
-    /// # The whole struct, not one property
-    ///
-    /// The caller passes the complete `GroupStyle` it wants, and it replaces
-    /// what was there. A per-property setter API (`set_group_arrow_form`, …)
-    /// would grow one method per property, and — worse — would make "clear
-    /// this override" a different call from "set it", so a surface would have
-    /// two code paths where the operator sees one checkbox. Read the current
-    /// value, change the field, pass it back: the shape
-    /// [`Self::set_group_scale`] already uses for format.
-    ///
-    /// # Why every wired member regenerates, including the ones that override
-    ///
-    /// Regenerating a member that overrides the changed property produces
-    /// byte-identical output, so the write is free in the diff (R34 compares
-    /// before/after). Filtering them out would mean this method needed to know
-    /// WHICH properties changed and which members override each of them —
-    /// duplicating the cascade's own logic in a second place, where it could
-    /// disagree. The cascade decides; this just re-runs it.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionGroupNotFound`] for an unknown group;
-    /// [`EditError::InvalidTolerance`] for a tolerance that cannot be drawn;
-    /// [`EditError::MarkupOpacityOutOfRange`] for an `opacity` outside
-    /// `0.0..=1.0` or not finite;
-    /// [`EditError::LineTypeScaleOutOfRange`] for a `line_type_scale` that
-    /// is not finite and positive;
-    /// plus the encryption, enforced-certification and newer-sidecar guards
-    /// every ce-dimension mutation carries. Every refusal happens before any
-    /// mutation.
-    pub fn set_group_style(
-        &mut self,
-        group: GroupId,
-        style: crate::dimension::GroupStyle,
-    ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        // Validate BEFORE touching the model (rule 4: a refusal never leaves
-        // a half-written model behind).
-        if let Some(t) = style.tolerance {
-            t.validate().map_err(|e| EditError::InvalidTolerance {
-                reason: e.to_string(),
-            })?;
-        }
-        if let Some(a) = style
-            .opacity
-            .filter(|a| !crate::dimension::opacity_in_range(*a))
-        {
-            return Err(EditError::MarkupOpacityOutOfRange { value: a });
-        }
-        check_line_type_scale(style.line_type_scale)?;
-        let mut model = self.read_dimension_model();
-        let Some(g) = model.group_mut(group) else {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        };
-        g.style = style;
-
-        let members: Vec<DimensionId> = model
-            .members(group)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .collect();
-        let mut objects = self.regenerate_dimension_writes(&model, &members)?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetGroupStyle {
-                members: members.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(members.len())
-    }
-
-    /// **Set ONE ce dimension's style overrides** and regenerate just it, as
-    /// one undoable command (Pass 69.0). Returns how many properties it
-    /// overrides afterwards.
-    ///
-    /// Passing `StyleOverrides::default` clears every override and returns
-    /// the ce dimension to full inheritance — that is the "untick every box"
-    /// operation, and it deliberately needs no separate method. See
-    /// [`Self::set_group_style`] for why the API takes the whole struct.
-    ///
-    /// # Scope: exactly one ce dimension
-    ///
-    /// Unlike a group-level change this regenerates a single member, which is
-    /// worth stating because the ce-dimension mutations differ in cost by two
-    /// orders of magnitude and a caller batching per-member overrides in a
-    /// loop should know it is not paying the group-wide price each time.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`] for an unknown id;
-    /// [`EditError::InvalidTolerance`] for a tolerance that cannot be drawn;
-    /// [`EditError::MarkupOpacityOutOfRange`] for an `opacity` outside
-    /// `0.0..=1.0` or not finite;
-    /// [`EditError::LineTypeScaleOutOfRange`] for a `line_type_scale` that
-    /// is not finite and positive;
-    /// plus the encryption, enforced-certification and newer-sidecar guards.
-    pub fn set_dimension_style(
-        &mut self,
-        dimension: DimensionId,
-        style: crate::dimension::StyleOverrides,
-    ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        if let Some(t) = style.tolerance {
-            t.validate().map_err(|e| EditError::InvalidTolerance {
-                reason: e.to_string(),
-            })?;
-        }
-        if let Some(a) = style
-            .opacity
-            .filter(|a| !crate::dimension::opacity_in_range(*a))
-        {
-            return Err(EditError::MarkupOpacityOutOfRange { value: a });
-        }
-        check_line_type_scale(style.line_type_scale)?;
-        check_storable(style.fraction)?;
-        let mut model = self.read_dimension_model();
-        // Refuse an unknown id BEFORE mutating anything (rule 4: a refusal
-        // never leaves a half-written model behind).
-        if model.dimension(dimension).is_none() {
-            return Err(EditError::DimensionNotFound { id: dimension.0 });
-        }
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.style = style;
-        }
-
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetDimensionStyle {
-                overrides: style.count(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(style.count())
-    }
-
     /// The longest ce-dimension text override
-    /// [`Self::set_dimension_label`] accepts, in characters (`Pass 175.0`).
+    /// [`crate::edit::DimensionsMut::set_dimension_label`] accepts, in characters (`Pass 175.0`).
     ///
     /// # Where the number comes from
     ///
@@ -55482,322 +54045,6 @@ impl EditSession {
     /// like this needs: it must be unreachable by correct use and reachable by
     /// a paste of the wrong buffer.
     pub const MAX_DIMENSION_LABEL: usize = 128;
-
-    /// **Set or clear ONE ce dimension's text override**, as one undoable
-    /// command (`Pass 175.0`, decision 097 branch 1).
-    ///
-    /// `Some(text)` makes the ce dimension print `text` instead of its
-    /// measurement; `None` clears the override and restores the measured
-    /// caption **exactly, with no re-measurement**.
-    ///
-    /// # The measurement is SHADOWED, never replaced — this is the point
-    ///
-    /// The operator's own words for this feature (2026-08-29): *"dimension
-    /// text override should be an option if it can be selected to be
-    /// overridden or not so the override can be undone."* The condition in
-    /// that sentence is load-bearing and is a requirement about the
-    /// reversibility of the OVERRIDE, distinct from ordinary command-level
-    /// undo — an override that were merely undoable would be reversible only
-    /// until the next edit, exactly like every other command.
-    ///
-    /// So: [`crate::dimension::DimensionKind`] keeps the measured geometry,
-    /// the group keeps its scale and format, the annotation keeps its
-    /// `/Measure` dict, and the override is stored beside them in the
-    /// `/PieceInfo` sidecar as `/LabelOverride`. It survives save-and-reopen,
-    /// and so does the measurement underneath it, so clearing it a week later
-    /// restores exactly what was there.
-    ///
-    /// # `<DIM>` keeps the measurement in the printed caption
-    ///
-    /// `text` may contain [`crate::dimension::DIM_PLACEHOLDER`] (`<DIM>`),
-    /// which is replaced at bake time by the measured caption — prefix, value
-    /// and tolerance. `set_dimension_label(id, Some("2X <DIM> TYP"))` on a
-    /// 25 mm feature prints `2X 25.00 mm TYP` and **keeps tracking the
-    /// geometry**: re-scale the group and the printed number follows, because
-    /// the substitution happens on every regeneration rather than once here.
-    /// A bare override such as `55 5/8` tracks nothing, which is the operator
-    /// saying so explicitly.
-    ///
-    /// # What comes back, and why it is not `()`
-    ///
-    /// [`DimensionLabelChange`] carries the measured caption, the caption that
-    /// will now print, and what the override was before. A shell owes the
-    /// operator a disclosure whenever a dimension's caption diverges from its
-    /// measurement (`CLAUDE.md` rule 4 — the disclosure lives off-canvas, and
-    /// the page draws the override exactly as a saved-and-reopened file will
-    /// draw it, with no provisional marking). That disclosure needs both
-    /// captions, and a shell that recomputed the measured one would be a
-    /// second derivation of a display value — the defect `Pass 68.0` shipped.
-    ///
-    /// # Setting the same override twice is a no-op
-    ///
-    /// If the requested state equals the current one, nothing is committed and
-    /// no undo entry is pushed. An empty command on the undo stack is a press
-    /// of Ctrl+Z that appears to do nothing, which reads as a broken undo.
-    /// [`DimensionLabelChange::changed`] reports which happened.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::DimensionNotFound`] for an unknown id.
-    /// - [`EditError::DimensionLabelEmpty`] for an override that is empty or
-    ///   all whitespace — pass `None` to restore the measurement instead.
-    /// - [`EditError::DimensionLabelUnprintable`] for a character the baked
-    ///   caption cannot draw, which would silently print as a question mark:
-    ///   anything outside `WinAnsiEncoding` and outside the drafting symbols
-    ///   drawn as paths ([`crate::dimension::caption_symbols::can_draw`]). A line break (LF, or CRLF) is
-    ///   not refused: it starts a new caption line, each centred on the
-    ///   widest, stacked at 1.2x the label size. A caption above the
-    ///   dimension line grows upward from it; one centred on the line stays
-    ///   centred as a block. The newline counts towards the length cap.
-    /// - [`EditError::DimensionLabelTooLong`] past
-    ///   [`Self::MAX_DIMENSION_LABEL`].
-    /// - Plus the encryption, enforced-certification and newer-sidecar guards
-    ///   every ce-dimension mutation owes.
-    ///
-    /// Every refusal happens before any mutation (rule 4).
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// # let mut session: pdfcer_core::edit::EditSession = unimplemented!();
-    /// # let id: pdfcer_core::dimension::DimensionId = unimplemented!();
-    /// // Override the caption, keeping the measurement underneath.
-    /// let set = session.set_dimension_label(id, Some("2X <DIM> TYP"))?;
-    /// assert!(set.changed);
-    /// // ... and put it back, with no re-measurement.
-    /// let cleared = session.set_dimension_label(id, None)?;
-    /// assert_eq!(cleared.printed, cleared.measured);
-    /// # Ok(()) }
-    /// ```
-    pub fn set_dimension_label(
-        &mut self,
-        dimension: DimensionId,
-        label: Option<&str>,
-    ) -> Result<DimensionLabelChange, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        // Validate the STRING before touching the model, so a rejected
-        // override leaves the document exactly as it was (rule 4).
-        if let Some(text) = label {
-            if text.trim().is_empty() {
-                return Err(EditError::DimensionLabelEmpty);
-            }
-            let count = text.chars().count();
-            if count > Self::MAX_DIMENSION_LABEL {
-                return Err(EditError::DimensionLabelTooLong {
-                    found: count,
-                    max: Self::MAX_DIMENSION_LABEL,
-                });
-            }
-            // Printability, checked HERE and nowhere else.
-            //
-            // The caption is baked with the Base-14 Helvetica declared
-            // `/WinAnsiEncoding`, and `encode_winansi` substitutes a question
-            // mark for anything it has no code for. Every caption before this
-            // Pass was machine-generated from a closed repertoire (digits, the
-            // unit words, the decimal marker, the foot and inch marks, the
-            // degree sign), which is why the baker could ignore its own
-            // substitution count and says so in a comment. An operator-typed
-            // override is the first caption that can contain anything at all,
-            // so that count becomes load-bearing and the refusal belongs where
-            // an operator is present to read it.
-            //
-            // Per character rather than on the total, so the message can NAME
-            // what is wrong. "3 characters cannot be drawn" sends an operator
-            // hunting through what they typed; naming them does not.
-            let mut offenders: Vec<char> = Vec::new();
-            // A line break is layout, not a printed character (`Pass 797.0`):
-            // the baker starts a new line at LF and drops a CR before it.
-            // Drafting symbols outside WinAnsi are drawn as paths (`Pass 798.0`).
-            for ch in text.chars().filter(|c| !matches!(c, '\n' | '\r')) {
-                if !crate::dimension::caption_symbols::can_draw(ch) && !offenders.contains(&ch) {
-                    // Deduplicated in first-appearance order: a caption that
-                    // pastes the same unsupported glyph forty times should say
-                    // so once.
-                    offenders.push(ch);
-                }
-            }
-            if !offenders.is_empty() {
-                let chars = offenders
-                    .iter()
-                    .map(|c| format!("{c:?}"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                return Err(EditError::DimensionLabelUnprintable { chars });
-            }
-        }
-
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        if record.kind.is_centre_geometry() {
-            return Err(EditError::CentreGeometryHasNoLabel { id: dimension.0 });
-        }
-        let group = model
-            .group(record.group)
-            .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-
-        // Both captions, from ONE producer — the baker — rather than formatted
-        // here. `Pass 68.0`'s defect was two independent derivations of a
-        // display value, and a disclosure that disagreed with the page would
-        // be that same defect wearing a different hat.
-        let style = crate::dimension::resolve_style(group, &record.style)
-            .on_user_unit(self.dimension_user_unit(record));
-        let measured = crate::dimension::author_dimension(&record.kind, style).label;
-        let baked = crate::dimension::author_dimension_with_label(&record.kind, style, label);
-        let (printed, undrawable) = (baked.label, baked.undrawable);
-
-        let previous = record.label_override.clone();
-        let applied = label.map(str::to_owned);
-        if previous == applied {
-            // Nothing to commit. See this method's own note: an empty undo
-            // entry is a Ctrl+Z that looks broken.
-            return Ok(DimensionLabelChange {
-                measured,
-                printed,
-                previous,
-                applied,
-                changed: false,
-                undrawable,
-            });
-        }
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.label_override.clone_from(&applied);
-        }
-
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::SetDimensionLabel {
-                overridden: applied.is_some(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(DimensionLabelChange {
-            measured,
-            printed,
-            previous,
-            applied,
-            changed: true,
-            undrawable,
-        })
-    }
-
-    /// **Delete a ce dimension**, as one undoable command (Pass 25.6).
-    ///
-    /// Removes three things together, because leaving any one of them is a
-    /// different kind of wrong:
-    ///
-    /// 1. the reference from its page's `/Annots` — otherwise the page points
-    ///    at an object that is gone;
-    /// 2. the annotation dictionary and its `/AP` `/N` appearance stream —
-    ///    the stream is authored for this dimension alone and referenced by
-    ///    nothing else, so leaving it orphans a stream in every later save;
-    /// 3. the record from the `/PieceInfo` sidecar — otherwise pdfcer keeps
-    ///    believing in a dimension the file no longer contains, and the next
-    ///    group-wide re-format would try to regenerate it.
-    ///
-    /// The group is left alone even when this was its last member. A group is
-    /// a named container with a scale the operator calibrated; deleting it as
-    /// a side effect of removing the last dimension would throw that
-    /// calibration away silently, and re-measuring is not free.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`] for an unknown id or one never wired
-    /// into a document, plus the encryption and enforced-certification guards.
-    /// Every refusal happens before any mutation (rule 4).
-    pub fn delete_dimension(&mut self, dimension: DimensionId) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let annot_id = record
-            .annot
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        // THE SIDECAR IS ATTACKER-WRITABLE (`Pass 191.1`). `/PieceInfo` is
-        // ordinary PDF content under the catalog, and `check_dimension_sidecar`
-        // compares a VERSION INTEGER and nothing else -- so `/Ap` and `/Annot`
-        // arrive here as unvalidated object ids that a hostile file chose.
-        //
-        // `/Ap` is COLLATERAL, so it is filtered rather than refused: the ce
-        // dimension is what the operator asked to delete, and a poisoned
-        // sidecar must not make it permanently undeletable.
-        let ap_id = record.ap.filter(|id| self.resolves_to_stream(*id));
-
-        // The TARGET's structural guard. `annot_id` is sidecar-supplied too,
-        // and the only thing downstream implicitly requires of it is a `/P`
-        // reference (used to find the page) -- which a hostile file adds to the
-        // catalog in one line. This verb has two routes, as
-        // `delete_redaction_mark` does: `delete_annotation` guards before
-        // routing here, while the GUI and the CLI call it directly.
-        self.refuse_if_in_page_tree("the ce dimension", &[annot_id])?;
-
-        // The page it lives on, from the annotation's own `/P` (§12.5.2) —
-        // the sidecar deliberately does not duplicate the page, so `/P` is the
-        // only honest source.
-        let page_id = self
-            .value(annot_id)
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"P").and_then(Object::as_reference))
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-
-        let Some(Object::Dict(page_dict)) = self.value(page_id) else {
-            return Err(EditError::NotADictionary {
-                id: page_id,
-                key: "Annots",
-            });
-        };
-        let mut updated = page_dict.clone();
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        // Same helper, same two `/Annots` shapes, as redaction-mark removal:
-        // `Some` when `/Annots` is an indirect array (patch that object, leave
-        // the page dict alone), `None` when inline (already composed into
-        // `updated`). Writing the page dict in the indirect case would be a
-        // no-op write that inflates the dirty set.
-        match self.remove_from_annots(&mut updated, &[annot_id])? {
-            Some(shared) => objects.push(shared),
-            None => objects.push(self.page_write(page_id, updated)),
-        }
-
-        let detached = self.detach_for_delete(&mut model, dimension);
-        model.remove_dimension(dimension);
-        objects.push(self.catalog_dimension_write(&model)?);
-
-        let mut removals: Vec<Removal> = Vec::new();
-        for id in std::iter::once(annot_id).chain(ap_id) {
-            if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
-                removals.push(Removal {
-                    id,
-                    was_deleted: self.core.deleted.contains(&id),
-                    is_deleted: true,
-                });
-            }
-        }
-
-        self.commit(Command {
-            kind: CommandKind::DeleteDimension,
-            objects,
-            removals,
-            trailer: None,
-        });
-        self.anchor_report = detached;
-        Ok(())
-    }
 
     // -- font unembedding (Pass 67.0 phase B) -------------------------
 
@@ -56316,370 +54563,6 @@ impl EditSession {
         Ok(plan)
     }
 
-    /// **Move a ce dimension** by a page-space `(dx, dy)`, as one undoable
-    /// command (Pass 25.5).
-    ///
-    /// Translates the stored geometry and regenerates the annotation and its
-    /// baked `/AP` from it. The measured VALUE is unchanged — a translation
-    /// preserves every distance — so the label reads the same before and
-    /// after; what moves is where the dimension sits on the page.
-    ///
-    /// # Why regeneration rather than patching `/Rect`
-    ///
-    /// A ce dimension's appearance is baked at absolute coordinates:
-    /// leader lines, ticks, arrowheads and the label are all drawn into the
-    /// `/AP` stream in the annotation's own space. Nudging `/Rect` alone would
-    /// slide the box and leave the drawing inside it exactly where it was —
-    /// visibly wrong at the first pixel. `author_dimension` is pure and
-    /// deterministic precisely so it can be re-run (`add_dimension` records
-    /// the `annot`/`ap` handles "so a later scale change can regenerate"), and
-    /// this is the first caller to take it up on that.
-    ///
-    /// # What is preserved
-    ///
-    /// The regenerated annotation starts from the EXISTING dictionary and
-    /// overwrites only the keys authoring owns (`/Rect`, `/L`, `/Contents`,
-    /// `/C`, `/Measure`). `/P`, `/OC`, `/F`, and any key another product
-    /// added survive untouched — the round-trip discipline applied inside a
-    /// dictionary rather than across a file.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`] for an unknown id or one never wired
-    /// into a document; [`EditError::AnnotationLocked`] when its annotation is
-    /// locked (Table 165 bit 8); plus the usual encryption /
-    /// enforced-certification guards. Every refusal happens before any
-    /// mutation (rule 4).
-    pub fn move_dimension(
-        &mut self,
-        dimension: DimensionId,
-        dx: f64,
-        dy: f64,
-    ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        self.refuse_locked_dimension(record.annot)?;
-        // `.clone()` — `translated` consumes its receiver and `record` is a
-        // borrow of the model (`DimensionKind` is not `Copy` since
-        // `Pass 107.0`).
-        let moved = record.kind.clone().translated(dx, dy);
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = moved;
-        }
-
-        let (ids, followed) = self.follow_anchors(&mut model, dimension);
-        let mut objects = self.regenerate_dimension_writes(&model, &ids)?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::MoveDimension,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        self.anchor_report = followed;
-        Ok(())
-    }
-
-    /// Rotate a whole ce dimension about `pivot` by `degrees` anticlockwise
-    /// (`Pass 159.0`).
-    ///
-    /// # The measured value is UNCHANGED, by construction
-    ///
-    /// A rotation preserves every distance and angle, so the number stays
-    /// identical — not because pdfcer decided to hold it, but because there is
-    /// nothing to change. That is what makes this a legitimate drafting
-    /// operation, and it is why the outcome reports the label rather than a
-    /// before/after pair: there is no "after".
-    ///
-    /// **Scaling a ce dimension is deliberately NOT offered**, and this is
-    /// the decision worth reading before someone adds it. It has no honest
-    /// reading: either the value stays fixed while the geometry grows, so the
-    /// dimension lies about the drawing, or both change, so nothing was
-    /// measured and the operator has drawn a number instead of taking one.
-    /// The operation actually wanted is [`Self::set_group_scale`], which
-    /// changes the measurement RATIO and already ships. Project rule 15's
-    /// distinction is exactly this — a ce dimension's text IS its measurement.
-    ///
-    /// # The `AxisConstraint` decision, which is the only judgement here
-    ///
-    /// A `Linear` dimension may be constrained to `Horizontal` or `Vertical`.
-    /// Rotate it 30° and that constraint can no longer describe what is drawn.
-    /// Three options existed and two are wrong:
-    ///
-    /// * **Refuse** — makes rotation impossible for the most common
-    ///   constrained dimensions, which is most of a CAD drawing.
-    /// * **Keep the constraint** — the drawn line and its own stated
-    ///   constraint then disagree, which is worse than either alone and
-    ///   invisible until something regenerates from the constraint.
-    /// * **Relax to `AxisConstraint::Aligned` and SAY SO** — preserves
-    ///   exactly what is on the page, and `Aligned` is precisely the honest
-    ///   description of a line that follows its own picked points.
-    ///
-    /// The third ships. [`DimensionRotate::constraint_relaxed`] reports it,
-    /// and a rotation by a multiple of 360° leaves the constraint alone
-    /// because nothing moved.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, the
-    /// dimension-sidecar check, and a non-finite angle.
-    pub fn rotate_dimension(
-        &mut self,
-        dimension: DimensionId,
-        pivot: (f64, f64),
-        degrees: f64,
-    ) -> Result<DimensionRotate, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        if !degrees.is_finite() {
-            return Err(EditError::ResizeFactorInvalid {
-                axis: "degrees",
-                value: degrees,
-            });
-        }
-        self.check_dimension_sidecar()?;
-        let mut model = self.read_dimension_model();
-
-        let radians = degrees.to_radians();
-        let pivot_pt = crate::vector::geometry::Point::new(pivot.0, pivot.1);
-
-        // A whole number of turns changes nothing, so it must not relax a
-        // constraint either -- the relaxation exists to keep the constraint
-        // honest about the geometry, and here the geometry is where it was.
-        let is_full_turn = (degrees % 360.0).abs() < 1e-9;
-
-        // `.clone()` for the same reason `move_dimension` gives: `rotated`
-        // consumes its receiver and `record` is a borrow of the model.
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let mut rotated = record.kind.clone().rotated(pivot_pt, radians);
-
-        let mut constraint_relaxed = false;
-        if !is_full_turn
-            && let crate::dimension::DimensionKind::Linear { constraint, .. } = &mut rotated
-            && !matches!(constraint, crate::vector::snap::AxisConstraint::Aligned)
-        {
-            *constraint = crate::vector::snap::AxisConstraint::Aligned;
-            constraint_relaxed = true;
-        }
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = rotated;
-        }
-
-        let (ids, followed) = self.follow_anchors(&mut model, dimension);
-        let mut objects = self.regenerate_dimension_writes(&model, &ids)?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::RotateDimension,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        self.anchor_report = followed;
-
-        Ok(DimensionRotate {
-            dimension,
-            degrees,
-            constraint_relaxed,
-        })
-    }
-
-    /// **Move one vertex** of a ce dimension by a page-space `(dx, dy)`, as
-    /// one undoable command (`Pass 107.0`).
-    ///
-    /// # This RE-MEASURES, and that is the whole point
-    ///
-    /// [`Self::move_dimension`] translates every point together, so it cannot
-    /// change any distance — a rigid motion preserves them all.
-    /// [`Self::place_dimension`] writes only fields the value function does
-    /// not read, so it cannot change the number either. This verb is the
-    /// first ce-dimension operation that deliberately changes what a ce
-    /// dimension MEASURES, because the operator asked for exactly that:
-    ///
-    /// > *"I want to be able to edit the endpoints of the lines to adjust the
-    /// > shape."* — Ken, 2026-08-20
-    ///
-    /// Decision 022 §4.2's objection to silent re-measurement does not bite
-    /// here, and it is worth saying why rather than leaving it to inference:
-    /// that argument is about an operation whose PURPOSE is something else
-    /// quietly moving the number as a side effect. Here the number moving IS
-    /// the operation, the operator is dragging the geometry that produces it,
-    /// and [`VertexOutcome`] carries the before and after labels so the shell
-    /// can state the change off-canvas (project rule 4 — the inference is
-    /// disclosed, and nothing is marked on the page).
-    ///
-    /// # It cannot refuse for a shape reason, and the shell may rely on that
-    ///
-    /// The consuming shell asked whether this can refuse — a self-intersecting
-    /// shape, a zero-length segment — so it could decide whether its drag
-    /// preview may be drawn. **It cannot**, and that is a ruling rather than
-    /// an omission:
-    ///
-    /// - A **self-intersecting** polyline has a perfectly well-defined total
-    ///   length, and a figure-eight is a real fence run. Refusing it would
-    ///   refuse a shape the operator can see and meant to draw.
-    /// - A **zero-length segment** contributes 0.0 to a sum. It is invisible
-    ///   rather than wrong, and it disappears the moment the vertex is dragged
-    ///   again.
-    ///
-    /// So the only refusals are structural — an unknown id, a kind with no
-    /// vertices, an index that names nothing, a coordinate that is not a
-    /// usable page value — and every one of them is knowable BEFORE the drag
-    /// starts. **The drag preview may always be drawn.** The one exception is
-    /// a centre line, whose ends may not coincide
-    /// ([`EditError::CentreGeometryDegenerate`]): a zero-length centre line
-    /// has no direction to draw along.
-    ///
-    /// # Which kinds accept it, and one that was NOT asked for
-    ///
-    /// [`DimensionKind::Perimeter`](crate::dimension::DimensionKind::Perimeter)
-    /// obviously, at any index. **[`DimensionKind::Linear`](crate::dimension::DimensionKind::Linear)
-    /// also**, at index 0 (`a`) or 1 (`b`) — and that was not in the request.
-    /// It is included because a linear ce dimension's picked points have been
-    /// un-editable since `Pass 12.M2`: an operator who mis-picked one end had
-    /// to delete the ce dimension and draw it again, losing its id, its group
-    /// and its placement. The request's own framing is what argues for it —
-    /// its author wrote that page labels and named destinations *"are not a
-    /// separate feature, they are the missing members of ONE feature"*, and
-    /// their operator's ruling was that *"not adding such things just because
-    /// they weren't explicitly asked for is how we end up with partially
-    /// finished features."* An endpoint edit for the kind that has endpoints
-    /// is the same shape of gap, one variant over.
-    ///
-    /// The axis constraint is untouched, so moving one end of a Horizontal
-    /// dimension re-measures the new horizontal span and keeps the line
-    /// horizontal — the constraint is the operator's earlier decision, and a
-    /// drag is not a request to revoke it.
-    ///
-    /// **[`DimensionKind::CentreLine`](crate::dimension::DimensionKind::CentreLine)**
-    /// too (`Pass 768.0`), at index 0 (`a`) or 1 (`b`), with its labels
-    /// empty. A standalone centre mark has no vertices; it is edited through
-    /// [`Self::set_centre_mark`].
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`], [`EditError::DimensionHasNoVertices`]
-    /// (circular/angular/centre mark), [`EditError::VertexIndexOutOfRange`],
-    /// [`EditError::VertexNotPlaceable`],
-    /// [`EditError::CentreGeometryDegenerate`] (a centre line's ends would
-    /// coincide), plus the encryption,
-    /// enforced-certification and newer-sidecar guards every ce-dimension
-    /// mutation carries. Every refusal happens before any mutation.
-    pub fn move_dimension_vertex(
-        &mut self,
-        dimension: DimensionId,
-        index: usize,
-        dx: f64,
-        dy: f64,
-    ) -> Result<VertexOutcome, EditError> {
-        self.apply_vertex_edit(dimension, VertexEdit::Move { index, dx, dy })
-    }
-
-    /// **Insert a vertex** into a perimeter ce dimension, immediately after
-    /// `after`, as one undoable command (`Pass 107.0`).
-    ///
-    /// This is what a right-click on a segment offers — *"add a point here"* —
-    /// so `after` is the index of that segment's FIRST vertex, and the new
-    /// vertex lands between it and the next one.
-    ///
-    /// # The closing segment is addressable, which is why `after` may be the
-    /// last index
-    ///
-    /// On a CLOSED perimeter the segment from the last vertex back to the
-    /// first is a real segment, drawn and measured like any other, so a
-    /// right-click on it must be able to add a point. `after == len - 1`
-    /// appends, which is exactly the point on that segment. On an OPEN path
-    /// the same call extends the path past its end — also correct, and the
-    /// same gesture an operator would expect from clicking beyond the last
-    /// vertex.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`],
-    /// [`EditError::DimensionVertexCountFixed`] (a linear ce dimension or a
-    /// centre line is structurally two points),
-    /// [`EditError::DimensionHasNoVertices`],
-    /// [`EditError::VertexIndexOutOfRange`],
-    /// [`EditError::VertexNotPlaceable`], plus the usual guards.
-    pub fn insert_dimension_vertex(
-        &mut self,
-        dimension: DimensionId,
-        after: usize,
-        at: Point,
-    ) -> Result<VertexOutcome, EditError> {
-        self.apply_vertex_edit(dimension, VertexEdit::Insert { after, at })
-    }
-
-    /// **Remove a vertex** from a perimeter ce dimension, as one undoable
-    /// command (`Pass 107.0`).
-    ///
-    /// What a right-click on a vertex offers. Refuses rather than leaving a
-    /// degenerate record: an open path keeps at least two vertices, a closed
-    /// one at least three (see [`EditError::PerimeterWouldBeDegenerate`]).
-    ///
-    /// A shell should grey the menu item from [`Self::vertex_edit_preview`]
-    /// rather than catch the error — the `adopt_widget` lesson, in the
-    /// requester's own words: *"a verb with no preflight makes the UI find out
-    /// by pressing."*
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DimensionNotFound`],
-    /// [`EditError::DimensionVertexCountFixed`],
-    /// [`EditError::DimensionHasNoVertices`],
-    /// [`EditError::VertexIndexOutOfRange`],
-    /// [`EditError::PerimeterWouldBeDegenerate`], plus the usual guards.
-    pub fn remove_dimension_vertex(
-        &mut self,
-        dimension: DimensionId,
-        index: usize,
-    ) -> Result<VertexOutcome, EditError> {
-        self.apply_vertex_edit(dimension, VertexEdit::Remove { index })
-    }
-
-    /// What a vertex edit WOULD do, evaluated without mutating anything
-    /// (`Pass 107.0`) — the preflight the three verbs above owe their callers.
-    ///
-    /// # It is also the refusal predicate
-    ///
-    /// `vertex_edit_preview(id, edit).err()` is `Option<EditError>`: exactly
-    /// the narrower `*_refusal` shape a shell needs in order to grey a menu
-    /// item, with the resulting label and vertex count in it as well.
-    /// Shipping both would be two entry points for one question, which is a
-    /// cost paid forever — the same call made when [`Self::adopt_preview`]
-    /// subsumed the `adopt_refusal` that was asked for.
-    ///
-    /// # It cannot disagree with the verb
-    ///
-    /// Preview and mutation share ONE body ([`Self::vertex_edit_plan`]),
-    /// `&self` and side-effect-free. The alternative — a second
-    /// implementation of the same guards — is two things that must agree and
-    /// eventually will not, and the way that fails is a greyed-out control for
-    /// an operation that would have worked, or a live one for an operation
-    /// that refuses.
-    ///
-    /// # Errors
-    ///
-    /// Exactly the corresponding verb's, evaluated identically.
-    pub fn vertex_edit_preview(
-        &self,
-        dimension: DimensionId,
-        edit: VertexEdit,
-    ) -> Result<VertexOutcome, EditError> {
-        self.vertex_edit_plan(dimension, edit).map(|(o, _)| o)
-    }
-
     /// The shared mutation half of the three vertex verbs: plan, apply,
     /// regenerate the annotation + baked `/AP`, commit as ONE undo entry.
     ///
@@ -56720,7 +54603,7 @@ impl EditSession {
     /// Returns the [`VertexOutcome`] a caller discloses and the new
     /// [`DimensionKind`](crate::dimension::DimensionKind) the mutating half
     /// installs. Splitting it out is what makes
-    /// [`Self::vertex_edit_preview`] honest; see that method for why a second
+    /// [`crate::edit::Dimensions::vertex_edit_preview`] honest; see that method for why a second
     /// copy of these guards would be a defect generator rather than a
     /// duplication.
     fn vertex_edit_plan(
@@ -62778,22 +60661,23 @@ mod tests {
         assert!(matches!(err, EditError::PageOutOfRange { index: 3, .. }));
         assert!(!s.is_modified());
 
-        s.add_dimension(
-            0,
-            DEFAULT_GROUP_ID,
-            DimensionKind::Perimeter {
-                points: vec![
-                    Point::new(20.0, 20.0),
-                    Point::new(80.0, 20.0),
-                    Point::new(80.0, 60.0),
-                ],
-                closed: true,
-                area: false,
-                offset: 0.0,
-                text_along: 0.0,
-            },
-        )
-        .unwrap();
+        s.dimensions_mut()
+            .add_dimension(
+                0,
+                DEFAULT_GROUP_ID,
+                DimensionKind::Perimeter {
+                    points: vec![
+                        Point::new(20.0, 20.0),
+                        Point::new(80.0, 20.0),
+                        Point::new(80.0, 60.0),
+                    ],
+                    closed: true,
+                    area: false,
+                    offset: 0.0,
+                    text_along: 0.0,
+                },
+            )
+            .unwrap();
         let before = s.undo_kind();
         let err = s
             .scale_pages(&[0], &ScaleRequest::new(306.0, 396.0))
@@ -63386,6 +61270,7 @@ mod tests {
 
         let mut s = session(pdf_without_info());
         let (annot_id, _dim) = s
+            .dimensions_mut()
             .add_dimension(
                 0,
                 DEFAULT_GROUP_ID,

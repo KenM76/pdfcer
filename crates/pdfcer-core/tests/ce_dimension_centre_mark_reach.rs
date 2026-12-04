@@ -47,6 +47,7 @@ fn mark_with_extensions() -> DimensionKind {
 fn one() -> (EditSession, ObjId, DimensionId) {
     let mut s = hello();
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, mark_with_extensions())
         .unwrap();
     (s, annot, id)
@@ -77,18 +78,18 @@ fn restyle(s: &mut EditSession, id: DimensionId, centre: CentreStyle) {
         centre,
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, style).unwrap();
+    s.dimensions_mut().set_dimension_style(id, style).unwrap();
 }
 
 fn style_of(s: &EditSession, id: DimensionId) -> pdfcer_core::dimension::DimensionStyle {
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let rec = model.dimension(id).unwrap();
     resolve_style(model.group(rec.group).unwrap(), &rec.style)
 }
 
 /// Distances from the centre of every extension-line end snap.
 fn extension_reach(s: &EditSession, id: DimensionId) -> Vec<f64> {
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let rec = model.dimension(id).unwrap();
     rec.kind
         .centre_snap_points(style_of(s, id))
@@ -133,7 +134,7 @@ fn gap_and_extension_move_the_drawn_lines_and_the_snaps() {
     // The +x extension line starts at arm (5) + gap (20) from the centre.
     assert!(content.contains("325 300 m"), "{content}");
     assert!(content.contains("352 300 l"), "{content}");
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let kind = model.dimension(id).unwrap().kind.clone();
     assert_eq!(
         kind.centre_mark_extension_lines_drawn(style_of(&s, id)),
@@ -152,7 +153,13 @@ fn a_gap_past_the_rim_draws_no_extension_lines_and_says_so() {
         CentreStyle::INHERIT.with_mark_gap(Some(CentreMarkSize::TextHeight(6.0))),
     );
     assert!(extension_reach(&s, id).is_empty());
-    let kind = s.dimension_model().dimension(id).unwrap().kind.clone();
+    let kind = s
+        .dimensions()
+        .dimension_model()
+        .dimension(id)
+        .unwrap()
+        .kind
+        .clone();
     assert_eq!(
         kind.centre_mark_extension_lines_drawn(style_of(&s, id)),
         Some(false)
@@ -210,7 +217,9 @@ fn reach_survives_save_with_provenance_and_version_9() {
         centre: CentreStyle::INHERIT.with_mark_extension(Some(CentreMarkSize::TextHeight(0.25))),
         ..GroupStyle::default()
     };
-    s.set_group_style(DEFAULT_GROUP_ID, g).unwrap();
+    s.dimensions_mut()
+        .set_group_style(DEFAULT_GROUP_ID, g)
+        .unwrap();
     restyle(
         &mut s,
         id,
@@ -218,7 +227,9 @@ fn reach_survives_save_with_provenance_and_version_9() {
             .with_mark_gap(Some(CentreMarkSize::Fixed(3.0)))
             .with_mark_line_font(Some(true)),
     );
-    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap()).dimension_model();
+    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap())
+        .dimensions()
+        .dimension_model();
     let group = back.group(DEFAULT_GROUP_ID).unwrap();
     assert_eq!(
         group.style.centre.mark_extension,

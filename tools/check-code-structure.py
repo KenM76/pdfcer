@@ -81,8 +81,12 @@ def functions(lines: list[str]):
 
 
 def inherent_methods(lines: list[str]):
-    """Yield the type name once per method declared directly in an inherent impl."""
-    owner, indent = None, ""
+    """Yield the type name once per method declared directly in an inherent impl.
+
+    A `#[deprecated]` method is a forwarder to a feature handle; it is not
+    counted here, because `tools/check-forwarders.py` schedules its deletion.
+    """
+    owner, indent, deprecated = None, "", False
     for line in lines:
         if owner is None:
             m = IMPL_RE.match(line)
@@ -91,8 +95,12 @@ def inherent_methods(lines: list[str]):
             continue
         if line == indent + "}":
             owner = None
+        elif line.strip().startswith("#[deprecated"):
+            deprecated = True
         elif FN_RE.match(line) and line.startswith(indent + "    ") and not line.startswith(indent + "     "):
-            yield owner
+            if not deprecated:
+                yield owner
+            deprecated = False
 
 
 def crate_of(path: Path, root: Path) -> str:

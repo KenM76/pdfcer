@@ -81,7 +81,7 @@ fn state_token(state: AnchorState) -> String {
 
 /// One `    anchor point= target= role= state=` line per anchor of `id`.
 pub(crate) fn print_anchor_lines(session: &EditSession, id: DimensionId) {
-    for (point, anchor, state) in session.dimension_anchors(id) {
+    for (point, anchor, state) in session.dimensions().dimension_anchors(id) {
         println!(
             "    anchor point={point} target={} role={} state={}",
             anchor.target.0,
@@ -92,7 +92,7 @@ pub(crate) fn print_anchor_lines(session: &EditSession, id: DimensionId) {
 }
 
 /// The ce dimensions a command re-solved or detached
-/// ([`EditSession::last_anchor_resolutions`], taken before saving), one line each
+/// ([`pdfcer_core::edit::Dimensions::last_anchor_resolutions`], taken before saving), one line each
 /// (`followed` or `detached`), so a value that changed on a ce dimension the
 /// operator did not name is never silent.
 pub(crate) fn print_anchor_report(report: &[Resolved]) {
@@ -131,7 +131,7 @@ pub(crate) fn cmd_dimension_anchor(args: &AnchorEdit<'_>) -> u8 {
         Err(code) => return code,
     };
     let id = DimensionId(args.dimension);
-    let out = match session.set_dimension_anchor(id, args.point, args.anchor) {
+    let out = match session.dimensions_mut().set_dimension_anchor(id, args.point, args.anchor) {
         Ok(out) => out,
         Err(err) => return report_edit_error(input, &err),
     };

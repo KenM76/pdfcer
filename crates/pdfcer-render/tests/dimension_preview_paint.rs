@@ -50,12 +50,12 @@ fn linear(offset: f64, text_along: f64) -> DimensionKind {
 fn a_ce_dimension_preview_paints_what_the_commit_renders() {
     let mut s = EditSession::new(blank_page_doc());
     let (_, id) = s
-        .add_dimension(0, DEFAULT_GROUP_ID, linear(0.0, 0.0))
+        .dimensions_mut().add_dimension(0, DEFAULT_GROUP_ID, linear(0.0, 0.0))
         .unwrap();
     let scale = 2.0;
     let options = RenderOptions::default();
 
-    let preview = s.dimension_preview(id, &linear(25.0, 35.0)).unwrap();
+    let preview = s.dimensions().dimension_preview(id, &linear(25.0, 35.0)).unwrap();
     let page = s.pages().unwrap().remove(0);
     let (w, h, to_device) = page_device_geometry(&page, scale);
     let mut painted = Pixmap::new(w, h).unwrap();
@@ -63,7 +63,7 @@ fn a_ce_dimension_preview_paints_what_the_commit_renders() {
     let diag = paint_dimension_preview(&s.view(), &preview, &options, to_device, &mut painted);
     assert!(diag.sample_ops.is_empty(), "{:?}", diag.sample_ops);
 
-    s.place_dimension(id, 25.0, 35.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 25.0, 35.0).unwrap();
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(saved).unwrap();
     let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);

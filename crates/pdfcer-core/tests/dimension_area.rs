@@ -69,12 +69,13 @@ fn area_kind(points: Vec<Point>) -> DimensionKind {
 fn calibrated() -> (Vec<u8>, EditSession) {
     let bytes = minimal_pdf();
     let mut s = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.05 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.05 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
     (bytes, s)
 }
 
@@ -141,6 +142,7 @@ fn polygon_area_of_fewer_than_three_points_is_zero() {
 fn the_square_writes_a_polygon_dimension_with_four_vertices() {
     let (_, mut s) = calibrated();
     let (annot, _) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
     let (_, d) = saved_annot(&s, annot);
@@ -154,6 +156,7 @@ fn the_square_writes_a_polygon_dimension_with_four_vertices() {
 fn the_label_reads_12_96_square_metres_in_the_appearance_and_the_contents() {
     let (_, mut s) = calibrated();
     let (annot, _) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
     let (doc, d) = saved_annot(&s, annot);
@@ -178,6 +181,7 @@ fn the_label_reads_12_96_square_metres_in_the_appearance_and_the_contents() {
 fn the_measure_area_factor_is_consistent_with_x() {
     let (_, mut s) = calibrated();
     let (annot, _) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
     let (_, d) = saved_annot(&s, annot);
@@ -202,6 +206,7 @@ fn fewer_than_three_vertices_is_refused_by_name_before_anything_is_staged() {
     let (_, mut s) = calibrated();
     let depth = s.undo_depth();
     let err = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()[..2].to_vec()))
         .unwrap_err();
     assert!(
@@ -209,7 +214,7 @@ fn fewer_than_three_vertices_is_refused_by_name_before_anything_is_staged() {
         "{err:?}"
     );
     assert_eq!(s.undo_depth(), depth, "nothing was staged");
-    assert!(s.dimension_model().dimensions().is_empty());
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
 }
 
 #[test]
@@ -223,7 +228,10 @@ fn an_area_over_an_open_path_is_refused_by_name() {
         offset: 0.0,
         text_along: 0.0,
     };
-    let err = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap_err();
     assert!(matches!(err, EditError::AreaNeedsClosedOutline), "{err:?}");
     assert_eq!(s.undo_depth(), depth);
 }
@@ -233,18 +241,20 @@ fn undo_removes_the_area_ce_dimension_in_one_step() {
     let (_, mut s) = calibrated();
     let before = save(&s);
     let depth = s.undo_depth();
-    s.add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
     assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
     s.undo().unwrap();
-    assert!(s.dimension_model().dimensions().is_empty());
+    assert!(s.dimensions().dimension_model().dimensions().is_empty());
     assert_eq!(save(&s), before, "one undo restores the pre-add bytes");
 }
 
 #[test]
 fn an_incremental_save_keeps_every_original_byte() {
     let (original, mut s) = calibrated();
-    s.add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
     let out = save(&s);
     assert!(out.starts_with(&original), "original bytes verbatim");
@@ -258,7 +268,10 @@ fn a_closed_perimeter_switches_to_its_area_and_back_in_one_step_each() {
     if let DimensionKind::Perimeter { area, .. } = &mut kind {
         *area = false;
     }
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     let contents = |s: &EditSession| {
         let (_, d) = saved_annot(s, annot);
         let Some(Object::String(c)) = d.get(b"Contents") else {
@@ -268,7 +281,7 @@ fn a_closed_perimeter_switches_to_its_area_and_back_in_one_step_each() {
     };
     assert_eq!(contents(&s), "14.40 m", "4 × 72 pt × 0.05");
     let depth = s.undo_depth();
-    s.set_dimension_area(id, true).unwrap();
+    s.dimensions_mut().set_dimension_area(id, true).unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     assert_eq!(contents(&s), "12.96 m\u{b2}");
     s.undo().unwrap();
@@ -286,7 +299,10 @@ fn switching_to_area_is_refused_for_a_ce_dimension_without_vertices_or_an_open_p
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (_, lin) = s.add_dimension(0, DEFAULT_GROUP_ID, linear).unwrap();
+    let (_, lin) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear)
+        .unwrap();
     let open = DimensionKind::Perimeter {
         points: square(),
         closed: false,
@@ -294,18 +310,27 @@ fn switching_to_area_is_refused_for_a_ce_dimension_without_vertices_or_an_open_p
         offset: 0.0,
         text_along: 0.0,
     };
-    let (_, path) = s.add_dimension(0, DEFAULT_GROUP_ID, open).unwrap();
+    let (_, path) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, open)
+        .unwrap();
     let depth = s.undo_depth();
     assert!(matches!(
-        s.set_dimension_area(lin, true).unwrap_err(),
+        s.dimensions_mut()
+            .set_dimension_area(lin, true)
+            .unwrap_err(),
         EditError::DimensionHasNoVertices { .. }
     ));
     assert!(matches!(
-        s.set_dimension_area(path, true).unwrap_err(),
+        s.dimensions_mut()
+            .set_dimension_area(path, true)
+            .unwrap_err(),
         EditError::AreaNeedsClosedOutline
     ));
     assert!(matches!(
-        s.set_dimension_area(DimensionId(4242), true).unwrap_err(),
+        s.dimensions_mut()
+            .set_dimension_area(DimensionId(4242), true)
+            .unwrap_err(),
         EditError::DimensionNotFound { .. }
     ));
     assert_eq!(s.undo_depth(), depth);
@@ -314,16 +339,21 @@ fn switching_to_area_is_refused_for_a_ce_dimension_without_vertices_or_an_open_p
 #[test]
 fn the_area_flag_survives_the_sidecar_and_raises_its_version() {
     let (_, mut s) = calibrated();
-    s.add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let written = serialize_model(&model);
     assert_eq!(sidecar_version(&written), Some(5));
     let back = deserialize_model(&written).unwrap();
     assert!(back.dimensions()[0].kind.is_area());
     // And through a real save and reopen.
     let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
-    assert!(reopened.dimension_model().dimensions()[0].kind.is_area());
+    assert!(
+        reopened.dimensions().dimension_model().dimensions()[0]
+            .kind
+            .is_area()
+    );
 }
 
 #[test]
@@ -333,9 +363,11 @@ fn a_document_without_an_area_keeps_its_older_sidecar_version() {
     if let DimensionKind::Perimeter { area, .. } = &mut kind {
         *area = false;
     }
-    s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     assert_eq!(
-        sidecar_version(&serialize_model(&s.dimension_model())),
+        sidecar_version(&serialize_model(&s.dimensions().dimension_model())),
         Some(3)
     );
 }

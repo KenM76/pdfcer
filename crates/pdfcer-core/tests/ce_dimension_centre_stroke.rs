@@ -89,7 +89,10 @@ fn ap(s: &EditSession, id: ObjId) -> String {
 
 fn one(kind: DimensionKind) -> (EditSession, ObjId, DimensionId) {
     let mut s = hello();
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     (s, annot, id)
 }
 
@@ -98,7 +101,9 @@ fn group_dash(s: &mut EditSession, dash: DimDash) {
         dash: Some(dash.into()),
         ..GroupStyle::default()
     };
-    s.set_group_style(DEFAULT_GROUP_ID, g).unwrap();
+    s.dimensions_mut()
+        .set_group_style(DEFAULT_GROUP_ID, g)
+        .unwrap();
 }
 
 fn restyle(s: &mut EditSession, id: DimensionId, centre: CentreStyle) {
@@ -106,7 +111,7 @@ fn restyle(s: &mut EditSession, id: DimensionId, centre: CentreStyle) {
         centre,
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, style).unwrap();
+    s.dimensions_mut().set_dimension_style(id, style).unwrap();
 }
 
 fn dash_lines(ap: &str) -> Vec<&str> {
@@ -139,8 +144,14 @@ fn a_centre_line_dash_override_is_drawn_fitted_to_the_line() {
     let k = 100.0 / 102.0;
     let want = format!("[{} {}] 0 d", fmt(6.0 * k), fmt(2.0 * k));
     assert_eq!(dash_lines(&ap), vec![want.as_str()], "{ap}");
-    let rec = s.dimension_model().dimension(id).cloned().unwrap();
+    let rec = s
+        .dimensions()
+        .dimension_model()
+        .dimension(id)
+        .cloned()
+        .unwrap();
     let group = s
+        .dimensions()
         .dimension_model()
         .group(DEFAULT_GROUP_ID)
         .cloned()
@@ -185,8 +196,14 @@ fn a_centre_line_width_and_colour_override_reach_the_stroke_and_c() {
 fn a_too_short_centre_line_is_drawn_solid_and_says_so() {
     let (s, annot, id) = one(centre_line(40.0));
     assert!(dash_lines(&ap(&s, annot)).is_empty());
-    let rec = s.dimension_model().dimension(id).cloned().unwrap();
+    let rec = s
+        .dimensions()
+        .dimension_model()
+        .dimension(id)
+        .cloned()
+        .unwrap();
     let group = s
+        .dimensions()
         .dimension_model()
         .group(DEFAULT_GROUP_ID)
         .cloned()
@@ -240,14 +257,18 @@ fn centre_styles_survive_save_with_provenance_and_version_8() {
         centre: CentreStyle::INHERIT.with_mark(PartStroke::FOLLOW.with_width(Some(0.25))),
         ..GroupStyle::default()
     };
-    s.set_group_style(DEFAULT_GROUP_ID, g).unwrap();
+    s.dimensions_mut()
+        .set_group_style(DEFAULT_GROUP_ID, g)
+        .unwrap();
     let dash = DimDash::new(&[12.0, 3.0]);
     restyle(
         &mut s,
         id,
         CentreStyle::INHERIT.with_line(PartStroke::FOLLOW.with_dash(dash)),
     );
-    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap()).dimension_model();
+    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap())
+        .dimensions()
+        .dimension_model();
     let group = back.group(DEFAULT_GROUP_ID).unwrap();
     assert_eq!(group.style.centre.mark.width, Some(0.25));
     let rec = back.dimension(id).unwrap();

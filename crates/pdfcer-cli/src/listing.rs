@@ -2611,7 +2611,7 @@ pub(crate) fn cmd_layer_toggle(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let visible = match session.toggle_dimension_layer(GroupId(group), !hide) {
+    let visible = match session.dimensions_mut().toggle_dimension_layer(GroupId(group), !hide) {
         Ok(v) => v,
         Err(err) => return report_edit_error(input, &err),
     };

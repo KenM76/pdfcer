@@ -39,7 +39,10 @@ fn source() -> (EditSession, DimensionId) {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (annot, d) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (annot, d) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     s.set_annotation_flags(annot, AnnotFlags(FLAGS)).unwrap();
     (s, d)
 }
@@ -55,7 +58,12 @@ fn copy(s: &EditSession, id: DimensionId) -> ObjectClip {
 }
 
 fn annot_of(s: &EditSession, id: DimensionId) -> ObjId {
-    s.dimension_model().dimension(id).unwrap().annot.unwrap()
+    s.dimensions()
+        .dimension_model()
+        .dimension(id)
+        .unwrap()
+        .annot
+        .unwrap()
 }
 
 fn key(s: &EditSession, id: DimensionId, k: &[u8]) -> Option<Object> {
@@ -79,6 +87,7 @@ fn appearance(s: &EditSession, id: DimensionId) -> (ObjId, Vec<u8>) {
 
 fn pasted(s: &EditSession, before: &[DimensionId]) -> DimensionId {
     let ids: Vec<_> = s
+        .dimensions()
         .dimension_model()
         .dimensions()
         .iter()
@@ -110,7 +119,7 @@ fn a_same_group_duplicate_keeps_the_appearance_bytes_and_every_key() {
     assert_ne!(src_ap, new_ap);
     assert_eq!(new_bytes, src_bytes, "the /AP bytes are the copied ones");
     assert_eq!(
-        s.dimension_model().dimension(new).unwrap().ap,
+        s.dimensions().dimension_model().dimension(new).unwrap().ap,
         Some(new_ap),
         "the sidecar names the stream the annotation shows"
     );
@@ -123,7 +132,7 @@ fn a_same_group_duplicate_keeps_the_appearance_bytes_and_every_key() {
 
     s.undo().unwrap();
     assert_eq!(
-        s.dimension_model().dimensions().len(),
+        s.dimensions().dimension_model().dimensions().len(),
         1,
         "undo removes the paste"
     );
@@ -135,13 +144,19 @@ fn a_same_group_duplicate_keeps_the_appearance_bytes_and_every_key() {
 #[test]
 fn a_group_with_another_scale_redraws_and_discloses_and_keeps_the_keys() {
     let (mut s, d) = source();
-    let format = s.dimension_model().group(DEFAULT_GROUP_ID).unwrap().format;
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 2.0 },
-        format,
-    )
-    .unwrap();
+    let format = s
+        .dimensions()
+        .dimension_model()
+        .group(DEFAULT_GROUP_ID)
+        .unwrap()
+        .format;
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 2.0 },
+            format,
+        )
+        .unwrap();
     let clip = copy(&s, d);
 
     let mut dest = hello();

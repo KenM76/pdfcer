@@ -260,7 +260,7 @@ fn a_never_set_group_abstains_instead_of_conflicting() {
 // not academic — it is the difference between a DXF cut at 1:1 and one cut
 // at 1:5. `suggest_scale_for_groups` narrows the inference to the groups
 // that are actually ON the page(s) being written, and
-// `EditSession::dimension_groups_on_page` is what resolves that ownership
+// `crate::edit::Dimensions::dimension_groups_on_page` is what resolves that ownership
 // (through each ce dimension's annotation `/P`, §12.5.2 — the sidecar
 // deliberately does not record a page).
 
@@ -314,20 +314,27 @@ fn linear() -> DimensionKind {
 fn sheet_set() -> (EditSession, GroupId, GroupId) {
     let doc = Document::from_bytes(two_page_pdf()).unwrap();
     let mut s = EditSession::new(doc);
-    let plan = s.add_dimension_group("Plan", Unit::Millimeter).unwrap();
+    let plan = s
+        .dimensions_mut()
+        .add_dimension_group("Plan", Unit::Millimeter)
+        .unwrap();
     let detail = s
+        .dimensions_mut()
         .add_dimension_group("Detail 1:5", Unit::Millimeter)
         .unwrap();
-    s.set_group_scale(
-        detail,
-        ScaleState::Calibrated {
-            scale: 5.0 * 25.4 / 72.0,
-        },
-        NumberFormat::decimal(Unit::Millimeter, 1),
-    )
-    .unwrap();
-    s.add_dimension(0, plan, linear()).unwrap();
-    s.add_dimension(1, detail, linear()).unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            detail,
+            ScaleState::Calibrated {
+                scale: 5.0 * 25.4 / 72.0,
+            },
+            NumberFormat::decimal(Unit::Millimeter, 1),
+        )
+        .unwrap();
+    s.dimensions_mut().add_dimension(0, plan, linear()).unwrap();
+    s.dimensions_mut()
+        .add_dimension(1, detail, linear())
+        .unwrap();
     (s, plan, detail)
 }
 
@@ -340,17 +347,17 @@ fn sheet_set() -> (EditSession, GroupId, GroupId) {
 fn dimension_groups_on_page_reports_only_that_pages_groups() {
     let (s, plan, detail) = sheet_set();
     assert_eq!(
-        s.dimension_groups_on_page(0),
+        s.dimensions().dimension_groups_on_page(0),
         vec![plan],
         "page 0 carries the plan dimension and nothing else"
     );
     assert_eq!(
-        s.dimension_groups_on_page(1),
+        s.dimensions().dimension_groups_on_page(1),
         vec![detail],
         "page 1 carries the detail dimension and nothing else"
     );
     assert!(
-        s.dimension_groups_on_page(9).is_empty(),
+        s.dimensions().dimension_groups_on_page(9).is_empty(),
         "an out-of-range page has no groups rather than erroring"
     );
 }
@@ -370,7 +377,7 @@ fn dimension_groups_on_page_reports_only_that_pages_groups() {
 #[test]
 fn an_uncalibrated_page_does_not_inherit_another_pages_scale() {
     let (s, ..) = sheet_set();
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
 
     match suggest_scale(&model) {
         DxfScaleSuggestion::Calibrated { scale, .. } => {
@@ -380,7 +387,7 @@ fn an_uncalibrated_page_does_not_inherit_another_pages_scale() {
     }
 
     assert_eq!(
-        suggest_scale_for_groups(&model, &s.dimension_groups_on_page(0)),
+        suggest_scale_for_groups(&model, &s.dimensions().dimension_groups_on_page(0)),
         DxfScaleSuggestion::Uncalibrated,
         "page 0's own dimension is uncalibrated, so pdfcer does not know its scale — \
          inheriting page 1's 1:5 would export it five times real size, plausibly"
@@ -399,15 +406,16 @@ fn a_calibrated_page_is_not_refused_because_another_page_disagrees() {
     let (mut s, plan, _detail) = sheet_set();
     // Give the plan group a scale too, so the DOCUMENT now holds two
     // different calibrated answers while each PAGE still holds one.
-    s.set_group_scale(
-        plan,
-        ScaleState::Calibrated {
-            scale: 2.0 * 25.4 / 72.0,
-        },
-        NumberFormat::decimal(Unit::Millimeter, 1),
-    )
-    .unwrap();
-    let model = s.dimension_model();
+    s.dimensions_mut()
+        .set_group_scale(
+            plan,
+            ScaleState::Calibrated {
+                scale: 2.0 * 25.4 / 72.0,
+            },
+            NumberFormat::decimal(Unit::Millimeter, 1),
+        )
+        .unwrap();
+    let model = s.dimensions().dimension_model();
 
     assert!(
         matches!(
@@ -417,7 +425,7 @@ fn a_calibrated_page_is_not_refused_because_another_page_disagrees() {
         "document-wide, the sheet set genuinely disagrees with itself"
     );
     for (page, want) in [(0usize, 2.0), (1, 5.0)] {
-        match suggest_scale_for_groups(&model, &s.dimension_groups_on_page(page)) {
+        match suggest_scale_for_groups(&model, &s.dimensions().dimension_groups_on_page(page)) {
             DxfScaleSuggestion::Calibrated { scale, .. } => {
                 assert_close(scale, want, "each page on its own has one answer");
             }
@@ -436,17 +444,18 @@ fn a_calibrated_page_is_not_refused_because_another_page_disagrees() {
 #[test]
 fn a_multi_page_selection_that_disagrees_conflicts() {
     let (mut s, plan, _detail) = sheet_set();
-    s.set_group_scale(
-        plan,
-        ScaleState::Calibrated {
-            scale: 2.0 * 25.4 / 72.0,
-        },
-        NumberFormat::decimal(Unit::Millimeter, 1),
-    )
-    .unwrap();
-    let model = s.dimension_model();
-    let mut both = s.dimension_groups_on_page(0);
-    both.extend(s.dimension_groups_on_page(1));
+    s.dimensions_mut()
+        .set_group_scale(
+            plan,
+            ScaleState::Calibrated {
+                scale: 2.0 * 25.4 / 72.0,
+            },
+            NumberFormat::decimal(Unit::Millimeter, 1),
+        )
+        .unwrap();
+    let model = s.dimensions().dimension_model();
+    let mut both = s.dimensions().dimension_groups_on_page(0);
+    both.extend(s.dimensions().dimension_groups_on_page(1));
 
     match suggest_scale_for_groups(&model, &both) {
         DxfScaleSuggestion::Conflicting { candidates } => {

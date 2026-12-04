@@ -138,7 +138,8 @@ fn assert_document_survived(s: &EditSession, case: &str) {
 /// fixture's own defect rather than by a guard, which is the worst outcome
 /// this file could have.
 fn first_dimension(s: &EditSession) -> pdfcer_core::dimension::DimensionId {
-    s.dimension_model()
+    s.dimensions()
+        .dimension_model()
         .dimensions()
         .first()
         .map(|d| d.id)
@@ -154,7 +155,7 @@ fn first_dimension(s: &EditSession) -> pdfcer_core::dimension::DimensionId {
 fn delete_dimension_does_not_free_a_sidecar_ap_that_is_not_a_stream() {
     let mut s = session("dim-sidecar-ap-names-pagetree.pdf");
     let d = first_dimension(&s);
-    let _ = s.delete_dimension(d);
+    let _ = s.dimensions_mut().delete_dimension(d);
     assert_document_survived(&s, "delete_dimension /Ap");
 }
 
@@ -165,7 +166,7 @@ fn delete_dimension_does_not_free_a_sidecar_ap_that_is_not_a_stream() {
 fn delete_dimension_does_not_delete_a_sidecar_annot_that_is_structural() {
     let mut s = session("dim-sidecar-annot-names-pagetree.pdf");
     let d = first_dimension(&s);
-    let _ = s.delete_dimension(d);
+    let _ = s.dimensions_mut().delete_dimension(d);
     assert_document_survived(&s, "delete_dimension /Annot");
 }
 
@@ -174,7 +175,9 @@ fn delete_dimension_does_not_delete_a_sidecar_annot_that_is_structural() {
 fn delete_dimension_control_still_works() {
     let mut s = session("dim-sidecar-control.pdf");
     let d = first_dimension(&s);
-    s.delete_dimension(d).expect("an ordinary ce dimension");
+    s.dimensions_mut()
+        .delete_dimension(d)
+        .expect("an ordinary ce dimension");
     assert_document_survived(&s, "delete_dimension CONTROL");
 }
 
@@ -189,7 +192,7 @@ fn delete_dimension_control_still_works() {
 fn a_label_edit_cannot_overwrite_a_structural_object() {
     let mut s = session("dim-sidecar-ap-names-pagetree.pdf");
     let d = first_dimension(&s);
-    let _ = s.set_dimension_label(d, Some("HOLD"));
+    let _ = s.dimensions_mut().set_dimension_label(d, Some("HOLD"));
     assert_document_survived(&s, "set_dimension_label /Ap");
 }
 
@@ -201,6 +204,7 @@ fn a_label_edit_control_still_changes_the_label() {
     let mut s = session("dim-sidecar-control.pdf");
     let d = first_dimension(&s);
     let outcome = s
+        .dimensions_mut()
         .set_dimension_label(d, Some("HOLD"))
         .expect("an ordinary ce dimension");
     assert!(outcome.changed, "the label edit must actually apply");

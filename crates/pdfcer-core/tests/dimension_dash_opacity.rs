@@ -57,7 +57,10 @@ fn linear() -> DimensionKind {
 
 fn session_with_one() -> (EditSession, ObjId, DimensionId) {
     let mut s = EditSession::new(Document::from_bytes(minimal_pdf()).unwrap());
-    let (annot, dim) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (annot, dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     (s, annot, dim)
 }
 
@@ -101,15 +104,16 @@ fn a_solid_opaque_ce_dimension_emits_neither_d_nor_ca() {
 fn a_group_dash_and_opacity_reach_every_member() {
     let (mut s, annot, _) = session_with_one();
     let (_, before) = saved(&s, annot);
-    s.set_group_style(
-        DEFAULT_GROUP_ID,
-        GroupStyle {
-            dash: Some(dashed().into()),
-            opacity: Some(0.4),
-            ..GroupStyle::default()
-        },
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_group_style(
+            DEFAULT_GROUP_ID,
+            GroupStyle {
+                dash: Some(dashed().into()),
+                opacity: Some(0.4),
+                ..GroupStyle::default()
+            },
+        )
+        .unwrap();
     let (dict, ap) = saved(&s, annot);
     assert!(ap.contains("[3 1.5] 0 d"), "{ap}");
     assert_eq!(ca(&dict), Some(0.4));
@@ -124,28 +128,30 @@ fn a_group_dash_and_opacity_reach_every_member() {
 #[test]
 fn an_explicit_solid_override_beats_a_dashed_group() {
     let (mut s, annot, dim) = session_with_one();
-    s.set_group_style(
-        DEFAULT_GROUP_ID,
-        GroupStyle {
-            dash: Some(dashed().into()),
-            opacity: Some(0.4),
-            ..GroupStyle::default()
-        },
-    )
-    .unwrap();
-    s.set_dimension_style(
-        dim,
-        StyleOverrides {
-            dash: Some(DimDash::SOLID.into()),
-            opacity: Some(1.0),
-            ..StyleOverrides::default()
-        },
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_group_style(
+            DEFAULT_GROUP_ID,
+            GroupStyle {
+                dash: Some(dashed().into()),
+                opacity: Some(0.4),
+                ..GroupStyle::default()
+            },
+        )
+        .unwrap();
+    s.dimensions_mut()
+        .set_dimension_style(
+            dim,
+            StyleOverrides {
+                dash: Some(DimDash::SOLID.into()),
+                opacity: Some(1.0),
+                ..StyleOverrides::default()
+            },
+        )
+        .unwrap();
     let (dict, ap) = saved(&s, annot);
     assert!(!ap.contains("0 d"), "{ap}");
     assert_eq!(ca(&dict), None, "1.0 is the default and is not written");
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let d = model.dimension(dim).unwrap();
     let prov = pdfcer_core::dimension::style_provenance(model.group(d.group).unwrap(), &d.style);
     let each = prov.each();
@@ -157,15 +163,16 @@ fn an_explicit_solid_override_beats_a_dashed_group() {
 fn stroked_terminators_stay_solid_outside_the_path_object() {
     for form in [ArrowForm::Open, ArrowForm::Slash] {
         let (mut s, annot, dim) = session_with_one();
-        s.set_dimension_style(
-            dim,
-            StyleOverrides {
-                dash: Some(dashed().into()),
-                arrow_form: Some(form),
-                ..StyleOverrides::default()
-            },
-        )
-        .unwrap();
+        s.dimensions_mut()
+            .set_dimension_style(
+                dim,
+                StyleOverrides {
+                    dash: Some(dashed().into()),
+                    arrow_form: Some(form),
+                    ..StyleOverrides::default()
+                },
+            )
+            .unwrap();
         let (_, ap) = saved(&s, annot);
         // §8.2 Figure 9: the `q [] 0 d` precedes the terminator's `m`.
         let solid = ap.matches("q\n[] 0 d\n").count();
@@ -180,18 +187,24 @@ fn stroked_terminators_stay_solid_outside_the_path_object() {
 #[test]
 fn the_style_survives_save_and_reopen() {
     let (mut s, _, dim) = session_with_one();
-    s.set_dimension_style(
-        dim,
-        StyleOverrides {
-            dash: Some(dashed().into()),
-            opacity: Some(0.25),
-            ..StyleOverrides::default()
-        },
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_dimension_style(
+            dim,
+            StyleOverrides {
+                dash: Some(dashed().into()),
+                opacity: Some(0.25),
+                ..StyleOverrides::default()
+            },
+        )
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let back = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let style = back.dimension_model().dimension(dim).unwrap().style;
+    let style = back
+        .dimensions()
+        .dimension_model()
+        .dimension(dim)
+        .unwrap()
+        .style;
     assert_eq!(style.dash, Some(dashed().into()));
     assert_eq!(style.opacity, Some(0.25));
 }
@@ -202,7 +215,7 @@ fn an_out_of_range_opacity_is_refused_at_both_tiers() {
     let depth = s.undo_depth();
     for bad in [1.5, -0.1, f64::NAN] {
         assert!(matches!(
-            s.set_dimension_style(
+            s.dimensions_mut().set_dimension_style(
                 dim,
                 StyleOverrides {
                     opacity: Some(bad),
@@ -212,7 +225,7 @@ fn an_out_of_range_opacity_is_refused_at_both_tiers() {
             Err(EditError::MarkupOpacityOutOfRange { .. })
         ));
         assert!(matches!(
-            s.set_group_style(
+            s.dimensions_mut().set_group_style(
                 DEFAULT_GROUP_ID,
                 GroupStyle {
                     opacity: Some(bad),
@@ -243,9 +256,10 @@ fn an_opaque_restyle_removes_the_ca() {
         opacity: Some(0.5),
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(dim, half).unwrap();
+    s.dimensions_mut().set_dimension_style(dim, half).unwrap();
     assert_eq!(ca(&saved(&s, annot).0), Some(0.5));
-    s.set_dimension_style(dim, StyleOverrides::default())
+    s.dimensions_mut()
+        .set_dimension_style(dim, StyleOverrides::default())
         .unwrap();
     assert_eq!(ca(&saved(&s, annot).0), None);
 }

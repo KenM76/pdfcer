@@ -46,7 +46,7 @@ pub(crate) fn cmd_dimension_area(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    if let Err(err) = session.set_dimension_area(
+    if let Err(err) = session.dimensions_mut().set_dimension_area(
         pdfcer_core::dimension::DimensionId(dimension),
         matches!(show, AreaReading::Area),
     ) {
@@ -114,7 +114,7 @@ pub(crate) fn cmd_dimension_circle(
         Err(code) => return code,
     };
     let id = pdfcer_core::dimension::DimensionId(dimension);
-    if let Err(err) = session.set_circular_circle_shown(id, circle == CircleShownArg::Shown) {
+    if let Err(err) = session.dimensions_mut().set_circular_circle_shown(id, circle == CircleShownArg::Shown) {
         return report_edit_error(input, &err);
     }
     let outcome = match save_edited(
@@ -164,11 +164,11 @@ pub(crate) fn cmd_dimension_centre_mark(args: &CentreMarkEdit<'_>) -> u8 {
         Err(code) => return code,
     };
     let id = pdfcer_core::dimension::DimensionId(args.dimension);
-    let moved = match session.set_centre_mark(id, args.mark) {
+    let moved = match session.dimensions_mut().set_centre_mark(id, args.mark) {
         Ok(outcome) => outcome.label_moved,
         Err(err) => return report_edit_error(input, &err),
     };
-    let followed = session.last_anchor_resolutions().to_vec();
+    let followed = session.dimensions().last_anchor_resolutions().to_vec();
     let outcome = match save_edited(
         &mut session,
         &source,

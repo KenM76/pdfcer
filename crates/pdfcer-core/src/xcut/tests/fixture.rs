@@ -272,7 +272,10 @@ fn ce_dimension() -> (EditSession, ObjId) {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (id, _) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (id, _) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     let Some(Object::Dict(mut dict)) = s.value(id).cloned() else {
         panic!("dimension annotation");
     };

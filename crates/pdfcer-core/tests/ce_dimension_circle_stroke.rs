@@ -42,7 +42,10 @@ fn circular() -> DimensionKind {
 
 fn with_one() -> (EditSession, ObjId, DimensionId) {
     let mut s = hello();
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, circular()).unwrap();
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, circular())
+        .unwrap();
     (s, annot, id)
 }
 
@@ -76,7 +79,7 @@ fn curves(ap: &str) -> usize {
 }
 
 fn shown(s: &EditSession, id: DimensionId) -> bool {
-    match s.dimension_model().dimension(id).unwrap().kind {
+    match s.dimensions().dimension_model().dimension(id).unwrap().kind {
         DimensionKind::Circular { show_circle, .. } => show_circle,
         _ => panic!("not circular"),
     }
@@ -87,7 +90,7 @@ fn restyle(s: &mut EditSession, id: DimensionId, circle: PartStroke) {
         circle,
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, style).unwrap();
+    s.dimensions_mut().set_dimension_style(id, style).unwrap();
 }
 
 /// Would catch: an unrelated regeneration rewriting every circular `/AP`
@@ -131,7 +134,9 @@ fn a_restyled_circle_strokes_in_its_own_q_before_the_leader() {
 fn a_hidden_circle_bakes_no_circle_and_survives_save_undo_and_redo() {
     let (mut s, annot, id) = with_one();
     let depth = s.undo_depth();
-    s.set_circular_circle_shown(id, false).unwrap();
+    s.dimensions_mut()
+        .set_circular_circle_shown(id, false)
+        .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     assert_eq!(curves(&ap(&s, annot)), 0);
 
@@ -149,7 +154,9 @@ fn a_hidden_circle_bakes_no_circle_and_survives_save_undo_and_redo() {
 fn setting_the_current_state_still_commits() {
     let (mut s, _, id) = with_one();
     let depth = s.undo_depth();
-    s.set_circular_circle_shown(id, true).unwrap();
+    s.dimensions_mut()
+        .set_circular_circle_shown(id, true)
+        .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
 }
 
@@ -164,15 +171,23 @@ fn a_non_circular_target_is_refused_before_any_change() {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (_, id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear).unwrap();
+    let (_, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear)
+        .unwrap();
     let depth = s.undo_depth();
-    let err = s.set_circular_circle_shown(id, false).unwrap_err();
+    let err = s
+        .dimensions_mut()
+        .set_circular_circle_shown(id, false)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::NotACircularDimension { .. }),
         "{err}"
     );
     assert_eq!(s.undo_depth(), depth);
-    let err = s.set_circular_circle_shown(DimensionId(999), false);
+    let err = s
+        .dimensions_mut()
+        .set_circular_circle_shown(DimensionId(999), false);
     assert!(matches!(err, Err(EditError::DimensionNotFound { .. })));
 }
 
@@ -183,13 +198,17 @@ fn the_circle_stroke_survives_save_and_reopen_at_both_tiers() {
         circle: PartStroke::FOLLOW.with_width(Some(0.25)),
         ..GroupStyle::default()
     };
-    s.set_group_style(DEFAULT_GROUP_ID, group).unwrap();
+    s.dimensions_mut()
+        .set_group_style(DEFAULT_GROUP_ID, group)
+        .unwrap();
     restyle(
         &mut s,
         id,
         PartStroke::FOLLOW.with_dash(DimDash::new(&[2.0, 2.0])),
     );
-    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap()).dimension_model();
+    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap())
+        .dimensions()
+        .dimension_model();
     let g = back.group(DEFAULT_GROUP_ID).unwrap();
     assert_eq!(g.style.circle.width, Some(0.25));
     let rec = back.dimension(id).unwrap();
@@ -208,13 +227,22 @@ fn move_and_rotate_carry_the_hidden_circle_and_its_stroke() {
     let (mut s, _, id) = with_one();
     let stroke = PartStroke::FOLLOW.with_width(Some(2.0));
     restyle(&mut s, id, stroke);
-    s.set_circular_circle_shown(id, false).unwrap();
-    s.move_dimension(id, 10.0, -5.0).unwrap();
+    s.dimensions_mut()
+        .set_circular_circle_shown(id, false)
+        .unwrap();
+    s.dimensions_mut().move_dimension(id, 10.0, -5.0).unwrap();
     assert!(!shown(&s, id));
-    s.rotate_dimension(id, (300.0, 300.0), 90.0).unwrap();
+    s.dimensions_mut()
+        .rotate_dimension(id, (300.0, 300.0), 90.0)
+        .unwrap();
     assert!(!shown(&s, id));
     assert_eq!(
-        s.dimension_model().dimension(id).unwrap().style.circle,
+        s.dimensions()
+            .dimension_model()
+            .dimension(id)
+            .unwrap()
+            .style
+            .circle,
         stroke
     );
 }

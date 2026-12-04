@@ -13,7 +13,7 @@ file pdfcer-attach/src/read.rs | 1738
 file pdfcer-cli/src/annot_edit.rs | 1915
 file pdfcer-cli/src/arg_types.rs | 1771
 file pdfcer-cli/src/cli.rs | 16091
-file pdfcer-cli/src/dimension.rs | 3148
+file pdfcer-cli/src/dimension.rs | 3134
 file pdfcer-cli/src/dispatch.rs | 5205
 file pdfcer-cli/src/extract.rs | 2709
 file pdfcer-cli/src/field_edit.rs | 3178
@@ -26,7 +26,7 @@ file pdfcer-cli/src/render_export.rs | 3518
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/annot_author.rs | 6137
-file pdfcer-core/src/edit.rs | 60919
+file pdfcer-core/src/edit.rs | 58753
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
@@ -52,9 +52,9 @@ file pdfcer-core/src/text_edit/reflow_apply.rs | 1034
 file pdfcer-core/src/vector/clip.rs | 1870
 file pdfcer-core/src/vector/edit.rs | 5267
 file pdfcer-core/src/vector/snap.rs | 942
-file pdfcer-dimension/src/author.rs | 1626
-file pdfcer-dimension/src/group.rs | 1520
-file pdfcer-dimension/src/sidecar.rs | 1499
+file pdfcer-dimension/src/author.rs | 1553
+file pdfcer-dimension/src/group.rs | 1432
+file pdfcer-dimension/src/sidecar.rs | 1477
 file pdfcer-dimension/src/units.rs | 980
 file pdfcer-emf/src/lib.rs | 1357
 file pdfcer-fonts/src/fontdata/mod.rs | 922
@@ -125,7 +125,7 @@ fn pdfcer-cli/src/bates_cmd.rs::cmd_bates_stamp | 108
 fn pdfcer-cli/src/dimension.rs::cmd_annotation_vertex | 196
 fn pdfcer-cli/src/dimension.rs::cmd_dimension_add | 278
 fn pdfcer-cli/src/dimension.rs::cmd_dimension_list | 263
-fn pdfcer-cli/src/dimension.rs::cmd_dimension_style | 171
+fn pdfcer-cli/src/dimension.rs::cmd_dimension_style | 157
 fn pdfcer-cli/src/dimension.rs::cmd_dimension_vertex | 122
 fn pdfcer-cli/src/dimension.rs::cmd_group_set_scale | 160
 fn pdfcer-cli/src/dimension.rs::cmd_group_style | 135
@@ -222,7 +222,6 @@ fn pdfcer-core/src/annot_author.rs::transform_spec | 166
 fn pdfcer-core/src/edit.rs::acroform_write_parts | 82
 fn pdfcer-core/src/edit.rs::add_check_box | 199
 fn pdfcer-core/src/edit.rs::add_choice_field | 180
-fn pdfcer-core/src/edit.rs::add_dimension | 172
 fn pdfcer-core/src/edit.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit.rs::add_image | 113
 fn pdfcer-core/src/edit.rs::add_markup_inner | 156
@@ -249,8 +248,6 @@ fn pdfcer-core/src/edit.rs::composite_font_codes | 94
 fn pdfcer-core/src/edit.rs::copy_selection | 83
 fn pdfcer-core/src/edit.rs::cut_selection | 98
 fn pdfcer-core/src/edit.rs::delete_annotation | 234
-fn pdfcer-core/src/edit.rs::delete_dimension | 83
-fn pdfcer-core/src/edit.rs::delete_dimension_group_with | 92
 fn pdfcer-core/src/edit.rs::delete_field_group | 122
 fn pdfcer-core/src/edit.rs::delete_layer | 134
 fn pdfcer-core/src/edit.rs::delete_outline_item | 174
@@ -283,7 +280,6 @@ fn pdfcer-core/src/edit.rs::move_annotation | 139
 fn pdfcer-core/src/edit.rs::move_outline_item | 331
 fn pdfcer-core/src/edit.rs::page_tab_sequence | 240
 fn pdfcer-core/src/edit.rs::paste_objects_unlayered | 96
-fn pdfcer-core/src/edit.rs::place_dimension | 124
 fn pdfcer-core/src/edit.rs::place_new_field_deferred | 149
 fn pdfcer-core/src/edit.rs::place_text | 129
 fn pdfcer-core/src/edit.rs::plan_layer_delete | 188
@@ -293,7 +289,7 @@ fn pdfcer-core/src/edit.rs::reflow_block | 94
 fn pdfcer-core/src/edit.rs::regen_after_property_change | 134
 fn pdfcer-core/src/edit.rs::regen_field_appearance | 236
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
-fn pdfcer-core/src/edit.rs::regenerate_dimension_writes | 105
+fn pdfcer-core/src/edit.rs::regenerate_dimension_writes | 82
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::reindex_goto_e_targets | 121
 fn pdfcer-core/src/edit.rs::remove_bates | 102
@@ -314,7 +310,6 @@ fn pdfcer-core/src/edit.rs::set_annotation_open | 96
 fn pdfcer-core/src/edit.rs::set_button_action | 326
 fn pdfcer-core/src/edit.rs::set_button_state | 127
 fn pdfcer-core/src/edit.rs::set_choice_value | 278
-fn pdfcer-core/src/edit.rs::set_dimension_label | 120
 fn pdfcer-core/src/edit.rs::set_field_script | 181
 fn pdfcer-core/src/edit.rs::set_markup_style | 217
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
@@ -326,6 +321,11 @@ fn pdfcer-core/src/edit.rs::unembed_fonts | 135
 fn pdfcer-core/src/edit.rs::unshare_form | 129
 fn pdfcer-core/src/edit.rs::vector_surgery_inner | 83
 fn pdfcer-core/src/edit.rs::write_markup_note | 217
+fn pdfcer-core/src/edit/dimension_handle/author.rs::add_dimension | 172
+fn pdfcer-core/src/edit/dimension_handle/author.rs::delete_dimension | 83
+fn pdfcer-core/src/edit/dimension_handle/author.rs::place_dimension | 122
+fn pdfcer-core/src/edit/dimension_handle/groups.rs::delete_dimension_group_with | 91
+fn pdfcer-core/src/edit/dimension_handle/props.rs::set_dimension_label | 120
 fn pdfcer-core/src/export/dxf.rs::tables | 116
 fn pdfcer-core/src/font_embed_missing.rs::classify | 186
 fn pdfcer-core/src/font_embed_missing.rs::plan | 162
@@ -396,9 +396,9 @@ fn pdfcer-core/src/vector/edit.rs::plan_move_subpath | 112
 fn pdfcer-core/src/vector/edit.rs::plan_move_text_run | 97
 fn pdfcer-core/src/vector/edit.rs::plan_set_layer | 150
 fn pdfcer-core/src/vector/snap.rs::collect_subpath_targets | 84
-fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 350
+fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 281
 fn pdfcer-dimension/src/sidecar.rs::deserialize_dimension | 113
-fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 228
+fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 221
 fn pdfcer-emf/src/lib.rs::write_ops | 95
 fn pdfcer-fonts/src/fontinfo.rs::model | 113
 fn pdfcer-fonts/src/vartext.rs::build_variable_text | 153
@@ -526,8 +526,8 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 1177
+type pdfcer-core::EditSession | 1136
 type pdfcer-core::EditableTextModel | 51
 type pdfcer-core::Painter | 76
-type pdfcer-core::Walk | 76
+type pdfcer-core::Walk | 71
 type pdfcer-render::Interpreter | 90

@@ -53,7 +53,7 @@ fn a_foreign_angle_reads_as_an_angular_ce_dimension() {
         "<< /Type /Annot /Subtype /PolyLine /Rect [90 90 130 130] /PCMeasureKind /Angle \
          /Vertices [110 100 100 100 100 120 100 130] >>",
     );
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let dims = model.dimensions();
     assert_eq!(dims.len(), 1);
     let DimensionKind::Angular { apex, radius, .. } = dims[0].kind else {
@@ -74,7 +74,14 @@ fn a_plain_or_degenerate_polyline_reads_no_dimension() {
         "<< /Type /Annot /Subtype /PolyLine /Rect [0 0 9 9] /PCMeasureKind /Angle \
          /Vertices [0 0 5 5] >>",
     ] {
-        assert_eq!(session(annot).dimension_model().dimensions().len(), 0);
+        assert_eq!(
+            session(annot)
+                .dimensions()
+                .dimension_model()
+                .dimensions()
+                .len(),
+            0
+        );
     }
 }
 
@@ -95,7 +102,10 @@ fn an_authored_angle_saves_in_the_angle_form() {
         radius: 40.0,
         text_along: 0.0,
     };
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes.clone()).unwrap();
     let Object::Dict(d) = &doc.get(annot).unwrap().value else {
@@ -113,7 +123,7 @@ fn an_authored_angle_saves_in_the_angle_form() {
         assert!(d.get(key).is_none(), "{}", String::from_utf8_lossy(key));
     }
     let reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let model = reopened.dimension_model();
+    let model = reopened.dimensions().dimension_model();
     assert_eq!(model.dimensions().len(), 1);
     assert!(model.dimension(id).unwrap().kind.is_angular());
 }
@@ -127,7 +137,7 @@ fn a_foreign_radius_reads_as_a_circular_ce_dimension() {
          /Rect [150 290 250 350] /L [200 300 240 300] \
          /PCMeasurePoints [240 300 200 340 160 300 228.2843 328.2843] >>",
     );
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let dims = model.dimensions();
     assert_eq!(dims.len(), 1);
     let DimensionKind::Circular {
@@ -156,7 +166,7 @@ fn a_plain_or_collinear_line_dimension_reads_no_circle() {
         "<< /Type /Annot /Subtype /Line /IT /LineDimension /Subj (Radius) \
          /Rect [0 0 50 50] /L [0 0 30 40] /PCMeasurePoints [0 0 1 0 2 0] >>",
     ] {
-        let model = session(annot).dimension_model();
+        let model = session(annot).dimensions().dimension_model();
         assert!(
             model
                 .dimensions()
@@ -188,7 +198,10 @@ fn an_authored_diameter_names_itself_in_subj() {
         text_distance: None,
         centre_mark: None,
     };
-    let (annot, _) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (annot, _) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
     let Object::Dict(d) = &doc.get(annot).unwrap().value else {
@@ -218,7 +231,7 @@ fn foreign_centre_lines_and_marks_read_as_centre_geometry() {
     let s = session(
         "<< /Type /Annot /Subtype /Line /Rect [90 110 310 130] /PCMeasureKind /CentreLine          /L [100 120 300 120] >>",
     );
-    let dims = s.dimension_model().dimensions().to_vec();
+    let dims = s.dimensions().dimension_model().dimensions().to_vec();
     assert_eq!(dims.len(), 1);
     assert_eq!(
         dims[0].kind,
@@ -232,7 +245,7 @@ fn foreign_centre_lines_and_marks_read_as_centre_geometry() {
     let s = session(
         "<< /Type /Annot /Subtype /Ink /Rect [190 190 210 210] /PCMeasureKind /CentreMark          /InkList [[205 200 195 200] [200 205 200 195]] >>",
     );
-    let dims = s.dimension_model().dimensions().to_vec();
+    let dims = s.dimensions().dimension_model().dimensions().to_vec();
     assert_eq!(dims.len(), 1);
     let DimensionKind::CentreMark { fit, mark } = &dims[0].kind else {
         panic!("not a centre mark: {:?}", dims[0].kind)
@@ -242,7 +255,7 @@ fn foreign_centre_lines_and_marks_read_as_centre_geometry() {
     assert!(is_ce(&s, dims[0].annot.unwrap()));
 
     let plain = session("<< /Type /Annot /Subtype /Ink /Rect [0 0 9 9] /InkList [[0 0 9 9]] >>");
-    assert!(plain.dimension_model().dimensions().is_empty());
+    assert!(plain.dimensions().dimension_model().dimensions().is_empty());
 }
 
 fn is_ce(s: &EditSession, annot: pdfcer_core::object::ObjId) -> bool {

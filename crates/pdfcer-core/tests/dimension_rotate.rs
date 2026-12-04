@@ -49,12 +49,13 @@ fn session(rel: &str) -> EditSession {
 /// The first ce dimension's id and the value it currently displays, read from
 /// the model the way `dimension-list` reads it.
 fn first_dimension(s: &EditSession) -> (pdfcer_core::dimension::DimensionId, String) {
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let d = model
         .dimensions()
         .first()
         .expect("the fixture has one ce dimension");
     let v = s
+        .dimensions()
         .dimension_model()
         .display(d.id)
         .expect("a display value")
@@ -63,7 +64,8 @@ fn first_dimension(s: &EditSession) -> (pdfcer_core::dimension::DimensionId, Str
 }
 
 fn value_of(s: &EditSession, id: pdfcer_core::dimension::DimensionId) -> String {
-    s.dimension_model()
+    s.dimensions()
+        .dimension_model()
         .display(id)
         .expect("the dimension survives")
         .text
@@ -85,7 +87,8 @@ fn rotation_never_changes_the_measured_value() {
     for degrees in [1.0, 37.0, 90.0, 180.0, -45.5, 359.0] {
         let mut s = session("dimension/linear-dim.pdf");
         let (id, before) = first_dimension(&s);
-        s.rotate_dimension(id, (100.0, 100.0), degrees)
+        s.dimensions_mut()
+            .rotate_dimension(id, (100.0, 100.0), degrees)
             .unwrap_or_else(|e| panic!("rotate by {degrees} must work, but: {e}"));
         assert_eq!(
             value_of(&s, id),
@@ -103,7 +106,8 @@ fn four_quarter_turns_leave_the_dimension_as_it_was() {
     let mut s = session("dimension/linear-dim.pdf");
     let (id, before) = first_dimension(&s);
     for _ in 0..4 {
-        s.rotate_dimension(id, (150.0, 120.0), 90.0)
+        s.dimensions_mut()
+            .rotate_dimension(id, (150.0, 120.0), 90.0)
             .expect("quarter turn");
     }
     assert_eq!(value_of(&s, id), before);
@@ -121,6 +125,7 @@ fn a_full_turn_does_not_relax_the_constraint() {
     let mut s = session("dimension/linear-dim.pdf");
     let (id, _) = first_dimension(&s);
     let out = s
+        .dimensions_mut()
         .rotate_dimension(id, (100.0, 100.0), 360.0)
         .expect("full turn");
     assert!(
@@ -139,6 +144,7 @@ fn the_constraint_decision_is_reported_either_way() {
     let mut s = session("dimension/linear-dim.pdf");
     let (id, _) = first_dimension(&s);
     let out = s
+        .dimensions_mut()
         .rotate_dimension(id, (100.0, 100.0), 30.0)
         .expect("rotate");
     // Both values are legitimate; what is not legitimate is silence.
@@ -158,7 +164,10 @@ fn the_constraint_decision_is_reported_either_way() {
 fn a_non_finite_angle_is_refused_by_name() {
     let mut s = session("dimension/linear-dim.pdf");
     let (id, _) = first_dimension(&s);
-    match s.rotate_dimension(id, (0.0, 0.0), f64::INFINITY) {
+    match s
+        .dimensions_mut()
+        .rotate_dimension(id, (0.0, 0.0), f64::INFINITY)
+    {
         Err(EditError::ResizeFactorInvalid { axis, .. }) => assert_eq!(axis, "degrees"),
         other => panic!("a non-finite angle must be refused, got {other:?}"),
     }
@@ -168,7 +177,8 @@ fn a_non_finite_angle_is_refused_by_name() {
 fn undo_restores_the_previous_orientation() {
     let mut s = session("dimension/linear-dim.pdf");
     let (id, before) = first_dimension(&s);
-    s.rotate_dimension(id, (100.0, 100.0), 45.0)
+    s.dimensions_mut()
+        .rotate_dimension(id, (100.0, 100.0), 45.0)
         .expect("rotate");
     assert!(s.undo().is_some(), "one undoable command");
     assert_eq!(value_of(&s, id), before);

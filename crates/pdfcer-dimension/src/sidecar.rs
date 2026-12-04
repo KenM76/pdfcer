@@ -802,7 +802,7 @@ fn serialize_dimension(dim: &DimensionRecord) -> Object {
     // is self-describing.
     //
     // Note this is a WIDER repertoire than the caption can actually DRAW
-    // (`WinAnsiEncoding`, enforced at `EditSession::set_dimension_label`).
+    // (`WinAnsiEncoding`, enforced at `EditSession::dimensions_mut().set_dimension_label`).
     // That asymmetry is intentional: storage must be able to round-trip
     // whatever a future font capability lets the baker draw, and a storage
     // format that could hold less than the verb accepts would turn a

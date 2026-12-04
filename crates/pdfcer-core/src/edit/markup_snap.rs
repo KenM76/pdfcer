@@ -40,7 +40,7 @@ impl EditSession {
             &self.graph(),
             page.id,
             hidden_layers,
-            &ce_dimension_annots(&self.dimension_model()),
+            &ce_dimension_annots(&self.dimensions().dimension_model()),
         ))
     }
 
@@ -80,7 +80,7 @@ impl EditSession {
     ) -> Result<Vec<SnapGeometry>, EditError> {
         let page = self.snap_page(page_index)?;
         let graph = self.graph();
-        let dims = self.dimension_model();
+        let dims = self.dimensions().dimension_model();
         let ce = ce_dimension_annots(&dims);
         let mut out = markup_snap_geometry(&graph, page.id, hidden_layers, &ce);
         out.extend(annotation_snap_geometry(

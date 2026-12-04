@@ -296,8 +296,10 @@ fn a_linear_ce_dimension_snaps_to_its_extension_line_and_dimension_line_ends() {
         text_along: 0.5,
         extension_gap: [None; 2],
     };
-    s.add_dimension(0, DEFAULT_GROUP_ID, kind.clone()).unwrap();
-    let dims = s.dimension_model();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind.clone())
+        .unwrap();
+    let dims = s.dimensions().dimension_model();
     let record = &dims.dimensions()[0];
     let style = resolve_style(dims.group(record.group).unwrap(), &record.style);
     let [ext_a, _] = kind.extension_segments(style).unwrap();
@@ -335,7 +337,9 @@ fn a_circular_ce_dimension_snaps_to_its_centre() {
         text_distance: None,
         centre_mark: None,
     };
-    s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     let c = at(&mut s, 301.0, 299.0);
     assert!(
         has(
@@ -383,7 +387,9 @@ fn a_centre_line_and_a_centre_mark_are_snap_targets() {
         a: Point::new(100.0, 400.0),
         b: Point::new(200.0, 400.0),
     };
-    s.add_dimension(0, DEFAULT_GROUP_ID, line).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, line)
+        .unwrap();
     let c = at(&mut s, 100.5, 400.5);
     assert!(
         has(
@@ -414,7 +420,9 @@ fn a_centre_line_and_a_centre_mark_are_snap_targets() {
         fit,
         mark: CentreMarkSpec::default(),
     };
-    s.add_dimension(0, DEFAULT_GROUP_ID, mark.clone()).unwrap();
+    s.dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, mark.clone())
+        .unwrap();
     let c = at(&mut s, 401.0, 299.0);
     assert!(
         has(
@@ -425,7 +433,7 @@ fn a_centre_line_and_a_centre_mark_are_snap_targets() {
         ),
         "{c:?}"
     );
-    let dims = s.dimension_model();
+    let dims = s.dimensions().dimension_model();
     let record = dims.dimensions().last().unwrap();
     let style = resolve_style(dims.group(record.group).unwrap(), &record.style);
     let (_, arm_end) = mark.centre_snap_segments(style)[0];

@@ -245,9 +245,12 @@ fn a_locked_annotation_refuses_the_batch_with_nothing_deleted() {
 fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
     let mut s = session("dimension/plain-base.pdf");
     let markup = s.add_markup(0, &square(20.0)).unwrap();
-    let (annot, dim) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
-    assert_eq!(s.dimension_for_annotation(annot), Some(dim));
-    assert_eq!(s.dimension_for_annotation(markup), None);
+    let (annot, dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
+    assert_eq!(s.dimensions().dimension_for_annotation(annot), Some(dim));
+    assert_eq!(s.dimensions().dimension_for_annotation(markup), None);
     let markup_before = rect_of(&s, markup);
     let depth = s.undo_depth();
 
@@ -269,8 +272,13 @@ fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
         "standoff follows the drag"
     );
     assert_eq!(rect_of(&s, markup)[0], markup_before[0] + 5.0);
-    let DimensionKind::Linear { a, b, offset, .. } =
-        s.dimension_model().dimension(dim).unwrap().kind.clone()
+    let DimensionKind::Linear { a, b, offset, .. } = s
+        .dimensions()
+        .dimension_model()
+        .dimension(dim)
+        .unwrap()
+        .kind
+        .clone()
     else {
         panic!("still linear");
     };
@@ -279,21 +287,35 @@ fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
 
     s.undo().unwrap();
     assert_eq!(rect_of(&s, markup), markup_before);
-    assert_eq!(s.dimension_model().dimension(dim).unwrap().kind, linear());
+    assert_eq!(
+        s.dimensions()
+            .dimension_model()
+            .dimension(dim)
+            .unwrap()
+            .kind,
+        linear()
+    );
 }
 
 #[test]
 fn a_locked_ce_dimension_refuses_placement_and_the_batch() {
     let mut s = session("dimension/plain-base.pdf");
     let markup = s.add_markup(0, &square(20.0)).unwrap();
-    let (annot, dim) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    let (annot, dim) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     lock(&mut s, annot);
     let markup_before = rect_of(&s, markup);
     let depth = s.undo_depth();
 
     for err in [
-        s.place_dimension(dim, 10.0, 0.0).unwrap_err(),
-        s.move_dimension(dim, 10.0, 0.0).unwrap_err(),
+        s.dimensions_mut()
+            .place_dimension(dim, 10.0, 0.0)
+            .unwrap_err(),
+        s.dimensions_mut()
+            .move_dimension(dim, 10.0, 0.0)
+            .unwrap_err(),
         s.move_annotations_each(&[(markup, 5.0, 0.0), (annot, 0.0, 30.0)])
             .unwrap_err(),
     ] {

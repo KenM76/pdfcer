@@ -260,7 +260,7 @@ fn main() {
             }
             5 => {
                 let dims: Vec<_> = {
-                    let model = session.dimension_model();
+                    let model = session.dimensions().dimension_model();
                     model.dimensions().iter().map(|d| d.id).collect()
                 };
                 println!(
@@ -270,7 +270,9 @@ fn main() {
                 if dims.is_empty() {
                     continue;
                 }
-                let _ = session.delete_dimension(dims[param % dims.len()]);
+                let _ = session
+                    .dimensions_mut()
+                    .delete_dimension(dims[param % dims.len()]);
                 observe(&session, "after delete_dimension");
             }
             _ => {

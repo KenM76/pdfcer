@@ -10,8 +10,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    AnnotationDeletion, AnnotationMove, CommandKind, EditError, EditSession, FieldDeletion,
-    MAX_UNDO_DEPTH, WidgetMove,
+    AnnotationDeletion, AnnotationMove, CommandKind, Dimensions, EditError, EditSession,
+    FieldDeletion, MAX_UNDO_DEPTH, WidgetMove,
 };
 use crate::annot::AnnotFlags;
 use crate::dimension::DimensionId;
@@ -26,7 +26,7 @@ pub enum AnnotationBatchMove {
     /// [`EditSession::move_annotation`]'s rules.
     Annotation(AnnotationMove),
     /// A ce dimension, re-placed by the drag rule: its label anchor moved by
-    /// the delta and [`EditSession::place_dimension`] given the placement that
+    /// the delta and [`crate::edit::DimensionsMut::place_dimension`] given the placement that
     /// point implies. What it measures does not move.
     Dimension {
         /// The ce dimension the annotation draws.
@@ -119,7 +119,7 @@ impl EditSession {
     /// The first target's refusal, with nothing moved:
     /// [`EditError::AnnotationLocked`] for a locked annotation of either
     /// kind (Table 165 bit 8), any [`Self::move_annotation`] or
-    /// [`Self::place_dimension`] refusal, and
+    /// [`crate::edit::DimensionsMut::place_dimension`] refusal, and
     /// [`EditError::DimensionNotFound`] for a degenerate ce dimension with
     /// no label anchor. [`EditError::SelectionTooLargeForOneUndo`] for more
     /// than [`MAX_UNDO_DEPTH`] entries.
@@ -128,7 +128,7 @@ impl EditSession {
         moves: &[(ObjId, f64, f64)],
     ) -> Result<Vec<AnnotationBatchMove>, EditError> {
         self.all_or_nothing(moves, CommandKind::MoveAnnotation, |s, &(id, dx, dy)| {
-            let Some(dimension) = s.dimension_for_annotation(id) else {
+            let Some(dimension) = s.dimensions().dimension_for_annotation(id) else {
                 return s
                     .move_annotation(id, dx, dy)
                     .map(|m| Some(AnnotationBatchMove::Annotation(m)));
@@ -142,7 +142,8 @@ impl EditSession {
                         .placement_from_point(Point::new(at.x + dx, at.y + dy))
                 })
                 .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-            s.place_dimension(dimension, placement.0, placement.1)?;
+            s.dimensions_mut()
+                .place_dimension(dimension, placement.0, placement.1)?;
             Ok(Some(AnnotationBatchMove::Dimension {
                 dimension,
                 placement,
@@ -236,16 +237,6 @@ impl EditSession {
             .collect())
     }
 
-    /// The ce dimension annotation `annot` draws, if it draws one.
-    #[must_use]
-    pub fn dimension_for_annotation(&self, annot: ObjId) -> Option<DimensionId> {
-        self.read_dimension_model()
-            .dimensions()
-            .iter()
-            .find(|r| r.annot == Some(annot))
-            .map(|r| r.id)
-    }
-
     /// Refuse to move or re-place a ce dimension whose annotation is locked
     /// (Table 165 bit 8 names position among what it forbids changing).
     pub(super) fn refuse_locked_dimension(&self, annot: Option<ObjId>) -> Result<(), EditError> {
@@ -267,5 +258,18 @@ impl EditSession {
             _ => String::new(),
         };
         Err(EditError::AnnotationLocked { id, subtype })
+    }
+}
+
+impl<'a> Dimensions<'a> {
+    /// The ce dimension annotation `annot` draws, if it draws one.
+    #[must_use]
+    pub fn dimension_for_annotation(self, annot: ObjId) -> Option<DimensionId> {
+        self.session
+            .read_dimension_model()
+            .dimensions()
+            .iter()
+            .find(|r| r.annot == Some(annot))
+            .map(|r| r.id)
     }
 }

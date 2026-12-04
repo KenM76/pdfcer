@@ -111,7 +111,7 @@ impl EditSession {
     /// - [`EditError::MarkupOpacityOutOfRange`] for a NaN or infinite value.
     /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
     /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension's opacity is
-    ///   part of its style, set with [`EditSession::set_dimension_style`];
+    ///   part of its style, set with [`crate::edit::DimensionsMut::set_dimension_style`];
     ///   a `/CA` written here would be dropped at its next regeneration.
     /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
     ///   [`EditError::DocumentEncrypted`] and the certification gate.

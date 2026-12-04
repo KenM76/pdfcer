@@ -404,21 +404,23 @@ fn a_ce_dimension_survives_the_clip_file() {
 
     let mut s = session("hello.pdf");
     let group = s
+        .dimensions_mut()
         .add_dimension_group("Plan", Unit::Millimeter)
         .expect("group");
-    s.add_dimension(
-        0,
-        group,
-        DimensionKind::Linear {
-            a: pdfcer_core::vector::Point::new(20.0, 20.0),
-            b: pdfcer_core::vector::Point::new(120.0, 20.0),
-            constraint: pdfcer_core::vector::AxisConstraint::Aligned,
-            offset: 12.0,
-            text_along: 0.5,
-            extension_gap: [None; 2],
-        },
-    )
-    .expect("dimension");
+    s.dimensions_mut()
+        .add_dimension(
+            0,
+            group,
+            DimensionKind::Linear {
+                a: pdfcer_core::vector::Point::new(20.0, 20.0),
+                b: pdfcer_core::vector::Point::new(120.0, 20.0),
+                constraint: pdfcer_core::vector::AxisConstraint::Aligned,
+                offset: 12.0,
+                text_along: 0.5,
+                extension_gap: [None; 2],
+            },
+        )
+        .expect("dimension");
 
     let slots = s.page_slots().expect("slots");
     let page = slots.first().expect("page").id;
@@ -669,11 +671,13 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
 
     let mut source = session("hello.pdf");
     let group = source
+        .dimensions_mut()
         .add_dimension_group("Plan", Unit::Millimeter)
         .expect("group");
     // 1 pt = 10 mm. A 100 pt span therefore reads 1000 mm here, and would
     // read something else in an uncalibrated group.
     source
+        .dimensions_mut()
         .set_group_scale(
             group,
             ScaleState::Calibrated { scale: 10.0 },
@@ -684,6 +688,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
         )
         .expect("calibrate");
     source
+        .dimensions_mut()
         .add_dimension(
             0,
             group,
@@ -724,7 +729,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
     destination
         .paste_objects(0, &wired, pdfcer_core::vector::Matrix::IDENTITY)
         .expect("paste");
-    let model = destination.dimension_model();
+    let model = destination.dimensions().dimension_model();
     let landed = model
         .groups()
         .iter()
@@ -753,21 +758,26 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
 
     let make = |scale: f64| {
         let mut s = session("hello.pdf");
-        let group = s.add_dimension_group("Plan", Unit::Millimeter).expect("g");
-        s.set_group_scale(
-            group,
-            ScaleState::Calibrated { scale },
-            NumberFormat {
-                unit: Unit::Millimeter,
-                ..Unit::Millimeter.default_format()
-            },
-        )
-        .expect("calibrate");
+        let group = s
+            .dimensions_mut()
+            .add_dimension_group("Plan", Unit::Millimeter)
+            .expect("g");
+        s.dimensions_mut()
+            .set_group_scale(
+                group,
+                ScaleState::Calibrated { scale },
+                NumberFormat {
+                    unit: Unit::Millimeter,
+                    ..Unit::Millimeter.default_format()
+                },
+            )
+            .expect("calibrate");
         (s, group)
     };
 
     let (mut source, group) = make(10.0);
     source
+        .dimensions_mut()
         .add_dimension(
             0,
             group,
@@ -799,7 +809,7 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
         said.contains("ITS scale was kept"),
         "the operator is told the label may read differently: {said:?}",
     );
-    let model = destination.dimension_model();
+    let model = destination.dimensions().dimension_model();
     let landed = model
         .groups()
         .iter()

@@ -62,7 +62,7 @@ pub struct CeDimensionTarget {
     /// Whether the geometry the target lies on is drawn.
     pub drawn: bool,
     /// The anchor a ce dimension placed on this target should carry to
-    /// follow it ([`crate::edit::EditSession::add_dimension_anchored`]):
+    /// follow it ([`crate::edit::DimensionsMut::add_dimension_anchored`]):
     /// a centre, a centre-line end, midpoint or axis, or a rim point (as
     /// `Rim(Min)`; a shell offers `Rim(Max)` or `Rim(Centre)` itself).
     /// `None` on geometry that moves with the style (arm and extension

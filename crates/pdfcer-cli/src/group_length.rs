@@ -46,7 +46,7 @@ pub(crate) fn cmd_group_length(
         );
         return exit::EDIT_REFUSED;
     };
-    let model = session.dimension_model();
+    let model = session.dimensions().dimension_model();
     let Some(g) = model.group(GroupId(group)) else {
         eprintln!("pdfcer: {}: no dimension group {group}", input.display());
         return exit::EDIT_REFUSED;

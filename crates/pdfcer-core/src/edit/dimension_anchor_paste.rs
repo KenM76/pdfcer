@@ -83,7 +83,9 @@ impl EditSession {
             ));
         }
         let moved = crate::dimension::transform_kind(kind, at);
-        let (_, id) = self.add_dimension(page_index, group, moved)?;
+        let (_, id) = self
+            .dimensions_mut()
+            .add_dimension(page_index, group, moved)?;
         if let Some(source) = source {
             pasted_ids.insert(*source, id);
         }
@@ -94,7 +96,7 @@ impl EditSession {
         // the cascade and belong to this object alone, so they are
         // applied whether the group was created or matched.
         if style != &crate::dimension::StyleOverrides::default() {
-            self.set_dimension_style(id, *style)?;
+            self.dimensions_mut().set_dimension_style(id, *style)?;
         }
         if let Some(text) = label_override {
             self.paste_dimension_label(id, text, disclosures);
@@ -115,7 +117,7 @@ impl EditSession {
         text: &str,
         disclosures: &mut Vec<String>,
     ) {
-        match self.set_dimension_label(id, Some(text)) {
+        match self.dimensions_mut().set_dimension_label(id, Some(text)) {
             Ok(change) => {
                 if change.applied.is_some() {
                     disclosures.push(format!(

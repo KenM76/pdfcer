@@ -146,7 +146,7 @@ pub enum CentreLineRefusal {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CentreLineAuthoring {
     /// The [`DimensionKind::CentreLine`] to hand to
-    /// `EditSession::add_dimension`.
+    /// `EditSession::dimensions_mut().add_dimension`.
     pub kind: DimensionKind,
     /// What the two lines were read as: parallel (a midline) or angled (a
     /// bisector). Never collinear.

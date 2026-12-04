@@ -567,7 +567,7 @@ pub(crate) enum DisplayReading {
 
 impl DisplayReading {
     /// `true` when the label should print the diameter — the shape
-    /// [`pdfcer_core::edit::EditSession::set_dimension_display`] takes.
+    /// [`pdfcer_core::edit::DimensionsMut::set_dimension_display`] takes.
     pub(crate) const fn show_diameter(self) -> bool {
         matches!(self, DisplayReading::Diameter)
     }

@@ -1,11 +1,11 @@
 //! Showing and hiding a radius/diameter ce dimension's circle (pdfcer-gui
 //! request G329).
 
-use super::{Command, CommandKind, EditError, EditSession};
+use super::{Command, CommandKind, DimensionsMut, EditError};
 use crate::crypto::PermissionBit;
 use crate::dimension::{DimensionId, DimensionKind};
 
-impl EditSession {
+impl DimensionsMut<'_> {
     /// **Show or hide the circle of a radius/diameter ce dimension**, as one
     /// undoable command that regenerates its `/AP` and the sidecar.
     ///
@@ -18,7 +18,7 @@ impl EditSession {
     /// [`crate::dimension::GroupStyle`].
     ///
     /// Setting it to its current value still commits, as
-    /// [`Self::set_dimension_display`] does: compare before calling to
+    /// [`crate::edit::DimensionsMut::set_dimension_display`] does: compare before calling to
     /// suppress a no-op press.
     ///
     /// # Errors
@@ -32,13 +32,16 @@ impl EditSession {
         dimension: DimensionId,
         shown: bool,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
+        if crate::encryption_gate::forbids(
+            &self.session.core.base,
+            &[PermissionBit::ModifyContents],
+        ) {
             return Err(EditError::DocumentEncrypted);
         }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
+        self.session.check_certification()?;
+        self.session.check_dimension_sidecar()?;
 
-        let mut model = self.read_dimension_model();
+        let mut model = self.session.read_dimension_model();
         let Some(record) = model.dimension_mut(dimension) else {
             return Err(EditError::DimensionNotFound { id: dimension.0 });
         };
@@ -47,9 +50,11 @@ impl EditSession {
         };
         *show_circle = shown;
 
-        let mut objects = self.regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
+        let mut objects = self
+            .session
+            .regenerate_dimension_writes(&model, &[dimension])?;
+        objects.push(self.session.catalog_dimension_write(&model)?);
+        self.session.commit(Command {
             kind: CommandKind::SetCircularCircleShown { shown },
             objects,
             removals: Vec::new(),

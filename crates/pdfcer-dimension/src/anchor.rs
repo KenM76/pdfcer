@@ -223,7 +223,7 @@ impl Resolved {
     }
 }
 
-/// What `pdfcer_core::edit::EditSession::set_dimension_anchor` did.
+/// What `EditSession::dimensions_mut().set_dimension_anchor` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AnchorOutcome {

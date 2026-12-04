@@ -36,7 +36,10 @@ fn one() -> (EditSession, ObjId, DimensionId) {
         text_along: 0.0,
         extension_gap: [None; 2],
     };
-    let (annot, id) = s.add_dimension(0, DEFAULT_GROUP_ID, kind).unwrap();
+    let (annot, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, kind)
+        .unwrap();
     (s, annot, id)
 }
 
@@ -61,7 +64,7 @@ fn ap(s: &EditSession, id: ObjId) -> String {
 }
 
 fn style_of(s: &EditSession, id: DimensionId) -> DimensionStyle {
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let rec = model.dimension(id).unwrap();
     resolve_style(model.group(rec.group).unwrap(), &rec.style)
 }
@@ -79,13 +82,13 @@ fn a_named_type_draws_its_runs_and_rederives_on_scale_and_standard() {
         dash: named(LineType::Hidden),
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, over).unwrap();
+    s.dimensions_mut().set_dimension_style(id, over).unwrap();
     assert!(ap(&s, annot).contains("[9 4.5] 0 d"), "{}", ap(&s, annot));
     let scaled = StyleOverrides {
         line_type_scale: Some(2.0),
         ..over
     };
-    s.set_dimension_style(id, scaled).unwrap();
+    s.dimensions_mut().set_dimension_style(id, scaled).unwrap();
     assert!(ap(&s, annot).contains("[18 9] 0 d"), "{}", ap(&s, annot));
     let iso = StyleOverrides {
         standard: Some(DimStandard::Iso),
@@ -93,7 +96,7 @@ fn a_named_type_draws_its_runs_and_rederives_on_scale_and_standard() {
         line_type_scale: None,
         ..over
     };
-    s.set_dimension_style(id, iso).unwrap();
+    s.dimensions_mut().set_dimension_style(id, iso).unwrap();
     assert_eq!(style_of(&s, id).dash.pattern(), &[6.0, 1.5]);
     assert!(ap(&s, annot).contains("[6 1.5] 0 d"), "{}", ap(&s, annot));
 }
@@ -119,7 +122,7 @@ fn the_factory_centre_line_is_the_center_type_unchanged() {
 #[test]
 fn a_followed_named_type_is_rederived_at_the_circle_width() {
     let (s, _, id) = one();
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let group = model.group(model.dimension(id).unwrap().group).unwrap();
     let over = StyleOverrides {
         dash: named(LineType::Hidden),
@@ -144,14 +147,18 @@ fn names_survive_save_with_provenance_and_version_10() {
         dash: named(LineType::Phantom),
         ..GroupStyle::default()
     };
-    s.set_group_style(DEFAULT_GROUP_ID, g).unwrap();
+    s.dimensions_mut()
+        .set_group_style(DEFAULT_GROUP_ID, g)
+        .unwrap();
     let over = StyleOverrides {
         line_type_scale: Some(1.5),
         circle: PartStroke::FOLLOW.with_line_type(named(LineType::Stitch)),
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, over).unwrap();
-    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap()).dimension_model();
+    s.dimensions_mut().set_dimension_style(id, over).unwrap();
+    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap())
+        .dimensions()
+        .dimension_model();
     let group = back.group(DEFAULT_GROUP_ID).unwrap();
     assert_eq!(group.style.dash, named(LineType::Phantom));
     let rec = back.dimension(id).unwrap();
@@ -173,8 +180,10 @@ fn custom_runs_alone_stay_below_version_10() {
         dash: DimDash::new(&[3.0, 1.5]).map(LineTypeRef::from),
         ..StyleOverrides::default()
     };
-    s.set_dimension_style(id, over).unwrap();
-    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap()).dimension_model();
+    s.dimensions_mut().set_dimension_style(id, over).unwrap();
+    let back = EditSession::new(Document::from_bytes(save(&s)).unwrap())
+        .dimensions()
+        .dimension_model();
     assert!(sidecar_version(&serialize_model(&back)) < Some(10));
 }
 
@@ -186,7 +195,10 @@ fn a_bad_scale_is_refused_before_any_change() {
             line_type_scale: Some(bad),
             ..StyleOverrides::default()
         };
-        let err = s.set_dimension_style(id, over).unwrap_err();
+        let err = s
+            .dimensions_mut()
+            .set_dimension_style(id, over)
+            .unwrap_err();
         assert!(
             matches!(err, EditError::LineTypeScaleOutOfRange { .. }),
             "{err}"
@@ -195,9 +207,13 @@ fn a_bad_scale_is_refused_before_any_change() {
             line_type_scale: Some(bad),
             ..GroupStyle::default()
         };
-        assert!(s.set_group_style(DEFAULT_GROUP_ID, g).is_err());
+        assert!(
+            s.dimensions_mut()
+                .set_group_style(DEFAULT_GROUP_ID, g)
+                .is_err()
+        );
     }
-    let rec = s.dimension_model();
+    let rec = s.dimensions().dimension_model();
     assert_eq!(rec.dimension(id).unwrap().style.line_type_scale, None);
 }
 

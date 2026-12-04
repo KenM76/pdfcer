@@ -350,7 +350,7 @@ fn reassigning_on_delete_moves_the_members_and_re_measures_them() {
 ///
 /// # What this pins, and why it is the most important test in the file
 ///
-/// `EditSession::delete_dimension_group_with` had **no default-group guard**.
+/// `EditSession::dimensions_mut().delete_dimension_group_with` had **no default-group guard**.
 /// The pure-model sibling `DimensionModel::delete_group` has had one since
 /// `Pass 25.7` -- one rule, two paths, enforced only in the path nobody
 /// ships through. It stayed latent because nothing had ever called the
@@ -1006,7 +1006,7 @@ fn group_add_like_copies_the_setup() {
     let s = pdfcer_core::edit::EditSession::new(
         pdfcer_core::document::Document::from_bytes(std::fs::read(&b).unwrap()).unwrap(),
     );
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let (from, copy) = (
         model.group(pdfcer_core::dimension::GroupId(0)).unwrap(),
         model.group(pdfcer_core::dimension::GroupId(1)).unwrap(),

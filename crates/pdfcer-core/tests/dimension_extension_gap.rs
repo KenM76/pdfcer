@@ -1,4 +1,4 @@
-//! `EditSession::set_dimension_extension_gap`: a per-end extension-line gap
+//! `crate::edit::DimensionsMut::set_dimension_extension_gap`: a per-end extension-line gap
 //! on a linear ce dimension (`Pass 369.0`).
 
 #![allow(
@@ -69,14 +69,14 @@ fn committed_ap(s: &EditSession, annot: ObjId) -> Vec<u8> {
 
 /// Where each extension line of `id` is drawn, from the session's model.
 fn segments(s: &EditSession, id: DimensionId) -> [Option<(Point, Point)>; 2] {
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let rec = model.dimension(id).unwrap();
     let style = resolve_style(model.group(rec.group).unwrap(), &rec.style);
     rec.kind.extension_segments(style).unwrap()
 }
 
 fn gaps(s: &EditSession, id: DimensionId) -> [Option<f64>; 2] {
-    match s.dimension_model().dimension(id).unwrap().kind {
+    match s.dimensions().dimension_model().dimension(id).unwrap().kind {
         DimensionKind::Linear { extension_gap, .. } => extension_gap,
         _ => panic!("not linear"),
     }
@@ -88,13 +88,15 @@ fn gaps(s: &EditSession, id: DimensionId) -> [Option<f64>; 2] {
 fn a_gap_moves_only_its_own_ends_extension_start() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear(50.0, 0.0))
         .unwrap();
     let before_ap = committed_ap(&s, annot);
     let [a0, b0] = segments(&s, id);
     let (a0, b0) = (a0.unwrap(), b0.unwrap());
 
-    s.set_dimension_extension_gap(id, DimensionEnd::A, Some(20.0))
+    s.dimensions_mut()
+        .set_dimension_extension_gap(id, DimensionEnd::A, Some(20.0))
         .unwrap();
     let [a1, b1] = segments(&s, id);
     let (a1, b1) = (a1.unwrap(), b1.unwrap());
@@ -112,8 +114,14 @@ fn a_gap_moves_only_its_own_ends_extension_start() {
 
     // The appearance is the baker's, so the preview of the stored kind
     // matches the commit byte for byte.
-    let kind = s.dimension_model().dimension(id).unwrap().kind.clone();
-    let preview = s.dimension_preview(id, &kind).unwrap();
+    let kind = s
+        .dimensions()
+        .dimension_model()
+        .dimension(id)
+        .unwrap()
+        .kind
+        .clone();
+    let preview = s.dimensions().dimension_preview(id, &kind).unwrap();
     assert_eq!(preview.appearance.ap_content, committed_ap(&s, annot));
 
     assert_eq!(
@@ -133,15 +141,17 @@ fn a_gap_moves_only_its_own_ends_extension_start() {
 fn a_gap_survives_placement_and_the_sidecar_and_clears_exactly() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear(50.0, 0.0))
         .unwrap();
-    s.place_dimension(id, 60.0, 10.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 60.0, 10.0).unwrap();
     let standard_ap = committed_ap(&s, annot);
 
-    s.set_dimension_extension_gap(id, DimensionEnd::B, Some(12.5))
+    s.dimensions_mut()
+        .set_dimension_extension_gap(id, DimensionEnd::B, Some(12.5))
         .unwrap();
-    s.place_dimension(id, 50.0, 10.0).unwrap();
-    s.place_dimension(id, 60.0, 10.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 50.0, 10.0).unwrap();
+    s.dimensions_mut().place_dimension(id, 60.0, 10.0).unwrap();
     assert_eq!(gaps(&s, id), [None, Some(12.5)]);
 
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
@@ -149,6 +159,7 @@ fn a_gap_survives_placement_and_the_sidecar_and_clears_exactly() {
     assert_eq!(gaps(&reopened, id), [None, Some(12.5)]);
 
     reopened
+        .dimensions_mut()
         .set_dimension_extension_gap(id, DimensionEnd::B, None)
         .unwrap();
     assert_eq!(gaps(&reopened, id), [None, None]);
@@ -161,26 +172,32 @@ fn a_gap_survives_placement_and_the_sidecar_and_clears_exactly() {
 fn an_undrawable_gap_or_a_non_linear_target_is_refused() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let (annot, id) = s
+        .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear(50.0, 0.0))
         .unwrap();
     let before = committed_ap(&s, annot);
 
     // ANSI: reach = 50 - 3 (overshoot) = 47.
     for bad in [-1.0, f64::NAN, 47.0, 60.0] {
-        match s.set_dimension_extension_gap(id, DimensionEnd::A, Some(bad)) {
+        match s
+            .dimensions_mut()
+            .set_dimension_extension_gap(id, DimensionEnd::A, Some(bad))
+        {
             Err(EditError::ExtensionGapOutOfRange { reach, .. }) => {
                 assert!((reach - 47.0).abs() < 1e-9, "{reach}");
             }
             other => panic!("gap {bad}: {other:?}"),
         }
     }
-    s.set_dimension_extension_gap(id, DimensionEnd::A, Some(46.9))
+    s.dimensions_mut()
+        .set_dimension_extension_gap(id, DimensionEnd::A, Some(46.9))
         .unwrap();
     assert!(segments(&s, id)[0].is_some(), "an accepted gap is drawn");
     s.undo();
     assert_eq!(committed_ap(&s, annot), before);
 
     let (_, angular) = s
+        .dimensions_mut()
         .add_dimension(
             0,
             DEFAULT_GROUP_ID,
@@ -194,11 +211,13 @@ fn an_undrawable_gap_or_a_non_linear_target_is_refused() {
         )
         .unwrap();
     assert!(matches!(
-        s.set_dimension_extension_gap(angular, DimensionEnd::A, Some(1.0)),
+        s.dimensions_mut()
+            .set_dimension_extension_gap(angular, DimensionEnd::A, Some(1.0)),
         Err(EditError::NoExtensionLines { .. })
     ));
     assert!(matches!(
-        s.set_dimension_extension_gap(DimensionId(999), DimensionEnd::A, None),
+        s.dimensions_mut()
+            .set_dimension_extension_gap(DimensionId(999), DimensionEnd::A, None),
         Err(EditError::DimensionNotFound { id: 999 })
     ));
 }

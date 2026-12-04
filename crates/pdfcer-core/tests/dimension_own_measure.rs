@@ -76,7 +76,7 @@ fn open(bytes: Vec<u8>) -> EditSession {
 fn a_never_set_dimension_measures_with_its_own_measure() {
     let line = format!("/Measure {METRES}");
     let s = open(pdf(&piece("PCft_Measure", "/never"), &line, ""));
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let shown = model.display(DimensionId(1)).unwrap();
     assert!(!shown.raw_page_units);
     assert!(shown.text.starts_with("180"), "{}", shown.text);
@@ -101,7 +101,7 @@ fn a_shared_measure_calibrates_the_group_in_place() {
         &line,
         "/Measure 8 0 R",
     ));
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     assert_eq!(model.groups().len(), 1);
     let g = model.group(DEFAULT_GROUP_ID).unwrap();
     assert_eq!(g.scale, ScaleState::Calibrated { scale: 2.0 });
@@ -121,7 +121,7 @@ fn an_unreadable_measure_stays_raw() {
         "/Measure 99 0 R",
     ] {
         let s = open(pdf(&piece("PCft_Measure", "/never"), bad, ""));
-        let model = s.dimension_model();
+        let model = s.dimensions().dimension_model();
         assert_eq!(model.groups().len(), 1, "{bad}");
         assert!(
             model.display(DimensionId(1)).unwrap().raw_page_units,
@@ -136,18 +136,24 @@ fn an_unreadable_measure_stays_raw() {
 fn a_set_scale_or_pdfcer_sidecar_is_unchanged() {
     let line = format!("/Measure {METRES}");
     let s = open(pdf(&piece("PCft_Measure", "/one"), &line, ""));
-    let g = s.dimension_model().group(DEFAULT_GROUP_ID).unwrap().clone();
+    let g = s
+        .dimensions()
+        .dimension_model()
+        .group(DEFAULT_GROUP_ID)
+        .unwrap()
+        .clone();
     assert_eq!(g.scale, ScaleState::OneToOne);
-    assert_eq!(s.dimension_model().groups().len(), 1);
+    assert_eq!(s.dimensions().dimension_model().groups().len(), 1);
 
     let s = open(pdf(&piece("pdfcer", "/never"), &line, ""));
     assert!(
-        s.dimension_model()
+        s.dimensions()
+            .dimension_model()
             .display(DimensionId(1))
             .unwrap()
             .raw_page_units
     );
-    assert_eq!(s.dimension_model().groups().len(), 1);
+    assert_eq!(s.dimensions().dimension_model().groups().len(), 1);
 }
 
 /// **A deleted group's id is not given out again after a save and reload:
@@ -159,18 +165,24 @@ fn a_deleted_group_id_stays_retired_across_a_reload() {
 
     let two = "<< /pdfcer << /Private << /Version 5 /Groups [<< /Id 0 /Name (Plan) /Unit (mm) /Scale /never /Frac /decimal /Places 2 >> << /Id 1 /Name (Spare) /Unit (mm) /Scale /never /Frac /decimal /Places 2 >>] /Dimensions [] >> >> >>";
     let mut s = open(pdf(two, "", ""));
-    s.delete_dimension_group(GroupId(1)).unwrap();
+    s.dimensions_mut()
+        .delete_dimension_group(GroupId(1))
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(String::from_utf8_lossy(&bytes).contains("/NextGroup 2"));
     let mut back = open(bytes);
     assert_eq!(
-        back.add_dimension_group("New", Unit::Millimeter).unwrap(),
+        back.dimensions_mut()
+            .add_dimension_group("New", Unit::Millimeter)
+            .unwrap(),
         GroupId(2)
     );
 
     // Without a deletion the counter is implied by the groups: no key.
     let mut s = open(pdf(two, "", ""));
-    s.add_dimension_group("Third", Unit::Millimeter).unwrap();
+    s.dimensions_mut()
+        .add_dimension_group("Third", Unit::Millimeter)
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(!String::from_utf8_lossy(&bytes).contains("/NextGroup"));
 }

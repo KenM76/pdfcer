@@ -406,7 +406,7 @@ impl AuthoredDimension {
 
 /// What a ce dimension would look like if a moved geometry were committed:
 /// the appearance the commit would bake, nothing staged
-/// (`EditSession::dimension_preview`).
+/// (`EditSession::dimensions().dimension_preview`).
 ///
 /// `appearance.ap_content` is in page space (`/BBox` = `/Rect`, identity
 /// `/Matrix`), so a shell paints it with the page-to-device transform
@@ -529,7 +529,7 @@ pub fn author_dimension(kind: &DimensionKind, style: DimensionStyle) -> Authored
 /// This function is pure and total: it bakes whatever string it is handed.
 /// Characters outside `WinAnsiEncoding` are substituted with `?` by
 /// [`pdfcer_fonts::vartext::encode_winansi`] the same way they always were.
-/// **The refusal lives at the verb** — `EditSession::set_dimension_label`
+/// **The refusal lives at the verb** — `EditSession::dimensions_mut().set_dimension_label`
 /// rejects an unprintable override before it can reach the sidecar, because
 /// that is where an operator is present to be told. Baking is downstream of
 /// that check and must stay able to re-bake whatever is already stored,
@@ -1238,7 +1238,7 @@ fn draw_angular(
 ///
 /// An empty vertex list emits nothing at all rather than a degenerate path.
 /// The verbs that can shorten a vertex list refuse before reaching that state
-/// (`pdfcer_core::edit::EditSession::remove_dimension_vertex`); this is the
+/// (`EditSession::dimensions_mut().remove_dimension_vertex`); this is the
 /// belt-and-braces half, and it is silent because there is no operator here to
 /// disclose to — the refusal already happened upstream.
 fn draw_perimeter(b: &mut ContentBuilder, bounds: &mut BoundsAcc, points: &[Point], closed: bool) {

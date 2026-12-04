@@ -106,13 +106,17 @@ fn save(session: &EditSession) -> Vec<u8> {
 /// 200 pt line measures `2.00 m` — a caption no accident produces.
 fn placed() -> (EditSession, DimensionId) {
     let mut s = session();
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.01 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
-    let (_, id) = s.add_dimension(0, DEFAULT_GROUP_ID, linear()).unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.01 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
+    let (_, id) = s
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear())
+        .unwrap();
     (s, id)
 }
 
@@ -126,7 +130,7 @@ fn placed() -> (EditSession, DimensionId) {
 fn baked_appearance(session: &EditSession) -> String {
     let reloaded = Document::from_bytes(save(session)).unwrap();
     let s = EditSession::new(Document::from_bytes(save(session)).unwrap());
-    let model = s.dimension_model();
+    let model = s.dimensions().dimension_model();
     let annot_id = model.dimensions()[0]
         .annot
         .expect("a placed ce dimension has an annotation");
@@ -151,7 +155,7 @@ fn baked_appearance(session: &EditSession) -> String {
 fn saved_contents(session: &EditSession) -> String {
     let reloaded = Document::from_bytes(save(session)).unwrap();
     let s = EditSession::new(Document::from_bytes(save(session)).unwrap());
-    let annot_id = s.dimension_model().dimensions()[0]
+    let annot_id = s.dimensions().dimension_model().dimensions()[0]
         .annot
         .expect("a placed ce dimension has an annotation");
     let Object::Dict(annot) = &reloaded.get(annot_id).unwrap().value else {
@@ -182,7 +186,10 @@ fn the_override_is_baked_into_the_appearance_and_the_contents() {
         "sanity: the un-overridden caption is its measurement"
     );
 
-    let change = s.set_dimension_label(id, Some("55 5/8")).unwrap();
+    let change = s
+        .dimensions_mut()
+        .set_dimension_label(id, Some("55 5/8"))
+        .unwrap();
     assert!(change.changed);
     assert_eq!(change.measured, "2.00 m");
     assert_eq!(change.printed, "55 5/8");
@@ -221,14 +228,16 @@ fn clearing_the_override_restores_the_measured_caption_across_a_save() {
     let (mut s, id) = placed();
     let before = baked_appearance(&s);
 
-    s.set_dimension_label(id, Some("APPROX 6 FT")).unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("APPROX 6 FT"))
+        .unwrap();
     assert!(baked_appearance(&s).contains("(APPROX 6 FT)"));
 
     // Round-trip: save, reopen, and clear in the REOPENED session, so the
     // measured value has to have survived in the file rather than in memory.
     let bytes = save(&s);
     let mut reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let model = reopened.dimension_model();
+    let model = reopened.dimensions().dimension_model();
     assert_eq!(
         model.label_override(id),
         Some("APPROX 6 FT"),
@@ -239,7 +248,10 @@ fn clearing_the_override_restores_the_measured_caption_across_a_save() {
         "and it must still be what the reopened file draws"
     );
 
-    let cleared = reopened.set_dimension_label(id, None).unwrap();
+    let cleared = reopened
+        .dimensions_mut()
+        .set_dimension_label(id, None)
+        .unwrap();
     assert!(cleared.changed);
     assert_eq!(cleared.previous.as_deref(), Some("APPROX 6 FT"));
     assert_eq!(cleared.applied, None);
@@ -273,7 +285,10 @@ fn clearing_the_override_restores_the_measured_caption_across_a_save() {
 #[test]
 fn a_dim_placeholder_override_follows_a_later_scale_change() {
     let (mut s, id) = placed();
-    let change = s.set_dimension_label(id, Some("2X <DIM> TYP")).unwrap();
+    let change = s
+        .dimensions_mut()
+        .set_dimension_label(id, Some("2X <DIM> TYP"))
+        .unwrap();
     assert_eq!(
         change.printed, "2X 2.00 m TYP",
         "the placeholder is substituted with the measured caption"
@@ -281,19 +296,20 @@ fn a_dim_placeholder_override_follows_a_later_scale_change() {
     assert!(baked_appearance(&s).contains("(2X 2.00 m TYP)"));
 
     // Re-scale to 0.02 m/pt: the same 200 pt line now measures 4.00 m.
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.02 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.02 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
     let ap = baked_appearance(&s);
     assert!(
         ap.contains("(2X 4.00 m TYP)"),
         "a <DIM> override must FOLLOW the geometry through a regeneration; got {ap}"
     );
     assert_eq!(
-        s.dimension_model().label_override(id),
+        s.dimensions().dimension_model().label_override(id),
         Some("2X <DIM> TYP"),
         "and the stored override is the template, not the substituted result -- \
          storing the result is how it would stop tracking"
@@ -310,13 +326,16 @@ fn a_dim_placeholder_override_follows_a_later_scale_change() {
 #[test]
 fn a_bare_override_does_not_follow_a_scale_change() {
     let (mut s, id) = placed();
-    s.set_dimension_label(id, Some("55 5/8")).unwrap();
-    s.set_group_scale(
-        DEFAULT_GROUP_ID,
-        ScaleState::Calibrated { scale: 0.02 },
-        NumberFormat::decimal(Unit::Meter, 2),
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("55 5/8"))
+        .unwrap();
+    s.dimensions_mut()
+        .set_group_scale(
+            DEFAULT_GROUP_ID,
+            ScaleState::Calibrated { scale: 0.02 },
+            NumberFormat::decimal(Unit::Meter, 2),
+        )
+        .unwrap();
     assert!(
         baked_appearance(&s).contains("(55 5/8)"),
         "a bare override is a fixed caption and a re-scale must not disturb it"
@@ -344,7 +363,7 @@ fn an_unusable_override_is_refused_by_name_and_changes_nothing() {
 
     assert!(
         matches!(
-            s.set_dimension_label(id, Some("   ")),
+            s.dimensions_mut().set_dimension_label(id, Some("   ")),
             Err(EditError::DimensionLabelEmpty)
         ),
         "a whitespace-only override is refused -- pass None to restore the measurement"
@@ -353,7 +372,7 @@ fn an_unusable_override_is_refused_by_name_and_changes_nothing() {
     let long = "X".repeat(EditSession::MAX_DIMENSION_LABEL + 1);
     assert!(
         matches!(
-            s.set_dimension_label(id, Some(&long)),
+            s.dimensions_mut().set_dimension_label(id, Some(&long)),
             Err(EditError::DimensionLabelTooLong { found, max })
                 if found == EditSession::MAX_DIMENSION_LABEL + 1
                     && max == EditSession::MAX_DIMENSION_LABEL
@@ -363,13 +382,20 @@ fn an_unusable_override_is_refused_by_name_and_changes_nothing() {
     // The boundary itself is ACCEPTED -- an off-by-one here would make the
     // documented limit a lie by one character, which no other assertion catches.
     let at_limit = "Y".repeat(EditSession::MAX_DIMENSION_LABEL);
-    assert!(s.set_dimension_label(id, Some(&at_limit)).is_ok());
-    s.set_dimension_label(id, None).unwrap();
+    assert!(
+        s.dimensions_mut()
+            .set_dimension_label(id, Some(&at_limit))
+            .is_ok()
+    );
+    s.dimensions_mut().set_dimension_label(id, None).unwrap();
 
     // U+2605 BLACK STAR is neither WinAnsi nor a drawn drafting symbol; U+00B0
     // DEGREE SIGN is WinAnsi and U+2300 DIAMETER SIGN is drawn (Pass 798.0),
     // so neither may be named.
-    match s.set_dimension_label(id, Some("\u{2605}12\u{00B0}\u{2300}\u{2605}")) {
+    match s
+        .dimensions_mut()
+        .set_dimension_label(id, Some("\u{2605}12\u{00B0}\u{2300}\u{2605}"))
+    {
         Err(EditError::DimensionLabelUnprintable { chars }) => {
             assert_eq!(
                 chars, "'\u{2605}'",
@@ -380,14 +406,16 @@ fn an_unusable_override_is_refused_by_name_and_changes_nothing() {
     }
     // A caption of only WinAnsi-representable non-ASCII is accepted.
     assert!(
-        s.set_dimension_label(id, Some("45\u{00B0} \u{00B1}1"))
+        s.dimensions_mut()
+            .set_dimension_label(id, Some("45\u{00B0} \u{00B1}1"))
             .is_ok()
     );
-    s.set_dimension_label(id, None).unwrap();
+    s.dimensions_mut().set_dimension_label(id, None).unwrap();
 
     assert!(
         matches!(
-            s.set_dimension_label(DimensionId(9999), Some("x")),
+            s.dimensions_mut()
+                .set_dimension_label(DimensionId(9999), Some("x")),
             Err(EditError::DimensionNotFound { id: 9999 })
         ),
         "an unknown id is refused before the model is touched"
@@ -406,10 +434,18 @@ fn an_unusable_override_is_refused_by_name_and_changes_nothing() {
 #[test]
 fn setting_the_same_override_twice_pushes_no_undo_entry() {
     let (mut s, id) = placed();
-    assert!(s.set_dimension_label(id, Some("REF")).unwrap().changed);
+    assert!(
+        s.dimensions_mut()
+            .set_dimension_label(id, Some("REF"))
+            .unwrap()
+            .changed
+    );
     let depth = s.undo_depth();
 
-    let again = s.set_dimension_label(id, Some("REF")).unwrap();
+    let again = s
+        .dimensions_mut()
+        .set_dimension_label(id, Some("REF"))
+        .unwrap();
     assert!(!again.changed, "the second set changed nothing");
     assert_eq!(again.printed, "REF");
     assert_eq!(
@@ -419,9 +455,14 @@ fn setting_the_same_override_twice_pushes_no_undo_entry() {
     assert_eq!(s.undo_depth(), depth, "no undo entry was pushed");
 
     // Clearing an override that is not there is the same no-op.
-    s.set_dimension_label(id, None).unwrap();
+    s.dimensions_mut().set_dimension_label(id, None).unwrap();
     let depth = s.undo_depth();
-    assert!(!s.set_dimension_label(id, None).unwrap().changed);
+    assert!(
+        !s.dimensions_mut()
+            .set_dimension_label(id, None)
+            .unwrap()
+            .changed
+    );
     assert_eq!(s.undo_depth(), depth);
 }
 
@@ -430,7 +471,9 @@ fn setting_the_same_override_twice_pushes_no_undo_entry() {
 fn the_override_is_one_undoable_command() {
     let (mut s, id) = placed();
     let before = baked_appearance(&s);
-    s.set_dimension_label(id, Some("NOTE")).unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("NOTE"))
+        .unwrap();
     assert!(baked_appearance(&s).contains("(NOTE)"));
 
     s.undo().unwrap();
@@ -439,11 +482,14 @@ fn the_override_is_one_undoable_command() {
         before,
         "one undo takes back the whole override -- the sidecar write and the /AP rebake together"
     );
-    assert_eq!(s.dimension_model().label_override(id), None);
+    assert_eq!(s.dimensions().dimension_model().label_override(id), None);
 
     s.redo().unwrap();
     assert!(baked_appearance(&s).contains("(NOTE)"));
-    assert_eq!(s.dimension_model().label_override(id), Some("NOTE"));
+    assert_eq!(
+        s.dimensions().dimension_model().label_override(id),
+        Some("NOTE")
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -460,7 +506,9 @@ fn the_override_is_one_undoable_command() {
 #[test]
 fn the_clipboard_carries_the_override_through_a_byte_round_trip() {
     let (mut s, id) = placed();
-    s.set_dimension_label(id, Some("2X <DIM>")).unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("2X <DIM>"))
+        .unwrap();
 
     let clip = s.copy_selection(0, &[], &[0]).unwrap();
     // Through the SERIALISED form, not the in-memory clip: the operator copies
@@ -474,7 +522,7 @@ fn the_clipboard_carries_the_override_through_a_byte_round_trip() {
         .paste_objects(0, &round_tripped, pdfcer_core::vector::Matrix::IDENTITY)
         .unwrap();
     let disclosures = &outcome.disclosures;
-    let model = dest.dimension_model();
+    let model = dest.dimensions().dimension_model();
     let pasted = model.dimensions()[0].id;
     assert_eq!(
         model.label_override(pasted),
@@ -523,7 +571,9 @@ fn the_sidecar_version_rises_only_for_a_document_that_uses_an_override() {
         "a dimensioned document that uses no Pass 175.0 feature keeps writing version 3"
     );
 
-    s.set_dimension_label(id, Some("REF")).unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("REF"))
+        .unwrap();
     assert_eq!(
         stored_version(&s),
         4,
@@ -532,7 +582,7 @@ fn the_sidecar_version_rises_only_for_a_document_that_uses_an_override() {
 
     // And clearing it lowers the version again: no post-3 feature is in use,
     // so the older build can safely have the file back.
-    s.set_dimension_label(id, None).unwrap();
+    s.dimensions_mut().set_dimension_label(id, None).unwrap();
     assert_eq!(
         stored_version(&s),
         3,
@@ -551,12 +601,13 @@ fn the_override_round_trips_through_the_sidecar_codec() {
     // A caption using the full accepted repertoire: WinAnsi-representable
     // non-ASCII, which forces the PDFDocEncoding branch of the text-string
     // encoder and would come back as mojibake from a raw-UTF-8 write.
-    s.set_dimension_label(id, Some("45\u{00B0} \u{00B1}1 caf\u{00E9}"))
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("45\u{00B0} \u{00B1}1 caf\u{00E9}"))
         .unwrap();
 
     let bytes = save(&s);
     let reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let model = reopened.dimension_model();
+    let model = reopened.dimensions().dimension_model();
     assert_eq!(
         model.label_override(id),
         Some("45\u{00B0} \u{00B1}1 caf\u{00E9}"),
@@ -670,17 +721,19 @@ fn crlf_is_lf_and_a_trailing_cr_never_prints() {
 #[test]
 fn a_multi_line_override_is_accepted_and_round_trips() {
     let (mut s, id) = placed();
-    s.set_dimension_label(id, Some("<DIM>\r\nTYP")).unwrap();
+    s.dimensions_mut()
+        .set_dimension_label(id, Some("<DIM>\r\nTYP"))
+        .unwrap();
     let ap = baked_appearance(&s);
     assert!(ap.contains("(2.00 m)") && ap.contains("(TYP)"), "{ap}");
     let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
     assert_eq!(
-        reopened.dimension_model().label_override(id),
+        reopened.dimensions().dimension_model().label_override(id),
         Some("<DIM>\r\nTYP")
     );
     // A bare newline is still empty text.
     assert!(matches!(
-        s.set_dimension_label(id, Some("\n")),
+        s.dimensions_mut().set_dimension_label(id, Some("\n")),
         Err(EditError::DimensionLabelEmpty)
     ));
 }
@@ -737,13 +790,14 @@ fn an_undrawable_character_is_counted() {
 fn a_symbol_override_is_accepted_and_round_trips() {
     let (mut s, id) = placed();
     let change = s
+        .dimensions_mut()
         .set_dimension_label(id, Some("\u{2300}<DIM> \u{24C2}"))
         .unwrap();
     assert_eq!(change.undrawable, 0);
     assert!(change.printed.starts_with('\u{2300}'), "{}", change.printed);
     let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
     assert_eq!(
-        reopened.dimension_model().label_override(id),
+        reopened.dimensions().dimension_model().label_override(id),
         Some("\u{2300}<DIM> \u{24C2}")
     );
 }

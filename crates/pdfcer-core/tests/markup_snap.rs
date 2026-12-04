@@ -256,19 +256,20 @@ fn hidden_excluded_and_layer_hidden_markups_and_ce_dimensions_give_nothing() {
 
     // A ce dimension is a /Line annotation and is left out.
     let mut s = session();
-    s.add_dimension(
-        0,
-        DEFAULT_GROUP_ID,
-        DimensionKind::Linear {
-            a: Point::new(100.0, 100.0),
-            b: Point::new(200.0, 100.0),
-            constraint: AxisConstraint::Horizontal,
-            offset: 0.0,
-            text_along: 0.0,
-            extension_gap: [None; 2],
-        },
-    )
-    .unwrap();
+    s.dimensions_mut()
+        .add_dimension(
+            0,
+            DEFAULT_GROUP_ID,
+            DimensionKind::Linear {
+                a: Point::new(100.0, 100.0),
+                b: Point::new(200.0, 100.0),
+                constraint: AxisConstraint::Horizontal,
+                offset: 0.0,
+                text_along: 0.0,
+                extension_gap: [None; 2],
+            },
+        )
+        .unwrap();
     assert!(s.markup_snap_geometry(0, &none).unwrap().is_empty());
     assert!(s.markup_snap_geometry(9, &none).is_err());
 }

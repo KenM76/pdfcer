@@ -214,7 +214,12 @@ fn show<T, E: std::fmt::Display>(r: Result<T, E>, ok: impl FnOnce(T) -> String) 
 /// `DimensionNotFound` — a NOT-REPRODUCED answer produced by the probe's own
 /// bug rather than by a guard, which is the worst outcome this file can have.
 fn first_dimension(session: &EditSession) -> Option<pdfcer_core::dimension::DimensionId> {
-    session.dimension_model().dimensions().first().map(|d| d.id)
+    session
+        .dimensions()
+        .dimension_model()
+        .dimensions()
+        .first()
+        .map(|d| d.id)
 }
 
 fn main() {
@@ -239,7 +244,7 @@ fn main() {
                 let Some(d) = first_dimension(s) else {
                     return "no ce dimension in model".to_owned();
                 };
-                show(s.delete_dimension(d), |()| "Ok".to_owned())
+                show(s.dimensions_mut().delete_dimension(d), |()| "Ok".to_owned())
             },
         ),
         run(
@@ -250,7 +255,7 @@ fn main() {
                 let Some(d) = first_dimension(s) else {
                     return "no ce dimension in model".to_owned();
                 };
-                show(s.delete_dimension(d), |()| "Ok".to_owned())
+                show(s.dimensions_mut().delete_dimension(d), |()| "Ok".to_owned())
             },
         ),
         run(
@@ -261,7 +266,7 @@ fn main() {
                 let Some(d) = first_dimension(s) else {
                     return "no ce dimension in model".to_owned();
                 };
-                show(s.delete_dimension(d), |()| "Ok".to_owned())
+                show(s.dimensions_mut().delete_dimension(d), |()| "Ok".to_owned())
             },
         ),
         // -- SITE 2: regenerate_dimension_writes, via a LABEL EDIT ---------
@@ -278,9 +283,10 @@ fn main() {
                 let Some(d) = first_dimension(s) else {
                     return "no ce dimension in model".to_owned();
                 };
-                show(s.set_dimension_label(d, Some("HOLD")), |c| {
-                    format!("Ok(changed={})", c.changed)
-                })
+                show(
+                    s.dimensions_mut().set_dimension_label(d, Some("HOLD")),
+                    |c| format!("Ok(changed={})", c.changed),
+                )
             },
         ),
         run(
@@ -291,9 +297,10 @@ fn main() {
                 let Some(d) = first_dimension(s) else {
                     return "no ce dimension in model".to_owned();
                 };
-                show(s.set_dimension_label(d, Some("HOLD")), |c| {
-                    format!("Ok(changed={})", c.changed)
-                })
+                show(
+                    s.dimensions_mut().set_dimension_label(d, Some("HOLD")),
+                    |c| format!("Ok(changed={})", c.changed),
+                )
             },
         ),
         // -- SITE 3: delete_redaction_mark ---------------------------------

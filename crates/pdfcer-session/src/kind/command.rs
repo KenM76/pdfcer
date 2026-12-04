@@ -393,7 +393,7 @@ pub enum CommandKind {
     /// its geometry keys, its appearance `/Matrix`, and the `/Rect` that
     /// bounds the result.
     RotateAnnotation,
-    /// `EditSession::rotate_dimension` turned a ce dimension about a point.
+    /// `EditSession::dimensions_mut().rotate_dimension` turned a ce dimension about a point.
     ///
     /// Distinct from [`Self::MoveDimension`] because a rotation can relax an
     /// axis constraint and a translation never can.
@@ -675,7 +675,7 @@ pub enum CommandKind {
     AddDimension,
     /// A ce dimension was MOVED (Pass 25.5): its stored geometry was
     /// translated and its annotation + baked `/AP` regenerated from it. ONE
-    /// undoable command. See `EditSession::move_dimension`.
+    /// undoable command. See `EditSession::dimensions_mut().move_dimension`.
     MoveDimension,
     /// A ce dimension's VERTEX was moved, inserted or removed (`Pass 107.0`),
     /// and its annotation + baked `/AP` were regenerated from the new
@@ -686,7 +686,7 @@ pub enum CommandKind {
     /// MEASURES. [`Self::MoveDimension`] is a rigid motion and
     /// [`Self::PlaceDimension`] writes only fields the value function does not
     /// read; both are value-preserving by construction. This one is not, and
-    /// deliberately so — see `EditSession::move_dimension_vertex`.
+    /// deliberately so — see `EditSession::dimensions_mut().move_dimension_vertex`.
     ///
     /// The edit is carried rather than flattened so an undo stack can say
     /// which of the three it would revert.
@@ -708,11 +708,11 @@ pub enum CommandKind {
     /// position along the dimension line changed, and its appearance was
     /// regenerated. What it MEASURES is untouched — this writes only fields the
     /// value function does not read. ONE undoable command. See
-    /// `EditSession::place_dimension`.
+    /// `EditSession::dimensions_mut().place_dimension`.
     PlaceDimension,
     /// One end's extension-line gap on a linear ce dimension was set or
     /// cleared (`Pass 369.0`) and its appearance regenerated. What it
-    /// measures is untouched. See `EditSession::set_dimension_extension_gap`.
+    /// measures is untouched. See `EditSession::dimensions_mut().set_dimension_extension_gap`.
     SetDimensionExtensionGap {
         /// Which end.
         end: DimensionEnd,
@@ -727,28 +727,28 @@ pub enum CommandKind {
     /// This is a display property layered over immutable measured geometry,
     /// exactly like [`Self::SetGroupScale`]'s number format is, which is why
     /// changing it can never change what the ce dimension measures. See
-    /// `EditSession::set_dimension_display`.
+    /// `EditSession::dimensions_mut().set_dimension_display`.
     SetDimensionDisplay {
         /// The resulting display: `true` ⇒ diameter, `false` ⇒ radius.
         show_diameter: bool,
     },
     /// A radius/diameter ce dimension's circle shown or hidden, and its
     /// `/AP` regenerated. ONE undoable command. See
-    /// `EditSession::set_circular_circle_shown`.
+    /// `EditSession::dimensions_mut().set_circular_circle_shown`.
     SetCircularCircleShown {
         /// The resulting state: `true` ⇒ the circle is drawn.
         shown: bool,
     },
     /// A ce dimension's centre mark set, replaced or cleared, and its `/AP`
     /// (and a standalone mark's `/InkList`) regenerated. ONE undoable
-    /// command. See `EditSession::set_centre_mark`.
+    /// command. See `EditSession::dimensions_mut().set_centre_mark`.
     SetCentreMark {
         /// Whether a mark is present afterwards.
         present: bool,
     },
     /// A ce dimension's point anchored to another ce dimension, or its
     /// anchor cleared, and its `/AP` regenerated. ONE undoable command. See
-    /// `EditSession::set_dimension_anchor`.
+    /// `EditSession::dimensions_mut().set_dimension_anchor`.
     SetDimensionAnchor {
         /// Whether an anchor is set afterwards.
         attached: bool,
@@ -756,21 +756,21 @@ pub enum CommandKind {
     /// A closed perimeter ce dimension switched between reporting its
     /// perimeter and its enclosed area, and its `/AP`, `/Contents` and
     /// `/Measure` were regenerated. ONE undoable command. See
-    /// `EditSession::set_dimension_area`.
+    /// `EditSession::dimensions_mut().set_dimension_area`.
     SetDimensionArea {
         /// The resulting reading: `true` ⇒ area, `false` ⇒ perimeter.
         area: bool,
     },
     /// A ce dimension GROUP's drafting standard changed (Pass 27.2) and every
     /// wired member was regenerated to it. ONE undoable command. See
-    /// `EditSession::set_group_standard`.
+    /// `EditSession::dimensions_mut().set_group_standard`.
     SetGroupStandard {
         /// How many members were regenerated.
         members: usize,
     },
     /// A ce dimension GROUP's **style defaults** changed (Pass 69.0) and every
     /// wired member that does not override the changed properties was
-    /// regenerated. ONE undoable command. See `EditSession::set_group_style`.
+    /// regenerated. ONE undoable command. See `EditSession::dimensions_mut().set_group_style`.
     ///
     /// `members` counts what was REGENERATED, which is every wired member —
     /// not every member the change was VISIBLE on. Those differ whenever a
@@ -787,7 +787,7 @@ pub enum CommandKind {
     /// ONE ce dimension's **style overrides** changed (Pass 69.0): its own
     /// appearance/format overrides were replaced wholesale and its baked `/AP`
     /// regenerated. ONE undoable command. See
-    /// `EditSession::set_dimension_style`.
+    /// `EditSession::dimensions_mut().set_dimension_style`.
     SetDimensionStyle {
         /// How many properties the ce dimension overrides AFTER the change
         /// (`0` ⇒ it now inherits everything from its group again).
@@ -809,7 +809,7 @@ pub enum CommandKind {
     TurnWidget,
     /// ONE ce dimension's **text override** was set, replaced or cleared
     /// (`Pass 175.0`, decision 097) and its baked `/AP` regenerated. ONE
-    /// undoable command. See `EditSession::set_dimension_label`.
+    /// undoable command. See `EditSession::dimensions_mut().set_dimension_label`.
     ///
     /// The measured geometry is untouched in every direction: setting an
     /// override shadows the measurement, clearing one reveals it again with no
@@ -823,7 +823,7 @@ pub enum CommandKind {
     /// A ce dimension was DELETED (Pass 25.6): its `/Annots` reference, its
     /// annotation dictionary, its `/AP` stream and its sidecar record were all
     /// removed together. ONE undoable command. See
-    /// `EditSession::delete_dimension`.
+    /// `EditSession::dimensions_mut().delete_dimension`.
     DeleteDimension,
     /// A dimension group's scale/units/format changed and every wired
     /// member's baked `/AP` label was regenerated (Pass 12.M2, the Pass 7.1

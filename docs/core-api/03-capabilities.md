@@ -474,6 +474,28 @@ designing anything in this area; do not re-derive it.
 
 ### 1.3 Entry points and the types that flow
 
+**The call shape: a feature handle (decision 234, `Pass 805.0`).** Every
+ce dimension verb lives on a handle, not on `EditSession` itself:
+
+- `session.dimensions()` returns `Dimensions<'_>` (`Copy`, borrows the
+  session shared) for the 13 read verbs: `dimension_model`,
+  `dimension_preview`, `new_dimension_preview`, `new_dimension_preview_on`,
+  `dimension_rects`, `dimension_groups_on_page`, `vertex_edit_preview`,
+  `dimension_for_annotation`, `dimension_anchors`, `anchor_dependents`,
+  `last_anchor_resolutions` (returns a slice borrowed for the session's
+  lifetime), `centre_mark_host`, `dimension_display`.
+- `session.dimensions_mut()` returns `DimensionsMut<'_>` (borrows it
+  exclusively) for the 30 mutating verbs; call one verb per handle, e.g.
+  `session.dimensions_mut().add_dimension(..)?`.
+
+Names, arguments, return types and errors are unchanged. The old
+`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders so a
+consumer migrates at its own pace; each is deleted once pdfcer-gui replies
+`reply_X166_migrated_dimensions.md` on the request channel. The tables below
+write `EditSession::<verb>` for brevity: read it as
+`EditSession::dimensions().<verb>` (read) or `dimensions_mut().<verb>`
+(mutate).
+
 **Read (no mutation).**
 
 | call | returns |

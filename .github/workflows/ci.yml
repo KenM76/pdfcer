@@ -571,6 +571,11 @@ jobs:
       # ceiling that only goes down (decision 230, the X161 split).
       - name: check no crate grows past its size ceiling
         run: python tools/check-crate-size.py
+      # A `#[deprecated]` forwarder left when a verb moved onto a feature
+      # handle carries its release and whether pdfcer-gui calls it; an engine
+      # one fails two releases on (decision 234 item 3a).
+      - name: check deprecated forwarders are scheduled for deletion
+        run: python tools/check-forwarders.py
       - name: check engine crates deny panics and exemptions only shrink
         run: python tools/check-panic-allows.py
 
