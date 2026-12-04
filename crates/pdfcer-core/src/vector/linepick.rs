@@ -43,10 +43,10 @@ use super::decompose::{PageObjects, PathObject, Segment, VectorObject};
 use super::geometry::Point;
 use super::hit::{HitTarget, hit_test_subpaths_of};
 
+use pdfcer_vector::lines::distance_to_segment;
 pub use pdfcer_vector::lines::{
     ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees,
 };
-use pdfcer_vector::lines::distance_to_segment;
 
 /// Pick the straight line nearest `point`.
 ///
