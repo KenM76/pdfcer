@@ -111,6 +111,7 @@ fn to_unicode(
             Encoding::Dictionary {
                 base,
                 has_differences: false,
+                ..
             },
         ) if standard(base) => return,
         (FontSubtype::Type0, _) => {
@@ -242,6 +243,7 @@ fn truetype_encoding(font: &FontRecord, id: ObjId, page: Option<usize>, out: &mu
         Encoding::Dictionary {
             base: Some(b),
             has_differences,
+            ..
         } if ok_name(b) => {
             if *has_differences {
                 let message = format!(

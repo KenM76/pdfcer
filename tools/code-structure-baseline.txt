@@ -59,7 +59,7 @@ file pdfcer-core/src/vector/snap.rs | 1131
 file pdfcer-emf/src/lib.rs | 1357
 file pdfcer-fonts/src/fontdata/mod.rs | 922
 file pdfcer-fonts/src/fontdata/tables.rs | 2582
-file pdfcer-fonts/src/fontinfo.rs | 2353
+file pdfcer-fonts/src/fontinfo.rs | 2101
 file pdfcer-fonts/src/vartext.rs | 1406
 file pdfcer-forms/src/fdf.rs | 912
 file pdfcer-forms/src/forms.rs | 3250

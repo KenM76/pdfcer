@@ -159,6 +159,11 @@ use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
 use pdfcer_model::page_tree::pages_in;
 use pdfcer_model::view::DocumentView;
 
+mod removability;
+
+use removability::{KeysPresent, classify};
+pub use removability::{Removability, RemovabilityUnknown};
+
 /// Maximum resource dictionaries entered during the sweep.
 ///
 /// Form XObjects carry their own `/Resources`, which may hold further form
@@ -307,6 +312,12 @@ pub enum Encoding {
         base: Option<String>,
         /// Whether `/Differences` is present and non-empty.
         has_differences: bool,
+        /// Whether every `/Differences` glyph name is in the standard Latin
+        /// character set (ISO 32000-1 Annex D.2) — a name the Standard,
+        /// WinAnsi or MacRoman encoding gives a code. `true` when there is
+        /// no `/Differences`; `false` when it is not an array or holds an
+        /// element other than a number or a name.
+        differences_standard: bool,
     },
     /// An **embedded CMap stream** (§9.7.5.3). pdfcer does not parse it
     /// here, so what the codes mean is not known from this report alone.
@@ -381,6 +392,7 @@ impl Encoding {
             Self::Dictionary {
                 base,
                 has_differences,
+                ..
             } => {
                 let base = base.as_deref().unwrap_or("(built-in)");
                 if *has_differences {
@@ -863,194 +875,6 @@ fn decode_fs_type(raw: u16, os2_version: u16) -> FsTypeBits {
         bitmap_only: !gated && raw & 0x0200 != 0,
         version_gated_bits_ignored: gated && raw & 0xFF00 != 0,
         reserved_bit0,
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Removability
-// ---------------------------------------------------------------------------
-
-/// Whether this font's embedded program could be removed without
-/// destroying the text it draws.
-///
-/// **An enum carrying its reason, not a boolean.** The reason is the whole
-/// deliverable: Acrobat reaches the same refusals and communicates them by
-/// omitting the font from a list, which tells an operator nothing about
-/// why their largest font is not on it. The unembedding Pass consumes this
-/// exact value, so a font pdfcer shows as blocked and a font pdfcer declines
-/// to unembed are the same set by construction.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Removability {
-    /// There is no embedded program. Removal is a no-op, not a success.
-    NotEmbedded,
-    /// The program can be removed: the character codes' meaning is defined
-    /// by the *standard* (a base encoding from Annex D, possibly with
-    /// `/Differences` naming standard glyph names), so a substitute face
-    /// draws the same characters for the same codes.
-    Removable,
-    /// **Blocked.** The codes are glyph indices into this exact program
-    /// (§9.9's `Identity-H` writer directive), so nothing outside the
-    /// program says what they mean. Removing it produces unrenderable or
-    /// garbled text.
-    BlockedIdentityEncoded {
-        /// Whether a `/ToUnicode` CMap is present.
-        ///
-        /// Present, it means the *text* is recoverable — extraction and
-        /// search keep working, and a future re-encoding Pass would have
-        /// something to work from. It does **not** make removal safe: a
-        /// substitute face's glyph order differs, so the drawing is still
-        /// destroyed. Carried here because it changes what an operator can
-        /// do next, not because it changes the verdict.
-        to_unicode: bool,
-    },
-    /// **Blocked.** A Type 3 font's glyphs *are* content streams in this
-    /// document (`/CharProcs`, §9.6.5). There is no font program to strip,
-    /// and no installed face can substitute for procedures that draw
-    /// arbitrary graphics.
-    BlockedType3,
-    /// pdfcer cannot tell. Reported as its own state rather than folded into
-    /// either answer — see [`RemovabilityUnknown`].
-    Unknown(RemovabilityUnknown),
-}
-
-/// Why a removability verdict could not be reached.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum RemovabilityUnknown {
-    /// A simple font with no `/Encoding` (or an encoding dictionary with no
-    /// `/BaseEncoding`) whose descriptor flags it **symbolic** (§9.8.2 bit
-    /// 3). §9.6.6.1: the built-in encoding governs, and for a symbolic
-    /// TrueType font the codes go through the program's own `cmap` — which
-    /// is inside the program about to be deleted.
-    SymbolicBuiltinEncoding,
-    /// A composite font whose CMap is a *predefined* one other than
-    /// Identity (e.g. `UniJIS-UCS2-H`). The codes map to CIDs in a named
-    /// character collection, so a substitute font *of that collection*
-    /// would work — but whether one is available is not knowable from the
-    /// document.
-    PredefinedCMap,
-    /// A composite font with an **embedded** CMap stream. pdfcer does not
-    /// parse it here, so what the codes mean is not established.
-    EmbeddedCMap,
-    /// The `/FontFile*` bytes could not be read, so the font could not be
-    /// classified.
-    ProgramUnreadable,
-    /// A composite font whose `/DescendantFonts` entry is missing or
-    /// malformed, so there is no descendant to classify.
-    NoDescendant,
-    /// The `/Subtype` is absent or one pdfcer does not model.
-    UnknownSubtype,
-    /// A simple font with an embedded program and no `/Widths` array: once
-    /// the program is gone, text would take the substitute's advances
-    /// (ISO 32000-1 §9.6.2.1, Table 111).
-    NoWidths,
-}
-
-impl Removability {
-    /// Whether the verdict permits removal.
-    ///
-    /// `false` for everything except [`Self::Removable`] — including
-    /// [`Self::NotEmbedded`], where removal is meaningless rather than
-    /// permitted, and [`Self::Unknown`], where the conservative answer is
-    /// the honest one.
-    #[must_use]
-    pub const fn is_removable(&self) -> bool {
-        matches!(self, Self::Removable)
-    }
-
-    /// A stable, locale-invariant token for a machine-readable listing.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use pdfcer_fonts::fontinfo::Removability;
-    ///
-    /// assert_eq!(Removability::Removable.token(), "removable");
-    /// assert_eq!(Removability::BlockedType3.token(), "blocked-type3");
-    /// ```
-    #[must_use]
-    pub const fn token(&self) -> &'static str {
-        match self {
-            Self::NotEmbedded => "not-embedded",
-            Self::Removable => "removable",
-            Self::BlockedIdentityEncoded { .. } => "blocked-identity",
-            Self::BlockedType3 => "blocked-type3",
-            Self::Unknown(why) => match why {
-                RemovabilityUnknown::SymbolicBuiltinEncoding => "unknown-symbolic-builtin",
-                RemovabilityUnknown::PredefinedCMap => "unknown-predefined-cmap",
-                RemovabilityUnknown::EmbeddedCMap => "unknown-embedded-cmap",
-                RemovabilityUnknown::ProgramUnreadable => "unknown-program-unreadable",
-                RemovabilityUnknown::NoDescendant => "unknown-no-descendant",
-                RemovabilityUnknown::UnknownSubtype => "unknown-subtype",
-                RemovabilityUnknown::NoWidths => "unknown-no-widths",
-            },
-        }
-    }
-
-    /// The sentence an operator reads — the whole reason this is an enum.
-    ///
-    /// Written as a statement about **the file**, never about pdfcer's
-    /// abilities: "this font's text is stored as glyph indices" is
-    /// actionable; "pdfcer cannot remove this" is not.
-    #[must_use]
-    pub const fn reason(&self) -> &'static str {
-        match self {
-            Self::NotEmbedded => {
-                "No font program is embedded for this font, so there is nothing to remove. \
-                 The document already relies on a viewer-side substitute."
-            }
-            Self::Removable => {
-                "The character codes mean the same thing to any font, because the encoding \
-                 is defined by the PDF standard rather than by the embedded program."
-            }
-            Self::BlockedIdentityEncoded { to_unicode: true } => {
-                "This font's text is stored as glyph indices into this exact embedded \
-                 program. A /ToUnicode map means the text can still be extracted, but no \
-                 substitute font would draw it correctly — a different build of the same \
-                 typeface numbers its glyphs differently."
-            }
-            Self::BlockedIdentityEncoded { to_unicode: false } => {
-                "This font's text is stored as glyph indices into this exact embedded \
-                 program, and there is no /ToUnicode map. Removing the program would make \
-                 the text neither renderable nor recoverable."
-            }
-            Self::BlockedType3 => {
-                "A Type 3 font's glyphs are drawing procedures inside this document, not an \
-                 embedded font program. There is no program to remove, and no installed \
-                 font could stand in for them."
-            }
-            Self::Unknown(RemovabilityUnknown::SymbolicBuiltinEncoding) => {
-                "This font declares no standard encoding and is flagged symbolic, so what \
-                 its character codes mean is defined inside the embedded program itself."
-            }
-            Self::Unknown(RemovabilityUnknown::PredefinedCMap) => {
-                "This font uses a predefined CMap for a named character collection. A \
-                 substitute font built for the same collection would work; whether one is \
-                 installed is not something this document can say."
-            }
-            Self::Unknown(RemovabilityUnknown::EmbeddedCMap) => {
-                "This font's encoding is an embedded CMap stream, which pdfcer does not \
-                 interpret here, so what the character codes mean has not been established."
-            }
-            Self::Unknown(RemovabilityUnknown::ProgramUnreadable) => {
-                "A font program is declared but its bytes could not be read, so this font \
-                 could not be classified. The document is damaged in this respect."
-            }
-            Self::Unknown(RemovabilityUnknown::NoDescendant) => {
-                "This is a composite font whose descendant CIDFont is missing or malformed, \
-                 so there is no glyph source to classify."
-            }
-            Self::Unknown(RemovabilityUnknown::UnknownSubtype) => {
-                "This font dictionary declares no /Subtype, or one pdfcer does not model, so \
-                 how its character codes reach glyphs is not established."
-            }
-            Self::Unknown(RemovabilityUnknown::NoWidths) => {
-                "This font has an embedded program but no /Widths array, so its glyph \
-                 advances come from that program. A substitute font would space the text \
-                 with its own advances, moving every line."
-            }
-        }
     }
 }
 
@@ -2020,6 +1844,20 @@ impl Sweep<'_, '_> {
         Some((d.clone(), subtype))
     }
 
+    /// Whether a `/Differences` value is an array of codes and standard
+    /// Latin glyph names only (ISO 32000-1 §9.6.6.1, Table 114; Annex D.2).
+    /// Stops at the first element that is neither.
+    fn differences_standard(&self, differences: &Object) -> bool {
+        differences.as_array().is_some_and(|items| {
+            items.iter().all(|item| match self.view.resolve(item) {
+                Object::Integer(_) => true,
+                Object::Name(n) => std::str::from_utf8(n.as_bytes())
+                    .is_ok_and(crate::fontdata::glyph_names::is_standard_latin_glyph),
+                _ => false,
+            })
+        })
+    }
+
     /// Classify a font dictionary's `/Encoding`.
     fn model_encoding(&self, dict: &Dict) -> Encoding {
         let Some(entry) = dict.get(b"Encoding") else {
@@ -2029,18 +1867,20 @@ impl Sweep<'_, '_> {
             Object::Name(n) => {
                 Encoding::Predefined(String::from_utf8_lossy(n.as_bytes()).into_owned())
             }
-            Object::Dict(d) => Encoding::Dictionary {
-                base: d
-                    .get(b"BaseEncoding")
-                    .map(|o| self.view.resolve(o))
-                    .and_then(Object::as_name)
-                    .map(|n| String::from_utf8_lossy(n.as_bytes()).into_owned()),
-                has_differences: d
-                    .get(b"Differences")
-                    .map(|o| self.view.resolve(o))
-                    .and_then(Object::as_array)
-                    .is_some_and(|a| !a.is_empty()),
-            },
+            Object::Dict(d) => {
+                let differences = d.get(b"Differences").map(|o| self.view.resolve(o));
+                Encoding::Dictionary {
+                    base: d
+                        .get(b"BaseEncoding")
+                        .map(|o| self.view.resolve(o))
+                        .and_then(Object::as_name)
+                        .map(|n| String::from_utf8_lossy(n.as_bytes()).into_owned()),
+                    has_differences: differences
+                        .and_then(Object::as_array)
+                        .is_some_and(|a| !a.is_empty()),
+                    differences_standard: differences.is_none_or(|o| self.differences_standard(o)),
+                }
+            }
             Object::Stream(s) => Encoding::CMapStream {
                 name: s
                     .dict
@@ -2256,98 +2096,6 @@ fn fs_type_for(key: ProgramKey, subtype: Option<&str>, decoded: Option<&[u8]>) -
     match read_fs_type(bytes) {
         Ok(bits) => FsType::Known(bits),
         Err(err) => FsType::Unreadable(err),
-    }
-}
-
-/// Which optional font-dictionary keys [`classify`] reads are present.
-#[derive(Clone, Copy)]
-struct KeysPresent {
-    /// `/ToUnicode` (§9.10.3).
-    to_unicode: bool,
-    /// `/Widths`, resolved to an array (§9.6.2.1, Table 111).
-    widths: bool,
-}
-
-/// Decide a font's removability.
-///
-/// The order of the branches is the argument, so it is written out rather
-/// than compressed:
-///
-/// 1. **Type 3 first**, before embedding is even considered. Its glyphs are
-///    content streams in this document, so "is a program embedded" is the
-///    wrong question about it.
-/// 2. **Unreadable program** next, because a font pdfcer could not read is a
-///    font pdfcer cannot classify — and saying "removable" about one would
-///    be a guess dressed as a verdict.
-/// 3. **Not embedded** next: no program, nothing to remove. Reported as its
-///    own verdict rather than as "removable", because an unembed action
-///    that reported success here would have done nothing.
-/// 4. **Composite fonts** by their CMap. Identity is the blocking case and
-///    the common one; a named non-Identity CMap and an embedded CMap stream
-///    are both `Unknown`, for different stated reasons.
-/// 5. **Simple fonts** first by `/Widths`: without them the advances come
-///    from the program being removed (§9.6.2.1, Table 111). Then by whether
-///    the *standard* defines their codes. A base encoding from Annex D
-///    does; a built-in encoding on a symbolic font does not.
-fn classify(
-    subtype: &FontSubtype,
-    descendant: Option<&FontSubtype>,
-    encoding: &Encoding,
-    program: &Program,
-    symbolic: Option<bool>,
-    keys: KeysPresent,
-    descendant_missing: bool,
-) -> Removability {
-    if *subtype == FontSubtype::Type3 {
-        return Removability::BlockedType3;
-    }
-    if matches!(program, Program::Unreadable { .. }) {
-        return Removability::Unknown(RemovabilityUnknown::ProgramUnreadable);
-    }
-    if !program.is_embedded() {
-        return Removability::NotEmbedded;
-    }
-
-    if subtype.is_composite() {
-        if descendant_missing || descendant.is_none() {
-            return Removability::Unknown(RemovabilityUnknown::NoDescendant);
-        }
-        if encoding.is_identity() {
-            return Removability::BlockedIdentityEncoded {
-                to_unicode: keys.to_unicode,
-            };
-        }
-        return match encoding {
-            Encoding::CMapStream { .. } => Removability::Unknown(RemovabilityUnknown::EmbeddedCMap),
-            Encoding::Predefined(_) => Removability::Unknown(RemovabilityUnknown::PredefinedCMap),
-            // Table 121 makes `/Encoding` required on a Type 0 font; an
-            // absent or malformed one leaves the code→CID mapping
-            // undefined, which is exactly "not established".
-            _ => Removability::Unknown(RemovabilityUnknown::EmbeddedCMap),
-        };
-    }
-
-    match subtype {
-        FontSubtype::Type1 | FontSubtype::MmType1 | FontSubtype::TrueType => {
-            if !keys.widths {
-                Removability::Unknown(RemovabilityUnknown::NoWidths)
-            } else if encoding.is_standard_base() {
-                Removability::Removable
-            } else if symbolic == Some(true) {
-                // §9.6.6.1: with no base encoding the program's built-in
-                // encoding governs, and for a symbolic font that is the
-                // program's own `cmap` — inside the bytes being removed.
-                Removability::Unknown(RemovabilityUnknown::SymbolicBuiltinEncoding)
-            } else {
-                // Non-symbolic with no explicit base encoding: §9.6.6.1
-                // resolves this to the standard encoding for the font's
-                // type, which every substitute face shares.
-                Removability::Removable
-            }
-        }
-        // CIDFontType0/2 appearing as a top-level font is malformed; an
-        // absent or unmodelled `/Subtype` is too.
-        _ => Removability::Unknown(RemovabilityUnknown::UnknownSubtype),
     }
 }
 
@@ -3234,6 +2982,68 @@ mod tests {
         );
     }
 
+    /// The verdict for one embedded TrueType font with `/Widths`, descriptor
+    /// `flags` and the given `/Encoding` dictionary.
+    fn differences_verdict(flags: u32, encoding: &str) -> Removability {
+        let font = format!(
+            "<< /Type /Font /Subtype /TrueType /BaseFont /pdfceDiffs \
+             /FirstChar 32 /LastChar 34 /Widths [500 500 500] \
+             /Encoding {encoding} /FontDescriptor 5 0 R >>"
+        );
+        let descriptor = format!(
+            "<< /Type /FontDescriptor /FontName /pdfceDiffs /Flags {flags} /FontFile2 6 0 R >>"
+        );
+        let doc = open(&pdf_with_objects(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (
+                3,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] \
+                 /Resources << /Font << /F1 4 0 R >> >> >>",
+            ),
+            (4, &font),
+            (5, &descriptor),
+            (6, "<< /Length 4 >>\nstream\nabcd\nendstream"),
+        ]));
+        inv_of(&doc).fonts[0].removability.clone()
+    }
+
+    /// §9.6.6.1 + Annex D.2: a `/Differences` name outside the standard
+    /// Latin set resolves only through the embedded program, whatever the
+    /// base encoding and symbolic flag; standard Latin names stay removable.
+    #[test]
+    fn differences_naming_nonstandard_glyphs_are_not_removable() {
+        let refused = Removability::Unknown(RemovabilityUnknown::NonstandardGlyphNames);
+        let symbolic_winansi = differences_verdict(
+            4,
+            "<< /BaseEncoding /WinAnsiEncoding /Differences [32 /space /c033 /quotedbl] >>",
+        );
+        assert_eq!(symbolic_winansi, refused);
+        assert_eq!(symbolic_winansi.token(), "unknown-nonstandard-glyph-names");
+        assert!(symbolic_winansi.reason().contains("/Differences"));
+        assert_eq!(
+            differences_verdict(32, "<< /Differences [32 /g0024 /g0025 /g0026] >>"),
+            refused
+        );
+        assert_eq!(
+            differences_verdict(
+                32,
+                "<< /BaseEncoding /WinAnsiEncoding /Differences [32 /space /Euro /Aring] >>"
+            ),
+            Removability::Removable
+        );
+        assert_eq!(
+            differences_verdict(32, "<< /Differences [32 /bullet /fi /Lslash] >>"),
+            Removability::Removable
+        );
+        // Malformed: not an array, or an element that is neither code nor name.
+        assert_eq!(differences_verdict(32, "<< /Differences 5 >>"), refused);
+        assert_eq!(
+            differences_verdict(32, "<< /Differences [32 (a)] >>"),
+            refused
+        );
+    }
+
     /// The missing-`/Widths` test applies only to an embedded simple font: a
     /// standard 14 face with no program and no `/Widths` is still
     /// `NotEmbedded`.
@@ -3269,6 +3079,7 @@ mod tests {
             Removability::Unknown(RemovabilityUnknown::NoDescendant),
             Removability::Unknown(RemovabilityUnknown::UnknownSubtype),
             Removability::Unknown(RemovabilityUnknown::NoWidths),
+            Removability::Unknown(RemovabilityUnknown::NonstandardGlyphNames),
         ];
         let tokens: BTreeSet<_> = all.iter().map(Removability::token).collect();
         assert_eq!(tokens.len(), all.len());

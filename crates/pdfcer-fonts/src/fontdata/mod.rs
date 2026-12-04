@@ -166,7 +166,7 @@
 //! from the RAG width table, so `std14_width(Std14::Symbol, "apple")` is
 //! `None` and it has no Unicode entry (AGL maps it to PUA U+F8FF).
 
-mod glyph_names;
+pub(crate) mod glyph_names;
 mod tables;
 
 pub use glyph_names::unicode_to_glyph_name;

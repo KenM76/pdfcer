@@ -1,6 +1,6 @@
 //! Unicode → glyph name, the inverse of [`super::glyph_name_to_unicode`].
 
-use super::{BaseEncoding, encoding_glyph_name, glyph_name_to_unicode};
+use super::{BaseEncoding, encoding_glyph_name, glyph_name_to_unicode, tables};
 
 /// A glyph name that [`glyph_name_to_unicode`] reads back as `ch`, for a
 /// `/Differences` entry (ISO 32000-2 §9.6.5.1) that must make `ch` reachable
@@ -50,4 +50,16 @@ pub fn unicode_to_glyph_name(ch: char) -> Option<String> {
         format!("u{:X}", u32::from(ch))
     };
     reads_back(&formed).then_some(formed)
+}
+
+/// Whether `name` is a glyph of the standard Latin character set: one the
+/// Standard, WinAnsi or MacRoman encoding gives a code (ISO 32000-1 Annex D).
+pub(crate) fn is_standard_latin_glyph(name: &str) -> bool {
+    [
+        &tables::STANDARD_ENCODING,
+        &tables::WIN_ANSI_ENCODING,
+        &tables::MAC_ROMAN_ENCODING,
+    ]
+    .iter()
+    .any(|table| table.contains(&Some(name)))
 }
