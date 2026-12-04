@@ -52,7 +52,7 @@ file pdfcer-core/src/sign/digital_id.rs
 file pdfcer-core/src/sign/pkcs12.rs
 file pdfcer-sign/src/signature_verify.rs
 file pdfcer-structure/src/structure.rs
-file pdfcer-core/src/table_detect.rs
+file pdfcer-structure/src/table_detect.rs
 file pdfcer-core/src/text_edit/addtext.rs
 file pdfcer-core/src/text_edit/edit.rs
 file pdfcer-core/src/text_edit/encoding.rs
@@ -389,10 +389,10 @@ fn pdfcer-core/src/sign/pkcs12.rs::parse
 fn pdfcer-sign/src/signature_verify.rs::check_signature
 fn pdfcer-sign/src/signature_verify.rs::verify_dict
 fn pdfcer-3d-annot/src/sound.rs::from_wav
-fn pdfcer-core/src/table_detect.rs::aligned_tables
-fn pdfcer-core/src/table_detect.rs::collect_ink
-fn pdfcer-core/src/table_detect.rs::finish
-fn pdfcer-core/src/table_detect.rs::ruled_tables
+fn pdfcer-structure/src/table_detect.rs::aligned_tables
+fn pdfcer-structure/src/table_detect.rs::collect_ink
+fn pdfcer-structure/src/table_detect.rs::finish
+fn pdfcer-structure/src/table_detect.rs::ruled_tables
 fn pdfcer-core/src/text_edit/addtext.rs::add_text
 fn pdfcer-core/src/text_edit/addtext.rs::layout_boxed
 fn pdfcer-core/src/text_edit/addtext.rs::plan_add_text

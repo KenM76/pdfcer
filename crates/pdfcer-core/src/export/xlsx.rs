@@ -578,27 +578,20 @@ pub(crate) mod tests {
         let rows = cells.iter().map(|c| c.0 + c.2).max().unwrap_or(0);
         let cols = cells.iter().map(|c| c.1 + c.3).max().unwrap_or(0);
         let r = Rect::from_corners(0.0, 0.0, 10.0, 10.0);
-        Table {
-            page_index: page,
-            bbox: r,
-            source: BoundarySource::Ruled,
-            rows: vec![r; rows],
-            columns: vec![Rect::from_corners(0.0, 0.0, 105.0, 10.0); cols],
-            cells: cells
+        Table::from_parts(
+            page,
+            r,
+            BoundarySource::Ruled,
+            vec![r; rows],
+            vec![Rect::from_corners(0.0, 0.0, 105.0, 10.0); cols],
+            cells
                 .iter()
-                .map(|&(row, col, row_span, col_span, text)| TableCell {
-                    row,
-                    col,
-                    row_span,
-                    col_span,
-                    bbox: r,
-                    glyphs: Vec::new(),
-                    text: text.to_owned(),
+                .map(|&(row, col, row_span, col_span, text)| {
+                    TableCell::from_parts((row, col), (row_span, col_span), r, text.to_owned())
                 })
                 .collect(),
             header_rows,
-            header_evidence: None,
-        }
+        )
     }
 
     fn part(bytes: &[u8], name: &str) -> String {

@@ -128,8 +128,7 @@ mod test_pdf;
 #[cfg(feature = "svg-import")]
 pub use pdfcer_import::svg_import;
 use pdfcer_structure::struct_page;
-pub use pdfcer_structure::structure;
-pub mod table_detect;
+pub use pdfcer_structure::{structure, table_detect};
 pub mod text_edit;
 pub mod threed;
 pub mod transparency;

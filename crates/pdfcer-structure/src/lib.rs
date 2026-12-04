@@ -20,3 +20,4 @@
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod struct_page;
 pub mod structure;
+pub mod table_detect;

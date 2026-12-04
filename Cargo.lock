@@ -1416,7 +1416,11 @@ dependencies = [
 name = "pdfcer-structure"
 version = "0.193.0"
 dependencies = [
+ "pdfcer-geom",
  "pdfcer-model",
+ "pdfcer-text",
+ "pdfcer-vector",
+ "thiserror",
 ]
 
 [[package]]

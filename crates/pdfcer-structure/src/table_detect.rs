@@ -12,16 +12,20 @@
 //!
 //! Not governed by ISO 32000: the standard describes how lines are painted
 //! (§8.5), not what they mean. A tagged file's own table structure is read
-//! by [`crate::structure_tree`] instead.
+//! by [`pdfcer_text::structure_tree`] instead.
+
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
 
 use std::collections::{HashMap, HashSet};
 
-use crate::page_tree::{self, Rect};
-use crate::text_extract::{
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::view::DocumentView;
+use pdfcer_text::text_extract::{
     ExtractError, ExtractOptions, ExtractedText, extract_document_view, extract_pages_view,
 };
-use crate::vector::{PathObject, Segment, VectorObject, decompose_page};
-use crate::view::DocumentView;
+use pdfcer_vector::decompose::{PathObject, Segment, VectorObject, decompose_page};
 
 /// Tunables for [`detect_tables`]. Distances are in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -164,7 +168,7 @@ pub struct TableCell {
 pub struct Table {
     /// The page's index in the page tree. After [`detect_tables`] it is also
     /// the index into [`ExtractedText::pages`]; after [`detect_tables_in_pages`]
-    /// find the page whose [`PageText::page_index`](crate::text_extract::PageText::page_index)
+    /// find the page whose [`PageText::page_index`](pdfcer_text::text_extract::PageText::page_index)
     /// equals it.
     pub page_index: usize,
     /// Default user space.
@@ -186,6 +190,31 @@ pub struct Table {
 }
 
 impl Table {
+    /// A table built from its parts, for a sibling crate's tests and
+    /// importers (the struct is `#[non_exhaustive]` outside this crate).
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub fn from_parts(
+        page_index: usize,
+        bbox: Rect,
+        source: BoundarySource,
+        rows: Vec<Rect>,
+        columns: Vec<Rect>,
+        cells: Vec<TableCell>,
+        header_rows: usize,
+    ) -> Self {
+        Self {
+            page_index,
+            bbox,
+            source,
+            rows,
+            columns,
+            cells,
+            header_rows,
+            header_evidence: None,
+        }
+    }
+
     /// The cell whose top-left is at (`row`, `col`), if any.
     #[must_use]
     pub fn cell(&self, row: usize, col: usize) -> Option<&TableCell> {
@@ -197,25 +226,25 @@ impl Table {
 /// [`BoundarySource::Tagged`], [`HeaderEvidence::Tagged`] when a header
 /// row is tagged, each cell's glyphs every glyph of its runs. `text` is
 /// the extraction the tagged layout indexes
-/// ([`TaggedLayout::layout`](crate::tagged_layout::TaggedLayout::layout)`.text`).
+/// ([`TaggedLayout::layout`](pdfcer_text::tagged_layout::TaggedLayout::layout)`.text`).
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::block_layout::LayoutOptions;
-/// use pdfcer_core::structure_tree::StructureTree;
-/// use pdfcer_core::table_detect::tables_from_structure;
-/// use pdfcer_core::tagged_layout::{TaggedLayoutOptions, layout_from_structure};
+/// use pdfcer_text::block_layout::LayoutOptions;
+/// use pdfcer_text::structure_tree::StructureTree;
+/// use pdfcer_structure::table_detect::tables_from_structure;
+/// use pdfcer_text::tagged_layout::{TaggedLayoutOptions, layout_from_structure};
 ///
 /// # fn demo(tree: &StructureTree) {
 /// let tagged = layout_from_structure(tree, &[], &LayoutOptions::default(), &TaggedLayoutOptions::default());
 /// let tables = tables_from_structure(&tagged.tables, &tagged.layout.text);
-/// assert!(tables.iter().all(|t| t.source == pdfcer_core::table_detect::BoundarySource::Tagged));
+/// assert!(tables.iter().all(|t| t.source == pdfcer_structure::table_detect::BoundarySource::Tagged));
 /// # }
 /// ```
 #[must_use]
 pub fn tables_from_structure(
-    tagged: &[crate::tagged_layout::TaggedTable],
+    tagged: &[pdfcer_text::tagged_layout::TaggedTable],
     text: &ExtractedText,
 ) -> Vec<Table> {
     tagged
@@ -331,6 +360,42 @@ pub enum TableError {
     PageTree(#[from] page_tree::PageTreeError),
 }
 
+impl TableError {
+    /// The wrapped error: `Ok` for an extraction failure, `Err` for a
+    /// page-tree failure. Lets a sibling crate map every variant without a
+    /// wildcard arm that would hide a new one.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn into_source(self) -> Result<ExtractError, page_tree::PageTreeError> {
+        match self {
+            Self::Extract(e) => Ok(e),
+            Self::PageTree(e) => Err(e),
+        }
+    }
+}
+
+impl TableCell {
+    /// A cell with no glyph references, for a sibling crate's tests and
+    /// importers (the struct is `#[non_exhaustive]` outside this crate).
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub fn from_parts(
+        (row, col): (usize, usize),
+        (row_span, col_span): (usize, usize),
+        bbox: Rect,
+        text: String,
+    ) -> Self {
+        Self {
+            row,
+            col,
+            row_span,
+            col_span,
+            bbox,
+            glyphs: Vec::new(),
+            text,
+        }
+    }
+}
+
 /// Upper bound on corners per page; a hatched or dense CAD drawing past it
 /// is skipped and counted rather than searched quadratically.
 const MAX_CORNERS: usize = 20_000;
@@ -352,9 +417,9 @@ const MAX_ALIGNED_ROWS: usize = 500;
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::table_detect::{TableOptions, detect_tables};
-/// use pdfcer_core::text_extract::ExtractOptions;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_structure::table_detect::{TableOptions, detect_tables};
+/// use pdfcer_text::text_extract::ExtractOptions;
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let found = detect_tables(&doc.view(), &ExtractOptions::default(), &TableOptions::default())?;
@@ -385,9 +450,9 @@ pub fn detect_tables(
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::table_detect::{TableOptions, detect_tables_in_pages};
-/// use pdfcer_core::text_extract::ExtractOptions;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_structure::table_detect::{TableOptions, detect_tables_in_pages};
+/// use pdfcer_text::text_extract::ExtractOptions;
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// // The tables on page 3 only.
@@ -424,7 +489,7 @@ fn tables_in(
         let Some(page) = pages.get(page_text.page_index) else {
             continue;
         };
-        let Ok(model) = decompose_page(view, page, crate::vector::Matrix::IDENTITY) else {
+        let Ok(model) = decompose_page(view, page, pdfcer_geom::geometry::Matrix::IDENTITY) else {
             diag.pages_unreadable += 1;
             continue;
         };
@@ -538,7 +603,7 @@ struct Ink {
     over_limit: bool,
 }
 
-fn is_white(c: crate::vector::Rgb) -> bool {
+fn is_white(c: pdfcer_geom::geometry::Rgb) -> bool {
     c.r > 0.95 && c.g > 0.95 && c.b > 0.95
 }
 
@@ -926,7 +991,7 @@ fn nearest(edges: &[f64], v: f64) -> usize {
 // ---------------------------------------------------------------------------
 
 /// Display-space centre of a glyph.
-fn glyph_centre(g: &crate::text_extract::ExtractedGlyph, rotate: u16) -> (f64, f64) {
+fn glyph_centre(g: &pdfcer_text::text_extract::ExtractedGlyph, rotate: u16) -> (f64, f64) {
     let (dx, dy) = (f64::from(g.direction.0), f64::from(g.direction.1));
     let half = f64::from(g.advance) / 2.0;
     let rise = f64::from(g.size) * 0.3;
@@ -935,7 +1000,7 @@ fn glyph_centre(g: &crate::text_extract::ExtractedGlyph, rotate: u16) -> (f64, f
     to_display(rotate, x, y)
 }
 
-fn fill_text(t: &mut Draft, page: &crate::text_extract::PageText, rotate: u16) {
+fn fill_text(t: &mut Draft, page: &pdfcer_text::text_extract::PageText, rotate: u16) {
     for (ri, run) in page.runs.iter().enumerate() {
         for (gi, g) in run.glyphs.iter().enumerate() {
             let (x, y) = glyph_centre(g, rotate);
@@ -959,7 +1024,7 @@ fn fill_text(t: &mut Draft, page: &crate::text_extract::PageText, rotate: u16) {
 /// Orders a cell's glyphs into lines and returns them with their text.
 fn cell_text(
     refs: &[GlyphRef],
-    page: &crate::text_extract::PageText,
+    page: &pdfcer_text::text_extract::PageText,
     rotate: u16,
 ) -> (Vec<GlyphRef>, String) {
     struct G<'a> {
@@ -1024,7 +1089,7 @@ fn cell_text(
 fn finish(
     t: Draft,
     ink: &Ink,
-    page: &crate::text_extract::PageText,
+    page: &pdfcer_text::text_extract::PageText,
     page_index: usize,
     rotate: u16,
     diag: &mut TableDiagnostics,
@@ -1111,7 +1176,7 @@ fn header_guess(
     t: &Draft,
     cells: &[TableCell],
     ink: &Ink,
-    page: &crate::text_extract::PageText,
+    page: &pdfcer_text::text_extract::PageText,
 ) -> Option<HeaderEvidence> {
     let bold_share = |pred: &dyn Fn(&TableCell) -> bool| {
         let (mut n, mut b) = (0usize, 0usize);
@@ -1209,8 +1274,8 @@ struct TextRow {
 }
 
 fn glyph_text<'a>(
-    run: &'a crate::text_extract::TextRun,
-    g: &crate::text_extract::ExtractedGlyph,
+    run: &'a pdfcer_text::text_extract::TextRun,
+    g: &pdfcer_text::text_extract::ExtractedGlyph,
 ) -> &'a str {
     let Ok(start) = usize::try_from(g.text_start) else {
         return "";
@@ -1257,7 +1322,7 @@ fn column_lines_up(cells: &[(f64, f64)], tolerance: f64) -> bool {
 /// Tables laid out by whitespace alone: consecutive rows of at least two
 /// chunks whose gutters line up down the whole block.
 fn aligned_tables(
-    page: &crate::text_extract::PageText,
+    page: &pdfcer_text::text_extract::PageText,
     taken: &HashSet<GlyphRef>,
     hs: &[Rule],
     rotate: u16,

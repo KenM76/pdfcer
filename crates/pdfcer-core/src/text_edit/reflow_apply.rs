@@ -540,10 +540,9 @@ pub(crate) fn plan_reflow_from_doc(
 
 /// A cell-detection failure as the extraction or page-tree error it wraps.
 pub(crate) fn table_error(e: crate::table_detect::TableError) -> ReflowApplyError {
-    use crate::table_detect::TableError;
-    match e {
-        TableError::Extract(e) => ReflowApplyError::Extract(e),
-        TableError::PageTree(e) => ReflowApplyError::PageTree(e),
+    match e.into_source() {
+        Ok(e) => ReflowApplyError::Extract(e),
+        Err(e) => ReflowApplyError::PageTree(e),
     }
 }
 
