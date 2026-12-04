@@ -1068,7 +1068,9 @@ file.
   value is set on each member (the one whose on-value matches draws on).
   `unfilled` counts fields and exclusion groups that tried to bind and took
   nothing (`match="none"` excluded); `unbound_values` counts data values
-  (not groups) nothing bound.
+  (not groups) nothing bound. Under `PageBackgroundData::PerPage` a value a
+  page-background field takes on its page counts as bound, and a `pageArea`
+  data group, an empty padding group included, is never counted (G349).
 - **Never a failure.** A reference that binds nothing leaves the template
   value and adds a `MergeWarningKind` (`Unresolved`, `WrongType`,
   `Unsupported`, `TooLong` past 1,024 steps, `MixedGlobal`, `ExcessData`,

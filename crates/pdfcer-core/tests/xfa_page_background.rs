@@ -273,3 +273,24 @@ fn a_fillable_materialize_keeps_one_field_per_page_instance() {
     );
     assert_eq!(g.value, FieldValue::Text(b"all".to_vec()));
 }
+
+#[test]
+fn a_per_page_value_and_its_padding_are_not_counted_unbound() {
+    let mut s = session(doc_bytes(&xdp("", "Page", "")));
+    fill(&mut s, &at(&PG, 1), "2").unwrap();
+    fill(&mut s, &at(&NUM, 2), "n").unwrap();
+    let form = merged_with(saved(&s), &MergeOptions::new());
+    assert_eq!(per_page(&form, &PG)[1], Some("2".into()));
+    assert_eq!(form.unbound_values, 0);
+
+    // A value no page-background field takes still counts.
+    let data = datasets("<Page><stray>v</stray></Page>");
+    let form = merged_with(doc_bytes(&xdp("", "Page", &data)), &MergeOptions::new());
+    assert_eq!(form.unbound_values, 1);
+
+    // Under the literal reading the per-page data binds nothing.
+    let data = datasets("<Page><pg>1</pg></Page>");
+    let opts = MergeOptions::new().with_page_background(PageBackgroundData::Unbound);
+    let form = merged_with(doc_bytes(&xdp("", "Page", &data)), &opts);
+    assert_eq!(form.unbound_values, 1);
+}

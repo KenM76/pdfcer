@@ -153,26 +153,32 @@ fn binds_by_name(node: &XfaNode, opts: &MergeOptions) -> bool {
 }
 
 /// The per-page values the data holds for `template`'s page-background
-/// fields; empty under [`PageBackgroundData::Unbound`] or with no record.
+/// fields, and the data nodes that reading consumes: each value's node and
+/// every `pageArea` group, an empty padding group included, so neither is
+/// counted unbound. Both empty under [`PageBackgroundData::Unbound`] or with
+/// no record.
 pub(super) fn page_values(
     template: &Template,
     root: &DataNode,
     record: &[usize],
     opts: &MergeOptions,
-) -> Vec<PageValue> {
+) -> (Vec<PageValue>, Vec<Vec<usize>>) {
+    let none = || (Vec::new(), Vec::new());
     let Some(&r) = record.first() else {
-        return Vec::new();
+        return none();
     };
     if opts.page_background != PageBackgroundData::PerPage {
-        return Vec::new();
+        return none();
     }
     let Some(rec) = root.children.get(r) else {
-        return Vec::new();
+        return none();
     };
     let mut out = Vec::new();
+    let mut consumed = Vec::new();
     for f in background_fields(template, opts) {
         let steps = f.steps();
         for (instance, (gi, group)) in area_groups(rec, &f.area).into_iter().enumerate() {
+            consumed.push(vec![r, gi]);
             let mut at = vec![r, gi];
             let (node, matched) = descend(group, &mut at, &steps);
             if matched == steps.len() {
@@ -181,12 +187,13 @@ pub(super) fn page_values(
                     instance,
                     path: f.path.clone(),
                     value: node.value.clone(),
-                    data: at,
+                    data: at.clone(),
                 });
+                consumed.push(at);
             }
         }
     }
-    out
+    (out, consumed)
 }
 
 /// The data groups in `record` named `area`, with their indices, in order.

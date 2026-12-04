@@ -342,7 +342,9 @@ pub struct MergedForm {
     /// reference) and took no value. `match="none"` containers are not
     /// counted.
     pub unfilled: usize,
-    /// Data values (not groups) that nothing bound.
+    /// Data values (not groups) that nothing bound. A per-page value a
+    /// page-background field takes, and an empty `pageArea` padding group,
+    /// are not counted.
     pub unbound_values: usize,
 }
 
@@ -456,8 +458,9 @@ pub(super) fn merge_planned(
             break;
         }
     }
+    let (page_values, consumed) = page_bg::page_values(template, &root, &record, opts);
+    m.bound_nodes.extend(consumed);
     let unbound_values = data::count_values(&root, &m.bound_nodes);
-    let page_values = page_bg::page_values(template, &root, &record, opts);
     out.set_page_values(page_values);
     let form = MergedForm {
         template: out,
