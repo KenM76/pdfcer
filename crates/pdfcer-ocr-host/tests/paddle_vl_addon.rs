@@ -31,6 +31,9 @@ fn the_spelled_out_list_is_the_engines() {
     assert_eq!(ours, engine);
 }
 
+/// SHA-256("placeholder").
+const PLACEHOLDER_SHA256: &str = "4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2";
+
 /// A `paddle-vl` add-on folder holding every required file but `skip`.
 fn vl_model(tag: &str, skip: Option<&str>) -> OcrModel {
     let root =
@@ -38,7 +41,12 @@ fn vl_model(tag: &str, skip: Option<&str>) -> OcrModel {
     let _ = std::fs::remove_dir_all(&root);
     let dir: PathBuf = root.join("vl");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(MANIFEST_FILE), "name = vl\nengine = paddle-vl\n").unwrap();
+    // The runner loads only files listed with a SHA-256 (X175).
+    let mut manifest = String::from("name = vl\nengine = paddle-vl\n");
+    for f in VL_FILES {
+        manifest.push_str(&format!("sha256 = {f} {PLACEHOLDER_SHA256}\n"));
+    }
+    std::fs::write(dir.join(MANIFEST_FILE), manifest).unwrap();
     for f in VL_FILES.iter().filter(|f| Some(**f) != skip) {
         std::fs::write(dir.join(f), b"placeholder").unwrap();
     }
