@@ -10,7 +10,7 @@ use crate::document::Document;
 use crate::edit::EditSession;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Object};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 /// `PdfVersion { major, minor }`, short.

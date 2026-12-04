@@ -15,7 +15,7 @@ use crate::preflight::{
     self, Check, Fixup, FixupOutcome, FixupScope, FixupTools, PdfuaPart, Profile, ProfileRule,
     Severity, hairlines_in,
 };
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::transparency::FlattenOptions;
 
 /// Two pages, each with one 0.1 pt stroke and one 1 pt stroke.

@@ -10,7 +10,7 @@ use crate::filters;
 use crate::object::{Name, ObjId, Object};
 use crate::optimize::tests::build;
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason, StreamAction};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 const PDF_2_0: PdfVersion = PdfVersion { major: 2, minor: 0 };

@@ -14,7 +14,7 @@ use crate::optimize::tests::build;
 use crate::optimize::{
     OptimizePlan, OptimizeSettings, OptimizedFile, SettingSource, SkipReason, StreamAction,
 };
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 pub(super) const N: u32 = 300;

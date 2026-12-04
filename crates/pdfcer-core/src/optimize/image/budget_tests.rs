@@ -11,7 +11,7 @@ use crate::edit::EditSession;
 use crate::filters::flate;
 use crate::optimize::budget::{self, BudgetFit, LAST_STEP, step_settings};
 use crate::optimize::{ImagePatch, OptimizeSettings};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 /// A 300 x 300 RGB picture with ramps and edges, stored uncompressed in

@@ -10,7 +10,7 @@ use super::*;
 use crate::content::ContentStream;
 use crate::optimize::tests::{build, id, session};
 use crate::optimize::{OptimizePlan, OptimizeSettings, OptimizedFile, RebuildOptions};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 fn settings(whitespace: Whitespace, numbers: Numbers, redundant: bool) -> ResolvedContent {

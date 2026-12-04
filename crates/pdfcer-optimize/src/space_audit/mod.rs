@@ -24,6 +24,10 @@
 //! - An object reachable from several roles takes the first role found:
 //!   page content first, then annotations, then the catalog, then the trailer.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 mod bytes;
 mod classify;
 mod images;
@@ -32,8 +36,8 @@ mod uses;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::document::Document;
-use crate::object::{Dict, ObjId, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 /// What a span of file bytes is for.
 ///
@@ -173,7 +177,8 @@ pub struct CategorySpace {
 
 /// Pixels per inch for `samples` drawn across `points`; `None` when the
 /// axis has no extent. Shared with `preflight`, so both report one number.
-pub(crate) fn axis_ppi(samples: u32, points: f64) -> Option<f64> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn axis_ppi(samples: u32, points: f64) -> Option<f64> {
     (points >= 1e-9).then(|| f64::from(samples) * 72.0 / points)
 }
 
@@ -398,8 +403,8 @@ pub struct SpaceDiff {
 ///
 /// ```
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::space_audit::{audit, SpaceCategory};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_optimize::space_audit::{audit, SpaceCategory};
 ///
 /// let pdf = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
 /// 2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n\
@@ -524,7 +529,8 @@ pub fn diff(before: &SpaceAudit, after: &SpaceAudit) -> SpaceDiff {
 }
 
 /// The dictionary of a dictionary or stream object.
-pub(crate) const fn dict_of(value: &Object) -> Option<&Dict> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub const fn dict_of(value: &Object) -> Option<&Dict> {
     match value {
         Object::Dict(d) => Some(d),
         Object::Stream(s) => Some(&s.dict),
@@ -533,7 +539,8 @@ pub(crate) const fn dict_of(value: &Object) -> Option<&Dict> {
 }
 
 /// The name stored directly under `key`, as text.
-pub(crate) fn name_of(dict: &Dict, key: &[u8]) -> Option<String> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn name_of(dict: &Dict, key: &[u8]) -> Option<String> {
     dict.get(key)
         .and_then(Object::as_name)
         .map(|n| String::from_utf8_lossy(n.as_bytes()).into_owned())
@@ -552,4 +559,4 @@ fn filter_names(dict: &Dict) -> Vec<String> {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

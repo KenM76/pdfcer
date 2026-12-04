@@ -12,7 +12,7 @@ use crate::image_codec::decode_image_view;
 use crate::jpeg_write::{Chroma, JpegOptions, encode};
 use crate::object::{ObjId, Object};
 use crate::optimize::{ImagePatch, JpegQuality, OptimizePlan, SsimScore, StreamAction};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// A `components`-channel `N` x `N` raster with smooth ramps and a hard
 /// edge, so quality changes the score.

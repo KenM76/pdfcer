@@ -14,7 +14,7 @@ use crate::object::{Dict, ObjId, Object};
 use crate::optimize::{
     ImageEncode, ImageSkip, ImageStep, JpegQuality, OptimizePlan, SkipReason, estimate_jpeg_quality,
 };
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// A smooth `components`-channel `N` x `N` raster, so JPEG error is small.
 fn smooth(components: usize) -> Vec<u8> {

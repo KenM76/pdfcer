@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::optimize::tests::{build, v};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// A one-page PDF 1.7 file: catalog extras `catalog`, page extras `page`.
 fn file(catalog: &str, page: &str) -> Vec<u8> {

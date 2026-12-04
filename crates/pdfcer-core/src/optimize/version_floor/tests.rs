@@ -3,7 +3,7 @@
 use super::*;
 use crate::object::ObjId;
 use crate::optimize::tests::{build, v};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// 1 catalog, 2 pages, 3 page, 4 content `ops`; `extra` from 5.
 fn doc(catalog: &str, page: &str, ops: &[u8], extra: &[Vec<u8>]) -> VersionFloor {

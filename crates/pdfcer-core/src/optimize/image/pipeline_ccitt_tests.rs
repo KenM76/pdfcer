@@ -7,7 +7,7 @@ use crate::edit::EditSession;
 use crate::image_codec::decode_image_view;
 use crate::object::{Dict, ObjId, Object};
 use crate::optimize::{OptimizePlan, OptimizedFile, RebuildOptions, SkipReason};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 /// `N` x `N` packed 1-bit rows: short ink dashes on a 1-valued

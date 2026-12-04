@@ -10,7 +10,7 @@ use super::*;
 use crate::content::ContentStream;
 use crate::optimize::tests::{build, id, session};
 use crate::optimize::{OptimizeSettings, SkipReason};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 fn within(units: f64, start: Option<f64>) -> ResolvedContent {
     let mut s = ResolvedContent::base(StreamAction::Leave);

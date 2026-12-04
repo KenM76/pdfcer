@@ -10,7 +10,7 @@ use super::*;
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::object::{Dict, Object};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 const URL: &[u8] = b"https://pdfa.org/resource/extension-brotli";

@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{SpaceCategory, name_of};
-use crate::document::Document;
-use crate::object::{ObjId, Object, Provenance};
-use crate::objstm::ObjectStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object, Provenance};
+use pdfcer_model::objstm::ObjectStream;
 
 /// Where the file's bytes went, before classification by role.
 #[derive(Debug, Default)]

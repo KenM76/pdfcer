@@ -5,11 +5,11 @@
 use std::collections::BTreeMap;
 
 use super::{ImagePlacement, ImageSpace, dict_of, name_of};
-use crate::content::{ContentStream, ContentTokenKind, Operation};
-use crate::document::Document;
-use crate::object::{Dict, ObjId, Object};
-use crate::page_tree;
-use crate::view::DocumentView;
+use pdfcer_model::content::{ContentStream, ContentTokenKind, Operation};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree;
+use pdfcer_model::view::DocumentView;
 
 /// Form-XObject nesting past which a form is not entered.
 const MAX_FORM_DEPTH: usize = 32;
@@ -220,7 +220,7 @@ impl Placer<'_, '_> {
                 let inner = self
                     .view
                     .slice(xobj.data_span)
-                    .and_then(|raw| crate::filters::decode_stream(&xobj.dict, raw).ok())
+                    .and_then(|raw| pdfcer_model::filters::decode_stream(&xobj.dict, raw).ok())
                     .and_then(|decoded| ContentStream::parse(decoded).ok());
                 if let Some(inner) = inner {
                     self.active.push(id.num);

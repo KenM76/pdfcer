@@ -237,7 +237,7 @@ mod tests {
 
     use super::*;
     use crate::optimize::tests::build;
-    use crate::space_audit::tests::stream;
+    use crate::test_pdf::stream;
 
     fn streams(data: &[&[u8]]) -> (Document, Vec<ObjId>) {
         let bodies: Vec<Vec<u8>> = data.iter().map(|d| stream("", d)).collect();

@@ -16,7 +16,7 @@ use crate::optimize::resubset::{
 };
 use crate::optimize::tests::{build, id, noise};
 use crate::optimize::{OptimizeError, OptimizeSettings, OptimizedFile, StreamAction};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::{RebuildOptions, SaveOptions};
 
 /// Cuts every program to 50 zero bytes.

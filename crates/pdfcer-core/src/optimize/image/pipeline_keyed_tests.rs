@@ -6,7 +6,7 @@ use crate::object::{ObjId, Object};
 use crate::optimize::{
     ImagePatch, ImageSkip, ImageStep, KeyedResample, ResampleMethod, SettingSource, SkipReason,
 };
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// A 4-bit grey image of stripes valued 0, 4 and 15, keyed on 3 to 5.
 fn keyed() -> Vec<u8> {

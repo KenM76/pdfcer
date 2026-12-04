@@ -12,7 +12,7 @@ use crate::document::Document;
 use crate::optimize::resubset::{PresentGlyphs, ResubsetProgram};
 use crate::optimize::resubset_list::ListEntry;
 use crate::optimize::tests::{build, id, noise};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// Each request's users with their codes.
 type Asked = Vec<Vec<(ObjId, Vec<u32>)>>;

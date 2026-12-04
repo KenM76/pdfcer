@@ -7,7 +7,7 @@ use crate::edit::EditSession;
 use crate::filters::{self, runlength};
 use crate::object::{ObjId, Object};
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 /// 300 x 300 grey in ten flat horizontal bands, stored unfiltered.

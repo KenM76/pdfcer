@@ -115,12 +115,14 @@ pub mod settings;
 #[cfg(feature = "signing")]
 pub mod sign;
 pub use pdfcer_3d_annot::sound;
+pub use pdfcer_optimize::space_audit;
 pub use pdfcer_sign::signature;
 pub use pdfcer_sign::signature_verify;
-pub mod space_audit;
 /// Acrobat-compatible stamp collection files -- one file per category,
 /// one page per stamp, names in the catalog's `/Names` -> `/Pages` tree.
 pub mod stamp_file;
+#[cfg(test)]
+mod test_pdf;
 /// SVG import as vector content (SVG 1.1 via `usvg`), placed by
 /// [`edit::EditSession::add_svg`].
 #[cfg(feature = "svg-import")]

@@ -56,6 +56,7 @@ crates/pdfcer-model/src/crypto/standard.rs | indexing_slicing | fn owner_rc4_key
 crates/pdfcer-model/src/crypto/standard.rs | indexing_slicing | fn pad_password
 crates/pdfcer-model/src/crypto/standard.rs | indexing_slicing | fn parse
 crates/pdfcer-model/src/crypto/standard.rs | indexing_slicing | fn try_user_password
+crates/pdfcer-optimize/src/space_audit/mod.rs | arithmetic_side_effects | mod bytes;
 crates/pdfcer-pagemarks/src/bates.rs | arithmetic_side_effects | const MAX_DIGITS
 crates/pdfcer-pagemarks/src/page_labels.rs | arithmetic_side_effects | fn ranges
 crates/pdfcer-pkix/src/asn1.rs | indexing_slicing | fn integer_bytes

@@ -3,7 +3,7 @@
 use super::*;
 use crate::optimize::OptimizeSettings;
 use crate::optimize::tests::{build, id, session};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// 1.004 rounds to 1 within 0.01 at scale 1 (20 numbers); at scale 10
 /// that is 0.04 and nothing shorter fits.

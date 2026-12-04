@@ -9,7 +9,7 @@ use super::pipeline_tests::{AT_100, doc, grey, plan, skip};
 use crate::edit::EditSession;
 use crate::object::{ObjId, Object};
 use crate::optimize::{ImageChange, ImageSkip, OptimizePlan, SkipReason};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 fn change(p: &OptimizePlan, n: u32) -> Option<&ImageChange> {
     p.changes

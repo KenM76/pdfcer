@@ -8,7 +8,7 @@ use crate::filters::{self, FilterNotes, lzw};
 use crate::object::{ObjId, Object};
 use crate::optimize::tests::build;
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 /// 300 x 300 grey, a horizontal ramp repeated on every row, stored

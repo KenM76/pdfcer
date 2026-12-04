@@ -8,9 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{dict_of, name_of};
-use crate::document::Document;
-use crate::object::{ObjId, Object};
-use crate::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree;
 
 /// Direct nesting depth past which a value is not scanned.
 const MAX_DIRECT_DEPTH: usize = 64;

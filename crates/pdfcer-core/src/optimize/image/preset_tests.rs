@@ -6,7 +6,7 @@ use crate::document::Document;
 use crate::edit::EditSession;
 use crate::filters::flate;
 use crate::optimize::{ImageEncode, OptimizePlan, Preset};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// A 600 x 600 1-bit checkerboard, Flate-compressed.
 fn mono() -> Vec<u8> {

@@ -6,7 +6,7 @@ use crate::edit::EditSession;
 use crate::optimize::tests::build;
 use crate::page_tree::Rect;
 use crate::redact::apply_redactions;
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::vartext::Quadding;
 use crate::writer::SaveOptions;
 

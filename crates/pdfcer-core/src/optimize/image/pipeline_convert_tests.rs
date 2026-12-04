@@ -11,7 +11,7 @@ use crate::filters::{self, flate};
 use crate::jpeg_write::{Chroma, JpegOptions, encode};
 use crate::object::{Dict, ObjId, Object};
 use crate::optimize::{ImageChange, ImageConvert, ImageEncode, OptimizePlan, SkipReason};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 const PX: usize = (N * N) as usize;
 

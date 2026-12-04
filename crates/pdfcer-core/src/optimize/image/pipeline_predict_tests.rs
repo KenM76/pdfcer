@@ -11,7 +11,7 @@ use crate::edit::EditSession;
 use crate::filters::{self, flate};
 use crate::object::{Dict, ObjId, Object};
 use crate::optimize::{ImagePatch, OptimizePlan, Predictor, StreamAction};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 fn image(cs: &str, bpc: u8, samples: &[u8]) -> Vec<u8> {
     stream(

@@ -3,7 +3,7 @@
 use super::*;
 use crate::document::Document;
 use crate::optimize::tests::{build, id};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 const OP: &str = "<< /Type /ExtGState /OP true >>";
 

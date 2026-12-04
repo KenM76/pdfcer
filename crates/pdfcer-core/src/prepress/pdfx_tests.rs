@@ -3,7 +3,7 @@
 use super::*;
 use crate::document::Document;
 use crate::optimize::tests::build;
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// 1 catalog with `catalog_extra`, 2 pages, 3 page, 4 Info with `info`,
 /// 5 an XMP packet when `xmp` is given.

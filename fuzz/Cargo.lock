@@ -929,6 +929,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pkix",
  "pdfcer-session",
@@ -1076,6 +1077,13 @@ dependencies = [
  "sha2",
  "thiserror",
  "weezl",
+]
+
+[[package]]
+name = "pdfcer-optimize"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-model",
 ]
 
 [[package]]

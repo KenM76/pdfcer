@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::document::Document;
 use crate::optimize::tests::{build, id};
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 
 /// 1 catalog, 2 pages, 3 page with `page_extra` drawing `content` (4),
 /// 5 a TrueType font; `extra` appended from 6.

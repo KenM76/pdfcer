@@ -9,8 +9,8 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use super::{SpaceCategory as C, dict_of, name_of};
-use crate::document::Document;
-use crate::object::{Dict, ObjId, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 /// Direct (non-indirect) nesting depth past which a value is not scanned.
 const MAX_DIRECT_DEPTH: usize = 64;

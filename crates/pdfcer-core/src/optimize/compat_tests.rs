@@ -4,7 +4,7 @@ use super::tests::{build, content, session};
 use super::*;
 use crate::PdfVersion;
 use crate::document::Document;
-use crate::space_audit::tests::stream;
+use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
 const PDF_1_4: PdfVersion = PdfVersion { major: 1, minor: 4 };
