@@ -10,21 +10,24 @@ use super::{
     DecomposeDiagnostics, Decomposer, FontResolver, FormLeaf, GState, PageObjects, VectorObject,
     XObjectResolver, collect_form_leaves_from,
 };
-use crate::content::ContentStream;
-use crate::object::ObjId;
-use crate::vector::Matrix;
-use crate::view::DocumentView;
+use pdfcer_geom::geometry::Matrix;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::view::DocumentView;
 
 /// The walk's state immediately before token [`Self::token`].
 ///
 /// Only taken where nothing is half-built: no operand run, path or text
 /// object spans the point, so the walk from here depends on nothing but this.
 #[derive(Debug, Clone)]
-pub(crate) struct WalkCheckpoint {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct WalkCheckpoint {
     /// The token index the walk resumes at.
-    pub(crate) token: usize,
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub token: usize,
     /// How many objects precede the point.
-    pub(crate) objects: usize,
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub objects: usize,
     stack: Vec<GState>,
     gs: GState,
     oc_stack: Vec<Option<ObjId>>,
@@ -36,9 +39,11 @@ pub(crate) struct WalkCheckpoint {
 /// The form-leaf pass's progress at an object index: leaves emitted and the
 /// two counters it adds to the diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct LeafMark {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct LeafMark {
     /// Leaves collected from the objects before the mark.
-    pub(crate) leaves: usize,
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub leaves: usize,
     form_cycles: usize,
     form_depth_overflows: usize,
 }
@@ -68,7 +73,8 @@ impl Decomposer<'_> {
 
 /// Decompose `content` whole, with a checkpoint (or `None`) per entry of the
 /// ascending token indices `boundaries`. Leaves are not collected.
-pub(crate) fn decompose_checkpointed(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn decompose_checkpointed(
     content: &ContentStream,
     xobjects: &dyn XObjectResolver,
     fonts: &dyn FontResolver,
@@ -83,7 +89,8 @@ pub(crate) fn decompose_checkpointed(
 /// Continue a decomposition of `content` from `from`, whose `prefix` objects
 /// (exactly `from.objects` of them) are carried over unchanged. Checkpoints
 /// are recorded for `boundaries`, none of which may precede `from.token`.
-pub(crate) fn decompose_resumed(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn decompose_resumed(
     content: &ContentStream,
     xobjects: &dyn XObjectResolver,
     fonts: &dyn FontResolver,
@@ -116,7 +123,8 @@ fn finish(d: Decomposer<'_>) -> PageObjects {
 /// Fill `model.leaves` from object `start` on, after `prior` (the leaves of
 /// the objects before `start`, whose counters `prior_mark` holds), returning
 /// a [`LeafMark`] at each ascending object index in `splits`.
-pub(crate) fn collect_leaves_marked(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn collect_leaves_marked(
     view: &DocumentView<'_>,
     model: &mut PageObjects,
     start: usize,

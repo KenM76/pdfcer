@@ -61,7 +61,7 @@ file pdfcer-core/src/text_edit/placetext.rs
 file pdfcer-core/src/text_edit/reflow.rs
 file pdfcer-core/src/text_edit/reflow_apply.rs
 file pdfcer-core/src/vector/clip.rs
-file pdfcer-core/src/vector/decompose.rs
+file pdfcer-vector/src/decompose.rs
 file pdfcer-core/src/vector/edit.rs
 file pdfcer-core/src/vector/snap.rs
 file pdfcer-fonts/src/fontdata/mod.rs
@@ -416,7 +416,7 @@ fn pdfcer-core/src/vector/clip.rs::from_bytes
 fn pdfcer-core/src/vector/clip.rs::plan_paste
 fn pdfcer-core/src/vector/clip.rs::to_bytes
 fn pdfcer-core/src/vector/clip.rs::to_pdf
-fn pdfcer-core/src/vector/decompose.rs::operation
+fn pdfcer-vector/src/decompose.rs::operation
 fn pdfcer-core/src/vector/edit.rs::plan_delete_node
 fn pdfcer-core/src/vector/edit.rs::plan_delete_subpath
 fn pdfcer-core/src/vector/edit.rs::plan_move_handle

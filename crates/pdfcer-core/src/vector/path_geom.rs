@@ -3,8 +3,9 @@
 
 use super::clip::transformed_bounds;
 use super::decompose::{FillRule, PathObject, Segment, Subpath};
-use super::geometry::{Bounds, Matrix, Point};
+use super::geometry::{Bounds, Point};
 use super::hit::FLATTEN_STEPS;
+use pdfcer_vector::stroke::ctm_scale;
 
 /// Whether `point` hits a path object: inside its fill (if filled) or
 /// within the stroke/clip proximity threshold of its outline.
@@ -110,19 +111,6 @@ pub(super) fn stroke_half_width(path: &PathObject) -> f64 {
         path.line_width
     };
     (w * scale) / 2.0
-}
-
-/// A scalar page-space scale estimate for a CTM — the square root of the
-/// absolute determinant (the geometric-mean linear scale). Used to map a
-/// user-space line width into page space for stroke proximity. A
-/// degenerate/non-finite CTM yields a harmless 1.0.
-pub(super) fn ctm_scale(ctm: Matrix) -> f64 {
-    let d = ctm.determinant().abs();
-    if d.is_finite() && d > 0.0 {
-        d.sqrt()
-    } else {
-        1.0
-    }
 }
 
 /// Whether `point` is inside the region the subpaths fill, under `rule`
@@ -284,6 +272,7 @@ mod tests {
     use super::*;
     use crate::content::ContentStream;
     use crate::vector::decompose::{NoXObjects, VectorObject, decompose};
+    use crate::vector::geometry::Matrix;
 
     fn paths(src: &str) -> Vec<PathObject> {
         let cs = ContentStream::parse(src.as_bytes().to_vec()).unwrap();

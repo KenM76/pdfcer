@@ -1,0 +1,22 @@
+[package]
+name = "pdfcer-vector"
+description = "pdfcer content decomposition: a page or form's content stream as path, image and text objects with their paint state. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "vector", "content-stream"]
+categories = ["parser-implementations", "graphics"]
+
+# A foundation crate of decision 230: model and foundation crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+pdfcer-geom.workspace = true
+pdfcer-text.workspace = true
+pdfcer-annot.workspace = true

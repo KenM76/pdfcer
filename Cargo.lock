@@ -1171,6 +1171,7 @@ dependencies = [
  "pdfcer-structure",
  "pdfcer-text",
  "pdfcer-vec3",
+ "pdfcer-vector",
  "rand_core",
  "rc2",
  "roxmltree",
@@ -1430,6 +1431,16 @@ dependencies = [
 [[package]]
 name = "pdfcer-vec3"
 version = "0.193.0"
+
+[[package]]
+name = "pdfcer-vector"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-geom",
+ "pdfcer-model",
+ "pdfcer-text",
+]
 
 [[package]]
 name = "pem-rfc7468"

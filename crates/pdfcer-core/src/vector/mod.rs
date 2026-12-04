@@ -51,7 +51,7 @@
 
 pub mod centerline;
 pub mod clip;
-pub mod decompose;
+pub use pdfcer_vector::decompose;
 pub mod edit;
 pub use pdfcer_geom::geometry;
 mod group;
@@ -71,7 +71,7 @@ mod snap_coincide;
 mod snap_page;
 mod snap_source;
 mod stroke_style;
-mod text_inherited;
+use pdfcer_vector::text_inherited;
 pub mod text_locate;
 
 // Re-export the primary surface at `crate::vector::…` so callers do not
@@ -121,6 +121,7 @@ pub use hit::{
     hit_test_text_runs_of, subpath_bounds,
 };
 pub use image_hit::{DocumentImageAlpha, ImageAlpha, ImageAlphaCache, NoImageAlpha};
+pub use pdfcer_vector::stroke::Dash;
 pub(crate) use restack::{GsResources, plan_restack};
 pub use restack::{RestackLimit, RestackLimitReason, RestackOutcome, StackMove};
 pub use snap::{
@@ -136,6 +137,6 @@ pub use snap_annot::{
 pub(crate) use snap_page::is_hidden as annotation_is_hidden;
 pub use snap_page::{annotation_snap_geometry, content_snap_geometry, hidden_objects};
 pub use snap_source::{CeDimensionTarget, SnapSource};
-pub use stroke_style::{Dash, StrokeStyle, StrokeUnits};
+pub use stroke_style::{StrokeStyle, StrokeUnits};
 pub use text_inherited::TextInherited;
 pub use text_locate::{TextRunRef, locate_text_run, locate_text_runs};

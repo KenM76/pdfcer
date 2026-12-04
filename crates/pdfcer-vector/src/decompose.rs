@@ -1,7 +1,7 @@
 //! # Vector object decomposition (ISO 32000-1 §8.5 paths, §8.2 operators)
 //!
 //! The **read-only decomposition** that turns a page's lossless
-//! content-token stream ([`crate::content::ContentStream`]) into a list of
+//! content-token stream ([`pdfcer_model::content::ContentStream`]) into a list of
 //! selectable [`VectorObject`]s, per
 //! `docs/decisions/011-first-beta-scaled-measurement-dimensioning-tool.md`
 //! §2.1. It **indexes** the token model; it never rewrites it. Pass 9a is
@@ -45,7 +45,7 @@
 //! tool. Two rules bind how it is produced:
 //!
 //! 1. **One decoder, never two.** Show-operator strings are decoded through
-//!    [`crate::text_extract::ExtractFont`] — the same §9.10.2 ladder
+//!    [`pdfcer_text::text_extract::ExtractFont`] — the same §9.10.2 ladder
 //!    `extract-text` climbs — reached through the [`FontResolver`] seam.
 //!    A second, simpler decoder here would disagree with `extract-text` on
 //!    exactly the fonts that are hard, which is the decision 011 §Z2
@@ -76,7 +76,7 @@
 //! The construction rules here mirror `pdfcer-render`'s interpreter
 //! exactly — the `v`/`y` implicit-control-point traps and the `re`
 //! expansion go through the SHARED primitives in
-//! [`crate::vector::geometry`] (`cubic_from_v`/`cubic_from_y`/
+//! [`pdfcer_geom::geometry`] (`cubic_from_v`/`cubic_from_y`/
 //! `rect_corners`) that the renderer also calls, and the CTM update uses
 //! the same `post_concat` composition. A cross-check acceptance test in
 //! `pdfcer-render` compares the full page-space geometry the two pipelines
@@ -92,23 +92,27 @@
 //! "fuzzy, never sneaky" posture the renderer takes. A fuzz target
 //! (`fuzz/fuzz_targets/vector_decompose.rs`) drives exactly these shapes.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::content::{ContentStream, ContentToken, ContentTokenKind};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::page_tree::Page;
-use crate::settings::UnmappableCode;
-use crate::span::ByteSpan;
-use crate::text_extract::{ExtractFont, LadderRung};
-use crate::text_state::TextStateParams;
-use crate::vector::text_inherited::TextInherited;
-use crate::view::DocumentView;
+use crate::text_inherited::TextInherited;
+use pdfcer_model::content::{ContentStream, ContentToken, ContentTokenKind};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::view::DocumentView;
+use pdfcer_text::text_extract::UnmappableCode;
+use pdfcer_text::text_extract::{ExtractFont, LadderRung};
+use pdfcer_text::text_state::TextStateParams;
 
-use super::geometry::{Bounds, Matrix, Point, Rgb, cubic_from_v, cubic_from_y, rect_corners};
-use super::stroke_style::{Dash, dash_from_parts};
+use crate::stroke::{Dash, dash_from_parts};
+use pdfcer_geom::geometry::{Bounds, Matrix, Point, Rgb, cubic_from_v, cubic_from_y, rect_corners};
 
 /// Guard on the number of objects a single page can decompose to
 /// (ARCHITECTURE.md §10 adversarial-input posture). A legitimate complex
@@ -146,7 +150,7 @@ pub const MAX_TEXT_RUNS: usize = 4_096;
 /// 256 holds a CAD general-note line or a BOM description whole; a
 /// paragraph-sized show string is cut and **says** it was cut (the object's
 /// `truncated`). Callers that want a page's text with spacing and reading
-/// order call [`crate::text_extract::extract_page`].
+/// order call [`pdfcer_text::text_extract::extract_page`].
 pub const MAX_TEXT_PREVIEW_CHARS: usize = 256;
 
 /// Total decoded characters one decomposition retains across every text
@@ -595,7 +599,7 @@ pub enum TextPreview {
         /// signal, and inventing one in a row label would be a guess the
         /// operator cannot review). A `TJ` array's kerning offsets are
         /// therefore invisible here, exactly as
-        /// [`ExtractedText::sourced_text`](crate::text_extract::ExtractedText::sourced_text)
+        /// [`ExtractedText::sourced_text`](pdfcer_text::text_extract::ExtractedText::sourced_text)
         /// treats them.
         text: String,
         /// Whether any run's shown string ran past [`MAX_TEXT_PREVIEW_CHARS`],
@@ -666,7 +670,7 @@ pub enum TextBoundsBasis {
     /// The font carried **no width source at all** — no `/Widths`, and not
     /// one of the standard 14 — so `text_extract` estimated its advances
     /// from metrically-similar Helvetica (its own
-    /// [`FontNote::WidthsEstimated`](crate::text_extract::FontNote::WidthsEstimated)).
+    /// [`FontNote::WidthsEstimated`](pdfcer_text::text_extract::FontNote::WidthsEstimated)).
     /// §9.6.2.2 does not permit this shape; real files ship it anyway.
     ///
     /// The box has the right *structure* — it starts where the run starts
@@ -707,7 +711,7 @@ pub enum TextBoundsBasis {
 /// tables) and vertical extent (§9.8 Table 122 `/Ascent`/`/Descent`). The
 /// walk lays the run out with exactly the arithmetic §9.4.4 specifies —
 /// per-code advances through the shared
-/// [`advance_tx`](crate::text_extract::font) formula, `Tc`/`Tw`/`Tz`
+/// [`advance_tx`](pdfcer_text::text_extract::font) formula, `Tc`/`Tw`/`Tz`
 /// applied, `TJ` offsets applied to the text matrix, every glyph's box
 /// mapped through `Trm = [Tfs·Th 0 0 Tfs 0 Ts] × Tm × CTM` — and unions the
 /// result. That is where a conforming reader puts the text, so the box is
@@ -729,7 +733,7 @@ pub enum TextBoundsBasis {
 /// `Text` three times over (ui-spec §B.4 #1); they are capped, they carry no
 /// positions, and they are not a text-extraction result. Anything that needs
 /// the page's actual text — with provenance, derived spacing and reading
-/// order — calls [`crate::text_extract::extract_page`].
+/// order — calls [`pdfcer_text::text_extract::extract_page`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextObject {
     /// Page-space bounds (module docs), built per
@@ -802,7 +806,7 @@ pub struct TextObject {
     /// **A page-space transform needs it for every kind.** `cm` composes into
     /// the CTM in force at that point in the stream, so expressing a
     /// page-space matrix as a local one requires the object's own CTM
-    /// (`crate::vector::plan_transform_many` derives `CTM x M x CTM-inverse`
+    /// (`pdfcer_core::vector::plan_transform_many` derives `CTM x M x CTM-inverse`
     /// from it). Without this field a text object would have had to be
     /// transformed as if its CTM were the identity — correct on a page a
     /// producer never scaled, and silently wrong at a slant everywhere else.
@@ -935,7 +939,7 @@ pub struct TextRun {
     /// # Why a run needs this and a subpath does not
     ///
     /// A path operator's operands are in USER space, so
-    /// [`plan_move_subpath`](crate::vector::edit::plan_move_subpath) converts
+    /// `plan_move_subpath` (`pdfcer_core::vector::edit::plan_move_subpath`) converts
     /// a page-space drag with one matrix — the object's
     /// [`ctm`](TextObject::ctm) — and rewrites the numbers in place.
     ///
@@ -991,7 +995,7 @@ pub struct TextRun {
     ///
     /// `None` when a `gs` in force named an `/ExtGState` the walker could
     /// not resolve, or whose `/ca` is not a number — the same state
-    /// [`FormatError::OpacityUnrestorable`](crate::text_edit::FormatError::OpacityUnrestorable)
+    /// `FormatError::OpacityUnrestorable` (`pdfcer_core::text_edit::FormatError::OpacityUnrestorable`)
     /// refuses a write in. A `q`/`Q` pair restores it like any other alpha.
     /// A resolver with no document behind it ([`NoFonts`]) resolves no
     /// `gs`, so text after one reads `None` there.
@@ -1022,7 +1026,7 @@ impl TextRun {
 /// operator had set: a **stale, silently wrong colour**, with no value meaning
 /// "I do not know".
 ///
-/// That is exactly the shape `crate::text_edit::FillState` already solved
+/// That is exactly the shape `pdfcer_core::text_edit::FillState` already solved
 /// for TEXT — `Default` / `Device` / `Other`, with the raw operator bytes kept
 /// so an undecodable colour can be restored verbatim. One half of this crate
 /// had the honest model and the other half had a lossy one, and nothing
@@ -1176,16 +1180,17 @@ impl VectorObject {
 
     /// Whether the renderer leaves this object unpainted with the groups in
     /// `off` turned off (G211): hidden when ANY enclosing `/OC` is hidden,
-    /// by the same [`crate::annot::oc_is_hidden`] the renderer asks at each
+    /// by the same [`pdfcer_annot::annot::oc_is_hidden`] the renderer asks at each
     /// `BDC` and `Do` (§8.11.3).
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// use pdfcer_core::annot::optional_content_default_off;
-    /// use pdfcer_core::document::Document;
-    /// use pdfcer_core::page_tree::pages;
-    /// use pdfcer_core::vector::{decompose_page, Matrix};
+    /// use pdfcer_annot::annot::optional_content_default_off;
+    /// use pdfcer_model::document::Document;
+    /// use pdfcer_model::page_tree::pages;
+    /// use pdfcer_geom::geometry::Matrix;
+    /// use pdfcer_vector::decompose::decompose_page;
     ///
     /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
     /// let view = doc.view();
@@ -1204,13 +1209,13 @@ impl VectorObject {
     ) -> bool {
         self.oc_chain()
             .iter()
-            .any(|&oc| crate::annot::oc_is_hidden(graph, oc, off))
+            .any(|&oc| pdfcer_annot::annot::oc_is_hidden(graph, oc, off))
     }
 }
 
 /// Structural oddities tolerated during decomposition, counted rather than
 /// silently absorbed — the object-model twin of the renderer's
-/// [`crate::content`] diagnostics. Every count answers a "how honest is
+/// [`pdfcer_model::content`] diagnostics. Every count answers a "how honest is
 /// this decomposition?" question.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct DecomposeDiagnostics {
@@ -1238,7 +1243,7 @@ pub struct DecomposeDiagnostics {
     /// Objects dropped because [`MAX_OBJECTS`] was hit.
     pub objects_dropped: usize,
     /// Form XObjects not descended into because the nesting chain had already
-    /// reached [`crate::content::MAX_FORM_DEPTH`].
+    /// reached [`pdfcer_model::content::MAX_FORM_DEPTH`].
     ///
     /// Non-zero means the leaf list is INCOMPLETE, and a caller that presents
     /// it as "everything on the page" would be wrong. Counted rather than
@@ -1376,7 +1381,7 @@ pub struct FormLeaf {
     /// Without this field the only orderings available are "all leaves first"
     /// or "all leaves last", and both are wrong for any page that draws
     /// anything outside its forms. With it, a caller — or
-    /// [`super::hit_test_point_deep`] — can interleave the two lists into the
+    /// `pdfcer_core::vector::hit_test_point_deep` — can interleave the two lists into the
     /// order the renderer actually painted them.
     pub paint_order: usize,
     /// **The matrix that placed this leaf's directly-enclosing form on the
@@ -1465,15 +1470,15 @@ impl FormLeaf {
     /// which is the dangerous combination.
     ///
     /// Deliberately the **same type** `text_extract` uses for the same fact
-    /// about a [`crate::text_extract::TextRun`], so a form-interior path and a
+    /// about a [`pdfcer_text::text_extract::TextRun`], so a form-interior path and a
     /// form-interior text run describe themselves identically. A shell has to
     /// reconcile both models in one selection; two vocabularies for one fact
     /// would be its problem and our fault.
     #[must_use]
-    pub fn stream(&self) -> crate::text_extract::ContentStreamRef {
+    pub fn stream(&self) -> pdfcer_text::text_extract::ContentStreamRef {
         self.parent()
-            .map_or(crate::text_extract::ContentStreamRef::Page, |id| {
-                crate::text_extract::ContentStreamRef::Form { object: id.num }
+            .map_or(pdfcer_text::text_extract::ContentStreamRef::Page, |id| {
+                pdfcer_text::text_extract::ContentStreamRef::Form { object: id.num }
             })
     }
 
@@ -1486,13 +1491,13 @@ impl FormLeaf {
     /// rather than a constant so that the answer has somewhere to change when
     /// editing-through-recursion is built"*. It is built: the geometry verbs
     /// have form-scoped twins —
-    /// [`move_node_in_form`](crate::edit::EditSession::move_node_in_form),
-    /// [`move_nodes_in_form`](crate::edit::EditSession::move_nodes_in_form),
-    /// [`move_handle_in_form`](crate::edit::EditSession::move_handle_in_form),
-    /// [`move_subpath_in_form`](crate::edit::EditSession::move_subpath_in_form),
-    /// [`move_objects_in_form`](crate::edit::EditSession::move_objects_in_form)
+    /// `move_node_in_form` (`pdfcer_core::edit::EditSession::move_node_in_form`),
+    /// `move_nodes_in_form` (`pdfcer_core::edit::EditSession::move_nodes_in_form`),
+    /// `move_handle_in_form` (`pdfcer_core::edit::EditSession::move_handle_in_form`),
+    /// `move_subpath_in_form` (`pdfcer_core::edit::EditSession::move_subpath_in_form`),
+    /// `move_objects_in_form` (`pdfcer_core::edit::EditSession::move_objects_in_form`)
     /// and
-    /// [`delete_objects_in_form`](crate::edit::EditSession::delete_objects_in_form)
+    /// `delete_objects_in_form` (`pdfcer_core::edit::EditSession::delete_objects_in_form`)
     /// — each addressed by this leaf's index in
     /// [`PageObjects::leaves`].
     ///
@@ -1506,8 +1511,8 @@ impl FormLeaf {
     /// It no longer means *"nothing inside a form can be edited"*. It means
     /// **this particular leaf is not a path**, so there is no node, handle or
     /// subpath to drag. A text run inside a form is edited through
-    /// [`EditSession::edit_text`](crate::edit::EditSession::edit_text) with
-    /// [`EditTarget::Form`](crate::text_edit::EditTarget), which has worked
+    /// `EditSession::edit_text` (`pdfcer_core::edit::EditSession::edit_text`) with
+    /// `EditTarget::Form` (`pdfcer_core::text_edit::EditTarget`), which has worked
     /// since `Pass 119.0`; an image inside a form has no geometry of its own
     /// to grab.
     ///
@@ -1518,7 +1523,7 @@ impl FormLeaf {
     ///
     /// Editing a shared form changes every place it is drawn. That is a
     /// disclosure, not a permission — see
-    /// [`FormSurgeryOutcome::invocations`](crate::edit::FormSurgeryOutcome::invocations)
+    /// `FormSurgeryOutcome::invocations` (`pdfcer_core::edit::FormSurgeryOutcome::invocations`)
     /// and decision 076. This predicate deliberately does not fold the two
     /// questions together: *"can I drag this"* and *"how many sheets will
     /// change"* have different answers and need different words in front of
@@ -1807,7 +1812,7 @@ fn dict_pixel_size(view: &DocumentView<'_>, dict: &Dict) -> Option<(u32, u32)> {
 /// content stream, so it has nowhere to hold an indirect reference), which
 /// means there is no [`DocumentView`] to resolve through — and the
 /// decomposition of an inline image must work without a document at all
-/// (the [`NoXObjects`] / fuzz path). [`crate::content`] has already
+/// (the [`NoXObjects`] / fuzz path). [`pdfcer_model::content`] has already
 /// normalized the Table 93 abbreviations `/W` and `/H` to `/Width` and
 /// `/Height`, so this reads the same two keys as [`dict_pixel_size`].
 fn inline_pixel_size(params: &Dict) -> Option<(u32, u32)> {
@@ -1837,7 +1842,7 @@ fn dict_matrix(view: &DocumentView<'_>, dict: &Dict) -> Option<Matrix> {
 /// added this session, a base view does not), and a caller that does not
 /// care about text detail pays nothing.
 ///
-/// The returned value is a [`crate::text_extract::ExtractFont`] — the
+/// The returned value is a [`pdfcer_text::text_extract::ExtractFont`] — the
 /// §9.10.2 ladder `extract-text` climbs — and **not** a bespoke encoding
 /// table, so the object row and `extract-text` cannot disagree about what a
 /// byte means (module docs' rule 1).
@@ -2073,8 +2078,10 @@ impl DocumentFonts<'_> {
     }
 }
 
-pub(crate) mod resume;
-pub(crate) use resume::WalkCheckpoint;
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub mod resume;
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub use resume::WalkCheckpoint;
 
 // ---------------------------------------------------------------------------
 // Entry points
@@ -2085,7 +2092,7 @@ pub(crate) use resume::WalkCheckpoint;
 ///
 /// # The two guards, and why one of them is not optional
 ///
-/// * **Depth**, [`crate::content::MAX_FORM_DEPTH`] — a backstop against the
+/// * **Depth**, [`pdfcer_model::content::MAX_FORM_DEPTH`] — a backstop against the
 ///   linear memory a legitimate-but-absurd chain pins.
 /// * **Cycle, keyed on the form's OBJECT NUMBER** — this is the real
 ///   defence. §8.10.1 does not forbid a form invoking itself, directly or
@@ -2106,7 +2113,8 @@ pub(crate) use resume::WalkCheckpoint;
 /// the nested walk as its initial matrix. Every leaf therefore comes back in
 /// **page space**, and a caller can hit-test the flat list and the leaf list
 /// against one point without transforming anything.
-pub(crate) fn collect_form_leaves(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn collect_form_leaves(
     view: &DocumentView<'_>,
     objects: &[VectorObject],
     path: &mut Vec<ObjId>,
@@ -2119,7 +2127,8 @@ pub(crate) fn collect_form_leaves(
 
 /// [`collect_form_leaves`] over `objects[from..]`, indices still counted
 /// from the start of `objects`.
-pub(crate) fn collect_form_leaves_from(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn collect_form_leaves_from(
     view: &DocumentView<'_>,
     objects: &[VectorObject],
     from: usize,
@@ -2149,7 +2158,7 @@ pub(crate) fn collect_form_leaves_from(
             diag.form_cycles += 1;
             continue;
         }
-        if path.len() >= crate::content::MAX_FORM_DEPTH {
+        if path.len() >= pdfcer_model::content::MAX_FORM_DEPTH {
             diag.form_depth_overflows += 1;
             continue;
         }
@@ -2229,7 +2238,7 @@ fn form_content(view: &DocumentView<'_>, id: ObjId) -> Option<(ContentStream, Di
     // object either way.
     let content = view
         .slice(stream.data_span)
-        .and_then(|raw| crate::filters::decode_stream(&stream.dict, raw).ok())
+        .and_then(|raw| pdfcer_model::filters::decode_stream(&stream.dict, raw).ok())
         .and_then(|decoded| ContentStream::parse(decoded).ok())?;
     // §7.8.3: a form's own `/Resources` if it has one, otherwise the
     // invoking context's — which is what the outer walk already resolved,
@@ -2301,7 +2310,7 @@ fn push_form_children(
 ///   snaps to the geometry actually on screen.
 /// - `&doc.view()` decomposes **the base revision**. This is what a
 ///   one-shot CLI operation passes, and what
-///   [`EditSession`](crate::edit::EditSession)'s own vector-surgery path
+///   `EditSession` (`pdfcer_core::edit::EditSession`)'s own vector-surgery path
 ///   passes deliberately: its `object_index` values must line up with a
 ///   caller that indexed the base, which is why editing a page whose
 ///   content was already rewritten this session is *refused* rather than
@@ -2309,15 +2318,16 @@ fn push_form_children(
 ///
 /// # Errors
 ///
-/// [`crate::content::ContentError`] if the content streams cannot be
+/// [`pdfcer_model::content::ContentError`] if the content streams cannot be
 /// decoded or tokenized (the same failure the renderer would hit).
 ///
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::page_tree::pages;
-/// use pdfcer_core::vector::{decompose_page, Matrix};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_model::page_tree::pages;
+/// use pdfcer_geom::geometry::Matrix;
+/// use pdfcer_vector::decompose::decompose_page;
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let page = &pages(doc)?[0];
@@ -2330,7 +2340,7 @@ pub fn decompose_page(
     view: &DocumentView<'_>,
     page: &Page,
     initial: Matrix,
-) -> Result<PageObjects, crate::content::ContentError> {
+) -> Result<PageObjects, pdfcer_model::content::ContentError> {
     let content = ContentStream::from_page(view, page)?;
     let xobjects = DocumentXObjects {
         view,
@@ -2400,9 +2410,10 @@ pub fn decompose(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{
-///     Matrix, NoFonts, NoXObjects, TextPreview, VectorObject, decompose_with_fonts,
+/// use pdfcer_geom::geometry::Matrix;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::decompose::{
+///     NoFonts, NoXObjects, TextPreview, VectorObject, decompose_with_fonts,
 /// };
 ///
 /// // With no font resolver the text object is honest about WHY it has no
@@ -2417,7 +2428,7 @@ pub fn decompose(
 /// assert_eq!(font.resource, "F1");
 /// assert_eq!(font.size, 12.0);
 /// assert_eq!(font.base_font, None); // no resolver, so no typeface claim
-/// # Ok::<(), pdfcer_core::content::ContentError>(())
+/// # Ok::<(), pdfcer_model::content::ContentError>(())
 /// ```
 #[must_use]
 pub fn decompose_with_fonts(
@@ -2448,7 +2459,7 @@ pub fn decompose_with_fonts(
 /// CTM (the only geometry-load-bearing part), the stroke geometry width,
 /// the device colours, and the text-state parameters the approximate text
 /// bbox and the text preview need. Saved/restored by `q`/`Q` (§8.4.2), like
-/// the renderer's [`crate::content`]-driven state.
+/// the renderer's [`pdfcer_model::content`]-driven state.
 ///
 /// `Clone` rather than `Copy` since the resolved font joined it: the font
 /// IS part of the text state and therefore part of the graphics state
@@ -2488,13 +2499,13 @@ struct GState {
     font: Option<Arc<ExtractFont>>,
     /// The §9.3 Table 105 text-state parameters — `Tc`, `Tw`, `Th`, `TL`,
     /// `Trise`, `Tmode` — held as the crate-shared
-    /// [`TextStateParams`](crate::text_state::TextStateParams) rather than
+    /// [`TextStateParams`](pdfcer_text::text_state::TextStateParams) rather than
     /// as five private fields (Pass 19.0).
     ///
     /// This walk is a *reading* walk: it consumes these values for one
     /// purpose, the approximate text bounding box, and needs no restore
     /// provenance. So it composes the values-only half of the shared
-    /// model, not [`AmbientTextState`](crate::text_state::AmbientTextState)
+    /// model, not [`AmbientTextState`](pdfcer_text::text_state::AmbientTextState)
     /// — a deliberate partial adoption, documented rather than silently
     /// divergent. `h_scale` here is `Th` (the ratio), matching what the
     /// §9.4.4 displacement formula multiplies by.
@@ -2913,7 +2924,7 @@ impl<'a> Decomposer<'a> {
                 }
             }
             b"d" => {
-                if let Some(d) = super::stroke_style::dash_from_operands(operands) {
+                if let Some(d) = crate::stroke::dash_from_operands(operands) {
                     self.gs.dash = d;
                 }
             }
@@ -3597,7 +3608,7 @@ impl<'a> Decomposer<'a> {
     ///    what keeps this walk inside `pdfcer-core` (R21 puts glyph
     ///    rasterization in `pdfcer-render`).
     /// 2. `tx = (w0·Tfs + Tc + Tw)·Th`, through the shared
-    ///    [`advance_tx`](crate::text_extract::font) — the ONE copy of that
+    ///    [`advance_tx`](pdfcer_text::text_extract::font) — the ONE copy of that
     ///    formula in the crate, also used by extraction and redaction.
     ///    `Tw` participates only for the single-byte code 32 (§9.3.3), a
     ///    decision [`ExtractFont::codes`] already makes per code.
@@ -3860,7 +3871,7 @@ impl<'a> Decomposer<'a> {
             } else {
                 0.0
             };
-            let tx = crate::text_extract::font::advance_tx(w0, tfs, tc, tw, th);
+            let tx = pdfcer_text::text_extract::font::advance_tx(w0, tfs, tc, tw, th);
 
             // §9.4.4: Trm = [Tfs·Th 0 0 Tfs 0 Ts] × Tm × CTM.
             let params = Matrix::new(tfs * th, 0.0, 0.0, tfs, 0.0, rise);
@@ -4321,8 +4332,8 @@ fn subpath_is_quad(sp: &Subpath) -> bool {
 )]
 mod tests {
     use super::*;
-    use crate::PdfVersion;
-    use crate::object::{Name, ObjId};
+    use pdfcer_model::PdfVersion;
+    use pdfcer_model::object::{Name, ObjId};
     use std::collections::BTreeMap;
 
     fn model(src: &[u8]) -> PageObjects {

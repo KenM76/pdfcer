@@ -241,6 +241,8 @@ pdfcer-structure.workspace = true
 pdfcer-3d-annot.workspace = true
 # pdfcer-optimize: the space audit.
 pdfcer-optimize.workspace = true
+# pdfcer-vector: content decomposition (vector::decompose).
+pdfcer-vector.workspace = true
 aes = { version = "0.9.2", default-features = false }
 cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------

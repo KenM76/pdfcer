@@ -5,9 +5,13 @@
 //! let many `BT`…`ET` blocks inherit them. A text object's bytes are its
 //! `BT`…`ET`, so what it inherits is not in them.
 
-use super::decompose::{DevicePaintSpace, PathPaint};
-use crate::text_state::TextStateParams;
-use crate::writer::content::emit_number;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use crate::decompose::{DevicePaintSpace, PathPaint};
+use pdfcer_model::writer::content::emit_number;
+use pdfcer_text::text_state::TextStateParams;
 
 /// The colour and text state in force at a text object's `BT`.
 ///
@@ -46,7 +50,8 @@ impl TextInherited {
     /// as `/Name cs … scn`, whose name the caller must bind like any other
     /// resource. A pattern colour is not written: its pattern name is not in
     /// the model.
-    pub(crate) fn emit(&self, out: &mut Vec<u8>) {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn emit(&self, out: &mut Vec<u8>) {
         emit_paint(out, &self.fill, false);
         emit_paint(out, &self.stroke, true);
         let t = &self.text_state;
@@ -126,7 +131,7 @@ fn emit_paint(out: &mut Vec<u8>, paint: &PathPaint, stroking: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vector::geometry::Rgb;
+    use pdfcer_geom::geometry::Rgb;
 
     fn emitted(state: &TextInherited) -> String {
         let mut out = Vec::new();
