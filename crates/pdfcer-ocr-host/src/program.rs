@@ -12,7 +12,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::ocr::addon_manifest::AddonKind;
-use pdfcer_core::ocr::addons::{MAX_VERIFY_BYTES, OcrModel, VerifyError, check_opened};
+use pdfcer_core::ocr::addons::{MAX_VERIFY_BYTES, OcrModel, VerifyError, check_opened, open_seen};
 use pdfcer_core::ocr::{OcrPage, RecognizedWord};
 
 use crate::runner::RunOptions;
@@ -365,8 +365,9 @@ impl ProgramEngine {
     }
 
     /// Open and hash every pinned file, returning the open handles. Each is
-    /// looked at without following a link, held open, then hashed through
-    /// the handle ([`check_opened`]), within [`MAX_VERIFY_BYTES`] in all.
+    /// looked at without following a link, opened without following one and
+    /// shared for reading only ([`open_seen`]), then hashed through the
+    /// handle ([`check_opened`]), within [`MAX_VERIFY_BYTES`] in all.
     fn hold_verified(&self) -> Result<Vec<File>, ProgramError> {
         let Some(model) = &self.pinned else {
             return Ok(Vec::new());
@@ -385,10 +386,7 @@ impl ProgramEngine {
                     });
                 }
                 budget = budget.saturating_sub(len);
-                let mut f = open_shared_read(&path).map_err(|e| VerifyError::Unreadable {
-                    path: path.clone(),
-                    reason: e.to_string(),
-                })?;
+                let mut f = open_seen(&path, &seen, true)?;
                 check_opened(&path, &mut f, len, &digest.sha256).map(|()| f)
             });
             match verified {
@@ -403,23 +401,6 @@ impl ProgramEngine {
         }
         Ok(held)
     }
-}
-
-/// Open for reading while letting others only read: write, rename and
-/// delete fail until the handle closes.
-#[cfg(windows)]
-fn open_shared_read(path: &Path) -> std::io::Result<File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    const FILE_SHARE_READ: u32 = 0x1;
-    std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ)
-        .open(path)
-}
-
-#[cfg(not(windows))]
-fn open_shared_read(path: &Path) -> std::io::Result<File> {
-    File::open(path)
 }
 
 /// The program's command for `options`, reading the language data under

@@ -25,6 +25,8 @@ use std::path::{Path, PathBuf};
 
 use sha2::Digest as _;
 
+pub use crate::plain_open::open_seen;
+
 pub use super::addon_manifest::MANIFEST_FILE;
 use super::addon_manifest::{AddonKind, ManifestError, OcrModelManifest, parse_manifest_bytes};
 
@@ -163,10 +165,11 @@ impl OcrModel {
     ///
     /// Each file is looked at without following a link
     /// ([`Self::plain_file`]), refused over [`MAX_VERIFY_FILE_BYTES`] or the
-    /// budget, then opened; the handle must still be a plain file of the size
-    /// seen, and exactly that many bytes must be read. A path swapped for
-    /// another plain file of the same size between the look and the open is
-    /// not caught: the digest then decides.
+    /// budget, then opened without following a link ([`open_seen`]); the
+    /// handle must still be that plain file of the size seen, and exactly
+    /// that many bytes must be read. A path swapped for another plain file
+    /// of the same size between the look and the open is not caught on
+    /// Windows: the digest then decides.
     ///
     /// # Errors
     ///
@@ -184,7 +187,7 @@ impl OcrModel {
                 return Err(VerifyError::TooLarge { path, len, limit });
             }
             *budget = budget.saturating_sub(len);
-            let mut file = std::fs::File::open(&path).map_err(|e| unreadable(&path, &e))?;
+            let mut file = open_seen(&path, &seen, false)?;
             check_opened(&path, &mut file, len, &digest.sha256)?;
         }
         Ok(manifest.files.len())
@@ -471,8 +474,8 @@ pub fn discover_ocr_models(roots: &[PathBuf]) -> OcrModelDiscovery {
             continue;
         }
         match walk.manifest_at(root) {
-            Some(true) => walk.manifest_folder(root, root),
-            Some(false) => walk.children(root, root, 1),
+            Some(Some(seen)) => walk.manifest_folder(root, root, &seen),
+            Some(None) => walk.children(root, root, 1),
             None => {}
         }
     }
@@ -511,17 +514,17 @@ impl Walk {
         });
     }
 
-    /// Whether `dir` holds a plain manifest file: `Some(true)`, none
-    /// `Some(false)`, a linked one `None` (noted).
-    fn manifest_at(&mut self, dir: &Path) -> Option<bool> {
+    /// Whether `dir` holds a plain manifest file: `Some(Some(seen))` with
+    /// what the look saw, none `Some(None)`, a linked one `None` (noted).
+    fn manifest_at(&mut self, dir: &Path) -> Option<Option<std::fs::Metadata>> {
         let path = dir.join(MANIFEST_FILE);
         match std::fs::symlink_metadata(&path) {
             Ok(m) if is_link(&m) => {
                 self.out.notes.push(DiscoveryNote::Link(path));
                 None
             }
-            Ok(m) => Some(m.is_file()),
-            Err(_) => Some(false),
+            Ok(m) => Some(m.is_file().then_some(m)),
+            Err(_) => Some(None),
         }
     }
 
@@ -576,8 +579,8 @@ impl Walk {
             let Some(has_manifest) = self.manifest_at(&sub) else {
                 continue;
             };
-            if has_manifest {
-                self.manifest_folder(root, &sub);
+            if let Some(seen) = has_manifest {
+                self.manifest_folder(root, &sub, &seen);
             } else if let Some(engine) = bare_engine(&sub).filter(|_| depth == 1) {
                 self.register(root, &sub, engine.to_owned(), engine.to_owned(), None);
             } else if depth < MAX_ADDON_DEPTH {
@@ -586,23 +589,37 @@ impl Walk {
         }
     }
 
-    fn manifest_folder(&mut self, root: &Path, folder: &Path) {
+    /// Read and parse `folder`'s manifest, which a look saw as `seen`. A
+    /// manifest swapped for a link since then is noted as a link and never
+    /// read.
+    fn manifest_folder(&mut self, root: &Path, folder: &Path, seen: &std::fs::Metadata) {
         let path = folder.join(MANIFEST_FILE);
-        let read = std::fs::File::open(&path).and_then(|f| {
-            let mut bytes = Vec::new();
-            let cap = (super::addon_manifest::MAX_MANIFEST_BYTES as u64).saturating_add(1);
-            f.take(cap).read_to_end(&mut bytes).map(|_| bytes)
-        });
-        let bytes = match read {
-            Ok(b) => b,
+        let file = match open_seen(&path, seen, false) {
+            Ok(f) => f,
+            Err(VerifyError::Changed { .. }) => {
+                self.out.notes.push(DiscoveryNote::Link(path));
+                return;
+            }
             Err(e) => {
-                let reason = e.to_string();
+                let reason = match e {
+                    VerifyError::Unreadable { reason, .. } => reason,
+                    other => other.to_string(),
+                };
                 self.out
                     .notes
                     .push(DiscoveryNote::Unreadable { path, reason });
                 return;
             }
         };
+        let mut bytes = Vec::new();
+        let cap = (super::addon_manifest::MAX_MANIFEST_BYTES as u64).saturating_add(1);
+        if let Err(e) = file.take(cap).read_to_end(&mut bytes) {
+            let reason = e.to_string();
+            self.out
+                .notes
+                .push(DiscoveryNote::Unreadable { path, reason });
+            return;
+        }
         match parse_manifest_bytes(&bytes) {
             Ok(m) => {
                 if !m.unknown_keys.is_empty() {
@@ -865,6 +882,37 @@ mod tests {
         }
         #[cfg(not(any(unix, windows)))]
         false
+    }
+
+    // X174: a manifest swapped for a link after the look is never read.
+    #[test]
+    fn a_manifest_swapped_for_a_link_after_the_look_is_not_parsed() {
+        let r = scratch("manifest-swap");
+        let dir = r.join("m");
+        addon(
+            &dir,
+            "name = m
+engine = ocrs
+",
+        );
+        let away = r.join("away.txt");
+        std::fs::write(&away, "not a manifest").unwrap();
+        let mut walk = Walk::default();
+        let seen = walk.manifest_at(&dir).unwrap().unwrap();
+        let manifest = dir.join(MANIFEST_FILE);
+        std::fs::remove_file(&manifest).unwrap();
+        #[cfg(unix)]
+        let linked = std::os::unix::fs::symlink(&away, &manifest).is_ok();
+        #[cfg(windows)]
+        let linked = std::os::windows::fs::symlink_file(&away, &manifest).is_ok();
+        #[cfg(not(any(unix, windows)))]
+        let linked = false;
+        if !linked {
+            return;
+        }
+        walk.manifest_folder(&r, &dir, &seen);
+        assert!(walk.out.models.is_empty(), "{:?}", walk.out.models);
+        assert_eq!(walk.out.notes, [DiscoveryNote::Link(manifest)]);
     }
 
     #[test]

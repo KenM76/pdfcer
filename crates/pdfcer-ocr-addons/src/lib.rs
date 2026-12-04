@@ -19,3 +19,6 @@ pub mod addon_manifest;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod addons;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod plain_open;
