@@ -101,6 +101,17 @@ impl PickedLine {
     pub fn length(&self) -> f64 {
         (self.end.x - self.start.x).hypot(self.end.y - self.start.y)
     }
+
+    /// Unit direction from `apex` toward this line's pick: the side of the
+    /// apex the operator chose. `None` when the pick is on the apex to within
+    /// `max(length, 1) * 1e-9`, a tolerance relative to the line so a pick
+    /// that is on the apex only up to rounding has no side.
+    #[must_use]
+    pub fn side_from(&self, apex: Point) -> Option<(f64, f64)> {
+        let (dx, dy) = (self.pick.x - apex.x, self.pick.y - apex.y);
+        let len = dx.hypot(dy);
+        (len > self.length().max(1.0) * 1e-9).then(|| (dx / len, dy / len))
+    }
 }
 
 /// How close to parallel counts as parallel.
@@ -306,9 +317,7 @@ pub fn classify_two_lines(
     let apex = infinite_intersection(a, b, ax, ay, bx, by)?;
     // Orient each line AWAY from the apex, toward where the operator clicked.
     // This is the whole mechanism by which the pick chooses the angle.
-    let ua = away_from(apex, a.pick);
-    let ub = away_from(apex, b.pick);
-    let (ua, ub) = match (ua, ub) {
+    let (ua, ub) = match (a.side_from(apex), b.side_from(apex)) {
         (Some(u), Some(v)) => (u, v),
         // The operator clicked exactly at the apex on one of the lines, so
         // that line offers no side. Fall back to the segment's own direction
@@ -331,16 +340,6 @@ pub fn classify_two_lines(
         apex,
         apex_is_real: on_segment(a, apex) && on_segment(b, apex),
     })
-}
-
-/// Unit vector from `apex` toward `pick`, or `None` if they coincide.
-fn away_from(apex: Point, pick: Point) -> Option<(f64, f64)> {
-    let (dx, dy) = (pick.x - apex.x, pick.y - apex.y);
-    let len = dx.hypot(dy);
-    if len <= f64::EPSILON {
-        return None;
-    }
-    Some((dx / len, dy / len))
 }
 
 /// Where the two INFINITE lines cross.

@@ -227,25 +227,26 @@ pub fn author_centre_line(
                 Point::new(ux, uy),
             )
         }
-        TwoLineRelation::Angled { apex, .. } => (
-            apex,
-            bisector(apex, a, b).ok_or(CentreLineRefusal::Degenerate)?,
-        ),
+        TwoLineRelation::Angled { apex, .. } => {
+            let dir = bisector(apex, a, b).ok_or(CentreLineRefusal::Degenerate)?;
+            if a.side_from(apex).is_none() && b.side_from(apex).is_none() {
+                (apex, unpicked_side(apex, dir, a, b))
+            } else {
+                (apex, dir)
+            }
+        }
     };
-    let span = |l: &PickedLine| {
-        let (s, e) = (dot(sub(l.start, origin), dir), dot(sub(l.end, origin), dir));
-        (s.min(e), s.max(e))
+    // A bisector halves only the picked angle: behind the apex lies the
+    // opposite angle, so an angled line starts no earlier than the apex.
+    let floor = match relation {
+        TwoLineRelation::Angled { .. } => 0.0,
+        _ => f64::NEG_INFINITY,
     };
-    let ((a_lo, a_hi), (b_lo, b_hi)) = (span(a), span(b));
-    let (lo, hi) = (a_lo.max(b_lo), a_hi.min(b_hi));
+    let (lo, hi) = overlap(a, b, origin, dir, floor);
     if hi - lo <= a.length().max(b.length()).max(1.0) * 1e-6 {
         return Err(CentreLineRefusal::NoOverlap);
     }
     let at = |t: f64| Point::new(dir.x.mul_add(t, origin.x), dir.y.mul_add(t, origin.y));
-    let floor = match relation {
-        TwoLineRelation::Angled { .. } => lo.min(0.0),
-        _ => f64::NEG_INFINITY,
-    };
     Ok(CentreLineAuthoring {
         kind: DimensionKind::CentreLine {
             a: at((lo - overshoot).max(floor)),
@@ -258,20 +259,55 @@ pub fn author_centre_line(
     })
 }
 
-/// Unit bisector of the wedge from `apex` toward each line's pick; falls
-/// back to each line's own direction when a pick sits on the apex.
-fn bisector(apex: Point, a: &PickedLine, b: &PickedLine) -> Option<Point> {
-    let arm = |l: &PickedLine| {
-        let d = sub(l.pick, apex);
-        let len = d.x.hypot(d.y);
-        if len > f64::EPSILON {
-            Some(Point::new(d.x / len, d.y / len))
-        } else {
-            l.direction().map(|(x, y)| Point::new(x, y))
-        }
+/// Where both segments project onto the line through `origin` along `dir`,
+/// starting no earlier than `floor`: `(lo, hi)`, empty when `hi <= lo`.
+fn overlap(a: &PickedLine, b: &PickedLine, origin: Point, dir: Point, floor: f64) -> (f64, f64) {
+    let span = |l: &PickedLine| {
+        let (s, e) = (dot(sub(l.start, origin), dir), dot(sub(l.end, origin), dir));
+        (s.min(e), s.max(e))
     };
-    let (ua, ub) = (arm(a)?, arm(b)?);
-    let (sx, sy) = (ua.x + ub.x, ua.y + ub.y);
+    let ((a_lo, a_hi), (b_lo, b_hi)) = (span(a), span(b));
+    (a_lo.max(b_lo).max(floor), a_hi.min(b_hi))
+}
+
+/// With both picks on the apex, neither names a side, so the bisector's
+/// sign is chosen here rather than by which way a segment was drawn: the
+/// side where the segments overlap more, then on a tie the one pointing to
+/// +x (or +y when vertical).
+fn unpicked_side(apex: Point, dir: Point, a: &PickedLine, b: &PickedLine) -> Point {
+    let flip = Point::new(-dir.x, -dir.y);
+    let len = |d: Point| {
+        let (lo, hi) = overlap(a, b, apex, d, 0.0);
+        hi - lo
+    };
+    let (fwd, back) = (len(dir), len(flip));
+    let tol = a.length().max(b.length()).max(1.0) * 1e-9;
+    let canonical = dir.x > 1e-12 || (dir.x.abs() <= 1e-12 && dir.y > 0.0);
+    if back > fwd + tol || ((back - fwd).abs() <= tol && !canonical) {
+        flip
+    } else {
+        dir
+    }
+}
+
+/// Unit bisector of the wedge from `apex` toward each line's pick. A pick
+/// on the apex has no side, so that arm falls back to the line's own
+/// direction, turned if needed so the wedge is the smaller angle (the one
+/// `classify_two_lines` reports); the result then does not depend on which
+/// way the segment was drawn.
+fn bisector(apex: Point, a: &PickedLine, b: &PickedLine) -> Option<Point> {
+    let dir = |l: &PickedLine| l.direction().map(|(x, y)| Point::new(x, y));
+    let side = |l: &PickedLine| l.side_from(apex).map(|(x, y)| Point::new(x, y));
+    let (sa, sb) = (side(a), side(b));
+    let (mut p, mut q) = (sa.or_else(|| dir(a))?, sb.or_else(|| dir(b))?);
+    if dot(p, q) < 0.0 {
+        if sb.is_none() {
+            q = Point::new(-q.x, -q.y);
+        } else if sa.is_none() {
+            p = Point::new(-p.x, -p.y);
+        }
+    }
+    let (sx, sy) = (p.x + q.x, p.y + q.y);
     let len = sx.hypot(sy);
     (len > 1e-9).then(|| Point::new(sx / len, sy / len))
 }
@@ -479,5 +515,129 @@ impl DimensionRecord {
     pub fn centre_snap_points(&self, group: &Group) -> Vec<CentreSnapPoint> {
         self.kind
             .centre_snap_points(super::resolve_style(group, &self.style))
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic, clippy::arithmetic_side_effects)]
+mod picked_angle_tests {
+    use super::*;
+    use crate::group::DimensionKind;
+    use pdfcer_vector::lines::HitTarget;
+
+    fn pl(start: Point, end: Point, pick: Option<Point>) -> PickedLine {
+        let mid = Point::new(f64::midpoint(start.x, end.x), f64::midpoint(start.y, end.y));
+        PickedLine {
+            target: HitTarget::Object(0),
+            subpath: 0,
+            segment: 0,
+            start,
+            end,
+            pick: pick.unwrap_or(mid),
+        }
+    }
+
+    fn ends(a: &PickedLine, b: &PickedLine) -> (Point, Point, CentreLineAuthoring) {
+        let fit = author_centre_line(a, b, ParallelPolicy::default(), 9.0).unwrap();
+        let DimensionKind::CentreLine { a: f, b: t } = fit.kind else {
+            panic!("not a centre line")
+        };
+        (f, t, fit)
+    }
+
+    fn heading(f: Point, t: Point) -> (f64, f64) {
+        let l = (t.x - f.x).hypot(t.y - f.y);
+        ((t.x - f.x) / l, (t.y - f.y) / l)
+    }
+
+    #[test]
+    fn crossing_segments_through_the_apex_keep_to_the_picked_angle() {
+        let a = pl(
+            Point::new(-100.0, 0.0),
+            Point::new(100.0, 0.0),
+            Some(Point::new(50.0, 0.0)),
+        );
+        let b = pl(
+            Point::new(0.0, -100.0),
+            Point::new(0.0, 100.0),
+            Some(Point::new(0.0, 50.0)),
+        );
+        let (from, to, fit) = ends(&a, &b);
+        assert!(from.x.hypot(from.y) < 1e-9, "starts at the apex: {from:?}");
+        assert!(
+            to.x > 0.0 && to.y > 0.0,
+            "ends in the picked quadrant: {to:?}"
+        );
+        assert!((fit.overlap - 100.0 * std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn apex_picks_bisect_the_smaller_angle_whichever_way_a_line_runs() {
+        let a = pl(Point::new(-100.0, 0.0), Point::new(100.0, 0.0), None);
+        let ra = pl(Point::new(100.0, 0.0), Point::new(-100.0, 0.0), None);
+        let (s, e) = (Point::new(100.0, -100.0), Point::new(-100.0, 100.0));
+        let mut seen = Vec::new();
+        for (a, b) in [
+            (&a, pl(s, e, None)),
+            (&a, pl(e, s, None)),
+            (&ra, pl(s, e, None)),
+        ] {
+            let (f, t, fit) = ends(a, &b);
+            assert!(matches!(
+                fit.relation,
+                TwoLineRelation::Angled { degrees, .. } if (degrees - 45.0).abs() < 1e-9
+            ));
+            let h = heading(f, t);
+            assert!((h.0.abs().acos().to_degrees() - 22.5).abs() < 1e-9, "{h:?}");
+            seen.push(h);
+        }
+        let first = *seen.first().unwrap();
+        for h in seen.iter().skip(1) {
+            assert!((h.0 - first.0).abs() < 1e-9 && (h.1 - first.1).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn one_pick_on_the_apex_turns_toward_the_picked_arm() {
+        // b crosses the apex, is picked on it and is drawn away from a's
+        // picked side; its arm turns so the wedge is the 45-degree one
+        // beside a's pick.
+        let a = pl(
+            Point::new(0.0, 0.0),
+            Point::new(100.0, 0.0),
+            Some(Point::new(80.0, 0.0)),
+        );
+        let b = pl(
+            Point::new(100.0, 100.0),
+            Point::new(-100.0, -100.0),
+            Some(Point::new(0.0, 0.0)),
+        );
+        let (f, t, fit) = ends(&a, &b);
+        assert!(matches!(
+            fit.relation,
+            TwoLineRelation::Angled { degrees, .. } if (degrees - 45.0).abs() < 1e-9
+        ));
+        let h = heading(f, t);
+        assert!(
+            h.0 > 0.0 && h.1 > 0.0,
+            "toward a's pick and b's turned arm: {h:?}"
+        );
+    }
+
+    #[test]
+    fn a_pick_on_the_apex_only_to_within_rounding_has_no_side() {
+        // The apex computes to x = 1.4e-14, so the midpoint pick is 1.4e-14
+        // off it: still on the apex, not a side making a 0-degree angle.
+        let a = pl(Point::new(-100.0, 0.0), Point::new(100.0, 0.0), None);
+        let b = pl(
+            Point::new(100.0, -100.0),
+            Point::new(-100.0, 100.0),
+            Some(Point::new(1e-12, 0.0)),
+        );
+        let (_, _, fit) = ends(&a, &b);
+        assert!(matches!(
+            fit.relation,
+            TwoLineRelation::Angled { degrees, .. } if (degrees - 45.0).abs() < 1e-9
+        ));
     }
 }
