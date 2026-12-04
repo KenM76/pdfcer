@@ -117,6 +117,7 @@ mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor;
 mod dimension_anchor_paste;
+mod dimension_angle_form;
 mod dimension_centre_mark;
 mod dimension_circle;
 mod dimension_paste_carry;
@@ -39120,48 +39121,14 @@ impl EditSession {
         self.check_certification_for_annotation()
     }
 
-    /// Which specialised verb owns this annotation, if any — the routing
-    /// decision, shared between the real call and the preview.
-    ///
-    /// Whether this annotation is a **ce dimension** — asked TWO ways, and
-    /// both are load-bearing (`Pass 107.0`).
-    ///
-    /// # Why the `/IT` half had to be widened, and the shape of the near-miss
-    ///
-    /// Until `Pass 107.0` every ce dimension was a `/Line` with
-    /// `/IT /LineDimension`, and one string comparison was the whole test.
-    /// `Pass 107.0` added the PERIMETER kind, which authors `/Polygon` +
-    /// `/IT /PolygonDimension` or `/PolyLine` + `/IT /PolyLineDimension`
-    /// (ISO 32000-1 §12.5.6.9 Table 178) — and a `/Polygon` with a stroke and
-    /// a `/C` is byte-shaped exactly like a markup polygon pdfcer can author.
-    /// So the un-widened guard would have let [`Self::set_markup_style`]
-    /// regenerate a perimeter ce dimension as a BARE POLYGON: measured label
-    /// gone, silently, from something the operator asked only to recolour.
-    /// That is precisely the failure
-    /// [`EditError::AnnotationIsCeDimension`] was written to prevent, reached
-    /// through a variant that did not exist when it was written.
-    ///
-    /// The general lesson, because this project has paid for it before:
-    /// **widening the world past a refusal is the same act as removing the
-    /// refusal.** A guard keyed on an enumerated value silently stops
-    /// covering the cases added after it, and nothing reports that.
-    ///
-    /// # Why the SIDECAR half exists as well
-    ///
-    /// The two tests fail in opposite directions and neither subsumes the
-    /// other:
-    ///
-    /// - The `/PieceInfo` sidecar is pdfcer's authority on what is a ce
-    ///   dimension, but a document whose sidecar was written by a NEWER build,
-    ///   or stripped by another product, has ce dimensions the model cannot
-    ///   see — and their `/IT` is still on the page.
-    /// - `/IT` is *"a hint of intent"* a third party may rewrite or drop, and
-    ///   it is not unique to pdfcer; the sidecar is what proves the annotation
-    ///   is one of ours.
-    ///
-    /// Either answer of "yes" refuses the restyle and signposts
-    /// [`Self::set_dimension_style`]. A false positive costs a signpost; a
-    /// false negative costs a measurement.
+    /// Whether this annotation is a **ce dimension**, asked two ways because
+    /// they fail in opposite directions: the `/IT` dimension intents (or the
+    /// angle form's `/PCMeasureKind`) survive a sidecar from a newer build or
+    /// stripped by another product; the `/PieceInfo` sidecar survives a third
+    /// party rewriting `/IT`, which is only a hint of intent (§12.5.2).
+    /// Either "yes" refuses the restyle and signposts
+    /// [`Self::set_dimension_style`]: a false positive costs a signpost, a
+    /// false negative a measurement.
     fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
         if let Some(Object::Name(n)) = current.get(b"IT").map(|o| self.resolve_value(o))
             && matches!(
@@ -39171,12 +39138,18 @@ impl EditSession {
         {
             return true;
         }
+        if dimension_angle_form::is_angle_form(self, current) {
+            return true;
+        }
         self.read_dimension_model()
             .dimensions()
             .iter()
             .any(|d| d.annot == Some(annot_id))
     }
 
+    /// Which specialised verb owns this annotation, if any — the routing
+    /// decision, shared between the real call and the preview.
+    ///
     /// `None` means the general path handles it.
     fn delegated_route_for(
         &self,
@@ -50220,30 +50193,16 @@ const SIDECAR_DATE: &str = "D:20260801000000Z";
 /// product name, per ISO 32000-1 §14.5 ("the name of the application").
 ///
 /// Only this key is written; reads fall back to another writer's key
-/// ([`crate::dimension::sidecar::PIECE_KEYS`]). Pre-release builds (code name
-/// `pdfce`, v0.5.1–v0.27.0) wrote `/pdfce`; a fallback reader for it was
-/// shipped in `Pass 247.1` and REMOVED the same day on the operator's
-/// ruling — nobody had used the software in production, so there was
-/// nothing to stay compatible with.
+/// ([`crate::dimension::sidecar::PIECE_KEYS`]).
 const SIDECAR_KEY: &[u8] = b"pdfcer";
 
-// =====================================================================
-// Dimensioning subsystem wiring (Pass 12.M2, decision 011 §2.3/§2.4)
-// =====================================================================
-//
-// The additive in-document integration of the `pdfcer-core::dimension`
-// subsystem. Each method reads the authoritative model from the catalog
-// `/PieceInfo /pdfcer /Private` sidecar (or starts fresh), mutates it,
-// re-authors any affected `/AP`(s), (re)registers the per-group `/OCG` in
-// `/OCProperties`, writes the sidecar back, and commits everything as ONE
-// undoable command. All authoring is ADDITIVE (overlay-append, §5.8, R46
-// zero-exception): no page content-stream byte is touched — the same
-// discipline (and the same private helpers: `alloc_number`, `stage_bytes`,
-// `annots_writes`, `commit`) as `add_markup`.
+// Dimensioning: each method reads the model, mutates it, re-authors the
+// affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
+// undoable command. Additive: no page content-stream byte is touched (§5.8).
 impl EditSession {
-    /// The authoritative dimensioning model stored in this document's
-    /// catalog `/PieceInfo` sidecar, or a fresh model if none is stored
-    /// (Pass 12.M2). Overlay-aware — reflects edits made in this session.
+    /// The dimensioning model: the catalog `/PieceInfo` sidecar's, plus a
+    /// record for each polyline angle form no record names; a fresh model if
+    /// neither exists. Overlay-aware — reflects edits made in this session.
     #[must_use]
     pub fn dimension_model(&self) -> DimensionModel {
         self.read_dimension_model()
@@ -56917,24 +56876,14 @@ impl EditSession {
         Ok(objects)
     }
 
-    /// Read the authoritative model from the catalog `/PieceInfo /pdfcer
-    /// /Private` sidecar, or a fresh model if absent/unparseable (the
-    /// disclose-and-start-fresh posture: a malformed sidecar never panics).
+    /// [`Self::try_read_dimension_model`], or a fresh model; never panics.
     fn read_dimension_model(&self) -> DimensionModel {
         self.try_read_dimension_model().unwrap_or_default()
     }
 
-    /// Refuse a ce-dimension WRITE when the document's sidecar came from a
-    /// newer pdfcer than this build understands (Pass 27.2).
-    ///
-    /// Called by every ce-dimension mutation, in the same position as
-    /// [`Self::check_certification`] — before any object is touched, so a
-    /// refusal leaves the document exactly as it was (rule 4).
-    ///
-    /// A document with NO sidecar is not a newer document; it is a document
-    /// that has never been dimensioned, and starting one is the whole point.
-    /// Only a sidecar that declares a version this build cannot fully
-    /// represent is refused.
+    /// Refuse a ce-dimension write, before any object is touched, when the
+    /// sidecar declares a newer version than this build supports. No sidecar
+    /// is not refused: that document has simply never been dimensioned.
     fn check_dimension_sidecar(&self) -> Result<(), EditError> {
         let Some(cid) = self.graph().catalog_id() else {
             return Ok(());
@@ -56954,18 +56903,22 @@ impl EditSession {
     }
 
     /// The model from the first sidecar [`crate::dimension::sidecar::PIECE_KEYS`]
-    /// finds. One read from another writer's key has its geometry checked
-    /// against each annotation, because that writer does not refresh it on a
-    /// move ([`crate::dimension::reconcile`]); pdfcer's own is taken as stored.
+    /// finds, plus any unrecorded polyline angle form on the pages. One read
+    /// from another writer's key has its geometry checked against each
+    /// annotation ([`crate::dimension::reconcile`]); pdfcer's own is taken as
+    /// stored.
     fn try_read_dimension_model(&self) -> Option<DimensionModel> {
-        let (private, own) = self.sidecar_private(self.graph().catalog_id()?)?;
-        let mut model = deserialize_model(&private)?;
-        if !own {
-            crate::dimension::reconcile::reconcile_model(&mut model, |id| {
-                self.value(id)?.as_dict().cloned()
-            });
-        }
-        Some(model)
+        let read = self.graph().catalog_id().and_then(|cid| {
+            let (private, own) = self.sidecar_private(cid)?;
+            let mut model = deserialize_model(&private)?;
+            if !own {
+                crate::dimension::reconcile::reconcile_model(&mut model, |id| {
+                    self.value(id)?.as_dict().cloned()
+                });
+            }
+            Some(model)
+        });
+        dimension_angle_form::with_angle_forms(self, read)
     }
 
     /// The sidecar's `/Private` under the first `/PieceInfo` key present,

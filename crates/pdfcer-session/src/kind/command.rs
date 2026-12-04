@@ -667,8 +667,8 @@ pub enum CommandKind {
     /// was inherited or shared). Undo removes the copy and restores the page
     /// dictionary byte-identically, so the page goes back to sharing.
     UnshareForm,
-    /// A dimension (Pass 12.M2) was authored onto a page: the `/Line`
-    /// `/IT /LineDimension` annotation + its baked `/AP`, its group's `/OCG`
+    /// A dimension was authored onto a page: its annotation
+    /// (`pdfcer_dimension::annot_form`) + its baked `/AP`, its group's `/OCG`
     /// (allocated on first use) registered in the catalog `/OCProperties`,
     /// and the authoritative `/PieceInfo` sidecar updated — all ONE undo
     /// entry (decision 011 §2.4, §12.9 / §8.11 / §14.5).

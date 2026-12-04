@@ -71,6 +71,7 @@ mod deletion_collateral_structural;
 mod deskew;
 mod differences_ligature_extracts;
 mod digital_id_create;
+mod dimension_angle_form;
 mod dimension_area;
 mod dimension_centre;
 mod dimension_circular_placement;

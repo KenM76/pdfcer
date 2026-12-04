@@ -35,11 +35,7 @@
 //!    mirror + toggleable layer).
 //! 5. [`author`] — the annotation with a fully-baked `/AP` (leader +
 //!    arrowheads + value label), additive (overlay-append, R46
-//!    zero-exception). `/Line` + `/IT /LineDimension` (ISO 32000-1 §12.5.6.7
-//!    Table 175) for a linear, circular or angular ce dimension; `/Polygon` +
-//!    `/IT /PolygonDimension` or `/PolyLine` + `/IT /PolyLineDimension`
-//!    (§12.5.6.9 Table 178) carrying `/Vertices` for a **perimeter**
-//!    (`Pass 107.0`).
+//!    zero-exception), in the form [`annot_form`] tabulates per kind.
 //! 6. [`sidecar`] — the authoritative §14.5 `/PieceInfo /pdfcer /Private` model
 //!    serialization (round-trips the whole [`group::DimensionModel`]).
 //! 7. [`style`] — the **style cascade** (`Pass 69.0`): factory default →
@@ -51,7 +47,7 @@
 //! ## Hybrid storage (decision 011 §2.4 "binding answer 1")
 //!
 //! Three coordinated layers, authored together by `pdfcer_core::edit`:
-//! (a) native `/Line` + `/IT /LineDimension` annotations with baked `/AP`
+//! (a) native measurement annotations ([`annot_form`]) with baked `/AP`
 //! ([`author`]); (b) a per-annotation `/Measure` scale mirror ([`measure_dict`])
 //! — the interop projection; (c) the **authoritative** `/PieceInfo` sidecar
 //! ([`sidecar`]) — pdfcer's own model, its survival guaranteed by R34, not by
@@ -74,6 +70,8 @@
 /// Associative anchors: a measured point bound to another ce dimension's
 /// centre geometry.
 pub mod anchor;
+/// The annotation each kind is written as; the polyline angle form.
+pub mod annot_form;
 /// Area formatting for an area ce dimension: the value scales by the group
 /// scale squared (ISO 32000-1 §12.9 Table 262 `/A`).
 pub mod area;

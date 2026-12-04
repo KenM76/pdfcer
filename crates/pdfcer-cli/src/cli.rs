@@ -11711,8 +11711,8 @@ pub(crate) enum Command {
         #[arg(long, value_enum, default_value_t = ProducerArg::Preserve)]
         producer: ProducerArg,
     },
-    /// Author a dimension: a scaled measurement `/Line`
-    /// `/IT /LineDimension` annotation with a baked appearance, on its group's
+    /// Author a dimension: a scaled measurement annotation (an angle is a
+    /// `/PolyLine` with `/PCMeasureKind /Angle`) with a baked appearance, on its group's
     /// optional-content layer, with the scale mirrored into a portable
     /// `/Measure` dict and the authoritative `/PieceInfo` sidecar updated.
     /// Purely additive — existing page content is left byte-verbatim.

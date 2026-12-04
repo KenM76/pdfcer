@@ -771,84 +771,11 @@ pub fn author_dimension_with_label(
 
     let rect = bounds.into_rect();
 
-    // The annotation dict. Its SUBTYPE, its `/IT` intent and its GEOMETRY KEY
-    // are all kind-dependent (`Pass 107.0`); everything below them is shared.
-    //
-    // - linear/circular/angular -> `/Line` + `/IT /LineDimension` + `/L`
-    //   (ISO 32000-1 §12.5.6.7 Table 175)
-    // - perimeter, closed       -> `/Polygon` + `/IT /PolygonDimension`
-    // - perimeter, open         -> `/PolyLine` + `/IT /PolyLineDimension`
-    //   (both §12.5.6.9 Table 178, `/IT` values PDF 1.7)
+    // Subtype, intent and geometry key: `annot_form`'s table.
     let mut annot = Dict::new();
     annot.insert(Name::from(b"Type"), Object::Name(Name::from(b"Annot")));
     annot.insert(Name::from(b"Rect"), rect_array(rect));
-    if let DimensionKind::Perimeter {
-        ref points, closed, ..
-    } = *kind
-    {
-        // `/Polygon` for a closed shape even though Acrobat's own AREA tool
-        // uses that subtype for its measurements, and `/IT /PolygonDimension`
-        // with it. The subtype is a STRUCTURAL fact — the shape closes — while
-        // `/IT` is explicitly *"a hint of intent"* a reader may ignore
-        // (§12.5.6.9, Table 170 cross-reference), and no intent name for
-        // "the perimeter of a polygon" exists in Table 178's list. The
-        // alternative — writing `/PolyLine` with the first vertex repeated at
-        // the end — was refused twice over: it misrepresents a closed shape as
-        // open to every reader, and it would put n+1 vertices in the file
-        // against n in the sidecar, which is exactly the transposition-shaped
-        // mistake the flat `/Points` layout was chosen to avoid.
-        //
-        // Nothing is at risk from a reader that reads `/PolygonDimension` as
-        // "area": the number is baked into the `/AP` and mirrored in
-        // `/Contents`, and `/IT` cannot cause a value to be recomputed.
-        let (subtype, intent): (&[u8], &[u8]) = if closed {
-            (b"Polygon", b"PolygonDimension")
-        } else {
-            (b"PolyLine", b"PolyLineDimension")
-        };
-        annot.insert(Name::from(b"Subtype"), Object::Name(Name(subtype.to_vec())));
-        annot.insert(Name::from(b"IT"), Object::Name(Name(intent.to_vec())));
-        // §12.5.6.9 Table 178: a FLAT array of alternating x and y in DEFAULT
-        // USER SPACE — the same space as `/Rect` and as `/Line`'s `/L`, so no
-        // transform is involved. An array of `[x y]` pairs would be wrong: the
-        // nested form belongs to PDF 2.0's `/Path` and to `/InkList`.
-        //
-        // For a `/Polygon` the closing segment is supplied BY THE READER and
-        // the first vertex is NOT repeated (§12.5.6.9: a polyline differs from
-        // a polygon "except that the first and last vertex are not implicitly
-        // connected"). Repeating it is not forbidden but is undefined, and the
-        // spec corpus names the opposite error as the real hazard: closing the
-        // ring for a `/PolyLine`, or failing to close it for a `/Polygon`.
-        // pdfcer's own measurement does the closing itself — see
-        // `polyline_length` — and this array stays exactly the picked vertices.
-        let mut flat = Vec::with_capacity(points.len() * 2);
-        for p in points {
-            flat.push(Object::Real(p.x));
-            flat.push(Object::Real(p.y));
-        }
-        annot.insert(Name::from(b"Vertices"), Object::Array(flat));
-        // `/LE`, `/IC` and `/BS` are all deliberately absent. `/LE` defaults to
-        // `[/None /None]`, which is what a measurement wants — a terminator
-        // would assert that the number spans from one end to the other. `/IC`
-        // absent means no interior fill, which is what a perimeter is. `/BS`
-        // is moot: Table 178 states that a present `/AP` "shall take precedence
-        // over the `Vertices` and `BS` entries", and pdfcer always bakes one.
-    } else {
-        annot.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Line")));
-        annot.insert(
-            Name::from(b"IT"),
-            Object::Name(Name::from(b"LineDimension")),
-        );
-        annot.insert(
-            Name::from(b"L"),
-            Object::Array(vec![
-                Object::Real(l0.x),
-                Object::Real(l0.y),
-                Object::Real(l1.x),
-                Object::Real(l1.y),
-            ]),
-        );
-    }
+    super::annot_form::insert_geometry(&mut annot, kind, (l0, l1), angular_arm(kind, style));
     // `/C` — the annotation's own colour (§12.5.2 Table 164), kept in step
     // with what the baked `/AP` actually paints. A reader that ignores the
     // appearance stream and draws from the annotation keys alone (and some
@@ -867,7 +794,11 @@ pub fn author_dimension_with_label(
     );
     // The portable /Measure scale mirror (only when a scale is set). §12.9
     // measures in default user space, so the page's unit composes into /C.
-    if let Some(s) = scale.effective_scale(format.unit) {
+    // None on an angle: a reader would scale its vertices into a length.
+    if let Some(s) = scale
+        .effective_scale(format.unit)
+        .filter(|_| !kind.is_angular())
+    {
         annot.insert(
             Name::from(b"Measure"),
             build_measure_dict(s * style.user_unit, format),
@@ -933,15 +864,21 @@ fn nominal_places(format: NumberFormat) -> u32 {
     }
 }
 
-/// The `/L` leader endpoints for a dimension: the two picked points for a
-/// linear dimension, or centre→rim (`centre + (radius, 0)`) for a circular one.
+/// How far an angle's arms are drawn past its apex: past the arc by one
+/// arrow length, as `draw_angular` strokes them.
+fn angular_arm(kind: &DimensionKind, style: DimensionStyle) -> f64 {
+    match *kind {
+        DimensionKind::Angular { radius, .. } => radius + style.arrow_length,
+        _ => 0.0,
+    }
+}
+
+/// The two ends of what a dimension draws as its leader: the dimension line
+/// for a linear, the circular leader, the arc's ends on an angle's arms.
 fn leader_endpoints(kind: &DimensionKind) -> (Point, Point) {
     match *kind {
-        // The DIMENSION LINE's ends, not the picked points (Pass 27.0). These
-        // differ whenever the constraint is Horizontal/Vertical and the picks
-        // are not already aligned, or whenever there is a standoff. Returning
-        // the picks here is what drew a constrained dimension at an angle and
-        // wrote a `/L` that disagreed with the drawn line.
+        // The dimension line's ends: they differ from the picks under a
+        // constraint or a standoff.
         DimensionKind::Linear { a, b, .. } => kind
             .linear_geometry()
             .map_or((a, b), |(dim_a, dim_b, _, _)| (dim_a, dim_b)),
@@ -949,11 +886,6 @@ fn leader_endpoints(kind: &DimensionKind) -> (Point, Point) {
             let (from, to, _) = circular_leader(kind);
             (from, to)
         }
-        // The two points where the arc meets the arms. `/L` is a two-point
-        // leader and an arc has no two-point form, so these are the closest
-        // honest answer: the ends of the thing actually drawn. A reader that
-        // understands only `/L` sees the chord of the angle rather than a
-        // line unrelated to the dimension.
         DimensionKind::Angular {
             apex,
             dir_a,
@@ -970,12 +902,7 @@ fn leader_endpoints(kind: &DimensionKind) -> (Point, Point) {
                 dir_b.y.mul_add(radius, apex.y),
             ),
         ),
-        // The path's two ENDS. A perimeter does not write `/L` at all — its
-        // geometry key is `/Vertices` (ISO 32000-1 §12.5.6.9 Table 178) — so
-        // this pair is only the fallback label anchor, and
-        // `DimensionKind::label_anchor` answers for this kind so even that is
-        // not reached. Returning the ends rather than, say, the first vertex
-        // twice keeps the fallback midpoint somewhere on the shape.
+        // Only a fallback label anchor; the ends keep its midpoint on the shape.
         DimensionKind::Perimeter { ref points, .. } => {
             let first = points.first().copied().unwrap_or(Point::new(0.0, 0.0));
             let last = points.last().copied().unwrap_or(first);

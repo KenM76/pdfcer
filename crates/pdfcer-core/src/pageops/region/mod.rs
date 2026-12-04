@@ -434,8 +434,8 @@ fn flatten(session: &mut EditSession, report: &mut RegionReport) -> Result<(), R
     Ok(())
 }
 
-/// The ce dimensions on the copied page: `/Line` annotations with
-/// `/IT /LineDimension`.
+/// The ce dimensions on the copied page, by the annotation classifier: every
+/// dimension subtype and the angle form, not only `/Line`.
 fn ce_dimensions(session: &EditSession) -> Result<Vec<ObjId>, RegionError> {
     let graph = session.graph();
     let slots = session.page_slots().map_err(PageOpError::from)?;
@@ -444,14 +444,13 @@ fn ce_dimensions(session: &EditSession) -> Result<Vec<ObjId>, RegionError> {
     };
     let ids = crate::annot::page_annotations(&graph, slot.id)
         .into_iter()
-        .filter(|a| a.subtype == b"Line")
         .filter_map(|a| a.id)
         .filter(|id| {
             crate::graph::ObjectGraph::value(&graph, *id)
                 .and_then(Object::as_dict)
-                .and_then(|d| d.get(b"IT"))
-                .and_then(Object::as_name)
-                .is_some_and(|n| n.as_bytes() == b"LineDimension")
+                .is_some_and(|d| {
+                    crate::xcut::classify_annot(&graph, d) == crate::xcut::ObjectKind::CeDimension
+                })
         })
         .collect();
     Ok(ids)

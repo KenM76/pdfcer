@@ -7,7 +7,7 @@
 //! answers `None` and the stored geometry stands.
 
 use pdfcer_geom::geometry::{Matrix, Point};
-use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 use super::DimensionKind;
 use super::group::transform_kind;
@@ -26,6 +26,8 @@ const TOLERANCE: f64 = 0.01;
 ///   the line, which is exact for a writer whose `/L` is the picked points.
 /// - **Perimeter**: `/Vertices` is exactly the picked vertices, so it
 ///   replaces them, count included.
+/// - **Angular**: the polyline angle form's first three vertices and arc
+///   radius ([`super::annot_form`]); never `/L`.
 pub(crate) fn reconciled_kind(kind: &DimensionKind, annot: &Dict) -> Option<DimensionKind> {
     match kind {
         DimensionKind::Linear { a, b, .. } => {
@@ -81,8 +83,52 @@ pub(crate) fn reconciled_kind(kind: &DimensionKind, annot: &Dict) -> Option<Dime
             }
             Some(moved)
         }
+        DimensionKind::Angular { text_along, .. } => {
+            let DimensionKind::Angular {
+                apex,
+                dir_a,
+                dir_b,
+                radius,
+                ..
+            } = super::annot_form::angle_form_kind(annot, Clone::clone)?
+            else {
+                return None;
+            };
+            let read = DimensionKind::Angular {
+                apex,
+                dir_a,
+                dir_b,
+                radius,
+                text_along: *text_along,
+            };
+            (!same_angle(kind, &read)).then_some(read)
+        }
         _ => None,
     }
+}
+
+fn same_angle(a: &DimensionKind, b: &DimensionKind) -> bool {
+    let (
+        DimensionKind::Angular {
+            apex: p,
+            dir_a: a0,
+            dir_b: b0,
+            radius: r0,
+            ..
+        },
+        DimensionKind::Angular {
+            apex: q,
+            dir_a: a1,
+            dir_b: b1,
+            radius: r1,
+            ..
+        },
+    ) = (a, b)
+    else {
+        return false;
+    };
+    let unit = |u: &Point, v: &Point| (u.x - v.x).abs() <= 1e-6 && (u.y - v.y).abs() <= 1e-6;
+    near(*p, *q) && unit(a0, a1) && unit(b0, b1) && (r0 - r1).abs() <= TOLERANCE
 }
 
 fn subtype_is(annot: &Dict, any: &[&[u8]]) -> Option<()> {
@@ -129,4 +175,50 @@ pub fn reconcile_model(
             record.kind = kind;
         }
     }
+}
+
+/// `model` with a record, in the default group, for every angle-form
+/// annotation among `annots` that no record names, so another writer's
+/// angles read as ce dimensions. `None` when `model` is `None` and none is
+/// found. `value` resolves an object number.
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn adopt_angle_forms(
+    model: Option<super::DimensionModel>,
+    annots: impl IntoIterator<Item = ObjId>,
+    value: impl Fn(ObjId) -> Option<Object>,
+) -> Option<super::DimensionModel> {
+    let deref = |o: &Object| match o {
+        Object::Reference(r) => value(*r).unwrap_or(Object::Null),
+        other => other.clone(),
+    };
+    let mut model = model;
+    for id in annots {
+        let Some(Object::Dict(dict)) = value(id) else {
+            continue;
+        };
+        let Some(kind) = super::annot_form::angle_form_kind(&dict, deref) else {
+            continue;
+        };
+        let m = model.get_or_insert_with(super::DimensionModel::default);
+        if m.dimensions().iter().any(|r| r.annot == Some(id)) {
+            continue;
+        }
+        if m.group(super::DEFAULT_GROUP_ID).is_none() {
+            m.insert_group(super::Group::new(
+                super::DEFAULT_GROUP_ID,
+                "Default",
+                super::units::Unit::Millimeter,
+            ));
+        }
+        let dim = m.add_dimension(super::DEFAULT_GROUP_ID, kind);
+        let ap = match dict.get(b"AP").map(deref) {
+            Some(Object::Dict(ap)) => ap.get(b"N").and_then(Object::as_reference),
+            _ => None,
+        };
+        if let Some(r) = m.dimension_mut(dim) {
+            r.annot = Some(id);
+            r.ap = ap;
+        }
+    }
+    model
 }

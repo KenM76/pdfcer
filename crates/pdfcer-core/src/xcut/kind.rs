@@ -186,7 +186,8 @@ impl std::fmt::Display for ObjectKind {
 /// 32000-1 §12.5.2 Table 164; `/IT` per Tables 174, 175, 178, 181, 183).
 ///
 /// A `/Line`, `/Polygon` or `/PolyLine` whose intent is `LineDimension`,
-/// `PolygonDimension` or `PolyLineDimension` is a [`ObjectKind::CeDimension`]
+/// `PolygonDimension` or `PolyLineDimension`, or a `/PolyLine` with
+/// `/PCMeasureKind /Angle` (the angle form), is a [`ObjectKind::CeDimension`]
 /// — the same test `EditSession` applies before consulting the `/PieceInfo`
 /// sidecar. A subtype this list does not name is [`ObjectKind::UnknownAnnot`].
 /// Indirect `/Subtype` and `/IT` values are resolved through `graph`.
@@ -228,6 +229,9 @@ pub fn classify_annot<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Object
         b"Line" if it == b"LineDimension" => ObjectKind::CeDimension,
         b"Polygon" if it == b"PolygonDimension" => ObjectKind::CeDimension,
         b"PolyLine" if it == b"PolyLineDimension" => ObjectKind::CeDimension,
+        b"PolyLine" if name(crate::dimension::annot_form::MEASURE_KIND_KEY) == b"Angle" => {
+            ObjectKind::CeDimension
+        }
         b"Line" => ObjectKind::Line,
         b"Polygon" => ObjectKind::Polygon,
         b"PolyLine" => ObjectKind::PolyLine,

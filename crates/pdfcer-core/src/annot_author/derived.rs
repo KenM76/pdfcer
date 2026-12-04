@@ -216,6 +216,16 @@ fn is_dimension_line<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> bool {
     cap || name_is(graph, dict, b"IT", b"LineDimension") || dict.get(b"LL").is_some()
 }
 
+/// A polygon or polyline measurement (§12.5.6.9 Table 178 intents, or the
+/// angle form's `/PCMeasureKind`): a plain outline would drop its caption.
+fn is_dimension_shape<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> bool {
+    name_is(graph, dict, b"IT", b"PolygonDimension")
+        || name_is(graph, dict, b"IT", b"PolyLineDimension")
+        || dict
+            .get(crate::dimension::annot_form::MEASURE_KIND_KEY)
+            .is_some()
+}
+
 fn has_colour<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict, key: &[u8]) -> bool {
     matches!(super::color_entry(graph, dict, key), ColorEntry::Device(_))
 }
@@ -228,6 +238,11 @@ fn markup_spec<G: ObjectGraph + ?Sized>(
     if subtype == "Line" && is_dimension_line(graph, dict) {
         return Err(NotDerived::new(
             "it is a pdf dimension (/Cap, /LL or /IT /LineDimension)",
+        ));
+    }
+    if matches!(subtype, "Polygon" | "PolyLine") && is_dimension_shape(graph, dict) {
+        return Err(NotDerived::new(
+            "it is a measurement (a dimension intent or /PCMeasureKind)",
         ));
     }
     let closed = matches!(subtype, "Square" | "Circle" | "Polygon");

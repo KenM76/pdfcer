@@ -99,8 +99,8 @@ fn an_unplaced_radius_keeps_its_centre_to_rim_leader() {
     assert!((anchor.x - 225.0).abs() < 1e-9 && (anchor.y - 200.0).abs() < 1e-9);
 }
 
-/// Placed at 90 degrees, 20 pt past the rim: the leader runs from the rim to
-/// the text, straight up, and the measured value does not change.
+/// Placed at 90 degrees, 20 pt past the rim: `/L` stays the measured span,
+/// centre to rim along the leader, and the measured value does not change.
 #[test]
 fn placing_outside_swings_the_leader_and_keeps_the_value() {
     let (mut s, annot, id) = setup(false);
@@ -122,7 +122,7 @@ fn placing_outside_swings_the_leader_and_keeps_the_value() {
 
     let after = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let (l, caption1) = saved_leader(after.clone(), annot);
-    assert!(close(&l, &[200.0, 250.0, 200.0, 270.0]), "{l:?}");
+    assert!(close(&l, &[200.0, 200.0, 200.0, 250.0]), "{l:?}");
     assert_eq!(caption0, caption1, "placement must not re-measure");
 
     // The drag resolves back to the same pair, so a live preview and the
