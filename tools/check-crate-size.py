@@ -11,6 +11,8 @@ ceiling. The baseline is DEBT, not an allowlist:
   capability code belongs in a feature crate (decision 230);
 * a crate more than SLACK lines under its ceiling fails until the ceiling is
   lowered (`--write-baseline`), so every split ratchets the ceiling down;
+* `--write-baseline` only lowers: it never admits a new crate or raises a
+  ceiling, so the list cannot be regenerated to excuse growth;
 * an entry for a crate now under the cap fails until it is deleted.
 
 Usage: check-crate-size.py [--root DIR] [--write-baseline]
@@ -65,11 +67,13 @@ def read_baseline(path: Path) -> dict[str, int]:
 
 
 def write_baseline(path: Path, sizes: dict[str, int]) -> None:
+    """Lower ceilings to measured sizes; never add a crate or raise a ceiling."""
+    old = read_baseline(path)
     rows = [
         "# crate | production-line ceiling. DEBT: only ever lowered. See",
         "# tools/check-crate-size.py and decision 230.",
     ]
-    rows += [f"{n} | {s}" for n, s in sorted(sizes.items()) if s > MAX_CRATE_LINES]
+    rows += [f"{n} | {min(s, old[n])}" for n, s in sorted(sizes.items()) if s > MAX_CRATE_LINES and n in old]
     path.write_bytes(("\n".join(rows) + "\n").encode("utf-8"))
 
 

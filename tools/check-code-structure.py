@@ -1,21 +1,33 @@
 #!/usr/bin/env python3
-"""Structure gate: long functions, long files, copy-pasted helpers.
+"""Structure gate: long functions, long files, god types, copy-pasted helpers.
 
 Measures PRODUCTION Rust code only (everything before a file's first
 `#[cfg(test)]`; files under `tests/`, `benches/`, `fuzz/` and `examples/`
 are skipped):
 
-* a function longer than MAX_FN_LINES lines;
-* a file whose production part is longer than MAX_FILE_LINES lines;
-* a private helper defined with the same name AND the same body (whitespace
-  ignored) in two or more files of one crate -- the copy-paste signature.
+* `fn`   -- a function longer than MAX_FN_LINES lines;
+* `file` -- a file whose production part is longer than MAX_FILE_LINES lines;
+* `type` -- a type with more than MAX_TYPE_METHODS inherent methods across
+  all its `impl Type { .. }` blocks in one crate (trait impls not counted);
+* `dup`  -- a private helper defined with the same name AND the same body
+  (whitespace ignored) in two or more files of one crate.
 
-Existing violations live in tools/code-structure-baseline.txt. The baseline
-is DEBT, not an allowlist: a NEW violation fails, a baseline entry that no
-longer occurs fails too (delete the line), so the list only ever shrinks.
+Existing violations live in tools/code-structure-baseline.txt, each sized
+entry as `<kind> <id> | <size>`. The baseline is DEBT, not an allowlist, and
+it is a RATCHET -- the measured size of a listed item is its ceiling:
+
+* an item over a limit with no entry fails (NEW);
+* a listed item that grew past its recorded size fails (GREW) -- a listed
+  file is not licence to keep adding to it;
+* a listed item now within the limits fails (STALE) until its line is deleted.
+
+`--write-baseline` only LOWERS: it shrinks sizes to what is measured and
+drops fixed entries. It never adds an entry or raises a size, so the list
+cannot be regenerated to admit new debt. A file moved by `git mv` keeps its
+debt by renaming its line by hand.
 
 Usage: check-code-structure.py [--root DIR] [--write-baseline]
-Exit 0 clean, 1 on any new or stale entry.
+Exit 0 clean, 1 on any new, grown or stale entry.
 """
 
 import argparse
@@ -26,8 +38,11 @@ from pathlib import Path
 
 MAX_FN_LINES = 80
 MAX_FILE_LINES = 800
+MAX_TYPE_METHODS = 50
 SKIP_DIRS = {"tests", "benches", "fuzz", "examples", "target", ".git", ".claude"}
 FN_RE = re.compile(r"^\s*(?:pub(?:\([a-z]+\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)")
+# An inherent impl: `impl Foo {`, `impl<'a> Foo<'a> {`; `impl Trait for Foo` never matches.
+IMPL_RE = re.compile(r"^(\s*)impl(?:<[^{]*?>)?\s+([A-Z]\w*)(?:<[^{]*>)?\s*\{\s*$")
 
 
 def production_lines(text: str) -> list[str]:
@@ -65,6 +80,21 @@ def functions(lines: list[str]):
             i = j + 1
 
 
+def inherent_methods(lines: list[str]):
+    """Yield the type name once per method declared directly in an inherent impl."""
+    owner, indent = None, ""
+    for line in lines:
+        if owner is None:
+            m = IMPL_RE.match(line)
+            if m:
+                indent, owner = m.group(1), m.group(2)
+            continue
+        if line == indent + "}":
+            owner = None
+        elif FN_RE.match(line) and line.startswith(indent + "    ") and not line.startswith(indent + "     "):
+            yield owner
+
+
 def crate_of(path: Path, root: Path) -> str:
     for parent in path.parents:
         if (parent / "Cargo.toml").exists():
@@ -72,26 +102,53 @@ def crate_of(path: Path, root: Path) -> str:
     return "."
 
 
-def measure(root: Path) -> set[str]:
-    found: set[str] = set()
+def measure(root: Path) -> dict[str, int]:
+    """Every violation, keyed `<kind> <id>`, valued by its size (0 for `dup`)."""
+    found: dict[str, int] = {}
     helpers: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    methods: dict[str, int] = defaultdict(int)
     for path in sorted(root.rglob("*.rs")):
         rel = path.relative_to(root)
         if any(part in SKIP_DIRS for part in rel.parts):
             continue
         lines = production_lines(path.read_text(encoding="utf-8", errors="replace"))
-        name = rel.as_posix()
+        name, crate = rel.as_posix(), crate_of(path, root)
         if len(lines) > MAX_FILE_LINES:
-            found.add(f"file {name}")
+            found[f"file {name}"] = len(lines)
         for fn, start, length, body in functions(lines):
             if length > MAX_FN_LINES:
-                found.add(f"fn {name}::{fn}")
+                found[f"fn {name}::{fn}"] = max(length, found.get(f"fn {name}::{fn}", 0))
             if lines[start].startswith("fn "):  # private free fn; impl methods may legitimately repeat
-                helpers[(crate_of(path, root), fn, body)].add(name)
+                helpers[(crate, fn, body)].add(name)
+        for owner in inherent_methods(lines):
+            methods[f"type {crate}::{owner}"] += 1
     for (crate, fn, _), files in helpers.items():
         if len(files) > 1:
-            found.add(f"dup {crate}::{fn} in {', '.join(sorted(files))}")
+            found[f"dup {crate}::{fn} in {', '.join(sorted(files))}"] = 0
+    found.update({k: n for k, n in methods.items() if n > MAX_TYPE_METHODS})
     return found
+
+
+def read_baseline(path: Path) -> dict[str, int]:
+    entries: dict[str, int] = {}
+    if not path.exists():
+        return entries
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, _, size = line.rpartition(" | ") if " | " in line else (line, "", "0")
+        entries[key] = int(size)
+    return entries
+
+
+def write_baseline(path: Path, baseline: dict[str, int], found: dict[str, int]) -> None:
+    """Lower sizes and drop fixed entries; never add or raise (the ratchet)."""
+    kept = {k: min(v, found[k]) for k, v in baseline.items() if k in found}
+    text = "".join(f"{k} | {v}\n" if not k.startswith("dup ") else f"{k}\n" for k, v in sorted(kept.items()))
+    path.write_bytes(text.encode())
+    refused = sorted(set(found) - set(baseline))
+    print(f"code-structure: baseline lowered, {len(kept)} entr(ies); {len(refused)} new violation(s) NOT admitted")
 
 
 def main() -> int:
@@ -102,26 +159,25 @@ def main() -> int:
     root = Path(args.root)
     baseline_path = Path(__file__).resolve().parent / "code-structure-baseline.txt"
     found = measure(root / "crates") if (root / "crates").is_dir() else measure(root)
+    baseline = read_baseline(baseline_path)
     if args.write_baseline:
-        baseline_path.write_bytes(("\n".join(sorted(found)) + "\n").encode())
-        print(f"code-structure: baseline written, {len(found)} entr(ies)")
+        write_baseline(baseline_path, baseline, found)
         return 0
-    baseline = {
-        l.strip()
-        for l in baseline_path.read_text(encoding="utf-8").splitlines()
-        if l.strip() and not l.startswith("#")
-    } if baseline_path.exists() else set()
-    new, stale = sorted(found - baseline), sorted(baseline - found)
+    new = sorted(set(found) - set(baseline))
+    grew = sorted(k for k in set(found) & set(baseline) if found[k] > baseline[k])
+    stale = sorted(set(baseline) - set(found))
     for entry in new:
-        print(f"NEW   {entry}")
+        print(f"NEW   {entry} | {found[entry]}")
+    for entry in grew:
+        print(f"GREW  {entry} | {baseline[entry]} -> {found[entry]}  (split it; a listed item may not grow)")
     for entry in stale:
         print(f"STALE {entry}  (fixed -- delete this baseline line)")
-    if new or stale:
-        print(f"code-structure: FAIL -- {len(new)} new, {len(stale)} stale; "
+    if new or grew or stale:
+        print(f"code-structure: FAIL -- {len(new)} new, {len(grew)} grown, {len(stale)} stale; "
               f"limits fn {MAX_FN_LINES} lines, file {MAX_FILE_LINES} production lines, "
-              "no duplicated private helpers")
+              f"type {MAX_TYPE_METHODS} inherent methods, no duplicated private helpers")
         return 1
-    print(f"code-structure: clean -- {len(found)} baseline entr(ies) of debt, none new")
+    print(f"code-structure: clean -- {len(found)} baseline entr(ies) of debt, none new or grown")
     return 0
 
 

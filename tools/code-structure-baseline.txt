@@ -8,521 +8,527 @@ dup pdfcer-core::rect_array in pdfcer-core/src/annot_author.rs, pdfcer-core/src/
 dup pdfcer-core::rect_object in pdfcer-core/src/annot_author.rs, pdfcer-core/src/pageops/scale.rs
 dup pdfcer-core::stage in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
-file pdfcer-cli/src/annot_edit.rs
-file pdfcer-cli/src/arg_types.rs
-file pdfcer-cli/src/cli.rs
-file pdfcer-cli/src/dimension.rs
-file pdfcer-cli/src/dispatch.rs
-file pdfcer-cli/src/extract.rs
-file pdfcer-cli/src/field_edit.rs
-file pdfcer-cli/src/listing.rs
-file pdfcer-cli/src/navigation.rs
-file pdfcer-cli/src/objects.rs
-file pdfcer-cli/src/page_edit.rs
-file pdfcer-cli/src/print.rs
-file pdfcer-cli/src/render_export.rs
-file pdfcer-cli/src/sign.rs
-file pdfcer-color/src/color/cmyk_table.rs
-file pdfcer-annot/src/annot.rs
-file pdfcer-core/src/annot_author.rs
-file pdfcer-attach/src/read.rs
-file pdfcer-core/src/dimension/author.rs
-file pdfcer-core/src/dimension/group.rs
-file pdfcer-core/src/dimension/sidecar.rs
-file pdfcer-core/src/dimension/units.rs
-file pdfcer-core/src/edit.rs
-file pdfcer-core/src/export/dxf.rs
-file pdfcer-forms/src/fdf.rs
-file pdfcer-core/src/font_embed_missing.rs
-file pdfcer-core/src/font_unembed.rs
-file pdfcer-core/src/formclip.rs
-file pdfcer-forms/src/forms.rs
-file pdfcer-core/src/forms_author.rs
-file pdfcer-import/src/image_import/mod.rs
-file pdfcer-import/src/image_import/tiff.rs
-file pdfcer-core/src/layers.rs
-file pdfcer-core/src/pageops/assemble.rs
-file pdfcer-core/src/redact.rs
-file pdfcer-core/src/redact_image.rs
-file pdfcer-core/src/redact_vector.rs
-file pdfcer-core/src/settings/mod.rs
-file pdfcer-core/src/settings/presets.rs
-file pdfcer-core/src/sign/apply.rs
-file pdfcer-core/src/sign/digital_id.rs
-file pdfcer-core/src/sign/pkcs12.rs
-file pdfcer-sign/src/signature_verify.rs
-file pdfcer-structure/src/structure.rs
-file pdfcer-structure/src/table_detect.rs
-file pdfcer-core/src/text_edit/addtext.rs
-file pdfcer-core/src/text_edit/edit.rs
-file pdfcer-core/src/text_edit/encoding.rs
-file pdfcer-core/src/text_edit/format.rs
-file pdfcer-core/src/text_edit/placetext.rs
-file pdfcer-core/src/text_edit/reflow.rs
-file pdfcer-core/src/text_edit/reflow_apply.rs
-file pdfcer-core/src/vector/clip.rs
-file pdfcer-vector/src/decompose.rs
-file pdfcer-core/src/vector/edit.rs
-file pdfcer-core/src/vector/snap.rs
-file pdfcer-fonts/src/fontdata/mod.rs
-file pdfcer-fonts/src/fontdata/tables.rs
-file pdfcer-fonts/src/fontinfo.rs
-file pdfcer-fonts/src/vartext.rs
-file pdfcer-function/src/function.rs
-file pdfcer-image-codec/src/jpx.rs
-file pdfcer-model/src/content.rs
-file pdfcer-model/src/crypto/standard.rs
-file pdfcer-model/src/document.rs
-file pdfcer-model/src/page_tree.rs
-file pdfcer-model/src/parser.rs
-file pdfcer-model/src/recover.rs
-file pdfcer-model/src/writer/content.rs
-file pdfcer-model/src/writer/mod.rs
-file pdfcer-model/src/writer/save.rs
-file pdfcer-model/src/xref.rs
-file pdfcer-print/src/devmode.rs
-file pdfcer-print/src/imposition.rs
-file pdfcer-render/src/annot.rs
-file pdfcer-render/src/color.rs
-file pdfcer-render/src/display_list.rs
-file pdfcer-emf/src/lib.rs
-file pdfcer-render/src/font/mod.rs
-file pdfcer-render/src/gstate.rs
-file pdfcer-render/src/image.rs
-file pdfcer-render/src/interpret.rs
-file pdfcer-render/src/lib.rs
-file pdfcer-render/src/mask.rs
-file pdfcer-render/src/mesh.rs
-file pdfcer-render/src/overprint.rs
-file pdfcer-render/src/profile.rs
-file pdfcer-render/src/shading.rs
-file pdfcer-render/src/svg.rs
-file pdfcer-render/src/text.rs
-file pdfcer-session/src/kind/command.rs
-file pdfcer-text/src/block_layout.rs
-file pdfcer-text/src/structure_tree.rs
-file pdfcer-text/src/tagged_layout.rs
-file pdfcer-text/src/text_extract/cmap.rs
-file pdfcer-text/src/text_extract/font.rs
-file pdfcer-text/src/text_extract/mod.rs
-file pdfcer-text/src/text_extract/page.rs
-file pdfcer-text/src/text_state.rs
-fn pdfcer-cli/src/annot_edit.rs::cmd_delete_annotation
-fn pdfcer-cli/src/annot_edit.rs::cmd_move_annotation
-fn pdfcer-cli/src/annot_edit.rs::cmd_reorder_annotations
-fn pdfcer-cli/src/annot_edit.rs::cmd_resize_annotation
-fn pdfcer-cli/src/annot_edit.rs::cmd_rotate_annotation
-fn pdfcer-cli/src/annot_edit.rs::cmd_set_annotation_flags
-fn pdfcer-cli/src/annot_edit.rs::cmd_set_markup_note
-fn pdfcer-cli/src/annot_edit.rs::cmd_set_markup_style
-fn pdfcer-cli/src/bates_cmd.rs::cmd_bates_stamp
-fn pdfcer-cli/src/dimension.rs::cmd_annotation_vertex
-fn pdfcer-cli/src/dimension.rs::cmd_dimension_add
-fn pdfcer-cli/src/dimension.rs::cmd_dimension_list
-fn pdfcer-cli/src/dimension.rs::cmd_dimension_style
-fn pdfcer-cli/src/dimension.rs::cmd_dimension_vertex
-fn pdfcer-cli/src/dimension.rs::cmd_group_set_scale
-fn pdfcer-cli/src/dimension.rs::cmd_group_style
-fn pdfcer-cli/src/dimension.rs::cmd_ink_edit
-fn pdfcer-cli/src/dispatch.rs::run
-fn pdfcer-cli/src/edit_common.rs::cmd_round_trip
-fn pdfcer-cli/src/extract.rs::cmd_export_docx
-fn pdfcer-cli/src/extract.rs::cmd_extract_text
-fn pdfcer-cli/src/extract.rs::cmd_inspect_reflow_preview
-fn pdfcer-cli/src/extract.rs::extraction_json
-fn pdfcer-cli/src/field_edit.rs::cmd_add_check_box
-fn pdfcer-cli/src/field_edit.rs::cmd_add_choice_field
-fn pdfcer-cli/src/field_edit.rs::cmd_add_push_button
-fn pdfcer-cli/src/field_edit.rs::cmd_add_radio_button
-fn pdfcer-cli/src/field_edit.rs::cmd_add_text_field
-fn pdfcer-cli/src/field_edit.rs::cmd_copy_field
-fn pdfcer-cli/src/field_edit.rs::cmd_delete_field_group
-fn pdfcer-cli/src/field_edit.rs::cmd_delete_form_field
-fn pdfcer-cli/src/field_edit.rs::cmd_edit_field
-fn pdfcer-cli/src/field_edit.rs::cmd_paste_field
-fn pdfcer-cli/src/field_edit.rs::cmd_set_button_action
-fn pdfcer-cli/src/field_edit.rs::cmd_set_field_script
-fn pdfcer-cli/src/field_edit.rs::report_submit_disclosure
-fn pdfcer-cli/src/field_edit.rs::submit_spec
-fn pdfcer-cli/src/fonts.rs::cmd_embed_font
-fn pdfcer-cli/src/fonts.rs::cmd_unembed_font
-fn pdfcer-cli/src/image.rs::cmd_add_image
-fn pdfcer-cli/src/image.rs::report_image_disclosures
-fn pdfcer-cli/src/inspect.rs::disclose_recovery
-fn pdfcer-cli/src/listing.rs::cmd_add_caret
-fn pdfcer-cli/src/listing.rs::cmd_add_screen
-fn pdfcer-cli/src/listing.rs::cmd_add_sound
-fn pdfcer-cli/src/listing.rs::cmd_attach_file_annotation
-fn pdfcer-cli/src/listing.rs::cmd_flatten_annotations
-fn pdfcer-cli/src/listing.rs::cmd_list_attachments
-fn pdfcer-cli/src/listing.rs::cmd_list_fonts
-fn pdfcer-cli/src/listing.rs::cmd_list_layers
-fn pdfcer-cli/src/listing.rs::cmd_list_signatures
-fn pdfcer-cli/src/listing.rs::cmd_verify_signatures
-fn pdfcer-cli/src/navigation.rs::cmd_add_bookmark
-fn pdfcer-cli/src/navigation.rs::cmd_add_named_dest
-fn pdfcer-cli/src/navigation.rs::cmd_adopt_widget
-fn pdfcer-cli/src/navigation.rs::cmd_edit_bookmark
-fn pdfcer-cli/src/navigation.rs::cmd_list_annotations
-fn pdfcer-cli/src/navigation.rs::cmd_list_outline
-fn pdfcer-cli/src/navigation.rs::cmd_merge_document
-fn pdfcer-cli/src/navigation.rs::cmd_move_bookmark
-fn pdfcer-cli/src/navigation.rs::cmd_tab_order
-fn pdfcer-cli/src/objects.rs::cmd_object_paste
-fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage
-fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage_batch
-fn pdfcer-cli/src/offpage.rs::cmd_scan_offpage
-fn pdfcer-cli/src/page_edit.rs::cmd_annotate
-fn pdfcer-cli/src/page_edit.rs::cmd_redact_mark
-fn pdfcer-cli/src/page_edit.rs::cmd_scale_pages
-fn pdfcer-cli/src/page_edit.rs::cmd_set_page_size
-fn pdfcer-cli/src/pages.rs::cmd_delete_pages
-fn pdfcer-cli/src/pages.rs::cmd_split
-fn pdfcer-cli/src/print.rs::a_magnification_too_large_to_raster_whole_still_tiles
-fn pdfcer-cli/src/print.rs::cmd_print
-fn pdfcer-cli/src/print.rs::cmd_print_preview
-fn pdfcer-cli/src/print.rs::poster_sheets_for_page
-fn pdfcer-cli/src/print.rs::resolve_paper
-fn pdfcer-cli/src/render_export.rs::cmd_copy_page
-fn pdfcer-cli/src/render_export.rs::cmd_export_dxf
-fn pdfcer-cli/src/render_export.rs::cmd_export_image
-fn pdfcer-cli/src/render_export.rs::cmd_render_page
-fn pdfcer-cli/src/render_export.rs::render_counters_line
-fn pdfcer-cli/src/render_export.rs::report_diagnostics
-fn pdfcer-cli/src/render_export.rs::report_shading_diagnostics
-fn pdfcer-cli/src/render_export.rs::resolve_render_options
-fn pdfcer-cli/src/security.rs::cmd_encrypt
-fn pdfcer-cli/src/sign.rs::cmd_add_ltv
-fn pdfcer-cli/src/sign.rs::cmd_sign
-fn pdfcer-cli/src/sign.rs::cmd_timestamp
-fn pdfcer-cli/src/sign.rs::report_assemble
-fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack
-fn pdfcer-cli/src/structure.rs::cmd_list_objects
-fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes
-fn pdfcer-annot/src/annot.rs::model_annotation
-fn pdfcer-core/src/annot_author.rs::build_appearance_inner
-fn pdfcer-core/src/annot_author.rs::build_radio_button_appearances
-fn pdfcer-core/src/annot_author.rs::cloud_path
-fn pdfcer-core/src/annot_author.rs::decode_spec
-fn pdfcer-core/src/annot_author.rs::encode_spec
-fn pdfcer-core/src/annot_author.rs::file_attachment
-fn pdfcer-core/src/annot_author.rs::fit_stamp_label
-fn pdfcer-core/src/annot_author.rs::rectangle_like
-fn pdfcer-core/src/annot_author.rs::sound
-fn pdfcer-core/src/annot_author.rs::spec_from_dict
-fn pdfcer-core/src/annot_author.rs::stamp
-fn pdfcer-core/src/annot_author.rs::text_markup
-fn pdfcer-core/src/annot_author.rs::text_spec_from_dict
-fn pdfcer-core/src/annot_author.rs::transform_spec
-fn pdfcer-attach/src/read.rs::collect_page_level
-fn pdfcer-attach/src/read.rs::model_attachment
-fn pdfcer-attach/src/read.rs::sanitize_attachment_name
-fn pdfcer-attach/src/read.rs::walk_name_tree
-fn pdfcer-core/src/dimension/author.rs::author_dimension_with_label
-fn pdfcer-core/src/dimension/sidecar.rs::deserialize_dimension
-fn pdfcer-core/src/dimension/sidecar.rs::serialize_dimension
-fn pdfcer-core/src/edit.rs::acroform_write_parts
-fn pdfcer-core/src/edit.rs::add_check_box
-fn pdfcer-core/src/edit.rs::add_choice_field
-fn pdfcer-core/src/edit.rs::add_dimension
-fn pdfcer-core/src/edit.rs::add_document_timestamp
-fn pdfcer-core/src/edit.rs::add_image
-fn pdfcer-core/src/edit.rs::add_markup_inner
-fn pdfcer-core/src/edit.rs::add_named_destination
-fn pdfcer-core/src/edit.rs::add_outline_item
-fn pdfcer-core/src/edit.rs::add_push_button
-fn pdfcer-core/src/edit.rs::add_radio_button
-fn pdfcer-core/src/edit.rs::add_redaction
-fn pdfcer-core/src/edit.rs::add_replace_text
-fn pdfcer-core/src/edit.rs::add_reply_with
-fn pdfcer-core/src/edit.rs::add_screen_annotation
-fn pdfcer-core/src/edit.rs::add_text
-fn pdfcer-core/src/edit.rs::add_text_annotation_inner
-fn pdfcer-core/src/edit.rs::add_text_field
-fn pdfcer-core/src/edit.rs::add_validation_material
-fn pdfcer-core/src/edit.rs::adopt_plan
-fn pdfcer-core/src/edit.rs::annotation_deletion_guards
-fn pdfcer-core/src/edit.rs::append_outline_items
-fn pdfcer-core/src/edit.rs::apply_ink_edit
-fn pdfcer-core/src/edit.rs::apply_markup_style
-fn pdfcer-core/src/edit.rs::build_button_states
-fn pdfcer-core/src/edit.rs::button_ap_plan
-fn pdfcer-core/src/edit.rs::composite_font_codes
-fn pdfcer-core/src/edit.rs::copy_selection
-fn pdfcer-core/src/edit.rs::cut_selection
-fn pdfcer-core/src/edit.rs::delete_annotation
-fn pdfcer-core/src/edit.rs::delete_dimension
-fn pdfcer-core/src/edit.rs::delete_dimension_group_with
-fn pdfcer-core/src/edit.rs::delete_field_group
-fn pdfcer-core/src/edit.rs::delete_layer
-fn pdfcer-core/src/edit.rs::delete_outline_item
-fn pdfcer-core/src/edit.rs::delete_pages_with_labels
-fn pdfcer-core/src/edit.rs::delete_redaction_mark
-fn pdfcer-core/src/edit.rs::delete_widget
-fn pdfcer-core/src/edit.rs::detach_file
-fn pdfcer-core/src/edit.rs::disclose_submit
-fn pdfcer-core/src/edit.rs::dropped_properties
-fn pdfcer-core/src/edit.rs::edit_default_config
-fn pdfcer-core/src/edit.rs::edit_field
-fn pdfcer-core/src/edit.rs::edit_widget
-fn pdfcer-core/src/edit.rs::embed_fonts
-fn pdfcer-core/src/edit.rs::field_authoring_preflight
-fn pdfcer-core/src/edit.rs::fill_text_field_inner
-fn pdfcer-core/src/edit.rs::flatten_annotations
-fn pdfcer-core/src/edit.rs::flatten_fields
-fn pdfcer-core/src/edit.rs::flatten_layers
-fn pdfcer-core/src/edit.rs::format_text
-fn pdfcer-core/src/edit.rs::format_text_in_form
-fn pdfcer-core/src/edit.rs::group_deletion_preflight
-fn pdfcer-import/src/image_import/xobject.rs::xobject_dict
-fn pdfcer-core/src/edit.rs::import_form_data
-fn pdfcer-core/src/edit.rs::ink_plan
-fn pdfcer-core/src/edit.rs::media_box_write
-fn pdfcer-core/src/edit.rs::merge_layers
-fn pdfcer-core/src/edit.rs::merge_optional_content
-fn pdfcer-core/src/edit.rs::merge_outline
-fn pdfcer-core/src/edit.rs::merge_widget_into_field
-fn pdfcer-core/src/edit.rs::move_annotation
-fn pdfcer-core/src/edit.rs::move_outline_item
-fn pdfcer-core/src/edit.rs::page_tab_sequence
-fn pdfcer-core/src/edit.rs::paste_objects_unlayered
-fn pdfcer-core/src/edit.rs::place_dimension
-fn pdfcer-core/src/edit.rs::place_new_field_deferred
-fn pdfcer-core/src/edit.rs::place_text
-fn pdfcer-core/src/edit.rs::plan_layer_delete
-fn pdfcer-core/src/edit.rs::plan_layer_merge
-fn pdfcer-core/src/edit.rs::purge_password_values
-fn pdfcer-core/src/edit.rs::reflow_block
-fn pdfcer-core/src/edit.rs::regen_after_property_change
-fn pdfcer-core/src/edit.rs::regen_field_appearance
-fn pdfcer-core/src/edit.rs::regenerate_appearances
-fn pdfcer-core/src/edit.rs::regenerate_dimension_writes
-fn pdfcer-core/src/edit.rs::regenerate_markup_appearance
-fn pdfcer-core/src/edit.rs::reindex_goto_e_targets
-fn pdfcer-core/src/edit.rs::remove_bates
-fn pdfcer-core/src/edit.rs::remove_fields_from_form
-fn pdfcer-core/src/edit.rs::rename_field
-fn pdfcer-core/src/edit.rs::reorder_annotations
-fn pdfcer-core/src/edit.rs::reorder_pages_with_labels
-fn pdfcer-core/src/edit.rs::reset_form
-fn pdfcer-core/src/edit.rs::reshape_spec
-fn pdfcer-core/src/edit.rs::resize_annotation
-fn pdfcer-core/src/edit.rs::reusable_sig_field
-fn pdfcer-core/src/edit.rs::rewrite_oc_sections
-fn pdfcer-core/src/edit.rs::rotate_annotation
-fn pdfcer-core/src/edit.rs::rotate_widget
-fn pdfcer-core/src/edit.rs::scale_pages
-fn pdfcer-core/src/edit.rs::scan_text_matches
-fn pdfcer-core/src/edit.rs::set_annotation_open
-fn pdfcer-core/src/edit.rs::set_button_action
-fn pdfcer-core/src/edit.rs::set_button_state
-fn pdfcer-core/src/edit.rs::set_choice_value
-fn pdfcer-core/src/edit.rs::set_dimension_label
-fn pdfcer-core/src/edit.rs::set_field_script
-fn pdfcer-core/src/edit.rs::set_markup_style
-fn pdfcer-core/src/edit.rs::set_objects_layer
-fn pdfcer-core/src/edit.rs::set_page_tabs
-fn pdfcer-core/src/edit.rs::set_text_annot_style
-fn pdfcer-core/src/edit.rs::sign_impl
-fn pdfcer-core/src/edit.rs::stage_layer_edit
-fn pdfcer-core/src/edit.rs::unembed_fonts
-fn pdfcer-core/src/edit.rs::unshare_form
-fn pdfcer-core/src/edit.rs::vector_surgery_inner
-fn pdfcer-core/src/edit.rs::write_markup_note
-fn pdfcer-structure/src/export/docx.rs::table_xml
-fn pdfcer-core/src/export/dxf.rs::tables
-fn pdfcer-structure/src/export/ods.rs::sheet
-fn pdfcer-structure/src/export/xlsx.rs::parse_number
-fn pdfcer-structure/src/export/xlsx.rs::worksheet
-fn pdfcer-forms/src/fdf.rs::parse_element
-fn pdfcer-core/src/font_embed_missing.rs::classify
-fn pdfcer-core/src/font_embed_missing.rs::plan
-fn pdfcer-core/src/font_embed_missing.rs::reason
-fn pdfcer-core/src/font_embed_missing.rs::target_edits
-fn pdfcer-core/src/font_unembed.rs::plan
-fn pdfcer-forms/src/form_script/recompute.rs::plan
-fn pdfcer-forms/src/forms.rs::model_widget
-fn pdfcer-forms/src/forms.rs::parse_acroform
-fn pdfcer-forms/src/forms.rs::retarget_inner
-fn pdfcer-forms/src/forms.rs::scan_javascript
-fn pdfcer-forms/src/forms.rs::walk_field
-fn pdfcer-core/src/forms_author.rs::resolve_field_path
-fn pdfcer-import/src/image_import/jpeg.rs::read_exif
-fn pdfcer-import/src/image_import/jpeg.rs::walk
-fn pdfcer-import/src/image_import/jpeg_encode.rs::source_samples
-fn pdfcer-import/src/image_import/jpeg_encode.rs::to_jpeg
-fn pdfcer-import/src/image_import/png.rs::walk
-fn pdfcer-import/src/image_import/tiff.rs::assemble
-fn pdfcer-import/src/image_import/tiff.rs::read
-fn pdfcer-core/src/layers.rs::build_layer
-fn pdfcer-core/src/layers.rs::read_layers_with
-fn pdfcer-core/src/layers.rs::sweep_pages
-fn pdfcer-core/src/ocr/layer.rs::add_ocr_layer
-fn pdfcer-core/src/ocr/paddle_post.rs::db_boxes
-fn pdfcer-core/src/pageops/assemble.rs::assemble
-fn pdfcer-core/src/pageops/assemble.rs::build_acroform
-fn pdfcer-core/src/pageops/assemble.rs::finish
-fn pdfcer-core/src/pageops/outline.rs::build
-fn pdfcer-core/src/pageops/separation.rs::plan_repair
-fn pdfcer-core/src/redact.rs::apply_redactions_with
-fn pdfcer-core/src/redact.rs::build_overlay
-fn pdfcer-core/src/redact.rs::carrier_detect_disclose
-fn pdfcer-core/src/redact.rs::carrier_residual_sweep
-fn pdfcer-core/src/redact.rs::operation
-fn pdfcer-core/src/redact.rs::redact_string
-fn pdfcer-core/src/redact.rs::rewrite_page_dict
-fn pdfcer-core/src/redact_image.rs::decode
-fn pdfcer-core/src/redact_image.rs::image_use_census
-fn pdfcer-core/src/redact_image.rs::plan_page
-fn pdfcer-core/src/redact_image.rs::rewrite_dict
-fn pdfcer-core/src/redact_vector.rs::cut_path
-fn pdfcer-core/src/redact_vector.rs::cut_stroke
-fn pdfcer-core/src/settings/mod.rs::apply
-fn pdfcer-core/src/settings/mod.rs::write_to_string
-fn pdfcer-core/src/settings/presets.rs::disclosures
-fn pdfcer-core/src/settings/presets.rs::entries_for
-fn pdfcer-core/src/sign/apply.rs::check_seed_value
-fn pdfcer-core/src/sign/cms_build.rs::build_with
-fn pdfcer-core/src/sign/pkcs12.rs::collect_bags
-fn pdfcer-core/src/sign/pkcs12.rs::from_der
-fn pdfcer-core/src/sign/pkcs12.rs::parse
-fn pdfcer-sign/src/signature_verify.rs::check_signature
-fn pdfcer-sign/src/signature_verify.rs::verify_dict
-fn pdfcer-3d-annot/src/sound.rs::from_wav
-fn pdfcer-structure/src/table_detect.rs::aligned_tables
-fn pdfcer-structure/src/table_detect.rs::collect_ink
-fn pdfcer-structure/src/table_detect.rs::finish
-fn pdfcer-structure/src/table_detect.rs::ruled_tables
-fn pdfcer-core/src/text_edit/addtext.rs::add_text
-fn pdfcer-core/src/text_edit/addtext.rs::layout_boxed
-fn pdfcer-core/src/text_edit/addtext.rs::plan_add_text
-fn pdfcer-core/src/text_edit/edit.rs::classify_font
-fn pdfcer-core/src/text_edit/edit.rs::operation
-fn pdfcer-core/src/text_edit/edit.rs::record_show
-fn pdfcer-core/src/text_edit/edit.rs::reposition_followers
-fn pdfcer-core/src/text_edit/encoding.rs::encode_char
-fn pdfcer-core/src/text_edit/format.rs::plan_font
-fn pdfcer-core/src/text_edit/format.rs::plan_format_target
-fn pdfcer-core/src/text_edit/format.rs::plan_style_ladder
-fn pdfcer-core/src/text_edit/format.rs::preview_font_resources_for
-fn pdfcer-core/src/text_edit/format.rs::preview_style_ladder
-fn pdfcer-core/src/text_edit/format.rs::preview_style_resolution
-fn pdfcer-core/src/text_edit/format.rs::set_format
-fn pdfcer-core/src/text_edit/forms.rs::walk_forms
-fn pdfcer-core/src/text_edit/merge.rs::plan_merge
-fn pdfcer-core/src/text_edit/placetext.rs::build_disclosures
-fn pdfcer-core/src/text_edit/placetext.rs::plan
-fn pdfcer-core/src/vector/clip.rs::from_bytes
-fn pdfcer-core/src/vector/clip.rs::plan_paste
-fn pdfcer-core/src/vector/clip.rs::to_bytes
-fn pdfcer-core/src/vector/clip.rs::to_pdf
-fn pdfcer-vector/src/decompose.rs::operation
-fn pdfcer-core/src/vector/edit.rs::plan_delete_node
-fn pdfcer-core/src/vector/edit.rs::plan_delete_subpath
-fn pdfcer-core/src/vector/edit.rs::plan_move_handle
-fn pdfcer-core/src/vector/edit.rs::plan_move_node
-fn pdfcer-core/src/vector/edit.rs::plan_move_nodes
-fn pdfcer-core/src/vector/edit.rs::plan_move_subpath
-fn pdfcer-core/src/vector/edit.rs::plan_move_text_run
-fn pdfcer-core/src/vector/edit.rs::plan_set_layer
-fn pdfcer-core/src/vector/snap.rs::collect_subpath_targets
-fn pdfcer-fonts/src/fontinfo.rs::model
-fn pdfcer-fonts/src/vartext.rs::build_variable_text
-fn pdfcer-function/src/function.rs::apply
-fn pdfcer-function/src/function.rs::load_at_depth
-fn pdfcer-function/src/function.rs::parse_block
-fn pdfcer-image-codec/src/dct.rs::decode
-fn pdfcer-image-codec/src/dct/sniff.rs::sniff
-fn pdfcer-image-codec/src/jpx.rs::decode
-fn pdfcer-image-codec/src/jpx.rs::unsupported_marker_feature
-fn pdfcer-model/src/content.rs::parse_inline_image
-fn pdfcer-model/src/crypto/r6.rs::hash_2b
-fn pdfcer-model/src/crypto/standard.rs::parse
-fn pdfcer-model/src/document.rs::assemble
-fn pdfcer-model/src/document.rs::decrypt_in_place
-fn pdfcer-model/src/lexer.rs::scan_literal_string_body
-fn pdfcer-model/src/page_tree.rs::resolve_page
-fn pdfcer-model/src/page_tree.rs::walk
-fn pdfcer-model/src/parser.rs::parse_indirect_object
-fn pdfcer-model/src/recover.rs::confirm_candidates
-fn pdfcer-model/src/writer/save.rs::full_reencode
-fn pdfcer-model/src/writer/save.rs::save_full
-fn pdfcer-model/src/writer/xref_out.rs::build_xref_stream
-fn pdfcer-model/src/xref.rs::load_xref_chain
-fn pdfcer-model/src/xref.rs::parse_section_at
-fn pdfcer-model/src/xref.rs::parse_xref_stream_section
-fn pdfcer-pkix/src/cms.rs::parse_certificate
-fn pdfcer-pkix/src/revocation.rs::chain_status
-fn pdfcer-pkix/src/trust_chain.rs::evaluate
-fn pdfcer-print/src/imposition.rs::plan_booklet
-fn pdfcer-print/src/imposition.rs::plan_poster
-fn pdfcer-print/src/lib.rs::printer_caps_for
-fn pdfcer-render/src/annot.rs::paint_appearance
-fn pdfcer-render/src/annot.rs::paint_named_icon
-fn pdfcer-render/src/annot.rs::survey_page_annotations
-fn pdfcer-render/src/cmyk_paint.rs::paint_brush_coverage_into_cmyk
-fn pdfcer-render/src/color.rs::resolve_icc_based
-fn pdfcer-render/src/color.rs::to_rgb
-fn pdfcer-render/src/display_list.rs::record_impl
-fn pdfcer-render/src/display_list.rs::replay_ops
-fn pdfcer-emf/src/lib.rs::write_ops
-fn pdfcer-render/src/font/select.rs::candidate_names
-fn pdfcer-render/src/font/webfont.rs::wrap_cff
-fn pdfcer-render/src/image.rs::decode_sampled
-fn pdfcer-render/src/image.rs::decode_stencil
-fn pdfcer-render/src/image.rs::resolve_indexed
-fn pdfcer-render/src/image.rs::resolve_space_array
-fn pdfcer-render/src/image.rs::resolve_transparency
-fn pdfcer-render/src/interpret.rs::apply_ext_gstate
-fn pdfcer-render/src/interpret.rs::authored_cmyk
-fn pdfcer-render/src/interpret.rs::do_form
-fn pdfcer-render/src/interpret.rs::do_xobject
-fn pdfcer-render/src/interpret.rs::draw_image
-fn pdfcer-render/src/interpret.rs::execute
-fn pdfcer-render/src/interpret.rs::intersect_clip
-fn pdfcer-render/src/interpret.rs::merge
-fn pdfcer-render/src/interpret.rs::note_image_divergence
-fn pdfcer-render/src/interpret.rs::overprint_composite
-fn pdfcer-render/src/interpret.rs::overprint_plan
-fn pdfcer-render/src/interpret.rs::overprint_would_change
-fn pdfcer-render/src/interpret.rs::paint
-fn pdfcer-render/src/interpret.rs::paint_glyph
-fn pdfcer-render/src/interpret.rs::paint_image_overprint
-fn pdfcer-render/src/interpret.rs::paint_nonseparable
-fn pdfcer-render/src/interpret.rs::paint_type3_glyph
-fn pdfcer-render/src/interpret.rs::paint_with_pattern_metered
-fn pdfcer-render/src/interpret.rs::run_form_at_on
-fn pdfcer-render/src/interpret.rs::run_nested
-fn pdfcer-render/src/interpret.rs::shading_operator_metered
-fn pdfcer-render/src/interpret.rs::show_string
-fn pdfcer-render/src/interpret.rs::stroke_params
-fn pdfcer-render/src/interpret.rs::trace_paths
-fn pdfcer-render/src/lib.rs::region_base_geometry_of
-fn pdfcer-render/src/mesh.rs::parse
-fn pdfcer-render/src/mesh.rs::parse_patches
-fn pdfcer-render/src/mesh.rs::parse_type4
-fn pdfcer-render/src/overprint.rs::classify
-fn pdfcer-render/src/overprint.rs::compatible_overprint_cmyk
-fn pdfcer-render/src/shading.rs::load
-fn pdfcer-render/src/svg.rs::write_fill
-fn pdfcer-render/src/text.rs::load_composite
-fn pdfcer-render/src/text.rs::load_simple
-fn pdfcer-text/src/block_layout.rs::find_columns
-fn pdfcer-text/src/block_layout.rs::layout_page
-fn pdfcer-text/src/block_layout.rs::page_fragments
-fn pdfcer-text/src/structure_tree.rs::element
-fn pdfcer-text/src/tagged_layout.rs::build_page
-fn pdfcer-text/src/tagged_layout.rs::build_tables
-fn pdfcer-text/src/tagged_layout.rs::layout_from_structure
-fn pdfcer-text/src/tagged_layout.rs::run
-fn pdfcer-text/src/tagged_layout.rs::segment
-fn pdfcer-text/src/text_extract/cmap.rs::injective_inverse
-fn pdfcer-text/src/text_extract/font.rs::resolve_composite
-fn pdfcer-text/src/text_extract/font.rs::resolve_encoding
-fn pdfcer-text/src/text_extract/font.rs::resolve_simple
-fn pdfcer-text/src/text_extract/layout.rs::push_glyph
-fn pdfcer-text/src/text_extract/page.rs::begin_marked
-fn pdfcer-text/src/text_extract/page.rs::do_xobject
-fn pdfcer-text/src/text_extract/page.rs::operator
-fn pdfcer-text/src/text_extract/page.rs::report_font
-fn pdfcer-text/src/text_extract/page.rs::show_code
+file pdfcer-annot/src/annot.rs | 2583
+file pdfcer-attach/src/read.rs | 1738
+file pdfcer-cli/src/annot_edit.rs | 1915
+file pdfcer-cli/src/arg_types.rs | 1771
+file pdfcer-cli/src/cli.rs | 16091
+file pdfcer-cli/src/dimension.rs | 3148
+file pdfcer-cli/src/dispatch.rs | 5205
+file pdfcer-cli/src/extract.rs | 2709
+file pdfcer-cli/src/field_edit.rs | 3178
+file pdfcer-cli/src/listing.rs | 2697
+file pdfcer-cli/src/navigation.rs | 2094
+file pdfcer-cli/src/objects.rs | 1552
+file pdfcer-cli/src/page_edit.rs | 946
+file pdfcer-cli/src/print.rs | 2674
+file pdfcer-cli/src/render_export.rs | 3518
+file pdfcer-cli/src/sign.rs | 1200
+file pdfcer-color/src/color/cmyk_table.rs | 1342
+file pdfcer-core/src/annot_author.rs | 6137
+file pdfcer-core/src/dimension/author.rs | 1627
+file pdfcer-core/src/dimension/group.rs | 1530
+file pdfcer-core/src/dimension/sidecar.rs | 1501
+file pdfcer-core/src/dimension/units.rs | 985
+file pdfcer-core/src/edit.rs | 60919
+file pdfcer-core/src/export/dxf.rs | 1508
+file pdfcer-core/src/font_embed_missing.rs | 1977
+file pdfcer-core/src/font_unembed.rs | 1362
+file pdfcer-core/src/formclip.rs | 1242
+file pdfcer-core/src/forms_author.rs | 874
+file pdfcer-core/src/layers.rs | 1899
+file pdfcer-core/src/pageops/assemble.rs | 1517
+file pdfcer-core/src/redact.rs | 4433
+file pdfcer-core/src/redact_image.rs | 1706
+file pdfcer-core/src/redact_vector.rs | 1112
+file pdfcer-core/src/settings/mod.rs | 3135
+file pdfcer-core/src/settings/presets.rs | 955
+file pdfcer-core/src/sign/apply.rs | 943
+file pdfcer-core/src/sign/digital_id.rs | 829
+file pdfcer-core/src/sign/pkcs12.rs | 1126
+file pdfcer-core/src/text_edit/addtext.rs | 2523
+file pdfcer-core/src/text_edit/edit.rs | 6081
+file pdfcer-core/src/text_edit/encoding.rs | 891
+file pdfcer-core/src/text_edit/format.rs | 6768
+file pdfcer-core/src/text_edit/placetext.rs | 1384
+file pdfcer-core/src/text_edit/reflow.rs | 1214
+file pdfcer-core/src/text_edit/reflow_apply.rs | 1034
+file pdfcer-core/src/vector/clip.rs | 1870
+file pdfcer-core/src/vector/edit.rs | 5267
+file pdfcer-core/src/vector/snap.rs | 1131
+file pdfcer-emf/src/lib.rs | 1357
+file pdfcer-fonts/src/fontdata/mod.rs | 922
+file pdfcer-fonts/src/fontdata/tables.rs | 2582
+file pdfcer-fonts/src/fontinfo.rs | 2353
+file pdfcer-fonts/src/vartext.rs | 1406
+file pdfcer-forms/src/fdf.rs | 912
+file pdfcer-forms/src/forms.rs | 3250
+file pdfcer-function/src/function.rs | 3393
+file pdfcer-image-codec/src/jpx.rs | 1016
+file pdfcer-import/src/image_import/mod.rs | 1748
+file pdfcer-import/src/image_import/tiff.rs | 1435
+file pdfcer-model/src/content.rs | 908
+file pdfcer-model/src/crypto/standard.rs | 1439
+file pdfcer-model/src/document.rs | 2152
+file pdfcer-model/src/page_tree.rs | 1383
+file pdfcer-model/src/parser.rs | 1126
+file pdfcer-model/src/recover.rs | 1029
+file pdfcer-model/src/writer/content.rs | 811
+file pdfcer-model/src/writer/mod.rs | 946
+file pdfcer-model/src/writer/save.rs | 1611
+file pdfcer-model/src/xref.rs | 1369
+file pdfcer-print/src/devmode.rs | 974
+file pdfcer-print/src/imposition.rs | 1709
+file pdfcer-render/src/annot.rs | 1177
+file pdfcer-render/src/color.rs | 2500
+file pdfcer-render/src/display_list.rs | 2191
+file pdfcer-render/src/font/mod.rs | 2001
+file pdfcer-render/src/gstate.rs | 821
+file pdfcer-render/src/image.rs | 3607
+file pdfcer-render/src/interpret.rs | 10511
+file pdfcer-render/src/lib.rs | 2116
+file pdfcer-render/src/mask.rs | 1124
+file pdfcer-render/src/mesh.rs | 2222
+file pdfcer-render/src/overprint.rs | 1610
+file pdfcer-render/src/profile.rs | 872
+file pdfcer-render/src/shading.rs | 2350
+file pdfcer-render/src/svg.rs | 1223
+file pdfcer-render/src/text.rs | 1436
+file pdfcer-session/src/kind/command.rs | 1139
+file pdfcer-sign/src/signature_verify.rs | 1341
+file pdfcer-structure/src/structure.rs | 830
+file pdfcer-structure/src/table_detect.rs | 1608
+file pdfcer-text/src/block_layout.rs | 1482
+file pdfcer-text/src/structure_tree.rs | 1079
+file pdfcer-text/src/tagged_layout.rs | 1249
+file pdfcer-text/src/text_extract/cmap.rs | 953
+file pdfcer-text/src/text_extract/font.rs | 1484
+file pdfcer-text/src/text_extract/mod.rs | 2216
+file pdfcer-text/src/text_extract/page.rs | 1778
+file pdfcer-text/src/text_state.rs | 839
+file pdfcer-vector/src/decompose.rs | 4325
+fn pdfcer-3d-annot/src/sound.rs::from_wav | 154
+fn pdfcer-annot/src/annot.rs::model_annotation | 232
+fn pdfcer-attach/src/read.rs::collect_page_level | 96
+fn pdfcer-attach/src/read.rs::model_attachment | 142
+fn pdfcer-attach/src/read.rs::sanitize_attachment_name | 104
+fn pdfcer-attach/src/read.rs::walk_name_tree | 98
+fn pdfcer-cli/src/annot_edit.rs::cmd_delete_annotation | 116
+fn pdfcer-cli/src/annot_edit.rs::cmd_move_annotation | 102
+fn pdfcer-cli/src/annot_edit.rs::cmd_reorder_annotations | 221
+fn pdfcer-cli/src/annot_edit.rs::cmd_resize_annotation | 139
+fn pdfcer-cli/src/annot_edit.rs::cmd_rotate_annotation | 128
+fn pdfcer-cli/src/annot_edit.rs::cmd_set_annotation_flags | 94
+fn pdfcer-cli/src/annot_edit.rs::cmd_set_markup_note | 126
+fn pdfcer-cli/src/annot_edit.rs::cmd_set_markup_style | 142
+fn pdfcer-cli/src/bates_cmd.rs::cmd_bates_stamp | 108
+fn pdfcer-cli/src/dimension.rs::cmd_annotation_vertex | 196
+fn pdfcer-cli/src/dimension.rs::cmd_dimension_add | 278
+fn pdfcer-cli/src/dimension.rs::cmd_dimension_list | 263
+fn pdfcer-cli/src/dimension.rs::cmd_dimension_style | 171
+fn pdfcer-cli/src/dimension.rs::cmd_dimension_vertex | 122
+fn pdfcer-cli/src/dimension.rs::cmd_group_set_scale | 160
+fn pdfcer-cli/src/dimension.rs::cmd_group_style | 135
+fn pdfcer-cli/src/dimension.rs::cmd_ink_edit | 237
+fn pdfcer-cli/src/dispatch.rs::run | 5191
+fn pdfcer-cli/src/edit_common.rs::cmd_round_trip | 315
+fn pdfcer-cli/src/extract.rs::cmd_export_docx | 124
+fn pdfcer-cli/src/extract.rs::cmd_extract_text | 172
+fn pdfcer-cli/src/extract.rs::cmd_inspect_reflow_preview | 158
+fn pdfcer-cli/src/extract.rs::extraction_json | 1127
+fn pdfcer-cli/src/field_edit.rs::cmd_add_check_box | 115
+fn pdfcer-cli/src/field_edit.rs::cmd_add_choice_field | 142
+fn pdfcer-cli/src/field_edit.rs::cmd_add_push_button | 113
+fn pdfcer-cli/src/field_edit.rs::cmd_add_radio_button | 116
+fn pdfcer-cli/src/field_edit.rs::cmd_add_text_field | 126
+fn pdfcer-cli/src/field_edit.rs::cmd_copy_field | 88
+fn pdfcer-cli/src/field_edit.rs::cmd_delete_field_group | 97
+fn pdfcer-cli/src/field_edit.rs::cmd_delete_form_field | 85
+fn pdfcer-cli/src/field_edit.rs::cmd_edit_field | 168
+fn pdfcer-cli/src/field_edit.rs::cmd_paste_field | 122
+fn pdfcer-cli/src/field_edit.rs::cmd_set_button_action | 113
+fn pdfcer-cli/src/field_edit.rs::cmd_set_field_script | 170
+fn pdfcer-cli/src/field_edit.rs::report_submit_disclosure | 87
+fn pdfcer-cli/src/field_edit.rs::submit_spec | 96
+fn pdfcer-cli/src/fonts.rs::cmd_embed_font | 338
+fn pdfcer-cli/src/fonts.rs::cmd_unembed_font | 268
+fn pdfcer-cli/src/image.rs::cmd_add_image | 194
+fn pdfcer-cli/src/image.rs::report_image_disclosures | 91
+fn pdfcer-cli/src/inspect.rs::disclose_recovery | 101
+fn pdfcer-cli/src/listing.rs::cmd_add_caret | 93
+fn pdfcer-cli/src/listing.rs::cmd_add_screen | 111
+fn pdfcer-cli/src/listing.rs::cmd_add_sound | 114
+fn pdfcer-cli/src/listing.rs::cmd_attach_file_annotation | 98
+fn pdfcer-cli/src/listing.rs::cmd_flatten_annotations | 83
+fn pdfcer-cli/src/listing.rs::cmd_list_attachments | 101
+fn pdfcer-cli/src/listing.rs::cmd_list_fonts | 213
+fn pdfcer-cli/src/listing.rs::cmd_list_layers | 179
+fn pdfcer-cli/src/listing.rs::cmd_list_signatures | 94
+fn pdfcer-cli/src/listing.rs::cmd_verify_signatures | 233
+fn pdfcer-cli/src/navigation.rs::cmd_add_bookmark | 124
+fn pdfcer-cli/src/navigation.rs::cmd_add_named_dest | 86
+fn pdfcer-cli/src/navigation.rs::cmd_adopt_widget | 146
+fn pdfcer-cli/src/navigation.rs::cmd_edit_bookmark | 90
+fn pdfcer-cli/src/navigation.rs::cmd_list_annotations | 247
+fn pdfcer-cli/src/navigation.rs::cmd_list_outline | 187
+fn pdfcer-cli/src/navigation.rs::cmd_merge_document | 163
+fn pdfcer-cli/src/navigation.rs::cmd_move_bookmark | 164
+fn pdfcer-cli/src/navigation.rs::cmd_tab_order | 155
+fn pdfcer-cli/src/objects.rs::cmd_object_paste | 146
+fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage | 171
+fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage_batch | 112
+fn pdfcer-cli/src/offpage.rs::cmd_scan_offpage | 155
+fn pdfcer-cli/src/page_edit.rs::cmd_annotate | 204
+fn pdfcer-cli/src/page_edit.rs::cmd_redact_mark | 143
+fn pdfcer-cli/src/page_edit.rs::cmd_scale_pages | 132
+fn pdfcer-cli/src/page_edit.rs::cmd_set_page_size | 186
+fn pdfcer-cli/src/pages.rs::cmd_delete_pages | 99
+fn pdfcer-cli/src/pages.rs::cmd_split | 104
+fn pdfcer-cli/src/print.rs::a_magnification_too_large_to_raster_whole_still_tiles | 105
+fn pdfcer-cli/src/print.rs::cmd_print | 889
+fn pdfcer-cli/src/print.rs::cmd_print_preview | 171
+fn pdfcer-cli/src/print.rs::poster_sheets_for_page | 130
+fn pdfcer-cli/src/print.rs::resolve_paper | 146
+fn pdfcer-cli/src/render_export.rs::cmd_copy_page | 275
+fn pdfcer-cli/src/render_export.rs::cmd_export_dxf | 359
+fn pdfcer-cli/src/render_export.rs::cmd_export_image | 534
+fn pdfcer-cli/src/render_export.rs::cmd_render_page | 208
+fn pdfcer-cli/src/render_export.rs::render_counters_line | 464
+fn pdfcer-cli/src/render_export.rs::report_diagnostics | 378
+fn pdfcer-cli/src/render_export.rs::report_shading_diagnostics | 128
+fn pdfcer-cli/src/render_export.rs::resolve_render_options | 269
+fn pdfcer-cli/src/security.rs::cmd_encrypt | 88
+fn pdfcer-cli/src/sign.rs::cmd_add_ltv | 83
+fn pdfcer-cli/src/sign.rs::cmd_sign | 259
+fn pdfcer-cli/src/sign.rs::cmd_timestamp | 82
+fn pdfcer-cli/src/sign.rs::report_assemble | 99
+fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack | 91
+fn pdfcer-cli/src/structure.rs::cmd_list_objects | 90
+fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
+fn pdfcer-core/src/annot_author.rs::build_appearance_inner | 109
+fn pdfcer-core/src/annot_author.rs::build_radio_button_appearances | 102
+fn pdfcer-core/src/annot_author.rs::cloud_path | 84
+fn pdfcer-core/src/annot_author.rs::decode_spec | 138
+fn pdfcer-core/src/annot_author.rs::encode_spec | 119
+fn pdfcer-core/src/annot_author.rs::file_attachment | 99
+fn pdfcer-core/src/annot_author.rs::fit_stamp_label | 82
+fn pdfcer-core/src/annot_author.rs::rectangle_like | 110
+fn pdfcer-core/src/annot_author.rs::sound | 99
+fn pdfcer-core/src/annot_author.rs::spec_from_dict | 168
+fn pdfcer-core/src/annot_author.rs::stamp | 118
+fn pdfcer-core/src/annot_author.rs::text_markup | 94
+fn pdfcer-core/src/annot_author.rs::text_spec_from_dict | 104
+fn pdfcer-core/src/annot_author.rs::transform_spec | 166
+fn pdfcer-core/src/dimension/author.rs::author_dimension_with_label | 354
+fn pdfcer-core/src/dimension/sidecar.rs::deserialize_dimension | 113
+fn pdfcer-core/src/dimension/sidecar.rs::serialize_dimension | 235
+fn pdfcer-core/src/edit.rs::acroform_write_parts | 82
+fn pdfcer-core/src/edit.rs::add_check_box | 199
+fn pdfcer-core/src/edit.rs::add_choice_field | 180
+fn pdfcer-core/src/edit.rs::add_dimension | 172
+fn pdfcer-core/src/edit.rs::add_document_timestamp | 199
+fn pdfcer-core/src/edit.rs::add_image | 113
+fn pdfcer-core/src/edit.rs::add_markup_inner | 156
+fn pdfcer-core/src/edit.rs::add_named_destination | 119
+fn pdfcer-core/src/edit.rs::add_outline_item | 191
+fn pdfcer-core/src/edit.rs::add_push_button | 186
+fn pdfcer-core/src/edit.rs::add_radio_button | 224
+fn pdfcer-core/src/edit.rs::add_redaction | 88
+fn pdfcer-core/src/edit.rs::add_replace_text | 90
+fn pdfcer-core/src/edit.rs::add_reply_with | 125
+fn pdfcer-core/src/edit.rs::add_screen_annotation | 97
+fn pdfcer-core/src/edit.rs::add_text | 118
+fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
+fn pdfcer-core/src/edit.rs::add_text_field | 245
+fn pdfcer-core/src/edit.rs::add_validation_material | 210
+fn pdfcer-core/src/edit.rs::adopt_plan | 131
+fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
+fn pdfcer-core/src/edit.rs::append_outline_items | 93
+fn pdfcer-core/src/edit.rs::apply_ink_edit | 122
+fn pdfcer-core/src/edit.rs::apply_markup_style | 153
+fn pdfcer-core/src/edit.rs::build_button_states | 137
+fn pdfcer-core/src/edit.rs::button_ap_plan | 112
+fn pdfcer-core/src/edit.rs::composite_font_codes | 94
+fn pdfcer-core/src/edit.rs::copy_selection | 83
+fn pdfcer-core/src/edit.rs::cut_selection | 98
+fn pdfcer-core/src/edit.rs::delete_annotation | 234
+fn pdfcer-core/src/edit.rs::delete_dimension | 83
+fn pdfcer-core/src/edit.rs::delete_dimension_group_with | 92
+fn pdfcer-core/src/edit.rs::delete_field_group | 122
+fn pdfcer-core/src/edit.rs::delete_layer | 134
+fn pdfcer-core/src/edit.rs::delete_outline_item | 174
+fn pdfcer-core/src/edit.rs::delete_pages_with_labels | 292
+fn pdfcer-core/src/edit.rs::delete_redaction_mark | 109
+fn pdfcer-core/src/edit.rs::delete_widget | 97
+fn pdfcer-core/src/edit.rs::detach_file | 134
+fn pdfcer-core/src/edit.rs::disclose_submit | 109
+fn pdfcer-core/src/edit.rs::dropped_properties | 83
+fn pdfcer-core/src/edit.rs::edit_default_config | 95
+fn pdfcer-core/src/edit.rs::edit_field | 524
+fn pdfcer-core/src/edit.rs::edit_widget | 415
+fn pdfcer-core/src/edit.rs::embed_fonts | 121
+fn pdfcer-core/src/edit.rs::field_authoring_preflight | 111
+fn pdfcer-core/src/edit.rs::fill_text_field_inner | 212
+fn pdfcer-core/src/edit.rs::flatten_annotations | 219
+fn pdfcer-core/src/edit.rs::flatten_fields | 236
+fn pdfcer-core/src/edit.rs::flatten_layers | 100
+fn pdfcer-core/src/edit.rs::format_text | 131
+fn pdfcer-core/src/edit.rs::format_text_in_form | 138
+fn pdfcer-core/src/edit.rs::group_deletion_preflight | 126
+fn pdfcer-core/src/edit.rs::import_form_data | 117
+fn pdfcer-core/src/edit.rs::ink_plan | 118
+fn pdfcer-core/src/edit.rs::media_box_write | 107
+fn pdfcer-core/src/edit.rs::merge_layers | 133
+fn pdfcer-core/src/edit.rs::merge_optional_content | 142
+fn pdfcer-core/src/edit.rs::merge_outline | 82
+fn pdfcer-core/src/edit.rs::merge_widget_into_field | 86
+fn pdfcer-core/src/edit.rs::move_annotation | 139
+fn pdfcer-core/src/edit.rs::move_outline_item | 331
+fn pdfcer-core/src/edit.rs::page_tab_sequence | 240
+fn pdfcer-core/src/edit.rs::paste_objects_unlayered | 96
+fn pdfcer-core/src/edit.rs::place_dimension | 124
+fn pdfcer-core/src/edit.rs::place_new_field_deferred | 149
+fn pdfcer-core/src/edit.rs::place_text | 129
+fn pdfcer-core/src/edit.rs::plan_layer_delete | 188
+fn pdfcer-core/src/edit.rs::plan_layer_merge | 107
+fn pdfcer-core/src/edit.rs::purge_password_values | 125
+fn pdfcer-core/src/edit.rs::reflow_block | 94
+fn pdfcer-core/src/edit.rs::regen_after_property_change | 134
+fn pdfcer-core/src/edit.rs::regen_field_appearance | 236
+fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
+fn pdfcer-core/src/edit.rs::regenerate_dimension_writes | 105
+fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
+fn pdfcer-core/src/edit.rs::reindex_goto_e_targets | 121
+fn pdfcer-core/src/edit.rs::remove_bates | 102
+fn pdfcer-core/src/edit.rs::remove_fields_from_form | 293
+fn pdfcer-core/src/edit.rs::rename_field | 134
+fn pdfcer-core/src/edit.rs::reorder_annotations | 303
+fn pdfcer-core/src/edit.rs::reorder_pages_with_labels | 110
+fn pdfcer-core/src/edit.rs::reset_form | 226
+fn pdfcer-core/src/edit.rs::reshape_spec | 118
+fn pdfcer-core/src/edit.rs::resize_annotation | 578
+fn pdfcer-core/src/edit.rs::reusable_sig_field | 153
+fn pdfcer-core/src/edit.rs::rewrite_oc_sections | 144
+fn pdfcer-core/src/edit.rs::rotate_annotation | 322
+fn pdfcer-core/src/edit.rs::rotate_widget | 127
+fn pdfcer-core/src/edit.rs::scale_pages | 347
+fn pdfcer-core/src/edit.rs::scan_text_matches | 89
+fn pdfcer-core/src/edit.rs::set_annotation_open | 96
+fn pdfcer-core/src/edit.rs::set_button_action | 326
+fn pdfcer-core/src/edit.rs::set_button_state | 127
+fn pdfcer-core/src/edit.rs::set_choice_value | 278
+fn pdfcer-core/src/edit.rs::set_dimension_label | 120
+fn pdfcer-core/src/edit.rs::set_field_script | 181
+fn pdfcer-core/src/edit.rs::set_markup_style | 217
+fn pdfcer-core/src/edit.rs::set_objects_layer | 90
+fn pdfcer-core/src/edit.rs::set_page_tabs | 92
+fn pdfcer-core/src/edit.rs::set_text_annot_style | 129
+fn pdfcer-core/src/edit.rs::sign_impl | 493
+fn pdfcer-core/src/edit.rs::stage_layer_edit | 113
+fn pdfcer-core/src/edit.rs::unembed_fonts | 135
+fn pdfcer-core/src/edit.rs::unshare_form | 129
+fn pdfcer-core/src/edit.rs::vector_surgery_inner | 83
+fn pdfcer-core/src/edit.rs::write_markup_note | 217
+fn pdfcer-core/src/export/dxf.rs::tables | 116
+fn pdfcer-core/src/font_embed_missing.rs::classify | 186
+fn pdfcer-core/src/font_embed_missing.rs::plan | 162
+fn pdfcer-core/src/font_embed_missing.rs::reason | 86
+fn pdfcer-core/src/font_embed_missing.rs::target_edits | 138
+fn pdfcer-core/src/font_unembed.rs::plan | 226
+fn pdfcer-core/src/forms_author.rs::resolve_field_path | 85
+fn pdfcer-core/src/layers.rs::build_layer | 102
+fn pdfcer-core/src/layers.rs::read_layers_with | 230
+fn pdfcer-core/src/layers.rs::sweep_pages | 88
+fn pdfcer-core/src/ocr/layer.rs::add_ocr_layer | 83
+fn pdfcer-core/src/ocr/paddle_post.rs::db_boxes | 92
+fn pdfcer-core/src/pageops/assemble.rs::assemble | 244
+fn pdfcer-core/src/pageops/assemble.rs::build_acroform | 125
+fn pdfcer-core/src/pageops/assemble.rs::finish | 95
+fn pdfcer-core/src/pageops/outline.rs::build | 132
+fn pdfcer-core/src/pageops/separation.rs::plan_repair | 83
+fn pdfcer-core/src/redact.rs::apply_redactions_with | 572
+fn pdfcer-core/src/redact.rs::build_overlay | 95
+fn pdfcer-core/src/redact.rs::carrier_detect_disclose | 135
+fn pdfcer-core/src/redact.rs::carrier_residual_sweep | 307
+fn pdfcer-core/src/redact.rs::operation | 275
+fn pdfcer-core/src/redact.rs::redact_string | 81
+fn pdfcer-core/src/redact.rs::rewrite_page_dict | 96
+fn pdfcer-core/src/redact_image.rs::decode | 85
+fn pdfcer-core/src/redact_image.rs::image_use_census | 99
+fn pdfcer-core/src/redact_image.rs::plan_page | 195
+fn pdfcer-core/src/redact_image.rs::rewrite_dict | 100
+fn pdfcer-core/src/redact_vector.rs::cut_path | 118
+fn pdfcer-core/src/redact_vector.rs::cut_stroke | 83
+fn pdfcer-core/src/settings/mod.rs::apply | 381
+fn pdfcer-core/src/settings/mod.rs::write_to_string | 566
+fn pdfcer-core/src/settings/presets.rs::disclosures | 98
+fn pdfcer-core/src/settings/presets.rs::entries_for | 231
+fn pdfcer-core/src/sign/apply.rs::check_seed_value | 221
+fn pdfcer-core/src/sign/cms_build.rs::build_with | 125
+fn pdfcer-core/src/sign/pkcs12.rs::collect_bags | 98
+fn pdfcer-core/src/sign/pkcs12.rs::from_der | 184
+fn pdfcer-core/src/sign/pkcs12.rs::parse | 140
+fn pdfcer-core/src/text_edit/addtext.rs::add_text | 95
+fn pdfcer-core/src/text_edit/addtext.rs::layout_boxed | 203
+fn pdfcer-core/src/text_edit/addtext.rs::plan_add_text | 222
+fn pdfcer-core/src/text_edit/edit.rs::classify_font | 153
+fn pdfcer-core/src/text_edit/edit.rs::operation | 285
+fn pdfcer-core/src/text_edit/edit.rs::record_show | 167
+fn pdfcer-core/src/text_edit/edit.rs::reposition_followers | 124
+fn pdfcer-core/src/text_edit/encoding.rs::encode_char | 92
+fn pdfcer-core/src/text_edit/format.rs::plan_font | 122
+fn pdfcer-core/src/text_edit/format.rs::plan_format_target | 984
+fn pdfcer-core/src/text_edit/format.rs::plan_style_ladder | 244
+fn pdfcer-core/src/text_edit/format.rs::preview_font_resources_for | 146
+fn pdfcer-core/src/text_edit/format.rs::preview_style_ladder | 97
+fn pdfcer-core/src/text_edit/format.rs::preview_style_resolution | 123
+fn pdfcer-core/src/text_edit/format.rs::set_format | 144
+fn pdfcer-core/src/text_edit/forms.rs::walk_forms | 99
+fn pdfcer-core/src/text_edit/merge.rs::plan_merge | 201
+fn pdfcer-core/src/text_edit/placetext.rs::build_disclosures | 110
+fn pdfcer-core/src/text_edit/placetext.rs::plan | 106
+fn pdfcer-core/src/vector/clip.rs::from_bytes | 93
+fn pdfcer-core/src/vector/clip.rs::plan_paste | 85
+fn pdfcer-core/src/vector/clip.rs::to_bytes | 87
+fn pdfcer-core/src/vector/clip.rs::to_pdf | 256
+fn pdfcer-core/src/vector/edit.rs::plan_delete_node | 111
+fn pdfcer-core/src/vector/edit.rs::plan_delete_subpath | 84
+fn pdfcer-core/src/vector/edit.rs::plan_move_handle | 115
+fn pdfcer-core/src/vector/edit.rs::plan_move_node | 117
+fn pdfcer-core/src/vector/edit.rs::plan_move_nodes | 203
+fn pdfcer-core/src/vector/edit.rs::plan_move_subpath | 112
+fn pdfcer-core/src/vector/edit.rs::plan_move_text_run | 97
+fn pdfcer-core/src/vector/edit.rs::plan_set_layer | 150
+fn pdfcer-core/src/vector/snap.rs::collect_subpath_targets | 84
+fn pdfcer-emf/src/lib.rs::write_ops | 95
+fn pdfcer-fonts/src/fontinfo.rs::model | 113
+fn pdfcer-fonts/src/vartext.rs::build_variable_text | 153
+fn pdfcer-forms/src/fdf.rs::parse_element | 85
+fn pdfcer-forms/src/form_script/recompute.rs::plan | 92
+fn pdfcer-forms/src/forms.rs::model_widget | 110
+fn pdfcer-forms/src/forms.rs::parse_acroform | 115
+fn pdfcer-forms/src/forms.rs::retarget_inner | 90
+fn pdfcer-forms/src/forms.rs::scan_javascript | 189
+fn pdfcer-forms/src/forms.rs::walk_field | 260
+fn pdfcer-function/src/function.rs::apply | 377
+fn pdfcer-function/src/function.rs::load_at_depth | 86
+fn pdfcer-function/src/function.rs::parse_block | 115
+fn pdfcer-image-codec/src/dct.rs::decode | 143
+fn pdfcer-image-codec/src/dct/sniff.rs::sniff | 113
+fn pdfcer-image-codec/src/jpx.rs::decode | 197
+fn pdfcer-image-codec/src/jpx.rs::unsupported_marker_feature | 81
+fn pdfcer-import/src/image_import/jpeg.rs::read_exif | 91
+fn pdfcer-import/src/image_import/jpeg.rs::walk | 137
+fn pdfcer-import/src/image_import/jpeg_encode.rs::source_samples | 147
+fn pdfcer-import/src/image_import/jpeg_encode.rs::to_jpeg | 107
+fn pdfcer-import/src/image_import/png.rs::walk | 82
+fn pdfcer-import/src/image_import/tiff.rs::assemble | 156
+fn pdfcer-import/src/image_import/tiff.rs::read | 184
+fn pdfcer-import/src/image_import/xobject.rs::xobject_dict | 88
+fn pdfcer-model/src/content.rs::parse_inline_image | 92
+fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
+fn pdfcer-model/src/crypto/standard.rs::parse | 270
+fn pdfcer-model/src/document.rs::assemble | 197
+fn pdfcer-model/src/document.rs::decrypt_in_place | 157
+fn pdfcer-model/src/lexer.rs::scan_literal_string_body | 104
+fn pdfcer-model/src/page_tree.rs::resolve_page | 191
+fn pdfcer-model/src/page_tree.rs::walk | 82
+fn pdfcer-model/src/parser.rs::parse_indirect_object | 122
+fn pdfcer-model/src/recover.rs::confirm_candidates | 95
+fn pdfcer-model/src/writer/save.rs::full_reencode | 208
+fn pdfcer-model/src/writer/save.rs::save_full | 402
+fn pdfcer-model/src/writer/xref_out.rs::build_xref_stream | 93
+fn pdfcer-model/src/xref.rs::load_xref_chain | 135
+fn pdfcer-model/src/xref.rs::parse_section_at | 129
+fn pdfcer-model/src/xref.rs::parse_xref_stream_section | 113
+fn pdfcer-pkix/src/cms.rs::parse_certificate | 134
+fn pdfcer-pkix/src/revocation.rs::chain_status | 142
+fn pdfcer-pkix/src/trust_chain.rs::evaluate | 107
+fn pdfcer-print/src/imposition.rs::plan_booklet | 86
+fn pdfcer-print/src/imposition.rs::plan_poster | 102
+fn pdfcer-print/src/lib.rs::printer_caps_for | 83
+fn pdfcer-render/src/annot.rs::paint_appearance | 140
+fn pdfcer-render/src/annot.rs::paint_named_icon | 110
+fn pdfcer-render/src/annot.rs::survey_page_annotations | 113
+fn pdfcer-render/src/cmyk_paint.rs::paint_brush_coverage_into_cmyk | 108
+fn pdfcer-render/src/color.rs::resolve_icc_based | 94
+fn pdfcer-render/src/color.rs::to_rgb | 84
+fn pdfcer-render/src/display_list.rs::record_impl | 212
+fn pdfcer-render/src/display_list.rs::replay_ops | 88
+fn pdfcer-render/src/font/select.rs::candidate_names | 122
+fn pdfcer-render/src/font/webfont.rs::wrap_cff | 96
+fn pdfcer-render/src/image.rs::decode_sampled | 752
+fn pdfcer-render/src/image.rs::decode_stencil | 88
+fn pdfcer-render/src/image.rs::resolve_indexed | 250
+fn pdfcer-render/src/image.rs::resolve_space_array | 154
+fn pdfcer-render/src/image.rs::resolve_transparency | 88
+fn pdfcer-render/src/interpret.rs::apply_ext_gstate | 398
+fn pdfcer-render/src/interpret.rs::authored_cmyk | 213
+fn pdfcer-render/src/interpret.rs::do_form | 655
+fn pdfcer-render/src/interpret.rs::do_xobject | 91
+fn pdfcer-render/src/interpret.rs::draw_image | 401
+fn pdfcer-render/src/interpret.rs::execute | 636
+fn pdfcer-render/src/interpret.rs::intersect_clip | 234
+fn pdfcer-render/src/interpret.rs::merge | 151
+fn pdfcer-render/src/interpret.rs::note_image_divergence | 112
+fn pdfcer-render/src/interpret.rs::overprint_composite | 110
+fn pdfcer-render/src/interpret.rs::overprint_plan | 135
+fn pdfcer-render/src/interpret.rs::overprint_would_change | 189
+fn pdfcer-render/src/interpret.rs::paint | 332
+fn pdfcer-render/src/interpret.rs::paint_glyph | 199
+fn pdfcer-render/src/interpret.rs::paint_image_overprint | 117
+fn pdfcer-render/src/interpret.rs::paint_nonseparable | 116
+fn pdfcer-render/src/interpret.rs::paint_type3_glyph | 149
+fn pdfcer-render/src/interpret.rs::paint_with_pattern_metered | 326
+fn pdfcer-render/src/interpret.rs::run_form_at_on | 99
+fn pdfcer-render/src/interpret.rs::run_nested | 118
+fn pdfcer-render/src/interpret.rs::shading_operator_metered | 553
+fn pdfcer-render/src/interpret.rs::show_string | 115
+fn pdfcer-render/src/interpret.rs::stroke_params | 127
+fn pdfcer-render/src/interpret.rs::trace_paths | 94
+fn pdfcer-render/src/lib.rs::region_base_geometry_of | 111
+fn pdfcer-render/src/mesh.rs::parse | 116
+fn pdfcer-render/src/mesh.rs::parse_patches | 138
+fn pdfcer-render/src/mesh.rs::parse_type4 | 81
+fn pdfcer-render/src/overprint.rs::classify | 125
+fn pdfcer-render/src/overprint.rs::compatible_overprint_cmyk | 98
+fn pdfcer-render/src/shading.rs::load | 281
+fn pdfcer-render/src/svg.rs::write_fill | 184
+fn pdfcer-render/src/text.rs::load_composite | 88
+fn pdfcer-render/src/text.rs::load_simple | 85
+fn pdfcer-sign/src/signature_verify.rs::check_signature | 110
+fn pdfcer-sign/src/signature_verify.rs::verify_dict | 443
+fn pdfcer-structure/src/export/docx.rs::table_xml | 95
+fn pdfcer-structure/src/export/ods.rs::sheet | 146
+fn pdfcer-structure/src/export/xlsx.rs::parse_number | 92
+fn pdfcer-structure/src/export/xlsx.rs::worksheet | 117
+fn pdfcer-structure/src/table_detect.rs::aligned_tables | 100
+fn pdfcer-structure/src/table_detect.rs::collect_ink | 107
+fn pdfcer-structure/src/table_detect.rs::finish | 85
+fn pdfcer-structure/src/table_detect.rs::ruled_tables | 165
+fn pdfcer-text/src/block_layout.rs::find_columns | 108
+fn pdfcer-text/src/block_layout.rs::layout_page | 235
+fn pdfcer-text/src/block_layout.rs::page_fragments | 92
+fn pdfcer-text/src/structure_tree.rs::element | 82
+fn pdfcer-text/src/tagged_layout.rs::build_page | 129
+fn pdfcer-text/src/tagged_layout.rs::build_tables | 89
+fn pdfcer-text/src/tagged_layout.rs::layout_from_structure | 89
+fn pdfcer-text/src/tagged_layout.rs::run | 188
+fn pdfcer-text/src/tagged_layout.rs::segment | 133
+fn pdfcer-text/src/text_extract/cmap.rs::injective_inverse | 95
+fn pdfcer-text/src/text_extract/font.rs::resolve_composite | 105
+fn pdfcer-text/src/text_extract/font.rs::resolve_encoding | 120
+fn pdfcer-text/src/text_extract/font.rs::resolve_simple | 82
+fn pdfcer-text/src/text_extract/layout.rs::push_glyph | 97
+fn pdfcer-text/src/text_extract/page.rs::begin_marked | 125
+fn pdfcer-text/src/text_extract/page.rs::do_xobject | 128
+fn pdfcer-text/src/text_extract/page.rs::operator | 221
+fn pdfcer-text/src/text_extract/page.rs::report_font | 106
+fn pdfcer-text/src/text_extract/page.rs::show_code | 165
+fn pdfcer-vector/src/decompose.rs::operation | 512
+type pdfcer-3d::Ctx | 64
+type pdfcer-core::EditSession | 1177
+type pdfcer-core::EditableTextModel | 51
+type pdfcer-core::Painter | 76
+type pdfcer-core::Walk | 76
+type pdfcer-render::Interpreter | 90
