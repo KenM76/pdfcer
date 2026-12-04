@@ -132,7 +132,10 @@ pub(crate) fn adopt_own_measures(
                 scale.per_point,
                 scale.unit.abbrev()
             );
-            let id = model.add_group(name.clone(), scale.unit);
+            // Exhausted ids: the members stay in their never-set group.
+            let Ok(id) = model.add_group(name.clone(), scale.unit) else {
+                break;
+            };
             if let Some(g) = model.group_mut(id) {
                 *g = super::Group {
                     id,

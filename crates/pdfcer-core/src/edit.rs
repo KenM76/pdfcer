@@ -7353,6 +7353,10 @@ pub enum EditError {
         /// The format that was asked for.
         fraction: crate::dimension::FractionMode,
     },
+    /// The ce-dimension model refused: every group or ce dimension id has
+    /// been given out in this document (ids are never reused).
+    #[error(transparent)]
+    DimensionModel(#[from] crate::dimension::ModelError),
     /// A ce-dimension operation named a group the sidecar model does not
     /// contain (Pass 25.5).
     #[error("no ce dimension group with id {id} exists in this document")]
@@ -50370,7 +50374,7 @@ impl EditSession {
         // `.clone()` because `DimensionKind` stopped being `Copy` at
         // `Pass 107.0` (a perimeter carries a vertex list) and `kind` is
         // needed again below, by `author_dimension`.
-        let dim_id = model.add_dimension(group, kind.clone());
+        let dim_id = model.add_dimension(group, kind.clone())?;
         let gid = model
             .dimension(dim_id)
             .map_or(DEFAULT_GROUP_ID, |d| d.group);

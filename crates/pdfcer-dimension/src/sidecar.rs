@@ -242,7 +242,8 @@ fn model_sidecar_version(model: &DimensionModel) -> i64 {
 /// always yields the same bytes, so a no-change save is a no-op (R34).
 #[must_use]
 pub fn serialize_model(model: &DimensionModel) -> Object {
-    let mut d = Dict::new();
+    // Keys this build does not own are written back as read.
+    let mut d = model.unknown_keys.clone();
     d.insert(
         Name::from(b"Version"),
         Object::Integer(model_sidecar_version(model)),
@@ -255,15 +256,7 @@ pub fn serialize_model(model: &DimensionModel) -> Object {
         Name::from(b"Dimensions"),
         Object::Array(model.dimensions().iter().map(serialize_dimension).collect()),
     );
-    // `/NextGroup`: written only when a deleted group's id would otherwise
-    // be given out again after a reload.
-    let live = model.groups().iter().map(|g| g.id.0 + 1).max().unwrap_or(0);
-    if model.next_group_id() > live {
-        d.insert(
-            Name::from(b"NextGroup"),
-            Object::Integer(i64::from(model.next_group_id())),
-        );
-    }
+    super::ids::write_marks(model, &mut d);
     Object::Dict(d)
 }
 
@@ -284,8 +277,9 @@ pub fn sidecar_version(obj: &Object) -> Option<i64> {
 /// the object is not a dict, is not the recognised schema, or is missing the
 /// group/dimension arrays (the caller then starts a fresh model).
 ///
-/// `/NextGroup`, when a non-negative integer, keeps the next new group's id
-/// at or above it.
+/// `/NextGroup` and `/NextDim`, and the `/Id` of any record that does not
+/// parse, keep a new id above every id the document has given out; keys this
+/// build does not own are kept for [`serialize_model`].
 #[must_use]
 pub fn deserialize_model(obj: &Object) -> Option<DimensionModel> {
     let d = obj.as_dict()?;
@@ -310,27 +304,21 @@ pub fn deserialize_model(obj: &Object) -> Option<DimensionModel> {
         // write-side guard is the session's.
     }
     let mut model = DimensionModel::empty();
-    if let Some(groups) = d.get(b"Groups").and_then(Object::as_array) {
-        for g in groups {
-            if let Some(group) = deserialize_group(g) {
-                model.insert_group(group);
-            }
+    let mut skipped = super::ids::Skipped::default();
+    let array = |key: &[u8]| d.get(key).and_then(Object::as_array).unwrap_or_default();
+    for g in array(b"Groups") {
+        match deserialize_group(g) {
+            Some(group) => model.insert_group(group),
+            None => skipped.groups.extend(super::ids::raw_id(g)),
         }
     }
-    if let Some(dims) = d.get(b"Dimensions").and_then(Object::as_array) {
-        for dim in dims {
-            if let Some(record) = deserialize_dimension(dim) {
-                model.insert_dimension(record);
-            }
+    for dim in array(b"Dimensions") {
+        match deserialize_dimension(dim) {
+            Some(record) => model.insert_dimension(record),
+            None => skipped.dimensions.extend(super::ids::raw_id(dim)),
         }
     }
-    if let Some(next) = d
-        .get(b"NextGroup")
-        .and_then(Object::as_int)
-        .and_then(|n| u32::try_from(n).ok())
-    {
-        model.reserve_group_ids(next);
-    }
+    super::ids::read_marks(&mut model, d, skipped);
     // A model with at least the default group is required to be coherent.
     model.group(super::group::DEFAULT_GROUP_ID)?;
     Some(model)
@@ -1508,24 +1496,26 @@ mod tests {
             ScaleState::Calibrated { scale: 0.05 },
             NumberFormat::decimal(Unit::Meter, 3),
         );
-        let fp = m.add_group("Floor Plan", Unit::FeetInches);
+        let fp = m.add_group("Floor Plan", Unit::FeetInches).unwrap();
         m.set_group_scale(
             fp,
             ScaleState::OneToOne,
             NumberFormat::feet_inches(8, false),
         );
         m.set_group_visible(fp, false);
-        let d1 = m.add_dimension(
-            DEFAULT_GROUP_ID,
-            DimensionKind::Linear {
-                a: Point::new(1.0, 2.0),
-                b: Point::new(3.0, 4.0),
-                constraint: AxisConstraint::Horizontal,
-                offset: 0.0,
-                text_along: 0.0,
-                extension_gap: [None; 2],
-            },
-        );
+        let d1 = m
+            .add_dimension(
+                DEFAULT_GROUP_ID,
+                DimensionKind::Linear {
+                    a: Point::new(1.0, 2.0),
+                    b: Point::new(3.0, 4.0),
+                    constraint: AxisConstraint::Horizontal,
+                    offset: 0.0,
+                    text_along: 0.0,
+                    extension_gap: [None; 2],
+                },
+            )
+            .unwrap();
         // Wire fake object handles to prove they round-trip.
         m.dimension_mut(d1).unwrap().annot = Some(ObjId::new(20, 0));
         m.dimension_mut(d1).unwrap().ap = Some(ObjId::new(21, 0));
@@ -1543,7 +1533,8 @@ mod tests {
                 text_distance: None,
                 centre_mark: None,
             },
-        );
+        )
+        .unwrap();
         m.group_mut(fp).unwrap().ocg = Some(ObjId::new(30, 0));
         m
     }
@@ -1615,7 +1606,7 @@ mod angular_sidecar_tests {
     #[test]
     fn an_angular_dimension_round_trips() {
         let mut model = DimensionModel::new();
-        let id = model.add_dimension(DEFAULT_GROUP_ID, wedge());
+        let id = model.add_dimension(DEFAULT_GROUP_ID, wedge()).unwrap();
         let back = deserialize_model(&serialize_model(&model)).expect("must deserialise");
         let d = back.dimension(id).expect("the record must survive");
         assert_eq!(d.kind, wedge(), "the geometry must round-trip exactly");
@@ -1635,7 +1626,7 @@ mod angular_sidecar_tests {
     #[test]
     fn writing_an_angular_dimension_declares_a_version_old_builds_will_refuse() {
         let mut model = DimensionModel::new();
-        model.add_dimension(DEFAULT_GROUP_ID, wedge());
+        model.add_dimension(DEFAULT_GROUP_ID, wedge()).unwrap();
         let obj = serialize_model(&model);
         let v = sidecar_version(&obj).expect("a version must be written");
         assert!(
@@ -1653,21 +1644,23 @@ mod angular_sidecar_tests {
     #[test]
     fn a_version_one_sidecar_still_loads() {
         let mut model = DimensionModel::new();
-        model.add_dimension(
-            DEFAULT_GROUP_ID,
-            DimensionKind::Circular {
-                fit: crate::fit::FitCircle {
-                    center: Point::new(10.0, 10.0),
-                    radius: 5.0,
-                    residual: 0.0,
+        model
+            .add_dimension(
+                DEFAULT_GROUP_ID,
+                DimensionKind::Circular {
+                    fit: crate::fit::FitCircle {
+                        center: Point::new(10.0, 10.0),
+                        radius: 5.0,
+                        residual: 0.0,
+                    },
+                    show_diameter: false,
+                    show_circle: true,
+                    leader_angle: 0.0,
+                    text_distance: None,
+                    centre_mark: None,
                 },
-                show_diameter: false,
-                show_circle: true,
-                leader_angle: 0.0,
-                text_distance: None,
-                centre_mark: None,
-            },
-        );
+            )
+            .unwrap();
         let Object::Dict(mut d) = serialize_model(&model) else {
             panic!("the sidecar is a dictionary");
         };
@@ -1714,7 +1707,8 @@ mod style_sidecar_tests {
                 text_along: 0.0,
                 extension_gap: [None; 2],
             },
-        );
+        )
+        .unwrap();
         m
     }
 

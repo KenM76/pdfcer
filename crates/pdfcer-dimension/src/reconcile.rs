@@ -210,7 +210,10 @@ pub fn adopt_sidecarless_forms(
                 super::units::Unit::Millimeter,
             ));
         }
-        let dim = m.add_dimension(super::DEFAULT_GROUP_ID, kind);
+        // Exhausted ids: the form stays an unrecorded annotation.
+        let Ok(dim) = m.add_dimension(super::DEFAULT_GROUP_ID, kind) else {
+            break;
+        };
         let ap = match dict.get(b"AP").map(deref) {
             Some(Object::Dict(ap)) => ap.get(b"N").and_then(Object::as_reference),
             _ => None,

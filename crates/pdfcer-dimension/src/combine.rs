@@ -80,12 +80,20 @@ pub fn combine(
             (Some(home), _) => *home,
             (None, None) => DEFAULT_GROUP_ID,
             (None, Some(group)) => {
-                let home = home_for(dest, group, mapped, &mut out);
+                let Ok(home) = home_for(dest, group, mapped, &mut out) else {
+                    out.left += 1;
+                    continue;
+                };
                 homes.insert(record.group, home);
                 home
             }
         };
-        let id = dest.add_dimension(home, record.kind.clone());
+        // An exhausted id space leaves the record behind, counted, rather
+        // than reusing an id.
+        let Ok(id) = dest.add_dimension(home, record.kind.clone()) else {
+            out.left += 1;
+            continue;
+        };
         ids.insert(record.id, id);
         if let Some(added) = dest.dimension_mut(id) {
             added.annot = Some(annot);
@@ -167,7 +175,7 @@ fn home_for(
     group: &Group,
     mapped: &dyn Fn(ObjId) -> Option<ObjId>,
     out: &mut Combined,
-) -> GroupId {
+) -> Result<GroupId, crate::ModelError> {
     let layer = group.ocg.and_then(mapped);
     // One more candidate name than there are groups always finds a free one.
     for n in 1..=dest.groups().len() + 1 {
@@ -177,7 +185,7 @@ fn home_for(
             format!("{} ({n})", group.name)
         };
         let Some(existing) = dest.groups().iter().find(|g| g.name == name) else {
-            let id = dest.add_group(name, group.unit());
+            let id = dest.add_group(name, group.unit())?;
             if let Some(added) = dest.group_mut(id) {
                 added.scale = group.scale;
                 added.format = group.format;
@@ -188,7 +196,7 @@ fn home_for(
             }
             out.groups_carried += 1;
             out.groups_renamed += usize::from(n > 1);
-            return id;
+            return Ok(id);
         };
         if same_settings(existing, group) {
             let id = existing.id;
@@ -198,10 +206,10 @@ fn home_for(
                 joined.ocg = layer;
             }
             out.groups_matched += 1;
-            return id;
+            return Ok(id);
         }
     }
-    DEFAULT_GROUP_ID
+    Ok(DEFAULT_GROUP_ID)
 }
 
 #[cfg(test)]
@@ -228,10 +236,10 @@ mod tests {
     /// annotations numbered 10 and 11, the Arch layer 20.
     fn source() -> DimensionModel {
         let mut m = DimensionModel::new();
-        let arch = m.add_group("Arch", Unit::Inch);
+        let arch = m.add_group("Arch", Unit::Inch).unwrap();
         m.group_mut(arch).unwrap().ocg = Some(ObjId::new(20, 0));
-        let a = m.add_dimension(DEFAULT_GROUP_ID, linear());
-        let b = m.add_dimension(arch, linear());
+        let a = m.add_dimension(DEFAULT_GROUP_ID, linear()).unwrap();
+        let b = m.add_dimension(arch, linear()).unwrap();
         m.dimension_mut(a).unwrap().annot = Some(ObjId::new(10, 0));
         m.dimension_mut(b).unwrap().annot = Some(ObjId::new(11, 0));
         m

@@ -487,6 +487,13 @@ designing anything in this area; do not re-derive it.
 `members(group)` / `member_count(group)` / `display(id)`
 (`group.rs`). It is a **snapshot**; mutating it does not touch the
 document. Every persistent change goes through an `EditSession` verb below.
+Its own `add_group` / `add_group_with_format` / `add_dimension` (for a shell
+building a scratch model, e.g. a preview) return `Result<_, ModelError>`
+(`ids.rs`): an id is never given out twice in a document's life, so a
+deleted id stays retired across save and reload (`/NextGroup`, `/NextDim`)
+and an exhausted counter is `GroupIdsExhausted` / `DimensionIdsExhausted`,
+never a wrap. `/Private` keys pdfcer does not own are written back as read
+(X172).
 
 **Mutate — every one of these is one undo entry.**
 

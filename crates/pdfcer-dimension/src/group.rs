@@ -1233,10 +1233,13 @@ pub struct DimensionRecord {
 /// identity (uses [`GroupId`]/[`DimensionId`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DimensionModel {
-    groups: Vec<Group>,
-    dimensions: Vec<DimensionRecord>,
-    next_group: u32,
-    next_dim: u32,
+    pub(crate) groups: Vec<Group>,
+    pub(crate) dimensions: Vec<DimensionRecord>,
+    pub(crate) next_group: u32,
+    pub(crate) next_dim: u32,
+    /// The stored `/Private` keys this build does not own, written back as
+    /// read (see [`super::ids`]).
+    pub(crate) unknown_keys: pdfcer_model::object::Dict,
 }
 
 impl Default for DimensionModel {
@@ -1256,6 +1259,7 @@ impl DimensionModel {
             dimensions: Vec::new(),
             next_group: 1,
             next_dim: 0,
+            unknown_keys: pdfcer_model::object::Dict::new(),
         }
     }
 
@@ -1272,6 +1276,7 @@ impl DimensionModel {
             dimensions: Vec::new(),
             next_group: 0,
             next_dim: 0,
+            unknown_keys: pdfcer_model::object::Dict::new(),
         }
     }
 
@@ -1309,40 +1314,6 @@ impl DimensionModel {
         self.dimensions.iter_mut().find(|d| d.id == id)
     }
 
-    /// The id [`Self::add_group`] gives next.
-    pub(crate) fn next_group_id(&self) -> u32 {
-        self.next_group
-    }
-
-    /// Never give out an id below `next`: a stored counter keeps a deleted
-    /// group's id from being reused after a reload.
-    pub(crate) fn reserve_group_ids(&mut self, next: u32) {
-        self.next_group = self.next_group.max(next);
-    }
-
-    /// Create a new named group with `unit`'s default format, returning its
-    /// fresh id. The group starts scale-never-set (ui-spec §4.3) and visible.
-    pub fn add_group(&mut self, name: impl Into<String>, unit: Unit) -> GroupId {
-        let id = GroupId(self.next_group);
-        self.next_group += 1;
-        self.groups.push(Group::new(id, name, unit));
-        id
-    }
-
-    /// [`Self::add_group`] with an explicit number format (its unit is the
-    /// group's unit).
-    pub fn add_group_with_format(
-        &mut self,
-        name: impl Into<String>,
-        format: NumberFormat,
-    ) -> GroupId {
-        let id = self.add_group(name, format.unit);
-        if let Some(g) = self.group_mut(id) {
-            g.format = format;
-        }
-        id
-    }
-
     /// Remove the group with `id`, returning whether it existed.
     ///
     /// **Does not touch its members.** Callers decide what happens to them
@@ -1355,18 +1326,6 @@ impl DimensionModel {
         let before = self.groups.len();
         self.groups.retain(|g| g.id != id);
         self.groups.len() != before
-    }
-
-    /// Insert a group with a caller-supplied id (used by the sidecar
-    /// deserializer to reconstruct exact ids). Keeps `next_group` ahead of any
-    /// inserted id. Does nothing if the id already exists.
-    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
-    pub fn insert_group(&mut self, group: Group) {
-        if self.groups.iter().any(|g| g.id == group.id) {
-            return;
-        }
-        self.next_group = self.next_group.max(group.id.0 + 1);
-        self.groups.push(group);
     }
 
     /// Set a group's scale state and number format in one step (the
@@ -1391,53 +1350,6 @@ impl DimensionModel {
         } else {
             true
         }
-    }
-
-    /// Add a dimension to `group` (falling back to the default group if the id
-    /// is unknown), returning its fresh id. Wiring handles start `None`.
-    pub fn add_dimension(&mut self, group: GroupId, kind: DimensionKind) -> DimensionId {
-        let group = if self.group(group).is_some() {
-            group
-        } else {
-            DEFAULT_GROUP_ID
-        };
-        let id = DimensionId(self.next_dim);
-        self.next_dim += 1;
-        self.dimensions.push(DimensionRecord {
-            id,
-            group,
-            kind,
-            annot: None,
-            ap: None,
-            // A newly authored ce dimension overrides NOTHING: it takes its
-            // whole appearance from its group. Anything else would make the
-            // group's default a suggestion rather than a default.
-            style: super::style::StyleOverrides::default(),
-            // A newly authored ce dimension prints its MEASUREMENT. An
-            // override is something the operator asks for afterwards, on a
-            // dimension they can already see — there is no defensible way to
-            // guess one at draw time (decision 097).
-            label_override: None,
-            anchors: Vec::new(),
-        });
-        id
-    }
-
-    /// The id [`Self::add_dimension`] will hand out next.
-    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
-    pub const fn next_dimension_id(&self) -> DimensionId {
-        DimensionId(self.next_dim)
-    }
-
-    /// Insert a dimension with a caller-supplied record (sidecar
-    /// deserializer). Keeps `next_dim` ahead of the inserted id.
-    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
-    pub fn insert_dimension(&mut self, record: DimensionRecord) {
-        if self.dimensions.iter().any(|d| d.id == record.id) {
-            return;
-        }
-        self.next_dim = self.next_dim.max(record.id.0 + 1);
-        self.dimensions.push(record);
     }
 
     /// The dimensions belonging to `group`, in insertion order.
@@ -1630,15 +1542,19 @@ mod tests {
         // update. Two dimensions in one group; change the scale once; both
         // displayed values change.
         let mut m = DimensionModel::new();
-        let g = m.add_group("Floor Plan", Unit::Meter);
-        let d1 = m.add_dimension(
-            g,
-            linear((0.0, 0.0), (100.0, 0.0), AxisConstraint::Horizontal),
-        );
-        let d2 = m.add_dimension(
-            g,
-            linear((0.0, 0.0), (200.0, 0.0), AxisConstraint::Horizontal),
-        );
+        let g = m.add_group("Floor Plan", Unit::Meter).unwrap();
+        let d1 = m
+            .add_dimension(
+                g,
+                linear((0.0, 0.0), (100.0, 0.0), AxisConstraint::Horizontal),
+            )
+            .unwrap();
+        let d2 = m
+            .add_dimension(
+                g,
+                linear((0.0, 0.0), (200.0, 0.0), AxisConstraint::Horizontal),
+            )
+            .unwrap();
 
         // Never-set → raw page units.
         assert!(m.display(d1).unwrap().raw_page_units);
@@ -1665,8 +1581,10 @@ mod tests {
     #[test]
     fn deleting_a_group_reassigns_members_never_orphans() {
         let mut m = DimensionModel::new();
-        let g = m.add_group("Temp", Unit::Millimeter);
-        let d = m.add_dimension(g, linear((0.0, 0.0), (10.0, 0.0), AxisConstraint::Aligned));
+        let g = m.add_group("Temp", Unit::Millimeter).unwrap();
+        let d = m
+            .add_dimension(g, linear((0.0, 0.0), (10.0, 0.0), AxisConstraint::Aligned))
+            .unwrap();
         assert_eq!(m.member_count(g), 1);
         let moved = m.delete_group(g);
         assert_eq!(moved, 1);
@@ -1688,10 +1606,12 @@ mod tests {
     #[test]
     fn adding_to_an_unknown_group_falls_back_to_default() {
         let mut m = DimensionModel::new();
-        let d = m.add_dimension(
-            GroupId(999),
-            linear((0.0, 0.0), (1.0, 0.0), AxisConstraint::Aligned),
-        );
+        let d = m
+            .add_dimension(
+                GroupId(999),
+                linear((0.0, 0.0), (1.0, 0.0), AxisConstraint::Aligned),
+            )
+            .unwrap();
         assert_eq!(m.dimension(d).unwrap().group, DEFAULT_GROUP_ID);
     }
 }
@@ -1739,13 +1659,13 @@ mod angular_tests {
     #[test]
     fn an_angle_is_not_scaled_by_the_group() {
         let mut model = DimensionModel::new();
-        let g = model.add_group("Plan", Unit::Millimeter);
+        let g = model.add_group("Plan", Unit::Millimeter).unwrap();
         model.set_group_scale(
             g,
             ScaleState::Calibrated { scale: 50.0 },
             Unit::Millimeter.default_format(),
         );
-        let id = model.add_dimension(g, wedge(30.0));
+        let id = model.add_dimension(g, wedge(30.0)).unwrap();
 
         let shown = model.display(id).expect("a display value");
         assert!(
@@ -1773,7 +1693,7 @@ mod angular_tests {
     #[test]
     fn an_angle_needs_no_scale_disclosure() {
         let mut model = DimensionModel::new();
-        let id = model.add_dimension(DEFAULT_GROUP_ID, wedge(45.0));
+        let id = model.add_dimension(DEFAULT_GROUP_ID, wedge(45.0)).unwrap();
         let shown = model.display(id).expect("a display value");
         assert!(
             !shown.raw_page_units,

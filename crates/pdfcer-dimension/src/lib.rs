@@ -93,6 +93,7 @@ pub mod dash;
 pub mod fit;
 mod format_bounds;
 pub mod group;
+mod ids;
 mod label_block;
 /// Parse a real-world length written the way a drawing writes it
 /// (`55 5/8"`, `4'-7 1/2"`), for the scale-by-known-dimension workflow.
@@ -146,6 +147,7 @@ pub use group::{
     DEFAULT_GROUP_ID, DimStandard, DimensionEnd, DimensionId, DimensionKind, DimensionModel,
     DimensionRecord, Group, GroupId, transform_kind,
 };
+pub use ids::ModelError;
 pub use length_parse::{
     LengthParseError, MAX_LENGTH_INPUT_CHARS, MAX_LENGTH_VALUE, ParsedLength, parse_length,
 };

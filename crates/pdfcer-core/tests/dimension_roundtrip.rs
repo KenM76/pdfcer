@@ -859,7 +859,7 @@ fn hostile_placement_values_in_a_sidecar_are_refused_not_drawn() {
 
     for bad in [f64::INFINITY, f64::NAN, 1e308, -1e308] {
         let mut model = DimensionModel::new();
-        let id = model.add_dimension(DEFAULT_GROUP_ID, linear());
+        let id = model.add_dimension(DEFAULT_GROUP_ID, linear()).unwrap();
         let _ = id;
         let obj = serialize_model(&model);
         let mut d: Dict = obj.as_dict().unwrap().clone();
@@ -908,7 +908,7 @@ fn a_hostile_measured_point_drops_the_record() {
     use pdfcer_core::object::{Dict, Name};
 
     let mut model = DimensionModel::new();
-    model.add_dimension(DEFAULT_GROUP_ID, linear());
+    model.add_dimension(DEFAULT_GROUP_ID, linear()).unwrap();
     let obj = serialize_model(&model);
     let mut d: Dict = obj.as_dict().unwrap().clone();
     let dims: Vec<Object> = d

@@ -92,7 +92,7 @@ fn a_document_with_no_calibrated_group_infers_nothing_rather_than_one() {
 #[test]
 fn a_one_to_two_millimetre_group_yields_scale_two() {
     let mut model = DimensionModel::new();
-    let g = model.add_group("Detail", Unit::Millimeter);
+    let g = model.add_group("Detail", Unit::Millimeter).unwrap();
     model.set_group_scale(
         g,
         ScaleState::Calibrated { scale: 25.4 / 36.0 },
@@ -123,7 +123,7 @@ fn a_one_to_two_millimetre_group_yields_scale_two() {
 #[test]
 fn an_explicit_one_to_one_group_is_calibrated_at_scale_one() {
     let mut model = DimensionModel::new();
-    let g = model.add_group("Full size", Unit::Inch);
+    let g = model.add_group("Full size", Unit::Inch).unwrap();
     model.set_group_scale(
         g,
         ScaleState::OneToOne,
@@ -148,8 +148,8 @@ fn an_explicit_one_to_one_group_is_calibrated_at_scale_one() {
 #[test]
 fn two_groups_in_different_units_describing_one_scale_do_not_conflict() {
     let mut model = DimensionModel::new();
-    let mm = model.add_group("Plan (mm)", Unit::Millimeter);
-    let inch = model.add_group("Plan (in)", Unit::Inch);
+    let mm = model.add_group("Plan (mm)", Unit::Millimeter).unwrap();
+    let inch = model.add_group("Plan (in)", Unit::Inch).unwrap();
     model.set_group_scale(
         mm,
         ScaleState::OneToOne,
@@ -189,8 +189,8 @@ fn two_groups_in_different_units_describing_one_scale_do_not_conflict() {
 #[test]
 fn groups_calibrated_to_different_scales_conflict_rather_than_first_winning() {
     let mut model = DimensionModel::new();
-    let plan = model.add_group("Plan", Unit::Millimeter);
-    let detail = model.add_group("Detail 1:5", Unit::Millimeter);
+    let plan = model.add_group("Plan", Unit::Millimeter).unwrap();
+    let detail = model.add_group("Detail 1:5", Unit::Millimeter).unwrap();
     model.set_group_scale(
         plan,
         ScaleState::OneToOne,
@@ -229,8 +229,8 @@ fn a_never_set_group_abstains_instead_of_conflicting() {
     let mut model = DimensionModel::new();
     // `DimensionModel::new()` already carries a never-set "Default" group;
     // this adds a second so the abstention is not a one-off.
-    let _quiet = model.add_group("Not calibrated", Unit::Meter);
-    let g = model.add_group("Measured", Unit::Inch);
+    let _quiet = model.add_group("Not calibrated", Unit::Meter).unwrap();
+    let g = model.add_group("Measured", Unit::Inch).unwrap();
     model.set_group_scale(
         g,
         ScaleState::Calibrated { scale: 2.0 / 72.0 },
@@ -466,7 +466,7 @@ fn a_multi_page_selection_that_disagrees_conflicts() {
 #[test]
 fn a_page_with_no_dimensions_infers_nothing() {
     let mut model = DimensionModel::new();
-    let g = model.add_group("Elsewhere", Unit::Inch);
+    let g = model.add_group("Elsewhere", Unit::Inch).unwrap();
     model.set_group_scale(
         g,
         ScaleState::Calibrated { scale: 3.0 / 72.0 },
@@ -487,7 +487,7 @@ fn a_page_with_no_dimensions_infers_nothing() {
 #[test]
 fn an_unknown_group_id_is_ignored() {
     let mut model = DimensionModel::new();
-    let g = model.add_group("Real", Unit::Millimeter);
+    let g = model.add_group("Real", Unit::Millimeter).unwrap();
     model.set_group_scale(
         g,
         ScaleState::OneToOne,

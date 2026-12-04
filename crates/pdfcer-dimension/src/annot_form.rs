@@ -396,7 +396,7 @@ mod tests {
     fn a_group_scale_leaves_the_angle_unchanged() {
         let mut model = DimensionModel::new();
         let kind = angular_from_polyline(&[110.0, 100.0, 100.0, 100.0, 100.0, 120.0]).unwrap();
-        let id = model.add_dimension(DEFAULT_GROUP_ID, kind);
+        let id = model.add_dimension(DEFAULT_GROUP_ID, kind).unwrap();
         model.group_mut(DEFAULT_GROUP_ID).unwrap().scale = ScaleState::Calibrated { scale: 50.0 };
         let shown = model.display(id).unwrap().text;
         assert!(shown.contains("90"), "{shown}");

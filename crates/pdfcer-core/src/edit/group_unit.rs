@@ -114,7 +114,7 @@ impl EditSession {
         self.check_certification()?;
         self.check_dimension_sidecar()?;
         let mut model = self.read_dimension_model();
-        let id = model.add_group_with_format(name, format);
+        let id = model.add_group_with_format(name, format)?;
         if let Some(group) = model.group_mut(id) {
             set_up(group);
         }
