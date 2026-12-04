@@ -4,6 +4,28 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1848th filing) — Pass 805.0 steps a+b (`cdcdca94`, `b4275cc5`), Pass 806.0 (`6bc204ac`), Pass 807.0 (`e18bf030`), Pass 808.0 (`739a7659` + `34ade7ef`)
+
+**Filed (engineer-reported; hashes and test results supplied by the engineer; all local on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`805.0` PART 1 (`X161`, decisions 230 + 234):** `cdcdca94` fmt; `b4275cc5` ce dimensions extracted into the new crate `pdfcer-dimension`, re-exported as `pdfcer_core::dimension`. Steps c-f NOT shipped (the `Dimensions<'_>` handle + `#[deprecated]` forwarders, the forwarder check, core-api docs, gates/push/message `pdfcer-gui`); `805.0` stays the head of *Next up*. The `801.15` row of the decision-230 table is marked shipped by this.
+- **`806.0` (inbound `X166`):** polyline angle form read and written (`/PolyLine` + `/PCMeasureKind /Angle`; no `/IT`, `/L`, `/Measure`); circular `/L` is the measured span; region copy/flatten use the annotation classifier; derive-appearance refuses measurement polygons/polylines.
+- **`807.0` (`X167`):** `/Circle` + `/Subj Radius|Diameter` reads as a circular ce dimension without a sidecar; picks from `/PCMeasurePoints` (3..=2048) else `/L`; writes `/Subj` and `Ø `; fit refuses near-singular and beyond ±1e9.
+- **`808.0` (`G346` + `G347`):** U+3000 kept in the Paddle dictionary; fetchable `ppocrv6-tiny/-small/-medium`; `det.yml` thresholds read into `DbParams`; pin list moved to new dependency-free crate `pdfcer-ocr-pins`.
+- **Tests (engineer-reported):** `pdfcer-core` lib 3,694 passed, `pdfcer-dimension` 115, all other suites green; clippy `-D warnings`, wasm32 check of core + `pdfcer-ocr-pins`, `cargo tree -p pdfcer-ocr-pins` (no dependencies), code-structure, crate-size, control-bytes, core-api-verbs, cross-cutting, engine-lint-policy, ci-crate-lists clean. Core ceiling 258,751 (`807.0`) then 258,597 production lines (`808.0`); the ceiling after step b alone was not supplied.
+- **No release:** held until `805.0` completes. No new decision (ceiling 234, next free 235). No new standing rule. Next free Pass `809.0`.
+- **`FEATURES.md`:** two new ce dimension rows (`xc: annot.ce_dimension`), one new Paddle row and the rewritten download row (`xc: none`). Download row keeps `cli ◐`: the CLI verb exists only in an opt-in `--features download` build (`crates/pdfcer-cli/Cargo.toml`), and this filing did not round it up to `[x]`. New ce dimension rows carry `cli [ ]`, gui `[ ]`.
+
+**Inconsistencies found, reported not edited:**
+- **`X166` is two requests.** The outbound `pdfcer-gui` reshape request of the 1847th filing and the inbound polyline-angle request share the number (`D:\Dev\FeatureRequests\pdfcer-gui\request_X166_editsession_reshape_prepare_and_migrate.md` vs `...\pdfce_FeatureRequests\open\request_X166_read_polyline_angle_measurement_form.md`); the `805.0` banner's `reply_X166_migrated_<feature>.md` is easy to confuse with `reply_X166_SHIPPED.md`. Operator/engineer to decide whether to renumber the outbound one.
+- `docs/core-api/03-capabilities.md` lines 48-51 (ce dimension defined as `/Line` + `/IT /LineDimension` + `/Measure`) and 7611 ("any `/IT /LineDimension` line") are incomplete after `806.0`; project `CLAUDE.md` rule 15 has the same definition. Not in this role's edit list.
+- `docs/DEPENDENCIES.md` line 33 says `pdfcer-cli`'s `download` feature is "default ON"; `crates/pdfcer-cli/Cargo.toml` line 22 does not list it in `default`.
+- Unverified: `xcut::classify_annot` (`crates/pdfcer-core/src/xcut/kind.rs:239`) maps a `/Circle` to `ObjectKind::Circle` with no `/Subj` branch, while `806.0` added a `PolyLine` + `/PCMeasureKind /Angle` branch; whether an adopted `/Circle` ce dimension should classify as `CeDimension` for the cross-cutting cells was not checked.
+- Surviving and correct, do not "fix": `pinned.rs` in `crates/pdfcer-core/src/ocr/models/` still exists (tests binding the pins); `core-api/03-capabilities.md` 3907 already says the list lives in `pdfcer-ocr-pins`; `core-api/02-editing-and-saving.md` 4573 already says angles are written without `/IT`, `/L`, `/Measure`.
+- Tag `pre-editsession-reshape-1` hash was not supplied.
+- Received, not filed: `X168`, `G348`.
+
+**Next:** `Pass 805.0` steps c-f; push when the engineer chooses.
+
 ## 2026-12-04 (1847th filing) — Pass 803.0 (`35cb1b37`), Pass 804.0 (`493201c2` + `31bc443f`), decision 234, Pass 805.0 filed
 
 **Filed (engineer-reported; hashes and test results supplied by the engineer; both commits local on `x-filing`, not pushed; origin/main is `c15967f6` per the engineer; this role has no shell and checked no git state, CI or backups):**
