@@ -39122,8 +39122,8 @@ impl EditSession {
     }
 
     /// Whether this annotation is a **ce dimension**, asked two ways because
-    /// they fail in opposite directions: the `/IT` dimension intents (or the
-    /// angle form's `/PCMeasureKind`) survive a sidecar from a newer build or
+    /// they fail in opposite directions: the `/IT` dimension intents (or a
+    /// `/PCMeasureKind` form) survive a sidecar from a newer build or
     /// stripped by another product; the `/PieceInfo` sidecar survives a third
     /// party rewriting `/IT`, which is only a hint of intent (§12.5.2).
     /// Either "yes" refuses the restyle and signposts
@@ -39138,7 +39138,7 @@ impl EditSession {
         {
             return true;
         }
-        if dimension_annot_form::is_angle_form(self, current) {
+        if dimension_annot_form::is_measure_kind_form(self, current) {
             return true;
         }
         self.read_dimension_model()

@@ -229,7 +229,11 @@ pub fn classify_annot<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Object
         b"Line" if it == b"LineDimension" => ObjectKind::CeDimension,
         b"Polygon" if it == b"PolygonDimension" => ObjectKind::CeDimension,
         b"PolyLine" if it == b"PolyLineDimension" => ObjectKind::CeDimension,
-        b"PolyLine" if name(crate::dimension::annot_form::MEASURE_KIND_KEY) == b"Angle" => {
+        b"PolyLine" | b"Line" | b"Ink"
+            if crate::dimension::annot_form::is_measure_kind_form(dict, |o| {
+                graph.resolve(o).clone()
+            }) =>
+        {
             ObjectKind::CeDimension
         }
         b"Line" => ObjectKind::Line,

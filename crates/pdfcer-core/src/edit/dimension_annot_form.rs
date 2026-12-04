@@ -1,5 +1,5 @@
 //! Annotations on the pages that read as ce dimensions without a sidecar
-//! record: another writer's angles, radii and diameters
+//! record: another writer's angles, radii, diameters, centre lines and marks
 //! ([`crate::dimension::annot_form`]).
 
 use super::EditSession;
@@ -19,9 +19,10 @@ pub(super) fn with_sidecarless_forms(
     crate::dimension::reconcile::adopt_sidecarless_forms(model, annots, |id| s.value(id).cloned())
 }
 
-/// Whether `annot` is in the angle form, its names resolved through `s`.
-pub(super) fn is_angle_form(s: &EditSession, annot: &Dict) -> bool {
-    crate::dimension::annot_form::is_angle_form_dict(annot, |o| match o {
+/// Whether `annot` is in the angle form or a centre form, its names resolved
+/// through `s`.
+pub(super) fn is_measure_kind_form(s: &EditSession, annot: &Dict) -> bool {
+    crate::dimension::annot_form::is_measure_kind_form(annot, |o| match o {
         Object::Reference(r) => s.value(*r).cloned().unwrap_or(Object::Null),
         other => other.clone(),
     })

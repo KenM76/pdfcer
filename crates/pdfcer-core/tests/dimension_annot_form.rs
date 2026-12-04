@@ -1,6 +1,7 @@
 //! Annotation forms that read as ce dimensions with no sidecar: the polyline
 //! angle form (`/PolyLine` + `/PCMeasureKind /Angle`) and the circular `/Line`
-//! (`/Subj (Radius)` / `(Diameter)`), each also written by pdfcer.
+//! (`/Subj (Radius)` / `(Diameter)`), plus centre lines and marks tagged
+//! `/PCMeasureKind`, each also written by pdfcer.
 
 #![allow(
     clippy::unwrap_used,
@@ -208,4 +209,48 @@ fn an_authored_diameter_names_itself_in_subj() {
         "{fit:?}"
     );
     assert!((fit.radius - 30.0).abs() < 1e-6, "{fit:?}");
+}
+
+/// Another writer's tagged centre line and centre mark, no sidecar: each
+/// adopted as centre geometry, wired to its annotation and a ce dimension.
+#[test]
+fn foreign_centre_lines_and_marks_read_as_centre_geometry() {
+    let s = session(
+        "<< /Type /Annot /Subtype /Line /Rect [90 110 310 130] /PCMeasureKind /CentreLine          /L [100 120 300 120] >>",
+    );
+    let dims = s.dimension_model().dimensions().to_vec();
+    assert_eq!(dims.len(), 1);
+    assert_eq!(
+        dims[0].kind,
+        DimensionKind::CentreLine {
+            a: Point::new(100.0, 120.0),
+            b: Point::new(300.0, 120.0)
+        }
+    );
+    assert!(is_ce(&s, dims[0].annot.unwrap()));
+
+    let s = session(
+        "<< /Type /Annot /Subtype /Ink /Rect [190 190 210 210] /PCMeasureKind /CentreMark          /InkList [[205 200 195 200] [200 205 200 195]] >>",
+    );
+    let dims = s.dimension_model().dimensions().to_vec();
+    assert_eq!(dims.len(), 1);
+    let DimensionKind::CentreMark { fit, mark } = &dims[0].kind else {
+        panic!("not a centre mark: {:?}", dims[0].kind)
+    };
+    assert_eq!(fit.center, Point::new(200.0, 200.0));
+    assert!(!mark.extension_lines);
+    assert!(is_ce(&s, dims[0].annot.unwrap()));
+
+    let plain = session("<< /Type /Annot /Subtype /Ink /Rect [0 0 9 9] /InkList [[0 0 9 9]] >>");
+    assert!(plain.dimension_model().dimensions().is_empty());
+}
+
+fn is_ce(s: &EditSession, annot: pdfcer_core::object::ObjId) -> bool {
+    use pdfcer_core::graph::ObjectGraph;
+    let dict = s
+        .resolve(&Object::Reference(annot))
+        .as_dict()
+        .unwrap()
+        .clone();
+    pdfcer_core::xcut::classify_annot(s, &dict) == pdfcer_core::xcut::ObjectKind::CeDimension
 }

@@ -80,6 +80,8 @@ pub mod caption_symbols;
 /// Centre lines and centre marks (`Pass 739.0`, `Pass 740.0`).
 pub mod centre;
 pub(crate) mod centre_author;
+/// Centre lines and centre marks read from their `/PCMeasureKind`.
+pub mod centre_form;
 /// A centre line's and centre mark's own stroke, and which style fields each
 /// kind reads.
 pub mod centre_style;

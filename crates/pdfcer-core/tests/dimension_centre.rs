@@ -289,6 +289,21 @@ fn a_centre_line_saves_reopens_and_reads_back_as_a_centre_line() {
         .collect();
     assert_eq!(runs.len(), 4, "{dash_line}");
     assert!(runs[0] > runs[1] && runs[0] > runs[2], "{runs:?}");
+    // Tagged for a sidecar-less reader, with the drawn dash in `/BS`.
+    assert_eq!(name(&dict, b"PCMeasureKind"), b"CentreLine");
+    let bs = dict.get(b"BS").and_then(Object::as_dict).expect("/BS");
+    assert_eq!(name(bs, b"S"), b"D");
+    let bs_runs: Vec<f64> = bs
+        .get(b"D")
+        .and_then(Object::as_array)
+        .unwrap()
+        .iter()
+        .filter_map(Object::as_number)
+        .collect();
+    assert_eq!(bs_runs.len(), runs.len());
+    for (x, y) in bs_runs.iter().zip(&runs) {
+        assert!((x - y).abs() < 1e-3, "{bs_runs:?} vs {runs:?}");
+    }
 }
 
 #[test]
@@ -366,6 +381,9 @@ fn a_standalone_centre_mark_is_an_ink_cross_and_reads_back() {
 
     let (dict, _) = saved(bytes, annot);
     assert_eq!(name(&dict, b"Subtype"), b"Ink");
+    assert_eq!(name(&dict, b"PCMeasureKind"), b"CentreMark");
+    let bs = dict.get(b"BS").and_then(Object::as_dict).expect("/BS");
+    assert!(bs.get(b"W").and_then(Object::as_number).unwrap() > 0.0);
     // Factory size is half the 10 pt text height: arms of 5 either side.
     assert_eq!(
         ink_strokes(&dict),

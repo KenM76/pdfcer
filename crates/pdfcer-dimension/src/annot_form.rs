@@ -199,10 +199,30 @@ pub fn circular_form_kind(
 }
 
 /// The ce dimension `annot` states in a form read without a sidecar record:
-/// the angle form, or a circular `/Line` ([`circular_form_kind`]).
+/// the angle form, a circular `/Line` ([`circular_form_kind`]), or a centre
+/// line or mark ([`crate::centre_form::centre_form_kind`]).
 #[must_use]
 pub fn sidecarless_kind(annot: &Dict, deref: impl Fn(&Object) -> Object) -> Option<DimensionKind> {
-    angle_form_kind(annot, &deref).or_else(|| circular_form_kind(annot, &deref))
+    angle_form_kind(annot, &deref)
+        .or_else(|| circular_form_kind(annot, &deref))
+        .or_else(|| crate::centre_form::centre_form_kind(annot, &deref))
+}
+
+/// Whether `annot`'s `/Subtype` and `/PCMeasureKind`, each resolved through
+/// `deref`, name a form a ce dimension is written in without `/IT`: the
+/// angle form or a centre line or mark.
+#[must_use]
+pub fn is_measure_kind_form(annot: &Dict, deref: impl Fn(&Object) -> Object) -> bool {
+    let name = |key: &[u8]| match deref(annot.get(key)?) {
+        Object::Name(n) => Some(n.as_bytes().to_vec()),
+        _ => None,
+    };
+    let Some(subtype) = name(b"Subtype") else {
+        return false;
+    };
+    let kind = name(MEASURE_KIND_KEY);
+    is_angle_form(&subtype, kind.as_deref())
+        || crate::centre_form::is_centre_form(&subtype, kind.as_deref())
 }
 
 /// `/Subtype`, `/IT` (absent on an angle), geometry key and its points.
