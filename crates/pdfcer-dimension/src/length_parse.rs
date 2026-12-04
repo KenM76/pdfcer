@@ -94,7 +94,21 @@ pub enum LengthParseError {
     /// not finite, so no page length reads as the typed text.
     #[error("{input:?} cannot be turned back into a page length: the scale is not usable")]
     UnusableScale { input: String },
+    /// The value is over [`MAX_LENGTH_VALUE`] of its unit: no drawing
+    /// measures that, so it is a typing slip, not a length.
+    #[error("{input:?} is too large; a length must be under {limit} of its unit")]
+    TooLarge { input: String, limit: f64 },
+    /// The text is longer than [`MAX_LENGTH_INPUT_CHARS`] characters. Refused
+    /// before it is copied or scanned.
+    #[error("a typed length must be at most {limit} characters")]
+    TooLong { limit: usize },
 }
+
+/// The largest magnitude a typed length may have, in its own unit.
+pub const MAX_LENGTH_VALUE: f64 = 1e9;
+
+/// The longest typed length, in characters, the parser reads.
+pub const MAX_LENGTH_INPUT_CHARS: usize = 64;
 
 /// A parsed real-world length: a magnitude and the unit it is expressed in.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -157,6 +171,11 @@ pub(super) fn parse_magnitude(
     input: &str,
     default_unit: Unit,
 ) -> Result<ParsedLength, LengthParseError> {
+    if input.chars().nth(MAX_LENGTH_INPUT_CHARS).is_some() {
+        return Err(LengthParseError::TooLong {
+            limit: MAX_LENGTH_INPUT_CHARS,
+        });
+    }
     // Normalise the quote characters a real drawing (or a PDF's own text)
     // uses: typographic primes and curly quotes all mean foot and inch here.
     // A `"` pasted out of a PDF is very often U+201D, and refusing that would
@@ -229,18 +248,26 @@ pub(super) fn parse_magnitude(
 /// and `4'7 1/2"` all land here, and the architectural hyphen is stripped as
 /// a separator rather than read as a minus sign — the one ambiguity in the
 /// notation, and why this is split explicitly instead of by a tokeniser.
+/// Exactly one hyphen may separate the parts, a hyphen needs inches after
+/// it, and with inches present neither part takes a sign.
 fn parse_feet_inches(s: &str, idx: usize, orig: &str) -> Result<ParsedLength, LengthParseError> {
     let (feet_txt, rest) = s.split_at(idx);
-    let rest = rest
-        .get(1..)
-        .unwrap_or("")
-        .trim_start()
-        .trim_start_matches('-')
-        .trim();
-    let feet = parse_mixed(feet_txt.trim(), orig)?;
+    let rest = rest.get(1..).unwrap_or("").trim_start();
+    let (separated, rest) = match rest.strip_prefix('-') {
+        Some(after) => (true, after.trim()),
+        None => (false, rest.trim()),
+    };
+    let feet_txt = feet_txt.trim();
+    let feet = parse_mixed(feet_txt, orig)?;
     if rest.is_empty() {
+        if separated {
+            return Err(unrecognised(orig));
+        }
         // `12'` — feet only.
         return finish(feet, Unit::DecimalFeet, true, orig);
+    }
+    if [feet_txt, rest].iter().any(|part| signed(part)) {
+        return Err(unrecognised(orig));
     }
     let inches = parse_mixed(strip_inch_suffix(rest).trim(), orig)?;
     if !(0.0..12.0).contains(&inches) {
@@ -252,7 +279,17 @@ fn parse_feet_inches(s: &str, idx: usize, orig: &str) -> Result<ParsedLength, Le
     finish(feet + inches / 12.0, Unit::FeetInches, true, orig)
 }
 
-/// Reject a non-finite result once, in one place.
+fn unrecognised(orig: &str) -> LengthParseError {
+    LengthParseError::Unrecognised {
+        input: orig.to_owned(),
+    }
+}
+
+fn signed(part: &str) -> bool {
+    part.trim().starts_with(['-', '+'])
+}
+
+/// Reject a non-finite or over-ceiling result once, in one place.
 fn finish(
     value: f64,
     unit: Unit,
@@ -260,8 +297,12 @@ fn finish(
     orig: &str,
 ) -> Result<ParsedLength, LengthParseError> {
     if !value.is_finite() {
-        return Err(LengthParseError::NotPositive {
+        return Err(unrecognised(orig));
+    }
+    if value.abs() > MAX_LENGTH_VALUE {
+        return Err(LengthParseError::TooLarge {
             input: orig.to_owned(),
+            limit: MAX_LENGTH_VALUE,
         });
     }
     Ok(ParsedLength {
@@ -298,31 +339,47 @@ fn strip_inch_marker(s: &str) -> Option<&str> {
 }
 
 /// Parse `55 5/8`, `5/8`, or `55.625` — a decimal with an optional fraction.
+/// A denominator never takes a sign; in a mixed number no part does, and the
+/// whole part is an integer (`1.5 1/2` is not notation anyone writes).
 fn parse_mixed(s: &str, orig: &str) -> Result<f64, LengthParseError> {
     if s.is_empty() {
-        return Err(LengthParseError::Unrecognised {
-            input: orig.to_owned(),
-        });
+        return Err(unrecognised(orig));
     }
     // A fraction is the last whitespace-separated token containing '/'.
     if let Some((whole_txt, frac_txt)) = split_fraction(s) {
+        let whole_txt = whole_txt.trim();
+        let (n, d) = frac_txt.split_once('/').unwrap_or((frac_txt, ""));
+        let mixed = !whole_txt.is_empty();
+        if signed(d)
+            || (mixed
+                && (signed(whole_txt)
+                    || signed(n)
+                    || !whole_txt.bytes().all(|b| b.is_ascii_digit() || b == b',')))
+        {
+            return Err(unrecognised(orig));
+        }
         let frac = parse_fraction(frac_txt, orig)?;
-        let whole = if whole_txt.trim().is_empty() {
-            0.0
+        let whole = if mixed {
+            parse_decimal(whole_txt, orig)?
         } else {
-            parse_decimal(whole_txt.trim(), orig)?
+            0.0
         };
         return Ok(whole + frac);
     }
     parse_decimal(s, orig)
 }
 
-/// Split `55 5/8` into (`55`, `5/8`), or `5/8` into (``, `5/8`).
+/// Split `55 5/8` into (`55`, `5/8`), or `5/8` into (``, `5/8`). Any
+/// whitespace character separates them, so a no-break space copied out of a
+/// PDF works.
 fn split_fraction(s: &str) -> Option<(&str, &str)> {
     let slash = s.find('/')?;
     // Walk back to the start of the fraction's numerator.
     let head = s.get(..slash)?;
-    let num_start = head.rfind(|c: char| c.is_whitespace()).map_or(0, |i| i + 1);
+    let num_start = head
+        .char_indices()
+        .rfind(|(_, c)| c.is_whitespace())
+        .map_or(0, |(i, c)| i.saturating_add(c.len_utf8()));
     Some((s.get(..num_start)?, s.get(num_start..)?))
 }
 
@@ -342,15 +399,40 @@ fn parse_fraction(s: &str, orig: &str) -> Result<f64, LengthParseError> {
     Ok(n / d)
 }
 
+/// A plain decimal: digits, one sign, a point, an exponent, and commas only
+/// as thousands separators. `inf`, `nan` and the like are not lengths.
 fn parse_decimal(s: &str, orig: &str) -> Result<f64, LengthParseError> {
-    // Thousands separators are common in typed lengths and mean nothing here.
+    let s = s.trim();
+    if !s
+        .bytes()
+        .all(|b| b.is_ascii_digit() || b"+-.,eE".contains(&b))
+        || !grouped(s)
+    {
+        return Err(unrecognised(orig));
+    }
     let cleaned: String = s.chars().filter(|c| *c != ',').collect();
-    cleaned
-        .trim()
-        .parse::<f64>()
-        .map_err(|_| LengthParseError::Unrecognised {
-            input: orig.to_owned(),
-        })
+    cleaned.parse::<f64>().map_err(|_| unrecognised(orig))
+}
+
+/// Whether every comma in `s` separates a whole group of three digits in its
+/// integer part. A decimal comma (`1,5`) is refused rather than read as a
+/// thousands separator, which would make it ten times too large.
+fn grouped(s: &str) -> bool {
+    if !s.contains(',') {
+        return true;
+    }
+    let unsigned = s.strip_prefix(['-', '+']).unwrap_or(s);
+    let int_end = unsigned.find(['.', 'e', 'E']).unwrap_or(unsigned.len());
+    let (int, tail) = unsigned.split_at_checked(int_end).unwrap_or((unsigned, ""));
+    if tail.contains(',') {
+        return false;
+    }
+    let digits = |g: &str| g.bytes().all(|b| b.is_ascii_digit());
+    let mut groups = int.split(',');
+    let first_ok = groups
+        .next()
+        .is_some_and(|g| (1..=3).contains(&g.len()) && digits(g));
+    first_ok && groups.all(|g| g.len() == 3 && digits(g))
 }
 
 #[cfg(test)]
@@ -536,5 +618,104 @@ mod tests {
     #[test]
     fn thousands_separators_are_ignored() {
         assert!(near(ok("1,200mm", Unit::Inch).value, 1200.0));
+    }
+
+    fn refused(s: &str) {
+        assert!(parse_length(s, Unit::Inch).is_err(), "{s:?} was accepted");
+    }
+
+    #[test]
+    fn a_hyphen_after_the_feet_needs_inches_after_it() {
+        for s in ["12'-", "12' -", "12'- "] {
+            refused(s);
+        }
+        assert_eq!(ok("12'", Unit::Inch).value, 12.0);
+        assert_eq!(ok("12'-6\"", Unit::Inch).value, 12.5);
+    }
+
+    #[test]
+    fn a_sign_or_a_second_hyphen_with_feet_and_inches_is_refused() {
+        for s in [
+            "-0'-6\"", "+4'-6\"", "4'--3\"", "4'--0\"", "4'-+3\"", "4'- -3\"",
+        ] {
+            refused(s);
+        }
+        assert_eq!(ok("4' - 6\"", Unit::Inch).value, 4.5);
+    }
+
+    #[test]
+    fn a_no_break_space_before_the_fraction_reads_like_a_space() {
+        for s in ["55\u{a0}5/8\"", "55\u{2009}5/8 in"] {
+            assert!(near(ok(s, Unit::Inch).value, 55.625), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn a_sign_inside_a_mixed_number_or_under_the_bar_is_refused() {
+        for s in [
+            "-0 1/2\"",
+            "-1 3/2\"",
+            "1 -1/2\"",
+            "+1 1/2\"",
+            "-1/-2\"",
+            "1/+2",
+            "1.5 1/2\"",
+        ] {
+            refused(s);
+        }
+        assert_eq!(ok("1 1/2\"", Unit::Inch).value, 1.5);
+    }
+
+    #[test]
+    fn a_comma_counts_only_between_whole_groups_of_three() {
+        for s in [
+            "1,2mm",
+            "1,5 m",
+            "12,00",
+            "1,2345 mm",
+            ",100mm",
+            "100,mm",
+            "1.2,5 mm",
+            "1,,200mm",
+        ] {
+            refused(s);
+        }
+        assert_eq!(ok("1,200mm", Unit::Inch).value, 1200.0);
+        assert_eq!(ok("12,345,678.5", Unit::Inch).value, 12_345_678.5);
+    }
+
+    #[test]
+    fn a_value_over_the_ceiling_or_an_overlong_input_is_refused() {
+        assert!(matches!(
+            parse_length("1e300 ft", Unit::Inch),
+            Err(LengthParseError::TooLarge { .. })
+        ));
+        assert!(matches!(
+            parse_length("2000000000mm", Unit::Inch),
+            Err(LengthParseError::TooLarge { .. })
+        ));
+        assert_eq!(ok("1000000000mm", Unit::Inch).value, 1e9);
+        let long = format!("1{}", "0".repeat(MAX_LENGTH_INPUT_CHARS));
+        assert_eq!(
+            parse_length(&long, Unit::Inch),
+            Err(LengthParseError::TooLong {
+                limit: MAX_LENGTH_INPUT_CHARS
+            })
+        );
+        let at_cap = format!("{}1", "0".repeat(MAX_LENGTH_INPUT_CHARS - 1));
+        assert_eq!(ok(&at_cap, Unit::Inch).value, 1.0);
+    }
+
+    #[test]
+    fn infinity_and_nan_spelled_out_are_not_lengths() {
+        for s in ["inf mm", "infinity", "NaN\"", "1 inf/2", "4'-nan\""] {
+            assert!(
+                matches!(
+                    parse_length(s, Unit::Inch),
+                    Err(LengthParseError::Unrecognised { .. })
+                ),
+                "{s:?}"
+            );
+        }
     }
 }

@@ -146,7 +146,9 @@ pub use group::{
     DEFAULT_GROUP_ID, DimStandard, DimensionEnd, DimensionId, DimensionKind, DimensionModel,
     DimensionRecord, Group, GroupId, transform_kind,
 };
-pub use length_parse::{LengthParseError, ParsedLength, parse_length};
+pub use length_parse::{
+    LengthParseError, MAX_LENGTH_INPUT_CHARS, MAX_LENGTH_VALUE, ParsedLength, parse_length,
+};
 pub use line_type::{LineType, LineTypeRef, line_type_scale_in_range};
 pub use measure_dict::{build_measure_dict, build_ocg, build_ocproperties};
 pub use measurement_parse::user_units_from_measurement_on;
