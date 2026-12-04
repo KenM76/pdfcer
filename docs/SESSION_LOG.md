@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-03 (1845th filing) — Pass 801.16 PART 1 (`09066eb3`), Pass 801.12 PART 2 (`632ed8c7`)
+
+**Filed (engineer-reported; hashes checked by the engineer; local on `x-filing`, not pushed; origin/main is `62d7ab42` = the 1844th filing, per the engineer; this role has no shell and checked no git state, CI or backups):**
+- **`801.16` PART 1 (deviates from the phase table):** new foundation crate `pdfcer-vector` (deps: `pdfcer-model`, `-geom`, `-text`, `-annot`; no `pdfcer-session`) holds `vector::decompose` + `resume.rs` and `text_inherited`. `Dash` and the stroke-scale measures moved with it; `Dash::check` returns the reason string and core's `StrokeStyle::validate` wraps it, so `VectorEditError` is unchanged. Planned `pdfcer-content-edit` is NOT built; the edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is owed in core.
+- **`801.12` PART 2:** `table_detect` moved to `pdfcer-structure` (new deps `-geom`, `-text`, `-vector`, `thiserror 2`; no licence-file change). `Table`/`TableCell`/`TableError` `#[non_exhaustive]` bind core now, so three `#[doc(hidden)]` helpers (`from_parts` x2, `into_source`). `export` still owed.
+- **Core production lines (excl. tests): 281,028 -> 276,301 -> 274,757 (-4,727, -1,544 = -6,271).**
+- Checks (engineer): clippy clean both feature configs; gates clean (code-structure 528 debt/none new, reexport-closure 437, engine-lint-policy 34 crates, tests-harnessed 21, ci-crate-lists 6x24, lean-render-graph, crate-size); wasm32 builds; `cargo tree` no GUI/network. Tests: vector 45 unit + 4 doc, structure 10 unit + 3 doc, core `vector` 106. A full workspace verify was still running; result to be reported separately.
+- **Decision 230 amended** (Foundation crates): `pdfcer-vector` added; leaf edges `structure` -> `vector`/`geom`/`text` recorded.
+- `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. ROADMAP head note updated (274,757; partial list adds `801.16`; `801.12` owed `export` only). Unreleased until X161 completes.
+
+**Next:** `export` (801.12), the 801.16 edit side, remaining modules of each partial row; `tools/crate-coupling.py` first.
+
 ## 2026-12-03 (1844th filing) — Pass 801.12 PART 1 (`4a4668ed`), Pass 801.14 PART 1 (`90e638d8`), Pass 801.8 PART 1 (`461e7500`)
 
 **Filed (engineer-reported; hashes checked by the engineer; local on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**

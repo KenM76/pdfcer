@@ -162,6 +162,14 @@ part 1, `f154702c`; depends only on `pdfcer-color`) and `pdfcer-annot`
 `pdfcer-fonts`, `pdfcer-color`, `pdfcer-geom`, never `pdfcer-session`) hold
 the small shared types and readers that sit below the edit session.
 `pdfcer-pkix` is a pre-existing leaf (depends on `pdfcer-model` only).
+`pdfcer-vector` (`Pass 801.16` part 1, `09066eb3`; 1845th filing) joins them:
+it holds the read-only content decomposer (`vector::decompose`,
+`text_inherited`) and the `Dash`/stroke-scale helpers, depends on
+`pdfcer-model`, `pdfcer-geom`, `pdfcer-text` and `pdfcer-annot` (never
+`pdfcer-session`), and feature crates depend on it as shared vocabulary
+(`pdfcer-structure` now; `dimension`, `redact`, `compare` will). The 801.16
+phase row planned one `pdfcer-content-edit` crate; the edit side (`vector`
+editing, `text_edit`, `editable`, `xcut`) is still in core.
 Classification test: a crate that does not depend on `pdfcer-session` and is
 depended on by feature crates as shared vocabulary is foundation.
 
@@ -170,7 +178,11 @@ Leaf edges, recorded here for the next reader, not as feature edges:
 reader; `801.10` part 1), `pdfcer-forms` -> `pdfcer-geom` (`Matrix` for
 `/MK /R`; `801.10` part 1), `pdfcer-annot` -> `pdfcer-geom` (`Matrix`, `Point`,
 `Rect`; `801.17`), `pdfcer-sign` -> `pdfcer-pkix` (DER/CMS/chain/trust/
-revocation; `801.5` part 1).
+revocation; `801.5` part 1), `pdfcer-structure` -> `pdfcer-vector`,
+`pdfcer-structure` -> `pdfcer-geom`, `pdfcer-structure` -> `pdfcer-text`
+(`table_detect`; `801.12` part 2, `632ed8c7`), `pdfcer-vector` ->
+`pdfcer-model` / `pdfcer-geom` / `pdfcer-text` / `pdfcer-annot` (`801.16`
+part 1).
 
 **Listed feature-to-feature edges** (item 3):
 
