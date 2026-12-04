@@ -762,19 +762,20 @@ fn free_text_annotation_preview_equals_saved() {
 #[test]
 fn dimension_preview_equals_saved() {
     let mut s = session("dimension", "plain-base.pdf");
-    s.dimensions_mut().add_dimension(
-        0,
-        DEFAULT_GROUP_ID,
-        DimensionKind::Linear {
-            a: Point::new(100.0, 200.0),
-            b: Point::new(300.0, 200.0),
-            constraint: AxisConstraint::Horizontal,
-            offset: 0.0,
-            text_along: 0.0,
-            extension_gap: [None; 2],
-        },
-    )
-    .expect("add_dimension applies");
+    s.dimensions_mut()
+        .add_dimension(
+            0,
+            DEFAULT_GROUP_ID,
+            DimensionKind::Linear {
+                a: Point::new(100.0, 200.0),
+                b: Point::new(300.0, 200.0),
+                constraint: AxisConstraint::Horizontal,
+                offset: 0.0,
+                text_along: 0.0,
+                extension_gap: [None; 2],
+            },
+        )
+        .expect("add_dimension applies");
     check("dimension-add", &s, 0, Visible::Yes);
 }
 

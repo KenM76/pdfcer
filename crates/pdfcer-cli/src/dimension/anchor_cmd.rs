@@ -131,7 +131,10 @@ pub(crate) fn cmd_dimension_anchor(args: &AnchorEdit<'_>) -> u8 {
         Err(code) => return code,
     };
     let id = DimensionId(args.dimension);
-    let out = match session.dimensions_mut().set_dimension_anchor(id, args.point, args.anchor) {
+    let out = match session
+        .dimensions_mut()
+        .set_dimension_anchor(id, args.point, args.anchor)
+    {
         Ok(out) => out,
         Err(err) => return report_edit_error(input, &err),
     };

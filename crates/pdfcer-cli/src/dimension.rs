@@ -286,7 +286,10 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
         );
         return exit::EDIT_REFUSED;
     };
-    let added = session.dimensions_mut().add_dimension_anchored(page_index, GroupId(group), dk, &anchors);
+    let added =
+        session
+            .dimensions_mut()
+            .add_dimension_anchored(page_index, GroupId(group), dk, &anchors);
     let (annot_id, dim_id) = match added {
         Ok(v) => v,
         Err(err) => return report_edit_error(input, &err),
@@ -423,10 +426,14 @@ pub(crate) fn cmd_group_rename(
     // argument -- the caller supplied only an id, and after the write the
     // previous name exists nowhere.
     let was = session
-        .dimensions().dimension_model()
+        .dimensions()
+        .dimension_model()
         .group(pdfcer_core::dimension::GroupId(group))
         .map_or_else(String::new, |g| g.name.clone());
-    if let Err(err) = session.dimensions_mut().rename_dimension_group(pdfcer_core::dimension::GroupId(group), name) {
+    if let Err(err) = session
+        .dimensions_mut()
+        .rename_dimension_group(pdfcer_core::dimension::GroupId(group), name)
+    {
         return report_edit_error(input, &err);
     }
     let outcome = match save_edited(
@@ -517,7 +524,8 @@ pub(crate) fn cmd_group_delete(args: &GroupDeleteArgs) -> u8 {
         Err(code) => return code,
     };
     let moved = match session
-        .dimensions_mut().delete_dimension_group_with(pdfcer_core::dimension::GroupId(args.group), policy)
+        .dimensions_mut()
+        .delete_dimension_group_with(pdfcer_core::dimension::GroupId(args.group), policy)
     {
         Ok(n) => n,
         Err(err) => return report_edit_error(args.input, &err),
@@ -586,13 +594,18 @@ pub(crate) fn cmd_dimension_group(
     };
     let id = pdfcer_core::dimension::DimensionId(dimension);
     let before = session
-        .dimensions().dimension_display(id)
+        .dimensions()
+        .dimension_display(id)
         .map_or_else(String::new, |m| m.text);
-    if let Err(err) = session.dimensions_mut().set_dimension_group(id, pdfcer_core::dimension::GroupId(group)) {
+    if let Err(err) = session
+        .dimensions_mut()
+        .set_dimension_group(id, pdfcer_core::dimension::GroupId(group))
+    {
         return report_edit_error(input, &err);
     }
     let after = session
-        .dimensions().dimension_display(id)
+        .dimensions()
+        .dimension_display(id)
         .map_or_else(String::new, |m| m.text);
     let outcome = match save_edited(
         &mut session,
@@ -647,7 +660,8 @@ pub(crate) fn cmd_group_set_standard(
         Err(code) => return code,
     };
     let members = match session
-        .dimensions_mut().set_group_standard(pdfcer_core::dimension::GroupId(group), standard.to_core())
+        .dimensions_mut()
+        .set_group_standard(pdfcer_core::dimension::GroupId(group), standard.to_core())
     {
         Ok(n) => n,
         Err(err) => return report_edit_error(input, &err),
@@ -1342,13 +1356,19 @@ pub(crate) fn cmd_dimension_vertex(args: &DimensionVertexArgs<'_>) -> u8 {
     };
 
     let applied = match args.op {
-        VertexOpArg::Move => session.dimensions_mut().move_dimension_vertex(id, args.index, args.dx, args.dy),
+        VertexOpArg::Move => session
+            .dimensions_mut()
+            .move_dimension_vertex(id, args.index, args.dx, args.dy),
         VertexOpArg::Insert => match edit {
-            VertexEdit::Insert { after, at } => session.dimensions_mut().insert_dimension_vertex(id, after, at),
+            VertexEdit::Insert { after, at } => session
+                .dimensions_mut()
+                .insert_dimension_vertex(id, after, at),
             // Unreachable: `edit` was built from `args.op` immediately above.
             _ => unreachable!("op and edit are built together"),
         },
-        VertexOpArg::Remove => session.dimensions_mut().remove_dimension_vertex(id, args.index),
+        VertexOpArg::Remove => session
+            .dimensions_mut()
+            .remove_dimension_vertex(id, args.index),
     };
     let applied = match applied {
         Ok(o) => o,
@@ -1411,11 +1431,15 @@ pub(crate) fn cmd_dimension_rotate(
     let id = pdfcer_core::dimension::DimensionId(dimension);
 
     let before = session
-        .dimensions().dimension_display(id)
+        .dimensions()
+        .dimension_display(id)
         .map(|d| d.text)
         .unwrap_or_default();
 
-    let out = match session.dimensions_mut().rotate_dimension(id, pivot, degrees) {
+    let out = match session
+        .dimensions_mut()
+        .rotate_dimension(id, pivot, degrees)
+    {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1429,7 +1453,8 @@ pub(crate) fn cmd_dimension_rotate(
     }
 
     let after = session
-        .dimensions().dimension_display(id)
+        .dimensions()
+        .dimension_display(id)
         .map(|d| d.text)
         .unwrap_or_default();
     if after != before {
@@ -1754,7 +1779,10 @@ pub(crate) fn cmd_dimension_delete(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    if let Err(err) = session.dimensions_mut().delete_dimension(pdfcer_core::dimension::DimensionId(dimension)) {
+    if let Err(err) = session
+        .dimensions_mut()
+        .delete_dimension(pdfcer_core::dimension::DimensionId(dimension))
+    {
         return report_edit_error(input, &err);
     }
     let detached: Vec<_> = session.dimensions().last_anchor_resolutions().to_vec();
@@ -2031,7 +2059,12 @@ pub(crate) fn cmd_group_style(args: &GroupStyleArgs<'_>) -> u8 {
     let gid = pdfcer_core::dimension::GroupId(args.group);
     // Read-modify-write: flags not given must leave the existing value alone,
     // so the operator can set one property without knowing the other four.
-    let Some(current) = session.dimensions().dimension_model().group(gid).map(|g| g.style) else {
+    let Some(current) = session
+        .dimensions()
+        .dimension_model()
+        .group(gid)
+        .map(|g| g.style)
+    else {
         eprintln!(
             "pdfcer: {}: no ce dimension group {} (see `dimension-list`)",
             args.input.display(),
@@ -2358,7 +2391,12 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     let did = pdfcer_core::dimension::DimensionId(args.dimension);
-    let Some(current) = session.dimensions().dimension_model().dimension(did).map(|d| d.style) else {
+    let Some(current) = session
+        .dimensions()
+        .dimension_model()
+        .dimension(did)
+        .map(|d| d.style)
+    else {
         eprintln!(
             "pdfcer: {}: no ce dimension {} (see `dimension-list`)",
             args.input.display(),
@@ -2569,7 +2607,8 @@ pub(crate) fn cmd_dimension_list(input: &Path, show_style: bool) -> u8 {
     }
     for d in model.dimensions() {
         let value = session
-            .dimensions().dimension_display(d.id)
+            .dimensions()
+            .dimension_display(d.id)
             .map_or_else(String::new, |m| m.text);
         let kind = match d.kind {
             DimensionKind::Linear { .. } => "linear",
@@ -2878,7 +2917,9 @@ pub(crate) fn cmd_group_add(
         Err(code) => return code,
     };
     let made = match like {
-        Some(id) => session.dimensions_mut().add_dimension_group_like(name, pdfcer_core::dimension::GroupId(id)),
+        Some(id) => session
+            .dimensions_mut()
+            .add_dimension_group_like(name, pdfcer_core::dimension::GroupId(id)),
         None => session.dimensions_mut().add_dimension_group(name, unit),
     };
     let group = match made {
@@ -2886,7 +2927,8 @@ pub(crate) fn cmd_group_add(
         Err(err) => return report_edit_error(input, &err),
     };
     let unit = session
-        .dimensions().dimension_model()
+        .dimensions()
+        .dimension_model()
         .group(group)
         .map_or(unit, |g| g.format.unit);
     let outcome = match save_edited(
@@ -3087,7 +3129,10 @@ pub(crate) fn cmd_group_set_scale(args: &GroupSetScaleArgs<'_>) -> u8 {
         None => unit.default_format(),
     };
 
-    let members = match session.dimensions_mut().set_group_scale(GroupId(args.group), scale, format) {
+    let members = match session
+        .dimensions_mut()
+        .set_group_scale(GroupId(args.group), scale, format)
+    {
         Ok(n) => n,
         Err(err) => return report_edit_error(args.input, &err),
     };

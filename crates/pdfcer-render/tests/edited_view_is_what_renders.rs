@@ -293,7 +293,8 @@ fn a_dimension_authored_this_session_is_surveyed_and_painted_only_in_the_view() 
     let mut session = EditSession::new(doc);
 
     session
-        .dimensions_mut().add_dimension(0, DEFAULT_GROUP_ID, linear_dimension())
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear_dimension())
         .expect("add_dimension succeeds");
 
     let pages = session.pages().expect("page tree walks");

@@ -229,10 +229,14 @@ fn author_and_report(verb: &str, t: &CentreTarget<'_>, kind: DimensionKind) -> u
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let (annot_id, dim_id) = match session.dimensions_mut().add_dimension(page_index, GroupId(t.group), kind) {
-        Ok(v) => v,
-        Err(err) => return report_edit_error(t.input, &err),
-    };
+    let (annot_id, dim_id) =
+        match session
+            .dimensions_mut()
+            .add_dimension(page_index, GroupId(t.group), kind)
+        {
+            Ok(v) => v,
+            Err(err) => return report_edit_error(t.input, &err),
+        };
     let model = session.dimensions().dimension_model();
     if let Some(d) = model.dimension(dim_id) {
         let fit = dash_fit_suffix(&model, d);

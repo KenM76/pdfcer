@@ -50,12 +50,16 @@ fn linear(offset: f64, text_along: f64) -> DimensionKind {
 fn a_ce_dimension_preview_paints_what_the_commit_renders() {
     let mut s = EditSession::new(blank_page_doc());
     let (_, id) = s
-        .dimensions_mut().add_dimension(0, DEFAULT_GROUP_ID, linear(0.0, 0.0))
+        .dimensions_mut()
+        .add_dimension(0, DEFAULT_GROUP_ID, linear(0.0, 0.0))
         .unwrap();
     let scale = 2.0;
     let options = RenderOptions::default();
 
-    let preview = s.dimensions().dimension_preview(id, &linear(25.0, 35.0)).unwrap();
+    let preview = s
+        .dimensions()
+        .dimension_preview(id, &linear(25.0, 35.0))
+        .unwrap();
     let page = s.pages().unwrap().remove(0);
     let (w, h, to_device) = page_device_geometry(&page, scale);
     let mut painted = Pixmap::new(w, h).unwrap();

@@ -32,7 +32,10 @@ pub(crate) fn cmd_group_set_unit(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let members = match session.dimensions_mut().set_group_unit(GroupId(group), unit) {
+    let members = match session
+        .dimensions_mut()
+        .set_group_unit(GroupId(group), unit)
+    {
         Ok(n) => n,
         Err(err) => return report_edit_error(input, &err),
     };

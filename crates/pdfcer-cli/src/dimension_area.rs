@@ -114,7 +114,10 @@ pub(crate) fn cmd_dimension_circle(
         Err(code) => return code,
     };
     let id = pdfcer_core::dimension::DimensionId(dimension);
-    if let Err(err) = session.dimensions_mut().set_circular_circle_shown(id, circle == CircleShownArg::Shown) {
+    if let Err(err) = session
+        .dimensions_mut()
+        .set_circular_circle_shown(id, circle == CircleShownArg::Shown)
+    {
         return report_edit_error(input, &err);
     }
     let outcome = match save_edited(
