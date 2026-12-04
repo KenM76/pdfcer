@@ -129,6 +129,8 @@ pub mod engine_paddle_vl;
 #[cfg(feature = "ocr-vl")]
 pub mod engine_layout;
 pub mod layout;
+#[cfg(feature = "ocr-vl")]
+mod layout_v4;
 pub mod otsl;
 /// A table's cell boundaries from its drawn ruling lines or blank gutters.
 #[cfg(feature = "ocr-vl")]

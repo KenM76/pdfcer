@@ -3856,11 +3856,15 @@ and public only for the fuzz crate.
 
 **Piece 3f — layout regions for PaddleOCR-VL** (`ocr/layout.rs`, `ocr/engine_layout.rs`, `ocr/otsl.rs`, `ocr/vl_page.rs`; feature `ocr-vl`; G167)
 
-PP-DocLayoutV3 (Apache-2.0) finds a page's regions; each is then read with
+PP-DocLayoutV3 or PP-DocLayoutV4 (Apache-2.0) finds a page's regions; each is then read with
 the task its class calls for, so tables, formulas and charts are not read as
 prose and a page is not one region. The model is `layout.onnx` in the same
 add-on folder (`tools/build-paddle-vl-addon.py --layout DIR`). It is
-**optional**: an add-on without it still reads whole pages.
+**optional**: an add-on without it still reads whole pages. Both versions
+share inputs and the 25 classes; the engine tells them apart by V4's
+reading-order output (`fetch_name_3`) and orders V4 regions by the model's
+pairwise order, V3's by its order column. The builder retargets V4's float64
+casts and constants to float32, which rten requires.
 
 | item |
 |---|

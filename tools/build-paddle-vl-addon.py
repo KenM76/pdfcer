@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Build a PaddleOCR-VL OCR add-on folder (decision 182, engine decision 183).
 
-Input: a local copy of the onnx-community/PaddleOCR-VL-1.5-ONNX repository
-(Apache-2.0), already on disk. This script downloads nothing.
+Input: a local copy of an onnx-community-layout PaddleOCR-VL ONNX repository
+(onnx-community/PaddleOCR-VL-1.5-ONNX, or a later version exported the same
+way; Apache-2.0), already on disk. This script downloads nothing. The model
+version in the add-on's label and default version string is read from the
+source (config.json `_name_or_path`, else the README's first heading); pass
+--label/--version to set them.
 
     SOURCE/README.md                    licence front matter (apache-2.0)
     SOURCE/config.json                  token ids, hidden size
@@ -12,10 +16,12 @@ Input: a local copy of the onnx-community/PaddleOCR-VL-1.5-ONNX repository
     SOURCE/onnx/decoder_q8.onnx
     SOURCE/onnx/embedding.onnx (+ embedding.onnx.data)
 
-Optional: --layout DIR, a local copy of PaddlePaddle/PP-DocLayoutV3_safetensors's
-ONNX export (Apache-2.0): DIR/README.md and DIR/inference.onnx. It is copied
+Optional: --layout DIR, a local copy of a PP-DocLayoutV3 or PP-DocLayoutV4
+ONNX export (Apache-2.0): DIR/README.md and DIR/inference.onnx. It is written
 as layout.onnx, which `pdfcer ocr --layout` needs; without it the add-on
-reads whole pages only.
+reads whole pages only. rten has no float64 type, so any Cast to DOUBLE is
+retargeted to FLOAT and any DOUBLE constant converted to float32 (V4 has two
+of each, on an in-range box computation; V3 has none and is copied as is).
 
 Output: OUT/ holding the five files the engine reads (six with --layout) plus
 pdfcer-ocr-model.txt with a sha256 line per file. Select it with
@@ -40,6 +46,7 @@ Requires: onnx, numpy.
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -240,6 +247,34 @@ def rewrite_vision(src, dst):
           f"{conv} ConvInteger -> Conv")
 
 
+def rewrite_layout(src, dst):
+    import onnx
+    from onnx import numpy_helper as nh
+
+    model = onnx.load(str(src))
+    double, fl = onnx.TensorProto.DOUBLE, onnx.TensorProto.FLOAT
+    casts = consts = 0
+    for n in model.graph.node:
+        for a in n.attribute:
+            if n.op_type == "Cast" and a.name == "to" and a.i == double:
+                a.i = fl
+                casts += 1
+            elif n.op_type == "Constant" and a.name == "value" and a.t.data_type == double:
+                a.t.CopyFrom(nh.from_array(nh.to_array(a.t).astype("float32"), a.t.name))
+                consts += 1
+    for t in model.graph.initializer:
+        if t.data_type == double:
+            t.CopyFrom(nh.from_array(nh.to_array(t).astype("float32"), t.name))
+            consts += 1
+    if casts == consts == 0:
+        shutil.copyfile(src, dst)
+        print("layout: copied (no float64)")
+        return
+    onnx.checker.check_model(model)
+    onnx.save(model, str(dst))
+    print(f"layout: {casts} Cast->DOUBLE and {consts} DOUBLE constants retargeted to float32")
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -248,12 +283,24 @@ def sha256(path):
     return h.hexdigest()
 
 
-def write_manifest(out, name, version):
+def model_version(files):
+    """The PaddleOCR-VL version the source names, e.g. "1.5", or None."""
+    cfg = json.loads(files["config"].read_text(encoding="utf-8"))
+    heads = [ln for ln in files["readme"].read_text(encoding="utf-8").splitlines()
+             if ln.startswith("# ")]
+    for text in [str(cfg.get("_name_or_path", ""))] + heads[:1]:
+        m = re.search(r"PaddleOCR-VL[-_ ](\d+(?:\.\d+)*)", text, re.IGNORECASE)
+        if m:
+            return m.group(1)
+    return None
+
+
+def write_manifest(out, name, version, label):
     lines = [
         "# PaddleOCR-VL add-on, built by tools/build-paddle-vl-addon.py",
         f"name = {name}",
         f"engine = {ENGINE}",
-        'label = "PaddleOCR-VL 1.5 (q8, rewritten for rten)"',
+        f'label = "{label}"',
         "languages = mul",
         f"version = {version}",
         "licence = Apache-2.0",
@@ -267,12 +314,14 @@ def write_manifest(out, name, version):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("source", type=Path, help="local onnx-community/PaddleOCR-VL-1.5-ONNX folder")
+    ap.add_argument("source", type=Path,
+                    help="local onnx-community-layout PaddleOCR-VL ONNX folder")
     ap.add_argument("out", type=Path, help="add-on folder to create (must not exist or be empty)")
     ap.add_argument("--name", default="paddle-vl", help="add-on name (default: paddle-vl)")
-    ap.add_argument("--version", default="1.5-q8rr", help="add-on version string")
+    ap.add_argument("--version", help="add-on version string (default: MODEL-q8rr)")
+    ap.add_argument("--label", help="add-on label (default: from the source's model version)")
     ap.add_argument("--layout", type=Path, metavar="DIR",
-                    help="local PP-DocLayoutV3 ONNX folder (README.md, inference.onnx)")
+                    help="local PP-DocLayoutV3 or V4 ONNX folder (README.md, inference.onnx)")
     args = ap.parse_args()
     files = source_files(args.source)
     layout = None
@@ -283,6 +332,11 @@ def main():
         check_licence(args.layout / "README.md")
     check_licence(files["readme"])
     check_constants(files)
+    model = model_version(files)
+    if model is None and not (args.label and args.version):
+        fail("the source names no PaddleOCR-VL version; pass --label and --version")
+    version = args.version or f"{model}-q8rr"
+    label = args.label or f"PaddleOCR-VL {model} (q8, rewritten for rten)"
     out = args.out
     if out.exists() and any(out.iterdir()):
         fail(f"{out} exists and is not empty")
@@ -292,8 +346,8 @@ def main():
                       ("tokenizer", TOKENIZER)):
         shutil.copyfile(files[key], out / dest)
     if layout:
-        shutil.copyfile(layout, out / LAYOUT)
-    write_manifest(out, args.name, args.version)
+        rewrite_layout(layout, out / LAYOUT)
+    write_manifest(out, args.name, version, label)
     print(f"wrote {out / MANIFEST}")
 
 

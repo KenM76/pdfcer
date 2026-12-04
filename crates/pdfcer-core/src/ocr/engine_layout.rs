@@ -1,17 +1,23 @@
-//! The PP-DocLayoutV3 layout model, behind the `ocr-vl` feature: a page
-//! image in, [`LayoutRegion`](crate::ocr::layout::LayoutRegion)s out ([`layout`](crate::ocr::layout)).
+//! The PP-DocLayoutV3 or PP-DocLayoutV4 layout model, behind the `ocr-vl`
+//! feature: a page image in, [`LayoutRegion`](crate::ocr::layout::LayoutRegion)s
+//! out ([`layout`](crate::ocr::layout)).
 //!
-//! Model: PaddlePaddle/PP-DocLayoutV3 (Apache-2.0, stated in the model
-//! card), the official ONNX export huggingface.co/PaddlePaddle/PP-DocLayoutV3_onnx,
-//! opset 17, loaded by `rten` unchanged. Nothing ships and nothing is
-//! fetched: the file arrives in the PaddleOCR-VL add-on folder as
+//! Models: PaddlePaddle/PP-DocLayoutV3 and PP-DocLayoutV4 (Apache-2.0, stated
+//! in their model cards), the official ONNX exports
+//! huggingface.co/PaddlePaddle/PP-DocLayoutV3_onnx (opset 17, loaded
+//! unchanged) and PP-DocLayoutV4_onnx (opset 16; its two `Cast` to f64 must
+//! be retargeted to f32, which `tools/build-paddle-vl-addon.py` does, since
+//! rten has no f64). Nothing ships and nothing is fetched: the file arrives
+//! in the PaddleOCR-VL add-on folder as
 //! [`LAYOUT_MODEL`](crate::ocr::engine_layout::LAYOUT_MODEL).
 //!
 //! Interface (measured against onnxruntime): inputs `im_shape` f32 `[1,2]` =
 //! `[800,800]`, `image` f32 `[1,3,800,800]` RGB 0..=1 after a bicubic resize
 //! that ignores the aspect ratio, `scale_factor` f32 `[1,2]` =
-//! `[800/h, 800/w]`; output `fetch_name_0` f32 `[300,7]` = class, score, x1,
-//! y1, x2, y2, order, boxes in the input image's pixels.
+//! `[800/h, 800/w]`. V3's output `fetch_name_0` f32 `[300,7]` = class,
+//! score, x1, y1, x2, y2, order, boxes in the input image's pixels. A model
+//! with a `fetch_name_3` output is read as V4 (`layout_v4`); the two share
+//! their 25 class labels.
 
 use std::path::Path;
 
@@ -21,6 +27,7 @@ use rten_tensor::prelude::*;
 
 use super::engine_paddle_vl::{PaddleVlError, run_err};
 use super::layout::{DEFAULT_SCORE_THRESHOLD, LayoutRegion, decode_rows};
+use super::layout_v4::{V4_ROW, v3_rows};
 use super::vl_pre;
 
 /// The layout model's file name in the add-on folder.
@@ -28,13 +35,15 @@ pub const LAYOUT_MODEL: &str = "layout.onnx";
 /// The side the model's input is resized to.
 pub const INPUT_SIDE: usize = 800;
 
-/// The PP-DocLayoutV3 model, loaded.
+/// The PP-DocLayoutV3 or V4 model, loaded.
 pub struct LayoutEngine {
     model: Model,
     im_shape: NodeId,
     image: NodeId,
     scale_factor: NodeId,
     rows: NodeId,
+    /// V4's row-to-query and reading-order outputs; `None` for V3.
+    v4: Option<(NodeId, NodeId)>,
     threshold: f32,
 }
 
@@ -54,7 +63,7 @@ impl LayoutEngine {
     ///
     /// [`PaddleVlError::ModelMissing`], [`PaddleVlError::ModelLoad`], or
     /// [`PaddleVlError::Interface`] when the model's inputs and outputs are
-    /// not PP-DocLayoutV3's.
+    /// not PP-DocLayoutV3's or V4's.
     pub fn from_model_dir(dir: &Path) -> Result<Self, PaddleVlError> {
         let path = dir.join(LAYOUT_MODEL);
         if !path.is_file() {
@@ -75,6 +84,10 @@ impl LayoutEngine {
             image: node("image")?,
             scale_factor: node("scale_factor")?,
             rows: node("fetch_name_0")?,
+            v4: match model.node_id("fetch_name_3") {
+                Ok(order) => Some((node("fetch_name_2")?, order)),
+                Err(_) => None,
+            },
             model,
             threshold: DEFAULT_SCORE_THRESHOLD,
         })
@@ -129,6 +142,14 @@ impl LayoutEngine {
             (self.image, image.view().into()),
             (self.scale_factor, scale.view().into()),
         ];
+        let data = match self.v4 {
+            None => self.v3_output(inputs)?,
+            Some((queries, order)) => self.v4_output(inputs, queries, order)?,
+        };
+        Ok(decode_rows(&data, w, h, self.threshold))
+    }
+
+    fn v3_output(&self, inputs: Inputs<'_>) -> Result<Vec<f32>, PaddleVlError> {
         let [rows] = self
             .model
             .run_n(inputs, [self.rows], None)
@@ -140,10 +161,38 @@ impl LayoutEngine {
                 rows.size(1)
             )));
         }
-        let data = rows.to_vec();
-        Ok(decode_rows(&data, w, h, self.threshold))
+        Ok(rows.to_vec())
+    }
+
+    fn v4_output(
+        &self,
+        inputs: Inputs<'_>,
+        queries: NodeId,
+        order: NodeId,
+    ) -> Result<Vec<f32>, PaddleVlError> {
+        let [rows, queries, order] = self
+            .model
+            .run_n(inputs, [self.rows, queries, order], None)
+            .map_err(run_err)?;
+        let rows: NdTensor<f32, 2> = rows.try_into().map_err(run_err)?;
+        if rows.size(1) != V4_ROW {
+            return Err(run_err(format!(
+                "the layout model returned rows {} wide, not {V4_ROW}",
+                rows.size(1)
+            )));
+        }
+        let queries: NdTensor<i32, 2> = queries.try_into().map_err(run_err)?;
+        let order: NdTensor<f32, 3> = order.try_into().map_err(run_err)?;
+        Ok(v3_rows(
+            &rows.to_vec(),
+            &queries.to_vec(),
+            &order.to_vec(),
+            self.threshold,
+        ))
     }
 }
+
+type Inputs<'a> = Vec<(NodeId, rten::ValueOrView<'a>)>;
 
 #[cfg(test)]
 #[allow(
