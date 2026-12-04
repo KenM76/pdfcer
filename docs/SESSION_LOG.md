@@ -4,6 +4,30 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1849th filing) — Pass 809.0 (`4ab63c16`), Pass 810.0 (`6d18c104`)
+
+**Filed (engineer-reported; hashes and test results supplied by the engineer; on `x-filing`, being pushed to `main`; this role has no shell and checked no git state, CI or backups):**
+- **`809.0` (inbound `X168`):** a `/Line` tagged `/PCMeasureKind /CentreLine` and an `/Ink` tagged `/CentreMark` read as a centre line and a centre mark with no sidecar and are adopted into the default group; the centre mark's radius is a stand-in (farthest stroke reach, at least the arm) because the rim is not stored; 2048-stroke bound; pdfcer's own centre geometry writes the tag and `/BS`; `xcut::classify_annot` maps both to `CeDimension`; new pub `centre_form` and `annot_form::is_measure_kind_form`. Core-api 03's stale ce dimension definition fixed (text landed in `6d18c104`). Tests: 40 dimension tests; `pdfcer-core` 3,695 passed, 0 failed, 2 ignored.
+- **`810.0` (inbound `X169`):** OCR add-on discovery never follows a link, with entry caps (10,000 per folder, 100,000 per walk); verify is link-free, size-capped (1 GiB per file, 4 GiB per run) and hashes exactly the seen size; manifest paths refuse Windows device names and names ending in `.` or a space. `ProgramEngine` in `pdfcer-ocr-host` had been re-hashing with none of these checks and now shares the path. New crate `pdfcer-ocr-addons` (no new external dependency; core re-exports unchanged). Core 257,749 production lines (ceiling 258,597); new crate 1,125. Tests: 20 unit + 1 doctest, ocr-host 24; five tests shown failing with the fix reverted. Gates listed in the `810.0` Shipped entry, all clean.
+- **No release:** held until `805.0` / `X161` completes (operator's standing rule). No new decision (ceiling 234, next free 235). No new standing rule. Next free Pass `811.0`.
+- **`FEATURES.md`:** two new rows (centre line / centre mark read from the tag, `xc: annot.ce_dimension`; add-on folders refuse links and are bounded, `xc: none`); no existing row lengthened.
+- **`ROADMAP.md` glossary:** the ce dimension definition now names the `/PolyLine`, `/Circle`, `/Line`, `/Ink` tagged forms and the `pdfcer-dimension` crate path (it still said `crates/pdfcer-core/src/dimension/`).
+
+**Still open (carried, engineer-supplied):**
+- `X166` names two requests (outbound reshape to `pdfcer-gui`, inbound polyline angle); renumbering undecided.
+- `docs/DEPENDENCIES.md` line 33 says `pdfcer-cli`'s `download` feature is "default ON"; it is not in `default`.
+- Local tag `pre-editsession-reshape-1`: hash still not supplied.
+- `G348` (PaddleOCR-VL 1.8 builder; PP-DocLayoutV4 on `rten` assessment): received, unfiled, pending.
+- `Pass 805.0` steps c-f remain the head of *Next up*.
+
+**Inconsistencies found, reported not edited:**
+- `FEATURES.md` rows for `806.0` and `807.0` carry `cli [ ]` ("adopted listing unchecked") while the new `809.0` row, whose forms go through the same dimension model, carries `cli [x]`. `806.0`/`807.0` read through that model too; engineer to confirm whether they should be `[x]` as well, and whether `dimension-list` shows an adopted angle and circle.
+- Project `CLAUDE.md` rule 15 still defines a ce dimension as `/Line` + `/IT /LineDimension` ... `/Measure` (outside this role's edit list; also now mentions only `crates/pdfcer-core/src/dimension/` as the home).
+- `docs/ARCHITECTURE.md` lines 5308 and 8535 say "25 crates"; the workspace now carries more (`pdfcer-ocr-addons` is the 27th per the CI lists the engineer cites, `pdfcer-dimension`, `pdfcer-ocr-pins` before it); not in this filing's edit list and not verified by count here.
+- Surviving and correct, do not "fix": `ocr::addons` / `ocr::addon_manifest` paths in `FEATURES.md` 264, `ARCHITECTURE.md` 12836, `core-api/03` 3911 and `decisions/182` are still valid, because core re-exports them unchanged.
+
+**Next:** `Pass 805.0` steps c-f.
+
 ## 2026-12-04 (1848th filing) — Pass 805.0 steps a+b (`cdcdca94`, `b4275cc5`), Pass 806.0 (`6bc204ac`), Pass 807.0 (`e18bf030`), Pass 808.0 (`739a7659` + `34ade7ef`)
 
 **Filed (engineer-reported; hashes and test results supplied by the engineer; all local on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**

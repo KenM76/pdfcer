@@ -174,7 +174,8 @@ schema-consistent, grep-first, no narrative padding.
 - **pdf dimensions** — already in the PDF, exported by CAD or another tool.
   pdfcer reads and measures against them and must not silently alter them.
 - **ce dimensions** — dimension objects **pdfcer authors** (`/Line` +
-  `/IT /LineDimension` with a baked `/AP`, groups, scale, `/Measure`,
+  `/IT /LineDimension`, or a `/PCMeasureKind`-tagged `/PolyLine`, `/Circle`,
+  `/Line` or `/Ink`, with a baked `/AP`, groups, scale, `/Measure`,
   `/PieceInfo`; `crates/pdfcer-dimension/src/`). Editable and deletable.
 
 The distinction is provenance, not representation. Binding in every reply,

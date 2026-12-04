@@ -77,9 +77,13 @@ wherever it appears.*
   against it, but must never silently alter it. The `55 5/8"` printed
   on a CAD drawing is a *pdf dimension*.
 - **ce dimension** — a dimension object **pdfcer itself authors**:
-  `/Line` + `/IT /LineDimension` annotations with a baked `/AP`, plus
-  their groups, scale, `/Measure` dict and `/PieceInfo` sidecar.
-  Everything under `crates/pdfcer-core/src/dimension/`. Authored,
+  `/Line` + `/IT /LineDimension` annotations with a baked `/AP` (also a
+  `/PolyLine` angle, a `/Circle` radius or diameter, and a `/Line` or
+  `/Ink` centre line or centre mark, each tagged `/PCMeasureKind` or
+  `/Subj`), plus their groups, scale, `/Measure` dict and `/PieceInfo`
+  sidecar.
+  Everything under `crates/pdfcer-dimension/src/` (re-exported as
+  `pdfcer_core::dimension`). Authored,
   editable, deletable, re-measurable — pdfcer's own.
   **Bare "dimension(s)" is banned project-wide — always qualify as
   one of these two.** The distinction is *provenance, not
@@ -111,6 +115,31 @@ wherever it appears.*
   022 §4.2/023 §5.1–§5.2 for the full worked derivation.
 
 ## Shipped
+
+### Pass 810.0 — OCR add-on discovery and verification never follow a link and are bounded; new crate `pdfcer-ocr-addons` (`X169`, inbound) — SHIPPED `6d18c104`, 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; unreleased
+
+Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Reply: `reply_X169_SHIPPED.md` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`. Request: `request_X169_ocr_addons_do_not_follow_links_and_cap_hashing.md`.
+- **Discovery:** never follows a link below a root (`DiscoveryNote::Link`); caps of 10,000 entries per folder and 100,000 per walk (`Ceiling` notes).
+- **Verify:** `OcrModel::plain_file` walks the path link-free (`VerifyError::Link` / `NotAFile`); `verify_within(&mut budget)` with `MAX_VERIFY_FILE_BYTES` 1 GiB per file and `MAX_VERIFY_BYTES` 4 GiB per run (`TooLarge`); `check_opened` hashes exactly the size it saw, through the checked handle (`Changed`).
+- **Manifest:** paths and `program` refuse Windows device names and components ending in `.` or a space, on every system.
+- **Found on the way:** `pdfcer-ocr-host`'s `ProgramEngine` re-hashed its pinned files before each run with none of these checks; it now uses the same path.
+- **New crate `pdfcer-ocr-addons`** (std, `sha2`, `thiserror`; no new external dependency, `THIRD_PARTY_LICENSES.md` unchanged): `addons.rs` and `addon_manifest.rs` moved out of `pdfcer-core`, re-exported unchanged as `pdfcer_core::ocr::addons` and `ocr::addon_manifest` (a decision-230 foundation crate). Added to the workspace, the CI crate lists (6 lists x 27 crates) and the engine lint policy (37 crates).
+- **Size:** `pdfcer-core` 257,749 production lines (ceiling 258,597); `pdfcer-ocr-addons` 1,125.
+- **Delivery:** core `[x]`, cli `[x]` (`ocr` and `ocr-models` callers go through the hardened verify; no new flag), gui `[ ]`.
+- **Tests / gates (engineer-reported):** 20 unit + 1 doctest in `pdfcer-ocr-addons`; `pdfcer-ocr-host` 24 passed; five new tests each shown failing with its fix reverted; the link tests make real links on Windows (junction fallback). Clean: fmt, clippy `-D warnings`, code-structure, crate-size, control-bytes, core-api-verbs, cross-cutting, engine-lint-policy, ci-crate-lists, ledger-numbers, register-entry-size, passes-filed, cited-commits-exist, wasm32 check (core, dimension, ocr-addons).
+- **FEATURES.md:** new row (add-on folders refuse links and are bounded), `xc: none "OCR add-on folders are files on disk, not document objects"`. The existing add-on folders row is unchanged.
+
+### Pass 809.0 — read a centre line and a centre mark tagged on the annotation, with no sidecar (`X168`, inbound) — SHIPPED `4ab63c16` (core-api text in `6d18c104`), 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; unreleased
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Reply: `reply_X168_SHIPPED.md` (same `open/` directory); it is also how `pdfcer-gui` was notified.
+- **Read:** a `/Line` with `/PCMeasureKind /CentreLine` reads as a CentreLine (from `/L`); an `/Ink` with `/PCMeasureKind /CentreMark` reads as a CentreMark: centre = first stroke midpoint, angle from its first point, extension lines = more than two strokes, radius = farthest reach of any stroke and at least the arm. **The true rim is not stored, so that radius is a stand-in** (disclosed here, not hidden). Bounded at 2048 strokes; malformed input is refused. An unrecorded tagged form is adopted into the default group (same path as `806.0`'s angle form).
+- **Write:** pdfcer's own centre geometry now writes `/PCMeasureKind` and `/BS` (the width); `/S /D /D` runs equal the drawn fitted dash.
+- **Classification:** `xcut::classify_annot` treats a tagged `/Line` and a tagged `/Ink` as `CeDimension` (classification change only; no new kind or op).
+- **New pub:** `pdfcer_dimension::centre_form::{centre_form_kind, is_centre_form, CENTRE_LINE, CENTRE_MARK}` and `annot_form::is_measure_kind_form` (replaces core's private `is_angle_form` use).
+- **Fixed on the way:** the ce dimension definition in `docs/core-api/03-capabilities.md` was stale (only `/Line` + `/IT /LineDimension`); it now names the `/PCMeasureKind` forms.
+- **Delivery:** core `[x]`, cli `[x]` (reads through the same dimension model; no new flag), gui `[ ]`.
+- **Tests (engineer-reported):** 40 `dimension_annot_form` + `dimension_centre` tests pass; `pdfcer-core` full suite 3,695 passed, 0 failed, 2 ignored.
+- **FEATURES.md:** new row, `xc: annot.ce_dimension`.
 
 ### Pass 808.0 — Paddle dictionary keeps U+3000; fetchable PP-OCRv6 sets; det.yml thresholds; pin list in `pdfcer-ocr-pins` (`G346` + `G347`) — SHIPPED `739a7659` + `34ade7ef`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased
 
@@ -30399,7 +30428,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1848th filing): Pass 805.0, EditSession reshape (`X161`, decisions 230 + 234), PART 1 SHIPPED (steps a, b); steps c-f remain.** Shipped, local on `x-filing`, engineer-reported (see *Shipped*, `Pass 805.0 PART 1`): a `cdcdca94` (cargo fmt of the linepick re-export), b `b4275cc5` (ce dimensions extracted into the new crate `pdfcer-dimension`, re-exported as `pdfcer_core::dimension`). **Owed, NOT shipped:** c the `Dimensions<'_>` handle (`session.dimensions().x()`) with `#[deprecated]` forwarders on `EditSession`; d the forwarder check (an engine-only or CLI-only feature's forwarder deleted two releases after it ships, enforced by a check; a GUI feature's only on `pdfcer-gui`'s migrated reply); e `docs/core-api/` updated for the handle; f gates, push, and the message to `pdfcer-gui`. Later slices unchanged (forms, annotations, ...). **No release until `805.0` completes.** Shipped in the same window and unrelated to the reshape: `806.0` (`X166` inbound), `807.0` (`X167`), `808.0` (`G346` + `G347`). Next free Pass `809.0`; decision ceiling 234, next free 235. **Owed:** the hash of the local tag `pre-editsession-reshape-1` (not supplied to this filing). **Number collision:** `X166` is both this reshape request to `pdfcer-gui` and the inbound polyline-angle request; the migrated reply this banner asks for is `reply_X166_migrated_<feature>.md`, distinct from `reply_X166_SHIPPED.md`. Received, unfiled: `X168` (read centre geometry tagged on the annotation), `G348` (PaddleOCR-VL 1.8). Engineer-reported; git and CI not checked from here.
+> **Head (1849th filing; NEWEST): Pass 805.0 steps c-f are still the head of *Next up*; nothing else changed here.** Shipped since the 1848th filing, engineer-reported, on `x-filing` and being pushed to `main`: `809.0` (`4ab63c16`, `X168`, centre line and centre mark read from the annotation's own tag) and `810.0` (`6d18c104`, `X169`, OCR add-on folders never follow links and are bounded; new crate `pdfcer-ocr-addons`). **No release until `805.0` / `X161` is complete** (operator's standing rule). Next free Pass `811.0`; decision ceiling 234, next free 235 (none minted). Owed: the hash of local tag `pre-editsession-reshape-1`; `G348` (PaddleOCR-VL 1.8 builder, and a PP-DocLayoutV4 on `rten` assessment) received, still unfiled and pending. `X168` is no longer unfiled (see `809.0`). `X166` still names two requests (see the 1848th note). Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1848th filing): Pass 805.0, EditSession reshape (`X161`, decisions 230 + 234), PART 1 SHIPPED (steps a, b); steps c-f remain.** Shipped, local on `x-filing`, engineer-reported (see *Shipped*, `Pass 805.0 PART 1`): a `cdcdca94` (cargo fmt of the linepick re-export), b `b4275cc5` (ce dimensions extracted into the new crate `pdfcer-dimension`, re-exported as `pdfcer_core::dimension`). **Owed, NOT shipped:** c the `Dimensions<'_>` handle (`session.dimensions().x()`) with `#[deprecated]` forwarders on `EditSession`; d the forwarder check (an engine-only or CLI-only feature's forwarder deleted two releases after it ships, enforced by a check; a GUI feature's only on `pdfcer-gui`'s migrated reply); e `docs/core-api/` updated for the handle; f gates, push, and the message to `pdfcer-gui`. Later slices unchanged (forms, annotations, ...). **No release until `805.0` completes.** Shipped in the same window and unrelated to the reshape: `806.0` (`X166` inbound), `807.0` (`X167`), `808.0` (`G346` + `G347`). Next free Pass `809.0`; decision ceiling 234, next free 235. **Owed:** the hash of the local tag `pre-editsession-reshape-1` (not supplied to this filing). **Number collision:** `X166` is both this reshape request to `pdfcer-gui` and the inbound polyline-angle request; the migrated reply this banner asks for is `reply_X166_migrated_<feature>.md`, distinct from `reply_X166_SHIPPED.md`. Received, unfiled: `X168` (read centre geometry tagged on the annotation), `G348` (PaddleOCR-VL 1.8). Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1847th filing): Pass 805.0, "EditSession reshape, slice 1: ce dimensions handle" (`X161`, decision 234). Not started.** Move the ce dimension methods of `EditSession` into a borrowed feature handle, `session.dimensions().x()`, with the logic in that feature's crate where possible. Each moved public method keeps a `#[deprecated]` forwarder on `EditSession` recording `since` (release) and whether its feature has a GUI (decision 234 item 3a, amended 2026-12-04). **GUI features:** deleted only when `pdfcer-gui` sends `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\reply_X166_migrated_<feature>.md` (old method names plus the GUI commit that removed the last call); never on a timer; if still unconfirmed two releases later, ping the GUI channel and keep it. **Engine-only or CLI-only features:** deleted two releases after shipping, enforced by a check (to be built with this Pass). The engine confirms which release dropped them. `docs/core-api/` is updated in the same commit. **Before the move, make the revision:** a local git tag `pre-editsession-reshape-1`, its hash recorded in the Pass filing; local only, not pushed (a non-release tag push needs a go-ahead). Later slices, in order: forms, annotations, pages, text editing, redaction, signing, the rest. `pdfcer-gui` was asked to prepare in `D:\Dev\FeatureRequests\pdfcer-gui\request_X166_editsession_reshape_prepare_and_migrate.md`. Operator hold of 2026-11-28 (X requests only) covers this: it is part of `X161`. Decision ceiling now 234; next free 235; next free Pass `806.0`. Engineer-reported; git and CI not checked from here.
 >
