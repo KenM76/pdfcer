@@ -388,7 +388,7 @@ fn pdfcer-core/src/sign/pkcs12.rs::from_der
 fn pdfcer-core/src/sign/pkcs12.rs::parse
 fn pdfcer-sign/src/signature_verify.rs::check_signature
 fn pdfcer-sign/src/signature_verify.rs::verify_dict
-fn pdfcer-core/src/sound.rs::from_wav
+fn pdfcer-3d-annot/src/sound.rs::from_wav
 fn pdfcer-core/src/table_detect.rs::aligned_tables
 fn pdfcer-core/src/table_detect.rs::collect_ink
 fn pdfcer-core/src/table_detect.rs::finish

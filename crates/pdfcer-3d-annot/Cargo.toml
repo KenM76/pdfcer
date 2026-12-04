@@ -1,0 +1,21 @@
+[package]
+name = "pdfcer-3d-annot"
+description = "pdfcer rich-media annotation content: sound objects and the WAV importer. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "sound", "annotation", "wav"]
+categories = ["parser-implementations", "multimedia::audio"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# WavError.
+thiserror = "2"

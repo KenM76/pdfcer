@@ -1,3 +1,4 @@
+crates/pdfcer-3d-annot/src/sound.rs | arithmetic_side_effects | const MAX_SOUND_BYTES
 crates/pdfcer-3d/src/prc/testw.rs | expect_used,indexing_slicing,unwrap_used | impl W
 crates/pdfcer-annot/src/annot.rs | arithmetic_side_effects | mod appearance_kind;
 crates/pdfcer-annot/src/outline.rs | arithmetic_side_effects | const MAX_OUTLINE_ITEMS

@@ -18,7 +18,11 @@
 //!   refused unless [`WavImportOptions::downmix`] averages them to mono.
 //! - There is no float `/E`; float WAV is converted to Signed 16-bit.
 
-use crate::object::{Dict, Name, Object};
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// Largest sample buffer [`SoundData::from_wav`] will produce, in bytes
 /// (`ARCHITECTURE.md` §10: every decoder has an output ceiling).
@@ -254,7 +258,8 @@ fn parse_riff(bytes: &[u8]) -> Result<(Format, &[u8]), WavError> {
 
 impl SoundData {
     /// No samples, for drawing a sound annotation's icon without its sound.
-    pub(crate) fn empty() -> Self {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn empty() -> Self {
         Self {
             rate: 8000,
             channels: 1,
@@ -282,7 +287,7 @@ impl SoundData {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::sound::{SoundData, SoundEncoding, WavImportOptions};
+    /// use pdfcer_3d_annot::sound::{SoundData, SoundEncoding, WavImportOptions};
     ///
     /// // A 16-bit mono WAV holding two samples, 1 and -2.
     /// let mut wav = b"RIFF\x28\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x22\x56\0\0\x44\xac\0\0\x02\0\x10\0data\x04\0\0\0".to_vec();
@@ -291,7 +296,7 @@ impl SoundData {
     /// assert_eq!(import.sound.encoding, SoundEncoding::Signed);
     /// assert_eq!(import.sound.samples, [0x00, 0x01, 0xff, 0xfe]);
     /// assert!(import.conversions.is_empty());
-    /// # Ok::<(), pdfcer_core::sound::WavError>(())
+    /// # Ok::<(), pdfcer_3d_annot::sound::WavError>(())
     /// ```
     pub fn from_wav(bytes: &[u8], options: &WavImportOptions) -> Result<WavImport, WavError> {
         let (fmt, data) = parse_riff(bytes)?;
@@ -450,7 +455,8 @@ impl SoundData {
 
     /// The sound stream dictionary's Table 294 entries (`/Type /R /C /B /E`).
     /// The caller adds `/Filter` and `/Length`.
-    pub(crate) fn stream_dict(&self) -> Dict {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn stream_dict(&self) -> Dict {
         let mut d = Dict::new();
         d.insert(Name::from(b"Type"), Object::Name(Name::from(b"Sound")));
         d.insert(Name::from(b"R"), Object::Integer(i64::from(self.rate)));

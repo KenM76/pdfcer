@@ -874,6 +874,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-3d-annot"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-annot"
 version = "0.193.0"
 dependencies = [
@@ -909,6 +917,7 @@ dependencies = [
  "p256",
  "p384",
  "pbkdf2",
+ "pdfcer-3d-annot",
  "pdfcer-annot",
  "pdfcer-attach",
  "pdfcer-color",

@@ -114,9 +114,9 @@ pub use pdfcer_pagemarks::running_text;
 pub mod settings;
 #[cfg(feature = "signing")]
 pub mod sign;
+pub use pdfcer_3d_annot::sound;
 pub use pdfcer_sign::signature;
 pub use pdfcer_sign::signature_verify;
-pub mod sound;
 pub mod space_audit;
 /// Acrobat-compatible stamp collection files -- one file per category,
 /// one page per stamp, names in the catalog's `/Names` -> `/Pages` tree.
