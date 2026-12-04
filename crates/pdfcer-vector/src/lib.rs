@@ -18,6 +18,7 @@
 )]
 
 pub mod decompose;
+pub mod lines;
 pub mod stroke;
 #[doc(hidden)] // workspace-internal: used by pdfcer-core's vector module, not API
 pub mod text_inherited;

@@ -205,21 +205,7 @@ pub fn hit_test_point_all_with(
     hits_front_to_back(model, point, tolerance, alpha).collect()
 }
 
-/// What a deep hit test found.
-///
-/// Two lists, one paint order — see [`hit_test_point_deep`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HitTarget {
-    /// An index into [`PageObjects::objects`] — an object drawn by the page's
-    /// own content stream, and therefore editable by the paint-order verbs.
-    Object(usize),
-    /// An index into [`PageObjects::leaves`] — an object drawn from **inside**
-    /// a form XObject.
-    ///
-    /// Read `FormLeaf::stream` before doing anything but selecting it: its
-    /// token range indexes the form's buffer, not the page's.
-    Leaf(usize),
-}
+pub use pdfcer_vector::lines::HitTarget;
 
 /// Every target a page-space `point` hits, **topmost first**, descending into
 /// form XObjects and **excluding the forms themselves**.
