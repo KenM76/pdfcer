@@ -114,8 +114,8 @@ pub use pdfcer_pagemarks::running_text;
 pub mod settings;
 #[cfg(feature = "signing")]
 pub mod sign;
-pub mod signature;
-pub mod signature_verify;
+pub use pdfcer_sign::signature;
+pub use pdfcer_sign::signature_verify;
 pub mod sound;
 pub mod space_audit;
 /// Acrobat-compatible stamp collection files -- one file per category,
@@ -131,7 +131,7 @@ pub mod table_detect;
 pub mod text_edit;
 pub mod threed;
 pub mod transparency;
-mod tst_info;
+use pdfcer_sign::tst_info;
 pub mod vector;
 pub mod widget_draw;
 pub mod wrapper;

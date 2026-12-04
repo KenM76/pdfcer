@@ -233,6 +233,8 @@ pdfcer-annot.workspace = true
 pdfcer-geom.workspace = true
 # pdfcer-forms: the AcroForm reader (forms).
 pdfcer-forms.workspace = true
+# pdfcer-sign: the signature reader (signature, signature_verify).
+pdfcer-sign.workspace = true
 aes = { version = "0.9.2", default-features = false }
 cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------

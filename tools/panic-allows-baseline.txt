@@ -62,3 +62,6 @@ crates/pdfcer-pkix/src/asn1.rs | indexing_slicing | fn read
 crates/pdfcer-pkix/src/asn1.rs | indexing_slicing | fn string_value
 crates/pdfcer-render/src/compositor.rs | indexing_slicing | fn composite_element_knockout
 crates/pdfcer-render/src/svg.rs | indexing_slicing | fn base64
+crates/pdfcer-sign/src/signature.rs | arithmetic_side_effects | struct ByteRangeCoverage
+crates/pdfcer-sign/src/signature_verify.rs | arithmetic_side_effects | enum Integrity
+crates/pdfcer-sign/src/tst_info.rs | arithmetic_side_effects | const TST_INFO_OID

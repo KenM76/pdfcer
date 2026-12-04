@@ -923,6 +923,7 @@ dependencies = [
  "pdfcer-pagemarks",
  "pdfcer-pkix",
  "pdfcer-session",
+ "pdfcer-sign",
  "pdfcer-text",
  "pdfcer-vec3",
  "rand_core",
@@ -1119,6 +1120,17 @@ dependencies = [
  "flate2",
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-sign"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-model",
+ "pdfcer-pkix",
+ "pdfcer-session",
 ]
 
 [[package]]

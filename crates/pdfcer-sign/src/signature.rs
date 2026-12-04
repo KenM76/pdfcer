@@ -6,8 +6,12 @@
 //! here. Coverage needs the forms model and stays in core; verification is
 //! `signature_verify`.
 
-use crate::graph::ObjectGraph;
-use crate::object::Object;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 pub use pdfcer_session::signature_status::*;
 
@@ -117,11 +121,11 @@ pub fn byte_range_coverage<G: ObjectGraph + ?Sized>(
     // has its own private `walk_fields` and the forms module has the
     // public model; adding a third traversal of the same tree is how the
     // three come to disagree about which fields exist (project rule 2).
-    let Some(form) = crate::forms::parse_acroform(graph) else {
+    let Some(form) = pdfcer_forms::forms::parse_acroform(graph) else {
         return out;
     };
     for field in &form.fields {
-        if field.field_type != Some(crate::forms::FieldType::Signature) {
+        if field.field_type != Some(pdfcer_forms::forms::FieldType::Signature) {
             continue;
         }
         // The signature dictionary is the field's `/V` (Table 232). An

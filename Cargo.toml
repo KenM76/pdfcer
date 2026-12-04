@@ -42,6 +42,7 @@ members = [
     "crates/pdfcer-annot",
     "crates/pdfcer-geom",
     "crates/pdfcer-forms",
+    "crates/pdfcer-sign",
     "crates/pdfcer-json",
     "crates/pdfcer-vec3",
     "crates/pdfcer-jpeg-remux",
@@ -148,6 +149,7 @@ pdfcer-pagemarks = { path = "crates/pdfcer-pagemarks", version = "0.193.0" }
 pdfcer-annot = { path = "crates/pdfcer-annot", version = "0.193.0" }
 pdfcer-geom = { path = "crates/pdfcer-geom", version = "0.193.0" }
 pdfcer-forms = { path = "crates/pdfcer-forms", version = "0.193.0" }
+pdfcer-sign = { path = "crates/pdfcer-sign", version = "0.193.0" }
 # Internal path dependencies, declared once here and referenced by members
 # with `pdfcer-core.workspace = true` etc. External crates (thiserror, eframe,
 # rfd, clap) are declared in the individual member manifests that use them.

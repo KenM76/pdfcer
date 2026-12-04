@@ -53,7 +53,7 @@
 //! (`SI-C2`) — with the signer's certificate's key. RSA PKCS#1 v1.5 (the
 //! hash is the one `digestAlgorithm` names, `SI-W13`), RSASSA-PSS (params
 //! from the `AlgorithmIdentifier`, RFC 4055) and ECDSA on P-256/P-384 are
-//! implemented in-crate ([`crate::crypto::rsa`], [`crate::crypto::ecdsa`]);
+//! implemented in-crate ([`pdfcer_model::crypto::rsa`], [`pdfcer_model::crypto::ecdsa`]);
 //! any other key or curve is *unverifiable, by name*.
 //!
 //! # The hole (`SI-W3`, `SI-W4`, `SI-A3`; geometry checks `G1`–`G10`)
@@ -83,13 +83,17 @@
 //! identically. A signature dictionary reachable only from `/Perms` (no
 //! field) is not listed; the certification census covers it.
 
-use crate::cms::{self, PublicKey, hash_for, oid, pss_params};
-use crate::crypto::ecdsa::{Curve, EcPublicKey};
-use crate::crypto::rsa::{Hash, RsaPublicKey};
-use crate::crypto::{bignum::Uint, sha1::sha1};
-use crate::graph::ObjectGraph;
-use crate::object::Object;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::signature::ByteRangeCoverage;
+use pdfcer_model::crypto::ecdsa::{Curve, EcPublicKey};
+use pdfcer_model::crypto::rsa::{Hash, RsaPublicKey};
+use pdfcer_model::crypto::{bignum::Uint, sha1::sha1};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_pkix::cms::{self, PublicKey, hash_for, oid, pss_params};
 
 /// Whether the signed bytes are what the signer signed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -330,7 +334,7 @@ impl RevocationSource {
 /// from the locations in [`SignatureVerdict::revocation_sources`].
 ///
 /// ```
-/// use pdfcer_core::signature::SuppliedRevocation;
+/// use pdfcer_sign::signature::SuppliedRevocation;
 /// let supplied = SuppliedRevocation::new()
 ///     .with_crl(vec![0x30, 0x00])
 ///     .with_ocsp(vec![0x30, 0x00]);
@@ -386,7 +390,8 @@ impl SuppliedRevocation {
 }
 
 /// The most `/DSS` `/Certs`, `/CRLs` or `/OCSPs` entries read, each.
-pub(crate) const MAX_DSS_ITEMS: usize = 4096;
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub const MAX_DSS_ITEMS: usize = 4096;
 
 /// The document's `/DSS` certificates, CRLs and OCSP responses, decoded.
 #[derive(Default)]
@@ -412,7 +417,7 @@ fn dss_data<G: ObjectGraph + ?Sized>(graph: &G, bytes: &[u8]) -> DssData {
     else {
         return out;
     };
-    let source = crate::view::StreamSource::Contiguous(bytes);
+    let source = pdfcer_model::view::StreamSource::Contiguous(bytes);
     let read = |key: &[u8]| -> Vec<Vec<u8>> {
         let Some(items) = dss
             .get(key)
@@ -429,7 +434,7 @@ fn dss_data<G: ObjectGraph + ?Sized>(graph: &G, bytes: &[u8]) -> DssData {
                     return None;
                 };
                 let raw = source.slice(stream.data_span)?;
-                crate::filters::decode_stream(&stream.dict, raw).ok()
+                pdfcer_model::filters::decode_stream(&stream.dict, raw).ok()
             })
             .collect()
     };
@@ -445,7 +450,7 @@ fn revocation_status(
     sd: &cms::SignedData<'_>,
     dss: &DssData,
     supplied: &SuppliedRevocation,
-    anchors: Option<&crate::trust_store::TrustAnchorSet>,
+    anchors: Option<&pdfcer_pkix::trust_store::TrustAnchorSet>,
     at: Option<&str>,
 ) -> Revocation {
     use pdfcer_pkix::revocation::{ChainRevocation, Evidence, chain_status};
@@ -592,7 +597,7 @@ pub fn verify_all<G: ObjectGraph + ?Sized>(graph: &G, bytes: &[u8]) -> Vec<Signa
 pub fn verify_all_with_trust<G: ObjectGraph + ?Sized>(
     graph: &G,
     bytes: &[u8],
-    anchors: Option<&crate::trust_store::TrustAnchorSet>,
+    anchors: Option<&pdfcer_pkix::trust_store::TrustAnchorSet>,
 ) -> Vec<SignatureVerdict> {
     verify_all_with_revocation(graph, bytes, anchors, &SuppliedRevocation::new())
 }
@@ -607,16 +612,16 @@ pub fn verify_all_with_trust<G: ObjectGraph + ?Sized>(
 pub fn verify_all_with_revocation<G: ObjectGraph + ?Sized>(
     graph: &G,
     bytes: &[u8],
-    anchors: Option<&crate::trust_store::TrustAnchorSet>,
+    anchors: Option<&pdfcer_pkix::trust_store::TrustAnchorSet>,
     supplied: &SuppliedRevocation,
 ) -> Vec<SignatureVerdict> {
     let mut out = Vec::new();
     let dss = dss_data(graph, bytes);
-    let Some(form) = crate::forms::parse_acroform(graph) else {
+    let Some(form) = pdfcer_forms::forms::parse_acroform(graph) else {
         return out;
     };
     for field in &form.fields {
-        if field.field_type != Some(crate::forms::FieldType::Signature) {
+        if field.field_type != Some(pdfcer_forms::forms::FieldType::Signature) {
             continue;
         }
         let Some(dict) = graph
@@ -650,7 +655,10 @@ pub fn verify<G: ObjectGraph + ?Sized>(
 /// `/P` is **2** (Table 254's default — permissive, not locked); the same
 /// reading `signature::census` applies, kept in step so the verifier and
 /// the census cannot disagree about one file.
-fn docmdp_permission<G: ObjectGraph + ?Sized>(graph: &G, dict: &crate::object::Dict) -> Option<u8> {
+fn docmdp_permission<G: ObjectGraph + ?Sized>(
+    graph: &G,
+    dict: &pdfcer_model::object::Dict,
+) -> Option<u8> {
     let refs = graph.resolve(dict.get(b"Reference")?).as_array()?;
     refs.iter().find_map(|r| {
         let sigref = graph.resolve(r).as_dict()?;
@@ -674,11 +682,11 @@ fn docmdp_permission<G: ObjectGraph + ?Sized>(graph: &G, dict: &crate::object::D
 
 fn text<G: ObjectGraph + ?Sized>(
     graph: &G,
-    dict: &crate::object::Dict,
+    dict: &pdfcer_model::object::Dict,
     key: &[u8],
 ) -> Option<String> {
     match graph.resolve(dict.get(key)?) {
-        Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
+        Object::String(s) => Some(pdfcer_fonts::textstring::decode_text_string(s).text),
         Object::Name(n) => Some(String::from_utf8_lossy(n.as_bytes()).into_owned()),
         _ => None,
     }
@@ -688,8 +696,8 @@ fn text<G: ObjectGraph + ?Sized>(
 fn verify_dict<G: ObjectGraph + ?Sized>(
     graph: &G,
     bytes: &[u8],
-    dict: &crate::object::Dict,
-    anchors: Option<&crate::trust_store::TrustAnchorSet>,
+    dict: &pdfcer_model::object::Dict,
+    anchors: Option<&pdfcer_pkix::trust_store::TrustAnchorSet>,
     dss: &DssData,
     supplied: &SuppliedRevocation,
 ) -> SignatureVerdict {
@@ -873,7 +881,7 @@ fn verify_dict<G: ObjectGraph + ?Sized>(
     }
 
     // --- the CMS object, by its own DER length (SI-W4, SI-A3) ---
-    let Some((outer, trailing)) = crate::asn1::read(&der) else {
+    let Some((outer, trailing)) = pdfcer_pkix::asn1::read(&der) else {
         verdict.integrity = unverifiable("the /Contents is not a DER object");
         verdict.notes = notes;
         return verdict;
@@ -1094,8 +1102,9 @@ fn verify_dict<G: ObjectGraph + ?Sized>(
                 // The signing time is the RFC 5280 reference clock: was the
                 // chain valid WHEN the document was signed (Pass 10.5)?
                 let now = reference_time.as_deref();
-                match crate::trust_chain::evaluate(signer_der, &sd.certificates, anchors, now) {
-                    crate::trust_chain::ChainVerdict::Trusted {
+                match pdfcer_pkix::trust_chain::evaluate(signer_der, &sd.certificates, anchors, now)
+                {
+                    pdfcer_pkix::trust_chain::ChainVerdict::Trusted {
                         anchor_subject,
                         source,
                         checks,
@@ -1114,10 +1123,12 @@ fn verify_dict<G: ObjectGraph + ?Sized>(
                             validity_checked: checks.validity_checked,
                         }
                     }
-                    crate::trust_chain::ChainVerdict::Untrusted { reason } => {
+                    pdfcer_pkix::trust_chain::ChainVerdict::Untrusted { reason } => {
                         Trust::Untrusted { reason }
                     }
-                    crate::trust_chain::ChainVerdict::SignerUnparseable => Trust::SignerUnknown,
+                    pdfcer_pkix::trust_chain::ChainVerdict::SignerUnparseable => {
+                        Trust::SignerUnknown
+                    }
                 }
             }
         };
@@ -1136,7 +1147,8 @@ fn coverage_len(ranges: &[(u64, u64)]) -> usize {
 /// Verify `signature` over `attrs_digest` with `key` under `alg`.
 /// `Ok((verified, algorithm name))`, or `Err(reason)` when the combination
 /// is one pdfcer does not implement.
-pub(crate) fn check_signature(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn check_signature(
     key: &PublicKey<'_>,
     alg: &cms::AlgId<'_>,
     hash: Hash,
@@ -1220,12 +1232,16 @@ pub(crate) fn check_signature(
                 );
             };
             // ECDSA-Sig-Value ::= SEQUENCE { r INTEGER, s INTEGER } (RFC 5480 §2.2)
-            let (seq, _) = crate::asn1::expect(signature, crate::asn1::SEQUENCE)
+            let (seq, _) = pdfcer_pkix::asn1::expect(signature, pdfcer_pkix::asn1::SEQUENCE)
                 .ok_or_else(|| "the ECDSA signature value is not a DER SEQUENCE".to_string())?;
-            let parts = crate::asn1::children(seq).unwrap_or_default();
+            let parts = pdfcer_pkix::asn1::children(seq).unwrap_or_default();
             let (Some(r), Some(s)) = (
-                parts.first().and_then(|t| crate::asn1::integer_bytes(*t)),
-                parts.get(1).and_then(|t| crate::asn1::integer_bytes(*t)),
+                parts
+                    .first()
+                    .and_then(|t| pdfcer_pkix::asn1::integer_bytes(*t)),
+                parts
+                    .get(1)
+                    .and_then(|t| pdfcer_pkix::asn1::integer_bytes(*t)),
             ) else {
                 return Err("the ECDSA signature value does not hold two INTEGERs".into());
             };
@@ -1292,7 +1308,8 @@ fn pdf_date_to_utc(date: &str) -> Option<String> {
 
 /// Days since 1970-01-01 of a proleptic Gregorian date (H. Hinnant's
 /// algorithm).
-pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;

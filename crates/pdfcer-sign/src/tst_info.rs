@@ -1,40 +1,52 @@
 //! RFC 3161 `TSTInfo` reading (§2.4.2), shared by the signing side and
 //! the verifier (which is not behind the `signing` feature).
 
-use crate::asn1::{self, Tlv};
-use crate::cms;
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use pdfcer_model::crypto::rsa::Hash;
+use pdfcer_pkix::asn1::{self, Tlv};
+use pdfcer_pkix::cms;
 
 /// `id-ct-TSTInfo` (RFC 3161 §2.4.2).
-pub(crate) const TST_INFO_OID: &str = "1.2.840.113549.1.9.16.1.4";
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub const TST_INFO_OID: &str = "1.2.840.113549.1.9.16.1.4";
 
 /// `(imprint digest, imprint, genTime)` from a `TSTInfo`, for the verifier.
-pub(crate) fn tst_imprint(tst: &[u8]) -> Option<(Hash, Vec<u8>, String)> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn tst_imprint(tst: &[u8]) -> Option<(Hash, Vec<u8>, String)> {
     let t = parse_tst_info(tst)?;
     let hash = cms::hash_for(&t.imprint_oid)?;
     Some((hash, t.imprint.to_vec(), t.gen_time))
 }
 
 /// A DER INTEGER of at most eight bytes as `u64`; `None` if longer.
-pub(crate) fn small_uint(t: Tlv<'_>) -> Option<u64> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn small_uint(t: Tlv<'_>) -> Option<u64> {
     let b = asn1::integer_bytes(t)?;
     (b.len() <= 8).then(|| b.iter().fold(0u64, |a, &x| (a << 8) | u64::from(x)))
 }
 
-// Without `signing`, only the verifier reads it, and it needs no policy,
-// serial or nonce.
-#[cfg_attr(not(feature = "signing"), allow(dead_code))]
-pub(crate) struct TstInfo<'a> {
-    pub(crate) policy: String,
-    pub(crate) imprint_oid: String,
-    pub(crate) imprint: &'a [u8],
-    pub(crate) serial: &'a [u8],
-    pub(crate) gen_time: String,
-    pub(crate) nonce: Option<&'a [u8]>,
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct TstInfo<'a> {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub policy: String,
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub imprint_oid: String,
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub imprint: &'a [u8],
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub serial: &'a [u8],
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub gen_time: String,
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub nonce: Option<&'a [u8]>,
 }
 
 /// `TSTInfo` (RFC 3161 §2.4.2). Returns `None` on any structural defect.
-pub(crate) fn parse_tst_info(der: &[u8]) -> Option<TstInfo<'_>> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn parse_tst_info(der: &[u8]) -> Option<TstInfo<'_>> {
     let (seq, _) = asn1::expect(der, asn1::SEQUENCE)?;
     let kids = asn1::children(seq)?;
     let mut it = kids.into_iter();

@@ -1,0 +1,27 @@
+[package]
+name = "pdfcer-sign"
+description = "pdfcer signature reader: presence, /ByteRange coverage, CMS verification, chain and revocation status, RFC 3161 timestamp tokens. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "signature", "cms", "pades"]
+categories = ["parser-implementations", "cryptography"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# DER, CMS, chain validation, the trust store and revocation evidence.
+pdfcer-pkix.workspace = true
+# §7.9.2 text strings, for /Name, /Reason and /Location.
+pdfcer-fonts.workspace = true
+# The signature field census.
+pdfcer-forms.workspace = true
+# The signature census and change-impact classification this crate re-exports.
+pdfcer-session.workspace = true

@@ -50,7 +50,7 @@ file pdfcer-core/src/settings/presets.rs
 file pdfcer-core/src/sign/apply.rs
 file pdfcer-core/src/sign/digital_id.rs
 file pdfcer-core/src/sign/pkcs12.rs
-file pdfcer-core/src/signature_verify.rs
+file pdfcer-sign/src/signature_verify.rs
 file pdfcer-core/src/structure.rs
 file pdfcer-core/src/table_detect.rs
 file pdfcer-core/src/text_edit/addtext.rs
@@ -386,8 +386,8 @@ fn pdfcer-core/src/sign/cms_build.rs::build_with
 fn pdfcer-core/src/sign/pkcs12.rs::collect_bags
 fn pdfcer-core/src/sign/pkcs12.rs::from_der
 fn pdfcer-core/src/sign/pkcs12.rs::parse
-fn pdfcer-core/src/signature_verify.rs::check_signature
-fn pdfcer-core/src/signature_verify.rs::verify_dict
+fn pdfcer-sign/src/signature_verify.rs::check_signature
+fn pdfcer-sign/src/signature_verify.rs::verify_dict
 fn pdfcer-core/src/sound.rs::from_wav
 fn pdfcer-core/src/table_detect.rs::aligned_tables
 fn pdfcer-core/src/table_detect.rs::collect_ink
