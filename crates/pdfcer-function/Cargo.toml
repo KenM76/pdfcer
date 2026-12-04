@@ -13,3 +13,6 @@ license.workspace = true
 pdfcer-model.workspace = true
 # thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
 thiserror = "2"
+# flate2: the mesh writer's zlib (moved from pdfcer-core with mesh_shading;
+# same pure-Rust spec as pdfcer-model, already in the tree). MIT OR Apache-2.0.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

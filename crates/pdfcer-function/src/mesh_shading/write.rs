@@ -8,7 +8,7 @@
 
 use super::decode::MAX_COMPONENTS;
 use super::{MAX_TRIANGLES, MeshError, MeshTriangle};
-use crate::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 const BITS_PER_COORDINATE: u32 = 32;
 const BITS_PER_FLAG: u8 = 8;
@@ -149,14 +149,14 @@ pub struct WrittenMesh {
 /// # Example
 ///
 /// ```
-/// use pdfcer_core::mesh_shading::{write_free_form_mesh, MeshVertex, MeshWriteOptions};
-/// use pdfcer_core::object::{Name, Object};
+/// use pdfcer_function::mesh_shading::{write_free_form_mesh, MeshVertex, MeshWriteOptions};
+/// use pdfcer_model::object::{Name, Object};
 ///
 /// let v = |x: f64, y: f64| MeshVertex { xy: [x, y], color: vec![0.0, 0.2, 0.9, 0.0] };
 /// let opts = MeshWriteOptions::new(Object::Name(Name::from(b"DeviceCMYK")), 4);
 /// let mesh = write_free_form_mesh(&[[v(0.0, 0.0), v(10.0, 0.0), v(0.0, 10.0)]], &opts)?;
 /// assert_eq!(mesh.dict.get(b"ShadingType").and_then(Object::as_int), Some(4));
-/// # Ok::<(), pdfcer_core::mesh_shading::MeshError>(())
+/// # Ok::<(), pdfcer_function::mesh_shading::MeshError>(())
 /// ```
 pub fn write_free_form_mesh(
     triangles: &[MeshTriangle],

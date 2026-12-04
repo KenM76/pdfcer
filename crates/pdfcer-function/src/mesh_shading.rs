@@ -19,16 +19,90 @@
 //! # Example
 //!
 //! ```
-//! use pdfcer_core::mesh_shading::{write_free_form_mesh, MeshVertex, MeshWriteOptions};
-//! use pdfcer_core::object::{Name, Object};
+//! use pdfcer_function::mesh_shading::{write_free_form_mesh, MeshVertex, MeshWriteOptions};
+//! use pdfcer_model::object::{Name, Object};
 //!
 //! let v = |x: f64, y: f64, g: f64| MeshVertex { xy: [x, y], color: vec![g] };
 //! let triangles = vec![[v(0.0, 0.0, 0.0), v(100.0, 0.0, 1.0), v(0.0, 100.0, 0.5)]];
 //! let opts = MeshWriteOptions::new(Object::Name(Name::from(b"DeviceGray")), 1);
 //! let written = write_free_form_mesh(&triangles, &opts)?;
 //! assert_eq!(written.report.triangles, 1);
-//! # Ok::<(), pdfcer_core::mesh_shading::MeshError>(())
+//! # Ok::<(), pdfcer_function::mesh_shading::MeshError>(())
 //! ```
+
+/// How a type 6 or type 7 mesh-shading **patch record** is padded - spec
+/// ambiguity `MSH-A1` (ISO 32000-1 8.7.4.5.5/.7/.8).
+///
+/// # The silence being filled
+///
+/// 8.7.4.5.5 states the padding rule for the triangle types and scopes it
+/// to a **vertex**, verbatim:
+///
+/// > "Each set of **vertex** data shall occupy a whole number of bytes. If
+/// > the total number of bits required is not divisible by 8, the last data
+/// > byte for each **vertex** is padded at the end with extra bits, which
+/// > shall be ignored."
+///
+/// A Coons or tensor-product patch has no vertices. 8.7.4.5.7 and
+/// 8.7.4.5.8 defer to that clause - *"See 8.7.4.5.5 ... for further details
+/// on the format of the data"* - which **imports the rule but leaves its
+/// unit undefined** for a structure the rule's own wording does not
+/// describe.
+///
+/// Two readings survive the text, and **ISO 32000-2 does not resolve
+/// either**: the spec RAG's edition delta `D3` records the sentence as
+/// word-for-word identical in 2.0, including its scoping to "each vertex".
+/// So this is **permanent**, not merely unresearched, which is what makes
+/// it a setting rather than a defect awaiting a fix.
+///
+/// # When it is observable at all
+///
+/// Only when `BitsPerFlag + k*BitsPerCoordinate + m*BitsPerComponent` is
+/// **not** a multiple of 8. The combinations measured in real files so far
+/// are `8`/`32`/`8` (the print-conformance suite's two type 7 meshes) and
+/// the RAG's noted common case `8`/`16`/`8`; both are byte aligned for
+/// every record shape, so the two readings render identically. A file with
+/// `BitsPerFlag` 2 or 4, or 12-bit coordinates, is where they diverge - and
+/// there the divergence is total, because a mis-alignment desynchronises
+/// every record after the first.
+///
+/// # Default: [`Self::PerRecord`] - the reading under which the deferral
+/// has content
+///
+/// If 8.7.4.5.7's pointer imports nothing, it says nothing, and a normative
+/// cross-reference that says nothing is the weaker of the two readings.
+/// "The record" is the only structure the pointer can be importing once
+/// "the vertex" does not exist.
+///
+/// Whichever is chosen, what pdfcer got out of the stream is disclosed
+/// off-canvas (project rule 4): `pdfcer render-page` reports
+/// `mesh_truncated` when a stream ended part-way through a record, which is
+/// the symptom a wrong reading produces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum MeshPatchPadding {
+    /// Pad each **patch record** - its flag, all its coordinates and all
+    /// its colours - up to a whole number of bytes, by analogy with the
+    /// vertex rule. **The shipped default.**
+    #[default]
+    PerRecord,
+    /// Do not pad patch records at all: read types 6 and 7 as a continuous
+    /// bit string, on the reading that 8.7.4.5.5's rule is scoped to a
+    /// structure patches do not have and therefore does not reach them.
+    None,
+}
+
+impl MeshPatchPadding {
+    /// The token pdfcer's settings file stores for this reading.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::PerRecord => "per_record",
+            Self::None => "none",
+        }
+    }
+}
 
 mod decode;
 mod reexpress;

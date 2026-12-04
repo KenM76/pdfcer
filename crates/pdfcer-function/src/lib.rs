@@ -18,3 +18,4 @@
 )]
 
 pub mod function;
+pub mod mesh_shading;

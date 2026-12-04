@@ -83,7 +83,6 @@ pub use pdfcer_import::image_import;
 mod image_resample;
 use pdfcer_import::jpeg_write;
 pub mod layers;
-pub mod mesh_shading;
 /// OCR text layers — turning recognised words into an invisible, selectable
 /// layer over an untouched scan (ISO 32000-1 §9.3.6 mode 3). Engine-agnostic:
 /// the recogniser is a trait, so the engine choice stays a separate decision.
@@ -144,7 +143,7 @@ pub mod xfa;
 // `tests/facade_paths.rs` fails if one stops resolving.
 pub use pdfcer_color::color;
 pub use pdfcer_fonts::{font_embed, fontdata, fontinfo, linebreak, sfnt, textstring, vartext};
-pub use pdfcer_function::function;
+pub use pdfcer_function::{function, mesh_shading};
 pub use pdfcer_image_codec as image_codec;
 pub use pdfcer_model::{
     HEADER_SCAN_WINDOW, PdfError, PdfVersion, probe_cos_header, probe_file, probe_header,

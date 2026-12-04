@@ -1,11 +1,11 @@
 //! Decode a type 4–7 mesh stream to authored colour components
 //! (§8.7.4.5.5–.8).
 
+use super::MeshPatchPadding;
 use super::{
     DecodedMesh, MAX_TRIANGLES, MeshError, MeshGeometry, MeshPatch, MeshTriangle, MeshVertex,
 };
-use crate::object::{Dict, Object};
-use crate::settings::MeshPatchPadding;
+use pdfcer_model::object::{Dict, Object};
 
 /// Records (vertices or patches) read from one stream at most; the
 /// renderer's own ceiling.
