@@ -1164,6 +1164,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-ocr-pins",
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pkix",
@@ -1345,6 +1346,10 @@ dependencies = [
  "pdfcer-core",
  "thiserror",
 ]
+
+[[package]]
+name = "pdfcer-ocr-pins"
+version = "0.193.0"
 
 [[package]]
 name = "pdfcer-optimize"

@@ -1,5 +1,5 @@
 # crate | production-line ceiling. DEBT: only ever lowered. See
 # tools/check-crate-size.py and decision 230.
 pdfcer-cli | 86912
-pdfcer-core | 258751
+pdfcer-core | 258597
 pdfcer-render | 61047

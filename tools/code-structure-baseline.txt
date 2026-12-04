@@ -337,7 +337,6 @@ fn pdfcer-core/src/layers.rs::build_layer | 102
 fn pdfcer-core/src/layers.rs::read_layers_with | 230
 fn pdfcer-core/src/layers.rs::sweep_pages | 88
 fn pdfcer-core/src/ocr/layer.rs::add_ocr_layer | 83
-fn pdfcer-core/src/ocr/paddle_post.rs::db_boxes | 92
 fn pdfcer-core/src/pageops/assemble.rs::assemble | 244
 fn pdfcer-core/src/pageops/assemble.rs::build_acroform | 125
 fn pdfcer-core/src/pageops/assemble.rs::finish | 95

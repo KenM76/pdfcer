@@ -55,6 +55,11 @@ pub const DICTIONARY: &str = "dict.txt";
 /// [`DICTIONARY`] is present.
 pub const INFERENCE_CONFIG: &str = "inference.yml";
 
+/// The detector's own `inference.yml`, renamed beside [`INFERENCE_CONFIG`];
+/// when present its `PostProcess` thresholds replace
+/// [`DbParams::default`](paddle_post::DbParams).
+pub const DETECTION_CONFIG: &str = "det.yml";
+
 /// Where the engine's character dictionary came from — a shell discloses it,
 /// since a mismatched dictionary reads as confident nonsense.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,6 +126,7 @@ pub struct PaddleEngine {
     rec: rten::Model,
     dictionary: Vec<String>,
     source: DictionarySource,
+    det_params: paddle_post::DbParams,
 }
 
 impl std::fmt::Debug for PaddleEngine {
@@ -129,6 +135,7 @@ impl std::fmt::Debug for PaddleEngine {
         f.debug_struct("PaddleEngine")
             .field("dictionary_entries", &self.dictionary.len())
             .field("dictionary_source", &self.source)
+            .field("detection_params", &self.det_params)
             .finish_non_exhaustive()
     }
 }
@@ -169,13 +176,16 @@ fn load(path: &Path) -> Result<rten::Model, PaddleEngineError> {
 impl PaddleEngine {
     /// Load from a directory holding [`DETECTION_MODEL`], [`RECOGNITION_MODEL`]
     /// and, optionally, [`DICTIONARY`] or [`INFERENCE_CONFIG`] (the first
-    /// present is the dictionary).
+    /// present is the dictionary) and [`DETECTION_CONFIG`] (the detection
+    /// thresholds).
     ///
     /// # Errors
     ///
     /// As [`Self::from_model_files`]; an [`INFERENCE_CONFIG`] whose
     /// `character_dict` cannot be read exactly is
-    /// [`PaddleEngineError::Dictionary`].
+    /// [`PaddleEngineError::Dictionary`]; a [`DETECTION_CONFIG`] with no
+    /// `PostProcess` block or an out-of-range threshold is
+    /// [`PaddleEngineError::ModelLoad`] naming it.
     pub fn from_model_dir(dir: &Path) -> Result<Self, PaddleEngineError> {
         let (dict, config) = (dir.join(DICTIONARY), dir.join(INFERENCE_CONFIG));
         let source = if dict.is_file() {
@@ -185,11 +195,18 @@ impl PaddleEngine {
         } else {
             None
         };
-        Self::load_with(
+        let mut engine = Self::load_with(
             &dir.join(DETECTION_MODEL),
             &dir.join(RECOGNITION_MODEL),
             source,
-        )
+        )?;
+        let det = dir.join(DETECTION_CONFIG);
+        if det.is_file() {
+            engine.det_params = read_text(&det)
+                .and_then(|t| paddle_config::parse_db_params(&t))
+                .map_err(|reason| PaddleEngineError::ModelLoad { path: det, reason })?;
+        }
+        Ok(engine)
     }
 
     /// Load from explicitly named files. `dictionary: None` uses the
@@ -257,6 +274,7 @@ impl PaddleEngine {
             rec,
             dictionary: entries,
             source,
+            det_params: paddle_post::DbParams::default(),
         })
     }
 
@@ -264,6 +282,13 @@ impl PaddleEngine {
     #[must_use]
     pub fn dictionary_source(&self) -> &DictionarySource {
         &self.source
+    }
+
+    /// The detection post-processing in use: a [`DETECTION_CONFIG`]'s, else
+    /// the defaults.
+    #[must_use]
+    pub fn detection_params(&self) -> paddle_post::DbParams {
+        self.det_params
     }
 
     /// Entries in the dictionary.
@@ -366,8 +391,9 @@ impl OcrEngine for PaddleEngine {
         }
         let input = paddle_post::det_input(width, height, pixels);
         let (prob, [_, map_h, map_w]) = infer(&self.det, &input)?;
-        let mut boxes = paddle_post::db_boxes(&prob, map_w, map_h, width, height)
-            .map_err(|e| PaddleEngineError::Recognition(e.to_string()))?;
+        let mut boxes =
+            paddle_post::db_boxes_with(&prob, [map_w, map_h], [width, height], &self.det_params)
+                .map_err(|e| PaddleEngineError::Recognition(e.to_string()))?;
         paddle_post::sort_reading_order(&mut boxes);
         let mut out = Vec::new();
         for b in &boxes {
@@ -434,6 +460,48 @@ mod tests {
             std::fs::write(dir.join(name), text).unwrap();
         }
         dir
+    }
+
+    #[test]
+    fn a_detection_config_sets_the_thresholds_and_a_bad_one_names_itself() {
+        let dict = (
+            DICTIONARY, "a
+",
+        );
+        let plain = PaddleEngine::from_model_dir(&model_dir("det-none", &[dict])).unwrap();
+        assert_eq!(plain.detection_params(), paddle_post::DbParams::default());
+        let yml = "PostProcess:
+  box_thresh: 0.45
+  max_candidates: 3000
+  thresh: 0.2
+  unclip_ratio: 1.4
+";
+        let tuned =
+            PaddleEngine::from_model_dir(&model_dir("det-yml", &[dict, (DETECTION_CONFIG, yml)]))
+                .unwrap();
+        let p = tuned.detection_params();
+        assert_eq!(
+            (p.thresh, p.box_thresh, p.unclip_ratio, p.max_candidates),
+            (0.2, 0.45, 1.4, 3000)
+        );
+        let dir = model_dir(
+            "det-bad",
+            &[
+                dict,
+                (
+                    DETECTION_CONFIG,
+                    "PostProcess:
+  thresh: 7
+",
+                ),
+            ],
+        );
+        match PaddleEngine::from_model_dir(&dir) {
+            Err(PaddleEngineError::ModelLoad { path, .. }) => {
+                assert_eq!(path, dir.join(DETECTION_CONFIG))
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

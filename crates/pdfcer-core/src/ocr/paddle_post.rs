@@ -20,14 +20,32 @@
 use crate::ocr::RecognizedWord;
 use crate::page_tree::Rect;
 
-/// Probability above which a detection-map pixel is text.
-const THRESH: f32 = 0.3;
-/// Mean probability a box needs to be kept.
-const BOX_THRESH: f32 = 0.5;
-/// How far a kept box is grown: `area × ratio / perimeter` on every side.
-const UNCLIP_RATIO: f32 = 1.6;
-/// Components examined per page; the rest are ignored.
-const MAX_CANDIDATES: usize = 1000;
+/// Detection post-processing settings (`PostProcess` of a PP-OCR
+/// detector's `inference.yml`). [`Default`] is RapidOCR's: 0.3, 0.5, 1.6,
+/// 1000.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct DbParams {
+    /// Probability above which a detection-map pixel is text.
+    pub thresh: f32,
+    /// Mean probability a box needs to be kept.
+    pub box_thresh: f32,
+    /// How far a kept box is grown: `area × ratio / perimeter` on every side.
+    pub unclip_ratio: f32,
+    /// Components examined per page; the rest are ignored.
+    pub max_candidates: usize,
+}
+
+impl Default for DbParams {
+    fn default() -> Self {
+        Self {
+            thresh: 0.3,
+            box_thresh: 0.5,
+            unclip_ratio: 1.6,
+            max_candidates: 1000,
+        }
+    }
+}
 /// A box whose short side is below this (map pixels) is noise.
 const MIN_SIZE: f32 = 3.0;
 /// Detection input: the short side is scaled up to this…
@@ -172,7 +190,7 @@ pub fn det_input(width: u32, height: u32, pixels: &[u8]) -> ModelInput {
 }
 
 /// Text boxes from a detection probability map of `map_w × map_h`, scaled to
-/// a `dest_w × dest_h` image.
+/// a `dest_w × dest_h` image, with [`DbParams::default`].
 ///
 /// # Errors
 ///
@@ -184,6 +202,20 @@ pub fn db_boxes(
     dest_w: u32,
     dest_h: u32,
 ) -> Result<Vec<TextBox>, PostError> {
+    db_boxes_with(prob, [map_w, map_h], [dest_w, dest_h], &DbParams::default())
+}
+
+/// [`db_boxes`] with explicit `params`; `map` and `dest` are `[width, height]`.
+///
+/// # Errors
+///
+/// As [`db_boxes`].
+pub fn db_boxes_with(
+    prob: &[f32],
+    [map_w, map_h]: [usize; 2],
+    [dest_w, dest_h]: [u32; 2],
+    params: &DbParams,
+) -> Result<Vec<TextBox>, PostError> {
     let expected = map_w.saturating_mul(map_h);
     if prob.len() != expected {
         return Err(PostError::Shape {
@@ -191,7 +223,7 @@ pub fn db_boxes(
             actual: prob.len(),
         });
     }
-    let raw: Vec<bool> = prob.iter().map(|&p| p > THRESH).collect();
+    let raw: Vec<bool> = prob.iter().map(|&p| p > params.thresh).collect();
     let on = |x: usize, y: usize| raw.get(y * map_w + x).copied().unwrap_or(false);
     // 2×2 dilation, OpenCV anchor (1, 1): a pixel is set when it or its
     // left, upper or upper-left neighbour is.
@@ -213,7 +245,7 @@ pub fn db_boxes(
     let mut boxes = Vec::new();
     let mut candidates = 0;
     for start in 0..expected {
-        if candidates >= MAX_CANDIDATES {
+        if candidates >= params.max_candidates {
             break;
         }
         if !bitmap.get(start).copied().unwrap_or(false) || seen.get(start).copied().unwrap_or(true)
@@ -261,8 +293,8 @@ pub fn db_boxes(
             map_w,
             map_h,
             [min_x, min_y, max_x, max_y],
-            dest_w,
-            dest_h,
+            [dest_w, dest_h],
+            params,
         ) {
             boxes.push(b);
         }
@@ -276,8 +308,8 @@ fn component_box(
     map_w: usize,
     map_h: usize,
     [min_x, min_y, max_x, max_y]: [usize; 4],
-    dest_w: u32,
-    dest_h: u32,
+    [dest_w, dest_h]: [u32; 2],
+    params: &DbParams,
 ) -> Option<TextBox> {
     // Contour points are pixel centres, so a one-pixel blob has size zero.
     let (w, h) = ((max_x - min_x) as f32, (max_y - min_y) as f32);
@@ -291,10 +323,10 @@ fn component_box(
     }
     let score = sum / ((max_x - min_x + 1) * (max_y - min_y + 1)) as f32;
     // A NaN score is dropped too.
-    if score.is_nan() || score < BOX_THRESH {
+    if score.is_nan() || score < params.box_thresh {
         return None;
     }
-    let d = w * h * UNCLIP_RATIO / (2.0 * (w + h));
+    let d = w * h * params.unclip_ratio / (2.0 * (w + h));
     if (w + 2.0 * d).min(h + 2.0 * d) < MIN_SIZE + 2.0 {
         return None;
     }

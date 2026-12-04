@@ -5,10 +5,15 @@
 //! ONNX file embeds none. Reading it lets a downloaded export load unchanged,
 //! with no extracted `dict.txt`.
 //!
+//! A detector's `inference.yml` carries its `PostProcess` thresholds
+//! ([`parse_db_params`]).
+//!
 //! This is not a YAML parser. It reads one block sequence, the one under the
 //! first line whose content is exactly `character_dict:`, and refuses any
 //! item it cannot read exactly: a misread dictionary yields confident
 //! nonsense rather than an error, so a guess is never made.
+
+use super::paddle_post::DbParams;
 
 /// The most entries read; the largest published PP-OCR dictionary has about
 /// 18,400 (`ARCHITECTURE.md` §10).
@@ -16,7 +21,8 @@ pub const MAX_ENTRIES: usize = 100_000;
 
 /// The entries of the `character_dict` block sequence in `text`, in order.
 ///
-/// Items are plain scalars (taken as written, trailing spaces trimmed),
+/// Items are plain scalars (taken as written, trailing spaces and tabs trimmed; other Unicode
+/// white space such as U+3000 is the item),
 /// single-quoted (`''` is a quote) or double-quoted (escapes `\\`, `\"`,
 /// `\/`, `\t`, `\n`, `\r`, `\0`, `\xXX`, `\uXXXX`, `\UXXXXXXXX`). The
 /// sequence ends at the first line that is not an item at the first item's
@@ -58,6 +64,60 @@ pub fn parse_config_dictionary(text: &str) -> Result<Vec<String>, String> {
     Ok(entries)
 }
 
+/// The detection thresholds in a PP-OCR detector's `inference.yml`: the
+/// `thresh`, `box_thresh`, `unclip_ratio` and `max_candidates` keys of the
+/// top-level `PostProcess:` block; an absent key keeps its
+/// [`DbParams::default`] value.
+///
+/// # Errors
+///
+/// No `PostProcess:` block, or one of the four keys present but not a
+/// number in range: `thresh` and `box_thresh` in `[0, 1]`, `unclip_ratio`
+/// in `(0, 10]`, `max_candidates` in `1..=100000`.
+pub fn parse_db_params(text: &str) -> Result<DbParams, String> {
+    let mut lines = text.lines();
+    if !lines
+        .by_ref()
+        .any(|l| l.trim_end_matches(YAML_WHITE) == "PostProcess:")
+    {
+        return Err("no `PostProcess:` block".to_owned());
+    }
+    let mut p = DbParams::default();
+    for line in lines.take_while(|l| l.starts_with([' ', '\t']) || l.is_empty()) {
+        let Some((key, value)) = line.trim_matches(YAML_WHITE).split_once(": ") else {
+            continue;
+        };
+        let value = value.trim_matches(YAML_WHITE);
+        let real = |lo: f32, hi: f32, open_lo: bool| {
+            value
+                .parse::<f32>()
+                .ok()
+                .filter(|v| (if open_lo { *v > lo } else { *v >= lo }) && *v <= hi)
+                .ok_or_else(|| format!("PostProcess.{key} {value:?} is out of range"))
+        };
+        match key {
+            "thresh" => p.thresh = real(0.0, 1.0, false)?,
+            "box_thresh" => p.box_thresh = real(0.0, 1.0, false)?,
+            "unclip_ratio" => p.unclip_ratio = real(0.0, 10.0, true)?,
+            "max_candidates" => {
+                p.max_candidates = value
+                    .parse()
+                    .ok()
+                    .filter(|v| (1..=100_000).contains(v))
+                    .ok_or_else(|| {
+                        format!("PostProcess.max_candidates {value:?} is out of range")
+                    })?;
+            }
+            _ => {}
+        }
+    }
+    Ok(p)
+}
+
+/// YAML's white space (YAML 1.2 §5.5): only these trim from a plain
+/// scalar, so `U+3000` is an item, not padding.
+const YAML_WHITE: [char; 2] = [' ', '\t'];
+
 fn item_value(item: &str) -> Result<String, String> {
     if let Some(body) = item.strip_prefix('\'') {
         return single_quoted(body);
@@ -65,7 +125,7 @@ fn item_value(item: &str) -> Result<String, String> {
     if let Some(body) = item.strip_prefix('"') {
         return double_quoted(body);
     }
-    let value = item.trim_end();
+    let value = item.trim_end_matches(YAML_WHITE);
     if value.is_empty() {
         return Err("an empty item".to_owned());
     }
@@ -136,7 +196,7 @@ fn escape(chars: &mut std::str::Chars<'_>) -> Result<char, String> {
 }
 
 fn closed(value: String, rest: &str) -> Result<String, String> {
-    let rest = rest.trim_end();
+    let rest = rest.trim_end_matches(YAML_WHITE);
     if !rest.is_empty() && !rest.starts_with(" #") {
         return Err(format!("text after the closing quote: {rest:?}"));
     }
@@ -194,6 +254,41 @@ mod tests {
         ] {
             let err = parse_config_dictionary(text).expect_err(text);
             assert!(err.contains(needle), "{text:?}: {err}");
+        }
+    }
+
+    #[test]
+    fn an_ideographic_space_is_an_item() {
+        assert_eq!(
+            parse_config_dictionary("character_dict:\n- \u{3000}\n- \u{3000} \t\n- '\u{3000}'\n"),
+            Ok(vec!["\u{3000}".to_owned(); 3])
+        );
+    }
+
+    #[test]
+    fn detector_thresholds_read_from_post_process() {
+        let text = "Global:\n  thresh: 9\nPostProcess:\n  box_thresh: 0.45\n  max_candidates: 3000\n  name: DBPostProcess\n  thresh: 0.2\n  unclip_ratio: 1.4\nPreProcess:\n  thresh: 9\n";
+        let p = parse_db_params(text).expect("reads");
+        assert_eq!(
+            (p.thresh, p.box_thresh, p.unclip_ratio, p.max_candidates),
+            (0.2, 0.45, 1.4, 3000)
+        );
+        let partial = parse_db_params("PostProcess:\n  thresh: 0.25\n").expect("reads");
+        assert_eq!(
+            partial,
+            DbParams {
+                thresh: 0.25,
+                ..DbParams::default()
+            }
+        );
+        for bad in [
+            "x: 1\n",
+            "PostProcess:\n  thresh: 2\n",
+            "PostProcess:\n  unclip_ratio: 0\n",
+            "PostProcess:\n  box_thresh: nan\n",
+            "PostProcess:\n  max_candidates: 0\n",
+        ] {
+            assert!(parse_db_params(bad).is_err(), "{bad:?}");
         }
     }
 }

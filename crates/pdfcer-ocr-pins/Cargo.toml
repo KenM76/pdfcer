@@ -1,0 +1,13 @@
+[package]
+name = "pdfcer-ocr-pins"
+description = "pdfcer's downloadable OCR model sets: URL, SHA-256 and local name per file, licence and add-on manifest. Plain data with no network code and no dependencies; re-exported by pdfcer-core as ocr::models."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+license.workspace = true
+readme = "README.md"
+
+# No dependencies: pdfcer-core reaches this unconditionally.
+[dependencies]

@@ -110,8 +110,9 @@
 
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
 mod pinned;
-pub use pinned::{
+pub use pdfcer_ocr_pins::{
     FETCHABLE_MODELS, FetchableModels, PinnedModelFile, fetchable_model, fetchable_models,
 };
 
