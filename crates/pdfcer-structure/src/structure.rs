@@ -59,7 +59,7 @@
 //! The text [`render_object`] produces is deliberately **not** valid PDF
 //! syntax and must never be fed back to a parser. It expands indirect
 //! references inline, annotates objects with their storage, truncates streams,
-//! and marks cycles. Writing PDF is `crate::writer`'s job and duplicating it
+//! and marks cycles. Writing PDF is `pdfcer_model::writer`'s job and duplicating it
 //! here would create a second answer to "what does this object look like on
 //! disk" — exactly the drift `R92` exists to prevent.
 //!
@@ -74,10 +74,14 @@
 //! "there is an explicit null there" are different facts and are printed
 //! differently.
 
-use crate::document::Document;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::xref::{SectionShape, XrefEntry};
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::xref::{SectionShape, XrefEntry};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -707,7 +711,7 @@ fn write_dict<G: ObjectGraph + ?Sized>(
 fn write_stream_data(
     out: &mut String,
     bytes: &[u8],
-    s: &crate::object::Stream,
+    s: &pdfcer_model::object::Stream,
     options: &DumpOptions,
     level: usize,
 ) {
@@ -742,7 +746,7 @@ fn write_stream_data(
             append_bounded(out, raw, options.max_stream_bytes);
             let _ = write!(out, "\n{}endstream", pad(level));
         }
-        StreamMode::Decoded => match crate::filters::decode_stream(&s.dict, raw) {
+        StreamMode::Decoded => match pdfcer_model::filters::decode_stream(&s.dict, raw) {
             Ok(data) => {
                 let _ = write!(
                     out,

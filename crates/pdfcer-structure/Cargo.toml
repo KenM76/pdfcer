@@ -1,0 +1,19 @@
+[package]
+name = "pdfcer-structure"
+description = "pdfcer document-structure readers: the COS object and file-layout inspector, and structure-destination page resolution. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "structure", "inspection"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: model and leaf crates only, never
+# pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true

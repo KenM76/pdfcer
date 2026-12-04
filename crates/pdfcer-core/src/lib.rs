@@ -121,12 +121,12 @@ pub mod space_audit;
 /// Acrobat-compatible stamp collection files -- one file per category,
 /// one page per stamp, names in the catalog's `/Names` -> `/Pages` tree.
 pub mod stamp_file;
-mod struct_page;
-pub mod structure;
 /// SVG import as vector content (SVG 1.1 via `usvg`), placed by
 /// [`edit::EditSession::add_svg`].
 #[cfg(feature = "svg-import")]
 pub use pdfcer_import::svg_import;
+use pdfcer_structure::struct_page;
+pub use pdfcer_structure::structure;
 pub mod table_detect;
 pub mod text_edit;
 pub mod threed;

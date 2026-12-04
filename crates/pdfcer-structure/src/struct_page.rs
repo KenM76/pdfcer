@@ -8,10 +8,14 @@
 //! means no kid names a page; §12.3.2.3 then makes the document's first
 //! page the target ("shall"), which the caller supplies.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::BTreeSet;
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 /// Guard for the structure-tree walk (ARCHITECTURE §10).
 const MAX_DEPTH: usize = 64;
@@ -23,7 +27,8 @@ const DEST_TYPES: [&[u8]; 8] = [
 ];
 
 /// The page `elem` resolves to, `None` when no kid names one.
-pub(crate) fn element_page<G: ObjectGraph + ?Sized>(graph: &G, elem: ObjId) -> Option<ObjId> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn element_page<G: ObjectGraph + ?Sized>(graph: &G, elem: ObjId) -> Option<ObjId> {
     search(graph, elem, &mut BTreeSet::new(), 0)
 }
 
@@ -75,7 +80,8 @@ fn is_content_ref(d: &Dict) -> bool {
 
 /// A structure element (Table 355): a structure type and a parent, and not
 /// a page.
-pub(crate) fn is_struct_elem_dict(d: &Dict) -> bool {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn is_struct_elem_dict(d: &Dict) -> bool {
     let page = d
         .get(b"Type")
         .and_then(Object::as_name)
@@ -85,7 +91,8 @@ pub(crate) fn is_struct_elem_dict(d: &Dict) -> bool {
 
 /// The structure element an explicit destination array names, when its
 /// first element is one and its second is a destination type.
-pub(crate) fn struct_target<G: ObjectGraph + ?Sized>(graph: &G, dest: &[Object]) -> Option<ObjId> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn struct_target<G: ObjectGraph + ?Sized>(graph: &G, dest: &[Object]) -> Option<ObjId> {
     let id = dest.first()?.as_reference()?;
     let kind = dest.get(1)?.as_name()?;
     if !DEST_TYPES.contains(&kind.as_bytes()) {
@@ -100,7 +107,8 @@ pub(crate) fn struct_target<G: ObjectGraph + ?Sized>(graph: &G, dest: &[Object])
 
 /// A GoTo action, or a dictionary with no action type (a named
 /// destination's `<< /D … >>`).
-pub(crate) fn goto_like(d: &Dict) -> bool {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn goto_like(d: &Dict) -> bool {
     d.get(b"S")
         .and_then(Object::as_name)
         .is_none_or(|n| n.as_bytes() == b"GoTo")

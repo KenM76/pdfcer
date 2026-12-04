@@ -924,6 +924,7 @@ dependencies = [
  "pdfcer-pkix",
  "pdfcer-session",
  "pdfcer-sign",
+ "pdfcer-structure",
  "pdfcer-text",
  "pdfcer-vec3",
  "rand_core",
@@ -1131,6 +1132,13 @@ dependencies = [
  "pdfcer-model",
  "pdfcer-pkix",
  "pdfcer-session",
+]
+
+[[package]]
+name = "pdfcer-structure"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-model",
 ]
 
 [[package]]

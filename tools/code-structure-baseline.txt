@@ -51,7 +51,7 @@ file pdfcer-core/src/sign/apply.rs
 file pdfcer-core/src/sign/digital_id.rs
 file pdfcer-core/src/sign/pkcs12.rs
 file pdfcer-sign/src/signature_verify.rs
-file pdfcer-core/src/structure.rs
+file pdfcer-structure/src/structure.rs
 file pdfcer-core/src/table_detect.rs
 file pdfcer-core/src/text_edit/addtext.rs
 file pdfcer-core/src/text_edit/edit.rs
