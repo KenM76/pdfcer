@@ -1,6 +1,7 @@
 //! The style of centre geometry: a centre line's and a centre mark's own
 //! stroke, cascaded per field like [`PartStroke`] (pdfcer-gui request G334),
 //! and which style properties each kind of ce dimension reads.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use super::author::DimensionStyle;
 use super::centre::CentreMarkSize;
@@ -35,7 +36,7 @@ use super::part_stroke::{PartStroke, ResolvedStroke};
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{CentreStyle, DimDash, PartStroke};
+/// use pdfcer_dimension::{CentreStyle, DimDash, PartStroke};
 ///
 /// let s = CentreStyle::INHERIT.with_line(PartStroke::FOLLOW.with_width(Some(0.35)));
 /// assert_eq!(s.count(), 1);
@@ -284,8 +285,8 @@ impl DimensionKind {
     /// ce dimension. `false` for an unknown name.
     ///
     /// ```
-    /// use pdfcer_core::dimension::DimensionKind;
-    /// use pdfcer_core::vector::Point;
+    /// use pdfcer_dimension::DimensionKind;
+    /// use pdfcer_geom::geometry::Point;
     ///
     /// let line = DimensionKind::CentreLine { a: Point::new(0.0, 0.0), b: Point::new(90.0, 0.0) };
     /// assert!(line.reads_style_field("centre-line-dash"));

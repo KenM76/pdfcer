@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use super::*;
-use crate::dimension::{Unit, format_measurement_on};
-use crate::object::ObjId;
-use crate::page_tree::Rect;
+use crate::{Unit, format_measurement_on};
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 fn page(user_unit: f64) -> Page {
     let sheet = Rect::from_corners(0.0, 0.0, 612.0, 792.0);

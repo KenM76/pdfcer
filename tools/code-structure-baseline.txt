@@ -26,10 +26,6 @@ file pdfcer-cli/src/render_export.rs | 3518
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/annot_author.rs | 6137
-file pdfcer-core/src/dimension/author.rs | 1627
-file pdfcer-core/src/dimension/group.rs | 1530
-file pdfcer-core/src/dimension/sidecar.rs | 1501
-file pdfcer-core/src/dimension/units.rs | 985
 file pdfcer-core/src/edit.rs | 60919
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
@@ -55,7 +51,11 @@ file pdfcer-core/src/text_edit/reflow.rs | 1214
 file pdfcer-core/src/text_edit/reflow_apply.rs | 1034
 file pdfcer-core/src/vector/clip.rs | 1870
 file pdfcer-core/src/vector/edit.rs | 5267
-file pdfcer-core/src/vector/snap.rs | 1131
+file pdfcer-core/src/vector/snap.rs | 942
+file pdfcer-dimension/src/author.rs | 1626
+file pdfcer-dimension/src/group.rs | 1520
+file pdfcer-dimension/src/sidecar.rs | 1499
+file pdfcer-dimension/src/units.rs | 980
 file pdfcer-emf/src/lib.rs | 1357
 file pdfcer-fonts/src/fontdata/mod.rs | 922
 file pdfcer-fonts/src/fontdata/tables.rs | 2582
@@ -219,9 +219,6 @@ fn pdfcer-core/src/annot_author.rs::stamp | 118
 fn pdfcer-core/src/annot_author.rs::text_markup | 94
 fn pdfcer-core/src/annot_author.rs::text_spec_from_dict | 104
 fn pdfcer-core/src/annot_author.rs::transform_spec | 166
-fn pdfcer-core/src/dimension/author.rs::author_dimension_with_label | 354
-fn pdfcer-core/src/dimension/sidecar.rs::deserialize_dimension | 113
-fn pdfcer-core/src/dimension/sidecar.rs::serialize_dimension | 235
 fn pdfcer-core/src/edit.rs::acroform_write_parts | 82
 fn pdfcer-core/src/edit.rs::add_check_box | 199
 fn pdfcer-core/src/edit.rs::add_choice_field | 180
@@ -400,6 +397,9 @@ fn pdfcer-core/src/vector/edit.rs::plan_move_subpath | 112
 fn pdfcer-core/src/vector/edit.rs::plan_move_text_run | 97
 fn pdfcer-core/src/vector/edit.rs::plan_set_layer | 150
 fn pdfcer-core/src/vector/snap.rs::collect_subpath_targets | 84
+fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 350
+fn pdfcer-dimension/src/sidecar.rs::deserialize_dimension | 113
+fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 228
 fn pdfcer-emf/src/lib.rs::write_ops | 95
 fn pdfcer-fonts/src/fontinfo.rs::model | 113
 fn pdfcer-fonts/src/vartext.rs::build_variable_text | 153

@@ -7,10 +7,10 @@
 //! annotation's `/InkList` (§12.5.6.13 Table 182) expresses. pdfcer's
 //! `/PieceInfo` sidecar is what reads them back as centre geometry.
 
-use crate::object::{Dict, Name, Object};
-use crate::textstring::encode_text_string;
-use crate::vector::Point;
-use crate::writer::content::{ContentBuilder, Paint};
+use pdfcer_fonts::textstring::encode_text_string;
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::writer::content::{ContentBuilder, Paint};
 
 use super::author::{
     AuthoredDimension, BoundsAcc, DimensionStyle, ap_form_dict, begin_strokes, rect_array,

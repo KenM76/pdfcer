@@ -62,7 +62,7 @@ pub mod build;
 mod civil_time;
 pub mod compare;
 pub mod deskew;
-pub mod dimension;
+pub use pdfcer_dimension as dimension;
 pub mod doc_metadata;
 pub mod edit;
 pub mod editable;

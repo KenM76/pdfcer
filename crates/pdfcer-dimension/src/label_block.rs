@@ -6,9 +6,10 @@
 //! baseline, `p` is perpendicular to it, and the origin is the left end of the
 //! BOTTOM line's baseline, which is where a single-line caption has always
 //! started — so a one-line caption lays out exactly as it did before.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::vector::Point;
-use crate::writer::content::{ContentBuilder, Paint};
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::writer::content::{ContentBuilder, Paint};
 
 use super::author::BoundsAcc;
 use super::caption_symbols;
@@ -157,7 +158,7 @@ fn draw_lines(
                     // WinAnsi, not raw UTF-8: the label font is declared
                     // `/WinAnsiEncoding`, so a multi-byte UTF-8 character
                     // would read as one glyph per byte (`°` drew as `Â°`).
-                    let (bytes, miss) = crate::vartext::encode_winansi(text);
+                    let (bytes, miss) = pdfcer_fonts::vartext::encode_winansi(text);
                     unmapped += miss;
                     b.show_text(&bytes);
                 }

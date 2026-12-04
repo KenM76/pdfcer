@@ -1,5 +1,5 @@
 //! Area formatting for an area ce dimension (a closed
-//! [`crate::dimension::DimensionKind::Perimeter`] with `area: true`).
+//! [`crate::DimensionKind::Perimeter`] with `area: true`).
 //!
 //! A length scales by the group scale `s` (display units per point); an area
 //! scales by `s²`. That is the same relationship ISO 32000-1 §12.9 Table 262
@@ -39,7 +39,7 @@ pub const fn area_places(format: NumberFormat) -> u32 {
 /// The format's decimal marker applies in both branches.
 ///
 /// ```
-/// use pdfcer_core::dimension::{NumberFormat, ScaleState, Unit, format_area_measurement};
+/// use pdfcer_dimension::{NumberFormat, ScaleState, Unit, format_area_measurement};
 /// let fmt = NumberFormat::decimal(Unit::Meter, 2);
 /// let shown = format_area_measurement(5184.0, ScaleState::Calibrated { scale: 0.05 }, fmt);
 /// assert_eq!(shown.text, "12.96 m\u{b2}");
@@ -79,7 +79,7 @@ pub fn format_area_measurement(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dimension::{DecimalMarker, Unit};
+    use crate::{DecimalMarker, Unit};
 
     #[test]
     fn raw_area_is_square_points() {

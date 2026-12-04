@@ -9,8 +9,8 @@
 //! after it. A member without a readable `/Measure` stays in the never-set
 //! group and shows raw points.
 
-use crate::object::{Dict, ObjId, Object};
-use crate::textstring::decode_text_string;
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 use super::DimensionModel;
 use super::units::{NumberFormat, ScaleState, Unit};

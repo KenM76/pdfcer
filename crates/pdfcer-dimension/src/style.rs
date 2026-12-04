@@ -71,7 +71,7 @@
 //!    way nothing on the page discloses. `fuzzy-never-sneaky` (project rule 4)
 //!    makes that a refusal rather than a feature. A unit override does not
 //!    break this: the group's calibration is re-expressed in the override
-//!    unit ([`crate::dimension::ScaleState::in_unit`]), so the real length is the same number
+//!    unit ([`crate::ScaleState::in_unit`]), so the real length is the same number
 //!    of metres whichever unit shows it.
 //!
 //! ## Tolerance is one of these properties, not a parallel system
@@ -82,8 +82,9 @@
 //! tolerance and one ce dimension can override it, using the same `Option`,
 //! the same provenance reporting and the same clear-restores-inheritance
 //! semantics as a stroke width.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::annot_author::Color;
+use pdfcer_annot::style::Color;
 
 use super::author::DimensionStyle;
 use super::centre::CentreMarkSize;
@@ -566,7 +567,7 @@ impl StyleProvenance {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{
+/// use pdfcer_dimension::{
 ///     ArrowForm, DimStandard, Group, GroupId, GroupStyle, StyleOverrides, Unit,
 ///     resolve_style,
 /// };

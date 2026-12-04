@@ -132,7 +132,7 @@ designing anything in this area; do not re-derive it.
 - Author a ce dimension of three kinds: **linear** (with an axis
   constraint), **circular** (best-fit circle, displayed as radius *or*
   diameter — one geometry, a display flag), and **angular** (`Pass 68.0`).
-  `crates/pdfcer-core/src/dimension/group.rs`.
+  `crates/pdfcer-dimension/src/group.rs`.
 - **Perimeter / path / area** over N vertices: `DimensionKind::Perimeter
   { closed, area, .. }`. `area: true` (needs `closed` and ≥3 vertices)
   measures the enclosed area (`vector::polygon_area`, shoelace, either
@@ -860,7 +860,7 @@ derivations of a display value: the properties pane read `77.5°` while the
   ce-dimension mutation first calls `check_dimension_sidecar()`
   (`edit.rs`) and refuses if the document's `/PieceInfo` sidecar
   version exceeds `SIDECAR_VERSION` (read the constant — `grep 'pub const
-  SIDECAR_VERSION' crates/pdfcer-core/src/dimension/sidecar.rs`; it was `2` when
+  SIDECAR_VERSION' crates/pdfcer-dimension/src/sidecar.rs`; it was `2` when
   this line was written, `3` when it was next read and `4` now, and the line
   number moved every time). Surface
   it as *"this file's ce dimensions were written by a newer pdfcer"*, not as a

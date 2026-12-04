@@ -6,7 +6,7 @@
 //! projection of it, decision 011 §2.4). It is pure data over the value model
 //! ([`super::units`]) and the fit ([`super::fit`]); the storage layer
 //! ([`super::sidecar`], [`super::measure_dict`]) serialises it and
-//! [`crate::edit`] wires the resulting objects into a document.
+//! `pdfcer_core::edit` wires the resulting objects into a document.
 //!
 //! ## Non-geometric grouping — a genuine exceed-Acrobat (ui-spec §0.2)
 //!
@@ -23,9 +23,11 @@
 //! named "Default", scale never-set — so a dimension always has a home and the
 //! group panel is never empty. The default group is un-hideable (hiding the
 //! only fallback group is a foot-gun with no benefit — ui-spec §5.3).
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::object::ObjId;
-use crate::vector::{AxisConstraint, Point, measured_length, polygon_area, polyline_length};
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::object::ObjId;
+use pdfcer_vector::lines::{AxisConstraint, measured_length, polygon_area, polyline_length};
 
 use super::area::format_area_measurement;
 use super::fit::FitCircle;
@@ -151,19 +153,16 @@ impl Group {
 /// a *display-only* toggle on the same [`Self::Circular`] geometry (ui-spec
 /// §1.1) — never a separate fit.
 ///
-/// # NOT `Copy`, since `Pass 107.0`, and that is deliberate
+/// # NOT `Copy`, deliberately
 ///
-/// Every variant up to `Pass 106.x` was fixed-arity, so the enum was `Copy`
-/// and roughly a hundred call sites across four crates dereferenced it with
-/// `*kind` for free. [`Self::Perimeter`] holds a `Vec<Point>` and cannot be,
-/// so the derive was dropped rather than the variant reshaped.
+/// [`Self::Perimeter`] holds a `Vec<Point>`, so the enum cannot be `Copy`.
 ///
 /// The alternative was offered by the consuming shell and considered
 /// seriously: keep the enum `Copy` by holding the vertices in
 /// [`DimensionModel`] and referencing them from the variant by id. It was
 /// **refused**, because it splits ONE ce dimension's geometry across two
 /// containers. The sidecar would serialise two arrays that must stay in step,
-/// [`crate::edit::EditSession`]'s undo log would have to revert two of them
+/// `pdfcer_core::edit::EditSession`'s undo log would have to revert two of them
 /// atomically, and the invariant this whole subsystem exists to hold — *the
 /// drawn shape is exactly the thing measured* — would become a join between
 /// two tables rather than a property of one value. A bounded inline array was
@@ -233,7 +232,7 @@ pub enum DimensionKind {
         /// Stored on the kind, beside the placement scalars, because it is
         /// per-instance geometry: placement, re-bake and group restyle carry
         /// it the way they carry `text_along`. Set it through
-        /// [`crate::edit::EditSession::set_dimension_extension_gap`], which
+        /// `pdfcer_core::edit::EditSession::set_dimension_extension_gap`, which
         /// refuses a value the extension line could not be drawn with.
         extension_gap: [Option<f64>; 2],
     },
@@ -248,7 +247,7 @@ pub enum DimensionKind {
         /// Whether the circle outline is drawn. `false` hides it and leaves
         /// the leader, label and any centre mark; a sidecar without the key
         /// reads `true`. Set it with
-        /// [`crate::edit::EditSession::set_circular_circle_shown`].
+        /// `pdfcer_core::edit::EditSession::set_circular_circle_shown`.
         show_circle: bool,
         /// Direction of the leader from the centre, in degrees
         /// counter-clockwise from page +x. `0.0` is where every circular ce
@@ -278,7 +277,7 @@ pub enum DimensionKind {
     ///
     /// The two picked lines bound four angles, and which one the operator
     /// meant was decided at pick time by where they clicked
-    /// ([`crate::vector::linepick`]). Storing the lines would throw that
+    /// (`pdfcer_core::vector::linepick`). Storing the lines would throw that
     /// decision away and force every later regeneration to re-derive it —
     /// re-deriving a choice the operator already made is how a dimension
     /// silently becomes a different dimension after a scale change.
@@ -361,7 +360,7 @@ pub enum DimensionKind {
         ///
         /// **At least two** for an open path and **at least three** for a
         /// closed one — enforced at the verbs that can shorten the list
-        /// ([`crate::edit::EditSession::remove_dimension_vertex`]) rather
+        /// (`pdfcer_core::edit::EditSession::remove_dimension_vertex`) rather
         /// than by this type, because a `Vec` cannot express the bound and a
         /// wrapper that could would have to be constructible by the shell
         /// anyway. [`Self::measured_points`] is defined for a shorter list
@@ -385,9 +384,9 @@ pub enum DimensionKind {
         /// recorded in the `/PieceInfo` sidecar.
         ///
         /// Meaningful only with `closed: true` and **at least three** vertices;
-        /// [`crate::edit::EditSession::add_dimension`] and
-        /// [`crate::edit::EditSession::set_dimension_area`] refuse anything
-        /// else by name. The value is [`crate::vector::polygon_area`] in
+        /// `pdfcer_core::edit::EditSession::add_dimension` and
+        /// `pdfcer_core::edit::EditSession::set_dimension_area` refuse anything
+        /// else by name. The value is [`pdfcer_vector::lines::polygon_area`] in
         /// square points, scaled by the group's scale squared.
         area: bool,
         /// The label's displacement from the vertex centroid, ALONG PAGE +y.
@@ -407,14 +406,14 @@ pub enum DimensionKind {
         /// shape, which is what dragging a corner should look like.
         ///
         /// So the anchor is `centroid + (text_along, offset)` in page axes,
-        /// which also means [`crate::edit::EditSession::place_dimension`]
+        /// which also means `pdfcer_core::edit::EditSession::place_dimension`
         /// carries this kind with no new fields and no new semantics: a drag
         /// still resolves to one `(offset, text_along)` pair.
         offset: f64,
         /// The label's displacement from the vertex centroid, ALONG PAGE +x.
         ///
         /// Named `text_along` to match [`Self::Linear`] and [`Self::Angular`]
-        /// so [`crate::edit::EditSession::place_dimension`]'s two arguments
+        /// so `pdfcer_core::edit::EditSession::place_dimension`'s two arguments
         /// mean the same thing on every placeable kind. See [`Self::Perimeter::offset`]
         /// for why the pair is page-axis-relative here and frame-relative
         /// there.
@@ -453,15 +452,8 @@ impl DimensionKind {
     ///
     /// # The one place a ce dimension's value becomes text
     ///
-    /// [`DimensionModel::display`] and [`crate::dimension::author_dimension`]
-    /// both need this. Until `Pass 68.0` they each computed it, and only the
-    /// first one had the angular branch — so the pane read `77.5°` while the
-    /// label baked into the page's `/AP` read **`77.47 pt`**, an angle run
-    /// through the length formatter and given a unit it does not have. That
-    /// is the exact failure [`Self::Angular`]'s own docs warn about, arrived
-    /// at through the writer rather than the reader.
-    ///
-    /// One producer now. A second copy of a branch this easy to omit is how
+    /// [`DimensionModel::display`] and [`crate::author_dimension`]
+    /// both need this. A second copy of a branch this easy to omit is how
     /// the number an operator reads and the number the file carries come
     /// apart, and the file's copy is the one that outlives the session.
     ///
@@ -505,13 +497,9 @@ impl DimensionKind {
     ///
     /// # Why this exists as its own function
     ///
-    /// The constraint decides the direction the dimension line RUNS, and until
-    /// Pass 27.0 nothing consumed that fact: `leader_endpoints` returned the
-    /// two picked points verbatim, so a dimension constrained to Horizontal
-    /// was drawn at whatever angle the operator's two clicks happened to make.
-    /// The value was right and the line was wrong — the operator's report,
-    /// 2026-08-04: *"It looks like it give me the correct horizontal or
-    /// vertical dimension but it shows at an angle."*
+    /// The constraint decides the direction the dimension line RUNS; without
+    /// it a Horizontal dimension is drawn at whatever angle the two picks
+    /// make, with a right value on a wrong line.
     ///
     /// # The canonical normal, and why the sign must not depend on click order
     ///
@@ -564,10 +552,8 @@ impl DimensionKind {
     /// # The invariant this exists to hold
     ///
     /// `|dim_b - dim_a|` equals [`Self::measured_points`], always. The drawn
-    /// line is exactly as long as the number printed on it. Before Pass 27.0 a
-    /// Horizontal dimension whose picks differed in y drew `hypot(dx, dy)`
-    /// while its label said `dx` — a line that disagreed with its own caption,
-    /// which is the specific thing an operator cannot be expected to catch.
+    /// line is exactly as long as the number printed on it, never
+    /// `hypot(dx, dy)` under a caption that says `dx`.
     ///
     /// Where the value TEXT is anchored: the midpoint of the dimension line,
     /// slid along it by `text_along` (Pass 27.1). For an angular kind, the
@@ -820,7 +806,7 @@ impl DimensionKind {
     /// so the dimension lies about the drawing; or both change, so nothing was
     /// measured and the operator has drawn a number rather than taken one. The
     /// operation an operator actually wants is
-    /// [`EditSession::set_group_scale`](crate::edit::EditSession::set_group_scale),
+    /// `EditSession::set_group_scale`,
     /// which changes the measurement RATIO — points per unit — and already
     /// ships. Rule 15's distinction is exactly this: a ce dimension's text IS
     /// its measurement.
@@ -847,7 +833,7 @@ impl DimensionKind {
     ///
     /// `constraint` is **not** handled here; it is a caller-level decision
     /// because it can be invalidated by the rotation. See
-    /// [`EditSession::rotate_dimension`](crate::edit::EditSession::rotate_dimension).
+    /// `EditSession::rotate_dimension`.
     #[must_use]
     pub fn rotated(self, pivot: Point, radians: f64) -> Self {
         let (sin, cos) = radians.sin_cos();
@@ -1279,7 +1265,8 @@ impl DimensionModel {
     /// entry point (a live model always has the default group — use
     /// [`Self::new`]).
     #[must_use]
-    pub(crate) fn empty() -> Self {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+    pub fn empty() -> Self {
         Self {
             groups: Vec::new(),
             dimensions: Vec::new(),
@@ -1373,7 +1360,8 @@ impl DimensionModel {
     /// Insert a group with a caller-supplied id (used by the sidecar
     /// deserializer to reconstruct exact ids). Keeps `next_group` ahead of any
     /// inserted id. Does nothing if the id already exists.
-    pub(crate) fn insert_group(&mut self, group: Group) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+    pub fn insert_group(&mut self, group: Group) {
         if self.groups.iter().any(|g| g.id == group.id) {
             return;
         }
@@ -1436,13 +1424,15 @@ impl DimensionModel {
     }
 
     /// The id [`Self::add_dimension`] will hand out next.
-    pub(crate) const fn next_dimension_id(&self) -> DimensionId {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+    pub const fn next_dimension_id(&self) -> DimensionId {
         DimensionId(self.next_dim)
     }
 
     /// Insert a dimension with a caller-supplied record (sidecar
     /// deserializer). Keeps `next_dim` ahead of the inserted id.
-    pub(crate) fn insert_dimension(&mut self, record: DimensionRecord) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+    pub fn insert_dimension(&mut self, record: DimensionRecord) {
         if self.dimensions.iter().any(|d| d.id == record.id) {
             return;
         }
@@ -1538,7 +1528,7 @@ impl DimensionModel {
 )]
 mod tests {
     use super::*;
-    use crate::dimension::units::ScaleState;
+    use crate::units::ScaleState;
 
     fn angle(text_along: f64) -> DimensionKind {
         // Arms along +x and +y: a 90 degree wedge whose arc midpoint is 45.
@@ -1715,7 +1705,7 @@ mod tests {
 )]
 mod angular_tests {
     use super::*;
-    use crate::dimension::units::ScaleState;
+    use crate::units::ScaleState;
 
     fn wedge(degrees: f64) -> DimensionKind {
         let r = degrees.to_radians();
@@ -1854,7 +1844,7 @@ pub(crate) fn point_on_ray(origin: Point, degrees: f64, dist: f64) -> Point {
 /// A circular `leader_angle` is a direction, not a scalar, so it IS mapped
 /// through `m`; its `text_distance` stays put like `offset`.
 #[must_use]
-pub fn transform_kind(kind: &DimensionKind, m: crate::vector::Matrix) -> DimensionKind {
+pub fn transform_kind(kind: &DimensionKind, m: pdfcer_geom::geometry::Matrix) -> DimensionKind {
     let pt = |p: &Point| m.map_point(*p);
     // No wildcard arm: a new dimension variant must decide how it transforms
     // at compile time rather than shipping as an un-moved copy.
@@ -1894,7 +1884,7 @@ pub fn transform_kind(kind: &DimensionKind, m: crate::vector::Matrix) -> Dimensi
                 *leader_angle
             };
             DimensionKind::Circular {
-                fit: crate::dimension::FitCircle {
+                fit: crate::FitCircle {
                     center: c,
                     // The radius scales with the geometry, unlike the placement
                     // scalars above: it IS geometry -- the circle's own size.

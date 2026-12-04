@@ -1,11 +1,12 @@
 //! The stroke of one drawn part of a ce dimension, set apart from the ce
 //! dimension's own lines and cascaded field by field (pdfcer-gui request
 //! G329; the shape centre lines and centre marks reuse).
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use super::dash::DimDash;
 use super::group::DimStandard;
 use super::line_type::LineTypeRef;
-use crate::annot_author::Color;
+use pdfcer_annot::style::Color;
 
 /// Overrides for the stroke of one drawn part of a ce dimension (today the
 /// circle of a radius/diameter ce dimension). Every `None` follows the ce
@@ -28,7 +29,7 @@ use crate::annot_author::Color;
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{DimDash, PartStroke};
+/// use pdfcer_dimension::{DimDash, PartStroke};
 ///
 /// let phantom = PartStroke::FOLLOW
 ///     .with_dash(DimDash::new(&[6.0, 2.0, 1.0, 2.0]))

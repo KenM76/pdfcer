@@ -177,7 +177,7 @@ def page_with_annots(annots: bytes) -> bytes:
 def sidecar(annot_ref: bytes, ap_ref: bytes) -> bytes:
     """The catalog `/PieceInfo /pdfcer /Private` sidecar, hand-written.
 
-    Schema per `crates/pdfcer-core/src/dimension/sidecar.rs`: `/Version` 4,
+    Schema per `crates/pdfcer-dimension/src/sidecar.rs`: `/Version` 4,
     a `/Groups` array that MUST contain group `/Id 0` (`DEFAULT_GROUP_ID`, or
     `deserialize_model` answers `None` and the caller starts a fresh empty
     model, and the probe would then measure nothing at all), and a

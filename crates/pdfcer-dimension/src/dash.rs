@@ -16,7 +16,7 @@ pub const MAX_DASH_RUNS: usize = 8;
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::DimDash;
+/// use pdfcer_dimension::DimDash;
 ///
 /// let hidden = DimDash::new(&[3.0, 1.5]).unwrap();
 /// assert_eq!(hidden.pattern(), &[3.0, 1.5]);

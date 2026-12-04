@@ -14,8 +14,8 @@
 use std::f64::consts::PI;
 use std::hash::{Hash, Hasher};
 
-use crate::vector::Point;
-use crate::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
 
 /// One drawn drafting symbol: its character and a short English name for a
 /// palette tooltip.
@@ -312,7 +312,7 @@ pub fn symbols() -> &'static [CaptionSymbol] {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::caption_symbols::can_draw;
+/// use pdfcer_dimension::caption_symbols::can_draw;
 ///
 /// assert!(can_draw('⌀'));
 /// assert!(can_draw('°'));
@@ -323,7 +323,8 @@ pub fn can_draw(ch: char) -> bool {
     if ch.is_control() {
         return false;
     }
-    symbol(ch).is_some() || crate::vartext::encode_winansi(ch.encode_utf8(&mut [0; 4])).1 == 0
+    symbol(ch).is_some()
+        || pdfcer_fonts::vartext::encode_winansi(ch.encode_utf8(&mut [0; 4])).1 == 0
 }
 
 /// The drawn symbol for `ch`, or `None` when it is not in the set.
@@ -416,7 +417,7 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for s in symbols() {
             assert!(seen.insert(s.ch), "{:?} listed twice", s.ch);
-            let encoded = crate::vartext::encode_winansi(&s.ch.to_string());
+            let encoded = pdfcer_fonts::vartext::encode_winansi(&s.ch.to_string());
             assert_eq!(
                 encoded.1, 1,
                 "{:?} is WinAnsi; it should print as text",

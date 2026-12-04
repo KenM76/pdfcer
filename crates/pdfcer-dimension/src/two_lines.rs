@@ -2,7 +2,7 @@
 //!
 //! # What this module is for
 //!
-//! [`crate::vector::linepick`] answers the *geometric* question — are these
+//! `pdfcer_core::vector::linepick` answers the *geometric* question — are these
 //! two lines parallel, collinear, or angled, and if angled, which of the four
 //! angles did the operator point at. It deliberately stops there: it knows
 //! nothing about ce dimensions, and returns a `TwoLineRelation` rather than
@@ -20,7 +20,7 @@
 //! `dimension-add --kind two-lines` carried the whole mapping inline. When the
 //! GUI gesture came to be built, the obvious move was to copy those eighty
 //! lines onto the canvas and pin them together with an equivalence test, the
-//! way [`crate::dimension::group::DimensionKind::Linear`]'s simpler
+//! way [`crate::group::DimensionKind::Linear`]'s simpler
 //! construction is pinned in `pdfce-gui`'s `measure_tool` module.
 //!
 //! That would have been the wrong instrument for this one. An equivalence test
@@ -53,10 +53,11 @@
 //! operator to accept a decision while withholding the fact that makes it one.
 
 use super::group::DimensionKind;
-use crate::vector::linepick::{
+use pdfcer_geom::geometry::Point;
+use pdfcer_vector::lines::AxisConstraint;
+use pdfcer_vector::lines::{
     ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees,
 };
-use crate::vector::{AxisConstraint, Point};
 
 /// Where the authored ce dimension sits, independent of which kind it is.
 ///
@@ -228,10 +229,10 @@ const MIN_ARC_RADIUS: f64 = 20.0;
 /// Two parallel edges 40 points apart author a linear ce dimension:
 ///
 /// ```
-/// use pdfcer_core::dimension::{author_from_two_lines, TwoLinePlacement};
-/// use pdfcer_core::vector::Point;
-/// use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine};
-/// use pdfcer_core::vector::HitTarget;
+/// use pdfcer_dimension::{author_from_two_lines, TwoLinePlacement};
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_vector::lines::{ParallelPolicy, PickedLine};
+/// use pdfcer_vector::lines::HitTarget;
 ///
 /// let mk = |sx, sy, ex, ey| PickedLine {
 ///     target: HitTarget::Object(0),
@@ -248,7 +249,7 @@ const MIN_ARC_RADIUS: f64 = 20.0;
 ///     TwoLinePlacement::default(),
 /// )?;
 /// assert!(authored.is_linear());
-/// # Ok::<(), pdfcer_core::dimension::TwoLineRefusal>(())
+/// # Ok::<(), pdfcer_dimension::TwoLineRefusal>(())
 /// ```
 pub fn author_from_two_lines(
     a: &PickedLine,
@@ -334,7 +335,7 @@ mod tests {
     /// disambiguation.
     fn line(sx: f64, sy: f64, ex: f64, ey: f64) -> PickedLine {
         PickedLine {
-            target: crate::vector::HitTarget::Object(0),
+            target: pdfcer_vector::lines::HitTarget::Object(0),
             subpath: 0,
             segment: 0,
             start: Point::new(sx, sy),

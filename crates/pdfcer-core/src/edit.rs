@@ -50287,7 +50287,7 @@ impl EditSession {
             style,
             record.label_override.as_deref(),
         );
-        Ok(crate::dimension::DimensionPreview { appearance })
+        Ok(crate::dimension::DimensionPreview::new(appearance))
     }
 
     /// The appearance [`EditSession::add_dimension`] would bake for `kind`
@@ -50313,7 +50313,7 @@ impl EditSession {
             .group(group)
             .ok_or(EditError::DimensionGroupNotFound { id: group.0 })?;
         let appearance = author_dimension(kind, DimensionStyle::from(group));
-        Ok(crate::dimension::DimensionPreview { appearance })
+        Ok(crate::dimension::DimensionPreview::new(appearance))
     }
 
     /// Author a dimension onto a page: a `/Line` `/IT /LineDimension`

@@ -56,6 +56,7 @@
 //! matching [`Unit::baseline_per_point`], so a caller can hand the pair
 //! straight to `ScaleEntry::RealLength`
 //! without a conversion step of its own.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use super::units::Unit;
 
@@ -121,7 +122,7 @@ pub struct ParsedLength {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{parse_length, Unit};
+/// use pdfcer_dimension::{parse_length, Unit};
 ///
 /// // What the drawing says, typed verbatim.
 /// let p = parse_length("55 5/8\"", Unit::Meter).unwrap();

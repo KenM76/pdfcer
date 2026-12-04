@@ -40,8 +40,9 @@
 //! Fewer than three finite points, all-collinear points (a singular fit),
 //! or non-finite input yields [`None`], never a panic. Every divisor is
 //! guarded; every coordinate is finiteness-checked.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::vector::Point;
+use pdfcer_geom::geometry::Point;
 
 /// A fitted circle: centre, radius, and the RMS fit residual — the reviewable
 /// hint the operator accepts or rejects (decision 011 §2.3, ui-spec §3.4).
@@ -89,8 +90,8 @@ const MIN_POINTS: usize = 3;
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::vector::Point;
-/// use pdfcer_core::dimension::fit_circle_taubin;
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_dimension::fit_circle_taubin;
 ///
 /// // Twelve points on the circle centred at (5, 5), radius 3.
 /// let pts: Vec<Point> = (0..12)

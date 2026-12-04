@@ -6,8 +6,8 @@
 //! is then the truth. pdfcer keeps both in step, so for its own files this
 //! answers `None` and the stored geometry stands.
 
-use crate::object::{Dict, Object};
-use crate::vector::{Matrix, Point};
+use pdfcer_geom::geometry::{Matrix, Point};
+use pdfcer_model::object::{Dict, Object};
 
 use super::DimensionKind;
 use super::group::transform_kind;
@@ -110,9 +110,10 @@ fn near(p: Point, q: Point) -> bool {
 /// Apply [`reconciled_kind`] to every record in `model` whose annotation
 /// `annot` resolves to a dictionary, then
 /// [`super::own_measure::adopt_own_measures`].
-pub(crate) fn reconcile_model(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn reconcile_model(
     model: &mut super::DimensionModel,
-    annot: impl Fn(crate::object::ObjId) -> Option<Dict>,
+    annot: impl Fn(pdfcer_model::object::ObjId) -> Option<Dict>,
 ) {
     super::own_measure::adopt_own_measures(model, &annot);
     let ids: Vec<_> = model.dimensions().iter().map(|r| r.id).collect();

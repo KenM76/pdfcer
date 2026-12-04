@@ -34,6 +34,7 @@
 //! full-size (1:1) drawing is never confused in the UI with "forgot to
 //! calibrate." A never-set group discloses "raw page units"; a 1:1 group
 //! shows the scaled value with no caveat.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use std::fmt::Write as _;
 
@@ -50,7 +51,7 @@ pub enum Unit {
     Centimeter,
     /// Metres.
     Meter,
-    /// Kilometres (`G013`, 2026-09-13).
+    /// Kilometres.
     Kilometer,
     /// Inches (decimal or fractional, per the group's [`NumberFormat`]).
     Inch,
@@ -59,16 +60,10 @@ pub enum Unit {
     /// Architectural feet-and-inches (e.g. `12'-6 1/2"`) — the top array unit
     /// is feet, the second is inches with a fractional denominator.
     FeetInches,
-    /// Yards (`G013`, 2026-09-13).
-    ///
-    /// The operator asked for *"units (including km and miles)"*, and did
-    /// not name the yard. It is here because **"including" opens a list
-    /// rather than closing one**: the set with no hole in it for a site plan
-    /// is mm/cm/m/km and in/ft/yd/mi, three rungs each, and the yard is the
-    /// one imperial rung between the foot and the mile. Adding km and mi
-    /// without it would mean editing these six tables a third time.
+    /// Yards: the imperial rung between the foot and the mile, so the set
+    /// has no hole for a site plan (mm/cm/m/km, in/ft/yd/mi).
     Yard,
-    /// Miles (`G013`, 2026-09-13) — statute miles, 5 280 ft.
+    /// Statute miles, 5 280 ft.
     Mile,
 }
 
@@ -209,7 +204,7 @@ impl Unit {
     ///
     /// # Why this returns a slice and not `[Unit; N]` (`G013`)
     ///
-    /// It used to return `[Unit; 6]`, and **an accessor whose type encodes
+    /// **An accessor whose type encodes
     /// the cardinality of a growing set makes every addition an API break for
     /// every consumer, including ones that only ever iterate.** The consuming
     /// project had already paid it: it carried
@@ -434,7 +429,7 @@ impl NumberFormat {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::dimension::{NumberFormat, Unit};
+    /// use pdfcer_dimension::{NumberFormat, Unit};
     ///
     /// // 3.1 metres at 3 decimals.
     /// assert_eq!(NumberFormat::decimal(Unit::Meter, 3).format(3.1), "3.100 m");
@@ -617,7 +612,7 @@ impl ScaleState {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::dimension::{ScaleState, Unit};
+    /// use pdfcer_dimension::{ScaleState, Unit};
     ///
     /// let mm = ScaleState::Calibrated { scale: 10.0 };
     /// let Some(ft) = mm.in_unit(Unit::Millimeter, Unit::DecimalFeet).effective_scale(Unit::DecimalFeet) else {
@@ -671,7 +666,7 @@ pub const NO_SCALE_DISCLOSURE: &str = "no scale set — showing raw page units";
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{format_measurement, NumberFormat, ScaleState, Unit};
+/// use pdfcer_dimension::{format_measurement, NumberFormat, ScaleState, Unit};
 ///
 /// // A 144-point line at scale 1 ft = 4 pt (0.25 ft/pt) → 36 ft.
 /// let fmt = NumberFormat::decimal(Unit::DecimalFeet, 2);
@@ -724,11 +719,11 @@ pub fn format_measurement(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{format_measurement_on, NumberFormat, ScaleState, Unit};
-/// use pdfcer_core::page_tree::Page;
+/// use pdfcer_dimension::{format_measurement_on, NumberFormat, ScaleState, Unit};
+/// use pdfcer_model::page_tree::Page;
 ///
-/// use pdfcer_core::object::ObjId;
-/// use pdfcer_core::page_tree::Rect;
+/// use pdfcer_model::object::ObjId;
+/// use pdfcer_model::page_tree::Rect;
 ///
 /// let half_box = Rect::from_corners(0.0, 0.0, 306.0, 396.0);
 /// let mut page = Page::with_boxes(ObjId::new(3, 0), half_box, half_box, 0);
@@ -739,7 +734,7 @@ pub fn format_measurement(
 /// ```
 #[must_use]
 pub fn format_measurement_on(
-    page: &crate::page_tree::Page,
+    page: &pdfcer_model::page_tree::Page,
     measured_user_units: f64,
     scale_state: ScaleState,
     format: NumberFormat,
@@ -853,12 +848,12 @@ impl ScaleEntry {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::dimension::{
+    /// use pdfcer_dimension::{
     ///     NumberFormat, ScaleEntry, ScaleState, Unit, format_measurement_on,
     ///     preview_group_scale,
     /// };
-    /// use pdfcer_core::object::ObjId;
-    /// use pdfcer_core::page_tree::{Page, Rect};
+    /// use pdfcer_model::object::ObjId;
+    /// use pdfcer_model::page_tree::{Page, Rect};
     ///
     /// let media = Rect::from_corners(0.0, 0.0, 306.0, 396.0);
     /// let mut page = Page::with_boxes(ObjId::new(3, 0), media, media, 0);
@@ -876,7 +871,7 @@ impl ScaleEntry {
     /// ```
     #[must_use]
     pub fn real_length_on(
-        page: &crate::page_tree::Page,
+        page: &pdfcer_model::page_tree::Page,
         measured_user_units: f64,
         real_length: f64,
         unit: Unit,
@@ -913,7 +908,7 @@ pub struct ScalePreview {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{preview_group_scale, ScaleEntry, Unit};
+/// use pdfcer_dimension::{preview_group_scale, ScaleEntry, Unit};
 ///
 /// // Real-length: a 42.3-pt line is 25 ft → 0.591 ft/pt.
 /// let p = preview_group_scale(ScaleEntry::RealLength {

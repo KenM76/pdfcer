@@ -1,15 +1,16 @@
 //! Typed scaled lengths back to page user space: the inverse of
-//! [`format_measurement_on`](crate::dimension::format_measurement_on).
+//! [`format_measurement_on`](crate::format_measurement_on).
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use super::length_parse::{LengthParseError, parse_magnitude};
 use super::units::{DecimalMarker, NumberFormat, ScaleState};
-use crate::page_tree::Page;
+use pdfcer_model::page_tree::Page;
 
 /// The length in `page`'s user space whose
-/// [`format_measurement_on`](crate::dimension::format_measurement_on) reading under
+/// [`format_measurement_on`](crate::format_measurement_on) reading under
 /// `scale_state` and `format` is `typed`.
 ///
-/// `typed` is anything [`parse_length`](crate::dimension::parse_length) reads, plus
+/// `typed` is anything [`parse_length`](crate::parse_length) reads, plus
 /// `km`, `yd`, `mi` and `pt`, with `format`'s decimal marker (`2,4` in a
 /// comma group) and an optional leading `-`. Zero is accepted, so a
 /// position box can use it as well as a size box.
@@ -36,11 +37,11 @@ use crate::page_tree::Page;
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{
+/// use pdfcer_dimension::{
 ///     format_measurement_on, user_units_from_measurement_on, NumberFormat, ScaleState, Unit,
 /// };
-/// use pdfcer_core::object::ObjId;
-/// use pdfcer_core::page_tree::{Page, Rect};
+/// use pdfcer_model::object::ObjId;
+/// use pdfcer_model::page_tree::{Page, Rect};
 ///
 /// let sheet = Rect::from_corners(0.0, 0.0, 612.0, 792.0);
 /// let page = Page::with_boxes(ObjId::new(3, 0), sheet, sheet, 0);
@@ -53,7 +54,7 @@ use crate::page_tree::Page;
 /// // 2400 mm is the same length.
 /// let mm = user_units_from_measurement_on(&page, "2400 mm", scale, fmt)?;
 /// assert!((mm - pt).abs() < 1e-9);
-/// # Ok::<(), pdfcer_core::dimension::LengthParseError>(())
+/// # Ok::<(), pdfcer_dimension::LengthParseError>(())
 /// ```
 pub fn user_units_from_measurement_on(
     page: &Page,

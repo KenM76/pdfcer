@@ -175,7 +175,7 @@ schema-consistent, grep-first, no narrative padding.
   pdfcer reads and measures against them and must not silently alter them.
 - **ce dimensions** — dimension objects **pdfcer authors** (`/Line` +
   `/IT /LineDimension` with a baked `/AP`, groups, scale, `/Measure`,
-  `/PieceInfo`; `crates/pdfcer-core/src/dimension/`). Editable and deletable.
+  `/PieceInfo`; `crates/pdfcer-dimension/src/`). Editable and deletable.
 
 The distinction is provenance, not representation. Binding in every reply,
 commit, doc, RAG entry and **subagent dispatch**. When the operator says

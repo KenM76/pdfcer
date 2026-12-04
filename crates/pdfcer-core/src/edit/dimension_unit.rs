@@ -78,8 +78,6 @@ impl EditSession {
             .group(group)
             .ok_or(EditError::DimensionGroupNotFound { id: group.0 })?;
         let style = DimensionStyle::from(group).on_user_unit(self.page_user_unit(page));
-        Ok(DimensionPreview {
-            appearance: author_dimension(kind, style),
-        })
+        Ok(DimensionPreview::new(author_dimension(kind, style)))
     }
 }

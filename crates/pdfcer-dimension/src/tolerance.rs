@@ -242,7 +242,7 @@ impl Tolerance {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::dimension::{NumberFormat, Tolerance, Unit};
+    /// use pdfcer_dimension::{NumberFormat, Tolerance, Unit};
     ///
     /// let fmt = NumberFormat::decimal(Unit::Millimeter, 2);
     /// assert_eq!(Tolerance::Symmetric { magnitude: 0.1 }.caption(fmt, 2), " ±0.10");
@@ -300,7 +300,7 @@ impl Tolerance {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::dimension::Unit;
+    use crate::Unit;
 
     fn mm() -> NumberFormat {
         NumberFormat::decimal(Unit::Millimeter, 2)

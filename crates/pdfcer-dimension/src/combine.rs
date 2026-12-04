@@ -7,16 +7,18 @@
 //! arrives as a new group, suffixed ` (2)`, ` (3)`… when the name is taken.
 //! No destination group's settings are changed, so no ce dimension already
 //! in the destination changes value or look.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use std::collections::BTreeMap;
 
 use super::group::{DEFAULT_GROUP_ID, DimensionId, DimensionModel, Group, GroupId};
 use super::units::Unit;
-use crate::object::ObjId;
+use pdfcer_model::object::ObjId;
 
 /// What [`combine`] did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(crate) struct Combined {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub struct Combined {
     /// Records added to the destination.
     pub carried: usize,
     /// Source records whose annotation was not copied.
@@ -50,7 +52,8 @@ fn same_settings(a: &Group, b: &Group) -> bool {
 ///
 /// `dest` may be [`DimensionModel::empty`]; it then takes the source's
 /// default group as its own.
-pub(crate) fn combine(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn combine(
     dest: &mut DimensionModel,
     source: &DimensionModel,
     mapped: &dyn Fn(ObjId) -> Option<ObjId>,
@@ -206,8 +209,9 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
     use super::*;
-    use crate::dimension::{DimensionKind, ScaleState};
-    use crate::vector::{AxisConstraint, Point};
+    use crate::{DimensionKind, ScaleState};
+    use pdfcer_geom::geometry::Point;
+    use pdfcer_vector::lines::AxisConstraint;
 
     fn linear() -> DimensionKind {
         DimensionKind::Linear {

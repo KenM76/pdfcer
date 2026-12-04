@@ -1,0 +1,26 @@
+[package]
+name = "pdfcer-dimension"
+description = "pdfcer ce dimensions: authored linear, angular, radial, perimeter and area measurement annotations with per-group scale, units and the /PieceInfo sidecar. Re-exported by pdfcer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "dimension", "measurement", "annotation", "cad"]
+categories = ["graphics"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+pdfcer-geom.workspace = true
+pdfcer-fonts.workspace = true
+pdfcer-annot.workspace = true
+pdfcer-vector.workspace = true
+pdfcer-session.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"

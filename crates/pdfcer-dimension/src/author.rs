@@ -5,16 +5,16 @@
 //! `/AP`** (leader + extension ticks + arrowheads + value label). This is the
 //! **additive** authoring half (decision 011 §5.8 overlay-append, R46
 //! zero-exception): it emits new indirect objects only; no page content-stream
-//! byte is touched. [`crate::edit`] allocates object numbers and wires
+//! byte is touched. `pdfcer_core::edit` allocates object numbers and wires
 //! `/AP`/`/P`/`/OC` in (mirroring `add_markup`).
 //!
 //! ## Why a baked `/AP`, always (R44)
 //!
-//! Like [`crate::annot_author`], every dimension carries a complete `/AP` so
+//! Like `pdfcer_core::annot_author`, every dimension carries a complete `/AP` so
 //! the drawn dimension + value render in **any** reader (pdfium included, the
 //! R59 gate), never relying on a consumer to synthesise appearance from the
 //! `/Line`/`/IT`/`/Measure` keys. The value text is laid out in Base-14
-//! Helvetica (§9.6.2.1 program-free dict, shared with [`crate::vartext`]).
+//! Helvetica (§9.6.2.1 program-free dict, shared with [`pdfcer_fonts::vartext`]).
 //!
 //! ## The `/Measure` mirror (interop, §12.9)
 //!
@@ -31,13 +31,14 @@
 //! changing a group's scale re-runs it for every member and replaces each
 //! member's `/AP` stream object + `/Contents` + `/Measure` (the Pass 7.1
 //! regenerate-appearances pattern, decision 011 §2.3).
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::fontdata::Std14;
-use crate::object::{Dict, Name, Object};
-use crate::page_tree::Rect;
-use crate::vartext::standard14_font_dict;
-use crate::vector::Point;
-use crate::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::standard14_font_dict;
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
 
 use super::group::{DimStandard, DimensionKind};
 use super::label_block::{self, LabelBlock, TextFrame};
@@ -73,7 +74,7 @@ const ANGULAR_HALF_HEIGHT: f64 = 0.65;
 /// already use for the same idea, so an operator arriving from one does not
 /// have to learn a second spelling. Every character of it is in
 /// `WinAnsiEncoding`, which matters because the override is baked through
-/// [`crate::vartext::encode_winansi`]: a placeholder that could not itself be
+/// [`pdfcer_fonts::vartext::encode_winansi`]: a placeholder that could not itself be
 /// drawn would turn into `?????` in the one case where the substitution
 /// failed to happen.
 pub const DIM_PLACEHOLDER: &str = "<DIM>";
@@ -95,26 +96,21 @@ pub struct DimensionStyle {
     pub format: NumberFormat,
     /// The drafting standard the dimension is drawn to.
     pub standard: DimStandard,
-    /// Label point size (Pass 69.0; was the `LABEL_SIZE` constant).
+    /// Label point size.
     pub text_height: f64,
-    /// Leader/extension/dimension-line stroke width in points (Pass 69.0; was
-    /// the `LINE_WIDTH` constant).
+    /// Leader/extension/dimension-line stroke width in points.
     pub line_width: f64,
-    /// Arrowhead length in points (Pass 69.0; was the `ARROW_LEN` constant).
+    /// Arrowhead length in points.
     pub arrow_length: f64,
-    /// Terminator form (Pass 69.0; the baker previously always filled a
-    /// triangle).
+    /// Terminator form.
     pub arrow_form: ArrowForm,
-    /// Line, text and terminator colour (Pass 69.0; previously an
-    /// unconditional black, written both into the content stream and the
-    /// annotation's `/C`), in the device space it names: Gray, RGB or CMYK
-    /// (`g`/`rg`/`k` in the appearance, a 1-, 3- or 4-number `/C`).
-    pub color: crate::annot_author::Color,
+    /// Line, text and terminator colour, in the device space it names: Gray,
+    /// RGB or CMYK (`g`/`rg`/`k` in the appearance, a 1-, 3- or 4-number `/C`).
+    pub color: pdfcer_annot::style::Color,
     /// The tolerance drawn beside (or, for a limit tolerance, instead of) the
-    /// nominal value (Pass 69.1).
+    /// nominal value.
     pub tolerance: Tolerance,
-    /// The tolerance's own decimal precision; `None` ⇒ the nominal's
-    /// (Pass 69.1).
+    /// The tolerance's own decimal precision; `None` ⇒ the nominal's.
     pub tolerance_places: Option<u32>,
     /// The dash pattern drawn on the lines, derived by
     /// [`super::resolve_style`] from [`Self::line_type`]; terminators and
@@ -337,8 +333,8 @@ pub const AUTHORED_ANNOT_KEYS: [&[u8]; 10] = [
 /// handled by the same overwrite-or-remove rule.
 pub const AUTHORED_MEASURE_KEY: &[u8] = b"Measure";
 
-/// The result of authoring one dimension — the pieces [`crate::edit`] wires
-/// into a document. Mirrors [`crate::annot_author::AuthoredAppearance`] so the
+/// The result of authoring one dimension — the pieces `pdfcer_core::edit` wires
+/// into a document. Mirrors `pdfcer_core::annot_author::AuthoredAppearance` so the
 /// edit-session wiring is identical (allocate `/AP` + annot numbers, stage
 /// content, patch `/Annots`).
 #[derive(Debug, Clone, PartialEq)]
@@ -386,7 +382,7 @@ pub struct AuthoredDimension {
     pub label_quad: [Point; 4],
     /// How many characters of [`Self::label`] the caption could not draw
     /// and printed as `?` instead: neither WinAnsi nor one of
-    /// [`crate::dimension::caption_symbols::symbols`] (`Pass 798.0`). Zero
+    /// [`crate::caption_symbols::symbols`] (`Pass 798.0`). Zero
     /// for every caption pdfcer formats and every override
     /// `set_dimension_label` admits; a shell discloses it when non-zero.
     pub undrawable: usize,
@@ -425,16 +421,26 @@ pub struct DimensionPreview {
     pub appearance: AuthoredDimension,
 }
 
+impl DimensionPreview {
+    /// A preview of `appearance`.
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+    #[must_use]
+    pub const fn new(appearance: AuthoredDimension) -> Self {
+        Self { appearance }
+    }
+}
+
 /// Author a dimension's `/Line` annotation + baked `/AP` from its geometry and
 /// its group's scale + format. Pure and deterministic (regeneration-safe).
 ///
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{
+/// use pdfcer_dimension::{
 ///     author_dimension, DimStandard, DimensionKind, DimensionStyle, NumberFormat, ScaleState, Unit,
 /// };
-/// use pdfcer_core::vector::{AxisConstraint, Point};
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_vector::lines::AxisConstraint;
 ///
 /// let kind = DimensionKind::Linear {
 ///     a: Point::new(100.0, 100.0),
@@ -522,7 +528,7 @@ pub fn author_dimension(kind: &DimensionKind, style: DimensionStyle) -> Authored
 ///
 /// This function is pure and total: it bakes whatever string it is handed.
 /// Characters outside `WinAnsiEncoding` are substituted with `?` by
-/// [`crate::vartext::encode_winansi`] the same way they always were.
+/// [`pdfcer_fonts::vartext::encode_winansi`] the same way they always were.
 /// **The refusal lives at the verb** — `EditSession::set_dimension_label`
 /// rejects an unprintable override before it can reach the sidecar, because
 /// that is where an operator is present to be told. Baking is downstream of
@@ -544,13 +550,9 @@ pub fn author_dimension_with_label(
     // baked label is the copy that outlives the session. See
     // `DimensionKind::display_with`.
     let display = kind.display_on(style.user_unit, scale, format);
-    // The label, nominal + tolerance, built in ONE place (Pass 69.1).
-    //
-    // `Pass 68.0` shipped a defect whose entire cause was two independent
-    // derivations of a display value — the pane read `77.5°` while the `/AP`
-    // baked into the document read `77.47 pt`. The tolerance caption is
-    // therefore assembled by `Tolerance::caption`, here, and every other
-    // surface reads what this produced rather than recomputing it.
+    // The label, nominal + tolerance, built in ONE place: two independent
+    // derivations of a display value drift (a pane reading `77.5°` beside an
+    // `/AP` reading `77.47 pt`). Every other surface reads this caption.
     let tol_places = style
         .tolerance_places
         .unwrap_or_else(|| nominal_places(format));
@@ -861,7 +863,7 @@ pub fn author_dimension_with_label(
     // `°`, `²` and `⌀` decode as written rather than as UTF-8 mojibake.
     annot.insert(
         Name::from(b"Contents"),
-        Object::String(crate::textstring::encode_text_string(&label)),
+        Object::String(pdfcer_fonts::textstring::encode_text_string(&label)),
     );
     // The portable /Measure scale mirror (only when a scale is set). §12.9
     // measures in default user space, so the page's unit composes into /C.
@@ -886,17 +888,14 @@ pub fn author_dimension_with_label(
 
 /// The colour, width, cap and join every ce-dimension appearance opens with.
 pub(super) fn begin_strokes(b: &mut ContentBuilder, style: DimensionStyle) {
-    // Grey stays grey, and that is a compatibility decision rather than a
-    // stylistic one. Before Pass 69.0 this emitted `0 g` / `0 G`
-    // unconditionally; every ce dimension in every existing document was baked
-    // that way. Emitting `0 0 0 rg` for the same black would repaint identical
+    // Grey stays grey for compatibility: existing ce dimensions were baked
+    // with `0 g` / `0 G`. Emitting `0 0 0 rg` for the same black would repaint identical
     // pixels while changing the stream bytes, so the first unrelated
     // regeneration (a scale edit on some other property) would rewrite every
     // appearance stream in the file for no visible reason — a minimal-diff
     // (R34) violation that is invisible until somebody diffs two saves.
     //
-    // So: a pure grey is written with the grey operators it always used, and
-    // DeviceRGB appears only once a colour actually needs it.
+    // So a pure grey keeps grey operators; DeviceRGB only when needed.
     let paint = stroke_paint(style.color);
     paint.apply_stroke(b);
     paint.apply_fill(b);
@@ -907,13 +906,13 @@ pub(super) fn begin_strokes(b: &mut ContentBuilder, style: DimensionStyle) {
 
 /// `color` as the operators [`begin_strokes`] writes it: a pure grey RGB as
 /// `g`/`G`, everything else in its own space.
-pub(super) fn stroke_paint(color: crate::annot_author::Color) -> crate::annot_author::Color {
+pub(super) fn stroke_paint(color: pdfcer_annot::style::Color) -> pdfcer_annot::style::Color {
     match color {
         // Exact equality is the intent: only an untouched/explicitly-grey
         // colour takes the legacy path.
         #[allow(clippy::float_cmp)]
-        crate::annot_author::Color::Rgb(r, g, bl) if r == g && g == bl => {
-            crate::annot_author::Color::Gray(r)
+        pdfcer_annot::style::Color::Rgb(r, g, bl) if r == g && g == bl => {
+            pdfcer_annot::style::Color::Gray(r)
         }
         other => other,
     }
@@ -1312,7 +1311,7 @@ fn draw_angular(
 ///
 /// An empty vertex list emits nothing at all rather than a degenerate path.
 /// The verbs that can shorten a vertex list refuse before reaching that state
-/// ([`crate::edit::EditSession::remove_dimension_vertex`]); this is the
+/// (`pdfcer_core::edit::EditSession::remove_dimension_vertex`); this is the
 /// belt-and-braces half, and it is silent because there is no operator here to
 /// disclose to — the refusal already happened upstream.
 fn draw_perimeter(b: &mut ContentBuilder, bounds: &mut BoundsAcc, points: &[Point], closed: bool) {
@@ -1635,10 +1634,10 @@ impl BoundsAcc {
 )]
 mod tests {
     use super::*;
-    use crate::content::ContentStream;
-    use crate::dimension::fit::FitCircle;
-    use crate::dimension::units::Unit;
-    use crate::vector::AxisConstraint;
+    use crate::fit::FitCircle;
+    use crate::units::Unit;
+    use pdfcer_model::content::ContentStream;
+    use pdfcer_vector::lines::AxisConstraint;
 
     /// `text_along` moves an angular value along its arc, and the label
     /// clears the arc on its outside.

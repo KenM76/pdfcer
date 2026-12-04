@@ -39,7 +39,7 @@ use super::part_stroke::PartStroke;
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{DimStandard, LineType};
+/// use pdfcer_dimension::{DimStandard, LineType};
 ///
 /// let centre = LineType::Center.runs(DimStandard::Ansi, 0.75, 1.0);
 /// assert_eq!(centre.pattern(), &[54.0, 9.0, 9.0, 9.0]);

@@ -8,13 +8,13 @@ use pdfcer_geom::geometry::Point;
 
 /// What a deep hit test found.
 ///
-/// Two lists, one paint order — see [`hit_test_point_deep`].
+/// Two lists, one paint order — see `pdfcer_core::vector::hit_test_point_deep`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HitTarget {
-    /// An index into [`PageObjects::objects`] — an object drawn by the page's
+    /// An index into `PageObjects::objects` — an object drawn by the page's
     /// own content stream, and therefore editable by the paint-order verbs.
     Object(usize),
-    /// An index into [`PageObjects::leaves`] — an object drawn from **inside**
+    /// An index into `PageObjects::leaves` — an object drawn from **inside**
     /// a form XObject.
     ///
     /// Read `FormLeaf::stream` before doing anything but selecting it: its
@@ -29,9 +29,9 @@ pub struct PickedLine {
     ///
     /// # THIS WAS A BARE `object_index: usize` AND THAT WAS THE BUG
     ///
-    /// A `usize` can only name an entry in [`PageObjects::objects`], so the
+    /// A `usize` can only name an entry in `PageObjects::objects`, so the
     /// type itself made it impossible to answer a question about a line drawn
-    /// inside a **form XObject** — those live in [`PageObjects::leaves`], a
+    /// inside a **form XObject** — those live in `PageObjects::leaves`, a
     /// separate list, and there is no integer that distinguishes them.
     ///
     /// The consequence was not a degraded pick; it was **no pick at all**.
@@ -65,7 +65,7 @@ pub struct PickedLine {
 }
 
 impl PickedLine {
-    /// The index into [`PageObjects::objects`], or `None` if this line came
+    /// The index into `PageObjects::objects`, or `None` if this line came
     /// from **inside a form XObject**.
     ///
     /// The migration path from the old `object_index` field, and deliberately
@@ -412,7 +412,8 @@ pub enum AxisConstraint {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::vector::{AxisConstraint, Point, constrained_second_point};
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_vector::lines::{AxisConstraint, constrained_second_point};
 /// let a = Point::new(10.0, 20.0);
 /// let b = Point::new(50.0, 80.0);
 /// // Horizontal: share A's y, so the segment is purely along page X.
@@ -456,7 +457,7 @@ pub fn measured_length(first: Point, second: Point, constraint: AxisConstraint) 
 }
 
 /// The total page-space length of a polyline through `points` — the value a
-/// [`PERIMETER`](crate::dimension::DimensionKind::Perimeter) ce dimension
+/// `PERIMETER` ce dimension
 /// records before scaling (`Pass 107.0`). When `closed`, the segment from the
 /// last vertex back to the first is included; that segment is the entire
 /// difference between a perimeter and a path length.
@@ -467,7 +468,7 @@ pub fn measured_length(first: Point, second: Point, constraint: AxisConstraint) 
 /// exists to hold it — the operator is clicking around a footprint and the
 /// number beside the cursor has to be the number the committed measurement
 /// will print. One function, called from the preview and from
-/// [`DimensionKind::measured_points`](crate::dimension::DimensionKind::measured_points),
+/// `DimensionKind::measured_points`,
 /// is what makes those two the same number by construction rather than by two
 /// implementations agreeing. Beside [`measured_length`] because it is the same
 /// category of thing: a page-space measurement primitive with no opinion about
@@ -487,7 +488,8 @@ pub fn measured_length(first: Point, second: Point, constraint: AxisConstraint) 
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::vector::{polyline_length, Point};
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_vector::lines::polyline_length;
 ///
 /// let square = [
 ///     Point::new(0.0, 0.0),
@@ -538,7 +540,8 @@ pub fn polyline_length(points: &[Point], closed: bool) -> f64 {
 /// other — the signed sum is what the shoelace formula measures.
 ///
 /// ```
-/// use pdfcer_core::vector::{Point, polygon_area};
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_vector::lines::polygon_area;
 /// let square = [
 ///     Point::new(0.0, 0.0),
 ///     Point::new(72.0, 0.0),

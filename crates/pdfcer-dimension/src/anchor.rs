@@ -14,12 +14,14 @@
 //!
 //! The solved points stay on the kind as a cache: a build that drops the
 //! anchor keys still draws and measures the ce dimension as last solved.
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use std::fmt;
 
 use super::group::{DimensionEnd, DimensionId, DimensionKind, DimensionModel, DimensionRecord};
-use crate::object::{Dict, Name, Object};
-use crate::vector::{AxisConstraint, Point};
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_vector::lines::AxisConstraint;
 
 /// Which rim point a [`AnchorRole::Rim`] anchor takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -125,7 +127,7 @@ impl Anchor {
     /// An anchor to `role` of `target`.
     ///
     /// ```
-    /// use pdfcer_core::dimension::{Anchor, AnchorRole, ArcCondition, DimensionId};
+    /// use pdfcer_dimension::{Anchor, AnchorRole, ArcCondition, DimensionId};
     /// let a = Anchor::new(DimensionId(2), AnchorRole::Rim(ArcCondition::Max));
     /// assert_eq!(a.role.token(), "rim-max");
     /// ```
@@ -221,7 +223,7 @@ impl Resolved {
     }
 }
 
-/// What [`crate::edit::EditSession::set_dimension_anchor`] did.
+/// What `pdfcer_core::edit::EditSession::set_dimension_anchor` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AnchorOutcome {
@@ -533,10 +535,8 @@ impl DimensionModel {
 
 /// A ce dimension's clipboard anchor carry (clip format 6): `<< /Source id
 /// /Anchors [...] >>`, `/Source` omitted when unknown.
-pub(crate) fn encode_clip_anchors(
-    source: Option<DimensionId>,
-    anchors: &[(usize, Anchor)],
-) -> Object {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn encode_clip_anchors(source: Option<DimensionId>, anchors: &[(usize, Anchor)]) -> Object {
     let mut d = Dict::new();
     if let Some(id) = source {
         d.insert(Name::from(b"Source"), Object::Integer(i64::from(id.0)));
@@ -547,7 +547,8 @@ pub(crate) fn encode_clip_anchors(
 
 /// Read back [`encode_clip_anchors`]; a malformed carry is no source and no
 /// anchors, which pastes the ce dimension unanchored.
-pub(crate) fn decode_clip_anchors(o: &Object) -> (Option<DimensionId>, Vec<(usize, Anchor)>) {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn decode_clip_anchors(o: &Object) -> (Option<DimensionId>, Vec<(usize, Anchor)>) {
     let Some(d) = o.as_dict() else {
         return (None, Vec::new());
     };

@@ -4,7 +4,7 @@
 //! hybrid storage (decision 011 §2.4): the §12.9 `/Measure` dict that mirrors
 //! a group's scale into any §12.9-honouring reader, and the §8.11 `/OCG` +
 //! `/OCProperties` optional-content layer. Everything here returns
-//! [`Object`]s; [`crate::edit`] allocates object numbers and wires them in.
+//! [`Object`]s; `pdfcer_core::edit` allocates object numbers and wires them in.
 //!
 //! ## The scale formula (spec-grounded, `iso32000__s__12.9.md`)
 //!
@@ -29,8 +29,9 @@
 //! (`BaseState` in `/D` shall be `ON`, so hiding is via `/OFF`, never
 //! `BaseState /OFF`). The annotation carries `/OC` → its OCG directly (NOTE 3:
 //! a single-group OCMD is wasteful — reference the OCG directly).
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 use super::units::{DecimalMarker, FractionMode, NumberFormat, Unit};
 
@@ -46,8 +47,8 @@ use super::units::{DecimalMarker, FractionMode, NumberFormat, Unit};
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{build_measure_dict, NumberFormat, Unit};
-/// use pdfcer_core::object::Object;
+/// use pdfcer_dimension::{build_measure_dict, NumberFormat, Unit};
+/// use pdfcer_model::object::Object;
 ///
 /// let m = build_measure_dict(0.05, NumberFormat::decimal(Unit::Meter, 3));
 /// let Object::Dict(d) = m else { panic!() };
@@ -199,7 +200,7 @@ fn nf_dict(u: &[u8], c: f64, frac: Option<FracKeys>, marker: DecimalMarker) -> O
 /// 0xB2, as in the spec's own `(mm\262)` example), `/C 1`, and decimal
 /// precision matching the area label ([`super::area_places`]).
 fn area_array(format: NumberFormat) -> Object {
-    let label = crate::textstring::encode_text_string(&super::area_unit_label(format));
+    let label = pdfcer_fonts::textstring::encode_text_string(&super::area_unit_label(format));
     Object::Array(vec![nf_dict(
         &label,
         1.0,
@@ -224,8 +225,8 @@ fn pow10(places: u32) -> i64 {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::build_ocg;
-/// use pdfcer_core::object::Object;
+/// use pdfcer_dimension::build_ocg;
+/// use pdfcer_model::object::Object;
 ///
 /// let Object::Dict(d) = build_ocg("Floor Plan") else { panic!() };
 /// assert_eq!(d.get(b"Type").unwrap().as_name().unwrap().as_bytes(), b"OCG");
@@ -254,8 +255,8 @@ pub fn build_ocg(name: &str) -> Object {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::build_ocproperties;
-/// use pdfcer_core::object::{ObjId, Object};
+/// use pdfcer_dimension::build_ocproperties;
+/// use pdfcer_model::object::{ObjId, Object};
 ///
 /// let a = ObjId::new(10, 0);
 /// let b = ObjId::new(11, 0);
@@ -415,7 +416,8 @@ fn filter_order(a: &[Object], keep: &dyn Fn(&Object) -> bool, depth: usize) -> V
 /// one reference. Every layer `existing` registers is kept, other than
 /// those in `retired`.
 #[must_use]
-pub(crate) fn rebuild_ocproperties(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn rebuild_ocproperties(
     existing: Option<&Object>,
     groups: &[(ObjId, bool)],
     retired: &[ObjId],
@@ -465,7 +467,8 @@ pub(crate) fn rebuild_ocproperties(
 /// Whether `value` holds a reference to `id`, at any nesting within it
 /// (depth-guarded; `ARCHITECTURE.md` section 10). References are not followed.
 #[must_use]
-pub(crate) fn mentions(value: &Object, id: ObjId, depth: usize) -> bool {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn mentions(value: &Object, id: ObjId, depth: usize) -> bool {
     const MAX_DEPTH: usize = 64;
     if depth > MAX_DEPTH {
         return false;

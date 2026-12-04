@@ -3,7 +3,7 @@
 //! `/MarkExtension` and `/MarkLineFont`, each written only when set, the
 //! whole dict only when any is.
 
-use crate::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 use super::centre::CentreMarkSize;
 use super::centre_style::CentreStyle;

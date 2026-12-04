@@ -26,9 +26,12 @@
 //! or partial sidecar yields `None` (the caller then starts fresh rather than
 //! panicking), and unknown keys are ignored (forward-compat, §14.5's
 //! `PictureEdit`/`PictureEditExtended` pattern).
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use crate::object::{Dict, Name, Object};
-use crate::vector::{AxisConstraint, Point};
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_vector::lines::AxisConstraint;
 
 use super::centre::{CentreMarkSize, CentreMarkSpec};
 use super::centre_style::CentreStyle;
@@ -42,7 +45,7 @@ use super::part_stroke::PartStroke;
 use super::style::{ArrowForm, GroupStyle, StyleOverrides};
 use super::tolerance::Tolerance;
 use super::units::{DecimalMarker, FractionMode, NumberFormat, ScaleState, Unit};
-use crate::annot_author::Color;
+use pdfcer_annot::style::Color;
 
 /// The sidecar schema version pdfcer writes (bumped only on a breaking layout
 /// change; readers ignore unknown extra keys, §14.5 forward-compat).
@@ -132,7 +135,8 @@ pub const SIDECAR_VERSION: i64 = 11;
 /// own, then `PCft_Measure` (a second-class name, ISO 32000-2 §14.5 and
 /// Annex E), which another writer fills in the same `/Private` layout. Only
 /// the first is written; the second is left as found.
-pub(crate) const PIECE_KEYS: [&[u8]; 2] = [b"pdfcer", b"PCft_Measure"];
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub const PIECE_KEYS: [&[u8]; 2] = [b"pdfcer", b"PCft_Measure"];
 
 /// The schema version a document needs when a named line type or line-type
 /// scale is used but no anchor.
@@ -286,13 +290,9 @@ pub fn deserialize_model(obj: &Object) -> Option<DimensionModel> {
     let d = obj.as_dict()?;
     // Version gate — a RANGE, not an equality.
     //
-    // This used to demand exact equality and answer `None` on any mismatch,
-    // which the caller turns into a FRESH model. That is silent data loss in
-    // both directions: an older sidecar would be discarded on the first
-    // version bump, and a sidecar written by a NEWER pdfcer is discarded today,
-    // taking every group, every calibrated scale and every membership with it
-    // — while the `/Line` annotations keep rendering perfectly, so nothing
-    // looks wrong until the next save makes it permanent.
+    // `None` here becomes a FRESH model, silently discarding every group,
+    // calibrated scale and membership while the `/Line` annotations keep
+    // rendering — so an equality gate would lose older and newer sidecars.
     //
     // Older is readable because every key this schema has ever gained is
     // OPTIONAL with a default (see `/Offset`, `/TextAlong`), so an old
@@ -342,7 +342,7 @@ fn serialize_group(g: &Group) -> Object {
     d.insert(Name::from(b"Id"), Object::Integer(i64::from(g.id.0)));
     d.insert(
         Name::from(b"Name"),
-        Object::String(crate::textstring::encode_text_string(&g.name)),
+        Object::String(pdfcer_fonts::textstring::encode_text_string(&g.name)),
     );
     match g.scale {
         ScaleState::NeverSet => {
@@ -511,7 +511,8 @@ fn deserialize_group(obj: &Object) -> Option<Group> {
 /// are discarded on read: a group id means nothing in another document, the
 /// name travels separately on the clip, and an optional-content group is a
 /// document-level object the paste re-creates.
-pub(crate) fn serialize_group_settings(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn serialize_group_settings(
     format: &NumberFormat,
     scale: ScaleState,
     standard: DimStandard,
@@ -527,7 +528,8 @@ pub(crate) fn serialize_group_settings(
 
 /// Read back what [`serialize_group_settings`] wrote, discarding the
 /// placeholders.
-pub(crate) fn deserialize_group_settings(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn deserialize_group_settings(
     obj: &Object,
 ) -> Option<(NumberFormat, ScaleState, DimStandard, GroupStyle)> {
     let g = deserialize_group(obj)?;
@@ -541,7 +543,8 @@ pub(crate) fn deserialize_group_settings(
 /// alone carries, distinct from its group's defaults. Routed through the
 /// whole-record codec for the same anti-drift reason as its two siblings
 /// above.
-pub(crate) fn serialize_overrides(style: &StyleOverrides) -> Object {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn serialize_overrides(style: &StyleOverrides) -> Object {
     serialize_dimension(&DimensionRecord {
         id: DimensionId(0),
         group: GroupId(0),
@@ -557,7 +560,7 @@ pub(crate) fn serialize_overrides(style: &StyleOverrides) -> Object {
         kind: DimensionKind::Linear {
             a: Point::new(0.0, 0.0),
             b: Point::new(1.0, 0.0),
-            constraint: crate::vector::AxisConstraint::Aligned,
+            constraint: pdfcer_vector::lines::AxisConstraint::Aligned,
             offset: 0.0,
             text_along: 0.5,
             extension_gap: [None; 2],
@@ -574,7 +577,8 @@ pub(crate) fn serialize_overrides(style: &StyleOverrides) -> Object {
 /// everything from the group" — when the payload cannot be read. That is the
 /// safe direction: a ce dimension with no overrides looks like its group,
 /// which is what an operator who never set one expects.
-pub(crate) fn deserialize_overrides(obj: &Object) -> StyleOverrides {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn deserialize_overrides(obj: &Object) -> StyleOverrides {
     deserialize_dimension(obj)
         .map(|r| r.style)
         .unwrap_or_default()
@@ -595,9 +599,10 @@ pub(crate) fn deserialize_overrides(obj: &Object) -> StyleOverrides {
 /// encoder. The `/Id` and `/Group` it writes are placeholders and are
 /// **discarded** on read: a dimension id means nothing in another document,
 /// and the group travels by NAME on the clip (see
-/// [`ClipAnnotation::Dimension`](crate::vector::ClipAnnotation)) precisely
+/// `ClipAnnotation::Dimension`) precisely
 /// because a `GroupId` does not survive the trip either.
-pub(crate) fn serialize_kind(kind: &DimensionKind) -> Object {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn serialize_kind(kind: &DimensionKind) -> Object {
     serialize_dimension(&DimensionRecord {
         id: DimensionId(0),
         group: GroupId(0),
@@ -608,12 +613,13 @@ pub(crate) fn serialize_kind(kind: &DimensionKind) -> Object {
         // its own clip field — see `serialize_overrides` above.
         label_override: None,
         anchors: Vec::new(),
-        style: crate::dimension::style::StyleOverrides::default(),
+        style: crate::style::StyleOverrides::default(),
     })
 }
 
 /// Read back what [`serialize_kind`] wrote, discarding the placeholder ids.
-pub(crate) fn deserialize_kind(obj: &Object) -> Option<DimensionKind> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session, not API
+pub fn deserialize_kind(obj: &Object) -> Option<DimensionKind> {
     deserialize_dimension(obj).map(|record| record.kind)
 }
 
@@ -640,23 +646,9 @@ fn serialize_dimension(dim: &DimensionRecord) -> Object {
                 Name::from(b"Constraint"),
                 Object::Name(Name(constraint_token(constraint).to_vec())),
             );
-            // OPTIONAL, and deliberately NOT a schema-version bump.
-            //
-            // NOTE, corrected 2026-08-12: this comment used to say the gate
-            // was an exact equality. It is a RANGE and has been since that
-            // gate was rewritten — see `deserialize_model`, which reads older
-            // AND newer sidecars and leans on `sidecar_version` to refuse the
-            // WRITE. The reasoning below still holds for why this key needed
-            // no bump; only the description of the gate was stale.
-            //
-            // The original argument, still valid: bumping the version for a
-            // key that is optional-with-default buys nothing and costs
-            // compatibility.
-            //
-            // An absent key reads back as the 0.0 default, which draws exactly
-            // what the pre-27.0 build drew. Written only when non-zero, so a
-            // file that never used a standoff keeps byte-identical sidecar
-            // output.
+            // OPTIONAL, NOT a version bump: the read gate is a range, and an
+            // absent key reads back as the 0.0 default. Written only when
+            // non-zero, so a file without a standoff keeps identical bytes.
             if offset != 0.0 {
                 d.insert(Name::from(b"Offset"), Object::Real(offset));
             }
@@ -827,7 +819,7 @@ fn serialize_dimension(dim: &DimensionRecord) -> Object {
     if let Some(text) = dim.label_override.as_deref() {
         d.insert(
             Name::from(b"LabelOverride"),
-            Object::String(crate::textstring::encode_text_string(text)),
+            Object::String(pdfcer_fonts::textstring::encode_text_string(text)),
         );
     }
     put_override_keys(&mut d, &dim.style);
@@ -932,7 +924,7 @@ fn deserialize_dimension(obj: &Object) -> Option<DimensionRecord> {
         // the measured caption — the exact failure this key exists to
         // prevent, arrived at from the reader side.
         label_override: match d.get(b"LabelOverride") {
-            Some(Object::String(bytes)) => Some(crate::textstring::decode_text_string(bytes).text),
+            Some(Object::String(bytes)) => Some(decode_text_string(bytes).text),
             _ => None,
         },
         style: StyleOverrides {
@@ -1374,7 +1366,7 @@ pub const MAX_PAGE_VALUE: f64 = 1.0e7;
 /// Whether a page-space number is usable.
 ///
 /// **Public since `Pass 107.0`** and no longer only about file-supplied
-/// values: [`crate::edit::EditSession`]'s vertex verbs hold caller-supplied
+/// values: `pdfcer_core::edit::EditSession`'s vertex verbs hold caller-supplied
 /// coordinates to the identical test before they reach the writer. One
 /// function rather than one rule written twice — two definitions of "a usable
 /// page coordinate" would drift, and the drift would show up as a NaN that the
@@ -1483,7 +1475,7 @@ fn parse_constraint(bytes: &[u8]) -> Option<AxisConstraint> {
 /// (`/PieceInfo /PCft_Measure`), so a group name is a text string, not UTF-8.
 fn string_of(obj: &Object) -> Option<String> {
     match obj {
-        Object::String(bytes) => Some(crate::textstring::decode_text_string(bytes).text),
+        Object::String(bytes) => Some(decode_text_string(bytes).text),
         _ => None,
     }
 }
@@ -1509,8 +1501,8 @@ fn bool_of(obj: Option<&Object>) -> Option<bool> {
 )]
 mod tests {
     use super::*;
-    use crate::dimension::group::DEFAULT_GROUP_ID;
-    use crate::object::ObjId;
+    use crate::group::DEFAULT_GROUP_ID;
+    use pdfcer_model::object::ObjId;
 
     fn sample_model() -> DimensionModel {
         let mut m = DimensionModel::new();
@@ -1609,8 +1601,8 @@ mod tests {
 )]
 mod angular_sidecar_tests {
     use super::*;
-    use crate::dimension::group::{DEFAULT_GROUP_ID, DimensionKind, DimensionModel};
-    use crate::vector::Point;
+    use crate::group::{DEFAULT_GROUP_ID, DimensionKind, DimensionModel};
+    use pdfcer_geom::geometry::Point;
 
     fn wedge() -> DimensionKind {
         let r = 42.5f64.to_radians();
@@ -1668,7 +1660,7 @@ mod angular_sidecar_tests {
         model.add_dimension(
             DEFAULT_GROUP_ID,
             DimensionKind::Circular {
-                fit: crate::dimension::fit::FitCircle {
+                fit: crate::fit::FitCircle {
                     center: Point::new(10.0, 10.0),
                     radius: 5.0,
                     residual: 0.0,
@@ -1703,8 +1695,8 @@ mod angular_sidecar_tests {
 )]
 mod style_sidecar_tests {
     use super::*;
-    use crate::dimension::group::DEFAULT_GROUP_ID;
-    use crate::vector::Point;
+    use crate::group::DEFAULT_GROUP_ID;
+    use pdfcer_geom::geometry::Point;
 
     /// A model with one calibrated group and one linear ce dimension, and NO
     /// style anywhere - the pre-Pass-69.0 shape, which is what the
@@ -1721,7 +1713,7 @@ mod style_sidecar_tests {
             DimensionKind::Linear {
                 a: Point::new(1.0, 2.0),
                 b: Point::new(3.0, 4.0),
-                constraint: crate::vector::AxisConstraint::Horizontal,
+                constraint: pdfcer_vector::lines::AxisConstraint::Horizontal,
                 offset: 0.0,
                 text_along: 0.0,
                 extension_gap: [None; 2],

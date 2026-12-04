@@ -1155,6 +1155,7 @@ dependencies = [
  "pdfcer-annot",
  "pdfcer-attach",
  "pdfcer-color",
+ "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-function",
@@ -1181,6 +1182,19 @@ dependencies = [
  "sha1",
  "sha2",
  "signature",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-dimension"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-model",
+ "pdfcer-session",
+ "pdfcer-vector",
  "thiserror",
 ]
 

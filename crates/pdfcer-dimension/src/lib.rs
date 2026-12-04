@@ -11,13 +11,12 @@
 //!
 //! ## Crate placement (GUI-core separation, binding invariant)
 //!
-//! Everything here is `pdfcer-core` — **no GUI/windowing dependency** (no
-//! egui/eframe/winit/wgpu, not even `tiny-skia`): the best-fit geometry, the
-//! scale/units math, the group model, and the PDF-object storage authoring are
-//! pure. The GUI (`pdfce-gui`) only supplies the tool UX; the render honouring
-//! of the authored OCG layer is `pdfcer-render`; the in-document wiring is
-//! [`crate::edit`]. `cargo tree -p pdfcer-core` stays egui/eframe/winit/wgpu/
-//! glow-free (`docs/ARCHITECTURE.md` §3).
+//! No GUI, windowing or network dependency: the best-fit geometry, the
+//! scale/units math, the group model and the PDF-object authoring are pure.
+//! Depends on model, foundation and feature crates only (decision 230);
+//! `pdfcer-core` re-exports it as `pdfcer_core::dimension`, and
+//! `pdfcer_core::edit` wires the authored objects into a document
+//! (`docs/ARCHITECTURE.md` §3).
 //!
 //! ## The five pieces
 //!
@@ -51,7 +50,7 @@
 //!
 //! ## Hybrid storage (decision 011 §2.4 "binding answer 1")
 //!
-//! Three coordinated layers, authored together by [`crate::edit`]:
+//! Three coordinated layers, authored together by `pdfcer_core::edit`:
 //! (a) native `/Line` + `/IT /LineDimension` annotations with baked `/AP`
 //! ([`author`]); (b) a per-annotation `/Measure` scale mirror ([`measure_dict`])
 //! — the interop projection; (c) the **authoritative** `/PieceInfo` sidecar
@@ -59,6 +58,18 @@
 //! §14.5. On load, native-vs-sidecar disagreement ⇒ disclose + prefer the
 //! sidecar. Each group's dimensions sit on a per-group `/OCG` layer honoured by
 //! pdfcer's render (authored-annotation `/OC` only) and any OCG-aware reader.
+
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 /// Associative anchors: a measured point bound to another ce dimension's
 /// centre geometry.
@@ -75,7 +86,8 @@ pub(crate) mod centre_author;
 /// kind reads.
 pub mod centre_style;
 /// Folding one ce-dimension model into another, for merge and insert.
-pub(crate) mod combine;
+#[doc(hidden)] // workspace-internal: used by pdfcer-core's edit session, not API
+pub mod combine;
 /// A ce dimension's stroke dash pattern (`Pass 541.0`).
 pub mod dash;
 pub mod fit;
@@ -93,7 +105,8 @@ pub(crate) mod own_measure;
 /// The stroke of one drawn part of a ce dimension (a circle), cascaded per
 /// field.
 pub mod part_stroke;
-pub(crate) mod reconcile;
+#[doc(hidden)] // workspace-internal: used by pdfcer-core's edit session, not API
+pub mod reconcile;
 pub mod sidecar;
 mod sidecar_centre;
 /// The factory -> group -> ce-dimension STYLE CASCADE (`Pass 69.0`): the
@@ -108,12 +121,13 @@ pub mod tolerance;
 pub mod two_lines;
 pub mod units;
 
-// Re-export the everyday surface at `crate::dimension::…`.
+// Re-export the everyday surface at `crate::…`.
 pub use anchor::{
     Anchor, AnchorOutcome, AnchorRole, AnchorState, ArcCondition, Resolved, Unsolvable,
     solve_anchors, would_cycle,
 };
-pub(crate) use anchor::{decode_clip_anchors, encode_clip_anchors};
+#[doc(hidden)] // workspace-internal: used by pdfcer-core's edit session, not API
+pub use anchor::{decode_clip_anchors, encode_clip_anchors};
 pub use area::{area_places, area_unit_label, format_area_measurement};
 pub use author::{
     AUTHORED_ANNOT_KEYS, AUTHORED_MEASURE_KEY, AuthoredDimension, DIM_PLACEHOLDER,

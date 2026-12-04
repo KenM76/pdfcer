@@ -3,7 +3,7 @@
 //! [`DimensionKind::CentreMark`], and the mark a [`DimensionKind::Circular`]
 //! can carry).
 //!
-//! Stored and read back through the same [`DimensionModel`](crate::dimension::group::DimensionModel) as every
+//! Stored and read back through the same [`DimensionModel`](crate::group::DimensionModel) as every
 //! other ce dimension, so grouping, move, rotate, delete, undo and the
 //! `/PieceInfo` sidecar need nothing new.
 //!
@@ -16,8 +16,8 @@ use super::author::DimensionStyle;
 use super::dash::DimDash;
 use super::fit::FitCircle;
 use super::group::{DimensionKind, DimensionRecord, Group};
-use crate::vector::Point;
-use crate::vector::linepick::{
+use pdfcer_geom::geometry::Point;
+use pdfcer_vector::lines::{
     ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees,
 };
 
@@ -77,7 +77,7 @@ impl CentreMarkSize {
     /// spelling. `None` for anything else or an undrawable value.
     ///
     /// ```
-    /// use pdfcer_core::dimension::CentreMarkSize;
+    /// use pdfcer_dimension::CentreMarkSize;
     ///
     /// assert_eq!(CentreMarkSize::parse("text:0.5"), Some(CentreMarkSize::TextHeight(0.5)));
     /// assert_eq!(CentreMarkSize::parse("fixed:9"), Some(CentreMarkSize::Fixed(9.0)));
@@ -184,9 +184,9 @@ pub struct CentreLineAuthoring {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::{DimensionKind, author_centre_line};
-/// use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine};
-/// use pdfcer_core::vector::{HitTarget, Point};
+/// use pdfcer_dimension::{DimensionKind, author_centre_line};
+/// use pdfcer_geom::geometry::Point;
+/// use pdfcer_vector::lines::{HitTarget, ParallelPolicy, PickedLine};
 ///
 /// let mk = |sx, sy, ex, ey| PickedLine {
 ///     target: HitTarget::Object(0),
@@ -204,7 +204,7 @@ pub struct CentreLineAuthoring {
 /// )?;
 /// let DimensionKind::CentreLine { a, b } = authored.kind else { unreachable!() };
 /// assert_eq!((a.x, a.y, b.x, b.y), (141.0, 120.0, 309.0, 120.0));
-/// # Ok::<(), pdfcer_core::dimension::CentreLineRefusal>(())
+/// # Ok::<(), pdfcer_dimension::CentreLineRefusal>(())
 /// ```
 pub fn author_centre_line(
     a: &PickedLine,
