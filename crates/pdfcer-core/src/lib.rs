@@ -131,6 +131,7 @@ pub mod table_detect;
 pub mod text_edit;
 pub mod threed;
 pub mod transparency;
+#[cfg(feature = "signing")]
 use pdfcer_sign::tst_info;
 pub mod vector;
 pub mod widget_draw;
@@ -151,6 +152,7 @@ pub use pdfcer_model::{
     content, crypto, document, filters, graph, lexer, linearization, object, objstm, page_tree,
     parser, recover, span, view, writer, xref,
 };
+#[cfg(feature = "signing")]
 use pdfcer_pkix::{asn1, cms};
 pub use pdfcer_pkix::{trust_chain, trust_store};
 pub use pdfcer_text::{
