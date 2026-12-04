@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-04 (1854th filing) — Pass 805.0 step c (`53f65131`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed, to be pushed to `main` as-is; this role has no shell and checked no git state, CI or backups; unreleased):**
+- **`805.0` step c (`53f65131`, `X161`, decisions 230 + 234):** 43 ce dimension verbs moved from `EditSession` to `dimensions()` (`Dimensions`, 13 read verbs) and `dimensions_mut()` (`DimensionsMut`, 30 mutating verbs), module `edit/dimension_handle/`. Old names remain as 43 `#[deprecated(since = "0.194.0")]` `forwarder: gui` methods; deleted on `pdfcer-gui`'s `reply_X166_migrated_dimensions.md`. 735 call sites in 56 files migrated.
+- **Structure baseline:** `EditSession` 1177 -> 1136 inherent methods (deprecated ones no longer counted); `edit.rs` 60,919 -> 58,753 production lines. Five over-limit functions moved at or below recorded size.
+- **New gate `tools/check-forwarders.py`** (decision 234 item 3a; engine forwarder fails two minor releases past `since`, gui forwarder prints a PING); in `ci.yml` and `check-ci-parity.py`.
+- **`docs/core-api/03-capabilities.md` §1.3** documents the handle; verbs 464 -> 466.
+- **Tests (engineer-reported):** 8,907 passed, 0 failed over core, cli, dimension, render, session (all features); clippy, fmt and the structure, crate-size, panic-allows, cross-cutting, suite-name, ci-parity gates clean.
+- **Follow-up `33dfcda2` (pdfcer-dimension):** doc comments for four `pub(crate)` helpers (`bounded_places`, `bounded_denominator`, `reserve_group_ids`, `reserve_dimension_ids`); these turned CI's public-fns-documented gate red at `af3313d0`, the previous push. Also restores `next_dimension_id`'s doc link to the model's own `Self::add_dimension`, which `53f65131`'s doc-link rewrite had wrongly repointed at the session handle. CI at `af3313d0` was red only on that gate; verified locally (engineer-reported): that gate clean, and `cargo doc --workspace --no-deps` with broken intra-doc links denied clean.
+- **`FEATURES.md`:** no change (API reshape, no new capability).
+- **Ledgers:** no decision (next free 235); no rule; next free Pass `817.0`.
+
+**Open inbound:** `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_dimensions.md` awaits `reply_X166_migrated_dimensions.md`; the `X166` inventory reply is still owed.
+
+**Owed (engineer-supplied):** `805.0` next feature handle, forms (same recipe), then annotations, pages, text editing, redaction, signing, the rest. Release held until `805.0` completes.
+
 ## 2026-12-04 (1853rd filing) — Pass 815.0 (`83599143`), Pass 815.1 (`b949bb6e`), Pass 816.0 (`a765ca77`); Pass 816.1 filed
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased, "in the next release"):**
