@@ -628,7 +628,7 @@ pub struct ExtractedGlyph {
     /// edge of the title block with `Tm = [0 1 -1 0 e f]`. Before this
     /// field existed, extraction returned that one line of text as **82
     /// glyphs in 72 runs separated by 71 derived line breaks**, because
-    /// [`layout`]'s baseline threshold is stated in page axes and one
+    /// `layout`'s baseline threshold is stated in page axes and one
     /// advance of a capital letter exceeds it. Pasting it into a text
     /// editor gave one character per line.
     pub direction: (f32, f32),
@@ -706,7 +706,7 @@ pub const SAME_DIRECTION_COS: f32 = 0.999_39;
 /// # Why it is a function (`Pass 139.0`)
 ///
 /// This expression was written out **four times** — in
-/// [`layout::Builder::push_glyph`](layout), in
+/// `layout::Builder::push_glyph`, in
 /// `page::Walk::extend_covered`, in
 /// `crate::text_edit::model`'s line accumulator and in the CLI — each
 /// time as `min(x, x + advance)` / `y − 0.25·size` .. `y + 0.75·size`,
@@ -857,7 +857,7 @@ impl TextRun {
     ///
     /// # Why a run-level answer is meaningful at all
     ///
-    /// Because [`layout`] closes a run whenever the direction changes,
+    /// Because `layout` closes a run whenever the direction changes,
     /// exactly as it does for a baseline change: **every glyph in one
     /// run shares this direction by construction.** The first glyph's is
     /// therefore the run's, and is returned without scanning the rest.

@@ -32,7 +32,7 @@
 //! inventing one.
 //!
 //! The second is not obvious and the request did not anticipate it.
-//! [`AdvisoryHelper::Keystroke`](super::AdvisoryHelper::Keystroke) **captures
+//! [`super::AdvisoryHelper::Keystroke`] **captures
 //! only the helper's NAME** — the classifier matches the whole `AF*_Keystroke`
 //! family by name shape rather than enumerating it, precisely because nothing
 //! is computed from the match. Its arguments are never read, so they cannot be
@@ -64,7 +64,7 @@ pub enum NotEmittable {
     /// [`ScriptClass::Custom`] — pdfcer never recognised this script, so it
     /// holds no parameters to write back.
     Custom,
-    /// [`AdvisoryHelper::Keystroke`](super::AdvisoryHelper::Keystroke) — the
+    /// [`super::AdvisoryHelper::Keystroke`] — the
     /// classifier keeps the helper's name and discards its arguments, so
     /// re-emitting it would silently drop the filter. See the module header.
     KeystrokeArgumentsNotCaptured,
