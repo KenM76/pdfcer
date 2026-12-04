@@ -12,7 +12,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::ocr::addon_manifest::AddonKind;
-use pdfcer_core::ocr::addons::{MAX_VERIFY_BYTES, OcrModel, VerifyError, check_opened, open_seen};
+use pdfcer_core::ocr::addons::{HeldFiles, MAX_VERIFY_BYTES, OcrModel, VerifyError};
 use pdfcer_core::ocr::{OcrPage, RecognizedWord};
 
 use crate::runner::RunOptions;
@@ -364,42 +364,20 @@ impl ProgramEngine {
         words
     }
 
-    /// Open and hash every pinned file, returning the open handles. Each is
-    /// looked at without following a link, opened without following one and
-    /// shared for reading only ([`open_seen`]), then hashed through the
-    /// handle ([`check_opened`]), within [`MAX_VERIFY_BYTES`] in all.
+    /// Open and hash every pinned file, returning the open handles, shared
+    /// for reading only ([`OcrModel::hold_verified`]), within
+    /// [`MAX_VERIFY_BYTES`] in all.
     fn hold_verified(&self) -> Result<Vec<File>, ProgramError> {
         let Some(model) = &self.pinned else {
             return Ok(Vec::new());
         };
-        let files = model.manifest.as_ref().map_or(&[][..], |m| &m.files[..]);
-        let mut budget = MAX_VERIFY_BYTES;
-        let mut held = Vec::with_capacity(files.len());
-        for digest in files {
-            let verified = model.plain_file(&digest.file).and_then(|(path, seen)| {
-                let len = seen.len();
-                if len > budget {
-                    return Err(VerifyError::TooLarge {
-                        path,
-                        len,
-                        limit: budget,
-                    });
-                }
-                budget = budget.saturating_sub(len);
-                let mut f = open_seen(&path, &seen, true)?;
-                check_opened(&path, &mut f, len, &digest.sha256).map(|()| f)
-            });
-            match verified {
-                Ok(f) => held.push(f),
-                Err(source) => {
-                    return Err(ProgramError::Verify {
-                        name: model.name.clone(),
-                        source,
-                    });
-                }
-            }
-        }
-        Ok(held)
+        model
+            .hold_verified(&mut { MAX_VERIFY_BYTES }, true)
+            .map(HeldFiles::into_files)
+            .map_err(|source| ProgramError::Verify {
+                name: model.name.clone(),
+                source,
+            })
     }
 }
 

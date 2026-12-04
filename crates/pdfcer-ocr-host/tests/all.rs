@@ -3,6 +3,7 @@
 //! the gate fails when a test file is missing from this list.
 
 mod check_options;
+mod data_addons;
 mod dictionaries;
 mod paddle_vl_addon;
 mod program_addons;

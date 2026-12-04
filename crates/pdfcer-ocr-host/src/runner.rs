@@ -2,7 +2,7 @@
 //! discovered model and returns a recogniser, in-process or program.
 
 use pdfcer_core::ocr::addon_manifest::AddonKind;
-use pdfcer_core::ocr::addons::{OcrModel, VerifyError};
+use pdfcer_core::ocr::addons::{HeldFiles, MAX_VERIFY_BYTES, OcrModel, VerifyError};
 use pdfcer_core::ocr::upscale::{Upscale, upscale_grey};
 use pdfcer_core::ocr::{OcrPage, RecognizedWord};
 
@@ -91,6 +91,17 @@ pub enum RunnerError {
         /// The required files, comma-separated.
         needs: String,
     },
+    /// A data model whose manifest lists no SHA-256 for files its engine
+    /// reads.
+    #[error(
+        "OCR model `{name}`: its manifest lists no SHA-256 for {files}, which the engine reads; add them, or the files are not loaded"
+    )]
+    Unlisted {
+        /// The model.
+        name: String,
+        /// The unlisted files, comma-separated.
+        files: String,
+    },
     /// A Tesseract add-on that is not `kind = program`.
     #[error(
         "OCR model `{name}` is for `tesseract`, which runs as a program; its manifest needs `kind = program`"
@@ -176,7 +187,47 @@ pub fn check_runnable(model: &OcrModel, policy: ProgramPolicy) -> Result<(), Run
             needs: needs.join(", "),
         });
     }
-    Ok(())
+    check_listed(model, false)
+}
+
+/// With a manifest, every file the engine will read (with the layout model
+/// when `layout`) must be listed with a SHA-256. A folder without one loads
+/// unchecked, and [`OcrRunner::files_verified`] says 0.
+fn check_listed(model: &OcrModel, layout: bool) -> Result<(), RunnerError> {
+    if model.manifest.is_none() {
+        return Ok(());
+    }
+    let mut reads = data_files(&model.engine).unwrap_or_default();
+    reads.extend(
+        optional_files(&model.engine, layout)
+            .into_iter()
+            .filter(|f| std::fs::symlink_metadata(model.file_path(f)).is_ok()),
+    );
+    let unlisted = model.unlisted(&reads);
+    if unlisted.is_empty() {
+        return Ok(());
+    }
+    Err(RunnerError::Unlisted {
+        name: model.name.clone(),
+        files: unlisted.join(", "),
+    })
+}
+
+/// Files an engine reads when they are present.
+fn optional_files(engine: &str, layout: bool) -> Vec<&'static str> {
+    match engine {
+        #[cfg(feature = "paddle")]
+        "paddle" => {
+            use pdfcer_core::ocr::engine_paddle::{DETECTION_CONFIG, DICTIONARY, INFERENCE_CONFIG};
+            vec![DICTIONARY, INFERENCE_CONFIG, DETECTION_CONFIG]
+        }
+        #[cfg(feature = "ocr-vl")]
+        "paddle-vl" if layout => vec![pdfcer_core::ocr::engine_layout::LAYOUT_MODEL],
+        _ => {
+            let _ = layout;
+            Vec::new()
+        }
+    }
 }
 
 /// Whether `model` can honour `options`, without loading it or hashing
@@ -320,8 +371,9 @@ impl std::fmt::Debug for OcrRunner {
 }
 
 impl OcrRunner {
-    /// Load `model`: verify its hashed files, then load its engine
-    /// in-process, or prepare its program.
+    /// Load `model`: hash its listed files through handles held open, load
+    /// its engine in-process from those files, then check that none moved
+    /// (see `pdfcer_core::ocr::addons::HeldFiles`); or prepare its program.
     ///
     /// # Errors
     ///
@@ -339,13 +391,19 @@ impl OcrRunner {
                 ..Self::from_program(engine)
             });
         }
-        let files_verified = model.verify().map_err(|source| RunnerError::Verify {
+        check_listed(model, options.layout)?;
+        let refused = |source| RunnerError::Verify {
             name: model.name.clone(),
             source,
-        })?;
-        load_data(model, options.layout).map(|inner| Self {
+        };
+        let mut held = model
+            .hold_verified(&mut { MAX_VERIFY_BYTES }, true)
+            .map_err(refused)?;
+        let inner = load_data(model, options.layout, &mut held)?;
+        held.recheck().map_err(refused)?;
+        Ok(Self {
             inner,
-            files_verified,
+            files_verified: held.len(),
             upscale: options.upscale,
             #[cfg(feature = "ocr-vl")]
             dpi: Some(options.dpi),
@@ -649,7 +707,7 @@ fn read_vl(
 }
 
 #[allow(clippy::unnecessary_wraps)] // every arm is compiled out in a lean build
-fn load_data(model: &OcrModel, layout: bool) -> Result<Inner, RunnerError> {
+fn load_data(model: &OcrModel, layout: bool, held: &mut HeldFiles) -> Result<Inner, RunnerError> {
     let failed = |e: &dyn std::fmt::Display| RunnerError::Engine(e.to_string());
     let dir = &model.folder;
     match model.engine.as_str() {
@@ -661,8 +719,15 @@ fn load_data(model: &OcrModel, layout: bool) -> Result<Inner, RunnerError> {
         "ocrcer" => {
             use pdfcer_core::ocr::engine_ocrcer::{MODEL_FILE, OcrcerEngine};
             let path = dir.join(MODEL_FILE);
-            let bytes =
-                std::fs::read(&path).map_err(|e| failed(&format!("{}: {e}", path.display())))?;
+            let bytes = if held.is_empty() {
+                std::fs::read(&path).map_err(|e| failed(&format!("{}: {e}", path.display())))?
+            } else {
+                held.read(MODEL_FILE)
+                    .map_err(|source| RunnerError::Verify {
+                        name: model.name.clone(),
+                        source,
+                    })?
+            };
             OcrcerEngine::from_bytes(&bytes)
                 .map(|e| Inner::Ocrcer(Box::new(e)))
                 .map_err(|e| {
@@ -692,7 +757,7 @@ fn load_data(model: &OcrModel, layout: bool) -> Result<Inner, RunnerError> {
             ))
         }
         _ => {
-            let _ = (failed, dir, layout);
+            let _ = (failed, dir, layout, held);
             Err(RunnerError::EngineNotInBuild {
                 name: model.name.clone(),
                 engine: model.engine.clone(),

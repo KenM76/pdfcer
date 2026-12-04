@@ -395,6 +395,11 @@ fn report_verified(model: &OcrModel, files_verified: usize) {
             "pdfcer: ocr: OCR model `{}`: {files_verified} file(s) match the manifest's SHA-256",
             model.name
         );
+    } else if model.manifest.is_none() {
+        eprintln!(
+            "pdfcer: ocr: OCR model `{}`: no manifest, so its files were not checked against a SHA-256",
+            model.name
+        );
     }
 }
 

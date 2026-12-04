@@ -145,13 +145,12 @@ fn a_hash_mismatch_is_refused() {
     assert!(out.contains("verified=FAILED"), "{out}");
     assert!(err.contains(ABC_SHA256), "{err}");
 
-    // Without the engine the run is refused before the hash is looked at.
+    // A run refuses the unlisted engine file before any hash (X175).
     #[cfg(feature = "paddle")]
     {
         let (code, _, err) = ocr_with(&root, &["--ocr-model", "tampered"]);
         assert_eq!(code, Some(1), "{err}");
-        assert!(err.contains("OCR model `tampered` refused"), "{err}");
-        assert!(err.contains("the manifest says"), "{err}");
+        assert!(err.contains("lists no SHA-256 for rec.onnx"), "{err}");
     }
 }
 

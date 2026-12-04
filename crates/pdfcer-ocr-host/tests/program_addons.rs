@@ -306,3 +306,28 @@ fn an_upscaled_page_is_read_large_and_mapped_back() {
     let r = plain.recognize(2, 1, &[0, 255]).unwrap()[3].rect;
     assert!((r.llx - 30.0).abs() < 1e-9, "{r:?}");
 }
+
+// X175 (c): language data reached through a link is not handed on.
+#[test]
+fn a_language_file_that_is_a_link_is_refused() {
+    let dir = two_engines("lang-link");
+    let real = dir.parent().unwrap().join("eng.traineddata");
+    std::fs::write(&real, b"eng").unwrap();
+    let lang = dir.join("tessdata").join("eng.traineddata");
+    std::fs::remove_file(&lang).unwrap();
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&real, &lang).is_ok();
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(&real, &lang).is_ok();
+    if !linked {
+        return;
+    }
+    manifest(&dir, &exe("engine-a"), "", &[]);
+    let model = only_model(&dir);
+    let options = RunOptions::new("eng", 300.0);
+    let err = OcrRunner::load(&model, &options).unwrap_err().to_string();
+    assert!(
+        err.contains("through a link") && err.contains("eng.traineddata"),
+        "{err}"
+    );
+}

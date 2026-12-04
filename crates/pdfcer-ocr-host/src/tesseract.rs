@@ -68,7 +68,8 @@ impl Invocation {
         self.dpi
     }
 
-    /// Check the languages and that each has a `.traineddata` in `tessdata`.
+    /// Check the languages and that each has a `.traineddata` in `tessdata`,
+    /// a plain file looked at without following a link.
     /// Merge the user word files `dictionaries` names.
     pub(crate) fn new(
         tessdata: PathBuf,
@@ -80,12 +81,12 @@ impl Invocation {
         let missing: Vec<String> = langs
             .split('+')
             .map(|l| tessdata.join(format!("{l}.traineddata")))
-            .filter(|p| !p.is_file())
+            .filter(|p| !std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file()))
             .map(|p| p.display().to_string())
             .collect();
         if !missing.is_empty() {
             return Err(format!(
-                "language data not found: {}. Copy the .traineddata files into {} \
+                "language data not found, or reached through a link: {}. Copy the .traineddata files into {} \
                  (from github.com/tesseract-ocr/tessdata_fast, tessdata or tessdata_best).",
                 missing.join(", "),
                 tessdata.display()

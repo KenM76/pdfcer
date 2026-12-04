@@ -3952,6 +3952,7 @@ reference caller.
 | pick one by `--ocr-model` name | `OcrModelDiscovery::by_name(name) -> Option<&OcrModel>` |
 | pick the first usable one for an engine | `OcrModelDiscovery::for_engine(engine, &required_files) -> EngineMatch { chosen, incomplete }` |
 | check a model's files against its manifest | `OcrModel::verify() -> Result<usize, VerifyError>` (files hashed, within `MAX_VERIFY_BYTES`); `.verify_within(&mut budget)` shares one byte budget across several models |
+| hash the listed files and keep them open while they are used | `OcrModel::hold_verified(&mut budget, exclusive) -> Result<HeldFiles, VerifyError>`; `HeldFiles::read(rel)` gives a file's bytes through its handle, hashed again; `.recheck()` refuses a path that moved since (Unix), Windows sharing stops the move; `.len()`, `.into_files()`. `OcrModel::unlisted(&required)` names files the manifest has no SHA-256 for. `open_seen(path, &seen, exclusive)` opens a file looked at with `symlink_metadata` without following a link swapped in since (X174, X175) |
 | reach one listed file safely | `OcrModel::plain_file(rel) -> Result<(PathBuf, Metadata), VerifyError>`: every component looked at without following a link; `Link` / `NotAFile` otherwise |
 | show what it is | `OcrModel { name, engine, folder, root, manifest }`, `.label()`, `.languages()`, `.licence()`, `.has_files(&[..])` |
 | is it data or a program? | `OcrModel::kind() -> AddonKind` (`Data` / `Program`), `.program() -> Option<&str>` (the bare file name), `OcrModelManifest::program_digest()` |

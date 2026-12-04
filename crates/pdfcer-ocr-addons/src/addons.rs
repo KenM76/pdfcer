@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::Digest as _;
 
+pub use crate::held::HeldFiles;
 pub use crate::plain_open::open_seen;
 
 pub use super::addon_manifest::MANIFEST_FILE;
@@ -176,21 +177,7 @@ impl OcrModel {
     /// As [`Self::verify`], plus [`VerifyError::TooLarge`] and
     /// [`VerifyError::Changed`].
     pub fn verify_within(&self, budget: &mut u64) -> Result<usize, VerifyError> {
-        let Some(manifest) = &self.manifest else {
-            return Ok(0);
-        };
-        for digest in &manifest.files {
-            let (path, seen) = self.plain_file(&digest.file)?;
-            let len = seen.len();
-            let limit = MAX_VERIFY_FILE_BYTES.min(*budget);
-            if len > limit {
-                return Err(VerifyError::TooLarge { path, len, limit });
-            }
-            *budget = budget.saturating_sub(len);
-            let mut file = open_seen(&path, &seen, false)?;
-            check_opened(&path, &mut file, len, &digest.sha256)?;
-        }
-        Ok(manifest.files.len())
+        self.hold_verified(budget, false).map(|held| held.len())
     }
 }
 
