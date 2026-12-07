@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1866th filing) — Pass 805.0 step g shipped (`370de9ab`): text-editing verbs on `text()` / `text_mut()`
+
+**Shipped (engineer-reported; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 7, step g, `370de9ab`:** 40 page-content text-editing verbs moved to `crates/pdfcer-core/src/edit/text_handle/`: 14 read on `text()`, 26 mutating on `text_mut()` (incl. `_in_form` twins). 40 new deprecated `forwarder: gui` forwarders (180 -> 220); `EditSession` inherent methods 1007 -> 969; baselines lowered only. 8,887 tests passed, 0 failed (core, cli, print, render); all listed gates green. Revision tag `pre-editsession-reshape-3` = `fee04561` (local only). GUI notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_text.md`. Full detail in the *Shipped* entry.
+- A stray carriage return in the reply path of both the pages and text notices was fixed the same day (engineer-reported).
+- **Deferred:** font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`.
+
+**`FEATURES.md`:** no row changed (API reshape; Grep found no row naming a moved `session.<verb>` path).
+
+**For next session:** remaining `X161` handles (redaction, signing, 3D, links, attachments, the rest); watch for `reply_X166_migrated_text.md`. Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1865th filing) — correction: stale clipboard-writer path after Pass 822.1
 
 `docs/FEATURES.md` line 773 (copy-page row) cited `crates/pdfcer-cli/src/clipboard.rs`; the writer now lives at `crates/pdfcer-host/src/clipboard.rs` (verified by Glob; reader stays in `pdfcer-cli/src/clipboard_read.rs`). Path corrected, no box changes. Sweep of FEATURES.md, ROADMAP.md and `docs/core-api/` for `drop_unprinted_comments` / `impose_cmd` / `print_direct` found no live references (those helpers still sit in `crates/pdfcer-cli/src/print_direct/` by Grep; only `impose` moved into `crates/pdfcer-print/src/compose/impose.rs`). Survivors left deliberately: ROADMAP.md line 4884 and the Pass 248.2 banner at ~32910 are Shipped-history citations of the then-current path.

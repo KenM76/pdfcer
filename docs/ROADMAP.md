@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 805.0 (part 7, step g) — the 40 page-content text-editing verbs move onto `text()` / `text_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `370de9ab`, 2026-12-07 (1866th filing); on `x-filing`; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): text-editing verbs move onto feature handles (Pass 805.0 step g)"). Fifth feature handle, same recipe as steps c-f. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
+- **What moved:** 40 page-content text-editing verbs off `EditSession` into `crates/pdfcer-core/src/edit/text_handle/`: 14 read verbs (previews, checks, find / search) on `text()`, 26 mutating verbs (replace, add, place, restyle, reflow, block text, run surgery and their `_in_form` twins) on `text_mut()`. FreeText annotation verbs stay on the annotation handle.
+- **Forwarders:** 40 new `#[deprecated(since = "0.194.0")]` `forwarder: gui` forwarders (180 -> 220 workspace-wide); no in-repo caller uses an old name. `EditSession` inherent methods 1007 -> 969. Structure and crate-size baselines lowered only; some moved structure-baseline entries now track their new paths and `reflow_block` dropped off. Revision tag `pre-editsession-reshape-3` = `fee04561` (local only, not pushed).
+- **Deferred to later batches:** font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`.
+- **Verified (engineer-reported):** pdfcer-core, -cli, -print, -render 8,887 passed, 0 failed. Green: workspace clippy, core `--no-default-features` clippy, `cargo doc` with broken intra-doc links denied, fmt, `check-forwarders`, `check-crate-size`, `check-code-structure`, `check-core-api-verbs` (`docs/core-api/` now 476 verbs; §1.9 describes the text handle), `check-clap-help`, `check-suite-name-absent`.
+- **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_text.md`, reply requested as `reply_X166_migrated_text.md`). No `FEATURES.md` row change (a Grep of `FEATURES.md` for `session.<moved verb>` paths found none; `xc: none "API reshape, no behaviour change"`).
+- **Remaining `X161` handles:** redaction, signing, 3D, links, attachments, the rest.
+
 ### Pass 805.0 (part 6, step f) — the 26 page verbs move onto `page_ops()` / `page_ops_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `b3b3b741`, 2026-12-07 (1863rd filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): page verbs move onto feature handles (Pass 805.0 step f)"). Fourth feature handle, same recipe as steps c-e. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
@@ -30624,7 +30634,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1864th filing; NEWEST): `Pass 822.1` shipped (`51eab3f5`); `Pass 805.0` step f (`b3b3b741`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next: push `b3b3b741` + `c7d7be32` + `51eab3f5` + filings, confirm CI green on GitHub, then the next `X161` handle (text editing). Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
+> **Head (1866th filing; NEWEST): `Pass 805.0` step g (`370de9ab`, the 40 text-editing verbs on `text()` / `text_mut()`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next handles: redaction, signing, 3D, links, attachments, the rest (deferred from text: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`). Awaiting `reply_X166_migrated_text.md` from `pdfcer-gui`. Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1864th filing): `Pass 822.1` shipped (`51eab3f5`); `Pass 805.0` step f (`b3b3b741`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next: push `b3b3b741` + `c7d7be32` + `51eab3f5` + filings, confirm CI green on GitHub, then the next `X161` handle (text editing). Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1861st filing): `Pass 820.0`, `821.0` and `822.0` SHIPPED (see *Shipped*); the three entries below are superseded history.** `820.0` `5382c34f`; `821.0` + `822.0` together in `126a6271`. Not pushed. `Pass 805.0` is again the head of the `X161` reshape; release HELD until `805.0` / `X161` completes. Next free Pass `823.0`; decision 235. Open from this round: `--pdf-direct auto` fallback still rasterises imposed sheets; dry-run report names the temp composed file. Engineer-reported; git and CI not checked from here.
 >
