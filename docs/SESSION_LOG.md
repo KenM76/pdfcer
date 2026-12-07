@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1867th filing) — Pass 805.0 step h shipped (`dcafb03c`): redaction verbs on `redaction()` / `redaction_mut()`
+
+**Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 8, step h, `dcafb03c`:** 22 redaction verbs moved to `crates/pdfcer-core/src/edit/redact_handle/`: 5 read on `redaction()`, 17 mutating on `redaction_mut()`. The 5 state verbs moved from `edit.rs` to `state.rs` (both accessors `const fn`). 22 new deprecated `forwarder: gui` forwarders (220 -> 242); `EditSession` inherent methods 969 -> 949; baselines lowered only. 8,917 tests passed, 0 failed (core, cli, print, render); both touched fuzz targets build on nightly; all listed gates green. Behaviour unchanged. Revision tag `pre-editsession-reshape-4` = `aa2753b7` (local only). GUI notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_redaction.md`. Full detail in the *Shipped* entry.
+- CI on `aa2753b7` (run 47934291139): in progress at filing time.
+- **Known, carried:** fuzz crate still calls deprecated annotation and ce dimension forwarders (migrate before deletion); `check-fmt-excluded` errors in a worktree on `vendor/ocrcer-core` (layout artifact).
+- **Deferred:** font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`.
+
+**`FEATURES.md`:** no box changed; the `Pass 250.1` and `250.2` rows now cite `session.redaction_mut().apply_redactions` / `apply_redactions_deferred` instead of `EditSession::...`.
+
+**For next session:** remaining `X161` handles (signing, 3D, links, attachments, the rest); watch for `reply_X166_migrated_redaction.md`. Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1866th filing) — Pass 805.0 step g shipped (`370de9ab`): text-editing verbs on `text()` / `text_mut()`
 
 **Shipped (engineer-reported; this role has no shell and checked no git state, CI or backups):**
