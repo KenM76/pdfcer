@@ -75,7 +75,7 @@ fn bold_the(occurrence: usize) -> Result<Vec<u8>, FormatError> {
     let req = FormatRequest::new(0, "the")
         .occurrence(occurrence)
         .style(StyleTarget::new(Some(true), None));
-    s.format_text(&req, &FormatOptions::default())?;
+    s.text_mut().format_text(&req, &FormatOptions::default())?;
     Ok(s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0)
 }
 

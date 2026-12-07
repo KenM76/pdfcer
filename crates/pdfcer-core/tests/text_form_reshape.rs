@@ -73,7 +73,10 @@ fn width(s: &mut EditSession, leaf: usize) -> f64 {
 fn a_width_is_set_in_page_points_at_this_placement_and_shows_at_both() {
     let mut s = session();
     let (wide, other) = (width(&mut s, 2), width(&mut s, 6));
-    let out = s.set_text_run_width_in_form(0, 2, 0, wide * 1.5).unwrap();
+    let out = s
+        .text_mut()
+        .set_text_run_width_in_form(0, 2, 0, wide * 1.5)
+        .unwrap();
     assert_eq!((out.invocations, out.pages), (2, 1));
     assert!(out.report.h_scale_change.is_some());
     let (got, got_other) = (width(&mut s, 2), width(&mut s, 6));
@@ -90,6 +93,7 @@ fn a_width_is_set_in_page_points_at_this_placement_and_shows_at_both() {
 fn runs_merge_inside_the_form() {
     let mut s = session();
     let out = s
+        .text_mut()
         .merge_text_runs_in_form(0, 0, &[0, 1], &MergeOptions::default())
         .unwrap();
     assert_eq!(out.report.runs_merged, 2);
@@ -103,7 +107,7 @@ fn runs_merge_inside_the_form() {
 fn an_object_splits_inside_the_form() {
     let mut s = session();
     let before = s.page_objects(0).unwrap().leaves.len();
-    let out = s.split_text_object_in_form(0, 1, &[1]).unwrap();
+    let out = s.text_mut().split_text_object_in_form(0, 1, &[1]).unwrap();
     assert_eq!(out.invocations, 2);
     assert_eq!(
         s.page_objects(0).unwrap().leaves.len(),
@@ -119,25 +123,37 @@ fn bad_leaves_are_refused_before_any_change() {
     let mut s = session();
     let depth = s.undo_kinds().len();
     assert!(matches!(
-        s.set_text_run_width_in_form(0, 99, 0, 10.0).unwrap_err(),
+        s.text_mut()
+            .set_text_run_width_in_form(0, 99, 0, 10.0)
+            .unwrap_err(),
         FormatError::FormLeafOutOfRange { index: 99, .. }
     ));
     assert!(matches!(
-        s.merge_text_runs_in_form(0, 99, &[0, 1], &MergeOptions::default())
+        s.text_mut()
+            .merge_text_runs_in_form(0, 99, &[0, 1], &MergeOptions::default())
             .unwrap_err(),
         FormatError::FormLeafOutOfRange { .. }
     ));
     assert!(matches!(
-        s.split_text_object_in_form(0, 99, &[1]).unwrap_err(),
+        s.text_mut()
+            .split_text_object_in_form(0, 99, &[1])
+            .unwrap_err(),
         EditError::FormLeafOutOfRange { .. }
     ));
     assert!(
-        s.set_text_run_width_in_form(0, 3, 0, 10.0).is_err(),
+        s.text_mut()
+            .set_text_run_width_in_form(0, 3, 0, 10.0)
+            .is_err(),
         "a path"
     );
-    assert!(s.set_text_run_width_in_form(0, 2, 0, 0.0).is_err());
     assert!(
-        s.merge_text_runs_in_form(0, 1, &[0], &MergeOptions::default())
+        s.text_mut()
+            .set_text_run_width_in_form(0, 2, 0, 0.0)
+            .is_err()
+    );
+    assert!(
+        s.text_mut()
+            .merge_text_runs_in_form(0, 1, &[0], &MergeOptions::default())
             .is_err(),
         "one run is not a merge"
     );
@@ -153,6 +169,7 @@ fn an_in_form_split_plan_discloses_the_line_inference() {
         other => panic!("not text: {other:?}"),
     };
     let (cuts, disclosures) = s
+        .text_mut()
         .text_object_split_plan_in_form(0, 1, SplitGranularity::Line)
         .unwrap();
     assert_eq!(
@@ -165,19 +182,22 @@ fn an_in_form_split_plan_discloses_the_line_inference() {
         "{disclosures:?}"
     );
     let (_, run_disclosures) = s
+        .text_mut()
         .text_object_split_plan_in_form(0, 1, SplitGranularity::Run)
         .unwrap();
     assert!(run_disclosures.is_empty(), "a run split infers nothing");
     assert!(matches!(
-        s.text_object_split_plan_in_form(0, 99, SplitGranularity::Line),
+        s.text_mut()
+            .text_object_split_plan_in_form(0, 99, SplitGranularity::Line),
         Err(EditError::FormLeafOutOfRange { .. })
     ));
     assert!(matches!(
-        s.text_object_split_plan_in_form(0, 3, SplitGranularity::Line),
+        s.text_mut()
+            .text_object_split_plan_in_form(0, 3, SplitGranularity::Line),
         Err(EditError::VectorEdit(_))
     ));
     assert_eq!(s.undo_kinds().len(), 0, "planning changes nothing");
     if !cuts.is_empty() {
-        s.split_text_object_in_form(0, 1, &cuts).unwrap();
+        s.text_mut().split_text_object_in_form(0, 1, &cuts).unwrap();
     }
 }

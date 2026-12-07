@@ -27,6 +27,7 @@ fn session() -> EditSession {
 fn a_candidate_the_subset_cannot_hold_is_refused_by_character_and_the_std14_can() {
     let s = session();
     let pre = s
+        .text()
         .preview_font_resources_for(0, "A", None, "€")
         .expect("locates by the text there, tests the text to come");
     assert_eq!(pre.candidate.as_deref(), Some("€"));
@@ -87,10 +88,16 @@ fn a_candidate_the_subset_cannot_hold_is_refused_by_character_and_the_std14_can(
 #[test]
 fn a_candidate_inside_the_subset_is_accepted_and_z_is_named() {
     let s = session();
-    let pre = s.preview_font_resources_for(0, "A", None, "CAB").unwrap();
+    let pre = s
+        .text()
+        .preview_font_resources_for(0, "A", None, "CAB")
+        .unwrap();
     assert!(pre.run_entry().unwrap().acceptance.is_accepted());
 
-    let pre = s.preview_font_resources_for(0, "A", None, "AZ").unwrap();
+    let pre = s
+        .text()
+        .preview_font_resources_for(0, "A", None, "AZ")
+        .unwrap();
     match &pre.run_entry().unwrap().acceptance {
         FontAcceptance::Refused { character, message } => {
             assert_eq!(*character, Some('Z'));
@@ -103,12 +110,15 @@ fn a_candidate_inside_the_subset_is_accepted_and_z_is_named() {
 #[test]
 fn without_a_candidate_the_old_query_is_unchanged_and_the_std14_block_is_still_there() {
     let s = session();
-    let old = s.preview_font_resources(0, "A", None).unwrap();
+    let old = s.text().preview_font_resources(0, "A", None).unwrap();
     assert_eq!(old.candidate, None);
     assert!(old.run_entry().unwrap().acceptance.is_accepted());
     assert_eq!(old.standard_14.len(), 14, "tested against the located text");
     // An empty candidate means "the located text" — identical verdicts.
-    let empty = s.preview_font_resources_for(0, "A", None, "").unwrap();
+    let empty = s
+        .text()
+        .preview_font_resources_for(0, "A", None, "")
+        .unwrap();
     assert_eq!(empty.candidate, None);
     assert_eq!(empty.entries, old.entries);
     assert_eq!(empty.standard_14, old.standard_14);

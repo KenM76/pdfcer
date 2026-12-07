@@ -112,7 +112,10 @@ fn rung_2_binds_the_standard_14_sibling_on_the_discriminating_fixture() {
     // Criterion 3: format_other.pdf — one resource, Helvetica. The shipped
     // binary synthesised here; the ladder binds Helvetica-Bold, nothing embedded.
     let mut s = session("textedit/format_other.pdf");
-    let r = s.format_text(&bold(), &FormatOptions::default()).unwrap();
+    let r = s
+        .text_mut()
+        .format_text(&bold(), &FormatOptions::default())
+        .unwrap();
     let l = r.style_ladder.as_ref().expect("the ladder ran");
     assert_eq!(l.rung, StyleRung::StandardFourteenSibling);
     assert_eq!(l.bound.as_deref(), Some("Helvetica-Bold"));
@@ -140,7 +143,10 @@ fn rung_1_binds_a_real_face_on_the_page_through_the_coverage_gate() {
     // Criterion 2: format_twins.pdf carries Times-Bold twice; the /Differences
     // twin cannot show 'o' and is passed over BY NAME, the plain twin binds.
     let mut s = session("textedit/format_twins.pdf");
-    let r = s.format_text(&bold(), &FormatOptions::default()).unwrap();
+    let r = s
+        .text_mut()
+        .format_text(&bold(), &FormatOptions::default())
+        .unwrap();
     let l = r.style_ladder.as_ref().unwrap();
     assert_eq!(l.rung, StyleRung::RealFaceOnPage);
     assert_eq!(l.bound.as_deref(), Some("Times-Bold"));
@@ -180,6 +186,7 @@ fn rung_4_synthesises_when_no_real_face_exists_and_says_which_rung() {
     // emission, disclosed as rung 4.
     let mut s = session("text/subset-simple-embedded.pdf");
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "ABC").style(StyleSynthesis::Bold),
             &FormatOptions::default(),
@@ -198,6 +205,7 @@ fn refuse_posture_stops_before_rung_4_and_the_override_still_works() {
     let mut s = session("text/subset-simple-embedded.pdf");
     let req = FormatRequest::new(0, "ABC").style(StyleSynthesis::Bold);
     let err = s
+        .text_mut()
         .format_text(
             &req,
             &FormatOptions::default().with_style_policy(StylePolicy::Refuse),
@@ -214,6 +222,7 @@ fn refuse_posture_stops_before_rung_4_and_the_override_still_works() {
     assert_eq!(s.undo_depth(), 0);
     // Criterion 7: the explicit verb survives as the override.
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "ABC").synthetic(StyleSynthesis::Bold),
             &FormatOptions::default().with_style_policy(StylePolicy::Refuse),
@@ -232,6 +241,7 @@ fn per_axis_a_real_bold_binds_while_italic_is_synthesised() {
         Document::from_bytes(page_with(&[("F1", "Verdana"), ("F2", "Verdana-Bold")])).unwrap();
     let mut s = EditSession::new(doc);
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").style(StyleSynthesis::BoldItalic),
             &FormatOptions::default(),
@@ -259,6 +269,7 @@ fn a_full_standard_14_sibling_beats_a_half_synthesised_page_face() {
     // rung 1's Times-Bold + synthetic italic.
     let mut s = session("textedit/format_twins.pdf");
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").style(StyleSynthesis::BoldItalic),
             &FormatOptions::default(),
@@ -274,7 +285,7 @@ fn a_full_standard_14_sibling_beats_a_half_synthesised_page_face() {
 fn a_run_that_already_has_the_style_is_left_alone() {
     let doc = Document::from_bytes(page_with(&[("F1", "Helvetica-Bold")])).unwrap();
     let mut s = EditSession::new(doc);
-    let r = s.format_text(&bold(), &FormatOptions::default());
+    let r = s.text_mut().format_text(&bold(), &FormatOptions::default());
     match r {
         Ok(r) => {
             let l = r.style_ladder.as_ref().unwrap();
@@ -292,6 +303,7 @@ fn a_run_that_already_has_the_style_is_left_alone() {
 fn the_ladder_refuses_to_be_combined_with_a_named_face_or_an_overlapping_override() {
     let mut s = session("textedit/format_other.pdf");
     let err = s
+        .text_mut()
         .format_text(
             &bold().font(FontSelector::new("Helvetica-Bold")),
             &FormatOptions::default(),
@@ -302,6 +314,7 @@ fn the_ladder_refuses_to_be_combined_with_a_named_face_or_an_overlapping_overrid
         "{err:?}"
     );
     let err = s
+        .text_mut()
         .format_text(
             &bold().synthetic(StyleSynthesis::Bold),
             &FormatOptions::default(),
@@ -313,6 +326,7 @@ fn the_ladder_refuses_to_be_combined_with_a_named_face_or_an_overlapping_overrid
     );
     // Non-overlapping: ladder bold + explicit synthetic italic is allowed.
     let r = s
+        .text_mut()
         .format_text(
             &bold().synthetic(StyleSynthesis::Italic),
             &FormatOptions::default(),
@@ -346,12 +360,13 @@ fn the_ladder_preview_answers_what_the_commit_then_does() {
     let opts = FormatOptions::default();
 
     let preview = s
+        .text()
         .preview_style_ladder(0, "hello", None, StyleSynthesis::Bold, &opts)
         .expect("the preview runs");
     assert_eq!(preview.rung, StyleRung::StandardFourteenSibling);
     assert_eq!(preview.bound.as_deref(), Some("Helvetica-Bold"));
 
-    let committed = s.format_text(&bold(), &opts).unwrap();
+    let committed = s.text_mut().format_text(&bold(), &opts).unwrap();
     let l = committed.style_ladder.as_ref().expect("the ladder ran");
     assert_eq!(preview.rung, l.rung, "the preview predicted the wrong rung");
     assert_eq!(preview.bound, l.bound, "...or the wrong face");
@@ -364,14 +379,15 @@ fn the_ladder_preview_stages_nothing() {
     let s = session("textedit/format_other.pdf");
     let before = reopened(&s);
     for _ in 0..3 {
-        s.preview_style_ladder(
-            0,
-            "hello",
-            None,
-            StyleSynthesis::Bold,
-            &FormatOptions::default(),
-        )
-        .expect("the preview runs");
+        s.text()
+            .preview_style_ladder(
+                0,
+                "hello",
+                None,
+                StyleSynthesis::Bold,
+                &FormatOptions::default(),
+            )
+            .expect("the preview runs");
     }
     assert_eq!(before, reopened(&s), "a preview staged something");
 }
@@ -385,8 +401,10 @@ fn the_ladder_preview_refuses_where_the_commit_would_refuse() {
     let opts = FormatOptions::default().with_style_policy(StylePolicy::Refuse);
 
     let req = FormatRequest::new(0, "ABC").style(StyleSynthesis::Bold);
-    let previewed = s.preview_style_ladder(0, "ABC", None, StyleSynthesis::Bold, &opts);
-    let committed = s.format_text(&req, &opts);
+    let previewed = s
+        .text()
+        .preview_style_ladder(0, "ABC", None, StyleSynthesis::Bold, &opts);
+    let committed = s.text_mut().format_text(&req, &opts);
 
     assert!(
         matches!(
@@ -414,7 +432,10 @@ fn the_ladder_preview_refuses_where_the_commit_would_refuse() {
 #[test]
 fn the_ladder_says_whether_the_bound_face_is_the_runs_own_family() {
     let mut s = session("textedit/format_other.pdf");
-    let r = s.format_text(&bold(), &FormatOptions::default()).unwrap();
+    let r = s
+        .text_mut()
+        .format_text(&bold(), &FormatOptions::default())
+        .unwrap();
     let l = r.style_ladder.as_ref().expect("the ladder ran");
     assert_eq!(l.bound.as_deref(), Some("Helvetica-Bold"));
     assert_eq!(
@@ -440,7 +461,10 @@ fn same_family_is_false_when_the_bound_face_is_another_family() {
     let doc =
         Document::from_bytes(page_with(&[("F1", "Helvetica"), ("F2", "Times-Bold")])).unwrap();
     let mut s = EditSession::new(doc);
-    let r = s.format_text(&bold(), &FormatOptions::default()).unwrap();
+    let r = s
+        .text_mut()
+        .format_text(&bold(), &FormatOptions::default())
+        .unwrap();
     let l = r.style_ladder.as_ref().expect("the ladder ran");
     assert_eq!(l.rung, StyleRung::RealFaceOnPage, "{l:?}");
     assert_eq!(l.bound.as_deref(), Some("Times-Bold"));
@@ -458,7 +482,10 @@ fn same_family_is_false_when_the_bound_face_is_another_family() {
 fn same_family_is_none_when_no_face_was_bound() {
     let mut s = session("text/subset-simple-embedded.pdf");
     let req = FormatRequest::new(0, "ABC").style(StyleSynthesis::Bold);
-    let r = s.format_text(&req, &FormatOptions::default()).unwrap();
+    let r = s
+        .text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     let l = r.style_ladder.as_ref().expect("the ladder ran");
     if l.bound.is_none() {
         assert_eq!(l.same_family, None, "{l:?}");

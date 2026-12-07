@@ -53,6 +53,7 @@ fn page_text(s: &EditSession) -> String {
 fn the_unambiguous_character_edits_even_though_another_collides() {
     let mut s = session();
     let r = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "A", "B"),
             &EditOptions::default(),
@@ -75,6 +76,7 @@ fn the_unambiguous_character_edits_even_though_another_collides() {
 fn the_ambiguous_character_is_refused_by_name_with_its_codes() {
     let mut s = session();
     let err = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "B", "A"),
             &EditOptions::default(),
@@ -96,6 +98,7 @@ fn the_ambiguous_character_is_refused_by_name_with_its_codes() {
     }
     // A mixed replacement fails at the ambiguous character, not before.
     let err = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "B", "BA"),
             &EditOptions::default(),
@@ -115,6 +118,7 @@ fn a_map_with_nothing_invertible_still_refuses_the_whole_font() {
     let mut s =
         EditSession::new(Document::load(&fixture("cidfonttype2-nocmap-embedded.pdf")).unwrap());
     let err = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "A", "B"),
             &EditOptions::default(),
@@ -158,7 +162,7 @@ fn operator_span_of(s: &EditSession, code: u32) -> pdfcer_core::span::ByteSpan {
 fn the_repertoire_names_the_letters_drawn_two_ways() {
     let s = session();
     let pin = operator_span_of(&s, 3);
-    let rep = s.run_repertoire(0, "", Some(pin)).unwrap();
+    let rep = s.text().run_repertoire(0, "", Some(pin)).unwrap();
     assert_eq!(rep.text, "B");
     assert_eq!(
         rep.ambiguous,
@@ -172,11 +176,12 @@ fn the_repertoire_names_the_letters_drawn_two_ways() {
 fn an_unchanged_ambiguous_letter_keeps_its_code() {
     let mut s = session();
     let pin = operator_span_of(&s, 1);
-    s.edit_text(
-        &EditRequest::whole_operator(0, pin, "AB"),
-        &EditOptions::default(),
-    )
-    .expect("the A is carried over unchanged, so its code 1 is kept");
+    s.text_mut()
+        .edit_text(
+            &EditRequest::whole_operator(0, pin, "AB"),
+            &EditOptions::default(),
+        )
+        .expect("the A is carried over unchanged, so its code 1 is kept");
     // The edited operator shows codes 1 and 3 (`<00010003>`); the other
     // operator's B is untouched.
     assert_eq!(page_codes(&s), vec![1, 3, 3]);
@@ -188,6 +193,7 @@ fn an_added_ambiguous_letter_is_still_refused() {
     let mut s = session();
     let pin = operator_span_of(&s, 1);
     let err = s
+        .text_mut()
         .edit_text(
             &EditRequest::whole_operator(0, pin, "AAB"),
             &EditOptions::default(),

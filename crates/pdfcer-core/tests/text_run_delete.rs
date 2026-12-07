@@ -229,7 +229,8 @@ fn session(name: &str) -> EditSession {
 fn the_session_decomposition_resolves_fonts_and_therefore_sees_runs() {
     let mut s = session("runs-inherited.pdf");
     // If fonts are not resolved this is `TextRunOutOfRange { count: 0 }`.
-    s.delete_text_run(0, 0, 3)
+    s.text_mut()
+        .delete_text_run(0, 0, 3)
         .expect("the session must see the fixture's four runs");
 }
 
@@ -237,7 +238,7 @@ fn the_session_decomposition_resolves_fonts_and_therefore_sees_runs() {
 #[test]
 fn deleting_a_run_is_one_command_and_undoes() {
     let mut s = session("runs-two-explicit.pdf");
-    s.delete_text_run(0, 0, 0).expect("delete run 0");
+    s.text_mut().delete_text_run(0, 0, 0).expect("delete run 0");
     assert!(s.is_modified(), "the edit must be staged");
 
     s.undo().expect("one undo");
@@ -251,7 +252,10 @@ fn deleting_a_run_is_one_command_and_undoes() {
 #[test]
 fn the_session_verb_refuses_a_move_inducing_deletion() {
     let mut s = session("runs-inherited.pdf");
-    let err = s.delete_text_run(0, 0, 0).expect_err("must refuse");
+    let err = s
+        .text_mut()
+        .delete_text_run(0, 0, 0)
+        .expect_err("must refuse");
     assert!(
         err.to_string().contains("delete the later run first"),
         "the remedy must survive the trip through EditSession: {err}",
@@ -266,6 +270,7 @@ fn aiming_the_text_verb_at_a_path_object_is_refused() {
     let mut s = session("runs-single.pdf");
     // Object 0 is the rule; object 1 is the text.
     let err = s
+        .text_mut()
         .delete_text_run(0, 0, 0)
         .expect_err("object 0 is the path, not the text");
     assert!(
@@ -273,7 +278,9 @@ fn aiming_the_text_verb_at_a_path_object_is_refused() {
         "the refusal must name the kind that WAS found: {err}",
     );
     // ...and the real text object still works.
-    s.delete_text_run(0, 1, 0).expect("object 1 is the text");
+    s.text_mut()
+        .delete_text_run(0, 1, 0)
+        .expect("object 1 is the text");
 }
 
 // ---------------------------------------------------------------------------

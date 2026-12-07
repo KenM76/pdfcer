@@ -3,8 +3,7 @@
 
 use super::*;
 
-/// Grouped arguments for `text-run-delete` (`Pass 32.0`, `--leaf` added by
-/// `G017`).
+/// Grouped arguments for `text-run-delete`.
 pub(crate) struct TextRunDeleteArgs<'a> {
     pub(crate) input: &'a Path,
     pub(crate) page: u32,
@@ -20,8 +19,8 @@ pub(crate) struct TextRunDeleteArgs<'a> {
     pub(crate) verify_undo: bool,
 }
 
-/// `text-run-delete` — remove one show operator from a text object
-/// (`Pass 32.0`; reaches inside form XObjects since `G017`).
+/// `text-run-delete` — remove one show operator from a text object, on the
+/// page or inside a form XObject.
 ///
 /// ## Contract
 ///
@@ -43,11 +42,12 @@ pub(crate) fn cmd_text_run_delete(args: &TextRunDeleteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
+    let mut edits = session.text_mut();
     let result = match target {
-        GeometryTarget::Page(object) => session
+        GeometryTarget::Page(object) => edits
             .delete_text_run(page_index, object, args.run)
             .map(|d| (d, None)),
-        GeometryTarget::Leaf(leaf) => session
+        GeometryTarget::Leaf(leaf) => edits
             .delete_text_run_in_form(page_index, leaf, args.run)
             .map(|o| (o.disclosures.clone(), Some(o))),
     };
@@ -140,7 +140,8 @@ pub(crate) fn cmd_text_object_split(args: &TextObjectSplitArgs<'_>) -> u8 {
     // Explicit cuts win over a granularity, and skip the inference entirely —
     // so they also carry no disclosure, because nothing was guessed.
     let (points, disclosures): (Vec<usize>, Vec<String>) = if args.before.is_empty() {
-        match session.text_object_split_plan(page_index, object, args.granularity.to_core()) {
+        let mut edits = session.text_mut();
+        match edits.text_object_split_plan(page_index, object, args.granularity.to_core()) {
             Ok(pair) => pair,
             Err(err) => return report_edit_error(args.input, &err),
         }
@@ -158,7 +159,8 @@ pub(crate) fn cmd_text_object_split(args: &TextObjectSplitArgs<'_>) -> u8 {
         return 2;
     };
 
-    match session.split_text_object(page_index, object, &points) {
+    let mut edits = session.text_mut();
+    match edits.split_text_object(page_index, object, &points) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(d) => report_disclosures(&d),
     }
@@ -198,7 +200,8 @@ fn text_object_split_in_form(args: &TextObjectSplitArgs<'_>, page_index: usize, 
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.split_text_object_in_form(page_index, leaf, args.before) {
+    let mut edits = session.text_mut();
+    match edits.split_text_object_in_form(page_index, leaf, args.before) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(o) => {
             report_disclosures(&o.disclosures);
@@ -255,7 +258,8 @@ fn dry_run_text_object_split(
     object: usize,
     points: &[usize],
 ) -> u8 {
-    let refusal = match session.text_object_split_refusal(page_index, object, points) {
+    let mut edits = session.text_mut();
+    let refusal = match edits.text_object_split_refusal(page_index, object, points) {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -327,17 +331,18 @@ pub(crate) fn cmd_text_run_move(args: &TextRunMoveArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
+    let mut edits = session.text_mut();
     let result = match (target, args.run) {
-        (GeometryTarget::Page(object), &[run]) => session
+        (GeometryTarget::Page(object), &[run]) => edits
             .move_text_run(page_index, object, run, args.dx, args.dy)
             .map(|d| (d, None)),
-        (GeometryTarget::Page(object), runs) => session
+        (GeometryTarget::Page(object), runs) => edits
             .move_text_runs(page_index, object, runs, args.dx, args.dy)
             .map(|d| (d, None)),
-        (GeometryTarget::Leaf(leaf), &[run]) => session
+        (GeometryTarget::Leaf(leaf), &[run]) => edits
             .move_text_run_in_form(page_index, leaf, run, args.dx, args.dy)
             .map(|o| (o.disclosures.clone(), Some(o))),
-        (GeometryTarget::Leaf(leaf), runs) => session
+        (GeometryTarget::Leaf(leaf), runs) => edits
             .move_text_runs_in_form(page_index, leaf, runs, args.dx, args.dy)
             .map(|o| (o.disclosures.clone(), Some(o))),
     };
@@ -458,11 +463,12 @@ pub(crate) fn cmd_text_run_merge(args: &TextRunMergeArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
+    let mut edits = session.text_mut();
     let result = match target {
-        GeometryTarget::Page(o) => session
+        GeometryTarget::Page(o) => edits
             .merge_text_runs(page_index, o, args.runs, &opts)
             .map(|r| (r, None)),
-        GeometryTarget::Leaf(l) => session
+        GeometryTarget::Leaf(l) => edits
             .merge_text_runs_in_form(page_index, l, args.runs, &opts)
             .map(|o| (o.report.clone(), reach_of(&o))),
     };
@@ -541,11 +547,12 @@ pub(crate) fn cmd_text_run_width(args: &TextRunWidthArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
+    let mut edits = session.text_mut();
     let result = match target {
-        GeometryTarget::Page(o) => session
+        GeometryTarget::Page(o) => edits
             .set_text_run_width(page_index, o, args.run, args.width)
             .map(|r| (r, None)),
-        GeometryTarget::Leaf(l) => session
+        GeometryTarget::Leaf(l) => edits
             .set_text_run_width_in_form(page_index, l, args.run, args.width)
             .map(|o| (o.report.clone(), reach_of(&o))),
     };

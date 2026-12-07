@@ -143,6 +143,7 @@ fn the_preview_lays_out_the_replacement_in_the_sibling() {
     use pdfcer_render::edit_preview::preview_outlines;
     let session = EditSession::new(variant("sibling-font.pdf"));
     let preview = session
+        .text()
         .edit_text_preview(&EditRequest::find_replace(0, "AA", "AB"), &on())
         .unwrap();
     assert_eq!(preview.base_font, "SIBBBB+pdfceSib");
@@ -158,15 +159,19 @@ fn the_preview_lays_out_the_replacement_in_the_sibling() {
 #[test]
 fn the_repertoire_adds_what_a_sibling_carries() {
     let session = EditSession::new(variant("sibling-font.pdf"));
-    let strict = session.run_repertoire(0, "AA", None).unwrap();
+    let strict = session.text().run_repertoire(0, "AA", None).unwrap();
     assert_eq!(strict.accepted.iter().collect::<String>(), "A");
-    let wide = session.run_repertoire_with(0, "AA", None, &on()).unwrap();
+    let wide = session
+        .text()
+        .run_repertoire_with(0, "AA", None, &on())
+        .unwrap();
     assert_eq!(wide.accepted.iter().collect::<String>(), "ABC");
     assert_eq!(
         wide.base_font, "SIBAAA+pdfceSib",
         "the run's own font is reported"
     );
     let pinned = session
+        .text()
         .run_repertoire_with(
             0,
             "",
@@ -180,6 +185,9 @@ fn the_repertoire_adds_what_a_sibling_carries() {
         "the caret's query (empty find, pinned operator) sees the sibling too"
     );
     let other = EditSession::new(variant("sibling-font-other-face.pdf"));
-    let none = other.run_repertoire_with(0, "AA", None, &on()).unwrap();
+    let none = other
+        .text()
+        .run_repertoire_with(0, "AA", None, &on())
+        .unwrap();
     assert_eq!(none.accepted.iter().collect::<String>(), "A");
 }

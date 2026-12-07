@@ -1,6 +1,7 @@
 //! Width, merge and split for a text object inside a form XObject — the
 //! `_in_form` twins of the page verbs (pdfcer-gui request G158).
 
+use super::TextEditsMut;
 use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome, PermissionBit};
 use crate::object::{ObjId, Object};
 use crate::text_edit::{FormatError as FmtError, FormatReport, MergeOptions, MergeReport};
@@ -48,127 +49,6 @@ pub(super) fn to_format_error(e: EditError) -> FmtError {
 }
 
 impl EditSession {
-    /// [`Self::set_text_run_width`] for a text object inside a form XObject
-    /// (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]).
-    ///
-    /// `width_pts` is page points along the run's baseline **at this
-    /// placement**; the form's stream is shared, so every other place it
-    /// is drawn changes by the same horizontal scaling. One undo entry,
-    /// `CommandKind::FormatText`.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::set_text_run_width`], plus
-    /// [`FormatError::FormLeafOutOfRange`](crate::text_edit::FormatError::FormLeafOutOfRange)
-    /// and the certification refusal (as
-    /// [`FormatError::Unsupported`](crate::text_edit::FormatError::Unsupported)).
-    pub fn set_text_run_width_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        run_index: usize,
-        width_pts: f64,
-    ) -> Result<FormTextOutcome<FormatReport>, FmtError> {
-        if !(width_pts.is_finite() && width_pts > 0.0) {
-            return Err(FmtError::BadTargetWidth(width_pts));
-        }
-        let leaf = self.form_text_leaf(page_index, leaf_index)?;
-        let text = Self::leaf_as_text(&leaf.model, leaf.object_index)?;
-        let scale = crate::vector::edit::text_run_width_scale(text, run_index)?;
-        let span = super::run_span(text, run_index)?;
-        let target = crate::text_edit::EditTarget::Form {
-            object: leaf.form.num,
-        };
-        let report = self.fit_run_to_width(page_index, target, span, scale, width_pts)?;
-        Ok(self.form_text_outcome(report, leaf.form))
-    }
-
-    /// [`Self::merge_text_runs`] for a text object inside a form XObject
-    /// (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]). The
-    /// merge shows wherever the form is drawn. One undo entry,
-    /// `CommandKind::MergeTextRuns`.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::merge_text_runs`], plus
-    /// [`FormatError::FormLeafOutOfRange`](crate::text_edit::FormatError::FormLeafOutOfRange)
-    /// and the certification refusal.
-    pub fn merge_text_runs_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        runs: &[usize],
-        opts: &MergeOptions,
-    ) -> Result<FormTextOutcome<MergeReport>, FmtError> {
-        let leaf = self.form_text_leaf(page_index, leaf_index)?;
-        let text = Self::leaf_as_text(&leaf.model, leaf.object_index)?;
-        if let Some(refusal) = crate::vector::text_merge_refusal(text, runs) {
-            return Err(refusal.into());
-        }
-        let spans: Vec<crate::span::ByteSpan> = runs
-            .iter()
-            .filter_map(|&i| text.runs.get(i).map(|r| r.bytes))
-            .collect();
-        let target = self
-            .form_plan_target(page_index, leaf.form)
-            .ok_or_else(|| FmtError::Unsupported("the form is not drawn on this page".into()))?;
-        let plan =
-            crate::text_edit::merge::plan_merge(&self.view(), &target, &leaf.stream, &spans, opts)?;
-        let command = self.form_edit_command_kind(
-            CommandKind::MergeTextRuns,
-            leaf.form,
-            &leaf.form_dict,
-            plan.new_content,
-        );
-        self.commit(command);
-        Ok(self.form_text_outcome(plan.report, leaf.form))
-    }
-
-    /// [`Self::split_text_object`] for a text object inside a form XObject
-    /// (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]). One
-    /// undo entry, `CommandKind::SplitTextObject`.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::split_text_object`] and [`Self::move_node_in_form`].
-    pub fn split_text_object_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        before_runs: &[usize],
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        self.form_surgery_inner(
-            CommandKind::SplitTextObject,
-            page_index,
-            leaf_index,
-            |stream, model, object_index| {
-                super::plan_text_split(stream, model, object_index, before_runs)
-            },
-        )
-    }
-
-    /// [`Self::text_object_split_plan`] for a text object inside a form
-    /// XObject (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]):
-    /// the cuts to pass to [`Self::split_text_object_in_form`] and the same
-    /// disclosures, including the line-inference sentence for
-    /// [`SplitGranularity::Line`](crate::vector::SplitGranularity::Line).
-    /// Nothing is mutated.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`], [`EditError::FormLeafOutOfRange`], or
-    /// [`EditError::VectorEdit`] for a leaf that is not text.
-    pub fn text_object_split_plan_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        granularity: crate::vector::SplitGranularity,
-    ) -> Result<(Vec<usize>, Vec<String>), EditError> {
-        let (leaf, _form) = self.form_leaf_at(page_index, leaf_index)?;
-        let text = super::vector_object_as_text(&leaf.object, leaf_index)?;
-        Ok(super::split_plan_of(text, granularity))
-    }
-
     /// The guards the form text verbs share, then the leaf's form, its
     /// current stream and the model decomposed from the leaf's placement.
     fn form_text_leaf(
@@ -233,5 +113,132 @@ impl EditSession {
             invocations: reach.invocations,
             pages: reach.pages,
         }
+    }
+}
+
+impl TextEditsMut<'_> {
+    /// [`Self::set_text_run_width`] for a text object inside a form XObject
+    /// (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]).
+    ///
+    /// `width_pts` is page points along the run's baseline **at this
+    /// placement**; the form's stream is shared, so every other place it
+    /// is drawn changes by the same horizontal scaling. One undo entry,
+    /// `CommandKind::FormatText`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::set_text_run_width`], plus
+    /// [`FormatError::FormLeafOutOfRange`](crate::text_edit::FormatError::FormLeafOutOfRange)
+    /// and the certification refusal (as
+    /// [`FormatError::Unsupported`](crate::text_edit::FormatError::Unsupported)).
+    pub fn set_text_run_width_in_form(
+        &mut self,
+        page_index: usize,
+        leaf_index: usize,
+        run_index: usize,
+        width_pts: f64,
+    ) -> Result<FormTextOutcome<FormatReport>, FmtError> {
+        let this = &mut *self.session;
+        if !(width_pts.is_finite() && width_pts > 0.0) {
+            return Err(FmtError::BadTargetWidth(width_pts));
+        }
+        let leaf = this.form_text_leaf(page_index, leaf_index)?;
+        let text = EditSession::leaf_as_text(&leaf.model, leaf.object_index)?;
+        let scale = crate::vector::edit::text_run_width_scale(text, run_index)?;
+        let span = super::run_span(text, run_index)?;
+        let target = crate::text_edit::EditTarget::Form {
+            object: leaf.form.num,
+        };
+        let report = this.fit_run_to_width(page_index, target, span, scale, width_pts)?;
+        Ok(this.form_text_outcome(report, leaf.form))
+    }
+
+    /// [`Self::merge_text_runs`] for a text object inside a form XObject
+    /// (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]). The
+    /// merge shows wherever the form is drawn. One undo entry,
+    /// `CommandKind::MergeTextRuns`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::merge_text_runs`], plus
+    /// [`FormatError::FormLeafOutOfRange`](crate::text_edit::FormatError::FormLeafOutOfRange)
+    /// and the certification refusal.
+    pub fn merge_text_runs_in_form(
+        &mut self,
+        page_index: usize,
+        leaf_index: usize,
+        runs: &[usize],
+        opts: &MergeOptions,
+    ) -> Result<FormTextOutcome<MergeReport>, FmtError> {
+        let this = &mut *self.session;
+        let leaf = this.form_text_leaf(page_index, leaf_index)?;
+        let text = EditSession::leaf_as_text(&leaf.model, leaf.object_index)?;
+        if let Some(refusal) = crate::vector::text_merge_refusal(text, runs) {
+            return Err(refusal.into());
+        }
+        let spans: Vec<crate::span::ByteSpan> = runs
+            .iter()
+            .filter_map(|&i| text.runs.get(i).map(|r| r.bytes))
+            .collect();
+        let target = this
+            .form_plan_target(page_index, leaf.form)
+            .ok_or_else(|| FmtError::Unsupported("the form is not drawn on this page".into()))?;
+        let plan =
+            crate::text_edit::merge::plan_merge(&this.view(), &target, &leaf.stream, &spans, opts)?;
+        let command = this.form_edit_command_kind(
+            CommandKind::MergeTextRuns,
+            leaf.form,
+            &leaf.form_dict,
+            plan.new_content,
+        );
+        this.commit(command);
+        Ok(this.form_text_outcome(plan.report, leaf.form))
+    }
+
+    /// [`Self::split_text_object`] for a text object inside a form XObject
+    /// (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]). One
+    /// undo entry, `CommandKind::SplitTextObject`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::split_text_object`] and [`EditSession::move_node_in_form`].
+    pub fn split_text_object_in_form(
+        &mut self,
+        page_index: usize,
+        leaf_index: usize,
+        before_runs: &[usize],
+    ) -> Result<FormSurgeryOutcome, EditError> {
+        let this = &mut *self.session;
+        this.form_surgery_inner(
+            CommandKind::SplitTextObject,
+            page_index,
+            leaf_index,
+            |stream, model, object_index| {
+                super::plan_text_split(stream, model, object_index, before_runs)
+            },
+        )
+    }
+
+    /// [`Self::text_object_split_plan`] for a text object inside a form
+    /// XObject (`leaf_index` indexes [`crate::vector::PageObjects::leaves`]):
+    /// the cuts to pass to [`Self::split_text_object_in_form`] and the same
+    /// disclosures, including the line-inference sentence for
+    /// [`SplitGranularity::Line`](crate::vector::SplitGranularity::Line).
+    /// Nothing is mutated.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::PageOutOfRange`], [`EditError::FormLeafOutOfRange`], or
+    /// [`EditError::VectorEdit`] for a leaf that is not text.
+    pub fn text_object_split_plan_in_form(
+        &mut self,
+        page_index: usize,
+        leaf_index: usize,
+        granularity: crate::vector::SplitGranularity,
+    ) -> Result<(Vec<usize>, Vec<String>), EditError> {
+        let this = &mut *self.session;
+        let (leaf, _form) = this.form_leaf_at(page_index, leaf_index)?;
+        let text = super::vector_object_as_text(&leaf.object, leaf_index)?;
+        Ok(super::split_plan_of(text, granularity))
     }
 }

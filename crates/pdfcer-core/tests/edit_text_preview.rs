@@ -25,7 +25,7 @@ fn session(rel: &str) -> EditSession {
 }
 
 fn preview(s: &mut EditSession, find: &str, replace: &str) -> Result<TextEditPreview, EditError> {
-    s.edit_text_preview(
+    s.text().edit_text_preview(
         &EditRequest::find_replace(0, find, replace),
         &EditOptions::default(),
     )
@@ -56,11 +56,12 @@ fn parity(rel: &str, find: &str, replace: &str) {
         "nothing trims: the whole replace is laid out"
     );
     assert!(!s.can_undo(), "a preview records no command");
-    s.edit_text(
-        &EditRequest::find_replace(0, find, replace),
-        &EditOptions::default(),
-    )
-    .expect("the commit succeeds");
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, find, replace),
+            &EditOptions::default(),
+        )
+        .expect("the commit succeeds");
     let after = preview(&mut s, replace, replace).expect("the committed text is there");
     assert_same_layout(&before, &after);
 }
@@ -81,6 +82,7 @@ fn preview_refuses_what_the_commit_refuses() {
     let mut s = session("textedit/subset_missing.pdf");
     let p = preview(&mut s, "cat", "caz").expect_err("z is not in the subset");
     let c = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "cat", "caz"),
             &EditOptions::default(),
@@ -114,7 +116,7 @@ fn a_form_target_is_refused() {
     let mut req = EditRequest::find_replace(0, "teh", "the");
     req.target = EditTarget::Form { object: 4 };
     assert!(matches!(
-        s.edit_text_preview(&req, &EditOptions::default()),
+        s.text().edit_text_preview(&req, &EditOptions::default()),
         Err(EditError::Unsupported(_))
     ));
 }
@@ -196,6 +198,7 @@ fn a_font_object_change_reaches_the_next_preview() {
     assert!(s.is_modified(), "{plan:?}");
     let after_preview = preview(&mut s, "cat", "caz").map(|p| p.glyphs.len());
     let after_commit = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "cat", "caz"),
             &EditOptions::default(),
@@ -219,12 +222,14 @@ fn a_preview_runs_through_a_shared_handle() {
     let render = std::sync::Arc::clone(&s);
     let worker = std::thread::spawn(move || render.pages().map(|p| p.len()));
     let first = s
+        .text()
         .edit_text_preview(
             &EditRequest::find_replace(0, "teh", "the"),
             &EditOptions::default(),
         )
         .expect("previewable");
     let again = s
+        .text()
         .edit_text_preview(
             &EditRequest::find_replace(0, "teh", "the"),
             &EditOptions::default(),

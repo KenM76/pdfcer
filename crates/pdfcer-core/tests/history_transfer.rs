@@ -30,7 +30,8 @@ fn saved(s: &EditSession) -> Vec<u8> {
 /// bytes), an `/Info` edit and a rotation on the redo stack.
 fn edited() -> EditSession {
     let mut s = session(&base());
-    s.add_text(&AddTextRequest::new(0, (100.0, 650.0), "Moved run"))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Moved run"))
         .unwrap();
     s.set_info_field(InfoField::Title, Some("Carried")).unwrap();
     s.page_ops_mut().rotate_pages(&[0], 90).unwrap();

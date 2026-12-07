@@ -122,11 +122,12 @@ fn the_repertoire_offers_post_named_glyphs_only_with_the_reader() {
     for doc in [simple(), composite()] {
         let session = EditSession::new(doc);
         let rep = session
+            .text()
             .run_repertoire_with(0, "ABC", None, &opts())
             .unwrap();
         assert!(rep.accepts('D') && rep.accepts('\u{394}'));
         assert!(!rep.accepts('E'));
-        let strict = session.run_repertoire(0, "ABC", None).unwrap();
+        let strict = session.text().run_repertoire(0, "ABC", None).unwrap();
         assert!(!strict.accepts('\u{394}'));
     }
 }

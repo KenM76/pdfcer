@@ -191,7 +191,8 @@ fn the_disclosure_and_the_file_agree_about_the_new_key() {
 #[test]
 fn the_session_path_writes_the_resource_too() {
     let mut s = EditSession::new(Document::load(&fixture()).expect("load"));
-    s.format_text(&request("Helvetica"), &FormatOptions::default())
+    s.text_mut()
+        .format_text(&request("Helvetica"), &FormatOptions::default())
         .expect("standard-14");
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -211,7 +212,8 @@ fn the_session_path_writes_the_resource_too() {
 fn undoing_the_restyle_also_removes_the_font_it_added() {
     let original = std::fs::read(fixture()).expect("read fixture");
     let mut s = EditSession::new(Document::load(&fixture()).expect("load"));
-    s.format_text(&request("Helvetica"), &FormatOptions::default())
+    s.text_mut()
+        .format_text(&request("Helvetica"), &FormatOptions::default())
         .expect("standard-14");
     assert!(!s.dirty_set().is_empty(), "the restyle did something");
 

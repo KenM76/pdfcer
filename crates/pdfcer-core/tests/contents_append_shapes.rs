@@ -298,7 +298,7 @@ fn add_text_survives_an_indirect_array_contents() {
 
     let mut s = session(indirect_array_page());
     let req = AddTextRequest::new(0, (50.0, 50.0), "hello");
-    s.add_text(&req).expect("add_text");
+    s.text_mut().add_text(&req).expect("add_text");
 
     assert_page_tree_walks(&mut s, "add_text / indirect array");
 
@@ -322,7 +322,8 @@ fn add_text_survives_every_other_contents_shape() {
     ] {
         let mut s = session(bytes);
         let req = AddTextRequest::new(0, (50.0, 50.0), "hello");
-        s.add_text(&req)
+        s.text_mut()
+            .add_text(&req)
             .unwrap_or_else(|e| panic!("{what}: add_text: {e}"));
         assert_page_tree_walks(&mut s, what);
     }

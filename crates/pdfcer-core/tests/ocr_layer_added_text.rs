@@ -52,7 +52,7 @@ fn missed_word() -> AddTextRequest {
 #[test]
 fn added_text_is_found_as_a_manual_layer() {
     let mut s = EditSession::new(plain());
-    s.add_text(&missed_word()).unwrap();
+    s.text_mut().add_text(&missed_word()).unwrap();
     let layers = s.find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].engine.as_deref(), Some("manual"));
@@ -63,7 +63,7 @@ fn added_text_is_found_as_a_manual_layer() {
 #[test]
 fn removing_the_layer_takes_the_added_text() {
     let mut s = EditSession::new(plain());
-    s.add_text(&missed_word()).unwrap();
+    s.text_mut().add_text(&missed_word()).unwrap();
     let layers = s.find_ocr_layers().unwrap();
     s.remove_ocr_layer(&layers[0]).unwrap();
     let text = page_text(&s);
@@ -75,7 +75,7 @@ fn removing_the_layer_takes_the_added_text() {
 fn an_ocr_rerun_replaces_the_added_text() {
     let mut s = EditSession::new(plain());
     ocr(&mut s);
-    s.add_text(&missed_word()).unwrap();
+    s.text_mut().add_text(&missed_word()).unwrap();
     assert_eq!(s.find_ocr_layers().unwrap().len(), 2);
     ocr(&mut s);
     let layers = s.find_ocr_layers().unwrap();
@@ -88,7 +88,9 @@ fn an_ocr_rerun_replaces_the_added_text() {
 fn added_text_on_a_group_keeps_the_marker_outermost() {
     let mut s = EditSession::new(plain());
     let group = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
-    s.add_text(&missed_word().on_layer(group)).unwrap();
+    s.text_mut()
+        .add_text(&missed_word().on_layer(group))
+        .unwrap();
     let layers = s.find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1, "the marker must open the stream");
     assert_eq!(layers[0].optional_content, Some(group));

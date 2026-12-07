@@ -66,7 +66,9 @@ fn pdf(placements: &[&str]) -> Vec<u8> {
 fn underlined(placements: &[&str]) -> EditSession {
     let mut s = EditSession::new(Document::from_bytes(pdf(placements)).unwrap());
     let req = FormatRequest::new(0, "World").decoration(DecorationSet::UNDERLINE);
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     s
 }
 
@@ -113,7 +115,9 @@ fn a_form_painted_twice_gets_one_rule_set() {
 #[test]
 fn moving_the_run_in_the_form_moves_its_rule() {
     let mut s = underlined(&["1 0 0 1 0 0"]);
-    s.move_text_run_in_form(0, 0, 1, 20.0, 0.0).unwrap();
+    s.text_mut()
+        .move_text_run_in_form(0, 0, 1, 20.0, 0.0)
+        .unwrap();
     let text = form_text(&saved(&s));
     assert_eq!(rule_origins(&text), [[220.0, 700.0]], "{text}");
 }

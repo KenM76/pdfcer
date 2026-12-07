@@ -175,6 +175,7 @@ fn mark_changes_ungrouped(
     if options.summary_page {
         let text = summary_text(report, options);
         let placed = session
+            .text_mut()
             .place_text(&text, &PageTemplate::new(), InsertPosition::Start)
             .map_err(ResultError::Summary)?;
         out.summary = Some(placed);

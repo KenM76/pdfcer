@@ -320,6 +320,7 @@ fn the_session_verb_splits_the_object_and_undoes_byte_identically() {
     let before = s.page_objects(0).expect("objects").objects.len();
     let idx = text_object_index(&mut s);
     let (points, disclosures) = s
+        .text_mut()
         .text_object_split_plan(0, idx, SplitGranularity::Run)
         .expect("plan");
     assert_eq!(points, vec![1, 2]);
@@ -328,7 +329,10 @@ fn the_session_verb_splits_the_object_and_undoes_byte_identically() {
         "Run granularity infers nothing: {disclosures:?}"
     );
 
-    let d = s.split_text_object(0, idx, &points).expect("splits");
+    let d = s
+        .text_mut()
+        .split_text_object(0, idx, &points)
+        .expect("splits");
     assert!(d.is_empty(), "the surgery guesses nothing: {d:?}");
 
     let after = s.page_objects(0).expect("objects").objects.len();
@@ -350,6 +354,7 @@ fn line_granularity_discloses_its_inference() {
     let mut s = EditSession::new(doc);
     let idx = text_object_index(&mut s);
     let (points, disclosures) = s
+        .text_mut()
         .text_object_split_plan(0, idx, SplitGranularity::Line)
         .expect("plan");
     assert_eq!(points, vec![1]);
@@ -368,10 +373,12 @@ fn the_session_preflight_answers_the_content_stream_refusals_without_mutating() 
     let mut s = EditSession::new(Document::from_bytes(src.clone()).expect("parses"));
     let idx = text_object_index(&mut s);
     let (cuts, _) = s
+        .text_mut()
         .text_object_split_plan(0, idx, SplitGranularity::Line)
         .expect("plan");
     assert_eq!(
-        s.text_object_split_refusal(0, idx, &cuts)
+        s.text_mut()
+            .text_object_split_refusal(0, idx, &cuts)
             .expect("preflight"),
         Some(VectorEditError::SplitAtLineShowOperator { index: 1 })
     );
@@ -386,16 +393,19 @@ fn the_session_preflight_answers_the_content_stream_refusals_without_mutating() 
     );
     let idx = text_object_index(&mut s);
     assert_eq!(
-        s.text_object_split_refusal(0, idx, &[1])
+        s.text_mut()
+            .text_object_split_refusal(0, idx, &[1])
             .expect("preflight"),
         Some(VectorEditError::SplitInsideMarkedContent { index: 1 })
     );
     assert_eq!(
-        s.text_object_split_refusal(0, idx, &[]).expect("preflight"),
+        s.text_mut()
+            .text_object_split_refusal(0, idx, &[])
+            .expect("preflight"),
         Some(VectorEditError::EmptySplit)
     );
     assert!(
-        s.text_object_split_refusal(0, 99, &[1]).is_err(),
+        s.text_mut().text_object_split_refusal(0, 99, &[1]).is_err(),
         "an object index naming nothing is the caller's error, not a refusal of the cuts"
     );
 }
@@ -406,12 +416,13 @@ fn the_session_preflight_passes_a_split_the_press_performs() {
         EditSession::new(Document::from_bytes(bytes_of("runs-td-relative.pdf")).expect("parses"));
     let idx = text_object_index(&mut s);
     assert_eq!(
-        s.text_object_split_refusal(0, idx, &[1, 2])
+        s.text_mut()
+            .text_object_split_refusal(0, idx, &[1, 2])
             .expect("preflight"),
         None
     );
     assert_eq!(s.undo_depth(), 0, "a passing preflight commits nothing");
-    assert!(s.split_text_object(0, idx, &[1, 2]).is_ok());
+    assert!(s.text_mut().split_text_object(0, idx, &[1, 2]).is_ok());
 }
 
 /// The paint-order index of the page's first text object.

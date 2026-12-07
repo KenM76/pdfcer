@@ -248,6 +248,7 @@ fn session_add_text_is_one_undoable_command_that_restores_the_original() {
     let mut session = EditSession::new(doc);
 
     let report = session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Session run"))
         .expect("session add succeeds");
     assert_eq!(report.base_font, "Helvetica");
@@ -439,6 +440,7 @@ fn boxed_session_add_is_one_undoable_command_restoring_the_original() {
     let mut session = EditSession::new(doc);
 
     let report = session
+        .text_mut()
         .add_text(
             &AddTextRequest::new(0, (0.0, 0.0), "boxed session run wraps here")
                 .with_font(Std14::Courier)

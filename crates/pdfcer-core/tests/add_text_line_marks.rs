@@ -23,14 +23,16 @@ fn session() -> EditSession {
 /// Add `text` boxed at the bottom of the page, `width` wide, and re-open it.
 fn typed(text: &str, width: f64) -> BlockHit {
     let mut s = session();
-    s.add_text(
-        &AddTextRequest::new(0, (0.0, 0.0), text)
-            .with_font(Std14::Helvetica)
-            .with_size(12.0)
-            .with_box(72.0, 60.0, width, 120.0),
-    )
-    .expect("adds");
-    s.block_at_point(0, 74.0, 170.0)
+    s.text_mut()
+        .add_text(
+            &AddTextRequest::new(0, (0.0, 0.0), text)
+                .with_font(Std14::Helvetica)
+                .with_size(12.0)
+                .with_box(72.0, 60.0, width, 120.0),
+        )
+        .expect("adds");
+    s.text()
+        .block_at_point(0, 74.0, 170.0)
         .expect("ok")
         .expect("a block")
 }
@@ -62,9 +64,11 @@ fn wraps_breaks_and_blank_lines_all_read_back() {
 #[test]
 fn point_text_opens_marked() {
     let mut s = session();
-    s.add_text(&AddTextRequest::new(0, (300.0, 40.0), "one line").with_size(12.0))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (300.0, 40.0), "one line").with_size(12.0))
         .expect("adds");
     let hit = s
+        .text()
         .block_at_point(0, 302.0, 43.0)
         .expect("ok")
         .expect("a block");

@@ -103,6 +103,7 @@ fn first_glyph(bytes: Vec<u8>) -> GlyphProvenance {
 fn bold_off_on_helvetica_bold_binds_helvetica_at_rung_2() {
     let mut s = session(page(&["Helvetica-Bold"], PLAIN, ""));
     let r = s
+        .text_mut()
         .format_text(&style(Some(false), None), &FormatOptions::default())
         .unwrap();
     let l = r.style_ladder.as_ref().unwrap();
@@ -129,6 +130,7 @@ fn bold_off_on_helvetica_bold_binds_helvetica_at_rung_2() {
 fn bold_off_prefers_a_plain_face_already_on_the_page() {
     let mut s = session(page(&["Helvetica-Bold", "Helvetica"], PLAIN, ""));
     let r = s
+        .text_mut()
         .format_text(&style(Some(false), None), &FormatOptions::default())
         .unwrap();
     let l = r.style_ladder.as_ref().unwrap();
@@ -140,6 +142,7 @@ fn bold_off_prefers_a_plain_face_already_on_the_page() {
 fn bold_off_keeps_the_italic_axis_the_face_carries() {
     let mut s = session(page(&["Helvetica-BoldOblique"], PLAIN, ""));
     let r = s
+        .text_mut()
         .format_text(&style(Some(false), None), &FormatOptions::default())
         .unwrap();
     let l = r.style_ladder.as_ref().unwrap();
@@ -150,6 +153,7 @@ fn bold_off_keeps_the_italic_axis_the_face_carries() {
 fn bold_off_with_no_plain_face_of_the_family_is_refused() {
     let mut s = session(page(&["Verdana-Bold"], PLAIN, ""));
     let err = s
+        .text_mut()
         .format_text(&style(Some(false), None), &FormatOptions::default())
         .unwrap_err();
     assert!(
@@ -165,6 +169,7 @@ fn italic_off_removes_a_synthetic_shear_from_the_text_matrix() {
     let mut s = session(page(&["Helvetica"], content, ""));
     assert!(shear_of(first_glyph(saved(&s)).text_matrix.map(f64::from)) > 0.2);
     let r = s
+        .text_mut()
         .format_text(&style(None, Some(false)), &FormatOptions::default())
         .unwrap();
     let l = r.style_ladder.as_ref().unwrap();
@@ -179,11 +184,13 @@ fn italic_off_removes_a_synthetic_shear_from_the_text_matrix() {
 fn italic_on_then_off_round_trips_to_an_unsheared_run() {
     let mut s = session(page(&["Verdana"], PLAIN, ""));
     let on = s
+        .text_mut()
         .format_text(&style(None, Some(true)), &FormatOptions::default())
         .unwrap();
     assert_eq!(on.style_ladder.unwrap().rung, StyleRung::Synthetic);
     assert!(shear_of(first_glyph(saved(&s)).text_matrix.map(f64::from)) > 0.2);
-    s.format_text(&style(None, Some(false)), &FormatOptions::default())
+    s.text_mut()
+        .format_text(&style(None, Some(false)), &FormatOptions::default())
         .unwrap();
     let tm = first_glyph(saved(&s)).text_matrix.map(f64::from);
     assert!(shear_of(tm).abs() < 1e-4, "{tm:?}");
@@ -194,6 +201,7 @@ fn bold_off_removes_a_synthetic_stroke() {
     let content = "BT /F1 12 Tf 2 Tr 0.264 w 72 700 Td (hello) Tj ET";
     let mut s = session(page(&["Verdana"], content, ""));
     let r = s
+        .text_mut()
         .format_text(&style(Some(false), None), &FormatOptions::default())
         .unwrap();
     let l = r.style_ladder.as_ref().unwrap();
@@ -206,6 +214,7 @@ fn bold_off_removes_a_synthetic_stroke() {
 fn a_rung_4_bold_reads_back_as_synthetic_bold() {
     let mut s = session(page(&["Verdana"], PLAIN, ""));
     let r = s
+        .text_mut()
         .format_text(&style(Some(true), None), &FormatOptions::default())
         .unwrap();
     assert_eq!(r.style_ladder.unwrap().rung, StyleRung::Synthetic);

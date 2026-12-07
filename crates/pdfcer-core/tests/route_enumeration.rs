@@ -112,12 +112,16 @@ fn a_pinned_empty_find_resolves_to_the_operator_on_every_route() {
     );
 
     // Route 3 — the font pre-flight.
-    let pre = session.preview_font_resources(0, "", Some(span)).unwrap();
+    let pre = session
+        .text()
+        .preview_font_resources(0, "", Some(span))
+        .unwrap();
     assert_eq!(pre.text, "hello world", "preview_font_resources resolves");
 
     // Route 4 — the style query. THE ONE THAT WAS LEFT, and the one whose
     // wrong answer is a routing decision rather than a list entry.
     let res = session
+        .text()
         .preview_style_resolution(0, "", Some(span), StyleSynthesis::Bold)
         .expect("preview_style_resolution resolves");
     let combined = format!("{:?}", res.combined);
@@ -142,13 +146,17 @@ fn the_two_preview_queries_agree_with_an_explicit_find() {
     let s = EditSession::new(doc());
 
     assert_eq!(
-        s.preview_font_resources(0, "", Some(span)).unwrap(),
-        s.preview_font_resources(0, "hello world", None).unwrap()
+        s.text().preview_font_resources(0, "", Some(span)).unwrap(),
+        s.text()
+            .preview_font_resources(0, "hello world", None)
+            .unwrap()
     );
     assert_eq!(
-        s.preview_style_resolution(0, "", Some(span), StyleSynthesis::Bold)
+        s.text()
+            .preview_style_resolution(0, "", Some(span), StyleSynthesis::Bold)
             .unwrap(),
-        s.preview_style_resolution(0, "hello world", None, StyleSynthesis::Bold)
+        s.text()
+            .preview_style_resolution(0, "hello world", None, StyleSynthesis::Bold)
             .unwrap()
     );
     let _ = d;
@@ -182,10 +190,11 @@ fn an_unpinned_empty_find_is_refused_on_every_route() {
     .unwrap_err();
     assert!(e.to_string().contains("empty find text"), "plan_edit: {e}");
 
-    let e = s.preview_font_resources(0, "", None).unwrap_err();
+    let e = s.text().preview_font_resources(0, "", None).unwrap_err();
     assert!(e.to_string().contains("empty find text"), "pre-flight: {e}");
 
     let e = s
+        .text()
         .preview_style_resolution(0, "", None, StyleSynthesis::Bold)
         .unwrap_err();
     assert!(e.to_string().contains("empty find text"), "style: {e}");

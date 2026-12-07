@@ -53,6 +53,7 @@ fn ops(s: &EditSession) -> Vec<(String, String)> {
 fn each_look_previews_as_its_own_run() {
     let s = session();
     let p = s
+        .text()
         .edit_block_text_preview(0, 0, NEW, &BlockEditOptions::default())
         .expect("preview");
     assert_eq!(p.report.looks, 3, "{:?}", p.report);
@@ -90,9 +91,13 @@ fn the_commit_writes_each_look_and_equals_the_preview() {
     let mut s = session();
     let opts = BlockEditOptions::default();
     let p = s
+        .text()
         .edit_block_text_preview(0, 0, NEW, &opts)
         .expect("preview");
-    let r = s.edit_block_text(0, 0, NEW, &opts).expect("edit");
+    let r = s
+        .text_mut()
+        .edit_block_text(0, 0, NEW, &opts)
+        .expect("edit");
     assert_eq!(p.report, r);
     let ops = ops(&s);
     let shown = |font: &str| {
@@ -119,6 +124,7 @@ fn the_commit_writes_each_look_and_equals_the_preview() {
 fn unchanged_text_inherits_nothing() {
     let s = session();
     let p = s
+        .text()
         .edit_block_text_preview(
             0,
             0,

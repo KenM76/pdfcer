@@ -56,7 +56,8 @@ fn session() -> EditSession {
 }
 
 fn hit(s: &EditSession) -> RecognisedBlockHit {
-    s.recognised_block_at_point(0, 80.0, 703.0)
+    s.text()
+        .recognised_block_at_point(0, 80.0, 703.0)
         .unwrap()
         .expect("the layer's block is under the point")
 }
@@ -89,8 +90,10 @@ fn the_lookup_reads_the_layer_words_and_nothing_visible() {
 fn unchanged_text_commits_nothing() {
     let mut s = session();
     let depth = s.undo_depth();
+    let block = hit(&s).block_index;
     let r = s
-        .edit_recognised_block_text(0, hit(&s).block_index, ORIGINAL, &EditOptions::default())
+        .text_mut()
+        .edit_recognised_block_text(0, block, ORIGINAL, &EditOptions::default())
         .unwrap();
     assert_eq!((r.words_replaced, r.words_deleted), (0, 0));
     assert_eq!(s.undo_depth(), depth);
@@ -102,6 +105,7 @@ fn one_changed_word_moves_nothing_else() {
     let before = hit(&s);
     let text = ORIGINAL.replace("REVISION C", "REVISION D");
     let r = s
+        .text_mut()
         .edit_recognised_block_text(0, before.block_index, &text, &EditOptions::default())
         .unwrap();
     assert_eq!(r.words_replaced, 1, "{r:?}");
@@ -124,6 +128,7 @@ fn a_shorter_word_is_fitted_to_the_old_width() {
     let before = hit(&s);
     let text = ORIGINAL.replace("REVISION", "REV");
     let r = s
+        .text_mut()
         .edit_recognised_block_text(0, before.block_index, &text, &EditOptions::default())
         .unwrap();
     let fit = &r.fits[0];
@@ -143,6 +148,7 @@ fn a_deleted_and_a_merged_word_are_reported() {
     let mut s = session();
     let b = hit(&s).block_index;
     let r = s
+        .text_mut()
         .edit_recognised_block_text(
             0,
             b,
@@ -164,10 +170,12 @@ fn the_preview_changes_nothing_and_matches_the_commit() {
     let saved = bytes(&s);
     let text = ORIGINAL.replace("PLAN", "PLANS");
     let preview = s
+        .text()
         .edit_recognised_block_text_preview(0, b, &text, &EditOptions::default())
         .unwrap();
     assert_eq!(bytes(&s), saved);
     let mut done = s
+        .text_mut()
         .edit_recognised_block_text(0, b, &text, &EditOptions::default())
         .unwrap();
     done.content_object = preview.report.content_object;
@@ -184,6 +192,7 @@ fn unchanged_text_lays_out_the_block_as_it_is() {
     let s = session();
     let h = hit(&s);
     let p = s
+        .text()
         .edit_recognised_block_text_preview(0, h.block_index, ORIGINAL, &EditOptions::default())
         .unwrap();
     assert_eq!(p.lines.len(), 2, "{:?}", p.lines);
@@ -237,6 +246,7 @@ fn a_replaced_word_is_laid_out_in_the_old_words_box() {
     let h = hit(&s);
     let text = ORIGINAL.replace("PLAN", "PLANS");
     let p = s
+        .text()
         .edit_recognised_block_text_preview(0, h.block_index, &text, &EditOptions::default())
         .unwrap();
     assert_eq!(p.lines[0].text, "SITE PLANS REVISION C");
@@ -258,6 +268,7 @@ fn a_replaced_word_is_laid_out_in_the_old_words_box() {
     // narrower than PLAN's own were, all at the one scaling the report
     // states.
     let was = s
+        .text()
         .edit_recognised_block_text_preview(0, h.block_index, ORIGINAL, &EditOptions::default())
         .unwrap();
     let plan_scale = was.runs[0].glyphs[4].matrix[0];
@@ -290,13 +301,14 @@ fn undo_restores_the_page() {
     let mut s = session();
     let saved = bytes(&s);
     let b = hit(&s).block_index;
-    s.edit_recognised_block_text(
-        0,
-        b,
-        &ORIGINAL.replace("SITE", "PARK"),
-        &EditOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .edit_recognised_block_text(
+            0,
+            b,
+            &ORIGINAL.replace("SITE", "PARK"),
+            &EditOptions::default(),
+        )
+        .unwrap();
     assert_ne!(bytes(&s), saved);
     assert!(matches!(
         s.undo(),

@@ -48,20 +48,24 @@ fn a_run_added_after_an_earlier_edit_is_not_duplicated_by_the_next_edit() {
 
     // T1, then a content rewrite (the first_edit sweep), then T2, then another
     // rewrite — the sequence that armed the duplication before Pass 251.0.
-    s.add_text(&AddTextRequest::new(0, (100.0, 640.0), "MARKERONE").with_size(12.0))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 640.0), "MARKERONE").with_size(12.0))
         .expect("add T1");
-    s.edit_text(
-        &EditRequest::find_replace(0, "Original", "Changed"),
-        &EditOptions::default(),
-    )
-    .expect("first content rewrite");
-    s.add_text(&AddTextRequest::new(0, (100.0, 610.0), "MARKERTWO").with_size(12.0))
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, "Original", "Changed"),
+            &EditOptions::default(),
+        )
+        .expect("first content rewrite");
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 610.0), "MARKERTWO").with_size(12.0))
         .expect("add T2");
-    s.edit_text(
-        &EditRequest::find_replace(0, "Changed", "Changed2"),
-        &EditOptions::default(),
-    )
-    .expect("second content rewrite");
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, "Changed", "Changed2"),
+            &EditOptions::default(),
+        )
+        .expect("second content rewrite");
 
     let (bytes, _) = s.to_full_bytes(&SaveOptions::default()).expect("save");
     let text = page0_text(&bytes);
@@ -81,20 +85,23 @@ fn a_run_added_after_an_earlier_edit_is_not_duplicated_by_the_next_edit() {
 #[test]
 fn each_further_edit_does_not_add_another_copy() {
     let mut s = EditSession::new(plain());
-    s.edit_text(
-        &EditRequest::find_replace(0, "Original", "Changed"),
-        &EditOptions::default(),
-    )
-    .expect("prime with a first rewrite");
-    s.add_text(&AddTextRequest::new(0, (100.0, 600.0), "COMPOUND").with_size(12.0))
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, "Original", "Changed"),
+            &EditOptions::default(),
+        )
+        .expect("prime with a first rewrite");
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 600.0), "COMPOUND").with_size(12.0))
         .expect("add");
     // Three further surgeries; the old bug produced one extra copy per surgery.
     for (from, to) in [("Changed", "Ch2"), ("Ch2", "Ch3"), ("Ch3", "Ch4")] {
-        s.edit_text(
-            &EditRequest::find_replace(0, from, to),
-            &EditOptions::default(),
-        )
-        .expect("further rewrite");
+        s.text_mut()
+            .edit_text(
+                &EditRequest::find_replace(0, from, to),
+                &EditOptions::default(),
+            )
+            .expect("further rewrite");
     }
     let (bytes, _) = s.to_full_bytes(&SaveOptions::default()).expect("save");
     let text = page0_text(&bytes);
@@ -152,10 +159,12 @@ fn reflow_keeps_text_added_this_session() {
     )
     .expect("load reflow.pdf");
     let mut s = EditSession::new(doc);
-    s.add_text(&AddTextRequest::new(0, (100.0, 600.0), "KEEPME").with_size(12.0))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 600.0), "KEEPME").with_size(12.0))
         .expect("add");
 
     let report = s
+        .text_mut()
         .reflow_block(0, 0, &ReflowRequest::new().with_wrap_width(400.0))
         .expect("reflow must COMMIT now, not refuse — the appended run is in the plan's source");
 

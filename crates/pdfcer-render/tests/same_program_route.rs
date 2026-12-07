@@ -185,7 +185,10 @@ fn the_repertoire_agrees_with_the_edit() {
         let opts = EditOptions::default()
             .with_embedded_glyphs(&EmbeddedProgramGlyphs)
             .with_cid_font_program(mode);
-        session.run_repertoire_with(0, "ABC", None, &opts).unwrap()
+        session
+            .text()
+            .run_repertoire_with(0, "ABC", None, &opts)
+            .unwrap()
     };
     assert!(with(CidFontProgram::StripCmap).accepts('\u{394}'));
     assert!(

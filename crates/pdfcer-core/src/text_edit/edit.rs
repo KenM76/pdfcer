@@ -6130,6 +6130,7 @@ mod tests {
         // The change must straddle the fragment boundary: `ITEM 14` ->
         // `ITEM 16` narrows to the `4` alone, which sits in one operator.
         let report = s
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "ITEM 14", "ITEMS 24"),
                 &EditOptions::default(),
@@ -6164,11 +6165,12 @@ mod tests {
         ));
         let doc = crate::document::Document::from_bytes(bytes).expect("loads");
         let mut s = crate::edit::EditSession::new(doc);
-        s.edit_text(
-            &EditRequest::find_replace(0, "ITEM 14", "ITEM 16"),
-            &EditOptions::default(),
-        )
-        .expect("the same wobble at a 1.0 text scale must span too");
+        s.text_mut()
+            .edit_text(
+                &EditRequest::find_replace(0, "ITEM 14", "ITEM 16"),
+                &EditOptions::default(),
+            )
+            .expect("the same wobble at a 1.0 text scale must span too");
     }
 
     /// AND THE TOLERANCE MUST NOT SWALLOW A REAL LINE BREAK — the assertion
@@ -6187,11 +6189,12 @@ mod tests {
         let doc = crate::document::Document::from_bytes(bytes).expect("loads");
         let mut s = crate::edit::EditSession::new(doc);
         assert!(
-            s.edit_text(
-                &EditRequest::find_replace(0, "FIRST LINESECOND", "X"),
-                &EditOptions::default(),
-            )
-            .is_err(),
+            s.text_mut()
+                .edit_text(
+                    &EditRequest::find_replace(0, "FIRST LINESECOND", "X"),
+                    &EditOptions::default(),
+                )
+                .is_err(),
             "a real line break must still end a span — if this succeeds the \
              tolerance has grown past the leading it must never reach"
         );
@@ -6893,7 +6896,10 @@ mod tests {
             narrow_span(&recs, span, &req).map(|(_, r, range)| (range, r.replace))
         };
         let s = crate::edit::EditSession::new(doc);
-        let preview = s.edit_text_preview(&req, &EditOptions::default()).unwrap();
+        let preview = s
+            .text()
+            .edit_text_preview(&req, &EditOptions::default())
+            .unwrap();
         assert_eq!(preview.rewritten, narrowed);
         assert_eq!(preview.rewritten, Some((26..27, " _".to_owned())));
         assert_eq!(preview.glyphs.len(), 2);

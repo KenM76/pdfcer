@@ -1072,7 +1072,9 @@ fn text_request() -> pdfcer_core::text_edit::AddTextRequest {
 fn add_text_on_a_layer() {
     let mut s = content_session(ONE_PATH);
     let original = saved_stream(&s, 5);
-    s.add_text(&text_request().on_layer(holes())).unwrap();
+    s.text_mut()
+        .add_text(&text_request().on_layer(holes()))
+        .unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
     assert_eq!(s.undo_depth(), 1);
@@ -1097,7 +1099,8 @@ fn add_text_on_a_layer() {
 #[test]
 fn add_text_reuses_the_page_binding() {
     let mut s = content_session(ONE_PATH);
-    s.add_text(&text_request().on_layer(ObjId::new(4, 0)))
+    s.text_mut()
+        .add_text(&text_request().on_layer(ObjId::new(4, 0)))
         .unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(4)]);
     // Only the new stream and the page's /Contents array: no binding.
@@ -1118,6 +1121,7 @@ fn add_text_reuses_the_page_binding() {
 fn add_text_refuses_an_unregistered_layer() {
     let mut s = content_session(ONE_PATH);
     let err = s
+        .text_mut()
         .add_text(&text_request().on_layer(ObjId::new(7, 0)))
         .unwrap_err();
     assert!(matches!(
@@ -1144,7 +1148,9 @@ fn add_text_refuses_an_unregistered_layer() {
 #[test]
 fn add_text_on_a_layer_round_trips() {
     let mut s = content_session(ONE_PATH);
-    s.add_text(&text_request().on_layer(holes())).unwrap();
+    s.text_mut()
+        .add_text(&text_request().on_layer(holes()))
+        .unwrap();
     let (bytes, _) = s
         .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
         .unwrap();

@@ -103,7 +103,9 @@ fn report(set: DecorationSet, metrics: DecorationMetrics) -> FormatReport {
     let req = FormatRequest::new(0, "Hello")
         .decoration(set)
         .decoration_metrics(metrics);
-    s.format_text(&req, &FormatOptions::default()).unwrap()
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap()
 }
 
 /// The disclosure sentence that describes the decoration.
@@ -121,7 +123,9 @@ fn decorated(set: DecorationSet, metrics: Option<DecorationMetrics>) -> String {
     if let Some(m) = metrics {
         req = req.decoration_metrics(m);
     }
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
     let pages = pdfcer_core::page_tree::pages(&doc).unwrap();

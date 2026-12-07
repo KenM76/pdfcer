@@ -146,6 +146,7 @@ fn the_session_edit_decouples_and_undoes_cleanly() {
     let doc = Document::from_bytes(two_pages("4 0 R", "4 0 R")).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let report = session
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "BODY", "LEAF"),
             &EditOptions::default(),
@@ -178,6 +179,7 @@ fn a_format_adding_a_font_keeps_both_page_changes() {
     let one_shot = set_format(&doc, &req, &FormatOptions::default()).expect("format succeeds");
     let mut session = EditSession::new(doc);
     let session_report = session
+        .text_mut()
         .format_text(&req, &FormatOptions::default())
         .expect("session format succeeds");
     let (session_bytes, _) = session
@@ -239,6 +241,7 @@ fn a_reflow_reports_the_stream_it_wrote() {
         pdfcer_core::text_edit::apply_reflow(&doc, 0, 0, &req).expect("the reflow succeeds");
     let mut session = EditSession::new(doc);
     let report = session
+        .text_mut()
         .reflow_block(0, 0, &req)
         .expect("session reflow succeeds");
     let (session_bytes, _) = session
@@ -380,6 +383,7 @@ fn a_text_edit_in_a_pages_own_stream_keeps_its_streams() {
     let doc = Document::from_bytes(two_pages("[4 0 R 6 0 R]", "6 0 R")).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let report = session
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "BODY", "LEAF"),
             &EditOptions::default(),

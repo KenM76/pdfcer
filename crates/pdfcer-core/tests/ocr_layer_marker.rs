@@ -251,7 +251,7 @@ fn unmarked_invisible_text_is_not_a_layer() {
     let mut s = session();
     let req = AddTextRequest::new(0, (72.0, 600.0), "HIDDENTEXT")
         .with_render_mode(TextRenderMode::Invisible);
-    s.add_text(&req).expect("text added");
+    s.text_mut().add_text(&req).expect("text added");
     assert!(
         s.find_ocr_layers().expect("walks").is_empty(),
         "invisible text without the marker is not pdfcer's OCR"

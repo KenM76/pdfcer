@@ -16,11 +16,12 @@ fn bytes(s: &EditSession) -> Vec<u8> {
 }
 
 fn replace(s: &mut EditSession, find: &str, with: &str) {
-    s.edit_text(
-        &EditRequest::find_replace(0, find, with),
-        &EditOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, find, with),
+            &EditOptions::default(),
+        )
+        .unwrap();
 }
 
 /// The request's acceptance case: `edit_text` lands, `format_text` is
@@ -37,11 +38,12 @@ fn a_refused_second_verb_rolls_back_the_first() {
     let cp = s.checkpoint();
     replace(&mut s, "beta", "delta");
     assert!(
-        s.format_text(
-            &FormatRequest::new(0, "delta").render_mode(8),
-            &FormatOptions::default(),
-        )
-        .is_err()
+        s.text_mut()
+            .format_text(
+                &FormatRequest::new(0, "delta").render_mode(8),
+                &FormatOptions::default(),
+            )
+            .is_err()
     );
     let out = s.rollback(cp).unwrap();
 

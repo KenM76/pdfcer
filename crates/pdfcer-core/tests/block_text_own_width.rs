@@ -15,12 +15,13 @@ fn session_with(text: &str) -> EditSession {
     )
     .expect("load plain.pdf");
     let mut s = EditSession::new(doc);
-    s.add_text(
-        &AddTextRequest::new(0, (100.0, 400.0), text)
-            .with_size(12.0)
-            .with_box(100.0, 360.0, 300.0, 60.0),
-    )
-    .expect("add_text");
+    s.text_mut()
+        .add_text(
+            &AddTextRequest::new(0, (100.0, 400.0), text)
+                .with_size(12.0)
+                .with_box(100.0, 360.0, 300.0, 60.0),
+        )
+        .expect("add_text");
     s
 }
 
@@ -29,7 +30,8 @@ fn session_with(text: &str) -> EditSession {
 fn block_of(s: &EditSession, first: &str) -> usize {
     (0..8)
         .find(|&b| {
-            s.edit_block_text_preview(0, b, first, &BlockEditOptions::default())
+            s.text()
+                .edit_block_text_preview(0, b, first, &BlockEditOptions::default())
                 .is_ok_and(|p| p.report.lines_before == 2)
         })
         .expect("a two-line block")
@@ -40,6 +42,7 @@ fn a_rewrite_with_one_more_character_keeps_two_lines() {
     let mut s = session_with("Notes\nsecond line here");
     let b = block_of(&s, "Notes");
     let r = s
+        .text_mut()
         .edit_block_text(
             0,
             b,
@@ -55,6 +58,7 @@ fn a_rewrite_with_the_same_text_keeps_its_lines() {
     let mut s = session_with("Notes\nsecond line here");
     let b = block_of(&s, "Notes");
     let r = s
+        .text_mut()
         .edit_block_text(
             0,
             b,

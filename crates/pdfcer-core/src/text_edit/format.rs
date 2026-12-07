@@ -2141,7 +2141,7 @@ fn set_format_in_session(
         ))
     })?;
     let mut session = crate::edit::EditSession::new(copy);
-    let report = session.format_text(req, opts)?;
+    let report = session.text_mut().format_text(req, opts)?;
     let (bytes, _) = session.to_incremental_bytes(&crate::writer::SaveOptions::identity())?;
     Ok(FormatOutcome { bytes, report })
 }

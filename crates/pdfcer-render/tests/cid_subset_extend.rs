@@ -157,6 +157,7 @@ fn a_shared_descendant_refuses_a_width_in_the_edit_and_the_query() {
     let err = edit(&doc, "ABD").unwrap_err();
     assert!(err.contains("descendant CIDFont may be shared"), "{err}");
     let rep = EditSession::new(doc)
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap();
     assert!(!rep.accepts('D') && !rep.accepts('\u{394}'));
@@ -200,13 +201,14 @@ fn a_cid_the_map_gives_another_character_is_not_reused() {
 fn the_repertoire_accepts_exactly_what_the_edit_adds() {
     let session = EditSession::new(base());
     let rep = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap();
     for ch in ['D', '\u{394}', '\u{416}'] {
         assert!(rep.accepts(ch), "{ch}");
     }
     assert!(!rep.accepts('E') && !rep.accepts('\u{3A9}'));
-    let strict = session.run_repertoire(0, "ABC", None).unwrap();
+    let strict = session.text().run_repertoire(0, "ABC", None).unwrap();
     assert!(!strict.accepts('D') && !strict.accepts('\u{394}'));
 }
 
@@ -228,6 +230,7 @@ fn a_session_extension_undoes_to_the_base_bytes() {
     let before = doc.bytes().to_vec();
     let mut session = EditSession::new(doc);
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABC", "AB\u{394}"), &opts())
         .unwrap();
     let saved = session

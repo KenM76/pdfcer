@@ -74,7 +74,9 @@ fn session(content: &str) -> EditSession {
 
 fn decorate(s: &mut EditSession, find: &str, set: DecorationSet) -> Result<(), FormatError> {
     let req = FormatRequest::new(0, find).decoration(set);
-    s.format_text(&req, &FormatOptions::default()).map(|_| ())
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .map(|_| ())
 }
 
 fn saved(s: &EditSession) -> Document {
@@ -132,7 +134,7 @@ fn an_underline_is_drawn_under_the_word() {
 fn moving_the_run_moves_its_rule() {
     let mut s = session(TWO_RUNS);
     decorate(&mut s, "World", DecorationSet::UNDERLINE).unwrap();
-    s.move_text_run(0, 0, 1, 20.0, 0.0).unwrap();
+    s.text_mut().move_text_run(0, 0, 1, 20.0, 0.0).unwrap();
     let text = content(&saved(&s));
     let r = rules(&text);
     assert_eq!(r.len(), 1, "{text}");
@@ -143,7 +145,7 @@ fn moving_the_run_moves_its_rule() {
 fn deleting_the_run_removes_its_rule() {
     let mut s = session(TWO_RUNS);
     decorate(&mut s, "World", DecorationSet::UNDERLINE).unwrap();
-    s.delete_text_run(0, 0, 1).unwrap();
+    s.text_mut().delete_text_run(0, 0, 1).unwrap();
     let text = content(&saved(&s));
     assert!(!text.contains("pdfc_Deco"), "{text}");
     assert!(!text.contains(" re f"), "{text}");
@@ -180,7 +182,9 @@ fn a_marker_over_two_lines_draws_two_rules() {
                      BT /F1 12 Tf 1 0 0 1 72 600 Tm (Other) Tj ET";
     let mut s = session(two_lines);
     let req = FormatRequest::new(0, "Other").size(14.0);
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     let text = content(&saved(&s));
     let r = rules(&text);
     assert_eq!(r.len(), 2, "{text}");
@@ -193,7 +197,9 @@ fn clearing_part_of_a_decoration_splits_it() {
     let mut s = session(TWO_RUNS);
     decorate(&mut s, "World", DecorationSet::UNDERLINE).unwrap();
     let req = FormatRequest::new(0, "rl").decoration(DecorationSet::NONE);
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     let doc = saved(&s);
     let text = content(&doc);
     assert_eq!(rules(&text).len(), 2, "{text}");
@@ -220,7 +226,9 @@ fn refresh_is_idempotent_across_unrelated_edits() {
     decorate(&mut s, "World", DecorationSet::UNDERLINE).unwrap();
     let first = content(&saved(&s));
     let req = FormatRequest::new(0, "Hello").size(12.0);
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     let second = content(&saved(&s));
     assert_eq!(rules(&first), rules(&second));
     assert_eq!(second.matches("<</Rule").count(), 1, "{second}");
@@ -230,7 +238,10 @@ fn refresh_is_idempotent_across_unrelated_edits() {
 fn an_unembedded_standard_font_strikes_at_half_its_afm_x_height() {
     let mut s = session(TWO_RUNS);
     let req = FormatRequest::new(0, "World").decoration(DecorationSet::STRIKETHROUGH);
-    let report = s.format_text(&req, &FormatOptions::default()).unwrap();
+    let report = s
+        .text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     assert_eq!(report.strike_source, Some(StrikeSource::XHeight));
     assert!(
         report
@@ -257,7 +268,9 @@ fn underlined(catalog: &str, page: &str) -> String {
     let mut s = EditSession::new(Document::from_bytes(pdf_with(catalog, page)).unwrap());
     decorate(&mut s, "Hello", DecorationSet::UNDERLINE).unwrap();
     let req = FormatRequest::new(0, "World").size(12.0);
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     content(&saved(&s))
 }
 
@@ -310,7 +323,7 @@ fn a_page_split_across_streams_keeps_its_rule_on_the_text() {
     );
     let mut s = EditSession::new(Document::from_bytes(doc).unwrap());
     decorate(&mut s, "World", DecorationSet::UNDERLINE).unwrap();
-    s.move_text_run(0, 1, 0, 20.0, 0.0).unwrap();
+    s.text_mut().move_text_run(0, 1, 0, 20.0, 0.0).unwrap();
     let text = content(&saved(&s));
     let r = rules(&text);
     assert_eq!(r.len(), 1, "{text}");

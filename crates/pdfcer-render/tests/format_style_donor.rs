@@ -117,7 +117,10 @@ fn rung_3_embeds_a_supplied_face_of_the_runs_family_as_one_undo_entry() {
         donor("DemoSans-Italic", &ABC),
         donor("DemoSans-Bold", &ABC),
     ]);
-    let r = s.format_text(&req, &FormatOptions::default()).unwrap();
+    let r = s
+        .text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
     let l = r.style_ladder.as_ref().expect("the ladder ran");
     assert_eq!(l.rung, StyleRung::SuppliedFaceEmbedded);
     assert!(
@@ -154,6 +157,7 @@ fn a_mt_suffixed_run_matches_its_mt_suffixed_bold_donor() {
     // in `DemoMT`, whose stem is not a standard-14 alias.)
     let mut s = page_run("DemoMT");
     let r = s
+        .text_mut()
         .format_text(
             &bold_with(vec![donor("Demo-BoldMT", &ABC)]),
             &FormatOptions::default(),
@@ -175,6 +179,7 @@ fn no_matching_donor_falls_through_to_synthesis() {
     ] {
         let mut s = page_run("DemoSans");
         let r = s
+            .text_mut()
             .format_text(&bold_with(donors.clone()), &FormatOptions::default())
             .unwrap();
         let l = r.style_ladder.unwrap();
@@ -192,6 +197,7 @@ fn no_matching_donor_falls_through_to_synthesis() {
 fn a_donor_that_cannot_show_the_run_is_passed_over_by_name() {
     let mut s = page_run("DemoSans");
     let r = s
+        .text_mut()
         .format_text(
             &bold_with(vec![donor("DemoSans-Bold", &['A', 'B'])]),
             &FormatOptions::default(),
@@ -211,6 +217,7 @@ fn rung_3_binds_under_every_posture_because_it_fakes_nothing() {
     for policy in [StylePolicy::Auto, StylePolicy::Warn, StylePolicy::Refuse] {
         let mut s = page_run("DemoSans");
         let r = s
+            .text_mut()
             .format_text(
                 &bold_with(vec![donor("DemoSans-Bold", &ABC)]),
                 &FormatOptions::default().with_style_policy(policy),
@@ -234,14 +241,16 @@ fn the_donor_preview_answers_what_the_commit_then_does() {
     let opts = FormatOptions::default();
     let donors = vec![donor("DemoSans-Bold", &ABC)];
     let blind = s
+        .text()
         .preview_style_ladder(0, "CAB", None, StyleSynthesis::Bold, &opts)
         .unwrap();
     assert_eq!(blind.rung, StyleRung::Synthetic, "no donors, no rung 3");
     let preview = s
+        .text()
         .preview_style_ladder_with_donors(0, "CAB", None, StyleSynthesis::Bold, &opts, &donors)
         .unwrap();
     assert_eq!(preview.rung, StyleRung::SuppliedFaceEmbedded);
-    let committed = s.format_text(&bold_with(donors), &opts).unwrap();
+    let committed = s.text_mut().format_text(&bold_with(donors), &opts).unwrap();
     let l = committed.style_ladder.unwrap();
     assert_eq!(preview.rung, l.rung);
     assert_eq!(preview.bound, l.bound);
@@ -275,7 +284,9 @@ fn a_donor_embeds_into_a_form_xobjects_own_resources() {
     let mut s = EditSession::new(Document::from_bytes(pdf(&objects)).unwrap());
     let before = saved(&s);
     let req = FormatRequest::new(0, "CAB").embedded_font(donor("DemoSans-Bold", &ABC));
-    s.format_text(&req, &FormatOptions::default()).unwrap();
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap();
 
     let out = saved(&s);
     let doc = Document::from_bytes(out.clone()).unwrap();

@@ -1,6 +1,7 @@
 //! [`EditSession::format_texts`]: many format requests as one command
 //! (request G227).
 
+use super::TextEditsMut;
 use super::{CommandKind, EditSession, MAX_UNDO_DEPTH};
 use crate::content::ContentStream;
 use crate::crypto::PermissionBit;
@@ -25,72 +26,6 @@ fn at(index: usize, error: FormatError) -> FormatBatchError {
 }
 
 impl EditSession {
-    /// Apply many [`Self::format_text`] requests as **one command and one
-    /// undo entry**: the result is the same as calling `format_text` for each
-    /// request in descending pinned-span order.
-    ///
-    /// When every request is pinned (`FormatRequest::whole_operator` or a
-    /// pinned span) to the same page's own `/Contents`, with spans that do
-    /// not overlap, the stream is walked once, every request is planned
-    /// against that walk, and the page is rewritten once — so the cost is
-    /// close to one `format_text` call, not one per request
-    /// ([`FormatBatch::planned_once`]). A request that adds a font or an
-    /// opacity resource, draws a decoration, synthesises or removes an
-    /// italic slant, lands in a form XObject, or is unpinned makes the batch
-    /// apply the requests one at a time instead, folded into one undo entry.
-    ///
-    /// An empty slice changes nothing and returns an empty batch.
-    ///
-    /// # Errors
-    ///
-    /// [`FormatBatchError::Request`] names the first refused request by its
-    /// index in `reqs`, with the [`FormatError`] `format_text` would have
-    /// returned; [`FormatBatchError::TooManyForOneUndo`] when a batch that
-    /// must be applied one at a time is longer than
-    /// [`MAX_UNDO_DEPTH`]. On any error **nothing is applied**.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession, span::ByteSpan};
-    /// # use pdfcer_core::text_edit::{FormatOptions, FormatRequest};
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let mut session = EditSession::new(Document::load(std::path::Path::new("in.pdf"))?);
-    /// let spans = [ByteSpan { start: 120, len: 14 }, ByteSpan { start: 40, len: 9 }];
-    /// let reqs: Vec<_> = spans
-    ///     .iter()
-    ///     .map(|s| FormatRequest::whole_operator(0, *s).drawn_size(6.0))
-    ///     .collect();
-    /// let batch = session.format_texts(&reqs, &FormatOptions::default())?;
-    /// assert_eq!(batch.reports.len(), 2);
-    /// session.undo(); // one step restores the page
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn format_texts(
-        &mut self,
-        reqs: &[FormatRequest],
-        opts: &FormatOptions,
-    ) -> Result<FormatBatch, FormatBatchError> {
-        if let Some(i) = reqs.iter().position(FormatRequest::is_empty) {
-            return Err(at(i, FormatError::NoOp));
-        }
-        if reqs.is_empty() {
-            return Ok(FormatBatch {
-                reports: Vec::new(),
-                disclosures: Vec::new(),
-                planned_once: true,
-            });
-        }
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(at(0, FormatError::Encrypted));
-        }
-        match self.format_texts_once(reqs, opts)? {
-            Some(batch) => Ok(batch),
-            None => self.format_texts_each(reqs, opts),
-        }
-    }
-
     /// The one-walk path; `Ok(None)` when the batch is not eligible for it.
     fn format_texts_once(
         &mut self,
@@ -202,7 +137,7 @@ impl EditSession {
         let mut reports: Vec<Option<FormatReport>> = vec![None; reqs.len()];
         for i in descending(reqs) {
             let Some(req) = reqs.get(i) else { continue };
-            match self.format_text(req, opts) {
+            match self.text_mut().format_text(req, opts) {
                 Ok(report) => {
                     if let Some(slot) = reports.get_mut(i) {
                         *slot = Some(report);
@@ -255,4 +190,73 @@ fn once_order(reqs: &[FormatRequest]) -> Option<Vec<usize>> {
         _ => true,
     });
     disjoint.then_some(order)
+}
+
+impl TextEditsMut<'_> {
+    /// Apply many [`Self::format_text`] requests as **one command and one
+    /// undo entry**: the result is the same as calling `format_text` for each
+    /// request in descending pinned-span order.
+    ///
+    /// When every request is pinned (`FormatRequest::whole_operator` or a
+    /// pinned span) to the same page's own `/Contents`, with spans that do
+    /// not overlap, the stream is walked once, every request is planned
+    /// against that walk, and the page is rewritten once — so the cost is
+    /// close to one `format_text` call, not one per request
+    /// ([`FormatBatch::planned_once`]). A request that adds a font or an
+    /// opacity resource, draws a decoration, synthesises or removes an
+    /// italic slant, lands in a form XObject, or is unpinned makes the batch
+    /// apply the requests one at a time instead, folded into one undo entry.
+    ///
+    /// An empty slice changes nothing and returns an empty batch.
+    ///
+    /// # Errors
+    ///
+    /// [`FormatBatchError::Request`] names the first refused request by its
+    /// index in `reqs`, with the [`FormatError`] `format_text` would have
+    /// returned; [`FormatBatchError::TooManyForOneUndo`] when a batch that
+    /// must be applied one at a time is longer than
+    /// [`MAX_UNDO_DEPTH`]. On any error **nothing is applied**.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use pdfcer_core::{document::Document, edit::EditSession, span::ByteSpan};
+    /// # use pdfcer_core::text_edit::{FormatOptions, FormatRequest};
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut session = EditSession::new(Document::load(std::path::Path::new("in.pdf"))?);
+    /// let spans = [ByteSpan { start: 120, len: 14 }, ByteSpan { start: 40, len: 9 }];
+    /// let reqs: Vec<_> = spans
+    ///     .iter()
+    ///     .map(|s| FormatRequest::whole_operator(0, *s).drawn_size(6.0))
+    ///     .collect();
+    /// let batch = session.text_mut().format_texts(&reqs, &FormatOptions::default())?;
+    /// assert_eq!(batch.reports.len(), 2);
+    /// session.undo(); // one step restores the page
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn format_texts(
+        &mut self,
+        reqs: &[FormatRequest],
+        opts: &FormatOptions,
+    ) -> Result<FormatBatch, FormatBatchError> {
+        let this = &mut *self.session;
+        if let Some(i) = reqs.iter().position(FormatRequest::is_empty) {
+            return Err(at(i, FormatError::NoOp));
+        }
+        if reqs.is_empty() {
+            return Ok(FormatBatch {
+                reports: Vec::new(),
+                disclosures: Vec::new(),
+                planned_once: true,
+            });
+        }
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(at(0, FormatError::Encrypted));
+        }
+        match this.format_texts_once(reqs, opts)? {
+            Some(batch) => Ok(batch),
+            None => this.format_texts_each(reqs, opts),
+        }
+    }
 }

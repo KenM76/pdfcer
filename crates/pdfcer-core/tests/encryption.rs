@@ -1134,14 +1134,20 @@ fn an_encrypted_session_gates_a_content_edit_on_its_permissions() {
     let user = Document::from_bytes_with_password(encrypted.clone(), Some(b"userpw")).unwrap();
     let mut session = EditSession::new(user);
     assert!(
-        matches!(session.add_text(&req), Err(AddTextError::Encrypted)),
+        matches!(
+            session.text_mut().add_text(&req),
+            Err(AddTextError::Encrypted)
+        ),
         "a print-only user open may not add page content"
     );
     assert!(!session.is_modified());
 
     let owner = Document::from_bytes_with_password(encrypted.clone(), Some(b"ownerpw")).unwrap();
     let mut session = EditSession::new(owner);
-    session.add_text(&req).expect("the owner may edit");
+    session
+        .text_mut()
+        .add_text(&req)
+        .expect("the owner may edit");
     let (saved, _) = session
         .to_incremental_bytes(&SaveOptions::default())
         .expect("appends under the document's key");

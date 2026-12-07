@@ -75,7 +75,9 @@ fn assert_layer_survives(mut s: EditSession, ocr_text: &str, kept: &str) {
 fn editing_page_text_keeps_the_layer() {
     let mut s = layered();
     let req = EditRequest::find_replace(0, "Original", "Changed");
-    s.edit_text(&req, &EditOptions::default()).unwrap();
+    s.text_mut()
+        .edit_text(&req, &EditOptions::default())
+        .unwrap();
     assert_layer_survives(s, "INVOICE", "Changed");
 }
 
@@ -83,7 +85,9 @@ fn editing_page_text_keeps_the_layer() {
 fn editing_the_layers_own_word_keeps_the_layer() {
     let mut s = layered();
     let req = EditRequest::find_replace(0, "INVOICE", "INVOlCE");
-    s.edit_text(&req, &EditOptions::default()).unwrap();
+    s.text_mut()
+        .edit_text(&req, &EditOptions::default())
+        .unwrap();
     assert_layer_survives(s, "INVOlCE", "Original");
 }
 
@@ -108,7 +112,9 @@ fn an_untouched_layer_stream_is_not_rewritten() {
     let id = s.find_ocr_layers().unwrap()[0].content;
     let before = s.value(id).cloned();
     let req = EditRequest::find_replace(0, "Original", "Changed");
-    s.edit_text(&req, &EditOptions::default()).unwrap();
+    s.text_mut()
+        .edit_text(&req, &EditOptions::default())
+        .unwrap();
     assert_eq!(
         s.value(id).cloned(),
         before,

@@ -190,9 +190,11 @@ fn a_second_session_edit_replaces_the_program_it_minted() {
     let mut session = EditSession::new(doc);
     let o = opts("face.ttf");
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABC", "ABD"), &o)
         .unwrap();
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABD", "ABD\u{C9}"), &o)
         .unwrap();
     let saved = session
@@ -223,6 +225,7 @@ fn the_preview_draws_the_appended_glyph_from_the_new_program() {
     let doc = doc_with("BT /F0 24 Tf 10 40 Td (ABC) Tj ET");
     let session = EditSession::new(doc);
     let preview = session
+        .text()
         .edit_text_preview(
             &EditRequest::find_replace(0, "ABC", "ABD"),
             &opts("face.ttf"),
@@ -252,6 +255,7 @@ fn the_repertoire_offers_what_augmentation_can_add_and_nothing_else() {
     let doc = doc_with("BT /F0 24 Tf 10 40 Td (ABC) Tj ET");
     let session = EditSession::new(doc);
     let on = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts("face.ttf"))
         .unwrap()
         .accepted;
@@ -259,6 +263,7 @@ fn the_repertoire_offers_what_augmentation_can_add_and_nothing_else() {
     assert!(!on.contains(&'Z'), "the face has no Z: {on:?}");
     let plain = EditOptions::default().with_embedded_glyphs(&EmbeddedProgramGlyphs);
     let off = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &plain)
         .unwrap()
         .accepted;

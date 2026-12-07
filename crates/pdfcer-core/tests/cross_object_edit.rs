@@ -223,11 +223,13 @@ fn preview_matches_commit_and_the_edit_is_one_undo_entry() {
     let req = EditRequest::spanning_from(0, pin(LINE_700), "Driver-Side", "Left-Hand");
     let mut s = EditSession::new(doc());
     let preview = s
+        .text()
         .edit_text_preview(&req, &EditOptions::default())
         .expect("the preview succeeds");
     let text: String = preview.glyphs.iter().filter_map(|g| g.ch).collect();
     assert_eq!(text, "Left-Hand");
     let report = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("the commit succeeds");
     assert_eq!(preview.disclosures, report.disclosures);
@@ -246,6 +248,7 @@ fn preview_matches_commit_and_the_edit_is_one_undo_entry() {
 fn the_run_repertoire_of_a_pinned_crossing_is_the_first_runs() {
     let s = EditSession::new(doc());
     let rep = s
+        .text()
         .run_repertoire(0, "Driver-Side", Some(pin(LINE_700)))
         .expect("an answer");
     assert_eq!(rep.resource, "F1");

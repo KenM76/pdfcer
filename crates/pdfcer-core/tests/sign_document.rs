@@ -469,7 +469,7 @@ fn an_opted_in_rc4_document_signs_and_a_later_edit_keeps_the_signature() {
             |b: &[u8]| Document::from_bytes_with_password(b.to_vec(), Some(b"ownerpw")).unwrap();
         let mut refused = EditSession::new(open(&original));
         assert!(
-            refused.add_text(&text()).is_err(),
+            refused.text_mut().add_text(&text()).is_err(),
             "{name}: refused by default"
         );
 
@@ -487,7 +487,7 @@ fn an_opted_in_rc4_document_signs_and_a_later_edit_keeps_the_signature() {
 
         let mut s = EditSession::new(open(&signed));
         s.set_rc4_append(Rc4Append::Preserve);
-        s.add_text(&text()).expect("opted in");
+        s.text_mut().add_text(&text()).expect("opted in");
         let (edited, save) = s.to_incremental_bytes(&SaveOptions::default()).unwrap();
         assert!(save.rc4_keystream_reused.is_some(), "{name}: disclosed");
         assert_eq!(&edited[..signed.len()], &signed[..], "{name}: appends");
@@ -531,12 +531,13 @@ fn an_owner_opened_aes_document_signs_and_verifies() {
 
         // A later user-password edit appends; the signed revision stays intact.
         let mut s = EditSession::new(reopened);
-        s.add_text(&pdfcer_core::text_edit::AddTextRequest::new(
-            0,
-            (72.0, 72.0),
-            "later",
-        ))
-        .expect("the user password grants modification");
+        s.text_mut()
+            .add_text(&pdfcer_core::text_edit::AddTextRequest::new(
+                0,
+                (72.0, 72.0),
+                "later",
+            ))
+            .expect("the user password grants modification");
         let (edited, _) = s.to_incremental_bytes(&SaveOptions::default()).unwrap();
         assert_eq!(&edited[..bytes.len()], &bytes[..], "{name}: appends");
         let doc = Document::from_bytes_with_password(edited.clone(), Some(b"userpw")).unwrap();

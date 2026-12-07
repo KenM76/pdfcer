@@ -476,9 +476,11 @@ fn a_second_session_edit_replaces_what_the_first_minted_and_undo_nets_to_nothing
     let mut session = EditSession::new(doc);
     let o = opts();
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABC", "ABD"), &o)
         .unwrap();
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABD", "ABDE"), &o)
         .unwrap();
     let saved = session
@@ -508,6 +510,7 @@ fn the_preview_draws_through_the_new_program_and_map() {
             ..Shape::default()
         }));
         let preview = session
+            .text()
             .edit_text_preview(&EditRequest::find_replace(0, "ABC", "ABD"), &opts())
             .unwrap();
         assert!(preview.font_program.is_some());
@@ -526,6 +529,7 @@ fn the_preview_draws_through_the_new_program_and_map() {
 fn the_repertoire_offers_what_augmentation_can_add() {
     let session = EditSession::new(doc(Shape::default()));
     let on = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap()
         .accepted;
@@ -533,6 +537,7 @@ fn the_repertoire_offers_what_augmentation_can_add() {
     assert!(!on.contains(&'Z'), "the face has no Z: {on:?}");
     let plain = EditOptions::default().with_embedded_glyphs(&EmbeddedProgramGlyphs);
     let off = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &plain)
         .unwrap()
         .accepted;

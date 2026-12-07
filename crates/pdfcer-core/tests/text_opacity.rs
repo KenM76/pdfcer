@@ -152,6 +152,7 @@ fn saved_page(bytes: Vec<u8>) -> (Document, String, Dict) {
 fn a_faded_run_on_the_session_path_restores_full_opacity_after_it() {
     let mut s = EditSession::new(page(PLAIN, ""));
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").fill_alpha(0.5),
             &FormatOptions::default(),
@@ -184,6 +185,7 @@ fn a_producer_alpha_in_effect_is_the_one_put_back() {
     );
     let mut s = EditSession::new(doc);
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").fill_alpha(0.8),
             &FormatOptions::default(),
@@ -205,6 +207,7 @@ fn an_unreadable_ambient_alpha_is_refused_not_guessed() {
     );
     let mut s = EditSession::new(doc);
     let e = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").fill_alpha(0.5),
             &FormatOptions::default(),
@@ -218,6 +221,7 @@ fn an_opacity_outside_zero_to_one_is_refused() {
     for bad in [-0.1, 1.5, f64::NAN] {
         let mut s = EditSession::new(page(PLAIN, ""));
         let e = s
+            .text_mut()
             .format_text(
                 &FormatRequest::new(0, "hello").fill_alpha(bad),
                 &FormatOptions::default(),
@@ -230,11 +234,12 @@ fn an_opacity_outside_zero_to_one_is_refused() {
 #[test]
 fn a_faded_run_inside_a_form_binds_into_the_forms_own_resources() {
     let mut s = EditSession::new(form_page());
-    s.format_text(
-        &FormatRequest::new(0, "hello").fill_alpha(0.5),
-        &FormatOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").fill_alpha(0.5),
+            &FormatOptions::default(),
+        )
+        .unwrap();
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
     let pages = page_tree::pages(&doc).unwrap();
@@ -273,7 +278,8 @@ fn added_text_is_faded_inside_its_own_q() {
         "/ExtGState << /GS0 << /Type /ExtGState /ca 0.3 >> >>",
     );
     let mut s = EditSession::new(doc);
-    s.add_text(&AddTextRequest::new(0, (72.0, 600.0), "draft").with_fill_alpha(0.4))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (72.0, 600.0), "draft").with_fill_alpha(0.4))
         .unwrap();
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let (doc, content, res) = last_stream(bytes);
@@ -319,6 +325,7 @@ fn an_added_text_opacity_outside_zero_to_one_is_refused() {
     for bad in [-0.5, 1.01, f64::NAN] {
         let mut s = EditSession::new(page(PLAIN, ""));
         let e = s
+            .text_mut()
             .add_text(&AddTextRequest::new(0, (72.0, 600.0), "x").with_fill_alpha(bad))
             .unwrap_err();
         assert!(matches!(e, AddTextError::InvalidOpacity(_)), "{bad}: {e:?}");

@@ -107,6 +107,7 @@ fn an_import_creates_the_pages_its_text_needs() {
     // i <= 15.83 — so i runs 0..=15 and SIXTEEN lines fit.
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text(&words(400), &template, InsertPosition::End)
         .expect("import succeeds");
 
@@ -141,6 +142,7 @@ fn every_word_of_the_input_reaches_the_document() {
     let text = words(400);
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text(&text, &template, InsertPosition::End)
         .expect("import succeeds");
     assert!(
@@ -170,6 +172,7 @@ fn no_placed_line_falls_outside_the_column_it_was_paginated_into() {
         let template = small_template().with_size(size).with_leading(Some(leading));
         let mut s = session();
         let report = s
+            .text_mut()
             .place_text(&words(300), &template, InsertPosition::End)
             .expect("import succeeds");
         assert_eq!(
@@ -184,6 +187,7 @@ fn the_whole_import_is_one_undo_entry() {
     let template = small_template();
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text(&words(400), &template, InsertPosition::End)
         .expect("import succeeds");
     assert!(report.pages_created > 1);
@@ -211,6 +215,7 @@ fn an_unencodable_character_refuses_the_whole_import_and_names_every_one() {
     // Two distinct un-encodable characters, one of them twice: the refusal has
     // to name BOTH, because fixing a text file one refusal at a time is a loop.
     let err = s
+        .text_mut()
         .place_text(
             "alpha \u{3b1} beta \u{4e2d} gamma \u{3b1}",
             &template,
@@ -253,6 +258,7 @@ fn dropping_unencodable_characters_is_opt_in_and_says_exactly_what_was_lost() {
     let template = small_template().with_unmappable(Unmappable::Drop);
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text("alpha \u{3b1} beta", &template, InsertPosition::End)
         .expect("drop policy places the rest");
 
@@ -280,6 +286,7 @@ fn every_input_character_is_accounted_for() {
     let template = small_template().with_unmappable(Unmappable::Drop);
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text(text, &template, InsertPosition::End)
         .expect("import succeeds");
 
@@ -318,6 +325,7 @@ fn a_form_feed_starts_a_new_page() {
     let template = small_template();
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text("front\u{c}back", &template, InsertPosition::End)
         .expect("import succeeds");
     assert_eq!(report.pages_created, 2);
@@ -339,11 +347,12 @@ fn an_empty_or_whitespace_only_import_is_refused_by_name() {
     let template = small_template();
     let mut s = session();
     assert!(matches!(
-        s.place_text("", &template, InsertPosition::End),
+        s.text_mut().place_text("", &template, InsertPosition::End),
         Err(PlaceTextError::EmptyText)
     ));
     assert!(matches!(
-        s.place_text("  \n\n\t \n", &template, InsertPosition::End),
+        s.text_mut()
+            .place_text("  \n\n\t \n", &template, InsertPosition::End),
         Err(PlaceTextError::NoWordsToPlace)
     ));
     assert_eq!(s.pages().expect("page tree").len(), 1);
@@ -356,6 +365,7 @@ fn an_import_appends_and_leaves_the_existing_page_alone() {
     let before = s.pages().expect("pages")[0].id;
 
     let report = s
+        .text_mut()
         .place_text(&words(50), &template, InsertPosition::Start)
         .expect("import succeeds");
 
@@ -377,6 +387,7 @@ fn a_run_of_blank_lines_keeps_its_pages_rather_than_being_swallowed() {
     let mut s = session();
     let text = format!("{}word", "\n".repeat(20));
     let report = s
+        .text_mut()
         .place_text(&text, &template, InsertPosition::End)
         .expect("import succeeds");
 
@@ -397,6 +408,7 @@ fn a_justified_import_discloses_the_paragraphs_it_had_to_cut() {
     let template = small_template().with_alignment(BlockAlignment::Justified);
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text(&words(400), &template, InsertPosition::End)
         .expect("import succeeds");
 
@@ -432,6 +444,7 @@ fn a_justified_line_is_actually_justified_in_the_content_stream() {
     let template = small_template().with_alignment(BlockAlignment::Justified);
     let mut s = session();
     let report = s
+        .text_mut()
         .place_text(&words(400), &template, InsertPosition::End)
         .expect("import succeeds");
     assert!(report.pages_created > 1);
@@ -456,6 +469,7 @@ fn place_text_covers_everything_the_boxed_add_would_say() {
     // `supercalifragilistic…` at 10 pt is far wider than the 200 pt column:
     // the overlong-word condition, which `addtext` would report per page.
     let report = s
+        .text_mut()
         .place_text(
             &format!("{} {}", "x".repeat(120), words(40)),
             &template,
@@ -497,7 +511,8 @@ fn a_column_too_short_for_one_line_is_refused_by_name() {
         .with_size(24.0);
     let mut s = session();
     assert!(matches!(
-        s.place_text("hello", &template, InsertPosition::End),
+        s.text_mut()
+            .place_text("hello", &template, InsertPosition::End),
         Err(PlaceTextError::PageTooShort { .. })
     ));
 }

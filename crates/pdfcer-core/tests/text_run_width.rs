@@ -128,7 +128,8 @@ fn census(bytes: &[u8]) -> (usize, u64) {
 }
 
 fn fit(s: &mut EditSession, run: usize, width: f64) -> FormatReport {
-    s.set_text_run_width(0, 0, run, width)
+    s.text_mut()
+        .set_text_run_width(0, 0, run, width)
         .unwrap_or_else(|e| panic!("fit run {run} to {width}: {e}"))
 }
 
@@ -276,6 +277,7 @@ fn a_fitted_ocr_word_stays_invisible() {
     let object = texts(&laid).len() - 1;
 
     let r = s
+        .text_mut()
         .set_text_run_width(0, object, 0, 90.0)
         .unwrap_or_else(|e| panic!("fit the OCR word: {e}"));
     assert!(r.h_scale_change.is_some());
@@ -293,7 +295,7 @@ fn a_fitted_ocr_word_stays_invisible() {
 fn a_width_that_is_not_positive_and_finite_is_refused() {
     for w in [0.0, -1.0, f64::NAN, f64::INFINITY] {
         let mut s = session(TWO_ABSOLUTE);
-        let e = s.set_text_run_width(0, 0, 0, w).unwrap_err();
+        let e = s.text_mut().set_text_run_width(0, 0, 0, w).unwrap_err();
         assert!(matches!(e, FormatError::BadTargetWidth(_)), "{w}: {e:?}");
         assert_eq!(s.undo_depth(), 0, "a refusal records nothing");
     }
@@ -310,7 +312,7 @@ fn an_out_of_range_run_or_object_is_refused_and_the_preflight_agrees() {
     ));
 
     let mut s = session(TWO_ABSOLUTE);
-    let e = s.set_text_run_width(0, 0, 2, 10.0).unwrap_err();
+    let e = s.text_mut().set_text_run_width(0, 0, 2, 10.0).unwrap_err();
     assert!(
         matches!(
             e,
@@ -318,7 +320,7 @@ fn an_out_of_range_run_or_object_is_refused_and_the_preflight_agrees() {
         ),
         "{e:?}"
     );
-    let e = s.set_text_run_width(0, 9, 0, 10.0).unwrap_err();
+    let e = s.text_mut().set_text_run_width(0, 9, 0, 10.0).unwrap_err();
     assert!(
         matches!(
             e,
@@ -333,7 +335,7 @@ fn an_out_of_range_run_or_object_is_refused_and_the_preflight_agrees() {
 #[test]
 fn a_kerned_tj_is_refused() {
     let mut s = session("BT /F1 10 Tf 1 0 0 1 72 700 Tm [(he) -200 (llo)] TJ ET");
-    let e = s.set_text_run_width(0, 0, 0, 40.0).unwrap_err();
+    let e = s.text_mut().set_text_run_width(0, 0, 0, 40.0).unwrap_err();
     assert!(matches!(e, FormatError::WidthFitKerned), "{e:?}");
 }
 

@@ -208,11 +208,12 @@ fn a_written_alpha_reads_back() {
         "",
         "",
     );
-    s.format_text(
-        &FormatRequest::new(0, "hello").fill_alpha(0.4),
-        &FormatOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").fill_alpha(0.4),
+            &FormatOptions::default(),
+        )
+        .unwrap();
     let before = alphas(&page_runs(&mut s));
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let mut reopened = EditSession::new(Document::from_bytes(bytes).unwrap());

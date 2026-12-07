@@ -83,14 +83,17 @@ fn reopened_text(s: &EditSession) -> String {
 fn a_face_swapped_in_this_session_is_editable_in_this_session_by_find() {
     let mut s = EditSession::new(Document::load(&fixture(SUBSET)).unwrap());
     // 1. The wall stands before the swap (the fixture is what it claims).
-    s.edit_text(&typed(), &EditOptions::default())
+    s.text_mut()
+        .edit_text(&typed(), &EditOptions::default())
         .expect_err("the subset carries no code for 'q'");
     // 2. The remedy.
-    s.format_text(&swap_to_helvetica(), &FormatOptions::default())
+    s.text_mut()
+        .format_text(&swap_to_helvetica(), &FormatOptions::default())
         .expect("Helvetica is a standard face; the swap creates a /Font object in the overlay");
     // 3. The same character, same run, same session — the report's second voice
     //    used to be NoMatch("ABC") here, about text plainly on the page.
     let r = s
+        .text_mut()
         .edit_text(&typed(), &EditOptions::default())
         .expect("the swapped face resolves through the session graph");
     assert_eq!(r.base_font, "Helvetica");
@@ -100,15 +103,19 @@ fn a_face_swapped_in_this_session_is_editable_in_this_session_by_find() {
 #[test]
 fn a_face_swapped_in_this_session_is_editable_in_this_session_by_pin() {
     let mut s = EditSession::new(Document::load(&fixture(SUBSET)).unwrap());
-    s.format_text(&swap_to_helvetica(), &FormatOptions::default())
+    s.text_mut()
+        .format_text(&swap_to_helvetica(), &FormatOptions::default())
         .unwrap();
     // What a GUI caret produces: a pin on the operator, in the SESSION's bytes.
     let mut req = typed();
     req.pinned_span = Some(first_operator_span(&s));
     req.target = EditTarget::PageContents;
-    let r = s.edit_text(&req, &EditOptions::default()).expect(
-        "the first voice was Unsupported(\"…unresolvable in the target stream's resources\")",
-    );
+    let r = s
+        .text_mut()
+        .edit_text(&req, &EditOptions::default())
+        .expect(
+            "the first voice was Unsupported(\"…unresolvable in the target stream's resources\")",
+        );
     assert_eq!(r.base_font, "Helvetica");
     assert!(reopened_text(&s).contains("ABCq"));
 }
@@ -118,9 +125,11 @@ fn the_preview_verbs_see_the_swapped_face_too() {
     // The same planners serve the previews, so the shell's face list and
     // style preview were blind to the swap as well.
     let mut s = EditSession::new(Document::load(&fixture(SUBSET)).unwrap());
-    s.format_text(&swap_to_helvetica(), &FormatOptions::default())
+    s.text_mut()
+        .format_text(&swap_to_helvetica(), &FormatOptions::default())
         .unwrap();
     let p = s
+        .text()
         .preview_font_resources(0, "ABC", None)
         .expect("locating by text decodes through the swapped face");
     assert_eq!(p.text, "ABC");
@@ -131,11 +140,13 @@ fn the_save_and_reopen_control_still_works() {
     // The shell's control: the identical pair with a save between them
     // succeeded before the fix and must keep succeeding after it.
     let mut a = EditSession::new(Document::load(&fixture(SUBSET)).unwrap());
-    a.format_text(&swap_to_helvetica(), &FormatOptions::default())
+    a.text_mut()
+        .format_text(&swap_to_helvetica(), &FormatOptions::default())
         .unwrap();
     let (bytes, _) = a.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let mut b = EditSession::new(Document::from_bytes(bytes).unwrap());
-    b.edit_text(&typed(), &EditOptions::default())
+    b.text_mut()
+        .edit_text(&typed(), &EditOptions::default())
         .expect("across a save the face is in the base");
     assert!(reopened_text(&b).contains("ABCq"));
 }
@@ -146,12 +157,16 @@ fn a_swap_to_a_face_the_file_already_carries_stays_editable() {
     // to a /Font resource already in the file, no new object is created and
     // the edit was fine even before — it must stay fine.
     let mut s = EditSession::new(Document::load(&fixture("textedit/format_twins.pdf")).unwrap());
-    s.format_text(
-        &FormatRequest::new(0, "hello").font(FontSelector::new("FB2")),
-        &FormatOptions::default(),
-    )
-    .expect("/FB2 is the plain Times-Bold the file already carries (FB1 is the /Differences twin)");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").font(FontSelector::new("FB2")),
+            &FormatOptions::default(),
+        )
+        .expect(
+            "/FB2 is the plain Times-Bold the file already carries (FB1 is the /Differences twin)",
+        );
     let r = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "hello", "jello"),
             &EditOptions::default(),

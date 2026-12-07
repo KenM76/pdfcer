@@ -114,7 +114,8 @@ fn run_boxes(name: &str) -> Vec<Bounds> {
 /// on this verb's output.
 fn run_boxes_after_move(name: &str, object: usize, run: usize, dx: f64, dy: f64) -> Vec<Bounds> {
     let mut s = session(name);
-    s.move_text_run(0, object, run, dx, dy)
+    s.text_mut()
+        .move_text_run(0, object, run, dx, dy)
         .unwrap_or_else(|e| panic!("move must succeed on {name}: {e}"));
     let saved = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -402,7 +403,9 @@ fn the_exported_pre_check_and_the_planner_never_disagree() {
 #[test]
 fn moving_a_run_is_one_command_and_undoes() {
     let mut s = session("runs-two-explicit.pdf");
-    s.move_text_run(0, 0, 0, 5.0, 0.0).expect("move run 0");
+    s.text_mut()
+        .move_text_run(0, 0, 0, 5.0, 0.0)
+        .expect("move run 0");
     assert!(s.is_modified(), "the edit must be staged");
 
     s.undo().expect("one undo");
@@ -417,7 +420,10 @@ fn moving_a_run_is_one_command_and_undoes() {
 #[test]
 fn the_session_verb_refuses_and_stages_nothing() {
     let mut s = session("runs-inherited.pdf");
-    let err = s.move_text_run(0, 0, 0, 5.0, 0.0).expect_err("must refuse");
+    let err = s
+        .text_mut()
+        .move_text_run(0, 0, 0, 5.0, 0.0)
+        .expect_err("must refuse");
     assert!(
         err.to_string().contains("move the whole text object"),
         "the remedy must survive the trip through EditSession: {err}",
@@ -432,6 +438,7 @@ fn aiming_the_move_verb_at_a_path_object_is_refused() {
     let mut s = session("runs-single.pdf");
     // Object 0 is the rule; object 1 is the text.
     let err = s
+        .text_mut()
         .move_text_run(0, 0, 0, 5.0, 0.0)
         .expect_err("object 0 is the path, not the text");
     assert!(
@@ -439,7 +446,8 @@ fn aiming_the_move_verb_at_a_path_object_is_refused() {
         "the refusal must name the kind that WAS found: {err}",
     );
     // …and the real text object still moves.
-    s.move_text_run(0, 1, 0, 5.0, 0.0)
+    s.text_mut()
+        .move_text_run(0, 1, 0, 5.0, 0.0)
         .expect("object 1 is the text");
 }
 
@@ -447,7 +455,10 @@ fn aiming_the_move_verb_at_a_path_object_is_refused() {
 #[test]
 fn an_out_of_range_run_is_refused_with_the_count() {
     let mut s = session("runs-two-explicit.pdf");
-    let err = s.move_text_run(0, 0, 9, 1.0, 1.0).expect_err("no run 9");
+    let err = s
+        .text_mut()
+        .move_text_run(0, 0, 9, 1.0, 1.0)
+        .expect_err("no run 9");
     assert!(
         err.to_string().contains('2'),
         "the refusal must say how many there are: {err}",
@@ -483,7 +494,9 @@ fn moving_a_run_renumbers_neither_the_objects_nor_the_runs() {
 
     let mut s = session("runs-tstar-leading.pdf");
     let objects_before = s.page_objects(0).expect("decomposes").objects.len();
-    s.move_text_run(0, 0, 0, 5.0, 0.0).expect("move run 0");
+    s.text_mut()
+        .move_text_run(0, 0, 0, 5.0, 0.0)
+        .expect("move run 0");
 
     let model = s.page_objects(0).expect("re-decomposes");
     assert_eq!(

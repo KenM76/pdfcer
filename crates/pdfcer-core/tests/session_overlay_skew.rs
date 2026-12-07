@@ -196,7 +196,8 @@ fn a_text_edit_does_not_erase_an_image_added_this_session() {
     );
 
     let req = pdfcer_core::text_edit::EditRequest::find_replace(0, "Page One", "Sheet One");
-    s.edit_text(&req, &pdfcer_core::text_edit::EditOptions::default())
+    s.text_mut()
+        .edit_text(&req, &pdfcer_core::text_edit::EditOptions::default())
         .expect("the text being replaced is present on page 1");
 
     let after = s.page_objects(0).unwrap().objects.len();
@@ -287,7 +288,8 @@ fn every_surviving_index_names_the_right_sheet_after_a_structural_edit() {
 fn reflow_follows_the_overlay_page_set_after_a_structural_edit() {
     let mut s = four_pages();
     s.page_ops_mut().delete_pages(&[0]).unwrap();
-    s.reflow_block(0, 0, &pdfcer_core::text_edit::ReflowRequest::default())
+    s.text_mut()
+        .reflow_block(0, 0, &pdfcer_core::text_edit::ReflowRequest::default())
         .expect("reflow plans against the overlay page set");
     let got = page_text(&mut s, 0);
     assert!(

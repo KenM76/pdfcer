@@ -1,7 +1,8 @@
 //! Replace a recognised block's whole text: [`EditSession::edit_block_text`],
 //! its preview, and the point-to-block lookup a shell starts from.
 
-use super::{CommandKind, EditSession, PermissionBit};
+use super::{CommandKind, PermissionBit};
+use super::{TextEdits, TextEditsMut};
 use crate::text_edit::block_text::{block_looks, plan_block_text};
 use crate::text_edit::{
     BlockEditError, BlockEditOptions, BlockEditPreview, BlockEditReport, BlockHit,
@@ -10,12 +11,86 @@ use crate::text_edit::{
 };
 use crate::text_extract::{self, ExtractOptions};
 
-impl EditSession {
+impl<'a> TextEdits<'a> {
+    /// The layout [`TextEditsMut::edit_block_text`] with the same arguments would
+    /// commit: lines, origins, boxes, positioned glyphs and the report. Runs
+    /// the same plan, so breaks and origins are identical; the session is
+    /// not touched.
+    ///
+    /// # Errors
+    ///
+    /// Exactly the refusals [`TextEditsMut::edit_block_text`] would raise.
+    pub fn edit_block_text_preview(
+        self,
+        page_index: usize,
+        block_index: usize,
+        text: &str,
+        opts: &BlockEditOptions,
+    ) -> Result<BlockEditPreview, BlockEditError> {
+        let this = self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(ReflowApplyError::Encrypted.into());
+        }
+        Ok(plan_block_text(&this.view(), page_index, block_index, text, opts)?.preview)
+    }
+
+    /// The block under page point `(x, y)` (user space, points) and its text,
+    /// numbered as [`TextEditsMut::edit_block_text`] takes it; `None` when no text
+    /// line is near the point.
+    ///
+    /// This is [`EditableTextModel::hit_test`] then
+    /// [`EditableTextModel::block_at`] on the cell-aware model
+    /// [`reflow_recognition_options`] builds, packaged for one call.
+    ///
+    /// # Errors
+    ///
+    /// [`BlockEditError::Block`] for a bad page index or an unreadable page.
+    pub fn block_at_point(
+        self,
+        page_index: usize,
+        x: f64,
+        y: f64,
+    ) -> Result<Option<BlockHit>, BlockEditError> {
+        let this = self.session;
+        let view = this.view();
+        let pages = crate::page_tree::pages_in(&view).map_err(ReflowApplyError::from)?;
+        let page = pages
+            .get(page_index)
+            .ok_or(ReflowApplyError::PageIndex(page_index))?;
+        let options = ExtractOptions::default().with_provenance(true);
+        let extracted = text_extract::extract_page_view(&view, page, page_index, &options)
+            .map_err(ReflowApplyError::from)?;
+        let cells = detect_cell_regions(&view, page_index)
+            .map_err(crate::text_edit::reflow_apply::table_error)?;
+        let content = crate::content::ContentStream::from_page(&view, page)
+            .map_err(ReflowApplyError::from)?;
+        let model = EditableTextModel::recognize_with_cells(
+            &extracted,
+            &reflow_recognition_options(),
+            &cells,
+        )
+        .with_line_marks(LineMarks::scan(&content));
+        let Some(block_index) = model.hit_test(x, y).and_then(|p| model.block_at(p)) else {
+            return Ok(None);
+        };
+        Ok(model.blocks().get(block_index).map(|b| BlockHit {
+            block_index,
+            text: model.block_text_with_breaks(b),
+            line_ends: model.line_ends(b),
+            line_end_source: model.line_end_source(b),
+            line_gaps: model.line_gaps(b),
+            bbox: b.bbox,
+            looks: block_looks(&view, page, &model, b),
+        }))
+    }
+}
+
+impl TextEditsMut<'_> {
     /// **Replace block `block_index`'s whole text with `text` and re-wrap
     /// it** — one undo entry ([`CommandKind::EditBlockText`]).
     ///
     /// Blocks are numbered as [`Self::reflow_block`] numbers them; use
-    /// [`Self::block_at_point`] to find one under a click. `\n` in `text` is
+    /// [`TextEdits::block_at_point`] to find one under a click. `\n` in `text` is
     /// a paragraph break; other whitespace runs become single word gaps.
     ///
     /// The text is set in the block's **first** run's font, size, text state
@@ -49,10 +124,11 @@ impl EditSession {
         text: &str,
         opts: &BlockEditOptions,
     ) -> Result<BlockEditReport, BlockEditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
+        let this = &mut *self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
             return Err(ReflowApplyError::Encrypted.into());
         }
-        let pages = self.pages().map_err(ReflowApplyError::from)?;
+        let pages = this.pages().map_err(ReflowApplyError::from)?;
         let page = pages
             .get(page_index)
             .ok_or(ReflowApplyError::PageIndex(page_index))?;
@@ -60,14 +136,14 @@ impl EditSession {
             .contents
             .first()
             .ok_or(BlockEditError::unsupported(UnsupportedCause::NoContents))?;
-        let plan = plan_block_text(&self.view(), page_index, block_index, text, opts)?;
+        let plan = plan_block_text(&this.view(), page_index, block_index, text, opts)?;
         let mut report = plan.preview.report;
         let kind = CommandKind::EditBlockText {
             lines_before: report.lines_before,
             lines_after: report.lines_after,
         };
-        let prior = self.revisions(plan.font_writes)?;
-        let (command, decoupled) = self
+        let prior = this.revisions(plan.font_writes)?;
+        let (command, decoupled) = this
             .text_edit_command(
                 kind,
                 content_id,
@@ -85,77 +161,7 @@ impl EditSession {
             report.content_object = d.content_object;
             report.extra_objects_emptied = d.emptied;
         }
-        self.commit(command);
+        this.commit(command);
         Ok(report)
-    }
-
-    /// The layout [`Self::edit_block_text`] with the same arguments would
-    /// commit: lines, origins, boxes, positioned glyphs and the report. Runs
-    /// the same plan, so breaks and origins are identical; the session is
-    /// not touched.
-    ///
-    /// # Errors
-    ///
-    /// Exactly the refusals [`Self::edit_block_text`] would raise.
-    pub fn edit_block_text_preview(
-        &self,
-        page_index: usize,
-        block_index: usize,
-        text: &str,
-        opts: &BlockEditOptions,
-    ) -> Result<BlockEditPreview, BlockEditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(ReflowApplyError::Encrypted.into());
-        }
-        Ok(plan_block_text(&self.view(), page_index, block_index, text, opts)?.preview)
-    }
-
-    /// The block under page point `(x, y)` (user space, points) and its text,
-    /// numbered as [`Self::edit_block_text`] takes it; `None` when no text
-    /// line is near the point.
-    ///
-    /// This is [`EditableTextModel::hit_test`] then
-    /// [`EditableTextModel::block_at`] on the cell-aware model
-    /// [`reflow_recognition_options`] builds, packaged for one call.
-    ///
-    /// # Errors
-    ///
-    /// [`BlockEditError::Block`] for a bad page index or an unreadable page.
-    pub fn block_at_point(
-        &self,
-        page_index: usize,
-        x: f64,
-        y: f64,
-    ) -> Result<Option<BlockHit>, BlockEditError> {
-        let view = self.view();
-        let pages = crate::page_tree::pages_in(&view).map_err(ReflowApplyError::from)?;
-        let page = pages
-            .get(page_index)
-            .ok_or(ReflowApplyError::PageIndex(page_index))?;
-        let options = ExtractOptions::default().with_provenance(true);
-        let extracted = text_extract::extract_page_view(&view, page, page_index, &options)
-            .map_err(ReflowApplyError::from)?;
-        let cells = detect_cell_regions(&view, page_index)
-            .map_err(crate::text_edit::reflow_apply::table_error)?;
-        let content = crate::content::ContentStream::from_page(&view, page)
-            .map_err(ReflowApplyError::from)?;
-        let model = EditableTextModel::recognize_with_cells(
-            &extracted,
-            &reflow_recognition_options(),
-            &cells,
-        )
-        .with_line_marks(LineMarks::scan(&content));
-        let Some(block_index) = model.hit_test(x, y).and_then(|p| model.block_at(p)) else {
-            return Ok(None);
-        };
-        Ok(model.blocks().get(block_index).map(|b| BlockHit {
-            block_index,
-            text: model.block_text_with_breaks(b),
-            line_ends: model.line_ends(b),
-            line_end_source: model.line_end_source(b),
-            line_gaps: model.line_gaps(b),
-            bbox: b.bbox,
-            looks: block_looks(&view, page, &model, b),
-        }))
     }
 }

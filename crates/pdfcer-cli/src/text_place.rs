@@ -88,7 +88,7 @@ pub(crate) fn cmd_place_text(args: &PlaceTextArgs<'_>) -> u8 {
         Ok(p) => p,
         Err(code) => return code,
     };
-    let report = match session.place_text(&text, &template, position) {
+    let report = match session.text_mut().place_text(&text, &template, position) {
         Ok(r) => r,
         Err(err) => {
             eprintln!("pdfcer: place-text refused: {err}");

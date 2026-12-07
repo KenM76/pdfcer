@@ -29,7 +29,7 @@ pub(crate) fn cmd_find_text(input: &Path, needle: &str, ignore_case: bool) -> u8
     // `search_text`, not `find_text`: the same scan, but it also hands
     // back what the extraction underneath could NOT read. See the
     // "what a zero means" block below — that is the whole reason.
-    let found = session.search_text(
+    let found = session.text_mut().search_text(
         needle,
         &pdfcer_core::edit::TextSearchOptions::default()
             .with_case_insensitive(ignore_case)

@@ -46,6 +46,7 @@ const SUBSET: &str = "textedit/subset_missing.pdf";
 fn subset_floor_refusal() -> pdfcer_core::text_edit::Refusal {
     let mut s = EditSession::new(Document::load(&fixture(SUBSET)).expect("fixture parses"));
     let err = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "cat", "dog"),
             &EditOptions::default(),

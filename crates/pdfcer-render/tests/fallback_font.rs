@@ -183,7 +183,10 @@ fn pin_takes_back_the_fallback_advance() {
 fn the_session_commits_one_undo_entry() {
     let mut session = EditSession::new(base());
     let req = EditRequest::find_replace(0, "Qu5", TYPED);
-    let report = session.edit_text(&req, &donor_opts(TYPED)).unwrap();
+    let report = session
+        .text_mut()
+        .edit_text(&req, &donor_opts(TYPED))
+        .unwrap();
     assert!(report.fallback.is_some());
     assert_eq!(session.undo_depth(), 1);
     let (bytes, _) = session
@@ -200,7 +203,7 @@ fn the_preview_agrees_with_the_commit_glyph_for_glyph() {
     let opts = donor_opts(TYPED);
     let req = EditRequest::find_replace(0, "Qu5", TYPED);
     let mut session = EditSession::new(base());
-    let preview = session.edit_text_preview(&req, &opts).unwrap();
+    let preview = session.text().edit_text_preview(&req, &opts).unwrap();
     let flags: String = preview
         .glyphs
         .iter()
@@ -227,7 +230,7 @@ fn the_preview_agrees_with_the_commit_glyph_for_glyph() {
         "every glyph but the spaces has an outline"
     );
 
-    session.edit_text(&req, &opts).unwrap();
+    session.text_mut().edit_text(&req, &opts).unwrap();
     let pages = session.pages().unwrap();
     let x_opts = pdfcer_core::text_extract::ExtractOptions::default();
     let page = pdfcer_core::text_extract::extract_page_view(&session.view(), &pages[0], 0, &x_opts)
@@ -258,10 +261,11 @@ fn the_preview_agrees_with_the_commit_glyph_for_glyph() {
 #[test]
 fn the_repertoire_reports_what_the_fallback_accepts() {
     let session = EditSession::new(base());
-    let strict = session.run_repertoire(0, "Qu5", None).unwrap();
+    let strict = session.text().run_repertoire(0, "Qu5", None).unwrap();
     assert!(strict.via_fallback.is_empty());
     assert!(!strict.accepts('\u{20AC}'));
     let wide = session
+        .text()
         .run_repertoire_with(0, "Qu5", None, &donor_opts(TYPED))
         .unwrap();
     let via: String = wide.via_fallback.iter().collect();
@@ -279,7 +283,7 @@ fn both_routes(doc: &Document, replace: &str, opts: &EditOptions) -> Vec<(Vec<u8
     let req = EditRequest::find_replace(0, "Qu5", replace);
     let one_shot = text_edit::edit_text(doc, &req, opts).unwrap();
     let mut session = EditSession::new(Document::from_bytes(doc.bytes().to_vec()).unwrap());
-    let report = session.edit_text(&req, opts).unwrap();
+    let report = session.text_mut().edit_text(&req, opts).unwrap();
     let (bytes, _) = session
         .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
         .unwrap();
@@ -364,7 +368,10 @@ fn a_change_across_several_operators_sets_the_refused_characters_in_the_fallback
 fn a_spanning_fallback_edit_is_one_undo_entry() {
     let mut session = EditSession::new(glyph_per_operator());
     let req = EditRequest::find_replace(0, "u5", "qz");
-    let report = session.edit_text(&req, &named("Helvetica")).unwrap();
+    let report = session
+        .text_mut()
+        .edit_text(&req, &named("Helvetica"))
+        .unwrap();
     assert!(report.fallback.is_some());
     assert_eq!(session.undo_depth(), 1);
     session.undo();

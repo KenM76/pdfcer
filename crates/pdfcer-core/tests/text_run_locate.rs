@@ -191,7 +191,7 @@ fn an_unknown_buffer_or_span_resolves_to_none() {
 fn the_join_holds_on_a_session_view_after_an_edit() {
     let d = doc("BT /F1 12 Tf 72 700 Td (AB) Tj 0 -20 Td (CD) Tj ET", "");
     let mut s = EditSession::new(d);
-    s.move_text_run(0, 0, 1, 5.0, 0.0).unwrap();
+    s.text_mut().move_text_run(0, 0, 1, 5.0, 0.0).unwrap();
     let view = s.view();
     let pages = page_tree::pages_in(&view).unwrap();
     let text = text_extract::extract_page_view(

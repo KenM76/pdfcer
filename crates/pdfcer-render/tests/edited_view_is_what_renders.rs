@@ -145,6 +145,7 @@ fn added_text_is_present_in_the_session_view_and_absent_in_the_base() {
     let base_text = count_text(&base_objects.objects);
 
     session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Hello world").with_size(14.0))
         .expect("add_text succeeds");
 
@@ -195,6 +196,7 @@ fn a_post_edit_page_snapshot_does_not_resolve_against_the_base() {
     let doc = Document::load(&addtext_fixture()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Hello world").with_size(14.0))
         .expect("add_text succeeds");
 
@@ -245,6 +247,7 @@ fn the_session_raster_differs_from_the_base_raster_after_add_text() {
         render_page_view(&session.document().view(), &base_page, 1.0).expect("base rasterizes");
 
     session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Hello world").with_size(14.0))
         .expect("add_text succeeds");
 

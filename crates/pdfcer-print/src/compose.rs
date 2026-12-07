@@ -720,7 +720,7 @@ fn place_sheet(
             text.clone(),
         );
         req.size = (r.height * 0.8).max(4.0);
-        target.add_text(&req).map_err(engine)?;
+        target.text_mut().add_text(&req).map_err(engine)?;
     }
     Ok(())
 }

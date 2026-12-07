@@ -575,7 +575,8 @@ pub(crate) fn cmd_run_repertoire(
     if let Some(face) = fallback {
         opts = opts.with_fallback(face);
     }
-    let rep = match session.run_repertoire_with(page - 1, find, pin, &opts) {
+    let queries = session.text();
+    let rep = match queries.run_repertoire_with(page - 1, find, pin, &opts) {
         Ok(rep) => rep,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -708,9 +709,10 @@ pub(crate) fn cmd_font_preflight(
         }
     };
     let session = pdfcer_core::edit::EditSession::new(doc);
+    let queries = session.text();
     let pre = match candidate {
-        Some(c) => session.preview_font_resources_for(page - 1, find, pin, c),
-        None => session.preview_font_resources(page - 1, find, pin),
+        Some(c) => queries.preview_font_resources_for(page - 1, find, pin, c),
+        None => queries.preview_font_resources(page - 1, find, pin),
     };
     let pre = match pre {
         Ok(p) => p,
@@ -1045,10 +1047,8 @@ pub(crate) fn cmd_inspect_forms(input: &Path, pages_spec: &str) -> u8 {
             if paints > 1 {
                 shared += 1;
             }
-            // One word, because a form either declares its own resources or
-            // inherits the page's -- there is no partial state (see
-            // `ResourceTier`, and the tolerance that was built and reverted
-            // before it shipped).
+            // One word: a form declares its own resources or inherits the
+            // page's; there is no partial state (`ResourceTier`).
             let tier = match form.resource_tier {
                 forms::ResourceTier::Own => "own",
                 forms::ResourceTier::Page => "inherited-from-page",
@@ -1082,13 +1082,10 @@ pub(crate) fn cmd_inspect_forms(input: &Path, pages_spec: &str) -> u8 {
     exit::SUCCESS
 }
 
-// ---------------------------------------------------------------------------
-// inspect --text-blocks (Pass 14.0): editable text model + block recognition
-// ---------------------------------------------------------------------------
+// inspect --text-blocks: editable text model + block recognition
 
 /// Recognise and dump a document's editable text-block structure — the
-/// READ-ONLY first slice of the Acrobat-style text-editing subsystem
-/// (decision 014, Pass 14.0).
+/// READ-ONLY view of the text-editing model (decision 014).
 ///
 /// For each requested page it extracts text WITH provenance capture, builds
 /// the derived Run→Line→Column→Block model
@@ -1441,15 +1438,11 @@ pub(crate) fn append_line_json(
     out.push('}');
 }
 
-// ---------------------------------------------------------------------------
-// inspect --reflow-preview (Pass 15.0): READ-ONLY within-block reflow preview
-// ---------------------------------------------------------------------------
+// inspect --reflow-preview: READ-ONLY within-block reflow preview
 
 /// Compute and dump a READ-ONLY within-block reflow preview for one block —
-/// the FF-A engine's first slice (decision 015, Pass 15.0). Nothing is
-/// written: no content-stream mutation, no `EditSession` command, no save
-/// (that is Pass 15.1). This subcommand exists to *demonstrate* the derived
-/// preview a UI/surgery Pass will consume.
+/// decision 015. Nothing is written: no content-stream mutation, no
+/// `EditSession` command, no save.
 ///
 /// It extracts the selected page WITH provenance (so words are measured by
 /// their real §9.4.4 advances), recognises the block model with
@@ -1537,9 +1530,8 @@ pub(crate) fn cmd_inspect_reflow_preview(
         }
     };
 
-    // Relaxed indent recognition via the ONE source of truth in pdfcer-core
-    // (Pass 15.2 §0.3): the CLI, the reflow engine/apply path, and the GUI
-    // all recognise paragraphs with this identical config.
+    // The one relaxed-indent recognition config shared with the reflow
+    // apply path and the GUI.
     let recog = pdfcer_core::text_edit::reflow_recognition_options();
     let cells = match page_cells(&doc, page_index, input) {
         Ok(cells) => cells,

@@ -490,6 +490,7 @@ fn the_session_edits_form_text_as_one_undoable_command() {
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let req = EditRequest::find_replace(0, "TITLE", "SHEET");
     let report = session
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("the session edit succeeds");
     assert_eq!(report.form_object, Some(5));
@@ -515,6 +516,7 @@ fn a_form_edit_that_is_undone_leaves_no_trace_in_the_save() {
     let doc = Document::from_bytes(base.clone()).expect("fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     session
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "TITLE", "SHEET"),
             &EditOptions::default(),
@@ -544,12 +546,14 @@ fn sequential_edits_to_one_form_accumulate() {
     let doc = Document::from_bytes(page_and_form_pdf()).expect("fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     session
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "TITLE", "SHEETX"),
             &EditOptions::default(),
         )
         .expect("first edit");
     session
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "SHEETX", "PLATE"),
             &EditOptions::default(),
@@ -721,6 +725,7 @@ fn the_session_formats_form_text_as_one_undoable_command() {
     let doc = Document::from_bytes(page_and_form_pdf()).expect("fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let report = session
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "TITLE").size(24.0),
             &FormatOptions::default(),

@@ -120,7 +120,9 @@ fn add(s: &mut EditSession, verb: Verb, field: &str) {
                 .unwrap();
         }
         Verb::Text => {
-            s.add_text(&text().with_hand_signature(field)).unwrap();
+            s.text_mut()
+                .add_text(&text().with_hand_signature(field))
+                .unwrap();
         }
         Verb::Image => {
             let img = image();
@@ -308,7 +310,10 @@ fn an_empty_field_name_is_refused() {
             .add_markup_as_content(0, &ink(), &signed("")),
         Err(EditError::HandSignature(HandSignatureError::EmptyFieldName))
     ));
-    let err = s.add_text(&text().with_hand_signature("")).unwrap_err();
+    let err = s
+        .text_mut()
+        .add_text(&text().with_hand_signature(""))
+        .unwrap_err();
     assert!(matches!(
         err,
         AddTextError::HandSignature(ref inner)
@@ -354,7 +359,8 @@ fn a_layer_and_a_hand_signature_nest() {
     s.annotations_mut()
         .add_markup_as_content(0, &ink(), &options)
         .unwrap();
-    s.add_text(&text().on_layer(layer).with_hand_signature(FIELD))
+    s.text_mut()
+        .add_text(&text().on_layer(layer).with_hand_signature(FIELD))
         .unwrap();
     let img = image();
     s.add_image(

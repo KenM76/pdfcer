@@ -104,10 +104,11 @@ fn adding_text_then_reflowing_the_same_page_now_succeeds() {
     // own box and the block becomes multi-font, which reflow defers for an
     // unrelated reason. That refusal is correct and would make this test pass
     // for the wrong reason — the run must form its own block.
-    s.add_text(&AddTextRequest::new(0, (100.0, 600.0), "guard trip"))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 600.0), "guard trip"))
         .expect("could not add text, so this test measures nothing");
 
-    match s.reflow_block(0, 0, &ReflowRequest::new()) {
+    match s.text_mut().reflow_block(0, 0, &ReflowRequest::new()) {
         Ok(_) => {}
         Err(ReflowApplyError::PageEditedThisSession) => panic!(
             "the `Pass 251.0` guard is back. If that was deliberate, the planner must have \

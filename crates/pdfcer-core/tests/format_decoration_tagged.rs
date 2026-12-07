@@ -96,7 +96,9 @@ fn session(first: &str, extra: &[&str]) -> EditSession {
 
 fn decorate(s: &mut EditSession, find: &str, set: DecorationSet) -> FormatReport {
     let req = FormatRequest::new(0, find).decoration(set);
-    s.format_text(&req, &FormatOptions::default()).unwrap()
+    s.text_mut()
+        .format_text(&req, &FormatOptions::default())
+        .unwrap()
 }
 
 /// Element `num`'s `/A` after a save and reopen; `None` when absent.

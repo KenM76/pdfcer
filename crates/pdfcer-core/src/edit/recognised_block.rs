@@ -2,14 +2,15 @@
 //! words off the scan: [`EditSession::edit_recognised_block_text`], its
 //! preview, and the point-to-block lookup.
 
-use super::{CommandKind, EditSession, PermissionBit};
+use super::{CommandKind, PermissionBit};
+use super::{TextEdits, TextEditsMut};
 use crate::text_edit::recognised_block::{plan_recognised, recognised_hit};
 use crate::text_edit::{
     BlockEditError, EditOptions, RecognisedBlockEditPreview, RecognisedBlockEditReport,
     RecognisedBlockHit, ReflowApplyError, UnsupportedCause,
 };
 
-impl EditSession {
+impl<'a> TextEdits<'a> {
     /// The recognised block under page point `(x, y)` (user space, points):
     /// a paragraph of the page's **invisible** text (render mode 3 or 7, an
     /// OCR layer, ISO 32000-2 §9.3.6), its words and their boxes; `None`
@@ -17,21 +18,46 @@ impl EditSession {
     ///
     /// Only invisible text is read, so visible text never joins a recognised
     /// block. Blocks are numbered among that text, as
-    /// [`Self::edit_recognised_block_text`] takes them, not as
+    /// [`TextEditsMut::edit_recognised_block_text`] takes them, not as
     /// [`Self::block_at_point`] numbers them.
     ///
     /// # Errors
     ///
     /// [`BlockEditError::Block`] for a bad page index or an unreadable page.
     pub fn recognised_block_at_point(
-        &self,
+        self,
         page_index: usize,
         x: f64,
         y: f64,
     ) -> Result<Option<RecognisedBlockHit>, BlockEditError> {
-        recognised_hit(&self.view(), page_index, x, y)
+        let this = self.session;
+        recognised_hit(&this.view(), page_index, x, y)
     }
 
+    /// The layout [`TextEditsMut::edit_recognised_block_text`] with the same
+    /// arguments would leave, and the report it would return, from the same
+    /// plan; the session is not touched. Unchanged `text` lays out the block
+    /// as it is, so a shell can draw the paragraph the moment it opens.
+    ///
+    /// # Errors
+    ///
+    /// Exactly the refusals [`TextEditsMut::edit_recognised_block_text`] would raise.
+    pub fn edit_recognised_block_text_preview(
+        self,
+        page_index: usize,
+        block_index: usize,
+        text: &str,
+        opts: &EditOptions,
+    ) -> Result<RecognisedBlockEditPreview, BlockEditError> {
+        let this = self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(ReflowApplyError::Encrypted.into());
+        }
+        Ok(plan_recognised(&this.view(), page_index, block_index, text, opts)?.preview)
+    }
+}
+
+impl TextEditsMut<'_> {
     /// **Edit recognised block `block_index`'s words in place** — one undo
     /// entry ([`CommandKind::EditRecognisedText`]).
     ///
@@ -73,10 +99,11 @@ impl EditSession {
         text: &str,
         opts: &EditOptions,
     ) -> Result<RecognisedBlockEditReport, BlockEditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
+        let this = &mut *self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
             return Err(ReflowApplyError::Encrypted.into());
         }
-        let pages = self.pages().map_err(ReflowApplyError::from)?;
+        let pages = this.pages().map_err(ReflowApplyError::from)?;
         let page = pages
             .get(page_index)
             .ok_or(ReflowApplyError::PageIndex(page_index))?;
@@ -84,7 +111,7 @@ impl EditSession {
             .contents
             .first()
             .ok_or(BlockEditError::unsupported(UnsupportedCause::NoContents))?;
-        let plan = plan_recognised(&self.view(), page_index, block_index, text, opts)?;
+        let plan = plan_recognised(&this.view(), page_index, block_index, text, opts)?;
         let mut report = plan.preview.report;
         let Some(new_content) = plan.new_content else {
             return Ok(report);
@@ -92,8 +119,8 @@ impl EditSession {
         let kind = CommandKind::EditRecognisedText {
             words_changed: report.words_replaced + report.words_deleted,
         };
-        let prior = self.revisions(plan.font_writes)?;
-        let (command, decoupled) = self
+        let prior = this.revisions(plan.font_writes)?;
+        let (command, decoupled) = this
             .text_edit_command(
                 kind,
                 content_id,
@@ -110,28 +137,7 @@ impl EditSession {
         report.content_object = decoupled
             .map(|d| d.content_object)
             .or(report.content_object);
-        self.commit(command);
+        this.commit(command);
         Ok(report)
-    }
-
-    /// The layout [`Self::edit_recognised_block_text`] with the same
-    /// arguments would leave, and the report it would return, from the same
-    /// plan; the session is not touched. Unchanged `text` lays out the block
-    /// as it is, so a shell can draw the paragraph the moment it opens.
-    ///
-    /// # Errors
-    ///
-    /// Exactly the refusals [`Self::edit_recognised_block_text`] would raise.
-    pub fn edit_recognised_block_text_preview(
-        &self,
-        page_index: usize,
-        block_index: usize,
-        text: &str,
-        opts: &EditOptions,
-    ) -> Result<RecognisedBlockEditPreview, BlockEditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(ReflowApplyError::Encrypted.into());
-        }
-        Ok(plan_recognised(&self.view(), page_index, block_index, text, opts)?.preview)
     }
 }

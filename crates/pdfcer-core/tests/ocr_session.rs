@@ -169,7 +169,7 @@ fn session_ocr_sees_an_edit_made_earlier_in_the_session() {
     // in-crate test would never have discovered that, which is exactly why
     // this file is an integration test.
     let req = pdfcer_core::text_edit::AddTextRequest::new(0, (72.0, 600.0), "EDITED-FIRST");
-    s.add_text(&req).expect("the text is added");
+    s.text_mut().add_text(&req).expect("the text is added");
     assert!(
         !s.dirty_set().is_empty(),
         "the session must be dirty for this test to mean anything"

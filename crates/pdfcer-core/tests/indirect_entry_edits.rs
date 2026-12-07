@@ -330,6 +330,7 @@ fn restyling_form_text_to_a_new_font_keeps_the_form_dictionary() {
         "<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] /Length 0 >>\nstream\n\nendstream",
     ]);
     let report = s
+        .text_mut()
         .format_text(
             &pdfcer_core::text_edit::FormatRequest::new(0, "TITLE")
                 .font(pdfcer_core::text_edit::FontSelector::new("Courier")),

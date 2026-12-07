@@ -280,13 +280,17 @@ fn preview_matches_commit_and_is_one_undo_entry() {
     ] {
         let req = EditRequest::find_replace(0, find, replace);
         let mut s = EditSession::new(doc(name));
-        let preview = s.edit_text_preview(&req, &apply()).expect("previewable");
+        let preview = s
+            .text()
+            .edit_text_preview(&req, &apply())
+            .expect("previewable");
         assert!(!s.can_undo(), "a preview records no command");
-        let report = s.edit_text(&req, &apply()).expect("commits");
+        let report = s.text_mut().edit_text(&req, &apply()).expect("commits");
         assert_eq!(preview.disclosures, report.disclosures);
         let text: String = preview.glyphs.iter().filter_map(|g| g.ch).collect();
         assert_eq!(text, replace);
         let again = s
+            .text()
             .edit_text_preview(
                 &EditRequest::find_replace(0, replace, replace),
                 &EditOptions::default(),

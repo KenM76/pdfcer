@@ -168,6 +168,7 @@ fn a_session_edit_writes_the_font_and_undo_removes_it() {
     let before = doc.bytes().to_vec();
     let mut session = EditSession::new(doc);
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABC", "ABD"), &opts())
         .unwrap();
     let saved = session
@@ -190,6 +191,7 @@ fn a_session_edit_writes_the_font_and_undo_removes_it() {
 fn the_repertoire_with_a_reader_accepts_exactly_what_the_edit_adds() {
     let session = EditSession::new(Document::from_bytes(fixture_bytes()).unwrap());
     let rep = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap();
     for ch in ['D', '\u{2013}', ' '] {
@@ -197,7 +199,7 @@ fn the_repertoire_with_a_reader_accepts_exactly_what_the_edit_adds() {
     }
     assert!(!rep.accepts('E'), "E has no outline");
 
-    let strict = session.run_repertoire(0, "ABC", None).unwrap();
+    let strict = session.text().run_repertoire(0, "ABC", None).unwrap();
     assert!(
         !strict.accepts('D'),
         "without a reader the floor is unchanged"
@@ -288,6 +290,7 @@ fn a_map_another_font_shares_is_not_rewritten() {
     assert!(err.contains("may be shared with another font"), "{err}");
     let session = EditSession::new(doc);
     let rep = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap();
     assert!(!rep.accepts('D'), "the query agrees with the edit");
@@ -299,6 +302,7 @@ fn a_session_edit_extends_the_map_and_undo_removes_it() {
     let before = doc.bytes().to_vec();
     let mut session = EditSession::new(doc);
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABC", "ABD"), &opts())
         .unwrap();
     let saved = session

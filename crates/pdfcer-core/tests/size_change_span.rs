@@ -23,20 +23,22 @@ const LINE: &str = "Scaled label text";
 fn restyled() -> EditSession {
     let content = format!("BT /F1 1 Tf 18 0 0 18 72 700 Tm ({LINE}) Tj ET");
     let mut s = EditSession::new(Document::from_bytes(build_pdf(&content)).unwrap());
-    s.format_text(
-        &FormatRequest::new(0, "label").drawn_size(24.0),
-        &FormatOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "label").drawn_size(24.0),
+            &FormatOptions::default(),
+        )
+        .unwrap();
     s
 }
 
 fn preview(s: &EditSession, find: &str, replace: &str) -> Result<usize, EditError> {
-    s.edit_text_preview(
-        &EditRequest::find_replace(0, find, replace),
-        &EditOptions::default(),
-    )
-    .map(|p| p.glyphs.len())
+    s.text()
+        .edit_text_preview(
+            &EditRequest::find_replace(0, find, replace),
+            &EditOptions::default(),
+        )
+        .map(|p| p.glyphs.len())
 }
 
 /// `(text, drawn size)` of every glyph on page 0 of the saved session.
@@ -70,11 +72,12 @@ fn the_restyled_line_previews_in_its_own_font() {
 #[test]
 fn an_edit_inside_the_unrestyled_piece_keeps_the_restyled_word() {
     let mut s = restyled();
-    s.edit_text(
-        &EditRequest::find_replace(0, LINE, "Scaled label texts"),
-        &EditOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, LINE, "Scaled label texts"),
+            &EditOptions::default(),
+        )
+        .unwrap();
     let glyphs = drawn(&s);
     let text: String = glyphs.iter().map(|g| g.0).collect();
     assert_eq!(text.replace(' ', ""), "Scaledlabeltexts");
@@ -107,11 +110,12 @@ fn composite_restyled() -> EditSession {
     );
     let bytes = std::fs::read(path).unwrap();
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    s.format_text(
-        &FormatRequest::new(0, "B").drawn_size(36.0),
-        &FormatOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "B").drawn_size(36.0),
+            &FormatOptions::default(),
+        )
+        .unwrap();
     s
 }
 

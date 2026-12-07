@@ -141,7 +141,8 @@ fn close(label: &str, got: f64, want: f64) {
 }
 
 fn merge(s: &mut EditSession, runs: &[usize], opts: &MergeOptions) {
-    s.merge_text_runs(0, 0, runs, opts)
+    s.text_mut()
+        .merge_text_runs(0, 0, runs, opts)
         .unwrap_or_else(|e| panic!("merge {runs:?}: {e}"));
 }
 
@@ -163,6 +164,7 @@ fn the_span_fit_reaches_from_the_first_origin_to_the_last_end() {
     let mut s = session(SPLIT);
     let before = boxes(&save(&s));
     let r = s
+        .text_mut()
         .merge_text_runs(0, 0, &[0, 1], &MergeOptions::default())
         .unwrap();
     assert_eq!(r.text, "hello");
@@ -186,6 +188,7 @@ fn the_span_fit_reaches_from_the_first_origin_to_the_last_end() {
 fn the_natural_fit_keeps_the_first_runs_scale() {
     let mut s = session(SPLIT);
     let r = s
+        .text_mut()
         .merge_text_runs(
             0,
             0,
@@ -204,7 +207,7 @@ fn a_separator_is_encoded_in_the_runs_font() {
     let opts = MergeOptions::default()
         .separator(MergeSeparator::Space)
         .fit(MergeFit::Natural);
-    let r = s.merge_text_runs(0, 0, &[0, 1], &opts).unwrap();
+    let r = s.text_mut().merge_text_runs(0, 0, &[0, 1], &opts).unwrap();
     assert_eq!(r.text, "hel lo");
     assert!(
         words(&save(&s)).starts_with("hel lo"),
@@ -214,7 +217,7 @@ fn a_separator_is_encoded_in_the_runs_font() {
 
     let mut s = session(SPLIT);
     let opts = MergeOptions::default().separator(MergeSeparator::Text("-".to_owned()));
-    let r = s.merge_text_runs(0, 0, &[0, 1], &opts).unwrap();
+    let r = s.text_mut().merge_text_runs(0, 0, &[0, 1], &opts).unwrap();
     assert_eq!(r.text, "hel-lo");
     // Six glyphs now span the same 38 pt.
     let (_, pct) = r.h_scale_change.unwrap();
@@ -227,6 +230,7 @@ fn a_tj_split_word_with_inherited_positions_merges() {
     // already equals the natural width and no Tz is written.
     let mut s = session("BT /F1 10 Tf 1 0 0 1 72 700 Tm (Inv) Tj (oice) Tj ET");
     let r = s
+        .text_mut()
         .merge_text_runs(0, 0, &[0, 1], &MergeOptions::default())
         .unwrap();
     assert_eq!(
@@ -245,6 +249,7 @@ fn kerning_inside_a_tj_is_kept() {
     let mut s =
         session("BT /F1 10 Tf 1 0 0 1 72 700 Tm [(A) -1000 (B)] TJ 1 0 0 1 120 700 Tm (C) Tj ET");
     let r = s
+        .text_mut()
         .merge_text_runs(0, 0, &[0, 1], &MergeOptions::default())
         .unwrap();
     // Natural: A(5) + kern(10) + B(5) + C(5) = 25; the span is 72..125 = 53.
@@ -313,6 +318,7 @@ fn two_ocr_words_merge_and_stay_invisible() {
     let last = texts(&laid)[object].runs[1].bounds;
 
     let r = s
+        .text_mut()
         .merge_text_runs(0, object, &[0, 1], &MergeOptions::default())
         .unwrap_or_else(|e| panic!("merge the OCR words: {e}"));
     assert_eq!(r.text, "Invoice");
@@ -332,6 +338,7 @@ fn two_ocr_words_merge_and_stay_invisible() {
 fn refused(content: &str, runs: &[usize]) -> FormatError {
     let mut s = session(content);
     let e = s
+        .text_mut()
         .merge_text_runs(0, 0, runs, &MergeOptions::default())
         .expect_err("the merge is refused");
     assert_eq!(s.undo_depth(), 0, "a refusal records nothing: {e}");
@@ -429,11 +436,12 @@ fn runs_out_of_order_along_the_baseline_refuse_the_span_fit() {
     assert!(matches!(e, FormatError::MergeRunsOutOfOrder), "{e:?}");
     // The natural fit has no span to compute, so it proceeds.
     let mut s = session(content);
-    s.merge_text_runs(
-        0,
-        0,
-        &[0, 1],
-        &MergeOptions::default().fit(MergeFit::Natural),
-    )
-    .unwrap();
+    s.text_mut()
+        .merge_text_runs(
+            0,
+            0,
+            &[0, 1],
+            &MergeOptions::default().fit(MergeFit::Natural),
+        )
+        .unwrap();
 }

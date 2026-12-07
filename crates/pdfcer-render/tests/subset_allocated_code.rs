@@ -193,6 +193,7 @@ fn a_shared_map_refuses_allocation_in_the_edit_and_the_query() {
     let err = edit(&doc, "AB\u{394}").unwrap_err();
     assert!(err.contains("may be shared with another font"), "{err}");
     let rep = EditSession::new(doc)
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap();
     assert!(!rep.accepts('\u{394}'));
@@ -202,11 +203,12 @@ fn a_shared_map_refuses_allocation_in_the_edit_and_the_query() {
 fn the_repertoire_accepts_exactly_what_allocation_adds() {
     let session = EditSession::new(base());
     let rep = session
+        .text()
         .run_repertoire_with(0, "ABC", None, &opts())
         .unwrap();
     assert!(rep.accepts('\u{394}') && rep.accepts('\u{416}'));
     assert!(!rep.accepts('\u{3A9}'), "Omega is not in the program");
-    let strict = session.run_repertoire(0, "ABC", None).unwrap();
+    let strict = session.text().run_repertoire(0, "ABC", None).unwrap();
     assert!(!strict.accepts('\u{394}'), "no reader, no allocation");
 }
 
@@ -239,6 +241,7 @@ fn a_session_allocation_undoes_to_the_base_bytes() {
     let before = doc.bytes().to_vec();
     let mut session = EditSession::new(doc);
     session
+        .text_mut()
         .edit_text(&EditRequest::find_replace(0, "ABC", "AB\u{394}"), &opts())
         .unwrap();
     let saved = session

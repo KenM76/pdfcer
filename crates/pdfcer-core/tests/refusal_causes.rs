@@ -30,7 +30,7 @@ fn page(content: &str) -> EditSession {
 }
 
 fn not_found(s: &mut EditSession, find: &str) -> NotFoundReason {
-    match s.edit_text(
+    match s.text_mut().edit_text(
         &EditRequest::find_replace(0, find, "x"),
         &EditOptions::default(),
     ) {
@@ -97,8 +97,8 @@ fn edit_capability_agrees_with_edit_text_across_the_text_corpus() {
             continue;
         };
         let mut s = EditSession::new(doc);
-        let capability = s.edit_capability(0, span);
-        let edit = s.edit_text(
+        let capability = s.text().edit_capability(0, span);
+        let edit = s.text_mut().edit_text(
             &EditRequest::whole_operator(0, span, &run_text),
             &EditOptions::default(),
         );
@@ -136,7 +136,7 @@ fn edit_capability_agrees_with_edit_text_across_the_text_corpus() {
 }
 
 fn unsupported(s: &mut EditSession, req: &EditRequest) -> UnsupportedCause {
-    match s.edit_text(req, &EditOptions::default()) {
+    match s.text_mut().edit_text(req, &EditOptions::default()) {
         Err(EditError::Unsupported(cause)) => cause,
         other => panic!("expected Unsupported, got {other:?}"),
     }
@@ -222,10 +222,10 @@ fn form_capability_agrees_with_edit_text_across_the_text_corpus() {
         for (span, object, run_text) in forms {
             let target = EditTarget::Form { object };
             let mut s = EditSession::new(doc.clone());
-            let capability = s.edit_capability_for(0, span, target);
+            let capability = s.text().edit_capability_for(0, span, target);
             let mut req = EditRequest::whole_operator(0, span, &run_text);
             req.target = target;
-            let edit = s.edit_text(&req, &EditOptions::default());
+            let edit = s.text_mut().edit_text(&req, &EditOptions::default());
             match (&capability, &edit) {
                 (Err(a), Err(b)) => {
                     assert_eq!(format!("{a:?}"), format!("{b:?}"), "{}", path.display())
@@ -261,15 +261,18 @@ fn form_capability_refuses_an_absent_form_and_a_stray_span() {
     let s = EditSession::new(Document::load(&path).unwrap());
     // The form's content: `(Qu5) Tj` starts at byte 23.
     let run = ByteSpan { start: 23, len: 8 };
-    s.edit_capability_for(0, run, EditTarget::Form { object: 9 })
+    s.text()
+        .edit_capability_for(0, run, EditTarget::Form { object: 9 })
         .unwrap();
     assert!(matches!(
-        s.edit_capability_for(0, run, EditTarget::Form { object: 4 }),
+        s.text()
+            .edit_capability_for(0, run, EditTarget::Form { object: 4 }),
         Err(EditError::NoMatch { .. })
     ));
     let stray = ByteSpan { start: 0, len: 2 };
     assert!(matches!(
-        s.edit_capability_for(0, stray, EditTarget::Form { object: 9 }),
+        s.text()
+            .edit_capability_for(0, stray, EditTarget::Form { object: 9 }),
         Err(EditError::PinnedSpanNotFound { .. })
     ));
 }

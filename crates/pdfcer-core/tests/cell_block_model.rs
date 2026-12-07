@@ -428,6 +428,7 @@ fn a_ruled_two_by_two_table_is_four_cell_blocks() {
 fn reflowing_a_cell_keeps_every_glyph_inside_it() {
     let mut s = EditSession::new(table_doc());
     let report = s
+        .text_mut()
         .reflow_block(0, 0, &ReflowRequest::new())
         .expect("reflow the top-left cell");
     assert_eq!(report.cell_overflow, None);
@@ -459,6 +460,7 @@ fn reflowing_a_cell_keeps_every_glyph_inside_it() {
 fn a_reflow_past_the_cell_bottom_is_reported_and_the_grid_stays() {
     let mut s = EditSession::new(table_doc());
     let report = s
+        .text_mut()
         .reflow_block(0, 0, &ReflowRequest::new().with_wrap_width(30.0))
         .expect("reflow");
     let co = report.cell_overflow.expect("disclosed");

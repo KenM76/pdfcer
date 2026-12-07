@@ -123,6 +123,7 @@ fn a_click_in_a_paragraph_hits_only_that_paragraph() {
     let session = EditSession::new(page());
     // The second line of the first body paragraph.
     let hit = session
+        .text()
         .block_at_point(0, 150.0, 690.0)
         .expect("reads")
         .expect("a block is under the point");
@@ -192,6 +193,7 @@ fn a_click_on_the_upper_of_two_distant_lines_hits_only_it() {
         0,
     );
     let hit = EditSession::new(doc)
+        .text()
         .block_at_point(0, 80.0, 703.0)
         .expect("reads")
         .expect("a block is under the point");

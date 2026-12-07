@@ -1160,7 +1160,9 @@ fn a_search_reports_the_text_it_could_not_read() {
     let doc = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);
 
-    let hit = session.search_text("HI!", &TextSearchOptions::default());
+    let hit = session
+        .text_mut()
+        .search_text("HI!", &TextSearchOptions::default());
     assert!(
         !hit.matches.is_empty(),
         "the /ToUnicode-carrying run is searchable"
@@ -1170,7 +1172,9 @@ fn a_search_reports_the_text_it_could_not_read() {
         "and the two that are NOT searchable are reported alongside the hit -- a successful search still owes the operator the rest of the document"
     );
 
-    let miss = session.search_text("zzz", &TextSearchOptions::default());
+    let miss = session
+        .text_mut()
+        .search_text("zzz", &TextSearchOptions::default());
     assert!(miss.matches.is_empty());
     assert_eq!(
         miss.diagnostics.type3_fonts_without_to_unicode, 2,
@@ -1180,7 +1184,7 @@ fn a_search_reports_the_text_it_could_not_read() {
 
     // The convenience verb still returns exactly the hits, unchanged.
     assert_eq!(
-        session.find_text("HI!", false).len(),
+        session.text_mut().find_text("HI!", false).len(),
         hit.matches.len(),
         "search_text and find_text must not be able to disagree about hits"
     );

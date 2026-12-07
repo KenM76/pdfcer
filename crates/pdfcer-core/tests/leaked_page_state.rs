@@ -204,7 +204,8 @@ type Route = (&'static str, fn(&mut EditSession));
 
 const ROUTES: &[Route] = &[
     ("add_text", |s| {
-        s.add_text(&AddTextRequest::new(0, (100.0, 300.0), "Hello"))
+        s.text_mut()
+            .add_text(&AddTextRequest::new(0, (100.0, 300.0), "Hello"))
             .expect("add_text");
     }),
     ("add_ocr_layer", |s| {
@@ -285,7 +286,8 @@ fn an_ocr_word_lands_on_its_box_not_on_the_zoomed_box() {
 #[test]
 fn added_text_lands_at_its_origin_not_at_the_zoomed_origin() {
     let mut s = session();
-    s.add_text(&AddTextRequest::new(0, (100.0, 300.0), "Hello"))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 300.0), "Hello"))
         .expect("text is added");
     let (x, y) = start_of(&runs(&s), "Hello");
     assert!(

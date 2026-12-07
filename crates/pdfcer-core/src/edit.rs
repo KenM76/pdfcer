@@ -137,8 +137,10 @@ use dimension_vertex_kind::vertex_edited_kind;
 pub use form_handle::{Forms, FormsMut};
 mod page_handle;
 pub use page_handle::{PageOps, PageOpsMut};
+mod text_handle;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::forms::match_option;
+pub use text_handle::{TextEdits, TextEditsMut};
 mod dimension_merge;
 mod dimension_unit;
 mod editable_source;
@@ -10718,124 +10720,6 @@ impl EditSession {
 
     // -- in-place page-text editing (Pass 14.3 §0.2) ------------------
 
-    /// Apply one in-place page-text REPLACE edit as a single undo-able
-    /// command — the session-integrated sibling of the free function
-    /// [`text_edit::edit_text`](crate::text_edit::edit_text).
-    ///
-    /// It reuses the EXACT locate / re-encode / relayout / font-on-edit-gate
-    /// surgery (through the shared
-    /// `plan_edit`) but applies the
-    /// result to THIS session's in-memory content-stream object as one
-    /// command on the undo stack — returning the same
-    /// [`EditReport`](crate::text_edit::EditReport) the free function
-    /// produces, NOT already-saved bytes. `to_incremental_bytes` is called
-    /// later, at real Save, exactly like every other command.
-    ///
-    /// ## Why both this and the free function exist
-    ///
-    /// The free function returns already-incrementally-saved bytes — the
-    /// right shape for `pdfcer edit-text` (one-shot batch), the WRONG
-    /// shape for an interactive GUI that must let the operator make five
-    /// edits and Ctrl+Z them one at a time. Reloading the whole document from
-    /// the saved bytes after every accepted keystroke would force a full
-    /// save + reparse + re-extract per edit and splice two structurally
-    /// different undo-entry kinds together (Pass 14.3 UI spec §0.2). This
-    /// method is the addition that avoids that; the free function is
-    /// unchanged for the CLI.
-    ///
-    /// ## Multi-edit accumulation + minimal-diff (R32/R46)
-    ///
-    /// The surgery walks the page's CURRENT content: the session's own edited
-    /// raw stream when a prior text/format edit already rewrote this content
-    /// object this session (read back from the staging buffer — see
-    /// [`Self::current_page_content`]), else the base document's decoded
-    /// content. So five sequential edits compose correctly, and each is one
-    /// undo-stack entry whose `before` restores the exact prior
-    /// content-object value (a prior edit's raw stream, or
-    /// read-through-to-base on the first). Saved output stays minimal-diff:
-    /// only the content stream object (+ any collapsed extras) differs from
-    /// the base — everything else is byte-verbatim (incremental append),
-    /// identical to the free function's output for a text-edit-only session.
-    ///
-    /// # Errors
-    ///
-    /// The same [`text_edit::EditError`](crate::text_edit::EditError) the free
-    /// function raises: a named font-on-edit refusal, no match, an
-    /// unsupported run, an encrypted document, or a content-parse failure. A
-    /// refusal happens BEFORE any mutation — the session is left untouched
-    /// (rule 4), because `plan_edit` returns `Err` before any `commit`.
-    pub fn edit_text(
-        &mut self,
-        req: &crate::text_edit::EditRequest,
-        opts: &crate::text_edit::EditOptions,
-    ) -> Result<crate::text_edit::EditReport, crate::text_edit::EditError> {
-        use crate::text_edit::EditError as TeError;
-        use crate::text_edit::EditTarget;
-        use crate::text_edit::edit::{EditPlanTarget, PlanMode, plan_edit_with_records};
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(TeError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(req.page_index)
-            .ok_or(TeError::PageIndex(req.page_index))?
-            .clone();
-
-        // The page's own `/Contents` first, exactly as before `Pass 119.0`.
-        // Kept as its own branch rather than folded into the shared candidate
-        // search for one specific reason: this path reads the session's
-        // ALREADY-EDITED raw stream through `current_page_content`, which is
-        // what makes five sequential edits accumulate, and that read is not
-        // interchangeable with a fresh decode.
-        let mut page_attempt = if matches!(req.target, EditTarget::Auto | EditTarget::PageContents)
-        {
-            match page.contents.first().copied() {
-                Some(content_id) => {
-                    let (stream, recs) = self.page_text_walk(&page)?;
-                    let planned = EditPlanTarget::page(&page).and_then(|target| {
-                        plan_edit_with_records(
-                            &self.view(),
-                            &target,
-                            &stream,
-                            &recs,
-                            req,
-                            opts,
-                            PlanMode::Commit,
-                        )
-                    });
-                    match planned {
-                        Ok(plan) => return self.commit_page_text_edit(content_id, &page, plan),
-                        Err(e) => Some(e),
-                    }
-                }
-                None => None,
-            }
-        } else {
-            None
-        };
-        // A refusal that describes the RUN — a font-coverage refusal, an
-        // unsupported anchor — is the answer, and searching a second stream
-        // would replace a precise diagnosis with a vague one. Only "not in
-        // this buffer" lets the search continue. Same rule as the free
-        // function's `plan_edit_anywhere`, and it is spelled out in both
-        // places because the two paths must not drift on it.
-        if let Some(e) = page_attempt {
-            if crate::text_edit::edit::is_locational_error(&e) {
-                page_attempt = Some(e);
-            } else {
-                return Err(e);
-            }
-        }
-        if matches!(req.target, EditTarget::PageContents) {
-            return Err(page_attempt.unwrap_or({
-                TeError::Unsupported(crate::text_edit::UnsupportedCause::NoContents)
-            }));
-        }
-
-        self.edit_text_in_form(&page, req, opts, page_attempt)
-    }
-
     /// Commit a planned page-content edit as one command: the new content,
     /// any font program writes and any fallback resource the plan creates.
     fn commit_page_text_edit(
@@ -10877,146 +10761,6 @@ impl EditSession {
         self.commit(command);
         self.take_structure_notes(&mut plan.report.disclosures);
         Ok(plan.report)
-    }
-
-    /// Lay out `req`'s replacement exactly as [`Self::edit_text`] would
-    /// commit it, writing nothing (`Pass 366.0`).
-    ///
-    /// For a shell drawing typed text in the run's own font while the
-    /// operator types: the codes, positions, refusals and disclosures come
-    /// from the same plan the commit runs, so what is drawn is what Enter
-    /// produces. `pdfcer_render::edit_preview::preview_outlines` turns the
-    /// result into page-space outlines through the renderer's own font
-    /// loading.
-    ///
-    /// **Cost.** The first call on a page decodes its content and walks it
-    /// (hundreds of milliseconds on a large CAD page); later calls reuse
-    /// that and cost a few milliseconds, until an edit changes the page.
-    /// A shell may call this once when its editor opens to pay the first
-    /// cost up front. `&self`: a shell may call it while a render worker
-    /// holds a shared handle to the session. The cache sits behind a lock
-    /// inside the session, which stays `Send + Sync`.
-    ///
-    /// **Scope.** Page content only. Text inside a form XObject returns the
-    /// page's own error (usually [`crate::text_edit::EditError::NoMatch`])
-    /// although [`Self::edit_text`] with [`crate::text_edit::EditTarget::Auto`]
-    /// would go on to edit it; a [`crate::text_edit::EditTarget::Form`]
-    /// request is refused as unsupported.
-    ///
-    /// Nothing is staged, no command is recorded, and the undo stack does
-    /// not change.
-    ///
-    /// # Errors
-    ///
-    /// The same [`crate::text_edit::EditError`] [`Self::edit_text`] returns
-    /// for the page's content: a refused character, no match, an
-    /// unsupported run, an encrypted document, a bad page index.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// use pdfcer_core::text_edit::{EditOptions, EditRequest};
-    ///
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let mut session = EditSession::new(Document::load(std::path::Path::new("drawing.pdf"))?);
-    /// // The operator has typed "Howdy" over "Hello" so far.
-    /// let req = EditRequest::find_replace(0, "Hello", "Howdy");
-    /// let preview = session.edit_text_preview(&req, &EditOptions::default())?;
-    /// for g in &preview.glyphs {
-    ///     println!("{:?} code {} at {:?}", g.ch, g.code, g.matrix);
-    /// }
-    /// assert!(!session.can_undo());
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn edit_text_preview(
-        &self,
-        req: &crate::text_edit::EditRequest,
-        opts: &crate::text_edit::EditOptions,
-    ) -> Result<crate::text_edit::TextEditPreview, crate::text_edit::EditError> {
-        use crate::text_edit::EditError as TeError;
-        use crate::text_edit::edit::{EditPlanTarget, PlanMode, plan_edit_with_records};
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(TeError::Encrypted);
-        }
-        if matches!(req.target, crate::text_edit::EditTarget::Form { .. }) {
-            return Err(TeError::Unsupported(
-                crate::text_edit::UnsupportedCause::InsideFormXObject { object: None },
-            ));
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(req.page_index)
-            .ok_or(TeError::PageIndex(req.page_index))?
-            .clone();
-        let target = EditPlanTarget::page(&page)?;
-        let (stream, recs) = self.page_text_walk(&page)?;
-        let plan = plan_edit_with_records(
-            &self.view(),
-            &target,
-            &stream,
-            &recs,
-            req,
-            opts,
-            PlanMode::Preview,
-        )?;
-        let mut preview = crate::text_edit::TextEditPreview::new(
-            req.page_index,
-            plan.layout,
-            plan.report.disclosures,
-            plan.rewritten,
-            plan.font_program,
-        );
-        preview.cid_to_gid = plan.cid_to_gid;
-        Ok(preview)
-    }
-
-    /// Whether the run whose show operator `span` names can be edited at all
-    /// — asked at caret placement, before the operator types anything.
-    ///
-    /// Plans a deletion of the whole operator through the same path as
-    /// [`Self::edit_text_preview`] and discards the plan, so every run-level
-    /// refusal [`Self::edit_text`] would give (vertical writing, an
-    /// unreadable font map, a rotated run, an encrypted file, …) arrives here
-    /// first, with the same value. Per-character refusals are not run-level
-    /// and are answered by [`Self::run_repertoire`]. Page content only; a
-    /// run inside a form XObject is asked with [`Self::edit_capability_for`].
-    ///
-    /// # Errors
-    ///
-    /// The [`crate::text_edit::EditError`] an edit of this run would raise;
-    /// [`crate::text_edit::EditError::PinnedSpanNotFound`] when `span` names
-    /// no show operator on the page.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession, span::ByteSpan};
-    /// use pdfcer_core::text_edit::{EditError, UnsupportedCause};
-    ///
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let session = EditSession::new(Document::load(std::path::Path::new("drawing.pdf"))?);
-    /// let span = ByteSpan { start: 120, len: 14 };
-    /// match session.edit_capability(0, span) {
-    ///     Ok(()) => println!("editable"),
-    ///     Err(EditError::Unsupported(UnsupportedCause::VerticalWriting)) => {
-    ///         println!("vertical text cannot be edited yet")
-    ///     }
-    ///     Err(e) => println!("{e}"),
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn edit_capability(
-        &self,
-        page_index: usize,
-        span: crate::span::ByteSpan,
-    ) -> Result<(), crate::text_edit::EditError> {
-        let req = crate::text_edit::EditRequest::whole_operator(page_index, span, "");
-        self.edit_text_preview(&req, &crate::text_edit::EditOptions::default())
-            .map(|_| ())
     }
 
     /// The form-XObject half of [`Self::edit_text`] (`Pass 119.0`): try each
@@ -11287,152 +11031,6 @@ impl EditSession {
         Ok((writes, shared))
     }
 
-    /// Apply one in-place page-text FORMAT edit (size / fill-colour model /
-    /// font family) as a single undo-able command — the session-integrated
-    /// sibling of [`text_edit::set_format`](crate::text_edit::set_format),
-    /// reusing the shared [`plan_format`](crate::text_edit::format::plan_format)
-    /// surgery. See [`Self::edit_text`] for the accumulation / minimal-diff /
-    /// why-both-exist rationale (identical, one class of command up).
-    ///
-    /// # Errors
-    ///
-    /// The same [`text_edit::FormatError`](crate::text_edit::FormatError) the
-    /// free function raises: a no-op request, an invalid colour, a missing
-    /// target font, a named coverage/classification refusal, no match, an
-    /// unsupported run, an encrypted document, or a content-parse failure.
-    /// A refusal happens BEFORE any mutation (rule 4).
-    pub fn format_text(
-        &mut self,
-        req: &crate::text_edit::FormatRequest,
-        opts: &crate::text_edit::FormatOptions,
-    ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::plan_format;
-
-        // The pre-checks `plan_format` assumes (mirrors the free
-        // `set_format`): a no-op request and encryption are refused before
-        // any surgery.
-        //
-        // The emptiness test is delegated to `FormatRequest::is_empty`
-        // rather than re-listed here. It used to be re-listed, and Pass
-        // 19.1 found out why that was a bug: three new operation fields
-        // were added, the copy here did not learn about them, and a
-        // spacing-only request became a phantom `NoOp` on the session path
-        // — the very path the GUI drives — while succeeding through the
-        // free function. One predicate, two callers.
-        if req.is_empty() {
-            return Err(FmtError::NoOp);
-        }
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(req.page_index)
-            .ok_or(FmtError::PageIndex(req.page_index))?
-            .clone();
-
-        // The page's own `/Contents` first, for the same reason
-        // `Self::edit_text` keeps this branch separate (`Pass 119.2`): this
-        // path reads the session's ALREADY-EDITED raw stream through
-        // `current_page_content`, which is what makes sequential format edits
-        // accumulate, and that read is not interchangeable with a fresh decode.
-        let mut page_attempt = if matches!(
-            req.target,
-            crate::text_edit::EditTarget::Auto | crate::text_edit::EditTarget::PageContents
-        ) {
-            match page.contents.first().copied() {
-                Some(content_id) => {
-                    let stream = self
-                        .current_page_content(&page)
-                        .map_err(FmtError::Content)?;
-                    match plan_format(&self.view(), &page, &stream, req, opts) {
-                        Ok(plan) => {
-                            let mut report = plan.report;
-                            let mut prior = Vec::new();
-                            // `Pass 162.0`: the plan may require a `/Font`
-                            // resource that does not exist yet. It goes into
-                            // the SAME command, so one undo removes both the
-                            // restyle and the resource it needed -- an undo
-                            // that left the font behind would leave an
-                            // orphaned object the operator never asked for.
-                            if let Some(created) = plan.created_font {
-                                let (writes, shared) = self
-                                    .font_resource_writes(page.id, true, &created)
-                                    .map_err(|e| {
-                                        // The only realistic failure is
-                                        // object-number exhaustion. Named
-                                        // rather than collapsed into a
-                                        // generic refusal, because "this
-                                        // document cannot take another
-                                        // object" is actionable and "the
-                                        // font change failed" is not.
-                                        FmtError::Unsupported(format!(
-                                            "the new font resource could not be allocated: {e}"
-                                        ))
-                                    })?;
-                                prior = writes;
-                                if shared {
-                                    report.disclosures.push(
-                                        "font: this page's /Resources is an object SHARED with \
-                                         other pages, so the new font resource is visible to \
-                                         them too. It is unreferenced there and changes nothing \
-                                         about how they render -- pdfcer patches the shared \
-                                         dictionary rather than cloning it, because cloning \
-                                         would silently restructure the document as a side \
-                                         effect of a restyle."
-                                            .to_owned(),
-                                    );
-                                }
-                            }
-                            self.bind_alpha_writes(
-                                &mut prior,
-                                page.id,
-                                true,
-                                &plan.created_alphas,
-                                &mut report.disclosures,
-                            );
-                            let (command, decoupled) = self
-                                .text_edit_command(
-                                    CommandKind::FormatText,
-                                    content_id,
-                                    &page,
-                                    plan.new_content,
-                                    prior,
-                                    &mut report.disclosures,
-                                )
-                                .map_err(|e| FmtError::Unsupported(e.to_string()))?;
-                            if let Some(d) = decoupled {
-                                report.content_object = d.content_object;
-                                report.extra_objects_emptied = d.emptied;
-                            }
-                            self.commit(command);
-                            self.take_structure_notes(&mut report.disclosures);
-                            return Ok(report);
-                        }
-                        Err(e) => Some(e),
-                    }
-                }
-                None => None,
-            }
-        } else {
-            None
-        };
-        if let Some(e) = page_attempt {
-            if crate::text_edit::format::is_locational_format_error(&e) {
-                page_attempt = Some(e);
-            } else {
-                return Err(e);
-            }
-        }
-        if matches!(req.target, crate::text_edit::EditTarget::PageContents) {
-            return Err(page_attempt
-                .unwrap_or_else(|| FmtError::Unsupported("the page has no /Contents".to_owned())));
-        }
-
-        self.format_text_in_form(&page, req, opts, page_attempt)
-    }
-
     /// The form-XObject half of [`Self::format_text`] (`Pass 119.2`).
     ///
     /// Structurally identical to [`Self::edit_text_in_form`] — search the
@@ -11578,569 +11176,6 @@ impl EditSession {
         self.commit(command);
         self.take_structure_notes(&mut report.disclosures);
         Ok(report)
-    }
-
-    /// Ask what a synthetic bold/italic request **would** do to one run,
-    /// without doing it (Pass 19.3, ui-spec §1.1 "Option B").
-    ///
-    /// `&self`, and side-effect-free: it reads the session-current content
-    /// for the page, locates the same anchor [`Self::format_text`] would, and
-    /// runs the R90 gate as a query. Nothing is planned, staged, committed or
-    /// cached. Calling it a hundred times changes nothing.
-    ///
-    /// # Why a session method and not a free function over `Document`
-    ///
-    /// The answer must be about the page **as the operator is looking at it**,
-    /// which after any accepted edit is the session's staged content, not the
-    /// base document's (the same trap `build_text_edit_state` documents on the
-    /// GUI side: a query answered against `session.document()` describes a
-    /// page that no longer exists). Reusing `current_page_content` is what
-    /// makes the preview and the subsequent commit agree.
-    ///
-    /// # Errors
-    ///
-    /// [`FormatError::Encrypted`](crate::text_edit::FormatError::Encrypted),
-    /// a bad page index, a page with no `/Contents`, a content-parse failure,
-    /// or the location failures the planner reports (no match, unsupported
-    /// anchor, unresolvable font resource).
-    /// [`RealFaceAvailable`](crate::text_edit::FormatError::RealFaceAvailable)
-    /// is never returned — it is the *answer*, delivered as
-    /// [`StyleOutcome::RealFaceResolves`](crate::text_edit::StyleOutcome::RealFaceResolves).
-    pub fn preview_style_resolution(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-        want: crate::text_edit::StyleSynthesis,
-    ) -> Result<crate::text_edit::StyleResolution, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_style_resolution;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        // The refusal is kept; the id is not needed. `current_page_content`
-        // reads the WHOLE `/Contents` list through the session view since
-        // `Pass 186.0`, so nothing downstream addresses the first stream by
-        // itself -- but "this page has nothing to edit" is still the honest
-        // operator-facing answer and it must not be lost with the binding.
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = self.current_page_content(page).map_err(FmtError::Content)?;
-        preview_style_resolution(&self.view(), page, &stream, find, pinned_span, want)
-    }
-
-    /// Ask which RUNG the automatic style ladder would take for one run, and
-    /// which face it would bind — without doing it (`Pass 295.0`).
-    ///
-    /// `&self`, side-effect-free, and cheap enough to call from a hover: it
-    /// walks this page's content once and runs the same planner
-    /// [`Self::format_text`] runs. Nothing is staged, committed or cached.
-    ///
-    /// # Why this is not [`Self::preview_style_resolution`]
-    ///
-    /// That one previews the **R90 gate**, whose answer
-    /// (`StyleOutcome::WouldSynthesize`) means exactly *"no real face on this
-    /// page claims that style and covers this run"*. Since `Pass 179.0` that
-    /// is no longer the same question as *"what will pressing Bold do?"* —
-    /// **rung 2 binds the standard-14 sibling of the run's own family**, which
-    /// needs no font file and is not on the page, so the gate cannot see it
-    /// and neither could the preview.
-    ///
-    /// The consuming shell reported what that cost: its tooltip predicted
-    /// synthesis while the status line afterwards reported a real
-    /// `Helvetica-Bold`. Two instruments disagreeing by construction, on the
-    /// commonest page in the operator's working set — a CAD title block
-    /// carrying only `Helvetica`.
-    ///
-    /// # `options` is not optional
-    ///
-    /// `StylePolicy::Refuse` changes the
-    /// answer: under it, a ladder that reaches synthesis is a **refusal**, and
-    /// this returns that refusal rather than predicting a synthesis that would
-    /// never happen. Pass the same `FormatOptions` the commit will use.
-    ///
-    /// # Errors
-    ///
-    /// `FormatError::Encrypted`, `FormatError::PageIndex`, the anchor
-    /// failures of [`Self::preview_style_resolution`], and
-    /// `FormatError::SynthesisRefusedByPosture` — the honest preview of a
-    /// commit that would refuse.
-    pub fn preview_style_ladder(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-        want: impl Into<crate::text_edit::StyleTarget>,
-        options: &crate::text_edit::FormatOptions,
-    ) -> Result<crate::text_edit::StyleLadder, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_style_ladder;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = self.current_page_content(page).map_err(FmtError::Content)?;
-        preview_style_ladder(
-            &self.view(),
-            page,
-            &stream,
-            find,
-            pinned_span,
-            want.into(),
-            options,
-            &[],
-        )
-    }
-
-    /// [`Self::preview_style_ladder`], with the rung-3 candidates the commit
-    /// will offer (`Pass 142.3`).
-    ///
-    /// Pass exactly the [`FormatRequest::style_donors`](crate::text_edit::FormatRequest::style_donors)
-    /// the following [`Self::format_text`] will carry; a preview without them
-    /// cannot see rung 3 and would predict a synthesis the commit does not do.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::preview_style_ladder`].
-    pub fn preview_style_ladder_with_donors(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-        want: impl Into<crate::text_edit::StyleTarget>,
-        options: &crate::text_edit::FormatOptions,
-        donors: &[crate::font_embed::FontEmbedPlan],
-    ) -> Result<crate::text_edit::StyleLadder, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_style_ladder;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = self.current_page_content(page).map_err(FmtError::Content)?;
-        preview_style_ladder(
-            &self.view(),
-            page,
-            &stream,
-            find,
-            pinned_span,
-            want.into(),
-            options,
-            donors,
-        )
-    }
-
-    /// Ask which of the page's font resources `set_font` would **accept**
-    /// for one run, without attempting anything (`Pass 142.1`).
-    ///
-    /// `&self`, and side-effect-free: it reads the session-current content
-    /// for the page, locates the same anchor [`Self::format_text`] would, and
-    /// runs `set_font`'s own acceptance test once per page font resource.
-    /// Nothing is planned, staged, committed or cached.
-    ///
-    /// # What a shell gets that it could not compute
-    ///
-    /// Three things, and the third is the one that decides a Bold button:
-    ///
-    /// 1. **The strings that will resolve**, not the dictionaries that exist.
-    ///    A page routinely carries two `/Font` resources with the *same*
-    ///    `/BaseFont` — two independent subsets of one face — and `set_font`'s
-    ///    name match reaches only one of them. Each entry therefore carries a
-    ///    [`selector`](crate::text_edit::FontResourceEntry::selector) that is
-    ///    guaranteed to reach *that* resource, plus a flag saying when the
-    ///    `/BaseFont` was ambiguous.
-    /// 2. **Whether the face can show THIS RUN.** Acceptance is per run, not
-    ///    per page: a `/Differences` array that reassigns one code makes a
-    ///    face unusable for text containing that character and perfectly
-    ///    usable for text that does not.
-    /// 3. **Whether a real Bold or Italic of the run's family would be
-    ///    accepted** —
-    ///    [`FontPreflight::real_bold`](crate::text_edit::FontPreflight::real_bold)
-    ///    and its italic twin. `Some` means route the button to `set_font`
-    ///    with that selector; `None` means route it to `set_synthetic`. It
-    ///    does **not** mean grey the button out — synthesis is a real route.
-    ///
-    /// # Why a session method and not a free function over `Document`
-    ///
-    /// Same reason as [`Self::preview_style_resolution`]: the answer must be
-    /// about the page **as the operator is looking at it**, which after any
-    /// accepted edit is the session's staged content, not the base document's.
-    ///
-    /// # Errors
-    ///
-    /// [`FormatError::Encrypted`](crate::text_edit::FormatError::Encrypted),
-    /// a bad page index, a page with no `/Contents`, a content-parse failure,
-    /// or the location failures the planner reports (no match, unsupported
-    /// anchor, unresolvable font resource). A font resource that would
-    /// **refuse** is never an error here — that is the answer, carried as
-    /// [`FontAcceptance::Refused`](crate::text_edit::FontAcceptance::Refused).
-    pub fn preview_font_resources(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-    ) -> Result<crate::text_edit::FontPreflight, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_font_resources;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        // The refusal is kept; the id is not needed. `current_page_content`
-        // reads the WHOLE `/Contents` list through the session view since
-        // `Pass 186.0`, so nothing downstream addresses the first stream by
-        // itself -- but "this page has nothing to edit" is still the honest
-        // operator-facing answer and it must not be lost with the binding.
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = self.current_page_content(page).map_err(FmtError::Content)?;
-        preview_font_resources(&self.view(), page, &stream, find, pinned_span)
-    }
-
-    /// [`EditSession::preview_font_resources`] for the text the caller is
-    /// ABOUT TO WRITE (`Pass 142.2`, `pdfcer-gui` request 2026-09-05).
-    ///
-    /// `find`/`pinned_span` locate the run exactly as before; `candidate` is
-    /// the replacement text whose characters every face is tested against —
-    /// through the same gate `set_font` applies, embedded-subset floor
-    /// included. So the operator's question *"if the character isn't
-    /// available in a pdf are we able to change to a different font?"* gets
-    /// an exact list: `FontPreflight::accepted()` are the page faces that can
-    /// hold it, `FontPreflight::standard_14` says which of the fourteen can
-    /// (and whether each is already on the page or would be authored), and a
-    /// refusal names the first character the face cannot hold
-    /// (`FontAcceptance::Refused { character }`).
-    ///
-    /// An empty `candidate` tests the located text, i.e. behaves exactly as
-    /// [`EditSession::preview_font_resources`].
-    ///
-    /// # Errors
-    ///
-    /// As [`EditSession::preview_font_resources`].
-    pub fn preview_font_resources_for(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-        candidate: &str,
-    ) -> Result<crate::text_edit::FontPreflight, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_font_resources_for;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = self.current_page_content(page).map_err(FmtError::Content)?;
-        preview_font_resources_for(
-            &self.view(),
-            page,
-            &stream,
-            find,
-            pinned_span,
-            Some(candidate),
-        )
-    }
-
-    /// Which characters a located text run will accept — asked **before** the
-    /// first keystroke rather than refused after the last (`Pass 280.0`,
-    /// `pdfcer-gui` request 2026-09-09).
-    ///
-    /// # The operator problem
-    ///
-    /// The requesting shell, verbatim: *"the refusal arrives **at commit**, so
-    /// he types a whole word and then loses it. The alphabet is knowable
-    /// before the first keystroke and we do not use it that way yet."*
-    /// Everything needed to answer was already being computed — by the
-    /// refusal, one keystroke too late.
-    ///
-    /// # Not [`Self::preview_font_resources_for`] per keystroke
-    ///
-    /// That verb answers *which FACE could hold this text*, and answers it by
-    /// walking **every operation in the page's content stream**, re-locating
-    /// the run and scanning every font resource. Per keystroke that is a
-    /// whole-page walk per character typed. Ask it once when the caret lands;
-    /// ask this one once per run and keep the set.
-    ///
-    /// # The guarantee
-    ///
-    /// **A character in `RunRepertoire::accepted` is one
-    /// [`Self::edit_text`] will not refuse for this run** — by construction,
-    /// not by assertion: acceptance is decided by calling the accepting code
-    /// (`encode_char` / `encode_str`) plus the same subset-floor test the edit
-    /// path applies, in the same order, with the same `prefer` seed. A second
-    /// description of those rules would drift, which is `R221` and is exactly
-    /// what `Pass 279.0` had to repair one Pass earlier.
-    ///
-    /// It is **strict**: the repertoire comes from the run's own resource, so
-    /// an embedded subset is narrowed to the codes this page already carries
-    /// (`R-INV-1`), not widened to what the face could draw.
-    ///
-    /// # Errors
-    ///
-    /// [`crate::text_edit::FormatError::Encrypted`],
-    /// [`crate::text_edit::FormatError::PageIndex`], a page with no
-    /// `/Contents`, and the location failures — a `find` that matches nothing,
-    /// an ambiguous match, an unresolvable font resource.
-    ///
-    /// A run whose font has **no usable encoding** is *not* an error: it
-    /// returns an empty repertoire with `RunRepertoire::reason` set, so an
-    /// editor can decline to open rather than open and refuse every key. The
-    /// requesting shell asked for that distinction by name.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let session = EditSession::new(Document::load(std::path::Path::new("drawing.pdf"))?);
-    /// let rep = session.run_repertoire(0, "PART NO", None)?;
-    /// if rep.is_editable() {
-    ///     // Grey every key this run would refuse, before the operator presses one.
-    ///     let live: Vec<char> = ('a'..='z').filter(|c| rep.accepts(*c)).collect();
-    ///     println!("{} of 26 lowercase letters are typeable here", live.len());
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn run_repertoire(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-    ) -> Result<crate::text_edit::RunRepertoire, crate::text_edit::FormatError> {
-        self.run_repertoire_with(
-            page_index,
-            find,
-            pinned_span,
-            &crate::text_edit::EditOptions::default(),
-        )
-    }
-
-    /// [`run_repertoire`](Self::run_repertoire), answered for an edit made
-    /// with `opts`.
-    ///
-    /// Only [`EditOptions::embedded_glyphs`](crate::text_edit::EditOptions::embedded_glyphs)
-    /// changes the answer: with a reader, an embedded TrueType subset also
-    /// accepts a character its program outlines but the page never shows,
-    /// when [`edit_text`](Self::edit_text) with the same `opts` would add it
-    /// to the font dictionary (decision 172). Pass the options the edit will
-    /// use, so the query and the edit agree.
-    ///
-    /// # Errors
-    ///
-    /// As [`run_repertoire`](Self::run_repertoire).
-    pub fn run_repertoire_with(
-        &self,
-        page_index: usize,
-        find: &str,
-        pinned_span: Option<crate::span::ByteSpan>,
-        opts: &crate::text_edit::EditOptions,
-    ) -> Result<crate::text_edit::RunRepertoire, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = self.current_page_content(page).map_err(FmtError::Content)?;
-        crate::text_edit::repertoire::run_repertoire(
-            &self.view(),
-            page,
-            &stream,
-            find,
-            pinned_span,
-            opts,
-        )
-    }
-
-    /// Apply one within-block reflow (Pass 15.1) as a single undo-able
-    /// command — the session-integrated sibling of the free-function
-    /// [`apply_reflow`](crate::text_edit::apply_reflow), reusing the shared
-    /// [`plan_reflow_from_doc`](crate::text_edit::reflow_apply::plan_reflow_from_doc)
-    /// surgery. The block `block_index` on page `page_index` is re-wrapped
-    /// under `req` (width/alignment/leading, all optional) and its own
-    /// content-stream object re-emitted at the new origins/breaks; the change
-    /// lands as ONE [`CommandKind::ReflowBlock`] whose `before` restores the
-    /// byte-identical pre-reflow stream on undo (decision 015 §3.4/R75).
-    ///
-    /// Since `Pass 257.0` the reflow is planned against the **session view**
-    /// — the page is extracted and recognised fresh from the CURRENT content
-    /// (a prior text or format edit's staged stream, or the base on the first
-    /// edit), so it composes with [`Self::edit_text`]/[`Self::format_text`]
-    /// and with structural page edits in the same session. Before 257.0 it
-    /// planned against the base document and refused both cases by name.
-    ///
-    /// **A page carrying extra content streams is no longer refused**
-    /// (`G015`, 2026-09-14). This paragraph used to say *"One refusal remains:
-    /// a page carrying a non-empty content stream APPENDED this session"* —
-    /// true of `Pass 251.0`, when the plan read the base document and could
-    /// not see such a run. Since `Pass 257.0` the plan reads the session view
-    /// and [`ContentStream::from_page`](crate::content::ContentStream::from_page)
-    /// concatenates EVERY `/Contents` entry, so an appended run is in the
-    /// plan's source and survives the consolidation; the extras are emptied
-    /// because their content has already been folded into the first, which the
-    /// report discloses.
-    ///
-    /// ⚠ The guard also could not tell an appended stream from one the
-    /// PRODUCER authored — §7.8.2 permits a page to be split across streams
-    /// and CAD exporters do it routinely — so it refused reflow outright on
-    /// those files, with a remedy ("save and reopen") that could not work
-    /// because the streams are in the file.
-    ///
-    /// # Errors
-    ///
-    /// The same [`ReflowApplyError`](crate::text_edit::ReflowApplyError) the
-    /// free function raises — a named composite refusal, a
-    /// rotated/shared/non-contiguous block, a missing-provenance or
-    /// bad-index/width error. A refusal happens BEFORE any mutation (rule 4):
-    /// the session is left untouched.
-    ///
-    /// ⇒ `ReflowApplyError::PageEditedThisSession` is **not among them** and
-    /// is no longer produced by any path; see that variant's own
-    /// documentation.
-    pub fn reflow_block(
-        &mut self,
-        page_index: usize,
-        block_index: usize,
-        req: &crate::text_edit::ReflowRequest,
-    ) -> Result<crate::text_edit::ReflowApplyReport, crate::text_edit::ReflowApplyError> {
-        use crate::text_edit::ReflowApplyError as RErr;
-        use crate::text_edit::reflow_apply::plan_reflow_from_doc;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(RErr::Encrypted);
-        }
-        let pages = self.pages()?;
-        let page = pages.get(page_index).ok_or(RErr::PageIndex(page_index))?;
-        let content_id = *page.contents.first().ok_or(RErr::Unsupported(
-            crate::text_edit::UnsupportedCause::NoContents,
-        ))?;
-
-        // `Pass 257.0`: the planner reads the SESSION VIEW — the same graph
-        // every other read in this method uses — so an overlay page index,
-        // and a content object already rewritten this session, are both
-        // planned against exactly what the operator sees. The two "save and
-        // reopen before reflowing" refusals that stood here (page set changed;
-        // content already edited) are gone; their tests now assert the reflow
-        // composes.
-
-        // THE `PageEditedThisSession` GUARD WAS REMOVED HERE (`G015`), and
-        // the sentence it replaced is worth keeping because it was TRUE when
-        // written and stopped being true without anyone noticing.
-        //
-        // It read: *a run appended this session lives in an EXTRA stream
-        // (contents[1..]), not in contents[0], so reflow plans from the base —
-        // which does not contain the appended run — and committing that plan
-        // runs the sweep, which empties every non-empty extra and would
-        // SILENTLY DELETE the added text.* Correct, in `Pass 251.0`, when the
-        // plan read the BASE document.
-        //
-        // `Pass 257.0` made the plan read the SESSION's graph. From that commit
-        // the appended run IS in the plan's source, because
-        // `ContentStream::from_page` concatenates EVERY `/Contents` entry and
-        // the planner replaces only the block's own show-operator spans inside
-        // that concatenation — everything else is carried through verbatim. The
-        // extras are then emptied because their content has already been folded
-        // into the first stream, which the report has always disclosed as
-        // *"multi-stream page: N additional /Contents stream(s) were collapsed
-        // into the first"*.
-        //
-        // ⚠ The comment that stood here asserted **"Still true after
-        // `Pass 257.0`"**. It was not, and nothing re-measured it.
-        //
-        // MEASURED BEFORE REMOVAL, with the guard suppressed: three separate
-        // appended runs survive a reflow, exactly once each, on a page whose
-        // extras were all session-authored. And on the operator's own eight-
-        // stream CAD sheet the guard was MASKING the real answer — with it
-        // gone, that block refuses as `R-INV-4` (a composite/CIDFont run, FF-E
-        // deferred), which is a true sentence about the font instead of a false
-        // one about what the operator did.
-        //
-        // WHAT THIS COSTS, STATED SO IT IS NOT REDISCOVERED AS A REGRESSION:
-        // the protection is not weakened, because the thing it protected
-        // against cannot happen on this path any more. If a future change makes
-        // the planner read anything narrower than the session's whole page
-        // again, the guard must come back WITH IT — the test
-        // `reflow_keeps_text_added_this_session` is what will notice, and it
-        // asserts the surviving text rather than the refusal.
-
-        let mut plan = plan_reflow_from_doc(&self.view(), page_index, block_index, req)?;
-        let kind = CommandKind::ReflowBlock {
-            lines_before: plan.report.lines_before,
-            lines_after: plan.report.lines_after,
-        };
-        let (command, decoupled) = self
-            .text_edit_command(
-                kind,
-                content_id,
-                page,
-                plan.new_content,
-                Vec::new(),
-                &mut plan.report.disclosures,
-            )
-            .map_err(|e| {
-                crate::text_edit::ReflowApplyError::Unsupported(
-                    crate::text_edit::UnsupportedCause::CommitFailed {
-                        detail: e.to_string(),
-                    },
-                )
-            })?;
-        if let Some(d) = decoupled {
-            plan.report.content_object = d.content_object;
-            plan.report.extra_objects_emptied = d.emptied;
-        }
-        self.commit(command);
-        Ok(plan.report)
     }
 
     /// **Give this page its own private copy of a shared form XObject**, so a
@@ -12702,158 +11737,6 @@ impl EditSession {
             .collect())
     }
 
-    /// Add a NEW single-line text run at operator coordinates as one undo-able
-    /// command (Pass 16.0 / FF-D) — the session-integrated sibling of the
-    /// free-function [`add_text`](crate::text_edit::add_text), reusing the
-    /// shared [`plan_add_text`](crate::text_edit::addtext::plan_add_text)
-    /// planner so the two never drift.
-    ///
-    /// Synthesizes a fresh `BT…ET` run and APPENDS it as a new content stream
-    /// in the page `/Contents` array (§7.7.3.3), leaving every original content
-    /// stream **byte-identical** (R32/R46); adds one Standard-14 font dict to
-    /// the page `/Resources` `/Font` (no embedding, R79; the §7.7.3.4
-    /// inheritance trap handled by the planner). It is genuine page content —
-    /// editable afterward by [`Self::edit_text`] / [`Self::format_text`] —
-    /// **never** a FreeText annotation (R78).
-    ///
-    /// Lands as ONE [`CommandKind::AddText`]: the two created objects
-    /// (before `None`) and the modified page dict (before = the current value)
-    /// are one undo entry, so undo removes the created objects and restores the
-    /// byte-identical original page dict. The planner reads the SESSION-current
-    /// page dict (via [`Self::graph`]), so an `/Annots` a prior op added to the
-    /// same page is preserved.
-    ///
-    /// # Errors
-    ///
-    /// The same [`AddTextError`](crate::text_edit::AddTextError) the free
-    /// function raises — a named font refusal (R71), an out-of-range page,
-    /// empty text, an invalid size, encryption, or an object-creation/`/Size`
-    /// conflict; [`AddTextError::Layer`](crate::text_edit::AddTextError::Layer)
-    /// or [`AddTextError::HandSignature`](crate::text_edit::AddTextError::HandSignature)
-    /// when [`AddTextRequest::layer`](crate::text_edit::AddTextRequest::layer)
-    /// or [`AddTextRequest::hand_signature`](crate::text_edit::AddTextRequest::hand_signature)
-    /// cannot be honoured. A refusal happens BEFORE any mutation (rule 4): the session is
-    /// left untouched, because [`plan_add_text`](crate::text_edit::addtext::plan_add_text)
-    /// returns `Err` before any `commit`.
-    pub fn add_text(
-        &mut self,
-        req: &crate::text_edit::AddTextRequest,
-    ) -> Result<crate::text_edit::AddTextReport, crate::text_edit::AddTextError> {
-        use crate::text_edit::AddTextError as AtError;
-        use crate::text_edit::addtext::plan_add_text;
-        use crate::text_edit::edit::make_raw_stream;
-
-        // Guards mirror the free function and `add_markup`, in the SAME order
-        // (encryption → certification → /Size-hides-objects): each is a named
-        // refusal made before any work.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(AtError::Encrypted);
-        }
-        // An enforced-DocMDP certification forbids adding page content
-        // (ISO 32000-1 §12.8.4 Table 258). This is the add-text mirror of the
-        // `self.check_certification()?` guard `EditSession::add_markup` runs
-        // before authoring an annotation — the SAME census machinery, placed
-        // in the SAME position relative to the encryption/suppressed guards.
-        // Delegating to the shared `refuse_if_certification_forbids` (which the
-        // free `add_text` also calls) keeps the GUI and CLI paths in lockstep,
-        // so neither operator-facing entry can add page content to an
-        // enforced-certified document unguarded.
-        crate::text_edit::addtext::refuse_if_certification_forbids(&self.graph())?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(AtError::HiddenObjects { count: suppressed });
-        }
-
-        // Plan against the SESSION overlay (session-aware page dict + resources),
-        // then drop the immutable graph borrow before mutating.
-        let retagged = crate::text_edit::addtext::with_file_unique_tag(req, &self.view());
-        let req = retagged.as_ref().unwrap_or(req);
-        let prep = {
-            let pages = self.pages()?;
-            let page = pages
-                .get(req.page_index)
-                .ok_or(AtError::PageIndex(req.page_index))?;
-            plan_add_text(req, page, &self.view())?
-        };
-
-        let marks = content_mark::ContentMarks {
-            layer: req.layer,
-            hand_signature: req.hand_signature.as_deref(),
-            ocr_layer: req.ocr_layer.as_deref(),
-        };
-        let marked = if marks.is_empty() {
-            None
-        } else {
-            Some(
-                self.added_content_snapshot(req.page_index, marks)
-                    .map_err(AtError::from_marking)?,
-            )
-        };
-        let content_num = self
-            .alloc_number()
-            .map_err(|_| AtError::ObjectNumbersExhausted)?;
-        let font_num = self
-            .alloc_number()
-            .map_err(|_| AtError::ObjectNumbersExhausted)?;
-        let content_id = ObjId::new(content_num, 0);
-        let font_id = ObjId::new(font_num, 0);
-
-        let content_len = prep.content_data.len();
-        let span = self.stage_bytes(&prep.content_data);
-        let content_stream = make_raw_stream(span, content_len);
-        let page_before = self.value(prep.page_id).cloned();
-
-        // An embedded face is five objects, not one: the content's two-byte
-        // CIDs only address the right glyphs under the `/Type0` subset.
-        let font_objects = match prep.embed.as_ref() {
-            None => vec![(font_id, prep.font_dict.clone())],
-            Some(plan) => {
-                for _ in 0..4 {
-                    self.alloc_number()
-                        .map_err(|_| AtError::ObjectNumbersExhausted)?;
-                }
-                crate::text_edit::addtext::embedded_font_objects(plan, font_id, |bytes| {
-                    self.stage_bytes(bytes)
-                })?
-            }
-        };
-        let mut objects = vec![ObjectWrite {
-            id: content_id,
-            before: None,
-            after: Some(content_stream),
-        }];
-        // After the embed's four numbers, which must follow `font_id`.
-        let contents = self
-            .finish_overlay(&prep.append, content_id, &mut None, &mut objects)
-            .map_err(|_| AtError::ObjectNumbersExhausted)?;
-        let new_page = prep.build_page_dict(contents, font_id);
-        objects.extend(font_objects.into_iter().map(|(id, obj)| ObjectWrite {
-            id,
-            before: None,
-            after: Some(obj),
-        }));
-        objects.push(ObjectWrite {
-            id: prep.page_id,
-            before: page_before,
-            after: Some(Object::Dict(new_page)),
-        });
-        self.commit(Command {
-            kind: CommandKind::AddText,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        if let Some(snapshot) = &marked {
-            self.mark_added_content(req.page_index, snapshot, marks)
-                .map_err(AtError::from_marking)?;
-        }
-
-        let mut report = prep.report;
-        report.content_object = content_num;
-        report.font_object = font_num;
-        Ok(report)
-    }
-
     /// **Bates-number pages**: stamp `first`, `first + 1`, … on the selected
     /// pages in document order, as page content.
     ///
@@ -13077,232 +11960,6 @@ impl EditSession {
             });
         }
         Ok(removal)
-    }
-
-    /// **Import a plain-text document**: create as many pages as `text` needs,
-    /// pour it into them, and land the whole thing as **ONE undo entry**.
-    ///
-    /// The import half of `export_text`, and the answer to
-    /// `pdfcer-gui`'s *"text comes OUT of a document and there is no route back
-    /// in"*. Before this, nothing in `pdfcer-core` turned a `&str` into pages:
-    /// [`Self::add_text`] places a run on ONE page and, by design (R76),
-    /// **emits** whatever will not fit past the paper edge rather than
-    /// clipping it — the right contract for a hand-placed note and a silent
-    /// eight-ninths data loss for a 40 KB text file. The one thing this adds is
-    /// that **overflow creates a page**.
-    ///
-    /// # What it reuses, and what it therefore cannot get wrong
-    ///
-    /// Everything except the pagination:
-    ///
-    /// - the wrap is the shipped 16.1 boxed [`Self::add_text`], measured by
-    ///   §9.4.4 AFM advances through the ONE greedy breaker
-    ///   ([`crate::linebreak::greedy_pack`]);
-    /// - the pages are created by building a scaffold document of blank pages
-    ///   and splicing them in with [`Self::insert_pages`], so `/Count`
-    ///   propagation, object renumbering and stream re-staging are the code
-    ///   that already does those;
-    /// - the fold is [`Self::coalesce_last`].
-    ///
-    /// There is no second wrapper, no second emitter and no second splice. The
-    /// module documentation on [`crate::text_edit::placetext`] carries the
-    /// reasoning, the sanitisation rules and the spec citations.
-    ///
-    /// # The undo entry, and the one case where there is more than one
-    ///
-    /// An import is `1 + N` commands underneath (one insert, one add per
-    /// non-blank page) folded into a single
-    /// [`CommandKind::PlaceText`]. The fold is **checked, not assumed**:
-    /// [`Self::coalesce_last`] returns `false` when the undo stack is shorter
-    /// than the group, which happens when an import needs more commands than
-    /// [`MAX_UNDO_DEPTH`] (an import of more than 255 non-blank pages). In that
-    /// case **every page was still placed** — only the grouping failed — and
-    /// `PlaceTextReport::coalesced` is `false` with
-    /// `PlaceTextReport::undo_entries` giving the real count, so a shell can
-    /// say so instead of promising one undo it does not have.
-    ///
-    /// # Where the pages go
-    ///
-    /// `position` places them relative to the pages already open, so an import
-    /// **appends into the current document** rather than demanding an empty
-    /// one. It does need at least one existing page to splice beside —
-    /// [`Self::insert_pages`] resolves its insertion point from a sibling slot
-    /// — and says so by name
-    /// ([`PlaceTextError::NoPageToInsertBeside`](crate::text_edit::PlaceTextError::NoPageToInsertBeside))
-    /// rather than creating a page-less document to find out whether one is
-    /// even conforming (the spec RAG has no answer on that, checked
-    /// 2026-09-06).
-    ///
-    /// The created pages are
-    /// `report.first_page_index .. report.first_page_index + report.pages_created`
-    /// in the document as it stands after the call.
-    ///
-    /// # Disclosure (rule 4)
-    ///
-    /// The returned [`PlaceTextReport`](crate::text_edit::PlaceTextReport)
-    /// carries every judgement the import made — pages created, blank pages
-    /// kept, characters placed, whitespace normalised, tabs collapsed (and
-    /// therefore indentation lost), form feeds honoured as page breaks,
-    /// control characters dropped, characters the face could not encode, words
-    /// too wide to break, and paragraphs cut across a page boundary — plus
-    /// ready-to-print `disclosures`. A shell that prints the disclosures has
-    /// discharged the obligation.
-    ///
-    /// # Errors
-    ///
-    /// [`PlaceTextError`](crate::text_edit::PlaceTextError): empty or
-    /// whitespace-only text, an invalid size, margins that leave no column, a
-    /// column too short for one line, a character the face cannot encode under
-    /// the default [`Unmappable::Refuse`](crate::text_edit::Unmappable::Refuse)
-    /// policy, a page-less document, or a failure from the underlying insert /
-    /// add. **Every refusal happens before any page exists**: the whole plan is
-    /// computed, and can refuse, without touching the session.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use pdfcer_core::document::Document;
-    /// use pdfcer_core::edit::EditSession;
-    /// use pdfcer_core::pageops::InsertPosition;
-    /// use pdfcer_core::text_edit::PageTemplate;
-    ///
-    /// let doc = Document::load(std::path::Path::new("in.pdf"))?;
-    /// let mut session = EditSession::new(doc);
-    /// let text = std::fs::read_to_string("notes.txt")?;
-    /// let report = session.place_text(&text, &PageTemplate::new(), InsertPosition::End)?;
-    /// println!("{} page(s) from {} characters", report.pages_created, report.chars_placed);
-    /// for d in &report.disclosures {
-    ///     eprintln!("{d}");
-    /// }
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    pub fn place_text(
-        &mut self,
-        text: &str,
-        template: &crate::text_edit::PageTemplate,
-        position: crate::pageops::InsertPosition,
-    ) -> Result<crate::text_edit::PlaceTextReport, crate::text_edit::PlaceTextError> {
-        use crate::text_edit::{AddTextRequest, PlaceTextError, placetext};
-
-        // Plan FIRST. Everything that can refuse refuses here, with nothing
-        // created — a refusal after a partial write is not a refusal, and an
-        // import is exactly the operation where a partial one is worst.
-        let plan = placetext::plan(text, template)?;
-        let page_count = plan.pages.len();
-
-        let existing = self
-            .pages()
-            .map_err(|err| PlaceTextError::Insert(EditError::PageTree(err)))?
-            .len();
-        if existing == 0 {
-            return Err(PlaceTextError::NoPageToInsertBeside);
-        }
-        // BEFORE the insert: `InsertPosition::slot` is defined against the
-        // pre-insert document, and `insert_pages` does not return the new ids.
-        let first = position.slot(existing);
-
-        let scaffold = placetext::blank_document(template.media_box, page_count)?;
-        let source_pages: Vec<usize> = (0..page_count).collect();
-        {
-            let view = DocumentView::new(&scaffold, scaffold.bytes(), scaffold.version());
-            self.page_ops_mut()
-                .insert_pages(&view, &source_pages, position)?;
-        }
-        // The insert is command #1 of the group. Counted here, incremented per
-        // successful `add_text`, and handed to `coalesce_last` — which counts
-        // commands THIS session just pushed and cannot check a miscount, so the
-        // number has to come from the loop that made them, never from
-        // `page_count`.
-        let mut commands = 1usize;
-
-        let column = plan.column;
-        let mut report = plan.report;
-        report.first_page_index = first;
-
-        let mut extra: Vec<String> = Vec::new();
-        let mut page_overflow_pt = 0.0_f64;
-        for (k, page) in plan.pages.iter().enumerate() {
-            if page.text.is_empty() {
-                // A deliberately blank page: `add_text` would refuse it as
-                // `NoWordsToWrap`, and the page is meant to be there.
-                continue;
-            }
-            let req = AddTextRequest::new(first + k, (0.0, 0.0), page.text.clone())
-                .with_font(template.face)
-                .with_size(template.size)
-                .with_color(template.color)
-                .with_box(column.llx, column.lly, column.width(), column.height())
-                .with_alignment(template.alignment)
-                // The RESOLVED leading, never `None`. Passing `None` would make
-                // the boxed path derive `1.2 x size` per page and disclose that
-                // derivation N times; the derivation is one fact about the
-                // import, disclosed once, by `plan`.
-                .with_leading(Some(plan.leading));
-            let page_report = self.add_text(&req)?;
-            commands += 1;
-            report.box_overflow_lines += page_report.box_overflow_lines;
-            page_overflow_pt += page_report.page_overflow_pt;
-            // Deduplicated, and the per-page LAYOUT recap dropped.
-            //
-            // Two different noise problems, and only the first is obvious. The
-            // face/tagging/resources lines are IDENTICAL on every page, so
-            // printing "this run uses a bundled Standard-14 face" eleven times
-            // teaches the reader to skip the block that also holds the line
-            // that matters — `contains` handles those.
-            //
-            // The `"boxed add: …"` family is worse than repetitive: it is
-            // per-page and therefore reads as CONTRADICTING the import's own
-            // totals. A two-page import printed "wrapped to 33 line(s)" and
-            // "wrapped to 24 line(s)" beside its own `lines_placed=81`, which
-            // an operator has no way to reconcile (the per-page numbers omit
-            // blank lines; the import's does not). Every member of that family
-            // — the wrap recap, the estimated space, the overlong words, the
-            // box and page overflow — is already reported document-level, with
-            // correct totals, by `plan` and by the self-check below.
-            //
-            // The risk this takes, stated rather than hidden: a `"boxed
-            // add: "` disclosure added to `addtext` LATER, describing
-            // something this report does not cover, would be swallowed here.
-            // The guard is `place_text_covers_everything_the_boxed_add_would_say`
-            // in `tests/place_text.rs`, which drives the conditions that
-            // produce each member of the family and asserts this report says
-            // so itself.
-            for d in page_report.disclosures {
-                if d.starts_with("boxed add: ") {
-                    continue;
-                }
-                if !report.disclosures.contains(&d) && !extra.contains(&d) {
-                    extra.push(d);
-                }
-            }
-        }
-
-        report.coalesced =
-            self.coalesce_last(commands, CommandKind::PlaceText { pages: page_count });
-        report.undo_entries = if report.coalesced { 1 } else { commands };
-
-        // The self-check, surfaced rather than trusted. The pagination exists
-        // to make this impossible; if it ever fires, this module's line-fitting
-        // arithmetic and the boxed placement's have diverged, and the operator
-        // is the first to find out rather than the last.
-        if report.box_overflow_lines > 0 || page_overflow_pt > 0.0 {
-            extra.push(format!(
-                "★ pdfcer's pagination and its text placement disagree: {} line(s) fell outside \
-                 the column they were paginated into ({page_overflow_pt:.2}pt past a page). Every \
-                 line is still EMITTED as real page content (R76), but the page count is wrong \
-                 for this input — please report it",
-                report.box_overflow_lines
-            ));
-        }
-        if !report.coalesced {
-            extra.push(format!(
-                "this import is {commands} undo entries, not one: it needed more commands than \
-                 the {MAX_UNDO_DEPTH}-deep undo history can group. Every page was still placed — \
-                 only the grouping failed, so undoing it takes {commands} steps"
-            ));
-        }
-        report.disclosures.extend(extra);
-        Ok(report)
     }
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
@@ -15186,260 +13843,6 @@ impl EditSession {
         })
     }
 
-    /// **Delete ONE text run** — one show operator — out of a text object,
-    /// leaving every other run inside the same `BT`…`ET` byte-verbatim
-    /// (`Pass 32.0`).
-    ///
-    /// # The defect this closes
-    ///
-    /// Text deletion has been object-granular since Pass 9c-min, and a CAD
-    /// exporter's `BT`…`ET` boundary reflects its own batching rather than
-    /// anything the draughtsman drew: on the operator's drawing **one text
-    /// object holds all 237 dimension labels**, so deleting "a label"
-    /// deleted every one of them. The hit-test half has been per-run since
-    /// Pass 18.5, so a run could already be selected and could not be
-    /// removed.
-    ///
-    /// `run_index` is into [`TextObject::runs`](crate::vector::TextObject::runs)
-    /// in content order — the same numbering the hit test returns.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::VectorEdit`] — including
-    /// [`TextRunOutOfRange`](crate::vector::VectorEditError::TextRunOutOfRange)
-    /// and
-    /// [`DeleteWouldMoveNextRun`](crate::vector::VectorEditError::DeleteWouldMoveNextRun),
-    /// the §9.4.2 guard: a following run with no positioning operator of its
-    /// own starts wherever this one ends, so removing this one would slide
-    /// it. That refusal names its remedy — delete the later run first — plus
-    /// `EditError::NotAPath`'s text-object counterpart for a non-text
-    /// target, [`EditError::PageOutOfRange`],
-    /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`],
-    /// [`EditError::DocumentEncrypted`],
-    /// [`EditError::CertificationForbidsChange`]. Every refusal happens
-    /// before any mutation (rule 4).
-    pub fn delete_text_run(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        run_index: usize,
-    ) -> Result<Vec<String>, EditError> {
-        self.vector_surgery(CommandKind::DeleteTextRun, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let text = vector_object_as_text(obj, object_index)?;
-            Ok(crate::vector::plan_delete_text_run(
-                stream, text, run_index,
-            )?)
-        })
-    }
-
-    /// **Cut the text object at `object_index` into several**, so each piece
-    /// can be moved, styled and edited without disturbing its neighbours
-    /// (`Pass 306.0`).
-    ///
-    /// `before_runs` names the runs to start a new text object AT, indexed
-    /// into [`TextObject::runs`](crate::vector::TextObject::runs) in content
-    /// order — the same numbering [`Self::move_text_run`],
-    /// [`Self::delete_text_run`] and
-    /// [`hit_test_text_runs`](crate::vector::hit_test_text_runs) use.
-    /// [`Self::text_object_split_plan`] computes that list for the two bulk
-    /// granularities; a shell with its own selection passes its own indices.
-    ///
-    /// # Why a shell needs this at all
-    ///
-    /// A CAD exporter may put every string on a sheet inside ONE `BT`…`ET`,
-    /// and SolidWorks does — one absolute `Tm` followed by a chain of relative
-    /// `Td` steps covering the whole page. Two things follow, and an operator
-    /// meets both within a minute of trying to edit such a drawing:
-    ///
-    /// * **A line is not addressable.** The object is the whole sheet and a
-    ///   run is one show operator, so between them there is no handle for
-    ///   *"move this line"* — which is the gesture a title block invites.
-    /// * **Neighbours are coupled.** `Td` is relative, so any verb that
-    ///   adjusts one step perturbs every step after it;
-    ///   [`Self::move_text_run`] compensates the successor for exactly this
-    ///   reason, and refuses outright when the successor has no position of
-    ///   its own.
-    ///
-    /// Splitting removes the coupling instead of compensating for it. After a
-    /// split each piece is an ordinary text object: move it with
-    /// [`Self::move_objects`], recolour it, delete it, or reflow it — and note
-    /// that reflow in particular was *blocked* on this, since
-    /// `reflow_apply` refuses a block that shares a `BT`…`ET` with other
-    /// content.
-    ///
-    /// # The mechanism, in one line
-    ///
-    /// `ET BT <the run's own six-coefficient Tm>` is inserted before each named
-    /// run and **nothing else changes** —  every original operator keeps its
-    /// bytes, its order and its paint position. It is correct because `BT`
-    /// resets only the text and line matrices (§9.4.1 Table 107), and every
-    /// other thing a text object depends on (`Tf`, `Tc`, `Tw`, `Tz`, `TL`,
-    /// `Ts`, `Tr`, colour, the CTM) is graphics state that `ET`/`BT` do not
-    /// touch (§9.3). Full reasoning, including why this succeeds where three
-    /// earlier sites in the crate recorded "splitting the `BT`…`ET` would
-    /// discard `Tm`" as a reason not to, is on
-    /// [`plan_split_text_object`](crate::vector::plan_split_text_object).
-    ///
-    /// # Indices after this object SHIFT
-    ///
-    /// A split at `n` points leaves the original at `object_index`, puts the
-    /// new pieces at `object_index + 1 ..= object_index + n`, and renumbers
-    /// every later object on the page by `+n`. This is the delete family's
-    /// renumbering in reverse, and a shell holding a selection across the call
-    /// must re-resolve it — there is no `remap` helper for the split direction
-    /// because, unlike a delete, the arithmetic is unconditional: any index
-    /// `> object_index` gains `n`.
-    ///
-    /// ⚠ The text on a CAD drawing is **pdf dimensions** (rule 15) — page
-    /// content the exporter wrote. This re-frames how it is stored; it does
-    /// not re-measure it, and it is unrelated to pdfcer's own ce dimensions.
-    ///
-    /// # Pre-checking, so the remedy can precede the gesture
-    ///
-    /// [`Self::text_object_split_refusal`] runs this verb's own planner
-    /// without committing, so a shell can grey the command or word a hint
-    /// *before* the operator commits — and because it is the same planner
-    /// rather than a description of one, the two cannot come to disagree
-    /// (`R221`).
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::VectorEdit`] wrapping
-    /// [`EmptySplit`](crate::vector::VectorEditError::EmptySplit),
-    /// [`TextRunOutOfRange`](crate::vector::VectorEditError::TextRunOutOfRange),
-    /// [`SplitAtObjectStart`](crate::vector::VectorEditError::SplitAtObjectStart),
-    /// [`SplitRunInheritsPosition`](crate::vector::VectorEditError::SplitRunInheritsPosition),
-    /// [`SplitAtLineShowOperator`](crate::vector::VectorEditError::SplitAtLineShowOperator)
-    /// or
-    /// [`SplitInsideMarkedContent`](crate::vector::VectorEditError::SplitInsideMarkedContent);
-    /// plus `EditError::NotAPath`'s text-object counterpart for a non-text
-    /// target, [`EditError::PageOutOfRange`],
-    /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`],
-    /// [`EditError::DocumentEncrypted`],
-    /// [`EditError::CertificationForbidsChange`]. The whole split is refused
-    /// rather than part of it, and every refusal happens before any mutation
-    /// (rule 4).
-    ///
-    /// # Returns
-    ///
-    /// The operator-facing
-    /// [disclosures](crate::vector::PlannedEdit::disclosures) — **empty**, for
-    /// a real reason rather than an oversight: this surgery changes no
-    /// operator's form and infers nothing about the content. Where an
-    /// inference *is* made it is made by
-    /// [`Self::text_object_split_plan`] one call earlier, which is where its
-    /// disclosure lives.
-    pub fn split_text_object(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        before_runs: &[usize],
-    ) -> Result<Vec<String>, EditError> {
-        self.vector_surgery(CommandKind::SplitTextObject, page_index, |stream, model| {
-            plan_text_split(stream, model, object_index, before_runs)
-        })
-    }
-
-    /// Whether [`Self::split_text_object`] would refuse to cut before
-    /// `before_runs`, and why — without mutating anything, so a shell can
-    /// grey the command and show the reason before the press. Pass the cuts
-    /// [`Self::text_object_split_plan`] returned to preflight a bulk split.
-    ///
-    /// Runs the split's own planner against the page's current content, so
-    /// it answers every refusal the press would give, including the two that
-    /// need the content stream:
-    /// [`SplitAtLineShowOperator`](crate::vector::VectorEditError::SplitAtLineShowOperator)
-    /// and
-    /// [`SplitInsideMarkedContent`](crate::vector::VectorEditError::SplitInsideMarkedContent).
-    /// No cuts at all answers
-    /// [`EmptySplit`](crate::vector::VectorEditError::EmptySplit).
-    ///
-    /// # Returns
-    ///
-    /// `Ok(None)` when the split would succeed; `Ok(Some(refusal))` with the
-    /// first refusal of these cuts, the same value the press would wrap in
-    /// [`EditError::VectorEdit`].
-    ///
-    /// # Errors
-    ///
-    /// The document- and page-level refusals the press would also give, as
-    /// errors rather than a refusal of the cuts: [`EditError::PageOutOfRange`],
-    /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`],
-    /// [`EditError::DocumentEncrypted`],
-    /// [`EditError::CertificationForbidsChange`], and [`EditError::VectorEdit`]
-    /// for an object index that names no object or a non-text object.
-    pub fn text_object_split_refusal(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        before_runs: &[usize],
-    ) -> Result<Option<crate::vector::VectorEditError>, EditError> {
-        use crate::vector::VectorEditError as V;
-        match self.vector_surgery_inner(None, page_index, |stream, model| {
-            plan_text_split(stream, model, object_index, before_runs)
-        }) {
-            Ok(_) => Ok(None),
-            Err(EditError::VectorEdit(e @ (V::ObjectOutOfRange { .. } | V::NotAPath { .. }))) => {
-                Err(e.into())
-            }
-            Err(EditError::VectorEdit(refusal)) => Ok(Some(refusal)),
-            Err(other) => Err(other),
-        }
-    }
-
-    /// Where a bulk [`Self::split_text_object`] would cut, and what pdfcer
-    /// inferred to get there — computed without mutating anything
-    /// (`Pass 306.0`).
-    ///
-    /// Returns the ascending run indices to pass to
-    /// [`Self::split_text_object`], paired with the disclosures the
-    /// granularity owes.
-    ///
-    /// # Why the disclosure lives HERE and not on the surgery
-    ///
-    /// [`SplitGranularity::Line`](crate::vector::SplitGranularity::Line) is an
-    /// **inference**: an untagged content stream does not say where its lines
-    /// are (§14.8), so pdfcer decides, from consecutive runs' baselines, which
-    /// runs the producer meant as one line. Rule 4 requires that be disclosed
-    /// off-canvas and never silently. It is disclosed at the point the guess
-    /// is made, so a shell that shows the operator a preview before committing
-    /// has the sentence to show; the surgery itself guesses nothing and
-    /// therefore discloses nothing.
-    ///
-    /// [`SplitGranularity::Run`](crate::vector::SplitGranularity::Run) infers
-    /// nothing — one show operator, one object — and returns no disclosure.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
-    /// [`EditError::VectorEditContent`], or [`EditError::VectorEdit`] wrapping
-    /// [`ObjectOutOfRange`](crate::vector::VectorEditError::ObjectOutOfRange)
-    /// / the non-text-target refusal. Nothing is mutated on any path.
-    pub fn text_object_split_plan(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        granularity: crate::vector::SplitGranularity,
-    ) -> Result<(Vec<usize>, Vec<String>), EditError> {
-        let model = self.page_objects(page_index)?;
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        let text = vector_object_as_text(obj, object_index)?;
-        Ok(split_plan_of(text, granularity))
-    }
-
     /// **Move one subpath** of the path object at paint-order `object_index`
     /// on page `page_index` by a page-space `(dx, dy)`, as one undoable
     /// command (Pass 28.0).
@@ -15496,168 +13899,6 @@ impl EditSession {
         })
     }
 
-    /// **Move ONE text run** — one show operator — inside a text object by a
-    /// page-space `(dx, dy)`, leaving every other run inside the same
-    /// `BT`…`ET` byte-verbatim and in its original place (`G017`).
-    ///
-    /// The twin [`Self::delete_text_run`] has implied since `Pass 32.0`, and
-    /// the last part kind in the crate to be missing one: a subpath and an
-    /// anchor could each already be moved and deleted, a run could only be
-    /// deleted. A shell resolving a drag on one line of a title block had no
-    /// call to make and declined the gesture.
-    ///
-    /// `run_index` is into
-    /// [`TextObject::runs`](crate::vector::TextObject::runs) in content order
-    /// — the same numbering [`Self::delete_text_run`] and
-    /// [`hit_test_text_runs`](crate::vector::hit_test_text_runs) already use,
-    /// so no new index space. **Nothing renumbers**: the edit rewrites
-    /// operands and inserts at most two operators, so a run's index means the
-    /// same thing after the move as before it.
-    ///
-    /// `dx`/`dy` are **page-space**, exactly as for [`Self::move_subpath`] and
-    /// [`Self::move_node`]. The composition through the CTM *and* the text
-    /// matrix is this verb's, not the caller's.
-    ///
-    /// ⚠ The text on a CAD title block is **pdf dimensions** (rule 15) — page
-    /// content the exporter wrote. This moves it; it does not re-measure it,
-    /// and it is not related to pdfcer's own ce dimensions.
-    ///
-    /// # Pre-checking, so the remedy can precede the gesture
-    ///
-    /// [`text_run_move_refusal`](crate::vector::text_run_move_refusal) is the
-    /// guard this verb runs, exported. A shell calls it to grey a handle or
-    /// word a hint *before* the drag rather than after it — and because it is
-    /// the same function rather than a description of one, the two cannot
-    /// come to disagree (`R221`).
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::VectorEdit`] wrapping
-    /// [`TextRunOutOfRange`](crate::vector::VectorEditError::TextRunOutOfRange),
-    /// [`TextRunHasNoPositionOfItsOwn`](crate::vector::VectorEditError::TextRunHasNoPositionOfItsOwn)
-    /// (the run inherits its origin from the previous run's advance, §9.4.2,
-    /// so there is no coordinate to move),
-    /// [`MoveWouldMoveNextRun`](crate::vector::VectorEditError::MoveWouldMoveNextRun)
-    /// (the run AFTER it does, so moving this one would drag that one along —
-    /// the move-side twin of
-    /// [`DeleteWouldMoveNextRun`](crate::vector::VectorEditError::DeleteWouldMoveNextRun)),
-    /// [`DegenerateCtm`](crate::vector::VectorEditError::DegenerateCtm) or
-    /// [`DegenerateTextMatrix`](crate::vector::VectorEditError::DegenerateTextMatrix);
-    /// plus `EditError::NotAPath`'s text-object counterpart for a non-text
-    /// target, [`EditError::PageOutOfRange`],
-    /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`],
-    /// [`EditError::DocumentEncrypted`],
-    /// [`EditError::CertificationForbidsChange`]. Every refusal happens
-    /// before any mutation (rule 4).
-    ///
-    /// # Returns
-    ///
-    /// The operator-facing [disclosures](crate::vector::PlannedEdit::disclosures)
-    /// the surgery owes — **empty** when the run and its successor were both
-    /// placed by operands this could adjust, and otherwise one sentence per
-    /// inserted positioning operator. The caller must surface them: the page
-    /// looks identical and the bytes are not recoverable by dragging back,
-    /// which is exactly what rule 4 forbids finding out from a diff.
-    pub fn move_text_run(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        run_index: usize,
-        dx: f64,
-        dy: f64,
-    ) -> Result<Vec<String>, EditError> {
-        self.vector_surgery(CommandKind::MoveTextRun, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let text = vector_object_as_text(obj, object_index)?;
-            Ok(crate::vector::plan_move_text_run(
-                stream, text, run_index, dx, dy,
-            )?)
-        })
-    }
-
-    /// **Set a text run's width** on the page, in points, by adjusting its
-    /// horizontal scaling (`Tz`, §9.3.4) — `G038`, box resize on an OCR word.
-    ///
-    /// The run's origin stays where it is, and nothing after it moves: the
-    /// change in advance is pinned with a compensating `TJ` number
-    /// ([`FollowerDisposition::Pin`](crate::text_edit::FollowerDisposition::Pin)),
-    /// so a successor that inherits its origin from this run's end is not
-    /// dragged along. Every other text-state value, **including the render
-    /// mode**, is left as it was, so an OCR word at `3 Tr` stays invisible.
-    ///
-    /// `object_index` / `run_index` are the numbering
-    /// [`Self::move_text_run`] uses. `width_pts` is measured along the run's
-    /// own baseline in page space — through its `Tm` and the object's CTM —
-    /// so a rotated run is sized along its rotation.
-    ///
-    /// The scale is absolute, not relative: it is computed from the run's
-    /// advance at `Tz 100` with its own font, size, `Tc` and `Tw`, so a `Tz`
-    /// already on the run is replaced, never compounded.
-    ///
-    /// Pre-check with
-    /// [`text_run_width_refusal`](crate::vector::text_run_width_refusal), the
-    /// guard this verb runs first. One undo entry, `CommandKind::FormatText`.
-    ///
-    /// # Errors
-    ///
-    /// [`FormatError::BadTargetWidth`](crate::text_edit::FormatError::BadTargetWidth)
-    /// for a width that is not a finite number above 0;
-    /// [`FormatError::TextRun`](crate::text_edit::FormatError::TextRun) for an
-    /// object or run out of range, a non-text object, or a run with no
-    /// baseline length;
-    /// [`FormatError::NoAdvanceWidth`](crate::text_edit::FormatError::NoAdvanceWidth)
-    /// when the font gives the run no width to scale;
-    /// [`FormatError::WidthFitKerned`](crate::text_edit::FormatError::WidthFitKerned)
-    /// for a `TJ` with position adjustments; plus what
-    /// [`Self::format_text`] raises. Every refusal happens before any
-    /// mutation.
-    ///
-    /// # Returns
-    ///
-    /// The format report: `h_scale_change` carries the old and new
-    /// percentages, and `disclosures` includes a sentence naming the width.
-    pub fn set_text_run_width(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        run_index: usize,
-        width_pts: f64,
-    ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(crate::text_edit::FormatError::Encrypted);
-        }
-        use crate::text_edit::FormatError as FmtError;
-        if !(width_pts.is_finite() && width_pts > 0.0) {
-            return Err(FmtError::BadTargetWidth(width_pts));
-        }
-        let model = self
-            .page_objects(page_index)
-            .map_err(text_form_reshape::to_format_error)?;
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        let text = vector_object_as_text(obj, object_index)?;
-        let scale = crate::vector::edit::text_run_width_scale(text, run_index)?;
-        let span = run_span(text, run_index)?;
-        self.fit_run_to_width(
-            page_index,
-            crate::text_edit::EditTarget::PageContents,
-            span,
-            scale,
-            width_pts,
-        )
-    }
-
     /// Set the run at `span` in `target` to `width_pts` page points, where
     /// `scale` is page points per text-space unit along its baseline.
     fn fit_run_to_width(
@@ -15675,7 +13916,7 @@ impl EditSession {
             disposition: crate::text_edit::FollowerDisposition::Pin,
             ..crate::text_edit::FormatOptions::default()
         };
-        let mut report = self.format_text(&req, &opts)?;
+        let mut report = self.text_mut().format_text(&req, &opts)?;
         if let Some((_, pct)) = report.h_scale_change {
             report.disclosures.push(format!(
                 "The text was fitted to {width_pts:.2} pt wide by setting its horizontal \
@@ -15683,155 +13924,6 @@ impl EditSession {
             ));
         }
         Ok(report)
-    }
-
-    /// **Merge consecutive text runs** of one text object into a single show
-    /// operator (`G035`) — so a word an OCR engine or a producer split across
-    /// several operators (`Inv` + `oice`) becomes one run that edits, selects
-    /// and searches as one.
-    ///
-    /// The first run's operator is replaced by one carrying every run's
-    /// characters, with [`MergeOptions::separator`](crate::text_edit::MergeOptions::separator)
-    /// between each pair; the other runs' operators are removed. The
-    /// positioning and state operators between them stay, so nothing after
-    /// the merge moves. The merged run keeps the first run's state, including
-    /// its render mode (an OCR word stays invisible at `3 Tr`).
-    ///
-    /// Under [`MergeFit::Span`](crate::text_edit::MergeFit::Span), the default,
-    /// `Tz` is set so the merged run reaches from the first run's origin to the
-    /// last run's end; under [`MergeFit::Natural`](crate::text_edit::MergeFit::Natural)
-    /// it keeps the first run's `Tz`.
-    ///
-    /// `object_index` and `runs` use [`Self::move_text_run`]'s numbering;
-    /// `runs` must be consecutive and ascending. **Runs after the last merged
-    /// run renumber down by `runs.len() - 1`.** Page objects only. Pre-check
-    /// with [`text_merge_refusal`](crate::vector::text_merge_refusal). One
-    /// undo entry, `CommandKind::MergeTextRuns`.
-    ///
-    /// # Errors
-    ///
-    /// [`FormatError::TextRun`](crate::text_edit::FormatError::TextRun) for
-    /// the structural refusals (`MergeNeedsTwoRuns`, `TextRunOutOfRange`,
-    /// `MergeRunsNotContiguous`, `MergeWouldMoveNextRun`, an object out of
-    /// range or not text); `MergeStateDiffers`, `MergeLineShowOperator`,
-    /// `MergeCrossesMarkedContent`, `MergeCompositeFont`,
-    /// `MergeRunsOutOfOrder` and `MergePositionUnknown`;
-    /// [`FormatError::Refused`](crate::text_edit::FormatError::Refused) when
-    /// the font cannot show the separator. Every refusal happens before any
-    /// mutation.
-    pub fn merge_text_runs(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        runs: &[usize],
-        opts: &crate::text_edit::MergeOptions,
-    ) -> Result<crate::text_edit::MergeReport, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let model = self
-            .page_objects(page_index)
-            .map_err(text_form_reshape::to_format_error)?;
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        let text = vector_object_as_text(obj, object_index)?;
-        if let Some(refusal) = crate::vector::text_merge_refusal(text, runs) {
-            return Err(refusal.into());
-        }
-        let spans: Vec<crate::span::ByteSpan> = runs
-            .iter()
-            .filter_map(|&i| text.runs.get(i).map(|r| r.bytes))
-            .collect();
-        let pages = self.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?
-            .clone();
-        let target =
-            crate::text_edit::edit::EditPlanTarget::page(&page).map_err(FmtError::from_edit)?;
-        let stream = self
-            .current_page_content(&page)
-            .map_err(FmtError::Content)?;
-        let plan =
-            crate::text_edit::merge::plan_merge(&self.view(), &target, &stream, &spans, opts)?;
-        let mut plan = plan;
-        let (command, _) = self
-            .text_edit_command(
-                CommandKind::MergeTextRuns,
-                target.content_id,
-                &page,
-                plan.new_content,
-                Vec::new(),
-                &mut plan.report.disclosures,
-            )
-            .map_err(|e| crate::text_edit::FormatError::Unsupported(e.to_string()))?;
-        self.commit(command);
-        Ok(plan.report)
-    }
-
-    /// **Move a SET of text runs** inside one text object by one page-space
-    /// `(dx, dy)`, as ONE undoable command (`G030`).
-    ///
-    /// One visual line on a CAD sheet is several show operators, so moving a
-    /// line is a set. Calling [`Self::move_text_run`] per run refuses any run
-    /// whose successor inherits its position, even when that successor is in
-    /// the same line; this verb sees the whole set, so it refuses only what
-    /// would actually tear:
-    ///
-    /// - an `Inherited` run in the set is moved by the run before it, and is
-    ///   refused only if that run is NOT in the set
-    ///   ([`TextRunHasNoPositionOfItsOwn`](crate::vector::VectorEditError::TextRunHasNoPositionOfItsOwn));
-    /// - [`MoveWouldMoveNextRun`](crate::vector::VectorEditError::MoveWouldMoveNextRun)
-    ///   fires only when an `Inherited` successor is NOT in the set.
-    ///
-    /// `runs` are indices into
-    /// [`TextObject::runs`](crate::vector::TextObject::runs), in any order;
-    /// duplicates are ignored. Nothing renumbers. `dx`/`dy` are page-space.
-    /// Pre-check with
-    /// [`text_run_move_refusal_of_set`](crate::vector::text_run_move_refusal_of_set),
-    /// the guard this verb runs.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::move_text_run`], plus
-    /// [`EmptyTextRunMove`](crate::vector::VectorEditError::EmptyTextRunMove)
-    /// for an empty set and
-    /// [`MalformedOperand`](crate::vector::VectorEditError::MalformedOperand)
-    /// for a wrong-arity `Tm` the move depends on. Every refusal happens
-    /// before any mutation.
-    ///
-    /// # Returns
-    ///
-    /// The disclosures the surgery owes: empty when every adjusted run had an
-    /// operand to rewrite, otherwise ONE sentence however many positioning
-    /// operators were inserted.
-    pub fn move_text_runs(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        runs: &[usize],
-        dx: f64,
-        dy: f64,
-    ) -> Result<Vec<String>, EditError> {
-        self.vector_surgery(CommandKind::MoveTextRun, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let text = vector_object_as_text(obj, object_index)?;
-            Ok(crate::vector::plan_move_text_runs(
-                stream, text, runs, dx, dy,
-            )?)
-        })
     }
 
     /// **Drag** the anchor node `node_index` of the path object at paint-order
@@ -16616,117 +14708,6 @@ impl EditSession {
                     subpath_index,
                     dx,
                     dy,
-                )?)
-            },
-        )
-    }
-
-    /// **Move one text run inside a form XObject** — the form-scoped twin of
-    /// [`Self::move_text_run`] (`G017`).
-    ///
-    /// **On a SolidWorks set the title block IS a form**, drawn on every
-    /// sheet, so the container the whole request is about is precisely the one
-    /// where a page-only verb would not reach. A page-scoped
-    /// [`Self::move_text_run`] alone would have answered the request
-    /// everywhere except where it was asked.
-    ///
-    /// Note what one call does: the form's stream is shared, so moving a run
-    /// in it moves that run on **every page the form is drawn on**.
-    /// [`FormSurgeryOutcome::invocations`] is the count that says how many,
-    /// and a shell should show it.
-    ///
-    /// `dx`/`dy` are a **page-space** delta.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::move_node_in_form`], plus every refusal
-    /// [`Self::move_text_run`] raises.
-    pub fn move_text_run_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        run_index: usize,
-        dx: f64,
-        dy: f64,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        self.form_surgery_inner(
-            CommandKind::MoveTextRun,
-            page_index,
-            leaf_index,
-            |stream, model, object_index| {
-                let text = Self::leaf_as_text(model, object_index)?;
-                Ok(crate::vector::plan_move_text_run(
-                    stream, text, run_index, dx, dy,
-                )?)
-            },
-        )
-    }
-
-    /// [`Self::move_text_runs`] for a text object inside a form XObject — the
-    /// set twin of [`Self::move_text_run_in_form`], with the same shared-stream
-    /// reach reported in the outcome (`G030`).
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::move_text_runs`] and [`Self::move_text_run_in_form`].
-    pub fn move_text_runs_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        runs: &[usize],
-        dx: f64,
-        dy: f64,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        self.form_surgery_inner(
-            CommandKind::MoveTextRun,
-            page_index,
-            leaf_index,
-            |stream, model, object_index| {
-                let text = Self::leaf_as_text(model, object_index)?;
-                Ok(crate::vector::plan_move_text_runs(
-                    stream, text, runs, dx, dy,
-                )?)
-            },
-        )
-    }
-
-    /// **Delete one text run inside a form XObject** — the form-scoped twin of
-    /// [`Self::delete_text_run`] (`G017`, second row).
-    ///
-    /// # Why this arrives with a MOVE verb rather than with its own
-    ///
-    /// The crate shipped six `*_in_form` verbs and they were five moves plus
-    /// one whole-object delete, so inside a form the Part and Node rungs could
-    /// **move and not delete** while on the page they could do both. The shell
-    /// declined both gestures and pointed at the whole-shape escape.
-    ///
-    /// An asymmetry in one direction is a gap; an asymmetry that runs the
-    /// opposite way inside a different container is a trap, because the
-    /// operator learns a rule on page content and it stops being true when the
-    /// same content is inside a title block (`R245`).
-    ///
-    /// Deleting inside a shared form removes the run from **every page the
-    /// form is drawn on** — see [`Self::delete_objects_in_form`] for why that
-    /// is the one to put a count in front of.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::move_node_in_form`], plus every refusal
-    /// [`Self::delete_text_run`] raises.
-    pub fn delete_text_run_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        run_index: usize,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        self.form_surgery_inner(
-            CommandKind::DeleteTextRun,
-            page_index,
-            leaf_index,
-            |stream, model, object_index| {
-                let text = Self::leaf_as_text(model, object_index)?;
-                Ok(crate::vector::plan_delete_text_run(
-                    stream, text, run_index,
                 )?)
             },
         )
@@ -30790,241 +28771,6 @@ impl EditSession {
             created,
             diagnostics: found.diagnostics,
         })
-    }
-
-    /// **Find every occurrence of `needle` in the document's page text**,
-    /// with the on-page geometry of each hit. Changes nothing.
-    ///
-    /// The read-only half of what `mark_redactions_by_search` has always
-    /// done internally. That verb extracted the text, matched it, turned
-    /// each match's glyph span into a quad — and then, because its only
-    /// caller wanted redactions, threw the quads straight into
-    /// `add_redaction`. The scan was never reachable on its own, so a
-    /// viewer Find had nothing to call and would have had to reimplement
-    /// it.
-    ///
-    /// # Why sharing the scan matters more than saving the code
-    ///
-    /// Both verbs turn a glyph span into a rectangle, and the way two
-    /// copies of that would drift is the worst available: **a redaction
-    /// covering a slightly different box than the search that found it.**
-    /// An operator searches, sees a highlight, marks it, and the mark is
-    /// not quite where the highlight was. Sharing one scanner makes that
-    /// unrepresentable rather than merely unlikely (project rule 2).
-    ///
-    /// # What it searches, and what it does not
-    ///
-    /// **Page content text only**, and only runs whose text came from
-    /// real glyphs — `TextOrigin::ActualText` runs carry a replacement
-    /// string with no per-glyph geometry, so a match inside one could be
-    /// counted but not located, and a hit the caller cannot point at is
-    /// worse than no hit.
-    ///
-    /// It does **not** search form-field values, annotation contents,
-    /// bookmarks or attachments. That is a real difference from a mature
-    /// viewer's Find and is stated rather than discovered: those live in
-    /// different object trees and each needs its own decision about what
-    /// "found" means when the text is not on the page.
-    ///
-    /// Matching is per **text run**, so a phrase split across two runs by
-    /// the producer's own layout is not found. Real producers split runs
-    /// at kerning pairs and style changes, so this is not a rare case.
-    /// Fixing it means matching across a page-level concatenation and then
-    /// mapping offsets back to glyphs, which is a different and larger
-    /// piece of work — named here so it is a known limit rather than a
-    /// surprise.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::TextExtraction`] if the document's text cannot be
-    /// extracted. Note there is deliberately **no encryption or
-    /// certification gate**: this reads and reports, and refusing to
-    /// SEARCH a certified document would be a restriction the signature
-    /// does not ask for.
-    ///
-    /// Note this returns `Vec` rather than `Result` and swallows that
-    /// error into an empty result; [`EditSession::find_text_with`] has the
-    /// same shape and the same reason (a Find bar has nowhere to put an
-    /// error, and "no hits" is the honest thing to show for a document
-    /// whose text will not come out).
-    ///
-    /// # Match modes
-    ///
-    /// Substring by default, case-sensitive unless the flag says
-    /// otherwise. [`EditSession::find_text_with`] is the same search with
-    /// the full [`TextSearchOptions`], and is where **whole-word**
-    /// matching lives.
-    ///
-    /// ## `needle` is a PATTERN, not a literal — and its sibling is not
-    ///
-    /// This verb matches through the same simple-pattern engine
-    /// [`EditSession::mark_redactions_by_pattern`] uses: **`#` matches any
-    /// ASCII digit and `?` matches any single character.** Searching for a
-    /// literal `?` therefore matches every character on the page.
-    ///
-    /// [`EditSession::mark_redactions_by_search`] — the verb a front end
-    /// naturally pairs with this one behind a *"redact every hit"* control
-    /// — matches **literally**, so the two disagree for any query
-    /// containing `#` or `?`: the search highlights hits the redaction
-    /// then declines to mark.
-    ///
-    /// # The divergence was real, and the FRONT END is where it was fixed
-    ///
-    /// That mismatch was found and reported the same day this option set
-    /// was added, and it was not hypothetical: pdfcer's own Find bar ran
-    /// through this verb, so typing `?` into it matched every character
-    /// on the page and nothing said why.
-    ///
-    /// It is not fixed by changing this function, because this
-    /// function's pattern behaviour is its documented contract and
-    /// silently altering it would change results for every existing
-    /// caller. It is fixed by [`TextSearchOptions::wildcards`]
-    /// defaulting to **off** and the front end asking for wildcards
-    /// explicitly — so a search box searches for what was typed unless
-    /// the operator says otherwise, while this verb keeps its meaning.
-    ///
-    /// `find_text` therefore passes `with_wildcards(true)`: its results
-    /// are byte-identical to what they have always been.
-    pub fn find_text(&mut self, needle: &str, case_insensitive: bool) -> Vec<TextMatch> {
-        self.find_text_with(
-            needle,
-            &TextSearchOptions::default()
-                .with_case_insensitive(case_insensitive)
-                .with_wildcards(true),
-        )
-    }
-
-    /// [`EditSession::find_text`], with the full [`TextSearchOptions`] —
-    /// **whole-word matching** in particular. Changes nothing.
-    ///
-    /// `find_text(needle, flag)` is exactly
-    /// `find_text_with(needle, &TextSearchOptions::default().with_case_insensitive(flag))`,
-    /// and delegates to it: [`TextSearchOptions`]'s default is
-    /// whole-word-off, which is substring matching, which is what
-    /// `find_text` has always done. Adding the option changed no existing
-    /// result.
-    ///
-    /// # What "whole word" means here
-    ///
-    /// The rule is stated in full on [`TextSearchOptions::whole_word`],
-    /// and which characters make a word is
-    /// [`TextSearchOptions::word_boundary`] — a **setting**, because
-    /// ISO 32000-1 §14.8.2.5 NOTE 1 says outright that *"the notion of a
-    /// word is not precisely defined"* and NOTE 4 offers a menu rather
-    /// than a rule. See [`WordBoundary`] for the sourcing.
-    ///
-    /// Two properties are worth stating at the call site because they are
-    /// the ones a front end will be asked about:
-    ///
-    /// - a hit at the very start or very end of a page's text **is** a
-    ///   whole word — there is nothing on that side to bound it;
-    /// - a soft hyphen (U+00AD) does **not** split a word, so
-    ///   `inter<SHY>national` — the shape §14.8.2.2.3 describes for a
-    ///   producer's line-break hyphen — contains no whole word `inter`.
-    ///
-    /// # Inherited limits
-    ///
-    /// Everything [`EditSession::find_text`] documents still holds and is
-    /// not repeated here: page content text only (not fields, annotations,
-    /// bookmarks or attachments), glyph-backed runs only, and **matching
-    /// is per text run**, so a needle the producer split across two runs
-    /// is not found with or without this option.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, TextSearchOptions}};
-    /// # fn demo(doc: Document) {
-    /// let mut session = EditSession::new(doc);
-    /// let options = TextSearchOptions::default()
-    ///     .with_whole_word(true)
-    ///     .with_case_insensitive(true);
-    /// // Finds "Total" and "TOTAL"; does not find the "total" inside
-    /// // "subtotal" or "totals".
-    /// for hit in session.find_text_with("total", &options) {
-    ///     println!("page {}: {}", hit.page_index + 1, hit.text);
-    /// }
-    /// # }
-    /// ```
-    pub fn find_text_with(&mut self, needle: &str, options: &TextSearchOptions) -> Vec<TextMatch> {
-        self.search_text(needle, options).matches
-    }
-
-    /// [`EditSession::find_text_with`], **plus what the search could not
-    /// read** — the same hits and the extraction diagnostics that produced
-    /// them, in one [`TextSearch`].
-    ///
-    /// # Why this exists, and why it is not an option on the other two
-    ///
-    /// A text search has a failure mode that looks exactly like a correct
-    /// answer: **`matches = 0` because the needle is not in the document**
-    /// and **`matches = 0` because the document's text was never
-    /// recoverable as Unicode** are the same output. Nothing in
-    /// [`TextMatch`] can distinguish them, because the second case
-    /// produces no `TextMatch` to carry the news.
-    ///
-    /// The populations where that happens are named, not hypothetical.
-    /// `TextDiagnostics::type3_fonts_without_to_unicode` is one — a
-    /// Type 3 font's glyphs are content streams named by arbitrary
-    /// `/CharProcs` keys (§9.6.5), so without a `/ToUnicode` CMap there is
-    /// no sourced route to Unicode at all and the text renders perfectly
-    /// while being unsearchable.
-    /// `TextDiagnostics::identity_fonts_without_to_unicode` is the
-    /// composite twin, and `TextDiagnostics::ladder_failures` is the
-    /// per-code total across every cause.
-    ///
-    /// Project rule 4 ("fuzzy, never sneaky") makes disclosing that a
-    /// requirement rather than a nicety, and in `pdfcer` the
-    /// invocation is the commit, so the CLI **prints** it on the way past.
-    ///
-    /// It is a separate method rather than a flag on
-    /// [`EditSession::find_text`] because the diagnostics are not free —
-    /// they are the whole-document extraction's, and a caller that wants
-    /// only hits should not be made to hold a `TextDiagnostics` it will
-    /// drop. Both paths run the identical scan; this one simply does not
-    /// throw half of it away.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, TextSearchOptions}};
-    /// # fn demo(doc: Document) {
-    /// let mut session = EditSession::new(doc);
-    /// let found = session.search_text("total", &TextSearchOptions::default());
-    /// if found.matches.is_empty() && found.diagnostics.type3_fonts_without_to_unicode > 0 {
-    ///     // NOT "the word is absent" — some of this document's text is
-    ///     // not searchable at all, and the operator needs to know which.
-    ///     eprintln!(
-    ///         "{} Type 3 font(s) carry no /ToUnicode",
-    ///         found.diagnostics.type3_fonts_without_to_unicode
-    ///     );
-    /// }
-    /// # }
-    /// ```
-    pub fn search_text(&mut self, needle: &str, options: &TextSearchOptions) -> TextSearch {
-        if needle.is_empty() {
-            return TextSearch::default();
-        }
-        let n = needle.to_owned();
-        let case_insensitive = options.case_insensitive;
-        // The matcher is chosen ONCE, here, and both arms return the same
-        // `(start, end)` byte-offset shape — so whole-word filtering and
-        // the quad mapping downstream cannot come to depend on which one
-        // ran. A literal search is not a pattern search with the
-        // metacharacters escaped; it is a different function, and keeping
-        // them separate is what makes "no wildcards" mean it.
-        if options.wildcards {
-            self.scan_text_matches(
-                &|text| find_pattern_matches(text, &n, case_insensitive),
-                options.boundary_rule(),
-            )
-        } else {
-            self.scan_text_matches(
-                &|text| find_matches(text, &n, case_insensitive),
-                options.boundary_rule(),
-            )
-        }
-        .unwrap_or_default()
     }
 
     /// The shared scan: extract the session's text, run `matcher` over
@@ -51252,7 +48998,7 @@ endstream",
         let mut s = session(pdf_certified_locked_page());
         let req = AddTextRequest::new(0, (100.0, 650.0), "Blocked point run");
         assert!(matches!(
-            s.add_text(&req),
+            s.text_mut().add_text(&req),
             Err(crate::text_edit::AddTextError::CertificationForbidsChange { permission: 1 })
         ));
         // Refusal is before any mutation (rule 4): the session is untouched.
@@ -51268,7 +49014,7 @@ endstream",
         let req = AddTextRequest::new(0, (0.0, 0.0), "Blocked boxed run")
             .with_box(72.0, 600.0, 180.0, 120.0);
         assert!(matches!(
-            s.add_text(&req),
+            s.text_mut().add_text(&req),
             Err(crate::text_edit::AddTextError::CertificationForbidsChange { permission: 1 })
         ));
         assert!(!s.is_modified());
@@ -51292,7 +49038,7 @@ endstream",
         let mut s = session(pdf_uncertified_page());
         let req = AddTextRequest::new(0, (100.0, 650.0), "Allowed run");
         assert!(
-            s.add_text(&req).is_ok(),
+            s.text_mut().add_text(&req).is_ok(),
             "a non-certified doc still adds text"
         );
         assert!(s.is_modified());
@@ -51756,9 +49502,9 @@ endstream",
     fn whole_word_off_is_byte_for_byte_todays_search() {
         for case_insensitive in [false, true] {
             let mut a = cat_session();
-            let old = a.find_text("cat", case_insensitive);
+            let old = a.text_mut().find_text("cat", case_insensitive);
             let mut b = cat_session();
-            let new = b.find_text_with(
+            let new = b.text_mut().find_text_with(
                 "cat",
                 &TextSearchOptions::default().with_case_insensitive(case_insensitive),
             );
@@ -51767,8 +49513,8 @@ endstream",
         }
         // And the substring counts themselves, so a change in the
         // fixture cannot silently make the comparison above vacuous.
-        assert_eq!(cat_session().find_text("cat", true).len(), 8);
-        assert_eq!(cat_session().find_text("cat", false).len(), 7);
+        assert_eq!(cat_session().text_mut().find_text("cat", true).len(), 8);
+        assert_eq!(cat_session().text_mut().find_text("cat", false).len(), 7);
     }
 
     /// **`?` searches for `?` unless wildcards are asked for.**
@@ -51787,7 +49533,9 @@ endstream",
     #[test]
     fn a_question_mark_is_literal_by_default_and_a_wildcard_on_request() {
         let mut s = session(lines_pdf(&["is it? yes"]));
-        let literal = s.find_text_with("?", &TextSearchOptions::default());
+        let literal = s
+            .text_mut()
+            .find_text_with("?", &TextSearchOptions::default());
         assert_eq!(
             literal.len(),
             1,
@@ -51795,7 +49543,9 @@ endstream",
         );
 
         let mut s = session(lines_pdf(&["is it? yes"]));
-        let wild = s.find_text_with("?", &TextSearchOptions::default().with_wildcards(true));
+        let wild = s
+            .text_mut()
+            .find_text_with("?", &TextSearchOptions::default().with_wildcards(true));
         assert!(
             wild.len() > 1,
             "wildcards, when asked for, still match any single character"
@@ -51806,11 +49556,15 @@ endstream",
     #[test]
     fn a_hash_is_literal_by_default_and_a_digit_class_on_request() {
         let mut s = session(lines_pdf(&["item #4 and item 7"]));
-        let literal = s.find_text_with("#4", &TextSearchOptions::default());
+        let literal = s
+            .text_mut()
+            .find_text_with("#4", &TextSearchOptions::default());
         assert_eq!(hit_texts(&literal), ["#4"]);
 
         let mut s = session(lines_pdf(&["item #4 and item 7"]));
-        let wild = s.find_text_with("#", &TextSearchOptions::default().with_wildcards(true));
+        let wild = s
+            .text_mut()
+            .find_text_with("#", &TextSearchOptions::default().with_wildcards(true));
         assert_eq!(
             hit_texts(&wild),
             ["4", "7"],
@@ -51827,9 +49581,11 @@ endstream",
     #[test]
     fn find_texts_pattern_contract_survived_the_default_change() {
         let mut s = session(lines_pdf(&["is it? yes"]));
-        let legacy = s.find_text("?", false);
+        let legacy = s.text_mut().find_text("?", false);
         let mut s = session(lines_pdf(&["is it? yes"]));
-        let explicit = s.find_text_with("?", &TextSearchOptions::default().with_wildcards(true));
+        let explicit = s
+            .text_mut()
+            .find_text_with("?", &TextSearchOptions::default().with_wildcards(true));
         assert_eq!(legacy, explicit);
         assert!(legacy.len() > 1, "find_text is still a pattern search");
     }
@@ -51844,7 +49600,7 @@ endstream",
     #[test]
     fn wildcards_and_whole_word_compose() {
         let mut s = session(lines_pdf(&["page 7 of 12"]));
-        let hits = s.find_text_with(
+        let hits = s.text_mut().find_text_with(
             "#",
             &TextSearchOptions::default()
                 .with_wildcards(true)
@@ -51864,7 +49620,9 @@ endstream",
     #[test]
     fn whole_word_matches_a_hit_flanked_by_spaces() {
         let mut s = session(lines_pdf(&["the cat sat"]));
-        let hits = s.find_text_with("cat", &TextSearchOptions::default().with_whole_word(true));
+        let hits = s
+            .text_mut()
+            .find_text_with("cat", &TextSearchOptions::default().with_whole_word(true));
         assert_eq!(hit_texts(&hits), ["cat"]);
     }
 
@@ -51878,7 +49636,9 @@ endstream",
     #[test]
     fn whole_word_matches_a_hit_flanked_by_punctuation() {
         let mut s = session(lines_pdf(&["[cat], right?"]));
-        let hits = s.find_text_with("cat", &TextSearchOptions::default().with_whole_word(true));
+        let hits = s
+            .text_mut()
+            .find_text_with("cat", &TextSearchOptions::default().with_whole_word(true));
         assert_eq!(hit_texts(&hits), ["cat"]);
     }
 
@@ -51892,12 +49652,13 @@ endstream",
     fn whole_word_rejects_a_hit_inside_a_longer_word() {
         let mut s = session(lines_pdf(&["concatenate"]));
         assert_eq!(
-            s.find_text("cat", false).len(),
+            s.text_mut().find_text("cat", false).len(),
             1,
             "substring still finds it"
         );
         assert!(
-            s.find_text_with("cat", &TextSearchOptions::default().with_whole_word(true))
+            s.text_mut()
+                .find_text_with("cat", &TextSearchOptions::default().with_whole_word(true))
                 .is_empty()
         );
     }
@@ -51917,7 +49678,9 @@ endstream",
     #[test]
     fn whole_word_matches_at_the_very_start_and_very_end_of_the_page_text() {
         let mut s = session(lines_pdf(&["cat opens", "ends with cat"]));
-        let hits = s.find_text_with("cat", &TextSearchOptions::default().with_whole_word(true));
+        let hits = s
+            .text_mut()
+            .find_text_with("cat", &TextSearchOptions::default().with_whole_word(true));
         assert_eq!(hit_texts(&hits), ["cat", "cat"]);
     }
 
@@ -51930,9 +49693,14 @@ endstream",
     #[test]
     fn whole_word_rejects_a_hit_adjacent_to_a_digit() {
         let mut s = session(lines_pdf(&["cat5 and 5cat"]));
-        assert_eq!(s.find_text("cat", false).len(), 2, "substring finds both");
+        assert_eq!(
+            s.text_mut().find_text("cat", false).len(),
+            2,
+            "substring finds both"
+        );
         assert!(
-            s.find_text_with("cat", &TextSearchOptions::default().with_whole_word(true))
+            s.text_mut()
+                .find_text_with("cat", &TextSearchOptions::default().with_whole_word(true))
                 .is_empty()
         );
     }
@@ -51950,7 +49718,7 @@ endstream",
 
         let mut s = cat_session();
         assert_eq!(
-            hit_texts(&s.find_text_with("cat", &options)),
+            hit_texts(&s.text_mut().find_text_with("cat", &options)),
             ["cat", "cat", "cat", "CAT", "cat"],
             "lines 0,1,2,5,6 — never 3 (concatenate) or 4 (digits)"
         );
@@ -51958,7 +49726,8 @@ endstream",
         // Case-sensitive whole-word drops only the `CAT` line.
         let mut s = cat_session();
         assert_eq!(
-            s.find_text_with("cat", &TextSearchOptions::default().with_whole_word(true))
+            s.text_mut()
+                .find_text_with("cat", &TextSearchOptions::default().with_whole_word(true))
                 .len(),
             4
         );
@@ -52004,16 +49773,21 @@ endstream",
             "fixture precondition: the /MCID change must split the word across two runs"
         );
 
-        assert_eq!(s.find_text("Wa", false).len(), 1, "substring finds it");
+        assert_eq!(
+            s.text_mut().find_text("Wa", false).len(),
+            1,
+            "substring finds it"
+        );
         assert!(
-            s.find_text_with("Wa", &TextSearchOptions::default().with_whole_word(true))
+            s.text_mut()
+                .find_text_with("Wa", &TextSearchOptions::default().with_whole_word(true))
                 .is_empty(),
             "the flanking test must read across the run edge into `ter`"
         );
         // The whole word IS there, spelled across the two runs, and is
         // still not findable — matching remains per-run (a limit
         // `find_text` documents and this change does not lift).
-        assert!(s.find_text("Water", false).is_empty());
+        assert!(s.text_mut().find_text("Water", false).is_empty());
     }
 
     /// A hyphen and a page of Helvetica, twice, differing only in
@@ -52104,23 +49878,27 @@ endstream",
 
         let mut hard = session(hyphen_pdf(false));
         assert_eq!(
-            hit_texts(&hard.find_text_with("inter", &whole)),
+            hit_texts(&hard.text_mut().find_text_with("inter", &whole)),
             ["inter"],
             "U+002D is ordinary punctuation and bounds the word"
         );
-        assert_eq!(hard.find_text_with("national", &whole).len(), 1);
+        assert_eq!(hard.text_mut().find_text_with("national", &whole).len(), 1);
 
         let mut soft = session(hyphen_pdf(true));
         assert_eq!(
-            soft.find_text("inter", false).len(),
+            soft.text_mut().find_text("inter", false).len(),
             1,
             "fixture precondition: the letters are still there as a substring"
         );
         assert!(
-            soft.find_text_with("inter", &whole).is_empty(),
+            soft.text_mut().find_text_with("inter", &whole).is_empty(),
             "U+00AD is interior to one word (§14.8.2.2.3) — it must not bound it"
         );
-        assert!(soft.find_text_with("national", &whole).is_empty());
+        assert!(
+            soft.text_mut()
+                .find_text_with("national", &whole)
+                .is_empty()
+        );
     }
 
     /// The three variants really are §14.8.2.5 NOTE 4's three answers,
@@ -52137,17 +49915,17 @@ endstream",
         let nodash = alnum.with_word_boundary(WordBoundary::NonSpaceOrDash);
 
         let mut s = session(lines_pdf(&["[cat], right?"]));
-        assert_eq!(s.find_text_with("cat", &alnum).len(), 1);
+        assert_eq!(s.text_mut().find_text_with("cat", &alnum).len(), 1);
         let mut s = session(lines_pdf(&["[cat], right?"]));
-        assert!(s.find_text_with("cat", &nonspace).is_empty());
+        assert!(s.text_mut().find_text_with("cat", &nonspace).is_empty());
 
         // The hyphen is what separates NonSpace from NonSpaceOrDash.
         let mut s = session(lines_pdf(&["well-known"]));
-        assert!(s.find_text_with("well", &nonspace).is_empty());
+        assert!(s.text_mut().find_text_with("well", &nonspace).is_empty());
         let mut s = session(lines_pdf(&["well-known"]));
-        assert_eq!(s.find_text_with("well", &nodash).len(), 1);
+        assert_eq!(s.text_mut().find_text_with("well", &nodash).len(), 1);
         let mut s = session(lines_pdf(&["well-known"]));
-        assert_eq!(s.find_text_with("known", &alnum).len(), 1);
+        assert_eq!(s.text_mut().find_text_with("known", &alnum).len(), 1);
     }
 
     /// Character-class decisions that have no convenient page-text
@@ -52234,11 +50012,13 @@ endstream",
     fn an_empty_needle_finds_nothing_under_every_option() {
         let mut s = cat_session();
         assert!(
-            s.find_text_with("", &TextSearchOptions::default())
+            s.text_mut()
+                .find_text_with("", &TextSearchOptions::default())
                 .is_empty()
         );
         assert!(
-            s.find_text_with("", &TextSearchOptions::default().with_whole_word(true))
+            s.text_mut()
+                .find_text_with("", &TextSearchOptions::default().with_whole_word(true))
                 .is_empty()
         );
     }
@@ -52271,7 +50051,7 @@ endstream",
         // …and the mark sits on the same quad the search reported, which
         // is the property `scan_text_matches` is shared to guarantee.
         let mut s = session(lines_pdf(&["cat concatenate cat5"]));
-        let hits = s.find_text_with("cat", &whole);
+        let hits = s.text_mut().find_text_with("cat", &whole);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].page_index, 0);
     }
@@ -52381,6 +50161,7 @@ mod text_edit_session_tests {
         let mut session = EditSession::new(Document::from_bytes(src).unwrap());
         let req = EditRequest::find_replace(0, "teh", "the");
         session
+            .text()
             .edit_text_preview(&req, &EditOptions::default())
             .expect("previewable before the change");
 
@@ -52405,11 +50186,13 @@ mod text_edit_session_tests {
         session.core.state.insert(font_id, Object::Dict(font));
 
         assert!(matches!(
-            session.edit_text_preview(&req, &EditOptions::default()),
+            session
+                .text()
+                .edit_text_preview(&req, &EditOptions::default()),
             Err(crate::text_edit::EditError::NoMatch { .. })
         ));
         assert!(matches!(
-            session.edit_text(&req, &EditOptions::default()),
+            session.text_mut().edit_text(&req, &EditOptions::default()),
             Err(crate::text_edit::EditError::NoMatch { .. })
         ));
     }
@@ -52421,6 +50204,7 @@ mod text_edit_session_tests {
         assert!(!session.is_modified());
 
         let report = session
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "teh", "the"),
                 &EditOptions::default(),
@@ -52463,6 +50247,7 @@ mod text_edit_session_tests {
         assert!(!session.is_modified());
 
         let report = session
+            .text_mut()
             .reflow_block(
                 0,
                 0,
@@ -52506,6 +50291,7 @@ mod text_edit_session_tests {
         );
         let mut session = EditSession::new(Document::from_bytes(src).unwrap());
         session
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "teh", "the"),
                 &EditOptions::default(),
@@ -52514,6 +50300,7 @@ mod text_edit_session_tests {
         let mut req = crate::text_edit::ReflowRequest::new();
         req.wrap_width = Some(400.0);
         let report = session
+            .text_mut()
             .reflow_block(0, 0, &req)
             .expect("reflow composes with an in-session edit of the same page");
         assert_eq!(session.undo_depth(), 2);
@@ -52558,6 +50345,7 @@ mod text_edit_session_tests {
 
         let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
         session
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "teh", "the"),
                 &EditOptions::default(),
@@ -52578,12 +50366,14 @@ mod text_edit_session_tests {
         let src = text_pdf("BT /F1 12 Tf 72 700 Td (teh cat) Tj 72 680 Td (sut) Tj ET\n");
         let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
         session
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "teh", "the"),
                 &EditOptions::default(),
             )
             .unwrap();
         session
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "sut", "sat"),
                 &EditOptions::default(),
@@ -52614,6 +50404,7 @@ mod text_edit_session_tests {
         let src = text_pdf("BT /F1 12 Tf 72 700 Td (hi) Tj ET\n");
         let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
         let err = session
+            .text_mut()
             .edit_text(
                 &EditRequest::find_replace(0, "hi", "h\u{1D54F}"),
                 &EditOptions::default(),
@@ -52630,6 +50421,7 @@ mod text_edit_session_tests {
         let src = text_pdf("BT /F1 12 Tf 72 700 Td (hello) Tj ET\n");
         let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
         let report = session
+            .text_mut()
             .format_text(
                 &FormatRequest::new(0, "hello")
                     .fill(NewFill::new(FillModel::Cmyk, vec![0.0, 1.0, 1.0, 0.0]).unwrap()),
@@ -52654,11 +50446,13 @@ mod text_edit_session_tests {
         let mut session = EditSession::new(Document::from_bytes(src).unwrap());
         assert!(
             session
+                .text_mut()
                 .format_text(&FormatRequest::new(0, "hello"), &FormatOptions::default())
                 .is_err()
         );
         assert!(
             session
+                .text_mut()
                 .format_text(
                     &FormatRequest::new(0, "hello").font(FontSelector::new("Nonexistent")),
                     &FormatOptions::default(),
@@ -52692,6 +50486,7 @@ mod text_edit_session_tests {
             let src = text_pdf("BT /F1 12 Tf 72 700 Td (hello) Tj ET\n");
             let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
             session
+                .text_mut()
                 .format_text(&req, &FormatOptions::default())
                 .expect("a 19.1 control alone is a real formatting operation");
             assert_eq!(session.undo_depth(), 1);

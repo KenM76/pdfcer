@@ -86,6 +86,7 @@ fn a_find_across_three_operators_edits_as_one_run() {
     let mut s = session("composite-per-glyph.pdf");
     let req = EditRequest::find_replace(0, "ABC", "CBA");
     let r = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("the span edits");
     assert_eq!(r.operators_spanned, 3, "A, B and C were three operators");
@@ -128,6 +129,7 @@ fn a_growing_replacement_respaces_the_followers_and_keeps_the_next_line_put() {
     let mut s = session("composite-per-glyph.pdf");
     let req = EditRequest::find_replace(0, "ABC", "CABA");
     let r = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("the span edits");
     assert_eq!(r.operators_spanned, 3);
@@ -158,6 +160,7 @@ fn a_split_across_tj_elements_inside_one_operator_spans_one() {
     let mut s = session("composite-tj-split.pdf");
     let req = EditRequest::find_replace(0, "AB", "BA");
     let r = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("cross-element edit");
     assert_eq!(r.operators_spanned, 1, "one operator, two elements");
@@ -175,12 +178,14 @@ fn a_font_resource_change_mid_word_is_not_spanned() {
     let mut s = session("composite-font-change.pdf");
     let req = EditRequest::find_replace(0, "ABC", "CBA");
     let err = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect_err("Tf change breaks the span");
     assert!(matches!(err, EditError::NoMatch { .. }), "{err:?}");
     // But the part inside one resource still edits.
     let req = EditRequest::find_replace(0, "BC", "CB");
     let r = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("B and C share /F1");
     assert_eq!(r.operators_spanned, 2);
@@ -203,6 +208,7 @@ fn the_pin_never_spans_and_single_operator_edits_report_one() {
     let mut req = EditRequest::find_replace(0, "", "C");
     req.pinned_span = Some(b_run);
     let r = s
+        .text_mut()
         .edit_text(&req, &EditOptions::default())
         .expect("pinned edit");
     assert_eq!(r.operators_spanned, 1);

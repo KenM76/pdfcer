@@ -93,6 +93,7 @@ fn the_session_restyle_embeds_and_undo_removes_every_object() {
     let mut session = EditSession::new(doc);
     let req = FormatRequest::new(0, "CAB").embedded_font(plan_for(&['A', 'B', 'C']));
     session
+        .text_mut()
         .format_text(&req, &FormatOptions::default())
         .unwrap();
     let saved = session

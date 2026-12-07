@@ -64,7 +64,9 @@ fn sequential(rows: usize) -> (Vec<u8>, u128) {
     reqs.sort_by_key(|r| std::cmp::Reverse(r.pinned_span.unwrap().start));
     let t = Instant::now();
     for (k, r) in reqs.iter().enumerate() {
-        s.format_text(r, &FormatOptions::default()).unwrap();
+        s.text_mut()
+            .format_text(r, &FormatOptions::default())
+            .unwrap();
         if k > 0 {
             assert!(s.coalesce_last(2, CommandKind::FormatText));
         }
@@ -78,7 +80,10 @@ fn batch_equals_sequential_and_undoes_in_one_step() {
     let base = saved(&s);
     let reqs = requests(4);
     assert_eq!(reqs.len(), 7);
-    let batch = s.format_texts(&reqs, &FormatOptions::default()).unwrap();
+    let batch = s
+        .text_mut()
+        .format_texts(&reqs, &FormatOptions::default())
+        .unwrap();
     assert!(batch.planned_once);
     assert_eq!(batch.reports.len(), 7);
     assert_eq!(batch.reports[1].size_change.map(|c| c.1), Some(6.0));
@@ -99,6 +104,7 @@ fn refusal_names_the_request_and_applies_nothing() {
         FormatRequest::whole_operator(0, ByteSpan { start: 0, len: 2 }).drawn_size(6.0),
     );
     let err = s
+        .text_mut()
         .format_texts(&reqs, &FormatOptions::default())
         .unwrap_err();
     assert_eq!(err.index(), Some(2), "{err}");
@@ -110,7 +116,10 @@ fn refusal_names_the_request_and_applies_nothing() {
 #[test]
 fn empty_and_no_op_requests() {
     let mut s = session(1);
-    let batch = s.format_texts(&[], &FormatOptions::default()).unwrap();
+    let batch = s
+        .text_mut()
+        .format_texts(&[], &FormatOptions::default())
+        .unwrap();
     assert!(batch.reports.is_empty());
     assert_eq!(s.undo(), None);
     let mut reqs = requests(1);
@@ -119,6 +128,7 @@ fn empty_and_no_op_requests() {
         ByteSpan { start: 0, len: 2 },
     ));
     let err = s
+        .text_mut()
         .format_texts(&reqs, &FormatOptions::default())
         .unwrap_err();
     assert_eq!(err.index(), Some(reqs.len() - 1));
@@ -130,7 +140,10 @@ fn a_resource_creating_request_falls_back_to_one_undo_entry() {
     let base = saved(&s);
     let mut reqs = requests(2);
     reqs[0] = reqs[0].clone().fill_alpha(0.5);
-    let batch = s.format_texts(&reqs, &FormatOptions::default()).unwrap();
+    let batch = s
+        .text_mut()
+        .format_texts(&reqs, &FormatOptions::default())
+        .unwrap();
     assert!(!batch.planned_once);
     assert_eq!(batch.reports.len(), reqs.len());
     assert_eq!(s.undo(), Some(CommandKind::FormatText));
@@ -145,7 +158,10 @@ fn two_hundred_operators_cost_far_less_than_one_call_each() {
     let mut s = session(rows);
     let reqs = requests(rows);
     let t = Instant::now();
-    let batch = s.format_texts(&reqs, &FormatOptions::default()).unwrap();
+    let batch = s
+        .text_mut()
+        .format_texts(&reqs, &FormatOptions::default())
+        .unwrap();
     let batch_us = t.elapsed().as_micros();
     assert!(batch.planned_once);
     assert_eq!(saved(&s), seq_bytes);

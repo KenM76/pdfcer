@@ -97,6 +97,7 @@ fn a_note_sharing_a_text_object_reflows_and_every_label_stays_put() {
     );
     let block = note_block(&src);
     let report = s
+        .text_mut()
         .reflow_block(0, block, &ReflowRequest::new().with_wrap_width(250.0))
         .expect("a shared text object is lifted, not refused");
     assert!(
@@ -127,9 +128,11 @@ fn a_shared_note_opens_as_a_paragraph_and_commits() {
     let before = labels(&src);
     let block = note_block(&src);
     let text = "FRONT EDGE OF PLATE SHOULD BE\nABOUT HALF AN INCH";
-    s.edit_block_text_preview(0, block, text, &BlockEditOptions::new())
+    s.text()
+        .edit_block_text_preview(0, block, text, &BlockEditOptions::new())
         .expect("the preview no longer refuses a shared text object");
     let report = s
+        .text_mut()
         .edit_block_text(0, block, text, &BlockEditOptions::new())
         .expect("edit");
     assert!(report.lines_after >= 2, "the break is kept: {report:?}");
@@ -159,6 +162,7 @@ fn a_label_continuing_from_the_note_refuses_by_name() {
     let (src, mut s) = source(content);
     let block = note_block(&src);
     let err = s
+        .text_mut()
         .reflow_block(0, block, &ReflowRequest::new().with_wrap_width(250.0))
         .expect_err("would move X");
     assert!(
@@ -182,6 +186,7 @@ fn a_note_tagged_inside_the_shared_object_refuses_by_name() {
     let (src, s) = source(content);
     let block = note_block(&src);
     let err = s
+        .text()
         .edit_block_text_preview(0, block, "FRONT", &BlockEditOptions::new())
         .expect_err("moving the text out of its tag would untag it");
     let BlockEditError::Block(ReflowApplyError::Unsupported(
@@ -216,7 +221,8 @@ fn a_split_note_under_two_translations_keeps_its_place() {
     let before = first_f(&src);
     assert_eq!(before, (7200, 70000));
     let block = note_block(&src);
-    s.reflow_block(0, block, &ReflowRequest::new().with_wrap_width(250.0))
+    s.text_mut()
+        .reflow_block(0, block, &ReflowRequest::new().with_wrap_width(250.0))
         .expect("lifted");
     let out = saved(&s);
     assert_eq!(first_f(&out), before, "the note stays where it was");

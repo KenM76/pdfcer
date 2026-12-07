@@ -160,7 +160,8 @@ fn every_accepted_set_moves_exactly_its_members() {
             }
             planned.unwrap_or_else(|e| panic!("{label} {set:?}: guard passed, planner said {e}"));
             let mut s = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());
-            s.move_text_runs(0, object, &set, dx, dy)
+            s.text_mut()
+                .move_text_runs(0, object, &set, dx, dy)
                 .unwrap_or_else(|e| panic!("{label} {set:?}: {e}"));
             let after = boxes(&saved(&s));
             assert_eq!(after.len(), n, "{label} {set:?}: runs must not renumber");
@@ -194,12 +195,15 @@ fn a_line_with_an_inherited_fragment_moves_as_a_set() {
     let (_, object, _) = first_text(&bytes);
     let mut s = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());
     assert!(matches!(
-        s.move_text_run(0, object, 0, 0.0, -30.0),
+        s.text_mut().move_text_run(0, object, 0, 0.0, -30.0),
         Err(EditError::VectorEdit(
             VectorEditError::MoveWouldMoveNextRun { index: 0 }
         ))
     ));
-    let d = s.move_text_runs(0, object, &[1, 0, 1], 0.0, -30.0).unwrap();
+    let d = s
+        .text_mut()
+        .move_text_runs(0, object, &[1, 0, 1], 0.0, -30.0)
+        .unwrap();
     assert!(d.is_empty(), "a Tm rewrite owes no disclosure: {d:?}");
 }
 
@@ -262,7 +266,9 @@ fn a_set_move_is_one_undo_entry() {
     let (_, object, _) = first_text(&bytes);
     let mut s = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());
     let base = saved(&s);
-    s.move_text_runs(0, object, &[1, 2], 3.0, 4.0).unwrap();
+    s.text_mut()
+        .move_text_runs(0, object, &[1, 2], 3.0, 4.0)
+        .unwrap();
     assert!(s.is_modified());
     s.undo();
     assert!(!s.is_modified(), "one call, one undo entry");

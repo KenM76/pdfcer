@@ -57,6 +57,7 @@ fn preflight(name: &str, find: &str) -> FontPreflight {
     let doc = Document::from_bytes(bytes).expect("the fixture parses");
     let session = EditSession::new(doc);
     session
+        .text()
         .preview_font_resources(0, find, None)
         .expect("the run is locatable on page 1")
 }
@@ -266,6 +267,7 @@ fn the_preflight_stages_nothing() {
 
     for _ in 0..5 {
         let _ = session
+            .text()
             .preview_font_resources(0, "hello world", None)
             .unwrap();
     }
@@ -292,12 +294,14 @@ fn text_that_is_not_on_the_page_is_an_error_but_a_refusing_font_is_not() {
 
     assert!(
         session
+            .text()
             .preview_font_resources(0, "not on this page", None)
             .is_err(),
         "the run must be locatable for the question to mean anything"
     );
     assert!(
         session
+            .text()
             .preview_font_resources(9, "hello world", None)
             .is_err(),
         "a page index past the end is an error, not an empty answer"
@@ -305,6 +309,7 @@ fn text_that_is_not_on_the_page_is_an_error_but_a_refusing_font_is_not() {
     // …whereas a page on which a font refuses answers successfully.
     assert!(
         session
+            .text()
             .preview_font_resources(0, "hello world", None)
             .is_ok()
     );
@@ -345,6 +350,7 @@ fn an_empty_find_with_a_pin_surveys_the_whole_operator_not_zero_characters() {
     let session = EditSession::new(doc);
 
     let p = session
+        .text()
         .preview_font_resources(0, "", Some(span))
         .expect("a pinned empty find locates the operator");
 
@@ -374,6 +380,7 @@ fn the_preflight_and_format_text_agree_about_an_empty_find() {
     let pre = EditSession::new(
         Document::from_bytes(std::fs::read(fixture("format_family.pdf")).unwrap()).unwrap(),
     )
+    .text()
     .preview_font_resources(0, "", Some(span))
     .unwrap();
 
@@ -411,6 +418,7 @@ fn an_empty_find_with_no_pin_is_refused_by_the_same_name_the_commit_path_uses() 
     let doc = Document::from_bytes(bytes).unwrap();
     let session = EditSession::new(doc);
     let err = session
+        .text()
         .preview_font_resources(0, "", None)
         .expect_err("an unpinned empty find must be refused");
     assert!(

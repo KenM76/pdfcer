@@ -64,9 +64,8 @@ pub(crate) struct EditTextArgs<'a> {
     pub(crate) target: &'a str,
 }
 
-/// `edit-text`: Pass 14.1 in-place text editing.
-///
-/// Locates `--find` on `--page` — inside one show operator, or (`Pass 256.0`) across CONSECUTIVE show operators that share font resource, size and baseline, the shape a producer writes when it emits one glyph per operator, re-encodes
+/// `edit-text`: in-place text editing. Locates `--find` on `--page` — inside
+/// one show operator, or across CONSECUTIVE show operators that share font resource, size and baseline, the shape a producer writes when it emits one glyph per operator, re-encodes
 /// `--replace` in that run's OWN font encoding (inverting `/Encoding`, never
 /// `/ToUnicode` — §9.6.6 / `iso32000__ref__inverse_encoding.md`), preserves
 /// the §9.4.4 advance so un-edited text stays put, relayouts the line
@@ -676,7 +675,7 @@ fn add_text_in_session(
     if let Some(field) = args.hand_signature {
         req = req.with_hand_signature(field);
     }
-    let report = session.add_text(&req).map_err(|err| {
+    let report = session.text_mut().add_text(&req).map_err(|err| {
         eprintln!("pdfcer: add-text refused: {err}");
         add_text_exit(&err)
     })?;

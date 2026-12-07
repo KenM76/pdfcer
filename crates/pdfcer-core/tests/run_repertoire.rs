@@ -62,18 +62,22 @@ const SUBSET: &str = "textedit/subset_missing.pdf";
 /// already changed.
 fn edit_accepts(rel: &str, find: &str, replace: &str) -> bool {
     let mut s = session(rel);
-    s.edit_text(
-        &EditRequest::find_replace(0, find, replace),
-        &EditOptions::default(),
-    )
-    .is_ok()
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, find, replace),
+            &EditOptions::default(),
+        )
+        .is_ok()
 }
 
 /// THE CONTRACT, MEASURED OVER THE WHOLE SET — accepted ⇒ not refused.
 #[test]
 fn every_accepted_character_is_one_edit_text_accepts() {
     let s = session(SUBSET);
-    let rep = s.run_repertoire(0, "cat", None).expect("the run is there");
+    let rep = s
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the run is there");
     assert!(
         rep.is_editable(),
         "this run has a usable encoding: {:?}",
@@ -101,7 +105,10 @@ fn every_accepted_character_is_one_edit_text_accepts() {
 #[test]
 fn a_rejected_character_is_one_edit_text_refuses() {
     let s = session(SUBSET);
-    let rep = s.run_repertoire(0, "cat", None).expect("the run is there");
+    let rep = s
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the run is there");
 
     // Characters chosen to span the reasons: an ordinary Latin letter the
     // subset does not carry, a digit, punctuation, and one outside the face
@@ -136,7 +143,10 @@ fn a_rejected_character_is_one_edit_text_refuses() {
 #[test]
 fn a_word_of_accepted_characters_is_accepted() {
     let s = session(SUBSET);
-    let rep = s.run_repertoire(0, "cat", None).expect("the run is there");
+    let rep = s
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the run is there");
     let word: String = rep.accepted.iter().collect();
     assert!(
         word.chars().count() >= 2,
@@ -164,7 +174,10 @@ fn a_word_of_accepted_characters_is_accepted() {
 #[test]
 fn an_embedded_subset_narrows_the_repertoire_to_what_the_page_carries() {
     let s = session(SUBSET);
-    let rep = s.run_repertoire(0, "cat", None).expect("the run is there");
+    let rep = s
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the run is there");
     assert!(rep.embedded_subset, "the fixture's font is a subset");
     assert!(
         !rep.accepts('d'),
@@ -188,7 +201,10 @@ fn an_embedded_subset_narrows_the_repertoire_to_what_the_page_carries() {
 #[test]
 fn the_characters_already_on_the_page_are_accepted() {
     let s = session(SUBSET);
-    let rep = s.run_repertoire(0, "cat", None).expect("the run is there");
+    let rep = s
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the run is there");
     for ch in "the cat".chars().filter(|c| !c.is_whitespace()) {
         assert!(
             rep.accepts(ch),
@@ -202,7 +218,7 @@ fn the_characters_already_on_the_page_are_accepted() {
 #[test]
 fn a_missing_run_errors_and_is_not_an_empty_repertoire() {
     let s = session(SUBSET);
-    let r = s.run_repertoire(0, "NOT ON THIS PAGE", None);
+    let r = s.text().run_repertoire(0, "NOT ON THIS PAGE", None);
     assert!(
         r.is_err(),
         "an editor should not open on a run that is not there, and an empty \
@@ -218,9 +234,13 @@ fn a_full_embedded_font_accepts_more_than_a_subset_does() {
     let full = session("textedit/embedded_full.pdf");
     let sub = session(SUBSET);
     let a = full
+        .text()
         .run_repertoire(0, "teh", None)
         .expect("a run on the full-font fixture");
-    let b = sub.run_repertoire(0, "cat", None).expect("the subset run");
+    let b = sub
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the subset run");
     assert!(
         a.accepted.len() > b.accepted.len(),
         "a full embedded font must offer more than a subset of one: {} vs {}",
@@ -237,6 +257,7 @@ fn a_full_embedded_font_accepts_more_than_a_subset_does() {
 fn a_run_with_no_usable_encoding_answers_nothing_and_says_why() {
     let s = session("text/identity-h-no-tounicode.pdf");
     let rep = s
+        .text()
         .run_repertoire(0, "", None)
         .expect("this is an EMPTY ANSWER, not an error");
     assert!(rep.accepted.is_empty());
@@ -267,7 +288,10 @@ fn a_run_with_no_usable_encoding_answers_nothing_and_says_why() {
 #[test]
 fn a_composite_run_is_answered_by_the_same_contract() {
     let s = session("text/composite-editable.pdf");
-    let rep = s.run_repertoire(0, "ABC", None).expect("a composite run");
+    let rep = s
+        .text()
+        .run_repertoire(0, "ABC", None)
+        .expect("a composite run");
     assert!(
         !rep.accepted.is_empty(),
         "this fixture is editable, so its repertoire is not empty"
@@ -296,6 +320,7 @@ fn a_composite_run_is_answered_by_the_same_contract() {
 fn the_composite_subset_floor_removes_a_character_the_font_addresses() {
     let s = session("text/cidfonttype2-subset-floor.pdf");
     let rep = s
+        .text()
         .run_repertoire(0, "", None)
         .expect("a composite subset run");
     assert!(rep.embedded_subset);
@@ -322,7 +347,7 @@ fn the_composite_subset_floor_removes_a_character_the_font_addresses() {
 #[test]
 fn an_empty_repertoire_says_why_even_when_nothing_errored() {
     let s = session("text/cidfonttype2-noninjective-tounicode.pdf");
-    let rep = s.run_repertoire(0, "", None).expect("not an error");
+    let rep = s.text().run_repertoire(0, "", None).expect("not an error");
     assert!(rep.accepted.is_empty());
     assert!(!rep.is_editable());
     let reason = rep
@@ -344,7 +369,10 @@ fn an_empty_repertoire_says_why_even_when_nothing_errored() {
 #[test]
 fn the_report_names_the_run_it_answered_about() {
     let s = session(SUBSET);
-    let rep = s.run_repertoire(0, "cat", None).expect("the run is there");
+    let rep = s
+        .text()
+        .run_repertoire(0, "cat", None)
+        .expect("the run is there");
     assert_eq!(
         rep.text, "cat",
         "an explicit find is reported verbatim: {:?}",

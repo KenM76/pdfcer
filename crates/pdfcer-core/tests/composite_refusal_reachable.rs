@@ -187,6 +187,7 @@ fn a_vertical_composite_run_is_refused_as_vertical_on_every_route() {
 
     let s = EditSession::new(doc);
     let err = s
+        .text()
         .edit_text_preview(&req, &EditOptions::default())
         .expect_err("the preview must refuse too");
     assert!(
@@ -198,6 +199,7 @@ fn a_vertical_composite_run_is_refused_as_vertical_on_every_route() {
     );
 
     let rep = s
+        .text()
         .run_repertoire(0, "ABC", None)
         .expect("an answer, not an error");
     assert!(rep.accepted.is_empty(), "a vertical run accepts nothing");
@@ -219,6 +221,7 @@ fn reflow_of_a_vertical_composite_block_is_refused_as_vertical() {
     bytes[at + 9] = b'V';
     let mut s = EditSession::new(Document::from_bytes(bytes).expect("fixture parses"));
     let err = s
+        .text_mut()
         .reflow_block(0, 0, &ReflowRequest::default())
         .expect_err("vertical must refuse");
     assert!(

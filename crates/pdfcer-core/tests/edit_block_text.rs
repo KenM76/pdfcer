@@ -82,6 +82,7 @@ fn longer_text_rewraps_at_the_same_width_and_keeps_the_first_origin() {
     let before = lines_of(&s, TAGGED);
     assert_eq!(before.len(), 3, "{before:?}");
     let report = s
+        .text_mut()
         .edit_block_text(TAGGED, 0, LONGER, &BlockEditOptions::new())
         .expect("edit");
     assert_eq!(report.lines_before, 3);
@@ -124,7 +125,8 @@ fn longer_text_rewraps_at_the_same_width_and_keeps_the_first_origin() {
 fn one_undo_restores_the_original_bytes() {
     let mut s = session();
     let original = full_bytes(&s);
-    s.edit_block_text(TAGGED, 0, LONGER, &BlockEditOptions::new())
+    s.text_mut()
+        .edit_block_text(TAGGED, 0, LONGER, &BlockEditOptions::new())
         .expect("edit");
     assert_ne!(full_bytes(&s), original);
     assert_eq!(s.undo_kinds().len(), 1, "one undo entry");
@@ -143,9 +145,13 @@ fn the_preview_is_the_commit() {
     let mut s = session();
     let opts = BlockEditOptions::new().with_wrap_width(180.0);
     let preview = s
+        .text()
         .edit_block_text_preview(TAGGED, 0, LONGER, &opts)
         .expect("preview");
-    let report = s.edit_block_text(TAGGED, 0, LONGER, &opts).expect("edit");
+    let report = s
+        .text_mut()
+        .edit_block_text(TAGGED, 0, LONGER, &opts)
+        .expect("edit");
     assert_eq!(preview.report, report);
     let after = lines_of(&s, TAGGED);
     assert_eq!(after.len(), preview.lines.len());
@@ -170,6 +176,7 @@ fn an_unencodable_character_refuses_the_whole_edit_by_name() {
     let mut s = session();
     let original = full_bytes(&s);
     let err = s
+        .text_mut()
         .edit_block_text(
             TAGGED,
             0,
@@ -197,13 +204,14 @@ fn nesting_balances_and_the_next_paragraph_stays() {
             .find(|r| r.text.starts_with("A second"))
             .map(|r| r.glyphs[0].y)
     };
-    s.edit_block_text(
-        TAGGED,
-        0,
-        "Short.\nTwo paragraphs.",
-        &BlockEditOptions::new(),
-    )
-    .expect("edit");
+    s.text_mut()
+        .edit_block_text(
+            TAGGED,
+            0,
+            "Short.\nTwo paragraphs.",
+            &BlockEditOptions::new(),
+        )
+        .expect("edit");
     let after = structure(&s, TAGGED);
     assert_eq!(after[0], after[1], "q/Q balance");
     assert_eq!(after[2], after[3], "BDC/EMC balance");
@@ -227,6 +235,7 @@ fn per_line_marked_content_is_removed_with_its_lines_and_disclosed() {
     let mut s = session();
     let before = structure(&s, PER_LINE);
     let report = s
+        .text_mut()
         .edit_block_text(PER_LINE, 0, "Replaced.", &BlockEditOptions::new())
         .expect("edit");
     assert_eq!(report.marked_content_removed, 2, "the inner two sequences");
@@ -247,6 +256,7 @@ fn per_line_marked_content_is_removed_with_its_lines_and_disclosed() {
 fn a_point_names_its_block_and_text() {
     let s = session();
     let hit = s
+        .text()
         .block_at_point(TAGGED, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
@@ -258,11 +268,15 @@ fn a_point_names_its_block_and_text() {
     );
     assert!(!hit.text.contains('\n'));
     let second = s
+        .text()
         .block_at_point(TAGGED, 100.0, 562.0)
         .expect("ok")
         .expect("a block");
     assert_eq!(second.block_index, 1);
-    assert_eq!(s.block_at_point(TAGGED, 500.0, 100.0).expect("ok"), None);
+    assert_eq!(
+        s.text().block_at_point(TAGGED, 500.0, 100.0).expect("ok"),
+        None
+    );
 }
 
 /// A three-line paragraph; `mid` is shown between "quick " and "brown".
@@ -277,10 +291,12 @@ fn paragraph(mid: &str) -> EditSession {
 /// `looks` from the hit and from the preview, before anything is written.
 fn looks_of(s: &EditSession) -> (Option<usize>, usize, Vec<String>) {
     let hit = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
     let preview = s
+        .text()
         .edit_block_text_preview(
             0,
             hit.block_index,
@@ -335,6 +351,7 @@ fn lines_too_full_for_the_next_word_read_as_wraps() {
         "lima mike.",
     ]);
     let hit = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
@@ -354,6 +371,7 @@ fn a_short_line_the_next_word_would_have_joined_reads_as_a_break() {
         "golfhotelindiajuliet kilo.",
     ]);
     let hit = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
@@ -376,17 +394,20 @@ fn a_block_rewritten_with_its_own_spelling_keeps_its_breaks() {
         "golfhotelindiajuliet kilo.",
     ]);
     let before = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
-    s.edit_block_text(
-        0,
-        before.block_index,
-        &before.text,
-        &BlockEditOptions::default(),
-    )
-    .expect("edits");
+    s.text_mut()
+        .edit_block_text(
+            0,
+            before.block_index,
+            &before.text,
+            &BlockEditOptions::default(),
+        )
+        .expect("edits");
     let after = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
@@ -402,15 +423,18 @@ fn a_break_typed_after_a_full_line_reads_back_exactly() {
         "golf hotel india juliet kilo lima.",
     ]);
     let before = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
     assert_eq!(before.line_end_source, LineEndSource::Inferred);
     assert_eq!(before.line_gaps, None);
     let text = "Alpha bravo charlie delta echo foxtrot\ngolf hotel india juliet kilo lima.";
-    s.edit_block_text(0, before.block_index, text, &BlockEditOptions::default())
+    s.text_mut()
+        .edit_block_text(0, before.block_index, text, &BlockEditOptions::default())
         .expect("edits");
     let after = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
@@ -428,9 +452,11 @@ fn a_marked_block_keeps_its_wraps_and_its_blank_lines() {
         "golf hotel india juliet kilo lima.",
     ]);
     let text = "Dear reader,\n\nAlpha bravo charlie delta echo foxtrot golf hotel india.";
-    s.edit_block_text(0, 0, text, &BlockEditOptions::default())
+    s.text_mut()
+        .edit_block_text(0, 0, text, &BlockEditOptions::default())
         .expect("edits");
     let after = s
+        .text()
         .block_at_point(0, 100.0, 701.0)
         .expect("ok")
         .expect("a block");
@@ -459,9 +485,11 @@ fn a_block_after_a_blank_line_block_is_still_the_one_edited() {
                    T* (and a last) Tj ET\n";
     let mut s = EditSession::new(super::block_layout::doc_from_pages(&[content], 0));
     let first = "Dear reader,\n\nAlpha bravo charlie delta echo foxtrot golf hotel india.";
-    s.edit_block_text(0, 0, first, &BlockEditOptions::default())
+    s.text_mut()
+        .edit_block_text(0, 0, first, &BlockEditOptions::default())
         .expect("edits the first");
     let second = s
+        .text()
         .block_at_point(0, 80.0, 561.0)
         .expect("ok")
         .expect("a block");
@@ -469,14 +497,20 @@ fn a_block_after_a_blank_line_block_is_still_the_one_edited() {
         second.block_index, 1,
         "the blank line did not split block 0"
     );
-    s.edit_block_text(
-        0,
-        second.block_index,
-        "Changed.",
-        &BlockEditOptions::default(),
-    )
-    .expect("edits the second");
-    let hit = |y| s.block_at_point(0, 80.0, y).expect("ok").map(|h| h.text);
+    s.text_mut()
+        .edit_block_text(
+            0,
+            second.block_index,
+            "Changed.",
+            &BlockEditOptions::default(),
+        )
+        .expect("edits the second");
+    let hit = |y| {
+        s.text()
+            .block_at_point(0, 80.0, y)
+            .expect("ok")
+            .map(|h| h.text)
+    };
     assert_eq!(hit(701.0).as_deref(), Some(first));
     assert_eq!(hit(561.0).as_deref(), Some("Changed."));
 }

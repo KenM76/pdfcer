@@ -26,6 +26,7 @@ fn session(name: &str) -> EditSession {
 fn a_composite_run_with_an_embedded_descendant_is_reported_embedded() {
     let mut s = session("cidfonttype2-partially-injective-tounicode.pdf");
     let r = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "A", "B"),
             &EditOptions::default(),
@@ -50,17 +51,19 @@ fn the_embedded_subset_floor_now_guards_composite_runs() {
     // /ToUnicode maps A, B, C; the page paints only A (CID 1) and C (CID 3).
     let mut s = session("cidfonttype2-subset-floor.pdf");
     // C is carried: fine.
-    s.edit_text(
-        &EditRequest::find_replace(0, "A", "C"),
-        &EditOptions::default(),
-    )
-    .expect("C's CID is painted on the page");
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, "A", "C"),
+            &EditOptions::default(),
+        )
+        .expect("C's CID is painted on the page");
     // B is in the map but no glyph for CID 2 is painted anywhere on this
     // page — nothing proves the subset carries it. Refused by the floor,
     // as a simple embedded subset would be; before the fix this went to the
     // writer.
     let mut s = session("cidfonttype2-subset-floor.pdf");
     let err = s
+        .text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "A", "B"),
             &EditOptions::default(),

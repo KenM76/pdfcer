@@ -53,7 +53,8 @@ pub(crate) fn cmd_edit_block_text(args: &BlockTextArgs<'_>) -> u8 {
     let opts = BlockEditOptions::new()
         .with_wrap_width_opt(args.width)
         .with_edit_options(edit);
-    let report = match session.edit_block_text(page, block, &text, &opts) {
+    let mut edits = session.text_mut();
+    let report = match edits.edit_block_text(page, block, &text, &opts) {
         Ok(r) => r,
         Err(err) => return refused(input, &err),
     };
@@ -107,7 +108,8 @@ fn resolve_block(
         eprintln!("pdfcer: {}: --at: {e}", input.display());
         exit::RUNTIME_ERROR
     })?;
-    match session.block_at_point(page, x, y) {
+    let queries = session.text();
+    match queries.block_at_point(page, x, y) {
         Ok(Some(hit)) => {
             println!("block: {} (at {x},{y})", hit.block_index);
             println!("old text: {:?}", hit.text);

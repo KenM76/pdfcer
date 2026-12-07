@@ -204,7 +204,10 @@ fn the_session_add_text_embeds_the_donor_too() {
     let doc = Document::from_bytes(base_page()).expect("fixture parses");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let req = AddTextRequest::new(0, (72.0, 700.0), "AB").with_embedded_face(plan);
-    session.add_text(&req).expect("embedded add-text succeeds");
+    session
+        .text_mut()
+        .add_text(&req)
+        .expect("embedded add-text succeeds");
     let (bytes, _) = session
         .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
         .expect("the session saves");
@@ -239,9 +242,11 @@ fn a_second_subset_of_the_same_donor_gets_a_new_tag() {
     let doc = Document::from_bytes(base_page()).expect("fixture parses");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (72.0, 700.0), "A").with_embedded_face(first))
         .expect("first run");
     session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (72.0, 650.0), "BC").with_embedded_face(second))
         .expect("second run");
     let (bytes, _) = session

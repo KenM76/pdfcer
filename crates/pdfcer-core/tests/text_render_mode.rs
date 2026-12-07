@@ -89,6 +89,7 @@ const OCR_LAYER: &str = "BT /F1 12 Tf 3 Tr 72 700 Td (hello) Tj 0 -20 Td (world)
 fn format_makes_one_ocr_run_visible_and_the_next_stays_invisible() {
     let mut s = EditSession::new(page(OCR_LAYER));
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").render_mode(0),
             &FormatOptions::default(),
@@ -106,6 +107,7 @@ fn format_can_hide_a_run_and_restores_the_painted_ambient() {
         "BT /F1 12 Tf 72 700 Td (hello) Tj 0 -20 Td (world) Tj ET",
     ));
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").render_mode(TextRenderMode::Invisible),
             &FormatOptions::default(),
@@ -124,6 +126,7 @@ fn format_can_hide_a_run_and_restores_the_painted_ambient() {
 fn format_refuses_a_mode_that_does_not_exist() {
     let mut s = EditSession::new(page(OCR_LAYER));
     let err = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello").render_mode(8),
             &FormatOptions::default(),
@@ -139,6 +142,7 @@ fn format_refuses_a_mode_that_does_not_exist() {
 fn format_refuses_a_mode_with_synthetic_bold() {
     let mut s = EditSession::new(page(OCR_LAYER));
     let err = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello")
                 .render_mode(3)
@@ -155,6 +159,7 @@ fn a_mode_with_bold_is_accepted_when_a_real_bold_face_binds() {
     // and the requested mode stands.
     let mut s = EditSession::new(page(OCR_LAYER));
     let r = s
+        .text_mut()
         .format_text(
             &FormatRequest::new(0, "hello")
                 .render_mode(0)
@@ -237,16 +242,18 @@ fn editing_a_real_ocr_layer_leaves_every_glyph_invisible() {
         &OcrLayerOptions::new(),
     )
     .unwrap();
-    s.edit_text(
-        &EditRequest::find_replace(0, "1NVOICE", "INVOICE"),
-        &EditOptions::default(),
-    )
-    .unwrap();
-    s.format_text(
-        &FormatRequest::new(0, "TOTAL").size(14.0),
-        &FormatOptions::default(),
-    )
-    .unwrap();
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, "1NVOICE", "INVOICE"),
+            &EditOptions::default(),
+        )
+        .unwrap();
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "TOTAL").size(14.0),
+            &FormatOptions::default(),
+        )
+        .unwrap();
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let (glyphs, invisible) = census(&bytes);
     assert_eq!(glyphs, 12, "INVOICE + TOTAL");

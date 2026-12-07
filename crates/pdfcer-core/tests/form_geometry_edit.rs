@@ -544,7 +544,10 @@ fn moving_one_run_inside_a_form_reaches_every_invocation_and_one_run() {
     assert_eq!(before[0].len(), 3, "three lines in the block");
 
     // Leaf 1 is the text of the first invocation (leaf 0 is its rules).
-    let out = s.move_text_run_in_form(0, 1, 1, 3.0, 0.0).unwrap();
+    let out = s
+        .text_mut()
+        .move_text_run_in_form(0, 1, 1, 3.0, 0.0)
+        .unwrap();
     assert_eq!(out.invocations, 2, "the title block is drawn twice");
 
     let after = text_run_boxes(&mut s, 0);
@@ -573,7 +576,7 @@ fn deleting_one_run_inside_a_form_leaves_the_other_lines() {
     let mut s = session("forms-xobject/title-block-form.pdf");
     assert_eq!(text_run_boxes(&mut s, 0)[0].len(), 3);
 
-    let out = s.delete_text_run_in_form(0, 1, 2).unwrap();
+    let out = s.text_mut().delete_text_run_in_form(0, 1, 2).unwrap();
     assert_eq!(out.invocations, 2, "a delete reaches every invocation too");
 
     let after = text_run_boxes(&mut s, 0);
@@ -654,6 +657,7 @@ fn the_in_form_text_verbs_refuse_a_path_leaf_by_name() {
     let mut s = session("forms-xobject/title-block-form.pdf");
     // Leaf 0 is the rules, not the text.
     let err = s
+        .text_mut()
         .move_text_run_in_form(0, 0, 0, 1.0, 0.0)
         .expect_err("leaf 0 is a path");
     assert!(

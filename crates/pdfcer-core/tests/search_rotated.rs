@@ -49,7 +49,7 @@ fn session(tm: &str) -> EditSession {
 
 /// `(width, height)` of the hit's axis-aligned bounds.
 fn span(s: &mut EditSession) -> (f64, f64) {
-    let hits = s.find_text("HELLO", false);
+    let hits = s.text_mut().find_text("HELLO", false);
     assert_eq!(hits.len(), 1);
     let q = hits[0].quad;
     let xs = [q.ul.0, q.ur.0, q.ll.0, q.lr.0];
@@ -77,7 +77,7 @@ fn a_hit_on_a_quarter_turned_line_is_tall_and_narrow() {
     // The quad's corners follow the text: upper-left is the start of the
     // line's top edge, which on a quarter turn is to the left of the
     // baseline (x below 100) at the start (y = 50).
-    let q = turned.find_text("HELLO", false)[0].quad;
+    let q = turned.text_mut().find_text("HELLO", false)[0].quad;
     assert!(
         (q.ul.0 - (100.0 - 17.0)).abs() < 0.01 && (q.ul.1 - 50.0).abs() < 0.01,
         "{q:?}"

@@ -473,7 +473,8 @@ fn check(op: &str, session: &EditSession, page_index: usize, visible: Visible) {
 #[test]
 fn add_text_preview_equals_saved() {
     let mut s = session("addtext", "plain.pdf");
-    s.add_text(&AddTextRequest::new(0, (100.0, 650.0), "Preview equals saved").with_size(18.0))
+    s.text_mut()
+        .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Preview equals saved").with_size(18.0))
         .expect("add_text applies");
     check("add-text", &s, 0, Visible::Yes);
 }
@@ -485,11 +486,12 @@ fn add_text_preview_equals_saved() {
 #[test]
 fn edit_text_preview_equals_saved() {
     let mut s = session("textedit", "nonembedded.pdf");
-    s.edit_text(
-        &EditRequest::find_replace(0, "teh", "the"),
-        &EditOptions::default(),
-    )
-    .expect("edit_text applies");
+    s.text_mut()
+        .edit_text(
+            &EditRequest::find_replace(0, "teh", "the"),
+            &EditOptions::default(),
+        )
+        .expect("edit_text applies");
     check("edit-text", &s, 0, Visible::Yes);
 }
 
@@ -499,11 +501,12 @@ fn edit_text_preview_equals_saved() {
 #[test]
 fn format_text_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello").size(20.0),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").size(20.0),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies");
     check("format-text", &s, 0, Visible::Yes);
 }
 
@@ -527,14 +530,15 @@ fn format_text_preview_equals_saved() {
 #[test]
 fn format_text_spacing_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello")
-            .char_spacing(MetricSpec::Absolute(0.6))
-            .h_scale(80.0)
-            .script(ScriptPosition::Superscript),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies the 19.1 spacing controls");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello")
+                .char_spacing(MetricSpec::Absolute(0.6))
+                .h_scale(80.0)
+                .script(ScriptPosition::Superscript),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies the 19.1 spacing controls");
     check("format-text-spacing", &s, 0, Visible::Yes);
 }
 
@@ -549,11 +553,12 @@ fn format_text_spacing_preview_equals_saved() {
 #[test]
 fn format_text_free_form_rise_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello").rise(MetricSpec::Absolute(4.5)),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies a free-form rise");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").rise(MetricSpec::Absolute(4.5)),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies a free-form rise");
     check("format-text-rise", &s, 0, Visible::Yes);
 }
 
@@ -578,11 +583,12 @@ fn format_text_free_form_rise_preview_equals_saved() {
 #[test]
 fn format_text_word_spacing_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello world").word_spacing(MetricSpec::Absolute(6.0)),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies word spacing");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello world").word_spacing(MetricSpec::Absolute(6.0)),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies word spacing");
     check("format-text-word-spacing", &s, 0, Visible::Yes);
 }
 
@@ -602,11 +608,12 @@ fn format_text_word_spacing_preview_equals_saved() {
 #[test]
 fn format_text_synthetic_bold_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello").synthetic(StyleSynthesis::Bold),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies synthetic bold");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").synthetic(StyleSynthesis::Bold),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies synthetic bold");
     check("format-text-synthetic-bold", &s, 0, Visible::Yes);
 }
 
@@ -621,11 +628,12 @@ fn format_text_synthetic_bold_preview_equals_saved() {
 #[test]
 fn format_text_synthetic_italic_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello").synthetic(StyleSynthesis::Italic),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies synthetic italic");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello").synthetic(StyleSynthesis::Italic),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies synthetic italic");
     check("format-text-synthetic-italic", &s, 0, Visible::Yes);
 }
 
@@ -637,13 +645,14 @@ fn format_text_synthetic_italic_preview_equals_saved() {
 #[test]
 fn format_text_synthetic_bold_italic_with_rise_preview_equals_saved() {
     let mut s = session("textedit", "format_color.pdf");
-    s.format_text(
-        &FormatRequest::new(0, "hello")
-            .rise(MetricSpec::Absolute(5.0))
-            .synthetic(StyleSynthesis::BoldItalic),
-        &FormatOptions::default(),
-    )
-    .expect("format_text applies bold+italic+rise");
+    s.text_mut()
+        .format_text(
+            &FormatRequest::new(0, "hello")
+                .rise(MetricSpec::Absolute(5.0))
+                .synthetic(StyleSynthesis::BoldItalic),
+            &FormatOptions::default(),
+        )
+        .expect("format_text applies bold+italic+rise");
     check(
         "format-text-synthetic-bold-italic-rise",
         &s,
@@ -658,7 +667,8 @@ fn format_text_synthetic_bold_italic_with_rise_preview_equals_saved() {
 #[test]
 fn reflow_preview_equals_saved() {
     let mut s = session("reflow", "reflow.pdf");
-    s.reflow_block(0, 0, &ReflowRequest::new().with_wrap_width(400.0))
+    s.text_mut()
+        .reflow_block(0, 0, &ReflowRequest::new().with_wrap_width(400.0))
         .expect("reflow_block applies");
     check("reflow", &s, 0, Visible::Yes);
 }
@@ -1182,6 +1192,7 @@ fn the_oracle_reports_a_genuine_difference() {
 
     let mut edited_session = session("addtext", "plain.pdf");
     edited_session
+        .text_mut()
         .add_text(&AddTextRequest::new(0, (100.0, 650.0), "different").with_size(24.0))
         .expect("add_text applies");
     let edited_pages = edited_session.pages().expect("pages walk");
