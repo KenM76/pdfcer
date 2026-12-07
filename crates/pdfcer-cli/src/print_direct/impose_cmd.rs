@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_print::compose::{Paper, Request, Shape};
+use pdfcer_print::compose::{ImposeError, Imposition, Shape};
 
 use super::*;
 
@@ -59,7 +59,7 @@ pub(crate) struct ImposeArgs {
     pub poster_labels: bool,
     /// Sheet size: letter, legal, tabloid, a3, a4, a5, or `WIDTHxHEIGHT`
     /// in points. Default: the first imposed page's size.
-    #[arg(long, value_name = "SIZE", value_parser = parse_sheet)]
+    #[arg(long, value_name = "SIZE", value_parser = pdfcer_print::compose::parse_sheet_size)]
     pub paper: Option<(f64, f64)>,
     /// Blank margin on every edge of the sheet, in points.
     #[arg(long, value_name = "PT", default_value_t = 0.0)]
@@ -70,49 +70,6 @@ pub(crate) struct ImposeArgs {
     /// Which annotations are drawn onto the sheets.
     #[arg(long, value_enum, default_value_t = CommentsArg::Document)]
     pub comments: CommentsArg,
-}
-
-/// A sheet size by name or as `WIDTHxHEIGHT` points, portrait.
-fn parse_sheet(s: &str) -> Result<(f64, f64), String> {
-    let named = match s.to_ascii_lowercase().as_str() {
-        "letter" => Some((612.0, 792.0)),
-        "legal" => Some((612.0, 1008.0)),
-        "tabloid" => Some((792.0, 1224.0)),
-        "a3" => Some((841.89, 1190.55)),
-        "a4" => Some((595.28, 841.89)),
-        "a5" => Some((419.53, 595.28)),
-        _ => None,
-    };
-    if let Some(size) = named {
-        return Ok(size);
-    }
-    let (w, h) = s
-        .split_once(['x', 'X'])
-        .ok_or_else(|| format!("{s:?} is not a paper name or WIDTHxHEIGHT"))?;
-    let num = |v: &str| {
-        v.trim()
-            .parse::<f64>()
-            .ok()
-            .filter(|n| n.is_finite() && *n > 0.0)
-    };
-    match (num(w), num(h)) {
-        (Some(w), Some(h)) => Ok((w, h)),
-        _ => Err(format!(
-            "{s:?}: width and height must be positive numbers of points"
-        )),
-    }
-}
-
-/// The paper for `sheet` points with `margin` blank on every edge.
-fn sheet_paper(sheet: (f64, f64), margin: f64) -> Result<Paper, String> {
-    let printable = (sheet.0 - 2.0 * margin, sheet.1 - 2.0 * margin);
-    if !(margin >= 0.0 && printable.0 > 0.0 && printable.1 > 0.0) {
-        return Err(format!(
-            "a {margin} pt margin leaves nothing of a {} x {} pt sheet",
-            sheet.0, sheet.1
-        ));
-    }
-    Ok(Paper::portrait(sheet, printable, (margin, margin)))
 }
 
 impl ImposeArgs {
@@ -157,30 +114,21 @@ pub(crate) fn cmd_impose(args: &ImposeArgs) -> u8 {
         Ok(o) => o,
         Err(m) => return fail(&m, exit::RUNTIME_ERROR),
     };
-    let sheet = args.paper.unwrap_or_else(|| {
-        let first = order.first().and_then(|&i| pages.get(i));
-        first.map_or((612.0, 792.0), |p| {
-            (p.crop_box.width(), p.crop_box.height())
-        })
-    });
-    let paper = match sheet_paper(sheet, args.margin) {
-        Ok(p) => p,
-        Err(m) => return fail(&m, exit::RUNTIME_ERROR),
-    };
     let label = args
         .input
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let req = Request {
-        paper,
+    let imposition = Imposition {
+        sheet: args.paper,
+        margin_pt: args.margin,
         shape: args.shape(),
-        mode: pdfcer_print::ScaleMode::Fit,
         orientation: args.orientation.to_orientation(),
         label: &label,
     };
-    let composed = match pdfcer_print::compose::compose(&mut session, &order, &req) {
+    let (composed, paper) = match pdfcer_print::compose::impose(&mut session, &order, &imposition) {
         Ok(c) => c,
-        Err(e) => return fail(&e, exit::EDIT_REFUSED),
+        Err(e @ ImposeError::Compose(_)) => return fail(&e, exit::EDIT_REFUSED),
+        Err(e) => return fail(&e, exit::RUNTIME_ERROR),
     };
     composed.notes.iter().for_each(|n| eprintln!("pdfcer: {n}"));
     if let Err(e) = crate::edit_common::write_output(&args.output, &composed.pdf) {
@@ -210,22 +158,6 @@ fn same_file(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sheets_parse_by_name_and_by_size() {
-        assert_eq!(parse_sheet("Letter"), Ok((612.0, 792.0)));
-        assert_eq!(parse_sheet("300x400"), Ok((300.0, 400.0)));
-        assert!(parse_sheet("0x400").is_err());
-        assert!(parse_sheet("folio").is_err());
-    }
-
-    #[test]
-    fn a_margin_insets_the_printable_area() {
-        let p = sheet_paper((612.0, 792.0), 18.0).expect("fits");
-        assert_eq!(p.printable_pt, (576.0, 756.0));
-        assert_eq!(p.offset_pt, (18.0, 18.0));
-        assert!(sheet_paper((100.0, 100.0), 50.0).is_err());
-    }
 
     #[test]
     fn impose_writes_vector_sheets_and_leaves_the_source_alone() {

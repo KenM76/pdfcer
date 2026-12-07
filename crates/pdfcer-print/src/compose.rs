@@ -21,6 +21,9 @@ use crate::imposition::{
 };
 use crate::{Orientation, ScaleMode};
 
+mod impose;
+pub use impose::{ImposeError, Imposition, SheetError, drop_annotations, impose, parse_sheet_size};
+
 /// Why a job could not be composed into a PDF. Each prints as a plain
 /// sentence fit for a report line.
 #[derive(Debug, thiserror::Error)]

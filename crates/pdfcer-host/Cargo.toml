@@ -1,6 +1,6 @@
 [package]
 name = "pdfcer-host"
-description = "pdfcer shell-side facts about the machine: the image-decode memory budget from physical memory (decision 227). Not in pdfcer-core, which never queries the machine."
+description = "pdfcer shell-side machine services: the image-decode memory budget from physical memory (decision 227) and the OS clipboard. Not in pdfcer-core, which never queries the machine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,12 +13,26 @@ autotests = false
 
 [dependencies]
 pdfcer-image-codec.workspace = true
+# The clipboard module (rule 13; both already in the tree and attributed):
+# tiny-skia 0.11 (BSD-3-Clause) for the pixmap a CF_DIBV5 is built from,
+# at pdfcer-render's version; thiserror (MIT OR Apache-2.0) for its error.
+tiny-skia = "0.11"
+thiserror = "2"
 
 # Physical memory through the OS, with crates already in the tree (rule 13):
 # `windows` 0.62 and `libc` 0.2 are MIT OR Apache-2.0 and already listed in
 # THIRD_PARTY_LICENSES.md; Linux reads /proc and the cgroup files instead.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_System_SystemInformation"] }
+windows = { version = "0.62", features = [
+    "Win32_System_SystemInformation",
+    # The clipboard's CF_ENHMETAFILE: SetEnhMetaFileBits + SetClipboardData.
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+] }
+# The OS clipboard for `copy-page`. BSL-1.0, already in about.toml's
+# accepted list and the CLI's tree (docs/clipboard-interop-survey.md s4.1).
+clipboard-win = "5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"

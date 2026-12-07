@@ -561,7 +561,7 @@ use pdfcer_core::pageops::{
 use pdfcer_core::signature::{SaveMode as CoreSaveMode, SignatureImpact};
 
 mod cli;
-mod clipboard;
+use pdfcer_host::clipboard;
 mod clipboard_read;
 mod closed_stdout;
 mod copy_text;

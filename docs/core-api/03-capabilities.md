@@ -5842,9 +5842,10 @@ soft-mask and mesh-shading fixtures.
 `core [x] · cli [x] · gui [ ]`. The operator's third ask: *"copy and paste
 anything to other software — like copy and paste vector graphics into word
 or inkscape"*. **The engine never touches a clipboard** (§3's invariant);
-it produces bytes, and a shell places them. The CLI's placement lives in
-`crates/pdfcer-cli/src/clipboard.rs` and is the worked example a GUI shell
-can copy line for line (it is ~60 lines over `clipboard-win`).
+it produces bytes, and a shell places them. The placement is the shell-side
+`pdfcer_host::clipboard` module (`crates/pdfcer-host/src/clipboard.rs`,
+over `clipboard-win`); a GUI shell calls its `place` / `place_entries`
+directly instead of carrying a copy.
 
 **The bytes, and the engine call for each**
 

@@ -1127,7 +1127,6 @@ dependencies = [
  "pdfcer-print",
  "pdfcer-render",
  "png",
- "thiserror",
  "windows",
 ]
 
@@ -1269,8 +1268,11 @@ dependencies = [
 name = "pdfcer-host"
 version = "0.193.0"
 dependencies = [
+ "clipboard-win",
  "libc",
  "pdfcer-image-codec",
+ "thiserror",
+ "tiny-skia",
  "windows",
 ]
 

@@ -7,14 +7,14 @@
 //! (2026-09-03): *"copy and paste anything to other software — like copy and
 //! paste vector graphics into word or inkscape"*.
 //!
-//! ## Why this lives in the CLI and not in the engine
+//! ## Why this lives in a shell crate and not in the engine
 //!
 //! `pdfcer-core` and `pdfcer-render` may not touch a windowing system
 //! (`ARCHITECTURE.md` §3 — the invariant that keeps the WASM fork a shell
 //! swap), and the clipboard is one. So the engine produces the BYTES —
-//! SVG ([`pdfcer_render::svg`]), PNG with alpha ([`pdfcer_render::export`]),
+//! SVG (`pdfcer_render::svg`), PNG with alpha (`pdfcer_render::export`),
 //! the page as a one-page PDF (`pageops::extract`) — and a **shell** places
-//! them. This module is that shell half for the CLI; `pdfcer-gui` carries
+//! them. This module is that shell half, used by the CLI; `pdfcer-gui` carries
 //! its own against the same engine calls (channel note, 2026-09-03).
 //!
 //! ## The formats, in placement order, and who reads each
@@ -67,7 +67,7 @@
 // Allowed for that target only, so a Windows build still flags real rot.
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use pdfcer_render::tiny_skia::Pixmap;
+use tiny_skia::Pixmap;
 
 /// What to place. Every field optional so a caller can place a subset.
 #[derive(Debug, Default, Clone)]
@@ -482,6 +482,8 @@ impl ClipboardSink for WinClipboard {
 /// `CF_ENHMETAFILE` is a GDI HANDLE rather than an `HGLOBAL`, so it goes
 /// through `SetEnhMetaFileBits` + `SetClipboardData` directly.
 #[cfg(windows)]
+// The crate denies unsafe; these are the two GDI/clipboard FFI calls.
+#[allow(unsafe_code)]
 fn set_enh_metafile(emf: &[u8]) -> Result<(), ClipboardError> {
     // SAFETY: `SetEnhMetaFileBits` copies the bytes out of a live slice; the
     // returned handle is owned by the clipboard once `SetClipboardData`
@@ -506,6 +508,13 @@ fn set_enh_metafile(emf: &[u8]) -> Result<(), ClipboardError> {
 }
 
 #[cfg(test)]
+// Tests assert by panicking; the crate's panic-free lints guard production code.
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 mod tests {
     use super::*;
     use std::time::Duration;
@@ -526,7 +535,7 @@ mod tests {
     #[test]
     fn dib_v5_header_is_124_bytes_top_down_bitfields_bgra() {
         let mut p = Pixmap::new(2, 1).unwrap();
-        p.fill(pdfcer_render::tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+        p.fill(tiny_skia::Color::from_rgba8(255, 0, 0, 255));
         let d = dib_v5(&p, 3780).unwrap();
         assert_eq!(d.len(), 124 + 8);
         assert_eq!(field_u32(&d, 0), 124);

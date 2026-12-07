@@ -138,12 +138,6 @@ pdfcer-fetch = { workspace = true, optional = true }
 # pdfcer-3d: PRC model decoding for `3d-mesh` (feature `3d`). In-workspace,
 # MIT; no dependencies beyond thiserror and flate2.
 pdfcer-3d = { workspace = true, optional = true }
-# thiserror: `clipboard::ClipboardError` derives it on EVERY target -- the
-# error type is the same shape on Linux/macOS, where `copy-page` refuses by
-# name -- so it must NOT sit under the cfg(windows) block (that shipped
-# a66a4e4 red on the ubuntu and macOS CI jobs). Same rationale + license
-# (MIT OR Apache-2.0) as core's entry.
-thiserror = "2"
 
 # Windows printing (Reader-parity sweep). TARGET-GATED so the Linux and
 # macOS CI jobs still compile this crate — printing is the one genuinely
@@ -155,22 +149,17 @@ thiserror = "2"
 # listed in THIRD_PARTY_LICENSES.md. Verified with `cargo tree` before
 # adding rather than assumed (rule 13).
 
-# clipboard-win: the OS clipboard for `copy-page` (`Pass 248.2`). A SHELL
-# concern, never the engine's (ARCHITECTURE.md s3), and TARGET-GATED like
-# printing so the Linux/macOS CI jobs still compile this crate; on those
-# targets `copy-page` refuses by name and points at `export-image`.
-# License: BSL-1.0 (Boost) -- permissive, OSI-approved, already in
-# about.toml's accepted list and already attributed in pdfcer-gui's tree
-# (docs/clipboard-interop-survey.md s4.1, s6). Chosen over arboard because
-# arboard exposes no registered-format API and `image/svg+xml` is the
-# whole point.
+# clipboard-win: reading the OS clipboard for `paste-clipboard`
+# (clipboard_read.rs); placing it is pdfcer-host's `clipboard` module. A
+# SHELL concern, never the engine's (ARCHITECTURE.md s3), TARGET-GATED so
+# the Linux/macOS CI jobs still compile this crate. License: BSL-1.0,
+# already in about.toml's accepted list (docs/clipboard-interop-survey.md
+# s4.1, s6).
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"
-# windows: ONLY for `SetEnhMetaFileBits` + `SetClipboardData(CF_ENHMETAFILE)`
-# (`Pass 248.4`) -- a metafile is a GDI handle, not an HGLOBAL, and
-# clipboard-win has no setter for it. The same crate pdfcer-print already
-# carries at the same version (MIT OR Apache-2.0, attributed); three
-# feature gates, no new package.
+# windows: `GetClipboardData` + `GetEnhMetaFileBits` for a pasted
+# CF_ENHMETAFILE, which clipboard-win has no getter for. MIT OR Apache-2.0,
+# the version pdfcer-print and pdfcer-host carry; no new package.
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

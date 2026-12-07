@@ -67,28 +67,15 @@ pub(crate) fn sheet_output(output: &PrintOutput) -> PrintOutput {
 }
 
 /// Delete the annotations `comments` does not print from `session` (never
-/// saved), so composing burns only the ones the scope paints. Widgets and
-/// pop-ups are left: a widget is a field and a pop-up goes with its parent.
+/// saved), so composing burns only the ones the scope paints.
 pub(crate) fn drop_unprinted_comments(
     session: &mut pdfcer_core::edit::EditSession,
     comments: CommentsArg,
 ) -> Result<(), pdfcer_core::edit::EditError> {
     let scope = comments.to_scope();
-    let pages = session.pages()?;
-    let mut ids = Vec::new();
-    for page in &pages {
-        for a in pdfcer_core::annot::page_annotations(&session.graph(), page.id) {
-            let class = pdfcer_render::AnnotationClass::of_subtype(&a.subtype);
-            if a.is_widget() || a.subtype == b"Popup" || scope.paints_class(class) {
-                continue;
-            }
-            ids.extend(a.id);
-        }
-    }
-    for id in ids {
-        session.annotations_mut().delete_annotation(id)?;
-    }
-    Ok(())
+    pdfcer_print::compose::drop_annotations(session, |a| {
+        !scope.paints_class(pdfcer_render::AnnotationClass::of_subtype(&a.subtype))
+    })
 }
 
 /// A folder holding one composed job, removed when dropped.
