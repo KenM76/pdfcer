@@ -116,6 +116,20 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 805.0 (part 6, step f) — the 26 page verbs move onto `page_ops()` / `page_ops_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `b3b3b741`, 2026-12-07 (1863rd filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): page verbs move onto feature handles (Pass 805.0 step f)"). Fourth feature handle, same recipe as steps c-e. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
+- **What moved:** 26 page verbs off `EditSession` into `crates/pdfcer-core/src/edit/page_handle/`: 2 read verbs on `page_ops()`, 24 mutating verbs on `page_ops_mut()`. The accessor is `page_ops`, not `pages`, because `EditSession::pages()` already exists as a query.
+- **Forwarders:** 26 new `#[deprecated(since = "0.194.0")]` forwarders (180 workspace-wide; `check-forwarders.py` clean). `EditSession` inherent methods 1031 -> 1007 (structure baseline lowered). Revision tag `pre-editsession-reshape-2` = `f3212a66` (local only, not pushed).
+- **Same commit also fixed:** 9 broken intra-doc links left by step e, and the cli test `tests::in_place_covers_every_input_output_subcommand`, which `822.0`'s new `impose` verb had broken.
+- **Verified (engineer-reported):** 7,533 passed, 0 failed, 6 ignored (core, cli, print); clippy all-features clean; rustdoc with broken intra-doc links denied clean; script gates clean. (CI was nonetheless red, see the 1863rd `SESSION_LOG.md` entry; this commit fixed two of the four causes.)
+- **Delivered:** core `[x]`; cli n/a (callers migrated); gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_pages.md`). No `FEATURES.md` row change (`xc: none "internal reshape"`).
+- **Remaining `X161` handles:** text editing, redaction, signing, 3D, links, attachments, the rest.
+
+### Pass 822.1 — imposition logic moves from `pdfcer-cli` into `pdfcer-print` (crate-size audit) — IN PROGRESS, not committed (1863rd filing)
+
+`check-crate-size.py` fails: `pdfcer-cli` 87,245 vs ceiling 86,840, caused by the `821.0` / `822.0` imposition code in the CLI. Engineer is moving that logic into `pdfcer-print`. A sub-Pass of `822.0`, not a new capability: no `FEATURES.md` change. File its Shipped entry when it lands.
+
 ### Pass 823.0 — a bare JPEG 2000 codestream under `/DeviceCMYK` keeps its black channel — SHIPPED `f93b92bd`, 2026-12-07 (1862nd filing); not pushed; unreleased
 
 Engineer-found defect, fixed on discovery (no `X` item); engineer-reported, this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message.
@@ -30604,7 +30618,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1861st filing; NEWEST): `Pass 820.0`, `821.0` and `822.0` SHIPPED (see *Shipped*); the three entries below are superseded history.** `820.0` `5382c34f`; `821.0` + `822.0` together in `126a6271`. Not pushed. `Pass 805.0` is again the head of the `X161` reshape; release HELD until `805.0` / `X161` completes. Next free Pass `823.0`; decision 235. Open from this round: `--pdf-direct auto` fallback still rasterises imposed sheets; dry-run report names the temp composed file. Engineer-reported; git and CI not checked from here.
+> **Head (1863rd filing; NEWEST): `Pass 805.0` step f (`b3b3b741`) shipped; `Pass 822.1` in progress; `Pass 805.0` remains the head of the `X161` reshape.** Next: finish `822.1`, push `b3b3b741` + `c7d7be32` + `822.1` + filings, confirm CI green on GitHub, then the next `X161` handle (text editing). Next free Pass `824.0` (`822.1` is a sub-Pass); decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1861st filing): `Pass 820.0`, `821.0` and `822.0` SHIPPED (see *Shipped*); the three entries below are superseded history.** `820.0` `5382c34f`; `821.0` + `822.0` together in `126a6271`. Not pushed. `Pass 805.0` is again the head of the `X161` reshape; release HELD until `805.0` / `X161` completes. Next free Pass `823.0`; decision 235. Open from this round: `--pdf-direct auto` fallback still rasterises imposed sheets; dry-run report names the temp composed file. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1860th filing): `Pass 821.0` and `Pass 822.0` filed (operator request, 2026-12-07: imposed sheets print as vectors; a verb that writes them without printing).** `Pass 805.0` stays the head of the `X161` reshape and `820.0` stays queued. Next free Pass `823.0` (`821.0` and `822.0` grep-checked unused across `docs/` before filing); decision ceiling 234, next free 235 (none minted). Not started; premises are engineer-measured (`compose`, `why_all_raster` line 129 of `crates/pdfcer-cli/src/print_vector.rs` re-read from here); git and CI not checked from here.
 >

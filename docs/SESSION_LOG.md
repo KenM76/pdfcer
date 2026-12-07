@@ -4,6 +4,25 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1863rd filing) — Pass 805.0 step f shipped (`b3b3b741`); origin/main CI red since `7275e21c`
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 6, step f, `b3b3b741`:** 26 page verbs moved onto `page_ops()` (2 read) / `page_ops_mut()` (24 mutating); 26 new deprecated forwarders (180 workspace-wide); `EditSession` inherent methods 1031 -> 1007. 7,533 tests passed, 0 failed, 6 ignored. Revision tag `pre-editsession-reshape-2` = `f3212a66` (local only). GUI notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_pages.md`. Full detail in the *Shipped* entry.
+- **`c7d7be32`:** gates the `add_svg_stamp` forwarder and `ImportedSvg` import on feature `svg-import`.
+- **`Pass 822.1`:** in progress, uncommitted (see below).
+
+**Finding: CI on origin/main has been RED since `7275e21c` (step e) and through `f3212a66`.** Engineer-diagnosed from GitHub run 47904942401:
+- (a) the `add_svg_stamp` forwarder + `ImportedSvg` import were not gated on `svg-import`: clippy and the macOS / wasm32 cross-check failed to compile. Fixed in `c7d7be32`.
+- (b) `cargo doc` broken intra-doc links left by step e. Fixed in `b3b3b741`.
+- (c) cli test `in_place_covers_every_input_output_subcommand`, broken by `822.0`'s `impose` verb (ubuntu + windows `cargo test`). Fixed in `b3b3b741`.
+- (d) repository audit `check-crate-size.py`: `pdfcer-cli` 87,245 vs ceiling 86,840, from the `821.0` / `822.0` imposition code in the CLI. Fix is `Pass 822.1` (imposition logic moves into `pdfcer-print`); not committed.
+
+**Standing lesson: the pre-push hook passed while CI was red.** The hook does not run no-default-feature clippy, the `cargo doc` job, or the crate-size audit, so a green push is not a green CI. **Read CI's colour from GitHub after every push** (CLAUDE.md rule 8 already says this; this is its fourth-cause instance). Three of the four causes were feature-matrix or doc-job failures the local gate cannot see.
+
+**`FEATURES.md`:** no row changed (internal reshape). Next free Pass `824.0` (`822.1` is a sub-Pass), decision 235.
+
+**For next session:** finish `822.1`; push `b3b3b741` + `c7d7be32` + `822.1` + filings; confirm CI green on GitHub; then the next `X161` handle (text editing). Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1862nd filing) — Pass 823.0 shipped (`f93b92bd`): bare CMYK JPX keeps its black channel
 
 **Shipped (engineer-reported; on `x-filing`, not pushed; origin/main = `b84c43a6`; local `fa1593b6` NEXT_SESSION push-note also unpushed; this role has no shell and checked no git state, CI or backups):**
