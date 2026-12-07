@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 805.0 (part 5, step e) — the 64 annotation verbs move onto four `Annotations*` handles (`X161`, decisions 230 + 234) — SHIPPED `7275e21c`, 2026-12-07 (1858th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): annotation verbs move onto feature handles (Pass 805.0 step e)"). The third feature handle, same recipe as steps c (`53f65131`) and d (`66b9841a`). `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
+- **Call shape:** module `crates/pdfcer-core/src/edit/annot_handle/`. `annotations()` -> `Annotations<'_>` (`Copy`, 8 read verbs); `annotations_mut()` -> `AnnotationsMut<'_>` (43 mutating); `annotation_shapes()` -> `AnnotationShapes<'_>` (2 geometry previews); `annotation_shapes_mut()` -> `AnnotationShapesMut<'_>` (11 vertex / ink-point / ink-stroke verbs). 8 + 43 + 2 + 11 = 64. The shapes pair exists so `AnnotationsMut` stays under the 50-inherent-method cap. Names, arguments, returns, errors unchanged. The CLI calls the handles directly.
+- **Forwarders:** the 64 old names stay as `#[deprecated(since = "0.194.0")]` `forwarder: gui` methods; deleted when `pdfcer-gui` sends `reply_X166_migrated_annotations.md`. `check-forwarders.py` counts 154 (dimensions 43 + forms 47 + annotations 64).
+- **Ratchets (engineer-reported):** `pdfcer-core` 258,462 production lines (ceiling 258,463, not raised); `pdfcer-cli` baseline lowered 86,884 -> 86,840; code-structure baseline: 10 keys renamed to `annot_handle` files, sizes lowered, 533 entries.
+- **Docs:** `docs/core-api` 472 public `EditSession` verbs (4 new accessors); `03-capabilities` §3 documents the handles; `check-core-api-verbs` PASS.
+- **Gates (engineer-reported):** clippy `--workspace --all-targets --all-features -D warnings`, rustfmt, code-structure, forwarders, public-fns-documented, cross-cutting, crate-size clean; `pdfcer-core` + `pdfcer-cli` tests 7,319 passed, 0 failed.
+- **Remaining `X161` handles:** pages, text editing, redaction, signing, 3D, links, attachments (`inks()` is taken by the spot-ink manager, so name accordingly). `FEATURES.md`: no change (API reshape; `xc: none "API reshape, no capability change"`).
+
 ### Pass 805.0 (part 4, step d) — the 47 form-field verbs move onto `Forms` / `FormsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `66b9841a`, 2026-12-04 (1856th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("core: move the 47 form-field verbs onto Forms/FormsMut handles -- Pass 805.0 step d"). The second feature handle of the `EditSession` reshape, same recipe as step c (`53f65131`). `805.0` stays IN PROGRESS: annotations, pages, text editing, redaction, signing, then the rest remain. **No release until `805.0` completes.** (This "step d" is the forms handle, not the forwarder-gate "step d" of the original a-f list, which step c closed.)

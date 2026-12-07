@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1858th filing) — Pass 805.0 step e, the annotation handles (`7275e21c`)
+
+**Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased):**
+- **`805.0` step e (`7275e21c`, `X161`, decisions 230 + 234):** 64 annotation verbs moved from `EditSession` to `annotations()` (8 read, `Copy`), `annotations_mut()` (43), `annotation_shapes()` (2) and `annotation_shapes_mut()` (11), module `edit/annot_handle/`; the shapes pair keeps `AnnotationsMut` under the 50-method cap. Old names remain as 64 `#[deprecated(since = "0.194.0")]` `forwarder: gui` methods (154 in all); deleted on `reply_X166_migrated_annotations.md`. CLI calls the handles directly.
+- **Ratchets:** `pdfcer-core` 258,462 (ceiling 258,463, unchanged); `pdfcer-cli` 86,884 -> 86,840; code-structure baseline 533 entries.
+- **Docs:** core-api 472 verbs; `03` §3 documents the handles.
+- **Tests/gates:** core + cli 7,319 passed, 0 failed; clippy, rustfmt, structure, forwarders, public-fns-documented, cross-cutting, crate-size clean.
+- **`FEATURES.md`:** no change (`xc: none`). **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
+
+**Owed (engineer-supplied):** `X176` request open; then pages, text editing, redaction, signing, 3D, links, attachments handles. Awaiting `reply_X166_migrated_dimensions.md`, `_forms.md`, `_annotations.md` from `pdfcer-gui`. Release held until `805.0` / `X161` completes.
+
 ## 2026-12-04 (1857th filing) — Pass 819.0 follow-up (`f6e51f2c`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
