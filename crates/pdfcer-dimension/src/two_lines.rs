@@ -210,7 +210,8 @@ const MIN_ARC_RADIUS: f64 = 20.0;
 ///
 /// # The linear case runs *across* the gap, not along a line
 ///
-/// The authored `a` is the first line's pick point and `b` is that point
+/// The authored `a` is the first line's pick moved onto that line
+/// ([`PickedLine::pick_on_line`]) and `b` is that point
 /// displaced perpendicular to line A by the measured distance — so the ce
 /// dimension spans the gap it is reporting. The normal is signed toward the
 /// *other* line, because the unsigned normal points to whichever side the
@@ -269,15 +270,17 @@ pub fn author_from_two_lines(
             // only because some value is syntactically required.
             let (ux, uy) = a.direction().unwrap_or((1.0, 0.0));
             let (nx, ny) = (-uy, ux);
-            // Sign the normal toward the OTHER line, so the ce dimension spans
-            // the gap instead of pointing away from it (see the doc comment).
-            let toward = (b.pick.x - a.pick.x).mul_add(nx, (b.pick.y - a.pick.y) * ny);
+            // Anchor ON line A, then sign the normal toward line B so the ce
+            // dimension spans the gap instead of pointing away from it.
+            let (pa, pb) = (a.pick_on_line(), b.pick_on_line());
+            let (pa, pb) = pa.zip(pb).ok_or(TwoLineRefusal::Degenerate)?;
+            let toward = (pb.x - pa.x).mul_add(nx, (pb.y - pa.y) * ny);
             let sign = if toward < 0.0 { -1.0 } else { 1.0 };
             DimensionKind::Linear {
-                a: a.pick,
+                a: pa,
                 b: Point::new(
-                    (nx * sign).mul_add(distance, a.pick.x),
-                    (ny * sign).mul_add(distance, a.pick.y),
+                    (nx * sign).mul_add(distance, pa.x),
+                    (ny * sign).mul_add(distance, pa.y),
                 ),
                 constraint: placement.constraint,
                 offset: placement.offset,
@@ -290,13 +293,8 @@ pub fn author_from_two_lines(
             // — the same rule that chose which of the four angles this is, so
             // the drawn wedge and the measured value cannot disagree.
             let dir = |p: &PickedLine| {
-                let (dx, dy) = (p.pick.x - apex.x, p.pick.y - apex.y);
-                let len = dx.hypot(dy);
-                if len <= f64::EPSILON {
-                    Point::new(1.0, 0.0)
-                } else {
-                    Point::new(dx / len, dy / len)
-                }
+                p.side_from(apex)
+                    .map_or(Point::new(1.0, 0.0), |(x, y)| Point::new(x, y))
             };
             DimensionKind::Angular {
                 apex,
@@ -590,6 +588,77 @@ mod tests {
         match authored.kind {
             DimensionKind::Angular { radius, .. } => {
                 assert!((radius - 75.0).abs() < 1e-9, "got {radius}");
+            }
+            other => panic!("expected Angular, got {other:?}"),
+        }
+    }
+
+    /// X176 (a)/(b): a pick 15 units off line A starts the ce dimension ON
+    /// line A, and it spans exactly the 40-unit gap.
+    #[test]
+    fn a_pick_off_line_a_starts_the_ce_dimension_on_line_a() {
+        let authored = author_from_two_lines(
+            &line_picked(100.0, 100.0, 300.0, 100.0, 150.0, 115.0),
+            &line(100.0, 140.0, 300.0, 140.0),
+            default_policy(),
+            TwoLinePlacement::default(),
+        )
+        .expect("parallel");
+        match authored.kind {
+            DimensionKind::Linear { a, b, .. } => {
+                assert!(
+                    (a.x - 150.0).abs() < 1e-9 && (a.y - 100.0).abs() < 1e-9,
+                    "{a:?}"
+                );
+                assert!(
+                    (b.x - 150.0).abs() < 1e-9 && (b.y - 140.0).abs() < 1e-9,
+                    "{b:?}"
+                );
+            }
+            other => panic!("expected Linear, got {other:?}"),
+        }
+    }
+
+    /// X176 (c): a pick off line B does not change the distance between
+    /// exactly parallel lines.
+    #[test]
+    fn a_pick_off_line_b_does_not_change_the_measured_distance() {
+        let a = line(100.0, 100.0, 300.0, 100.0);
+        for py in [140.0, 155.0, 125.0, 180.0] {
+            let b = line_picked(100.0, 140.0, 300.0, 140.0, 200.0, py);
+            match classify_two_lines(&a, &b, default_policy()) {
+                Some(TwoLineRelation::Parallel { distance }) => {
+                    assert!((distance - 40.0).abs() < 1e-9, "pick y {py}: {distance}");
+                }
+                other => panic!("expected Parallel, got {other:?}"),
+            }
+        }
+    }
+
+    /// Found with X176: the angle VALUE and the drawn arms followed the raw
+    /// pick, so a pick beside a line skewed a 90-degree corner.
+    #[test]
+    fn a_pick_off_its_line_does_not_skew_the_angle_or_the_arms() {
+        let a = line_picked(0.0, 0.0, 200.0, 0.0, 30.0, 20.0);
+        let b = line_picked(0.0, 0.0, 0.0, 200.0, 25.0, 40.0);
+        match classify_two_lines(&a, &b, default_policy()) {
+            Some(TwoLineRelation::Angled { degrees, .. }) => {
+                assert!((degrees - 90.0).abs() < 1e-9, "{degrees}");
+            }
+            other => panic!("expected Angled, got {other:?}"),
+        }
+        let authored = author_from_two_lines(&a, &b, default_policy(), TwoLinePlacement::default())
+            .expect("angled");
+        match authored.kind {
+            DimensionKind::Angular { dir_a, dir_b, .. } => {
+                assert!(
+                    (dir_a.x - 1.0).abs() < 1e-9 && dir_a.y.abs() < 1e-9,
+                    "{dir_a:?}"
+                );
+                assert!(
+                    dir_b.x.abs() < 1e-9 && (dir_b.y - 1.0).abs() < 1e-9,
+                    "{dir_b:?}"
+                );
             }
             other => panic!("expected Angular, got {other:?}"),
         }

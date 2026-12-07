@@ -57,7 +57,9 @@ pub struct PickedLine {
     pub start: Point,
     /// The segment's second endpoint, in page space.
     pub end: Point,
-    /// **Where the operator actually clicked**, projected onto the segment.
+    /// **Where the operator actually clicked.** It may lie off the line (a
+    /// click beside a thin line, a pick given on a command line); every
+    /// measurement uses [`Self::pick_on_line`].
     ///
     /// Not a diagnostic. For two lines that meet at an angle this is what
     /// selects which of the four angles is meant — see the module docs.
@@ -102,13 +104,32 @@ impl PickedLine {
         (self.end.x - self.start.x).hypot(self.end.y - self.start.y)
     }
 
-    /// Unit direction from `apex` toward this line's pick: the side of the
-    /// apex the operator chose. `None` when the pick is on the apex to within
-    /// `max(length, 1) * 1e-9`, a tolerance relative to the line so a pick
-    /// that is on the apex only up to rounding has no side.
+    /// The pick moved to the foot of the perpendicular on this line's
+    /// infinite line. `None` for a zero-length line.
+    ///
+    /// Every two-line measurement uses this rather than [`Self::pick`]: a
+    /// click beside a thin line, or a pick passed on a command line, is off
+    /// the line, and only its position *along* the line is the operator's
+    /// choice.
+    #[must_use]
+    pub fn pick_on_line(&self) -> Option<Point> {
+        let (ux, uy) = self.direction()?;
+        let t = (self.pick.x - self.start.x).mul_add(ux, (self.pick.y - self.start.y) * uy);
+        Some(Point {
+            x: ux.mul_add(t, self.start.x),
+            y: uy.mul_add(t, self.start.y),
+        })
+    }
+
+    /// Unit direction along this line from `apex` toward its pick (projected
+    /// by [`Self::pick_on_line`]): the side of the apex the operator chose.
+    /// `None` when the line is degenerate or the projected pick is on the apex
+    /// to within `max(length, 1) * 1e-9`, a tolerance relative to the line so
+    /// a pick that is on the apex only up to rounding has no side.
     #[must_use]
     pub fn side_from(&self, apex: Point) -> Option<(f64, f64)> {
-        let (dx, dy) = (self.pick.x - apex.x, self.pick.y - apex.y);
+        let pick = self.pick_on_line()?;
+        let (dx, dy) = (pick.x - apex.x, pick.y - apex.y);
         let len = dx.hypot(dy);
         (len > self.length().max(1.0) * 1e-9).then(|| (dx / len, dy / len))
     }
@@ -299,10 +320,11 @@ pub fn classify_two_lines(
     // so the threshold is not even consulted — a forced-parallel pair at 30
     // degrees must not depend on what the global epsilon happens to be.
     if policy.force_parallel || between <= policy.epsilon_degrees {
-        // Parallel. The distance is from any point of one to the other's
-        // infinite line; the pick point is used so a caller measuring a
-        // polyline gets the distance at the place the operator was looking.
-        let (dx, dy) = (b.pick.x - a.start.x, b.pick.y - a.start.y);
+        // Parallel. The distance is from B's projected pick to A's infinite
+        // line, so a near-parallel pair is measured where the operator was
+        // looking and a pick off B does not change it.
+        let (pa, pb) = (a.pick_on_line()?, b.pick_on_line()?);
+        let (dx, dy) = (pb.x - pa.x, pb.y - pa.y);
         let distance = dx.mul_add(ay, -(dy * ax)).abs();
         // "Apart enough to dimension" is scaled to the lines themselves
         // rather than fixed: a 2-unit gap is meaningful between two 5-unit

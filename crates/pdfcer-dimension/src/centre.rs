@@ -221,7 +221,8 @@ pub fn author_centre_line(
         TwoLineRelation::Collinear => return Err(CentreLineRefusal::Collinear),
         TwoLineRelation::Parallel { .. } => {
             let n = Point::new(-uy, ux);
-            let half = dot(sub(b.pick, a.start), n) / 2.0;
+            let pb = b.pick_on_line().ok_or(CentreLineRefusal::Degenerate)?;
+            let half = dot(sub(pb, a.start), n) / 2.0;
             (
                 Point::new(n.x.mul_add(half, a.start.x), n.y.mul_add(half, a.start.y)),
                 Point::new(ux, uy),
@@ -548,6 +549,22 @@ mod picked_angle_tests {
     fn heading(f: Point, t: Point) -> (f64, f64) {
         let l = (t.x - f.x).hypot(t.y - f.y);
         ((t.x - f.x) / l, (t.y - f.y) / l)
+    }
+
+    /// Found with X176: a pick off line B shifted a parallel centre line.
+    #[test]
+    fn a_pick_off_line_b_does_not_move_a_parallel_centre_line() {
+        let a = pl(Point::new(100.0, 100.0), Point::new(300.0, 100.0), None);
+        let b = pl(
+            Point::new(100.0, 140.0),
+            Point::new(300.0, 140.0),
+            Some(Point::new(200.0, 170.0)),
+        );
+        let (f, t, _) = ends(&a, &b);
+        assert!(
+            (f.y - 120.0).abs() < 1e-9 && (t.y - 120.0).abs() < 1e-9,
+            "{f:?} {t:?}"
+        );
     }
 
     #[test]
