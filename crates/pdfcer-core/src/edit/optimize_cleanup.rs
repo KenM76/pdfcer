@@ -120,7 +120,7 @@ impl EditSession {
     ) -> Result<usize, OptimizeError> {
         let mut count = 0;
         for link in &plan.links {
-            let done = self.delete_annotation(link.id).map(|_| 1);
+            let done = self.annotations_mut().delete_annotation(link.id).map(|_| 1);
             count += fold.after(self, link.id, done)?;
         }
         for bookmark in &plan.bookmarks {

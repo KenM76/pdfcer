@@ -24,6 +24,7 @@ fn quad(llx: f64, lly: f64, urx: f64, ury: f64) -> Quad {
 fn highlighted(kind: TextMarkupKind) -> (EditSession, ObjId) {
     let mut s = EditSession::new(Document::from_bytes(BLANK.to_vec()).expect("rebuildable"));
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::TextMarkup {
@@ -33,7 +34,8 @@ fn highlighted(kind: TextMarkupKind) -> (EditSession, ObjId) {
             },
         )
         .expect("place");
-    s.set_markup_note(id, &MarkupNote::new("check this"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("check this"))
         .expect("comment");
     (s, id)
 }
@@ -92,7 +94,10 @@ fn a_respan_moves_quads_rect_and_appearance_and_keeps_the_rest() {
         quad(72.0, 700.0, 300.0, 712.0),
         quad(72.0, 686.0, 150.0, 698.0),
     ];
-    let change = s.respan_text_markup(id, &two, None).expect("respan");
+    let change = s
+        .annotations_mut()
+        .respan_text_markup(id, &two, None)
+        .expect("respan");
     assert_eq!((change.quads_before, change.quads_after), (1, 2));
     assert_eq!(change.annot_id, id);
     assert!(change.dropped.is_empty(), "{:?}", change.dropped);
@@ -117,7 +122,8 @@ fn every_text_markup_kind_respans() {
         TextMarkupKind::Squiggly,
     ] {
         let (mut s, id) = highlighted(kind);
-        s.respan_text_markup(id, &[quad(72.0, 700.0, 120.0, 712.0)], None)
+        s.annotations_mut()
+            .respan_text_markup(id, &[quad(72.0, 700.0, 120.0, 712.0)], None)
             .unwrap_or_else(|e| panic!("{kind:?}: {e}"));
         let q = numbers(&s, id, b"QuadPoints");
         assert_eq!(q[2], 120.0, "{kind:?}: {q:?}");
@@ -129,12 +135,13 @@ fn a_respan_is_one_undo_and_undo_restores_the_old_span() {
     let (mut s, id) = highlighted(TextMarkupKind::Highlight);
     let old = numbers(&s, id, b"QuadPoints");
     let depth = s.undo_kinds().len();
-    s.respan_text_markup(
-        id,
-        &[quad(72.0, 700.0, 400.0, 712.0)],
-        Some("D:20261007120000Z"),
-    )
-    .expect("respan");
+    s.annotations_mut()
+        .respan_text_markup(
+            id,
+            &[quad(72.0, 700.0, 400.0, 712.0)],
+            Some("D:20261007120000Z"),
+        )
+        .expect("respan");
     assert_eq!(s.undo_kinds().len(), depth + 1);
     assert_eq!(
         key(&s, id, b"M"),
@@ -148,9 +155,13 @@ fn a_respan_is_one_undo_and_undo_restores_the_old_span() {
 fn empty_and_non_finite_quads_are_refused_and_nothing_changes() {
     let (mut s, id) = highlighted(TextMarkupKind::Highlight);
     let depth = s.undo_kinds().len();
-    let err = s.respan_text_markup(id, &[], None).unwrap_err();
+    let err = s
+        .annotations_mut()
+        .respan_text_markup(id, &[], None)
+        .unwrap_err();
     assert!(matches!(err, EditError::EmptyGeometry), "{err:?}");
     let err = s
+        .annotations_mut()
         .respan_text_markup(id, &[quad(72.0, 700.0, f64::NAN, 712.0)], None)
         .unwrap_err();
     assert!(
@@ -163,17 +174,21 @@ fn empty_and_non_finite_quads_are_refused_and_nothing_changes() {
 #[test]
 fn locked_refuses_and_locked_contents_does_not() {
     let (mut s, id) = highlighted(TextMarkupKind::Highlight);
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::LOCKED))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::LOCKED))
         .expect("lock");
     let err = s
+        .annotations_mut()
         .respan_text_markup(id, &[quad(0.0, 0.0, 10.0, 10.0)], None)
         .unwrap_err();
     assert!(matches!(err, EditError::AnnotationLocked { .. }), "{err:?}");
 
     let (mut s, id) = highlighted(TextMarkupKind::Highlight);
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::LOCKED_CONTENTS))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::LOCKED_CONTENTS))
         .expect("lock contents");
-    s.respan_text_markup(id, &[quad(0.0, 0.0, 10.0, 10.0)], None)
+    s.annotations_mut()
+        .respan_text_markup(id, &[quad(0.0, 0.0, 10.0, 10.0)], None)
         .expect("LockedContents guards the comment, not the span");
 }
 
@@ -181,6 +196,7 @@ fn locked_refuses_and_locked_contents_does_not() {
 fn a_shape_is_refused_by_name() {
     let mut s = EditSession::new(Document::from_bytes(BLANK.to_vec()).expect("rebuildable"));
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -198,6 +214,7 @@ fn a_shape_is_refused_by_name() {
         )
         .expect("place");
     let err = s
+        .annotations_mut()
         .respan_text_markup(id, &[quad(0.0, 0.0, 10.0, 10.0)], None)
         .unwrap_err();
     assert!(

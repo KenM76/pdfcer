@@ -2598,6 +2598,7 @@ fn restyling_a_perimeter_as_plain_markup_is_refused_by_name() {
             .add_dimension(0, DEFAULT_GROUP_ID, perimeter(closed))
             .unwrap();
         let err = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &pdfcer_core::edit::MarkupStyle {

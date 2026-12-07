@@ -46,6 +46,7 @@ fn index_of(s: &EditSession, id: ObjId) -> Result<usize, String> {
 /// The fixture's target, copied off page 1 through the clip's byte format.
 pub(super) fn copy(s: &EditSession, id: ObjId) -> Result<ObjectClip, String> {
     let clip = s
+        .annotations()
         .copy_annotations(0, &[index_of(s, id)?])
         .map_err(|e| format!("copy: {e}"))?;
     ObjectClip::from_bytes(&clip.to_bytes()).map_err(|e| format!("clip bytes: {e}"))
@@ -117,6 +118,7 @@ fn carry(op: Op, kind: ObjectKind) -> Result<(PropertyDump, Landed), String> {
         Op::Cut => {
             let index = index_of(&s, id)?;
             let clip = s
+                .annotations_mut()
                 .cut_annotations(0, &[index])
                 .map_err(|e| format!("cut: {e}"))?;
             if annots(&s, 0).contains(&id) {
@@ -220,7 +222,7 @@ fn refused(op: Op, kind: ObjectKind) -> Vec<String> {
         return vec!["target is not on page 1".to_owned()];
     };
     if op == Op::Cut {
-        return match s.cut_annotations(0, &[index]) {
+        return match s.annotations_mut().cut_annotations(0, &[index]) {
             Err(EditError::CutWouldNotSurvive { .. }) if annots(&s, 0).contains(&id) => Vec::new(),
             other => vec![format!("cut was not refused: {:?}", other.map(|_| ()))],
         };

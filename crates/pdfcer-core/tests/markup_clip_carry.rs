@@ -53,7 +53,9 @@ fn author_rich_square(s: &mut EditSession) -> ObjId {
         hand_signature: None,
         highlighter: false,
     };
-    s.add_markup_with(0, &spec, &opts).expect("author")
+    s.annotations_mut()
+        .add_markup_with(0, &spec, &opts)
+        .expect("author")
 }
 
 /// The index into page 0's `/Annots` of the annotation with this id.
@@ -103,7 +105,7 @@ fn a_pasted_markup_keeps_its_dash_opacity_note_and_author() {
     let before = annots(&s).len();
 
     let at = index_of(&s, src);
-    let clip = s.copy_annotations(0, &[at]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
     s.paste_objects(0, &clip, Matrix::translate(200.0, 0.0))
         .expect("paste onto the same page, offset");
 
@@ -148,7 +150,7 @@ fn copying_does_not_disturb_the_source() {
     let mut s = session();
     let src = author_rich_square(&mut s);
     let at = index_of(&s, src);
-    let _ = s.copy_annotations(0, &[at]).expect("copy");
+    let _ = s.annotations().copy_annotations(0, &[at]).expect("copy");
 
     assert_eq!(dash_of(&s, src), Some(vec![4.0, 2.0]));
     let a = annots(&s);
@@ -179,10 +181,13 @@ fn a_plain_markup_gains_nothing_it_did_not_have() {
         border_width: 1.0,
         border_effect: None,
     };
-    let src = s.add_markup(0, &spec).expect("author a plain square");
+    let src = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author a plain square");
 
     let at = index_of(&s, src);
-    let clip = s.copy_annotations(0, &[at]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
     s.paste_objects(0, &clip, Matrix::translate(150.0, 0.0))
         .expect("paste");
 
@@ -219,7 +224,7 @@ fn a_translated_paste_keeps_the_appearance_stream_byte_for_byte() {
     let mut s = session();
     let src = author_rich_square(&mut s);
     let at = index_of(&s, src);
-    let clip = s.copy_annotations(0, &[at]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
     s.paste_objects(0, &clip, Matrix::translate(200.0, 0.0))
         .expect("paste");
     let pid = annots(&s).pop().and_then(|a| a.id).expect("pasted");
@@ -237,7 +242,7 @@ fn a_rotated_paste_redraws_the_appearance_and_keeps_every_other_key() {
     let mut s = session();
     let src = author_rich_square(&mut s);
     let at = index_of(&s, src);
-    let clip = s.copy_annotations(0, &[at]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
     let depth = s.undo_depth();
     let before = annots(&s).len();
     // A quarter turn: (x, y) -> (400 - y, x).

@@ -1,6 +1,7 @@
 //! Grouping markup annotations (ISO 32000-1 §12.5.6.2: `/IRT` to a primary
 //! with `/RT /Group`) and dissolving such a group (pdfcer-gui request G280).
 
+use super::AnnotationsMut;
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PermissionBit};
 use crate::annot::Annotation;
 use crate::object::{Dict, Name, ObjId, Object};
@@ -139,145 +140,6 @@ pub struct AnnotationGroupChange {
 }
 
 impl EditSession {
-    /// Group markup annotations under `primary`: each of `members` gets
-    /// `/IRT primary` and `/RT /Group` (ISO 32000-1 §12.5.6.2, PDF 1.6) —
-    /// one command, one undo entry ([`CommandKind::GroupAnnotations`]).
-    /// Repeats in `members` are ignored; a member already grouped under
-    /// `primary` is left as it is and not reported.
-    ///
-    /// Nothing else is written. A conforming reader takes the group's
-    /// `Contents`, `T`, `M`, `C`, `Popup`, `CreationDate`, `Subj` and `Open`
-    /// from the primary and ignores the members' own, which stay in the
-    /// file and are in force again after [`Self::ungroup_annotations`].
-    ///
-    /// # Errors
-    ///
-    /// Nothing changes on any error.
-    /// - [`AnnotationGroupError`] (as [`EditError::AnnotationGroup`]), naming
-    ///   the first annotation that cannot take part.
-    /// - [`EditError::AnnotationNotFound`] for an id on no page.
-    /// - [`EditError::DocumentEncrypted`] and the certification gate.
-    pub fn group_annotations(
-        &mut self,
-        primary: ObjId,
-        members: &[ObjId],
-    ) -> Result<AnnotationGroupChange, EditError> {
-        self.annotation_group_guards()?;
-        let pages = self.annotations_by_page()?;
-        let (page, head) = find(&pages, primary)?;
-        self.groupable(head, primary)?;
-        if let Some(target) = head.in_reply_to {
-            return Err(AnnotationGroupError::AlreadyLinked {
-                id: primary,
-                target,
-            }
-            .into());
-        }
-        let mut joined = Vec::new();
-        for &id in members {
-            if id == primary {
-                return Err(AnnotationGroupError::MemberIsPrimary { id }.into());
-            }
-            let (at, member) = find(&pages, id)?;
-            self.groupable(member, id)?;
-            if at != page {
-                return Err(AnnotationGroupError::DifferentPage { id }.into());
-            }
-            if joined.contains(&id)
-                || (member.in_reply_to == Some(primary) && member.is_group_subordinate())
-            {
-                continue;
-            }
-            if let Some(target) = member.in_reply_to {
-                return Err(AnnotationGroupError::AlreadyLinked { id, target }.into());
-            }
-            if subordinates(&pages, id).next().is_some() {
-                return Err(AnnotationGroupError::MemberHasGroup { id }.into());
-            }
-            joined.push(id);
-        }
-        if members.is_empty() {
-            return Err(AnnotationGroupError::NoMembers { primary }.into());
-        }
-        self.write_group_links(CommandKind::GroupAnnotations, &joined, |_, d| {
-            link(d, primary);
-            d.remove(NESTING_KEY);
-        })?;
-        Ok(AnnotationGroupChange {
-            primary,
-            members: joined,
-            restored: Vec::new(),
-            disclosures: Vec::new(),
-        })
-    }
-
-    /// Put whole groups under one primary: each of `others` brings the
-    /// group it is in, primary and members, or itself when it is in none.
-    /// `primary` may be a member too; its group's primary is the one kept.
-    /// One command, one undo entry ([`CommandKind::GroupAnnotations`]).
-    ///
-    /// ISO 32000-1 §12.5.6.2 has no group of groups, so the file holds one
-    /// flat group either way. With [`GroupNesting::Recorded`] every
-    /// annotation of a merged group, the primary's own included, also
-    /// records that group in a pdfcer-private entry, and
-    /// [`Self::ungroup_annotations`] puts the groups back instead of
-    /// releasing their members; the outcome discloses this. `members` is
-    /// every annotation written. Nothing to merge writes nothing.
-    ///
-    /// # Errors
-    ///
-    /// Nothing changes on any error.
-    /// - [`AnnotationGroupError`]: `NoMembers`, `NotMarkup`, `CeDimension`,
-    ///   `DifferentPage`, and `AlreadyLinked` for a reply or for a primary
-    ///   that is itself a reply.
-    /// - [`EditError::AnnotationNotFound`] for an id on no page.
-    /// - [`EditError::DocumentEncrypted`] and the certification gate.
-    pub fn merge_annotation_groups(
-        &mut self,
-        primary: ObjId,
-        others: &[ObjId],
-        nesting: GroupNesting,
-    ) -> Result<AnnotationGroupChange, EditError> {
-        self.annotation_group_guards()?;
-        let pages = self.annotations_by_page()?;
-        let (page, head) = self.group_head(&pages, primary)?;
-        let mut groups = Vec::new();
-        for &id in others {
-            let (at, group) = self.group_head(&pages, id)?;
-            if at != page {
-                return Err(AnnotationGroupError::DifferentPage { id }.into());
-            }
-            if group != head && !groups.contains(&group) {
-                groups.push(group);
-            }
-        }
-        if others.is_empty() {
-            return Err(AnnotationGroupError::NoMembers { primary }.into());
-        }
-        let recorded = nesting == GroupNesting::Recorded;
-        let (plan, merged) = merge_plan(&pages, head, &groups, recorded);
-        let ids: Vec<ObjId> = plan.iter().map(|a| a.id).collect();
-        self.write_group_links(CommandKind::GroupAnnotations, &ids, |id, d| {
-            let Some(step) = plan.iter().find(|a| a.id == id) else {
-                return;
-            };
-            let mut record = if step.keep {
-                nesting_record(d)
-            } else {
-                Vec::new()
-            };
-            record.extend(step.was);
-            link(d, head);
-            set_nesting_record(d, &record);
-        })?;
-        Ok(AnnotationGroupChange {
-            primary: head,
-            members: ids,
-            restored: Vec::new(),
-            disclosures: merge_disclosure(merged, recorded).into_iter().collect(),
-        })
-    }
-
     /// The page of `id` and the primary of the group it is in, itself when
     /// it is in none; refused when either cannot be in a group.
     fn group_head(
@@ -303,80 +165,6 @@ impl EditSession {
             .into()),
             None => Ok((page, head_id)),
         }
-    }
-
-    /// Dissolve the annotation group `annotation` belongs to, named by its
-    /// primary or any member: `/IRT` and `/RT` are removed from every
-    /// subordinate — one command, one undo entry
-    /// ([`CommandKind::UngroupAnnotations`]). Replies (`/RT /R`, or `/IRT`
-    /// alone) are not group links and are left alone.
-    ///
-    /// A subordinate that [`Self::merge_annotation_groups`] recorded an
-    /// earlier group on goes back under that group's primary instead, so
-    /// one call dissolves one level; `restored` names the groups put back.
-    /// A recorded primary that is no longer in the document releases its
-    /// annotation, and that is disclosed.
-    ///
-    /// # Errors
-    ///
-    /// Nothing changes on any error.
-    /// - [`AnnotationGroupError::NotGrouped`] when it is in no group.
-    /// - [`EditError::AnnotationNotFound`] for an id on no page.
-    /// - [`EditError::DocumentEncrypted`] and the certification gate.
-    pub fn ungroup_annotations(
-        &mut self,
-        annotation: ObjId,
-    ) -> Result<AnnotationGroupChange, EditError> {
-        self.annotation_group_guards()?;
-        let pages = self.annotations_by_page()?;
-        let (_, named) = find(&pages, annotation)?;
-        let primary = match named.in_reply_to {
-            Some(target) if named.is_group_subordinate() => target,
-            _ => annotation,
-        };
-        let released: Vec<ObjId> = subordinates(&pages, primary).collect();
-        if released.is_empty() {
-            return Err(AnnotationGroupError::NotGrouped { id: annotation }.into());
-        }
-        let (mut restored, mut lost) = (Vec::new(), 0usize);
-        let mut back = Vec::with_capacity(released.len());
-        for &id in &released {
-            let earlier = match self.value(id) {
-                Some(Object::Dict(d)) => nesting_record(d).pop(),
-                _ => None,
-            };
-            let target = earlier.filter(|&p| p != id && find(&pages, p).is_ok());
-            // A record naming the annotation itself: it was that group's primary.
-            lost += usize::from(earlier.is_some_and(|p| p != id) && target.is_none());
-            if let Some(p) = target.filter(|p| !restored.contains(p)) {
-                restored.push(p);
-            }
-            back.push((id, target));
-        }
-        self.write_group_links(CommandKind::UngroupAnnotations, &released, |id, d| {
-            let mut record = nesting_record(d);
-            record.pop();
-            match back.iter().find(|b| b.0 == id).and_then(|b| b.1) {
-                Some(earlier) => link(d, earlier),
-                None => {
-                    d.remove(b"IRT");
-                    d.remove(b"RT");
-                }
-            }
-            set_nesting_record(d, &record);
-        })?;
-        let disclosures = (lost > 0).then(|| {
-            format!(
-                "{lost} annotation(s) recorded an earlier group whose primary is no longer \
-                 in the document; they were released"
-            )
-        });
-        Ok(AnnotationGroupChange {
-            primary,
-            members: released,
-            restored,
-            disclosures: disclosures.into_iter().collect(),
-        })
     }
 
     fn annotation_group_guards(&self) -> Result<(), EditError> {
@@ -545,4 +333,222 @@ fn subordinates(pages: &[Vec<Annotation>], primary: ObjId) -> impl Iterator<Item
         .flatten()
         .filter(move |a| a.in_reply_to == Some(primary) && a.is_group_subordinate())
         .filter_map(|a| a.id)
+}
+
+impl AnnotationsMut<'_> {
+    /// Group markup annotations under `primary`: each of `members` gets
+    /// `/IRT primary` and `/RT /Group` (ISO 32000-1 §12.5.6.2, PDF 1.6) —
+    /// one command, one undo entry ([`CommandKind::GroupAnnotations`]).
+    /// Repeats in `members` are ignored; a member already grouped under
+    /// `primary` is left as it is and not reported.
+    ///
+    /// Nothing else is written. A conforming reader takes the group's
+    /// `Contents`, `T`, `M`, `C`, `Popup`, `CreationDate`, `Subj` and `Open`
+    /// from the primary and ignores the members' own, which stay in the
+    /// file and are in force again after [`Self::ungroup_annotations`].
+    ///
+    /// # Errors
+    ///
+    /// Nothing changes on any error.
+    /// - [`AnnotationGroupError`] (as [`EditError::AnnotationGroup`]), naming
+    ///   the first annotation that cannot take part.
+    /// - [`EditError::AnnotationNotFound`] for an id on no page.
+    /// - [`EditError::DocumentEncrypted`] and the certification gate.
+    pub fn group_annotations(
+        &mut self,
+        primary: ObjId,
+        members: &[ObjId],
+    ) -> Result<AnnotationGroupChange, EditError> {
+        self.session.annotation_group_guards()?;
+        let pages = self.session.annotations_by_page()?;
+        let (page, head) = find(&pages, primary)?;
+        self.session.groupable(head, primary)?;
+        if let Some(target) = head.in_reply_to {
+            return Err(AnnotationGroupError::AlreadyLinked {
+                id: primary,
+                target,
+            }
+            .into());
+        }
+        let mut joined = Vec::new();
+        for &id in members {
+            if id == primary {
+                return Err(AnnotationGroupError::MemberIsPrimary { id }.into());
+            }
+            let (at, member) = find(&pages, id)?;
+            self.session.groupable(member, id)?;
+            if at != page {
+                return Err(AnnotationGroupError::DifferentPage { id }.into());
+            }
+            if joined.contains(&id)
+                || (member.in_reply_to == Some(primary) && member.is_group_subordinate())
+            {
+                continue;
+            }
+            if let Some(target) = member.in_reply_to {
+                return Err(AnnotationGroupError::AlreadyLinked { id, target }.into());
+            }
+            if subordinates(&pages, id).next().is_some() {
+                return Err(AnnotationGroupError::MemberHasGroup { id }.into());
+            }
+            joined.push(id);
+        }
+        if members.is_empty() {
+            return Err(AnnotationGroupError::NoMembers { primary }.into());
+        }
+        self.session
+            .write_group_links(CommandKind::GroupAnnotations, &joined, |_, d| {
+                link(d, primary);
+                d.remove(NESTING_KEY);
+            })?;
+        Ok(AnnotationGroupChange {
+            primary,
+            members: joined,
+            restored: Vec::new(),
+            disclosures: Vec::new(),
+        })
+    }
+
+    /// Put whole groups under one primary: each of `others` brings the
+    /// group it is in, primary and members, or itself when it is in none.
+    /// `primary` may be a member too; its group's primary is the one kept.
+    /// One command, one undo entry ([`CommandKind::GroupAnnotations`]).
+    ///
+    /// ISO 32000-1 §12.5.6.2 has no group of groups, so the file holds one
+    /// flat group either way. With [`GroupNesting::Recorded`] every
+    /// annotation of a merged group, the primary's own included, also
+    /// records that group in a pdfcer-private entry, and
+    /// [`Self::ungroup_annotations`] puts the groups back instead of
+    /// releasing their members; the outcome discloses this. `members` is
+    /// every annotation written. Nothing to merge writes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Nothing changes on any error.
+    /// - [`AnnotationGroupError`]: `NoMembers`, `NotMarkup`, `CeDimension`,
+    ///   `DifferentPage`, and `AlreadyLinked` for a reply or for a primary
+    ///   that is itself a reply.
+    /// - [`EditError::AnnotationNotFound`] for an id on no page.
+    /// - [`EditError::DocumentEncrypted`] and the certification gate.
+    pub fn merge_annotation_groups(
+        &mut self,
+        primary: ObjId,
+        others: &[ObjId],
+        nesting: GroupNesting,
+    ) -> Result<AnnotationGroupChange, EditError> {
+        self.session.annotation_group_guards()?;
+        let pages = self.session.annotations_by_page()?;
+        let (page, head) = self.session.group_head(&pages, primary)?;
+        let mut groups = Vec::new();
+        for &id in others {
+            let (at, group) = self.session.group_head(&pages, id)?;
+            if at != page {
+                return Err(AnnotationGroupError::DifferentPage { id }.into());
+            }
+            if group != head && !groups.contains(&group) {
+                groups.push(group);
+            }
+        }
+        if others.is_empty() {
+            return Err(AnnotationGroupError::NoMembers { primary }.into());
+        }
+        let recorded = nesting == GroupNesting::Recorded;
+        let (plan, merged) = merge_plan(&pages, head, &groups, recorded);
+        let ids: Vec<ObjId> = plan.iter().map(|a| a.id).collect();
+        self.session
+            .write_group_links(CommandKind::GroupAnnotations, &ids, |id, d| {
+                let Some(step) = plan.iter().find(|a| a.id == id) else {
+                    return;
+                };
+                let mut record = if step.keep {
+                    nesting_record(d)
+                } else {
+                    Vec::new()
+                };
+                record.extend(step.was);
+                link(d, head);
+                set_nesting_record(d, &record);
+            })?;
+        Ok(AnnotationGroupChange {
+            primary: head,
+            members: ids,
+            restored: Vec::new(),
+            disclosures: merge_disclosure(merged, recorded).into_iter().collect(),
+        })
+    }
+
+    /// Dissolve the annotation group `annotation` belongs to, named by its
+    /// primary or any member: `/IRT` and `/RT` are removed from every
+    /// subordinate — one command, one undo entry
+    /// ([`CommandKind::UngroupAnnotations`]). Replies (`/RT /R`, or `/IRT`
+    /// alone) are not group links and are left alone.
+    ///
+    /// A subordinate that [`Self::merge_annotation_groups`] recorded an
+    /// earlier group on goes back under that group's primary instead, so
+    /// one call dissolves one level; `restored` names the groups put back.
+    /// A recorded primary that is no longer in the document releases its
+    /// annotation, and that is disclosed.
+    ///
+    /// # Errors
+    ///
+    /// Nothing changes on any error.
+    /// - [`AnnotationGroupError::NotGrouped`] when it is in no group.
+    /// - [`EditError::AnnotationNotFound`] for an id on no page.
+    /// - [`EditError::DocumentEncrypted`] and the certification gate.
+    pub fn ungroup_annotations(
+        &mut self,
+        annotation: ObjId,
+    ) -> Result<AnnotationGroupChange, EditError> {
+        self.session.annotation_group_guards()?;
+        let pages = self.session.annotations_by_page()?;
+        let (_, named) = find(&pages, annotation)?;
+        let primary = match named.in_reply_to {
+            Some(target) if named.is_group_subordinate() => target,
+            _ => annotation,
+        };
+        let released: Vec<ObjId> = subordinates(&pages, primary).collect();
+        if released.is_empty() {
+            return Err(AnnotationGroupError::NotGrouped { id: annotation }.into());
+        }
+        let (mut restored, mut lost) = (Vec::new(), 0usize);
+        let mut back = Vec::with_capacity(released.len());
+        for &id in &released {
+            let earlier = match self.session.value(id) {
+                Some(Object::Dict(d)) => nesting_record(d).pop(),
+                _ => None,
+            };
+            let target = earlier.filter(|&p| p != id && find(&pages, p).is_ok());
+            // A record naming the annotation itself: it was that group's primary.
+            lost += usize::from(earlier.is_some_and(|p| p != id) && target.is_none());
+            if let Some(p) = target.filter(|p| !restored.contains(p)) {
+                restored.push(p);
+            }
+            back.push((id, target));
+        }
+        self.session
+            .write_group_links(CommandKind::UngroupAnnotations, &released, |id, d| {
+                let mut record = nesting_record(d);
+                record.pop();
+                match back.iter().find(|b| b.0 == id).and_then(|b| b.1) {
+                    Some(earlier) => link(d, earlier),
+                    None => {
+                        d.remove(b"IRT");
+                        d.remove(b"RT");
+                    }
+                }
+                set_nesting_record(d, &record);
+            })?;
+        let disclosures = (lost > 0).then(|| {
+            format!(
+                "{lost} annotation(s) recorded an earlier group whose primary is no longer \
+                 in the document; they were released"
+            )
+        });
+        Ok(AnnotationGroupChange {
+            primary,
+            members: released,
+            restored,
+            disclosures: disclosures.into_iter().collect(),
+        })
+    }
 }

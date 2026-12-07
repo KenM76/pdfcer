@@ -113,7 +113,10 @@ fn ap_bytes(doc: &Document, d: &pdfcer_core::object::Dict) -> Vec<u8> {
 /// A session with one authored markup of the given spec on page 1.
 fn with_markup(spec: &MarkupSpec) -> (EditSession, ObjId) {
     let mut s = session("annot/demo-annotated.pdf");
-    let id = s.add_markup(0, spec).expect("author the markup");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, spec)
+        .expect("author the markup");
     (s, id)
 }
 
@@ -284,16 +287,20 @@ fn the_read_model_exposes_vertices_line_and_ink_list() {
 fn moving_a_polygon_vertex_rewrites_vertices_rect_and_appearance_in_place() {
     let (mut s, id) = with_markup(&polygon(QUAD.to_vec()));
     // A note, so there is a key the verb does not own to prove survives.
-    s.set_markup_note(
-        id,
-        &MarkupNote::new("keep me").by("Ken").at("D:20260905120000Z"),
-    )
-    .unwrap();
+    s.annotations_mut()
+        .set_markup_note(
+            id,
+            &MarkupNote::new("keep me").by("Ken").at("D:20260905120000Z"),
+        )
+        .unwrap();
     let before = reload(&s);
     let before_d = dict_of(&before, id);
     let ap_before = before_d.get(b"AP").cloned();
 
-    let r = s.move_annotation_vertex(id, 2, 30.0, -10.0).expect("move");
+    let r = s
+        .annotation_shapes_mut()
+        .move_annotation_vertex(id, 2, 30.0, -10.0)
+        .expect("move");
     assert_eq!(r.edit, VertexEditKind::Moved);
     assert_eq!((r.vertices_before, r.vertices_after), (4, 4));
     assert_eq!(r.subtype, "Polygon");
@@ -346,6 +353,7 @@ fn moving_a_polygon_vertex_rewrites_vertices_rect_and_appearance_in_place() {
 fn inserting_a_vertex_lands_after_the_named_index() {
     let (mut s, id) = with_markup(&polygon(TRI.to_vec()));
     let r = s
+        .annotation_shapes_mut()
         .insert_annotation_vertex(id, 1, Point::new(220.0, 140.0))
         .expect("insert");
     assert_eq!((r.vertices_before, r.vertices_after), (3, 4));
@@ -361,14 +369,20 @@ fn inserting_a_vertex_lands_after_the_named_index() {
 #[test]
 fn removing_a_vertex_and_the_polygon_floor_of_three() {
     let (mut s, id) = with_markup(&polygon(QUAD.to_vec()));
-    let r = s.remove_annotation_vertex(id, 0).expect("4 -> 3 is fine");
+    let r = s
+        .annotation_shapes_mut()
+        .remove_annotation_vertex(id, 0)
+        .expect("4 -> 3 is fine");
     assert_eq!((r.vertices_before, r.vertices_after), (4, 3));
     let after = reload(&s);
     let v = pairs(&after, &dict_of(&after, id), b"Vertices");
     assert_eq!(v, vec![QUAD[1], QUAD[2], QUAD[3]]);
 
     // 3 -> 2 would leave a line pretending to be an area: refused by name.
-    let err = s.remove_annotation_vertex(id, 0).expect_err("at the floor");
+    let err = s
+        .annotation_shapes_mut()
+        .remove_annotation_vertex(id, 0)
+        .expect_err("at the floor");
     match err {
         EditError::ReshapeWouldBreachVertexFloor {
             remaining,
@@ -389,9 +403,11 @@ fn removing_a_vertex_and_the_polygon_floor_of_three() {
 #[test]
 fn a_polyline_floor_is_two_not_three() {
     let (mut s, id) = with_markup(&polyline(TRI.to_vec()));
-    s.remove_annotation_vertex(id, 1)
+    s.annotation_shapes_mut()
+        .remove_annotation_vertex(id, 1)
         .expect("3 -> 2 on an open path");
     let err = s
+        .annotation_shapes_mut()
         .remove_annotation_vertex(id, 0)
         .expect_err("2 -> 1 refused");
     assert!(
@@ -423,6 +439,7 @@ fn an_index_that_names_nothing_is_refused_for_every_operation() {
         VertexEdit::Remove { index: 7 },
     ] {
         let err = s
+            .annotation_shapes_mut()
             .reshape_annotation(id, edit, None)
             .expect_err("out of range");
         assert!(
@@ -440,6 +457,7 @@ fn a_non_finite_result_is_refused_before_anything_is_staged() {
     let (mut s, id) = with_markup(&polygon(TRI.to_vec()));
     let depth = s.undo_depth();
     let err = s
+        .annotation_shapes_mut()
         .move_annotation_vertex(id, 0, f64::NAN, 0.0)
         .expect_err("NaN");
     assert!(
@@ -447,6 +465,7 @@ fn a_non_finite_result_is_refused_before_anything_is_staged() {
         "{err:?}"
     );
     let err = s
+        .annotation_shapes_mut()
         .insert_annotation_vertex(id, 0, Point::new(f64::INFINITY, 1.0))
         .expect_err("inf");
     assert!(
@@ -463,9 +482,11 @@ fn a_non_finite_result_is_refused_before_anything_is_staged() {
 #[test]
 fn a_line_moves_either_endpoint_and_refuses_insert_and_remove_by_name() {
     let (mut s, id) = with_markup(&line());
-    s.move_annotation_vertex(id, 1, 10.0, 5.0)
+    s.annotation_shapes_mut()
+        .move_annotation_vertex(id, 1, 10.0, 5.0)
         .expect("end moves");
-    s.move_annotation_vertex(id, 0, -5.0, 0.0)
+    s.annotation_shapes_mut()
+        .move_annotation_vertex(id, 0, -5.0, 0.0)
         .expect("start moves");
     let after = reload(&s);
     let d = dict_of(&after, id);
@@ -474,6 +495,7 @@ fn a_line_moves_either_endpoint_and_refuses_insert_and_remove_by_name() {
     assert!(d.get(b"LE").is_some(), "/LE kept");
 
     let err = s
+        .annotation_shapes_mut()
         .move_annotation_vertex(id, 2, 1.0, 1.0)
         .expect_err("only 0/1");
     assert!(
@@ -493,7 +515,10 @@ fn a_line_moves_either_endpoint_and_refuses_insert_and_remove_by_name() {
         ),
         (VertexEdit::Remove { index: 0 }, VertexEditKind::Removed),
     ] {
-        let err = s.reshape_annotation(id, edit, None).expect_err("refused");
+        let err = s
+            .annotation_shapes_mut()
+            .reshape_annotation(id, edit, None)
+            .expect_err("refused");
         match err {
             EditError::GeometryNotReshapable {
                 edit,
@@ -566,9 +591,11 @@ fn ink_square_and_text_markup_refuse_every_operation_with_a_stated_reason() {
         ] {
             // The preview and the verb give the SAME named answer.
             let preview = s
+                .annotation_shapes()
                 .reshape_annotation_preview(id, edit)
                 .expect_err("preview refuses");
             let err = s
+                .annotation_shapes_mut()
                 .reshape_annotation(id, edit, None)
                 .expect_err("verb refuses");
             for e in [preview, err] {
@@ -596,7 +623,8 @@ fn ink_square_and_text_markup_refuse_every_operation_with_a_stated_reason() {
 #[test]
 fn a_reshaped_cloud_bakes_byte_identically_to_a_freshly_authored_one() {
     let (mut s, id) = with_markup(&cloud(QUAD.to_vec()));
-    s.move_annotation_vertex(id, 2, 40.0, 25.0)
+    s.annotation_shapes_mut()
+        .move_annotation_vertex(id, 2, 40.0, 25.0)
         .expect("move a cloud vertex");
     let edited = reload(&s);
     let d = dict_of(&edited, id);
@@ -644,6 +672,7 @@ fn locked_refuses_a_reshape_and_locked_contents_does_not() {
     let annot = ObjId::new(4, 0);
     let mut s = EditSession::new(Document::from_bytes(pdf_with_flagged_polygon(LOCKED)).unwrap());
     let err = s
+        .annotation_shapes_mut()
         .move_annotation_vertex(annot, 0, 1.0, 1.0)
         .expect_err("Locked");
     assert!(matches!(err, EditError::AnnotationLocked { .. }), "{err:?}");
@@ -651,6 +680,7 @@ fn locked_refuses_a_reshape_and_locked_contents_does_not() {
     let mut s =
         EditSession::new(Document::from_bytes(pdf_with_flagged_polygon(LOCKED_CONTENTS)).unwrap());
     let r = s
+        .annotation_shapes_mut()
         .move_annotation_vertex(annot, 0, 1.0, 1.0)
         .expect("LockedContents guards the comment text, not the geometry");
     assert!(
@@ -683,7 +713,8 @@ fn undo_restores_vertices_rect_and_appearance_on_the_same_object() {
         ap_bytes(&before, &bd),
     );
 
-    s.insert_annotation_vertex(id, 3, Point::new(50.0, 150.0))
+    s.annotation_shapes_mut()
+        .insert_annotation_vertex(id, 3, Point::new(50.0, 150.0))
         .unwrap();
     assert_eq!(
         s.undo_kind(),
@@ -719,6 +750,7 @@ fn a_ce_dimension_is_sent_to_its_own_verbs() {
         )
         .expect("author a ce dimension");
     let err = s
+        .annotation_shapes_mut()
         .move_annotation_vertex(annot_id, 0, 5.0, 0.0)
         .expect_err("a ce dimension is a /Line, but not this verb's");
     assert!(
@@ -731,6 +763,7 @@ fn a_ce_dimension_is_sent_to_its_own_verbs() {
 fn the_full_verb_stamps_m_when_given_a_date() {
     let (mut s, id) = with_markup(&polygon(TRI.to_vec()));
     let r = s
+        .annotation_shapes_mut()
         .reshape_annotation(
             id,
             VertexEdit::Move {
@@ -755,9 +788,15 @@ fn the_preview_matches_the_verb() {
     let (mut s, id) = with_markup(&polygon(QUAD.to_vec()));
     let edit = VertexEdit::Remove { index: 1 };
     let depth = s.undo_depth();
-    let f = s.reshape_annotation_preview(id, edit).expect("preview");
+    let f = s
+        .annotation_shapes()
+        .reshape_annotation_preview(id, edit)
+        .expect("preview");
     assert_eq!(s.undo_depth(), depth, "a preview writes nothing");
-    let r = s.reshape_annotation(id, edit, None).expect("verb");
+    let r = s
+        .annotation_shapes_mut()
+        .reshape_annotation(id, edit, None)
+        .expect("verb");
     assert_eq!(f.vertices_after, r.vertices_after);
     assert_eq!(f.rect_after, r.rect_after);
     assert_eq!(f.rect_before, r.rect_before);

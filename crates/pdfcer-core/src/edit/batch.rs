@@ -7,6 +7,7 @@
 //! success folds every command pushed into one. A batch larger than
 //! [`MAX_UNDO_DEPTH`] could not fold, so it is refused before anything runs.
 
+use super::AnnotationsMut;
 use super::FormsMut;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -68,87 +69,6 @@ impl EditSession {
         let pushed = self.pushed_since(&before);
         let _ = self.coalesce_last(pushed, kind);
         Ok(done)
-    }
-
-    /// **Move several annotations**, each by its own page-space `(dx, dy)`,
-    /// as ONE undo entry.
-    ///
-    /// A ce dimension is re-placed by the drag rule (see
-    /// [`AnnotationBatchMove::Dimension`]), so it stays on what it measures;
-    /// every other annotation goes through [`Self::move_annotation`].
-    /// Results are in input order.
-    ///
-    /// # Errors
-    ///
-    /// The first target's refusal, with nothing moved:
-    /// [`EditError::AnnotationLocked`] for a locked annotation of either
-    /// kind (Table 165 bit 8), any [`Self::move_annotation`] or
-    /// [`crate::edit::DimensionsMut::place_dimension`] refusal, and
-    /// [`EditError::DimensionNotFound`] for a degenerate ce dimension with
-    /// no label anchor. [`EditError::SelectionTooLargeForOneUndo`] for more
-    /// than [`MAX_UNDO_DEPTH`] entries.
-    pub fn move_annotations_each(
-        &mut self,
-        moves: &[(ObjId, f64, f64)],
-    ) -> Result<Vec<AnnotationBatchMove>, EditError> {
-        self.all_or_nothing(moves, CommandKind::MoveAnnotation, |s, &(id, dx, dy)| {
-            let Some(dimension) = s.dimensions().dimension_for_annotation(id) else {
-                return s
-                    .move_annotation(id, dx, dy)
-                    .map(|m| Some(AnnotationBatchMove::Annotation(m)));
-            };
-            let model = s.read_dimension_model();
-            let placement = model
-                .dimension(dimension)
-                .and_then(|r| {
-                    let at = r.kind.label_anchor()?;
-                    r.kind
-                        .placement_from_point(Point::new(at.x + dx, at.y + dy))
-                })
-                .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-            s.dimensions_mut()
-                .place_dimension(dimension, placement.0, placement.1)?;
-            Ok(Some(AnnotationBatchMove::Dimension {
-                dimension,
-                placement,
-            }))
-        })
-    }
-
-    /// **Delete several annotations** as ONE undo entry, all-or-nothing.
-    ///
-    /// Every id is pre-flighted with [`Self::annotation_deletion_preview`]
-    /// before anything is deleted. An id a cascade already took (a pop-up
-    /// whose parent went first, or an id named twice) is skipped, so the
-    /// result holds one [`AnnotationDeletion`] per annotation this call
-    /// deleted **by name**, in input order; a cascaded one is reported by
-    /// the entry that took it (for example
-    /// [`AnnotationDeletion::popup_removed`]).
-    ///
-    /// # Errors
-    ///
-    /// Any [`Self::delete_annotation`] refusal, for the first id that
-    /// refuses; nothing is deleted. [`EditError::SelectionTooLargeForOneUndo`]
-    /// for more than [`MAX_UNDO_DEPTH`] ids.
-    pub fn delete_annotations(
-        &mut self,
-        ids: &[ObjId],
-    ) -> Result<Vec<AnnotationDeletion>, EditError> {
-        if ids.len() > MAX_UNDO_DEPTH {
-            return Err(EditError::SelectionTooLargeForOneUndo {
-                targets: ids.len(),
-                limit: MAX_UNDO_DEPTH,
-            });
-        }
-        for &id in ids {
-            self.annotation_deletion_preview(id)?;
-        }
-        self.all_or_nothing(ids, CommandKind::DeleteAnnotation, |s, &id| {
-            if s.value(id).is_none() {
-                return Ok(None);
-            }
-            s.delete_annotation(id).map(Some)
-        })
     }
 
     /// Refuse to move or re-place a ce dimension whose annotation is locked
@@ -278,5 +198,91 @@ impl FormsMut<'_> {
             .iter()
             .filter_map(|b| by_box.get(b).copied())
             .collect())
+    }
+}
+
+impl AnnotationsMut<'_> {
+    /// **Move several annotations**, each by its own page-space `(dx, dy)`,
+    /// as ONE undo entry.
+    ///
+    /// A ce dimension is re-placed by the drag rule (see
+    /// [`AnnotationBatchMove::Dimension`]), so it stays on what it measures;
+    /// every other annotation goes through [`Self::move_annotation`].
+    /// Results are in input order.
+    ///
+    /// # Errors
+    ///
+    /// The first target's refusal, with nothing moved:
+    /// [`EditError::AnnotationLocked`] for a locked annotation of either
+    /// kind (Table 165 bit 8), any [`Self::move_annotation`] or
+    /// [`crate::edit::DimensionsMut::place_dimension`] refusal, and
+    /// [`EditError::DimensionNotFound`] for a degenerate ce dimension with
+    /// no label anchor. [`EditError::SelectionTooLargeForOneUndo`] for more
+    /// than [`MAX_UNDO_DEPTH`] entries.
+    pub fn move_annotations_each(
+        &mut self,
+        moves: &[(ObjId, f64, f64)],
+    ) -> Result<Vec<AnnotationBatchMove>, EditError> {
+        self.session
+            .all_or_nothing(moves, CommandKind::MoveAnnotation, |s, &(id, dx, dy)| {
+                let Some(dimension) = s.dimensions().dimension_for_annotation(id) else {
+                    return s
+                        .annotations_mut()
+                        .move_annotation(id, dx, dy)
+                        .map(|m| Some(AnnotationBatchMove::Annotation(m)));
+                };
+                let model = s.read_dimension_model();
+                let placement = model
+                    .dimension(dimension)
+                    .and_then(|r| {
+                        let at = r.kind.label_anchor()?;
+                        r.kind
+                            .placement_from_point(Point::new(at.x + dx, at.y + dy))
+                    })
+                    .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
+                s.dimensions_mut()
+                    .place_dimension(dimension, placement.0, placement.1)?;
+                Ok(Some(AnnotationBatchMove::Dimension {
+                    dimension,
+                    placement,
+                }))
+            })
+    }
+
+    /// **Delete several annotations** as ONE undo entry, all-or-nothing.
+    ///
+    /// Every id is pre-flighted with [`Annotations::annotation_deletion_preview`]
+    /// before anything is deleted. An id a cascade already took (a pop-up
+    /// whose parent went first, or an id named twice) is skipped, so the
+    /// result holds one [`AnnotationDeletion`] per annotation this call
+    /// deleted **by name**, in input order; a cascaded one is reported by
+    /// the entry that took it (for example
+    /// [`AnnotationDeletion::popup_removed`]).
+    ///
+    /// # Errors
+    ///
+    /// Any [`Self::delete_annotation`] refusal, for the first id that
+    /// refuses; nothing is deleted. [`EditError::SelectionTooLargeForOneUndo`]
+    /// for more than [`MAX_UNDO_DEPTH`] ids.
+    pub fn delete_annotations(
+        &mut self,
+        ids: &[ObjId],
+    ) -> Result<Vec<AnnotationDeletion>, EditError> {
+        if ids.len() > MAX_UNDO_DEPTH {
+            return Err(EditError::SelectionTooLargeForOneUndo {
+                targets: ids.len(),
+                limit: MAX_UNDO_DEPTH,
+            });
+        }
+        for &id in ids {
+            self.session.annotations().annotation_deletion_preview(id)?;
+        }
+        self.session
+            .all_or_nothing(ids, CommandKind::DeleteAnnotation, |s, &id| {
+                if s.value(id).is_none() {
+                    return Ok(None);
+                }
+                s.annotations_mut().delete_annotation(id).map(Some)
+            })
     }
 }

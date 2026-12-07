@@ -165,13 +165,16 @@ impl EditSession {
                     ));
                     continue;
                 };
-                match self.flatten_annotations(index, Some(&[id])) {
+                match self
+                    .annotations_mut()
+                    .flatten_annotations(index, Some(&[id]))
+                {
                     Ok(outcome) => {
                         burned += outcome.flattened;
                         popups += outcome.popups_removed;
                     }
                     Err(EditError::AnnotationNotFlattenable { reason, .. }) => {
-                        let line = match self.delete_annotation(id) {
+                        let line = match self.annotations_mut().delete_annotation(id) {
                             Ok(_) => format!(
                                 "{what} ({id} R) is forbidden and was deleted: it could not be \
                                  burned into the page because {reason}."

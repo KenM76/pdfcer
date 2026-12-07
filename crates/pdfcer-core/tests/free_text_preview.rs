@@ -166,10 +166,14 @@ fn a_retyped_box_previews_the_appearance_the_commit_writes() {
             multiline,
             Quadding::Center,
         );
-        let id = s.add_text_annotation(0, &placed).unwrap();
+        let id = s.annotations_mut().add_text_annotation(0, &placed).unwrap();
         let before = s.undo_depth();
 
-        let p = s.free_text_note_preview(id, WORDS).unwrap().unwrap();
+        let p = s
+            .annotations()
+            .free_text_note_preview(id, WORDS)
+            .unwrap()
+            .unwrap();
         assert_eq!(s.undo_depth(), before, "the preview staged something");
         assert_eq!(p.authored.rect, rect(40.0, 40.0, 120.0, 100.0));
         assert_eq!(p.layout.lines.len() > 1, multiline);
@@ -187,11 +191,18 @@ fn a_retyped_box_previews_the_appearance_the_commit_writes() {
             (WORDS, multiline, Quadding::Center)
         );
 
-        let change = s.set_markup_note(id, &MarkupNote::new(WORDS)).unwrap();
+        let change = s
+            .annotations_mut()
+            .set_markup_note(id, &MarkupNote::new(WORDS))
+            .unwrap();
         assert!(change.appearance_rebaked);
         // Previewing the words now on the page finds the committed
         // appearance to be the bake the first preview showed.
-        let after = s.free_text_note_preview(id, WORDS).unwrap().unwrap();
+        let after = s
+            .annotations()
+            .free_text_note_preview(id, WORDS)
+            .unwrap()
+            .unwrap();
         assert_eq!(after.authored.ap_content, p.authored.ap_content);
         assert_eq!(after.layout, p.layout);
     }
@@ -209,7 +220,10 @@ fn a_box_someone_else_drew_and_a_non_text_box_have_no_retype_preview() {
         "<< /Type /XObject /Subtype /Form /BBox [0 0 150 50] /Length 3 >>\nstream\nq Q\nendstream",
         "<< /Type /Annot /Subtype /Square /Rect [10 10 40 40] /F 4 >>",
     ]);
-    let preview = |n: u32| s.free_text_note_preview(ObjId::new(n, 0), "new");
+    let preview = |n: u32| {
+        s.annotations()
+            .free_text_note_preview(ObjId::new(n, 0), "new")
+    };
     assert!(preview(4).unwrap().is_none());
     assert!(preview(6).unwrap().is_none());
     assert!(preview(99).is_err());

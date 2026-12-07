@@ -147,7 +147,8 @@ fn an_ap_entry_that_is_a_dictionary_does_not_donate_its_references_to_deletion()
     assert_eq!(ids.len(), 1, "the fixture lists exactly one annotation");
     let page_before = page_tree::pages_in(&s.graph()).expect("walks before").len();
 
-    s.delete_annotation(ids[0])
+    s.annotations_mut()
+        .delete_annotation(ids[0])
         .expect("a /Stamp with a malformed /AP is still a deletable annotation");
 
     let reloaded = save_full_and_reload(&s);
@@ -180,7 +181,7 @@ fn an_ap_entry_that_is_the_catalog_does_not_take_the_page_tree_with_it() {
 
     // A refusal here would also be correct; what must not happen is a
     // successful deletion that eats the page tree.
-    let _ = s.delete_annotation(ids[0]);
+    let _ = s.annotations_mut().delete_annotation(ids[0]);
 
     assert!(
         page_tree::pages_in(&s.graph()).is_ok(),
@@ -209,7 +210,9 @@ fn a_genuine_appearance_stream_is_still_deleted() {
     );
 
     let ids = annots_of_page(&s, 0);
-    s.delete_annotation(ids[0]).expect("an ordinary /Stamp");
+    s.annotations_mut()
+        .delete_annotation(ids[0])
+        .expect("an ordinary /Stamp");
 
     let reloaded = save_full_and_reload(&s);
     assert!(
@@ -237,7 +240,9 @@ fn a_state_subdictionary_reached_by_reference_still_deletes_its_streams() {
     );
 
     let ids = annots_of_page(&s, 0);
-    s.delete_annotation(ids[0]).expect("an ordinary /Stamp");
+    s.annotations_mut()
+        .delete_annotation(ids[0])
+        .expect("an ordinary /Stamp");
 
     let reloaded = save_full_and_reload(&s);
     assert!(
@@ -262,7 +267,9 @@ fn a_direct_state_subdictionary_still_deletes_its_streams() {
     assert!(resolves_to_stream(&before, on) && resolves_to_stream(&before, off));
 
     let ids = annots_of_page(&s, 0);
-    s.delete_annotation(ids[0]).expect("an ordinary /Stamp");
+    s.annotations_mut()
+        .delete_annotation(ids[0])
+        .expect("an ordinary /Stamp");
 
     let reloaded = save_full_and_reload(&s);
     assert!(

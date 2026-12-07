@@ -148,6 +148,7 @@ fn mark_one(
     };
     let spec = square(rect, color, effect);
     session
+        .annotations_mut()
         .add_markup_with(m.page, &spec, &opts)
         .map(|_| ())
         .map_err(|e| e.to_string())

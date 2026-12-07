@@ -275,6 +275,7 @@ fn a_border_is_added_then_removed() {
 fn other_subtypes_and_locked_links_are_refused() {
     let mut s = session();
     let square = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -294,7 +295,8 @@ fn other_subtypes_and_locked_links_are_refused() {
         s.set_link_border(square, None).unwrap_err(),
         EditError::LinkVerbOnOther { .. }
     ));
-    s.set_annotation_flags(OLD_LINK, AnnotFlags(AnnotFlags::LOCKED))
+    s.annotations_mut()
+        .set_annotation_flags(OLD_LINK, AnnotFlags(AnnotFlags::LOCKED))
         .expect("lock");
     assert!(matches!(
         s.set_link_target(OLD_LINK, &to_page_1()).unwrap_err(),

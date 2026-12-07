@@ -104,7 +104,10 @@ fn rect_of(doc: &Document, d: &pdfcer_core::object::Dict) -> Vec<f64> {
 /// A session with one authored markup of the given spec on page 1.
 fn with_markup(spec: &MarkupSpec) -> (EditSession, ObjId) {
     let mut s = session("annot/demo-annotated.pdf");
-    let id = s.add_markup(0, spec).expect("author the markup");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, spec)
+        .expect("author the markup");
     (s, id)
 }
 
@@ -133,7 +136,10 @@ fn both_halves_move_the_rect_and_the_geometry_keys() {
     let before_rect = rect_of(&before, &before_d);
     let before_verts = nums(&before, &before_d, b"Vertices");
 
-    let moved = s.move_annotation(id, DX, DY).expect("polygon moves");
+    let moved = s
+        .annotations_mut()
+        .move_annotation(id, DX, DY)
+        .expect("polygon moves");
     assert_eq!(moved.geometry_keys_moved, vec!["Vertices".to_owned()]);
 
     let after = reload(&s);
@@ -182,7 +188,10 @@ fn an_ink_lists_strokes_one_level_deeper_and_every_stroke_moves() {
         panic!("the fixture markup has an /InkList");
     };
 
-    let moved = s.move_annotation(id, DX, DY).expect("ink moves");
+    let moved = s
+        .annotations_mut()
+        .move_annotation(id, DX, DY)
+        .expect("ink moves");
     assert_eq!(moved.geometry_keys_moved, vec!["InkList".to_owned()]);
 
     let after = reload(&s);
@@ -228,7 +237,10 @@ fn a_line_moves_its_two_endpoints() {
     let before = reload(&s);
     let before_l = nums(&before, &dict_of(&before, id), b"L");
 
-    let moved = s.move_annotation(id, DX, DY).expect("line moves");
+    let moved = s
+        .annotations_mut()
+        .move_annotation(id, DX, DY)
+        .expect("line moves");
     assert_eq!(moved.geometry_keys_moved, vec!["L".to_owned()]);
 
     let after = reload(&s);
@@ -268,7 +280,10 @@ fn the_appearance_stream_is_not_touched() {
         .map(|o| format!("{:?}", before.view().resolve(o)))
         .expect("the authored markup has an /AP");
 
-    let moved = s.move_annotation(id, DX, DY).expect("square moves");
+    let moved = s
+        .annotations_mut()
+        .move_annotation(id, DX, DY)
+        .expect("square moves");
     assert!(moved.appearance_carried, "and it says so");
 
     let after = reload(&s);
@@ -297,6 +312,7 @@ fn a_widget_is_refused_and_named_the_verb_that_does_more() {
     let mut s = session("forms/demo-form.pdf");
 
     let err = s
+        .annotations_mut()
         .move_annotation(id, 1.0, 1.0)
         .expect_err("a widget has its own verb");
     let text = err.to_string();
@@ -319,7 +335,10 @@ fn a_refusal_leaves_the_document_untouched() {
     let before = reload(&s);
     let before_rect = rect_of(&before, &dict_of(&before, id));
 
-    let _ = s.move_annotation(id, 100.0, 100.0).unwrap_err();
+    let _ = s
+        .annotations_mut()
+        .move_annotation(id, 100.0, 100.0)
+        .unwrap_err();
 
     let after = reload(&s);
     assert_eq!(rect_of(&after, &dict_of(&after, id)), before_rect);
@@ -349,7 +368,7 @@ fn undo_restores_the_rect_and_the_geometry_together() {
     );
 
     let depth = s.undo_depth();
-    s.move_annotation(id, DX, DY).unwrap();
+    s.annotations_mut().move_annotation(id, DX, DY).unwrap();
     assert_eq!(s.undo_depth(), depth + 1, "exactly one command");
     s.undo().expect("undo the move");
 
@@ -382,8 +401,8 @@ fn moving_back_by_the_negation_returns_the_original_coordinates() {
     let before_d = dict_of(&before, id);
     let r0 = rect_of(&before, &before_d);
 
-    s.move_annotation(id, DX, DY).unwrap();
-    s.move_annotation(id, -DX, -DY).unwrap();
+    s.annotations_mut().move_annotation(id, DX, DY).unwrap();
+    s.annotations_mut().move_annotation(id, -DX, -DY).unwrap();
 
     let after = reload(&s);
     let r1 = rect_of(&after, &dict_of(&after, id));

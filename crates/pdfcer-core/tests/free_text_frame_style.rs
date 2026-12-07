@@ -49,6 +49,7 @@ fn free_text(border: Option<Color>) -> TextAnnotSpec {
 fn placed() -> (EditSession, ObjId) {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text(Some(Color::Rgb(1.0, 0.0, 0.0))))
         .expect("place");
     (s, id)
@@ -103,6 +104,7 @@ fn dash(p: &[f64]) -> BorderDash {
 fn fill_border_width_and_dash_round_trip() {
     let (mut s, id) = placed();
     let change = s
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -132,23 +134,25 @@ fn fill_border_width_and_dash_round_trip() {
 #[test]
 fn a_colour_only_restyle_keeps_the_fill_and_dash() {
     let (mut s, id) = placed();
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            fill: Some(StyleEdit::Set(Color::Gray(0.9))),
-            dash: Some(StyleEdit::Set(dash(&[3.0]))),
-            ..Default::default()
-        },
-    )
-    .expect("frame");
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            color: Some(Color::Rgb(0.0, 0.0, 1.0)),
-            ..Default::default()
-        },
-    )
-    .expect("recolour");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                fill: Some(StyleEdit::Set(Color::Gray(0.9))),
+                dash: Some(StyleEdit::Set(dash(&[3.0]))),
+                ..Default::default()
+            },
+        )
+        .expect("frame");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                color: Some(Color::Rgb(0.0, 0.0, 1.0)),
+                ..Default::default()
+            },
+        )
+        .expect("recolour");
     let (border, _, fill, d) = frame_of(&reopened(&s, id).2);
     assert_eq!(border, Some(Color::Rgb(0.0, 0.0, 1.0)));
     assert_eq!(fill, Some(Color::Gray(0.9)), "fill survived the re-bake");
@@ -158,25 +162,27 @@ fn a_colour_only_restyle_keeps_the_fill_and_dash() {
 #[test]
 fn clear_removes_fill_and_dash_and_zero_width_removes_the_border() {
     let (mut s, id) = placed();
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            fill: Some(StyleEdit::Set(Color::Gray(0.5))),
-            dash: Some(StyleEdit::Set(dash(&[2.0]))),
-            ..Default::default()
-        },
-    )
-    .expect("frame");
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            fill: Some(StyleEdit::Clear),
-            dash: Some(StyleEdit::Clear),
-            border_width: Some(0.0),
-            ..Default::default()
-        },
-    )
-    .expect("clear");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                fill: Some(StyleEdit::Set(Color::Gray(0.5))),
+                dash: Some(StyleEdit::Set(dash(&[2.0]))),
+                ..Default::default()
+            },
+        )
+        .expect("frame");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                fill: Some(StyleEdit::Clear),
+                dash: Some(StyleEdit::Clear),
+                border_width: Some(0.0),
+                ..Default::default()
+            },
+        )
+        .expect("clear");
     let (annot, painted, spec) = reopened(&s, id);
     assert!(!annot.contains_key(b"IC"));
     let (border, _, fill, d) = frame_of(&spec);
@@ -187,15 +193,19 @@ fn clear_removes_fill_and_dash_and_zero_width_removes_the_border() {
 #[test]
 fn a_width_on_a_borderless_box_draws_a_border() {
     let mut s = session();
-    let id = s.add_text_annotation(0, &free_text(None)).expect("place");
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            border_width: Some(3.0),
-            ..Default::default()
-        },
-    )
-    .expect("border");
+    let id = s
+        .annotations_mut()
+        .add_text_annotation(0, &free_text(None))
+        .expect("place");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                border_width: Some(3.0),
+                ..Default::default()
+            },
+        )
+        .expect("border");
     let (border, width, _, _) = frame_of(&reopened(&s, id).2);
     assert_eq!(border, Some(Color::Gray(0.0)), "black when no colour given");
     assert_eq!(width, 3.0);
@@ -205,6 +215,7 @@ fn a_width_on_a_borderless_box_draws_a_border() {
 fn opacity_text_colour_and_face_round_trip() {
     let (mut s, id) = placed();
     let change = s
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -224,14 +235,15 @@ fn opacity_text_colour_and_face_round_trip() {
     assert_eq!(color, TextColor::Rgb(0.0, 0.5, 0.0));
     assert_eq!(font, Std14::TimesBold);
 
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            opacity: Some(StyleEdit::Clear),
-            ..Default::default()
-        },
-    )
-    .expect("opaque");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                opacity: Some(StyleEdit::Clear),
+                ..Default::default()
+            },
+        )
+        .expect("opaque");
     assert!(!reopened(&s, id).0.contains_key(b"CA"));
 }
 
@@ -239,16 +251,17 @@ fn opacity_text_colour_and_face_round_trip() {
 fn one_restyle_is_one_undo() {
     let (mut s, id) = placed();
     let before = reopened(&s, id).0;
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            fill: Some(StyleEdit::Set(Color::Gray(0.8))),
-            opacity: Some(StyleEdit::Set(0.5)),
-            border_width: Some(4.0),
-            ..Default::default()
-        },
-    )
-    .expect("restyle");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                fill: Some(StyleEdit::Set(Color::Gray(0.8))),
+                opacity: Some(StyleEdit::Set(0.5)),
+                border_width: Some(4.0),
+                ..Default::default()
+            },
+        )
+        .expect("restyle");
     s.undo().expect("undo");
     assert_eq!(reopened(&s, id).0, before);
 }
@@ -258,6 +271,7 @@ fn opacity_out_of_range_is_refused() {
     let (mut s, id) = placed();
     for bad in [1.5, -0.1, f64::NAN] {
         let err = s
+            .annotations_mut()
             .set_text_annot_style(
                 id,
                 &TextAnnotStyle {
@@ -282,6 +296,7 @@ fn opacity_out_of_range_is_refused() {
 fn frame_and_text_properties_are_refused_on_a_note_and_a_stamp() {
     let mut s = session();
     let note = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Sticky {
@@ -331,7 +346,10 @@ fn frame_and_text_properties_are_refused_on_a_note_and_a_stamp() {
         ),
     ];
     for (style, want) in &cases {
-        let err = s.set_text_annot_style(note, style).unwrap_err();
+        let err = s
+            .annotations_mut()
+            .set_text_annot_style(note, style)
+            .unwrap_err();
         assert!(
             matches!(&err, EditError::StylePropertyNotApplicable { property, .. } if property == want),
             "{err:?}"
@@ -339,6 +357,7 @@ fn frame_and_text_properties_are_refused_on_a_note_and_a_stamp() {
     }
     // Opacity applies to every subtype.
     let change = s
+        .annotations_mut()
         .set_text_annot_style(
             note,
             &TextAnnotStyle {

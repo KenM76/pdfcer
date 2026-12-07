@@ -2,6 +2,7 @@
 //! [`EditSession::add_svg`] into the page content, [`EditSession::add_svg_stamp`]
 //! as a `/Stamp` annotation's appearance.
 
+use super::AnnotationsMut;
 use std::collections::HashMap;
 
 use super::{AnnotKind, Command, CommandKind, EditError, EditSession, MarkupOptions, ObjectWrite};
@@ -172,31 +173,6 @@ impl EditSession {
         layer: Option<ObjId>,
     ) -> Result<PlacedSvg, EditError> {
         self.on_layer_if(page_index, layer, |s| s.add_svg(page_index, rect, svg))
-    }
-
-    /// Place `svg` as a `/Stamp` annotation (§12.5.6.12) whose `/AP /N` is
-    /// the drawing's Form XObject, stretched to `rect` by the §12.5.5
-    /// appearance algorithm. No `/Name`: the face matches no standard stamp.
-    /// One undo entry ([`CommandKind::AddAnnotation`]).
-    ///
-    /// `options` supplies `/CA`, the note (`/Contents`, `/T`, `/M`) and the
-    /// layer, as on every markup verb.
-    ///
-    /// # Errors
-    ///
-    /// The [`MarkupOptions`] refusals; then as [`Self::add_svg`], except that
-    /// the gate is the annotation one (`/P` 2 certification permits it).
-    pub fn add_svg_stamp(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        svg: &ImportedSvg,
-        options: &MarkupOptions,
-    ) -> Result<PlacedSvg, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            s.stamp_svg(page_index, rect, svg, options)
-        })
     }
 
     fn stamp_svg(
@@ -381,5 +357,32 @@ fn remap(o: &Object, ids: &HashMap<ObjId, ObjId>) -> Object {
         Object::Array(a) => Object::Array(a.iter().map(|v| remap(v, ids)).collect()),
         Object::Dict(d) => Object::Dict(remap_dict(d, ids)),
         other => other.clone(),
+    }
+}
+
+impl AnnotationsMut<'_> {
+    /// Place `svg` as a `/Stamp` annotation (§12.5.6.12) whose `/AP /N` is
+    /// the drawing's Form XObject, stretched to `rect` by the §12.5.5
+    /// appearance algorithm. No `/Name`: the face matches no standard stamp.
+    /// One undo entry ([`CommandKind::AddAnnotation`]).
+    ///
+    /// `options` supplies `/CA`, the note (`/Contents`, `/T`, `/M`) and the
+    /// layer, as on every markup verb.
+    ///
+    /// # Errors
+    ///
+    /// The [`MarkupOptions`] refusals; then as [`EditSession::add_svg`], except that
+    /// the gate is the annotation one (`/P` 2 certification permits it).
+    pub fn add_svg_stamp(
+        &mut self,
+        page_index: usize,
+        rect: Rect,
+        svg: &ImportedSvg,
+        options: &MarkupOptions,
+    ) -> Result<PlacedSvg, EditError> {
+        options.validate()?;
+        self.session.on_layer_if(page_index, options.layer, |s| {
+            s.stamp_svg(page_index, rect, svg, options)
+        })
     }
 }

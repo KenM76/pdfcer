@@ -1,8 +1,8 @@
 //! Writing a dynamic XFA form's computed pages into the file
 //! ([`EditSession::materialize_xfa`]; decision 204).
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use super::FormsMut;
+use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use std::collections::HashMap;

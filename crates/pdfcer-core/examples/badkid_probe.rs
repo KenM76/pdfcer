@@ -234,7 +234,7 @@ fn main() {
 
         match op {
             0..=3 => {
-                let result = session.delete_annotation(target);
+                let result = session.annotations_mut().delete_annotation(target);
                 println!(
                     "step {step}: op={op} param={param} delete_annotation({target:?}) -> {}",
                     match &result {

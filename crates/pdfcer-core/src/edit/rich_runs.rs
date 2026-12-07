@@ -1,7 +1,7 @@
 //! Filling a rich-text field from styled runs rather than markup.
 
-use super::{EditError, RichFillOutcome};
 use super::FormsMut;
+use super::{EditError, RichFillOutcome};
 use crate::richtext::{self, FlatText, Run};
 
 impl FormsMut<'_> {

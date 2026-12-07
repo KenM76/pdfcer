@@ -126,6 +126,7 @@ fn shown_lines(ap: &str) -> usize {
 fn a_newline_in_a_multiline_text_box_makes_a_line() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("FIRST LINE\nSECOND LINE", true))
         .expect("author a multiline text box");
 
@@ -155,6 +156,7 @@ fn a_newline_in_a_multiline_text_box_makes_a_line() {
 fn a_windows_line_ending_makes_a_line_too() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("FIRST LINE\r\nSECOND LINE", true))
         .expect("author");
 
@@ -176,6 +178,7 @@ fn a_windows_line_ending_makes_a_line_too() {
 fn a_single_line_box_still_flattens_the_newline_to_a_space() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("FIRST LINE\nSECOND LINE", false))
         .expect("author");
 
@@ -202,6 +205,7 @@ fn a_single_line_box_still_flattens_the_newline_to_a_space() {
 fn a_real_unencodable_character_is_still_substituted() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("BEFORE \u{4E2D} AFTER", true))
         .expect("author");
 
@@ -221,6 +225,7 @@ fn a_real_unencodable_character_is_still_substituted() {
 fn two_newlines_make_a_blank_line() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("FIRST\n\nTHIRD", true))
         .expect("author");
 

@@ -34,7 +34,8 @@ pub(crate) fn cmd_respan_markup(
         Ok(id) => id,
         Err(code) => return code,
     };
-    let change = match session.respan_text_markup(annot_id, &quads, modified) {
+    let mut annots = session.annotations_mut();
+    let change = match annots.respan_text_markup(annot_id, &quads, modified) {
         Ok(c) => c,
         Err(err) => return report_edit_error(input, &err),
     };

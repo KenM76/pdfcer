@@ -128,6 +128,8 @@ mod flatten_dimensions;
 mod free_text_rebake;
 mod markup_rebake_keys;
 pub use dimension_centre_mark::{CentreMarkHost, CentreMarkOutcome};
+mod annot_handle;
+pub use annot_handle::{AnnotationShapes, AnnotationShapesMut, Annotations, AnnotationsMut};
 mod dimension_handle;
 pub use dimension_handle::{Dimensions, DimensionsMut};
 mod form_handle;
@@ -14793,28 +14795,6 @@ impl EditSession {
         self.copy_selection(page_index, object_indices, &[])
     }
 
-    /// **Copy a selection of ANNOTATIONS to a clipboard payload**
-    /// (`Pass 120.4`).
-    ///
-    /// `annotation_indices` index the page's `/Annots` in document order —
-    /// the same order [`crate::annot::page_annotations`] returns and a shell
-    /// enumerates with. **A different address space from
-    /// [`Self::copy_objects`]'**: an annotation is not content, so it has no
-    /// paint-order index, which is why the two verbs cannot share one list.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`], or [`EditError::VectorEdit`] with
-    /// `ObjectOutOfRange` for an annotation index the page does not have —
-    /// refusing the whole call, not the valid remainder (`R168`).
-    pub fn copy_annotations(
-        &self,
-        page_index: usize,
-        annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
-        self.copy_selection(page_index, &[], annotation_indices)
-    }
-
     /// **Copy content objects AND annotations in one gesture** (`Pass 120.4`).
     ///
     /// The one body [`Self::copy_objects`] and [`Self::copy_annotations`] are
@@ -15799,31 +15779,6 @@ impl EditSession {
         Ok(clip)
     }
 
-    /// **Cut annotations** — copy them to the clipboard and remove them, as
-    /// ONE undo entry (`Pass 168.0`).
-    ///
-    /// The annotation twin of [`Self::cut_objects`], which had covered
-    /// content objects only since `Pass 120.x`: a marked-up drawing's marquee
-    /// catches comments and ce dimensions, and until now the only thing that
-    /// could be *cut* out of one was the geometry underneath them.
-    ///
-    /// `annotation_indices` are positions in the page's `/Annots` array —
-    /// the same address space [`Self::copy_annotations`] takes, and
-    /// deliberately not the content objects' paint-order space.
-    ///
-    /// # Errors
-    ///
-    /// Everything [`Self::copy_annotations`] or [`Self::delete_annotation`]
-    /// would raise, plus [`EditError::CutWouldNotSurvive`] — see
-    /// [`Self::cut_selection`], whose body this is.
-    pub fn cut_annotations(
-        &mut self,
-        page_index: usize,
-        annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
-        self.cut_selection(page_index, &[], annotation_indices)
-    }
-
     /// **Cut content objects AND annotations in one gesture** (`Pass 168.0`).
     ///
     /// The cut twin of [`Self::copy_selection`], and the body
@@ -15949,7 +15904,7 @@ impl EditSession {
         // 4. PRE-FLIGHT every annotation deletion, so a refusal half way down
         //    the selection does not leave the earlier half deleted.
         for &id in &targets {
-            self.annotation_deletion_preview(id)?;
+            self.annotations().annotation_deletion_preview(id)?;
         }
 
         // 5. DELETE, then fold.
@@ -15971,7 +15926,7 @@ impl EditSession {
             if self.value(id).is_none() {
                 continue;
             }
-            self.delete_annotation(id)?;
+            self.annotations_mut().delete_annotation(id)?;
         }
         let committed = self.core.undo.len().saturating_sub(depth_before);
         let _ = self.coalesce_last(committed, CommandKind::CutSelection);
@@ -28261,219 +28216,6 @@ impl EditSession {
         af.insert(Name::from(b"DR"), Object::Dict(dr));
     }
 
-    /// Author a geometric-markup annotation onto a page (Pass 6.1).
-    ///
-    /// Generates a full `/AP` `/N` appearance (R44 — never a private
-    /// pdfcer-only rendering) with [`crate::annot_author::build_appearance`],
-    /// creates the appearance stream and the annotation dictionary as new
-    /// indirect objects, and patches the page's `/Annots` array — **without
-    /// touching the page's content stream** (R47, the minimal-diff best
-    /// case). The whole thing is **one** undoable command (§11.3, R49): the
-    /// appearance, the annotation, and the `/Annots` patch undo together.
-    ///
-    /// Returns the new annotation object's id.
-    ///
-    /// ## Guards, in order
-    ///
-    /// 1. **Encrypted document ⇒ refused by name** ([`EditError::DocumentEncrypted`],
-    ///    X10). Authoring strings into an encrypted file needs per-object
-    ///    encryption, which is Pass 5; the R37 encoder seam already exists,
-    ///    so the future fix is a plug-in.
-    /// 2. **Enforced certification signature ⇒ refused**
-    ///    ([`EditError::CertificationForbidsChange`], X11). This reuses the
-    ///    Pass 3.2 [`EditSession::check_certification`] machinery unchanged
-    ///    rather than re-deriving §12.8.2.2's per-`/P` gradation. It is
-    ///    **deliberately conservative and may over-refuse**: DocMDP Table
-    ///    254 permits annotation *addition* at `P = 3`, but the existing
-    ///    check treats every enforced certification as forbidding. Over-
-    ///    refusal is fail-clean-safe (worst case pdfcer declines an edit
-    ///    DocMDP would allow, never the reverse); a per-`/P` annotation-
-    ///    permission refinement is a named residual for a spec-verified
-    ///    follow-up.
-    /// 3. **Object creation that would expose `/Size`-hidden objects ⇒
-    ///    refused** ([`EditError::ObjectCreationWouldExposeHiddenObjects`]),
-    ///    the same guard [`EditSession::set_info_field`] applies.
-    /// 4. **Geometry with no points ⇒ refused** ([`EditError::EmptyGeometry`]).
-    ///
-    /// # Errors
-    ///
-    /// Any of the guards above, plus [`EditError::PageOutOfRange`],
-    /// [`EditError::PageTree`], [`EditError::ObjectNumbersExhausted`],
-    /// [`EditError::AnnotsNotAnArray`], or [`EditError::NotADictionary`]
-    /// (a page that is not a dictionary).
-    pub fn add_markup(&mut self, page_index: usize, spec: &MarkupSpec) -> Result<ObjId, EditError> {
-        self.add_markup_with(page_index, spec, &MarkupOptions::default())
-    }
-
-    /// Author a geometric-markup annotation **at a whole-annotation
-    /// opacity**, in one act and one undo entry (`Pass 81.1`).
-    ///
-    /// Identical to [`Self::add_markup`] in every respect except that
-    /// [`MarkupOptions`] is applied to the annotation dictionary as it is
-    /// built. `add_markup` is exactly this call with
-    /// [`MarkupOptions::default`].
-    ///
-    /// # The bug this verb exists to remove, which is an UNDO bug
-    ///
-    /// `/CA` was reachable only through
-    /// [`Self::set_markup_style`] — a *restyle* verb, which by definition
-    /// operates on an annotation that already exists. So a shell placing a
-    /// 40 %-opaque highlight had to author it opaque and then restyle it:
-    ///
-    /// ```text
-    /// let id = session.add_markup(page, &spec)?;         // opaque
-    /// session.set_markup_style(id, &MarkupStyle {        // now translucent
-    ///     opacity: Some(StyleEdit::Set(0.4)),
-    ///     ..Default::default()
-    /// })?;
-    /// ```
-    ///
-    /// Two verbs, and — the part that is a defect rather than an
-    /// inconvenience — **two undo entries**. An operator who draws a
-    /// translucent highlight and presses Ctrl+Z once gets an **opaque
-    /// highlight**: a state they never asked for and could not have
-    /// created any other way. That reads as a bug in undo, and it is one.
-    ///
-    /// The consuming shell reported it under decision 058 rather than
-    /// coalescing the pair on its side, which is what let it be fixed
-    /// where it belongs. A shell-side coalesce would have worked and would
-    /// have left every other consumer with the same defect.
-    ///
-    /// # Why an options struct rather than a field on [`MarkupSpec`]
-    ///
-    /// The request asked for `opacity: Option<f64>` on `MarkupSpec`.
-    /// `MarkupSpec` is an **enum of eight geometric variants**, so that
-    /// would be eight copies of one field and eight construction sites to
-    /// update — and, worse, it would put a whole-annotation property
-    /// alongside `rect`, `border_width` and `endings`, which describe what
-    /// the appearance **draws**.
-    ///
-    /// `/CA` does not affect what the appearance draws. §12.5.2 Table 164
-    /// makes it the constant alpha with which the **annotation is
-    /// composited onto the page**, and pdfcer's generated appearances
-    /// deliberately leave their own graphics-state alpha at 1.0 so the two
-    /// cannot compound. That is a property of the annotation, not of its
-    /// geometry — the same category as `/T`, `/Contents`, `/NM` and `/M`,
-    /// which is what this struct is shaped to carry as they land.
-    ///
-    /// # Errors
-    ///
-    /// Exactly [`Self::add_markup`]'s, plus
-    /// [`EditError::MarkupOpacityOutOfRange`] when
-    /// [`MarkupOptions::opacity`] is outside `0.0..=1.0` or is not finite.
-    /// **Refused by name rather than clamped**, unlike
-    /// [`Self::set_markup_style`], which clamps: a restyle is correcting a
-    /// value that already exists and clamping keeps the annotation
-    /// renderable, whereas an *author* call with an out-of-range alpha is a
-    /// caller bug, and silently authoring 1.0 for a requested 4.0 would put
-    /// an opaque annotation on the page while reporting success.
-    pub fn add_markup_with(
-        &mut self,
-        page_index: usize,
-        spec: &MarkupSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        // Validated BEFORE any guard that costs work and before any object
-        // is allocated, so a rejected opacity leaves the session
-        // byte-identical rather than partway through a command.
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            s.add_markup_inner(page_index, spec, options)
-        })
-    }
-
-    /// Draw a markup shape as **ordinary page content** rather than as an
-    /// annotation: the same bytes [`Self::add_markup_with`] would put in the
-    /// annotation's `/AP` `/N`, appended to the page's `/Contents` (§7.8.2)
-    /// inside `q`…`Q`, with the resources they use (the Highlight Multiply
-    /// `/ExtGState`) bound under fresh page-resource names.
-    ///
-    /// The result is a vector object like any the page already has: the
-    /// move, transform and delete verbs handle it, and no comment panel lists
-    /// it. One undo entry.
-    ///
-    /// [`MarkupOptions::opacity`] becomes an `/ExtGState` with `/CA` and
-    /// `/ca` (§8.4.5 Table 57) selected before the shape, since page content
-    /// has no annotation to carry `/CA`. [`MarkupOptions::dash`] draws as it
-    /// does on the annotation. [`MarkupOptions::note`] has nowhere to go in
-    /// page content; it is not written, and the outcome discloses that.
-    /// [`MarkupOptions::hand_signature`] wraps the drawn content in a
-    /// hand-signature sequence ([`crate::hand_sig`]), inside the layer's
-    /// section when both are set.
-    ///
-    /// ```
-    /// use pdfcer_core::annot_author::{Color, MarkupSpec};
-    /// use pdfcer_core::document::Document;
-    /// use pdfcer_core::edit::{EditSession, MarkupOptions};
-    /// use pdfcer_core::page_tree::Rect;
-    ///
-    /// let bytes = std::fs::read(concat!(
-    ///     env!("CARGO_MANIFEST_DIR"),
-    ///     "/../../fixtures/synthetic/hello.pdf"
-    /// ))?;
-    /// let mut s = EditSession::new(Document::from_bytes(bytes)?);
-    /// let spec = MarkupSpec::Square {
-    ///     rect: Rect { llx: 100.0, lly: 100.0, urx: 200.0, ury: 150.0 },
-    ///     border: Some(Color::Rgb(1.0, 0.0, 0.0)),
-    ///     interior: None,
-    ///     border_width: 2.0,
-    ///     border_effect: None,
-    /// };
-    /// let drawn = s.add_markup_as_content(0, &spec, &MarkupOptions::default())?;
-    /// assert!(!drawn.objects.is_empty());
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::MarkupOpacityOutOfRange`], [`EditError::HandSignature`]
-    /// for an empty field name, and the geometry refusals of
-    /// [`Self::add_markup_with`], before anything is written; then
-    /// [`Self::paste_objects`]'s: encryption, certification (this modifies
-    /// page content, so the strict gate applies, not the annotation one),
-    /// and [`EditError::PageOutOfRange`].
-    pub fn add_markup_as_content(
-        &mut self,
-        page_index: usize,
-        spec: &MarkupSpec,
-        options: &MarkupOptions,
-    ) -> Result<MarkupContentOutcome, EditError> {
-        options.validate_values()?;
-        validate_geometry(spec)?;
-        let authored = annot_author::build_appearance_opts(
-            spec,
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
-                dash: options.dash.clone(),
-                highlighter: options.highlighter,
-            },
-        );
-        let clip = markup_content_clip(&authored, options.opacity);
-        let before = match self.page_objects(page_index) {
-            Ok(objects) => objects.objects.len(),
-            Err(EditError::VectorEditNoContents { .. }) => 0,
-            Err(e) => return Err(e),
-        };
-        let marks = content_mark::ContentMarks {
-            layer: options.layer,
-            hand_signature: options.hand_signature.as_deref(),
-            ocr_layer: None,
-        };
-        let (mut paste, _) = self.marked_if(page_index, marks, |s| {
-            s.paste_objects_unlayered(page_index, &clip, crate::vector::Matrix::IDENTITY)
-        })?;
-        if options.note.is_some() {
-            paste
-                .disclosures
-                .push("the note was not written: page content carries no comment text".to_owned());
-        }
-        let after = self.page_objects(page_index)?.objects.len();
-        Ok(MarkupContentOutcome {
-            objects: before..after,
-            paste,
-        })
-    }
-
     fn add_markup_inner(
         &mut self,
         page_index: usize,
@@ -28840,58 +28582,6 @@ impl EditSession {
         (file_stream, spec)
     }
 
-    /// Author a page-level **file attachment annotation** (ISO 32000-1
-    /// §12.5.6.15, Table 184): an icon on page `page_index` whose `/FS`
-    /// embeds `spec.bytes` as `spec.file_name`. One undo entry.
-    ///
-    /// - `/Name` is `AttachmentIcon`'s name; the icon is pdfcer's own
-    ///   drawing (the standard names icons but defines no artwork).
-    /// - `options.note` supplies `/Contents` (the description a reader shows,
-    ///   used in preference to the filespec's `/Desc`), `/T` (the author,
-    ///   not the file name) and `/M`. Its text is also written as the
-    ///   filespec's `/Desc`, so both routes agree.
-    /// - The file specification is indirect and carries `/EF`, which PDF 2.0
-    ///   requires of this annotation. It is **not** added to the
-    ///   `/EmbeddedFiles` name tree: an annotation's file is private to it
-    ///   and deleting the annotation removes it. It is still listed and
-    ///   extractable through [`crate::attachments`] as a page-level
-    ///   attachment.
-    ///
-    /// # Errors
-    ///
-    /// The guards every annotation-authoring verb applies, in the same
-    /// order: [`EditError::MarkupOpacityOutOfRange`],
-    /// [`EditError::LayerNotFound`], [`EditError::DocumentEncrypted`], the
-    /// certification refusal, [`EditError::PageOutOfRange`] and
-    /// [`EditError::ObjectCreationWouldExposeHiddenObjects`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::FileAttachmentSpec;
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document) -> Result<(), pdfcer_core::edit::EditError> {
-    /// let mut session = EditSession::new(doc);
-    /// let rect = Rect { llx: 72.0, lly: 700.0, urx: 92.0, ury: 724.0 };
-    /// let spec = FileAttachmentSpec::new(rect, "notes.txt", b"hello".to_vec());
-    /// let annot = session.add_file_attachment_annotation(0, &spec, &MarkupOptions::default())?;
-    /// # let _ = annot;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn add_file_attachment_annotation(
-        &mut self,
-        page_index: usize,
-        spec: &FileAttachmentSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            s.add_file_attachment_annotation_inner(page_index, spec, options)
-        })
-    }
-
     fn add_file_attachment_annotation_inner(
         &mut self,
         page_index: usize,
@@ -29006,222 +28696,6 @@ impl EditSession {
         Ok((annot_id, annot, ap_write))
     }
 
-    /// Author a **sound annotation** (ISO 32000-1 §12.5.6.16, Table 185) on
-    /// page `page_index`: an icon that plays `spec.sound`. One undo entry.
-    ///
-    /// - The samples are embedded Flate-compressed as a sound object
-    ///   (§13.3, Table 294) with `/Type /Sound /R /C /B /E` always written,
-    ///   defaults included; `/CO`/`/CP` never are.
-    /// - `/Name` is [`annot_author::SoundIcon`]'s name; the icon is pdfcer's
-    ///   own drawing. `options.note` supplies `/Contents`, `/T` and `/M`.
-    /// - Sound annotations are deprecated in PDF 2.0 ("should not be
-    ///   written"); this writes one when asked and the CLI says so.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::add_file_attachment_annotation`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::SoundSpec;
-    /// # use pdfcer_core::sound::{SoundData, WavImportOptions};
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document, wav: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
-    /// let mut session = EditSession::new(doc);
-    /// let import = SoundData::from_wav(wav, &WavImportOptions::default())?;
-    /// let rect = Rect { llx: 72.0, lly: 700.0, urx: 92.0, ury: 720.0 };
-    /// session.add_sound_annotation(0, &SoundSpec::new(rect, import.sound), &MarkupOptions::default())?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn add_sound_annotation(
-        &mut self,
-        page_index: usize,
-        spec: &SoundSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (annot_id, mut annot, ap_write) =
-                s.stage_authored_icon(annot_author::sound(spec), page_id, options)?;
-            let sound_id = ObjId::new(s.alloc_number()?, 0);
-            let encoded = crate::filters::flate::encode(&spec.sound.samples);
-            let mut dict = spec.sound.stream_dict();
-            dict.insert(
-                Name::from(b"Filter"),
-                Object::Name(Name::from(b"FlateDecode")),
-            );
-            dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(encoded.len()).unwrap_or(i64::MAX)),
-            );
-            let data_span = s.stage_bytes(&encoded);
-            annot.insert(Name::from(b"Sound"), Object::Reference(sound_id));
-
-            let mut objects = vec![
-                ap_write,
-                ObjectWrite {
-                    id: annot_id,
-                    before: None,
-                    after: Some(Object::Dict(annot)),
-                },
-                ObjectWrite {
-                    id: sound_id,
-                    before: None,
-                    after: Some(Object::Stream(Stream { dict, data_span })),
-                },
-            ];
-            objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
-            s.commit(Command {
-                kind: CommandKind::AddAnnotation {
-                    kind: AnnotKind::Sound,
-                },
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-            Ok(annot_id)
-        })
-    }
-
-    /// Author a **screen annotation** (ISO 32000-1 §12.5.6.18, Table 187)
-    /// on page `page_index`: a region that plays `spec.bytes` as an embedded
-    /// media clip. One undo entry. Returns the screen annotation's id.
-    ///
-    /// Writes the minimal viable chain (§13.2): the screen, with a
-    /// rendition action (§12.6.4.13, `/OP 0`, `/AN` = the screen) as `/A`
-    /// or, for [`annot_author::ScreenTrigger::PageOpen`], `/AA /PO`; an
-    /// indirect media rendition (`/S /MR`); media clip data (`/S /MCD`,
-    /// `/CT`, `/P << /TF >>`); a full filespec with `/Type /Filespec` (a
-    /// clip whose `/D` lacks `/Type` is non-viable); and the embedded file
-    /// stream. The screen always carries `/P` (required when a rendition
-    /// references it) and an `/AP` of pdfcer's drawing (required in PDF 2.0).
-    ///
-    /// - `/T` is `spec.title`. `options.note`'s text becomes `/Contents`;
-    ///   its author is **not** written, because a screen's `/T` is a title.
-    /// - The file is not added to `/EmbeddedFiles`; it belongs to the clip.
-    /// - The header version is not raised to 1.5, as no pdfcer verb raises
-    ///   it.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::add_file_attachment_annotation`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::ScreenSpec;
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document, mp4: Vec<u8>) -> Result<(), pdfcer_core::edit::EditError> {
-    /// let mut session = EditSession::new(doc);
-    /// let rect = Rect { llx: 72.0, lly: 500.0, urx: 392.0, ury: 680.0 };
-    /// let spec = ScreenSpec::new(rect, "clip.mp4", "video/mp4", mp4);
-    /// session.add_screen_annotation(0, &spec, &MarkupOptions::default())?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn add_screen_annotation(
-        &mut self,
-        page_index: usize,
-        spec: &ScreenSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (annot_id, mut annot, ap_write) =
-                s.stage_authored_icon(annot_author::screen(spec), page_id, options)?;
-            annot.remove(b"T");
-            if let Some(title) = &spec.title {
-                annot.insert(Name::from(b"T"), Object::String(encode_text_string(title)));
-            }
-            let rendition_id = ObjId::new(s.alloc_number()?, 0);
-            let clip_id = ObjId::new(s.alloc_number()?, 0);
-            let spec_id = ObjId::new(s.alloc_number()?, 0);
-            let file_id = ObjId::new(s.alloc_number()?, 0);
-            let (mut file_stream, filespec) =
-                s.embedded_file_objects(&spec.file_name, &spec.bytes, (None, None), file_id);
-            if let Object::Stream(st) = &mut file_stream {
-                st.dict.insert(
-                    Name::from(b"Subtype"),
-                    Object::Name(Name(spec.content_type.as_bytes().to_vec())),
-                );
-            }
-            let clip_name = Object::String(encode_text_string(&spec.file_name));
-
-            let mut perms = Dict::new();
-            perms.insert(
-                Name::from(b"Type"),
-                Object::Name(Name::from(b"MediaPermissions")),
-            );
-            perms.insert(
-                Name::from(b"TF"),
-                Object::String(spec.temp_access.as_bytes().to_vec()),
-            );
-            let mut clip = Dict::new();
-            clip.insert(Name::from(b"Type"), Object::Name(Name::from(b"MediaClip")));
-            clip.insert(Name::from(b"S"), Object::Name(Name::from(b"MCD")));
-            clip.insert(Name::from(b"N"), clip_name.clone());
-            clip.insert(
-                Name::from(b"CT"),
-                Object::String(spec.content_type.as_bytes().to_vec()),
-            );
-            clip.insert(Name::from(b"D"), Object::Reference(spec_id));
-            clip.insert(Name::from(b"P"), Object::Dict(perms));
-
-            let mut rendition = Dict::new();
-            rendition.insert(Name::from(b"Type"), Object::Name(Name::from(b"Rendition")));
-            rendition.insert(Name::from(b"S"), Object::Name(Name::from(b"MR")));
-            rendition.insert(Name::from(b"N"), clip_name);
-            rendition.insert(Name::from(b"C"), Object::Reference(clip_id));
-
-            let mut action = Dict::new();
-            action.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            action.insert(Name::from(b"S"), Object::Name(Name::from(b"Rendition")));
-            action.insert(Name::from(b"OP"), Object::Integer(0));
-            action.insert(Name::from(b"AN"), Object::Reference(annot_id));
-            action.insert(Name::from(b"R"), Object::Reference(rendition_id));
-            match spec.trigger {
-                annot_author::ScreenTrigger::Click => {
-                    annot.insert(Name::from(b"A"), Object::Dict(action));
-                }
-                annot_author::ScreenTrigger::PageOpen => {
-                    let mut aa = Dict::new();
-                    aa.insert(Name::from(b"PO"), Object::Dict(action));
-                    annot.insert(Name::from(b"AA"), Object::Dict(aa));
-                }
-            }
-
-            let new = |id, obj| ObjectWrite {
-                id,
-                before: None,
-                after: Some(obj),
-            };
-            let mut objects = vec![
-                ap_write,
-                new(annot_id, Object::Dict(annot)),
-                new(rendition_id, Object::Dict(rendition)),
-                new(clip_id, Object::Dict(clip)),
-                new(spec_id, Object::Dict(filespec)),
-                new(file_id, file_stream),
-            ];
-            objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
-            s.commit(Command {
-                kind: CommandKind::AddAnnotation {
-                    kind: AnnotKind::Screen,
-                },
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-            Ok(annot_id)
-        })
-    }
-
     /// A form content stream painting `/Poster` inside a `rect`-sized box,
     /// aspect ratio kept, centred, honouring `orientation`. `stored` is the
     /// image's `/Width` and `/Height`.
@@ -29321,69 +28795,6 @@ impl EditSession {
                 })
             }
         }
-    }
-
-    /// Author a **caret annotation** (ISO 32000-1 §12.5.6.11, Table 180):
-    /// a proofreading mark on page `page_index` showing where text is to be
-    /// inserted. One undo entry.
-    ///
-    /// - `options.note` carries the text to insert (`/Contents`), the author
-    ///   (`/T`) and `/M`; `opacity` and `layer` apply as on every markup verb.
-    /// - `/Sy /P` is written for [`annot_author::CaretSymbol::Paragraph`];
-    ///   the default `None` omits `/Sy`. `/RD` is not written. The caret and
-    ///   pilcrow are pdfcer's own drawing — the standard defines no artwork.
-    /// - Advisory only, as in every reader: page content is not changed.
-    ///
-    /// To propose replacing existing text, use [`Self::add_replace_text`].
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::add_file_attachment_annotation`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupNote, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::CaretSpec;
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document) -> Result<(), pdfcer_core::edit::EditError> {
-    /// let mut session = EditSession::new(doc);
-    /// let spec = CaretSpec::new(Rect { llx: 100.0, lly: 500.0, urx: 108.0, ury: 510.0 });
-    /// let options = MarkupOptions { note: Some(MarkupNote::new("not ")), ..Default::default() };
-    /// session.add_caret_annotation(0, &spec, &options)?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn add_caret_annotation(
-        &mut self,
-        page_index: usize,
-        spec: &CaretSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (annot_id, annot, ap_write) =
-                s.stage_authored_icon(annot_author::caret(spec), page_id, options)?;
-            let mut objects = vec![
-                ap_write,
-                ObjectWrite {
-                    id: annot_id,
-                    before: None,
-                    after: Some(Object::Dict(annot)),
-                },
-            ];
-            objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
-            s.commit(Command {
-                kind: CommandKind::AddAnnotation {
-                    kind: AnnotKind::Caret,
-                },
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-            Ok(annot_id)
-        })
     }
 
     /// Author a **Replace Text** edit: a `/Caret` at `caret.rect` and a
@@ -29929,1185 +29340,6 @@ impl EditSession {
             trailer: None,
         });
         Ok(())
-    }
-
-    /// Rotate an annotation about `anchor` by `degrees` anticlockwise
-    /// (`Pass 155.0`) — the third of the transform trio, after
-    /// [`Self::move_annotation`] and [`Self::resize_annotation`].
-    ///
-    /// # Why this one does NOT have resize's appearance problem
-    ///
-    /// §12.5.5's placement matrix **A** *"scales and translates"* — it cannot
-    /// rotate, and `/Rect` is required to be upright (§12.5.2). So a rotation
-    /// cannot be expressed by moving the rectangle, the way a translation and
-    /// a scale can.
-    ///
-    /// It does not need to be. Step (a) transforms the appearance `BBox`
-    /// **through its own `/Matrix`** to *"produce a quadrilateral with
-    /// arbitrary orientation"*, and step (c) concatenates that `/Matrix` with
-    /// **A**. **The rotation belongs in `/Matrix`**, which the standard
-    /// provides for explicitly.
-    ///
-    /// That makes rotation strictly better behaved than resize:
-    ///
-    /// * **A foreign appearance rotates correctly** — pdfcer composes a
-    ///   rotation into the existing `/Matrix` rather than redrawing, so no
-    ///   producer's artwork is replaced. `resize_annotation` refuses in that
-    ///   position; this verb does not have to.
-    /// * **Nothing distorts.** A rotation is an isometry: every length is
-    ///   preserved, including the drawn stroke width. There is no
-    ///   `scale_stroke_width` question here and no options type at all.
-    ///
-    /// # `/Rect` grows, and that is correct — but it must grow from the
-    /// ARTWORK, not from itself (`Pass 155.1`)
-    ///
-    /// A rotated shape's upright bounding box is larger than the original
-    /// unless the angle is a multiple of 90°. `/Rect` must be upright, so it
-    /// becomes that larger box — [`AnnotationRotate::to`] reports it. **The
-    /// artwork does not grow**; only the rectangle that bounds it does.
-    ///
-    /// **THAT WAS TRUE OF THE FIRST ROTATION AND FALSE OF EVERY ONE
-    /// AFTER IT, FROM `Pass 155.0` UNTIL `Pass 155.1` (2026-09-07).** The
-    /// operator reported it himself — *"the rotate bug in the review objects
-    /// where the object gets larger with each enactment of the tool"* — and
-    /// `pdfcer-gui` refuted the sentence above with rendered pixels rather
-    /// than with an argument: on a 140 × 60 pt `/Square`, one 60° turn drew
-    /// an ink box of 243 × 302 device px (exactly right —
-    /// 140·cos 60 + 60·sin 60 = 121.96 pt) while **four 15° turns drew
-    /// 469 × 430**, 1.93× wider and 1.42× taller.
-    ///
-    /// **The mechanism, and it is worth stating because both halves were
-    /// individually correct.** The new `/Rect` was the upright bound of the
-    /// four rotated corners of the CURRENT `/Rect`, and the rotation was
-    /// composed into the appearance's own `/Matrix`. After turn 1 those
-    /// agree: the transformed `BBox` bounds to exactly the new rectangle,
-    /// so §12.5.5 step (c)'s matrix **A** is unit-scale and the ink is drawn
-    /// at true size. Turn 2 bounds an **already-enlarged rectangle**, while
-    /// `/Matrix` has only reached 2θ — so step (c), which *"scales and
-    /// translates"* **A** to fit the transformed `BBox` onto `/Rect`
-    /// exactly, **scales the artwork up** to fill the surplus. Every turn
-    /// compounds it.
-    ///
-    /// **The rule now:** the rectangle is a function of the artwork's
-    /// current orientation, never of the previous rectangle. Three sources,
-    /// tried in order and named in the outcome
-    /// ([`AnnotationRotate::rect_derived_from`]): the appearance `BBox`
-    /// through the composed `/Matrix` ([`RectDerivation::Artwork`]); the
-    /// rotated geometry keys plus the old border allowance
-    /// ([`RectDerivation::Geometry`]); and, only when the annotation carries
-    /// neither, the old corner-bound ([`RectDerivation::PreviousRect`]) —
-    /// which still does not compose, and says so.
-    ///
-    /// **The property this buys**, which is the acceptance criterion the
-    /// requester supplied as a test rather than as prose: *N* rotations
-    /// totalling θ and one rotation of θ produce the same drawn size.
-    ///
-    /// # What is left alone, and reported
-    ///
-    /// `/RD` — four insets measured along `/Rect`'s own axes (Table 175). At
-    /// an angle that is not a multiple of 90° no axis-aligned inset expresses
-    /// the rotated result, so pdfcer does not invent one and says it did not.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a
-    /// non-existent or non-annotation target, an annotation with no `/Rect`,
-    /// a widget or ce dimension (refused by name), and a non-finite angle.
-    pub fn rotate_annotation(
-        &mut self,
-        annot_id: ObjId,
-        anchor: (f64, f64),
-        degrees: f64,
-    ) -> Result<AnnotationRotate, EditError> {
-        use crate::vector::geometry::{Matrix, Point};
-
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-        // Guard 1 (X10): ENCRYPTION, checked FIRST — before any subtype
-        // routing — because it is a DOCUMENT-level fact. On an encrypted file
-        // nothing can be edited, so answering a widget with "use rotate_widget
-        // instead" would send the operator to a verb that fails the same way.
-        // The refusal the caller can act on comes first.
-        //
-        // DOCUMENTED BY THIS VERB SINCE IT SHIPPED AND NEVER ENFORCED until
-        // 2026-09-07: the `# Errors` list promised `DocumentEncrypted` and no
-        // code path could produce it. An audit found the same hole in five
-        // verbs at once, so this is a class fix. Spelled inline to match the
-        // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
-        // clause's own words: *"do not allow the annotation to be deleted or
-        // its properties (INCLUDING POSITION AND SIZE) to be modified"*.
-        // Position and size are exactly what the transform verbs change, and
-        // until 2026-09-07 all four of them ignored the flag while
-        // `set_markup_style`, `reshape_annotation` and the deletion guards
-        // honoured it — so a Locked markup could not be restyled and could be
-        // dragged anywhere. Found by an audit of the family, fixed as a class.
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-            });
-        }
-
-        if matches!(
-            self.delegated_route_for(annot_id, &target),
-            Some(AnnotationDeletionRoute::Dimension)
-        ) {
-            return Err(EditError::AnnotationMoveWrongVerb {
-                subtype: "ce dimension".to_owned(),
-                use_instead: "rotate_dimension",
-                why: "a ce dimension's orientation is part of its measurement, so turning it must re-measure rather than spin a rectangle",
-            });
-        }
-        if target.subtype == b"Widget" {
-            // `rotate_widget` EXISTS as of `Pass 177.0`, and this message
-            // had TWO factual errors besides the phantom, both found by the
-            // spec lookup that preceded building it:
-            //
-            //   1. "a quantised 0/90/180/270 declaration" -- the standard's
-            //      entire constraint is "shall be a multiple of 90", UNBOUNDED
-            //      (Table 189 / 2.0 Table 192). `-90`, `270` and `450` all
-            //      conform. The quantisation into `[0, 360)` is pdfcer's own
-            //      normalisation, which `rotate_widget` performs and reports.
-            //   2. "the field's appearance generator reads" -- true only while
-            //      a processor is REGENERATING. PDF Association erratum #56
-            //      (`ISO approved`) puts `MK` in 12.5.2's ignore-list, so a
-            //      conforming PDF 2.0 reader ignores `/MK` entirely when an
-            //      appearance stream is present, and most widgets have one.
-            //      That is precisely why `rotate_widget` redraws the `/AP`
-            //      rather than writing one key.
-            //
-            // The refusal itself stands unchanged in force: a widget's
-            // rotation is a quarter-turn declaration plus a redrawn
-            // appearance, and the free-angle transform this verb applies would
-            // be silently wrong for one.
-            return Err(EditError::AnnotationMoveWrongVerb {
-                subtype: "form widget".to_owned(),
-                use_instead: "rotate_widget",
-                why: "a widget's rotation is /MK /R (ISO 32000-1 12.5.6.19 Table 189), a multiple-of-90 declaration COUNTERCLOCKWISE relative to the page, plus an appearance redrawn in the rotated frame -- not a free-angle transform of a rectangle. Use rotate_widget(fqn, index, degrees), which does both",
-            });
-        }
-
-        if !degrees.is_finite() {
-            return Err(EditError::ResizeFactorInvalid {
-                axis: "degrees",
-                value: degrees,
-            });
-        }
-
-        self.check_certification_for_annotation()?;
-
-        let Some(rect) = target.rect else {
-            return Err(EditError::AnnotationRectMissing { subtype });
-        };
-        let Some(Object::Dict(dict)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "Rect",
-            });
-        };
-        let mut updated = dict.clone();
-
-        let radians = degrees.to_radians();
-        let pivot = Point {
-            x: anchor.0,
-            y: anchor.1,
-        };
-        // Rotation about a point, not about the origin. `Matrix::about`
-        // exists for exactly this and is used rather than hand-composing
-        // translate/rotate/translate -- one implementation of the idea.
-        let rot = Matrix::rotate(radians).about(pivot);
-
-        // ---- geometry keys. Rotating these is unconditional and exact.
-        //
-        // `Pass 155.1`: the points are collected as well as written, because
-        // the new /Rect is derived from the ARTWORK and the rotated geometry
-        // IS the artwork when there is no appearance stream. `before` gives
-        // back the border allowance the old rectangle carried; `after` gives
-        // the box the new one must contain.
-        let mut geometry_keys_rotated = Vec::new();
-        let mut geom_before: Vec<(f64, f64)> = Vec::new();
-        let mut geom_after: Vec<(f64, f64)> = Vec::new();
-        for key in [
-            b"L".as_slice(),
-            b"Vertices".as_slice(),
-            b"QuadPoints".as_slice(),
-            b"CL".as_slice(),
-        ] {
-            let resolved = updated.get(key).map(|o| self.graph().resolve(o).clone());
-            if let Some(Object::Array(items)) = resolved
-                && !items.is_empty()
-            {
-                let out = map_flat_collecting(&items, rot, &mut geom_before, &mut geom_after);
-                updated.insert(Name::from(key), Object::Array(out));
-                geometry_keys_rotated.push(String::from_utf8_lossy(key).into_owned());
-            }
-        }
-        let ink = updated
-            .get(b"InkList")
-            .map(|o| self.graph().resolve(o).clone());
-        if let Some(Object::Array(strokes)) = ink
-            && !strokes.is_empty()
-        {
-            let out: Vec<Object> = strokes
-                .iter()
-                .map(|st| match self.graph().resolve(st) {
-                    Object::Array(pts) => Object::Array(map_flat_collecting(
-                        pts,
-                        rot,
-                        &mut geom_before,
-                        &mut geom_after,
-                    )),
-                    other => other.clone(),
-                })
-                .collect();
-            updated.insert(Name::from(b"InkList"), Object::Array(out));
-            geometry_keys_rotated.push("InkList".to_owned());
-        }
-
-        // ---- the appearance's composed /Matrix, computed BEFORE /Rect
-        // because /Rect is now derived from it (`Pass 155.1`).
-        //
-        // About the appearance's OWN origin, not the page anchor: §12.5.5
-        // step (b) re-derives the translation from the new /Rect, so a
-        // page-space pivot composed in here would be applied twice.
-        let ap = Self::existing_appearance_id(&updated).and_then(|ap_id| match self.value(ap_id) {
-            Some(Object::Stream(stream)) => {
-                let stream = stream.clone();
-                let existing = read_matrix(&self.graph(), &stream.dict);
-                let bbox = stream
-                    .dict
-                    .get(b"BBox")
-                    .and_then(|o| read_rect_array(&self.graph(), o));
-                Some((ap_id, stream, existing, bbox))
-            }
-            _ => None,
-        });
-        let composed = ap.as_ref().map(|(_, _, existing, _)| {
-            existing.post_concat(crate::vector::geometry::Matrix::rotate(radians))
-        });
-
-        // ---- /Rect, derived from the artwork rather than from the previous
-        // /Rect (`Pass 155.1` — see the verb's doc comment for the defect
-        // this replaces and why the three rules are ordered this way).
-        let (rotated, rect_derived_from) = 'derive: {
-            // (a) The artwork is an appearance stream. §12.5.5 step (a) is
-            //     the only thing that says where its ink lands, so the new
-            //     rectangle is that box -- times whatever anisotropic scale
-            //     the OLD placement was already applying, so a producer's
-            //     deliberately-stretched appearance keeps its stretch.
-            //
-            //     That scale is invariant under this rule (the new /Rect is
-            //     the new box times it, so recovering it next turn yields the
-            //     same numbers), which is what makes the verb composable.
-            if let (Some((_, _, existing, Some(bbox))), Some(composed)) = (ap.as_ref(), composed)
-                && let Some(old_box) = transformed_box_bound(*bbox, *existing)
-                && let Some(new_box) = transformed_box_bound(*bbox, composed)
-            {
-                let sx = (rect.urx - rect.llx) / (old_box[2] - old_box[0]);
-                let sy = (rect.ury - rect.lly) / (old_box[3] - old_box[1]);
-                if sx.is_finite() && sy.is_finite() && sx > 0.0 && sy > 0.0 {
-                    let (w, h) = (
-                        (new_box[2] - new_box[0]) * sx,
-                        (new_box[3] - new_box[1]) * sy,
-                    );
-                    // The artwork's centre is the /Rect's centre (step (c)
-                    // maps the transformed box onto /Rect exactly), so it
-                    // moves exactly where the rotation sends that point.
-                    let c = rot.map_point(Point {
-                        x: (rect.llx + rect.urx) / 2.0,
-                        y: (rect.lly + rect.ury) / 2.0,
-                    });
-                    break 'derive (
-                        page_tree::Rect::from_corners(
-                            c.x - w / 2.0,
-                            c.y - h / 2.0,
-                            c.x + w / 2.0,
-                            c.y + h / 2.0,
-                        ),
-                        RectDerivation::Artwork,
-                    );
-                }
-            }
-            // (b) No usable appearance, but geometry keys turned exactly.
-            //     Bound them and re-apply the allowance the old rectangle
-            //     kept beyond the old geometry -- a single scalar, because
-            //     four per-side insets do not survive a rotation that is not
-            //     a quarter turn (the same reason /RD is left alone). The
-            //     allowance is invariant under this rule, so it composes.
-            if let (Some(b), Some(a)) = (bound_points(&geom_before), bound_points(&geom_after)) {
-                let pad = [
-                    b[0] - rect.llx,
-                    b[1] - rect.lly,
-                    rect.urx - b[2],
-                    rect.ury - b[3],
-                ]
-                .into_iter()
-                .fold(0.0f64, f64::max);
-                break 'derive (
-                    page_tree::Rect::from_corners(a[0] - pad, a[1] - pad, a[2] + pad, a[3] + pad),
-                    RectDerivation::Geometry,
-                );
-            }
-            // (c) Neither. The artwork is the rectangle itself -- a /Square
-            //     or /Circle with no /AP -- and there is nowhere to record an
-            //     orientation, so the upright bound of the rotated rectangle
-            //     is the only answer available. It is NOT composable and the
-            //     outcome says so.
-            let mapped: Vec<(f64, f64)> = [
-                (rect.llx, rect.lly),
-                (rect.urx, rect.lly),
-                (rect.urx, rect.ury),
-                (rect.llx, rect.ury),
-            ]
-            .into_iter()
-            .map(|(x, y)| {
-                let p = rot.map_point(Point { x, y });
-                (p.x, p.y)
-            })
-            .collect();
-            let b = bound_points(&mapped).unwrap_or([rect.llx, rect.lly, rect.urx, rect.ury]);
-            (
-                page_tree::Rect::from_corners(b[0], b[1], b[2], b[3]),
-                RectDerivation::PreviousRect,
-            )
-        };
-        updated.insert(
-            Name::from(b"Rect"),
-            Object::Array(vec![
-                Object::Real(rotated.llx),
-                Object::Real(rotated.lly),
-                Object::Real(rotated.urx),
-                Object::Real(rotated.ury),
-            ]),
-        );
-
-        let rd = updated.get(b"RD").map(|o| self.graph().resolve(o).clone());
-        let rect_differences_untouched = matches!(rd, Some(Object::Array(ref a)) if !a.is_empty());
-
-        // ---- the appearance: write back the /Matrix composed above.
-        let mut objects = Vec::new();
-        let mut appearance_matrix_updated = false;
-        if let (Some((ap_id, stream, _, _)), Some(composed)) = (ap, composed) {
-            let mut stream = stream;
-            stream.dict.insert(
-                Name::from(b"Matrix"),
-                Object::Array(
-                    [
-                        composed.a, composed.b, composed.c, composed.d, composed.e, composed.f,
-                    ]
-                    .iter()
-                    .map(|v| Object::Real(*v))
-                    .collect(),
-                ),
-            );
-            objects.push(ObjectWrite {
-                id: ap_id,
-                before: self.core.state.get(&ap_id).cloned(),
-                after: Some(Object::Stream(stream)),
-            });
-            appearance_matrix_updated = true;
-        }
-
-        objects.push(ObjectWrite {
-            id: annot_id,
-            before: self.core.state.get(&annot_id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-        self.commit(Command {
-            kind: CommandKind::RotateAnnotation,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        Ok(AnnotationRotate {
-            subtype: target.subtype_label(),
-            degrees,
-            from: rect,
-            to: rotated,
-            geometry_keys_rotated,
-            appearance_matrix_updated,
-            rect_differences_untouched,
-            rect_derived_from,
-        })
-    }
-
-    /// Set an annotation's rotation to an **absolute** angle about `anchor`
-    /// (`Pass 155.2`) — the typed-field companion to
-    /// [`Self::rotate_annotation`]'s drag-grip delta.
-    ///
-    /// `degrees` is measured anticlockwise **from the annotation's authored
-    /// orientation**, which is the orientation in which its appearance
-    /// stream was drawn — the same zero
-    /// [`crate::annot::Annotation::appearance_rotation_degrees`] reports
-    /// against, because both go through
-    /// [`crate::annot::rotation_degrees`].
-    ///
-    /// # Why this is not a convenience wrapper
-    ///
-    /// `pdfcer-gui` asked for it and gave the argument: **a properties field
-    /// is inherently absolute.** The operator sees `30°` and types `45°`.
-    /// Expressing that as a delta requires the shell to already know the
-    /// current angle *and* to trust that its idea of it matches the file's
-    /// — and *"the first time those disagree the object silently ends up
-    /// somewhere else"*. Their words, and they are right: a shell's cached
-    /// angle can go stale through an undo, a reload, or an edit by any other
-    /// verb, and nothing would report the divergence.
-    ///
-    /// Composing the delta **here**, from the file, removes the class. The
-    /// caller states the destination; pdfcer works out the journey.
-    ///
-    /// # It is also `Pass 155.1`'s fix approached from the forced side
-    ///
-    /// An absolute setter cannot derive `/Rect` from the previous `/Rect` —
-    /// there is no previous rotation to compose against, only a target — so
-    /// it *has* to derive from the artwork. That was already true of
-    /// [`Self::rotate_annotation`] as of `Pass 155.1`, which is why this
-    /// verb is a thin composition over it rather than a second
-    /// implementation of the rectangle rule.
-    ///
-    /// # Behaviour
-    ///
-    /// Reads the current angle from the selected appearance `/Matrix`,
-    /// applies `degrees − current` through [`Self::rotate_annotation`], and
-    /// returns that verb's outcome unchanged — including
-    /// [`AnnotationRotate::degrees`], which reports **the delta actually
-    /// applied**, not the absolute target. A caller wanting to confirm the
-    /// destination re-reads the annotation; the outcome describes the edit.
-    ///
-    /// A no-op delta (the annotation is already at `degrees`) is still
-    /// committed, so undo history and the returned rectangle stay honest
-    /// about the call having happened.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationRotationUnreadable`] when the current angle
-    /// cannot be read — no appearance stream, or a `/Matrix` that is not a
-    /// rotation-plus-uniform-scale. **`rotate_annotation` still works in
-    /// both cases**; a delta needs no starting angle.
-    ///
-    /// Everything [`Self::rotate_annotation`] refuses, refused identically
-    /// and by the same code: the encryption and certification gates, a
-    /// non-existent or non-annotation target, a widget or ce dimension
-    /// (each named to its own verb), a missing `/Rect`, and a non-finite
-    /// angle.
-    pub fn set_annotation_rotation(
-        &mut self,
-        annot_id: ObjId,
-        anchor: (f64, f64),
-        degrees: f64,
-    ) -> Result<AnnotationRotate, EditError> {
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-        // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
-        // clause's own words: *"do not allow the annotation to be deleted or
-        // its properties (INCLUDING POSITION AND SIZE) to be modified"*.
-        // Position and size are exactly what the transform verbs change, and
-        // until 2026-09-07 all four of them ignored the flag while
-        // `set_markup_style`, `reshape_annotation` and the deletion guards
-        // honoured it — so a Locked markup could not be restyled and could be
-        // dragged anywhere. Found by an audit of the family, fixed as a class.
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-            });
-        }
-
-        // Guard 1 (X10): ENCRYPTION, checked FIRST — before any subtype
-        // routing — because it is a DOCUMENT-level fact. On an encrypted file
-        // nothing can be edited, so answering a widget with "use rotate_widget
-        // instead" would send the operator to a verb that fails the same way.
-        // The refusal the caller can act on comes first.
-        //
-        // DOCUMENTED BY THIS VERB SINCE IT SHIPPED AND NEVER ENFORCED until
-        // 2026-09-07: the `# Errors` list promised `DocumentEncrypted` and no
-        // code path could produce it. An audit found the same hole in five
-        // verbs at once, so this is a class fix. Spelled inline to match the
-        // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-
-        if !degrees.is_finite() {
-            return Err(EditError::ResizeFactorInvalid {
-                axis: "degrees",
-                value: degrees,
-            });
-        }
-
-        // The current angle, from the file rather than from the caller. The
-        // two refusals are separated because they tell the operator
-        // different things to do about it.
-        let Some(ap_id) = self
-            .value(annot_id)
-            .and_then(|o| match o {
-                Object::Dict(d) => Some(d.clone()),
-                _ => None,
-            })
-            .as_ref()
-            .and_then(Self::existing_appearance_id)
-        else {
-            return Err(EditError::AnnotationRotationUnreadable {
-                subtype,
-                why: "it has no appearance stream, and ISO 32000-1 12.5.2 requires /Rect to be upright -- so there is nowhere in this annotation an orientation could be recorded",
-            });
-        };
-        let Some(Object::Stream(stream)) = self.value(ap_id) else {
-            return Err(EditError::AnnotationRotationUnreadable {
-                subtype,
-                why: "its /AP /N does not resolve to a stream, so there is no appearance /Matrix to read an angle from",
-            });
-        };
-        let m = read_matrix(&self.graph(), &stream.dict);
-        let Some(current) = crate::annot::rotation_degrees([m.a, m.b, m.c, m.d, m.e, m.f]) else {
-            return Err(EditError::AnnotationRotationUnreadable {
-                subtype,
-                why: "its appearance /Matrix is not a rotation with a uniform scale -- a shear or a mirror is not an angle, and reporting the nearest one would seed a properties field with an invention",
-            });
-        };
-
-        self.rotate_annotation(annot_id, anchor, degrees - current)
-    }
-
-    /// Scale an annotation about `anchor` by `(sx, sy)` (`Pass 151.0`) — the
-    /// resize half of [`Self::move_annotation`].
-    ///
-    /// `anchor` is in **default user space** and the factors are already
-    /// computed by the caller, matching `transform_objects`. That split is
-    /// deliberate and was asked for: the anchor is a decision the *shell* makes
-    /// from which grip was grabbed, and a verb taking a grip name would encode
-    /// one shell's affordance in this crate.
-    ///
-    /// # What scales, and the discriminator behind the defaults
-    ///
-    /// `/Rect` and every geometry key always. `/RD` by default; `/BS` `/W` not
-    /// by default. Both are flags on [`ResizeOptions`] — see that type for the
-    /// operator ruling behind offering them at all, and for the test that
-    /// explains why the two defaults differ: **is the property a length in the
-    /// space being transformed?** An inset is; a line weight is a drafting
-    /// convention.
-    ///
-    /// # The appearance, which is where a resize stops resembling a move
-    ///
-    /// [`Self::move_annotation`] carries the `/AP` untouched, and that is
-    /// exactly right: §12.5.5 makes the placement matrix a pure translation and
-    /// the artwork travels 1:1.
-    ///
-    /// **Under a resize that same mechanism works against you.** The matrix
-    /// becomes a scale applied *after* stroking, so the drawn stroke scales
-    /// with it **whatever `/BS` `/W` says** — and under a non-uniform scale it
-    /// is anisotropic, which no scalar stroke width can express. PDF has one
-    /// `w`, not one per axis. Inkscape hit the identical thing in SVG
-    /// (Launchpad #1335376, closed **Invalid**) and silently ships the
-    /// distorted stroke (ux#339).
-    ///
-    /// So pdfcer **re-authors the appearance** wherever it drew that appearance
-    /// itself — established by rebuilding from the unmodified spec and
-    /// comparing BYTES, not by asking whether the dictionary parses — which
-    /// makes both stroke-width options exactly satisfiable.
-    ///
-    /// For a **foreign** `/AP` it does not redraw somebody else's artwork.
-    /// Instead it asks whether carrying the appearance would CONTRADICT the
-    /// options: a uniform scale with `scale_stroke_width` on is satisfied
-    /// exactly by the matrix and proceeds; anything else is **refused by
-    /// name** unless [`ResizeOptions::allow_appearance_distortion`] takes the
-    /// distortion knowingly. The outcome names which branch ran either way.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a non-existent
-    /// or non-annotation target, an annotation with no `/Rect`, a widget or ce
-    /// dimension (both refused by name — they have verbs that do more), a
-    /// non-finite or zero factor, and the un-rebuildable appearance above.
-    ///
-    /// Also [`EditError::ResizeFixedSizeMarker`], for a `/Text` sticky note or
-    /// any annotation whose `/F` sets `NoZoom`: a conforming reader draws
-    /// those unscaled and reads `/Rect` as an anchor rather than as a size, so
-    /// there is nothing for a factor to scale. That one has **no override** —
-    /// see the variant for why `allow_appearance_distortion` would be the
-    /// wrong consent to take.
-    pub fn resize_annotation(
-        &mut self,
-        annot_id: ObjId,
-        anchor: (f64, f64),
-        sx: f64,
-        sy: f64,
-        opts: &ResizeOptions,
-    ) -> Result<AnnotationResize, EditError> {
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-        // Guard 1 (X10): ENCRYPTION, checked FIRST — before any subtype
-        // routing — because it is a DOCUMENT-level fact. On an encrypted file
-        // nothing can be edited, so answering a widget with "use rotate_widget
-        // instead" would send the operator to a verb that fails the same way.
-        // The refusal the caller can act on comes first.
-        //
-        // DOCUMENTED BY THIS VERB SINCE IT SHIPPED AND NEVER ENFORCED until
-        // 2026-09-07: the `# Errors` list promised `DocumentEncrypted` and no
-        // code path could produce it. An audit found the same hole in five
-        // verbs at once, so this is a class fix. Spelled inline to match the
-        // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
-        // clause's own words: *"do not allow the annotation to be deleted or
-        // its properties (INCLUDING POSITION AND SIZE) to be modified"*.
-        // Position and size are exactly what the transform verbs change, and
-        // until 2026-09-07 all four of them ignored the flag while
-        // `set_markup_style`, `reshape_annotation` and the deletion guards
-        // honoured it — so a Locked markup could not be restyled and could be
-        // dragged anywhere. Found by an audit of the family, fixed as a class.
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-            });
-        }
-
-        // Same routing as `move_annotation`, and refusals for the same reason:
-        // both destinations do strictly more than this verb would.
-        if matches!(
-            self.delegated_route_for(annot_id, &target),
-            Some(AnnotationDeletionRoute::Dimension)
-        ) {
-            return Err(EditError::AnnotationMoveWrongVerb {
-                subtype: "ce dimension".to_owned(),
-                use_instead: "move_dimension_vertex",
-                why: "a ce dimension's extent IS its measurement, so changing it must re-measure rather than scale a rectangle",
-            });
-        }
-        if target.subtype == b"Widget" {
-            return Err(EditError::AnnotationMoveWrongVerb {
-                subtype: "form widget".to_owned(),
-                use_instead: "edit_widget(fqn, index, &WidgetEdit::new().with_rect(..))",
-                why: "a widget belongs to a field, and that verb rebuilds its appearance into the new box as part of the same command",
-            });
-        }
-
-        // A FIXED-SIZE MARKER HAS NO SIZE TO SCALE, and until this guard
-        // existed it was told so in a sentence that was FALSE.
-        //
-        // A `/Text` sticky reached the appearance test below, failed it (its
-        // appearance comes from a third builder, not the markup family), and
-        // was refused with *"pdfcer did not draw it, so pdfcer will not redraw
-        // it"* — about a marker pdfcer had drawn seconds earlier. The
-        // consuming shell reported it with the observation that makes it worth
-        // a guard rather than a reworded string: **the wrong sentence is what
-        // told them their grips were wrong.** They had offered eight resize
-        // handles on a sticky for the life of the feature, because the refusal
-        // read as a fact about the FILE ("some other producer drew this") when
-        // the true fact is about the KIND ("this thing does not have a size").
-        //
-        // §12.5.6.4: a `/Text` annotation "shall behave as if the NoZoom and
-        // NoRotate flags were set", and §12.5.3's NoZoom rule is "do not scale
-        // the annotation's appearance to match the magnification of the page",
-        // positioned from the UPPER-LEFT corner of `/Rect`. So a conforming
-        // reader reads `/Rect` as an anchor, not as a size.
-        //
-        // Tested as a CLASS — the subtype rule OR the flag — because they are
-        // the same statement about the same rectangle, and a guard that knew
-        // only `/Text` would refuse a NoZoom sticky while resizing a NoZoom
-        // stamp into a rectangle no reader honours. That is `R245`'s shape
-        // (a guard on one route and not on its twin), declined in advance.
-        //
-        // Placed with the other TARGET-kind refusals and ahead of the factor
-        // validation, matching the order this verb already uses: what the
-        // annotation IS is a more fundamental answer than what the arguments
-        // were.
-        if target.subtype == b"Text" || target.flags.no_zoom() {
-            return Err(EditError::ResizeFixedSizeMarker {
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-                why: if target.subtype == b"Text" {
-                    "ISO 32000-1 12.5.6.4 -- a /Text annotation always behaves as if NoZoom and \
-                     NoRotate were set, so a conforming reader draws its icon unscaled and takes \
-                     its position from the UPPER-LEFT corner of /Rect (12.5.3)"
-                } else {
-                    "its /F sets NoZoom (12.5.3 Table 165 bit 4), so a conforming reader draws \
-                     its appearance unscaled and takes its position from the UPPER-LEFT corner \
-                     of /Rect"
-                },
-            });
-        }
-
-        // Factors, before anything is read. A zero factor collapses the box to
-        // a degenerate `/Rect`, which §12.5.5 treats as a negative result
-        // (`WF4`) — refused by name rather than written and left invisible.
-        for (name, f) in [("sx", sx), ("sy", sy)] {
-            if !f.is_finite() || f == 0.0 {
-                return Err(EditError::ResizeFactorInvalid {
-                    axis: name,
-                    value: f,
-                });
-            }
-        }
-
-        self.check_certification_for_annotation()?;
-
-        let Some(rect) = target.rect else {
-            return Err(EditError::AnnotationRectMissing { subtype });
-        };
-        let Some(Object::Dict(dict)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "Rect",
-            });
-        };
-        let mut updated = dict.clone();
-
-        // ABSOLUTE values, and the difference is not cosmetic. A MIRROR
-        // — `sx = -1, sy = 1` — has a signed difference of 2 and would be
-        // classified non-uniform by the obvious test, which would then refuse
-        // a foreign appearance that the mirror does not distort at all. A
-        // reflection is an isometry: every length, including the drawn stroke
-        // width, is preserved exactly. What makes a stroke anisotropic is a
-        // difference in MAGNITUDE, not in sign.
-        //
-        // Found by a CLI test that mirrored about a negative anchor and was
-        // refused. The core suite never caught it because none of its cases
-        // paired a negative factor with a foreign appearance.
-        let uniform = (sx.abs() - sy.abs()).abs() < f64::EPSILON;
-
-        // ---- the appearance decision, made BEFORE anything is written so a
-        // refusal leaves the session byte-identical.
-        //
-        // "Can pdfcer re-author this?" is NOT `spec_from_dict(..).is_ok()`.
-        // That question is "can pdfcer PARSE a spec out of this dictionary",
-        // which succeeds for an Acrobat-drawn `/Square` too — its `/Rect`,
-        // `/C`, `/IC` and `/BS` all read fine. Rebuilding on that answer would
-        // replace another producer's artwork with pdfcer's rendering of it,
-        // which is the exact thing this verb's documentation promises not to
-        // do. The honest test is the one `set_markup_style` already ships:
-        // rebuild from the UNMODIFIED spec and compare BYTES. Only an
-        // appearance pdfcer would have drawn, from these same properties, is
-        // pdfcer's to redraw.
-        //
-        // The order is the whole trick. This is computed against `dict` (the
-        // original), never `updated` — comparing a rebuild of the SCALED spec
-        // against the OLD bytes would disagree every time and refuse every
-        // resize.
-        let has_ap = updated.contains_key(b"AP");
-        // The dash travels beside the spec (`AppearanceOptions`), so it is
-        // read from the ORIGINAL dictionary and used by both bakes below —
-        // otherwise a resize would silently solidify a dashed border, which
-        // is the defect `Pass 258.0` closed in `set_markup_style` and which
-        // would simply have moved here.
-        let resize_dash = annot_author::read_border_dash(&self.graph(), dict);
-        // TWO AUTHORING FAMILIES, AND THIS TEST KNEW ONE OF THEM.
-        //
-        // `spec_from_dict` reads the MARKUP family -- `/Square`, `/Circle`,
-        // `/Line`, `/Polygon`, `/Ink`, text markup. A `/FreeText` is authored
-        // by `add_text_annotation` through an entirely different builder, so
-        // the comparison could not reproduce it, concluded FOREIGN, and
-        // refused with *"pdfcer did not draw it"* -- about an appearance
-        // pdfcer had drawn seconds earlier, in the same session.
-        //
-        // Reported with the control that makes it a defect rather than a
-        // limitation: a `/Square` authored by the sibling verb in the same
-        // session resizes fine. Two pdfcer-authored annotations differing only
-        // in which verb drew them.
-        //
-        // `measure_free_text_multiline` is the right test and it already
-        // existed -- its own documentation says so: *"A third re-baker that
-        // calls this cannot repeat it; one that does not call it will fail the
-        // same way."* `resize_annotation` is that third re-baker. It bakes the
-        // spec BOTH ways and compares against the bytes on disk, which is what
-        // makes it an authorship test rather than a guess: `/FreeText` has no
-        // multiline key (§12.5.6.6 -- `/Ff` is a form-field entry and this is
-        // not a field), so the layout is recovered by the match itself.
-        //
-        // `Some(_)` therefore means BOTH "pdfcer drew it" and "here is the
-        // layout it used". `None` means genuinely foreign, and the refusal
-        // stands.
-        let free_text_multiline = annot_author::text_spec_from_dict(&self.graph(), dict)
-            .ok()
-            .and_then(|spec| self.measure_free_text_multiline(dict, &spec));
-        // `Pass 287.0`: THE THIRD AUTHORSHIP ARM, and its absence is why a
-        // pdfcer-drawn stamp was refused as foreign.
-        //
-        // The test below knew two families: `/FreeText` (via
-        // `text_spec_from_dict`) and markup (via `spec_from_dict`). A
-        // `/Stamp` is text-bearing, so `spec_from_dict` cannot describe it and
-        // the byte comparison never ran — pdfcer had drawn the appearance and
-        // then failed to recognise its own work. `R245`'s shape once more: a
-        // capability present on two routes of a family of three.
-        //
-        // The recovered label and size are fed BACK IN before the
-        // comparison. Without that the rebuild uses the stamp name's default
-        // label and the derived size, and a custom-labelled stamp compares
-        // unequal to itself — the authorship test would be correct while the
-        // spec it tested against was lossy.
-        let stamp_recovered = if has_ap && subtype == "Stamp" {
-            self.recover_stamp_parameters(dict)
-        } else {
-            None
-        };
-        let stamp_rebuildable = stamp_recovered.as_ref().is_some_and(|(label, size)| {
-            annot_author::text_spec_from_dict(&self.graph(), dict).is_ok_and(|mut original| {
-                apply_stamp_parameters(&mut original, label, *size);
-                annot_author::build_text_annotation(&original)
-                    .is_ok_and(|a| self.appearance_matches(dict, &a.ap_content))
-            })
-        });
-
-        let three_d_rebuildable = has_ap
-            && (subtype == "3D" || (subtype == "Stamp" && !stamp_rebuildable))
-            && self.three_d_poster_rebuild(dict, rect, rect).is_some();
-
-        let ap_is_pdfces = has_ap
-            && (free_text_multiline.is_some()
-                || stamp_rebuildable
-                || three_d_rebuildable
-                || annot_author::spec_from_dict(&self.graph(), dict).is_ok_and(|original| {
-                    self.appearance_matches(
-                        dict,
-                        &annot_author::build_appearance_opts(
-                            &original,
-                            &annot_author::AppearanceOptions {
-                                quad_order: self.quad_point_order,
-                                dash: resize_dash.clone(),
-                                highlighter: annot_author::is_highlighter(dict),
-                            },
-                        )
-                        .ap_content,
-                    )
-                }));
-
-        // Carrying a foreign appearance is not automatically a distortion —
-        // it is a distortion only when the placement matrix would CONTRADICT
-        // what the caller asked for. Three cases, and the middle one is the
-        // reason this is not a two-branch `if`:
-        //
-        //   * uniform + `scale_stroke_width` — §12.5.5's matrix scales the
-        //     drawn stroke by exactly the factor requested. That IS the
-        //     requested behaviour. Refusing here would refuse a resize that
-        //     comes out exactly right.
-        //   * uniform without it — the matrix scales the stroke anyway, and
-        //     the caller asked for it to stay put. Unsatisfiable.
-        //   * non-uniform, either way — the drawn stroke is anisotropic and no
-        //     scalar `/BS` `/W` describes it. Unsatisfiable in both states.
-        let carrying_is_exact = uniform && opts.scale_stroke_width;
-        let appearance = if !has_ap {
-            ResizedAppearance::None
-        } else if ap_is_pdfces {
-            ResizedAppearance::Rebuilt
-        } else if carrying_is_exact {
-            ResizedAppearance::CarriedUniform
-        } else if opts.allow_appearance_distortion {
-            if uniform {
-                ResizedAppearance::CarriedUniform
-            } else {
-                ResizedAppearance::CarriedDistorted
-            }
-        } else {
-            return Err(EditError::ResizeAppearanceNotRebuildable {
-                subtype,
-                uniform,
-                why: if uniform {
-                    "the placement matrix will scale the drawn stroke, but scale_stroke_width \
-                     is off — set it (the resize is then exact) or accept the distortion"
-                } else {
-                    "the scale is non-uniform, so the drawn stroke becomes anisotropic and no \
-                     scalar /BS /W can describe it in either option state"
-                },
-            });
-        };
-
-        // ---- geometry. One affine map, applied to `/Rect` and to every
-        // geometry key, so a key cannot be scaled about a different anchor
-        // than the box it belongs to.
-        let map = |x: f64, y: f64| {
-            (
-                anchor.0 + (x - anchor.0) * sx,
-                anchor.1 + (y - anchor.1) * sy,
-            )
-        };
-        let (llx, lly) = map(rect.llx, rect.lly);
-        let (urx, ury) = map(rect.urx, rect.ury);
-        // `from_corners` NORMALISES, which is what makes a negative factor a
-        // mirror rather than an inverted rectangle §12.5.2 forbids.
-        let scaled = page_tree::Rect::from_corners(llx, lly, urx, ury);
-        updated.insert(
-            Name::from(b"Rect"),
-            Object::Array(vec![
-                Object::Real(scaled.llx),
-                Object::Real(scaled.lly),
-                Object::Real(scaled.urx),
-                Object::Real(scaled.ury),
-            ]),
-        );
-
-        let mut geometry_keys_scaled: Vec<String> = Vec::new();
-        for key in [
-            b"L".as_slice(),
-            b"Vertices".as_slice(),
-            b"QuadPoints".as_slice(),
-            b"CL".as_slice(),
-        ] {
-            let resolved = updated.get(key).map(|o| self.graph().resolve(o).clone());
-            if let Some(Object::Array(items)) = resolved
-                && !items.is_empty()
-            {
-                updated.insert(
-                    Name::from(key),
-                    Object::Array(scale_flat(&items, anchor, sx, sy)),
-                );
-                geometry_keys_scaled.push(String::from_utf8_lossy(key).into_owned());
-            }
-        }
-        let ink = updated
-            .get(b"InkList")
-            .map(|o| self.graph().resolve(o).clone());
-        if let Some(Object::Array(strokes)) = ink
-            && !strokes.is_empty()
-        {
-            let out: Vec<Object> = strokes
-                .iter()
-                .map(|stroke| match self.graph().resolve(stroke) {
-                    Object::Array(pts) => Object::Array(scale_flat(pts, anchor, sx, sy)),
-                    other => other.clone(),
-                })
-                .collect();
-            updated.insert(Name::from(b"InkList"), Object::Array(out));
-            geometry_keys_scaled.push("InkList".to_owned());
-        }
-
-        // ---- `/RD`. Table 175 orders it [left, top, right, bottom], so
-        // indices 0 and 2 are horizontal and 1 and 3 vertical — the same
-        // alternation the flat coordinate arrays use, for a different reason.
-        // These are DISTANCES, not points, so they scale by the factor alone
-        // and are NOT mapped about the anchor.
-        let rd = updated.get(b"RD").map(|o| self.graph().resolve(o).clone());
-        let rect_differences_scaled = match rd {
-            Some(Object::Array(items)) if !items.is_empty() => {
-                if opts.keep_rect_differences {
-                    Some(false)
-                } else {
-                    let out: Vec<Object> = items
-                        .iter()
-                        .enumerate()
-                        .map(|(i, o)| match o.as_number() {
-                            Some(v) => {
-                                Object::Real(v * if i % 2 == 0 { sx.abs() } else { sy.abs() })
-                            }
-                            None => o.clone(),
-                        })
-                        .collect();
-                    updated.insert(Name::from(b"RD"), Object::Array(out));
-                    Some(true)
-                }
-            }
-            _ => None,
-        };
-
-        // ---- `/BS` `/W`. A single scalar, so a non-uniform scale has no
-        // exact answer; the geometric mean is the area-preserving one and is
-        // DISCLOSED rather than picked silently.
-        let mut stroke_width = None;
-        if opts.scale_stroke_width {
-            let factor = if uniform {
-                sx.abs()
-            } else {
-                (sx.abs() * sy.abs()).sqrt()
-            };
-            // `read_border_width` is the SHIPPED reader — `/BS` `/W`, else
-            // `/Border`'s third element, else Table 164's default of 1.0.
-            // Reading it any other way here would make a file with only
-            // `/Border` (the ordinary older-producer shape, not a malformed
-            // one) silently keep its old weight while the box scaled.
-            let before = annot_author::read_border_width(&self.graph(), &updated);
-            let after = before * factor;
-            // The write always goes to `/BS` `/W`, even when the value was
-            // read from `/Border`: Table 164 says `/Border` is "ignored if a
-            // BS entry is present", so writing the modern key is what makes
-            // the change take effect, and the stale `/Border` is left alone
-            // rather than rewritten (rule 3 — pdfcer does not normalise a
-            // structure as a side effect of an unrelated edit).
-            let mut bs = match updated.get(b"BS").map(|o| self.graph().resolve(o).clone()) {
-                Some(Object::Dict(d)) => d,
-                _ => Dict::new(),
-            };
-            bs.insert(Name::from(b"W"), Object::Real(after));
-            updated.insert(Name::from(b"BS"), Object::Dict(bs));
-            stroke_width = Some((before, after));
-        }
-
-        // ---- rebuild the appearance where pdfcer can author it, so the stroke
-        // is DRAWN at the width the options selected rather than at whatever
-        // the placement matrix happens to produce.
-        let mut objects = Vec::new();
-        if matches!(appearance, ResizedAppearance::Rebuilt) {
-            // Re-author through the SAME family that drew it. `updated`
-            // already carries the scaled `/Rect`, so both builders lay the
-            // content out at the new size rather than scaling a picture.
-            //
-            // `free_text_multiline` is `Some` exactly when the byte comparison
-            // above identified this as a pdfcer-drawn `/FreeText`, and it
-            // carries the layout that comparison recovered -- so the box is
-            // re-wrapped the way it was wrapped, instead of silently
-            // un-wrapping, which is the defect that helper was written for.
-            // The two builders return different types carrying the same four
-            // parts, so the parts are taken here rather than a conversion
-            // being invented for one use.
-            let (authored_annot, authored_ap_dict, authored_ap_content) = match free_text_multiline
-            {
-                Some(multiline) => {
-                    let mut spec = annot_author::text_spec_from_dict(&self.graph(), &updated)?;
-                    if let annot_author::TextAnnotSpec::FreeText { multiline: m, .. } = &mut spec {
-                        *m = multiline;
-                    }
-                    let a = annot_author::build_text_annotation(&spec)?;
-                    (a.annot, a.ap_dict, a.ap_content)
-                }
-                // A pdfcer-drawn `/Stamp` re-bakes at the size it was
-                // AUTHORED with, in the box it now has.
-                //
-                // `updated` carries the new `/Rect` and the ORIGINAL `/DA`,
-                // which a resize does not touch — so `text_spec_from_dict`
-                // recovers the authored label size and the builder lays it out
-                // at that size in the larger box. The text stays put and the
-                // frame follows the box, which is the operator's whole ask:
-                // *"if I stretch the box out the text stretches with it."*
-                //
-                // The fit policy is `GrowToText` by default, so a box widened
-                // past the label simply holds it, and a box narrowed below it
-                // grows back rather than clipping.
-                // A pdfcer-drawn 3D poster is redrawn for the new box: the
-                // placeholder at the new size, an image re-fitted inside it.
-                None if three_d_rebuildable => {
-                    let (ap_dict, content) = self
-                        .three_d_poster_rebuild(dict, rect, scaled)
-                        .ok_or(EditError::NotADictionary {
-                            id: annot_id,
-                            key: "AP",
-                        })?;
-                    let frame = if subtype == "Stamp" {
-                        annot_author::image_stamp_frame(scaled)
-                    } else {
-                        annot_author::three_d_placeholder(scaled, annot_author::Color::Gray(0.0))
-                    };
-                    (frame.annot, ap_dict, content)
-                }
-                None if stamp_rebuildable => {
-                    let mut spec = annot_author::text_spec_from_dict(&self.graph(), &updated)?;
-                    if let Some((label, size)) = &stamp_recovered {
-                        apply_stamp_parameters(&mut spec, label, *size);
-                    }
-                    let a = annot_author::build_text_annotation(&spec)?;
-                    (a.annot, a.ap_dict, a.ap_content)
-                }
-                None => {
-                    let spec = annot_author::spec_from_dict(&self.graph(), &updated)?;
-                    let a = annot_author::build_appearance_opts(
-                        &spec,
-                        &annot_author::AppearanceOptions {
-                            quad_order: self.quad_point_order,
-                            dash: resize_dash.clone(),
-                            highlighter: annot_author::is_highlighter(&updated),
-                        },
-                    );
-                    (a.annot, a.ap_dict, a.ap_content)
-                }
-            };
-            // Where the rebuilt appearance may go. `appearance_slot` is the
-            // SHIPPED answer to this question — it refuses to rewrite a stream
-            // another annotation also references, which a resize would
-            // otherwise silently resize twice. Reusing it rather than reading
-            // `/AP` `/N` directly is the whole reason this branch is four
-            // lines longer than it looks like it needs to be.
-            let ap_slot = self.appearance_slot(annot_id, &updated)?;
-            let ap_id = match ap_slot {
-                AppearanceSlot::Reuse(id) => id,
-                AppearanceSlot::Allocate => {
-                    // Only this path creates an object, so only this path pays
-                    // the /Size guard `set_info_field` established.
-                    let suppressed = self.core.base.suppressed_object_count();
-                    if suppressed > 0 {
-                        return Err(EditError::ObjectCreationWouldExposeHiddenObjects {
-                            count: suppressed,
-                        });
-                    }
-                    ObjId::new(self.alloc_number()?, 0)
-                }
-            };
-            // UNPROVEN BY TEST, AND SAID SO ON PURPOSE. This is the
-            // `ResizedAppearance::Rebuilt` branch — reached only when the
-            // appearance on disk is one pdfcer itself drew. The only subtype
-            // whose authored dictionary carries `/BM` is `/Highlight`, and a
-            // highlight pdfcer drew necessarily already carries pdfcer's own
-            // `/BM /Multiply`, so the collision this line prevents cannot be
-            // constructed through pdfcer's API: an ablation that made this
-            // branch DELETE `/BM` outright left every test green.
-            //
-            // It is kept because the branch is reachable by a file pdfcer did
-            // not write end to end (another editor changing `/BM` on an
-            // appearance pdfcer had drawn), and one key is cheaper than the
-            // argument. It is labelled because a guard that no test can fail
-            // is indistinguishable from a guard that does nothing, and the
-            // next reader deserves to know which this is without re-running
-            // the ablation.
-            let blend_before = updated.get(b"BM").cloned();
-            let markup_rebuilt =
-                free_text_multiline.is_none() && !three_d_rebuildable && !stamp_rebuildable;
-            let pre_bake = markup_rebuilt.then(|| updated.clone());
-            for (key, value) in authored_annot.0.iter() {
-                updated.insert(key.clone(), value.clone());
-            }
-            if let Some(bm) = blend_before {
-                updated.insert(Name::from(b"BM"), bm);
-            }
-            // The markup bake writes `/C`, `/LE`, a Highlight's `/BM` and a
-            // fresh `/BS` whether or not the dictionary had them; only the
-            // scaled width above is this verb's to write.
-            if let Some(pre) = pre_bake {
-                self.keep_markup_source_keys(&pre, &mut updated, &Default::default());
-            }
-            let mut ap = Dict::new();
-            ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-            updated.insert(Name::from(b"AP"), Object::Dict(ap));
-
-            let mut ap_dict = authored_ap_dict;
-            ap_dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(authored_ap_content.len()).unwrap_or(i64::MAX)),
-            );
-            let ap_span = self.stage_bytes(&authored_ap_content);
-            objects.push(ObjectWrite {
-                id: ap_id,
-                before: self.core.state.get(&ap_id).cloned(),
-                after: Some(Object::Stream(Stream {
-                    dict: ap_dict,
-                    data_span: ap_span,
-                })),
-            });
-        }
-
-        objects.push(ObjectWrite {
-            id: annot_id,
-            before: self.core.state.get(&annot_id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-        self.commit(Command {
-            kind: CommandKind::ResizeAnnotation,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        Ok(AnnotationResize {
-            subtype: target.subtype_label(),
-            from: rect,
-            to: scaled,
-            geometry_keys_scaled,
-            appearance,
-            stroke_width,
-            rect_differences_scaled,
-        })
     }
 
     /// The order in which a reader visits this page's annotations
@@ -31751,444 +29983,6 @@ impl EditSession {
         out
     }
 
-    /// Put a page's annotations — its `/Annots` array — in a new order,
-    /// **moving the references and nothing else**, with three disclosed
-    /// exceptions the standard's own `shall`s impose.
-    ///
-    /// `new_order` lists, in the wanted order, the object id of every
-    /// indirect entry the page's `/Annots` currently holds, each exactly
-    /// once. The verb rewrites the array so those references appear in that
-    /// order. No annotation dictionary is read, written, recreated or
-    /// re-registered: a widget keeps its id, its `/Parent` chain, its `/AA`
-    /// triggers and its place in `/AcroForm /Fields`, because none of those
-    /// live in the array being permuted.
-    ///
-    /// # Why this verb exists — `/Annots` order and the tab order
-    ///
-    /// ISO 32000-1 §7.7.3.3 Table 30 defines the page's `/Tabs` entry and
-    /// §12.5.1 its values; ISO 32000-2 Table 31 adds `/A`, under which the
-    /// `/Annots` array order **is** the tab order. When `/Tabs` is absent —
-    /// nearly every page in the wild — **neither edition states any tab
-    /// order at all** (no default on the row, no fallback sentence; see the
-    /// spec corpus `iso32000__ref__annots_array_order.md` `TAB-N1`), and
-    /// readers in practice fall back to the array. So "drag this field above
-    /// that one in the tab order" is, at the file level, "swap two references
-    /// in one array", and until this verb the only routes to it destroyed the
-    /// annotations on the way past — cut-and-paste rebuilds a field from a
-    /// spec and loses every property the spec does not carry; delete-and-
-    /// re-add is the same with a new object id. `pdfcer-gui` measured both and
-    /// asked for this shape instead (request 2026-09-02), citing
-    /// [`Self::reorder_pages`] as the precedent: one array, one permutation,
-    /// one undo entry.
-    ///
-    /// # Why ids and not indices
-    ///
-    /// [`Self::reorder_pages`] takes indices because a page has no other
-    /// stable name. Annotations do — and the index a shell holds is almost
-    /// never a raw `/Annots` index: [`crate::annot::page_annotations`] skips
-    /// null and non-dictionary entries, so its positions and the array's
-    /// diverge on exactly the malformed files where a wrong guess costs
-    /// most. An id is checked against the array rather than trusted.
-    ///
-    /// # What is validated, and what is pinned
-    ///
-    /// `new_order` must be a permutation of the page's **indirect** entries:
-    /// same ids, each once — [`EditError::AnnotsNotAPermutation`] otherwise,
-    /// naming the missing, unknown and repeated ids. An array that lists one
-    /// object twice is refused as [`EditError::AnnotsDuplicateReference`]
-    /// rather than silently de-duplicated.
-    ///
-    /// Entries that are *not* references — a dictionary written directly
-    /// into the array, a stray number — have no id to be named by. They stay
-    /// at the index they had, and the reference entries are laid into the
-    /// remaining slots in the order given. Their count is disclosed as
-    /// [`AnnotsReorder::pinned`], because a list that "did not fully take"
-    /// must say so rather than be discovered by tabbing.
-    ///
-    /// # The three `shall`s a permutation can break, and what is done
-    ///
-    /// None of them lives in the annotation clause, and all three fail
-    /// silently — §7.3.10 turns the damage into `null`, never an error.
-    ///
-    /// 1. **A `/TrapNet` annotation shall be the last element** (§12.5.6.21,
-    ///    restated §14.11.6.2 with the reason: the trap network prints after
-    ///    everything else). It is **pinned** to its slot and is not part of
-    ///    the permutation. A caller may list it — only as the **last** id,
-    ///    which is accepted and dropped — or omit it; listing it anywhere
-    ///    else is [`EditError::TrapNetMustStayLast`]. Disclosed as
-    ///    [`AnnotsReorder::trap_net_pinned`].
-    /// 2. **`/AnnotStates` is an index-parallel array to `/Annots`** (Table
-    ///    366 / 2.0 Table 403: *"shall be listed in the same order as the
-    ///    annotations in the page's `Annots` array"*, the trap network's own
-    ///    entry excluded). It lives in the `/TrapNet` dictionary, so honouring
-    ///    it means writing that one annotation — the first exception to "no
-    ///    annotation dictionary is written", and the one that keeps a
-    ///    prepress staleness check comparing the right states. A present
-    ///    array of the wrong length is refused as
-    ///    [`EditError::AnnotStatesMismatch`]. Disclosed as
-    ///    [`AnnotsReorder::annot_states_permuted`].
-    /// 3. **A `/GoToE` target dictionary's `/A` may be a zero-based index
-    ///    into this page's `/Annots`** (Table 202 / 2.0 Table 205). Every
-    ///    such integer in the document whose `/P` names this page is
-    ///    **re-indexed** to the annotation's new position — the second
-    ///    exception, and a pure re-index: the smallest change under rule 3
-    ///    that keeps an attachment link pointing where its author aimed it.
-    ///    Counted in [`AnnotsReorder::goto_e_targets_reindexed`].
-    ///
-    /// # What is NOT done, deliberately
-    ///
-    /// **`/Tabs` is read, not written.** The page's entry is reported as
-    /// [`AnnotsReorder::tabs`], and under `/R`, `/C` or `/S` the caller is
-    /// told that array order is not what a reader tabs by — but the entry
-    /// itself is left alone. Writing `/Tabs /A` would state the operator's
-    /// order in the file, and that is a change to the page dictionary with
-    /// standards consequences of its own: `/A` is a PDF 2.0 value, so
-    /// writing it into a 1.x file is a version defect (§7.5.2); and PDF/UA-1
-    /// (ISO 14289-1 §7.18.3) requires `/S` on every annotated page, so the
-    /// same write turns a conforming document into a non-conforming one.
-    /// (PDF/UA-2 §8.9.3.3 permits `A`, `W` or `S`; PDF/A says nothing.)
-    /// Recording the order is therefore a separate, explicit act with its
-    /// own verb, [`Self::set_page_tabs`], not a side effect of a drag — which is also what the parity
-    /// reference does: Acrobat's manual tab order is an `/Annots` permutation
-    /// with no `/Tabs` written.
-    ///
-    /// Nothing in the structure tree, `/AcroForm /Fields` or `/CO` is
-    /// touched: §14.8.2.3.2 makes logical order independent of array order,
-    /// `/Fields` carries no ordering semantics, and `/CO` is calculation
-    /// order — sorting it would change arithmetic, not tabbing.
-    ///
-    /// # One command
-    ///
-    /// However many entries moved, this is one undo entry — `ARCHITECTURE.md`
-    /// §11.3's *"reordering 50 pages in one drag"* case, one level down. An
-    /// order identical to the current one records nothing and returns
-    /// `moved == 0`.
-    ///
-    /// # The three shapes of `/Annots`
-    ///
-    /// Same handling as the append path: an **inline** array is rewritten in
-    /// the page dictionary; an **indirect** array owned by this page alone is
-    /// rewritten in place, page dictionary untouched; an indirect array
-    /// **shared** with another page is copied and this page repointed
-    /// ([`AnnotsReorder::array_copied`]), so the other page's order is not
-    /// changed behind its back. A page with no `/Annots` has nothing to
-    /// reorder: an empty `new_order` succeeds with `entries == 0`, anything
-    /// else is not a permutation of nothing.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::CertificationForbidsChange`].
-    /// - [`EditError::PageOutOfRange`].
-    /// - [`EditError::AnnotsNotAnArray`] — `/Annots` is present but neither
-    ///   an array nor a reference to one.
-    /// - [`EditError::AnnotsDuplicateReference`].
-    /// - [`EditError::AnnotsNotAPermutation`].
-    /// - [`EditError::TrapNetMustStayLast`].
-    /// - [`EditError::AnnotStatesMismatch`].
-    pub fn reorder_annotations(
-        &mut self,
-        page_index: usize,
-        new_order: &[ObjId],
-    ) -> Result<AnnotsReorder, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        let slots = self.page_slots()?;
-        let page_id = slots
-            .get(page_index)
-            .map(|s| s.id)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?;
-        let Some(Object::Dict(page)) = self.value(page_id) else {
-            return Err(EditError::NotADictionary {
-                id: page_id,
-                key: "Annots",
-            });
-        };
-        let page = page.clone();
-        let tabs = PageTabs::from_entry(page.get(b"Tabs"));
-
-        // The array's current entries, and where they live.
-        enum Holder {
-            Missing,
-            Inline,
-            Indirect(ObjId),
-        }
-        let (entries, holder): (Vec<Object>, Holder) = match page.get(b"Annots") {
-            None => (Vec::new(), Holder::Missing),
-            Some(Object::Array(arr)) => (arr.clone(), Holder::Inline),
-            Some(Object::Reference(array_id)) => match self.value(*array_id) {
-                Some(Object::Array(arr)) => (arr.clone(), Holder::Indirect(*array_id)),
-                // A dangling reference resolves to null (§7.3.10): no
-                // annotations, not a malformed array.
-                None | Some(Object::Null) => (Vec::new(), Holder::Missing),
-                Some(_) => return Err(EditError::AnnotsNotAnArray { page: page_id }),
-            },
-            Some(_) => return Err(EditError::AnnotsNotAnArray { page: page_id }),
-        };
-
-        // ---- classify every entry: movable reference, pinned trap network,
-        //      or pinned non-reference.
-        let subtype_of = |s: &Self, id: ObjId| -> Option<Vec<u8>> {
-            s.value(id)
-                .and_then(Object::as_dict)
-                .and_then(|d| d.get(b"Subtype"))
-                .and_then(Object::as_name)
-                .map(|n| n.as_bytes().to_vec())
-        };
-        let mut movable: Vec<ObjId> = Vec::new();
-        let mut seen: HashSet<ObjId> = HashSet::new();
-        let mut trap_nets: Vec<(usize, ObjId)> = Vec::new();
-        for (index, entry) in entries.iter().enumerate() {
-            if let Some(id) = entry.as_reference() {
-                if !seen.insert(id) {
-                    return Err(EditError::AnnotsDuplicateReference { page_index, id });
-                }
-                if subtype_of(self, id).as_deref() == Some(b"TrapNet") {
-                    trap_nets.push((index, id));
-                } else {
-                    movable.push(id);
-                }
-            }
-        }
-
-        // ---- the trap network may be listed LAST, and only last
-        // (§12.5.6.21). Anywhere else is a request to print the trap network
-        // under the page's other content, which the standard does not allow
-        // and the operator did not mean.
-        let mut order: Vec<ObjId> = new_order.to_vec();
-        let trap_ids: HashSet<ObjId> = trap_nets.iter().map(|(_, id)| *id).collect();
-        while let Some(last) = order.last().copied() {
-            if trap_ids.contains(&last) {
-                order.pop();
-            } else {
-                break;
-            }
-        }
-        if let Some(id) = order.iter().copied().find(|id| trap_ids.contains(id)) {
-            return Err(EditError::TrapNetMustStayLast { page_index, id });
-        }
-
-        // ---- validate: the order is a permutation of the movable entries
-        let mut listed: HashSet<ObjId> = HashSet::new();
-        let mut repeated: Vec<ObjId> = Vec::new();
-        let mut unknown: Vec<ObjId> = Vec::new();
-        for id in &order {
-            if !listed.insert(*id) {
-                if !repeated.contains(id) {
-                    repeated.push(*id);
-                }
-            } else if !seen.contains(id) {
-                unknown.push(*id);
-            }
-        }
-        let missing: Vec<ObjId> = movable
-            .iter()
-            .copied()
-            .filter(|id| !listed.contains(id))
-            .collect();
-        if !missing.is_empty() || !unknown.is_empty() || !repeated.is_empty() {
-            return Err(EditError::AnnotsNotAPermutation {
-                page_index,
-                expected: movable.len(),
-                listed: new_order.len(),
-                missing,
-                unknown,
-                repeated,
-            });
-        }
-
-        // ---- lay the references into the movable slots, in the new order.
-        // `from[p]` is the OLD index of the entry that now sits at `p` — the
-        // permutation, kept so the two index-parallel structures below can
-        // be moved by exactly the same map rather than a re-derivation.
-        let old_index: HashMap<ObjId, usize> = entries
-            .iter()
-            .enumerate()
-            .filter_map(|(i, e)| e.as_reference().map(|id| (id, i)))
-            .collect();
-        let mut next = order.iter().copied();
-        let mut moved = 0usize;
-        let mut non_widgets_moved = 0usize;
-        let mut pinned = 0usize;
-        let mut reordered: Vec<Object> = Vec::with_capacity(entries.len());
-        let mut from: Vec<usize> = Vec::with_capacity(entries.len());
-        for (index, entry) in entries.iter().enumerate() {
-            match entry.as_reference() {
-                Some(was) if !trap_ids.contains(&was) => {
-                    let Some(now) = next.next() else {
-                        // Unreachable after validation (same count); kept as
-                        // a guard rather than an unwrap so a future edit to
-                        // the check above cannot turn this into a panic.
-                        reordered.push(entry.clone());
-                        from.push(index);
-                        continue;
-                    };
-                    if now != was {
-                        moved += 1;
-                        if subtype_of(self, now).as_deref() != Some(b"Widget") {
-                            non_widgets_moved += 1;
-                        }
-                    }
-                    reordered.push(Object::Reference(now));
-                    from.push(old_index.get(&now).copied().unwrap_or(index));
-                }
-                Some(_) => {
-                    // The trap network stays where it is.
-                    reordered.push(entry.clone());
-                    from.push(index);
-                }
-                None => {
-                    pinned += 1;
-                    reordered.push(entry.clone());
-                    from.push(index);
-                }
-            }
-        }
-        let trap_net_pinned = !trap_nets.is_empty();
-
-        let unmoved = |tabs: PageTabs, pinned: usize| AnnotsReorder {
-            entries: entries.len(),
-            moved: 0,
-            non_widgets_moved: 0,
-            pinned,
-            tabs,
-            array_copied: false,
-            trap_net_pinned,
-            annot_states_permuted: false,
-            goto_e_targets_reindexed: 0,
-        };
-        if moved == 0 {
-            return Ok(unmoved(tabs, pinned));
-        }
-
-        // ---- the write, in whichever object holds the array
-        let mut array_copied = false;
-        let mut objects: Vec<ObjectWrite> = match holder {
-            // Unreachable with moved > 0 (no entries ⇒ nothing moved), but
-            // the match must be total and "write nothing" is the honest arm.
-            Holder::Missing => Vec::new(),
-            Holder::Inline => {
-                let mut updated = page.clone();
-                updated.insert(Name::from(b"Annots"), Object::Array(reordered));
-                vec![self.page_write(page_id, updated)]
-            }
-            Holder::Indirect(array_id) => {
-                if self.annots_array_is_shared(array_id, &slots) {
-                    array_copied = true;
-                    let new_id = ObjId::new(self.alloc_number()?, 0);
-                    let mut updated = page.clone();
-                    updated.insert(Name::from(b"Annots"), Object::Reference(new_id));
-                    vec![
-                        ObjectWrite {
-                            id: new_id,
-                            before: None,
-                            after: Some(Object::Array(reordered)),
-                        },
-                        self.page_write(page_id, updated),
-                    ]
-                } else {
-                    vec![ObjectWrite {
-                        id: array_id,
-                        before: self.core.state.get(&array_id).cloned(),
-                        after: Some(Object::Array(reordered)),
-                    }]
-                }
-            }
-        };
-        if objects.is_empty() {
-            return Ok(unmoved(tabs, pinned));
-        }
-
-        // ---- `/AnnotStates` follows the same permutation (Table 366/403).
-        // The array describes every entry EXCEPT the trap network itself, in
-        // `/Annots` order, so its index space is the array's with the
-        // trap-network slot removed.
-        let mut annot_states_permuted = false;
-        if let Some(&(trap_index, trap_id)) = trap_nets.first()
-            && let Some(Object::Dict(trap)) = self.value(trap_id)
-            && let Some(states) = trap
-                .get(b"AnnotStates")
-                .map(|o| self.resolve_value(o))
-                .and_then(Object::as_array)
-                .map(<[Object]>::to_vec)
-        {
-            let expected = entries.len().saturating_sub(trap_nets.len());
-            if states.len() != expected {
-                return Err(EditError::AnnotStatesMismatch {
-                    page_index,
-                    expected,
-                    got: states.len(),
-                });
-            }
-            // Map an `/Annots` index to its `/AnnotStates` index: identical
-            // below the trap network's slot, one less above it.
-            let state_index = |annots_index: usize| -> Option<usize> {
-                if annots_index == trap_index {
-                    None
-                } else if annots_index > trap_index {
-                    Some(annots_index - 1)
-                } else {
-                    Some(annots_index)
-                }
-            };
-            let mut permuted: Vec<Object> = Vec::with_capacity(states.len());
-            for (new_index, &old) in from.iter().enumerate() {
-                if state_index(new_index).is_none() {
-                    continue;
-                }
-                let value = state_index(old)
-                    .and_then(|i| states.get(i))
-                    .cloned()
-                    .unwrap_or(Object::Null);
-                permuted.push(value);
-            }
-            let mut updated = trap.clone();
-            updated.insert(Name::from(b"AnnotStates"), Object::Array(permuted));
-            objects.push(ObjectWrite {
-                id: trap_id,
-                before: self.core.state.get(&trap_id).cloned(),
-                after: Some(Object::Dict(updated)),
-            });
-            annot_states_permuted = true;
-        }
-
-        // ---- `/GoToE` target dictionaries indexing this page's `/Annots`
-        // (Table 202/205): re-index every integer `/A` whose `/P` is this
-        // page, wherever in the document the action lives.
-        let mut new_index_of_old: Vec<usize> = vec![0; from.len()];
-        for (new_index, &old) in from.iter().enumerate() {
-            if let Some(slot) = new_index_of_old.get_mut(old) {
-                *slot = new_index;
-            }
-        }
-        let goto_e_targets_reindexed =
-            self.reindex_goto_e_targets(page_id, page_index, &new_index_of_old, &mut objects);
-
-        self.commit(Command {
-            kind: CommandKind::ReorderAnnotations { count: moved },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        Ok(AnnotsReorder {
-            entries: entries.len(),
-            moved,
-            non_widgets_moved,
-            pinned,
-            tabs,
-            array_copied,
-            trap_net_pinned,
-            annot_states_permuted,
-            goto_e_targets_reindexed,
-        })
-    }
-
     /// Write (or remove) a page's `/Tabs` entry — the tab order the file
     /// states (ISO 32000-1 §7.7.3.3 Table 30; ISO 32000-2 Table 31 adds `A`
     /// and `W`). [`PageTabs::Absent`] removes the entry. Returns what the
@@ -32473,795 +30267,6 @@ impl EditSession {
         total
     }
 
-    /// Translate an annotation by `(dx, dy)` in default user space
-    /// (`Pass 149.0`) — the move verb that markup, links, redaction marks and
-    /// stamps did not have.
-    ///
-    /// # Why a `/Rect` translation is the whole mechanism, and is not a shortcut
-    ///
-    /// pdfcer authors every appearance with `/Matrix` identity, `BBox` equal to
-    /// the annotation's `/Rect`, and the artwork drawn in **absolute page
-    /// coordinates** (see `annot_author`'s "Placement discipline"). §12.5.5
-    /// then computes matrix **A** by mapping the `Matrix`-transformed `BBox`
-    /// onto `/Rect`. Move `/Rect` by `(dx, dy)` and **A** becomes a pure
-    /// translation by exactly `(dx, dy)`:
-    ///
-    /// - the painted artwork moves with it, 1:1;
-    /// - no aspect ratio changes, so §12.5.5's anisotropic-stretch trap is
-    ///   not merely avoided but unreachable;
-    /// - the appearance stream is **not rewritten**, so an `/AP` pdfcer did
-    ///   not author survives a move intact.
-    ///
-    /// That last point is why this verb does not regenerate: rebuilding the
-    /// appearance from pdfcer's own model would silently replace a foreign
-    /// tool's artwork with pdfcer's rendering of the same annotation. A move
-    /// is not a restyle.
-    ///
-    /// # What it therefore MUST also do, and what the row said was hard
-    ///
-    /// The painted result would be right and the **document** would be wrong.
-    /// An annotation's geometry keys — `/L`, `/Vertices`, `/InkList`,
-    /// `/QuadPoints`, `/CL` — hold absolute page coordinates too, and any
-    /// tool that regenerates an appearance reads *those*, not the `/AP`. Move
-    /// `/Rect` alone and the annotation renders in the new place until
-    /// somebody else's viewer regenerates it back into the old one.
-    ///
-    /// So every geometry key present is translated by the same vector, and
-    /// [`AnnotationMove::geometry_keys_moved`] names which were found.
-    ///
-    /// # Two things deliberately NOT translated, both disclosed
-    ///
-    /// - **`/RD`** — rect *differences* are four inset distances, not
-    ///   coordinates. Translating them would deform the annotation while
-    ///   claiming to have moved it.
-    /// - **`/Popup`** — a separate annotation with its own placement, which
-    ///   §12.5.6.14 leaves to the reader. Reported so a shell can choose to
-    ///   move it too.
-    ///
-    /// # Routing
-    ///
-    /// A ce dimension and a form widget already have move verbs with more to
-    /// do than this one — a ce dimension must re-measure, a widget belongs to
-    /// a field. Both are **refused by name** here rather than half-handled,
-    /// so there is never a second way to move them that does less.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a target
-    /// that is not an annotation, an annotation with no `/Rect` to move, and
-    /// the two routing refusals above.
-    pub fn move_annotation(
-        &mut self,
-        annot_id: ObjId,
-        dx: f64,
-        dy: f64,
-    ) -> Result<AnnotationMove, EditError> {
-        // LOCATE first, so "that is not an annotation" is reported as such
-        // rather than masked by a certification refusal the caller would then
-        // chase on the wrong object — the ordering `delete_annotation`
-        // established and for the same reason.
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-        // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
-        // clause's own words: *"do not allow the annotation to be deleted or
-        // its properties (INCLUDING POSITION AND SIZE) to be modified"*.
-        // Position and size are exactly what the transform verbs change, and
-        // until 2026-09-07 all four of them ignored the flag while
-        // `set_markup_style`, `reshape_annotation` and the deletion guards
-        // honoured it. Found by an audit of the family, fixed as a class.
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-            });
-        }
-        // Guard 1 (X10): ENCRYPTION, checked FIRST — before any subtype
-        // routing — because it is a DOCUMENT-level fact. On an encrypted file
-        // nothing can be edited, so answering a widget with "use rotate_widget
-        // instead" would send the operator to a verb that fails the same way.
-        // The refusal the caller can act on comes first.
-        //
-        // DOCUMENTED BY THIS VERB SINCE IT SHIPPED AND NEVER ENFORCED until
-        // 2026-09-07: the `# Errors` list promised `DocumentEncrypted` and no
-        // code path could produce it. An audit found the same hole in five
-        // verbs at once, so this is a class fix. Spelled inline to match the
-        // 64 other sites rather than introduce a second idiom for five.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // §12.5.3 Table 165 bit 8, and this verb is squarely inside the
-        // clause's own words: *"do not allow the annotation to be deleted or
-        // its properties (INCLUDING POSITION AND SIZE) to be modified"*.
-        // Position and size are exactly what the transform verbs change, and
-        // until 2026-09-07 all four of them ignored the flag while
-        // `set_markup_style`, `reshape_annotation` and the deletion guards
-        // honoured it — so a Locked markup could not be restyled and could be
-        // dragged anywhere. Found by an audit of the family, fixed as a class.
-
-        // Route the two that already have richer verbs. Refused, not
-        // delegated: `move_dimension` re-measures and `move_widget` reports
-        // its siblings, and silently doing less under this name would be a
-        // second, worse way to move them.
-        if let Some(route) = self.delegated_route_for(annot_id, &target) {
-            let (verb, why) = match route {
-                AnnotationDeletionRoute::Dimension => (
-                    "move_dimension",
-                    "a ce dimension must RE-MEASURE when it moves, which this verb does not do",
-                ),
-                AnnotationDeletionRoute::RedactionMark => ("", ""),
-                AnnotationDeletionRoute::General => ("", ""),
-            };
-            if !verb.is_empty() {
-                return Err(EditError::AnnotationMoveWrongVerb {
-                    subtype: "ce dimension".to_owned(),
-                    use_instead: verb,
-                    why,
-                });
-            }
-        }
-        if target.subtype == b"Widget" {
-            return Err(EditError::AnnotationMoveWrongVerb {
-                subtype: "form widget".to_owned(),
-                use_instead: "move_widget(fqn, index, dx, dy)",
-                why: "a widget belongs to a field, and moving it by object id would leave the field's other widgets unreported",
-            });
-        }
-
-        self.check_certification()?;
-
-        let Some(rect) = target.rect else {
-            return Err(EditError::AnnotationRectMissing { subtype });
-        };
-        let Some(Object::Dict(dict)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "Rect",
-            });
-        };
-        let mut updated = dict.clone();
-
-        let moved = page_tree::Rect::from_corners(
-            rect.llx + dx,
-            rect.lly + dy,
-            rect.urx + dx,
-            rect.ury + dy,
-        );
-        updated.insert(
-            Name::from(b"Rect"),
-            Object::Array(vec![
-                Object::Real(moved.llx),
-                Object::Real(moved.lly),
-                Object::Real(moved.urx),
-                Object::Real(moved.ury),
-            ]),
-        );
-
-        let graph = self.graph();
-        let moved_keys = translated_geometry(&updated, &|o| graph.resolve(o).clone(), dx, dy);
-        let mut geometry_keys_moved: Vec<String> = Vec::new();
-        for (key, value) in moved_keys {
-            updated.insert(Name::from(key), value);
-            geometry_keys_moved.push(String::from_utf8_lossy(key).into_owned());
-        }
-
-        let appearance_carried = updated.contains_key(b"AP");
-        let rect_differences_untouched = updated.contains_key(b"RD");
-        let popup_left_behind = updated.get(b"Popup").and_then(Object::as_reference);
-
-        self.commit(Command {
-            kind: CommandKind::MoveAnnotation,
-            objects: vec![ObjectWrite {
-                id: annot_id,
-                before: self.core.state.get(&annot_id).cloned(),
-                after: Some(Object::Dict(updated)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        Ok(AnnotationMove {
-            subtype,
-            from: rect,
-            to: moved,
-            geometry_keys_moved,
-            appearance_carried,
-            rect_differences_untouched,
-            popup_left_behind,
-        })
-    }
-
-    /// **Delete any annotation**, with every dependent object and reference
-    /// it leaves behind handled in the same undoable command (`Pass 38.5`).
-    ///
-    /// This is the general verb the four specialised ones
-    /// ([`Self::delete_redaction_mark`], [`crate::edit::DimensionsMut::delete_dimension`],
-    /// [`Self::delete_field`], [`Self::delete_widget`]) were each carved out
-    /// of. Until it existed, an operator could *author* a highlight, a
-    /// square, a FreeText note or a stamp and had no way to remove one:
-    /// pdfcer's only deletion paths were the three that knew about their own
-    /// annotation kind, and every other subtype — including every annotation
-    /// pdfcer did not author — was permanent.
-    ///
-    /// # Routing, not absorbing (see [`AnnotationDeletionRoute`])
-    ///
-    /// Three kinds carry obligations a generic `/Annots` removal cannot know
-    /// about, so this verb dispatches to the verb that does:
-    ///
-    /// | Target | Route | Why it cannot be generic |
-    /// |---|---|---|
-    /// | `/Redact`, unapplied | [`Self::delete_redaction_mark`] | The undo sentence is *"I decided not to redact that"*, a different claim from *"delete annotation"* — that verb's own doc comment requires the distinction be kept. |
-    /// | ce dimension | [`crate::edit::DimensionsMut::delete_dimension`] | A `/PieceInfo` sidecar record backs it; leaving it would keep a dimension the annotation no longer supports. |
-    /// | `/Widget` | **refused**, not routed | Widget-or-whole-field is the caller's choice, not a guess — see [`EditError::AnnotationIsWidget`]. |
-    ///
-    /// # First, the clause that reframes all three cascades
-    ///
-    /// **§7.3.10: *"An indirect reference to an undefined object shall not
-    /// be considered an error by a conforming reader; it shall be treated
-    /// as a reference to the null object."*** So a dangling `/IRT`,
-    /// `/Popup` or `/Parent` is **legal**, and none of what follows may be
-    /// justified as "otherwise the file is corrupt." It would not be. The
-    /// reasons below are narrower and better than that, and each is stated
-    /// at its real strength — which is the point of writing them down.
-    ///
-    /// # The three cascades
-    ///
-    /// 1. **`/Popup` companion — deleted.** §12.5.6.14 says a pop-up
-    ///    *"**shall not appear alone**"*, which is the `shall`; but the
-    ///    standard also makes Table 183's `/Parent` **Optional**, so it
-    ///    contradicts itself and this is an ambiguity, not a settled rule.
-    ///    **The deciding argument is §12.5.6.2 NOTE 2**, and it is a
-    ///    behavioural one: *"If an annotation has no parent, the `Contents`
-    ///    entry **shall** represent the text of the annotation, otherwise
-    ///    it shall be ignored by a conforming reader."* An orphaned pop-up
-    ///    therefore does not fall silent — **it starts displaying its own
-    ///    `/Contents`, which is a copy of the comment just deleted.** A
-    ///    deletion that made the deleted text reappear would be the worst
-    ///    possible outcome for this verb, so the pair goes together.
-    ///    Reported as [`AnnotationDeletion::popup_removed`] regardless: the
-    ///    operator named one object and two went.
-    /// 2. **`/IRT` referrers — kept, un-linked (`/IRT` **and** `/RT`), and
-    ///    counted.** The un-linking is **required**, and not for the reason
-    ///    it first appears: Table 170's `/IRT` row reads *"(**Required if
-    ///    an `RT` entry is present**, otherwise optional)"*, so an
-    ///    annotation left holding `/RT` with no `/IRT` is **missing a
-    ///    conditionally-required entry — the only actual conformance defect
-    ///    anywhere in this cascade.** Removing `/IRT` alone is equally
-    ///    wrong in the other direction: Table 170 gives `/RT` **default
-    ///    value `R`**, so stripping only `/IRT` would silently reclassify a
-    ///    `/Group` subordinate as a reply. **Both keys, or neither.**
-    ///
-    ///    What is *not* done — deleting the referrers, or re-parenting them
-    ///    to a surviving sibling — is `Pass 50.0`'s `/SeparationInfo`
-    ///    posture: **repair the structural invariant, refuse to guess the
-    ///    semantic one.** Deleting them would destroy text the operator did
-    ///    not name; re-parenting would invent a conversation. Deleting a
-    ///    whole thread is therefore N calls, and that is the honest cost.
-    /// 3. **`/AP` streams — deleted only when unshared.** See
-    ///    [`Self::appearance_streams_owned_by`].
-    ///
-    /// # What this verb does NOT do, named so it is not assumed
-    ///
-    /// - **It does not remove content from the file.** Per Annex H.7.3,
-    ///   *"although the two objects have been deleted, they are still
-    ///   present in the file"* — an incremental save appends a free-list
-    ///   entry, it does not overwrite bytes. **Deleting a comment is not
-    ///   redacting it**, and a caller whose operator might believe
-    ///   otherwise must say so. A full rewrite drops the bytes; the default
-    ///   save mode does not.
-    /// - **It does not chase `/S /Hide` actions.** §12.6.4.10 Table 210
-    ///   makes such an action's `/T` Required, and it may name this
-    ///   annotation. Left dangling — §7.3.10 makes that legal — and
-    ///   deliberately **not** reported, because finding them means walking
-    ///   every annotation's `/A` and `/AA`, every outline entry and every
-    ///   named JavaScript, which is a document-wide reference census this
-    ///   Pass does not build. Named here so the gap is a decision rather
-    ///   than an oversight.
-    /// - **It does not update `/StructParent` or the structure tree's
-    ///   `/OBJR` back-reference** (§14.7.4.3/.4). Same reasoning; tagged-PDF
-    ///   structure maintenance is its own unbuilt Pass.
-    ///
-    /// # Certification: this is the FIRST pdfcer operation `/P 3` permits
-    ///
-    /// Every other structural verb in this module takes
-    /// [`Self::check_certification`], which refuses on **any** enforced
-    /// `/Perms` `/DocMDP` regardless of `/P` — correct until now, because as
-    /// [`crate::signature::SignatureCensus::forbids_structural_change`]'s own
-    /// doc comment put it, *"no `P` value's permitted list contains any
-    /// operation pdfcer can currently perform."*
-    ///
-    /// Annotation deletion breaks that. §12.8.2.2 Table 254 `P = 3`:
-    /// *"Permitted changes shall be the same as for 2, as well as
-    /// **annotation creation, deletion, and modification**"*. So this verb
-    /// takes [`Self::check_certification_for_annotation`] — refusing at
-    /// `P = 1` and `P = 2`, permitting at `P = 3` — and a certified
-    /// comment-review document, which is exactly what `P = 3` is *for*,
-    /// stops being read-only for no reason.
-    ///
-    /// A delegated route runs the **destination verb's** gate, and the two
-    /// destinations now differ — correctly, and the difference is the
-    /// clause, not an accident:
-    ///
-    /// - [`Self::delete_redaction_mark`] takes the **annotation** gate, same
-    ///   as this verb. Removing an unapplied mark is annotation deletion and
-    ///   nothing else.
-    /// - [`crate::edit::DimensionsMut::delete_dimension`] keeps the **strict** gate, because it
-    ///   also rewrites the catalog `/PieceInfo` sidecar — not an annotation
-    ///   change, and not in Table 254's `P = 3` list.
-    ///
-    /// So on a `/P 3` document, deleting a ce dimension is refused while
-    /// deleting every other annotation is allowed. That is the standard's
-    /// answer, not pdfcer's preference.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationNotFound`] for an id on no page's `/Annots`
-    /// (including a stale id from an undone command);
-    /// [`EditError::AnnotationLocked`] (§12.5.3 Table 165 bit 8 — the only
-    /// refusal here the standard itself requires);
-    /// [`EditError::AnnotationIsTrapNet`];
-    /// [`EditError::AnnotationIsWidget`]; [`EditError::DocumentEncrypted`];
-    /// [`EditError::CertificationForbidsChange`] at `/P` 1 or 2 with
-    /// `/Perms` enforced; [`EditError::PageTree`]. Every refusal happens
-    /// before any mutation.
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession, object::ObjId};
-    /// # fn demo(doc: Document, id: ObjId) -> Result<(), Box<dyn std::error::Error>> {
-    /// let mut session = EditSession::new(doc);
-    /// let gone = session.delete_annotation(id)?;
-    /// if gone.replies_orphaned > 0 {
-    ///     // Rule 4: say it. These annotations still exist and are now
-    ///     // top-level comments, which is not what the operator asked for.
-    ///     eprintln!("{} repl(ies) are no longer part of a thread", gone.replies_orphaned);
-    /// }
-    /// # Ok(()) }
-    /// ```
-    pub fn delete_annotation(&mut self, annot_id: ObjId) -> Result<AnnotationDeletion, EditError> {
-        // ---- LOCATE first, so "not an annotation" is reported as such
-        // rather than masked by a certification refusal the caller would
-        // then chase on the wrong object. `all` is every annotation on every
-        // page, because a reply may live on a DIFFERENT page from the
-        // comment it replies to (nothing in §12.5.6.2 binds a thread to one
-        // page) and a per-page scan would miss it.
-        let (target, all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-
-        // ---- REFUSE. Same checks, same order, as the preview — shared so
-        // a shell's enabled/disabled decision cannot drift from this.
-        self.annotation_deletion_guards(annot_id, &target)?;
-
-        // ---- ROUTE. Each destination runs its OWN guards (the strict
-        // certification gate, in both cases), which is why routing happens
-        // after this verb's guards rather than instead of them.
-        match self.delegated_route_for(annot_id, &target) {
-            Some(AnnotationDeletionRoute::RedactionMark) => {
-                self.delete_redaction_mark(annot_id)?;
-                return Ok(AnnotationDeletion {
-                    subtype,
-                    route: AnnotationDeletionRoute::RedactionMark,
-                    popup_removed: false,
-                    parent_popup_cleared: false,
-                    replies_orphaned: 0,
-                    group_members_promoted: 0,
-                    // NOT 1. The destination verb returns `()` and does
-                    // not say how many streams it took — a redaction mark
-                    // or a ce dimension with no `/AP` at all takes none —
-                    // and this project has already paid for a wrong number
-                    // sitting beside a right one more than once. 0 with a
-                    // documented meaning ("not tracked across a
-                    // delegation", see `AnnotationDeletion`) beats a
-                    // plausible guess that is sometimes false.
-                    appearance_streams_removed: 0,
-                });
-            }
-            Some(AnnotationDeletionRoute::Dimension) => {
-                // Re-resolved rather than threaded through the route enum:
-                // the route says WHICH verb, the model says which object,
-                // and a `DimensionId` smuggled through a routing enum would
-                // make the enum about two things.
-                let dim = self
-                    .read_dimension_model()
-                    .dimensions()
-                    .iter()
-                    .find(|d| d.annot == Some(annot_id))
-                    .map(|d| d.id)
-                    .ok_or(EditError::AnnotationNotFound { id: annot_id })?;
-                self.dimensions_mut().delete_dimension(dim)?;
-                return Ok(AnnotationDeletion {
-                    subtype,
-                    route: AnnotationDeletionRoute::Dimension,
-                    popup_removed: false,
-                    parent_popup_cleared: false,
-                    replies_orphaned: 0,
-                    group_members_promoted: 0,
-                    // NOT 1. The destination verb returns `()` and does
-                    // not say how many streams it took — a redaction mark
-                    // or a ce dimension with no `/AP` at all takes none —
-                    // and this project has already paid for a wrong number
-                    // sitting beside a right one more than once. 0 with a
-                    // documented meaning ("not tracked across a
-                    // delegation", see `AnnotationDeletion`) beats a
-                    // plausible guess that is sometimes false.
-                    appearance_streams_removed: 0,
-                });
-            }
-            // `General` is not a route the router returns; `None` is how it
-            // says "handle it here". Both matched explicitly, and NO
-            // wildcard arm: `AnnotationDeletionRoute` is `#[non_exhaustive]`
-            // for downstream crates but exhaustive *here*, so omitting the
-            // wildcard makes a future variant a compile error at this exact
-            // site rather than a silent fall-through onto the general
-            // cascade — which would run the wrong deletion on it.
-            Some(AnnotationDeletionRoute::General) | None => {}
-        }
-
-        // ---- THE PLAN. Cascades 1 and 2 are decided here, by a pure
-        // function shared with `annotation_deletion_preview` — see
-        // `plan_annotation_deletion` for why that sharing is load-bearing
-        // rather than tidy.
-        let plan = Self::plan_annotation_deletion(annot_id, &target, &all);
-        let AnnotDeletionPlan {
-            removing,
-            popup_removed,
-            popup_parents_to_clear,
-            replies,
-            group_members,
-        } = plan;
-
-        // THE GUARDS RAN ON THE TARGET; THE COMMAND DELETES A SET
-        // (`Pass 191.1`). `annotation_deletion_guards` was applied to
-        // `annot_id` far above, and cascade 1 then adds the `/Popup` this
-        // annotation names -- so an id nobody guarded reaches `removals`.
-        //
-        // The plan's own popup test is a real check but not this one: it
-        // requires the pointee to be listed in some page's `/Annots` and to
-        // carry `/Subtype /Popup`, and BOTH ARE ATTACKER-WRITABLE. A page or
-        // the catalog listed in `/Annots` with `/Subtype /Popup` added, named
-        // by a victim annotation's `/Popup`, satisfies it exactly.
-        //
-        // This is `Pass 190.1` one hop further out: the guard was installed at
-        // the entry point rather than over the set the command actually
-        // deletes. Re-checking `annot_id` here is redundant and deliberate --
-        // guarding the SET is the invariant worth stating, and a guard written
-        // over "the target plus whatever the cascades added" cannot be
-        // out-flanked by a cascade added later.
-        self.refuse_if_in_page_tree("the annotation", &removing)?;
-
-        let (replies_orphaned, group_members_promoted) = (replies.len(), group_members.len());
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-
-        // ---- CASCADE 1 (write half): a parent that named this pop-up stops
-        // naming it. pdfcer POLICY, not a spec requirement — §7.3.10 makes the
-        // dangling reference legal — so it is disclosed, not done quietly.
-        let mut parent_popup_cleared = false;
-        for parent in popup_parents_to_clear {
-            if let Some(Object::Dict(d)) = self.value(parent) {
-                let mut updated = d.clone();
-                updated.remove(b"Popup");
-                objects.push(ObjectWrite {
-                    id: parent,
-                    before: self.core.state.get(&parent).cloned(),
-                    after: Some(Object::Dict(updated)),
-                });
-                parent_popup_cleared = true;
-            }
-        }
-
-        // ---- CASCADE 2 (write half): /IRT referrers. Un-linked, never
-        // deleted.
-        for id in replies.iter().chain(group_members.iter()).copied() {
-            let Some(Object::Dict(d)) = self.value(id) else {
-                continue;
-            };
-            let mut updated = d.clone();
-            // BOTH KEYS, OR NEITHER — and each direction is wrong for its
-            // own reason, which is why this is two lines and a paragraph
-            // rather than one obvious line.
-            //
-            // Dropping `/IRT` and KEEPING `/RT` leaves a missing
-            // conditionally-required entry: Table 170's `/IRT` row is
-            // "Required if an RT entry is present". That is the only real
-            // conformance defect this whole cascade can produce.
-            //
-            // Dropping `/RT` and KEEPING `/IRT` is worse than untidy:
-            // Table 170 gives `/RT` DEFAULT VALUE `R`, so a `/Group`
-            // subordinate would silently become a reply — the model would
-            // change meaning with no key changing visibly.
-            //
-            // (Neither is about the dangling reference itself. §7.3.10
-            // makes a reference to a deleted object null, not an error.)
-            updated.remove(b"IRT");
-            updated.remove(b"RT");
-            objects.push(ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Dict(updated)),
-            });
-        }
-
-        // ---- CASCADE 3: appearance streams nothing else needs.
-        let ap_ids = self.appearance_streams_owned_by(&removing, &all);
-
-        // ---- The /Annots patch. Same helper, same two array shapes, as
-        // redaction-mark and ce-dimension removal: `Some` for an indirect
-        // array (patch THAT object, leave the page dict alone), `None` for
-        // an inline one (already composed into `updated`).
-        //
-        // EVERY page that lists anything being removed is patched, not just
-        // the target's. §12.5.2 says an annotation dictionary *"shall be
-        // referenced from the `Annots` array of only one page"*, so in a
-        // conforming file this loop finds exactly one page per removed
-        // object — but a `/Popup` may legally sit on a different page from
-        // its parent, so "one page" is not "one page for the whole
-        // command". Sweeping every page also survives the malformed
-        // multiply-listed case without leaving half the references behind.
-        let mut pages_touched: Vec<ObjId> = Vec::new();
-        for slot in &self.page_slots()? {
-            let listed = crate::annot::page_annotations(&self.graph(), slot.id)
-                .iter()
-                .any(|a| a.id.is_some_and(|id| removing.contains(&id)));
-            if listed {
-                pages_touched.push(slot.id);
-            }
-        }
-        debug_assert!(
-            !pages_touched.is_empty(),
-            "the target was located on some page, so at least that page must be patched"
-        );
-        for pid in pages_touched {
-            let Some(Object::Dict(page_dict)) = self.value(pid) else {
-                return Err(EditError::NotADictionary {
-                    id: pid,
-                    key: "Annots",
-                });
-            };
-            let mut updated = page_dict.clone();
-            match self.remove_from_annots(&mut updated, &removing)? {
-                Some(shared) => objects.push(shared),
-                None => objects.push(self.page_write(pid, updated)),
-            }
-        }
-
-        let removals: Vec<Removal> = removing
-            .iter()
-            .copied()
-            .chain(ap_ids.iter().copied())
-            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
-            .map(|id| Removal {
-                id,
-                was_deleted: self.core.deleted.contains(&id),
-                is_deleted: true,
-            })
-            .collect();
-
-        self.commit(Command {
-            kind: CommandKind::DeleteAnnotation,
-            objects,
-            removals,
-            trailer: None,
-        });
-        Ok(AnnotationDeletion {
-            subtype,
-            route: AnnotationDeletionRoute::General,
-            popup_removed,
-            parent_popup_cleared,
-            replies_orphaned,
-            group_members_promoted,
-            appearance_streams_removed: ap_ids.len(),
-        })
-    }
-
-    /// Write a note (`/Contents`, and optionally `/T` and `/M`) onto an
-    /// annotation that **already exists** (`Pass 154.0`).
-    ///
-    /// The counterpart of [`Self::set_markup_style`], which does this shape
-    /// for `/C`, `/IC`, `/BS` and `/CA`.
-    ///
-    /// # Why this exists, and why it is not a convenience
-    ///
-    /// [`MarkupOptions`] is an **author-time** structure: it reaches
-    /// [`Self::add_markup_with`] and [`Self::add_text_annotation_with`] and
-    /// nothing else. So before this verb, a note could only be written at the
-    /// moment the annotation was created — and **a geometric markup has no
-    /// text-entry moment.**
-    ///
-    /// A cloud, a rectangle, a highlight and an arrow are authored on
-    /// mouse-release, from geometry alone. There is no dialog in that gesture
-    /// and there must not be one; interrupting every shape a reviewer draws
-    /// with a text box is the interaction nobody ships. The model every
-    /// reviewer UI converges on is:
-    ///
-    /// > draw the shape → **it is selected** → type the comment in the panel
-    /// > beside the page.
-    ///
-    /// That second arrow needs a verb acting on an **existing** annotation.
-    /// Without one a shell's options are all bad, and `pdfcer-gui` enumerated
-    /// them: ask before drawing (nobody would find it), ask after drawing
-    /// every time (a modal on every shape), or delete and re-author — which
-    /// yields a new object id, a second undo entry, and breaks any reply
-    /// threading pointing at the old one.
-    ///
-    /// What they actually shipped was the fourth option: **their Comments
-    /// panel is read-only.** It lists comments and cannot write one, which is
-    /// a reviewer's main surface reduced to a viewer. *"Draw a cloud round a
-    /// mistake and say what is wrong with it"*, *"add a comment to a highlight
-    /// you just swept"*, *"correct a typo in a comment you wrote a minute
-    /// ago"* and *"answer a comment somebody else left"* were all absent — and
-    /// those four are not edge cases, they are what a review IS.
-    ///
-    /// # What it writes, and what it leaves alone
-    ///
-    /// `/Contents` always. `/T` and `/M` **only if the note carries them** —
-    /// a call that omits them leaves any existing author and date untouched
-    /// rather than clearing them, so correcting a typo does not un-sign a
-    /// comment. [`MarkupNoteChange::keys_written`] names what moved.
-    ///
-    /// `/M` is written **verbatim** from the caller. pdfcer does not read a
-    /// clock; see [`MarkupNote`] for why that is a determinism decision
-    /// rather than an omission, and note that the consuming shell has already
-    /// implemented the caller side and asserts `MarkupNote::validate` accepts
-    /// what it writes.
-    ///
-    /// # The disclosure this owes
-    ///
-    /// A note is content the operator **usually cannot recover from the
-    /// canvas**. A restyled shape still shows its geometry; overwritten words
-    /// leave no trace on the page. [`MarkupNoteChange::replaced`] carries the
-    /// previous text — the text, not a count — so a shell can offer it back.
-    ///
-    /// **Except on a `/FreeText`**, whose `/Contents` is exactly what its
-    /// appearance paints. There the words ARE on the canvas, this verb
-    /// re-bakes the appearance so the page follows them, and
-    /// [`MarkupNoteChange::appearance_rebaked`] reports whether it could
-    /// (`Pass 258.1`).
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a
-    /// non-existent or non-annotation target, a ce dimension or widget
-    /// (refused by name — both have verbs that own their text),
-    /// [`EditError::AnnotationContentsLocked`] if the annotation carries
-    /// Table 165 bit 10 (**not** bit 8 — `Locked` permits this edit and
-    /// forbids the geometry ones), and [`EditError::MarkupDateMalformed`]
-    /// if `/M` is not a §7.9.4 date.
-    pub fn set_markup_note(
-        &mut self,
-        annot_id: ObjId,
-        note: &MarkupNote,
-    ) -> Result<MarkupNoteChange, EditError> {
-        note.validate()?;
-        self.write_markup_note(annot_id, Some(note))
-    }
-
-    /// Remove an annotation's note entirely — `/Contents`, `/T` and `/M`
-    /// (`Pass 154.0`).
-    ///
-    /// A separate verb rather than `set_markup_note(id, &MarkupNote::new(""))`
-    /// because those are different acts: an empty comment is a comment, and a
-    /// reviewer deleting their remark is not the same as leaving a blank one.
-    /// [`MarkupNoteChange::replaced`] carries what was removed, which matters
-    /// more here than anywhere else.
-    ///
-    /// Deleting the note does **not** delete the annotation — the shape stays
-    /// and undo restores the words. Use [`Self::delete_annotation`] for the
-    /// other thing.
-    ///
-    /// # Errors
-    ///
-    /// The same set as [`Self::set_markup_note`], minus the date check.
-    pub fn clear_markup_note(&mut self, annot_id: ObjId) -> Result<MarkupNoteChange, EditError> {
-        self.write_markup_note(annot_id, None)
-    }
-
-    /// Record a **review status** on an annotation — a `/Text` annotation
-    /// carrying `/State`, `/StateModel`, `/T` and `/IRT` (§12.5.6.3).
-    ///
-    /// # The gap
-    ///
-    /// The operator, 2026-09-05: *"the review features should look and act
-    /// the same as they do in Acrobat Reader."* `pdfcer-gui`: *"`/State` and
-    /// `/StateModel`: Acrobat's whole review workflow is unreachable."*
-    /// `StateModel` appeared nowhere in `pdfcer-core` — not read, not
-    /// written, not modelled.
-    ///
-    /// # THE STATUS IS NOT WRITTEN ONTO THE ANNOTATION IT DESCRIBES
-    ///
-    /// §12.5.6.3 puts it on a **separate** `/Text` annotation that points at
-    /// the reviewed one through `/IRT`, and says so with a `shall`. That is
-    /// why this verb returns a new [`ObjId`] rather than mutating the
-    /// target, and why nothing about the target changes.
-    ///
-    /// # AND A SECOND STATUS CHAINS ONTO THE FIRST, PER AUTHOR
-    ///
-    /// The clause's last sentence is also a `shall`: *"Additional state
-    /// changes shall be made by adding text annotations **in reply to the
-    /// previous reply** for a given user."* So this verb **walks the `/IRT`
-    /// graph rooted at `target`**, keeps the annotations whose `/T` matches
-    /// `author`, and attaches to the deepest one — building a per-author
-    /// chain rather than a star.
-    ///
-    /// It is worth being blunt about why that is implemented rather than
-    /// simplified away: **the wrong shape is invisible.** A star of state
-    /// annotations all pointing at the target renders the same as a correct
-    /// chain in every viewer, so nothing would ever report it, and the
-    /// history a reviewer's chain encodes would simply not be there.
-    /// [`ReviewStateAdded::attached_to`] and
-    /// [`ReviewStateAdded::chain_depth`] expose what happened.
-    ///
-    /// # No resolver, and that is a decision rather than a scope cut
-    ///
-    /// Deciding which of several state annotations is *current* is left to
-    /// the caller, as `pdfcer-gui` asked (*"Give us the annotations and the
-    /// keys; we will pick"*) — and the standard supports that: it says
-    /// **nothing whatever** about ordering or currency. Measured over both
-    /// editions, no occurrence of `current state` or `most recent` concerns
-    /// annotations. `/M` is not required and empirically ties, so a
-    /// `/M`-sorted resolver would be guessing. Shipping none is
-    /// spec-correct.
-    ///
-    /// # Constraints honoured
-    ///
-    /// * `/State` and `/StateModel` are **text strings**, not names.
-    /// * `/StateModel` is derived from the state, so the one non-conforming
-    ///   combination cannot be expressed — see [`ReviewState`].
-    /// * `/IRT` requires **both annotations on the same page**, so the state
-    ///   is placed on the target's page.
-    /// * `/RT` is **omitted**: it defaults to `R`, and `/RT /Group` would be
-    ///   actively wrong here because `/T` is a group attribute that *"shall
-    ///   be ignored"* on subordinates — the status would survive while its
-    ///   owner vanished.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
-    ///   [`EditError::AnnotationIsCeDimension`] — as for [`Self::add_reply`].
-    /// - [`EditError::DocumentEncrypted`], the certification gate and the
-    ///   allocation guards, as for every authoring verb.
-    pub fn add_review_state(
-        &mut self,
-        target_id: ObjId,
-        state: ReviewState,
-        author: &str,
-        modified: Option<&str>,
-    ) -> Result<ReviewStateAdded, EditError> {
-        // A state annotation IS a reply that carries two more keys, so it
-        // goes through the reply verb's placement, guards and page
-        // resolution rather than a second copy of them -- and through the
-        // `extra` seam, so the two keys land in the SAME command and one
-        // undo removes the whole status.
-        let (attached_to, chain_depth) = self.deepest_state_for_author(target_id, author);
-
-        let mut note = MarkupNote::new(String::new()).by(author.to_owned());
-        if let Some(m) = modified {
-            note = note.at(m.to_owned());
-        }
-        // `/Contents` is deliberately EMPTY. A status is not a comment, and
-        // inventing "Accepted" as the body would put a sentence in the
-        // operator's comment list that the operator never wrote.
-        let added = self.add_reply_with(
-            attached_to,
-            &note,
-            &[
-                (
-                    Name::from(b"State"),
-                    Object::String(encode_text_string(state.as_str())),
-                ),
-                (
-                    Name::from(b"StateModel"),
-                    Object::String(encode_text_string(state.model())),
-                ),
-            ],
-        )?;
-
-        Ok(ReviewStateAdded {
-            state_id: added.reply_id,
-            target_id,
-            attached_to,
-            chain_depth: chain_depth + 1,
-            state,
-        })
-    }
-
     /// The annotation a new state by `author` must reply to, and how many
     /// of that author's states already hang off `target`.
     ///
@@ -33304,69 +30309,6 @@ impl EditSession {
             }
         }
         (current, depth)
-    }
-
-    /// Author a **reply** to an existing annotation — a `/Text` carrying
-    /// `/IRT` and `/RT /R` (§12.5.6.2, Table 170).
-    ///
-    /// # The gap
-    ///
-    /// `pdfcer-gui`, 2026-09-05: *"we can read a comment thread and cannot
-    /// add to it."* [`crate::annot::Annotation::in_reply_to`] and
-    /// [`crate::annot::Annotation::reply_type`] have modelled the two keys
-    /// since `Pass 38.5`, and nothing could write them — so a Comments panel
-    /// could display a conversation and not continue one.
-    ///
-    /// # Scope, fixed by the requester and kept deliberately small
-    ///
-    /// They named three non-requirements so the verb would stay small, and
-    /// all three are honoured:
-    ///
-    /// 1. **`/RT /R` only — no `/Group` authoring.** A group primary carries
-    ///    §12.5.6.2's *"shall be ignored"* rule for its subordinates'
-    ///    `/Contents`, `/M`, `/C`, `/T`, `/Popup`, `/CreationDate`, `/Subj`
-    ///    and `/Open`, which is a different feature with different
-    ///    semantics. Nobody has asked for it.
-    /// 2. **No cycle checking beyond the obvious.** A `/IRT` cycle is legal
-    ///    syntax and a reply-to-a-reply is wanted; the shell bounds its own
-    ///    walk. Only a reply to ITSELF is refused, which is not a thread.
-    /// 3. **No thread resolution.** `annot.rs`'s stated non-goal stands:
-    ///    this returns an annotation, not a conversation.
-    ///
-    /// # Placement, and why it does not matter much
-    ///
-    /// At the parent's own `/Rect`. The requester was explicit that they did
-    /// not care — *"a reader draws a reply inside its parent's window rather
-    /// than at its own coordinates"* — and co-locating keeps a reply from
-    /// appearing as a stray icon somewhere else on the sheet if a reader
-    /// ignores the thread.
-    ///
-    /// The reply is placed on **the page the parent is on**, found by
-    /// walking the page tree. A reply on a different page from its parent
-    /// would be legal and useless.
-    ///
-    /// # `/M` is the caller's, as always
-    ///
-    /// pdfcer reads no clock. See [`MarkupNote`] for why that is a
-    /// determinism decision rather than an omission.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::AnnotationNotFound`] — no such parent on any page.
-    /// - [`EditError::NotADictionary`] — the parent is not an annotation.
-    /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension is pdfcer's
-    ///   own construct, not a comment, and a reply to one would be a comment
-    ///   thread hung off a measurement.
-    /// - [`EditError::DocumentEncrypted`], the certification gate,
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`] — as for every authoring verb.
-    /// - [`EditError::MarkupDateMalformed`] — the note's own validation.
-    pub fn add_reply(
-        &mut self,
-        parent_id: ObjId,
-        note: &MarkupNote,
-    ) -> Result<ReplyAdded, EditError> {
-        self.add_reply_with(parent_id, note, &[])
     }
 
     /// [`Self::add_reply`], plus extra dictionary entries written into the
@@ -33500,452 +30442,6 @@ impl EditSession {
             page_index,
             parent_had_popup,
             reply_has_popup,
-        })
-    }
-
-    /// Restyle an existing **text-bearing** annotation — a sticky note's
-    /// icon and colour, a stamp's or free text's colour — keeping its object
-    /// identity.
-    ///
-    /// # The gap this closes, and why it needed `Pass 258.1` first
-    ///
-    /// `pdfcer-gui`, 2026-09-05, after the operator asked that *"these are
-    /// fully editable"*: a sticky note's icon and colour were **write-once**.
-    /// [`Self::set_markup_style`] cannot reach a `/Text` at all — it reads
-    /// through [`annot_author::spec_from_dict`], which has no `b"Text"` arm
-    /// and says so in its own error type. So the only route to a different
-    /// icon was **delete the note and place another**, losing its `/M`, its
-    /// object identity and any reply thread hung off it.
-    ///
-    /// The blocker was the missing reader, not the missing writer.
-    /// [`annot_author::text_spec_from_dict`] shipped in `Pass 258.1` for the
-    /// `/FreeText` re-bake, and this verb is the second of the three
-    /// surfaces that request predicted it would unblock.
-    ///
-    /// # It regenerates the appearance, and must
-    ///
-    /// R43: pdfcer paints from `/AP` or not at all. Writing `/Name` alone
-    /// would leave the note drawing its old icon while the dictionary
-    /// claimed otherwise — a file whose two halves disagree, which is the
-    /// same defect `Pass 258.1` closed for a `/FreeText`'s words. The
-    /// appearance is re-baked from the amended spec through the same
-    /// [`annot_author::build_text_annotation`] that authored it.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::StylePropertyNotApplicable`] — an `icon` on anything
-    ///   but a `/Text`.
-    /// - [`EditError::FreeTextAppearanceForeign`] /
-    ///   [`EditError::FreeTextIsRichText`] — a `/FreeText` pdfcer cannot
-    ///   redraw faithfully, unless [`TextAnnotStyle::redraw_as_plain`]; the
-    ///   annotation is left unchanged.
-    /// - [`EditError::MarkupSpec`] — the subtype is not text-bearing, or its
-    ///   spec cannot be read back (`text_spec_from_dict`'s refusals).
-    /// - [`EditError::VariableText`] — the amended spec cannot be laid out.
-    /// - [`EditError::DocumentEncrypted`], the certification gate,
-    ///   [`EditError::NotADictionary`], [`EditError::AppearanceHasStates`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::AnnotationLocked`] — as for [`Self::set_markup_style`].
-    pub fn set_text_annot_style(
-        &mut self,
-        annot_id: ObjId,
-        style: &TextAnnotStyle,
-    ) -> Result<TextAnnotStyleChange, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()?;
-
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-        // §12.5.3 Table 165 bit 8, as `set_markup_style` honours it.
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: subtype.clone(),
-            });
-        }
-
-        refuse_inapplicable_text_style(annot_id, &target.subtype, &subtype, style)?;
-
-        let Some(Object::Dict(current)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "Subtype",
-            });
-        };
-        let current = current.clone();
-
-        let mut original = annot_author::text_spec_from_dict(&self.graph(), &current)?;
-
-        // A stamp's face words come from its appearance, not `/Contents`
-        // (the spec reads `label: None`, which rebuilds the name's default
-        // label). `None` here is artwork pdfcer cannot describe, reported as
-        // foreign because the re-bake replaces it.
-        let stamp_recovered = if target.subtype == b"Stamp" {
-            self.recover_stamp_parameters(&current)
-        } else {
-            None
-        };
-        if let Some((label, size)) = &stamp_recovered {
-            apply_stamp_parameters(&mut original, label, *size);
-        }
-        let stamp_appearance_was_foreign =
-            target.subtype == b"Stamp" && stamp_recovered.is_none() && current.contains_key(b"AP");
-
-        // `multiline` has no key (§12.5.6.6), so it is measured against the
-        // appearance on disk; `None` means neither layout reproduces it (a
-        // foreign appearance), reported rather than treated as `false`.
-        let measured_multiline = self.measure_free_text_multiline(&current, &original);
-        let is_free_text = matches!(original, annot_author::TextAnnotSpec::FreeText { .. });
-        let foreign_appearance =
-            is_free_text && measured_multiline.is_none() && current.contains_key(b"AP");
-        let rich_text = is_free_text && current.contains_key(b"RC");
-        if rich_text && !style.redraw_as_plain {
-            return Err(EditError::FreeTextIsRichText { id: annot_id });
-        }
-        if foreign_appearance && !style.redraw_as_plain {
-            return Err(EditError::FreeTextAppearanceForeign { id: annot_id });
-        }
-        // Unmeasurable wrapping (foreign or absent `/AP`) redraws wrapped:
-        // a box that fitted on one line is unchanged by it, and one that did
-        // not stays inside its rectangle.
-        let multiline = measured_multiline.or(is_free_text.then_some(true));
-
-        let amended = apply_text_annot_style(original, style, multiline);
-        let authored = annot_author::build_text_annotation(&amended)?;
-        let stamp_label_fit = authored.stamp_label_fit;
-        let rect_after = authored.rect;
-
-        let mut regen = self.regenerate_markup_appearance(
-            annot_id,
-            &current,
-            annot_author::AuthoredAppearance {
-                annot: authored.annot,
-                ap_dict: authored.ap_dict,
-                ap_content: authored.ap_content,
-                rect: authored.rect,
-            },
-        )?;
-        let kept = if is_free_text {
-            self.keep_free_text_source_keys(&current, &mut regen.updated, style)
-        } else {
-            free_text_rebake::FreeTextKeysKept::default()
-        };
-        let mut rich_text_dropped = Vec::new();
-        if rich_text {
-            for key in [&b"RC"[..], b"DS"] {
-                if regen.updated.remove(key).is_some() {
-                    rich_text_dropped.push(String::from_utf8_lossy(key).into_owned());
-                }
-            }
-        }
-        // `/CA` composites the whole appearance onto the page, so it is a
-        // dictionary key, not part of the re-bake (as in `set_markup_style`).
-        match style.opacity {
-            Some(StyleEdit::Set(alpha)) => {
-                regen.updated.insert(Name::from(b"CA"), Object::Real(alpha));
-            }
-            Some(StyleEdit::Clear) => {
-                regen.updated.remove(b"CA");
-            }
-            None => {}
-        }
-        let appearance = regen.appearance;
-        self.commit_regenerated_markup(annot_id, regen, CommandKind::SetTextAnnotStyle);
-
-        Ok(TextAnnotStyleChange {
-            annot_id,
-            subtype,
-            icon_written: style.icon.is_some(),
-            color_written: style.color.is_some(),
-            font_size_written: style.font_size.is_some(),
-            rect_after,
-            stamp_label_fit,
-            appearance,
-            appearance_was_foreign: foreign_appearance || stamp_appearance_was_foreign,
-            rich_text_dropped,
-            opacity_written: style.opacity.is_some(),
-            frame_written: style.fill.is_some()
-                || style.border_width.is_some()
-                || style.dash.is_some(),
-            text_style_written: style.text_color.is_some() || style.font.is_some(),
-            label_written: style.label.is_some(),
-            border_style_added: kept.border_style_added,
-            keys_not_drawn: kept.keys_not_drawn,
-        })
-    }
-
-    /// Replace the words on a placed `/Stamp`'s face, keeping its colour,
-    /// size, `/Contents` and object identity (pdfcer-gui request G151). One
-    /// undo entry; the appearance is re-baked.
-    ///
-    /// Shorthand for [`Self::set_text_annot_style`] with only
-    /// [`TextAnnotStyle::label`] set, and the same report: read
-    /// [`TextAnnotStyleChange::stamp_label_fit`] for a longer label that
-    /// widened the box (the default fit) and
-    /// [`TextAnnotStyleChange::appearance_was_foreign`] for custom artwork
-    /// that pdfcer's rendering replaced.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::StampLabelEmpty`] for a blank label;
-    /// [`EditError::StylePropertyNotApplicable`] on any other subtype; and
-    /// every error [`Self::set_text_annot_style`] returns.
-    pub fn set_stamp_label(
-        &mut self,
-        annot_id: ObjId,
-        label: &str,
-    ) -> Result<TextAnnotStyleChange, EditError> {
-        self.set_text_annot_style(
-            annot_id,
-            &TextAnnotStyle {
-                label: Some(StyleEdit::Set(label.to_owned())),
-                ..Default::default()
-            },
-        )
-    }
-
-    /// Set an annotation's **`/F` display flags** (ISO 32000-1 §12.5.3
-    /// Table 165) — the write half of [`crate::annot::AnnotFlags`].
-    ///
-    /// # Why this exists: eight read accessors and no writer
-    ///
-    /// `AnnotFlags` has modelled `hidden`, `no_view`, `print`, `invisible`,
-    /// `no_zoom`, `no_rotate`, `locked` and `locked_contents` since the read
-    /// model shipped, `list-annotations` prints the raw word, and **nothing
-    /// could change any of them**. So an operator could see that a markup was
-    /// hidden and not un-hide it, could see it would not print and not make it
-    /// print, and — sharpest — could not LOCK anything, which made pdfcer's
-    /// own Locked gate unreachable from pdfcer.
-    ///
-    /// Found by an audit of the annotation family (2026-09-07) that also
-    /// found four transform verbs ignoring the Locked flag they were supposed
-    /// to honour. Both halves of that are fixed together, because a gate
-    /// nobody can set and a gate nobody checks fail in the same direction.
-    ///
-    /// # The whole word, deliberately
-    ///
-    /// This takes the complete flag set rather than per-bit setters. `/F` is
-    /// one integer and Table 165's bits interact — `NoView` and `Print`
-    /// together mean *prints but is not on screen*, a combination an operator
-    /// reaches deliberately — so a per-bit API would let a caller build a
-    /// state by a sequence of writes each of which is individually sensible
-    /// and whose result is not. Read [`crate::annot::Annotation::flags`],
-    /// modify, write back.
-    ///
-    /// # Refusals
-    ///
-    /// Encryption and the annotation-aware certification gate, as every
-    /// annotation verb takes them. **A widget is refused by name** — a
-    /// widget's visibility is `edit_widget`'s [`Visibility`], which writes the
-    /// same key through a four-combination type that cannot express a
-    /// contradictory pair, and two writers of one key with different
-    /// vocabularies is how a form field ends up in a state its own editor
-    /// cannot describe.
-    ///
-    /// **A Locked annotation may still have its flags changed, including to
-    /// clear Locked itself.** That is deliberate and it is the only escape
-    /// hatch: Table 165's bit 8 restricts *"the annotation"*, and a lock that
-    /// could not be undone through the same API that set it would make the
-    /// flag a one-way door. The clause is about protecting content from
-    /// casual edits, not about sealing a file.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], the certification gate,
-    /// [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`], and
-    /// [`EditError::AnnotationMoveWrongVerb`] for a `/Widget`.
-    pub fn set_annotation_flags(
-        &mut self,
-        annot_id: ObjId,
-        flags: crate::annot::AnnotFlags,
-    ) -> Result<AnnotationFlagsChange, EditError> {
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        if target.subtype == b"Widget" {
-            return Err(EditError::AnnotationMoveWrongVerb {
-                subtype: "form widget".to_owned(),
-                use_instead: "edit_widget",
-                why: "a widget's /F is written through edit_widget's Visibility, a four-combination type that cannot express a contradictory pair; two writers of one key with different vocabularies is how a field reaches a state its own editor cannot describe",
-            });
-        }
-        self.check_certification_for_annotation()?;
-
-        let Some(Object::Dict(dict)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "F",
-            });
-        };
-        let mut updated = dict.clone();
-        let before = target.flags;
-        updated.insert(Name::from(b"F"), Object::Integer(i64::from(flags.0)));
-
-        self.commit(Command {
-            kind: CommandKind::SetAnnotationFlags,
-            objects: vec![ObjectWrite {
-                id: annot_id,
-                before: self.core.state.get(&annot_id).cloned(),
-                after: Some(Object::Dict(updated)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        Ok(AnnotationFlagsChange {
-            subtype,
-            before,
-            after: flags,
-        })
-    }
-
-    /// Open or close an annotation's pop-up window — `/Open` on the
-    /// annotation **and on its `/Popup` companion**, as one undo entry.
-    ///
-    /// # pdfcer wrote this key from `Pass 6.2` and could read neither copy
-    ///
-    /// `annot_author::sticky_note` sets `/Open` on the note and again on the
-    /// pop-up it creates. Nothing read either back, so a round trip through
-    /// pdfcer's own model lost the state, and `pdfcer-gui` — building a
-    /// canvas note pop-up because the operator reported he *"could add a
-    /// yellow sticky note but ... couldn't figure out how to read it"* —
-    /// resorted to parsing the dictionary through `ObjectGraph::value`.
-    /// They reported that workaround rather than keeping it (decision 058).
-    /// [`crate::annot::Annotation::open`] is the read half; this is the write.
-    ///
-    /// # Why BOTH objects, and why that is not redundancy
-    ///
-    /// Table 170 gives geometric markup **no `/Open` of its own**: a
-    /// `/Square`'s window state exists only on its companion. A `/Text` has
-    /// one on itself, and `sticky_note` writes both. So "the state" is a
-    /// property of the PAIR, and a verb that set one of them would leave
-    /// the two disagreeing on exactly the subtype the operator uses most.
-    /// Both are written when both exist; whichever exists is written when
-    /// only one does; and [`AnnotationOpenChange`] reports which.
-    ///
-    /// # What it does NOT do
-    ///
-    /// It does not create a `/Popup`. An annotation without one has no
-    /// window to open, and manufacturing the companion — with a `/Rect` the
-    /// caller did not choose — is authoring, not a state change. Such a
-    /// call succeeds, writes the annotation's own `/Open` if the subtype
-    /// takes one, and says `popup_written: false`.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::NotADictionary`] — `annot_id` is not an annotation.
-    /// - [`EditError::AnnotationNotFound`] — no such annotation on any page.
-    /// - [`EditError::DocumentEncrypted`] and the certification gate, as for
-    ///   [`Self::set_markup_note`].
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession, object::ObjId};
-    /// # fn f(session: &mut EditSession, note: ObjId) -> Result<(), Box<dyn std::error::Error>> {
-    /// let change = session.set_annotation_open(note, true)?;
-    /// assert!(change.annotation_written || change.popup_written);
-    /// # Ok(()) }
-    /// ```
-    pub fn set_annotation_open(
-        &mut self,
-        annot_id: ObjId,
-        open: bool,
-    ) -> Result<AnnotationOpenChange, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()?;
-
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let subtype = target.subtype_label();
-
-        let Some(Object::Dict(current)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "Open",
-            });
-        };
-        let mut updated = current.clone();
-
-        // Which objects carry an `/Open` worth writing? The annotation
-        // itself only when its subtype HAS one -- Table 172 gives it to
-        // `/Text` and Table 183 to `/Popup`, and nothing else in Table 169
-        // has the key. Writing it onto a `/Square` would add a key the
-        // standard does not define there, which is noise a later reader
-        // could mistake for meaning.
-        let takes_own_open = matches!(target.subtype.as_slice(), b"Text" | b"Popup");
-        let popup_id = updated.get(b"Popup").and_then(Object::as_reference);
-
-        let mut objects = Vec::new();
-        let was = {
-            let graph = self.graph();
-            match updated.get(b"Open").map(|o| graph.resolve(o)) {
-                Some(Object::Boolean(v)) => Some(*v),
-                _ => None,
-            }
-        };
-
-        if takes_own_open {
-            updated.insert(Name::from(b"Open"), Object::Boolean(open));
-            objects.push(ObjectWrite {
-                id: annot_id,
-                before: self.core.state.get(&annot_id).cloned(),
-                after: Some(Object::Dict(updated)),
-            });
-        }
-
-        let mut popup_written = false;
-        if let Some(pid) = popup_id
-            && let Some(Object::Dict(popup)) = self.value(pid)
-        {
-            let mut popup = popup.clone();
-            popup.insert(Name::from(b"Open"), Object::Boolean(open));
-            objects.push(ObjectWrite {
-                id: pid,
-                before: self.core.state.get(&pid).cloned(),
-                after: Some(Object::Dict(popup)),
-            });
-            popup_written = true;
-        }
-
-        let annotation_written = takes_own_open;
-        if objects.is_empty() {
-            // Nothing carries the key and nothing was invented. Reported as
-            // a no-op rather than refused: asking a shape with no window to
-            // open is a reasonable thing for a shell to do over a mixed
-            // selection, and a refusal there would make the caller filter by
-            // subtype -- which is the copy of this crate's knowledge that
-            // `MarkupStyleSupport` exists to prevent.
-            return Ok(AnnotationOpenChange {
-                annot_id,
-                subtype,
-                open,
-                was,
-                annotation_written: false,
-                popup_written: false,
-            });
-        }
-
-        self.commit(Command {
-            kind: CommandKind::SetAnnotationOpen,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        Ok(AnnotationOpenChange {
-            annot_id,
-            subtype,
-            open,
-            was,
-            annotation_written,
-            popup_written,
         })
     }
 
@@ -34172,760 +30668,6 @@ impl EditSession {
             appearance_rebaked,
             rich_text_dropped,
         })
-    }
-
-    /// Restyle an **existing** markup annotation in place, keeping its
-    /// object identity.
-    ///
-    /// The verb `pdfcer-gui`'s contextual Format tab is built on: an
-    /// operator selects a placed markup and changes its colour, interior,
-    /// width, opacity or arrowheads. Before this existed the annotation
-    /// surface was add and delete with nothing between them.
-    ///
-    /// # Why this is not delete-and-re-add
-    ///
-    /// Re-adding produces a *new object*, and an annotation's object
-    /// identity is load-bearing in four separate ways that a "change the
-    /// colour" button must not quietly break: its `/NM` (§12.5.2 — the
-    /// name uniquely identifying it among the page's annotations), its
-    /// index in the page's `/Annots` array (which is **paint order**, so
-    /// re-adding sends it to the top), its `/M` modification semantics,
-    /// and — the one that would actually cost an operator something — any
-    /// reply thread hung off it as an `/IRT` target. A button that
-    /// silently detaches a reviewer's replies is worse than no button.
-    ///
-    /// So this rewrites the annotation dictionary the file already has,
-    /// and returns the same [`ObjId`] it was given.
-    ///
-    /// # Why it regenerates the appearance rather than just setting `/C`
-    ///
-    /// R43: pdfcer paints from `/AP` or not at all. Setting `/C` alone
-    /// would leave the appearance stream drawing the old colour, so the
-    /// operator's change would be **invisible** while the dictionary
-    /// claimed otherwise — a file whose two halves disagree, and a
-    /// control that appears to do nothing. Regeneration is also what
-    /// Acrobat does, and what §12.5.2's *"annotation handlers may …
-    /// provide their own appearances"* anticipates.
-    ///
-    /// The geometry is **read back out of the annotation's own
-    /// dictionary** ([`annot_author::spec_from_dict`]) — `/Vertices`,
-    /// `/L`, `/InkList`, `/QuadPoints`, `/Rect`, exactly where §12.5.6
-    /// puts it. Nothing is inferred; if the geometry is not there, the
-    /// verb refuses rather than invents.
-    ///
-    /// # What it writes, and how little
-    ///
-    /// One object in the best case. The regenerated appearance goes back
-    /// into the **existing** `/AP` `/N` stream object, so no object is
-    /// created, `/Size` does not move, the page's `/Annots` array is not
-    /// touched, and (R47) the page content stream is byte-untouched. The
-    /// annotation dictionary keeps every key this verb did not set:
-    /// `/NM`, `/M`, `/T`, `/Contents`, `/RC`, `/IRT`, `/RT`, `/Popup`,
-    /// `/CreationDate`, `/Subj`, `/F`, `/P`, `/StructParent`, `/OC`.
-    ///
-    /// Two cases write more, both reported in
-    /// [`MarkupStyleChange::appearance`]: an annotation with **no** `/AP`
-    /// gets one created (it now paints, where R43 meant it did not), and
-    /// an `/AP` **shared** with another annotation (§12.5.2 permits
-    /// sharing subsidiary objects) is copied rather than rewritten, so
-    /// the other annotation keeps what it had.
-    ///
-    /// # What it discloses (project rule 4)
-    ///
-    /// Regeneration draws the shape pdfcer models. Anything the file
-    /// expressed outside that model — a `/BE` cloudy border, a dashed
-    /// `/BS`, an `/RD` inset, an exotic `/LE`, or simply an elaborate
-    /// hand-authored appearance — is **gone from the new stream** even
-    /// though its dictionary key survives. Each is named in
-    /// [`MarkupStyleChange::dropped`]. This is a report, not a gate:
-    /// there is no confirmation step in front of it, the edit has
-    /// happened, and undo is the escape hatch.
-    ///
-    /// [`DroppedProperty::ForeignAppearance`] is reported for every
-    /// regeneration over an appearance pdfcer did not author, without
-    /// trying to judge whether that appearance was elaborate. pdfcer
-    /// cannot tell a faithful stroke from a gradient without interpreting
-    /// the stream, and reporting "nothing was lost" without checking
-    /// would be a claim it has not earned.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::AnnotationNotFound`] — no page's `/Annots` lists it.
-    /// - [`EditError::AnnotationIsCeDimension`] — use
-    ///   [`crate::edit::DimensionsMut::set_dimension_style`]; see that variant.
-    /// - [`EditError::MarkupSpec`] — an unmodelled subtype (`FreeText`,
-    ///   `Stamp`, `Widget`, `Link`, …) or geometry pdfcer will not guess.
-    /// - [`EditError::AppearanceHasStates`] — an `/AS`-selected `/AP`.
-    /// - [`EditError::AnnotationLocked`] — §12.5.3 Table 165 bit 8.
-    /// - [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`] (only on
-    ///   the two paths that create an object),
-    ///   [`EditError::ObjectNumbersExhausted`],
-    ///   [`EditError::NotADictionary`], [`EditError::PageTree`].
-    pub fn set_markup_style(
-        &mut self,
-        annot_id: ObjId,
-        style: &MarkupStyle,
-    ) -> Result<MarkupStyleChange, EditError> {
-        // Guards, in the order `add_markup` applies its equivalents: the
-        // ones that are about the DOCUMENT before the ones about this
-        // annotation, so an operator working on an encrypted file is told
-        // about the encryption rather than about a subtype.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // §12.8.2.2 Table 254 `P = 3`: "annotation creation, deletion, and
-        // **modification**". Modification is named there explicitly, so
-        // this takes the annotation-aware gate, not the strict one.
-        self.check_certification_for_annotation()?;
-
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        // §12.5.3 Table 165 bit 8 — the same clause `delete_annotation`
-        // honours, and for the same reason: a Locked annotation's
-        // properties may not be changed by the user interface.
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-            });
-        }
-        // Clamping cannot repair NaN; it would be written as `/CA NaN`.
-        if let Some(StyleEdit::Set(alpha)) = style.opacity
-            && !alpha.is_finite()
-        {
-            return Err(EditError::MarkupOpacityOutOfRange { value: alpha });
-        }
-
-        let Some(Object::Dict(current)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "Subtype",
-            });
-        };
-        let current = current.clone();
-
-        // A ce dimension is a /Line and would sail through every test
-        // below, regenerating as a bare line with its label and witness
-        // lines gone. Checked BEFORE the spec read so the message names
-        // the real problem rather than a downstream symptom.
-        if self.is_ce_dimension(annot_id, &current) {
-            return Err(EditError::AnnotationIsCeDimension { id: annot_id });
-        }
-
-        // Refuse a property this subtype does not have, BEFORE anything
-        // is regenerated, so the file is untouched when the answer is no.
-        // Until `Pass 258.0` these were silently discarded — see
-        // `EditError::StylePropertyNotApplicable` for why that is treated
-        // as the worse failure.
-        let subtype_name = {
-            let graph = self.graph();
-            match current.get(b"Subtype").map(|o| graph.resolve(o)) {
-                Some(Object::Name(n)) => n.as_bytes().to_vec(),
-                _ => Vec::new(),
-            }
-        };
-        let support = MarkupStyleSupport::for_subtype(&subtype_name);
-        let named = || String::from_utf8_lossy(&subtype_name).into_owned();
-        if !support.takes_border {
-            if style.width.is_some() {
-                return Err(EditError::StylePropertyNotApplicable {
-                    id: annot_id,
-                    subtype: named(),
-                    property: "border width",
-                });
-            }
-            if style.dash.is_some() {
-                return Err(EditError::StylePropertyNotApplicable {
-                    id: annot_id,
-                    subtype: named(),
-                    property: "border dash",
-                });
-            }
-        }
-        if style.endings.is_some() && !support.takes_endings {
-            return Err(EditError::StylePropertyNotApplicable {
-                id: annot_id,
-                subtype: named(),
-                property: "line endings",
-            });
-        }
-        if style.border_effect.is_some() && !support.takes_border_effect {
-            return Err(EditError::StylePropertyNotApplicable {
-                id: annot_id,
-                subtype: named(),
-                property: "border effect",
-            });
-        }
-        if let Some(StyleEdit::Set(i)) = style.border_effect
-            && (!i.is_finite() || !(0.0..=2.0).contains(&i))
-        {
-            return Err(EditError::BorderEffectIntensityOutOfRange { given: i });
-        }
-
-        // Read the current geometry + style back out.
-        let original = annot_author::spec_from_dict(&self.graph(), &current)?;
-
-        // The dash lives BESIDE the spec, not in it (see
-        // `annot_author::AppearanceOptions`), so it is read separately and
-        // travels through both bakes below. Reading it here — from the
-        // dictionary, before anything is regenerated — is what makes a
-        // dash pdfcer did not author survive a restyle that does not
-        // mention it.
-        let dash_before = annot_author::read_border_dash(&self.graph(), &current);
-        let dash_after = match &style.dash {
-            None => dash_before.clone(),
-            Some(StyleEdit::Clear) => None,
-            Some(StyleEdit::Set(d)) => Some(d.clone()),
-        };
-
-        // Was the appearance on disk one pdfcer would have drawn from these
-        // same properties? Answered by rebuilding from the UNMODIFIED spec
-        // and comparing bytes, BEFORE the overrides are applied — the
-        // order is the whole trick, and applying them first would compare
-        // the new look against the old bytes and always disagree.
-        //
-        // The comparison bake uses `dash_before` for the same reason it
-        // uses the unmodified spec: a dashed annotation pdfcer authored
-        // must compare EQUAL to itself, and it would not if this bake were
-        // solid.
-        let appearance_was_pdfces = self.appearance_matches(
-            &current,
-            &annot_author::build_appearance_opts(
-                &original,
-                &annot_author::AppearanceOptions {
-                    quad_order: self.quad_point_order,
-                    dash: dash_before.clone(),
-                    highlighter: annot_author::is_highlighter(&current),
-                },
-            )
-            .ap_content,
-        );
-
-        let spec = apply_markup_style(original, style);
-        let authored = annot_author::build_appearance_opts(
-            &spec,
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
-                dash: dash_after.clone(),
-                highlighter: annot_author::is_highlighter(&current),
-            },
-        );
-        let mut regen = self.regenerate_markup_appearance(annot_id, &current, authored)?;
-        // Only the properties this restyle names are written; a key the
-        // source lacked stays absent (a Highlight's `/BM`, a `/Border`-only
-        // width), see `markup_rebake_keys`.
-        let rewrites = markup_rebake_keys::Rewrites {
-            stroke: style.stroke.is_some(),
-            interior: style.interior.is_some(),
-            endings: style.endings.is_some(),
-            border_effect: style.border_effect.is_some(),
-            dash: (style.dash.is_some() && dash_after != dash_before).then(|| dash_after.clone()),
-        };
-        self.keep_markup_source_keys(&current, &mut regen.updated, &rewrites);
-
-        // /CA is pdfcer's to set here and is NOT part of `build_appearance`
-        // (it composites the annotation onto the page rather than
-        // affecting what the appearance draws), so it is applied to the
-        // dictionary directly.
-        match style.opacity {
-            Some(StyleEdit::Set(alpha)) => {
-                regen
-                    .updated
-                    .insert(Name::from(b"CA"), Object::Real(alpha.clamp(0.0, 1.0)));
-            }
-            Some(StyleEdit::Clear) => {
-                regen.updated.remove(b"CA");
-            }
-            None => {}
-        }
-
-        // `/LE` on the same footing. `build_appearance` writes the array
-        // unconditionally for a `/Line`, so REMOVING the key has to happen
-        // here, after the bake — the appearance already draws no endings
-        // because `apply_markup_style` set both to `None`; this is the
-        // dictionary catching up with it. Table 176's default is
-        // `[/None /None]`, so the file loses nothing by the key's absence
-        // and gains back the shape it had before an operator experimented.
-        if matches!(style.endings, Some(StyleEdit::Clear)) {
-            regen.updated.remove(b"LE");
-        }
-
-        // `/BE` is not on the regeneration's removal list (a `/BE` pdfcer
-        // cannot bake survives a restyle), so a cleared cloud leaves here.
-        // A cloudy `/Square`'s `/RD` is the bulge the cloud wrote, and goes
-        // with it; a straight square's `/RD` is someone else's inset.
-        if matches!(style.border_effect, Some(StyleEdit::Clear)) {
-            if subtype_name == b"Square"
-                && annot_author::read_border_effect(&self.graph(), &current).is_some()
-            {
-                regen.updated.remove(b"RD");
-            }
-            regen.updated.remove(b"BE");
-        }
-
-        let change = MarkupStyleChange {
-            annot_id,
-            rect_before: target.rect,
-            rect_after: regen.rect_after,
-            appearance: regen.appearance,
-            dropped: dropped_properties(
-                &self.graph(),
-                &current,
-                appearance_was_pdfces,
-                dash_after.is_some(),
-            ),
-        };
-
-        self.commit_regenerated_markup(annot_id, regen, CommandKind::SetMarkupStyle);
-        Ok(change)
-    }
-
-    /// Move, insert or remove **one vertex** of an existing markup
-    /// annotation, re-baking its appearance from the new geometry
-    /// (`Pass 255.0`, `pdfcer-gui` request 2026-09-05: *"I also can't edit
-    /// or delete nodes of a markup shape once it is drawn"*).
-    ///
-    /// # Which subtypes, which operations — the matrix, and where it sits
-    /// against Acrobat
-    ///
-    /// | `/Subtype` | move | insert | remove | floor |
-    /// |---|---|---|---|---|
-    /// | `/Polygon` (plain or cloudy `/BE`) | yes | yes | yes | 3 |
-    /// | `/PolyLine` | yes | yes | yes | 2 |
-    /// | `/Line` (incl. arrows) | yes (index 0/1) | refused | refused | — |
-    /// | `/Ink` | refused *here* | refused *here* | refused *here* | — (see [`EditSession::reshape_ink`], which does all three by `(stroke, point)`) |
-    /// | `/Square`, `/Circle`, text markup | refused | refused | refused | — |
-    ///
-    /// **Polygon/PolyLine insert and remove EXCEED current Acrobat DC by
-    /// design.** Acrobat's shipped GUI drags an existing vertex and does
-    /// nothing else; add-vertex/delete-vertex existed in Acrobat 9/XI and
-    /// was removed by the DC era, while Acrobat's own scripting layer still
-    /// exposes `vertices` as an unrestricted read/write array. pdfcer ships
-    /// all three, mirroring its ce-dimension vertex verbs, because parity
-    /// is a floor (project memory) and because the operator's complaint was
-    /// literally about deleting nodes. Every refusal in the table is
-    /// **named** — [`EditError::GeometryNotReshapable`] carries a reason a
-    /// shell may show verbatim — because `pdfcer-gui` asked for a refusal
-    /// by name over an inferred one.
-    ///
-    /// # What travels with the reshape
-    ///
-    /// The `/Vertices` (or `/L`) array, the `/Rect`, and the `/AP` `/N`
-    /// stream — all three from **one** bake,
-    /// [`annot_author::build_appearance_with`], the same function
-    /// [`EditSession::add_markup`] authored the shape with. That is not
-    /// tidiness: a revision cloud's scallops are computed from its vertices
-    /// by an `/I`-to-geometry mapping the standard never specifies (`Pass
-    /// 82.0` invented it), so a second, independent cloud function would
-    /// make edit-in-place and delete-and-redraw disagree about the same
-    /// shape. Re-using the authoring bake is what keeps them identical.
-    /// Consequently a cloudy `/Polygon`'s new `/Rect` is the **full bulged
-    /// outline** — it has no `/RD` to record a pre-bulge rectangle (that
-    /// key is enumerated only for FreeText, Square/Circle and Caret in
-    /// both ISO editions), so the outline is the only rectangle there is.
-    ///
-    /// `/M` is rewritten only when `modified` is `Some`, verbatim (§12.5.2
-    /// admits any string). pdfcer reads no clock; the shell that knows the
-    /// time supplies it, and [`AnnotationReshape::mod_date_written`] says
-    /// whether it did.
-    ///
-    /// Everything else in the dictionary survives: `/NM`, `/T`,
-    /// `/Contents`, `/RC`, `/IRT`/`/RT`, `/Popup`, `/CreationDate`, `/Subj`,
-    /// `/F`, `/P`, `/OC`, `/StructParent`, `/BE`, and `/Measure` — the last
-    /// **deliberately not recomputed**; see
-    /// [`ReshapeForecast::measure_not_recomputed`].
-    ///
-    /// # Two lock gates, not one
-    ///
-    /// `/F` **Locked** (Table 165 bit 8, value 128) refuses the reshape:
-    /// its text forbids modifying *"position and size"*, which a vertex
-    /// edit is. `/F` **LockedContents** (bit 10, value 512) does **not**:
-    /// it guards the comment text, and its own row says it does not
-    /// restrict other property changes. Treating either as the other is a
-    /// spec-contradicting bug in one direction or the other, so they are
-    /// two separate checks and a test pins each.
-    ///
-    /// # Undo
-    ///
-    /// One command, [`CommandKind::ReshapeAnnotation`], two objects (the
-    /// dictionary and its `/N` stream). Undo puts the previous vertex list,
-    /// rectangle and appearance back on an annotation that never lost its
-    /// identity.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::AnnotationNotFound`] — no page's `/Annots` lists it.
-    /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension; use
-    ///   [`crate::edit::DimensionsMut::move_dimension_vertex`] and its siblings, which
-    ///   re-measure.
-    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
-    /// - [`EditError::GeometryNotReshapable`] — the matrix's refusals.
-    /// - [`EditError::AnnotationVertexIndexOutOfRange`] — `index` (or
-    ///   `after`) names no vertex.
-    /// - [`EditError::ReshapeWouldBreachVertexFloor`] — a remove below 3
-    ///   (Polygon) or 2 (PolyLine).
-    /// - [`EditError::AnnotationVertexNotPlaceable`] — a non-finite result.
-    /// - [`EditError::MarkupSpec`] — an unmodelled subtype or unreadable
-    ///   geometry (pdfcer will not guess it).
-    /// - [`EditError::AppearanceHasStates`], [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`],
-    ///   [`EditError::PageTree`] — as for [`EditSession::set_markup_style`].
-    pub fn reshape_annotation(
-        &mut self,
-        annot_id: ObjId,
-        edit: VertexEdit,
-        modified: Option<&str>,
-    ) -> Result<AnnotationReshape, EditError> {
-        let plan = self.reshape_plan(annot_id, edit)?;
-        // Was the appearance on disk one pdfcer would have drawn from the
-        // UNMODIFIED geometry? Measured before the reshape is applied, as
-        // `set_markup_style` does, and for the same reason.
-        let reshape_dash = annot_author::read_border_dash(&self.graph(), &plan.current);
-        let appearance_was_pdfces = self.appearance_matches(
-            &plan.current,
-            &annot_author::build_appearance_opts(
-                &plan.original,
-                &annot_author::AppearanceOptions {
-                    quad_order: self.quad_point_order,
-                    dash: reshape_dash.clone(),
-                    highlighter: annot_author::is_highlighter(&plan.current),
-                },
-            )
-            .ap_content,
-        );
-        let mut regen =
-            self.regenerate_markup_appearance(annot_id, &plan.current, plan.authored)?;
-        self.keep_markup_source_keys(&plan.current, &mut regen.updated, &Default::default());
-        if let Some(m) = modified {
-            regen
-                .updated
-                .insert(Name::from(b"M"), Object::String(m.as_bytes().to_vec()));
-        }
-        let f = plan.forecast;
-        let report = AnnotationReshape {
-            annot_id,
-            subtype: f.subtype,
-            edit: f.edit,
-            vertices_before: f.vertices_before,
-            vertices_after: f.vertices_after,
-            rect_before: f.rect_before,
-            rect_after: regen.rect_after,
-            appearance: regen.appearance,
-            dropped: dropped_properties(
-                &self.graph(),
-                &plan.current,
-                appearance_was_pdfces,
-                reshape_dash.is_some(),
-            ),
-            measure_not_recomputed: f.measure_not_recomputed,
-            mod_date_written: modified.is_some(),
-        };
-        self.commit_regenerated_markup(
-            annot_id,
-            regen,
-            CommandKind::ReshapeAnnotation { edit: f.edit },
-        );
-        Ok(report)
-    }
-
-    /// What [`EditSession::reshape_annotation`] would do, without doing
-    /// it — every guard and every refusal, through the same code, and
-    /// nothing staged (`Pass 255.0`).
-    ///
-    /// The preflight a shell uses to decide whether a handle is draggable
-    /// or a "delete vertex" item is enabled, and what `pdfcer
-    /// annotation-vertex --dry-run` prints. See [`ReshapeForecast`] for
-    /// what it can and cannot know.
-    ///
-    /// # Errors
-    ///
-    /// Exactly those of [`EditSession::reshape_annotation`] except the
-    /// object-allocation ones, which only a write can hit.
-    pub fn reshape_annotation_preview(
-        &self,
-        annot_id: ObjId,
-        edit: VertexEdit,
-    ) -> Result<ReshapeForecast, EditError> {
-        self.reshape_plan(annot_id, edit).map(|p| p.forecast)
-    }
-
-    /// Move vertex `index` of a markup annotation by `(dx, dy)` — the
-    /// drag-a-handle gesture (`Pass 255.0`). `/M` is left as it was;
-    /// use [`EditSession::reshape_annotation`] to stamp a date.
-    ///
-    /// Works on a `/Polygon`, `/PolyLine` or `/Line` (index 0 or 1). See
-    /// [`EditSession::reshape_annotation`] for the matrix and the errors.
-    pub fn move_annotation_vertex(
-        &mut self,
-        annot_id: ObjId,
-        index: usize,
-        dx: f64,
-        dy: f64,
-    ) -> Result<AnnotationReshape, EditError> {
-        self.reshape_annotation(annot_id, VertexEdit::Move { index, dx, dy }, None)
-    }
-
-    /// Insert a new vertex at `at`, immediately **after** vertex `after`,
-    /// on a `/Polygon` or `/PolyLine` (`Pass 255.0`). The new vertex's
-    /// index is `after + 1`. `/M` is left as it was.
-    ///
-    /// Refused by name on a `/Line` (two endpoints by definition) and on
-    /// `/Ink` — the latter is an addressing refusal that names
-    /// [`EditSession::insert_ink_point`]. See
-    /// [`EditSession::reshape_annotation`].
-    pub fn insert_annotation_vertex(
-        &mut self,
-        annot_id: ObjId,
-        after: usize,
-        at: Point,
-    ) -> Result<AnnotationReshape, EditError> {
-        self.reshape_annotation(annot_id, VertexEdit::Insert { after, at }, None)
-    }
-
-    /// Remove vertex `index` from a `/Polygon` (floor 3) or `/PolyLine`
-    /// (floor 2) (`Pass 255.0`). `/M` is left as it was.
-    ///
-    /// Refused by name at the floor, on a `/Line`, and on `/Ink` — the last
-    /// of those is an addressing refusal that names
-    /// [`EditSession::remove_ink_point`]. See
-    /// [`EditSession::reshape_annotation`].
-    pub fn remove_annotation_vertex(
-        &mut self,
-        annot_id: ObjId,
-        index: usize,
-    ) -> Result<AnnotationReshape, EditError> {
-        self.reshape_annotation(annot_id, VertexEdit::Remove { index }, None)
-    }
-
-    /// Edit one `/Ink` annotation's `/InkList` and re-bake its appearance
-    /// (`Pass 278.0`, `pdfcer-gui` request 2026-09-08).
-    ///
-    /// # Why this exists, when `reshape_annotation` refused `/Ink` by name
-    ///
-    /// The refusal it replaces was argued from Acrobat: *"an `/InkList` stroke
-    /// is a recorded pen trace, and Acrobat has never offered per-point ink
-    /// editing at any version"*. That is still true, and it is no longer the
-    /// answer. **Parity with Acrobat is this project's floor, not its
-    /// ceiling**, and the operator asked for the capability by name — *"the
-    /// draw a line that follows the pointer tool — I can't edit the nodes that
-    /// make it"* — after noticing that every other markup he can draw
-    /// (polygon, polyline, line, cloud) he can nudge, and the one he draws
-    /// fastest and least precisely is the one he cannot.
-    ///
-    /// [`Self::reshape_annotation`] still refuses `/Ink`, and now names this
-    /// verb instead of naming a limitation.
-    ///
-    /// # The appearance is re-baked, and on foreign artwork that is a change
-    ///
-    /// The geometry moved, so the old appearance paints the stroke where it no
-    /// longer is; carrying it is not an option. On a stroke pdfcer did not
-    /// draw, re-baking replaces another producer's artwork with pdfcer's
-    /// rendering — the same trade [`Self::set_markup_style`] and
-    /// [`Self::reshape_annotation`] already make, disclosed the same way:
-    /// [`InkForecast::appearance_was_pdfces`] is `false` and
-    /// [`InkReshape::dropped`] names what was not reproduced.
-    ///
-    /// pdfcer draws an `/InkList` as a **polyline**. §12.5.6.13 leaves the
-    /// join "implementation-dependent" — "straight lines or curves" — so a
-    /// point drag moves exactly the two segments either side of it and a front
-    /// end's polyline preview is exact. A producer that smoothed its curve
-    /// will see the stroke straighten; that is what `appearance_was_pdfces`
-    /// exists to announce **before** it happens, through
-    /// [`Self::reshape_ink_preview`].
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::InkVerbOnNonInk`] — the annotation is not an `/Ink`.
-    /// - [`EditError::InkStrokeIndexOutOfRange`],
-    ///   [`EditError::InkPointIndexOutOfRange`] — the two index spaces,
-    ///   reported separately so a caller knows which list to audit.
-    /// - [`EditError::InkStrokeWouldBreachPointFloor`] — a point remove that
-    ///   would leave fewer than two points in a stroke.
-    /// - [`EditError::InkWouldBeEmpty`] — a stroke remove or replace that
-    ///   would leave the annotation with nothing to draw.
-    /// - [`EditError::AnnotationVertexNotPlaceable`] — a non-finite result.
-    /// - [`EditError::AnnotationLocked`] — §12.5.3 Table 165 bit 8 names
-    ///   "position and size", which is exactly what this changes.
-    /// - [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`],
-    ///   [`EditError::MarkupSpec`] — as for [`Self::reshape_annotation`].
-    pub fn reshape_ink(
-        &mut self,
-        annot_id: ObjId,
-        edit: &InkEdit,
-        modified: Option<&str>,
-    ) -> Result<InkReshape, EditError> {
-        let plan = self.ink_plan(annot_id, edit)?;
-        let dash = annot_author::read_border_dash(&self.graph(), &plan.current);
-        let was_pdfces = plan.forecast.appearance_was_pdfces;
-        let mut regen =
-            self.regenerate_markup_appearance(annot_id, &plan.current, plan.authored)?;
-        self.keep_markup_source_keys(&plan.current, &mut regen.updated, &Default::default());
-        if let Some(m) = modified {
-            regen
-                .updated
-                .insert(Name::from(b"M"), Object::String(m.as_bytes().to_vec()));
-        }
-        let f = plan.forecast;
-        let report = InkReshape {
-            forecast: InkForecast {
-                // The bake and the write agree on the rectangle; taking it
-                // from the write is what `reshape_annotation` does, so that a
-                // future divergence surfaces in the REPORT rather than only in
-                // the file.
-                rect_after: regen.rect_after,
-                ..f
-            },
-            appearance: regen.appearance,
-            dropped: dropped_properties(&self.graph(), &plan.current, was_pdfces, dash.is_some()),
-            mod_date_written: modified.is_some(),
-        };
-        self.commit_regenerated_markup(
-            annot_id,
-            regen,
-            CommandKind::ReshapeInk {
-                edit: f.edit,
-                stroke: f.stroke,
-            },
-        );
-        Ok(report)
-    }
-
-    /// What [`Self::reshape_ink`] would do, without doing it — every guard and
-    /// every refusal, through the same code, and nothing staged
-    /// (`Pass 278.0`).
-    ///
-    /// The preflight a shell uses to decide whether an anchor is draggable,
-    /// and — because [`InkForecast::appearance_was_pdfces`] is answered here —
-    /// whether to tell the operator that his first drag will straighten a
-    /// smoothed stroke somebody else drew.
-    ///
-    /// # Errors
-    ///
-    /// Exactly those of [`Self::reshape_ink`] except the object-allocation
-    /// ones, which only a write can hit.
-    pub fn reshape_ink_preview(
-        &self,
-        annot_id: ObjId,
-        edit: &InkEdit,
-    ) -> Result<InkForecast, EditError> {
-        self.ink_plan(annot_id, edit).map(|p| p.forecast)
-    }
-
-    /// Move point `point` of ink stroke `stroke` by `(dx, dy)` — the
-    /// drag-an-anchor gesture (`Pass 278.0`). `/M` is left as it was.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Self::reshape_ink`].
-    pub fn move_ink_point(
-        &mut self,
-        annot_id: ObjId,
-        stroke: usize,
-        point: usize,
-        dx: f64,
-        dy: f64,
-    ) -> Result<InkReshape, EditError> {
-        self.reshape_ink(
-            annot_id,
-            &InkEdit::MovePoint {
-                stroke,
-                point,
-                dx,
-                dy,
-            },
-            None,
-        )
-    }
-
-    /// Insert a point into ink stroke `stroke`, immediately **after** point
-    /// `after` (`Pass 278.0`). `/M` is left as it was.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Self::reshape_ink`].
-    pub fn insert_ink_point(
-        &mut self,
-        annot_id: ObjId,
-        stroke: usize,
-        after: usize,
-        at: Point,
-    ) -> Result<InkReshape, EditError> {
-        self.reshape_ink(annot_id, &InkEdit::InsertPoint { stroke, after, at }, None)
-    }
-
-    /// Remove point `point` from ink stroke `stroke` (`Pass 278.0`). Refused
-    /// at a floor of two points; `/M` is left as it was.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Self::reshape_ink`].
-    pub fn remove_ink_point(
-        &mut self,
-        annot_id: ObjId,
-        stroke: usize,
-        point: usize,
-    ) -> Result<InkReshape, EditError> {
-        self.reshape_ink(annot_id, &InkEdit::RemovePoint { stroke, point }, None)
-    }
-
-    /// Replace ink stroke `stroke`'s whole point list (`Pass 278.0`).
-    ///
-    /// The verb for "the operator redrew this stroke" and for "we simplified
-    /// it": every other stroke, and every key of the annotation this verb does
-    /// not own, is untouched. `/M` is left as it was.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Self::reshape_ink`].
-    pub fn replace_ink_stroke(
-        &mut self,
-        annot_id: ObjId,
-        stroke: usize,
-        points: Vec<(f64, f64)>,
-    ) -> Result<InkReshape, EditError> {
-        self.reshape_ink(annot_id, &InkEdit::ReplaceStroke { stroke, points }, None)
-    }
-
-    /// Translate every point of ink stroke `stroke` by `(dx, dy)`
-    /// (`Pass 278.0`).
-    ///
-    /// [`Self::move_annotation`] moves the whole annotation — every stroke.
-    /// This moves one. `/M` is left as it was.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Self::reshape_ink`].
-    pub fn move_ink_stroke(
-        &mut self,
-        annot_id: ObjId,
-        stroke: usize,
-        dx: f64,
-        dy: f64,
-    ) -> Result<InkReshape, EditError> {
-        self.reshape_ink(annot_id, &InkEdit::MoveStroke { stroke, dx, dy }, None)
-    }
-
-    /// Remove ink stroke `stroke` from the `/InkList` (`Pass 278.0`).
-    ///
-    /// Refused when it is the last usable stroke —
-    /// [`EditError::InkWouldBeEmpty`]; [`Self::delete_annotation`] is the verb
-    /// for the annotation itself. `/M` is left as it was.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Self::reshape_ink`].
-    pub fn remove_ink_stroke(
-        &mut self,
-        annot_id: ObjId,
-        stroke: usize,
-    ) -> Result<InkReshape, EditError> {
-        self.reshape_ink(annot_id, &InkEdit::RemoveStroke { stroke }, None)
     }
 
     /// The pure half of an ink reshape: every gate, the `/InkList` edit and
@@ -35508,52 +31250,6 @@ impl EditSession {
         )
     }
 
-    /// What a placed `/Stamp` was drawn with -- its label and its label size,
-    /// read back out of the annotation itself (`Pass 292.0`).
-    ///
-    /// # Why this is public, and what it is for
-    ///
-    /// `Pass 287.0` made a stamp's label size a stored property and gave the
-    /// operator a control over it **at authoring time**. It gave them nothing
-    /// afterwards: a stamp already on the page had a size no caller could
-    /// read, so a properties panel had nothing to open on. The parser existed
-    /// and was private -- the consuming shell measured that and asked for
-    /// exactly this.
-    ///
-    /// # What `None` means
-    ///
-    /// The annotation is not a `/Stamp`, has no readable appearance stream,
-    /// or its appearance shows no text -- i.e. **this is not a stamp pdfcer
-    /// can describe**. Acrobat's own custom stamps are artwork rather than a
-    /// laid-out label and answer `None` here: that is the honest answer to
-    /// *"what size is this stamp's text"*, not a failure.
-    ///
-    /// # The provenance is the part not to skip
-    ///
-    /// [`StampLabelParameters::size_source`] separates *the author stated it*
-    /// from *pdfcer read it off the picture* from *the author stated
-    /// something unreadable*. A control that opened on the number alone would
-    /// present all three as the same fact.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationNotFound`] when `annot_id` is not an annotation
-    /// on any page of this session.
-    pub fn stamp_label_parameters(
-        &self,
-        annot_id: ObjId,
-    ) -> Result<Option<StampLabelParameters>, EditError> {
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        if target.subtype != b"Stamp" {
-            return Ok(None);
-        }
-        let Some(Object::Dict(dict)) = self.value(annot_id) else {
-            return Ok(None);
-        };
-        let dict = dict.clone();
-        Ok(self.stamp_parameters_of(&dict))
-    }
-
     fn appearance_matches(&self, annot: &Dict, expected: &[u8]) -> bool {
         let Some(ap_id) = Self::existing_appearance_id(annot) else {
             return false;
@@ -35974,84 +31670,6 @@ impl EditSession {
         }
     }
 
-    /// **What would [`Self::delete_annotation`] do, without doing it?**
-    ///
-    /// Runs every refusal and computes every cascade count, then returns
-    /// the [`AnnotationDeletion`] the real call would produce — and
-    /// **mutates nothing**. Safe to call every frame from a UI.
-    ///
-    /// # Why a shell needs this and cannot compute it itself
-    ///
-    /// Two of the counts describe consequences on **other** annotations —
-    /// replies that stop being replies, and group subordinates whose
-    /// previously-suppressed text becomes visible (§12.5.6.2). Those are
-    /// exactly the facts rule 4 says an operator must be able to see
-    /// *before* they act, and decision 024 §4.4's no-confirm carve-out is
-    /// conditioned on the result being visible — which a reply three rows
-    /// down a scrolled list is not.
-    ///
-    /// A shell could in principle scan `/IRT` itself; the fields are
-    /// public. It must not, and that is the point of offering this. The
-    /// scan encodes PDF-model rules — Table 170's default `/RT` of `R`,
-    /// the pop-up validity check, the same-object exclusions — and a
-    /// second copy of them in `pdfce-gui` would go stale the first time
-    /// this Pass's successor changes what counts as a reply, with nothing
-    /// to detect the drift. `plan_annotation_deletion` is shared between
-    /// this and the real verb precisely so the warning cannot disagree
-    /// with the act.
-    ///
-    /// # What is NOT previewed, and why the difference is safe
-    ///
-    /// - `appearance_streams_removed` is reported as **0**, not computed.
-    ///   It is the one field with no operator-facing meaning — nobody
-    ///   needs warning that an internal drawing object will be collected —
-    ///   and computing it costs a reachability scan over every annotation
-    ///   in the document for a number that would not be shown.
-    /// - A **delegated** target (a `/Redact` mark, a ce dimension) is
-    ///   reported with its [`AnnotationDeletionRoute`] and zeroed counts,
-    ///   which is what the real call also returns for those routes. The
-    ///   preview does **not** run the destination verb's certification
-    ///   gate, so a preview can say *"this would work"* where the real
-    ///   call refuses on a certified document. Named rather than fixed:
-    ///   the honest fix is for those verbs to grow refusal queries of
-    ///   their own, and inventing a half-answer here would be worse than
-    ///   a stated gap.
-    ///
-    /// # Errors
-    ///
-    /// Exactly the refusals [`Self::delete_annotation`] raises for the
-    /// same argument, from the same checks in the same order — so a shell
-    /// that disables a control on `Err` and enables it on `Ok` is right
-    /// by construction rather than by keeping two lists in step.
-    pub fn annotation_deletion_preview(
-        &self,
-        annot_id: ObjId,
-    ) -> Result<AnnotationDeletion, EditError> {
-        let (target, all) = self.locate_annotation(annot_id)?;
-        self.annotation_deletion_guards(annot_id, &target)?;
-        if let Some(route) = self.delegated_route_for(annot_id, &target) {
-            return Ok(AnnotationDeletion {
-                subtype: target.subtype_label(),
-                route,
-                popup_removed: false,
-                parent_popup_cleared: false,
-                replies_orphaned: 0,
-                group_members_promoted: 0,
-                appearance_streams_removed: 0,
-            });
-        }
-        let plan = Self::plan_annotation_deletion(annot_id, &target, &all);
-        Ok(AnnotationDeletion {
-            subtype: target.subtype_label(),
-            route: AnnotationDeletionRoute::General,
-            popup_removed: plan.popup_removed,
-            parent_popup_cleared: !plan.popup_parents_to_clear.is_empty(),
-            replies_orphaned: plan.replies.len(),
-            group_members_promoted: plan.group_members.len(),
-            appearance_streams_removed: 0,
-        })
-    }
-
     /// Every appearance stream reachable from `removing`'s `/AP` that no
     /// **surviving** annotation also reaches.
     ///
@@ -36233,53 +31851,6 @@ impl EditSession {
             }
         }
         Ok(())
-    }
-
-    /// Why [`Self::delete_annotation`] would refuse right now, or `None`.
-    ///
-    /// **Document-scoped only:** it answers *may annotations be deleted at
-    /// all* (encryption, certification). `None` does not mean a given
-    /// annotation will delete — [`Self::delete_annotation`] also refuses a
-    /// locked one ([`EditError::AnnotationLocked`]), a `/TrapNet`
-    /// ([`EditError::AnnotationIsTrapNet`]) and a widget
-    /// ([`EditError::AnnotationIsWidget`]). Gate a per-annotation control on
-    /// this *and* on the annotation's own flags and subtype.
-    ///
-    /// The third member of the [`Self::fill_refusal`] /
-    /// [`Self::deletion_refusal`] family, and a **third distinct answer** —
-    /// a shell that reused either of the others to gate an annotation-delete
-    /// control would get it wrong in both directions:
-    ///
-    /// | Document | `fill_refusal` | `deletion_refusal` | this |
-    /// |---|---|---|---|
-    /// | Certified, `/Perms` enforced, `P = 2` | allows | refuses | **refuses** |
-    /// | Certified, `/Perms` enforced, `P = 3` | allows | refuses | **allows** |
-    /// | `/FieldMDP` present, uncertified | refuses | allows | **allows** |
-    ///
-    /// The `P = 3` row is the one worth building a query for: it is the
-    /// *comment-review* certification, the case where a document was signed
-    /// specifically so that reviewers could annotate it, and the strict gate
-    /// turns it read-only for no reason the standard supports.
-    ///
-    /// A **pure query** — it reads the signature census and the trailer and
-    /// mutates nothing, so it is safe to call every frame from a UI (R83:
-    /// ask before offering the control).
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// # fn demo(doc: Document) {
-    /// let session = EditSession::new(doc);
-    /// if let Some(err) = session.annotation_deletion_refusal() {
-    ///     eprintln!("deleting comments is not available: {err}");
-    /// }
-    /// # }
-    /// ```
-    #[must_use]
-    pub fn annotation_deletion_refusal(&self) -> Option<EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Some(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation().err()
     }
 
     /// Mark every occurrence of `query` in the document's extracted text
@@ -37087,115 +32658,6 @@ impl EditSession {
         Ok(TextSearch {
             matches,
             diagnostics: extracted.diagnostics,
-        })
-    }
-
-    /// Author a text-bearing annotation onto a page (Pass 6.2): FreeText,
-    /// Text (sticky note) + its `/Popup`, or Stamp.
-    ///
-    /// The text-family sibling of [`EditSession::add_markup`]. It shares
-    /// every guard (X10 encryption, X11 conservative certification, the
-    /// `/Size`-suppression refusal), the R45 staging buffer, and the X7
-    /// `/Annots` copy-on-write path, and is likewise **one** undoable
-    /// command (§11.3, R49) — for a sticky note, the appearance stream, the
-    /// annotation, the `/Popup` companion, and the `/Annots` patch all undo
-    /// together. It never touches a page content stream (R47).
-    ///
-    /// Returns the new annotation object's id (the note itself, not its
-    /// popup).
-    ///
-    /// # Errors
-    ///
-    /// The same guards as [`EditSession::add_markup`], plus
-    /// [`EditError::VariableText`] when the §12.7.3.3 appearance generation
-    /// fails (e.g. a symbolic font chosen for a Latin text body).
-    pub fn add_text_annotation(
-        &mut self,
-        page_index: usize,
-        spec: &TextAnnotSpec,
-    ) -> Result<ObjId, EditError> {
-        self.add_text_annotation_with(page_index, spec, &MarkupOptions::default())
-    }
-
-    /// Author a text-bearing annotation **at a whole-annotation opacity**,
-    /// in one act and one undo entry (`Pass 81.1`).
-    ///
-    /// The [`Self::add_markup_with`] twin, and it exists in the same Pass
-    /// deliberately rather than being left for a follow-up.
-    ///
-    /// # Why both routes, in one Pass
-    ///
-    /// §12.5.2 Table 164 puts `/CA` on the **markup annotation** entries,
-    /// and `FreeText`, `Text` (sticky note) and `Stamp` are markup
-    /// annotations exactly as `Square` and `Highlight` are. Shipping the
-    /// opacity option on only one of pdfcer's two authoring verbs would
-    /// have produced the failure this project has now hit three times in
-    /// three days: **fixing one route makes the others look broken**, and
-    /// the shell discovers the asymmetry by pressing a control that works
-    /// on a rectangle and not on a sticky note.
-    ///
-    /// The requesting shell asked about geometric markup only. That is not
-    /// the same question as *which annotations does `/CA` apply to*, and
-    /// the standard answers the second one.
-    ///
-    /// # Errors
-    ///
-    /// Exactly [`Self::add_text_annotation`]'s, plus
-    /// [`EditError::MarkupOpacityOutOfRange`] — refused, not clamped, for
-    /// the reason given on [`MarkupOptions::opacity`].
-    pub fn add_text_annotation_with(
-        &mut self,
-        page_index: usize,
-        spec: &TextAnnotSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            s.add_text_annotation_inner(page_index, spec, options, None, &[])
-        })
-        .map(|o| o.annot_id)
-    }
-
-    /// Author a text-bearing annotation and **report what the generator
-    /// decided** (`Pass 291.0`).
-    ///
-    /// Identical work, identical guards, identical single undo entry as
-    /// [`Self::add_text_annotation_with`] — it returns a
-    /// [`TextAnnotOutcome`] instead of only the new object's id.
-    ///
-    /// # Why a third entry point rather than changing the other two
-    ///
-    /// `add_text_annotation` returning an `ObjId` is the shape forty call
-    /// sites already use, and widening it would be a breaking change for
-    /// every one of them to serve callers that want the disclosure. The
-    /// project has an existing answer to that trade — `add_image` returns an
-    /// outcome because it always had one — and this is the same answer,
-    /// added rather than substituted.
-    ///
-    /// # What only this route can tell you
-    ///
-    /// A stamp's label size is fitted before anything is painted
-    /// (`Pass 287.0`), and the fitted size is written to `/DA` as an
-    /// **explicit** size — which makes `applied_autosize` `None` on every
-    /// stamp, including the ones where a size was chosen for the operator.
-    /// [`TextAnnotOutcome::stamp_label_fit`] is the field that says so, and
-    /// a caller that intends to offer [`crate::annot_author::StampFit`]'s
-    /// shrink or clip policies needs it: those policies decide something the
-    /// operator did not ask for, and project rule 4 forbids doing that
-    /// silently.
-    ///
-    /// # Errors
-    ///
-    /// Exactly [`Self::add_text_annotation_with`]'s.
-    pub fn add_text_annotation_reporting(
-        &mut self,
-        page_index: usize,
-        spec: &TextAnnotSpec,
-        options: &MarkupOptions,
-    ) -> Result<TextAnnotOutcome, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            s.add_text_annotation_inner(page_index, spec, options, None, &[])
         })
     }
 
@@ -41062,278 +36524,6 @@ impl EditSession {
         })
     }
 
-    /// Burn annotations into page `page_index`'s content and remove them, so
-    /// the page looks the same and they are no longer annotations.
-    ///
-    /// `ids = Some(&[…])` burns exactly those annotations, which must be on
-    /// that page; `None` burns every one that can be burned and reports the
-    /// rest in [`AnnotFlattenOutcome::skipped`]. Refusals are listed on
-    /// [`AnnotFlattenRefusalReason`]; widgets go through
-    /// [`Self::flatten_fields`].
-    ///
-    /// Each annotation's normal appearance (§12.5.5) is invoked from a new
-    /// content stream appended to the page, placed by the same §12.5.5
-    /// algorithm render uses, in `/Annots` order. The original content
-    /// streams are not rewritten. An annotation with `/CA` below 1 is burned
-    /// inside a transparency group (§11.6.6) painted at that alpha, which is
-    /// how the annotation itself composites; one with `/OC` is burned inside
-    /// a form carrying that `/OC` (§8.11.3.3), so it stays on its layer.
-    ///
-    /// The annotation dictionaries are deleted, with the pop-up each names;
-    /// their appearance streams stay as page resources. Replies whose `/IRT`
-    /// names a flattened annotation lose `/IRT` and `/RT`. Disclosed (rule
-    /// 4): pop-ups removed, replies un-linked, `/StructParent` references
-    /// left dangling, annotations set not to print that now print, `NoZoom`
-    /// annotations that now scale, and that an incremental save keeps them
-    /// in the previous revision.
-    ///
-    /// One undo entry, [`CommandKind::FlattenAnnotations`]. Nothing to burn
-    /// writes nothing and returns `changed: false`.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::PageOutOfRange`].
-    /// - [`EditError::AnnotationNotFound`] — a named id is not an annotation
-    ///   on that page.
-    /// - [`EditError::AnnotationNotFlattenable`] — a named annotation is
-    ///   refused.
-    /// - The [`Self::flatten_refusal`] set: [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`]; and
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::PageTree`].
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use pdfcer_core::edit::EditSession;
-    /// # fn run(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
-    /// let outcome = session.flatten_annotations(0, None)?;
-    /// for skipped in &outcome.skipped {
-    ///     println!("kept {:?}: {}", skipped.id, skipped.reason);
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn flatten_annotations(
-        &mut self,
-        page_index: usize,
-        ids: Option<&[ObjId]>,
-    ) -> Result<AnnotFlattenOutcome, EditError> {
-        self.flatten_guards()?;
-        let slots = self.page_slots()?;
-        let rotate = self.page_rotation_at(page_index)?;
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?
-            .id;
-        let graph = self.graph();
-        let on_page = crate::annot::page_annotations(&graph, page_id);
-        let mut outcome = AnnotFlattenOutcome::default();
-
-        let wanted: Option<BTreeSet<ObjId>> = match ids {
-            None => None,
-            Some(ids) => {
-                for &id in ids {
-                    let Some(a) = on_page.iter().find(|a| a.id == Some(id)) else {
-                        return Err(EditError::AnnotationNotFound { id });
-                    };
-                    if let Err(reason) = self.annot_burn_plan(a, rotate) {
-                        return Err(EditError::AnnotationNotFlattenable { id, reason });
-                    }
-                }
-                Some(ids.iter().copied().collect())
-            }
-        };
-        // (annotation, appearance stream, placement) in `/Annots` order.
-        let mut chosen: Vec<(&crate::annot::Annotation, ObjId, [f64; 6])> = Vec::new();
-        for a in &on_page {
-            if let Some(w) = &wanted {
-                if a.id.is_some_and(|id| w.contains(&id))
-                    && let Ok((ap, cm)) = self.annot_burn_plan(a, rotate)
-                {
-                    chosen.push((a, ap, cm));
-                }
-                continue;
-            }
-            if a.is_popup || a.subtype == b"Popup" {
-                continue;
-            }
-            match self.annot_burn_plan(a, rotate) {
-                Ok((ap, cm)) => chosen.push((a, ap, cm)),
-                Err(reason) => outcome.skipped.push(AnnotFlattenRefusal {
-                    id: a.id,
-                    subtype: a.subtype.clone(),
-                    reason,
-                }),
-            }
-        }
-        if !outcome.skipped.is_empty() {
-            outcome.disclosures.push(format!(
-                "left {} annotation(s) in place that cannot be flattened",
-                outcome.skipped.len()
-            ));
-        }
-        if chosen.is_empty() {
-            return Ok(outcome);
-        }
-
-        // Everything else is read before the first write.
-        let all: Vec<crate::annot::Annotation> = slots
-            .iter()
-            .flat_map(|s| crate::annot::page_annotations(&graph, s.id))
-            .collect();
-        let flat_ids: BTreeSet<ObjId> = chosen.iter().filter_map(|(a, _, _)| a.id).collect();
-        let mut removing: Vec<ObjId> = chosen.iter().filter_map(|(a, _, _)| a.id).collect();
-        for (a, _, _) in &chosen {
-            if let Some(p) = a.popup
-                && !removing.contains(&p)
-                && all.iter().any(|x| x.id == Some(p) && x.is_popup)
-            {
-                removing.push(p);
-                outcome.popups_removed += 1;
-            }
-        }
-        let mut replies: Vec<ObjId> = Vec::new();
-        for x in &all {
-            if let Some(id) = x.id
-                && x.in_reply_to.is_some_and(|t| flat_ids.contains(&t))
-                && !removing.contains(&id)
-                && !replies.contains(&id)
-            {
-                replies.push(id);
-            }
-        }
-        let struct_parents = chosen
-            .iter()
-            .filter(|(a, _, _)| {
-                a.id.and_then(|id| graph.resolved(id).as_dict().cloned())
-                    .is_some_and(|d| d.contains_key(b"StructParent"))
-            })
-            .count();
-        let unprinted = chosen.iter().filter(|(a, _, _)| !a.flags.print()).count();
-        let no_zoom = chosen.iter().filter(|(a, _, _)| a.flags.no_zoom()).count();
-        let flattened = chosen.len();
-        let burns: Vec<AnnotBurn> = chosen
-            .iter()
-            .map(|(a, ap, cm)| self.annot_burn_of(a, *ap, *cm))
-            .collect();
-        drop(on_page);
-        self.refuse_if_in_page_tree("the flattened annotation", &removing)?;
-
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut wrap = None;
-        let (overlay_id, xobjects) =
-            self.burn_overlay(burns, page_id, &slots, &mut objects, &mut outcome)?;
-
-        // Every page listing a removed id is patched: a pop-up may sit on a
-        // different page from its parent. One write per id (see
-        // `flatten_fields`), so a shared indirect `/Annots` is written once.
-        let mut written: BTreeSet<ObjId> = BTreeSet::new();
-        for slot in &slots {
-            let listed = slot.id == page_id
-                || crate::annot::page_annotations(&self.graph(), slot.id)
-                    .iter()
-                    .any(|a| a.id.is_some_and(|id| removing.contains(&id)));
-            if !listed {
-                continue;
-            }
-            let Some(Object::Dict(page_dict)) = self.value(slot.id) else {
-                return Err(EditError::NotADictionary {
-                    id: slot.id,
-                    key: "Annots",
-                });
-            };
-            let mut updated = page_dict.clone();
-            if slot.id == page_id {
-                self.append_page_content(&mut updated, overlay_id, &mut wrap, &mut objects)?;
-                self.add_page_xobjects(&mut updated, page_id, &xobjects, &slots);
-            }
-            if let Some(shared) = self.remove_from_annots(&mut updated, &removing)?
-                && written.insert(shared.id)
-            {
-                objects.push(shared);
-            }
-            if written.insert(slot.id) {
-                objects.push(self.page_write(slot.id, updated));
-            }
-        }
-        for id in &replies {
-            let Some(Object::Dict(d)) = self.value(*id) else {
-                continue;
-            };
-            let mut updated = d.clone();
-            // Both or neither: Table 170 requires /IRT when /RT is present.
-            updated.remove(b"IRT");
-            updated.remove(b"RT");
-            objects.push(ObjectWrite {
-                id: *id,
-                before: self.core.state.get(id).cloned(),
-                after: Some(Object::Dict(updated)),
-            });
-        }
-        let removals: Vec<Removal> = removing
-            .iter()
-            .copied()
-            .filter(|id| self.core.base.get(*id).is_some() || self.core.state.contains_key(id))
-            .map(|id| Removal {
-                id,
-                was_deleted: self.core.deleted.contains(&id),
-                is_deleted: true,
-            })
-            .collect();
-
-        self.release_flattened_dimensions(&removing, &mut objects, &mut outcome)?;
-        outcome.changed = true;
-        outcome.flattened = flattened;
-        outcome.replies_unlinked = replies.len();
-        let mut notes = vec![format!(
-            "burned {flattened} annotation(s) into page {}; they are page content now, not annotations",
-            page_index + 1
-        )];
-        if outcome.layered > 0 {
-            notes.push(format!("{} stay on their layer", outcome.layered));
-        }
-        if outcome.popups_removed > 0 {
-            notes.push(format!(
-                "removed {} pop-up window(s) with them",
-                outcome.popups_removed
-            ));
-        }
-        if outcome.replies_unlinked > 0 {
-            notes.push(format!(
-                "{} repl(ies) no longer point at a flattened annotation",
-                outcome.replies_unlinked
-            ));
-        }
-        if struct_parents > 0 {
-            notes.push(format!(
-                "{struct_parents} had a structure-tree entry that now names a deleted object"
-            ));
-        }
-        if unprinted > 0 {
-            notes.push(format!("{unprinted} set not to print now print"));
-        }
-        if no_zoom > 0 {
-            notes.push(format!("{no_zoom} set not to zoom now scale with the page"));
-        }
-        notes.push(
-            "an incremental save keeps them in the previous revision; a full rewrite removes them"
-                .to_owned(),
-        );
-        outcome.disclosures.splice(0..0, notes);
-
-        self.commit(Command {
-            kind: CommandKind::FlattenAnnotations { count: flattened },
-            objects,
-            removals,
-            trailer: None,
-        });
-        Ok(outcome)
-    }
-
     /// The form that burns one annotation with `/CA` below 1 or an `/OC`:
     /// `W` carries the `/OC` and, for alpha, paints a transparency group
     /// `G` (holding the placed appearance) at that alpha, so the appearance
@@ -41386,41 +36576,6 @@ impl EditSession {
             outcome.layered += 1;
         }
         self.new_stream(wdict, &content, objects)
-    }
-
-    /// Every annotation on page `page_index`, other than pop-ups, that
-    /// [`Self::flatten_annotations`] would refuse, and why. Document-level
-    /// refusals are [`Self::flatten_refusal`]'s. A pure query.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`], [`EditError::PageTree`].
-    pub fn annotation_flatten_refusals(
-        &self,
-        page_index: usize,
-    ) -> Result<Vec<AnnotFlattenRefusal>, EditError> {
-        let slots = self.page_slots()?;
-        let rotate = self.page_rotation_at(page_index)?;
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?
-            .id;
-        Ok(crate::annot::page_annotations(&self.graph(), page_id)
-            .iter()
-            .filter(|a| !a.is_popup && a.subtype != b"Popup")
-            .filter_map(|a| {
-                self.annot_burn_plan(a, rotate)
-                    .err()
-                    .map(|reason| AnnotFlattenRefusal {
-                        id: a.id,
-                        subtype: a.subtype.clone(),
-                        reason,
-                    })
-            })
-            .collect())
     }
 
     /// The effective `/Rotate` of page `page_index`; 0 past the end, where
@@ -48051,118 +43206,6 @@ impl EditSession {
             return Err(EditError::LayerOrderInexpressible);
         }
         Ok(self.commit_staged(CommandKind::EditLayerOrder, staged))
-    }
-
-    /// Put an annotation on a layer, move it to another, or take it off
-    /// every layer (`layer: None`).
-    ///
-    /// Writes the annotation's `/OC` (ISO 32000-1 §12.5.2 Table 164) as a
-    /// reference to `layer`, an optional content group registered in
-    /// `/OCProperties /OCGs`; the annotation then shows, prints and exports
-    /// as that layer does (§8.11.3.3). `None` removes `/OC`. Form widgets are
-    /// accepted: Table 164 applies to every annotation. A markup
-    /// annotation's `/Popup` gets the same `/OC`, so the pair cannot show
-    /// and hide separately. An existing `/OC` naming a membership
-    /// dictionary is replaced; [`AnnotationLayerChange::before`] reports
-    /// what was there. Already on `layer` → `changed: false` and no undo
-    /// entry. One undo entry, [`CommandKind::SetAnnotationLayer`].
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::LayerNotFound`] — `layer` is not a registered group.
-    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`].
-    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8 forbids changing
-    ///   the annotation's properties.
-    /// - [`EditError::DocumentEncrypted`] and the annotation certification
-    ///   gate.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{edit::EditSession, object::ObjId};
-    /// # fn f(session: &mut EditSession, note: ObjId, layer: ObjId) -> Result<(), Box<dyn std::error::Error>> {
-    /// let change = session.set_annotation_layer(note, Some(layer))?;
-    /// assert!(change.changed);
-    /// session.set_annotation_layer(note, None)?; // off every layer
-    /// # Ok(()) }
-    /// ```
-    pub fn set_annotation_layer(
-        &mut self,
-        annot_id: ObjId,
-        layer: Option<ObjId>,
-    ) -> Result<AnnotationLayerChange, EditError> {
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()?;
-        if let Some(layer) = layer
-            && !self.is_registered_layer(layer)
-        {
-            return Err(EditError::LayerNotFound { id: layer });
-        }
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&target.subtype).into_owned(),
-            });
-        }
-        let Some(Object::Dict(dict)) = self.value(annot_id) else {
-            return Err(EditError::NotADictionary {
-                id: annot_id,
-                key: "OC",
-            });
-        };
-        let before = dict.get(b"OC").and_then(Object::as_reference);
-        let with_oc = |d: &Dict| {
-            let mut d = d.clone();
-            match layer {
-                Some(l) => d.insert(Name::from(b"OC"), Object::Reference(l)),
-                None => {
-                    d.remove(b"OC");
-                }
-            }
-            d
-        };
-        let mut writes = Vec::new();
-        let updated = with_oc(dict);
-        if updated != *dict {
-            writes.push((annot_id, updated));
-        }
-        let mut popup_written = false;
-        if let Some(popup) = target.popup
-            && let Some(Object::Dict(pd)) = self.value(popup)
-        {
-            let updated = with_oc(pd);
-            popup_written = true;
-            if updated != *pd {
-                writes.push((popup, updated));
-            }
-        }
-        let changed = !writes.is_empty();
-        if changed {
-            let objects = writes
-                .into_iter()
-                .map(|(id, after)| ObjectWrite {
-                    id,
-                    before: self.core.state.get(&id).cloned(),
-                    after: Some(Object::Dict(after)),
-                })
-                .collect();
-            self.commit(Command {
-                kind: CommandKind::SetAnnotationLayer { annot: annot_id },
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(AnnotationLayerChange {
-            changed,
-            subtype: target.subtype_label(),
-            before,
-            after: layer,
-            popup_written,
-        })
     }
 
     /// Put page objects on a layer, move them to another, or take them off
@@ -55486,11 +50529,12 @@ mod tests {
         // its /Annots index (paint order) and any /IRT reply thread hung
         // off it survive with it.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let ap_before = ap_of(&s, annot_id).expect("authored AP");
         let annots_before = s.value(ObjId::new(3, 0)).cloned();
 
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &MarkupStyle {
@@ -55517,7 +50561,7 @@ mod tests {
         // the appearance drawing the old colour would pass a naive
         // dictionary assertion while doing NOTHING the operator can see.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let ap_id = ap_of(&s, annot_id).expect("AP");
         let bytes_before = ap_bytes(&s, ap_id);
         assert!(
@@ -55525,14 +50569,15 @@ mod tests {
             "the authored AP must have content"
         );
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
 
         let bytes_after = ap_bytes(&s, ap_id);
         assert_ne!(
@@ -55554,7 +50599,7 @@ mod tests {
         // keys a re-add would lose. Written onto the annotation directly
         // so the test does not depend on `add_markup` authoring them.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let Some(Object::Dict(annot)) = s.value(annot_id) else {
             panic!("annot");
         };
@@ -55576,14 +50621,15 @@ mod tests {
         }
         poke(&mut s, annot_id, Object::Dict(seeded.clone()));
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                width: Some(6.0),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    width: Some(6.0),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
 
         let Some(Object::Dict(after)) = s.value(annot_id) else {
             panic!("annot");
@@ -55618,6 +50664,7 @@ mod tests {
         // something the operator asked only to recolour.
         let mut s = session(pdf_without_info());
         let annot_id = s
+            .annotations_mut()
             .add_markup(
                 0,
                 &MarkupSpec::Line {
@@ -55644,6 +50691,7 @@ mod tests {
         poke(&mut s, annot_id, Object::Dict(dim));
 
         let err = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &MarkupStyle {
@@ -55676,6 +50724,7 @@ mod tests {
         for intent in [&b"PolygonDimension"[..], &b"PolyLineDimension"[..]] {
             let mut s = session(pdf_without_info());
             let annot_id = s
+                .annotations_mut()
                 .add_markup(
                     0,
                     &MarkupSpec::Line {
@@ -55699,6 +50748,7 @@ mod tests {
             poke(&mut s, annot_id, Object::Dict(dim));
 
             let err = s
+                .annotations_mut()
                 .set_markup_style(
                     annot_id,
                     &MarkupStyle {
@@ -55759,6 +50809,7 @@ mod tests {
         poke(&mut s, annot_id, Object::Dict(stripped));
 
         let err = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &MarkupStyle {
@@ -55813,7 +50864,7 @@ mod tests {
             let mut s = session(pdf_without_info());
             s.set_quad_point_order(order);
             assert_eq!(s.quad_point_order(), order);
-            let annot_id = s.add_markup(0, &spec).unwrap();
+            let annot_id = s.annotations_mut().add_markup(0, &spec).unwrap();
             let Some(Object::Dict(annot)) = s.value(annot_id) else {
                 panic!("annot");
             };
@@ -55875,6 +50926,7 @@ mod tests {
         );
         let mut s = session(bytes);
         let err = s
+            .annotations_mut()
             .set_markup_style(ObjId::new(4, 0), &MarkupStyle::default())
             .unwrap_err();
         assert!(
@@ -55905,6 +50957,7 @@ mod tests {
         );
         let mut s = session(bytes);
         let err = s
+            .annotations_mut()
             .set_markup_style(ObjId::new(4, 0), &MarkupStyle::default())
             .unwrap_err();
         assert!(
@@ -55926,8 +50979,8 @@ mod tests {
         // annotation the operator never selected — silently, on whichever
         // page it happens to be.
         let mut s = session(pdf_without_info());
-        let first = s.add_markup(0, &square_spec()).unwrap();
-        let second = s.add_markup(0, &square_spec()).unwrap();
+        let first = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
+        let second = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let shared_ap = ap_of(&s, first).expect("AP");
 
         // Point the second annotation at the first's appearance.
@@ -55944,6 +50997,7 @@ mod tests {
         };
 
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 second,
                 &MarkupStyle {
@@ -55987,6 +51041,7 @@ mod tests {
         );
         let mut s = session(bytes);
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 ObjId::new(4, 0),
                 &MarkupStyle {
@@ -56028,6 +51083,7 @@ endstream",
         );
         let mut s = session(bytes);
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 ObjId::new(4, 0),
                 &MarkupStyle {
@@ -56112,6 +51168,7 @@ endstream",
             );
             let mut s = session(bytes);
             let change = s
+                .annotations_mut()
                 .set_markup_style(
                     ObjId::new(4, 0),
                     &MarkupStyle {
@@ -56171,14 +51228,15 @@ endstream",
                 "",
             );
             let mut s = session(bytes);
-            s.set_markup_style(
-                ObjId::new(4, 0),
-                &MarkupStyle {
-                    stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
-                    ..MarkupStyle::default()
-                },
-            )
-            .expect("restyle succeeds");
+            s.annotations_mut()
+                .set_markup_style(
+                    ObjId::new(4, 0),
+                    &MarkupStyle {
+                        stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
+                        ..MarkupStyle::default()
+                    },
+                )
+                .expect("restyle succeeds");
 
             let view = s.view();
             let Object::Dict(a) = view.resolved(ObjId::new(4, 0)) else {
@@ -56229,8 +51287,9 @@ endstream",
         // the common path is one an operator learns to skip, which spends
         // the credibility the genuinely-lossy case needs.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &MarkupStyle {
@@ -56249,6 +51308,7 @@ endstream",
         // stream has to be recognisable on the next pass too, or the
         // second colour change would suddenly start warning.
         let again = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &MarkupStyle {
@@ -56282,6 +51342,7 @@ endstream",
         );
         let mut s = session(bytes);
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 ObjId::new(4, 0),
                 &MarkupStyle {
@@ -56315,6 +51376,7 @@ endstream",
         );
         let mut s = session(bytes);
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 ObjId::new(4, 0),
                 &MarkupStyle {
@@ -56353,6 +51415,7 @@ endstream",
         );
         let mut s = session(bytes);
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 ObjId::new(4, 0),
                 &MarkupStyle {
@@ -56383,6 +51446,7 @@ endstream",
         // reported rather than being a surprise.
         let mut s = session(pdf_without_info());
         let annot_id = s
+            .annotations_mut()
             .add_markup(
                 0,
                 &MarkupSpec::Line {
@@ -56399,6 +51463,7 @@ endstream",
             )
             .unwrap();
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 annot_id,
                 &MarkupStyle {
@@ -56414,8 +51479,9 @@ endstream",
             change.rect_after
         );
         // And a Square's rect is NOT derived, so it does not move.
-        let sq = s.add_markup(0, &square_spec()).unwrap();
+        let sq = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let change = s
+            .annotations_mut()
             .set_markup_style(
                 sq,
                 &MarkupStyle {
@@ -56433,16 +51499,17 @@ endstream",
         // /C — there is no transparent value in a DeviceRGB array. This
         // is why StyleEdit has a Clear variant at all.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Clear),
-                interior: Some(StyleEdit::Set(Color::Rgb(1.0, 1.0, 0.0))),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Clear),
+                    interior: Some(StyleEdit::Set(Color::Rgb(1.0, 1.0, 0.0))),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
         let Some(Object::Dict(after)) = s.value(annot_id) else {
             panic!("annot");
         };
@@ -56457,6 +51524,7 @@ endstream",
         // can no longer find.
         let mut s = session(pdf_without_info());
         let annot_id = s
+            .annotations_mut()
             .add_markup(
                 0,
                 &MarkupSpec::Line {
@@ -56472,14 +51540,15 @@ endstream",
                 },
             )
             .unwrap();
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Clear),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Clear),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
         assert_eq!(color_of(&s, annot_id), vec![0.0], "DeviceGray black");
     }
 
@@ -56493,6 +51562,7 @@ endstream",
         // all three are held here.
         let mut s = session(pdf_without_info());
         let annot_id = s
+            .annotations_mut()
             .add_markup(
                 0,
                 &MarkupSpec::Square {
@@ -56510,14 +51580,15 @@ endstream",
             )
             .unwrap();
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
 
         let Some(Object::Dict(after)) = s.value(annot_id) else {
             panic!("annot");
@@ -56552,6 +51623,7 @@ endstream",
         // back or a width tweak would silently remove them.
         let mut s = session(pdf_without_info());
         let annot_id = s
+            .annotations_mut()
             .add_markup(
                 0,
                 &MarkupSpec::Line {
@@ -56567,14 +51639,15 @@ endstream",
                 },
             )
             .unwrap();
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                width: Some(3.0),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    width: Some(3.0),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
         let Some(Object::Dict(after)) = s.value(annot_id) else {
             panic!("annot");
         };
@@ -56592,29 +51665,31 @@ endstream",
     #[test]
     fn opacity_sets_and_clears_ca() {
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                opacity: Some(StyleEdit::Set(0.4)),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    opacity: Some(StyleEdit::Set(0.4)),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
         let Some(Object::Dict(after)) = s.value(annot_id) else {
             panic!("annot");
         };
         assert_eq!(after.get(b"CA").and_then(Object::as_number), Some(0.4));
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                opacity: Some(StyleEdit::Clear),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    opacity: Some(StyleEdit::Clear),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
         let Some(Object::Dict(after)) = s.value(annot_id) else {
             panic!("annot");
         };
@@ -56627,19 +51702,20 @@ endstream",
     #[test]
     fn restyling_is_one_undo_entry_and_undo_restores_the_bytes() {
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let before = s.value(annot_id).cloned();
         let depth = s.undo_depth();
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
-                width: Some(9.0),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
+                    width: Some(9.0),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
         assert_eq!(s.undo_depth(), depth + 1, "one entry for the whole restyle");
         assert_eq!(s.undo_kind(), Some(CommandKind::SetMarkupStyle));
         assert!(s.undo().is_some());
@@ -56652,17 +51728,18 @@ endstream",
         // streams. An annotation edit that rewrote page content would be
         // a minimal-diff violation with no upside.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let dirty_before: Vec<ObjId> = s.dirty_set().iter().collect();
 
-        s.set_markup_style(
-            annot_id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
-                ..MarkupStyle::default()
-            },
-        )
-        .unwrap();
+        s.annotations_mut()
+            .set_markup_style(
+                annot_id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
+                    ..MarkupStyle::default()
+                },
+            )
+            .unwrap();
 
         // The restyle added no object to the dirty set beyond the two it
         // owns (annotation + its own appearance), both of which the add
@@ -56681,7 +51758,7 @@ endstream",
         // honours. "Locked" is exactly about the user interface not
         // changing properties.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let Some(Object::Dict(annot)) = s.value(annot_id) else {
             panic!("annot");
         };
@@ -56693,6 +51770,7 @@ endstream",
         poke(&mut s, annot_id, Object::Dict(locked));
 
         let err = s
+            .annotations_mut()
             .set_markup_style(annot_id, &MarkupStyle::default())
             .unwrap_err();
         assert!(matches!(err, EditError::AnnotationLocked { .. }));
@@ -56717,6 +51795,7 @@ endstream",
         );
         let mut s = session(bytes);
         let err = s
+            .annotations_mut()
             .set_markup_style(ObjId::new(4, 0), &MarkupStyle::default())
             .unwrap_err();
         assert!(
@@ -56731,8 +51810,9 @@ endstream",
         // annotation with a foreign /AP is how a caller says "redraw this
         // from its declared properties". The report says what that cost.
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let change = s
+            .annotations_mut()
             .set_markup_style(annot_id, &MarkupStyle::default())
             .unwrap();
         assert_eq!(change.annot_id, annot_id);
@@ -56743,6 +51823,7 @@ endstream",
     fn set_markup_style_names_an_annotation_that_is_not_there() {
         let mut s = session(pdf_without_info());
         let err = s
+            .annotations_mut()
             .set_markup_style(ObjId::new(404, 0), &MarkupStyle::default())
             .unwrap_err();
         assert!(matches!(err, EditError::AnnotationNotFound { .. }));
@@ -56753,7 +51834,7 @@ endstream",
         // One gesture ⇒ appearance stream + annotation dict + /Annots patch,
         // all in one command (§11.3, R49).
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         assert!(s.is_modified());
         assert_eq!(s.undo_depth(), 1, "one undo entry for the whole gesture");
 
@@ -56789,7 +51870,7 @@ endstream",
             a.ap_content
         };
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_markup(0, &square_spec()).unwrap();
+        let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let (bytes, _report) = s
             .to_incremental_bytes(&crate::writer::SaveOptions::identity())
             .unwrap();
@@ -56819,7 +51900,7 @@ endstream",
     #[test]
     fn undo_of_authoring_removes_everything_and_empties_the_dirty_set() {
         let mut s = session(pdf_without_info());
-        s.add_markup(0, &square_spec()).unwrap();
+        s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         assert!(!s.dirty_set().is_empty());
         s.undo();
         assert!(!s.is_modified(), "undo of authoring nets to nothing");
@@ -56855,7 +51936,10 @@ endstream",
     #[test]
     fn adding_freetext_bakes_da_contents_q_and_ap() {
         let mut s = session(pdf_without_info());
-        let annot_id = s.add_text_annotation(0, &freetext_spec()).unwrap();
+        let annot_id = s
+            .annotations_mut()
+            .add_text_annotation(0, &freetext_spec())
+            .unwrap();
         assert_eq!(s.undo_depth(), 1, "one undo entry for the whole gesture");
         let Some(Object::Dict(annot)) = s.value(annot_id) else {
             panic!("annotation not created");
@@ -56880,6 +51964,7 @@ endstream",
     fn sticky_note_creates_popup_companion_and_is_nozoom_norotate() {
         let mut s = session(pdf_without_info());
         let annot_id = s
+            .annotations_mut()
             .add_text_annotation(
                 0,
                 &TextAnnotSpec::Sticky {
@@ -56932,22 +52017,23 @@ endstream",
         // A sticky note authors THREE objects (appearance, note, popup) plus
         // the /Annots patch, all one command — undo removes them all.
         let mut s = session(pdf_without_info());
-        s.add_text_annotation(
-            0,
-            &TextAnnotSpec::Sticky {
-                rect: page_tree::Rect {
-                    llx: 80.0,
-                    lly: 80.0,
-                    urx: 100.0,
-                    ury: 100.0,
+        s.annotations_mut()
+            .add_text_annotation(
+                0,
+                &TextAnnotSpec::Sticky {
+                    rect: page_tree::Rect {
+                        llx: 80.0,
+                        lly: 80.0,
+                        urx: 100.0,
+                        ury: 100.0,
+                    },
+                    icon: crate::annot_author::StickyIcon::Note,
+                    contents: "x".to_owned(),
+                    color: crate::annot_author::Color::Rgb(1.0, 0.9, 0.2),
+                    open: false,
                 },
-                icon: crate::annot_author::StickyIcon::Note,
-                contents: "x".to_owned(),
-                color: crate::annot_author::Color::Rgb(1.0, 0.9, 0.2),
-                open: false,
-            },
-        )
-        .unwrap();
+            )
+            .unwrap();
         assert!(!s.dirty_set().is_empty());
         s.undo();
         assert!(!s.is_modified(), "undo of authoring nets to nothing");
@@ -56962,6 +52048,7 @@ endstream",
     fn symbolic_font_freetext_is_a_named_refusal() {
         let mut s = session(pdf_without_info());
         let err = s
+            .annotations_mut()
             .add_text_annotation(
                 0,
                 &TextAnnotSpec::FreeText {
@@ -57001,6 +52088,7 @@ endstream",
         );
         let mut s = session(bytes);
         let new_id = s
+            .annotations_mut()
             .add_markup(
                 0,
                 &MarkupSpec::TextMarkup {
@@ -57043,7 +52131,7 @@ endstream",
             "",
         );
         let mut s = session(bytes);
-        s.add_markup(0, &square_spec()).unwrap();
+        s.annotations_mut().add_markup(0, &square_spec()).unwrap();
 
         // Page 0 (obj 3) now points at a NEW array with two entries.
         let Some(Object::Dict(p0)) = s.value(ObjId::new(3, 0)) else {
@@ -57082,7 +52170,7 @@ endstream",
             "",
         );
         let mut s = session(bytes);
-        s.add_markup(0, &square_spec()).unwrap();
+        s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         // The array object (obj 5) gained the entry; the page dict is
         // unchanged (still references obj 5) — no COW.
         let Some(Object::Array(arr)) = s.value(ObjId::new(5, 0)) else {
@@ -57684,6 +52772,7 @@ endstream",
     fn reorder_annotations_permutes_an_inline_array_in_one_command() {
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 6 0 R 7 0 R]"));
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(5), id(4), id(6), id(7)])
             .unwrap();
         assert_eq!(out.entries, 4);
@@ -57713,7 +52802,8 @@ endstream",
         // annotation object is what it was.
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 6 0 R 7 0 R]"));
         let before: Vec<Option<Object>> = (4..=7).map(|n| s.value(id(n)).cloned()).collect();
-        s.reorder_annotations(0, &[id(7), id(6), id(5), id(4)])
+        s.annotations_mut()
+            .reorder_annotations(0, &[id(7), id(6), id(5), id(4)])
             .unwrap();
         let dirty = s.dirty_set();
         assert_eq!(dirty.len(), 1, "only the page dictionary changed");
@@ -57726,6 +52816,7 @@ endstream",
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 6 0 R 7 0 R]"));
         // Move the Link (6) to the front: 6, 4, 5 all change index; 7 stays.
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(6), id(4), id(5), id(7)])
             .unwrap();
         assert_eq!(out.moved, 3);
@@ -57739,6 +52830,7 @@ endstream",
     fn reorder_annotations_identity_records_nothing() {
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 6 0 R 7 0 R]"));
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(4), id(5), id(6), id(7)])
             .unwrap();
         assert_eq!(out.moved, 0);
@@ -57751,6 +52843,7 @@ endstream",
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 6 0 R 7 0 R]"));
         // Missing 7, unknown 99, repeated 4.
         let err = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(4), id(4), id(5), id(6), id(99)])
             .unwrap_err();
         match err {
@@ -57778,6 +52871,7 @@ endstream",
     fn reorder_annotations_refuses_an_array_with_a_duplicate_reference() {
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 5 0 R 6 0 R 7 0 R]"));
         let err = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(7), id(6), id(5), id(4)])
             .unwrap_err();
         assert!(
@@ -57798,6 +52892,7 @@ endstream",
             "[4 0 R << /Type /Annot /Subtype /Square /Rect [0 0 1 1] >> 5 0 R 6 0 R 7 0 R]",
         ));
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(7), id(6), id(5), id(4)])
             .unwrap();
         assert_eq!(out.entries, 5);
@@ -57822,6 +52917,7 @@ endstream",
         ] {
             let mut s = session(reorder_fixture(extra, "[4 0 R 5 0 R 6 0 R 7 0 R]"));
             let out = s
+                .annotations_mut()
                 .reorder_annotations(0, &[id(5), id(4), id(6), id(7)])
                 .unwrap();
             assert_eq!(out.tabs, expect, "{extra}");
@@ -57886,6 +52982,7 @@ endstream",
         // Listing the trap network LAST is accepted; it stays in its slot.
         let mut s = session(trapnet_fixture("[/On /Off null]"));
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(6), id(5), id(4), id(7)])
             .unwrap();
         assert!(out.trap_net_pinned);
@@ -57912,7 +53009,10 @@ endstream",
         );
         // Omitting it is equally accepted.
         let mut s2 = session(trapnet_fixture("[/On /Off null]"));
-        let out2 = s2.reorder_annotations(0, &[id(6), id(5), id(4)]).unwrap();
+        let out2 = s2
+            .annotations_mut()
+            .reorder_annotations(0, &[id(6), id(5), id(4)])
+            .unwrap();
         assert_eq!(out2.moved, 2);
         // Undo restores both arrays.
         s.undo();
@@ -57937,6 +53037,7 @@ endstream",
     fn reorder_annotations_refuses_a_trap_network_anywhere_but_last() {
         let mut s = session(trapnet_fixture("[/On /Off null]"));
         let err = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(7), id(6), id(5), id(4)])
             .unwrap_err();
         assert!(
@@ -57950,6 +53051,7 @@ endstream",
     fn reorder_annotations_refuses_a_mismatched_annot_states_array() {
         let mut s = session(trapnet_fixture("[/On /Off]"));
         let err = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(6), id(5), id(4)])
             .unwrap_err();
         assert!(
@@ -57995,6 +53097,7 @@ endstream",
         // Reverse the five: new order 9,7,6,5,4 -> old index 4 becomes 0,
         // old 3 becomes 1, ..., old 0 becomes 4.
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(9), id(7), id(6), id(5), id(4)])
             .unwrap();
         assert_eq!(
@@ -58060,6 +53163,7 @@ endstream",
     fn reorder_annotations_edits_a_sole_owner_indirect_array_in_place() {
         let mut s = session(reorder_fixture("", "8 0 R"));
         let out = s
+            .annotations_mut()
             .reorder_annotations(0, &[id(7), id(4), id(5), id(6)])
             .unwrap();
         assert!(!out.array_copied);
@@ -58098,7 +53202,10 @@ endstream",
             "",
         );
         let mut s = session(bytes);
-        let out = s.reorder_annotations(0, &[id(7), id(5)]).unwrap();
+        let out = s
+            .annotations_mut()
+            .reorder_annotations(0, &[id(7), id(5)])
+            .unwrap();
         assert!(out.array_copied);
         assert_eq!(annots_of(&s, id(3)), vec![Some(id(7)), Some(id(5))]);
         assert_eq!(annots_of(&s, id(4)), vec![Some(id(5)), Some(id(7))]);
@@ -58122,15 +53229,18 @@ endstream",
             "",
         );
         let mut s = session(bytes);
-        let out = s.reorder_annotations(0, &[]).unwrap();
+        let out = s.annotations_mut().reorder_annotations(0, &[]).unwrap();
         assert_eq!(out.entries, 0);
         assert!(!s.is_modified());
-        let err = s.reorder_annotations(0, &[id(9)]).unwrap_err();
+        let err = s
+            .annotations_mut()
+            .reorder_annotations(0, &[id(9)])
+            .unwrap_err();
         assert!(
             matches!(err, EditError::AnnotsNotAPermutation { expected: 0, .. }),
             "{err:?}"
         );
-        let err = s.reorder_annotations(3, &[]).unwrap_err();
+        let err = s.annotations_mut().reorder_annotations(3, &[]).unwrap_err();
         assert!(
             matches!(err, EditError::PageOutOfRange { index: 3, count: 1 }),
             "{err:?}"
@@ -58140,7 +53250,8 @@ endstream",
     #[test]
     fn reorder_annotations_survives_save_and_reopen() {
         let mut s = session(reorder_fixture("", "[4 0 R 5 0 R 6 0 R 7 0 R]"));
-        s.reorder_annotations(0, &[id(6), id(7), id(4), id(5)])
+        s.annotations_mut()
+            .reorder_annotations(0, &[id(6), id(7), id(4), id(5)])
             .unwrap();
         let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
         let reopened = session(bytes);
@@ -58187,7 +53298,7 @@ endstream",
             width: 1.0,
         };
         assert!(matches!(
-            s.add_markup(0, &empty_ink),
+            s.annotations_mut().add_markup(0, &empty_ink),
             Err(EditError::EmptyGeometry)
         ));
     }
@@ -58215,7 +53326,7 @@ endstream",
         // a true-ish statement that sends the caller looking for a missing
         // list rather than a short one (R27).
         assert!(matches!(
-            s.add_markup(0, &poly(2)),
+            s.annotations_mut().add_markup(0, &poly(2)),
             Err(EditError::TooFewVertices {
                 subtype: "Polygon",
                 needed: 3,
@@ -58224,7 +53335,8 @@ endstream",
         ));
 
         let mut s = session(pdf_without_info());
-        s.add_markup(0, &poly(3))
+        s.annotations_mut()
+            .add_markup(0, &poly(3))
             .expect("three vertices is a polygon");
     }
 
@@ -58246,7 +53358,7 @@ endstream",
 
         let mut s = session(pdf_without_info());
         assert!(matches!(
-            s.add_markup(0, &line(1)),
+            s.annotations_mut().add_markup(0, &line(1)),
             Err(EditError::TooFewVertices {
                 subtype: "PolyLine",
                 needed: 2,
@@ -58259,7 +53371,8 @@ endstream",
         // polygon defect is to raise the shared threshold to 3, which
         // would silently delete the most ordinary PolyLine there is.
         let mut s = session(pdf_without_info());
-        s.add_markup(0, &line(2))
+        s.annotations_mut()
+            .add_markup(0, &line(2))
             .expect("two vertices is a line segment");
     }
 
@@ -58280,7 +53393,7 @@ endstream",
             width: 1.0,
         };
         assert!(matches!(
-            s.add_markup(0, &empty),
+            s.annotations_mut().add_markup(0, &empty),
             Err(EditError::EmptyGeometry)
         ));
     }
@@ -58295,7 +53408,8 @@ endstream",
     #[test]
     fn a_fractional_cloud_intensity_is_accepted_because_the_range_is_continuous() {
         let mut s = session(pdf_without_info());
-        s.add_markup(0, &cloud_spec(1.5))
+        s.annotations_mut()
+            .add_markup(0, &cloud_spec(1.5))
             .expect("1.5 is in the range 0 to 2");
     }
 
@@ -58305,7 +53419,7 @@ endstream",
             let mut s = session(pdf_without_info());
             assert!(
                 matches!(
-                    s.add_markup(0, &cloud_spec(bad)),
+                    s.annotations_mut().add_markup(0, &cloud_spec(bad)),
                     Err(EditError::BorderEffectIntensityOutOfRange { .. })
                 ),
                 "intensity {bad} should be refused by name"
@@ -58316,7 +53430,8 @@ endstream",
         // everything.
         for good in [0.0, 2.0] {
             let mut s = session(pdf_without_info());
-            s.add_markup(0, &cloud_spec(good))
+            s.annotations_mut()
+                .add_markup(0, &cloud_spec(good))
                 .expect("endpoints are inside a closed range");
         }
     }
@@ -58335,7 +53450,7 @@ endstream",
             intensity: 1.0,
         };
         assert!(matches!(
-            s.add_markup(0, &spec),
+            s.annotations_mut().add_markup(0, &spec),
             Err(EditError::TooFewVertices {
                 subtype: "Cloud",
                 needed: 3,
@@ -58444,7 +53559,7 @@ endstream",
     fn out_of_range_page_is_a_named_refusal() {
         let mut s = session(pdf_without_info());
         assert!(matches!(
-            s.add_markup(9, &square_spec()),
+            s.annotations_mut().add_markup(9, &square_spec()),
             Err(EditError::PageOutOfRange { index: 9, count: 1 })
         ));
     }
@@ -58454,7 +53569,7 @@ endstream",
         let mut s = session(pdf_without_info());
         let base_len = s.document().bytes().len();
         assert_eq!(s.authored_source().len(), base_len, "no staging yet");
-        s.add_markup(0, &square_spec()).unwrap();
+        s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         assert!(
             s.authored_source().len() > base_len,
             "staging appended past the base"

@@ -74,7 +74,10 @@ fn link(s: &EditSession, n: u32) -> (Option<ObjId>, bool) {
 #[test]
 fn members_join_and_one_undo_releases_them() {
     let mut s = session();
-    let out = s.group_annotations(id(6), &[id(7), id(10), id(7)]).unwrap();
+    let out = s
+        .annotations_mut()
+        .group_annotations(id(6), &[id(7), id(10), id(7)])
+        .unwrap();
     assert_eq!((out.primary, out.members), (id(6), vec![id(7), id(10)]));
     assert_eq!(s.undo_kind(), Some(CommandKind::GroupAnnotations));
     assert_eq!(link(&s, 7), (Some(id(6)), true));
@@ -84,7 +87,8 @@ fn members_join_and_one_undo_releases_them() {
     // Grouping a member again writes nothing.
     let depth = s.undo_depth();
     assert!(
-        s.group_annotations(id(6), &[id(7)])
+        s.annotations_mut()
+            .group_annotations(id(6), &[id(7)])
             .unwrap()
             .members
             .is_empty()
@@ -99,15 +103,17 @@ fn members_join_and_one_undo_releases_them() {
 #[test]
 fn ungrouping_by_any_member_releases_the_group_and_not_the_replies() {
     let mut s = session();
-    s.group_annotations(id(6), &[id(7), id(10)]).unwrap();
-    let out = s.ungroup_annotations(id(10)).unwrap();
+    s.annotations_mut()
+        .group_annotations(id(6), &[id(7), id(10)])
+        .unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(10)).unwrap();
     assert_eq!((out.primary, out.members), (id(6), vec![id(7), id(10)]));
     assert_eq!(s.undo_kind(), Some(CommandKind::UngroupAnnotations));
     assert_eq!(link(&s, 7), (None, false));
     assert_eq!(link(&s, 10), (None, false));
     assert_eq!(link(&s, 9), (Some(id(6)), false));
     assert!(matches!(
-        s.ungroup_annotations(id(6)),
+        s.annotations_mut().ungroup_annotations(id(6)),
         Err(EditError::AnnotationGroup(
             AnnotationGroupError::NotGrouped { .. }
         ))
@@ -119,7 +125,10 @@ fn what_cannot_be_grouped_is_refused_by_name() {
     let refusal = |primary: u32, members: &[u32]| {
         let mut s = session();
         let members: Vec<ObjId> = members.iter().map(|&n| id(n)).collect();
-        let err = s.group_annotations(id(primary), &members).unwrap_err();
+        let err = s
+            .annotations_mut()
+            .group_annotations(id(primary), &members)
+            .unwrap_err();
         assert!(!s.can_undo());
         match err {
             EditError::AnnotationGroup(e) => e,
@@ -136,13 +145,15 @@ fn what_cannot_be_grouped_is_refused_by_name() {
     assert!(matches!(refusal(9, &[7]), E::AlreadyLinked { .. }));
 
     let mut s = session();
-    s.group_annotations(id(6), &[id(7)]).unwrap();
+    s.annotations_mut()
+        .group_annotations(id(6), &[id(7)])
+        .unwrap();
     assert!(matches!(
-        s.group_annotations(id(10), &[id(6)]),
+        s.annotations_mut().group_annotations(id(10), &[id(6)]),
         Err(EditError::AnnotationGroup(E::MemberHasGroup { .. }))
     ));
     assert!(matches!(
-        s.group_annotations(id(6), &[id(99)]),
+        s.annotations_mut().group_annotations(id(6), &[id(99)]),
         Err(EditError::AnnotationNotFound { .. })
     ));
 }
@@ -150,8 +161,12 @@ fn what_cannot_be_grouped_is_refused_by_name() {
 /// Groups 6+7 and 12+13, then 14 on its own.
 fn two_groups() -> EditSession {
     let mut s = session();
-    s.group_annotations(id(6), &[id(7)]).unwrap();
-    s.group_annotations(id(12), &[id(13)]).unwrap();
+    s.annotations_mut()
+        .group_annotations(id(6), &[id(7)])
+        .unwrap();
+    s.annotations_mut()
+        .group_annotations(id(12), &[id(13)])
+        .unwrap();
     s
 }
 
@@ -161,6 +176,7 @@ fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
     let depth = s.undo_depth();
     // Named by members on both sides; the loner comes along.
     let out = s
+        .annotations_mut()
         .merge_annotation_groups(id(7), &[id(13), id(14)], GroupNesting::Recorded)
         .unwrap();
     assert_eq!(out.primary, id(6));
@@ -173,7 +189,7 @@ fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
         assert_eq!(link(&s, n), (Some(id(6)), true), "annotation {n}");
     }
 
-    let out = s.ungroup_annotations(id(13)).unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(13)).unwrap();
     assert_eq!(out.primary, id(6));
     assert_eq!(out.restored, vec![id(6), id(12)]);
     assert!(out.disclosures.is_empty());
@@ -187,7 +203,7 @@ fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
     );
 
     // The inner groups are ordinary groups again: one more level each.
-    let out = s.ungroup_annotations(id(12)).unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(12)).unwrap();
     assert!(out.restored.is_empty());
     assert_eq!(link(&s, 13), (None, false));
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
@@ -199,18 +215,22 @@ fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
 fn three_levels_come_apart_one_at_a_time() {
     let mut s = two_groups();
     let nested = GroupNesting::Recorded;
-    s.merge_annotation_groups(id(6), &[id(12)], nested).unwrap();
-    s.merge_annotation_groups(id(14), &[id(6)], nested).unwrap();
+    s.annotations_mut()
+        .merge_annotation_groups(id(6), &[id(12)], nested)
+        .unwrap();
+    s.annotations_mut()
+        .merge_annotation_groups(id(14), &[id(6)], nested)
+        .unwrap();
     for n in [6, 7, 12, 13] {
         assert_eq!(link(&s, n), (Some(id(14)), true), "annotation {n}");
     }
-    let out = s.ungroup_annotations(id(14)).unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(14)).unwrap();
     assert_eq!(out.restored, vec![id(6)]);
     assert_eq!(link(&s, 6), (None, false));
     for n in [7, 12, 13] {
         assert_eq!(link(&s, n), (Some(id(6)), true), "annotation {n}");
     }
-    let out = s.ungroup_annotations(id(6)).unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(6)).unwrap();
     assert_eq!(out.restored, vec![id(6), id(12)]);
     assert_eq!(link(&s, 13), (Some(id(12)), true));
 
@@ -226,6 +246,7 @@ fn three_levels_come_apart_one_at_a_time() {
 fn a_flat_merge_records_nothing_and_ungrouping_releases_everyone() {
     let mut s = two_groups();
     let out = s
+        .annotations_mut()
         .merge_annotation_groups(id(6), &[id(12)], GroupNesting::Flat)
         .unwrap();
     assert_eq!(out.members, vec![id(12), id(13)]);
@@ -236,7 +257,7 @@ fn a_flat_merge_records_nothing_and_ungrouping_releases_everyone() {
     );
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(!String::from_utf8_lossy(&bytes).contains("pdfcer_Groups"));
-    let out = s.ungroup_annotations(id(6)).unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(6)).unwrap();
     assert!(out.restored.is_empty());
     for n in [7, 12, 13] {
         assert_eq!(link(&s, n), (None, false), "annotation {n}");
@@ -246,10 +267,11 @@ fn a_flat_merge_records_nothing_and_ungrouping_releases_everyone() {
 #[test]
 fn a_recorded_group_whose_primary_is_gone_releases_and_says_so() {
     let mut s = two_groups();
-    s.merge_annotation_groups(id(6), &[id(12)], GroupNesting::Recorded)
+    s.annotations_mut()
+        .merge_annotation_groups(id(6), &[id(12)], GroupNesting::Recorded)
         .unwrap();
-    s.delete_annotation(id(12)).unwrap();
-    let out = s.ungroup_annotations(id(6)).unwrap();
+    s.annotations_mut().delete_annotation(id(12)).unwrap();
+    let out = s.annotations_mut().ungroup_annotations(id(6)).unwrap();
     assert_eq!(out.restored, vec![id(6)]);
     assert_eq!(link(&s, 13), (None, false));
     assert_eq!(out.disclosures.len(), 1);
@@ -264,7 +286,10 @@ fn a_merge_refuses_what_it_cannot_keep_and_writes_nothing_when_already_one() {
     use AnnotationGroupError as E;
     let refused = |s: &mut EditSession, primary: u32, others: &[u32]| {
         let others: Vec<ObjId> = others.iter().map(|&n| id(n)).collect();
-        match s.merge_annotation_groups(id(primary), &others, nested) {
+        match s
+            .annotations_mut()
+            .merge_annotation_groups(id(primary), &others, nested)
+        {
             Err(EditError::AnnotationGroup(e)) => e,
             other => panic!("{other:?}"),
         }
@@ -274,7 +299,10 @@ fn a_merge_refuses_what_it_cannot_keep_and_writes_nothing_when_already_one() {
     assert!(matches!(refused(&mut s, 6, &[11]), E::DifferentPage { .. }));
     assert!(matches!(refused(&mut s, 6, &[9]), E::AlreadyLinked { .. }));
     assert!(matches!(refused(&mut s, 9, &[12]), E::AlreadyLinked { .. }));
-    let out = s.merge_annotation_groups(id(6), &[id(7)], nested).unwrap();
+    let out = s
+        .annotations_mut()
+        .merge_annotation_groups(id(6), &[id(7)], nested)
+        .unwrap();
     assert!(out.members.is_empty() && out.disclosures.is_empty());
     assert_eq!(s.undo_depth(), depth);
 }

@@ -74,7 +74,9 @@ fn square() -> MarkupSpec {
 /// what is checked is what another program would read.
 fn authored(opts: &MarkupOptions) -> pdfcer_core::annot::Annotation {
     let mut s = session();
-    s.add_markup_with(0, &square(), opts).expect("author");
+    s.annotations_mut()
+        .add_markup_with(0, &square(), opts)
+        .expect("author");
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
@@ -169,6 +171,7 @@ fn a_malformed_date_is_refused_by_name_and_nothing_is_written() {
     let mut s = session();
     let before = s.undo_depth();
     let err = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -265,7 +268,7 @@ fn the_sticky_note_route_refuses_the_same_bad_date() {
         color: Color::Gray(0.0),
         open: false,
     };
-    let err = s.add_text_annotation_with(
+    let err = s.annotations_mut().add_text_annotation_with(
         0,
         &spec,
         &MarkupOptions {

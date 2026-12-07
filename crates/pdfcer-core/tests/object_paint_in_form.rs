@@ -187,6 +187,7 @@ fn a_flattened_line_markup_can_be_recoloured_and_made_translucent() {
     use pdfcer_core::annot_author::{Color, LineEnding, MarkupSpec};
     let mut s = session(&fixture());
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Line {
@@ -199,7 +200,9 @@ fn a_flattened_line_markup_can_be_recoloured_and_made_translucent() {
             },
         )
         .unwrap();
-    s.flatten_annotations(0, Some(&[id])).unwrap();
+    s.annotations_mut()
+        .flatten_annotations(0, Some(&[id]))
+        .unwrap();
     let last = s.page_objects(0).unwrap().leaves.len() - 1;
 
     let out = s

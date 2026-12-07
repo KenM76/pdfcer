@@ -171,7 +171,8 @@ pub(crate) fn cmd_set_text_annot_style(
         Ok(id) => id,
         Err(code) => return code,
     };
-    let change = match session.set_text_annot_style(annot_id, &style) {
+    let mut annots = session.annotations_mut();
+    let change = match annots.set_text_annot_style(annot_id, &style) {
         Ok(c) => c,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());

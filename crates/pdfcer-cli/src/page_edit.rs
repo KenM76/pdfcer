@@ -562,42 +562,17 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
 
-    // The operator's `/QuadPoints` corner order (ambiguity `QP-A1`,
-    // §12.5.6.10). Read from the store here, in the SHELL, and handed to the
-    // session — the same convention `--unmappable-code` and the writer's
-    // `xref_entry_eol` follow, and the reason `pdfcer-core` never opens a
-    // settings file itself.
-    //
-    // Until this line existed the setting was parsed, validated and written
-    // back, and READ BY NOTHING: an operator who chose `counterclockwise` got
-    // reading order anyway, everywhere. R83 — a setting is a promise.
+    // The operator's `/QuadPoints` corner order (ambiguity `QP-A1`, §12.5.6.10),
+    // read here in the shell: `pdfcer-core` never opens a settings file itself.
     let (settings, settings_report) =
         pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
     report_settings(&settings_report);
     session.set_quad_point_order(settings.quad_point_order);
 
-    // Pass 6.2 text-bearing subtypes take the variable-text path
-    // (add_text_annotation); the Pass 6.1 geometric subtypes take
-    // add_markup. Both share every guard and the same save/undo plumbing.
-    // `Pass 81.1`: one options value, threaded to BOTH authoring verbs.
-    // Built once rather than at each call site so the two routes cannot
-    // drift into disagreeing about what `--opacity` means -- which is R92's
-    // failure mode, and is exactly how `/CA` came to be reachable from the
-    // restyle verb and not the author verb in the first place.
-    // `Pass 150.0`: the note rides in the same options value for the same
-    // reason `--opacity` does — one build point, so the two author routes
-    // cannot drift into disagreeing about what `--note` means.
-    //
-    // A note is built when ANY of the three flags is given, so
-    // `--note-author` alone still writes a `/T`. Requiring `--note` first
-    // would refuse a legitimate "attribute this shape to me" with nothing to
-    // say about it.
-    //
-    // Built through the BUILDER, not a struct literal: `MarkupNote` is
-    // `#[non_exhaustive]`, so a struct expression does not compile outside
-    // `pdfcer-core` at all. That is the type doing its job -- a field added to
-    // it later cannot break this crate, which is the opposite of
-    // `MarkupOptions`, deliberately constructible and therefore breaking.
+    // Text-bearing subtypes take add_text_annotation, geometric ones add_markup.
+    // One options value feeds both, so `--opacity` and `--note` cannot drift
+    // between the two routes (R92). `--note-author` alone still writes a `/T`;
+    // `MarkupNote` is `#[non_exhaustive]`, hence the builder.
     let note = if args.note.is_some() || args.note_author.is_some() || args.note_date.is_some() {
         let mut n = pdfcer_core::edit::MarkupNote::new(args.note.clone().unwrap_or_default());
         if let Some(a) = args.note_author.clone() {
@@ -634,11 +609,8 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
         hand_signature: args.hand_signature.map(str::to_owned),
         highlighter: args.highlighter,
     };
-    // `Pass 291.0`: the reporting route, because the CLI's whole disclosure
-    // mechanism is PRINTING (rule 11 -- the invocation is the commit, there is
-    // no session to hold a status line). `add_text_annotation_with` discards
-    // what the generator decided, and a stamp whose label was shrunk or
-    // clipped reached the operator as silence.
+    // The reporting route: the CLI discloses by printing (rule 11), and the
+    // non-reporting verb would drop a shrunk or clipped stamp label silently.
     let mut authored_text: Option<pdfcer_core::edit::TextAnnotOutcome> = None;
     let mut drawn: Option<pdfcer_core::edit::MarkupContentOutcome> = None;
     if args.background.is_some() && args.kind != AnnotKindArg::Freetext {
@@ -668,6 +640,7 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     let add_result = if is_text_bearing(args.kind) {
         match build_text_annot_spec(args) {
             Ok(spec) => session
+                .annotations_mut()
                 .add_text_annotation_reporting(index, &spec, &markup_options)
                 .map(|o| {
                     authored_text = Some(o);
@@ -680,11 +653,13 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     } else {
         match build_markup_spec(args) {
             Ok(spec) if args.as_content => session
+                .annotations_mut()
                 .add_markup_as_content(index, &spec, &markup_options)
                 .map(|o| {
                     drawn = Some(o);
                 }),
             Ok(spec) => session
+                .annotations_mut()
                 .add_markup_with(index, &spec, &markup_options)
                 .map(|_| ()),
             Err(msg) => {

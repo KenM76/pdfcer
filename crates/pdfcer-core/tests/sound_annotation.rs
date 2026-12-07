@@ -260,7 +260,10 @@ fn a_sound_annotation_embeds_its_samples_as_a_sound_object() {
         note: Some(MarkupNote::new("Site walk narration").by("Ken")),
         ..Default::default()
     };
-    let id = s.add_sound_annotation(0, &spec, &options).unwrap();
+    let id = s
+        .annotations_mut()
+        .add_sound_annotation(0, &spec, &options)
+        .unwrap();
     let doc =
         Document::from_bytes(s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0).unwrap();
 
@@ -307,7 +310,8 @@ fn one_undo_removes_a_sound_annotation() {
     let sound = import(&wav(1, 1, 8_000, 8, &[128; 16], false)).sound;
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
-    s.add_sound_annotation(0, &SoundSpec::new(RECT, sound), &MarkupOptions::default())
+    s.annotations_mut()
+        .add_sound_annotation(0, &SoundSpec::new(RECT, sound), &MarkupOptions::default())
         .unwrap();
     assert!(s.undo().is_some());
     assert_eq!(

@@ -1327,9 +1327,7 @@ pub(crate) fn cmd_attach_file_annotation(a: &AttachFileAnnotationArgs<'_>) -> u8
     };
     let mut spec = FileAttachmentSpec::new(rect, &stored, bytes);
     spec.icon = a.icon.to_icon();
-    if let Some(c) = color {
-        spec.color = c;
-    }
+    spec.color = color.unwrap_or(spec.color);
     let options = MarkupOptions {
         note: a.desc.map(|d| {
             let note = MarkupNote::new(d);
@@ -1345,7 +1343,8 @@ pub(crate) fn cmd_attach_file_annotation(a: &AttachFileAnnotationArgs<'_>) -> u8
         ..Default::default()
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let annot = match session.add_file_attachment_annotation(page_index, &spec, &options) {
+    let mut annots = session.annotations_mut();
+    let annot = match annots.add_file_attachment_annotation(page_index, &spec, &options) {
         Ok(id) => id,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", a.input.display());
@@ -1506,9 +1505,7 @@ pub(crate) fn cmd_add_caret(a: &AddCaretArgs<'_>) -> u8 {
     if a.paragraph {
         spec.symbol = CaretSymbol::Paragraph;
     }
-    if let Some(c) = color {
-        spec.color = c;
-    }
+    spec.color = color.unwrap_or(spec.color);
     let options = MarkupOptions {
         note: a.text.map(|t| {
             let note = MarkupNote::new(t);
@@ -1523,6 +1520,7 @@ pub(crate) fn cmd_add_caret(a: &AddCaretArgs<'_>) -> u8 {
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let result = if struck.is_empty() {
         session
+            .annotations_mut()
             .add_caret_annotation(page_index, &spec, &options)
             .map(|id| format!("caret={}", id.num))
     } else {
@@ -1659,16 +1657,15 @@ pub(crate) fn cmd_add_screen(a: &AddScreenArgs<'_>) -> u8 {
         MediaTempArg::Access => MediaTempAccess::Access,
         MediaTempArg::Always => MediaTempAccess::Always,
     };
-    if let Some(c) = color {
-        spec.color = c;
-    }
+    spec.color = color.unwrap_or(spec.color);
     let options = MarkupOptions {
         note: a.desc.map(MarkupNote::new),
         opacity: a.opacity,
         ..Default::default()
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let annot = match session.add_screen_annotation(page_index, &spec, &options) {
+    let mut annots = session.annotations_mut();
+    let annot = match annots.add_screen_annotation(page_index, &spec, &options) {
         Ok(id) => id,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", a.input.display());
@@ -1777,9 +1774,7 @@ pub(crate) fn cmd_add_sound(a: &AddSoundArgs<'_>) -> u8 {
     };
     let mut spec = SoundSpec::new(rect, import.sound);
     spec.icon = a.icon.to_icon();
-    if let Some(c) = color {
-        spec.color = c;
-    }
+    spec.color = color.unwrap_or(spec.color);
     let options = MarkupOptions {
         note: a.desc.map(|d| {
             let note = MarkupNote::new(d);
@@ -1792,7 +1787,8 @@ pub(crate) fn cmd_add_sound(a: &AddSoundArgs<'_>) -> u8 {
         ..Default::default()
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let annot = match session.add_sound_annotation(page_index, &spec, &options) {
+    let mut annots = session.annotations_mut();
+    let annot = match annots.add_sound_annotation(page_index, &spec, &options) {
         Ok(id) => id,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", a.input.display());
@@ -2108,7 +2104,7 @@ pub(crate) fn cmd_set_annotation_layer(
         Ok(layer) => layer,
         Err(code) => return code,
     };
-    let change = match session.set_annotation_layer(annot, layer) {
+    let change = match session.annotations_mut().set_annotation_layer(annot, layer) {
         Ok(change) => change,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -2355,8 +2351,8 @@ pub(crate) fn cmd_flatten_annotations(
         eprintln!("pdfcer: --page is 1-based; 0 is not a page");
         return exit::EDIT_REFUSED;
     }
-    let chosen = (!ids.is_empty()).then_some(ids.as_slice());
-    let flat = match session.flatten_annotations(page - 1, chosen) {
+    let mut annots = session.annotations_mut();
+    let flat = match annots.flatten_annotations(page - 1, (!ids.is_empty()).then_some(&ids[..])) {
         Ok(flat) => flat,
         Err(err) => return report_edit_error(input, &err),
     };

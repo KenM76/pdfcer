@@ -108,7 +108,10 @@ fn annots_left(doc: Document) -> Vec<u32> {
 #[test]
 fn every_burnable_annotation_is_burned_and_the_rest_are_reported() {
     let mut s = session(0);
-    let out = s.flatten_annotations(0, None).expect("flatten");
+    let out = s
+        .annotations_mut()
+        .flatten_annotations(0, None)
+        .expect("flatten");
     assert!(out.changed);
     assert_eq!(out.flattened, 3, "5, 8 and 9");
     assert_eq!(out.grouped, 1);
@@ -155,7 +158,7 @@ fn every_burnable_annotation_is_burned_and_the_rest_are_reported() {
 #[test]
 fn the_burn_is_appended_as_one_content_stream_and_the_original_is_untouched() {
     let mut s = session(0);
-    s.flatten_annotations(0, None).unwrap();
+    s.annotations_mut().flatten_annotations(0, None).unwrap();
     let doc = reload(&s);
     let page = dict(&doc, 3);
     let Some(Object::Array(contents)) = page.get(b"Contents".as_slice()) else {
@@ -179,7 +182,9 @@ fn the_burn_is_appended_as_one_content_stream_and_the_original_is_untouched() {
 #[test]
 fn a_ca_annotation_is_burned_inside_a_transparency_group_at_that_alpha() {
     let mut s = session(0);
-    s.flatten_annotations(0, Some(&[id(8)])).unwrap();
+    s.annotations_mut()
+        .flatten_annotations(0, Some(&[id(8)]))
+        .unwrap();
     let g = s.graph();
     let slots = s.page_slots().unwrap();
     let page = g.resolved(slots[0].id).as_dict().cloned().unwrap();
@@ -229,7 +234,10 @@ fn a_ca_annotation_is_burned_inside_a_transparency_group_at_that_alpha() {
 #[test]
 fn an_oc_annotation_stays_on_its_layer() {
     let mut s = session(0);
-    let out = s.flatten_annotations(0, Some(&[id(9)])).unwrap();
+    let out = s
+        .annotations_mut()
+        .flatten_annotations(0, Some(&[id(9)]))
+        .unwrap();
     assert_eq!(out.layered, 1);
     let g = s.graph();
     let slots = s.page_slots().unwrap();
@@ -259,7 +267,10 @@ fn a_named_refused_annotation_is_an_error_and_writes_nothing() {
         (6, R::Popup),
     ] {
         let mut s = session(0);
-        let err = s.flatten_annotations(0, Some(&[id(5), id(n)])).unwrap_err();
+        let err = s
+            .annotations_mut()
+            .flatten_annotations(0, Some(&[id(5), id(n)]))
+            .unwrap_err();
         assert!(
             matches!(err, EditError::AnnotationNotFlattenable { id: i, reason: r } if i == id(n) && r == reason),
             "{n}: {err:?}"
@@ -271,12 +282,18 @@ fn a_named_refused_annotation_is_an_error_and_writes_nothing() {
 #[test]
 fn an_id_not_on_the_page_is_not_found() {
     let mut s = session(0);
-    let err = s.flatten_annotations(0, Some(&[id(14)])).unwrap_err();
+    let err = s
+        .annotations_mut()
+        .flatten_annotations(0, Some(&[id(14)]))
+        .unwrap_err();
     assert!(
         matches!(err, EditError::AnnotationNotFound { .. }),
         "{err:?}"
     );
-    let err = s.flatten_annotations(3, None).unwrap_err();
+    let err = s
+        .annotations_mut()
+        .flatten_annotations(3, None)
+        .unwrap_err();
     assert!(matches!(err, EditError::PageOutOfRange { .. }), "{err:?}");
 }
 
@@ -287,7 +304,8 @@ fn no_rotate_on_a_rotated_page_is_burned() {
     for rotate in [0, 90] {
         let s = EditSession::new(Document::from_bytes(fixture_bytes(rotate, 16)).unwrap());
         assert!(
-            s.annotation_flatten_refusals(0)
+            s.annotations()
+                .annotation_flatten_refusals(0)
                 .unwrap()
                 .iter()
                 .all(|r| r.id != Some(id(5))),
@@ -300,7 +318,7 @@ fn no_rotate_on_a_rotated_page_is_burned() {
 fn undo_restores_every_annotation() {
     let mut s = session(0);
     let before = reload(&s);
-    s.flatten_annotations(0, None).unwrap();
+    s.annotations_mut().flatten_annotations(0, None).unwrap();
     s.undo().expect("undo");
     let after = reload(&s);
     assert_eq!(dict(&after, 7), dict(&before, 7));
@@ -310,8 +328,8 @@ fn undo_restores_every_annotation() {
 #[test]
 fn nothing_to_burn_commits_nothing() {
     let mut s = session(0);
-    s.flatten_annotations(0, None).unwrap();
-    let out = s.flatten_annotations(0, None).unwrap();
+    s.annotations_mut().flatten_annotations(0, None).unwrap();
+    let out = s.annotations_mut().flatten_annotations(0, None).unwrap();
     assert!(!out.changed);
     assert_eq!(out.flattened, 0);
     assert_eq!(out.skipped.len(), 5);

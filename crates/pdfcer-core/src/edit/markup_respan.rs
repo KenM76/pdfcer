@@ -2,9 +2,10 @@
 //! (pdfcer-gui request G152): the drag-an-end-grip gesture on a Highlight,
 //! Underline, StrikeOut or Squiggly.
 
+use super::AnnotationsMut;
 use super::{
-    AppearanceWrite, CommandKind, DroppedProperty, EditError, EditSession, MarkupSpec,
-    PermissionBit, dropped_properties,
+    AppearanceWrite, CommandKind, DroppedProperty, EditError, MarkupSpec, PermissionBit,
+    dropped_properties,
 };
 use crate::annot_author::{self, Quad};
 use crate::object::{Name, ObjId, Object};
@@ -36,7 +37,22 @@ pub struct TextMarkupRespan {
     pub mod_date_written: bool,
 }
 
-impl EditSession {
+/// Refuse an empty quad list or a corner that is not a finite coordinate.
+fn check_quads(id: ObjId, quads: &[Quad]) -> Result<(), EditError> {
+    if quads.is_empty() {
+        return Err(EditError::EmptyGeometry);
+    }
+    for q in quads {
+        for (x, y) in [q.ul, q.ur, q.ll, q.lr] {
+            if !x.is_finite() || !y.is_finite() {
+                return Err(EditError::AnnotationVertexNotPlaceable { id, x, y });
+            }
+        }
+    }
+    Ok(())
+}
+
+impl AnnotationsMut<'_> {
     /// Replace a text markup's `/QuadPoints` with `quads` and re-bake its
     /// appearance, keeping colour, opacity, `/Contents`, replies and object
     /// identity (§12.5.6.10). One undo entry,
@@ -70,20 +86,20 @@ impl EditSession {
         quads: &[Quad],
         modified: Option<&str>,
     ) -> Result<TextMarkupRespan, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
+        if crate::encryption_gate::forbids(&self.session.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
-        self.check_certification_for_annotation()?;
-        let (target, _all) = self.locate_annotation(annot_id)?;
+        self.session.check_certification_for_annotation()?;
+        let (target, _all) = self.session.locate_annotation(annot_id)?;
         let subtype = String::from_utf8_lossy(&target.subtype).into_owned();
-        let Some(Object::Dict(current)) = self.value(annot_id) else {
+        let Some(Object::Dict(current)) = self.session.value(annot_id) else {
             return Err(EditError::NotADictionary {
                 id: annot_id,
                 key: "Subtype",
             });
         };
         let current = current.clone();
-        let original = annot_author::spec_from_dict(&self.graph(), &current)?;
+        let original = annot_author::spec_from_dict(&self.session.graph(), &current)?;
         let MarkupSpec::TextMarkup {
             kind,
             quads: old,
@@ -104,10 +120,10 @@ impl EditSession {
         check_quads(annot_id, quads)?;
 
         let options = annot_author::AppearanceOptions {
-            quad_order: self.quad_point_order,
+            quad_order: self.session.quad_point_order,
             ..Default::default()
         };
-        let was_pdfces = self.appearance_matches(
+        let was_pdfces = self.session.appearance_matches(
             &current,
             &annot_author::build_appearance_opts(&original, &options).ap_content,
         );
@@ -118,8 +134,11 @@ impl EditSession {
         };
         let quads_before = old.len();
         let authored = annot_author::build_appearance_opts(&respanned, &options);
-        let mut regen = self.regenerate_markup_appearance(annot_id, &current, authored)?;
-        self.keep_markup_source_keys(&current, &mut regen.updated, &Default::default());
+        let mut regen = self
+            .session
+            .regenerate_markup_appearance(annot_id, &current, authored)?;
+        self.session
+            .keep_markup_source_keys(&current, &mut regen.updated, &Default::default());
         if let Some(m) = modified {
             regen
                 .updated
@@ -133,25 +152,11 @@ impl EditSession {
             rect_before: target.rect,
             rect_after: regen.rect_after,
             appearance: regen.appearance,
-            dropped: dropped_properties(&self.graph(), &current, was_pdfces, false),
+            dropped: dropped_properties(&self.session.graph(), &current, was_pdfces, false),
             mod_date_written: modified.is_some(),
         };
-        self.commit_regenerated_markup(annot_id, regen, CommandKind::RespanTextMarkup);
+        self.session
+            .commit_regenerated_markup(annot_id, regen, CommandKind::RespanTextMarkup);
         Ok(report)
     }
-}
-
-/// Refuse an empty quad list or a corner that is not a finite coordinate.
-fn check_quads(id: ObjId, quads: &[Quad]) -> Result<(), EditError> {
-    if quads.is_empty() {
-        return Err(EditError::EmptyGeometry);
-    }
-    for q in quads {
-        for (x, y) in [q.ul, q.ur, q.ll, q.lr] {
-            if !x.is_finite() || !y.is_finite() {
-                return Err(EditError::AnnotationVertexNotPlaceable { id, x, y });
-            }
-        }
-    }
-    Ok(())
 }

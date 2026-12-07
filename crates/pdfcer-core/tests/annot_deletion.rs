@@ -109,7 +109,10 @@ fn deleting_a_primary_takes_its_popup_and_unlinks_but_never_deletes_its_replies(
     let mut s = session("annot/thread.pdf");
     let primary = annot_id_at(&s, 0);
 
-    let gone = s.delete_annotation(primary).expect("delete the primary");
+    let gone = s
+        .annotations_mut()
+        .delete_annotation(primary)
+        .expect("delete the primary");
 
     assert_eq!(gone.route, AnnotationDeletionRoute::General);
     assert_eq!(gone.subtype, "Square");
@@ -168,7 +171,9 @@ fn a_surviving_reply_no_longer_names_the_deleted_annotation_in_the_saved_bytes()
     let reply_implicit = annot_id_at(&s, 3);
     let subordinate = annot_id_at(&s, 4);
 
-    s.delete_annotation(primary).expect("delete the primary");
+    s.annotations_mut()
+        .delete_annotation(primary)
+        .expect("delete the primary");
     let doc = save_and_reload(&s, "irt-cleared.pdf");
 
     for (id, label) in [
@@ -221,7 +226,9 @@ fn a_group_subordinate_becomes_readable_on_its_own_after_the_primary_goes() {
     );
     assert_eq!(sub_before.effective_reply_type(), Some(ReplyType::Group));
 
-    s.delete_annotation(primary).expect("delete the primary");
+    s.annotations_mut()
+        .delete_annotation(primary)
+        .expect("delete the primary");
 
     let after = page_annotations(&s.graph(), s.page_slots().unwrap()[0].id);
     let sub = after
@@ -254,7 +261,10 @@ fn deleting_a_popup_clears_the_parents_link_and_keeps_the_parent() {
     let primary = annot_id_at(&s, 0);
     let popup = annot_id_at(&s, 1);
 
-    let gone = s.delete_annotation(popup).expect("delete the pop-up");
+    let gone = s
+        .annotations_mut()
+        .delete_annotation(popup)
+        .expect("delete the pop-up");
     assert_eq!(gone.subtype, "Popup");
     assert!(
         gone.parent_popup_cleared,
@@ -295,6 +305,7 @@ fn a_shared_appearance_stream_survives_its_first_user_and_dies_with_its_last() {
     let stamp_a = annot_id_at(&s, 5);
 
     let first = s
+        .annotations_mut()
         .delete_annotation(stamp_a)
         .expect("delete the first stamp");
     assert_eq!(
@@ -309,6 +320,7 @@ fn a_shared_appearance_stream_survives_its_first_user_and_dies_with_its_last() {
     // Indices shift by one once the first stamp is gone.
     let stamp_b = annot_id_at(&s, 5);
     let second = s
+        .annotations_mut()
         .delete_annotation(stamp_b)
         .expect("delete the second stamp");
     assert_eq!(
@@ -343,9 +355,11 @@ fn the_preview_agrees_with_the_deletion_for_every_annotation_in_the_fixture() {
         let id = annot_id_at(&s, index);
 
         let predicted = s
+            .annotations()
             .annotation_deletion_preview(id)
             .unwrap_or_else(|e| panic!("index {index}: preview refused: {e}"));
         let actual = s
+            .annotations_mut()
             .delete_annotation(id)
             .unwrap_or_else(|e| panic!("index {index}: preview said yes but the delete said {e}"));
 
@@ -388,7 +402,7 @@ fn previewing_changes_nothing() {
     let before = s.dirty_set().len();
     for index in 0..7 {
         let id = annot_id_at(&s, index);
-        let _ = s.annotation_deletion_preview(id);
+        let _ = s.annotations().annotation_deletion_preview(id);
     }
     assert_eq!(
         s.dirty_set().len(),
@@ -407,23 +421,23 @@ fn the_preview_refuses_exactly_what_the_deletion_refuses() {
     let trapnet = annot_id_at(&s, 2);
 
     assert!(matches!(
-        s.annotation_deletion_preview(locked),
+        s.annotations().annotation_deletion_preview(locked),
         Err(EditError::AnnotationLocked { .. })
     ));
     assert!(matches!(
-        s.annotation_deletion_preview(trapnet),
+        s.annotations().annotation_deletion_preview(trapnet),
         Err(EditError::AnnotationIsTrapNet { .. })
     ));
     // And the deletable one previews clean.
     let ok = annot_id_at(&s, 1);
-    assert!(s.annotation_deletion_preview(ok).is_ok());
-    assert!(s.delete_annotation(ok).is_ok());
+    assert!(s.annotations().annotation_deletion_preview(ok).is_ok());
+    assert!(s.annotations_mut().delete_annotation(ok).is_ok());
 
     let p2 = session("annot/certified-p2-annot.pdf");
     let annot = annot_id_at(&p2, 0);
     assert!(
         matches!(
-            p2.annotation_deletion_preview(annot),
+            p2.annotations().annotation_deletion_preview(annot),
             Err(EditError::CertificationForbidsChange { permission: 2 })
         ),
         "the preview must run the certification gate too — otherwise a shell \
@@ -443,6 +457,7 @@ fn a_widget_is_refused_and_the_refusal_names_the_field_and_both_verbs() {
     let widget = annot_id_at(&s, 0);
 
     let err = s
+        .annotations_mut()
         .delete_annotation(widget)
         .expect_err("a widget must not be deletable through the general verb");
     let EditError::AnnotationIsWidget { name, .. } = &err else {
@@ -472,9 +487,12 @@ fn a_widget_is_refused_and_the_refusal_names_the_field_and_both_verbs() {
 fn a_stale_id_is_refused_by_name() {
     let mut s = session("annot/thread.pdf");
     let stamp = annot_id_at(&s, 5);
-    s.delete_annotation(stamp).expect("first delete succeeds");
+    s.annotations_mut()
+        .delete_annotation(stamp)
+        .expect("first delete succeeds");
 
     let err = s
+        .annotations_mut()
         .delete_annotation(stamp)
         .expect_err("the object is no longer an annotation on any page");
     assert!(
@@ -500,6 +518,7 @@ fn the_locked_flag_refuses_and_locked_contents_does_not() {
     let locked_contents = annot_id_at(&s, 1);
 
     let err = s
+        .annotations_mut()
         .delete_annotation(locked)
         .expect_err("Table 165 bit 8 says this annotation shall not be deleted");
     let EditError::AnnotationLocked { subtype, .. } = &err else {
@@ -513,11 +532,14 @@ fn the_locked_flag_refuses_and_locked_contents_does_not() {
          \"locked\" will go looking for the wrong bit: {err}",
     );
 
-    let gone = s.delete_annotation(locked_contents).expect(
-        "bit 10 LockedContents 'does not restrict deletion' — Table 165 says \
+    let gone = s
+        .annotations_mut()
+        .delete_annotation(locked_contents)
+        .expect(
+            "bit 10 LockedContents 'does not restrict deletion' — Table 165 says \
          so in as many words. Refusing here means the gate is matching on \
          lock-shaped flags rather than on bit 8",
-    );
+        );
     assert_eq!(gone.subtype, "Square");
 }
 
@@ -530,6 +552,7 @@ fn a_trapnet_is_refused_by_name() {
     let trapnet = annot_id_at(&s, 2);
 
     let err = s
+        .annotations_mut()
         .delete_annotation(trapnet)
         .expect_err("a trap network is not a comment");
     assert!(
@@ -555,7 +578,7 @@ fn p3_permits_deleting_a_comment_and_still_refuses_deleting_a_field() {
     let mut s = session("annot/certified-p3.pdf");
 
     assert!(
-        s.annotation_deletion_refusal().is_none(),
+        s.annotations().annotation_deletion_refusal().is_none(),
         "/P 3 is 'the same as for 2, as well as annotation creation, \
          deletion, and modification'. This is the first pdfcer operation any \
          P value permits, and refusing it here turns a document certified \
@@ -570,6 +593,7 @@ fn p3_permits_deleting_a_comment_and_still_refuses_deleting_a_field() {
 
     let annot = annot_id_at(&s, 0);
     let gone = s
+        .annotations_mut()
         .delete_annotation(annot)
         .expect("the gate said yes, so the verb must too");
     assert_eq!(gone.subtype, "Square");
@@ -610,7 +634,7 @@ fn p3_permits_authoring_an_annotation_as_well_as_deleting_one() {
         border_width: 1.0,
         border_effect: None,
     };
-    s.add_markup(0, &spec).expect(
+    s.annotations_mut().add_markup(0, &spec).expect(
         "/P 3 permits ANNOTATION CREATION. Refusing here means pdfcer can \
          delete a comment on this document but not write one, which Table \
          254 does not say anywhere",
@@ -620,7 +644,7 @@ fn p3_permits_authoring_an_annotation_as_well_as_deleting_one() {
     let mut p2 = session("annot/certified-p2-annot.pdf");
     assert!(
         matches!(
-            p2.add_markup(0, &spec),
+            p2.annotations_mut().add_markup(0, &spec),
             Err(EditError::CertificationForbidsChange { permission: 2 })
         ),
         "/P 2 permits form filling, template instantiation and signing — \
@@ -636,7 +660,7 @@ fn p3_permits_authoring_an_annotation_as_well_as_deleting_one() {
 fn p2_refuses_deleting_a_comment() {
     let s = session("annot/certified-p2-annot.pdf");
 
-    let refusal = s.annotation_deletion_refusal().expect(
+    let refusal = s.annotations().annotation_deletion_refusal().expect(
         "/P 2 permits form filling, template instantiation and signing — \
          annotations are NOT on that list. If this is None, the annotation \
          gate is not reading /P at all and the /P 3 test above is vacuous",
@@ -658,7 +682,7 @@ fn the_three_refusal_queries_disagree_on_purpose() {
     assert!(p3.fill_refusal().is_none(), "P>=2 permits filling");
     assert!(p3.deletion_refusal().is_some(), "structural change refused");
     assert!(
-        p3.annotation_deletion_refusal().is_none(),
+        p3.annotations().annotation_deletion_refusal().is_none(),
         "annotations permitted at P=3 — this row is the whole reason the \
          third query exists",
     );
@@ -667,7 +691,7 @@ fn the_three_refusal_queries_disagree_on_purpose() {
     assert!(p2.fill_refusal().is_none());
     assert!(p2.deletion_refusal().is_some());
     assert!(
-        p2.annotation_deletion_refusal().is_some(),
+        p2.annotations().annotation_deletion_refusal().is_some(),
         "at P=2 the annotation query must agree with the strict one — \
          without this, 'the annotation query is just laxer' explains the P=3 \
          result equally well",
@@ -686,7 +710,9 @@ fn the_whole_cascade_undoes_as_one_command() {
     let primary = annot_id_at(&s, 0);
     let before = page_annotations(&s.graph(), s.page_slots().unwrap()[0].id).len();
 
-    s.delete_annotation(primary).expect("delete");
+    s.annotations_mut()
+        .delete_annotation(primary)
+        .expect("delete");
     assert_eq!(
         page_annotations(&s.graph(), s.page_slots().unwrap()[0].id).len(),
         before - 2,

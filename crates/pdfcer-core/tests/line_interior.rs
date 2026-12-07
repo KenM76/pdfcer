@@ -58,6 +58,7 @@ fn paints(content: &str) -> Vec<&str> {
 fn a_line_with_an_interior_fills_its_closed_arrow() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(0, &arrow(Some(Color::Rgb(0.0, 0.0, 1.0))))
         .unwrap();
     let (annot, ap) = saved(&s, id);
@@ -72,7 +73,7 @@ fn a_line_with_an_interior_fills_its_closed_arrow() {
 #[test]
 fn a_line_without_an_interior_leaves_its_closed_arrow_hollow() {
     let mut s = session();
-    let id = s.add_markup(0, &arrow(None)).unwrap();
+    let id = s.annotations_mut().add_markup(0, &arrow(None)).unwrap();
     let (annot, ap) = saved(&s, id);
     assert!(!annot.contains_key(b"IC"));
     assert_eq!(paints(&ap), ["S", "S"], "{ap}");
@@ -82,12 +83,13 @@ fn a_line_without_an_interior_leaves_its_closed_arrow_hollow() {
 fn restyling_a_line_sets_and_clears_its_interior() {
     assert!(MarkupStyleSupport::for_subtype(b"Line").takes_interior);
     let mut s = session();
-    let id = s.add_markup(0, &arrow(None)).unwrap();
+    let id = s.annotations_mut().add_markup(0, &arrow(None)).unwrap();
     let green = |edit| MarkupStyle {
         interior: Some(edit),
         ..MarkupStyle::default()
     };
-    s.set_markup_style(id, &green(StyleEdit::Set(Color::Rgb(0.0, 1.0, 0.0))))
+    s.annotations_mut()
+        .set_markup_style(id, &green(StyleEdit::Set(Color::Rgb(0.0, 1.0, 0.0))))
         .unwrap();
     let (annot, ap) = saved(&s, id);
     assert!(annot.contains_key(b"IC"));
@@ -95,17 +97,20 @@ fn restyling_a_line_sets_and_clears_its_interior() {
     assert_eq!(paints(&ap), ["S", "B"], "{ap}");
 
     // A stroke-only restyle keeps the fill: /IC is read back, not dropped.
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            stroke: Some(StyleEdit::Set(Color::Gray(0.0))),
-            ..MarkupStyle::default()
-        },
-    )
-    .unwrap();
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                stroke: Some(StyleEdit::Set(Color::Gray(0.0))),
+                ..MarkupStyle::default()
+            },
+        )
+        .unwrap();
     assert!(saved(&s, id).0.contains_key(b"IC"));
 
-    s.set_markup_style(id, &green(StyleEdit::Clear)).unwrap();
+    s.annotations_mut()
+        .set_markup_style(id, &green(StyleEdit::Clear))
+        .unwrap();
     let (annot, ap) = saved(&s, id);
     assert!(!annot.contains_key(b"IC"));
     assert_eq!(paints(&ap), ["S", "S"], "{ap}");

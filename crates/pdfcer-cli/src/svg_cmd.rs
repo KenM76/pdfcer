@@ -77,7 +77,9 @@ fn place_svg(
     };
     let result = if args.stamp {
         match args.markup.options(args.input, &session) {
-            Ok(options) => session.add_svg_stamp(page_index, rect, &svg, &options),
+            Ok(options) => session
+                .annotations_mut()
+                .add_svg_stamp(page_index, rect, &svg, &options),
             Err(code) => return code,
         }
     } else {

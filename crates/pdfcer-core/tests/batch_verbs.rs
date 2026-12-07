@@ -81,7 +81,8 @@ fn rect_of(s: &EditSession, id: ObjId) -> Vec<f64> {
 }
 
 fn lock(s: &mut EditSession, id: ObjId) {
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::LOCKED))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::LOCKED))
         .expect("lock");
 }
 
@@ -215,11 +216,11 @@ fn an_out_of_range_box_refuses_before_anything_is_deleted() {
 #[test]
 fn deleting_two_annotations_is_one_entry_and_undo_restores_both() {
     let mut s = session("hello.pdf");
-    let a = s.add_markup(0, &square(20.0)).unwrap();
-    let b = s.add_markup(0, &square(90.0)).unwrap();
+    let a = s.annotations_mut().add_markup(0, &square(20.0)).unwrap();
+    let b = s.annotations_mut().add_markup(0, &square(90.0)).unwrap();
     let depth = s.undo_depth();
 
-    let done = s.delete_annotations(&[a, b, a]).unwrap();
+    let done = s.annotations_mut().delete_annotations(&[a, b, a]).unwrap();
     assert_eq!(done.len(), 2, "an id named twice is taken once");
     assert!(s.value(a).is_none() && s.value(b).is_none());
     assert_eq!(s.undo_depth(), depth + 1);
@@ -231,12 +232,12 @@ fn deleting_two_annotations_is_one_entry_and_undo_restores_both() {
 #[test]
 fn a_locked_annotation_refuses_the_batch_with_nothing_deleted() {
     let mut s = session("hello.pdf");
-    let a = s.add_markup(0, &square(20.0)).unwrap();
-    let b = s.add_markup(0, &square(90.0)).unwrap();
+    let a = s.annotations_mut().add_markup(0, &square(20.0)).unwrap();
+    let b = s.annotations_mut().add_markup(0, &square(90.0)).unwrap();
     lock(&mut s, b);
     let depth = s.undo_depth();
 
-    let err = s.delete_annotations(&[a, b]).unwrap_err();
+    let err = s.annotations_mut().delete_annotations(&[a, b]).unwrap_err();
     assert!(matches!(err, EditError::AnnotationLocked { .. }), "{err}");
     assert!(
         s.value(a).is_some(),
@@ -252,7 +253,7 @@ fn a_locked_annotation_refuses_the_batch_with_nothing_deleted() {
 #[test]
 fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
     let mut s = session("dimension/plain-base.pdf");
-    let markup = s.add_markup(0, &square(20.0)).unwrap();
+    let markup = s.annotations_mut().add_markup(0, &square(20.0)).unwrap();
     let (annot, dim) = s
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear())
@@ -263,6 +264,7 @@ fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
     let depth = s.undo_depth();
 
     let moved = s
+        .annotations_mut()
         .move_annotations_each(&[(markup, 5.0, 7.0), (annot, 0.0, 30.0)])
         .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
@@ -308,7 +310,7 @@ fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
 #[test]
 fn a_locked_ce_dimension_refuses_placement_and_the_batch() {
     let mut s = session("dimension/plain-base.pdf");
-    let markup = s.add_markup(0, &square(20.0)).unwrap();
+    let markup = s.annotations_mut().add_markup(0, &square(20.0)).unwrap();
     let (annot, dim) = s
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear())
@@ -324,7 +326,8 @@ fn a_locked_ce_dimension_refuses_placement_and_the_batch() {
         s.dimensions_mut()
             .move_dimension(dim, 10.0, 0.0)
             .unwrap_err(),
-        s.move_annotations_each(&[(markup, 5.0, 0.0), (annot, 0.0, 30.0)])
+        s.annotations_mut()
+            .move_annotations_each(&[(markup, 5.0, 0.0), (annot, 0.0, 30.0)])
             .unwrap_err(),
     ] {
         assert!(matches!(err, EditError::AnnotationLocked { .. }), "{err}");

@@ -32,6 +32,7 @@ const RECT: Rect = Rect {
 fn placed() -> (EditSession, ObjId) {
     let mut s = EditSession::new(Document::from_bytes(BLANK.to_vec()).expect("rebuildable"));
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Stamp {
@@ -43,7 +44,8 @@ fn placed() -> (EditSession, ObjId) {
             },
         )
         .expect("place");
-    s.set_markup_note(id, &MarkupNote::new("see sheet 2"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("see sheet 2"))
         .expect("comment");
     (s, id)
 }
@@ -55,6 +57,7 @@ fn reopened(s: &EditSession) -> EditSession {
 
 fn label_and_size(s: &EditSession, id: ObjId) -> (String, f64) {
     let p = s
+        .annotations()
         .stamp_label_parameters(id)
         .expect("exists")
         .expect("pdfcer drew it");
@@ -72,7 +75,10 @@ fn key(s: &EditSession, id: ObjId, k: &[u8]) -> Option<Object> {
 fn a_new_label_keeps_size_colour_comment_and_identity() {
     let (mut s, id) = placed();
     let colour = key(&s, id, b"C");
-    let change = s.set_stamp_label(id, "APPROVED").expect("relabel");
+    let change = s
+        .annotations_mut()
+        .set_stamp_label(id, "APPROVED")
+        .expect("relabel");
     assert!(change.label_written && !change.color_written);
     assert_eq!(change.annot_id, id);
     let back = reopened(&s);
@@ -88,7 +94,9 @@ fn a_new_label_keeps_size_colour_comment_and_identity() {
 fn a_relabel_is_one_undo() {
     let (mut s, id) = placed();
     let depth = s.undo_kinds().len();
-    s.set_stamp_label(id, "VOID").expect("relabel");
+    s.annotations_mut()
+        .set_stamp_label(id, "VOID")
+        .expect("relabel");
     assert_eq!(s.undo_kinds().len(), depth + 1);
     assert_eq!(s.undo(), Some(CommandKind::SetTextAnnotStyle));
     assert_eq!(label_and_size(&s, id).0, "CHECKED");
@@ -98,7 +106,7 @@ fn a_relabel_is_one_undo() {
 fn a_longer_label_grows_the_box_unless_the_caller_shrinks_it() {
     let (mut s, id) = placed();
     let long = "APPROVED FOR CONSTRUCTION SUBJECT TO COMMENTS";
-    let grown = s.set_stamp_label(id, long).expect("grow");
+    let grown = s.annotations_mut().set_stamp_label(id, long).expect("grow");
     assert!(
         matches!(grown.stamp_label_fit, Some(StampLabelFit::BoxGrown { .. })),
         "{:?}",
@@ -108,6 +116,7 @@ fn a_longer_label_grows_the_box_unless_the_caller_shrinks_it() {
 
     let (mut s, id) = placed();
     let shrunk = s
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -131,14 +140,15 @@ fn a_longer_label_grows_the_box_unless_the_caller_shrinks_it() {
 #[test]
 fn clear_restores_the_stamp_names_default_words() {
     let (mut s, id) = placed();
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            label: Some(StyleEdit::Clear),
-            ..Default::default()
-        },
-    )
-    .expect("reset");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                label: Some(StyleEdit::Clear),
+                ..Default::default()
+            },
+        )
+        .expect("reset");
     assert_eq!(
         label_and_size(&reopened(&s), id),
         ("DRAFT".to_owned(), 14.0)
@@ -150,7 +160,7 @@ fn a_blank_label_is_refused_and_nothing_changes() {
     let (mut s, id) = placed();
     let depth = s.undo_kinds().len();
     for blank in ["", "   "] {
-        let err = s.set_stamp_label(id, blank).unwrap_err();
+        let err = s.annotations_mut().set_stamp_label(id, blank).unwrap_err();
         assert!(matches!(err, EditError::StampLabelEmpty { .. }), "{err:?}");
     }
     assert_eq!(s.undo_kinds().len(), depth);
@@ -160,6 +170,7 @@ fn a_blank_label_is_refused_and_nothing_changes() {
 fn a_label_is_refused_on_a_text_box() {
     let mut s = EditSession::new(Document::from_bytes(BLANK.to_vec()).expect("rebuildable"));
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::FreeText {
@@ -176,7 +187,7 @@ fn a_label_is_refused_on_a_text_box() {
             },
         )
         .expect("place");
-    let err = s.set_stamp_label(id, "NOPE").unwrap_err();
+    let err = s.annotations_mut().set_stamp_label(id, "NOPE").unwrap_err();
     assert!(
         matches!(&err, EditError::StylePropertyNotApplicable { property, .. } if *property == "stamp label"),
         "{err:?}"

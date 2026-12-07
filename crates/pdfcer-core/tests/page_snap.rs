@@ -316,7 +316,8 @@ fn a_linear_ce_dimension_snaps_to_its_extension_line_and_dimension_line_ends() {
     }
     // Still left out of the markup-only reader.
     assert!(
-        s.markup_snap_geometry(0, &BTreeSet::new())
+        s.annotations()
+            .markup_snap_geometry(0, &BTreeSet::new())
             .unwrap()
             .is_empty()
     );

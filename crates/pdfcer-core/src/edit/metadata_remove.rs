@@ -126,7 +126,11 @@ impl EditSession {
     fn remove_by_verb(&mut self, target: &Target, notes: &mut Vec<String>) -> Result<(), String> {
         let text = |e: EditError| e.to_string();
         match target {
-            Target::Comment(id) => self.delete_annotation(*id).map(drop).map_err(text),
+            Target::Comment(id) => self
+                .annotations_mut()
+                .delete_annotation(*id)
+                .map(drop)
+                .map_err(text),
             Target::Attachment(key) => self.detach_file(key).map_err(text),
             Target::Layer(id) => self
                 .delete_layer(*id, LayerContentPolicy::RemoveContent)

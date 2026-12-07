@@ -2,6 +2,7 @@
 //! [`EditSession::add_emf`] into the page content, [`EditSession::add_emf_stamp`]
 //! as a `/Stamp` annotation's appearance.
 
+use super::AnnotationsMut;
 use super::{AnnotKind, Command, CommandKind, EditError, EditSession, MarkupOptions, ObjectWrite};
 use crate::crypto::PermissionBit;
 use crate::emf_import::{EmfImportNotes, ImportedEmf};
@@ -182,30 +183,6 @@ impl EditSession {
         self.on_layer_if(page_index, layer, |s| s.add_emf(page_index, rect, emf))
     }
 
-    /// Place `emf` as a `/Stamp` annotation (§12.5.6.12) whose `/AP /N` is
-    /// the picture's Form XObject, stretched to `rect` by the §12.5.5
-    /// appearance algorithm. One undo entry ([`CommandKind::AddAnnotation`]).
-    ///
-    /// `options` supplies `/CA`, the note (`/Contents`, `/T`, `/M`) and the
-    /// layer, as on every markup verb.
-    ///
-    /// # Errors
-    ///
-    /// The [`MarkupOptions`] refusals; then as [`Self::add_emf`], except that
-    /// the gate is the annotation one (`/P` 2 certification permits it).
-    pub fn add_emf_stamp(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        emf: &ImportedEmf,
-        options: &MarkupOptions,
-    ) -> Result<PlacedEmf, EditError> {
-        options.validate()?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            s.stamp_emf(page_index, rect, emf, options)
-        })
-    }
-
     fn stamp_emf(
         &mut self,
         page_index: usize,
@@ -384,4 +361,30 @@ pub(super) fn int(n: usize) -> Object {
 
 fn reals(v: &[f64]) -> Object {
     Object::Array(v.iter().map(|&x| Object::Real(x)).collect())
+}
+
+impl AnnotationsMut<'_> {
+    /// Place `emf` as a `/Stamp` annotation (§12.5.6.12) whose `/AP /N` is
+    /// the picture's Form XObject, stretched to `rect` by the §12.5.5
+    /// appearance algorithm. One undo entry ([`CommandKind::AddAnnotation`]).
+    ///
+    /// `options` supplies `/CA`, the note (`/Contents`, `/T`, `/M`) and the
+    /// layer, as on every markup verb.
+    ///
+    /// # Errors
+    ///
+    /// The [`MarkupOptions`] refusals; then as [`EditSession::add_emf`], except that
+    /// the gate is the annotation one (`/P` 2 certification permits it).
+    pub fn add_emf_stamp(
+        &mut self,
+        page_index: usize,
+        rect: Rect,
+        emf: &ImportedEmf,
+        options: &MarkupOptions,
+    ) -> Result<PlacedEmf, EditError> {
+        options.validate()?;
+        self.session.on_layer_if(page_index, options.layer, |s| {
+            s.stamp_emf(page_index, rect, emf, options)
+        })
+    }
 }

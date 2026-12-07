@@ -1,9 +1,9 @@
 //! Moving a radio member from one radio group into another (§12.7.4.2.3:
 //! a member's identity is the non-`Off` key of its `/AP /N`).
 
+use super::FormsMut;
 use super::radio_state::rename_appearance_state;
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, Removal};
-use super::FormsMut;
 use crate::forms;
 use crate::forms_author::{self, FieldShape};
 use crate::graph::ObjectGraph;

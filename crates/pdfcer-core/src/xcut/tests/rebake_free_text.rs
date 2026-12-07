@@ -42,7 +42,8 @@ fn restyle(s: &mut EditSession, id: ObjId, style: TextAnnotStyle) -> TextAnnotSt
         redraw_as_plain: true,
         ..style
     };
-    s.set_text_annot_style(id, &style)
+    s.annotations_mut()
+        .set_text_annot_style(id, &style)
         .unwrap_or_else(|e| panic!("restyle refused: {e}"))
 }
 

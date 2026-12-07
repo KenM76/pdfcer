@@ -163,6 +163,7 @@ fn an_image_stamp_draws_one_masked_image_fitted_in_its_rect() {
     let image = png("rgba-half-clear.png");
     assert_eq!((image.width, image.height), (64, 32));
     let id = s
+        .annotations_mut()
         .add_image_stamp(0, STAMP, &image, &MarkupOptions::default())
         .expect("stamp");
     let doc = reload(&s);
@@ -190,13 +191,14 @@ fn an_image_stamp_draws_one_masked_image_fitted_in_its_rect() {
 fn undoing_an_image_stamp_is_one_step_back_to_the_original_bytes() {
     let mut s = EditSession::new(blank());
     let before = saved(&s);
-    s.add_image_stamp(
-        0,
-        STAMP,
-        &png("rgba-half-clear.png"),
-        &MarkupOptions::default(),
-    )
-    .expect("stamp");
+    s.annotations_mut()
+        .add_image_stamp(
+            0,
+            STAMP,
+            &png("rgba-half-clear.png"),
+            &MarkupOptions::default(),
+        )
+        .expect("stamp");
     assert_eq!(s.undo_depth(), 1);
     s.undo().expect("undo");
     assert!(!s.can_undo());
@@ -207,6 +209,7 @@ fn undoing_an_image_stamp_is_one_step_back_to_the_original_bytes() {
 fn resizing_an_image_stamp_refits_the_image() {
     let mut s = EditSession::new(blank());
     let id = s
+        .annotations_mut()
         .add_image_stamp(
             0,
             STAMP,
@@ -214,7 +217,8 @@ fn resizing_an_image_stamp_refits_the_image() {
             &MarkupOptions::default(),
         )
         .expect("stamp");
-    s.resize_annotation(id, (20.0, 20.0), 2.0, 2.0, &ResizeOptions::default())
+    s.annotations_mut()
+        .resize_annotation(id, (20.0, 20.0), 2.0, 2.0, &ResizeOptions::default())
         .expect("resize");
     let doc = reload(&s);
     let ap = reference(&sub(&doc, &dict(&doc, id), b"AP"), b"N");

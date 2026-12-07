@@ -7,11 +7,11 @@
 //! of the turned artwork (§12.5.5). The angle is read back from that
 //! `/Matrix`, so no private key records it.
 
+use super::FormsMut;
 use super::{
     CommandKind, EditError, EditSession, ObjectWrite, WidgetEdit, read_matrix, read_rect_array,
     transformed_box_bound,
 };
-use super::FormsMut;
 use crate::annot_author::CheckBoxStateAppearance;
 use crate::forms;
 use crate::graph::ObjectGraph;

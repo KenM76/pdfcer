@@ -2350,6 +2350,32 @@ can offer, and they are limits of the **model**, not of the old GUI.
 state machine, the gesture shapes, and the placement rules. Pass 8's
 redaction spec explicitly reuses its Mark phase.
 
+**The call shape: two feature handles (decision 234, `Pass 805.0`).**
+Every annotation verb on `EditSession` lives on a handle:
+
+- `session.annotations()` returns `Annotations<'_>` (`Copy`, shared borrow)
+  for the 8 read verbs: `annotation_deletion_preview`,
+  `annotation_deletion_refusal`, `annotation_flatten_refusals`,
+  `copy_annotations`, `free_text_note_preview`, `marker_color`,
+  `markup_snap_geometry`, `stamp_label_parameters`.
+- `session.annotations_mut()` returns `AnnotationsMut<'_>` (exclusive
+  borrow) for the 43 mutating verbs: authoring (`add_markup*`,
+  `add_text_annotation*`, caret, file-attachment, sound, screen, image/SVG/EMF
+  stamps), notes/replies/review state, style and opacity, flags/open/layer,
+  move/resize/rotate (single, batch and their previews), reorder, group,
+  respan, cut, delete and flatten.
+- `session.annotation_shapes()` returns `AnnotationShapes<'_>` for the 2
+  geometry previews (`reshape_annotation_preview`, `reshape_ink_preview`);
+  `session.annotation_shapes_mut()` returns `AnnotationShapesMut<'_>` for
+  the 11 vertex and ink-point/stroke verbs (`reshape_annotation`,
+  `*_annotation_vertex`, `reshape_ink`, `*_ink_point`, `*_ink_stroke`).
+
+Names, arguments, returns and errors are unchanged. Bind the handle once
+when calling several verbs (`let mut annots = session.annotations_mut();`).
+The old `EditSession::<verb>` spellings remain as `#[deprecated]`
+forwarders until pdfcer-gui replies `reply_X166_migrated_annotations.md`.
+Tables below that write `EditSession::<verb>` mean the handle call.
+
 ### 3.1 What it can do, and the two limits
 
 Author: **Ink, Square, Circle, Line, Polygon, PolyLine**, the four text

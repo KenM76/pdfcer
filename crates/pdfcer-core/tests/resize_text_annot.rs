@@ -78,37 +78,39 @@ fn rect() -> Rect {
 
 /// A `/FreeText` authored by pdfcer, in this session, just now.
 fn author_free_text(s: &mut EditSession) -> ObjId {
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::FreeText {
-            rect: rect(),
-            text: "RESIZE ME".to_owned(),
-            font: Std14::Helvetica,
-            font_size: 12.0,
-            color: pdfcer_core::vartext::TextColor::Gray(0.0),
-            quadding: pdfcer_core::vartext::Quadding::Left,
-            multiline: false,
-            border: None,
-            border_width: 0.0,
-            frame: Default::default(),
-        },
-    )
-    .expect("author a text box")
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::FreeText {
+                rect: rect(),
+                text: "RESIZE ME".to_owned(),
+                font: Std14::Helvetica,
+                font_size: 12.0,
+                color: pdfcer_core::vartext::TextColor::Gray(0.0),
+                quadding: pdfcer_core::vartext::Quadding::Left,
+                multiline: false,
+                border: None,
+                border_width: 0.0,
+                frame: Default::default(),
+            },
+        )
+        .expect("author a text box")
 }
 
 /// The control: a `/Square` authored by the OTHER verb, same session.
 fn author_square(s: &mut EditSession) -> ObjId {
-    s.add_markup(
-        0,
-        &MarkupSpec::Square {
-            rect: rect(),
-            border: Some(Color::Gray(0.0)),
-            interior: None,
-            border_width: 1.0,
-            border_effect: None,
-        },
-    )
-    .expect("author a square")
+    s.annotations_mut()
+        .add_markup(
+            0,
+            &MarkupSpec::Square {
+                rect: rect(),
+                border: Some(Color::Gray(0.0)),
+                interior: None,
+                border_width: 1.0,
+                border_effect: None,
+            },
+        )
+        .expect("author a square")
 }
 
 /// THE CONTROL. If this ever fails the rest of the file is testing the
@@ -118,7 +120,8 @@ fn author_square(s: &mut EditSession) -> ObjId {
 fn a_pdfcer_authored_square_resizes() {
     let mut s = session();
     let id = author_square(&mut s);
-    s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
+    s.annotations_mut()
+        .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect("pdfcer drew it and pdfcer can redraw it");
 }
 
@@ -127,7 +130,9 @@ fn a_pdfcer_authored_square_resizes() {
 fn a_pdfcer_authored_text_box_resizes() {
     let mut s = session();
     let id = author_free_text(&mut s);
-    let r = s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new());
+    let r =
+        s.annotations_mut()
+            .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new());
     assert!(
         r.is_ok(),
         "`add_text_annotation` baked this /AP in this session, seconds ago. \
@@ -145,7 +150,9 @@ fn a_pdfcer_authored_text_box_resizes() {
 fn a_pdfcer_authored_text_box_resizes_non_uniformly() {
     let mut s = session();
     let id = author_free_text(&mut s);
-    let r = s.resize_annotation(id, (40.0, 40.0), 1.5, 0.8, &ResizeOptions::new());
+    let r =
+        s.annotations_mut()
+            .resize_annotation(id, (40.0, 40.0), 1.5, 0.8, &ResizeOptions::new());
     assert!(r.is_ok(), "{:?}", r.err());
 }
 
@@ -174,7 +181,9 @@ fn a_genuinely_foreign_appearance_is_still_refused() {
     };
 
     let mut s = s;
-    let r = s.resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &ResizeOptions::new());
+    let r =
+        s.annotations_mut()
+            .resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &ResizeOptions::new());
     assert!(
         r.is_err(),
         "pdfcer did NOT draw this one, and must still say so"
@@ -215,6 +224,7 @@ fn appearance(s: &EditSession, id: ObjId) -> String {
 fn a_multiline_text_box_stays_wrapped_across_a_resize() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::FreeText {
@@ -240,7 +250,8 @@ SECOND LINE"
         "the fixture must start wrapped, or this proves nothing"
     );
 
-    s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
+    s.annotations_mut()
+        .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect("pdfcer drew it");
 
     let after = appearance(&s, id).matches(") Tj").count();

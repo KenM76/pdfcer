@@ -72,6 +72,7 @@ fn the_file_is_listed_extractable_and_described_after_save() {
         ..Default::default()
     };
     let annot = s
+        .annotations_mut()
         .add_file_attachment_annotation(0, &spec, &options)
         .unwrap();
 
@@ -119,6 +120,7 @@ fn the_file_is_listed_extractable_and_described_after_save() {
 fn the_default_icon_is_push_pin_and_an_unmodelled_name_is_written_verbatim() {
     let mut s = session();
     let a = s
+        .annotations_mut()
         .add_file_attachment_annotation(
             0,
             &FileAttachmentSpec::new(RECT, "a.bin", vec![0, 1, 2]),
@@ -128,6 +130,7 @@ fn the_default_icon_is_push_pin_and_an_unmodelled_name_is_written_verbatim() {
     let mut spec = FileAttachmentSpec::new(RECT, "b.bin", vec![3]);
     spec.icon = AttachmentIcon::from_name_lossless(b"Sparkle");
     let b = s
+        .annotations_mut()
         .add_file_attachment_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
     let doc = saved(&s);
@@ -146,12 +149,13 @@ fn the_default_icon_is_push_pin_and_an_unmodelled_name_is_written_verbatim() {
 fn one_undo_removes_the_annotation_and_its_file() {
     let mut s = session();
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
-    s.add_file_attachment_annotation(
-        0,
-        &FileAttachmentSpec::new(RECT, "a.txt", b"x".to_vec()),
-        &MarkupOptions::default(),
-    )
-    .unwrap();
+    s.annotations_mut()
+        .add_file_attachment_annotation(
+            0,
+            &FileAttachmentSpec::new(RECT, "a.txt", b"x".to_vec()),
+            &MarkupOptions::default(),
+        )
+        .unwrap();
     assert!(s.undo().is_some());
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
@@ -164,6 +168,7 @@ fn one_undo_removes_the_annotation_and_its_file() {
 fn a_page_out_of_range_is_refused_by_name() {
     let mut s = session();
     let err = s
+        .annotations_mut()
         .add_file_attachment_annotation(
             3,
             &FileAttachmentSpec::new(RECT, "a.txt", Vec::new()),
@@ -233,7 +238,8 @@ fn an_unknown_extension_writes_no_media_type() {
     let mut s = session();
     s.attach_file("notes.unknownext", b"x", None).unwrap();
     let spec = FileAttachmentSpec::new(RECT, "notes.unknownext", b"y".to_vec());
-    s.add_file_attachment_annotation(0, &spec, &MarkupOptions::default())
+    s.annotations_mut()
+        .add_file_attachment_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
     let found = list_attachments(&saved(&s));
     assert_eq!(found.len(), 2, "{found:?}");
@@ -251,6 +257,7 @@ fn an_attachment_annotation_dates_its_file_with_the_notes_date() {
         ..Default::default()
     };
     let annot = s
+        .annotations_mut()
         .add_file_attachment_annotation(0, &spec, &options)
         .unwrap();
     let doc = saved(&s);

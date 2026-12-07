@@ -101,6 +101,7 @@ fn an_authored_open_state_reads_back() {
     for want in [true, false] {
         let mut s = session();
         let id = s
+            .annotations_mut()
             .add_text_annotation(0, &sticky(want))
             .expect("place a sticky");
         let list = saved_annotations(&s);
@@ -118,7 +119,10 @@ fn an_authored_open_state_reads_back() {
 #[test]
 fn the_popup_companion_carries_the_state_as_well() {
     let mut s = session();
-    let id = s.add_text_annotation(0, &sticky(true)).expect("place");
+    let id = s
+        .annotations_mut()
+        .add_text_annotation(0, &sticky(true))
+        .expect("place");
     let list = saved_annotations(&s);
 
     let popup_id = by_id(&list, id)
@@ -141,6 +145,7 @@ fn an_absent_key_reads_as_none_not_false() {
     // A `/Square` has no `/Open` of its own — Table 170 gives it none, and
     // `build_appearance` writes none.
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &pdfcer_core::annot_author::MarkupSpec::Square {
@@ -195,10 +200,16 @@ trailer << /Size 5 /Root 1 0 R >>
 #[test]
 fn setting_open_writes_the_annotation_and_its_popup_as_one_command() {
     let mut s = session();
-    let id = s.add_text_annotation(0, &sticky(false)).expect("place");
+    let id = s
+        .annotations_mut()
+        .add_text_annotation(0, &sticky(false))
+        .expect("place");
     let depth = s.undo_depth();
 
-    let change = s.set_annotation_open(id, true).expect("open it");
+    let change = s
+        .annotations_mut()
+        .set_annotation_open(id, true)
+        .expect("open it");
     assert!(change.annotation_written, "a /Text has its own /Open");
     assert!(change.popup_written, "and sticky_note gave it a companion");
     assert_eq!(change.was, Some(false));
@@ -219,8 +230,13 @@ fn setting_open_writes_the_annotation_and_its_popup_as_one_command() {
 #[test]
 fn undo_restores_both_halves() {
     let mut s = session();
-    let id = s.add_text_annotation(0, &sticky(false)).expect("place");
-    s.set_annotation_open(id, true).expect("open");
+    let id = s
+        .annotations_mut()
+        .add_text_annotation(0, &sticky(false))
+        .expect("place");
+    s.annotations_mut()
+        .set_annotation_open(id, true)
+        .expect("open");
     s.undo().expect("undo");
 
     let list = saved_annotations(&s);
@@ -243,6 +259,7 @@ fn a_geometric_markup_takes_the_state_on_its_popup_only() {
     // one, by authoring a sticky and re-pointing... simpler: a square has no
     // popup, so this is the no-popup branch.
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &pdfcer_core::annot_author::MarkupSpec::Square {
@@ -260,7 +277,10 @@ fn a_geometric_markup_takes_the_state_on_its_popup_only() {
         )
         .expect("place a square");
 
-    let change = s.set_annotation_open(id, true).expect("not a refusal");
+    let change = s
+        .annotations_mut()
+        .set_annotation_open(id, true)
+        .expect("not a refusal");
     assert!(
         !change.annotation_written,
         "★ Table 169 gives a /Square no /Open, so writing one would add a \
@@ -281,6 +301,7 @@ fn a_geometric_markup_takes_the_state_on_its_popup_only() {
 fn a_no_op_pushes_no_undo_entry() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &pdfcer_core::annot_author::MarkupSpec::Square {
@@ -299,6 +320,7 @@ fn a_no_op_pushes_no_undo_entry() {
         .expect("place");
     let depth = s.undo_depth();
     let change = s
+        .annotations_mut()
         .set_annotation_open(id, true)
         .expect("no-op, not a refusal");
     assert!(!change.annotation_written && !change.popup_written);
@@ -312,8 +334,13 @@ fn a_no_op_pushes_no_undo_entry() {
 fn the_write_half_and_the_read_half_agree() {
     for want in [true, false, true] {
         let mut s = session();
-        let id = s.add_text_annotation(0, &sticky(!want)).expect("place");
-        s.set_annotation_open(id, want).expect("set");
+        let id = s
+            .annotations_mut()
+            .add_text_annotation(0, &sticky(!want))
+            .expect("place");
+        s.annotations_mut()
+            .set_annotation_open(id, want)
+            .expect("set");
         assert_eq!(
             by_id(&saved_annotations(&s), id).open,
             Some(want),

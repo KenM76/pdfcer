@@ -101,6 +101,7 @@ fn a_caret_carries_its_inserted_text_and_omits_sy_by_default() {
         ..Default::default()
     };
     let id = s
+        .annotations_mut()
         .add_caret_annotation(0, &CaretSpec::new(RECT), &options)
         .unwrap();
     let doc = saved(&s);
@@ -122,6 +123,7 @@ fn a_paragraph_caret_writes_sy_p() {
     let mut spec = CaretSpec::new(RECT);
     spec.symbol = CaretSymbol::Paragraph;
     let id = s
+        .annotations_mut()
         .add_caret_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
     let d = dict(&saved(&s), id);
@@ -190,6 +192,7 @@ fn empty_struck_quads_and_a_bad_page_are_refused_by_name() {
         .unwrap_err();
     assert!(matches!(err, EditError::EmptyGeometry), "{err:?}");
     let err = s
+        .annotations_mut()
         .add_caret_annotation(2, &CaretSpec::new(RECT), &MarkupOptions::default())
         .unwrap_err();
     assert!(
@@ -197,6 +200,7 @@ fn empty_struck_quads_and_a_bad_page_are_refused_by_name() {
         "{err:?}"
     );
     let err = s
+        .annotations_mut()
         .add_caret_annotation(
             0,
             &CaretSpec::new(RECT),

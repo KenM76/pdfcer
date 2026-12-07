@@ -1,6 +1,7 @@
 //! Opacity for any annotation, and colour for the icon-style marker
 //! subtypes (pdfcer-gui request G150).
 
+use super::{Annotations, AnnotationsMut};
 use super::{
     AppearanceWrite, Command, CommandKind, EditError, EditSession, ObjectWrite, PermissionBit,
     StyleEdit,
@@ -95,184 +96,6 @@ pub struct MarkerColor {
 pub const MARKER_SUBTYPES: [&[u8]; 4] = [b"Caret", b"FileAttachment", b"Sound", b"Screen"];
 
 impl EditSession {
-    /// Set or remove an annotation's **constant opacity** `/CA`
-    /// (ISO 32000-2 §12.5.2 Table 166 gives it to every annotation; ISO
-    /// 32000-1 Table 170 to markup annotations). One undo entry.
-    ///
-    /// `/CA` is written to the annotation dictionary only, never into the
-    /// appearance stream, so the appearance is not re-baked and its bytes
-    /// are untouched. A finite value outside `0.0..=1.0` is clamped and
-    /// reported in [`AnnotOpacityChange::clamped`], as
-    /// [`super::MarkupStyle::opacity`] does. A call that changes nothing
-    /// commits nothing.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::MarkupOpacityOutOfRange`] for a NaN or infinite value.
-    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
-    /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension's opacity is
-    ///   part of its style, set with [`crate::edit::DimensionsMut::set_dimension_style`];
-    ///   a `/CA` written here would be dropped at its next regeneration.
-    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
-    ///   [`EditError::DocumentEncrypted`] and the certification gate.
-    pub fn set_annot_opacity(
-        &mut self,
-        annot_id: ObjId,
-        opacity: StyleEdit<f64>,
-    ) -> Result<AnnotOpacityChange, EditError> {
-        let (current, _) = self.restyle_target(annot_id)?;
-        if self.is_ce_dimension(annot_id, &current) {
-            return Err(EditError::AnnotationIsCeDimension { id: annot_id });
-        }
-        let (wanted, clamped) = match opacity {
-            StyleEdit::Set(a) if !a.is_finite() => {
-                return Err(EditError::MarkupOpacityOutOfRange { value: a });
-            }
-            StyleEdit::Set(a) => (Some(a.clamp(0.0, 1.0)), !(0.0..=1.0).contains(&a)),
-            StyleEdit::Clear => (None, false),
-        };
-        let graph = self.graph();
-        let on_disk = current.get(b"CA").map(|o| graph.resolve(o));
-        let previous = on_disk.and_then(Object::as_number);
-        let malformed = on_disk.is_some() && previous.is_none();
-        let change = AnnotOpacityChange {
-            annot_id,
-            previous,
-            current: wanted,
-            clamped,
-        };
-        if previous == wanted && !malformed {
-            return Ok(change);
-        }
-        let mut updated = current;
-        match wanted {
-            Some(a) => {
-                updated.insert(Name::from(b"CA"), Object::Real(a));
-            }
-            None => {
-                updated.remove(b"CA");
-            }
-        }
-        self.commit(Command {
-            kind: CommandKind::SetAnnotOpacity,
-            objects: vec![ObjectWrite {
-                id: annot_id,
-                before: self.core.state.get(&annot_id).cloned(),
-                after: Some(Object::Dict(updated)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(change)
-    }
-
-    /// Recolour a **marker** annotation — `/Caret` (§12.5.6.11),
-    /// `/FileAttachment` (§12.5.6.15), `/Sound` (§12.5.6.16) or `/Screen`
-    /// (§12.5.6.18) — writing `/C` and re-baking its `/AP /N` icon, keeping
-    /// its object identity, icon name, symbol and every other key. One undo
-    /// entry.
-    ///
-    /// The appearance on disk is first compared with pdfcer's drawing of
-    /// the marker's current colour and icon. A mismatch means another
-    /// program drew it; that is refused unless
-    /// [`MarkerStyle::redraw_as_plain`], the same contract as
-    /// [`EditSession::set_text_annot_style`]. A marker with no `/AP` gains
-    /// one.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::StylePropertyNotApplicable`] — not one of
-    ///   [`MARKER_SUBTYPES`].
-    /// - [`EditError::MarkerAppearanceForeign`] — see above.
-    /// - [`EditError::AnnotationRectMissing`], [`EditError::AnnotationLocked`],
-    ///   [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
-    ///   [`EditError::DocumentEncrypted`], the certification gate,
-    ///   [`EditError::AppearanceHasStates`] and
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`].
-    pub fn set_marker_style(
-        &mut self,
-        annot_id: ObjId,
-        style: &MarkerStyle,
-    ) -> Result<MarkerStyleChange, EditError> {
-        let (current, target) = self.restyle_target(annot_id)?;
-        let subtype = target.subtype_label();
-        if !MARKER_SUBTYPES.contains(&target.subtype.as_slice()) {
-            return Err(EditError::StylePropertyNotApplicable {
-                id: annot_id,
-                subtype,
-                property: "marker colour",
-            });
-        }
-        let rect = target
-            .rect
-            .ok_or_else(|| EditError::AnnotationRectMissing {
-                subtype: subtype.clone(),
-            })?;
-        let as_is = self.marker_appearance(&current, &target.subtype, rect, None);
-        let foreign = current.contains_key(b"AP")
-            && !as_is.is_some_and(|a| self.appearance_matches(&current, &a.ap_content));
-        if foreign && !style.redraw_as_plain {
-            return Err(EditError::MarkerAppearanceForeign { id: annot_id });
-        }
-        let authored = self
-            .marker_appearance(&current, &target.subtype, rect, Some(style.color))
-            .ok_or_else(|| EditError::StylePropertyNotApplicable {
-                id: annot_id,
-                subtype: subtype.clone(),
-                property: "marker colour",
-            })?;
-        let regen = self.regenerate_markup_appearance(
-            annot_id,
-            &current,
-            annot_author::AuthoredAppearance {
-                annot: authored.annot,
-                ap_dict: authored.ap_dict,
-                ap_content: authored.ap_content,
-                rect: authored.rect,
-            },
-        )?;
-        let appearance = regen.appearance;
-        self.commit_regenerated_markup(annot_id, regen, CommandKind::SetMarkerStyle);
-        Ok(MarkerStyleChange {
-            annot_id,
-            subtype,
-            appearance,
-            appearance_was_foreign: foreign,
-        })
-    }
-
-    /// The icon colour of a marker annotation: the value
-    /// [`Self::set_marker_style`] writes, read by the rule its drawing uses.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`], and
-    /// [`EditError::StylePropertyNotApplicable`] for a subtype outside
-    /// [`MARKER_SUBTYPES`].
-    pub fn marker_color(&self, annot_id: ObjId) -> Result<MarkerColor, EditError> {
-        let (target, _all) = self.locate_annotation(annot_id)?;
-        let graph = self.graph();
-        let dict = graph
-            .resolved(annot_id)
-            .as_dict()
-            .ok_or(EditError::NotADictionary {
-                id: annot_id,
-                key: "C",
-            })?;
-        let default = marker_default_color(&target.subtype).ok_or_else(|| {
-            EditError::StylePropertyNotApplicable {
-                id: annot_id,
-                subtype: target.subtype_label(),
-                property: "marker colour",
-            }
-        })?;
-        let entry = annot_author::color_entry(&graph, dict, b"C");
-        Ok(MarkerColor {
-            color: entry.color().unwrap_or(default),
-            entry,
-        })
-    }
-
     /// The guards both restyles share, then the annotation's dictionary.
     fn restyle_target(
         &self,
@@ -346,5 +169,191 @@ impl EditSession {
             }
             _ => None,
         }
+    }
+}
+
+impl<'a> Annotations<'a> {
+    /// The icon colour of a marker annotation: the value
+    /// [`AnnotationsMut::set_marker_style`] writes, read by the rule its drawing uses.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`], and
+    /// [`EditError::StylePropertyNotApplicable`] for a subtype outside
+    /// [`MARKER_SUBTYPES`].
+    pub fn marker_color(self, annot_id: ObjId) -> Result<MarkerColor, EditError> {
+        let (target, _all) = self.session.locate_annotation(annot_id)?;
+        let graph = self.session.graph();
+        let dict = graph
+            .resolved(annot_id)
+            .as_dict()
+            .ok_or(EditError::NotADictionary {
+                id: annot_id,
+                key: "C",
+            })?;
+        let default = marker_default_color(&target.subtype).ok_or_else(|| {
+            EditError::StylePropertyNotApplicable {
+                id: annot_id,
+                subtype: target.subtype_label(),
+                property: "marker colour",
+            }
+        })?;
+        let entry = annot_author::color_entry(&graph, dict, b"C");
+        Ok(MarkerColor {
+            color: entry.color().unwrap_or(default),
+            entry,
+        })
+    }
+}
+
+impl AnnotationsMut<'_> {
+    /// Set or remove an annotation's **constant opacity** `/CA`
+    /// (ISO 32000-2 §12.5.2 Table 166 gives it to every annotation; ISO
+    /// 32000-1 Table 170 to markup annotations). One undo entry.
+    ///
+    /// `/CA` is written to the annotation dictionary only, never into the
+    /// appearance stream, so the appearance is not re-baked and its bytes
+    /// are untouched. A finite value outside `0.0..=1.0` is clamped and
+    /// reported in [`AnnotOpacityChange::clamped`], as
+    /// [`super::MarkupStyle::opacity`] does. A call that changes nothing
+    /// commits nothing.
+    ///
+    /// # Errors
+    ///
+    /// - [`EditError::MarkupOpacityOutOfRange`] for a NaN or infinite value.
+    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
+    /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension's opacity is
+    ///   part of its style, set with [`crate::edit::DimensionsMut::set_dimension_style`];
+    ///   a `/CA` written here would be dropped at its next regeneration.
+    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
+    ///   [`EditError::DocumentEncrypted`] and the certification gate.
+    pub fn set_annot_opacity(
+        &mut self,
+        annot_id: ObjId,
+        opacity: StyleEdit<f64>,
+    ) -> Result<AnnotOpacityChange, EditError> {
+        let (current, _) = self.session.restyle_target(annot_id)?;
+        if self.session.is_ce_dimension(annot_id, &current) {
+            return Err(EditError::AnnotationIsCeDimension { id: annot_id });
+        }
+        let (wanted, clamped) = match opacity {
+            StyleEdit::Set(a) if !a.is_finite() => {
+                return Err(EditError::MarkupOpacityOutOfRange { value: a });
+            }
+            StyleEdit::Set(a) => (Some(a.clamp(0.0, 1.0)), !(0.0..=1.0).contains(&a)),
+            StyleEdit::Clear => (None, false),
+        };
+        let graph = self.session.graph();
+        let on_disk = current.get(b"CA").map(|o| graph.resolve(o));
+        let previous = on_disk.and_then(Object::as_number);
+        let malformed = on_disk.is_some() && previous.is_none();
+        let change = AnnotOpacityChange {
+            annot_id,
+            previous,
+            current: wanted,
+            clamped,
+        };
+        if previous == wanted && !malformed {
+            return Ok(change);
+        }
+        let mut updated = current;
+        match wanted {
+            Some(a) => {
+                updated.insert(Name::from(b"CA"), Object::Real(a));
+            }
+            None => {
+                updated.remove(b"CA");
+            }
+        }
+        self.session.commit(Command {
+            kind: CommandKind::SetAnnotOpacity,
+            objects: vec![ObjectWrite {
+                id: annot_id,
+                before: self.session.core.state.get(&annot_id).cloned(),
+                after: Some(Object::Dict(updated)),
+            }],
+            removals: Vec::new(),
+            trailer: None,
+        });
+        Ok(change)
+    }
+
+    /// Recolour a **marker** annotation — `/Caret` (§12.5.6.11),
+    /// `/FileAttachment` (§12.5.6.15), `/Sound` (§12.5.6.16) or `/Screen`
+    /// (§12.5.6.18) — writing `/C` and re-baking its `/AP /N` icon, keeping
+    /// its object identity, icon name, symbol and every other key. One undo
+    /// entry.
+    ///
+    /// The appearance on disk is first compared with pdfcer's drawing of
+    /// the marker's current colour and icon. A mismatch means another
+    /// program drew it; that is refused unless
+    /// [`MarkerStyle::redraw_as_plain`], the same contract as
+    /// [`EditSession::set_text_annot_style`]. A marker with no `/AP` gains
+    /// one.
+    ///
+    /// # Errors
+    ///
+    /// - [`EditError::StylePropertyNotApplicable`] — not one of
+    ///   [`MARKER_SUBTYPES`].
+    /// - [`EditError::MarkerAppearanceForeign`] — see above.
+    /// - [`EditError::AnnotationRectMissing`], [`EditError::AnnotationLocked`],
+    ///   [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
+    ///   [`EditError::DocumentEncrypted`], the certification gate,
+    ///   [`EditError::AppearanceHasStates`] and
+    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`].
+    pub fn set_marker_style(
+        &mut self,
+        annot_id: ObjId,
+        style: &MarkerStyle,
+    ) -> Result<MarkerStyleChange, EditError> {
+        let (current, target) = self.session.restyle_target(annot_id)?;
+        let subtype = target.subtype_label();
+        if !MARKER_SUBTYPES.contains(&target.subtype.as_slice()) {
+            return Err(EditError::StylePropertyNotApplicable {
+                id: annot_id,
+                subtype,
+                property: "marker colour",
+            });
+        }
+        let rect = target
+            .rect
+            .ok_or_else(|| EditError::AnnotationRectMissing {
+                subtype: subtype.clone(),
+            })?;
+        let as_is = self
+            .session
+            .marker_appearance(&current, &target.subtype, rect, None);
+        let foreign = current.contains_key(b"AP")
+            && !as_is.is_some_and(|a| self.session.appearance_matches(&current, &a.ap_content));
+        if foreign && !style.redraw_as_plain {
+            return Err(EditError::MarkerAppearanceForeign { id: annot_id });
+        }
+        let authored = self
+            .session
+            .marker_appearance(&current, &target.subtype, rect, Some(style.color))
+            .ok_or_else(|| EditError::StylePropertyNotApplicable {
+                id: annot_id,
+                subtype: subtype.clone(),
+                property: "marker colour",
+            })?;
+        let regen = self.session.regenerate_markup_appearance(
+            annot_id,
+            &current,
+            annot_author::AuthoredAppearance {
+                annot: authored.annot,
+                ap_dict: authored.ap_dict,
+                ap_content: authored.ap_content,
+                rect: authored.rect,
+            },
+        )?;
+        let appearance = regen.appearance;
+        self.session
+            .commit_regenerated_markup(annot_id, regen, CommandKind::SetMarkerStyle);
+        Ok(MarkerStyleChange {
+            annot_id,
+            subtype,
+            appearance,
+            appearance_was_foreign: foreign,
+        })
     }
 }

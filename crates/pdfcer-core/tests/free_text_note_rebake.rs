@@ -138,12 +138,14 @@ fn contents(s: &EditSession, id: ObjId) -> String {
 fn editing_a_free_texts_note_repaints_the_box() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("original words"))
         .expect("place a text box");
 
     assert!(painted_text(&s, id).contains("original words"));
 
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("corrected text"))
         .expect("edit the note");
 
@@ -172,11 +174,13 @@ fn editing_a_free_texts_note_repaints_the_box() {
 fn the_note_and_the_repaint_are_one_undo_entry() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("first"))
         .expect("place");
     let before = s.undo_depth();
 
-    s.set_markup_note(id, &MarkupNote::new("second"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("second"))
         .expect("edit");
     assert_eq!(s.undo_depth() - before, 1, "one command, not two");
 
@@ -220,6 +224,7 @@ fn a_multiline_box_stays_multiline_through_an_edit() {
         other => other,
     };
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &spec)
         .expect("place a wrapped box");
     // One `Tj` per laid-out line -- measured from the generator's actual
@@ -230,6 +235,7 @@ fn a_multiline_box_stays_multiline_through_an_edit() {
     let lines_before = before.matches("Tj").count();
 
     let change = s
+        .annotations_mut()
         .set_markup_note(
             id,
             &MarkupNote::new("alpha beta gamma delta epsilon zeta eta theta iota kappa"),
@@ -257,6 +263,7 @@ fn a_multiline_box_stays_multiline_through_an_edit() {
 fn a_sticky_notes_appearance_is_not_rebaked() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Sticky {
@@ -276,6 +283,7 @@ fn a_sticky_notes_appearance_is_not_rebaked() {
     let before = painted_text(&s, id);
 
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("a different remark"))
         .expect("edit");
 
@@ -298,6 +306,7 @@ fn a_sticky_notes_appearance_is_not_rebaked() {
 fn a_stamps_note_does_not_become_its_label() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Stamp {
@@ -317,6 +326,7 @@ fn a_stamps_note_does_not_become_its_label() {
     let before = painted_text(&s, id);
 
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("looks fine to me"))
         .expect("comment on the stamp");
 
@@ -339,6 +349,7 @@ fn a_stamps_note_does_not_become_its_label() {
 fn a_foreign_appearance_is_left_alone_and_disclosed() {
     let mut first = session();
     let id = first
+        .annotations_mut()
         .add_text_annotation(0, &free_text("placed by pdfcer"))
         .expect("place");
 
@@ -377,6 +388,7 @@ fn a_foreign_appearance_is_left_alone_and_disclosed() {
 
     let mut s = EditSession::new(Document::from_bytes(bytes).expect("reload the patched file"));
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("new words"))
         .expect("edit the note");
 
@@ -410,9 +422,11 @@ fn a_foreign_appearance_is_left_alone_and_disclosed() {
     // fails.
     let mut control = session();
     let control_id = control
+        .annotations_mut()
         .add_text_annotation(0, &free_text("placed by pdfcer"))
         .expect("place");
     let control_change = control
+        .annotations_mut()
         .set_markup_note(control_id, &MarkupNote::new("new words"))
         .expect("edit");
     assert!(
@@ -434,6 +448,7 @@ fn a_foreign_appearance_is_left_alone_and_disclosed() {
 fn authoring_a_free_text_with_a_conflicting_note_is_refused() {
     let mut s = session();
     let err = s
+        .annotations_mut()
         .add_text_annotation_with(
             0,
             &free_text("painted words"),
@@ -462,6 +477,7 @@ fn authoring_a_free_text_with_a_conflicting_note_is_refused() {
 fn authoring_a_free_text_with_a_matching_note_is_allowed() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation_with(
             0,
             &free_text("same words"),
@@ -484,6 +500,7 @@ fn authoring_a_free_text_with_a_matching_note_is_allowed() {
 fn a_free_text_reads_back() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text("round trip"))
         .expect("place");
     let graph = s.graph();
@@ -523,6 +540,7 @@ fn a_free_text_reads_back() {
 fn a_sticky_note_reads_back_including_its_icon_and_colour() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Sticky {
@@ -566,6 +584,7 @@ fn a_non_text_subtype_is_refused_by_name() {
     use pdfcer_core::annot_author::SpecReadError;
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &pdfcer_core::annot_author::MarkupSpec::Square {

@@ -32,31 +32,33 @@ fn rect(at: f64) -> Rect {
 }
 
 fn square(s: &mut EditSession, at: f64) -> ObjId {
-    s.add_markup(
-        0,
-        &MarkupSpec::Square {
-            rect: rect(at),
-            border: Some(Color::Gray(0.0)),
-            interior: None,
-            border_width: 1.0,
-            border_effect: None,
-        },
-    )
-    .expect("author a square")
+    s.annotations_mut()
+        .add_markup(
+            0,
+            &MarkupSpec::Square {
+                rect: rect(at),
+                border: Some(Color::Gray(0.0)),
+                interior: None,
+                border_width: 1.0,
+                border_effect: None,
+            },
+        )
+        .expect("author a square")
 }
 
 fn sticky(s: &mut EditSession, at: f64) -> ObjId {
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::Sticky {
-            rect: rect(at),
-            icon: StickyIcon::Note,
-            contents: "N".to_owned(),
-            color: Color::Rgb(1.0, 0.9, 0.2),
-            open: false,
-        },
-    )
-    .expect("author a sticky")
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::Sticky {
+                rect: rect(at),
+                icon: StickyIcon::Note,
+                contents: "N".to_owned(),
+                color: Color::Rgb(1.0, 0.9, 0.2),
+                open: false,
+            },
+        )
+        .expect("author a sticky")
 }
 
 fn rect_of(s: &EditSession, id: ObjId) -> Vec<f64> {
@@ -86,6 +88,7 @@ fn a_resize_keeps_the_applied_members_and_reports_the_refused_one() {
 
     let opts = ResizeOptions::new();
     let out = s
+        .annotations_mut()
         .resize_annotations(&[(a, opts), (note, opts), (b, opts)], (0.0, 0.0), 2.0, 2.0)
         .unwrap();
 
@@ -122,6 +125,7 @@ fn a_rotate_is_one_undo_entry_and_names_each_member_once() {
     let depth = s.undo_depth();
 
     let out = s
+        .annotations_mut()
         .rotate_annotations(&[a, b, a], (200.0, 200.0), 30.0)
         .unwrap();
     assert_eq!(out.results.len(), 2, "a repeated id is turned once");
@@ -139,6 +143,7 @@ fn when_nothing_applies_nothing_is_pushed() {
     let note = sticky(&mut s, 200.0);
     let depth = s.undo_depth();
     let out = s
+        .annotations_mut()
         .resize_annotations(&[(note, ResizeOptions::new())], (0.0, 0.0), 2.0, 2.0)
         .unwrap();
     assert_eq!(out.applied(), 0);
@@ -158,6 +163,7 @@ fn a_preview_reports_the_outcome_and_changes_nothing() {
 
     let opts = ResizeOptions::new();
     let peek = s
+        .annotations_mut()
         .resize_annotations_preview(&[(a, opts)], (0.0, 0.0), 2.0, 2.0)
         .unwrap();
     assert_eq!(peek.applied(), 1);
@@ -166,6 +172,7 @@ fn a_preview_reports_the_outcome_and_changes_nothing() {
     assert_eq!(s.can_redo(), redo_before, "the redo stack survives");
 
     let peek = s
+        .annotations_mut()
         .rotate_annotations_preview(&[a], (0.0, 0.0), 45.0)
         .unwrap();
     assert_eq!(peek.applied(), 1);
@@ -184,7 +191,10 @@ fn too_large_a_selection_refuses_before_anything_runs() {
         .map(|n| ObjId::new(90_000 + n, 0))
         .chain([a])
         .collect();
-    let err = s.rotate_annotations(&ids, (0.0, 0.0), 10.0).unwrap_err();
+    let err = s
+        .annotations_mut()
+        .rotate_annotations(&ids, (0.0, 0.0), 10.0)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::SelectionTooLargeForOneUndo { .. }),
         "{err}"

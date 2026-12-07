@@ -33,7 +33,8 @@ SKIP_DIRS = {"tests", "benches", "examples"}
 
 
 def forwarder_lines(lines: list[str]) -> int:
-    """Lines taken by deprecated forwarders: doc comment, attribute, body."""
+    """Lines taken by deprecated forwarders: doc comment, attribute, body and
+    the blank line after it."""
     total, i = 0, 0
     while i < len(lines):
         attr = " ".join(l.strip() for l in lines[i : i + 4])
@@ -51,6 +52,8 @@ def forwarder_lines(lines: list[str]) -> int:
             if opened and depth <= 0:
                 break
             j += 1
+        if j + 1 < len(lines) and not lines[j + 1].strip():
+            j += 1  # the blank line separating it from the next item
         total += j - start + 1
         i = j + 1
     return total

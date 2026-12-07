@@ -75,7 +75,7 @@ fn numbers(o: &Object) -> Vec<f64> {
 /// resolved `/QuadPoints` and the raw value held under the key.
 fn paste_link(by_reference: bool, dx: f64, dy: f64) -> (EditSession, Vec<f64>, Object) {
     let mut s = EditSession::new(doc_with_link(by_reference));
-    let clip = s.copy_annotations(0, &[0]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let outcome = s
         .paste_objects(0, &clip, Matrix::translate(dx, dy))
         .expect("paste");

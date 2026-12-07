@@ -169,7 +169,10 @@ fn page_scale_refuses_a_page_carrying_anchored_ce_dimensions() {
 fn pasting_target_and_dependent_together_re_points_the_anchor() {
     let (mut s, t, d) = anchored(mark());
     let before = vec![t, d];
-    let clip = s.copy_annotations(0, &indices(&s, &[t, d])).unwrap();
+    let clip = s
+        .annotations()
+        .copy_annotations(0, &indices(&s, &[t, d]))
+        .unwrap();
     assert_eq!(clip.version, CLIP_VERSION);
     let depth = s.undo_depth();
     let out = s
@@ -211,7 +214,10 @@ fn pasting_target_and_dependent_together_re_points_the_anchor() {
 #[test]
 fn pasting_only_the_dependent_drops_the_anchor_and_discloses_it() {
     let (mut s, t, d) = anchored(mark());
-    let clip = s.copy_annotations(0, &indices(&s, &[d])).unwrap();
+    let clip = s
+        .annotations()
+        .copy_annotations(0, &indices(&s, &[d]))
+        .unwrap();
     let depth = s.undo_depth();
     let out = s
         .paste_objects(0, &clip, Matrix::translate(0.0, 100.0))
@@ -238,7 +244,10 @@ fn pasting_only_the_dependent_drops_the_anchor_and_discloses_it() {
 #[test]
 fn the_anchor_carry_survives_the_wire_and_every_ce_dimension_clip_needs_v7() {
     let (s, t, d) = anchored(mark());
-    let clip = s.copy_annotations(0, &indices(&s, &[t, d])).unwrap();
+    let clip = s
+        .annotations()
+        .copy_annotations(0, &indices(&s, &[t, d]))
+        .unwrap();
     let back = ObjectClip::from_bytes(&clip.to_bytes()).unwrap();
     assert_eq!(back.annotations, clip.annotations);
     let carried = back.annotations.iter().find_map(|a| match a {
@@ -251,7 +260,10 @@ fn the_anchor_carry_survives_the_wire_and_every_ce_dimension_clip_needs_v7() {
     assert_eq!(source, Some(d));
     assert_eq!(anchors, vec![(1, Anchor::new(t, AnchorRole::MarkCentre))]);
 
-    let target_only = s.copy_annotations(0, &indices(&s, &[t])).unwrap();
+    let target_only = s
+        .annotations()
+        .copy_annotations(0, &indices(&s, &[t]))
+        .unwrap();
     assert_eq!(target_only.version, CLIP_VERSION);
     let back = ObjectClip::from_bytes(&target_only.to_bytes()).unwrap();
     assert_eq!(back.annotations, target_only.annotations, "lossless at v7");
@@ -320,7 +332,10 @@ fn flattening_a_target_detaches_its_dependents() {
         .annot
         .unwrap();
     let held = point(&s, d, 1);
-    let out = s.flatten_annotations(0, Some(&[annot])).unwrap();
+    let out = s
+        .annotations_mut()
+        .flatten_annotations(0, Some(&[annot]))
+        .unwrap();
     assert_eq!(out.ce_dimensions_flattened, 1);
     assert_eq!(out.ce_dimension_anchors_detached, 1);
     assert!(
@@ -344,7 +359,7 @@ fn flattening_a_target_detaches_its_dependents() {
 #[test]
 fn flattening_a_target_with_its_dependent_detaches_nothing() {
     let (mut s, _, _) = anchored(mark());
-    let out = s.flatten_annotations(0, None).unwrap();
+    let out = s.annotations_mut().flatten_annotations(0, None).unwrap();
     assert_eq!(out.ce_dimensions_flattened, 2);
     assert_eq!(out.ce_dimension_anchors_detached, 0);
     assert!(s.dimensions().dimension_model().dimensions().is_empty());

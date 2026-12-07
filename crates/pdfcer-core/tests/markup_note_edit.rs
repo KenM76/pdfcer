@@ -66,7 +66,10 @@ fn drawn_shape() -> (EditSession, ObjId) {
         border_width: 2.0,
         border_effect: None,
     };
-    let id = s.add_markup(0, &spec).expect("author the shape");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author the shape");
     (s, id)
 }
 
@@ -93,6 +96,7 @@ fn note_of(s: &EditSession, id: ObjId) -> (Option<String>, Option<String>, Optio
 fn a_note_can_be_written_onto_a_shape_that_already_exists() {
     let (mut s, id) = drawn_shape();
     let out = s
+        .annotations_mut()
         .set_markup_note(
             id,
             &MarkupNote::new("Check this radius")
@@ -123,15 +127,17 @@ fn a_note_can_be_written_onto_a_shape_that_already_exists() {
 #[test]
 fn a_note_without_an_author_leaves_the_existing_author_alone() {
     let (mut s, id) = drawn_shape();
-    s.set_markup_note(
-        id,
-        &MarkupNote::new("Chek this radius")
-            .by("Ken")
-            .at("D:20260828120000Z"),
-    )
-    .expect("first note");
+    s.annotations_mut()
+        .set_markup_note(
+            id,
+            &MarkupNote::new("Chek this radius")
+                .by("Ken")
+                .at("D:20260828120000Z"),
+        )
+        .expect("first note");
 
     let out = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("Check this radius"))
         .expect("the correction");
 
@@ -165,10 +171,12 @@ fn a_note_without_an_author_leaves_the_existing_author_alone() {
 #[test]
 fn replacing_a_note_discloses_the_words_it_destroyed() {
     let (mut s, id) = drawn_shape();
-    s.set_markup_note(id, &MarkupNote::new("The first remark").by("Ken"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("The first remark").by("Ken"))
         .expect("first note");
 
     let out = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("The second remark").by("Sam"))
         .expect("overwrite");
 
@@ -191,9 +199,11 @@ fn replacing_a_note_discloses_the_words_it_destroyed() {
 #[test]
 fn undo_restores_the_previous_words_and_keeps_the_shape() {
     let (mut s, id) = drawn_shape();
-    s.set_markup_note(id, &MarkupNote::new("The first remark"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("The first remark"))
         .expect("first");
-    s.set_markup_note(id, &MarkupNote::new("The second remark"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("The second remark"))
         .expect("second");
 
     assert!(
@@ -231,15 +241,16 @@ fn undo_restores_the_previous_words_and_keeps_the_shape() {
 #[test]
 fn clearing_removes_all_three_keys_and_reports_what_went() {
     let (mut s, id) = drawn_shape();
-    s.set_markup_note(
-        id,
-        &MarkupNote::new("Delete me")
-            .by("Ken")
-            .at("D:20260828120000Z"),
-    )
-    .expect("note");
+    s.annotations_mut()
+        .set_markup_note(
+            id,
+            &MarkupNote::new("Delete me")
+                .by("Ken")
+                .at("D:20260828120000Z"),
+        )
+        .expect("note");
 
-    let out = s.clear_markup_note(id).expect("clear");
+    let out = s.annotations_mut().clear_markup_note(id).expect("clear");
     assert_eq!(out.replaced.as_deref(), Some("Delete me"));
     assert_eq!(out.replaced_author.as_deref(), Some("Ken"));
     assert_eq!(out.keys_written, vec!["Contents", "T", "M"]);
@@ -256,12 +267,13 @@ fn clearing_removes_all_three_keys_and_reports_what_went() {
 #[test]
 fn an_empty_note_is_not_the_same_as_no_note() {
     let (mut s, id) = drawn_shape();
-    s.set_markup_note(id, &MarkupNote::new(""))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new(""))
         .expect("an empty comment is still a comment");
     let (empty, _, _) = note_of(&s, id);
     assert_eq!(empty.as_deref(), Some(""), "present and empty");
 
-    s.clear_markup_note(id).expect("clear");
+    s.annotations_mut().clear_markup_note(id).expect("clear");
     let (gone, _, _) = note_of(&s, id);
     assert_eq!(gone, None, "absent");
 }
@@ -283,7 +295,10 @@ fn a_widget_is_refused_and_the_message_names_the_field_verb() {
         .find_map(|a| a.id)
         .expect("a widget with an object identity");
 
-    match s.set_markup_note(id, &MarkupNote::new("x")) {
+    match s
+        .annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("x"))
+    {
         Err(EditError::AnnotationMoveWrongVerb {
             use_instead, why, ..
         }) => {
@@ -297,7 +312,10 @@ fn a_widget_is_refused_and_the_message_names_the_field_verb() {
 #[test]
 fn a_malformed_date_is_refused_by_name() {
     let (mut s, id) = drawn_shape();
-    match s.set_markup_note(id, &MarkupNote::new("x").at("last Tuesday")) {
+    match s
+        .annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("x").at("last Tuesday"))
+    {
         Err(EditError::MarkupDateMalformed { .. }) => {}
         other => panic!("a non-7.9.4 date must be refused, got {other:?}"),
     }

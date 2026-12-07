@@ -92,12 +92,19 @@ fn square(at: f64) -> MarkupSpec {
 #[test]
 fn cutting_two_annotations_from_one_page_is_one_undo_entry_and_undo_restores_both() {
     let mut s = session("hello.pdf");
-    s.add_markup(0, &square(20.0)).expect("first markup");
-    s.add_markup(0, &square(90.0)).expect("second markup");
+    s.annotations_mut()
+        .add_markup(0, &square(20.0))
+        .expect("first markup");
+    s.annotations_mut()
+        .add_markup(0, &square(90.0))
+        .expect("second markup");
     assert_eq!(annot_count(&s), 2, "precondition: two annotations");
     let depth_before = s.undo_depth();
 
-    let clip = s.cut_annotations(0, &[0, 1]).expect("cut");
+    let clip = s
+        .annotations_mut()
+        .cut_annotations(0, &[0, 1])
+        .expect("cut");
     assert_eq!(clip.annotation_count(), 2, "both are on the clipboard");
     assert_eq!(annot_count(&s), 0, "and both are off the page");
     assert_eq!(
@@ -123,9 +130,15 @@ fn cutting_two_annotations_from_one_page_is_one_undo_entry_and_undo_restores_bot
 #[test]
 fn redoing_a_folded_cut_removes_both_again() {
     let mut s = session("hello.pdf");
-    s.add_markup(0, &square(20.0)).expect("first");
-    s.add_markup(0, &square(90.0)).expect("second");
-    s.cut_annotations(0, &[0, 1]).expect("cut");
+    s.annotations_mut()
+        .add_markup(0, &square(20.0))
+        .expect("first");
+    s.annotations_mut()
+        .add_markup(0, &square(90.0))
+        .expect("second");
+    s.annotations_mut()
+        .cut_annotations(0, &[0, 1])
+        .expect("cut");
     s.undo().expect("undo");
     assert_eq!(annot_count(&s), 2);
     s.redo().expect("redo");
@@ -159,7 +172,10 @@ fn cutting_an_annotation_the_clipboard_cannot_carry_is_refused_with_nothing_dele
     // This test used to use index 0, a /Stamp. `Pass 170.0` made stamps
     // carryable (they travel as their own dictionary), so the example had to
     // change — which is the point of the Pass, not a weakening of the test.
-    let err = s.cut_annotations(0, &[3]).expect_err("must refuse");
+    let err = s
+        .annotations_mut()
+        .cut_annotations(0, &[3])
+        .expect_err("must refuse");
     assert!(
         matches!(err, EditError::CutWouldNotSurvive { ref subtype } if subtype == "Popup"),
         "got {err:?}",
@@ -171,7 +187,10 @@ fn cutting_an_annotation_the_clipboard_cannot_carry_is_refused_with_nothing_dele
     );
 
     // A copy of the same thing is fine, and loses nothing.
-    let clip = s.copy_annotations(0, &[3]).expect("copy is allowed");
+    let clip = s
+        .annotations()
+        .copy_annotations(0, &[3])
+        .expect("copy is allowed");
     assert_eq!(clip.annotation_count(), 1);
     assert_eq!(annot_count(&s), before, "and the original is still there");
 }
@@ -187,7 +206,10 @@ fn one_uncarryable_annotation_refuses_the_whole_selection() {
     let mut s = session("annot/demo-annotated.pdf");
     let before = annot_count(&s);
     // Index 2 is a /Circle (carryable); index 3 is a /Popup (refused).
-    let err = s.cut_annotations(0, &[2, 3]).expect_err("must refuse");
+    let err = s
+        .annotations_mut()
+        .cut_annotations(0, &[2, 3])
+        .expect_err("must refuse");
     assert!(
         matches!(err, EditError::CutWouldNotSurvive { .. }),
         "got {err:?}"
@@ -207,7 +229,9 @@ fn one_uncarryable_annotation_refuses_the_whole_selection() {
 #[test]
 fn cutting_content_and_annotations_together_is_one_undo_entry() {
     let mut s = session("hello.pdf");
-    s.add_markup(0, &square(20.0)).expect("markup");
+    s.annotations_mut()
+        .add_markup(0, &square(20.0))
+        .expect("markup");
     // `hello.pdf` has four content objects; index 3 is the last, so it is
     // out of range once one has been cut -- which is how this test measures
     // that the content half happened at all without a decomposition API.
@@ -243,8 +267,10 @@ fn cutting_content_and_annotations_together_is_one_undo_entry() {
 #[test]
 fn what_a_cut_carried_can_be_pasted_back() {
     let mut s = session("hello.pdf");
-    s.add_markup(0, &square(20.0)).expect("markup");
-    let clip = s.cut_annotations(0, &[0]).expect("cut");
+    s.annotations_mut()
+        .add_markup(0, &square(20.0))
+        .expect("markup");
+    let clip = s.annotations_mut().cut_annotations(0, &[0]).expect("cut");
     assert_eq!(annot_count(&s), 0);
     s.paste_objects(0, &clip, Matrix::translate(120.0, 0.0))
         .expect("paste");
@@ -419,7 +445,10 @@ fn removing_a_calculated_field_prunes_the_calculation_order() {
 #[test]
 fn the_paste_refusal_explains_the_subtype_that_was_actually_copied() {
     let mut s = session("annot/demo-annotated.pdf");
-    let clip = s.copy_annotations(0, &[3]).expect("copy the /Popup");
+    let clip = s
+        .annotations()
+        .copy_annotations(0, &[3])
+        .expect("copy the /Popup");
     let outcome = s
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect("paste places nothing but reports");
@@ -446,7 +475,10 @@ fn the_paste_refusal_explains_the_subtype_that_was_actually_copied() {
 #[test]
 fn a_copied_widget_is_pointed_at_the_field_clipboard() {
     let mut s = session("forms/rich-field-form.pdf");
-    let clip = s.copy_annotations(0, &[0]).expect("copy the widget");
+    let clip = s
+        .annotations()
+        .copy_annotations(0, &[0])
+        .expect("copy the widget");
     let outcome = s.paste_objects(0, &clip, Matrix::IDENTITY).expect("paste");
     let said = outcome.disclosures.join(" ");
     assert!(said.contains("/Widget"), "{said:?}");
@@ -465,7 +497,7 @@ fn a_copied_widget_is_pointed_at_the_field_clipboard() {
 fn an_out_of_range_index_refuses_the_cut() {
     let mut s = session("annot/demo-annotated.pdf");
     let before = annot_count(&s);
-    assert!(s.cut_annotations(0, &[99]).is_err());
+    assert!(s.annotations_mut().cut_annotations(0, &[99]).is_err());
     assert_eq!(annot_count(&s), before);
 }
 

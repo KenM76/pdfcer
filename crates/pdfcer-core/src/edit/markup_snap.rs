@@ -1,6 +1,7 @@
 //! Snap targets for a page of the session: markups (pdfcer-gui request G281)
 //! and every other page object (G324).
 
+use super::Annotations;
 use std::collections::BTreeSet;
 
 use super::{EditError, EditSession};
@@ -15,35 +16,6 @@ use crate::vector::{
 };
 
 impl EditSession {
-    /// The snap targets of the markups on `page_index`, as the session
-    /// currently holds them, for
-    /// [`snap_candidates_with_markups`](crate::vector::snap_candidates_with_markups).
-    ///
-    /// [`markup_snap_geometry`](crate::vector::markup_snap_geometry) with the
-    /// session's ce dimensions excluded: a ce dimension is placed by its own
-    /// points, not snapped to as a markup. `hidden_layers` is the set of
-    /// layers switched off, as [`crate::annot::oc_is_hidden`] takes it.
-    ///
-    /// Reads only. Build once per page and again after any edit to the page's
-    /// annotations.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`]; a page tree that cannot be read.
-    pub fn markup_snap_geometry(
-        &self,
-        page_index: usize,
-        hidden_layers: &BTreeSet<ObjId>,
-    ) -> Result<Vec<MarkupSnapGeometry>, EditError> {
-        let page = self.snap_page(page_index)?;
-        Ok(markup_snap_geometry(
-            &self.graph(),
-            page.id,
-            hidden_layers,
-            &ce_dimension_annots(&self.dimensions().dimension_model()),
-        ))
-    }
-
     /// The snap targets of **every** object on `page_index`, for
     /// [`snap_candidates_with_markups`](crate::vector::snap_candidates_with_markups):
     /// what [`Self::markup_snap_geometry`] reads, plus every other annotation
@@ -195,4 +167,35 @@ fn ce_dimension_geometry(d: &DimensionRecord, style: Option<DimensionStyle>) -> 
         }
     }
     g
+}
+
+impl<'a> Annotations<'a> {
+    /// The snap targets of the markups on `page_index`, as the session
+    /// currently holds them, for
+    /// [`snap_candidates_with_markups`](crate::vector::snap_candidates_with_markups).
+    ///
+    /// [`markup_snap_geometry`](crate::vector::markup_snap_geometry) with the
+    /// session's ce dimensions excluded: a ce dimension is placed by its own
+    /// points, not snapped to as a markup. `hidden_layers` is the set of
+    /// layers switched off, as [`crate::annot::oc_is_hidden`] takes it.
+    ///
+    /// Reads only. Build once per page and again after any edit to the page's
+    /// annotations.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::PageOutOfRange`]; a page tree that cannot be read.
+    pub fn markup_snap_geometry(
+        self,
+        page_index: usize,
+        hidden_layers: &BTreeSet<ObjId>,
+    ) -> Result<Vec<MarkupSnapGeometry>, EditError> {
+        let page = self.session.snap_page(page_index)?;
+        Ok(markup_snap_geometry(
+            &self.session.graph(),
+            page.id,
+            hidden_layers,
+            &ce_dimension_annots(&self.session.dimensions().dimension_model()),
+        ))
+    }
 }

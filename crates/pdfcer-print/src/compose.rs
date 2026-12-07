@@ -335,7 +335,11 @@ fn burn_annotations(source: &mut EditSession, sequence: &[usize]) -> Vec<String>
             }
         }
         for id in burn {
-            if source.flatten_annotations(i, Some(&[id])).is_err() {
+            if source
+                .annotations_mut()
+                .flatten_annotations(i, Some(&[id]))
+                .is_err()
+            {
                 kept += 1;
             }
         }

@@ -1,7 +1,7 @@
 //! Filling an XFA form field ([`EditSession::fill_xfa_field`]).
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use super::FormsMut;
+use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::xfa::{

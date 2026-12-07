@@ -83,17 +83,22 @@ fn markers(s: &mut EditSession) -> Vec<ObjId> {
         .expect("wav")
         .sound;
     vec![
-        s.add_caret_annotation(0, &CaretSpec::new(RECT), &opts)
+        s.annotations_mut()
+            .add_caret_annotation(0, &CaretSpec::new(RECT), &opts)
             .unwrap(),
-        s.add_file_attachment_annotation(0, &attach, &opts).unwrap(),
-        s.add_sound_annotation(0, &SoundSpec::new(RECT, sound), &opts)
+        s.annotations_mut()
+            .add_file_attachment_annotation(0, &attach, &opts)
             .unwrap(),
-        s.add_screen_annotation(
-            0,
-            &ScreenSpec::new(RECT, "c.mp4", "video/mp4", vec![0; 4]),
-            &opts,
-        )
-        .unwrap(),
+        s.annotations_mut()
+            .add_sound_annotation(0, &SoundSpec::new(RECT, sound), &opts)
+            .unwrap(),
+        s.annotations_mut()
+            .add_screen_annotation(
+                0,
+                &ScreenSpec::new(RECT, "c.mp4", "video/mp4", vec![0; 4]),
+                &opts,
+            )
+            .unwrap(),
     ]
 }
 
@@ -103,7 +108,10 @@ fn opacity_sets_clamps_and_clears_ca_without_touching_the_appearance() {
     let id = markers(&mut s)[0];
     let (_, ap_before) = saved(&s, id);
 
-    let change = s.set_annot_opacity(id, StyleEdit::Set(0.4)).unwrap();
+    let change = s
+        .annotations_mut()
+        .set_annot_opacity(id, StyleEdit::Set(0.4))
+        .unwrap();
     assert_eq!(
         (change.previous, change.current, change.clamped),
         (None, Some(0.4), false)
@@ -113,11 +121,16 @@ fn opacity_sets_clamps_and_clears_ca_without_touching_the_appearance() {
     assert_eq!(ap, ap_before, "the appearance is not re-baked");
     assert!(!ap.contains(" gs"), "/CA stays out of the stream: {ap}");
 
-    let change = s.set_annot_opacity(id, StyleEdit::Set(1.5)).unwrap();
+    let change = s
+        .annotations_mut()
+        .set_annot_opacity(id, StyleEdit::Set(1.5))
+        .unwrap();
     assert!(change.clamped);
     assert_eq!(ca(&saved(&s, id).0), Some(1.0));
 
-    s.set_annot_opacity(id, StyleEdit::Clear).unwrap();
+    s.annotations_mut()
+        .set_annot_opacity(id, StyleEdit::Clear)
+        .unwrap();
     assert_eq!(ca(&saved(&s, id).0), None);
 }
 
@@ -128,16 +141,19 @@ fn opacity_reaches_a_subtype_set_markup_style_refuses() {
     // The screen is not a markup annotation; `set_markup_style` refuses it.
     let screen = ids[3];
     assert!(
-        s.set_markup_style(
-            screen,
-            &MarkupStyle {
-                opacity: Some(StyleEdit::Set(0.5)),
-                ..MarkupStyle::default()
-            }
-        )
-        .is_err()
+        s.annotations_mut()
+            .set_markup_style(
+                screen,
+                &MarkupStyle {
+                    opacity: Some(StyleEdit::Set(0.5)),
+                    ..MarkupStyle::default()
+                }
+            )
+            .is_err()
     );
-    s.set_annot_opacity(screen, StyleEdit::Set(0.5)).unwrap();
+    s.annotations_mut()
+        .set_annot_opacity(screen, StyleEdit::Set(0.5))
+        .unwrap();
     assert_eq!(ca(&saved(&s, screen).0), Some(0.5));
 }
 
@@ -146,10 +162,13 @@ fn an_unchanged_opacity_commits_nothing_and_nan_is_refused() {
     let mut s = session();
     let id = markers(&mut s)[0];
     let depth = s.undo_depth();
-    s.set_annot_opacity(id, StyleEdit::Clear).unwrap();
+    s.annotations_mut()
+        .set_annot_opacity(id, StyleEdit::Clear)
+        .unwrap();
     assert_eq!(s.undo_depth(), depth);
     assert!(matches!(
-        s.set_annot_opacity(id, StyleEdit::Set(f64::NAN)),
+        s.annotations_mut()
+            .set_annot_opacity(id, StyleEdit::Set(f64::NAN)),
         Err(EditError::MarkupOpacityOutOfRange { .. })
     ));
     assert_eq!(s.undo_depth(), depth);
@@ -161,6 +180,7 @@ fn every_marker_subtype_recolours_and_keeps_its_icon() {
     let ids = markers(&mut s);
     for &id in &ids {
         let change = s
+            .annotations_mut()
             .set_marker_style(id, &MarkerStyle::new(Color::Rgb(0.0, 1.0, 0.0)))
             .unwrap_or_else(|e| panic!("{id:?}: {e}"));
         assert!(!change.appearance_was_foreign, "{}", change.subtype);
@@ -186,7 +206,8 @@ fn a_recolour_is_one_undo_entry() {
     let id = markers(&mut s)[0];
     let (before, _) = saved(&s, id);
     let depth = s.undo_depth();
-    s.set_marker_style(id, &MarkerStyle::new(Color::Gray(0.0)))
+    s.annotations_mut()
+        .set_marker_style(id, &MarkerStyle::new(Color::Gray(0.0)))
         .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);
     s.undo();
@@ -201,7 +222,8 @@ fn a_non_marker_is_refused_by_name() {
     let doc_circle = ObjId::new(4, 0);
     assert!(circle != doc_circle);
     assert!(matches!(
-        s.set_marker_style(doc_circle, &MarkerStyle::new(Color::Gray(0.0))),
+        s.annotations_mut()
+            .set_marker_style(doc_circle, &MarkerStyle::new(Color::Gray(0.0))),
         Err(EditError::StylePropertyNotApplicable { .. })
     ));
 }
@@ -252,14 +274,15 @@ fn a_foreign_marker_is_refused_unless_redrawn() {
     let mut s = EditSession::new(Document::from_bytes(foreign_caret()).unwrap());
     let green = Color::Rgb(0.0, 1.0, 0.0);
     assert!(matches!(
-        s.set_marker_style(id, &MarkerStyle::new(green)),
+        s.annotations_mut()
+            .set_marker_style(id, &MarkerStyle::new(green)),
         Err(EditError::MarkerAppearanceForeign { .. })
     ));
     assert!(!s.can_undo());
 
     let mut style = MarkerStyle::new(green);
     style.redraw_as_plain = true;
-    let change = s.set_marker_style(id, &style).unwrap();
+    let change = s.annotations_mut().set_marker_style(id, &style).unwrap();
     assert!(change.appearance_was_foreign);
     assert!(saved(&s, id).1.contains("0 1 0 rg"));
 }
@@ -268,19 +291,22 @@ fn a_foreign_marker_is_refused_unless_redrawn() {
 fn a_locked_marker_is_refused() {
     let mut s = session();
     let id = markers(&mut s)[0];
-    s.set_annotation_flags(
-        id,
-        pdfcer_core::annot::AnnotFlags(
-            pdfcer_core::annot::AnnotFlags::LOCKED | pdfcer_core::annot::AnnotFlags::PRINT,
-        ),
-    )
-    .unwrap();
+    s.annotations_mut()
+        .set_annotation_flags(
+            id,
+            pdfcer_core::annot::AnnotFlags(
+                pdfcer_core::annot::AnnotFlags::LOCKED | pdfcer_core::annot::AnnotFlags::PRINT,
+            ),
+        )
+        .unwrap();
     assert!(matches!(
-        s.set_annot_opacity(id, StyleEdit::Set(0.5)),
+        s.annotations_mut()
+            .set_annot_opacity(id, StyleEdit::Set(0.5)),
         Err(EditError::AnnotationLocked { .. })
     ));
     assert!(matches!(
-        s.set_marker_style(id, &MarkerStyle::new(Color::Gray(0.0))),
+        s.annotations_mut()
+            .set_marker_style(id, &MarkerStyle::new(Color::Gray(0.0))),
         Err(EditError::AnnotationLocked { .. })
     ));
 }
@@ -290,7 +316,7 @@ fn set_markup_style_refuses_a_nan_opacity() {
     let mut s = session();
     let circle = ObjId::new(4, 0);
     assert!(matches!(
-        s.set_markup_style(
+        s.annotations_mut().set_markup_style(
             circle,
             &MarkupStyle {
                 opacity: Some(StyleEdit::Set(f64::NAN)),
@@ -313,8 +339,10 @@ fn a_marker_colour_reads_back_what_was_written() {
     ];
     for id in markers(&mut s) {
         for color in colors {
-            s.set_marker_style(id, &MarkerStyle::new(color)).unwrap();
-            let read = s.marker_color(id).unwrap();
+            s.annotations_mut()
+                .set_marker_style(id, &MarkerStyle::new(color))
+                .unwrap();
+            let read = s.annotations().marker_color(id).unwrap();
             assert_eq!(read.color, color);
             assert_eq!(read.entry, ColorEntry::Device(color));
         }
@@ -337,7 +365,7 @@ fn a_missing_or_malformed_marker_colour_is_stated() {
     ];
     for (key, entry) in cases {
         let s = EditSession::new(Document::from_bytes(caret_with(key)).unwrap());
-        let read = s.marker_color(id).unwrap();
+        let read = s.annotations().marker_color(id).unwrap();
         assert_eq!(read.entry, entry, "{key}");
         assert_eq!(read.color, entry.color().unwrap_or(default), "{key}");
     }
@@ -347,7 +375,7 @@ fn a_missing_or_malformed_marker_colour_is_stated() {
 fn a_non_marker_colour_read_is_refused() {
     let s = session();
     assert!(matches!(
-        s.marker_color(ObjId::new(4, 0)),
+        s.annotations().marker_color(ObjId::new(4, 0)),
         Err(EditError::StylePropertyNotApplicable { .. })
     ));
 }

@@ -286,7 +286,8 @@ fn a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing() {
         .unwrap()
         .annot
         .unwrap();
-    s.set_annotation_flags(locked, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::LOCKED))
+    s.annotations_mut()
+        .set_annotation_flags(locked, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::LOCKED))
         .unwrap();
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let err = s

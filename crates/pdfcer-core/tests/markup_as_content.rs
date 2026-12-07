@@ -60,6 +60,7 @@ fn a_shape_drawn_as_content_is_a_page_object_not_an_annotation() {
     let before = object_count(&mut s);
     let annots_before = annots(&s);
     let drawn = s
+        .annotations_mut()
         .add_markup_as_content(0, &square(), &MarkupOptions::default())
         .unwrap();
     assert_eq!(drawn.objects.start, before);
@@ -81,7 +82,8 @@ fn a_shape_drawn_as_content_is_a_page_object_not_an_annotation() {
 fn one_undo_removes_the_shape() {
     let mut s = session();
     let before = object_count(&mut s);
-    s.add_markup_as_content(0, &square(), &MarkupOptions::default())
+    s.annotations_mut()
+        .add_markup_as_content(0, &square(), &MarkupOptions::default())
         .unwrap();
     s.undo().unwrap();
     assert_eq!(object_count(&mut s), before);
@@ -92,6 +94,7 @@ fn one_undo_removes_the_shape() {
 fn the_drawn_shape_can_be_moved() {
     let mut s = session();
     let drawn = s
+        .annotations_mut()
         .add_markup_as_content(0, &square(), &MarkupOptions::default())
         .unwrap();
     let i = drawn.objects.start;
@@ -113,6 +116,7 @@ fn appended_content(s: &EditSession) -> String {
 fn opacity_is_drawn_through_an_ext_gstate() {
     let mut s = session();
     let drawn = s
+        .annotations_mut()
         .add_markup_as_content(
             0,
             &square(),
@@ -142,7 +146,8 @@ fn a_highlight_keeps_its_multiply_blend() {
         }],
         color: Color::Rgb(1.0, 1.0, 0.0),
     };
-    s.add_markup_as_content(0, &spec, &MarkupOptions::default())
+    s.annotations_mut()
+        .add_markup_as_content(0, &spec, &MarkupOptions::default())
         .unwrap();
     assert!(appended_content(&s).contains("/BM /Multiply"));
 }
@@ -153,6 +158,7 @@ fn a_highlight_keeps_its_multiply_blend() {
 fn a_note_is_disclosed_as_not_written() {
     let mut s = session();
     let drawn = s
+        .annotations_mut()
         .add_markup_as_content(
             0,
             &square(),
@@ -175,15 +181,16 @@ fn a_bad_opacity_is_refused_and_writes_nothing() {
     let mut s = session();
     let before = object_count(&mut s);
     assert!(
-        s.add_markup_as_content(
-            0,
-            &square(),
-            &MarkupOptions {
-                opacity: Some(4.0),
-                ..MarkupOptions::default()
-            },
-        )
-        .is_err()
+        s.annotations_mut()
+            .add_markup_as_content(
+                0,
+                &square(),
+                &MarkupOptions {
+                    opacity: Some(4.0),
+                    ..MarkupOptions::default()
+                },
+            )
+            .is_err()
     );
     assert_eq!(object_count(&mut s), before);
 }

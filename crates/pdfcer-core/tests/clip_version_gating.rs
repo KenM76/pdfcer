@@ -78,7 +78,8 @@ fn clip_of_squares(n: usize, rich: bool) -> ObjectClip {
             MarkupOptions::default()
         };
         ids.push(
-            s.add_markup_with(0, &square(40.0 + 160.0 * i as f64), &opts)
+            s.annotations_mut()
+                .add_markup_with(0, &square(40.0 + 160.0 * i as f64), &opts)
                 .expect("author"),
         );
     }
@@ -91,7 +92,7 @@ fn clip_of_squares(n: usize, rich: bool) -> ObjectClip {
                 .expect("on the page")
         })
         .collect();
-    s.copy_annotations(0, &idx).expect("copy")
+    s.annotations().copy_annotations(0, &idx).expect("copy")
 }
 
 /// A markup clip, plain or carrying author-time keys, is written at version
@@ -206,9 +207,11 @@ fn a_copied_reply_is_counted_and_disclosed_on_paste() {
         Document::load(&fixture("annot/demo-annotated.pdf")).expect("load the fixture"),
     );
     let parent = s
+        .annotations_mut()
         .add_markup_with(0, &square(40.0), &MarkupOptions::default())
         .expect("author");
     let reply = s
+        .annotations_mut()
         .add_reply(parent, &MarkupNote::new("a reply").by("Ken"))
         .expect("reply")
         .reply_id;
@@ -217,7 +220,7 @@ fn a_copied_reply_is_counted_and_disclosed_on_paste() {
         .iter()
         .map(|id| all.iter().position(|a| a.id == Some(*id)).expect("on page"))
         .collect();
-    let clip = s.copy_annotations(0, &idx).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &idx).expect("copy");
     assert_eq!(
         clip.replies_unthreaded, 1,
         "only the reply had a link to lose"

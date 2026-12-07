@@ -7,6 +7,7 @@
 //! single-target verb; the commands that applied fold into one entry and
 //! every member gets its own outcome.
 
+use super::AnnotationsMut;
 use super::{
     AnnotationResize, AnnotationRotate, CommandKind, EditError, EditSession, MAX_UNDO_DEPTH,
     ResizeOptions,
@@ -43,95 +44,6 @@ impl<R> AnnotationBatchOutcome<R> {
 }
 
 impl EditSession {
-    /// **Scale several annotations** about one `anchor` by `(sx, sy)` as ONE
-    /// undo entry: the multi-selection form of [`Self::resize_annotation`],
-    /// with that verb's rules for each member.
-    ///
-    /// Each target carries its own [`ResizeOptions`] (a stamp's options
-    /// differ from a square's). Every member is tried. A refusal (a
-    /// fixed-size marker, a foreign appearance a non-uniform scale would
-    /// distort) leaves that annotation unchanged and the others applied; see
-    /// [`AnnotationBatchOutcome::refused`]. When nothing applies, nothing is
-    /// pushed.
-    ///
-    /// # Errors
-    ///
-    /// Only [`EditError::SelectionTooLargeForOneUndo`], for more than
-    /// [`MAX_UNDO_DEPTH`] distinct ids, before anything runs. Member
-    /// refusals are in the outcome, not here.
-    pub fn resize_annotations(
-        &mut self,
-        targets: &[(ObjId, ResizeOptions)],
-        anchor: (f64, f64),
-        sx: f64,
-        sy: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        let targets = distinct(targets, |t| t.0);
-        self.each_kept(&targets, CommandKind::ResizeAnnotation, |s, &(id, opts)| {
-            (id, s.resize_annotation(id, anchor, sx, sy, &opts))
-        })
-    }
-
-    /// **Rotate several annotations** about one `pivot` by `degrees`
-    /// (counter-clockwise, default user space) as ONE undo entry: the
-    /// multi-selection form of [`Self::rotate_annotation`], with that verb's
-    /// rules for each member. Partial results as for
-    /// [`Self::resize_annotations`].
-    ///
-    /// # Errors
-    ///
-    /// Only [`EditError::SelectionTooLargeForOneUndo`], before anything runs.
-    pub fn rotate_annotations(
-        &mut self,
-        ids: &[ObjId],
-        pivot: (f64, f64),
-        degrees: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
-        let ids = distinct(ids, |&id| id);
-        self.each_kept(&ids, CommandKind::RotateAnnotation, |s, &id| {
-            (id, s.rotate_annotation(id, pivot, degrees))
-        })
-    }
-
-    /// What [`Self::resize_annotations`] would report for these arguments,
-    /// with the document, undo and redo left exactly as they were: the
-    /// batch runs and is rolled back. A shell calls it once before a drag
-    /// commits to learn which members would refuse. It costs a full run.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::resize_annotations`].
-    pub fn resize_annotations_preview(
-        &mut self,
-        targets: &[(ObjId, ResizeOptions)],
-        anchor: (f64, f64),
-        sx: f64,
-        sy: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        let before = self.checkpoint();
-        let out = self.resize_annotations(targets, anchor, sx, sy);
-        self.abandon(before);
-        out
-    }
-
-    /// What [`Self::rotate_annotations`] would report, with nothing changed;
-    /// see [`Self::resize_annotations_preview`].
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::rotate_annotations`].
-    pub fn rotate_annotations_preview(
-        &mut self,
-        ids: &[ObjId],
-        pivot: (f64, f64),
-        degrees: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
-        let before = self.checkpoint();
-        let out = self.rotate_annotations(ids, pivot, degrees);
-        self.abandon(before);
-        out
-    }
-
     /// Run `step` per target, keep what applied, fold it into one entry.
     /// A member that fails after pushing is reverted on its own.
     fn each_kept<T, R>(
@@ -172,4 +84,104 @@ fn distinct<T: Clone>(items: &[T], id: impl Fn(&T) -> ObjId) -> Vec<T> {
         .filter(|t| seen.insert(id(t)))
         .cloned()
         .collect()
+}
+
+impl AnnotationsMut<'_> {
+    /// **Scale several annotations** about one `anchor` by `(sx, sy)` as ONE
+    /// undo entry: the multi-selection form of [`Self::resize_annotation`],
+    /// with that verb's rules for each member.
+    ///
+    /// Each target carries its own [`ResizeOptions`] (a stamp's options
+    /// differ from a square's). Every member is tried. A refusal (a
+    /// fixed-size marker, a foreign appearance a non-uniform scale would
+    /// distort) leaves that annotation unchanged and the others applied; see
+    /// [`AnnotationBatchOutcome::refused`]. When nothing applies, nothing is
+    /// pushed.
+    ///
+    /// # Errors
+    ///
+    /// Only [`EditError::SelectionTooLargeForOneUndo`], for more than
+    /// [`MAX_UNDO_DEPTH`] distinct ids, before anything runs. Member
+    /// refusals are in the outcome, not here.
+    pub fn resize_annotations(
+        &mut self,
+        targets: &[(ObjId, ResizeOptions)],
+        anchor: (f64, f64),
+        sx: f64,
+        sy: f64,
+    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
+        let targets = distinct(targets, |t| t.0);
+        self.session
+            .each_kept(&targets, CommandKind::ResizeAnnotation, |s, &(id, opts)| {
+                (
+                    id,
+                    s.annotations_mut()
+                        .resize_annotation(id, anchor, sx, sy, &opts),
+                )
+            })
+    }
+
+    /// **Rotate several annotations** about one `pivot` by `degrees`
+    /// (counter-clockwise, default user space) as ONE undo entry: the
+    /// multi-selection form of [`Self::rotate_annotation`], with that verb's
+    /// rules for each member. Partial results as for
+    /// [`Self::resize_annotations`].
+    ///
+    /// # Errors
+    ///
+    /// Only [`EditError::SelectionTooLargeForOneUndo`], before anything runs.
+    pub fn rotate_annotations(
+        &mut self,
+        ids: &[ObjId],
+        pivot: (f64, f64),
+        degrees: f64,
+    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
+        let ids = distinct(ids, |&id| id);
+        self.session
+            .each_kept(&ids, CommandKind::RotateAnnotation, |s, &id| {
+                (
+                    id,
+                    s.annotations_mut().rotate_annotation(id, pivot, degrees),
+                )
+            })
+    }
+
+    /// What [`Self::resize_annotations`] would report for these arguments,
+    /// with the document, undo and redo left exactly as they were: the
+    /// batch runs and is rolled back. A shell calls it once before a drag
+    /// commits to learn which members would refuse. It costs a full run.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::resize_annotations`].
+    pub fn resize_annotations_preview(
+        &mut self,
+        targets: &[(ObjId, ResizeOptions)],
+        anchor: (f64, f64),
+        sx: f64,
+        sy: f64,
+    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
+        let before = self.session.checkpoint();
+        let out = self.resize_annotations(targets, anchor, sx, sy);
+        self.session.abandon(before);
+        out
+    }
+
+    /// What [`Self::rotate_annotations`] would report, with nothing changed;
+    /// see [`Self::resize_annotations_preview`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::rotate_annotations`].
+    pub fn rotate_annotations_preview(
+        &mut self,
+        ids: &[ObjId],
+        pivot: (f64, f64),
+        degrees: f64,
+    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
+        let before = self.session.checkpoint();
+        let out = self.rotate_annotations(ids, pivot, degrees);
+        self.session.abandon(before);
+        out
+    }
 }

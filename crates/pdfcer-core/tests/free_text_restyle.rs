@@ -67,7 +67,10 @@ fn saved(s: &EditSession) -> (pdfcer_core::object::Dict, String) {
 #[test]
 fn a_foreign_text_box_is_refused_and_left_unchanged() {
     let mut s = doc_with_free_text(Some("0 0 1 rg 0 0 100 70 re f"), "");
-    let err = s.set_text_annot_style(ID, &recolour(false)).unwrap_err();
+    let err = s
+        .annotations_mut()
+        .set_text_annot_style(ID, &recolour(false))
+        .unwrap_err();
     assert!(
         matches!(err, EditError::FreeTextAppearanceForeign { id } if id == ID),
         "{err:?}"
@@ -79,7 +82,10 @@ fn a_foreign_text_box_is_refused_and_left_unchanged() {
 #[test]
 fn a_foreign_text_box_redraws_wrapped_when_asked() {
     let mut s = doc_with_free_text(Some("0 0 1 rg 0 0 100 70 re f"), "");
-    let change = s.set_text_annot_style(ID, &recolour(true)).expect("redraw");
+    let change = s
+        .annotations_mut()
+        .set_text_annot_style(ID, &recolour(true))
+        .expect("redraw");
     assert!(change.appearance_was_foreign);
     let painted = saved(&s).1;
     assert!(
@@ -92,14 +98,20 @@ fn a_foreign_text_box_redraws_wrapped_when_asked() {
 fn rich_text_is_refused_then_dropped_when_asked() {
     let rc = "/RC (<body><p><b>alpha</b></p></body>) /DS (font: 12pt Helvetica)";
     let mut s = doc_with_free_text(None, rc);
-    let err = s.set_text_annot_style(ID, &recolour(false)).unwrap_err();
+    let err = s
+        .annotations_mut()
+        .set_text_annot_style(ID, &recolour(false))
+        .unwrap_err();
     assert!(
         matches!(err, EditError::FreeTextIsRichText { id } if id == ID),
         "{err:?}"
     );
     assert!(s.undo_kind().is_none());
 
-    let change = s.set_text_annot_style(ID, &recolour(true)).expect("redraw");
+    let change = s
+        .annotations_mut()
+        .set_text_annot_style(ID, &recolour(true))
+        .expect("redraw");
     assert_eq!(change.rich_text_dropped, ["RC", "DS"]);
     let (annot, painted) = saved(&s);
     assert!(!annot.contains_key(b"RC") && !annot.contains_key(b"DS"));
@@ -119,6 +131,7 @@ trailer << /Size 4 /Root 1 0 R >>\n"
         .expect("rebuildable"),
     );
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::FreeText {
@@ -141,6 +154,7 @@ trailer << /Size 4 /Root 1 0 R >>\n"
         )
         .expect("place");
     let change = s
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {

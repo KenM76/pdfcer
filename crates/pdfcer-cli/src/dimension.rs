@@ -817,8 +817,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    // Resolve (page, index) to an object id — the same addressing
-    // `move-annotation` uses, so an operator lists once and edits many.
+    // Resolve (page, index) to an id, as `move-annotation` does.
     let annot_id = {
         let slots = match session.page_slots() {
             Ok(slots) => slots,
@@ -864,7 +863,8 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
         |r: &pdfcer_core::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
 
     if args.dry_run {
-        let f = match session.reshape_annotation_preview(annot_id, edit) {
+        let annots = session.annotation_shapes();
+        let f = match annots.reshape_annotation_preview(annot_id, edit) {
             Ok(f) => f,
             Err(err) => return report_edit_error(args.input, &err),
         };
@@ -901,13 +901,13 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
 
-    let r = match session.reshape_annotation(annot_id, edit, args.modified) {
+    let mut annots = session.annotation_shapes_mut();
+    let r = match annots.reshape_annotation(annot_id, edit, args.modified) {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),
     };
 
-    // Disclosures, invisible-first: the measurement caveat cannot be seen
-    // on the page, the dropped properties can.
+    // Disclosures, invisible-first: the measurement caveat before drops.
     if r.measure_not_recomputed {
         eprintln!(
             "pdfcer: {}: this annotation carries /Measure; its stated measurement was NOT recomputed — the geometry moved, the number did not, so it may now read stale",
@@ -936,8 +936,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
         AppearanceWrite::InPlace(_) => "in-place",
         AppearanceWrite::Created(_) => "created",
         AppearanceWrite::CopiedOnWrite { .. } => "copied",
-        // `AppearanceWrite` is #[non_exhaustive]; a future variant must
-        // print SOMETHING rather than fail to compile a shell.
+        // `AppearanceWrite` is #[non_exhaustive]: a new variant must print.
         _ => "other",
     };
     let rep = &outcome.report;
@@ -1100,9 +1099,7 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    // Resolve (page, index) to an object id — the same addressing
-    // `annotation-vertex` and `move-annotation` use, so an operator lists
-    // once and edits many.
+    // Resolve (page, index) to an id, as `annotation-vertex` does.
     let annot_id = {
         let slots = match session.page_slots() {
             Ok(slots) => slots,
@@ -1148,7 +1145,10 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
         |r: &pdfcer_core::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
 
     if args.dry_run {
-        let f = match session.reshape_ink_preview(annot_id, &edit) {
+        let f = match session
+            .annotation_shapes()
+            .reshape_ink_preview(annot_id, &edit)
+        {
             Ok(f) => f,
             Err(err) => return report_edit_error(args.input, &err),
         };
@@ -1188,13 +1188,13 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
 
-    let r = match session.reshape_ink(annot_id, &edit, args.modified) {
+    let mut annots = session.annotation_shapes_mut();
+    let r = match annots.reshape_ink(annot_id, &edit, args.modified) {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),
     };
 
-    // Disclosures, invisible-first: whose artwork this was cannot be seen in
-    // the result, the dropped properties can.
+    // Disclosures, invisible-first: whose artwork it was before drops.
     if !r.forecast.appearance_was_pdfces {
         eprintln!(
             "pdfcer: {}: pdfcer did NOT draw this ink's appearance — it has been REPLACED with pdfcer's own polyline rendering of the /InkList. A smoothed stroke is now straight between its points.",
@@ -1223,8 +1223,7 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
         AppearanceWrite::InPlace(_) => "in-place",
         AppearanceWrite::Created(_) => "created",
         AppearanceWrite::CopiedOnWrite { .. } => "copied",
-        // `AppearanceWrite` is #[non_exhaustive]; a future variant must print
-        // SOMETHING rather than fail to compile a shell.
+        // `AppearanceWrite` is #[non_exhaustive]: a new variant must print.
         _ => "other",
     };
     let f = &r.forecast;

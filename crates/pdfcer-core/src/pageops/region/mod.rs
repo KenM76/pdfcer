@@ -418,7 +418,7 @@ fn flatten(session: &mut EditSession, report: &mut RegionReport) -> Result<(), R
         Err(err) => return Err(err.into()),
     }
     let dimensions = ce_dimensions(session)?;
-    let done = session.flatten_annotations(0, None)?;
+    let done = session.annotations_mut().flatten_annotations(0, None)?;
     report.annotations_flattened = done.flattened;
     report.ce_dimensions_flattened = dimensions
         .iter()

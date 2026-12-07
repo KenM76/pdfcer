@@ -164,12 +164,17 @@ pub(crate) fn cmd_group_annotations(
                 }
             }
             let result = match merge {
-                Some(nesting) => session.merge_annotation_groups(named, &ids, nesting),
-                None => session.group_annotations(named, &ids),
+                Some(nesting) => session
+                    .annotations_mut()
+                    .merge_annotation_groups(named, &ids, nesting),
+                None => session.annotations_mut().group_annotations(named, &ids),
             };
             ("group-annotations", result)
         }
-        None => ("ungroup-annotations", session.ungroup_annotations(named)),
+        None => (
+            "ungroup-annotations",
+            session.annotations_mut().ungroup_annotations(named),
+        ),
     };
     let out = match result {
         Ok(out) => out,

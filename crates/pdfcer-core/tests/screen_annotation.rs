@@ -101,7 +101,10 @@ fn a_screen_carries_the_whole_viable_rendition_chain() {
         note: Some(MarkupNote::new("Plays the walkthrough").by("Ken")),
         ..Default::default()
     };
-    let id = s.add_screen_annotation(0, &spec, &options).unwrap();
+    let id = s
+        .annotations_mut()
+        .add_screen_annotation(0, &spec, &options)
+        .unwrap();
     let doc = saved(&s);
 
     let annot = dict(&doc, id);
@@ -161,6 +164,7 @@ fn page_open_puts_the_action_in_aa_po_and_the_temp_policy_is_written() {
     spec.trigger = ScreenTrigger::PageOpen;
     spec.temp_access = MediaTempAccess::Never;
     let id = s
+        .annotations_mut()
         .add_screen_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
     let doc = saved(&s);
@@ -179,7 +183,8 @@ fn one_undo_removes_a_screen_and_its_chain() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let spec = ScreenSpec::new(RECT, "clip.mp4", "video/mp4", CLIP.to_vec());
-    s.add_screen_annotation(0, &spec, &MarkupOptions::default())
+    s.annotations_mut()
+        .add_screen_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
     assert!(s.undo().is_some());
     assert_eq!(
@@ -193,7 +198,8 @@ fn a_missing_page_is_refused() {
     let mut s = EditSession::new(Document::from_bytes(one_page_pdf()).unwrap());
     let spec = ScreenSpec::new(RECT, "clip.mp4", "video/mp4", CLIP.to_vec());
     assert!(matches!(
-        s.add_screen_annotation(4, &spec, &MarkupOptions::default()),
+        s.annotations_mut()
+            .add_screen_annotation(4, &spec, &MarkupOptions::default()),
         Err(EditError::PageOutOfRange { index: 4, count: 1 })
     ));
 }

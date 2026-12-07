@@ -957,6 +957,7 @@ fn a_markup_annotation_copies_and_pastes() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut source = EditSession::new(doc);
     source
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -974,7 +975,10 @@ fn a_markup_annotation_copies_and_pastes() {
         )
         .expect("author a square");
 
-    let clip = source.copy_annotations(0, &[0]).expect("copy it");
+    let clip = source
+        .annotations()
+        .copy_annotations(0, &[0])
+        .expect("copy it");
     assert_eq!(clip.annotation_count(), 1);
     assert_eq!(
         clip.annotations[0].label(),
@@ -1044,7 +1048,10 @@ fn a_ce_dimension_carries_its_group_across_documents() {
         )
         .expect("author a ce dimension");
 
-    let copied = source.copy_annotations(0, &[0]).expect("copy it");
+    let copied = source
+        .annotations()
+        .copy_annotations(0, &[0])
+        .expect("copy it");
     assert_eq!(copied.annotation_count(), 1);
     assert_eq!(
         copied.annotations[0].label(),
@@ -1119,6 +1126,7 @@ fn a_rotated_square_annotation_encloses_and_discloses() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
     session
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -1135,7 +1143,7 @@ fn a_rotated_square_annotation_encloses_and_discloses() {
             },
         )
         .unwrap();
-    let clip = session.copy_annotations(0, &[0]).unwrap();
+    let clip = session.annotations().copy_annotations(0, &[0]).unwrap();
 
     let quarter = Matrix::rotate(std::f64::consts::FRAC_PI_2).about(Point::new(0.0, 0.0));
     let outcome = session.paste_objects(0, &clip, quarter).expect("it pastes");
@@ -1192,8 +1200,8 @@ fn a_clip_says_whether_serialisation_would_lose_anything() {
         border_width: 1.0,
         border_effect: None,
     };
-    session.add_markup(0, &spec).unwrap();
-    let with_annots = session.copy_annotations(0, &[0]).unwrap();
+    session.annotations_mut().add_markup(0, &spec).unwrap();
+    let with_annots = session.annotations().copy_annotations(0, &[0]).unwrap();
     assert!(
         with_annots.annotations_survive_serialisation(),
         "and so does one holding annotations, since Pass 169.0"
@@ -1224,6 +1232,7 @@ fn copy_selection_takes_both_address_spaces_at_once() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
     session
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {

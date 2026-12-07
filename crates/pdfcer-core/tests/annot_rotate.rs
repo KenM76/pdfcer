@@ -96,7 +96,10 @@ fn triangle() -> (EditSession, ObjId) {
         interior: None,
         width: 1.0,
     };
-    let id = s.add_markup(0, &spec).expect("author the polygon");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author the polygon");
     (s, id)
 }
 
@@ -120,7 +123,9 @@ fn four_quarter_turns_return_every_coordinate_to_its_start() {
     let start_rect = nums(&before, &dict_of(&before, id), b"Rect");
 
     for _ in 0..4 {
-        s.rotate_annotation(id, ANCHOR, 90.0).expect("quarter turn");
+        s.annotations_mut()
+            .rotate_annotation(id, ANCHOR, 90.0)
+            .expect("quarter turn");
     }
 
     let after = reload(&s);
@@ -149,7 +154,9 @@ fn four_quarter_turns_return_every_coordinate_to_its_start() {
 #[test]
 fn a_vertex_on_the_anchor_does_not_move() {
     let (mut s, id) = triangle();
-    s.rotate_annotation(id, ANCHOR, 37.0).expect("rotate");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 37.0)
+        .expect("rotate");
     let after = reload(&s);
     let v = nums(&after, &dict_of(&after, id), b"Vertices");
     assert!(
@@ -165,7 +172,9 @@ fn a_vertex_on_the_anchor_does_not_move() {
 #[test]
 fn a_quarter_turn_maps_the_offset_the_way_the_arithmetic_says() {
     let (mut s, id) = triangle();
-    s.rotate_annotation(id, ANCHOR, 90.0).expect("rotate");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 90.0)
+        .expect("rotate");
     let after = reload(&s);
     let v = nums(&after, &dict_of(&after, id), b"Vertices");
     assert!(
@@ -191,7 +200,9 @@ fn rect_grows_at_forty_five_degrees_and_not_at_ninety() {
     let start = reload(&s);
     let start_area = area(&nums(&start, &dict_of(&start, id), b"Rect"));
 
-    s.rotate_annotation(id, ANCHOR, 45.0).expect("45");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 45.0)
+        .expect("45");
     let at45 = reload(&s);
     let area45 = area(&nums(&at45, &dict_of(&at45, id), b"Rect"));
     assert!(
@@ -200,7 +211,9 @@ fn rect_grows_at_forty_five_degrees_and_not_at_ninety() {
     );
 
     let (mut s2, id2) = triangle();
-    s2.rotate_annotation(id2, ANCHOR, 90.0).expect("90");
+    s2.annotations_mut()
+        .rotate_annotation(id2, ANCHOR, 90.0)
+        .expect("90");
     let at90 = reload(&s2);
     let area90 = area(&nums(&at90, &dict_of(&at90, id2), b"Rect"));
     assert!(
@@ -222,7 +235,10 @@ fn rect_grows_at_forty_five_degrees_and_not_at_ninety() {
 #[test]
 fn the_appearance_matrix_is_composed_with_what_was_already_there() {
     let (mut s, id) = triangle();
-    let out = s.rotate_annotation(id, ANCHOR, 90.0).expect("rotate");
+    let out = s
+        .annotations_mut()
+        .rotate_annotation(id, ANCHOR, 90.0)
+        .expect("rotate");
     assert!(
         out.appearance_matrix_updated,
         "the rotation must reach the appearance, or the artwork stays put \
@@ -261,7 +277,7 @@ fn the_appearance_matrix_is_composed_with_what_was_already_there() {
 #[test]
 fn a_non_finite_angle_is_refused_by_name() {
     let (mut s, id) = triangle();
-    match s.rotate_annotation(id, ANCHOR, f64::NAN) {
+    match s.annotations_mut().rotate_annotation(id, ANCHOR, f64::NAN) {
         Err(EditError::ResizeFactorInvalid { axis, .. }) => assert_eq!(axis, "degrees"),
         other => panic!("NaN must be refused, got {other:?}"),
     }
@@ -275,7 +291,7 @@ fn a_widget_is_refused_and_the_message_names_the_mk_r_mechanism() {
         .iter()
         .find_map(|a| a.id)
         .expect("a widget");
-    match s.rotate_annotation(id, ANCHOR, 90.0) {
+    match s.annotations_mut().rotate_annotation(id, ANCHOR, 90.0) {
         Err(EditError::AnnotationMoveWrongVerb { why, .. }) => {
             assert!(why.contains("/MK /R"), "{why}");
         }
@@ -296,7 +312,10 @@ fn rect_differences_are_left_alone_and_reported() {
         .expect("the square");
 
     let before = nums(&reload(&s), &dict_of(&reload(&s), id), b"RD");
-    let out = s.rotate_annotation(id, ANCHOR, 30.0).expect("rotate");
+    let out = s
+        .annotations_mut()
+        .rotate_annotation(id, ANCHOR, 30.0)
+        .expect("rotate");
     assert!(
         out.rect_differences_untouched,
         "the omission must be disclosed, not silent"
@@ -326,7 +345,9 @@ fn a_producers_existing_matrix_survives_the_rotation() {
         .and_then(|a| a.id)
         .expect("the stamp");
 
-    s.rotate_annotation(id, ANCHOR, 90.0).expect("rotate");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 90.0)
+        .expect("rotate");
 
     let after = reload(&s);
     let ap_id = match dict_of(&after, id).get(b"AP") {

@@ -115,7 +115,9 @@ const VERBS: [Verb; 3] = [Verb::Markup, Verb::Text, Verb::Image];
 fn add(s: &mut EditSession, verb: Verb, field: &str) {
     match verb {
         Verb::Markup => {
-            s.add_markup_as_content(0, &ink(), &signed(field)).unwrap();
+            s.annotations_mut()
+                .add_markup_as_content(0, &ink(), &signed(field))
+                .unwrap();
         }
         Verb::Text => {
             s.add_text(&text().with_hand_signature(field)).unwrap();
@@ -302,7 +304,8 @@ fn marks_for_several_fields_are_told_apart() {
 fn an_empty_field_name_is_refused() {
     let mut s = session(ONE_PATH);
     assert!(matches!(
-        s.add_markup_as_content(0, &ink(), &signed("")),
+        s.annotations_mut()
+            .add_markup_as_content(0, &ink(), &signed("")),
         Err(EditError::HandSignature(HandSignatureError::EmptyFieldName))
     ));
     let err = s.add_text(&text().with_hand_signature("")).unwrap_err();
@@ -331,7 +334,8 @@ fn an_empty_field_name_is_refused() {
 fn the_annotation_route_refuses_a_hand_signature() {
     let mut s = session(ONE_PATH);
     assert!(matches!(
-        s.add_markup_with(0, &ink(), &signed(FIELD)),
+        s.annotations_mut()
+            .add_markup_with(0, &ink(), &signed(FIELD)),
         Err(EditError::HandSignature(HandSignatureError::NotPageContent))
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -347,7 +351,9 @@ fn a_layer_and_a_hand_signature_nest() {
         layer: Some(layer),
         ..signed(FIELD)
     };
-    s.add_markup_as_content(0, &ink(), &options).unwrap();
+    s.annotations_mut()
+        .add_markup_as_content(0, &ink(), &options)
+        .unwrap();
     s.add_text(&text().on_layer(layer).with_hand_signature(FIELD))
         .unwrap();
     let img = image();

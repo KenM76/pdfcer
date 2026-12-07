@@ -324,7 +324,7 @@ fn deleting_an_ordinary_outline_item_still_works() {
 #[test]
 fn a_popup_that_is_a_page_tree_node_is_not_deleted_as_collateral() {
     let mut s = session("popup-is-pagetree-node.pdf");
-    let _ = s.delete_annotation(ObjId::new(4, 0));
+    let _ = s.annotations_mut().delete_annotation(ObjId::new(4, 0));
     assert_document_survived(&s, "delete_annotation /Popup");
 }
 
@@ -335,6 +335,7 @@ fn a_popup_that_is_a_page_tree_node_is_not_deleted_as_collateral() {
 fn an_ordinary_popup_is_still_removed_with_its_parent() {
     let mut s = session("popup-control.pdf");
     let outcome = s
+        .annotations_mut()
         .delete_annotation(ObjId::new(4, 0))
         .expect("an ordinary annotation with a /Popup");
     assert!(

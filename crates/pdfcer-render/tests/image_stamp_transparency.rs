@@ -51,6 +51,7 @@ fn an_image_stamp_is_transparent_where_its_png_was() {
     };
     let mut session = EditSession::new(blank_page_doc());
     session
+        .annotations_mut()
         .add_image_stamp(0, rect, &image, &MarkupOptions::default())
         .unwrap();
     let (bytes, _) = session

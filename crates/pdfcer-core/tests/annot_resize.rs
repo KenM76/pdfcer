@@ -105,7 +105,10 @@ fn bs_width(doc: &Document, d: &Dict) -> Option<f64> {
 
 fn with_markup(spec: &MarkupSpec) -> (EditSession, ObjId) {
     let mut s = session("annot/demo-annotated.pdf");
-    let id = s.add_markup(0, spec).expect("author the markup");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, spec)
+        .expect("author the markup");
     (s, id)
 }
 
@@ -159,6 +162,7 @@ fn geometry_and_rect_scale_about_the_same_anchor() {
     let (mut s, id) = with_markup(&spec);
 
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 2.0, 2.0, &ResizeOptions::default())
         .expect("polygon resizes");
     assert!(
@@ -207,6 +211,7 @@ fn geometry_and_rect_scale_about_the_same_anchor() {
 fn default_options_leave_the_stroke_width_alone() {
     let (mut s, id) = with_markup(&square());
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 3.0, 3.0, &ResizeOptions::default())
         .expect("square resizes");
 
@@ -230,6 +235,7 @@ fn the_toggle_scales_the_stroke_width() {
     let (mut s, id) = with_markup(&square());
     let opts = ResizeOptions::new().with_scale_stroke_width(true);
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 3.0, 3.0, &opts)
         .expect("square resizes");
 
@@ -255,6 +261,7 @@ fn non_uniform_stroke_scaling_uses_the_disclosed_geometric_mean() {
     let (mut s, id) = with_markup(&square());
     let opts = ResizeOptions::new().with_scale_stroke_width(true);
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 4.0, 1.0, &opts)
         .expect("square resizes non-uniformly");
 
@@ -285,6 +292,7 @@ fn rect_differences_scale_while_the_border_width_does_not() {
     let (mut s, id) = rd_fixture();
 
     let out = s
+        .annotations_mut()
         .resize_annotation(
             id,
             ANCHOR,
@@ -327,6 +335,7 @@ fn keep_rect_differences_opts_out() {
         .with_keep_rect_differences(true)
         .with_allow_appearance_distortion(true);
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 3.0, 5.0, &opts)
         .expect("square resizes");
     assert_eq!(out.rect_differences_scaled, Some(false));
@@ -352,7 +361,10 @@ fn a_zero_or_non_finite_factor_is_refused_by_name() {
         (2.0, f64::INFINITY, "sy"),
     ] {
         let (mut s, id) = with_markup(&square());
-        match s.resize_annotation(id, ANCHOR, sx, sy, &ResizeOptions::default()) {
+        match s
+            .annotations_mut()
+            .resize_annotation(id, ANCHOR, sx, sy, &ResizeOptions::default())
+        {
             Err(EditError::ResizeFactorInvalid { axis: got, .. }) => assert_eq!(got, axis),
             other => panic!("sx={sx} sy={sy} should be refused, got {other:?}"),
         }
@@ -365,7 +377,8 @@ fn a_zero_or_non_finite_factor_is_refused_by_name() {
 #[test]
 fn a_negative_factor_mirrors_and_normalises_the_rect() {
     let (mut s, id) = with_markup(&square());
-    s.resize_annotation(id, ANCHOR, -1.0, 1.0, &ResizeOptions::default())
+    s.annotations_mut()
+        .resize_annotation(id, ANCHOR, -1.0, 1.0, &ResizeOptions::default())
         .expect("a mirror is a legitimate resize");
 
     let after = reload(&s);
@@ -393,7 +406,10 @@ fn a_widget_is_refused_and_the_message_names_the_right_verb() {
         .find_map(|a| a.id)
         .expect("a widget with an object identity");
 
-    match s.resize_annotation(id, ANCHOR, 2.0, 2.0, &ResizeOptions::default()) {
+    match s
+        .annotations_mut()
+        .resize_annotation(id, ANCHOR, 2.0, 2.0, &ResizeOptions::default())
+    {
         Err(EditError::AnnotationMoveWrongVerb { use_instead, .. }) => {
             assert!(
                 use_instead.starts_with("edit_widget"),
@@ -414,6 +430,7 @@ fn a_widget_is_refused_and_the_message_names_the_right_verb() {
 fn a_pdfcer_authored_appearance_is_rebuilt() {
     let (mut s, id) = with_markup(&square());
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 2.0, 3.0, &ResizeOptions::default())
         .expect("pdfcer redraws its own artwork");
     assert_eq!(out.appearance, ResizedAppearance::Rebuilt);
@@ -437,7 +454,10 @@ fn a_foreign_appearance_is_not_redrawn_and_the_refusal_says_why() {
     // this test manufactured.
     let (mut s, id) = rd_fixture();
 
-    match s.resize_annotation(id, ANCHOR, 2.0, 3.0, &ResizeOptions::default()) {
+    match s
+        .annotations_mut()
+        .resize_annotation(id, ANCHOR, 2.0, 3.0, &ResizeOptions::default())
+    {
         Err(EditError::ResizeAppearanceNotRebuildable { uniform, why, .. }) => {
             assert!(!uniform, "4:1 is not uniform");
             assert!(
@@ -459,6 +479,7 @@ fn a_foreign_appearance_carries_exactly_when_uniform_and_stroke_scaling_is_on() 
     let (mut s, id) = rd_fixture();
     let opts = ResizeOptions::new().with_scale_stroke_width(true);
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 2.0, 2.0, &opts)
         .expect("no flag should be needed for the exact case");
     assert_eq!(out.appearance, ResizedAppearance::CarriedUniform);
@@ -477,6 +498,7 @@ fn allow_appearance_distortion_proceeds_and_names_the_distortion() {
     let (mut s, id) = rd_fixture();
     let opts = ResizeOptions::new().with_allow_appearance_distortion(true);
     let out = s
+        .annotations_mut()
         .resize_annotation(id, ANCHOR, 4.0, 1.0, &opts)
         .expect("the distortion was accepted knowingly");
     assert_eq!(out.appearance, ResizedAppearance::CarriedDistorted);
@@ -498,7 +520,8 @@ fn one_undo_restores_every_key_the_resize_touched() {
     let before_rect = nums(&before, &before_d, b"Rect");
 
     let opts = ResizeOptions::new().with_scale_stroke_width(true);
-    s.resize_annotation(id, ANCHOR, 2.5, 2.5, &opts)
+    s.annotations_mut()
+        .resize_annotation(id, ANCHOR, 2.5, 2.5, &opts)
         .expect("resize");
     assert!(
         s.undo().is_some(),

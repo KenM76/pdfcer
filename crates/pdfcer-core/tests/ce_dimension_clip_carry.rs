@@ -43,7 +43,9 @@ fn source() -> (EditSession, DimensionId) {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, kind)
         .unwrap();
-    s.set_annotation_flags(annot, AnnotFlags(FLAGS)).unwrap();
+    s.annotations_mut()
+        .set_annotation_flags(annot, AnnotFlags(FLAGS))
+        .unwrap();
     (s, d)
 }
 
@@ -52,7 +54,7 @@ fn copy(s: &EditSession, id: DimensionId) -> ObjectClip {
     let page = s.page_slots().unwrap()[0].id;
     let annots = pdfcer_core::annot::page_annotations(&s.graph(), page);
     let index = annots.iter().position(|a| a.id == Some(annot)).unwrap();
-    let clip = s.copy_annotations(0, &[index]).unwrap();
+    let clip = s.annotations().copy_annotations(0, &[index]).unwrap();
     assert_eq!(clip.version, CLIP_VERSION);
     ObjectClip::from_bytes(&clip.to_bytes()).unwrap()
 }

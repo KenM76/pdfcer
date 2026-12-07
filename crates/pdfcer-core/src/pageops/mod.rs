@@ -1013,7 +1013,7 @@ mod tests {
             border_effect: None,
         };
         let expected = crate::annot_author::build_appearance(&spec).ap_content;
-        session.add_markup(0, &spec).unwrap();
+        session.annotations_mut().add_markup(0, &spec).unwrap();
 
         // Build the view over the SESSION (its overlay graph + combined
         // authored source), then extract page 0.

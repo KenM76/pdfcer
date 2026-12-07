@@ -90,6 +90,7 @@ fn authoring_at_an_opacity_is_one_command() {
     let mut s = session("annot/no-ap-circle.pdf");
     let before = s.undo_depth();
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -128,8 +129,9 @@ fn authoring_at_an_opacity_is_one_command() {
 fn the_plain_verb_is_the_options_verb_with_defaults() {
     let mut a = session("annot/no-ap-circle.pdf");
     let mut b = session("annot/no-ap-circle.pdf");
-    let ia = a.add_markup(0, &square()).expect("plain");
+    let ia = a.annotations_mut().add_markup(0, &square()).expect("plain");
     let ib = b
+        .annotations_mut()
         .add_markup_with(0, &square(), &MarkupOptions::default())
         .expect("with defaults");
     assert_eq!(ia, ib, "same object number, same allocation order");
@@ -148,6 +150,7 @@ fn the_plain_verb_is_the_options_verb_with_defaults() {
 fn an_absent_opacity_writes_no_key_at_all() {
     let mut s = session("annot/no-ap-circle.pdf");
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -178,6 +181,7 @@ fn an_absent_opacity_writes_no_key_at_all() {
 fn an_explicit_one_is_written_and_is_not_the_same_as_absent() {
     let mut s = session("annot/no-ap-circle.pdf");
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -196,6 +200,7 @@ fn zero_and_one_are_both_in_range() {
     for alpha in [0.0, 1.0] {
         let mut s = session("annot/no-ap-circle.pdf");
         let id = s
+            .annotations_mut()
             .add_markup_with(
                 0,
                 &square(),
@@ -229,6 +234,7 @@ fn an_out_of_range_opacity_is_refused_with_nothing_authored() {
         let mut s = session("annot/no-ap-circle.pdf");
         let depth = s.undo_depth();
         let err = s
+            .annotations_mut()
             .add_markup_with(
                 0,
                 &square(),
@@ -275,6 +281,7 @@ fn a_sticky_note_is_a_markup_annotation_and_takes_an_opacity() {
         open: false,
     };
     let id = s
+        .annotations_mut()
         .add_text_annotation_with(
             0,
             &spec,
@@ -316,6 +323,7 @@ fn the_text_route_refuses_out_of_range_identically() {
         open: false,
     };
     let err = s
+        .annotations_mut()
         .add_text_annotation_with(
             0,
             &spec,
@@ -351,6 +359,7 @@ fn the_text_route_refuses_out_of_range_identically() {
 fn the_appearance_stream_can_carry_no_alpha_of_its_own() {
     let mut s = session("annot/no-ap-circle.pdf");
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),

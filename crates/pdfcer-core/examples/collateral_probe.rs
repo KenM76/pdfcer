@@ -393,9 +393,10 @@ fn main() {
             "popup-is-pagetree-node.pdf",
             false,
             |s| {
-                show(s.delete_annotation(ObjId::new(4, 0)), |d| {
-                    format!("Ok(popup_removed={})", d.popup_removed)
-                })
+                show(
+                    s.annotations_mut().delete_annotation(ObjId::new(4, 0)),
+                    |d| format!("Ok(popup_removed={})", d.popup_removed),
+                )
             },
         ),
         run(
@@ -403,9 +404,10 @@ fn main() {
             "popup-control.pdf",
             true,
             |s| {
-                show(s.delete_annotation(ObjId::new(4, 0)), |d| {
-                    format!("Ok(popup_removed={})", d.popup_removed)
-                })
+                show(
+                    s.annotations_mut().delete_annotation(ObjId::new(4, 0)),
+                    |d| format!("Ok(popup_removed={})", d.popup_removed),
+                )
             },
         ),
         // -- SITE 7: detach_file -------------------------------------------

@@ -252,6 +252,7 @@ mod embed {
             .expect("embeds");
         let image_id = outcome.poster_image_id.expect("poster image written");
         session
+            .annotations_mut()
             .resize_annotation(
                 outcome.annot_id,
                 (20.0, 20.0),
@@ -328,19 +329,24 @@ mod embed {
             .add_3d_annotation(1, &spec, &MarkupOptions::default())
             .expect("embeds")
             .annot_id;
-        session.move_annotation(id, 5.0, 5.0).expect("moves");
+        session
+            .annotations_mut()
+            .move_annotation(id, 5.0, 5.0)
+            .expect("moves");
         // pdfcer drew the placeholder, so a resize redraws it at the new
         // size, non-uniform included, and recognises its own redraw again.
         session
+            .annotations_mut()
             .resize_annotation(id, (20.0, 20.0), 0.5, 1.5, &ResizeOptions::default())
             .expect("resizes");
         session
+            .annotations_mut()
             .resize_annotation(id, (20.0, 20.0), 2.0, 2.0, &ResizeOptions::default())
             .expect("resizes again");
         // Another producer's poster (the fixture's empty form) is not
         // pdfcer's to redraw.
         assert!(matches!(
-            session.resize_annotation(
+            session.annotations_mut().resize_annotation(
                 ObjId::new(5, 0),
                 (0.0, 0.0),
                 2.0,
@@ -354,7 +360,10 @@ mod embed {
             .iter()
             .position(|a| a.id == Some(id))
             .expect("still on page");
-        let clip = session.copy_annotations(1, &[at]).expect("copies");
+        let clip = session
+            .annotations()
+            .copy_annotations(1, &[at])
+            .expect("copies");
         session
             .paste_objects(0, &clip, Matrix::IDENTITY)
             .expect("pastes");

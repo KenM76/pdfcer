@@ -286,6 +286,7 @@ fn stretching_a_stamp_keeps_its_text_size() {
         ury: 80.0,
     };
     let id = session
+        .annotations_mut()
         .add_text_annotation(
             0,
             &spec(drawn, "APPROVED FOR CONSTRUCTION", StampStyle::default()),
@@ -303,6 +304,7 @@ fn stretching_a_stamp_keeps_its_text_size() {
     // here until the height moved too — the fixture, not the code, was what
     // made the assertion meaningless.
     session
+        .annotations_mut()
         .resize_annotation(
             id,
             (drawn.llx, drawn.lly),

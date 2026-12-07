@@ -99,7 +99,7 @@ fn an_annots_entry_that_is_the_catalog_is_refused_not_deleted() {
 
     let mut refusals = 0;
     for id in &ids {
-        match s.delete_annotation(*id) {
+        match s.annotations_mut().delete_annotation(*id) {
             Err(EditError::AnnotationObjectIsStructural { .. })
             | Err(EditError::FieldObjectIsInPageTree { .. }) => refusals += 1,
             // Any other refusal is acceptable — this fixture is malformed and
@@ -133,7 +133,7 @@ fn an_annots_entry_that_is_the_catalog_is_refused_not_deleted() {
 fn an_annots_entry_that_is_a_page_tree_node_is_refused_not_deleted() {
     let mut s = session("structural-annots-pages-node.pdf");
     for id in annots_of_page(&s, 0) {
-        if s.delete_annotation(id).is_ok() {
+        if s.annotations_mut().delete_annotation(id).is_ok() {
             panic!("deleted object {id:?}, which is a page-tree node");
         }
     }
@@ -151,7 +151,7 @@ fn an_ordinary_annotation_on_the_same_shape_still_deletes() {
 
     let outcomes: Vec<bool> = ids
         .iter()
-        .map(|id| s.delete_annotation(*id).is_ok())
+        .map(|id| s.annotations_mut().delete_annotation(*id).is_ok())
         .collect();
     assert!(
         outcomes.contains(&true),

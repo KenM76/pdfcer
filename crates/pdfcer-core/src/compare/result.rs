@@ -214,6 +214,7 @@ fn mark_one(
             ..CaretSpec::new(caret_rect(at.rect))
         };
         session
+            .annotations_mut()
             .add_caret_annotation(at.page, &spec, &opts)
             .map_err(|e| e.to_string())?;
         return Ok(1);
@@ -234,6 +235,7 @@ fn mark_one(
             color,
         };
         session
+            .annotations_mut()
             .add_markup_with(page, &spec, &opts)
             .map_err(|e| e.to_string())?;
         made += 1;

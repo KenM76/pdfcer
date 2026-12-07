@@ -243,7 +243,8 @@ fn set_annot_opacity_signposts_the_style_verb_for_a_ce_dimension() {
     let (mut s, annot, _) = session_with_one();
     let depth = s.undo_depth();
     assert!(matches!(
-        s.set_annot_opacity(annot, pdfcer_core::edit::StyleEdit::Set(0.5)),
+        s.annotations_mut()
+            .set_annot_opacity(annot, pdfcer_core::edit::StyleEdit::Set(0.5)),
         Err(EditError::AnnotationIsCeDimension { .. })
     ));
     assert_eq!(s.undo_depth(), depth);

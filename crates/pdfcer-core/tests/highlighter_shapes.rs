@@ -83,15 +83,22 @@ fn assert_multiply(doc: &Document, id: ObjId) {
 #[test]
 fn a_highlighter_circle_is_multiply_on_the_annotation_and_in_its_appearance() {
     let mut s = session();
-    let id = s.add_markup_with(0, &circle(), &highlighter()).unwrap();
+    let id = s
+        .annotations_mut()
+        .add_markup_with(0, &circle(), &highlighter())
+        .unwrap();
     assert_multiply(&reload(&s), id);
 }
 
 #[test]
 fn a_resize_keeps_the_highlighter_blend() {
     let mut s = session();
-    let id = s.add_markup_with(0, &circle(), &highlighter()).unwrap();
-    s.resize_annotation(id, (100.0, 100.0), 2.0, 1.5, &ResizeOptions::default())
+    let id = s
+        .annotations_mut()
+        .add_markup_with(0, &circle(), &highlighter())
+        .unwrap();
+    s.annotations_mut()
+        .resize_annotation(id, (100.0, 100.0), 2.0, 1.5, &ResizeOptions::default())
         .unwrap();
     assert_multiply(&reload(&s), id);
 }
@@ -99,7 +106,7 @@ fn a_resize_keeps_the_highlighter_blend() {
 #[test]
 fn a_plain_circle_is_not_a_highlighter() {
     let mut s = session();
-    let id = s.add_markup(0, &circle()).unwrap();
+    let id = s.annotations_mut().add_markup(0, &circle()).unwrap();
     let doc = reload(&s);
     let d = dict_of(&doc, id);
     assert!(!annot_author::is_highlighter(&d));

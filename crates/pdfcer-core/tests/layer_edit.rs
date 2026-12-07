@@ -822,6 +822,7 @@ fn set_annotation_layer_puts_moves_and_clears() {
     let mut s = annot_session("", "Square");
     let annot = ObjId::new(6, 0);
     let put = s
+        .annotations_mut()
         .set_annotation_layer(annot, Some(ObjId::new(4, 0)))
         .unwrap();
     assert!(put.changed && put.popup_written);
@@ -829,12 +830,16 @@ fn set_annotation_layer_puts_moves_and_clears() {
     assert_eq!((oc_of(&s, 6), oc_of(&s, 8)), (Some("Welds"), Some("Welds")));
 
     let moved = s
+        .annotations_mut()
         .set_annotation_layer(annot, Some(ObjId::new(9, 0)))
         .unwrap();
     assert_eq!(moved.before, Some(ObjId::new(4, 0)));
     assert_eq!((oc_of(&s, 6), oc_of(&s, 8)), (Some("Holes"), Some("Holes")));
 
-    let cleared = s.set_annotation_layer(annot, None).unwrap();
+    let cleared = s
+        .annotations_mut()
+        .set_annotation_layer(annot, None)
+        .unwrap();
     assert!(cleared.changed && cleared.after.is_none());
     assert_eq!((oc_of(&s, 6), oc_of(&s, 8)), (None, None));
     assert_eq!(s.undo_depth(), 3);
@@ -847,7 +852,8 @@ fn set_annotation_layer_puts_moves_and_clears() {
 #[test]
 fn set_annotation_layer_no_op() {
     let mut s = annot_session("", "Square");
-    s.set_annotation_layer(ObjId::new(6, 0), None)
+    s.annotations_mut()
+        .set_annotation_layer(ObjId::new(6, 0), None)
         .map(|c| assert!(!c.changed))
         .unwrap();
     assert_eq!(s.undo_depth(), 0);
@@ -858,6 +864,7 @@ fn set_annotation_layer_no_op() {
 fn set_annotation_layer_replaces_a_membership_and_takes_widgets() {
     let mut s = annot_session("/OC 7 0 R", "Widget");
     let c = s
+        .annotations_mut()
         .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(9, 0)))
         .unwrap();
     assert_eq!(c.before, Some(ObjId::new(7, 0)));
@@ -869,12 +876,15 @@ fn set_annotation_layer_refusals() {
     let mut s = annot_session("", "Square");
     // The membership dictionary is not a registered group.
     assert!(matches!(
-        s.set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(7, 0))),
+        s.annotations_mut()
+            .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(7, 0))),
         Err(EditError::LayerNotFound { .. })
     ));
     let mut locked = annot_session("/F 128", "Square");
     assert!(matches!(
-        locked.set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(4, 0))),
+        locked
+            .annotations_mut()
+            .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(4, 0))),
         Err(EditError::AnnotationLocked { .. })
     ));
     assert_eq!(s.undo_depth() + locked.undo_depth(), 0);
@@ -884,7 +894,8 @@ fn set_annotation_layer_refusals() {
 #[test]
 fn set_annotation_layer_round_trips() {
     let mut s = annot_session("", "Square");
-    s.set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(9, 0)))
+    s.annotations_mut()
+        .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(9, 0)))
         .unwrap();
     assert_eq!(s.dirty_set().len(), 2);
     let (bytes, _) = s
@@ -1193,7 +1204,10 @@ fn on_holes() -> pdfcer_core::edit::MarkupOptions {
 #[test]
 fn add_markup_annotation_on_a_layer() {
     let mut s = content_session(ONE_PATH);
-    let id = s.add_markup_with(0, &square(), &on_holes()).unwrap();
+    let id = s
+        .annotations_mut()
+        .add_markup_with(0, &square(), &on_holes())
+        .unwrap();
     assert_eq!(
         dict(&s, id).get(b"OC").and_then(Object::as_reference),
         Some(holes())
@@ -1213,7 +1227,10 @@ fn add_markup_annotation_on_a_layer() {
 fn add_markup_as_content_on_a_layer() {
     let mut s = content_session(ONE_PATH);
     let original = saved_stream(&s, 5);
-    let drawn = s.add_markup_as_content(0, &square(), &on_holes()).unwrap();
+    let drawn = s
+        .annotations_mut()
+        .add_markup_as_content(0, &square(), &on_holes())
+        .unwrap();
     assert!(!drawn.objects.is_empty());
     let layers = layers_of(&mut s);
     assert_eq!(layers.first(), Some(&None));
@@ -1316,7 +1333,10 @@ fn merge_layers_retargets_xobject_oc() {
 #[test]
 fn merge_layers_retargets_annotation_oc() {
     let mut s = content_session(ONE_PATH);
-    let id = s.add_markup_with(0, &square(), &on_holes()).unwrap();
+    let id = s
+        .annotations_mut()
+        .add_markup_with(0, &square(), &on_holes())
+        .unwrap();
     let outcome = s.merge_layers(ObjId::new(4, 0), &[holes()]).unwrap();
     assert_eq!(outcome.annotations, 1);
     assert_eq!(

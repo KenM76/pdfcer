@@ -54,7 +54,9 @@ pub(crate) fn cmd_add_emf(args: &AddEmfArgs<'_>) -> u8 {
     };
     let result = if args.stamp {
         match args.markup.options(args.input, &session) {
-            Ok(options) => session.add_emf_stamp(page_index, rect, &emf, &options),
+            Ok(options) => session
+                .annotations_mut()
+                .add_emf_stamp(page_index, rect, &emf, &options),
             Err(code) => return code,
         }
     } else {

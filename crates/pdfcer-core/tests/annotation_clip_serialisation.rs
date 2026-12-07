@@ -331,8 +331,14 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
         width: 2.0,
         intensity: 1.25,
     };
-    source.add_markup(0, &spec).expect("author");
-    let clip = source.copy_annotations(0, &[0]).expect("copy");
+    source
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author");
+    let clip = source
+        .annotations()
+        .copy_annotations(0, &[0])
+        .expect("copy");
     assert!(
         clip.annotations_survive_serialisation(),
         "and the clip says so",
@@ -429,7 +435,7 @@ fn a_ce_dimension_survives_the_clip_file() {
         .position(|a| a.id.is_some())
         .expect("the ce dimension is on the page");
 
-    let clip = s.copy_annotations(0, &[index]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[index]).expect("copy");
     let wired = ObjectClip::from_bytes(&clip.to_bytes()).expect("round trip");
     assert_eq!(
         wired.annotations, clip.annotations,
@@ -474,24 +480,25 @@ fn a_sticky_note_survives_a_copy_and_a_paste() {
     use pdfcer_core::vector::{Matrix, ObjectClip};
 
     let mut s = session("hello.pdf");
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::Sticky {
-            rect: Rect {
-                llx: 30.0,
-                lly: 30.0,
-                urx: 54.0,
-                ury: 54.0,
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::Sticky {
+                rect: Rect {
+                    llx: 30.0,
+                    lly: 30.0,
+                    urx: 54.0,
+                    ury: 54.0,
+                },
+                icon: StickyIcon::Comment,
+                contents: "check this dimension".to_owned(),
+                color: Color::Rgb(1.0, 0.85, 0.0),
+                open: false,
             },
-            icon: StickyIcon::Comment,
-            contents: "check this dimension".to_owned(),
-            color: Color::Rgb(1.0, 0.85, 0.0),
-            open: false,
-        },
-    )
-    .expect("author a sticky note");
+        )
+        .expect("author a sticky note");
 
-    let clip = s.copy_annotations(0, &[0]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let wired = ObjectClip::from_bytes(&clip.to_bytes()).expect("through the wire");
     assert_eq!(wired.annotations, clip.annotations, "unchanged on the wire");
 
@@ -542,23 +549,24 @@ fn a_stamp_survives_a_copy_and_a_paste() {
     use pdfcer_core::vector::{Matrix, ObjectClip};
 
     let mut s = session("hello.pdf");
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::Stamp {
-            rect: Rect {
-                llx: 20.0,
-                lly: 20.0,
-                urx: 140.0,
-                ury: 60.0,
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::Stamp {
+                rect: Rect {
+                    llx: 20.0,
+                    lly: 20.0,
+                    urx: 140.0,
+                    ury: 60.0,
+                },
+                name: StampName::Draft,
+                label: Some("SUPERSEDED".to_owned()),
+                color: Color::Rgb(0.8, 0.0, 0.0),
+                style: StampStyle::default(),
             },
-            name: StampName::Draft,
-            label: Some("SUPERSEDED".to_owned()),
-            color: Color::Rgb(0.8, 0.0, 0.0),
-            style: StampStyle::default(),
-        },
-    )
-    .expect("author a stamp");
-    let clip = s.copy_annotations(0, &[0]).expect("copy");
+        )
+        .expect("author a stamp");
+    let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let wired = ObjectClip::from_bytes(&clip.to_bytes()).expect("wire");
     let mut destination = session("minimal.pdf");
     assert_eq!(
@@ -582,29 +590,30 @@ fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
     use pdfcer_core::vector::{Matrix, ObjectClip};
 
     let mut s = session("hello.pdf");
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::FreeText {
-            rect: Rect {
-                llx: 20.0,
-                lly: 20.0,
-                urx: 180.0,
-                ury: 70.0,
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::FreeText {
+                rect: Rect {
+                    llx: 20.0,
+                    lly: 20.0,
+                    urx: 180.0,
+                    ury: 70.0,
+                },
+                text: "revise per RFI 12".to_owned(),
+                font: Std14::Helvetica,
+                font_size: 10.0,
+                color: TextColor::Rgb(0.0, 0.0, 0.8),
+                quadding: Quadding::Left,
+                multiline: true,
+                border: Some(Color::Gray(0.0)),
+                border_width: 1.0,
+                frame: Default::default(),
             },
-            text: "revise per RFI 12".to_owned(),
-            font: Std14::Helvetica,
-            font_size: 10.0,
-            color: TextColor::Rgb(0.0, 0.0, 0.8),
-            quadding: Quadding::Left,
-            multiline: true,
-            border: Some(Color::Gray(0.0)),
-            border_width: 1.0,
-            frame: Default::default(),
-        },
-    )
-    .expect("author a text box");
+        )
+        .expect("author a text box");
 
-    let clip = s.copy_annotations(0, &[0]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let wired = ObjectClip::from_bytes(&clip.to_bytes()).expect("wire");
     let mut destination = session("minimal.pdf");
     destination
@@ -633,7 +642,7 @@ fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
 fn a_popup_is_refused_because_it_is_not_an_independent_annotation() {
     use pdfcer_core::vector::{ClipAnnotation, Matrix};
     let mut s = session("annot/demo-annotated.pdf");
-    let clip = s.copy_annotations(0, &[3]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[3]).expect("copy");
     assert!(
         matches!(
             clip.annotations.first(),
@@ -709,7 +718,10 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
         .iter()
         .position(|a| a.id.is_some())
         .expect("it is on the page");
-    let clip = source.copy_annotations(0, &[index]).expect("copy");
+    let clip = source
+        .annotations()
+        .copy_annotations(0, &[index])
+        .expect("copy");
     let wired = ObjectClip::from_bytes(&clip.to_bytes()).expect("through the wire");
 
     // The SCALE is on the clip -- the whole point of the Pass.
@@ -797,7 +809,10 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
         .iter()
         .position(|a| a.id.is_some())
         .expect("on the page");
-    let clip = source.copy_annotations(0, &[index]).expect("copy");
+    let clip = source
+        .annotations()
+        .copy_annotations(0, &[index])
+        .expect("copy");
 
     // The destination has a "Plan" group at a DIFFERENT scale.
     let (mut destination, _) = make(25.0);

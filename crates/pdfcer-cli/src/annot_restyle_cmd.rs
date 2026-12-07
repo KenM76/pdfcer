@@ -55,7 +55,7 @@ pub(crate) fn cmd_set_annot_opacity(
 ) -> u8 {
     let edit = opacity.map_or(StyleEdit::Clear, StyleEdit::Set);
     restyle(input, page, index, output, mode, |session, id| {
-        let change = session.set_annot_opacity(id, edit)?;
+        let change = session.annotations_mut().set_annot_opacity(id, edit)?;
         if change.clamped {
             eprintln!(
                 "pdfcer: {}: opacity clamped to {} (the range is 0 to 1)",
@@ -93,7 +93,7 @@ pub(crate) fn cmd_set_marker_color(
     let mut style = MarkerStyle::new(color);
     style.redraw_as_plain = redraw_as_plain;
     restyle(input, page, index, output, mode, |session, id| {
-        let change = session.set_marker_style(id, &style)?;
+        let change = session.annotations_mut().set_marker_style(id, &style)?;
         if change.appearance_was_foreign {
             eprintln!(
                 "pdfcer: {}: the previous icon was drawn by another program and has been \

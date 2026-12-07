@@ -116,7 +116,10 @@ fn triangle() -> (EditSession, ObjId) {
         interior: None,
         width: 1.0,
     };
-    let id = s.add_markup(0, &spec).expect("author the polygon");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author the polygon");
     (s, id)
 }
 
@@ -198,7 +201,9 @@ fn the_artwork_is_never_scaled_however_many_times_it_turns() {
     for turns in [1_u32, 2, 4, 8, 24] {
         let (mut s, id) = triangle();
         for _ in 0..turns {
-            s.rotate_annotation(id, ANCHOR, 15.0).expect("rotate");
+            s.annotations_mut()
+                .rotate_annotation(id, ANCHOR, 15.0)
+                .expect("rotate");
         }
         let after = reload(&s);
         let (sx, sy) = placement_scale(&after, id);
@@ -233,7 +238,10 @@ fn the_artwork_is_never_scaled_however_many_times_it_turns() {
 #[test]
 fn four_fifteen_degree_turns_equal_one_sixty_degree_turn() {
     let (mut one, id) = triangle();
-    let out = one.rotate_annotation(id, ANCHOR, 60.0).expect("rotate");
+    let out = one
+        .annotations_mut()
+        .rotate_annotation(id, ANCHOR, 60.0)
+        .expect("rotate");
     assert_eq!(
         out.rect_derived_from,
         RectDerivation::Artwork,
@@ -246,7 +254,10 @@ fn four_fifteen_degree_turns_equal_one_sixty_degree_turn() {
 
     let (mut four, id) = triangle();
     for _ in 0..4 {
-        let out = four.rotate_annotation(id, ANCHOR, 15.0).expect("rotate");
+        let out = four
+            .annotations_mut()
+            .rotate_annotation(id, ANCHOR, 15.0)
+            .expect("rotate");
         assert_eq!(out.rect_derived_from, RectDerivation::Artwork);
     }
     let four = reload(&four);
@@ -287,19 +298,28 @@ fn four_fifteen_degree_turns_equal_one_sixty_degree_turn() {
 fn the_rectangle_rule_used_is_named_and_all_three_are_reachable() {
     // (a) an appearance stream -> ARTWORK.
     let (mut s, id) = triangle();
-    let out = s.rotate_annotation(id, ANCHOR, 30.0).expect("rotate");
+    let out = s
+        .annotations_mut()
+        .rotate_annotation(id, ANCHOR, 30.0)
+        .expect("rotate");
     assert_eq!(out.rect_derived_from, RectDerivation::Artwork);
 
     // (b) /Vertices and no /AP -> GEOMETRY.
     let mut s = session("annot/no-ap-polyline.pdf");
     let id = first_annot(&s);
-    let out = s.rotate_annotation(id, ANCHOR, 30.0).expect("rotate");
+    let out = s
+        .annotations_mut()
+        .rotate_annotation(id, ANCHOR, 30.0)
+        .expect("rotate");
     assert_eq!(out.rect_derived_from, RectDerivation::Geometry);
 
     // (c) neither -> PREVIOUS-RECT, the one that does not compose.
     let mut s = session("annot/no-ap-circle.pdf");
     let id = first_annot(&s);
-    let out = s.rotate_annotation(id, ANCHOR, 30.0).expect("rotate");
+    let out = s
+        .annotations_mut()
+        .rotate_annotation(id, ANCHOR, 30.0)
+        .expect("rotate");
     assert_eq!(out.rect_derived_from, RectDerivation::PreviousRect);
 }
 
@@ -327,13 +347,17 @@ fn the_geometry_rule_composes_and_keeps_the_border_allowance() {
     };
 
     let (mut one, id) = load();
-    one.rotate_annotation(id, ANCHOR, 60.0).expect("rotate");
+    one.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 60.0)
+        .expect("rotate");
     let one = reload(&one);
     let (aw, ah) = rect_size(&one, id);
 
     let (mut four, id) = load();
     for _ in 0..4 {
-        four.rotate_annotation(id, ANCHOR, 15.0).expect("rotate");
+        four.annotations_mut()
+            .rotate_annotation(id, ANCHOR, 15.0)
+            .expect("rotate");
     }
     let four = reload(&four);
     let (bw, bh) = rect_size(&four, id);
@@ -391,7 +415,9 @@ fn the_rotation_angle_can_be_read_back_from_the_annotation() {
         "an unrotated annotation reads as 0 degrees, not as None"
     );
 
-    s.rotate_annotation(id, ANCHOR, 37.5).expect("rotate");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 37.5)
+        .expect("rotate");
     let slots = s.page_slots().expect("slots");
     let after = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
@@ -439,7 +465,9 @@ fn the_rotation_angle_can_be_read_back_from_the_annotation() {
 #[test]
 fn a_clockwise_rotation_reports_a_negative_angle_and_still_composes() {
     let (mut s, id) = triangle();
-    s.rotate_annotation(id, ANCHOR, -30.0).expect("rotate");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, -30.0)
+        .expect("rotate");
 
     let slots = s.page_slots().expect("slots");
     let got = page_annotations(&s.graph(), slots[0].id)
@@ -457,13 +485,17 @@ fn a_clockwise_rotation_reports_a_negative_angle_and_still_composes() {
 
     // ... and the composability property is not a property of positive angles.
     let (mut one, id_a) = triangle();
-    one.rotate_annotation(id_a, ANCHOR, -60.0).expect("rotate");
+    one.annotations_mut()
+        .rotate_annotation(id_a, ANCHOR, -60.0)
+        .expect("rotate");
     let one = reload(&one);
     let (aw, ah) = rect_size(&one, id_a);
 
     let (mut four, id_b) = triangle();
     for _ in 0..4 {
-        four.rotate_annotation(id_b, ANCHOR, -15.0).expect("rotate");
+        four.annotations_mut()
+            .rotate_annotation(id_b, ANCHOR, -15.0)
+            .expect("rotate");
     }
     let four = reload(&four);
     let (bw, bh) = rect_size(&four, id_b);
@@ -486,10 +518,12 @@ fn a_clockwise_rotation_reports_a_negative_angle_and_still_composes() {
 #[test]
 fn an_absolute_negative_target_is_reached_from_a_positive_start() {
     let (mut s, id) = triangle();
-    s.rotate_annotation(id, ANCHOR, 40.0)
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 40.0)
         .expect("start positive");
 
     let out = s
+        .annotations_mut()
         .set_annotation_rotation(id, ANCHOR, -25.0)
         .expect("set a clockwise absolute angle");
     assert!(
@@ -547,14 +581,18 @@ fn a_sheared_matrix_is_refused_rather_than_rounded_to_the_nearest_angle() {
 #[test]
 fn setting_an_absolute_angle_twice_changes_nothing_the_second_time() {
     let (mut s, id) = triangle();
-    s.rotate_annotation(id, ANCHOR, 22.0)
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 22.0)
         .expect("get it crooked first, so the setter has a real delta to find");
 
-    s.set_annotation_rotation(id, ANCHOR, 45.0).expect("set");
+    s.annotations_mut()
+        .set_annotation_rotation(id, ANCHOR, 45.0)
+        .expect("set");
     let once = reload(&s);
     let first = nums(&once, &dict_of(&once, id), b"Rect");
 
     let out = s
+        .annotations_mut()
         .set_annotation_rotation(id, ANCHOR, 45.0)
         .expect("set again");
     assert!(
@@ -591,7 +629,10 @@ fn an_absolute_angle_is_refused_when_the_current_one_cannot_be_read() {
     let mut s = session("annot/no-ap-circle.pdf");
     let id = first_annot(&s);
 
-    match s.set_annotation_rotation(id, ANCHOR, 45.0) {
+    match s
+        .annotations_mut()
+        .set_annotation_rotation(id, ANCHOR, 45.0)
+    {
         Err(EditError::AnnotationRotationUnreadable { subtype, why }) => {
             assert_eq!(subtype, "Circle");
             assert!(
@@ -604,6 +645,7 @@ fn an_absolute_angle_is_refused_when_the_current_one_cannot_be_read() {
     // ... and the DELTA verb still works on the same annotation, which is
     // exactly what the refusal message tells the caller to reach for. A
     // refusal that were actually a dead end would make this line fail.
-    s.rotate_annotation(id, ANCHOR, 45.0)
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 45.0)
         .expect("the delta verb needs no starting angle");
 }

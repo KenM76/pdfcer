@@ -74,10 +74,16 @@ fn square_with_flags(flags: AnnotFlags) -> (EditSession, ObjId) {
         border_width: 1.0,
         border_effect: None,
     };
-    let id = s.add_markup(0, &spec).expect("author a square");
-    s.set_markup_note(id, &MarkupNote::new("the original words").by("Ken"))
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author a square");
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("the original words").by("Ken"))
         .expect("the note goes on BEFORE the lock, or there is nothing to protect");
-    s.set_annotation_flags(id, flags).expect("set the flags");
+    s.annotations_mut()
+        .set_annotation_flags(id, flags)
+        .expect("set the flags");
     (s, id)
 }
 
@@ -95,6 +101,7 @@ fn contents(s: &EditSession, id: ObjId) -> Option<String> {
 fn locked_contents_refuses_a_note_edit() {
     let (mut s, id) = square_with_flags(AnnotFlags(AnnotFlags::LOCKED_CONTENTS));
     let err = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("overwritten"))
         .expect_err("bit 10 says the contents shall not be modified");
     assert!(
@@ -120,6 +127,7 @@ fn locked_contents_refuses_a_note_edit() {
 fn locked_contents_refuses_clearing_the_note() {
     let (mut s, id) = square_with_flags(AnnotFlags(AnnotFlags::LOCKED_CONTENTS));
     let err = s
+        .annotations_mut()
         .clear_markup_note(id)
         .expect_err("deleting the contents is modifying them");
     assert!(matches!(err, EditError::AnnotationContentsLocked { .. }));
@@ -140,19 +148,22 @@ fn locked_contents_permits_property_changes() {
         stroke: Some(StyleEdit::Set(Color::Rgb(1.0, 0.0, 0.0))),
         ..Default::default()
     };
-    s.set_markup_style(id, &style)
+    s.annotations_mut()
+        .set_markup_style(id, &style)
         .expect("bit 10 does not restrict property changes");
 
-    s.resize_annotation(
-        id,
-        (40.0, 40.0),
-        1.5,
-        1.5,
-        &ResizeOptions::new().with_scale_stroke_width(true),
-    )
-    .expect("nor geometry -- that is bit 8's business, and bit 8 is not set");
+    s.annotations_mut()
+        .resize_annotation(
+            id,
+            (40.0, 40.0),
+            1.5,
+            1.5,
+            &ResizeOptions::new().with_scale_stroke_width(true),
+        )
+        .expect("nor geometry -- that is bit 8's business, and bit 8 is not set");
 
-    s.delete_annotation(id)
+    s.annotations_mut()
+        .delete_annotation(id)
         .expect("nor deletion, which Table 165 names explicitly");
 }
 
@@ -165,17 +176,19 @@ fn locked_contents_permits_property_changes() {
 fn locked_permits_a_note_edit_but_refuses_geometry() {
     let (mut s, id) = square_with_flags(AnnotFlags(AnnotFlags::LOCKED));
 
-    s.set_markup_note(
-        id,
-        &MarkupNote::new("a locked shape can still be commented on"),
-    )
-    .expect("bit 8 says nothing about contents");
+    s.annotations_mut()
+        .set_markup_note(
+            id,
+            &MarkupNote::new("a locked shape can still be commented on"),
+        )
+        .expect("bit 8 says nothing about contents");
     assert_eq!(
         contents(&s, id).as_deref(),
         Some("a locked shape can still be commented on")
     );
 
     let err = s
+        .annotations_mut()
         .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect_err("but geometry is exactly what bit 8 forbids");
     assert!(
@@ -196,6 +209,7 @@ fn both_flags_report_the_one_that_applies() {
         square_with_flags(AnnotFlags(AnnotFlags::LOCKED | AnnotFlags::LOCKED_CONTENTS));
 
     let err = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("nope"))
         .expect_err("contents are locked");
     assert!(
@@ -205,6 +219,7 @@ fn both_flags_report_the_one_that_applies() {
     );
 
     let err = s
+        .annotations_mut()
         .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect_err("geometry is locked");
     assert!(matches!(err, EditError::AnnotationLocked { .. }));
@@ -220,13 +235,16 @@ fn both_flags_report_the_one_that_applies() {
 #[test]
 fn clearing_the_flag_restores_the_edit() {
     let (mut s, id) = square_with_flags(AnnotFlags(AnnotFlags::LOCKED_CONTENTS));
-    s.set_markup_note(id, &MarkupNote::new("nope"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("nope"))
         .expect_err("locked");
 
-    s.set_annotation_flags(id, AnnotFlags(0))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(0))
         .expect("clearing the flag is a PROPERTY change, which bit 10 permits");
 
-    s.set_markup_note(id, &MarkupNote::new("now it takes"))
+    s.annotations_mut()
+        .set_markup_note(id, &MarkupNote::new("now it takes"))
         .expect("and the edit goes through");
     assert_eq!(contents(&s, id).as_deref(), Some("now it takes"));
 }

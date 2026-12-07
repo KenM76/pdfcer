@@ -258,7 +258,7 @@ pub(crate) fn cmd_set_markup_note(
     };
 
     let outcome = if clear {
-        session.clear_markup_note(annot_id)
+        session.annotations_mut().clear_markup_note(annot_id)
     } else {
         let mut n = MarkupNote::new(note.unwrap_or_default());
         if let Some(a) = author {
@@ -267,7 +267,7 @@ pub(crate) fn cmd_set_markup_note(
         if let Some(d) = date {
             n = n.at(d);
         }
-        session.set_markup_note(annot_id, &n)
+        session.annotations_mut().set_markup_note(annot_id, &n)
     };
     let change = match outcome {
         Ok(c) => c,
@@ -527,7 +527,8 @@ pub(crate) fn cmd_set_review_state(
         Err(code) => return code,
     };
 
-    let added = match session.add_review_state(target_id, state.to_core(), author, note_date) {
+    let mut annots = session.annotations_mut();
+    let added = match annots.add_review_state(target_id, state.to_core(), author, note_date) {
         Ok(a) => a,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -599,7 +600,7 @@ pub(crate) fn cmd_add_reply(
         built = built.at(d);
     }
 
-    let added = match session.add_reply(parent_id, &built) {
+    let added = match session.annotations_mut().add_reply(parent_id, &built) {
         Ok(a) => a,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -666,7 +667,8 @@ pub(crate) fn cmd_set_annotation_open(
         Err(code) => return code,
     };
 
-    let change = match session.set_annotation_open(annot_id, open) {
+    let mut annots = session.annotations_mut();
+    let change = match annots.set_annotation_open(annot_id, open) {
         Ok(change) => change,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -753,7 +755,8 @@ pub(crate) fn cmd_set_annotation_flags(
         Err(code) => return code,
     };
 
-    let out = match session.set_annotation_flags(annot_id, flags) {
+    let mut annots = session.annotations_mut();
+    let out = match annots.set_annotation_flags(annot_id, flags) {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -779,9 +782,7 @@ pub(crate) fn cmd_set_annotation_flags(
         "  subtype={} flags=0x{:X}->0x{:X}",
         out.subtype, out.before.0, out.after.0
     );
-    // Rule 4: `/F` is INVISIBLE. An operator who hides an annotation sees
-    // nothing change, so what pdfcer did is stated rather than left to be
-    // inferred from a file that now looks emptier.
+    // Rule 4: `/F` is invisible on the page, so what pdfcer did is stated.
     let named = |f: pdfcer_core::annot::AnnotFlags| {
         let mut v: Vec<&str> = Vec::new();
         if f.invisible() {
@@ -866,8 +867,7 @@ pub(crate) fn cmd_set_markup_style(
 ) -> u8 {
     use pdfcer_core::edit::{AppearanceWrite, MarkupStyle};
 
-    // Parse the flags BEFORE opening the file: a mistyped colour should
-    // not cost a parse of a large document.
+    // Parse flags before opening: a typo should not cost a parse of the file.
     let (stroke, interior) = match (
         parse_color_edit("color", style.color),
         parse_color_edit("interior", style.interior),
@@ -927,7 +927,8 @@ pub(crate) fn cmd_set_markup_style(
     };
     let subtype = String::from_utf8_lossy(&annot.subtype).into_owned();
 
-    let change = match session.set_markup_style(annot_id, &wanted) {
+    let mut annots = session.annotations_mut();
+    let change = match annots.set_markup_style(annot_id, &wanted) {
         Ok(change) => change,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -948,8 +949,7 @@ pub(crate) fn cmd_set_markup_style(
         AppearanceWrite::InPlace(_) => "in-place",
         AppearanceWrite::Created(_) => "created",
         AppearanceWrite::CopiedOnWrite { .. } => "copied",
-        // `AppearanceWrite` is #[non_exhaustive]; a future variant must
-        // print SOMETHING rather than fail to compile a shell.
+        // `AppearanceWrite` is #[non_exhaustive]: a new variant must print.
         _ => "other",
     };
     if matches!(change.appearance, AppearanceWrite::CopiedOnWrite { .. }) {
@@ -1053,7 +1053,7 @@ pub(crate) fn cmd_delete_annotation(
         Err(code) => return code,
     };
 
-    let gone = match session.delete_annotation(annot_id) {
+    let gone = match session.annotations_mut().delete_annotation(annot_id) {
         Ok(gone) => gone,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1169,8 +1169,7 @@ pub(crate) fn cmd_reorder_annotations(
         Err(code) => return code,
     };
 
-    // Resolve indices to ids inside a block so the session borrow ends
-    // before the mutable call below.
+    // Resolve ids in a block so the session borrow ends before the edit.
     let (ids, pinned_indices, count) = {
         let page_id = match locate_page(&session, input, page) {
             Ok(id) => id,
@@ -1249,14 +1248,13 @@ pub(crate) fn cmd_reorder_annotations(
         (ids, pinned_indices, count)
     };
 
-    let outcome = match session.reorder_annotations(page - 1, &ids) {
+    let mut annots = session.annotations_mut();
+    let outcome = match annots.reorder_annotations(page - 1, &ids) {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };
 
-    // Disclosures, worst-first: the case where the order the operator
-    // arranged is NOT the tab order comes before the ones that merely
-    // qualify it.
+    // Disclosures, worst-first: an arranged order that is NOT the tab order first.
     let tabs_label = match &outcome.tabs {
         pdfcer_core::edit::PageTabs::Absent => "absent".to_owned(),
         pdfcer_core::edit::PageTabs::Row => "R".to_owned(),
@@ -1493,7 +1491,7 @@ pub(crate) fn cmd_move_annotation(
         Err(code) => return code,
     };
 
-    let moved = match session.move_annotation(annot_id, dx, dy) {
+    let moved = match session.annotations_mut().move_annotation(annot_id, dx, dy) {
         Ok(m) => m,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1598,20 +1596,18 @@ pub(crate) fn cmd_rotate_annotation(
         Err(code) => return code,
     };
 
-    // `--absolute` routes to the setter that reads the current angle out of
-    // the file rather than trusting a caller's idea of it (`Pass 155.2`).
+    // `--absolute` reads the current angle from the file, not from the caller.
+    let mut annots = session.annotations_mut();
     let out = match if absolute {
-        session.set_annotation_rotation(annot_id, anchor, degrees)
+        annots.set_annotation_rotation(annot_id, anchor, degrees)
     } else {
-        session.rotate_annotation(annot_id, anchor, degrees)
+        annots.rotate_annotation(annot_id, anchor, degrees)
     } {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };
     if absolute {
-        // Rule 4: the outcome echoes the DELTA applied, not the absolute
-        // target the caller asked for, so the two numbers differ on screen
-        // and the reason is said rather than left to be inferred.
+        // Rule 4: the outcome echoes the DELTA applied, and says why it differs.
         eprintln!(
             "pdfcer: {}: --absolute: the annotation was at {:.4} degrees, so {:.4} was applied to reach {degrees:.4}. The lines below report the turn that happened, not the angle you asked for.",
             input.display(),
@@ -1628,12 +1624,8 @@ pub(crate) fn cmd_rotate_annotation(
             input.display()
         );
     }
-    // Rule 4: pdfcer chose between three rules for the new rectangle on
-    // evidence the operator cannot see, and only two of the three compose.
-    // The one that does not is disclosed BEFORE the outcome lines, because
-    // it is the thing they would not predict -- rotating twice really does
-    // enlarge such an annotation, and saying nothing would leave them to
-    // discover it the way the operator discovered the defect this replaced.
+    // Rule 4: the one rectangle rule that does not compose (rotating twice
+    // enlarges the annotation) is disclosed BEFORE the outcome lines.
     if out.rect_derived_from == pdfcer_core::edit::RectDerivation::PreviousRect {
         eprintln!(
             "pdfcer: {}: this annotation carries no appearance stream and no rotatable geometry keys, so its artwork IS its rectangle and there is nowhere to record an orientation. Its new /Rect had to be bounded from the old one, which means REPEATED rotation of this annotation keeps enlarging it. Give it an appearance stream first if you need to turn it more than once.",
@@ -1753,7 +1745,8 @@ pub(crate) fn cmd_resize_annotation(
         Err(code) => return code,
     };
 
-    let out = match session.resize_annotation(annot_id, anchor, sx, sy, opts) {
+    let mut annots = session.annotations_mut();
+    let out = match annots.resize_annotation(annot_id, anchor, sx, sy, opts) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1791,10 +1784,8 @@ pub(crate) fn cmd_resize_annotation(
             );
         }
         pdfcer_core::edit::ResizedAppearance::Rebuilt => {}
-        // `ResizedAppearance` is `#[non_exhaustive]`, so this arm is compulsory
-        // rather than defensive. It is written to SPEAK because the compulsory
-        // form of it — an empty `_ => {}` — is precisely how a future variant
-        // would ship as silence.
+        // `ResizedAppearance` is `#[non_exhaustive]`: a future variant must SPEAK,
+        // not ship as the silence of an empty `_ => {}`.
         other => {
             eprintln!(
                 "pdfcer: {}: this build of pdfcer-core reported an appearance outcome this CLI does not recognise ({other:?}). The resize was performed; the description above may be incomplete.",

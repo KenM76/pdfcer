@@ -175,7 +175,8 @@ pub(crate) fn cmd_add_image_stamp(a: &AddImageStampArgs<'_>) -> u8 {
         Ok(options) => options,
         Err(code) => return code,
     };
-    let id = match session.add_image_stamp(page_index, rect, &image, &options) {
+    let mut annots = session.annotations_mut();
+    let id = match annots.add_image_stamp(page_index, rect, &image, &options) {
         Ok(id) => id,
         Err(err) => return report_edit_error(a.input, &err),
     };

@@ -110,9 +110,11 @@ fn one(list: &[Annotation], id: ObjId) -> &Annotation {
 fn the_colour_reads_back_as_raw_components() {
     let mut s = session();
     let note = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Note, Color::Rgb(1.0, 0.5, 0.25)))
         .expect("place a note");
     let square = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -179,6 +181,7 @@ trailer << /Size 6 /Root 1 0 R >>
 fn the_icon_reads_back_including_a_name_pdfcer_does_not_author() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Key, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
     assert_eq!(one(&saved(&s), id).icon.as_deref(), Some(&b"Key"[..]));
@@ -235,10 +238,12 @@ fn sticky_icon_round_trips_through_its_own_names() {
 fn a_placed_notes_icon_can_be_changed() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Note, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
 
     let change = s
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -263,17 +268,19 @@ fn a_placed_notes_icon_can_be_changed() {
 fn a_placed_notes_colour_can_be_changed_independently() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Help, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
 
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            color: Some(Color::Rgb(0.0, 0.5, 1.0)),
-            ..Default::default()
-        },
-    )
-    .expect("recolour");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                color: Some(Color::Rgb(0.0, 0.5, 1.0)),
+                ..Default::default()
+            },
+        )
+        .expect("recolour");
 
     let list = saved(&s);
     assert_eq!(
@@ -293,6 +300,7 @@ fn a_placed_notes_colour_can_be_changed_independently() {
 fn an_icon_on_a_stamp_is_refused_by_name() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Stamp {
@@ -311,6 +319,7 @@ fn an_icon_on_a_stamp_is_refused_by_name() {
         .expect("place a stamp");
 
     let err = s
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -339,10 +348,12 @@ fn an_icon_on_a_stamp_is_refused_by_name() {
 fn a_reply_can_be_authored() {
     let mut s = session();
     let parent = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 0.0, 0.0)))
         .expect("place the parent");
 
     let added = s
+        .annotations_mut()
         .add_reply(parent, &MarkupNote::new("Fixed on rev C").by("Ken"))
         .expect("reply");
 
@@ -370,9 +381,11 @@ fn a_reply_can_be_authored() {
 fn a_reply_inherits_the_parents_colour() {
     let mut s = session();
     let parent = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 0.0, 0.0)))
         .expect("place");
     let added = s
+        .annotations_mut()
         .add_reply(parent, &MarkupNote::new("agreed"))
         .expect("reply");
     assert_eq!(
@@ -387,9 +400,13 @@ fn a_reply_inherits_the_parents_colour() {
 fn the_report_says_which_popups_exist() {
     let mut s = session();
     let parent = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
-    let added = s.add_reply(parent, &MarkupNote::new("ok")).expect("reply");
+    let added = s
+        .annotations_mut()
+        .add_reply(parent, &MarkupNote::new("ok"))
+        .expect("reply");
 
     assert!(
         added.parent_had_popup,
@@ -409,10 +426,14 @@ fn the_report_says_which_popups_exist() {
 fn a_reply_is_one_command() {
     let mut s = session();
     let parent = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
     let depth = s.undo_depth();
-    let added = s.add_reply(parent, &MarkupNote::new("ok")).expect("reply");
+    let added = s
+        .annotations_mut()
+        .add_reply(parent, &MarkupNote::new("ok"))
+        .expect("reply");
     assert_eq!(
         s.undo_depth() - depth,
         1,
@@ -437,6 +458,7 @@ fn replying_to_a_ce_dimension_is_refused() {
     // silently break if the guard were widened by accident.
     let mut s = session();
     let line = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Line {
@@ -453,7 +475,9 @@ fn replying_to_a_ce_dimension_is_refused() {
         )
         .expect("place a plain line");
     assert!(
-        s.add_reply(line, &MarkupNote::new("a remark")).is_ok(),
+        s.annotations_mut()
+            .add_reply(line, &MarkupNote::new("a remark"))
+            .is_ok(),
         "a plain /Line is an ordinary markup and takes a reply"
     );
 }
@@ -469,10 +493,12 @@ fn a_review_state_is_a_separate_annotation_referring_by_irt() {
     use pdfcer_core::edit::ReviewState;
     let mut s = session();
     let target = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place the comment");
 
     let added = s
+        .annotations_mut()
         .add_review_state(target, ReviewState::Accepted, "Ken", None)
         .expect("set a status");
 
@@ -497,9 +523,11 @@ fn the_state_keys_are_text_strings_not_names() {
     use pdfcer_core::edit::ReviewState;
     let mut s = session();
     let target = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
-    s.add_review_state(target, ReviewState::Rejected, "Ken", None)
+    s.annotations_mut()
+        .add_review_state(target, ReviewState::Rejected, "Ken", None)
         .expect("status");
 
     let (bytes, _) = s
@@ -548,10 +576,12 @@ fn a_second_status_by_the_same_author_chains_onto_the_first() {
     use pdfcer_core::edit::ReviewState;
     let mut s = session();
     let target = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
 
     let first = s
+        .annotations_mut()
         .add_review_state(target, ReviewState::Accepted, "Ken", None)
         .expect("first");
     assert_eq!(
@@ -561,6 +591,7 @@ fn a_second_status_by_the_same_author_chains_onto_the_first() {
     assert_eq!(first.chain_depth, 1);
 
     let second = s
+        .annotations_mut()
         .add_review_state(target, ReviewState::Rejected, "Ken", None)
         .expect("second");
     assert_eq!(
@@ -579,11 +610,14 @@ fn a_different_author_starts_their_own_chain() {
     use pdfcer_core::edit::ReviewState;
     let mut s = session();
     let target = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
-    s.add_review_state(target, ReviewState::Accepted, "Ken", None)
+    s.annotations_mut()
+        .add_review_state(target, ReviewState::Accepted, "Ken", None)
         .expect("ken");
     let other = s
+        .annotations_mut()
         .add_review_state(target, ReviewState::Rejected, "Sam", None)
         .expect("sam");
     assert_eq!(
@@ -600,10 +634,12 @@ fn a_review_state_is_one_command() {
     use pdfcer_core::edit::ReviewState;
     let mut s = session();
     let target = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
     let depth = s.undo_depth();
     let added = s
+        .annotations_mut()
         .add_review_state(target, ReviewState::Completed, "Ken", None)
         .expect("status");
     assert_eq!(
@@ -624,9 +660,11 @@ fn a_review_state_has_no_contents_of_its_own() {
     use pdfcer_core::edit::ReviewState;
     let mut s = session();
     let target = s
+        .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
     let added = s
+        .annotations_mut()
         .add_review_state(target, ReviewState::Accepted, "Ken", None)
         .expect("status");
     let body = one(&saved(&s), added.state_id).contents.clone();
@@ -698,6 +736,7 @@ fn painted(s: &EditSession, id: ObjId) -> String {
 fn recolouring_a_multiline_free_text_does_not_unwrap_it() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &free_text_spec(
@@ -710,14 +749,15 @@ fn recolouring_a_multiline_free_text_does_not_unwrap_it() {
     let before = painted(&s, id).matches("Tj").count();
     assert!(before >= 2, "the fixture must actually wrap (got {before})");
 
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            color: Some(Color::Rgb(1.0, 0.0, 0.0)),
-            ..Default::default()
-        },
-    )
-    .expect("recolour");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                color: Some(Color::Rgb(1.0, 0.0, 0.0)),
+                ..Default::default()
+            },
+        )
+        .expect("recolour");
 
     let after = painted(&s, id).matches("Tj").count();
     assert_eq!(
@@ -734,16 +774,18 @@ fn recolouring_a_multiline_free_text_does_not_unwrap_it() {
 fn recolouring_a_single_line_free_text_keeps_it_single_line() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(0, &free_text_spec("short", false))
         .expect("place");
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            color: Some(Color::Rgb(0.0, 0.0, 1.0)),
-            ..Default::default()
-        },
-    )
-    .expect("recolour");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                color: Some(Color::Rgb(0.0, 0.0, 1.0)),
+                ..Default::default()
+            },
+        )
+        .expect("recolour");
     assert_eq!(painted(&s, id).matches("Tj").count(), 1);
 }
 
@@ -761,14 +803,15 @@ trailer << /Size 5 /Root 1 0 R >>
     let mut s = EditSession::new(Document::from_bytes(bytes.to_vec()).expect("rebuildable"));
     let id = ObjId::new(4, 0);
 
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            color: Some(Color::Rgb(1.0, 0.0, 0.0)),
-            ..Default::default()
-        },
-    )
-    .expect("recolour only");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                color: Some(Color::Rgb(1.0, 0.0, 0.0)),
+                ..Default::default()
+            },
+        )
+        .expect("recolour only");
 
     assert_eq!(
         one(&saved(&s), id).icon.as_deref(),
@@ -821,13 +864,14 @@ trailer << /Size 5 /Root 1 0 R >>
 "#;
     let mut s = EditSession::new(Document::from_bytes(bytes.to_vec()).expect("rebuildable"));
     let id = ObjId::new(4, 0);
-    s.set_text_annot_style(
-        id,
-        &TextAnnotStyle {
-            icon: Some(StickyIcon::Key),
-            ..Default::default()
-        },
-    )
-    .expect("set an icon");
+    s.annotations_mut()
+        .set_text_annot_style(
+            id,
+            &TextAnnotStyle {
+                icon: Some(StickyIcon::Key),
+                ..Default::default()
+            },
+        )
+        .expect("set an icon");
     assert_eq!(one(&saved(&s), id).icon.as_deref(), Some(&b"Key"[..]));
 }

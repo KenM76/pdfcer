@@ -48,7 +48,10 @@ fn line(start: (f64, f64), end: (f64, f64)) -> MarkupSpec {
 
 /// Markup-only candidates at `(x, y)`, tolerance 3.
 fn at(s: &EditSession, x: f64, y: f64) -> Vec<SnapCandidate> {
-    let markups = s.markup_snap_geometry(0, &BTreeSet::new()).unwrap();
+    let markups = s
+        .annotations()
+        .markup_snap_geometry(0, &BTreeSet::new())
+        .unwrap();
     snap_candidates_with_markups(Point::new(x, y), &SnapConfig::new(3.0), None, &markups)
 }
 
@@ -65,7 +68,7 @@ fn has(c: &[SnapCandidate], kind: SnapKind, x: f64, y: f64, id: ObjId) -> bool {
 #[test]
 fn a_square_gives_corners_edge_middles_centre_and_edges_on_its_stroke_centreline() {
     let mut s = session();
-    let id = s.add_markup(0, &square(4.0)).unwrap();
+    let id = s.annotations_mut().add_markup(0, &square(4.0)).unwrap();
     // Border width 4: the centreline is 2 inside /Rect.
     assert!(has(&at(&s, 301.0, 401.0), SnapKind::Node, 302.0, 402.0, id));
     assert!(has(
@@ -93,6 +96,7 @@ fn a_square_gives_corners_edge_middles_centre_and_edges_on_its_stroke_centreline
 fn a_circle_gives_its_centre_axis_ends_and_a_point_on_the_ellipse() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Circle {
@@ -140,6 +144,7 @@ fn a_circle_gives_its_centre_axis_ends_and_a_point_on_the_ellipse() {
 fn a_line_gives_endpoints_and_its_middle_and_a_polyline_gives_nodes() {
     let mut s = session();
     let l = s
+        .annotations_mut()
         .add_markup(0, &line((50.0, 600.0), (150.0, 600.0)))
         .unwrap();
     assert!(has(
@@ -158,6 +163,7 @@ fn a_line_gives_endpoints_and_its_middle_and_a_polyline_gives_nodes() {
     ));
 
     let p = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::PolyLine {
@@ -185,6 +191,7 @@ fn a_line_gives_endpoints_and_its_middle_and_a_polyline_gives_nodes() {
 fn a_polygon_closes_and_an_ink_stroke_gives_only_its_ends_and_a_point_on_it() {
     let mut s = session();
     let poly = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Polygon {
@@ -211,6 +218,7 @@ fn a_polygon_closes_and_an_ink_stroke_gives_only_its_ends_and_a_point_on_it() {
     ));
 
     let ink = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Ink {
@@ -235,7 +243,7 @@ fn a_polygon_closes_and_an_ink_stroke_gives_only_its_ends_and_a_point_on_it() {
 #[test]
 fn hidden_excluded_and_layer_hidden_markups_and_ce_dimensions_give_nothing() {
     let mut s = session();
-    let id = s.add_markup(0, &square(0.0)).unwrap();
+    let id = s.annotations_mut().add_markup(0, &square(0.0)).unwrap();
     assert!(!at(&s, 300.0, 400.0).is_empty());
 
     // Named in `exclude`.
@@ -250,7 +258,8 @@ fn hidden_excluded_and_layer_hidden_markups_and_ce_dimensions_give_nothing() {
     );
 
     // /F Hidden.
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::HIDDEN | 4))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::HIDDEN | 4))
         .unwrap();
     assert!(at(&s, 300.0, 400.0).is_empty());
 
@@ -270,17 +279,26 @@ fn hidden_excluded_and_layer_hidden_markups_and_ce_dimensions_give_nothing() {
             },
         )
         .unwrap();
-    assert!(s.markup_snap_geometry(0, &none).unwrap().is_empty());
-    assert!(s.markup_snap_geometry(9, &none).is_err());
+    assert!(
+        s.annotations()
+            .markup_snap_geometry(0, &none)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(s.annotations().markup_snap_geometry(9, &none).is_err());
 }
 
 #[test]
 fn page_paths_and_markups_answer_one_query_in_one_order() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(0, &line((72.0, 500.0), (172.0, 500.0)))
         .unwrap();
-    let markups = s.markup_snap_geometry(0, &BTreeSet::new()).unwrap();
+    let markups = s
+        .annotations()
+        .markup_snap_geometry(0, &BTreeSet::new())
+        .unwrap();
     let model = s.page_objects(0).unwrap();
     let cfg = SnapConfig::new(3.0);
     let q = Point::new(73.0, 501.0);
@@ -300,17 +318,27 @@ fn page_paths_and_markups_answer_one_query_in_one_order() {
 #[test]
 fn a_markup_on_a_hidden_layer_gives_nothing() {
     let mut s = session();
-    let id = s.add_markup(0, &square(0.0)).unwrap();
+    let id = s.annotations_mut().add_markup(0, &square(0.0)).unwrap();
     let layer = s
         .add_layer("Notes", &pdfcer_core::edit::LayerEdit::new())
         .unwrap();
-    s.set_annotation_layer(id, Some(layer)).unwrap();
+    s.annotations_mut()
+        .set_annotation_layer(id, Some(layer))
+        .unwrap();
     assert_eq!(
-        s.markup_snap_geometry(0, &BTreeSet::new()).unwrap().len(),
+        s.annotations()
+            .markup_snap_geometry(0, &BTreeSet::new())
+            .unwrap()
+            .len(),
         1
     );
     let hidden: BTreeSet<ObjId> = [layer].into();
-    assert!(s.markup_snap_geometry(0, &hidden).unwrap().is_empty());
+    assert!(
+        s.annotations()
+            .markup_snap_geometry(0, &hidden)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// Entries `add_markup` does not write: `/RD`, `/CL`, `/LL`, a cloudy
@@ -339,7 +367,10 @@ fn rd_callout_leader_cloud_popup_noview_and_direct_entries_are_read_as_drawn() {
     let s = EditSession::new(doc);
     let (free, leader, cloud) = (ObjId::new(4, 0), ObjId::new(5, 0), ObjId::new(7, 0));
     assert_eq!(
-        s.markup_snap_geometry(0, &BTreeSet::new()).unwrap().len(),
+        s.annotations()
+            .markup_snap_geometry(0, &BTreeSet::new())
+            .unwrap()
+            .len(),
         3
     );
 

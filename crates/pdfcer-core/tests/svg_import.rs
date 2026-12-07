@@ -239,6 +239,7 @@ fn the_stamp_variant_is_a_stamp_whose_appearance_is_the_form() {
     let svg = svg_import::import(PLAIN.as_bytes()).expect("imports");
     let mut s = session();
     let placed = s
+        .annotations_mut()
         .add_svg_stamp(
             0,
             rect(10.0, 10.0, 100.0, 50.0),
@@ -359,6 +360,7 @@ fn a_svg_stamp_carries_the_author_date_and_opacity() {
     let svg = svg_import::import(PLAIN.as_bytes()).expect("imports");
     let mut s = session();
     let placed = s
+        .annotations_mut()
         .add_svg_stamp(0, rect(10.0, 10.0, 100.0, 50.0), &svg, &svg_signed())
         .expect("stamp");
     let id = placed.annot_id.expect("an annotation");
@@ -385,7 +387,8 @@ fn a_svg_stamp_refuses_an_opacity_out_of_range() {
         ..Default::default()
     };
     assert!(matches!(
-        s.add_svg_stamp(0, rect(10.0, 10.0, 100.0, 50.0), &svg, &options),
+        s.annotations_mut()
+            .add_svg_stamp(0, rect(10.0, 10.0, 100.0, 50.0), &svg, &options),
         Err(EditError::MarkupOpacityOutOfRange { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -403,6 +406,7 @@ fn a_svg_stamp_goes_on_the_named_layer() {
         ..Default::default()
     };
     let placed = s
+        .annotations_mut()
         .add_svg_stamp(0, rect(10.0, 10.0, 100.0, 50.0), &svg, &options)
         .expect("stamp");
     let Some(Object::Dict(annot)) = s.value(placed.annot_id.expect("annotation")) else {

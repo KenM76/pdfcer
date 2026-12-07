@@ -76,32 +76,34 @@ fn rect() -> Rect {
 
 /// A `/Text` sticky note authored by pdfcer, in this session, just now.
 fn author_sticky(s: &mut EditSession) -> ObjId {
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::Sticky {
-            rect: rect(),
-            icon: StickyIcon::Note,
-            contents: "A NOTE".to_owned(),
-            color: Color::Rgb(1.0, 0.9, 0.2),
-            open: false,
-        },
-    )
-    .expect("author a sticky note")
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::Sticky {
+                rect: rect(),
+                icon: StickyIcon::Note,
+                contents: "A NOTE".to_owned(),
+                color: Color::Rgb(1.0, 0.9, 0.2),
+                open: false,
+            },
+        )
+        .expect("author a sticky note")
 }
 
 /// A `/Square` authored by the markup verb, same session.
 fn author_square(s: &mut EditSession) -> ObjId {
-    s.add_markup(
-        0,
-        &MarkupSpec::Square {
-            rect: rect(),
-            border: Some(Color::Gray(0.0)),
-            interior: None,
-            border_width: 1.0,
-            border_effect: None,
-        },
-    )
-    .expect("author a square")
+    s.annotations_mut()
+        .add_markup(
+            0,
+            &MarkupSpec::Square {
+                rect: rect(),
+                border: Some(Color::Gray(0.0)),
+                interior: None,
+                border_width: 1.0,
+                border_effect: None,
+            },
+        )
+        .expect("author a square")
 }
 
 /// THE CONTROL. A blanket resize breakage would make every refusal
@@ -110,7 +112,8 @@ fn author_square(s: &mut EditSession) -> ObjId {
 fn a_square_without_nozoom_still_resizes() {
     let mut s = session();
     let id = author_square(&mut s);
-    s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
+    s.annotations_mut()
+        .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect("an ordinary markup still resizes");
 }
 
@@ -124,6 +127,7 @@ fn a_square_without_nozoom_still_resizes() {
 fn a_free_text_still_resizes() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::FreeText {
@@ -140,7 +144,8 @@ fn a_free_text_still_resizes() {
             },
         )
         .expect("author a text box");
-    s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
+    s.annotations_mut()
+        .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect("a /FreeText is not a fixed-size marker");
 }
 
@@ -150,6 +155,7 @@ fn a_sticky_refuses_as_a_fixed_size_marker() {
     let mut s = session();
     let id = author_sticky(&mut s);
     let err = s
+        .annotations_mut()
         .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect_err("a sticky has no size to scale");
     assert!(
@@ -179,6 +185,7 @@ fn the_refusal_no_longer_claims_pdfcer_did_not_draw_it() {
     let mut s = session();
     let id = author_sticky(&mut s);
     let msg = s
+        .annotations_mut()
         .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect_err("refused")
         .to_string();
@@ -200,6 +207,7 @@ fn allow_appearance_distortion_does_not_unlock_a_sticky() {
     let id = author_sticky(&mut s);
     let opts = ResizeOptions::new().with_allow_appearance_distortion(true);
     let err = s
+        .annotations_mut()
         .resize_annotation(id, (40.0, 40.0), 1.5, 0.8, &opts)
         .expect_err("still refused with the distortion flag set");
     assert!(
@@ -217,9 +225,11 @@ fn allow_appearance_distortion_does_not_unlock_a_sticky() {
 fn a_nozoom_square_refuses_for_the_flag_reason() {
     let mut s = session();
     let id = author_square(&mut s);
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::NO_ZOOM))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::NO_ZOOM))
         .expect("set NoZoom");
     let err = s
+        .annotations_mut()
         .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect_err("NoZoom means the appearance is not scaled");
     let EditError::ResizeFixedSizeMarker { subtype, why } = &err else {
@@ -243,16 +253,20 @@ fn a_nozoom_square_refuses_for_the_flag_reason() {
 fn clearing_nozoom_makes_the_same_square_resizable_again() {
     let mut s = session();
     let id = author_square(&mut s);
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::NO_ZOOM))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::NO_ZOOM))
         .expect("set NoZoom");
     assert!(
-        s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
+        s.annotations_mut()
+            .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
             .is_err(),
         "the flag must be what refuses"
     );
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT))
         .expect("clear NoZoom");
-    s.resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
+    s.annotations_mut()
+        .resize_annotation(id, (40.0, 40.0), 1.5, 1.5, &ResizeOptions::new())
         .expect("with the flag cleared there is a size to scale again");
 }
 
@@ -275,10 +289,13 @@ fn clearing_nozoom_makes_the_same_square_resizable_again() {
 fn a_refused_resize_leaves_the_rect_untouched() {
     let mut s = session();
     let id = author_square(&mut s);
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::NO_ZOOM))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::PRINT | AnnotFlags::NO_ZOOM))
         .expect("set NoZoom");
     let before = annot_rect(&s, id);
-    let _ = s.resize_annotation(id, (40.0, 40.0), 2.0, 2.0, &ResizeOptions::new());
+    let _ =
+        s.annotations_mut()
+            .resize_annotation(id, (40.0, 40.0), 2.0, 2.0, &ResizeOptions::new());
     assert_eq!(
         before,
         annot_rect(&s, id),

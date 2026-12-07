@@ -830,6 +830,7 @@ fn authoring_onto_a_compressed_page_object_promotes_it_r38_x7() {
 
     let mut session = EditSession::new(doc);
     let annot_id = session
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {

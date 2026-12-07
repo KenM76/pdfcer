@@ -80,6 +80,7 @@ fn authored_square_paints_after_save_and_reload_r44() {
     // Author a red square through the core editing path.
     let mut session = EditSession::new(blank_page_doc());
     session
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -153,7 +154,10 @@ fn dark(pixmap: &pdfcer_render::tiny_skia::Pixmap) -> usize {
 /// fresh document — the R44 "nothing pdfcer-private survives" boundary.
 fn author_text_and_reload(spec: &TextAnnotSpec) -> (Document, pdfcer_core::page_tree::Page) {
     let mut session = EditSession::new(blank_page_doc());
-    session.add_text_annotation(0, spec).unwrap();
+    session
+        .annotations_mut()
+        .add_text_annotation(0, spec)
+        .unwrap();
     let (bytes, _report) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap();
@@ -361,6 +365,7 @@ fn authored_highlight_paints_with_multiply_and_survives_reload() {
 
     let mut session = EditSession::new(blank_page_doc());
     session
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::TextMarkup {

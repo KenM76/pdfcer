@@ -128,7 +128,7 @@ fn a_new_text_box_preview_paints_what_the_commit_renders() {
         let preview = free_text_preview(&spec).unwrap().unwrap();
         let before = painted(&s, &preview.authored, 2.0);
 
-        s.add_text_annotation(0, &spec).unwrap();
+        s.annotations_mut().add_text_annotation(0, &spec).unwrap();
         assert_same_pixels(&before, &saved_render(&s, 2.0));
     }
 }
@@ -138,16 +138,23 @@ fn a_retyped_text_box_preview_paints_what_the_commit_renders() {
     for multiline in [true, false] {
         let mut s = EditSession::new(blank_page_doc(0));
         let id = s
+            .annotations_mut()
             .add_text_annotation(0, &free_text("first", multiline))
             .unwrap();
-        let preview = s.free_text_note_preview(id, WORDS).unwrap().unwrap();
+        let preview = s
+            .annotations()
+            .free_text_note_preview(id, WORDS)
+            .unwrap()
+            .unwrap();
 
         // The preview is painted over a page without the old box, as a shell
         // hiding the annotation being edited would show it.
         let bare = EditSession::new(blank_page_doc(0));
         let before = painted(&bare, &preview.authored, 1.5);
 
-        s.set_markup_note(id, &MarkupNote::new(WORDS)).unwrap();
+        s.annotations_mut()
+            .set_markup_note(id, &MarkupNote::new(WORDS))
+            .unwrap();
         assert_same_pixels(&before, &saved_render(&s, 1.5));
     }
 }

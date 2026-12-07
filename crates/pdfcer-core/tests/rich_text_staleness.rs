@@ -100,6 +100,7 @@ fn the_fixtures_start_with_rich_text() {
 fn editing_a_note_drops_the_stale_rich_text() {
     let (mut s, id) = session("annot/rich-text-square.pdf");
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("THE NEW WORDS"))
         .expect("the note is editable");
 
@@ -122,6 +123,7 @@ fn editing_a_note_drops_the_stale_rich_text() {
 fn a_free_text_drops_the_default_style_string_too() {
     let (mut s, id) = session("annot/rich-text-freetext.pdf");
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("THE NEW WORDS"))
         .expect("the note is editable");
 
@@ -147,6 +149,7 @@ fn a_free_text_drops_the_default_style_string_too() {
 fn a_square_never_reports_dropping_a_key_it_had_no_business_having() {
     let (mut s, id) = session("annot/rich-text-square.pdf");
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("THE NEW WORDS"))
         .expect("editable");
     assert_eq!(
@@ -176,6 +179,7 @@ fn a_stray_default_style_string_on_a_square_survives() {
     );
 
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("THE NEW WORDS"))
         .expect("editable");
 
@@ -205,7 +209,10 @@ fn a_stray_default_style_string_on_a_square_survives() {
 #[test]
 fn clearing_the_note_drops_the_rich_text_as_well() {
     let (mut s, id) = session("annot/rich-text-freetext.pdf");
-    let change = s.clear_markup_note(id).expect("clearable");
+    let change = s
+        .annotations_mut()
+        .clear_markup_note(id)
+        .expect("clearable");
 
     assert!(!has_key(&s, id, b"RC"));
     assert!(!has_key(&s, id, b"DS"));
@@ -224,6 +231,7 @@ fn clearing_the_note_drops_the_rich_text_as_well() {
 fn an_annotation_without_rich_text_reports_nothing() {
     let (mut s, id) = session("annot/demo-annotated.pdf");
     let change = s
+        .annotations_mut()
         .set_markup_note(id, &MarkupNote::new("a plain note"))
         .expect("editable");
     assert!(

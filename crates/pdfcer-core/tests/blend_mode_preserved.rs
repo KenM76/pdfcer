@@ -103,7 +103,10 @@ fn a_restyle_keeps_the_files_blend_mode() {
         stroke: Some(StyleEdit::Set(Color::Rgb(1.0, 0.0, 0.0))),
         ..Default::default()
     };
-    let change = s.set_markup_style(id, &style).expect("restyle");
+    let change = s
+        .annotations_mut()
+        .set_markup_style(id, &style)
+        .expect("restyle");
     assert_eq!(
         blend_mode(&s, id).as_deref(),
         Some("Darken"),
@@ -139,16 +142,17 @@ fn a_reshape_keeps_the_files_blend_mode() {
         "the polygon fixture must carry it too"
     );
 
-    s.reshape_annotation(
-        id,
-        VertexEdit::Move {
-            index: 1,
-            dx: 20.0,
-            dy: 15.0,
-        },
-        None,
-    )
-    .expect("move a vertex");
+    s.annotation_shapes_mut()
+        .reshape_annotation(
+            id,
+            VertexEdit::Move {
+                index: 1,
+                dx: 20.0,
+                dy: 15.0,
+            },
+            None,
+        )
+        .expect("move a vertex");
     assert_eq!(blend_mode(&s, id).as_deref(), Some("Darken"));
 }
 
@@ -165,7 +169,8 @@ fn a_reshape_keeps_the_files_blend_mode() {
 fn a_resize_keeps_the_files_blend_mode() {
     let (mut s, id) = darken_square();
     let opts = ResizeOptions::new().with_scale_stroke_width(true);
-    s.resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &opts)
+    s.annotations_mut()
+        .resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &opts)
         .expect("resize");
     assert_eq!(blend_mode(&s, id).as_deref(), Some("Darken"));
 }
@@ -210,7 +215,9 @@ fn a_restyle_does_not_retype_a_highlights_own_blend_mode() {
         stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 1.0, 0.0))),
         ..Default::default()
     };
-    s.set_markup_style(id, &style).expect("restyle");
+    s.annotations_mut()
+        .set_markup_style(id, &style)
+        .expect("restyle");
     assert_eq!(
         blend_mode(&s, id).as_deref(),
         Some("Darken"),
@@ -241,14 +248,15 @@ fn a_resize_does_not_retype_a_highlights_own_blend_mode() {
         .and_then(|a| a.id)
         .expect("the fixture's one annotation");
 
-    s.resize_annotation(
-        id,
-        (100.0, 100.0),
-        1.25,
-        1.25,
-        &ResizeOptions::new().with_scale_stroke_width(true),
-    )
-    .expect("resize the highlight");
+    s.annotations_mut()
+        .resize_annotation(
+            id,
+            (100.0, 100.0),
+            1.25,
+            1.25,
+            &ResizeOptions::new().with_scale_stroke_width(true),
+        )
+        .expect("resize the highlight");
     assert_eq!(
         blend_mode(&s, id).as_deref(),
         Some("Darken"),
@@ -277,7 +285,10 @@ fn a_new_highlight_still_gets_multiply() {
         }],
         color: Color::Rgb(1.0, 1.0, 0.0),
     };
-    let id = s.add_markup(0, &spec).expect("author a highlight");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author a highlight");
     assert_eq!(
         blend_mode(&s, id).as_deref(),
         Some("Multiply"),
@@ -291,13 +302,15 @@ fn a_new_highlight_still_gets_multiply() {
         stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 1.0, 1.0))),
         ..Default::default()
     };
-    s.set_markup_style(id, &style).expect("restyle");
+    s.annotations_mut()
+        .set_markup_style(id, &style)
+        .expect("restyle");
     assert_eq!(blend_mode(&s, id).as_deref(), Some("Multiply"));
 }
 
 /// Copy the fixture's one annotation and paste it offset; the pasted id.
 fn copy_paste_first(s: &mut EditSession) -> ObjId {
-    let clip = s.copy_annotations(0, &[0]).expect("copy");
+    let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let depth = s.undo_depth();
     s.paste_objects(0, &clip, pdfcer_core::vector::Matrix::translate(50.0, 0.0))
         .expect("paste");

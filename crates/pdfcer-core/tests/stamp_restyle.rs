@@ -81,6 +81,7 @@ fn session_with_stamp(width: f64) -> (EditSession, pdfcer_core::object::ObjId) {
     let doc = Document::from_bytes(one_page()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let id = session
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Stamp {
@@ -98,6 +99,7 @@ fn session_with_stamp(width: f64) -> (EditSession, pdfcer_core::object::ObjId) {
 /// The baked `Tf` size in an annotation's appearance stream.
 fn baked_size(session: &EditSession, annot_id: pdfcer_core::object::ObjId) -> f64 {
     let params = session
+        .annotations()
         .stamp_label_parameters(annot_id)
         .expect("the annotation exists")
         .expect("pdfcer drew this stamp");
@@ -115,6 +117,7 @@ fn baked_size(session: &EditSession, annot_id: pdfcer_core::object::ObjId) -> f6
 fn a_colour_restyle_keeps_the_stamps_own_label() {
     let (mut session, id) = session_with_stamp(350.0);
     session
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -129,6 +132,7 @@ fn a_colour_restyle_keeps_the_stamps_own_label() {
         .expect("the restyle succeeds");
 
     let params = session
+        .annotations()
         .stamp_label_parameters(id)
         .expect("the annotation exists")
         .expect("pdfcer drew this stamp");
@@ -147,6 +151,7 @@ fn a_new_label_size_is_written_and_reads_back() {
     assert_eq!(baked_size(&session, id), 12.0);
 
     let change = session
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -164,6 +169,7 @@ fn a_new_label_size_is_written_and_reads_back() {
     assert_eq!(baked_size(&session, id), 20.0);
     // And the label is still the operator's.
     let params = session
+        .annotations()
         .stamp_label_parameters(id)
         .expect("exists")
         .expect("described");
@@ -182,6 +188,7 @@ fn a_new_label_size_is_written_and_reads_back() {
 fn a_resized_label_refits_its_box_and_reports_it() {
     let (mut session, id) = session_with_stamp(350.0);
     let change = session
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -212,6 +219,7 @@ fn a_resized_label_refits_its_box_and_reports_it() {
 fn the_caller_chooses_the_fit_policy_for_a_resize() {
     let (mut session, id) = session_with_stamp(350.0);
     let change = session
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -248,6 +256,7 @@ fn a_font_size_is_refused_on_a_sticky_note() {
     let doc = Document::from_bytes(one_page()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let id = session
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Sticky {
@@ -261,6 +270,7 @@ fn a_font_size_is_refused_on_a_sticky_note() {
         .expect("the note is authored");
 
     let err = session
+        .annotations_mut()
         .set_text_annot_style(
             id,
             &TextAnnotStyle {
@@ -292,6 +302,7 @@ fn a_font_size_is_refused_on_a_sticky_note() {
 fn a_placed_stamp_reports_its_label_and_size() {
     let (session, id) = session_with_stamp(350.0);
     let params = session
+        .annotations()
         .stamp_label_parameters(id)
         .expect("exists")
         .expect("described");
@@ -373,6 +384,7 @@ fn a_non_stamp_has_no_stamp_parameters() {
     let doc = Document::from_bytes(one_page()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let id = session
+        .annotations_mut()
         .add_text_annotation(
             0,
             &TextAnnotSpec::Sticky {
@@ -385,7 +397,10 @@ fn a_non_stamp_has_no_stamp_parameters() {
         )
         .expect("the note is authored");
     assert_eq!(
-        session.stamp_label_parameters(id).expect("exists"),
+        session
+            .annotations()
+            .stamp_label_parameters(id)
+            .expect("exists"),
         None,
         "a sticky note is not a stamp"
     );

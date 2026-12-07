@@ -74,7 +74,7 @@ fn max_channel_diff(rotate: u32, oc_on: bool) -> (u8, usize) {
 fn diff_after_flatten(mut s: EditSession) -> (u8, usize) {
     let page = s.pages().unwrap()[0].clone();
     let before = render_page_view(&s.view(), &page, 2.0).unwrap();
-    let out = s.flatten_annotations(0, None).unwrap();
+    let out = s.annotations_mut().flatten_annotations(0, None).unwrap();
     assert_eq!(out.flattened, 3);
     let page = s.pages().unwrap()[0].clone();
     let after = render_page_view(&s.view(), &page, 2.0).unwrap();

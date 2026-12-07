@@ -197,6 +197,7 @@ fn appearance_has_dash(s: &EditSession, id: ObjId) -> bool {
 fn a_colour_change_does_not_solidify_a_dashed_border() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -212,6 +213,7 @@ fn a_colour_change_does_not_solidify_a_dashed_border() {
 
     // The gesture from the request: press the colour swatch, nothing else.
     let change = s
+        .annotations_mut()
         .set_markup_style(
             id,
             &MarkupStyle {
@@ -248,6 +250,7 @@ fn a_colour_change_does_not_solidify_a_dashed_border() {
 fn a_resize_does_not_solidify_a_dashed_border() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -258,7 +261,8 @@ fn a_resize_does_not_solidify_a_dashed_border() {
         )
         .expect("author");
 
-    s.resize_annotation(id, (10.0, 10.0), 2.0, 2.0, &Default::default())
+    s.annotations_mut()
+        .resize_annotation(id, (10.0, 10.0), 2.0, 2.0, &Default::default())
         .expect("resize");
 
     assert_eq!(dash_array(&s, id).as_deref(), Some([4.0, 2.0].as_slice()));
@@ -273,6 +277,7 @@ fn a_resize_does_not_solidify_a_dashed_border() {
 fn a_reshape_does_not_solidify_a_dashed_border() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &polygon(),
@@ -283,16 +288,17 @@ fn a_reshape_does_not_solidify_a_dashed_border() {
         )
         .expect("author a dashed polygon");
 
-    s.reshape_annotation(
-        id,
-        VertexEdit::Move {
-            index: 0,
-            dx: 2.0,
-            dy: 4.0,
-        },
-        None,
-    )
-    .expect("move a vertex");
+    s.annotation_shapes_mut()
+        .reshape_annotation(
+            id,
+            VertexEdit::Move {
+                index: 0,
+                dx: 2.0,
+                dy: 4.0,
+            },
+            None,
+        )
+        .expect("move a vertex");
 
     assert_eq!(dash_array(&s, id).as_deref(), Some([5.0].as_slice()));
     assert!(
@@ -310,6 +316,7 @@ fn a_reshape_does_not_solidify_a_dashed_border() {
 fn clearing_the_dash_makes_it_solid_in_dictionary_and_appearance() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -320,14 +327,15 @@ fn clearing_the_dash_makes_it_solid_in_dictionary_and_appearance() {
         )
         .expect("author");
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            dash: Some(StyleEdit::Clear),
-            ..Default::default()
-        },
-    )
-    .expect("solidify");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                dash: Some(StyleEdit::Clear),
+                ..Default::default()
+            },
+        )
+        .expect("solidify");
 
     assert_eq!(border_style_name(&s, id).as_deref(), Some("S"));
     assert_eq!(dash_array(&s, id), None, "/D is removed, not zeroed");
@@ -340,17 +348,21 @@ fn clearing_the_dash_makes_it_solid_in_dictionary_and_appearance() {
 #[test]
 fn a_solid_mark_can_be_made_dashed() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author solid");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author solid");
     assert_eq!(dash_array(&s, id), None);
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            dash: Some(StyleEdit::Set(dash(&[6.0, 3.0]))),
-            ..Default::default()
-        },
-    )
-    .expect("make it dashed");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                dash: Some(StyleEdit::Set(dash(&[6.0, 3.0]))),
+                ..Default::default()
+            },
+        )
+        .expect("make it dashed");
 
     assert_eq!(dash_array(&s, id).as_deref(), Some([6.0, 3.0].as_slice()));
     assert_eq!(border_style_name(&s, id).as_deref(), Some("D"));
@@ -427,17 +439,21 @@ fn has_le(s: &EditSession, id: ObjId) -> bool {
 #[test]
 fn clearing_the_endings_removes_the_key() {
     let mut s = session();
-    let id = s.add_markup(0, &line_spec()).expect("author an arrow");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &line_spec())
+        .expect("author an arrow");
     assert!(has_le(&s, id), "authored with /LE");
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            endings: Some(StyleEdit::Clear),
-            ..Default::default()
-        },
-    )
-    .expect("clear the endings");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                endings: Some(StyleEdit::Clear),
+                ..Default::default()
+            },
+        )
+        .expect("clear the endings");
 
     assert!(
         !has_le(&s, id),
@@ -453,16 +469,20 @@ fn clearing_the_endings_removes_the_key() {
 fn setting_none_none_still_writes_the_key() {
     use pdfcer_core::annot_author::LineEnding;
     let mut s = session();
-    let id = s.add_markup(0, &line_spec()).expect("author");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &line_spec())
+        .expect("author");
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            endings: Some(StyleEdit::Set((LineEnding::None, LineEnding::None))),
-            ..Default::default()
-        },
-    )
-    .expect("set both ends to None");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                endings: Some(StyleEdit::Set((LineEnding::None, LineEnding::None))),
+                ..Default::default()
+            },
+        )
+        .expect("set both ends to None");
 
     assert!(
         has_le(&s, id),
@@ -479,9 +499,13 @@ fn setting_none_none_still_writes_the_key() {
 #[test]
 fn a_width_on_a_text_markup_is_refused_by_name() {
     let mut s = session();
-    let id = s.add_markup(0, &highlight()).expect("author a highlight");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &highlight())
+        .expect("author a highlight");
 
     let err = s
+        .annotations_mut()
         .set_markup_style(
             id,
             &MarkupStyle {
@@ -506,8 +530,12 @@ fn a_width_on_a_text_markup_is_refused_by_name() {
 #[test]
 fn a_dash_on_a_text_markup_is_refused_by_name() {
     let mut s = session();
-    let id = s.add_markup(0, &highlight()).expect("author");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &highlight())
+        .expect("author");
     let err = s
+        .annotations_mut()
         .set_markup_style(
             id,
             &MarkupStyle {
@@ -524,8 +552,12 @@ fn a_dash_on_a_text_markup_is_refused_by_name() {
 fn endings_on_a_square_are_refused_by_name() {
     use pdfcer_core::annot_author::LineEnding;
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
     let err = s
+        .annotations_mut()
         .set_markup_style(
             id,
             &MarkupStyle {
@@ -542,10 +574,13 @@ fn endings_on_a_square_are_refused_by_name() {
 #[test]
 fn a_refused_property_leaves_the_session_untouched() {
     let mut s = session();
-    let id = s.add_markup(0, &highlight()).expect("author");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &highlight())
+        .expect("author");
     let depth = s.undo_depth();
 
-    let _ = s.set_markup_style(
+    let _ = s.annotations_mut().set_markup_style(
         id,
         &MarkupStyle {
             width: Some(2.0),
@@ -605,12 +640,18 @@ fn the_support_matrix_answers_in_advance() {
 #[test]
 fn the_predicate_and_the_refusal_agree() {
     let mut s = session();
-    let hi = s.add_markup(0, &highlight()).expect("highlight");
-    let sq = s.add_markup(0, &square()).expect("square");
+    let hi = s
+        .annotations_mut()
+        .add_markup(0, &highlight())
+        .expect("highlight");
+    let sq = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("square");
 
     for (id, subtype) in [(hi, b"Highlight".as_slice()), (sq, b"Square".as_slice())] {
         let support = MarkupStyleSupport::for_subtype(subtype);
-        let result = s.set_markup_style(
+        let result = s.annotations_mut().set_markup_style(
             id,
             &MarkupStyle {
                 width: Some(2.0),
@@ -647,6 +688,7 @@ fn read_dash(s: &EditSession, id: ObjId) -> Option<BorderDash> {
 fn the_dash_reads_back_through_the_annotation_model() {
     let mut s = session();
     let dashed = s
+        .annotations_mut()
         .add_markup_with(
             0,
             &square(),
@@ -656,19 +698,23 @@ fn the_dash_reads_back_through_the_annotation_model() {
             },
         )
         .expect("author a dashed square");
-    let solid = s.add_markup(0, &polygon()).expect("author a solid polygon");
+    let solid = s
+        .annotations_mut()
+        .add_markup(0, &polygon())
+        .expect("author a solid polygon");
 
     assert_eq!(read_dash(&s, dashed), Some(dash(&[4.0, 2.0])));
     assert_eq!(read_dash(&s, solid), None, "solid is not a dash");
 
-    s.set_markup_style(
-        dashed,
-        &MarkupStyle {
-            stroke: Some(StyleEdit::Set(Color::Rgb(1.0, 0.0, 0.0))),
-            ..Default::default()
-        },
-    )
-    .expect("recolour");
+    s.annotations_mut()
+        .set_markup_style(
+            dashed,
+            &MarkupStyle {
+                stroke: Some(StyleEdit::Set(Color::Rgb(1.0, 0.0, 0.0))),
+                ..Default::default()
+            },
+        )
+        .expect("recolour");
     assert_eq!(read_dash(&s, dashed), Some(dash(&[4.0, 2.0])));
 }
 
@@ -772,10 +818,15 @@ fn cloud(i: f64) -> MarkupStyle {
 #[test]
 fn a_straight_square_can_be_made_cloudy_and_straight_again() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
     let straight_rect = rect_of(&s, id);
 
-    s.set_markup_style(id, &cloud(1.5)).expect("make cloudy");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(1.5))
+        .expect("make cloudy");
     assert_eq!(intensity(&s, id), Some(1.5));
     assert!(
         annot_dict(&s, id).get(b"RD").is_some(),
@@ -787,14 +838,15 @@ fn a_straight_square_can_be_made_cloudy_and_straight_again() {
         "/Rect grows to contain the bulge"
     );
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            border_effect: Some(StyleEdit::Clear),
-            ..Default::default()
-        },
-    )
-    .expect("clear");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                border_effect: Some(StyleEdit::Clear),
+                ..Default::default()
+            },
+        )
+        .expect("clear");
     let d = annot_dict(&s, id);
     assert!(d.get(b"BE").is_none(), "Clear removes /BE");
     assert!(d.get(b"RD").is_none(), "Clear removes the bulge's /RD");
@@ -804,9 +856,15 @@ fn a_straight_square_can_be_made_cloudy_and_straight_again() {
 #[test]
 fn the_intensity_of_a_cloudy_square_can_be_changed() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
-    s.set_markup_style(id, &cloud(1.0)).expect("cloudy");
-    s.set_markup_style(id, &cloud(2.0))
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(1.0))
+        .expect("cloudy");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(2.0))
         .expect("change intensity");
     assert_eq!(intensity(&s, id), Some(2.0));
 }
@@ -814,24 +872,35 @@ fn the_intensity_of_a_cloudy_square_can_be_changed() {
 #[test]
 fn a_restyle_that_omits_the_border_effect_keeps_the_cloud() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
-    s.set_markup_style(id, &cloud(0.5)).expect("cloudy");
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            width: Some(3.0),
-            ..Default::default()
-        },
-    )
-    .expect("widen");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(0.5))
+        .expect("cloudy");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                width: Some(3.0),
+                ..Default::default()
+            },
+        )
+        .expect("widen");
     assert_eq!(intensity(&s, id), Some(0.5), "None means leave it alone");
 }
 
 #[test]
 fn a_polygon_becomes_a_cloud_and_back() {
     let mut s = session();
-    let id = s.add_markup(0, &polygon()).expect("author");
-    s.set_markup_style(id, &cloud(1.0)).expect("make cloudy");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &polygon())
+        .expect("author");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(1.0))
+        .expect("make cloudy");
     assert_eq!(intensity(&s, id), Some(1.0));
     assert_eq!(subtype_of(&s, id), b"Polygon");
     assert!(
@@ -839,14 +908,15 @@ fn a_polygon_becomes_a_cloud_and_back() {
         "a cloudy polygon writes no /RD"
     );
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            border_effect: Some(StyleEdit::Clear),
-            ..Default::default()
-        },
-    )
-    .expect("clear");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                border_effect: Some(StyleEdit::Clear),
+                ..Default::default()
+            },
+        )
+        .expect("clear");
     assert!(annot_dict(&s, id).get(b"BE").is_none());
     assert_eq!(subtype_of(&s, id), b"Polygon");
 }
@@ -865,9 +935,9 @@ fn a_cloud_on_a_circle_is_refused_by_name() {
         interior: None,
         border_width: 1.0,
     };
-    let id = s.add_markup(0, &circle).expect("author");
+    let id = s.annotations_mut().add_markup(0, &circle).expect("author");
     let depth = s.undo_depth();
-    match s.set_markup_style(id, &cloud(1.0)) {
+    match s.annotations_mut().set_markup_style(id, &cloud(1.0)) {
         Err(EditError::StylePropertyNotApplicable { property, .. }) => {
             assert_eq!(property, "border effect");
         }
@@ -883,11 +953,14 @@ fn a_cloud_on_a_circle_is_refused_by_name() {
 #[test]
 fn an_intensity_outside_zero_to_two_is_refused() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
     for bad in [-0.1, 2.5, f64::NAN, f64::INFINITY] {
         assert!(
             matches!(
-                s.set_markup_style(id, &cloud(bad)),
+                s.annotations_mut().set_markup_style(id, &cloud(bad)),
                 Err(EditError::BorderEffectIntensityOutOfRange { .. })
             ),
             "{bad} must be refused"
@@ -901,18 +974,24 @@ fn an_intensity_outside_zero_to_two_is_refused() {
 #[test]
 fn restyling_a_cloudy_square_does_not_grow_it() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
-    s.set_markup_style(id, &cloud(1.0)).expect("cloudy");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(1.0))
+        .expect("cloudy");
     let cloudy_rect = rect_of(&s, id);
     for _ in 0..3 {
-        s.set_markup_style(
-            id,
-            &MarkupStyle {
-                stroke: Some(StyleEdit::Set(Color::Rgb(1.0, 0.0, 0.0))),
-                ..Default::default()
-            },
-        )
-        .expect("recolour");
+        s.annotations_mut()
+            .set_markup_style(
+                id,
+                &MarkupStyle {
+                    stroke: Some(StyleEdit::Set(Color::Rgb(1.0, 0.0, 0.0))),
+                    ..Default::default()
+                },
+            )
+            .expect("recolour");
     }
     assert_eq!(rect_of(&s, id), cloudy_rect);
 }
@@ -923,9 +1002,15 @@ fn restyling_a_cloudy_square_does_not_grow_it() {
 #[test]
 fn recolouring_pdfcers_own_cloudy_square_reports_no_loss() {
     let mut s = session();
-    let id = s.add_markup(0, &square()).expect("author");
-    s.set_markup_style(id, &cloud(1.0)).expect("cloudy");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &square())
+        .expect("author");
+    s.annotations_mut()
+        .set_markup_style(id, &cloud(1.0))
+        .expect("cloudy");
     let change = s
+        .annotations_mut()
         .set_markup_style(
             id,
             &MarkupStyle {

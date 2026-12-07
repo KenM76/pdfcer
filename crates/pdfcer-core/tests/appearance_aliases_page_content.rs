@@ -83,6 +83,7 @@ fn raw_stream(doc: &Document, id: ObjId) -> Vec<u8> {
 fn aliased(page_tail: impl Fn(ObjId) -> String) -> (EditSession, ObjId, ObjId) {
     let mut s = EditSession::new(Document::from_bytes(base_pdf()).expect("base parses"));
     let annot = s
+        .annotations_mut()
         .add_markup(
             0,
             &MarkupSpec::Square {
@@ -127,6 +128,7 @@ fn aliased(page_tail: impl Fn(ObjId) -> String) -> (EditSession, ObjId, ObjId) {
 fn resize_keeps_page_drawing(s: &mut EditSession, annot: ObjId, ap: ObjId) {
     let before = raw_stream(s.document(), ap);
     let out = s
+        .annotations_mut()
         .resize_annotation(annot, (100.0, 100.0), 2.0, 2.0, &ResizeOptions::default())
         .expect("pdfcer's own square resizes");
     assert_eq!(out.appearance, ResizedAppearance::Rebuilt);

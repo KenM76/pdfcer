@@ -112,6 +112,7 @@ fn heads_follow_the_first_and_last_segments_and_le_ic_are_written() {
     let mut s = session();
     let red = Color::Rgb(1.0, 0.0, 0.0);
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &polyline((LineEnding::ClosedArrow, LineEnding::OpenArrow), Some(red)),
@@ -149,6 +150,7 @@ fn heads_follow_the_first_and_last_segments_and_le_ic_are_written() {
 fn no_endings_writes_no_le_and_draws_no_heads() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(0, &polyline((LineEnding::None, LineEnding::None), None))
         .unwrap();
     let doc = reload(&s);
@@ -163,19 +165,21 @@ fn no_endings_writes_no_le_and_draws_no_heads() {
 fn restyle_sets_and_clears_polyline_endings() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(0, &polyline((LineEnding::None, LineEnding::None), None))
         .unwrap();
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            endings: Some(StyleEdit::Set((
-                LineEnding::OpenArrow,
-                LineEnding::ClosedArrow,
-            ))),
-            ..MarkupStyle::default()
-        },
-    )
-    .expect("a polyline takes endings");
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                endings: Some(StyleEdit::Set((
+                    LineEnding::OpenArrow,
+                    LineEnding::ClosedArrow,
+                ))),
+                ..MarkupStyle::default()
+            },
+        )
+        .expect("a polyline takes endings");
     let doc = reload(&s);
     let d = dict_of(&doc, id);
     assert_eq!(
@@ -185,14 +189,15 @@ fn restyle_sets_and_clears_polyline_endings() {
     let pts = path_points(&ap_bytes(&doc, &d));
     assert!(has_point(&pts, (200.0 - HALF, 192.0)), "{pts:?}");
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            endings: Some(StyleEdit::Clear),
-            ..MarkupStyle::default()
-        },
-    )
-    .unwrap();
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                endings: Some(StyleEdit::Clear),
+                ..MarkupStyle::default()
+            },
+        )
+        .unwrap();
     let doc = reload(&s);
     let d = dict_of(&doc, id);
     assert!(d.get(b"LE").is_none());
@@ -203,13 +208,16 @@ fn restyle_sets_and_clears_polyline_endings() {
 fn reshape_rebakes_the_heads_at_the_moved_vertex() {
     let mut s = session();
     let id = s
+        .annotations_mut()
         .add_markup(
             0,
             &polyline((LineEnding::None, LineEnding::OpenArrow), None),
         )
         .unwrap();
     // Last vertex (200,200) -> (300,100): last segment now runs along +x.
-    s.move_annotation_vertex(id, 2, 100.0, -100.0).unwrap();
+    s.annotation_shapes_mut()
+        .move_annotation_vertex(id, 2, 100.0, -100.0)
+        .unwrap();
     let doc = reload(&s);
     let d = dict_of(&doc, id);
     assert_eq!(
@@ -262,7 +270,10 @@ fn a_dashed_shaft_gets_solid_heads_on_line_and_polyline() {
     let poly = polyline((LineEnding::OpenArrow, LineEnding::None), None);
     for spec in [line, poly] {
         let mut s = session();
-        let id = s.add_markup_with(0, &spec, &opts).unwrap();
+        let id = s
+            .annotations_mut()
+            .add_markup_with(0, &spec, &opts)
+            .unwrap();
         let doc = reload(&s);
         let ops = dash_ops(&ap_bytes(&doc, &dict_of(&doc, id)));
         assert_eq!(ops, vec![false, true], "dashed shaft, then solid heads");

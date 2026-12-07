@@ -69,7 +69,10 @@ fn markup() -> (EditSession, ObjId) {
         interior: None,
         width: 1.0,
     };
-    let id = s.add_markup(0, &spec).expect("author the polygon");
+    let id = s
+        .annotations_mut()
+        .add_markup(0, &spec)
+        .expect("author the polygon");
     (s, id)
 }
 
@@ -95,7 +98,8 @@ fn current_flags(s: &EditSession, id: ObjId) -> AnnotFlags {
 /// proof.
 fn set_locked(s: &mut EditSession, id: ObjId) {
     let existing = current_flags(s, id);
-    s.set_annotation_flags(id, AnnotFlags(existing.0 | AnnotFlags::LOCKED))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(existing.0 | AnnotFlags::LOCKED))
         .expect("set the Locked flag");
 
     let slots = s.page_slots().expect("slots");
@@ -136,16 +140,26 @@ fn every_transform_verb_refuses_a_locked_annotation() {
     let cases: Vec<Verb> = vec![
         (
             "move_annotation",
-            Box::new(|s: &mut EditSession, id| s.move_annotation(id, 10.0, 10.0).map(|_| ())),
+            Box::new(|s: &mut EditSession, id| {
+                s.annotations_mut()
+                    .move_annotation(id, 10.0, 10.0)
+                    .map(|_| ())
+            }),
         ),
         (
             "rotate_annotation",
-            Box::new(|s: &mut EditSession, id| s.rotate_annotation(id, ANCHOR, 30.0).map(|_| ())),
+            Box::new(|s: &mut EditSession, id| {
+                s.annotations_mut()
+                    .rotate_annotation(id, ANCHOR, 30.0)
+                    .map(|_| ())
+            }),
         ),
         (
             "set_annotation_rotation",
             Box::new(|s: &mut EditSession, id| {
-                s.set_annotation_rotation(id, ANCHOR, 30.0).map(|_| ())
+                s.annotations_mut()
+                    .set_annotation_rotation(id, ANCHOR, 30.0)
+                    .map(|_| ())
             }),
         ),
     ];
@@ -174,19 +188,24 @@ fn every_transform_verb_refuses_a_locked_annotation() {
 #[test]
 fn an_unlocked_annotation_still_transforms() {
     let (mut s, id) = markup();
-    s.move_annotation(id, 10.0, 10.0).expect("move");
-    s.rotate_annotation(id, ANCHOR, 30.0).expect("rotate");
+    s.annotations_mut()
+        .move_annotation(id, 10.0, 10.0)
+        .expect("move");
+    s.annotations_mut()
+        .rotate_annotation(id, ANCHOR, 30.0)
+        .expect("rotate");
     // scale_stroke_width ON: with it off the verb refuses rather than
     // distort the drawn stroke, which is correct and is NOT what this test is
     // about -- it would fail here for a reason unrelated to the Locked flag.
-    s.resize_annotation(
-        id,
-        ANCHOR,
-        1.5,
-        1.5,
-        &pdfcer_core::edit::ResizeOptions::new().with_scale_stroke_width(true),
-    )
-    .expect("resize");
+    s.annotations_mut()
+        .resize_annotation(
+            id,
+            ANCHOR,
+            1.5,
+            1.5,
+            &pdfcer_core::edit::ResizeOptions::new().with_scale_stroke_width(true),
+        )
+        .expect("resize");
 }
 
 /// `LockedContents` (bit 10) is a **different** flag and must NOT stop a
@@ -199,10 +218,12 @@ fn an_unlocked_annotation_still_transforms() {
 #[test]
 fn locked_contents_does_not_stop_a_transform() {
     let (mut s, id) = markup();
-    s.set_annotation_flags(id, AnnotFlags(AnnotFlags::LOCKED_CONTENTS))
+    s.annotations_mut()
+        .set_annotation_flags(id, AnnotFlags(AnnotFlags::LOCKED_CONTENTS))
         .expect("set LockedContents");
 
-    s.move_annotation(id, 5.0, 5.0)
+    s.annotations_mut()
+        .move_annotation(id, 5.0, 5.0)
         .expect("LockedContents guards the TEXT, not the position");
 }
 
@@ -241,22 +262,32 @@ fn every_verb_that_documents_an_encryption_refusal_performs_it() {
     let results: Vec<(&str, Result<(), EditError>)> = vec![
         (
             "move_annotation",
-            s.move_annotation(id, 1.0, 1.0).map(|_| ()),
+            s.annotations_mut()
+                .move_annotation(id, 1.0, 1.0)
+                .map(|_| ()),
         ),
         (
             "rotate_annotation",
-            s.rotate_annotation(id, ANCHOR, 10.0).map(|_| ()),
+            s.annotations_mut()
+                .rotate_annotation(id, ANCHOR, 10.0)
+                .map(|_| ()),
         ),
         (
             "set_annotation_rotation",
-            s.set_annotation_rotation(id, ANCHOR, 10.0).map(|_| ()),
+            s.annotations_mut()
+                .set_annotation_rotation(id, ANCHOR, 10.0)
+                .map(|_| ()),
         ),
         (
             "resize_annotation",
-            s.resize_annotation(id, ANCHOR, 2.0, 2.0, &Default::default())
+            s.annotations_mut()
+                .resize_annotation(id, ANCHOR, 2.0, 2.0, &Default::default())
                 .map(|_| ()),
         ),
-        ("set_markup_note", s.set_markup_note(id, &note).map(|_| ())),
+        (
+            "set_markup_note",
+            s.annotations_mut().set_markup_note(id, &note).map(|_| ()),
+        ),
     ];
 
     for (name, r) in results {

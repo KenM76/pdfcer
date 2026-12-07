@@ -220,17 +220,18 @@ fn annotations_on_the_stamp_page_are_counted_not_carried() {
     // through pdfcer rather than hand-patching offsets.
     let doc = Document::from_bytes(bytes).expect("loads");
     let mut prep = EditSession::new(doc);
-    prep.add_text_annotation(
-        0,
-        &pdfcer_core::annot_author::TextAnnotSpec::Sticky {
-            rect: rect(10.0, 10.0, 20.0, 20.0),
-            icon: pdfcer_core::annot_author::StickyIcon::Note,
-            contents: "a comment on the stamp page".to_owned(),
-            color: pdfcer_core::annot_author::Color::Rgb(1.0, 1.0, 0.0),
-            open: false,
-        },
-    )
-    .expect("the note is authored");
+    prep.annotations_mut()
+        .add_text_annotation(
+            0,
+            &pdfcer_core::annot_author::TextAnnotSpec::Sticky {
+                rect: rect(10.0, 10.0, 20.0, 20.0),
+                icon: pdfcer_core::annot_author::StickyIcon::Note,
+                contents: "a comment on the stamp page".to_owned(),
+                color: pdfcer_core::annot_author::Color::Rgb(1.0, 1.0, 0.0),
+                open: false,
+            },
+        )
+        .expect("the note is authored");
     let (with_annot, _) = prep
         .to_full_bytes(&SaveOptions::default())
         .expect("the source saves");

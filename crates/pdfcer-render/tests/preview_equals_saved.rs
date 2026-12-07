@@ -681,22 +681,23 @@ fn reflow_preview_equals_saved() {
 #[test]
 fn markup_annotation_preview_equals_saved() {
     let mut s = session("addtext", "plain.pdf");
-    s.add_markup(
-        0,
-        &MarkupSpec::Square {
-            rect: Rect {
-                llx: 72.0,
-                lly: 600.0,
-                urx: 400.0,
-                ury: 700.0,
+    s.annotations_mut()
+        .add_markup(
+            0,
+            &MarkupSpec::Square {
+                rect: Rect {
+                    llx: 72.0,
+                    lly: 600.0,
+                    urx: 400.0,
+                    ury: 700.0,
+                },
+                border: Some(Color::Rgb(1.0, 0.0, 0.0)),
+                interior: None,
+                border_width: 4.0,
+                border_effect: None,
             },
-            border: Some(Color::Rgb(1.0, 0.0, 0.0)),
-            interior: None,
-            border_width: 4.0,
-            border_effect: None,
-        },
-    )
-    .expect("add_markup applies");
+        )
+        .expect("add_markup applies");
     check("annotate/square", &s, 0, Visible::Yes);
 }
 
@@ -707,20 +708,21 @@ fn markup_annotation_preview_equals_saved() {
 #[test]
 fn highlight_annotation_preview_equals_saved() {
     let mut s = session("addtext", "plain.pdf");
-    s.add_markup(
-        0,
-        &MarkupSpec::TextMarkup {
-            kind: TextMarkupKind::Highlight,
-            quads: vec![pdfcer_core::annot_author::Quad::from_rect(Rect {
-                llx: 70.0,
-                lly: 712.0,
-                urx: 300.0,
-                ury: 736.0,
-            })],
-            color: Color::Rgb(1.0, 1.0, 0.0),
-        },
-    )
-    .expect("add_markup applies");
+    s.annotations_mut()
+        .add_markup(
+            0,
+            &MarkupSpec::TextMarkup {
+                kind: TextMarkupKind::Highlight,
+                quads: vec![pdfcer_core::annot_author::Quad::from_rect(Rect {
+                    llx: 70.0,
+                    lly: 712.0,
+                    urx: 300.0,
+                    ury: 736.0,
+                })],
+                color: Color::Rgb(1.0, 1.0, 0.0),
+            },
+        )
+        .expect("add_markup applies");
     check("annotate/highlight", &s, 0, Visible::Yes);
 }
 
@@ -731,27 +733,28 @@ fn highlight_annotation_preview_equals_saved() {
 #[test]
 fn free_text_annotation_preview_equals_saved() {
     let mut s = session("addtext", "plain.pdf");
-    s.add_text_annotation(
-        0,
-        &TextAnnotSpec::FreeText {
-            rect: Rect {
-                llx: 72.0,
-                lly: 500.0,
-                urx: 400.0,
-                ury: 560.0,
+    s.annotations_mut()
+        .add_text_annotation(
+            0,
+            &TextAnnotSpec::FreeText {
+                rect: Rect {
+                    llx: 72.0,
+                    lly: 500.0,
+                    urx: 400.0,
+                    ury: 560.0,
+                },
+                text: "Reviewed".to_owned(),
+                font: Std14::Helvetica,
+                font_size: 24.0,
+                color: TextColor::Gray(0.0),
+                quadding: Quadding::Left,
+                multiline: false,
+                border: None,
+                border_width: 0.0,
+                frame: Default::default(),
             },
-            text: "Reviewed".to_owned(),
-            font: Std14::Helvetica,
-            font_size: 24.0,
-            color: TextColor::Gray(0.0),
-            quadding: Quadding::Left,
-            multiline: false,
-            border: None,
-            border_width: 0.0,
-            frame: Default::default(),
-        },
-    )
-    .expect("add_text_annotation applies");
+        )
+        .expect("add_text_annotation applies");
     check("annotate/freetext", &s, 0, Visible::Yes);
 }
 

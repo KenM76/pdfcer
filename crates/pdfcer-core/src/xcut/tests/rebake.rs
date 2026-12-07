@@ -114,7 +114,7 @@ fn a_restyle_writes_only_the_keys_it_names() {
                 continue;
             }
             let want = key_set(&s, id);
-            if let Err(e) = s.set_markup_style(id, &style) {
+            if let Err(e) = s.annotations_mut().set_markup_style(id, &style) {
                 faults.push(format!("{kind:?} {label}: {e}"));
                 continue;
             }
@@ -139,22 +139,25 @@ fn a_restyle_writes_only_the_keys_it_names() {
 fn a_reshape_and_a_respan_add_no_key() {
     let (mut s, id) = fixture::build(ObjectKind::Polygon);
     let want = key_set(&s, id);
-    s.reshape_annotation(
-        id,
-        VertexEdit::Move {
-            index: 0,
-            dx: 5.0,
-            dy: 5.0,
-        },
-        None,
-    )
-    .unwrap();
+    s.annotation_shapes_mut()
+        .reshape_annotation(
+            id,
+            VertexEdit::Move {
+                index: 0,
+                dx: 5.0,
+                dy: 5.0,
+            },
+            None,
+        )
+        .unwrap();
     assert_eq!(key_set(&s, id), want, "reshape");
 
     let (mut s, id) = fixture::build(ObjectKind::Highlight);
     let want = key_set(&s, id);
     let quad = Quad::from_rect(Rect::from_corners(100.0, 100.0, 180.0, 150.0));
-    s.respan_text_markup(id, &[quad], None).unwrap();
+    s.annotations_mut()
+        .respan_text_markup(id, &[quad], None)
+        .unwrap();
     assert_eq!(key_set(&s, id), want, "respan");
 }
 
@@ -175,10 +178,13 @@ fn a_resize_adds_no_key() {
             opacity: Some(StyleEdit::Set(0.5)),
             ..Default::default()
         };
-        s.set_markup_style(id, &redraw).unwrap();
+        s.annotations_mut().set_markup_style(id, &redraw).unwrap();
         let want = key_set(&s, id);
         let opts = crate::edit::ResizeOptions::default();
-        if let Err(e) = s.resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &opts) {
+        if let Err(e) = s
+            .annotations_mut()
+            .resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &opts)
+        {
             faults.push(format!("{kind:?}: {e}"));
             continue;
         }
@@ -212,14 +218,15 @@ fn a_border_array_dash_is_read_and_kept() {
     assert_eq!(border_dash(&s, pasted), Some(vec![3.0, 2.0]), "pasted");
     assert_eq!(key_set(&s, pasted), want_pasted, "paste keys");
 
-    s.set_markup_style(
-        id,
-        &MarkupStyle {
-            stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    s.annotations_mut()
+        .set_markup_style(
+            id,
+            &MarkupStyle {
+                stroke: Some(StyleEdit::Set(Color::Rgb(0.0, 0.0, 1.0))),
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert!(appearance_has_dash(&s, id), "restyled appearance is solid");
     assert_eq!(border_dash(&s, id), Some(vec![3.0, 2.0]), "restyled");
     assert_eq!(key_set(&s, id), want, "restyle keys");
