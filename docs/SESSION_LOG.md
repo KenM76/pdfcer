@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1859th filing) — `X176` filed as Pass 820.0
+
+**Filed (engineer-reported; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 820.0` (`X176`, operator, crates consumer), in *Next up*, not started:** two-line ce dimension picks are projected onto their own infinite lines (`PickedLine::pick_on_line`; `classify_two_lines`, `side_from`, `author_from_two_lines`). Found on the way and in scope: the Angled value used the raw pick direction (not harmless as the request assumed), and `author_centre_line`'s parallel arm used B's raw pick. Acceptance and tests are in the ROADMAP entry.
+- **Ledgers:** `820.0` grep-checked unused across `docs/`; next free Pass `821.0`; no decision, no rule. **`FEATURES.md`:** no change (`xc: none`). `805.0` entries untouched.
+
+**For next session:** implement `820.0`, each new test shown failing with the fix reverted.
+
 ## 2026-12-07 (1858th filing) — Pass 805.0 step e, the annotation handles (`7275e21c`)
 
 **Filed (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups; unreleased):**
