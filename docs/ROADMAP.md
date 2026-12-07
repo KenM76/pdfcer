@@ -116,6 +116,14 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 823.0 — a bare JPEG 2000 codestream under `/DeviceCMYK` keeps its black channel — SHIPPED `f93b92bd`, 2026-12-07 (1862nd filing); not pushed; unreleased
+
+Engineer-found defect, fixed on discovery (no `X` item); engineer-reported, this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message.
+- **Defect:** a raw JPX codestream (no JP2 colour box) with four components was decoded as RGB + opacity, so `/DeviceCMYK` images lost K and each raised `codec_geometry_mismatch` (13 on page 168 of the textbook Ken reported). Not a false note: a real dropped channel.
+- **Fix:** per ISO 32000-2 §7.4.9 a present `/ColorSpace` is authoritative; when it names exactly as many components as the decoder found in total and `/SMaskInData` is not 1, every channel is colour. New `crates/pdfcer-image-codec/src/jpx/channels.rs`.
+- **Verified (engineer-reported):** test `jpx_bare_four_channel_codestream_under_device_cmyk_keeps_its_black` (3 vs 4 before); `pdfcer-image-codec` lib 129 pass; `pdfcer-render` green; clippy and structure gate clean; real page mismatch 13 -> 0, about 10k pixels darker. No `Cargo.toml` change.
+- **Delivered:** core `[x]` (render path), cli n/a, gui n/a. `xc: none`.
+
 ### Pass 822.0 — `pdfcer impose IN -o OUT` writes an N-up, booklet or poster PDF without printing — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; unreleased
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Shipped in the same commit as `Pass 821.0`.

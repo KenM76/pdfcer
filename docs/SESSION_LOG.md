@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1862nd filing) — Pass 823.0 shipped (`f93b92bd`): bare CMYK JPX keeps its black channel
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; origin/main = `b84c43a6`; local `fa1593b6` NEXT_SESSION push-note also unpushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 823.0`, `f93b92bd`:** engineer-found, fixed on discovery. A raw JPX codestream with four components was decoded as RGB + opacity, dropping K under `/DeviceCMYK` and raising `codec_geometry_mismatch` (13 on page 168). Per ISO 32000-2 §7.4.9 a present `/ColorSpace` is authoritative: when it names as many components as the decoder found and `/SMaskInData` is not 1, all channels are colour. New `jpx/channels.rs` (keeps `jpx.rs` and `fn decode` inside their structure-ratchet sizes).
+- **Verified (engineer-reported):** new test failed 3 vs 4 before the fix; `pdfcer-image-codec` lib 129 pass; `pdfcer-render` green; clippy `-D warnings` and structure gate clean; real page mismatch 13 -> 0, about 10k pixels darker. No manifest change.
+- **Correction to the 1861st entry's "false note" wording:** the owed JPX `codec_geometry_mismatch` item was not a false note but a real dropped K channel.
+- **`FEATURES.md`:** the Image codecs row gained one sentence and an `xc: none` tag; no box changed (core `[x]`, cli `—`, gui `[x]` as before). Next free Pass `824.0`, decision 235.
+
+**For next session:** push `f93b92bd`, `fa1593b6` and this filing; continue the `X161` handles; no release until `805.0` completes.
+
 ## 2026-12-07 (1861st filing) — Passes 820.0, 821.0 and 822.0 shipped (`5382c34f`, `126a6271`)
 
 **Shipped (engineer-reported; not pushed; this role has no shell and checked no git state, CI or backups):**
