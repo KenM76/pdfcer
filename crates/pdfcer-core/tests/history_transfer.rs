@@ -33,7 +33,7 @@ fn edited() -> EditSession {
     s.add_text(&AddTextRequest::new(0, (100.0, 650.0), "Moved run"))
         .unwrap();
     s.set_info_field(InfoField::Title, Some("Carried")).unwrap();
-    s.rotate_pages(&[0], 90).unwrap();
+    s.page_ops_mut().rotate_pages(&[0], 90).unwrap();
     s.undo().unwrap();
     s
 }

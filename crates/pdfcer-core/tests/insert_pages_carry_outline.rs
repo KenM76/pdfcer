@@ -86,6 +86,7 @@ fn append_carries_only_the_bookmarks_aimed_at_inserted_pages() {
     let src = load(BASIC);
     let mut s = target();
     let out = s
+        .page_ops_mut()
         .insert_pages_with_options(
             &src.view(),
             &[2, 3],
@@ -121,6 +122,7 @@ fn a_container_of_an_inserted_bookmark_arrives_without_a_destination() {
     let src = load(BASIC);
     let mut s = target();
     let out = s
+        .page_ops_mut()
         .insert_pages_with_options(
             &src.view(),
             &[1],
@@ -144,6 +146,7 @@ fn under_parent_nests_the_carried_bookmarks_under_one_named_heading() {
     let src = load(BASIC);
     let mut s = target();
     let out = s
+        .page_ops_mut()
         .insert_pages_with_options(
             &src.view(),
             &[2, 3],
@@ -167,6 +170,7 @@ fn the_default_carries_no_bookmarks_and_says_so() {
     let src = load(BASIC);
     let mut s = target();
     let out = s
+        .page_ops_mut()
         .insert_pages(&src.view(), &[2], InsertPosition::End)
         .expect("insert");
     assert_eq!(out.outline_items_carried, 0);
@@ -181,13 +185,14 @@ fn the_default_carries_no_bookmarks_and_says_so() {
 fn one_undo_reverts_the_pages_the_bookmarks_and_the_destinations() {
     let src = load(NAMED);
     let mut s = target();
-    s.insert_pages_with_options(
-        &src.view(),
-        &[1, 2],
-        InsertPosition::End,
-        &opts(InsertedOutline::Append, true),
-    )
-    .expect("insert");
+    s.page_ops_mut()
+        .insert_pages_with_options(
+            &src.view(),
+            &[1, 2],
+            InsertPosition::End,
+            &opts(InsertedOutline::Append, true),
+        )
+        .expect("insert");
     assert!(s.undo().is_some());
     assert_eq!(s.page_slots().expect("pages").len(), 1);
     assert!(read_outline(&s.view()).items.is_empty());
@@ -201,6 +206,7 @@ fn named_destinations_for_inserted_pages_arrive_renamed_on_collision() {
     let src = load(NAMED);
     let mut s = target();
     let out = s
+        .page_ops_mut()
         .insert_pages_with_options(
             &src.view(),
             &[1, 2],
@@ -254,6 +260,7 @@ fn a_link_on_an_inserted_page_follows_its_renamed_destination() {
     .expect("source");
     let mut s = target();
     let out = s
+        .page_ops_mut()
         .insert_pages_with_options(
             &src.view(),
             &[0],

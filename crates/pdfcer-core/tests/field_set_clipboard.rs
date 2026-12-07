@@ -362,7 +362,9 @@ fn three_pages(rel: &str) -> EditSession {
     )
     .expect("load blank");
     let view = DocumentView::new(&blank, blank.bytes(), blank.version());
-    s.insert_pages(&view, &[0, 0], InsertPosition::End).unwrap();
+    s.page_ops_mut()
+        .insert_pages(&view, &[0, 0], InsertPosition::End)
+        .unwrap();
     let r = reload(&s);
     assert_eq!(page_tree::pages_in(&r.graph()).unwrap().len(), 3);
     r

@@ -431,6 +431,8 @@ const NOT_IN_PLACE: &[&str] = &[
     "copy-fields",
     // A throwaway copy for a print service: burned in, unprotected, unsigned.
     "print-ready",
+    // A new imposed document, never the input rearranged; refuses output = input.
+    "impose",
     // The output is a 3D model file, not a PDF.
     "3d-extract",
     "3d-mesh",

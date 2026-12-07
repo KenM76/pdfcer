@@ -253,7 +253,7 @@ fn place_text_position(
 /// Delete the scaffold, page 0 (`End` imported after it), so a created
 /// document holds exactly the pages the text needed.
 fn remove_scaffold_page(session: &mut pdfcer_core::edit::EditSession) -> Result<(), u8> {
-    match session.delete_pages(&[0]) {
+    match session.page_ops_mut().delete_pages(&[0]) {
         Ok(out) if out.pages_removed == 1 => Ok(()),
         Ok(out) => {
             eprintln!(

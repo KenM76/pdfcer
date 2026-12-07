@@ -279,6 +279,7 @@ fn insert_carries_the_ce_dimensions_as_one_undo_step() {
     let source = dimensioned();
     let mut s = EditSession::new(Document::from_bytes(two_page_pdf()).unwrap());
     let out = s
+        .page_ops_mut()
         .insert_pages(&view_of(&source), &[1], pageops::InsertPosition::Start)
         .unwrap();
     assert_eq!(
@@ -327,6 +328,7 @@ fn a_plain_source_stages_no_sidecar() {
     let plain = Document::from_bytes(two_page_pdf()).unwrap();
     let mut s = EditSession::new(Document::from_bytes(two_page_pdf()).unwrap());
     let out = s
+        .page_ops_mut()
         .insert_pages(&view_of(&plain), &[0], pageops::InsertPosition::Start)
         .unwrap();
     assert_eq!(
@@ -334,6 +336,7 @@ fn a_plain_source_stages_no_sidecar() {
         (0, 0)
     );
     let out = s
+        .page_ops_mut()
         .merge_document(&view_of(&plain), pageops::InsertPosition::End)
         .unwrap();
     assert_eq!(
@@ -349,6 +352,7 @@ fn a_merge_joins_a_group_of_the_same_settings() {
     let source = dimensioned();
     let mut s = EditSession::new(dimensioned());
     let out = s
+        .page_ops_mut()
         .merge_document(&view_of(&source), pageops::InsertPosition::End)
         .unwrap();
     assert_eq!(
@@ -389,6 +393,7 @@ fn a_merge_renames_a_group_whose_name_is_taken_by_other_settings() {
         )
         .unwrap();
     let out = s
+        .page_ops_mut()
         .merge_document(&view_of(&source), pageops::InsertPosition::End)
         .unwrap();
     assert_eq!(
@@ -434,6 +439,7 @@ fn a_newer_sidecar_on_either_side_arrives_as_lines() {
     let (source, newer) = (dimensioned(), newer());
     let mut s = EditSession::new(Document::from_bytes(two_page_pdf()).unwrap());
     let out = s
+        .page_ops_mut()
         .insert_pages(&view_of(&newer), &[1], pageops::InsertPosition::Start)
         .unwrap();
     assert_eq!(
@@ -445,6 +451,7 @@ fn a_newer_sidecar_on_either_side_arrives_as_lines() {
 
     let mut s = EditSession::new(newer);
     let out = s
+        .page_ops_mut()
         .merge_document(&view_of(&source), pageops::InsertPosition::End)
         .unwrap();
     assert_eq!(

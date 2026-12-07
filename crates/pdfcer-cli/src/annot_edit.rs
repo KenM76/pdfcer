@@ -122,8 +122,7 @@ pub(crate) fn parse_cloud_edit(
 /// Three outcomes, and the three-way split is the point of the flag:
 ///
 /// * absent → `None` → **leave the border style alone**, preserving a dash
-///   the file already carries. This is the case that used to lose the
-///   operator's dash silently (`Pass 258.0`).
+///   the file already carries.
 /// * `solid` → `Some(StyleEdit::Clear)` → remove the dash.
 /// * `4,2` → `Some(StyleEdit::Set(..))` → dash with that pattern.
 ///
@@ -1421,7 +1420,8 @@ pub(crate) fn cmd_set_page_tabs(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let was = match session.set_page_tabs(page - 1, requested.clone()) {
+    let mut ops = session.page_ops_mut();
+    let was = match ops.set_page_tabs(page - 1, requested.clone()) {
         Ok(was) => was,
         Err(err) => return report_edit_error(input, &err),
     };

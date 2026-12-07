@@ -11,7 +11,7 @@ use crate::annot_author::{self, Quad};
 use crate::object::{Name, ObjId, Object};
 use crate::page_tree::Rect;
 
-/// What [`EditSession::respan_text_markup`] did.
+/// What [`crate::edit::AnnotationsMut::respan_text_markup`] did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct TextMarkupRespan {
@@ -62,7 +62,7 @@ impl AnnotationsMut<'_> {
     /// text — the same quads a shell passes to `add_markup` when it creates
     /// a markup from a character selection, so a re-span from a new
     /// character span is "compute the span's quads, pass them here". They
-    /// are written in the session's [`EditSession::quad_point_order`].
+    /// are written in the session's [`crate::edit::EditSession::quad_point_order`].
     ///
     /// `/M` is rewritten only when `modified` is `Some`; pdfcer reads no
     /// clock.
@@ -79,7 +79,7 @@ impl AnnotationsMut<'_> {
     ///   [`EditError::CertificationForbidsChange`],
     ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
     ///   [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`],
-    ///   [`EditError::MarkupSpec`] — as for [`EditSession::reshape_annotation`].
+    ///   [`EditError::MarkupSpec`] — as for [`crate::edit::AnnotationShapesMut::reshape_annotation`].
     pub fn respan_text_markup(
         &mut self,
         annot_id: ObjId,

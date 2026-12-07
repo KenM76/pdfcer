@@ -389,7 +389,7 @@ pub(crate) fn cmd_tab_order(input: &Path, pages_spec: &str, row_tolerance: Optio
     let (mut derived_pages, mut not_derived_pages) = (0usize, 0usize);
 
     for &page_index in &selected {
-        let seq = match session.page_tab_sequence(page_index) {
+        let seq = match session.page_ops().page_tab_sequence(page_index) {
             Ok(seq) => seq,
             Err(err) => {
                 eprintln!("pdfcer: {}: {err}", input.display());
@@ -1504,15 +1504,8 @@ pub(crate) fn cmd_add_named_dest(
         return report_edit_error(input, &err);
     }
 
-    // Read BEFORE the save, not after.
-    //
-    // `save_edited` with `--verify-undo` runs `while session.undo().is_some()
-    // {}` and never redoes, so the session it hands back holds the document as
-    // it was BEFORE any edit. Any state read from it afterwards is pre-edit
-    // state. This command reported `names=0` immediately after successfully
-    // defining a destination — exactly what a document with none would print,
-    // which is why it survived until the command's own output was read with
-    // and without the flag side by side (R174).
+    // Read BEFORE the save: `--verify-undo` hands back the session undone to
+    // its pre-edit state, so a count read afterwards would say `names=0`.
     let names =
         pdfcer_core::pageops::references::DestinationResolver::new(&session.graph()).named_count();
 
@@ -1620,7 +1613,8 @@ pub(crate) fn cmd_merge_document(
         pdfcer_core::pageops::InsertPosition::End
     };
 
-    let outcome = match session.merge_document(&merged.view(), position) {
+    let mut ops = session.page_ops_mut();
+    let outcome = match ops.merge_document(&merged.view(), position) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1654,11 +1648,7 @@ undo_identical={} delinearized={}",
         outcome.fields_merged,
         outcome.fields_renamed,
         u32::from(outcome.acroform_created),
-        // `Pass 106.2`. The three counts `Pass 106.1` added to `MergeOutcome`
-        // and that this line did not print. A shell that computes a
-        // disclosure and does not emit it has the same effect as one that
-        // never computed it — and in the CLI the invocation IS the commit
-        // (rule 11), so there is no later screen to find it on.
+        // Every `MergeOutcome` disclosure is printed (the invocation is the commit).
         outcome.named_destinations_carried,
         outcome.named_destinations_renamed,
         outcome.outline_items_carried,
@@ -1876,12 +1866,8 @@ pub(crate) fn cmd_list_outline(input: &Path, flat: bool, json: bool) -> u8 {
     // like a short one from the outside, and only this line distinguishes
     // them.
     //
-    // Reported as only the NON-ZERO counters. The struct carries twenty-odd
-    // fields and on a healthy document every one is zero — dumping them all
-    // put the two that matter inside a wall of `foo: 0`, which is how a real
-    // warning gets skimmed past. The cycle fixture made it obvious:
-    // `cycles_broken: 3` was in there, and invisible. Found by reading the
-    // command's own output (R174).
+    // Only the NON-ZERO counters: twenty-odd zero fields would bury the one
+    // that matters (`cycles_broken: 3`, R174).
     let d = &outline.diagnostics;
     let mut notes: Vec<String> = Vec::new();
     if d.item_budget_exhausted {

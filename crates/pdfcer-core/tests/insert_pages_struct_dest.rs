@@ -105,6 +105,7 @@ fn inserting_from_a_tagged_file_brings_no_tags_and_no_phantom_pages() {
     let src = tagged();
     let mut session = EditSession::new(target());
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0, 1], InsertPosition::End)
         .expect("insert");
     assert_eq!(out.pages_inserted, 2);
@@ -137,6 +138,7 @@ fn inserting_from_an_untagged_file_reports_no_tags_dropped() {
     let src = target();
     let mut session = EditSession::new(target());
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert");
     assert!(!out.source_tags_dropped);
@@ -149,6 +151,7 @@ fn merging_a_tagged_file_points_its_structure_links_at_its_pages() {
     let src = tagged();
     let mut session = EditSession::new(target());
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(out.pages_merged, 3);
@@ -169,10 +172,12 @@ fn a_later_insert_recomputes_the_barrier() {
     let src = tagged();
     let mut session = EditSession::new(target());
     session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("first insert");
     // Page 5 was behind the first insert's barrier; this one selects it.
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[2], InsertPosition::End)
         .expect("second insert");
     assert_eq!(out.links_to_pages_left_behind, 0);

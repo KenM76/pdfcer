@@ -182,6 +182,7 @@ fn a_merged_form_arrives_fillable_not_as_orphaned_boxes() {
     );
 
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge must succeed");
     assert_eq!(out.pages_merged, 1);
@@ -225,6 +226,7 @@ fn one_undo_reverses_the_whole_merge_pages_and_fields_together() {
         .0;
 
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge must succeed");
     assert_eq!(saved_fields(&session).len(), 12);
@@ -273,12 +275,14 @@ fn merging_a_document_into_itself_renames_every_collision() {
     let src = synthetic_acroform();
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("first merge");
     let first = saved_fields(&session);
     assert_eq!(first.len(), 12);
 
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("second merge");
     assert_eq!(out.fields_merged, 12);
@@ -333,6 +337,7 @@ fn need_appearances_is_carried_as_a_logical_or() {
 
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -356,6 +361,7 @@ fn merging_a_form_less_document_is_a_plain_page_merge() {
     let Some(src) = doc(BLANK) else { return };
     let mut session = blank_session();
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge must succeed");
     assert_eq!(out.pages_merged, 1);
@@ -435,6 +441,7 @@ fn the_fields_claim_the_same_widget_objects_the_pages_reference() {
     let src = synthetic_acroform();
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -482,6 +489,7 @@ fn every_merged_widget_points_back_at_its_field() {
     let src = synthetic_acroform();
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -545,6 +553,7 @@ fn the_undo_entry_says_merge_not_insert() {
     let src = synthetic_acroform();
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
     assert!(
@@ -645,6 +654,7 @@ fn need_appearances_survives_a_merge_from_a_source_that_sets_it() {
     );
 
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -691,6 +701,7 @@ fn sig_flags_survive_a_merge() {
 
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -730,6 +741,7 @@ fn a_merged_documents_bookmarks_arrive_as_top_level_siblings() {
     let src = Document::from_bytes(std::fs::read(OUTLINED).expect("fixture")).expect("parse");
     let mut session = blank_session();
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(out.outline_items_carried, 5, "every item, at every level");
@@ -780,6 +792,7 @@ fn carried_bookmarks_point_at_the_pages_that_actually_arrived() {
     let target_pages = session.page_slots().expect("pages").len();
     assert_eq!(target_pages, 1, "premise: the target has one page");
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -849,6 +862,7 @@ test cannot fail"
 
     let mut session = blank_session();
     let first = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("first merge");
     assert_eq!(
@@ -860,6 +874,7 @@ test cannot fail"
     // merge's arrivals, so every one must be suffixed AND its bookmarks
     // rewritten.
     let second = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("second merge");
     assert_eq!(
@@ -939,6 +954,7 @@ fn carried_outline_items_point_at_this_documents_root() {
     let src = Document::from_bytes(std::fs::read(OUTLINED).expect("fixture")).expect("parse");
     let mut session = blank_session();
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -989,6 +1005,7 @@ fn the_reported_counts_match_what_landed() {
     let src = Document::from_bytes(std::fs::read(OUTLINED).expect("fixture")).expect("parse");
     let mut session = blank_session();
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
 
@@ -1029,6 +1046,7 @@ fn undo_removes_the_carried_navigation_too() {
         .0;
 
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
     assert!(session.undo().is_some(), "exactly one undo entry");
@@ -1140,6 +1158,7 @@ fn merged_pages_keep_the_labels_they_had() {
     let src = labelled_doc(2, "/PageLabels << /Nums [0 << /S /D /P (A-) >>] >>", &[]);
 
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::After(2))
         .expect("merge must succeed");
     assert_eq!(out.pages_merged, 2);
@@ -1178,6 +1197,7 @@ fn a_merge_without_labels_writes_no_label_tree() {
     let mut session = EditSession::new(labelled_doc(2, "", &[]));
     let src = labelled_doc(1, "", &[]);
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge must succeed");
     assert_eq!(out.page_label_ranges, 0);
@@ -1191,6 +1211,7 @@ fn an_unlabelled_target_keeps_its_page_numbers() {
     let mut session = EditSession::new(labelled_doc(3, "", &[]));
     let src = labelled_doc(1, "/PageLabels << /Nums [0 << /S /R >>] >>", &[]);
     session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::Start)
         .expect("merge must succeed");
     let got = saved_labels(&session).expect("written");
@@ -1286,6 +1307,7 @@ fn a_merge_carries_the_sources_layers_and_their_default_state() {
     ));
     let source = layered_source();
     let outcome = session
+        .page_ops_mut()
         .merge_document(&source.view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(outcome.layers_merged, 2);
@@ -1337,6 +1359,7 @@ fn a_merge_carries_the_sources_layers_and_their_default_state() {
 fn a_target_without_layers_takes_the_sources_whole() {
     let mut session = EditSession::new(labelled_doc(1, "", &[]));
     let outcome = session
+        .page_ops_mut()
         .merge_document(&layered_source().view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(outcome.layers_merged, 2);
@@ -1362,6 +1385,7 @@ fn undo_removes_the_merged_layers_and_a_plain_merge_writes_none() {
         &[(20, "<< /Type /OCG /Name (T) >>")],
     ));
     session
+        .page_ops_mut()
         .merge_document(&layered_source().view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(saved_layers(&session).1.len(), 3);
@@ -1370,6 +1394,7 @@ fn undo_removes_the_merged_layers_and_a_plain_merge_writes_none() {
 
     let mut plain = EditSession::new(labelled_doc(1, "", &[]));
     let outcome = plain
+        .page_ops_mut()
         .merge_document(&labelled_doc(1, "", &[]).view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(outcome.layers_merged, 0);

@@ -80,6 +80,7 @@ fn a_document_without_labels_gains_a_range_and_keeps_the_rest() {
         .with_prefix("A-")
         .with_start(start(5));
     let ranges = session
+        .page_ops_mut()
         .set_page_labels(1, 2, &format)
         .expect("set succeeds");
     assert_eq!(ranges, 3);
@@ -101,6 +102,7 @@ fn a_page_inside_a_range_is_relabelled_alone() {
         "/PageLabels << /Nums [0 << /S /r >> 3 << /S /D >>] >>",
     ));
     session
+        .page_ops_mut()
         .set_page_labels(1, 1, &LabelFormat::new(LabelStyle::UpperLetters))
         .expect("set succeeds");
     assert_eq!(saved(&session), ["i", "A", "iii", "1", "2", "3"]);
@@ -115,6 +117,7 @@ fn a_range_spanning_an_old_boundary_replaces_it() {
         "/PageLabels << /Nums [0 << /S /r >> 3 << /S /D >>] >>",
     ));
     let ranges = session
+        .page_ops_mut()
         .set_page_labels(
             2,
             4,
@@ -130,11 +133,11 @@ fn a_bad_range_is_refused() {
     let mut session = EditSession::new(doc(3, ""));
     let format = LabelFormat::new(LabelStyle::Decimal);
     assert!(matches!(
-        session.set_page_labels(2, 1, &format),
+        session.page_ops_mut().set_page_labels(2, 1, &format),
         Err(EditError::InvertedPageRange { first: 2, last: 1 })
     ));
     assert!(matches!(
-        session.set_page_labels(0, 3, &format),
+        session.page_ops_mut().set_page_labels(0, 3, &format),
         Err(EditError::PageOutOfRange { index: 3, count: 3 })
     ));
     assert!(session.undo().is_none(), "a refusal commits nothing");
@@ -143,10 +146,18 @@ fn a_bad_range_is_refused() {
 #[test]
 fn clearing_numbers_every_page_from_one() {
     let mut session = EditSession::new(doc(3, "/PageLabels << /Nums [0 << /S /R >>] >>"));
-    assert!(session.clear_page_labels().expect("clear succeeds"));
+    assert!(
+        session
+            .page_ops_mut()
+            .clear_page_labels()
+            .expect("clear succeeds")
+    );
     assert_eq!(saved(&session), ["1", "2", "3"]);
     assert!(
-        !session.clear_page_labels().expect("clear succeeds"),
+        !session
+            .page_ops_mut()
+            .clear_page_labels()
+            .expect("clear succeeds"),
         "nothing left to clear"
     );
     assert_eq!(session.undo(), Some(CommandKind::ClearPageLabels));
@@ -197,6 +208,7 @@ fn a_follow_pages_reorder_carries_each_label() {
     use pdfcer_core::pageops::ReorderedPageLabels;
     let mut session = EditSession::new(doc(5, ROMAN_THEN_DECIMAL));
     let ranges = session
+        .page_ops_mut()
         .reorder_pages_with_labels(&[2, 0, 1, 3, 4], ReorderedPageLabels::FollowPages)
         .expect("reorder succeeds");
     assert_eq!(ranges, 3);
@@ -214,6 +226,7 @@ fn a_follow_pages_reorder_carries_each_label() {
 fn a_default_reorder_keeps_labels_positional() {
     let mut session = EditSession::new(doc(5, ROMAN_THEN_DECIMAL));
     session
+        .page_ops_mut()
         .reorder_pages(&[2, 0, 1, 3, 4])
         .expect("reorder succeeds");
     assert_eq!(saved(&session), ["i", "ii", "1", "2", "3"]);
@@ -226,6 +239,7 @@ fn a_follow_pages_reorder_without_a_tree_writes_none() {
     use pdfcer_core::pageops::ReorderedPageLabels;
     let mut session = EditSession::new(doc(3, ""));
     let ranges = session
+        .page_ops_mut()
         .reorder_pages_with_labels(&[2, 1, 0], ReorderedPageLabels::FollowPages)
         .expect("reorder succeeds");
     assert_eq!(ranges, 0);
@@ -300,9 +314,10 @@ fn a_split_part_keeps_its_folios_and_no_tree_stays_none() {
 fn a_copied_page_pastes_with_its_label() {
     use pdfcer_core::pageops::InsertPosition;
     let source = EditSession::new(doc(5, ROMAN_THEN_DECIMAL));
-    let clip = source.copy_pages(&[1]).expect("copy");
+    let clip = source.page_ops().copy_pages(&[1]).expect("copy");
     let mut target = EditSession::new(doc(2, ""));
     target
+        .page_ops_mut()
         .paste_pages(&clip, InsertPosition::End)
         .expect("paste");
     assert_eq!(saved(&target), ["1", "2", "ii"]);

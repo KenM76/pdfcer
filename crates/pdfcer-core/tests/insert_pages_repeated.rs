@@ -64,6 +64,7 @@ fn a_repeated_page_is_inserted_as_separate_copies() {
     let src = doc_with_pages("src", 2);
     let mut session = EditSession::new(doc_with_pages("dst", 4));
     session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0, 0, 0], InsertPosition::End)
         .expect("insert");
 
@@ -94,6 +95,7 @@ fn repeated_copies_save_reload_and_undo() {
     let src = doc_with_pages("src", 2);
     let mut session = EditSession::new(doc_with_pages("dst", 1));
     session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[1, 0, 1], InsertPosition::End)
         .expect("insert");
 

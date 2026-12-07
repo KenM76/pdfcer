@@ -1,7 +1,7 @@
 //! Scale page contents to a target sheet size (`Pass 364.0`).
 //!
 //! The geometry and the dictionary rewrites behind
-//! [`EditSession::scale_pages`](crate::edit::EditSession::scale_pages). Every
+//! [`crate::edit::PageOpsMut::scale_pages`](crate::edit::EditSession::scale_pages). Every
 //! function here is pure: it takes values and returns changed copies, and the
 //! verb decides which objects to write.
 //!
@@ -46,7 +46,7 @@ pub enum OrientationPolicy {
     Exact,
 }
 
-/// What [`EditSession::scale_pages`](crate::edit::EditSession::scale_pages)
+/// What [`crate::edit::PageOpsMut::scale_pages`](crate::edit::EditSession::scale_pages)
 /// is asked to do. `width` × `height` is the target sheet as the page is
 /// **displayed** (after `/Rotate`), in points (1/72 inch).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,7 +144,7 @@ pub struct PageScaled {
     pub patterns: usize,
 }
 
-/// What [`EditSession::scale_pages`](crate::edit::EditSession::scale_pages)
+/// What [`crate::edit::PageOpsMut::scale_pages`](crate::edit::EditSession::scale_pages)
 /// did.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]

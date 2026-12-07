@@ -45,7 +45,7 @@ fn page_count(s: &EditSession) -> usize {
 fn copying_pages_leaves_the_source_alone_and_yields_a_real_document() {
     let s = session("hello.pdf");
     let before = page_count(&s);
-    let clip = s.copy_pages(&[0]).expect("copy");
+    let clip = s.page_ops().copy_pages(&[0]).expect("copy");
     assert_eq!(clip.pages, 1);
     // NOTE: `len()` is BYTES here and `is_empty()` is about PAGES -- the two
     // are deliberately about different things on a `PageClip`, so this
@@ -71,7 +71,7 @@ fn copying_pages_leaves_the_source_alone_and_yields_a_real_document() {
 fn an_out_of_range_page_refuses_the_copy() {
     let s = session("hello.pdf");
     assert!(matches!(
-        s.copy_pages(&[99]),
+        s.page_ops().copy_pages(&[99]),
         Err(EditError::PageOutOfRange { .. })
     ));
 }
@@ -81,11 +81,12 @@ fn an_out_of_range_page_refuses_the_copy() {
 #[test]
 fn pasting_pages_places_them_at_the_requested_position() {
     let source = session("hello.pdf");
-    let clip = source.copy_pages(&[0]).expect("copy");
+    let clip = source.page_ops().copy_pages(&[0]).expect("copy");
 
     let mut destination = session("hello.pdf");
     let before = page_count(&destination);
     let outcome = destination
+        .page_ops_mut()
         .paste_pages(&clip, InsertPosition::Start)
         .expect("paste");
     assert_eq!(outcome.pages_inserted, 1);
@@ -96,7 +97,7 @@ fn pasting_pages_places_them_at_the_requested_position() {
 #[test]
 fn a_page_clip_crosses_documents_through_its_bytes() {
     let source = session("hello.pdf");
-    let clip = source.copy_pages(&[0]).expect("copy");
+    let clip = source.page_ops().copy_pages(&[0]).expect("copy");
     // Through bytes and back, exactly as a shell writing it to disk would.
     //
     // `from_bytes` exists BECAUSE this test could not compile without it:
@@ -110,6 +111,7 @@ fn a_page_clip_crosses_documents_through_its_bytes() {
     let mut destination = session("minimal.pdf");
     let before = page_count(&destination);
     destination
+        .page_ops_mut()
         .paste_pages(&carried, InsertPosition::End)
         .expect("paste");
     assert_eq!(page_count(&destination), before + 1);
@@ -120,12 +122,14 @@ fn a_page_clip_crosses_documents_through_its_bytes() {
 fn cutting_a_page_is_one_undo_entry_and_undo_restores_it() {
     let mut s = session("hello.pdf");
     // Two pages, so cutting one is legal.
-    let clip = s.copy_pages(&[0]).expect("copy");
-    s.paste_pages(&clip, InsertPosition::End).expect("paste");
+    let clip = s.page_ops().copy_pages(&[0]).expect("copy");
+    s.page_ops_mut()
+        .paste_pages(&clip, InsertPosition::End)
+        .expect("paste");
     assert_eq!(page_count(&s), 2);
     let depth_before = s.undo_depth();
 
-    let cut = s.cut_pages(&[1]).expect("cut");
+    let cut = s.page_ops_mut().cut_pages(&[1]).expect("cut");
     assert_eq!(cut.pages, 1);
     assert_eq!(page_count(&s), 1, "the page is gone");
     assert_eq!(
@@ -145,7 +149,10 @@ fn cutting_a_page_is_one_undo_entry_and_undo_restores_it() {
 fn cutting_every_page_is_refused_with_nothing_removed() {
     let mut s = session("hello.pdf");
     let before = page_count(&s);
-    let err = s.cut_pages(&[0]).expect_err("the last page cannot go");
+    let err = s
+        .page_ops_mut()
+        .cut_pages(&[0])
+        .expect_err("the last page cannot go");
     assert!(
         matches!(err, EditError::WouldRemoveEveryPage { .. }),
         "got {err:?}",
@@ -158,7 +165,7 @@ fn cutting_every_page_is_refused_with_nothing_removed() {
 #[test]
 fn a_page_copy_reports_the_fields_it_could_not_carry() {
     let s = session("forms/demo-form.pdf");
-    let clip = s.copy_pages(&[0]).expect("copy");
+    let clip = s.page_ops().copy_pages(&[0]).expect("copy");
     assert_eq!(
         clip.fields_dropped, 0,
         "both fields are entirely on the copied page, so nothing was dropped",
@@ -168,6 +175,7 @@ fn a_page_copy_reports_the_fields_it_could_not_carry() {
     // so none is orphaned and the destination gains a fillable form.
     let mut destination = session("hello.pdf");
     let outcome = destination
+        .page_ops_mut()
         .paste_pages(&clip, InsertPosition::End)
         .expect("paste");
     assert_eq!(
@@ -188,9 +196,10 @@ fn a_page_copy_reports_the_fields_it_could_not_carry() {
 #[test]
 fn the_paste_reports_what_a_page_insert_reports() {
     let source = session("forms/demo-form.pdf");
-    let clip = source.copy_pages(&[0]).expect("copy");
+    let clip = source.page_ops().copy_pages(&[0]).expect("copy");
     let mut destination = session("hello.pdf");
     let outcome = destination
+        .page_ops_mut()
         .paste_pages(&clip, InsertPosition::End)
         .expect("paste");
     assert_eq!(outcome.pages_inserted, 1);

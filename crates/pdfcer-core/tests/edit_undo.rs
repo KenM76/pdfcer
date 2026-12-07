@@ -313,7 +313,7 @@ fn rotate_then_undo_then_save_is_byte_identical() {
     // a file that loads, renders and reloads perfectly, and is wrong.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     assert!(s.is_modified());
 
     s.undo();
@@ -355,8 +355,8 @@ fn many_edits_all_undone_still_save_byte_identically() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
     for page in 0..3 {
-        s.rotate_page_by(page, 90).unwrap();
-        s.rotate_page_by(page, 180).unwrap();
+        s.page_ops_mut().rotate_page_by(page, 90).unwrap();
+        s.page_ops_mut().rotate_page_by(page, 180).unwrap();
     }
     for field in InfoField::all().iter().copied() {
         s.set_info_field(field, Some("x")).unwrap();
@@ -378,7 +378,7 @@ fn undo_then_redo_reproduces_exactly_the_same_bytes() {
     // determinism of the /ID[1] derivation.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(1, 270).unwrap();
+    s.page_ops_mut().set_page_rotation(1, 270).unwrap();
     s.set_info_field(InfoField::Author, Some("Ada")).unwrap();
     let direct = save(&s);
 
@@ -397,7 +397,7 @@ fn undo_on_an_object_stream_file_is_byte_identical_too() {
     // was, with no type-1 entry superseding its type-2 one.
     let base = objstm_pdf();
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     assert!(s.is_modified());
     s.undo();
     assert_eq!(save(&s), base);
@@ -411,7 +411,7 @@ fn undo_on_an_object_stream_file_is_byte_identical_too() {
 fn a_rotation_survives_a_save_and_a_reload() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(1, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(1, 90).unwrap();
     let out = save(&s);
 
     let back = Document::from_bytes(out.clone()).unwrap();
@@ -525,8 +525,8 @@ fn several_edits_to_one_object_produce_one_object_in_the_update() {
 fn edits_to_several_objects_append_exactly_those_objects() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
-    s.set_page_rotation(2, 180).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(2, 180).unwrap();
     s.set_info_field(InfoField::Title, Some("Three")).unwrap();
 
     let (out, report) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
@@ -553,7 +553,7 @@ fn a_full_rewrite_applies_edits_and_keeps_everything_else_verbatim() {
     // per-object rather than per-file (R32).
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(1, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(1, 90).unwrap();
 
     let (out, report) = s.to_full_bytes(&SaveOptions::identity()).unwrap();
     assert_eq!(report.objects_reserialized, 1, "only the edited object");
@@ -590,7 +590,7 @@ fn editing_a_compressed_object_promotes_it_and_says_so() {
     );
 
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let (out, report) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
 
     // Counted AND named — R38's diagnostic obligation.
@@ -627,7 +627,7 @@ fn a_full_rewrite_also_promotes_an_edited_compressed_object() {
     // wrong file.
     let base = objstm_pdf();
     let mut s = session(&base);
-    s.set_page_rotation(1, 180).unwrap();
+    s.page_ops_mut().set_page_rotation(1, 180).unwrap();
 
     let (out, report) = s.to_full_bytes(&SaveOptions::identity()).unwrap();
     assert_eq!(report.promoted, vec![ObjId::new(5, 0)]);
@@ -665,7 +665,7 @@ fn a_changed_object_regenerates_id_one_and_never_id_zero() {
     let original = file_id(&Document::from_bytes(base.clone()).unwrap()).unwrap();
 
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let after = Document::from_bytes(save(&s)).unwrap();
     let updated = file_id(&after).unwrap();
 
@@ -706,7 +706,7 @@ fn a_file_with_no_id_does_not_gain_one() {
     // both save modes because the temptation differs between them.
     let base = classic_pdf(true, false);
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
 
     let incremental = Document::from_bytes(save(&s)).unwrap();
     assert!(incremental.trailer().get(b"ID").is_none());
@@ -730,13 +730,13 @@ fn id_regeneration_is_content_derived_and_deterministic() {
     let base = classic_pdf(true, true);
 
     let mut a = session(&base);
-    a.set_page_rotation(0, 90).unwrap();
+    a.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let mut b = session(&base);
-    b.set_page_rotation(0, 90).unwrap();
+    b.page_ops_mut().set_page_rotation(0, 90).unwrap();
     assert_eq!(save(&a), save(&b));
 
     let mut c = session(&base);
-    c.set_page_rotation(0, 180).unwrap();
+    c.page_ops_mut().set_page_rotation(0, 180).unwrap();
     assert_ne!(
         file_id(&Document::from_bytes(save(&a)).unwrap()),
         file_id(&Document::from_bytes(save(&c)).unwrap())
@@ -816,7 +816,7 @@ fn an_edit_never_changes_the_cross_reference_form() {
     // — and an edit is exactly the moment it would happen.
     let classic = classic_pdf(true, true);
     let mut s = session(&classic);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let out = save(&s);
     let tail = String::from_utf8_lossy(out.get(classic.len()..).unwrap()).into_owned();
     assert!(
@@ -827,7 +827,7 @@ fn an_edit_never_changes_the_cross_reference_form() {
 
     let stream = objstm_pdf();
     let mut s = session(&stream);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let out = save(&s);
     let tail = out.get(stream.len()..).unwrap();
     let text = String::from_utf8_lossy(tail).into_owned();
@@ -860,7 +860,7 @@ fn an_appended_revision_chains_prev_and_ends_with_its_own_eof() {
     let base = classic_pdf(true, true);
     let doc = Document::from_bytes(base.clone()).unwrap();
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let out = save(&s);
 
     assert_eq!(String::from_utf8_lossy(&out).matches("%%EOF").count(), 2);
@@ -878,11 +878,11 @@ fn two_successive_edit_saves_chain_into_three_revisions() {
     // resurrects superseded objects.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let once = save(&s);
 
     let mut s2 = session(&once);
-    s2.set_page_rotation(1, 180).unwrap();
+    s2.page_ops_mut().set_page_rotation(1, 180).unwrap();
     let twice = save(&s2);
 
     assert!(twice.starts_with(&once));
@@ -903,7 +903,7 @@ fn undo_kinds_identify_what_would_be_reversed() {
     let mut s = session(&base);
     s.set_info_field(InfoField::Keywords, Some("pdf, test"))
         .unwrap();
-    s.set_page_rotation(2, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(2, 90).unwrap();
     assert_eq!(
         s.undo_kind(),
         Some(CommandKind::SetPageRotation {
@@ -927,7 +927,7 @@ fn a_save_does_not_consume_the_undo_history() {
     // able to save, look at the result, and step back.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_page_rotation(0, 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let _ = save(&s);
     assert!(s.can_undo());
     s.undo();

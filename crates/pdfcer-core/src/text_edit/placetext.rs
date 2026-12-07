@@ -119,7 +119,7 @@
 //! wants a fresh document supplies a fresh document.
 //!
 //! It does need **at least one existing page** to splice beside —
-//! [`EditSession::insert_pages`](crate::edit::EditSession::insert_pages)
+//! [`crate::edit::PageOpsMut::insert_pages`](crate::edit::EditSession::insert_pages)
 //! resolves its insertion point from a sibling slot and has none in a page-less
 //! document. That is a named refusal ([`PlaceTextError::NoPageToInsertBeside`]),
 //! not a panic, and the spec RAG has **no** answer on whether a zero-page
@@ -1260,7 +1260,7 @@ fn build_disclosures(
 /// a blank page" verb**, and every page-creating path in `pdfcer-core` copies
 /// pages from somewhere. So rather than adding a second page-tree splice, this
 /// builds a document worth splicing FROM and lets
-/// [`EditSession::insert_pages`](crate::edit::EditSession::insert_pages) — which
+/// [`crate::edit::PageOpsMut::insert_pages`](crate::edit::EditSession::insert_pages) — which
 /// already handles `/Count` propagation, object renumbering and stream
 /// re-staging — do the work it already does.
 ///
@@ -1332,7 +1332,7 @@ fn scaffold_bytes(media: Rect, count: usize) -> Vec<u8> {
 ///
 /// **The primitive `pdfcer-core` did not have.** Every other page-creating
 /// path in this crate copies pages from an existing document — `pageops::merge`
-/// and [`EditSession::insert_pages`](crate::edit::EditSession::insert_pages)
+/// and [`crate::edit::PageOpsMut::insert_pages`](crate::edit::EditSession::insert_pages)
 /// both splice, and neither can conjure a page out of nothing. That is why
 /// `pdfcer-gui` could export text and not import it: there was no first page to
 /// pour it onto.

@@ -363,7 +363,7 @@ fn reorder(
 ) -> Result<(), pdfcer_core::edit::EditError> {
     let drop: Vec<usize> = (0..count).filter(|i| !order.contains(i)).collect();
     if !drop.is_empty() {
-        session.delete_pages(&drop)?;
+        session.page_ops_mut().delete_pages(&drop)?;
     }
     // After the deletion the kept pages sit in document order; `order`
     // names them by their old indices.
@@ -374,7 +374,7 @@ fn reorder(
         .filter_map(|p| kept.binary_search(p).ok())
         .collect();
     if new_order.iter().enumerate().any(|(i, &p)| i != p) {
-        session.reorder_pages(&new_order)?;
+        session.page_ops_mut().reorder_pages(&new_order)?;
     }
     Ok(())
 }

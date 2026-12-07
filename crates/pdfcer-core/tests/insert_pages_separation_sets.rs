@@ -204,6 +204,7 @@ fn insert(target: &[u8], source: &[u8], pages: &[usize]) -> (EditSession, Docume
     let src = load(source);
     let mut session = EditSession::new(load(target));
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), pages, InsertPosition::End)
         .expect("insert must succeed");
     assert_eq!(out.pages_inserted, pages.len());
@@ -216,6 +217,7 @@ fn two_plates_of_one_split_set_count_one_set_and_two_pages() {
     let src = load(&cmyk_direct());
     let mut session = EditSession::new(load(&plain()));
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0, 2], InsertPosition::End)
         .expect("insert must succeed");
     assert_eq!(
@@ -230,6 +232,7 @@ fn inserting_one_plate_adds_one_page_whose_set_names_only_itself() {
     let src = load(&cmyk_direct());
     let mut session = EditSession::new(load(&plain()));
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert must succeed");
     let doc = saved(&session);
@@ -256,6 +259,7 @@ fn inserting_all_four_plates_in_one_call_remaps_the_whole_set() {
     let src = load(&cmyk_direct());
     let mut session = EditSession::new(load(&plain()));
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0, 1, 2, 3], InsertPosition::End)
         .expect("insert must succeed");
     assert!(out.separations.is_empty(), "nothing was split");
@@ -323,7 +327,10 @@ fn two_plates_of_a_shared_set_share_one_rewritten_dictionary() {
 #[test]
 fn a_shared_set_after_delete_names_only_pages_in_the_tree() {
     let mut session = EditSession::new(load(&cmyk_shared()));
-    let out = session.delete_pages(&[0]).expect("delete must succeed");
+    let out = session
+        .page_ops_mut()
+        .delete_pages(&[0])
+        .expect("delete must succeed");
     assert_eq!(out.separations.sets_split, 1);
     let doc = saved(&session);
     assert_members_live(&doc);
@@ -346,9 +353,13 @@ fn a_shared_set_after_extract_names_only_the_extracted_page() {
 #[test]
 fn copy_then_paste_of_one_shared_plate_leaves_one_member_set() {
     let source = EditSession::new(load(&cmyk_shared()));
-    let clip = source.copy_pages(&[3]).expect("copy must succeed");
+    let clip = source
+        .page_ops()
+        .copy_pages(&[3])
+        .expect("copy must succeed");
     let mut target = EditSession::new(load(&plain()));
     target
+        .page_ops_mut()
         .paste_pages(&clip, InsertPosition::End)
         .expect("paste must succeed");
     let doc = saved(&target);
@@ -365,6 +376,7 @@ fn merging_two_preseparated_files_keeps_each_set_to_its_own_copies() {
 
     let mut session = EditSession::new(load(&cmyk_direct()));
     session
+        .page_ops_mut()
         .merge_document(&shared.view(), InsertPosition::End)
         .expect("merge must succeed");
     let doc = saved(&session);
@@ -393,6 +405,7 @@ fn inserting_from_two_preseparated_files_keeps_the_sets_apart() {
     let (mut session, _) = insert(&plain(), &cmyk_direct(), &[0, 1, 2, 3]);
     let shared = load(&cmyk_shared());
     session
+        .page_ops_mut()
         .insert_pages(&shared.view(), &[0, 1, 2, 3], InsertPosition::End)
         .expect("second insert must succeed");
     let doc = saved(&session);
@@ -409,6 +422,7 @@ fn discard_policy_inserts_an_ordinary_page() {
     let mut session = EditSession::new(load(&plain()));
     let opts = InsertOptions::default().with_separations(SeparationPolicy::Discard);
     let out = session
+        .page_ops_mut()
         .insert_pages_with_options(&src.view(), &[0], InsertPosition::End, &opts)
         .expect("insert must succeed");
     assert_eq!(out.separations.policy, SeparationPolicy::Discard);
@@ -425,6 +439,7 @@ fn refuse_policy_declines_a_split_and_changes_nothing() {
     let mut session = EditSession::new(load(&plain()));
     let opts = InsertOptions::default().with_separations(SeparationPolicy::Refuse);
     let err = session
+        .page_ops_mut()
         .insert_pages_with_options(&src.view(), &[0], InsertPosition::End, &opts)
         .expect_err("Refuse must decline");
     assert!(matches!(err, EditError::SeparationSplit(_)));
@@ -432,6 +447,7 @@ fn refuse_policy_declines_a_split_and_changes_nothing() {
     assert_eq!(pages_of(&saved(&session)).len(), 1);
     // The whole set is not a split, so Refuse lets it through.
     session
+        .page_ops_mut()
         .insert_pages_with_options(&src.view(), &[0, 1, 2, 3], InsertPosition::End, &opts)
         .expect("an intact set is not refused");
 }

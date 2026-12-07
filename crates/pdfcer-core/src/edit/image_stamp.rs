@@ -13,7 +13,7 @@ impl AnnotationsMut<'_> {
     /// entry.
     ///
     /// - The image is written by the same image-XObject writer as
-    ///   [`EditSession::add_image`]: an image with alpha gets an `/SMask` (§11.6.5.3),
+    ///   [`crate::edit::EditSession::add_image`]: an image with alpha gets an `/SMask` (§11.6.5.3),
     ///   so the stamp is transparent where the source was.
     /// - It is fitted inside `rect` preserving its aspect ratio and EXIF
     ///   orientation, centred in the leftover dimension; `/Rect` is `rect`.

@@ -656,6 +656,7 @@ fn build(
             &turned
         };
         target
+            .page_ops_mut()
             .insert_pages(
                 &blank.view(),
                 &[0],
@@ -690,13 +691,17 @@ fn place_sheet(
     let pdf = |r: Rect| PdfRect::from_corners(r.x, media.1 - r.bottom(), r.right(), media.1 - r.y);
     if sheet.rotate != 0 {
         target
+            .page_ops_mut()
             .set_page_rotation(index, i32::from(sheet.rotate))
             .map_err(engine)?;
     }
     for item in &sheet.items {
         if let Some(crop) = item.crop {
             let edit = PageBoxEdit::new(item.source, PageBox::Crop, CropBoxEdit::Set(crop));
-            source.set_page_boxes(&[edit]).map_err(engine)?;
+            source
+                .page_ops_mut()
+                .set_page_boxes(&[edit])
+                .map_err(engine)?;
         }
         target
             .place_page_content(&source.view(), item.source, index, pdf(item.rect))

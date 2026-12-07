@@ -26,12 +26,12 @@ impl AnnotationsMut<'_> {
     /// readers in practice fall back to the array. So "drag this field above
     /// that one in the tab order" is, at the file level, "swap two references
     /// in one array": one permutation, one undo entry, as
-    /// [`EditSession::reorder_pages`]. Cut-and-paste or delete-and-re-add would
+    /// [`crate::edit::PageOpsMut::reorder_pages`]. Cut-and-paste or delete-and-re-add would
     /// lose properties and the object id.
     ///
     /// # Why ids and not indices
     ///
-    /// [`EditSession::reorder_pages`] takes indices because a page has no other
+    /// [`crate::edit::PageOpsMut::reorder_pages`] takes indices because a page has no other
     /// stable name. Annotations do — and the index a shell holds is almost
     /// never a raw `/Annots` index: [`crate::annot::page_annotations`] skips
     /// null and non-dictionary entries, so its positions and the array's
@@ -96,7 +96,7 @@ impl AnnotationsMut<'_> {
     /// same write turns a conforming document into a non-conforming one.
     /// (PDF/UA-2 §8.9.3.3 permits `A`, `W` or `S`; PDF/A says nothing.)
     /// Recording the order is therefore a separate, explicit act with its
-    /// own verb, [`EditSession::set_page_tabs`], not a side effect of a drag — which is also what the parity
+    /// own verb, [`crate::edit::PageOpsMut::set_page_tabs`], not a side effect of a drag — which is also what the parity
     /// reference does: Acrobat's manual tab order is an `/Annots` permutation
     /// with no `/Tabs` written.
     ///

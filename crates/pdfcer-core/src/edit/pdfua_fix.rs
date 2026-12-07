@@ -210,9 +210,11 @@ impl EditSession {
             }
         }
         self.grouped(CommandKind::SetPdfuaTabOrder, |s| {
-            wrong
-                .iter()
-                .try_for_each(|&i| s.set_page_tabs(i, PageTabs::Structure).map(|_| ()))
+            wrong.iter().try_for_each(|&i| {
+                s.page_ops_mut()
+                    .set_page_tabs(i, PageTabs::Structure)
+                    .map(|_| ())
+            })
         })?;
         Ok(wrong)
     }

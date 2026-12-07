@@ -43,7 +43,7 @@
 //! This section used to end *"The GUI's in-place Insert waits for the
 //! overlay-aware render path."* **That is no longer true, and the wait was
 //! never actually necessary.** `Pass 99.0` shipped
-//! [`crate::edit::EditSession::insert_pages`], which sidesteps both
+//! [`crate::edit::PageOpsMut::insert_pages`], which sidesteps both
 //! prerequisites rather than building them: imported stream payloads are
 //! **re-staged into the session's own buffer** (R45), so they live in the
 //! coordinate system the writer and the renderer already read. No
@@ -65,7 +65,7 @@
 //!
 //! | you want | use |
 //! |---|---|
-//! | an editor gesture, undo history intact | [`crate::edit::EditSession::insert_pages`] |
+//! | an editor gesture, undo history intact | [`crate::edit::PageOpsMut::insert_pages`] |
 //! | a batch merge carrying document-level structures | this module's [`insert`] |
 //!
 //! `pdfcer insert-pages` correctly stays on this one.
@@ -299,7 +299,7 @@ pub enum PermissionGate {
 /// walking and page-tree construction** — the most-exercised code in this
 /// crate, rewritten to be less exercised. `pageops::assemble` already does all
 /// of it, on every `split`, `merge` and `extract-pages` anybody has ever run,
-/// and [`EditSession::insert_pages`](crate::edit::EditSession::insert_pages)
+/// and [`crate::edit::PageOpsMut::insert_pages`](crate::edit::EditSession::insert_pages)
 /// already consumes exactly this shape on the way back in.
 ///
 /// The cost is stated rather than hidden: a page clip is **larger** than a
@@ -417,7 +417,7 @@ pub fn extract(
 /// [`extract`], with an explicit answer for preseparated page sets
 /// (§14.11.4).
 ///
-/// Exists for the same reason [`crate::edit::EditSession::delete_pages_with`]
+/// Exists for the same reason [`crate::edit::PageOpsMut::delete_pages_with`]
 /// does: the policy is an operator setting, and a setting a front end
 /// cannot reach is not a setting. `extract` delegates here with
 /// [`SeparationPolicy::Repair`], the documented default.

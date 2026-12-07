@@ -220,7 +220,7 @@ fn a_text_edit_does_not_erase_an_image_added_this_session() {
 fn a_page_index_past_the_end_of_the_edited_document_is_refused() {
     let mut s = four_pages();
     assert_eq!(s.pages().unwrap().len(), 4);
-    s.delete_pages(&[0]).unwrap();
+    s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(s.pages().unwrap().len(), 3);
     assert!(
         s.page_objects(3).is_err(),
@@ -240,7 +240,7 @@ fn an_edit_after_a_page_delete_reaches_the_sheet_the_operator_sees() {
     let mut s = four_pages();
     assert!(page_text(&mut s, 0).contains("Page One"));
 
-    s.delete_pages(&[0]).unwrap();
+    s.page_ops_mut().delete_pages(&[0]).unwrap();
 
     let t0 = page_text(&mut s, 0);
     assert!(
@@ -266,7 +266,7 @@ fn an_edit_after_a_page_delete_reaches_the_sheet_the_operator_sees() {
 #[test]
 fn every_surviving_index_names_the_right_sheet_after_a_structural_edit() {
     let mut s = four_pages();
-    s.delete_pages(&[1]).unwrap();
+    s.page_ops_mut().delete_pages(&[1]).unwrap();
     assert_eq!(s.pages().unwrap().len(), 3);
     for (i, expected) in ["Page One", "Page Three", "Page Four"].iter().enumerate() {
         let got = page_text(&mut s, i);
@@ -286,7 +286,7 @@ fn every_surviving_index_names_the_right_sheet_after_a_structural_edit() {
 #[test]
 fn reflow_follows_the_overlay_page_set_after_a_structural_edit() {
     let mut s = four_pages();
-    s.delete_pages(&[0]).unwrap();
+    s.page_ops_mut().delete_pages(&[0]).unwrap();
     s.reflow_block(0, 0, &pdfcer_core::text_edit::ReflowRequest::default())
         .expect("reflow plans against the overlay page set");
     let got = page_text(&mut s, 0);
@@ -343,7 +343,7 @@ fn the_page_generation_moves_only_when_the_page_model_does() {
 fn the_page_generation_is_indexed_against_the_edited_page_set() {
     let mut s = four_pages();
     let g_second_sheet = s.page_content_generation(1).unwrap();
-    s.delete_pages(&[0]).unwrap();
+    s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(
         s.page_content_generation(0).unwrap(),
         g_second_sheet,

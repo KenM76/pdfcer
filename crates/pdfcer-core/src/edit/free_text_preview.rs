@@ -6,7 +6,7 @@ use crate::annot_author::{self, FreeTextPreview, TextAnnotSpec};
 use crate::object::{ObjId, Object};
 
 impl<'a> Annotations<'a> {
-    /// What [`AnnotationsMut::set_markup_note`] would paint on the `/FreeText`
+    /// What [`crate::edit::AnnotationsMut::set_markup_note`] would paint on the `/FreeText`
     /// `annot_id` if its note became `new_text`: the box's current font,
     /// size, colour, alignment, border, fill and wrapping, with new words.
     ///

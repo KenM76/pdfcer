@@ -251,7 +251,7 @@ impl AnnotationsMut<'_> {
 
     /// **Delete several annotations** as ONE undo entry, all-or-nothing.
     ///
-    /// Every id is pre-flighted with [`Annotations::annotation_deletion_preview`]
+    /// Every id is pre-flighted with [`crate::edit::Annotations::annotation_deletion_preview`]
     /// before anything is deleted. An id a cascade already took (a pop-up
     /// whose parent went first, or an id named twice) is skipped, so the
     /// result holds one [`AnnotationDeletion`] per annotation this call

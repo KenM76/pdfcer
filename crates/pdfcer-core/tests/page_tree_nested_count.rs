@@ -98,7 +98,7 @@ fn deleting_a_page_deep_in_a_nested_tree_fixes_every_ancestor_count() {
     // Delete page index 1 (the 2nd leaf, under A1) — three levels below root.
     // A1: 3->2, A: 6->5, root: 12->11 must ALL drop.
     let mut s = EditSession::new(nested());
-    let out = s.delete_pages(&[1]).expect("delete page 1");
+    let out = s.page_ops_mut().delete_pages(&[1]).expect("delete page 1");
     assert_eq!(out.pages_removed, 1);
 
     // Both save modes must write a consistent tree. The operator hit this via
@@ -116,7 +116,9 @@ fn deleting_two_pages_from_different_subtrees_keeps_every_count_true() {
     // p2 (under A1) and p10 (under B2) — two different branches, so more than
     // one intermediate node loses leaves and the root loses two.
     let mut s = EditSession::new(nested());
-    s.delete_pages(&[1, 9]).expect("delete pages 1 and 9");
+    s.page_ops_mut()
+        .delete_pages(&[1, 9])
+        .expect("delete pages 1 and 9");
     let (full, _) = s.to_full_bytes(&SaveOptions::default()).expect("full");
     assert_tree_consistent(&full, 10);
 }

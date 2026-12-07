@@ -258,7 +258,7 @@ impl AnnotationShapesMut<'_> {
     /// The geometry moved, so the old appearance paints the stroke where it no
     /// longer is; carrying it is not an option. On a stroke pdfcer did not
     /// draw, re-baking replaces another producer's artwork with pdfcer's
-    /// rendering — the same trade [`Self::set_markup_style`] and
+    /// rendering — the same trade [`crate::edit::AnnotationsMut::set_markup_style`] and
     /// [`Self::reshape_annotation`] already make, disclosed the same way:
     /// [`InkForecast::appearance_was_pdfces`] is `false` and
     /// [`InkReshape::dropped`] names what was not reproduced.
@@ -419,7 +419,7 @@ impl AnnotationShapesMut<'_> {
     /// Translate every point of ink stroke `stroke` by `(dx, dy)`
     /// (`Pass 278.0`).
     ///
-    /// [`Self::move_annotation`] moves the whole annotation — every stroke.
+    /// [`crate::edit::AnnotationsMut::move_annotation`] moves the whole annotation — every stroke.
     /// This moves one. `/M` is left as it was.
     ///
     /// # Errors
@@ -438,7 +438,7 @@ impl AnnotationShapesMut<'_> {
     /// Remove ink stroke `stroke` from the `/InkList` (`Pass 278.0`).
     ///
     /// Refused when it is the last usable stroke —
-    /// [`EditError::InkWouldBeEmpty`]; [`Self::delete_annotation`] is the verb
+    /// [`EditError::InkWouldBeEmpty`]; [`crate::edit::AnnotationsMut::delete_annotation`] is the verb
     /// for the annotation itself. `/M` is left as it was.
     ///
     /// # Errors

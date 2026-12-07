@@ -134,13 +134,16 @@ fn new_ids(s: &EditSession, before: &[DimensionId]) -> Vec<DimensionId> {
 #[test]
 fn page_rotate_crop_and_resize_keep_the_anchor_following() {
     let (mut s, t, d) = anchored(mark());
-    s.rotate_pages(&[0], 90).unwrap();
-    s.set_page_rotation(0, 180).unwrap();
+    s.page_ops_mut().rotate_pages(&[0], 90).unwrap();
+    s.page_ops_mut().set_page_rotation(0, 180).unwrap();
     let crop = page_tree::Rect::from_corners(50.0, 50.0, 500.0, 700.0);
-    s.set_page_boxes(&[PageBoxEdit::new(0, PageBox::Crop, CropBoxEdit::Set(crop))])
+    s.page_ops_mut()
+        .set_page_boxes(&[PageBoxEdit::new(0, PageBox::Crop, CropBoxEdit::Set(crop))])
         .unwrap();
     let sheet = page_tree::Rect::from_corners(0.0, 0.0, 842.0, 1191.0);
-    s.resize_pages(&[0], sheet, CropFollow::Always).unwrap();
+    s.page_ops_mut()
+        .resize_pages(&[0], sheet, CropFollow::Always)
+        .unwrap();
     assert!(follows(&s, d, t));
     assert!(close(point(&s, d, 1), C));
     s.dimensions_mut().move_dimension(t, 30.0, 0.0).unwrap();
@@ -155,6 +158,7 @@ fn page_scale_refuses_a_page_carrying_anchored_ce_dimensions() {
     let (mut s, t, d) = anchored(mark());
     let depth = s.undo_depth();
     let err = s
+        .page_ops_mut()
         .scale_pages(&[0], &ScaleRequest::new(842.0, 1191.0))
         .unwrap_err();
     assert!(matches!(err, EditError::ScaleRefusedCeDimensions { .. }));
@@ -274,8 +278,10 @@ fn the_anchor_carry_survives_the_wire_and_every_ce_dimension_clip_needs_v7() {
 #[test]
 fn a_page_copy_and_paste_carries_the_anchor_to_the_pasted_target() {
     let (mut s, t, d) = anchored(mark());
-    let clip = s.copy_pages(&[0]).unwrap();
-    s.paste_pages(&clip, InsertPosition::End).unwrap();
+    let clip = s.page_ops().copy_pages(&[0]).unwrap();
+    s.page_ops_mut()
+        .paste_pages(&clip, InsertPosition::End)
+        .unwrap();
     let pasted = new_ids(&s, &[t, d]);
     assert_eq!(pasted.len(), 2);
     let model = s.dimensions().dimension_model();

@@ -4,7 +4,7 @@
 //!
 //! A shared, shell-independent table of the sheet sizes an operator names
 //! by letter ("A1", "ANSI D", "Letter") rather than by four numbers, so
-//! that [`crate::edit::EditSession::set_media_box`] has a companion that
+//! that [`crate::edit::PageOpsMut::set_media_box`] has a companion that
 //! answers *"how big is A1, in points?"* exactly once for the whole
 //! project.
 //!

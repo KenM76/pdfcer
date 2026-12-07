@@ -31,9 +31,9 @@ pub(crate) fn cmd_rotate_page(
     };
 
     let result = if relative {
-        session.rotate_page_by(index, degrees)
+        session.page_ops_mut().rotate_page_by(index, degrees)
     } else {
-        session.set_page_rotation(index, degrees)
+        session.page_ops_mut().set_page_rotation(index, degrees)
     };
     if let Err(err) = result {
         return report_edit_error(input, &err);
@@ -217,7 +217,7 @@ pub(crate) fn cmd_set_page_size(
         CropFollowArg::WhenMatched => CropFollow::WhenItMatched,
         CropFollowArg::Always => CropFollow::Always,
     };
-    let results = match session.resize_pages(&targets, rect, follow) {
+    let results = match session.page_ops_mut().resize_pages(&targets, rect, follow) {
         Ok(results) => results,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -396,7 +396,7 @@ pub(crate) fn cmd_scale_pages(
         }
     };
 
-    let report = match session.scale_pages(&targets, &request) {
+    let report = match session.page_ops_mut().scale_pages(&targets, &request) {
         Ok(report) => report,
         Err(err) => return report_edit_error(input, &err),
     };

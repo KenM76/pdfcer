@@ -283,7 +283,7 @@ pub fn stamp_name_string(internal: &str, display: &str) -> String {
 ///
 /// # Errors
 ///
-/// [`crate::edit::EditError`] as [`crate::edit::EditSession::set_named_pages`].
+/// [`crate::edit::EditError`] as [`crate::edit::PageOpsMut::set_named_pages`].
 ///
 /// # Why this does not draw the stamps
 ///
@@ -326,7 +326,7 @@ pub fn name_stamp_pages(
         .flat_map(|(n, v)| [Object::String(n), v])
         .collect();
 
-    session.set_named_pages(flat)?;
+    session.page_ops_mut().set_named_pages(flat)?;
 
     Ok(CollectionWritten {
         stamps_named: named,

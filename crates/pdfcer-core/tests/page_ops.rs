@@ -131,7 +131,7 @@ fn save_incremental(session: &EditSession) -> Vec<u8> {
 fn deleting_a_page_removes_it_from_the_tree_and_from_the_saved_file() {
     let source = three_page_doc();
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[1]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[1]).unwrap();
     assert_eq!(outcome.pages_removed, 1);
     assert_eq!(s.pages().unwrap().len(), 2);
 
@@ -154,7 +154,7 @@ fn a_deleted_pages_exclusive_content_stream_is_freed_and_shared_ones_are_not() {
     // the second half of the test is the one that matters.
     let source = three_page_doc();
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[1]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[1]).unwrap();
     // The page object plus its content stream.
     assert_eq!(outcome.objects_freed, 2);
 
@@ -184,7 +184,7 @@ fn an_object_shared_with_a_surviving_page_is_never_freed() {
         (5, "<< /Length 6 >>\nstream\nshared\nendstream"),
     ]);
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(outcome.objects_freed, 1, "only the page object itself");
 
     let reloaded = Document::from_bytes(save_incremental(&s)).unwrap();
@@ -200,7 +200,7 @@ fn deleting_every_page_of_a_branch_prunes_the_now_empty_node() {
     // a legal node, so it goes with its last child.
     let source = nested_doc();
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0, 1]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[0, 1]).unwrap();
     assert_eq!(outcome.pages_removed, 2);
     assert_eq!(s.pages().unwrap().len(), 1);
 
@@ -218,7 +218,7 @@ fn deleting_the_last_page_is_a_named_refusal() {
     // remaining page."
     let source = three_page_doc();
     let mut s = session(&source);
-    let err = s.delete_pages(&[0, 1, 2]).unwrap_err();
+    let err = s.page_ops_mut().delete_pages(&[0, 1, 2]).unwrap_err();
     assert!(matches!(
         err,
         EditError::WouldRemoveEveryPage {
@@ -245,7 +245,7 @@ fn surviving_ancestors_get_a_recomputed_count_never_a_decremented_one() {
         (4, "<< /Type /Page /Parent 2 0 R >>"),
     ]);
     let mut s = session(&source);
-    s.delete_pages(&[0]).unwrap();
+    s.page_ops_mut().delete_pages(&[0]).unwrap();
     let reloaded = Document::from_bytes(save_incremental(&s)).unwrap();
     let root = reloaded
         .resolved(ObjId::new(2, 0))
@@ -274,7 +274,7 @@ fn a_freed_object_gets_a_type_zero_entry_with_an_incremented_generation() {
     // would let a stale reference resolve to a resurrected object.
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[1]).unwrap();
+    s.page_ops_mut().delete_pages(&[1]).unwrap();
     let saved = save_incremental(&s);
 
     let entries = xref_of(&saved);
@@ -296,7 +296,7 @@ fn the_free_list_is_a_well_formed_linked_list_headed_at_object_zero() {
     // strict ones. Walk it and prove it terminates on every freed object.
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[0, 1]).unwrap();
+    s.page_ops_mut().delete_pages(&[0, 1]).unwrap();
     let saved = save_incremental(&s);
     let entries = xref_of(&saved);
 
@@ -346,7 +346,7 @@ fn deleting_leaves_surviving_objects_byte_identical() {
     let source = three_page_doc();
     let before = Document::from_bytes(source.clone()).unwrap();
     let mut s = session(&source);
-    s.delete_pages(&[1]).unwrap();
+    s.page_ops_mut().delete_pages(&[1]).unwrap();
     let after = Document::from_bytes(save_incremental(&s)).unwrap();
 
     for id in [ObjId::new(3, 0), ObjId::new(5, 0), ObjId::new(6, 0)] {
@@ -369,7 +369,7 @@ fn an_incremental_delete_appends_and_never_rewrites_prior_bytes() {
     // signature's byte range intact (§12.8.1 NOTE 1).
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[1]).unwrap();
+    s.page_ops_mut().delete_pages(&[1]).unwrap();
     let saved = save_incremental(&s);
     assert!(
         saved.starts_with(&source),
@@ -389,7 +389,7 @@ fn delete_then_undo_saves_a_byte_identical_file() {
     // entry behind that undo never removed.
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[0, 2]).unwrap();
+    s.page_ops_mut().delete_pages(&[0, 2]).unwrap();
     assert!(s.is_modified());
     s.undo();
     assert!(!s.is_modified(), "an undone delete is not a change");
@@ -402,7 +402,7 @@ fn delete_then_undo_saves_a_byte_identical_file() {
 fn reorder_then_undo_saves_a_byte_identical_file() {
     let source = three_page_doc();
     let mut s = session(&source);
-    s.reorder_pages(&[2, 0, 1]).unwrap();
+    s.page_ops_mut().reorder_pages(&[2, 0, 1]).unwrap();
     assert!(s.is_modified());
     s.undo();
     assert_eq!(save_incremental(&s), source);
@@ -412,7 +412,7 @@ fn reorder_then_undo_saves_a_byte_identical_file() {
 fn batch_rotate_then_undo_saves_a_byte_identical_file() {
     let source = three_page_doc();
     let mut s = session(&source);
-    assert_eq!(s.rotate_pages(&[0, 1, 2], 90).unwrap(), 3);
+    assert_eq!(s.page_ops_mut().rotate_pages(&[0, 1, 2], 90).unwrap(), 3);
     s.undo();
     assert_eq!(save_incremental(&s), source);
 }
@@ -423,7 +423,7 @@ fn a_delete_is_one_undo_entry_however_many_pages_it_removed() {
     // stack would make "undo my delete" take three clicks.
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[0, 1]).unwrap();
+    s.page_ops_mut().delete_pages(&[0, 1]).unwrap();
     assert_eq!(s.undo_depth(), 1);
     s.undo();
     assert_eq!(s.pages().unwrap().len(), 3, "one undo restores both pages");
@@ -433,7 +433,7 @@ fn a_delete_is_one_undo_entry_however_many_pages_it_removed() {
 fn redo_reapplies_a_structural_edit_including_its_deletions() {
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[1]).unwrap();
+    s.page_ops_mut().delete_pages(&[1]).unwrap();
     s.undo();
     assert!(s.redo().is_some());
     assert_eq!(s.pages().unwrap().len(), 2);
@@ -451,7 +451,7 @@ fn reorder_changes_the_order_without_touching_page_content() {
     let source = three_page_doc();
     let mut s = session(&source);
     let before: Vec<ObjId> = s.pages().unwrap().iter().map(|p| p.id).collect();
-    s.reorder_pages(&[2, 0, 1]).unwrap();
+    s.page_ops_mut().reorder_pages(&[2, 0, 1]).unwrap();
     let after: Vec<ObjId> = s.pages().unwrap().iter().map(|p| p.id).collect();
     assert_eq!(after, vec![before[2], before[0], before[1]]);
 
@@ -480,7 +480,7 @@ fn reordering_across_ancestors_materializes_what_the_page_used_to_inherit() {
             .collect::<Vec<_>>(),
         vec![90, 90, 0]
     );
-    s.reorder_pages(&[2, 1, 0]).unwrap();
+    s.page_ops_mut().reorder_pages(&[2, 1, 0]).unwrap();
     let rotations: Vec<u16> = s.pages().unwrap().iter().map(|p| p.rotate).collect();
     assert_eq!(
         rotations,
@@ -503,7 +503,7 @@ fn reorder_keeps_the_trees_shape_rather_than_flattening_it() {
     // whole tree for a two-page swap and orphan the branch node.
     let source = nested_doc();
     let mut s = session(&source);
-    s.reorder_pages(&[1, 0, 2]).unwrap();
+    s.page_ops_mut().reorder_pages(&[1, 0, 2]).unwrap();
     let reloaded = Document::from_bytes(save_incremental(&s)).unwrap();
     let branch = reloaded.resolved(ObjId::new(3, 0));
     assert!(
@@ -516,7 +516,7 @@ fn reorder_keeps_the_trees_shape_rather_than_flattening_it() {
 fn an_identity_reorder_records_nothing() {
     let source = three_page_doc();
     let mut s = session(&source);
-    s.reorder_pages(&[0, 1, 2]).unwrap();
+    s.page_ops_mut().reorder_pages(&[0, 1, 2]).unwrap();
     assert!(!s.can_undo(), "a no-op must not reach the undo stack");
     assert!(!s.is_modified());
 }
@@ -528,14 +528,14 @@ fn a_reorder_that_is_not_a_permutation_is_refused() {
     let source = three_page_doc();
     let mut s = session(&source);
     assert!(matches!(
-        s.reorder_pages(&[0, 1]).unwrap_err(),
+        s.page_ops_mut().reorder_pages(&[0, 1]).unwrap_err(),
         EditError::NotAPermutation {
             expected: 3,
             got: 2
         }
     ));
     assert!(matches!(
-        s.reorder_pages(&[0, 0, 1]).unwrap_err(),
+        s.page_ops_mut().reorder_pages(&[0, 0, 1]).unwrap_err(),
         EditError::NotAPermutation { .. }
     ));
     assert!(!s.is_modified());
@@ -561,7 +561,7 @@ fn batch_rotate_turns_each_page_from_its_own_current_rotation() {
         (5, "<< /Type /Page /Parent 2 0 R /Rotate 180 >>"),
     ]);
     let mut s = session(&source);
-    assert_eq!(s.rotate_pages(&[0, 1, 2], 90).unwrap(), 3);
+    assert_eq!(s.page_ops_mut().rotate_pages(&[0, 1, 2], 90).unwrap(), 3);
     let rotations: Vec<u16> = s.pages().unwrap().iter().map(|p| p.rotate).collect();
     assert_eq!(rotations, vec![90, 180, 270]);
     assert_eq!(s.undo_depth(), 1, "one gesture, one undo entry");
@@ -571,7 +571,7 @@ fn batch_rotate_turns_each_page_from_its_own_current_rotation() {
 fn batch_rotate_by_a_full_turn_changes_nothing_and_records_nothing() {
     let source = three_page_doc();
     let mut s = session(&source);
-    assert_eq!(s.rotate_pages(&[0, 1, 2], 360).unwrap(), 0);
+    assert_eq!(s.page_ops_mut().rotate_pages(&[0, 1, 2], 360).unwrap(), 0);
     assert!(!s.can_undo());
     assert!(!s.is_modified());
 }
@@ -581,7 +581,7 @@ fn batch_rotate_refuses_a_non_multiple_of_ninety() {
     let source = three_page_doc();
     let mut s = session(&source);
     assert!(matches!(
-        s.rotate_pages(&[0], 45).unwrap_err(),
+        s.page_ops_mut().rotate_pages(&[0], 45).unwrap_err(),
         EditError::RotationNotMultipleOf90 { degrees: 45 }
     ));
 }
@@ -615,7 +615,7 @@ fn delete_reports_the_bookmarks_and_links_it_orphans() {
         (7, "<< /Title (Chapter) /Dest [4 0 R /Fit] >>"),
     ]);
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[1]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[1]).unwrap();
     assert_eq!(outcome.dangling.outline_items, 1);
     assert_eq!(outcome.dangling.links, 1);
     assert!(
@@ -670,17 +670,17 @@ fn an_enforced_certification_refuses_structural_edits_by_name() {
     // and warning afterwards.
     let source = signed_doc(true, "1");
     let mut s = session(&source);
-    let err = s.delete_pages(&[0]).unwrap_err();
+    let err = s.page_ops_mut().delete_pages(&[0]).unwrap_err();
     assert!(matches!(
         err,
         EditError::CertificationForbidsChange { permission: 1 }
     ));
     assert!(matches!(
-        s.reorder_pages(&[1, 0]).unwrap_err(),
+        s.page_ops_mut().reorder_pages(&[1, 0]).unwrap_err(),
         EditError::CertificationForbidsChange { .. }
     ));
     assert!(matches!(
-        s.rotate_pages(&[0], 90).unwrap_err(),
+        s.page_ops_mut().rotate_pages(&[0], 90).unwrap_err(),
         EditError::CertificationForbidsChange { .. }
     ));
     assert!(!s.is_modified(), "a refused edit changes nothing");
@@ -692,7 +692,7 @@ fn a_certification_without_perms_is_detection_and_the_edit_proceeds() {
     // author asked for detection, not prevention.
     let source = signed_doc(false, "2");
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(outcome.pages_removed, 1);
     assert_eq!(outcome.signature, SignatureImpact::Invalidated);
 }
@@ -701,7 +701,7 @@ fn a_certification_without_perms_is_detection_and_the_edit_proceeds() {
 fn an_unsigned_document_reports_no_signature_impact() {
     let source = three_page_doc();
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0]).unwrap();
+    let outcome = s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(outcome.signature, SignatureImpact::None);
     assert_eq!(
         s.signature_impact_of_save(SaveMode::FullRewrite),
@@ -740,7 +740,7 @@ fn extract_from_an_edited_session_sees_the_unsaved_edits() {
     // as the file was loaded.
     let source = three_page_doc();
     let mut s = session(&source);
-    s.delete_pages(&[0]).unwrap();
+    s.page_ops_mut().delete_pages(&[0]).unwrap();
 
     let graph = s.graph();
     let view = DocumentView::new(&graph, s.document().bytes(), s.document().version());

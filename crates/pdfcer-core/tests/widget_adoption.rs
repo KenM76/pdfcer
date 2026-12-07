@@ -55,6 +55,7 @@ fn orphaned_session() -> Option<(EditSession, usize, usize)> {
         Document::from_bytes(std::fs::read(BLANK).expect("blank target")).expect("target parses");
     let mut session = EditSession::new(target);
     let outcome = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0, 0], InsertPosition::End)
         .expect("insert must succeed");
     Some((
@@ -250,6 +251,7 @@ fn synthetic_orphaned_session() -> (EditSession, usize, usize) {
         Document::from_bytes(std::fs::read(BLANK).expect("blank target")).expect("target parses");
     let mut session = EditSession::new(target);
     let outcome = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert must succeed");
     (
@@ -594,6 +596,7 @@ fn a_widget_with_ft_but_no_t_is_still_unrecoverable() {
     let mut session = EditSession::new(target);
 
     let outcome = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert must succeed");
     assert_eq!(outcome.orphaned_widgets, 3);
@@ -681,6 +684,7 @@ fn insert(target: Vec<u8>, source: Vec<u8>) -> (EditSession, pdfcer_core::edit::
     let src = Document::from_bytes(source).expect("source must parse");
     let mut session = EditSession::new(Document::from_bytes(target).expect("target must parse"));
     let outcome = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert must succeed");
     (session, outcome)
@@ -709,6 +713,7 @@ fn the_page_label_facts_follow_the_policy() {
             let mut session =
                 EditSession::new(Document::from_bytes(target).expect("target must parse"));
             let outcome = session
+                .page_ops_mut()
                 .insert_pages_with(&src.view(), &[0], InsertPosition::End, policy)
                 .expect("insert must succeed");
             let continuing = policy == InsertedPageLabels::ContinueRange;
@@ -807,6 +812,7 @@ fn an_insert_keeps_every_pages_label() {
     let mut session = EditSession::new(Document::from_bytes(target).expect("target must parse"));
     let before = saved_nums(&session);
     let outcome = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[2], InsertPosition::Before(3))
         .expect("insert must succeed");
     let d = Some(b"D".to_vec());
@@ -833,6 +839,7 @@ fn continue_range_numbers_the_inserted_pages_through_the_covering_range() {
     let src = Document::from_bytes(doc_with_nums(3, "0 << /S /R >>")).expect("source must parse");
     let mut session = EditSession::new(Document::from_bytes(target).expect("target must parse"));
     let outcome = session
+        .page_ops_mut()
         .insert_pages_with(
             &src.view(),
             &[2],
@@ -859,7 +866,10 @@ fn a_delete_renumbers_each_section_from_its_own_first_page() {
     let target = doc_with_nums(6, "0 << /S /r >> 2 << /S /D >>");
     let mut session = EditSession::new(Document::from_bytes(target).expect("target must parse"));
     let before = saved_nums(&session);
-    let outcome = session.delete_pages(&[1, 3]).expect("delete must succeed");
+    let outcome = session
+        .page_ops_mut()
+        .delete_pages(&[1, 3])
+        .expect("delete must succeed");
     assert_eq!(
         saved_nums(&session),
         vec![
@@ -880,6 +890,7 @@ fn keep_each_leaves_every_remaining_page_its_label() {
     let target = doc_with_nums(6, "0 << /S /r >> 2 << /S /D >>");
     let mut session = EditSession::new(Document::from_bytes(target).expect("target must parse"));
     session
+        .page_ops_mut()
         .delete_pages_with_labels(
             &[3],
             SeparationPolicy::default(),

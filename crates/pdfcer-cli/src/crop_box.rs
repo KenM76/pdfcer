@@ -1,5 +1,5 @@
 //! `pdfcer set-crop-box`: set, reset or trim-to-content a page box on a
-//! page selection, through [`pdfcer_core::edit::EditSession::set_page_boxes`].
+//! page selection, through [`pdfcer_core::edit::PageOpsMut::set_page_boxes`].
 
 use super::*;
 use pdfcer_core::edit::{
@@ -143,7 +143,7 @@ pub(crate) fn cmd_set_crop_box(a: &SetCropBoxArgs<'_>) -> u8 {
             return exit::EDIT_REFUSED;
         }
     };
-    let changes = match session.set_page_boxes(&plan.edits) {
+    let changes = match session.page_ops_mut().set_page_boxes(&plan.edits) {
         Ok(changes) => changes,
         Err(err) => return report_edit_error(a.input, &err),
     };

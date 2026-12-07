@@ -2,6 +2,7 @@
 //! trim, art — with a rectangle per page, as one undoable command
 //! (ISO 32000-2 §14.11.2, Table 30).
 
+use super::PageOpsMut;
 use super::{
     Command, CommandKind, CropBoxChange, CropBoxEdit, CropBoxEntry, EditError, EditSession,
     ObjectWrite, rect_array,
@@ -39,7 +40,7 @@ impl PageBox {
     }
 }
 
-/// One box change on one page, for [`EditSession::set_page_boxes`].
+/// One box change on one page, for [`crate::edit::PageOpsMut::set_page_boxes`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct PageBoxEdit {
@@ -62,7 +63,7 @@ impl PageBoxEdit {
     }
 }
 
-/// What [`EditSession::set_page_boxes`] did to one box on one page.
+/// What [`crate::edit::PageOpsMut::set_page_boxes`] did to one box on one page.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct PageBoxChange {
@@ -98,82 +99,6 @@ impl PageBoxChange {
 }
 
 impl EditSession {
-    /// Apply box changes to any set of pages, each with its own rectangle,
-    /// as **one** undoable command (ISO 32000-2 §14.11.2, Table 30).
-    ///
-    /// A crop change follows [`EditSession::set_crop_boxes`] exactly. A
-    /// bleed, trim or art change writes the page's own entry (they are not
-    /// inheritable), keeps the base file's spelling when it already
-    /// denotes the result, and on reset removes the entry so the box
-    /// defaults to the crop box. All changes to one page land in one
-    /// write. Cropping hides content; it removes nothing.
-    ///
-    /// Returns one [`PageBoxChange`] per edit, ordered by page, then crop
-    /// before bleed, trim and art; a bleed/trim/art default is judged
-    /// against the crop box this same call leaves.
-    ///
-    /// # Errors
-    ///
-    /// Raised before anything is committed:
-    /// - [`EditError::PageBoxRepeated`] — two edits name the same box on the
-    ///   same page.
-    /// - [`EditError::CropBoxEmpty`] / [`EditError::PageBoxEmpty`] — a
-    ///   rectangle with no area, a non-finite coordinate, or no overlap
-    ///   with the media box.
-    /// - [`EditError::PageOutOfRange`], [`EditError::NotADictionary`],
-    ///   [`EditError::DocumentEncrypted`], and the certification gate.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use pdfcer_core::document::Document;
-    /// # use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let bytes: Vec<u8> =
-    ///     include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec();
-    /// let mut session = EditSession::new(Document::from_bytes(bytes)?);
-    /// let trim = Rect::from_corners(18.0, 18.0, 100.0, 100.0);
-    /// let changes = session.set_page_boxes(&[
-    ///     PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Set(trim)),
-    /// ])?;
-    /// assert_eq!(changes[0].after, trim);
-    /// session.set_page_boxes(&[PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Reset)])?;
-    /// assert!(!session.is_modified(), "set then reset is net zero");
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn set_page_boxes(
-        &mut self,
-        edits: &[PageBoxEdit],
-    ) -> Result<Vec<PageBoxChange>, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let order = sorted_unique(edits)?;
-        let slots = self.page_slots()?;
-        let pages = self.pages()?;
-        let mut changes = Vec::with_capacity(order.len());
-        let mut writes: Vec<ObjectWrite> = Vec::new();
-        for group in order.chunk_by(|a, b| a.page_index == b.page_index) {
-            if let Some(w) = self.page_box_group(group, &slots, &pages, &mut changes)? {
-                writes.push(w);
-            }
-        }
-        if !writes.is_empty() {
-            self.commit(Command {
-                kind: CommandKind::SetPageBoxes {
-                    count: writes.len(),
-                },
-                objects: writes,
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(changes)
-    }
-
     /// Apply one page's edits, pushing a [`PageBoxChange`] per edit; the
     /// page's write, if anything changed.
     fn page_box_group(
@@ -306,6 +231,85 @@ fn sorted_unique(edits: &[PageBoxEdit]) -> Result<Vec<PageBoxEdit>, EditError> {
     Ok(order)
 }
 
+impl PageOpsMut<'_> {
+    /// Apply box changes to any set of pages, each with its own rectangle,
+    /// as **one** undoable command (ISO 32000-2 §14.11.2, Table 30).
+    ///
+    /// A crop change follows [`crate::edit::PageOpsMut::set_crop_boxes`] exactly. A
+    /// bleed, trim or art change writes the page's own entry (they are not
+    /// inheritable), keeps the base file's spelling when it already
+    /// denotes the result, and on reset removes the entry so the box
+    /// defaults to the crop box. All changes to one page land in one
+    /// write. Cropping hides content; it removes nothing.
+    ///
+    /// Returns one [`PageBoxChange`] per edit, ordered by page, then crop
+    /// before bleed, trim and art; a bleed/trim/art default is judged
+    /// against the crop box this same call leaves.
+    ///
+    /// # Errors
+    ///
+    /// Raised before anything is committed:
+    /// - [`EditError::PageBoxRepeated`] — two edits name the same box on the
+    ///   same page.
+    /// - [`EditError::CropBoxEmpty`] / [`EditError::PageBoxEmpty`] — a
+    ///   rectangle with no area, a non-finite coordinate, or no overlap
+    ///   with the media box.
+    /// - [`EditError::PageOutOfRange`], [`EditError::NotADictionary`],
+    ///   [`EditError::DocumentEncrypted`], and the certification gate.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # use pdfcer_core::document::Document;
+    /// # use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
+    /// # use pdfcer_core::page_tree::Rect;
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let bytes: Vec<u8> =
+    ///     include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec();
+    /// let mut session = EditSession::new(Document::from_bytes(bytes)?);
+    /// let trim = Rect::from_corners(18.0, 18.0, 100.0, 100.0);
+    /// let changes = session.page_ops_mut().set_page_boxes(&[
+    ///     PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Set(trim)),
+    /// ])?;
+    /// assert_eq!(changes[0].after, trim);
+    /// session.page_ops_mut().set_page_boxes(&[PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Reset)])?;
+    /// assert!(!session.is_modified(), "set then reset is net zero");
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn set_page_boxes(
+        &mut self,
+        edits: &[PageBoxEdit],
+    ) -> Result<Vec<PageBoxChange>, EditError> {
+        let this = &mut *self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(EditError::DocumentEncrypted);
+        }
+        this.check_certification()?;
+        let order = sorted_unique(edits)?;
+        let slots = this.page_slots()?;
+        let pages = this.pages()?;
+        let mut changes = Vec::with_capacity(order.len());
+        let mut writes: Vec<ObjectWrite> = Vec::new();
+        for group in order.chunk_by(|a, b| a.page_index == b.page_index) {
+            if let Some(w) = this.page_box_group(group, &slots, &pages, &mut changes)? {
+                writes.push(w);
+            }
+        }
+        if !writes.is_empty() {
+            this.commit(Command {
+                kind: CommandKind::SetPageBoxes {
+                    count: writes.len(),
+                },
+                objects: writes,
+                removals: Vec::new(),
+                trailer: None,
+            });
+        }
+        Ok(changes)
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)] // Tests fail loudly.
 mod tests {
@@ -354,7 +358,7 @@ mod tests {
                 CropBoxEdit::Set(rect(50.0, 50.0, 300.0, 300.0)),
             ),
         ];
-        let changes = s.set_page_boxes(&edits).unwrap();
+        let changes = s.page_ops_mut().set_page_boxes(&edits).unwrap();
         let order: Vec<_> = changes.iter().map(|c| (c.page_index, c.target)).collect();
         assert_eq!(
             order,
@@ -374,6 +378,7 @@ mod tests {
         let mut s = session();
         let crop = rect(100.0, 100.0, 500.0, 700.0);
         let changes = s
+            .page_ops_mut()
             .set_page_boxes(&[
                 PageBoxEdit::new(1, PageBox::Bleed, CropBoxEdit::Reset),
                 PageBoxEdit::new(1, PageBox::Crop, CropBoxEdit::Set(crop)),
@@ -390,6 +395,7 @@ mod tests {
         let mut s = session();
         let wide = rect(-10.0, -10.0, 700.0, 800.0);
         let c = s
+            .page_ops_mut()
             .set_page_boxes(&[PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Set(wide))])
             .unwrap()[0];
         assert!(c.overhangs_media_box);
@@ -407,14 +413,14 @@ mod tests {
             CropBoxEdit::Set(rect(900.0, 900.0, 950.0, 950.0)),
         );
         assert!(matches!(
-            s.set_page_boxes(&[ok, off]),
+            s.page_ops_mut().set_page_boxes(&[ok, off]),
             Err(EditError::PageBoxEmpty {
                 page_index: 1,
                 target: PageBox::Art
             })
         ));
         assert!(matches!(
-            s.set_page_boxes(&[ok, ok]),
+            s.page_ops_mut().set_page_boxes(&[ok, ok]),
             Err(EditError::PageBoxRepeated {
                 page_index: 0,
                 target: PageBox::Art
@@ -422,7 +428,7 @@ mod tests {
         ));
         let far = PageBoxEdit::new(PAGES, PageBox::Trim, CropBoxEdit::Reset);
         assert!(matches!(
-            s.set_page_boxes(&[ok, far]),
+            s.page_ops_mut().set_page_boxes(&[ok, far]),
             Err(EditError::PageOutOfRange { .. })
         ));
         assert!(!s.is_modified());
@@ -432,6 +438,7 @@ mod tests {
     fn resetting_an_absent_print_box_writes_nothing() {
         let mut s = session();
         let c = s
+            .page_ops_mut()
             .set_page_boxes(&[PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Reset)])
             .unwrap();
         assert_eq!(c[0].entry, CropBoxEntry::Absent);

@@ -320,7 +320,7 @@ impl EditSession {
         if edits.is_empty() {
             return Ok(());
         }
-        self.set_page_boxes(&edits)?;
+        self.page_ops_mut().set_page_boxes(&edits)?;
         let pages: Vec<String> = report
             .trim_boxes
             .iter()

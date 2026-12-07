@@ -482,6 +482,7 @@ fn a_merge_renumbers_anchor_targets() {
     let (mut s, _, _) = pair(centre_line(), Point::new(1.0, 1.0), AxisConstraint::Aligned);
     let view = DocumentView::new(&source, source.bytes(), source.version());
     let out = s
+        .page_ops_mut()
         .merge_document(&view, pageops::InsertPosition::End)
         .unwrap();
     assert_eq!(out.ce_dimension_anchors_detached, 0);

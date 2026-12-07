@@ -81,7 +81,10 @@ fn tabs_of(s: &EditSession) -> Option<String> {
 #[test]
 fn structure_order_is_written_and_survives_a_save() {
     let mut s = session(pdf("1.7", None, true, None));
-    let before = s.set_page_tabs(0, PageTabs::Structure).expect("S is legal");
+    let before = s
+        .page_ops_mut()
+        .set_page_tabs(0, PageTabs::Structure)
+        .expect("S is legal");
     assert_eq!(before, PageTabs::Absent);
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::default())
@@ -93,7 +96,10 @@ fn structure_order_is_written_and_survives_a_save() {
 #[test]
 fn a_pdf20_value_is_refused_below_20_and_allowed_at_20() {
     let mut old = session(pdf("1.7", None, true, None));
-    let err = old.set_page_tabs(0, PageTabs::ArrayOrder).unwrap_err();
+    let err = old
+        .page_ops_mut()
+        .set_page_tabs(0, PageTabs::ArrayOrder)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::TabsNeedPdf20 { value: "A", .. }),
         "{err:?}"
@@ -101,7 +107,8 @@ fn a_pdf20_value_is_refused_below_20_and_allowed_at_20() {
     assert!(!old.can_undo(), "a refusal records nothing");
 
     let mut new = session(pdf("2.0", None, true, None));
-    new.set_page_tabs(0, PageTabs::WidgetOrder)
+    new.page_ops_mut()
+        .set_page_tabs(0, PageTabs::WidgetOrder)
         .expect("W is a 2.0 value");
     assert_eq!(tabs_of(&new).as_deref(), Some("W"));
 }
@@ -110,7 +117,7 @@ fn a_pdf20_value_is_refused_below_20_and_allowed_at_20() {
 fn pdfua1_permits_only_structure_order() {
     let mut s = session(pdf("2.0", Some("1"), true, Some("S")));
     for tabs in [PageTabs::Row, PageTabs::ArrayOrder] {
-        let err = s.set_page_tabs(0, tabs).unwrap_err();
+        let err = s.page_ops_mut().set_page_tabs(0, tabs).unwrap_err();
         assert!(matches!(err, EditError::TabsBreakPdfUa { .. }), "{err:?}");
     }
     assert_eq!(tabs_of(&s).as_deref(), Some("S"));
@@ -119,9 +126,13 @@ fn pdfua1_permits_only_structure_order() {
 #[test]
 fn pdfua2_permits_array_order_but_not_column() {
     let mut s = session(pdf("2.0", Some("2"), true, Some("S")));
-    s.set_page_tabs(0, PageTabs::ArrayOrder)
+    s.page_ops_mut()
+        .set_page_tabs(0, PageTabs::ArrayOrder)
         .expect("UA-2 permits A");
-    let err = s.set_page_tabs(0, PageTabs::Column).unwrap_err();
+    let err = s
+        .page_ops_mut()
+        .set_page_tabs(0, PageTabs::Column)
+        .unwrap_err();
     assert!(
         matches!(&err, EditError::TabsBreakPdfUa { part, .. } if part == "2"),
         "{err:?}"
@@ -132,11 +143,15 @@ fn pdfua2_permits_array_order_but_not_column() {
 #[test]
 fn removal_breaks_pdfua_only_where_there_are_annotations() {
     let mut annotated = session(pdf("1.7", Some("1"), true, Some("S")));
-    let err = annotated.set_page_tabs(0, PageTabs::Absent).unwrap_err();
+    let err = annotated
+        .page_ops_mut()
+        .set_page_tabs(0, PageTabs::Absent)
+        .unwrap_err();
     assert!(matches!(err, EditError::TabsBreakPdfUa { .. }), "{err:?}");
 
     let mut bare = session(pdf("1.7", Some("1"), false, Some("S")));
-    bare.set_page_tabs(0, PageTabs::Absent)
+    bare.page_ops_mut()
+        .set_page_tabs(0, PageTabs::Absent)
         .expect("no annotations, no rule");
     assert_eq!(tabs_of(&bare), None);
 }
@@ -145,6 +160,7 @@ fn removal_breaks_pdfua_only_where_there_are_annotations() {
 fn an_undefined_name_is_refused() {
     let mut s = session(pdf("2.0", None, true, None));
     let err = s
+        .page_ops_mut()
         .set_page_tabs(0, PageTabs::Other("Q".to_owned()))
         .unwrap_err();
     assert!(
@@ -156,10 +172,16 @@ fn an_undefined_name_is_refused() {
 #[test]
 fn an_unchanged_value_records_nothing_and_undo_restores() {
     let mut s = session(pdf("1.7", None, true, Some("R")));
-    assert_eq!(s.set_page_tabs(0, PageTabs::Row).unwrap(), PageTabs::Row);
+    assert_eq!(
+        s.page_ops_mut().set_page_tabs(0, PageTabs::Row).unwrap(),
+        PageTabs::Row
+    );
     assert!(!s.can_undo(), "writing the value already there is no edit");
 
-    assert_eq!(s.set_page_tabs(0, PageTabs::Column).unwrap(), PageTabs::Row);
+    assert_eq!(
+        s.page_ops_mut().set_page_tabs(0, PageTabs::Column).unwrap(),
+        PageTabs::Row
+    );
     assert_eq!(tabs_of(&s).as_deref(), Some("C"));
     s.undo().expect("one command to undo");
     assert_eq!(tabs_of(&s).as_deref(), Some("R"));

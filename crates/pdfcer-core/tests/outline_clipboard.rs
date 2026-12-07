@@ -160,9 +160,10 @@ fn a_destination_past_the_end_is_dropped_and_counted_not_clamped() {
     // the destination page exists, which is itself worth knowing: a bookmark
     // pointing past the end cannot be authored, only inherited from a file or
     // created by deleting a page afterwards.
-    let page = source.copy_pages(&[0]).expect("copy a page");
+    let page = source.page_ops().copy_pages(&[0]).expect("copy a page");
     for _ in 0..8 {
         source
+            .page_ops_mut()
             .paste_pages(&page, pdfcer_core::pageops::InsertPosition::End)
             .expect("grow the source");
     }

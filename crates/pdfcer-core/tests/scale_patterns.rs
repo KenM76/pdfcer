@@ -64,6 +64,7 @@ fn two_pages() -> Vec<u8> {
 fn scaled() -> (EditSession, ScaleReport) {
     let mut s = EditSession::new(Document::from_bytes(two_pages()).unwrap());
     let report = s
+        .page_ops_mut()
         .scale_pages(&[0], &ScaleRequest::new(595.0, 842.0))
         .unwrap();
     // The saved file reads back.

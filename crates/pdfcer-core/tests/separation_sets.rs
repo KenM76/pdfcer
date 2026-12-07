@@ -256,7 +256,9 @@ fn deleting_one_plate_repairs_the_surviving_plates() {
     // 5 0 R 6 0 R]` while object 3 was written as a free entry.
     let source = cmyk_preseparated();
     let mut s = session(&source);
-    s.delete_pages(&[0]).expect("delete must succeed");
+    s.page_ops_mut()
+        .delete_pages(&[0])
+        .expect("delete must succeed");
     let after = Document::from_bytes(save_incremental(&s)).expect("result must load");
 
     assert_set_invariant(&after);
@@ -278,7 +280,10 @@ fn the_delete_names_the_colorant_that_left() {
     // census happens at the right moment.
     let source = cmyk_preseparated();
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0]).expect("delete must succeed");
+    let outcome = s
+        .page_ops_mut()
+        .delete_pages(&[0])
+        .expect("delete must succeed");
 
     assert_eq!(outcome.separations.sets_split, 1, "one set split");
     assert_eq!(outcome.separations.pages_changed, 3);
@@ -296,7 +301,10 @@ fn the_delete_names_the_colorant_that_left() {
 fn deleting_two_plates_names_both_and_leaves_two() {
     let source = cmyk_preseparated();
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0, 3]).expect("delete must succeed");
+    let outcome = s
+        .page_ops_mut()
+        .delete_pages(&[0, 3])
+        .expect("delete must succeed");
 
     assert_eq!(
         outcome.separations.colorants_removed,
@@ -319,7 +327,10 @@ fn deleting_an_unrelated_page_touches_no_separation_object() {
     let source = cmyk_preseparated();
     let before = Document::from_bytes(source.clone()).expect("fixture must load");
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[4]).expect("deleting the ordinary page");
+    let outcome = s
+        .page_ops_mut()
+        .delete_pages(&[4])
+        .expect("deleting the ordinary page");
 
     assert!(
         outcome.separations.is_empty(),
@@ -361,7 +372,10 @@ fn a_document_with_no_separations_reports_nothing() {
         (4, "<< /Type /Page /Parent 2 0 R >>"),
     ]);
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[0]).expect("delete must succeed");
+    let outcome = s
+        .page_ops_mut()
+        .delete_pages(&[0])
+        .expect("delete must succeed");
     assert!(outcome.separations.is_empty());
     assert_eq!(outcome.separations.pages_changed, 0);
 }
@@ -371,6 +385,7 @@ fn refusing_declines_the_split_by_name() {
     let source = cmyk_preseparated();
     let mut s = session(&source);
     let error = s
+        .page_ops_mut()
         .delete_pages_with(&[0], SeparationPolicy::Refuse)
         .expect_err("Refuse must decline");
 
@@ -388,7 +403,9 @@ fn refusing_leaves_the_document_untouched() {
     // than the corruption it declined to cause.
     let source = cmyk_preseparated();
     let mut s = session(&source);
-    let _ = s.delete_pages_with(&[0], SeparationPolicy::Refuse);
+    let _ = s
+        .page_ops_mut()
+        .delete_pages_with(&[0], SeparationPolicy::Refuse);
     assert_eq!(
         save_incremental(&s),
         source,
@@ -402,6 +419,7 @@ fn refusing_still_allows_deleting_a_page_outside_any_set() {
     let source = cmyk_preseparated();
     let mut s = session(&source);
     let outcome = s
+        .page_ops_mut()
         .delete_pages_with(&[4], SeparationPolicy::Refuse)
         .expect("the ordinary page is in no set");
     assert_eq!(outcome.pages_removed, 1);
@@ -422,6 +440,7 @@ fn the_impact_records_which_policy_produced_it() {
     for policy in [SeparationPolicy::Repair, SeparationPolicy::Discard] {
         let mut s = session(&source);
         let outcome = s
+            .page_ops_mut()
             .delete_pages_with(&[0], policy)
             .expect("both policies succeed");
         assert_eq!(
@@ -432,7 +451,10 @@ fn the_impact_records_which_policy_produced_it() {
 
     // And an untouched document reports the default rather than junk.
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[4]).expect("the ordinary page");
+    let outcome = s
+        .page_ops_mut()
+        .delete_pages(&[4])
+        .expect("the ordinary page");
     assert!(outcome.separations.is_empty());
 }
 
@@ -441,6 +463,7 @@ fn discarding_demotes_the_survivors_to_ordinary_pages() {
     let source = cmyk_preseparated();
     let mut s = session(&source);
     let outcome = s
+        .page_ops_mut()
         .delete_pages_with(&[0], SeparationPolicy::Discard)
         .expect("Discard must succeed");
     assert_eq!(outcome.separations.pages_changed, 3);
@@ -473,7 +496,10 @@ fn a_malformed_separation_dictionary_is_counted_not_invented() {
         (4, "<< /Type /Page /Parent 2 0 R >>"),
     ]);
     let mut s = session(&source);
-    let outcome = s.delete_pages(&[1]).expect("delete must succeed");
+    let outcome = s
+        .page_ops_mut()
+        .delete_pages(&[1])
+        .expect("delete must succeed");
 
     assert_eq!(outcome.separations.malformed, 1, "counted");
     assert_eq!(outcome.separations.pages_changed, 0, "and left alone");
@@ -486,7 +512,9 @@ fn undo_restores_the_repaired_plates_byte_for_byte() {
     // traded one silent corruption for another.
     let source = cmyk_preseparated();
     let mut s = session(&source);
-    s.delete_pages(&[0]).expect("delete must succeed");
+    s.page_ops_mut()
+        .delete_pages(&[0])
+        .expect("delete must succeed");
     s.undo().expect("undo must succeed");
     assert_eq!(
         save_incremental(&s),

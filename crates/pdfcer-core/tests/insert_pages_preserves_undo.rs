@@ -155,12 +155,14 @@ fn inserting_pages_leaves_earlier_history_undoable() {
 
     // An edit BEFORE the insert, so there is history to lose.
     session
+        .page_ops_mut()
         .rotate_pages(&[0], 90)
         .expect("rotate is a page-attribute change");
     assert_eq!(page_count(&session), 2);
 
     let src_view = src_doc.view();
     let added = session
+        .page_ops_mut()
         .insert_pages(&src_view, &[0], InsertPosition::End)
         .expect("insert succeeds");
     assert_eq!(added.pages_inserted, 1);
@@ -197,6 +199,7 @@ fn an_undone_insert_can_be_redone() {
     let src_view = src_doc.view();
 
     session
+        .page_ops_mut()
         .insert_pages(&src_view, &[0, 1], InsertPosition::Start)
         .expect("insert succeeds");
     assert_eq!(page_count(&session), 3);
@@ -220,6 +223,7 @@ fn the_inserted_pages_content_stream_is_copied_and_repointed() {
     let src_view = src_doc.view();
 
     session
+        .page_ops_mut()
         .insert_pages(&src_view, &[0], InsertPosition::End)
         .expect("insert succeeds");
 
@@ -272,6 +276,7 @@ fn an_out_of_range_source_page_is_refused_against_the_source() {
     let src_view = src_doc.view();
 
     let err = session
+        .page_ops_mut()
         .insert_pages(&src_view, &[7], InsertPosition::End)
         .expect_err("page 7 of a 2-page source does not exist");
     let text = err.to_string();
@@ -297,6 +302,7 @@ fn inserting_no_pages_records_no_command() {
 
     assert_eq!(
         session
+            .page_ops_mut()
             .insert_pages(&src_view, &[], InsertPosition::End)
             .expect("an empty insert is not an error"),
         pdfcer_core::edit::InsertOutcome::default()
@@ -323,6 +329,7 @@ fn the_saved_file_carries_the_inserted_page_and_reloads() {
     let src_view = src_doc.view();
 
     session
+        .page_ops_mut()
         .insert_pages(&src_view, &[0], InsertPosition::End)
         .expect("insert succeeds");
 
@@ -353,6 +360,7 @@ fn inserting_a_form_page_carries_its_fields() {
     let target = doc_with_pages("target", 2);
     let mut session = EditSession::new(target);
     let out = session
+        .page_ops_mut()
         .insert_pages(&src_view, &[0], InsertPosition::End)
         .expect("insert succeeds");
 

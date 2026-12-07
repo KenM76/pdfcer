@@ -157,7 +157,7 @@ fn a_page_landscape_by_request_is_turned_counter_clockwise() {
 #[test]
 fn mixed_rotations_cannot_be_composed_into_n_up() {
     let mut src = source(2);
-    src.set_page_rotation(1, 90).unwrap();
+    src.page_ops_mut().set_page_rotation(1, 90).unwrap();
     let req = Request {
         paper: letter(),
         shape: Shape::NUp(NUpSpec {

@@ -90,7 +90,7 @@ pub(crate) fn cmd_set_page_labels(a: &SetPageLabelsArgs<'_>) -> u8 {
     let format = LabelFormat::new(a.style.to_core())
         .with_prefix(a.prefix)
         .with_start(start);
-    let ranges = match session.set_page_labels(first, last, &format) {
+    let ranges = match session.page_ops_mut().set_page_labels(first, last, &format) {
         Ok(ranges) => ranges,
         Err(err) => return report_edit_error(a.input, &err),
     };
@@ -130,7 +130,7 @@ pub(crate) fn cmd_clear_page_labels(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let cleared = match session.clear_page_labels() {
+    let cleared = match session.page_ops_mut().clear_page_labels() {
         Ok(cleared) => cleared,
         Err(err) => return report_edit_error(input, &err),
     };

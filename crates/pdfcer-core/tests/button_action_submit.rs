@@ -812,7 +812,7 @@ fn a_deleted_page_breaks_a_button_action_and_the_census_says_so() {
             }),
         )
         .expect("authors");
-    let outcome = s.delete_pages(&[1]).expect("deletes");
+    let outcome = s.page_ops_mut().delete_pages(&[1]).expect("deletes");
     assert_eq!(
         outcome.dangling.non_link_annotations, 1,
         "the button's destination is gone and the census must say so"

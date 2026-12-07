@@ -191,6 +191,7 @@ fn a_wholly_inserted_field_is_carried_under_its_pruned_ancestors() {
     let src = source();
     let mut session = EditSession::new(blank_target());
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert");
 
@@ -219,6 +220,7 @@ fn nothing_from_an_uninserted_page_comes_across() {
     let src = source();
     let mut session = EditSession::new(blank_target());
     session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert");
     let bytes = saved(&session);
@@ -236,6 +238,7 @@ fn inserting_both_pages_carries_every_field_and_the_sig_flags() {
     let src = source();
     let mut session = EditSession::new(blank_target());
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0, 1], InsertPosition::End)
         .expect("insert");
     assert_eq!(out.fields_carried, 5, "First, Last, Addr, Choice, Sig1");
@@ -260,6 +263,7 @@ fn a_root_name_collision_renames_the_arriving_root() {
     let src = source();
     let mut session = EditSession::new(person_target());
     let out = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert");
     assert_eq!(out.fields_renamed, 1);
@@ -275,6 +279,7 @@ fn one_undo_reverts_the_pages_and_the_fields() {
     let src = source();
     let mut session = EditSession::new(person_target());
     session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert");
     assert!(session.undo().is_some());
@@ -287,6 +292,7 @@ fn merge_document_reparents_grandchildren_and_renames_on_the_root() {
     let src = source();
     let mut session = EditSession::new(person_target());
     let out = session
+        .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(out.fields_renamed, 1, "root `Person` is taken");

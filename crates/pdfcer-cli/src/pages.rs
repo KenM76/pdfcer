@@ -347,9 +347,7 @@ pub(crate) fn cmd_delete_pages(
             return exit::EDIT_REFUSED;
         }
     };
-    // The operator's persisted §14.11.4 policy. Loaded here rather than
-    // taken as a default, because a setting no front end passes is a
-    // setting that does nothing.
+    // The operator's persisted §14.11.4 policy, loaded rather than defaulted.
     let (settings, settings_report) =
         pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
     report_settings(&settings_report);
@@ -357,7 +355,8 @@ pub(crate) fn cmd_delete_pages(
         crate::cli::DeleteLabelsArg::Renumber => DeletedPageLabels::Renumber,
         crate::cli::DeleteLabelsArg::Keep => DeletedPageLabels::KeepEach,
     };
-    let outcome = match session.delete_pages_with_labels(&selected, settings.separations, labels) {
+    let mut ops = session.page_ops_mut();
+    let outcome = match ops.delete_pages_with_labels(&selected, settings.separations, labels) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -452,7 +451,8 @@ pub(crate) fn cmd_reorder_pages(
         crate::cli::ReorderLabelsArg::Position => (ReorderedPageLabels::Positional, "position"),
         crate::cli::ReorderLabelsArg::Follow => (ReorderedPageLabels::FollowPages, "follow"),
     };
-    let label_ranges = match session.reorder_pages_with_labels(&new_order, labels) {
+    let mut ops = session.page_ops_mut();
+    let label_ranges = match ops.reorder_pages_with_labels(&new_order, labels) {
         Ok(ranges) => ranges,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -511,7 +511,7 @@ pub(crate) fn cmd_rotate(
             return exit::EDIT_REFUSED;
         }
     };
-    let rotated = match session.rotate_pages(&selected, degrees) {
+    let rotated = match session.page_ops_mut().rotate_pages(&selected, degrees) {
         Ok(rotated) => rotated,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -623,12 +623,12 @@ pub(crate) fn cmd_page_copy(args: &PageCopyArgs<'_>) -> u8 {
     // The COPY runs first either way, so a page set that cannot be carried is
     // refused with nothing deleted.
     let clip = if args.cut.is_some() {
-        match session.cut_pages(&indices) {
+        match session.page_ops_mut().cut_pages(&indices) {
             Ok(clip) => clip,
             Err(err) => return report_edit_error(args.input, &err),
         }
     } else {
-        match session.copy_pages(&indices) {
+        match session.page_ops().copy_pages(&indices) {
             Ok(clip) => clip,
             Err(err) => return report_edit_error(args.input, &err),
         }
@@ -722,7 +722,7 @@ pub(crate) fn cmd_page_paste(args: &PagePasteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let pasted = match session.paste_pages(&clip, position) {
+    let pasted = match session.page_ops_mut().paste_pages(&clip, position) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };

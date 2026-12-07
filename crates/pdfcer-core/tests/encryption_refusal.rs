@@ -19,7 +19,7 @@ fn session(name: &str, password: Option<&[u8]>) -> EditSession {
 /// Rotate page 0, asserting the refusal and returning the session's cause.
 fn rotate_refused(s: &mut EditSession) -> Option<EncryptedRefusal> {
     assert!(matches!(
-        s.rotate_pages(&[0], 90),
+        s.page_ops_mut().rotate_pages(&[0], 90),
         Err(EditError::DocumentEncrypted)
     ));
     s.encryption_refusal_cause()
@@ -53,7 +53,9 @@ fn allowing_rc4_lifts_the_rc4_refusal() {
     let mut s = session("enc-rc4-128.pdf", Some(b"ownerpw"));
     s.set_rc4_append(Rc4Append::Preserve);
     assert_eq!(s.encryption_refusal(&[PermissionBit::Assemble]), None);
-    s.rotate_pages(&[0], 90).expect("rotate under Preserve");
+    s.page_ops_mut()
+        .rotate_pages(&[0], 90)
+        .expect("rotate under Preserve");
 }
 
 #[test]

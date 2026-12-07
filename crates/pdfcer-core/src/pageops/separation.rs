@@ -66,7 +66,7 @@
 //!
 //! ## The delete path — dangling references nobody counted
 //!
-//! [`crate::edit::EditSession::delete_pages`] splices the page tree and
+//! [`crate::edit::PageOpsMut::delete_pages`] splices the page tree and
 //! censuses what the removal breaks via
 //! [`crate::pageops::census_dangling`]. That census covers outline items,
 //! link annotations, named destinations and page labels. It does **not**

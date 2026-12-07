@@ -48,6 +48,7 @@ fn main() {
     let mut session = EditSession::new(target);
 
     let outcome = session
+        .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert must succeed");
     println!(
