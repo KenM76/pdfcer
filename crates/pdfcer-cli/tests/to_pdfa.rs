@@ -399,7 +399,7 @@ fn remove_signatures_converts_a_certified_input() {
     assert!(stdout.contains("no longer signed"), "{stdout}");
     let doc = pdfcer_core::document::Document::load(&out).expect("loads");
     let edit = pdfcer_core::edit::EditSession::new(doc);
-    assert_eq!(edit.signature_census().signatures, 0);
+    assert_eq!(edit.signing().signature_census().signatures, 0);
     let _ = std::fs::remove_file(&input);
     let _ = std::fs::remove_file(&out);
 }

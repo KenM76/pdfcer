@@ -341,7 +341,9 @@ fn delete_pages_with_labels(
             objects_freed: 0,
             dangling: DanglingReport::default(),
             separations: SeparationImpact::default(),
-            signature: this.signature_impact_of_save(SaveMode::Incremental),
+            signature: this
+                .signing()
+                .signature_impact_of_save(SaveMode::Incremental),
             page_label_ranges: 0,
         });
     }
@@ -377,10 +379,8 @@ fn delete_pages_with_labels(
     let mut scratch: BTreeMap<ObjId, Object> = BTreeMap::new();
     let mut freed: HashSet<ObjId> = removed_pages.clone();
 
-    // Every node that loses pages, and how many. A node's new /Count
-    // is derived from the walk (how many leaves are under it now)
-    // minus the loss — never from the file's own /Count, which
-    // `page_tree` deliberately does not trust.
+    // Every node that loses pages, and how many. A new /Count is leaves
+    // under it now minus the loss — never the file's untrusted /Count.
     let mut leaves_under: HashMap<ObjId, usize> = HashMap::new();
     let mut lost_under: HashMap<ObjId, usize> = HashMap::new();
     for slot in &slots {
@@ -448,10 +448,8 @@ fn delete_pages_with_labels(
                 Object::Integer(i64::try_from(count).unwrap_or(0)),
             );
             scratch.insert(*node_id, Object::Dict(updated));
-            // An intermediate node with no kids left is not a legal
-            // page-tree node (Table 29 requires `Kids`), so it goes
-            // too — unless it is the root, which must survive even
-            // empty because the catalog names it.
+            // A kid-less intermediate node is illegal (Table 29), so it
+            // goes too — except the root, which the catalog names.
             if empty && Some(*node_id) != root_id {
                 newly_empty.insert(*node_id);
             }
@@ -574,7 +572,9 @@ fn delete_pages_with_labels(
         objects_freed,
         dangling,
         separations: separation_plan.impact,
-        signature: this.signature_impact_of_save(SaveMode::Incremental),
+        signature: this
+            .signing()
+            .signature_impact_of_save(SaveMode::Incremental),
         page_label_ranges,
     })
 }

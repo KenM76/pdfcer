@@ -265,7 +265,7 @@ to perform this.",
     // asked AFTER the edit and immediately before the save, because §11.1
     // makes the dirty set a save-time diff — the answer is not knowable at
     // edit time.
-    let impact = session.signature_impact_of_save(match args.mode {
+    let impact = session.signing().signature_impact_of_save(match args.mode {
         SaveMode::Incremental => CoreSaveMode::Incremental,
         SaveMode::Full => CoreSaveMode::FullRewrite,
     });
@@ -632,7 +632,7 @@ to perform this.",
         }
     }
 
-    let impact = session.signature_impact_of_save(match args.mode {
+    let impact = session.signing().signature_impact_of_save(match args.mode {
         SaveMode::Incremental => CoreSaveMode::Incremental,
         SaveMode::Full => CoreSaveMode::FullRewrite,
     });

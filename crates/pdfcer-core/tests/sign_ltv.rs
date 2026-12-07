@@ -34,7 +34,8 @@ fn signed_with(request: &SignRequest) -> Vec<u8> {
     let hello = ocsp_dir().join("../hello.pdf");
     let mut s = EditSession::new(Document::load(&hello).unwrap());
     let signer = Pkcs12Signer::from_der(&fixture("leaf.pfx"), "pdfcer").unwrap();
-    s.sign(&signer, request, &SaveOptions::identity())
+    s.signing_mut()
+        .sign(&signer, request, &SaveOptions::identity())
         .expect("sign")
         .0
 }
@@ -46,7 +47,7 @@ fn signed() -> Vec<u8> {
 /// Add `material` to `base`, save incrementally, return (bytes, report).
 fn add(base: &[u8], material: &ValidationMaterial) -> Result<(Vec<u8>, DssReport), EditError> {
     let mut s = EditSession::new(Document::from_bytes(base.to_vec()).unwrap());
-    let report = s.add_validation_material(material)?;
+    let report = s.signing_mut().add_validation_material(material)?;
     let out = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert_eq!(&out[..base.len()], base, "incremental");
     Ok((out, report))
@@ -132,7 +133,12 @@ fn a_second_pass_carries_forward_and_skips_duplicates() {
     assert_eq!(dss_count(&twice, b"Certs"), dss_count(&once, b"Certs"));
     // Nothing new: no command, and an empty report.
     let mut s = EditSession::new(Document::from_bytes(twice.clone()).unwrap());
-    assert!(s.add_validation_material(&second).unwrap().is_empty());
+    assert!(
+        s.signing_mut()
+            .add_validation_material(&second)
+            .unwrap()
+            .is_empty()
+    );
     assert!(!s.can_undo());
 }
 
@@ -170,7 +176,7 @@ fn refusals_name_the_blob_and_write_nothing() {
         .with_ocsp(fixture("ocsp-trylater.der"));
     let mut s = EditSession::new(Document::from_bytes(base.clone()).unwrap());
     assert!(matches!(
-        s.add_validation_material(&bad),
+        s.signing_mut().add_validation_material(&bad),
         Err(EditError::ValidationMaterialUnreadable {
             kind: MaterialKind::Ocsp,
             index: 1,
@@ -185,14 +191,16 @@ fn refusals_name_the_blob_and_write_nothing() {
         ValidationMaterial::new().with_cert(fixture("crl-clear.crl")),
     ] {
         assert!(matches!(
-            s.add_validation_material(&material),
+            s.signing_mut().add_validation_material(&material),
             Err(EditError::ValidationMaterialUnreadable { .. })
         ));
     }
     let hello = ocsp_dir().join("../hello.pdf");
     let mut unsigned = EditSession::new(Document::load(&hello).unwrap());
     assert!(matches!(
-        unsigned.add_validation_material(&ValidationMaterial::new()),
+        unsigned
+            .signing_mut()
+            .add_validation_material(&ValidationMaterial::new()),
         Err(EditError::NoSignatureToValidate)
     ));
 }
@@ -205,7 +213,7 @@ fn no_changes_certification_refuses_unless_told() {
     let material = ValidationMaterial::new().with_crl(fixture("crl-clear.crl"));
     let mut s = EditSession::new(Document::from_bytes(base.clone()).unwrap());
     assert!(matches!(
-        s.add_validation_material(&material),
+        s.signing_mut().add_validation_material(&material),
         Err(EditError::DssUnderNoChangesCertification)
     ));
     let (out, report) = add(&base, &material.allow_under_no_changes_certification(true)).unwrap();
@@ -226,7 +234,8 @@ fn no_changes_certification_refuses_unless_told() {
 fn undo_removes_the_dss_update() {
     let base = signed();
     let mut s = EditSession::new(Document::from_bytes(base.clone()).unwrap());
-    s.add_validation_material(&ValidationMaterial::new().with_crl(fixture("crl-clear.crl")))
+    s.signing_mut()
+        .add_validation_material(&ValidationMaterial::new().with_crl(fixture("crl-clear.crl")))
         .unwrap();
     assert!(s.undo().is_some());
     let out = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;

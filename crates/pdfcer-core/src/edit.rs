@@ -139,6 +139,10 @@ mod page_handle;
 pub use page_handle::{PageOps, PageOpsMut};
 mod redact_handle;
 pub use redact_handle::{Redactions, RedactionsMut};
+mod sign_handle;
+pub use sign_handle::Signing;
+#[cfg(feature = "signing")]
+pub use sign_handle::SigningMut;
 mod text_handle;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::forms::match_option;
@@ -10344,7 +10348,7 @@ impl EditSession {
         if self.core.base.encryption().is_some() {
             return Err(EncryptError::AlreadyEncrypted);
         }
-        if self.signature_census().any() {
+        if self.signing().signature_census().any() {
             return Err(EncryptError::SignedDocument);
         }
         let permissions = crate::crypto::encrypt::assemble_permissions(&settings.permissions);
@@ -10419,7 +10423,7 @@ impl EditSession {
                 }
             }
         }
-        if self.signature_census().any() {
+        if self.signing().signature_census().any() {
             return Err(EncryptError::SignedDocument);
         }
         let permissions = crate::crypto::encrypt::assemble_permissions(&settings.permissions);
@@ -22871,28 +22875,6 @@ impl EditSession {
         Ok(found)
     }
 
-    /// What saving right now would do to the document's signatures.
-    ///
-    /// `mode` is required because the answer genuinely differs by save
-    /// path — see [`crate::signature::impact_of`]'s table. A front end
-    /// asks this **immediately before Save**, not at edit time: per
-    /// §11.1 the dirty set is a diff computed at save time, so "does this
-    /// save change structure?" is not knowable when the edit is made.
-    ///
-    /// ⚠️ [`SignatureImpact::ByteRangePreserved`] must never be rendered
-    /// on its own as "the signature is still valid" — read
-    /// [`crate::signature`]'s module docs before writing that string.
-    #[must_use]
-    pub fn signature_impact_of_save(&self, mode: SaveMode) -> SignatureImpact {
-        impact_of(&census(&self.graph()), mode, self.changes_structure())
-    }
-
-    /// A census of the signatures the open document carries.
-    #[must_use]
-    pub fn signature_census(&self) -> SignatureCensus {
-        census(&self.graph())
-    }
-
     /// Whether the unsaved edits include a **structural** change — a page
     /// added, removed, or moved.
     ///
@@ -30046,249 +30028,6 @@ impl EditSession {
             trailer: None,
         });
         Ok(count)
-    }
-
-    /// **PAdES B-LT**: write supplied certificates, CRLs and OCSP responses
-    /// into the catalog's `/DSS` (ETSI EN 319 142-1 §5.4.2.2; ISO 32000-2
-    /// §12.8.4.3), so a verifier can check the signatures' revocation status
-    /// offline, later. ONE undoable command. pdfcer-core fetches nothing.
-    ///
-    /// - Each blob becomes one stream holding its DER, referenced from
-    ///   `/Certs`, `/CRLs` or `/OCSPs`. A bare `BasicOCSPResponse` is wrapped
-    ///   into the `OCSPResponse` encoding §5.4.2.2 requires
-    ///   ([`DssReport::ocsps_wrapped`]).
-    /// - With [`ValidationMaterial::include_signature_certificates`] (the
-    ///   default), every certificate in every signature's CMS goes into
-    ///   `/Certs` too.
-    /// - Every existing `/DSS` entry is kept and the new ones appended
-    ///   (§5.4.1); a blob byte-identical to one already present, or earlier
-    ///   in the input, is skipped and counted.
-    /// - No `/VRI` is written (§6.3 requirement v); an existing one is kept.
-    ///
-    /// Save **incrementally** so the existing signatures keep verifying; the
-    /// DocMDP carve-out (§5.4.2.3) makes the update permitted under `/P 2`
-    /// and `/P 3`. Nothing new to write commits nothing.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::ValidationMaterialUnreadable`] — a blob does not parse,
-    ///   has trailing bytes, or is an OCSP response that is not `successful`.
-    ///   Checked before anything is written.
-    /// - [`EditError::NoSignatureToValidate`].
-    /// - [`EditError::DssUnderNoChangesCertification`].
-    /// - [`EditError::DocumentEncrypted`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`].
-    #[cfg(feature = "signing")]
-    pub fn add_validation_material(
-        &mut self,
-        material: &ValidationMaterial,
-    ) -> Result<DssReport, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        let found = census(&self.graph());
-        if found.signatures == 0 {
-            return Err(EditError::NoSignatureToValidate);
-        }
-        if found.certifications > 0
-            && found.certification_permission == Some(1)
-            && !material.allows_under_no_changes_certification()
-        {
-            return Err(EditError::DssUnderNoChangesCertification);
-        }
-
-        let mut report = DssReport::default();
-        // (kind, bytes, from a signature's CMS)
-        let mut incoming: Vec<(MaterialKind, Vec<u8>, bool)> = Vec::new();
-        for (kind, blobs) in material.supplied() {
-            for (index, der) in blobs.iter().enumerate() {
-                let (bytes, wrapped) =
-                    crate::sign::ltv::check_blob(kind, der).map_err(|reason| {
-                        EditError::ValidationMaterialUnreadable {
-                            kind,
-                            index,
-                            reason,
-                        }
-                    })?;
-                if wrapped {
-                    report.ocsps_wrapped += 1;
-                }
-                incoming.push((kind, bytes, false));
-            }
-        }
-        if material.includes_signature_certificates() {
-            for der in self.signature_certificates() {
-                incoming.push((MaterialKind::Certificate, der, true));
-            }
-        }
-
-        // The current /DSS: where it lives, and what each array holds.
-        let graph = self.graph();
-        let catalog_id = graph.catalog_id().ok_or(EditError::NotADictionary {
-            id: ObjId::new(0, 0),
-            key: "Root",
-        })?;
-        let catalog = graph
-            .resolved(catalog_id)
-            .as_dict()
-            .ok_or(EditError::NotADictionary {
-                id: catalog_id,
-                key: "DSS",
-            })?
-            .clone();
-        let (dss_id, mut dss) = match catalog.get(b"DSS") {
-            Some(Object::Reference(id)) => match graph.resolved(*id).as_dict() {
-                Some(d) => (Some(*id), d.clone()),
-                None => (None, Dict::new()),
-            },
-            Some(Object::Dict(d)) => (None, d.clone()),
-            _ => (None, Dict::new()),
-        };
-        let source = StreamSource::Split {
-            base: self.core.base.bytes(),
-            staged: &self.core.staging,
-        };
-        let mut seen: std::collections::HashSet<Vec<u8>> = std::collections::HashSet::new();
-        let mut arrays: Vec<(MaterialKind, Option<ObjId>, Vec<Object>)> = Vec::new();
-        for kind in [
-            MaterialKind::Certificate,
-            MaterialKind::Crl,
-            MaterialKind::Ocsp,
-        ] {
-            let (array_id, items) = match dss.get(kind.dss_key()) {
-                Some(Object::Reference(id)) => match graph.resolved(*id) {
-                    Object::Array(a) => (Some(*id), a.clone()),
-                    _ => (None, Vec::new()),
-                },
-                Some(Object::Array(a)) => (None, a.clone()),
-                _ => (None, Vec::new()),
-            };
-            for item in items.iter().take(crate::signature_verify::MAX_DSS_ITEMS) {
-                if let Object::Stream(stream) = graph.resolve(item)
-                    && let Some(raw) = source.slice(stream.data_span)
-                    && let Ok(bytes) = crate::filters::decode_stream(&stream.dict, raw)
-                {
-                    seen.insert(bytes);
-                }
-            }
-            report.carried_forward += items.len();
-            arrays.push((kind, array_id, items));
-        }
-
-        // Plan the new streams.
-        let mut next = self.core.next_number;
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut staged: Vec<(ObjId, Vec<u8>)> = Vec::new();
-        for (kind, bytes, from_signature) in incoming {
-            if !seen.insert(bytes.clone()) {
-                report.duplicates_skipped += 1;
-                continue;
-            }
-            let num = next.ok_or(EditError::ObjectNumbersExhausted)?;
-            next = num.checked_add(1);
-            let id = ObjId::new(num, 0);
-            if let Some((_, _, items)) = arrays.iter_mut().find(|(k, _, _)| *k == kind) {
-                items.push(Object::Reference(id));
-            }
-            match kind {
-                MaterialKind::Certificate => {
-                    report.certs_added += 1;
-                    if from_signature {
-                        report.signature_certificates_added += 1;
-                    }
-                }
-                MaterialKind::Crl => report.crls_added += 1,
-                MaterialKind::Ocsp => report.ocsps_added += 1,
-            }
-            staged.push((id, bytes));
-        }
-        if report.is_empty() {
-            return Ok(report);
-        }
-        let new_dss_id =
-            if dss_id.is_none() && !matches!(catalog.get(b"DSS"), Some(Object::Dict(_))) {
-                let num = next.ok_or(EditError::ObjectNumbersExhausted)?;
-                Some(ObjId::new(num, 0))
-            } else {
-                None
-            };
-
-        // Consume the planned numbers and stage the stream bodies.
-        for (id, bytes) in staged {
-            self.alloc_number()?;
-            let span = self.stage_bytes(&bytes);
-            let mut sdict = Dict::new();
-            sdict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(bytes.len()).unwrap_or(i64::MAX)),
-            );
-            objects.push(ObjectWrite {
-                id,
-                before: None,
-                after: Some(Object::Stream(Stream {
-                    dict: sdict,
-                    data_span: span,
-                })),
-            });
-        }
-        for (kind, array_id, items) in arrays {
-            if items.is_empty() {
-                continue;
-            }
-            match array_id {
-                Some(id) => objects.push(ObjectWrite {
-                    id,
-                    before: self.core.state.get(&id).cloned(),
-                    after: Some(Object::Array(items)),
-                }),
-                None => {
-                    dss.insert(Name::from(kind.dss_key()), Object::Array(items));
-                }
-            }
-        }
-        match (dss_id, new_dss_id) {
-            (Some(id), _) => objects.push(ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Dict(dss)),
-            }),
-            (None, Some(id)) => {
-                self.alloc_number()?;
-                objects.push(ObjectWrite {
-                    id,
-                    before: None,
-                    after: Some(Object::Dict(dss)),
-                });
-                let mut updated = catalog;
-                updated.insert(Name::from(b"DSS"), Object::Reference(id));
-                objects.push(ObjectWrite {
-                    id: catalog_id,
-                    before: self.core.state.get(&catalog_id).cloned(),
-                    after: Some(Object::Dict(updated)),
-                });
-            }
-            (None, None) => {
-                let mut updated = catalog;
-                updated.insert(Name::from(b"DSS"), Object::Dict(dss));
-                objects.push(ObjectWrite {
-                    id: catalog_id,
-                    before: self.core.state.get(&catalog_id).cloned(),
-                    after: Some(Object::Dict(updated)),
-                });
-            }
-        }
-        self.commit(Command {
-            kind: CommandKind::AddValidationMaterial,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(report)
     }
 
     /// Every certificate in every signature's CMS `certificates`, raw DER,
@@ -41709,349 +41448,6 @@ fn rewrite_da_font(da: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
 
 #[cfg(feature = "signing")]
 impl EditSession {
-    /// **Sign the document** — PAdES B-B (or `adbe.pkcs7.detached`) with any
-    /// [`crate::sign::Signer`], as an incremental update, and return the
-    /// signed bytes (`Pass 10.9`; ISO 32000-1 §12.8, ETSI EN 319 142-1).
-    ///
-    /// # What it does, in order (`iso32000__ref__signature_creation.md` `SC-2`)
-    ///
-    /// 1. **Guards**, each a named refusal: a signing time that is not a PDF
-    ///    date; a pending deferred redaction; an encrypted document (the
-    ///    incremental writer cannot append to one yet); a base loaded via
-    ///    cross-reference recovery (nothing can be appended to it — decision
-    ///    013); a certification signature whose `/DocMDP` `/P` is 1 (no
-    ///    changes at all); a colliding field name; a page out of range.
-    /// 2. **Stages** the signature field (`/FT /Sig`, a merged widget on
-    ///    `page` with `/Rect [0 0 0 0]` when invisible — `SC-4`), registers
-    ///    it in `/AcroForm /Fields` and sets **`/SigFlags 3`** (`SC-5`:
-    ///    SignaturesExist + AppendOnly), and the signature dictionary (Table
-    ///    252): `/Filter /Adobe.PPKLite`, the `/SubFilter`, `/M`, the
-    ///    optional `/Name` `/Reason` `/Location` `/ContactInfo`, **no `/Cert`**
-    ///    (PAdES `PB-N1`), a `/ByteRange` of fixed-width sentinels and a
-    ///    `/Contents` of `reserve` zero bytes — one undoable
-    ///    [`CommandKind::AddSignatureField`].
-    /// 3. **Serialises** the session as an incremental update (`SC-7`; a full
-    ///    rewrite would move every prior signature's bytes) with `options`.
-    /// 4. **Locates** the hole and the sentinels in the appended revision,
-    ///    **patches `/ByteRange`** in place to `[0 a b len−b]` (`SC-3`: the
-    ///    second span reaches EOF), **digests** the two spans, builds the CMS
-    ///    (`crate::sign::cms_build`), and **back-patches** the hex into the
-    ///    hole — same-length overwrites only, no other byte moves.
-    /// 5. **Self-verifies**: re-parses the result and runs
-    ///    [`crate::signature_verify`] over it; anything but
-    ///    `Integrity::Verified` with full coverage is a refusal, and no bytes
-    ///    are returned. pdfcer does not hand out a signature it cannot itself
-    ///    verify.
-    ///
-    /// # The returned bytes ARE the document; the session is not
-    ///
-    /// The session still holds the staged placeholder objects (zeros in
-    /// `/Contents`), not the signature, and its `/ByteRange` sentinels are
-    /// meaningless. A caller that wants to keep editing **must re-open the
-    /// returned bytes** (`Document::from_bytes`) — every later edit must
-    /// append after this signature, and only a session on the signed file
-    /// knows where that is. A CLI writes the bytes and is done; a GUI
-    /// reloads. Undoing the staged command in the old session is harmless
-    /// and pointless.
-    ///
-    /// # What is authored, what is disclosed (rule 4)
-    ///
-    /// The signing time, name, reason, location and contact are the
-    /// caller's words, written verbatim. pdfcer infers nothing here — but
-    /// the report states what it wrote: the `/M`, the signer certificate's
-    /// subject and serial, the SubFilter, the algorithm, the byte range, the
-    /// CMS size against the reservation, and the PAdES level actually
-    /// produced (`B-B` — `PC-12`: never a higher level than the material
-    /// embedded). A visible signature's appearance (`Pass 10.14`) is a thin
-    /// frame plus composed text — signer CN, date, and the reason/location
-    /// when given — in Helvetica, shrunk to fit; the lines are on
-    /// `SignReport::appearance_lines`, and a rectangle too small for them is
-    /// refused (`SignApplyError::AppearanceOverflow`) before anything is
-    /// staged.
-    ///
-    /// # Errors
-    ///
-    /// Every [`crate::sign::apply::SignApplyError`] variant; see each.
-    pub fn sign(
-        &mut self,
-        signer: &dyn crate::sign::Signer,
-        request: &crate::sign::apply::SignRequest,
-        options: &SaveOptions,
-    ) -> Result<(Vec<u8>, crate::sign::apply::SignReport), crate::sign::apply::SignApplyError> {
-        self.sign_impl(signer, None, request, options)
-    }
-
-    /// [`sign`](Self::sign), plus an RFC 3161 **signature time-stamp** from
-    /// `authority` — PAdES **B-T** (`Pass 10.11`,
-    /// `security__rfc3161_timestamp.md` `TS-5`/`TS-6`).
-    ///
-    /// After the CMS is built, the `SignerInfo.signature` value is hashed
-    /// under the signature's own digest and sent to `authority` in a
-    /// `TimeStampReq` with a random 64-bit nonce and `certReq` TRUE. The
-    /// answer is checked before anything is embedded (`TS-10`): status
-    /// granted, the imprint and nonce echoed, a TSA certificate present
-    /// with a critical `id-kp-timeStamping` extended key usage, and the
-    /// TSA's signature over the `TSTInfo` valid. The token is then added as
-    /// the unsigned attribute `id-aa-timeStampToken`, which changes no
-    /// signed byte, and the whole goes through the same self-verification.
-    ///
-    /// The token (typically 2–8 KB with the TSA certificate) shares the
-    /// `/Contents` reservation with the signature (`TS-9`); raise
-    /// `request.reserve` when a TSA returns a long chain.
-    ///
-    /// # Errors
-    ///
-    /// Everything [`sign`](Self::sign) refuses, plus
-    /// [`SignApplyError::Timestamp`](crate::sign::apply::SignApplyError::Timestamp)
-    /// naming what failed — never a B-B result in place of the B-T asked for.
-    pub fn sign_with_timestamp(
-        &mut self,
-        signer: &dyn crate::sign::Signer,
-        authority: &dyn crate::sign::timestamp::TimestampAuthority,
-        request: &crate::sign::apply::SignRequest,
-        options: &SaveOptions,
-    ) -> Result<(Vec<u8>, crate::sign::apply::SignReport), crate::sign::apply::SignApplyError> {
-        self.sign_impl(signer, Some(authority), request, options)
-    }
-
-    /// Add a **document time-stamp** — PAdES **B-LTA**'s archive stamp
-    /// (ETSI EN 319 142-1 §5.4.3 requirements w–y; ISO 32000-2 §12.8.5).
-    ///
-    /// One incremental update appends an invisible signature field whose
-    /// `/V` is `/Type /DocTimeStamp /Filter /Adobe.PPKLite /SubFilter
-    /// /ETSI.RFC3161` with a `/ByteRange` over the whole file and a
-    /// `/Contents` holding the RFC 3161 `TimeStampToken` whose
-    /// `messageImprint` is the digest of those ranges (Table 255 `Contents`).
-    /// No `/M`, `/Name`, `/Reason`, `/Location`, `/Reference` or `/Changes`
-    /// (Table 255: *shall not* / *should not* for `ETSI.RFC3161`). There is
-    /// no signer: the TSA's token is the signature.
-    ///
-    /// The request goes to `authority` with a random nonce and `certReq`
-    /// TRUE, and the answer is checked exactly as for a signature
-    /// time-stamp before anything is embedded (imprint, nonce, critical
-    /// `id-kp-timeStamping`, the TSA's signature). The result is then
-    /// re-parsed and verified by [`crate::signature_verify`]; anything but
-    /// `Verified` with coverage to end of file is a refusal.
-    ///
-    /// Allowed on a certified document at any `P` — *"When evaluating the
-    /// DocMDP restrictions the presence of a document timestamp and/or DSS
-    /// information shall be ignored"* (§12.8.5).
-    ///
-    /// For an archive stamp, run [`add_validation_material`](Self::add_validation_material)
-    /// first: requirement x puts the previous signatures' and time-stamps'
-    /// validation data in the DSS *before* the stamp that covers it. The
-    /// report says `B-LTA` only when a signature and a `/DSS` were already
-    /// present, and never checks the DSS is complete.
-    ///
-    /// As with [`sign`](Self::sign), the returned bytes are the document;
-    /// re-open them to keep editing.
-    ///
-    /// # Errors
-    ///
-    /// [`SignApplyError::RedactionPending`](crate::sign::apply::SignApplyError::RedactionPending),
-    /// `Encrypted`, `RecoveredBase`, `FieldNameTaken`, `PageOutOfRange` (a
-    /// document with no page), `ReservationTooSmall`, `Timestamp(…)` naming
-    /// what the TSA got wrong, and `SelfVerificationFailed`.
-    pub fn add_document_timestamp(
-        &mut self,
-        authority: &dyn crate::sign::timestamp::TimestampAuthority,
-        request: &crate::sign::timestamp::DocTimestampRequest,
-        options: &SaveOptions,
-    ) -> Result<
-        (Vec<u8>, crate::sign::timestamp::DocTimestampReport),
-        crate::sign::apply::SignApplyError,
-    > {
-        use crate::sign::apply::{self as apply, SignApplyError};
-        use crate::sign::timestamp::{self as ts, TimestampError};
-
-        if self.redaction_pending {
-            return Err(SignApplyError::RedactionPending);
-        }
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(SignApplyError::Encrypted);
-        }
-        if self.core.base.loaded_via_recovery() {
-            return Err(SignApplyError::RecoveredBase);
-        }
-        let prior_signatures = census(&self.graph()).signatures;
-        let dss_present = self
-            .graph()
-            .catalog_dict()
-            .is_some_and(|c| c.contains_key(b"DSS"));
-
-        let existing: Vec<String> = forms::parse_acroform(&self.graph())
-            .map(|f| {
-                f.fields
-                    .into_iter()
-                    .map(|x| x.fully_qualified_name)
-                    .collect()
-            })
-            .unwrap_or_default();
-        let field_name = match &request.field_name {
-            Some(n) if existing.contains(n) => {
-                return Err(SignApplyError::FieldNameTaken { name: n.clone() });
-            }
-            Some(n) => {
-                reject_dotted_partial(n).map_err(SignApplyError::Edit)?;
-                n.clone()
-            }
-            None => (1usize..)
-                .map(|i| format!("Signature{i}"))
-                .find(|c| !existing.contains(c))
-                .unwrap_or_default(),
-        };
-        let slots = self.page_slots().map_err(EditError::from)?;
-        let page_id = slots
-            .first()
-            .map(|s| s.id)
-            .ok_or(SignApplyError::PageOutOfRange { page: 0, count: 0 })?;
-
-        let reserve = request.reserve.max(1);
-        let sig_id = ObjId::new(self.alloc_number()?, 0);
-        let field_id = ObjId::new(self.alloc_number()?, 0);
-        let mut sig = Dict::new();
-        sig.insert(
-            Name::from(b"Type"),
-            Object::Name(Name::from(b"DocTimeStamp")),
-        );
-        sig.insert(
-            Name::from(b"Filter"),
-            Object::Name(Name::from(b"Adobe.PPKLite")),
-        );
-        sig.insert(
-            Name::from(b"SubFilter"),
-            Object::Name(Name::from(b"ETSI.RFC3161")),
-        );
-        sig.insert(
-            Name::from(b"ByteRange"),
-            Object::Array(vec![
-                Object::Integer(0),
-                Object::Integer(apply::BYTE_RANGE_SENTINEL),
-                Object::Integer(apply::BYTE_RANGE_SENTINEL),
-                Object::Integer(apply::BYTE_RANGE_SENTINEL),
-            ]),
-        );
-        sig.insert(Name::from(b"Contents"), Object::String(vec![0u8; reserve]));
-        let mut field = Dict::new();
-        field.insert(Name::from(b"Type"), Object::Name(Name::from(b"Annot")));
-        field.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Widget")));
-        field.insert(Name::from(b"FT"), Object::Name(Name::from(b"Sig")));
-        field.insert(
-            Name::from(b"T"),
-            Object::String(encode_text_string(&field_name)),
-        );
-        field.insert(
-            Name::from(b"Rect"),
-            Object::Array(vec![Object::Real(0.0); 4]),
-        );
-        field.insert(Name::from(b"P"), Object::Reference(page_id));
-        // Hidden + Print, as an invisible signature (`SC-4`).
-        field.insert(Name::from(b"F"), Object::Integer(132));
-        field.insert(Name::from(b"V"), Object::Reference(sig_id));
-
-        let mut objects = vec![
-            ObjectWrite {
-                id: sig_id,
-                before: None,
-                after: Some(Object::Dict(sig)),
-            },
-            ObjectWrite {
-                id: field_id,
-                before: None,
-                after: Some(Object::Dict(field)),
-            },
-        ];
-        objects.extend(self.annots_writes(page_id, field_id, &slots)?);
-        let dr_fonts = self.dr_font_objects(&[])?;
-        let (mut af_write, held) = self.acroform_register_write(field_id, &dr_fonts)?;
-        if let Some(Object::Dict(d)) = &mut af_write.after {
-            if let Some(Object::Dict(inline)) = d.get(b"AcroForm").cloned() {
-                let mut inline = inline;
-                inline.insert(Name::from(b"SigFlags"), Object::Integer(3));
-                d.insert(Name::from(b"AcroForm"), Object::Dict(inline));
-            } else {
-                d.insert(Name::from(b"SigFlags"), Object::Integer(3));
-            }
-        }
-        objects.push(af_write);
-        objects.extend(held);
-        self.commit(Command {
-            kind: CommandKind::AddSignatureField,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-
-        let (mut bytes, save) = self.to_incremental_bytes(options)?;
-        let revision_start = self.core.base.bytes().len();
-        let hole = apply::locate_hole(&bytes, revision_start, sig_id, reserve)?;
-        let byte_range = apply::patch_byte_range(&mut bytes, hole);
-        let covered = [
-            bytes.get(..hole.start).unwrap_or(&[]),
-            bytes.get(hole.end..).unwrap_or(&[]),
-        ]
-        .concat();
-        let query = ts::build_request(request.digest.hash(), &covered)?;
-        let response = authority
-            .time_stamp(&query.der)
-            .map_err(TimestampError::Transport)?;
-        let (token, info) = ts::accept_response(&response, &query)?;
-        apply::back_patch(&mut bytes, hole, &token)?;
-
-        let reparsed = self.core.base.reopen_appended(bytes.clone()).map_err(|e| {
-            SignApplyError::SelfVerificationFailed {
-                reason: format!("the time-stamped bytes did not re-parse: {e}"),
-            }
-        })?;
-        let verdicts = crate::signature_verify::verify_all(&reparsed.view(), &bytes);
-        let ours = verdicts
-            .iter()
-            .find(|v| v.field_name.as_deref() == Some(field_name.as_str()))
-            .ok_or_else(|| SignApplyError::SelfVerificationFailed {
-                reason: format!("the verifier found no signature named {field_name:?}"),
-            })?;
-        if !matches!(
-            ours.integrity,
-            crate::signature_verify::Integrity::Verified { .. }
-        ) {
-            return Err(SignApplyError::SelfVerificationFailed {
-                reason: format!("{:?}", ours.integrity),
-            });
-        }
-        if !ours.coverage.covers_to_eof() {
-            return Err(SignApplyError::SelfVerificationFailed {
-                reason: format!(
-                    "/ByteRange leaves {} uncovered byte(s) at the end of the file",
-                    ours.coverage.uncovered_tail
-                ),
-            });
-        }
-
-        let pades_level = (prior_signatures > 0 && dss_present).then_some("B-LTA");
-        let mut notes = Vec::new();
-        notes.push(match (prior_signatures, dss_present) {
-            (0, _) => "the document had no signature, so this stamp archives none; it is a valid document time-stamp, not a PAdES level".to_owned(),
-            (_, false) => "no /DSS was present, so the earlier signatures carry no validation material under this stamp; add validation material (PAdES B-LT) before stamping for B-LTA".to_owned(),
-            (n, true) => format!("B-LTA: {n} earlier signature(s) and a /DSS are covered; pdfcer did not check the DSS holds every certificate and revocation value they need (EN 319 142-1 requirement x)"),
-        });
-        Ok((
-            bytes,
-            ts::DocTimestampReport {
-                field_name,
-                signature_id: sig_id,
-                byte_range,
-                reserved_bytes: reserve,
-                timestamp: info,
-                prior_signatures,
-                dss_present,
-                pades_level,
-                self_verified: true,
-                notes,
-                rc4_keystream_reused: save.rc4_keystream_reused,
-            },
-        ))
-    }
-
     fn sign_impl(
         &mut self,
         signer: &dyn crate::sign::Signer,
@@ -42084,8 +41480,8 @@ impl EditSession {
             return Err(SignApplyError::CertificationForbids { permission: 1 });
         }
         let prior_signatures = found.signatures;
-        // `Pass 10.12`: a certification is ONE per document and the FIRST
-        // signature (§12.8.2.2.1) — refused by name before any allocation.
+        // A certification is ONE per document and the FIRST signature
+        // (§12.8.2.2.1) — refused by name before any allocation.
         if request.certify.is_some() {
             if found.certifications > 0 || found.perms_enforced {
                 return Err(SignApplyError::AlreadyCertified {
@@ -42110,10 +41506,8 @@ impl EditSession {
                     .collect()
             })
             .unwrap_or_default();
-        // `Pass 10.13`: a `field_name` that already exists is signed INTO
-        // when it is an EMPTY, merged `/FT /Sig` field — the "sign here"
-        // placeholder a form author placed. Anything else that exists under
-        // that name is refused by name.
+        // An existing `field_name` is signed INTO when it is an EMPTY, merged
+        // `/FT /Sig` placeholder; anything else under that name is refused.
         let mut reuse: Option<ReusedSigField> = None;
         let field_name = match &request.field_name {
             Some(n) => {
@@ -42125,23 +41519,9 @@ impl EditSession {
                         .ok_or_else(|| SignApplyError::FieldNameTaken { name: n.clone() })?;
                     reuse = Some(self.reusable_sig_field(id, n, request)?);
                 } else {
-                    // ONLY ON THE CREATE PATH, and the distinction is the
-                    // whole reason this is not one guard at the top of the
-                    // verb (`Pass 298.0`).
-                    //
-                    // When the name matches an existing field, `request`
-                    // names a FULLY-QUALIFIED name, and a nested signature
-                    // field's FQN contains periods *correctly* --
-                    // `Approvals.Engineer` is a legitimate thing to sign into.
-                    // Refusing it here would break signing into any nested
-                    // placeholder a form author left, which is the common
-                    // shape on a drawing title block.
-                    //
-                    // When it does NOT match, this verb is about to author a
-                    // TOP-LEVEL field whose `/T` is this string verbatim --
-                    // and there the period makes it unaddressable. Same
-                    // string, opposite meaning, decided by whether the field
-                    // already exists.
+                    // Create path only: an existing name is a fully-qualified name
+                    // (`Approvals.Engineer` is signable), but a new top-level `/T`
+                    // containing a period would be unaddressable.
                     reject_dotted_partial(n).map_err(SignApplyError::Edit)?;
                 }
                 n.clone()
@@ -42239,7 +41619,7 @@ impl EditSession {
             Name::from(b"M"),
             Object::String(request.signing_time.as_bytes().to_vec()),
         );
-        // `Pass 10.12`: the DocMDP transform (§12.8.2.2, Tables 253/254).
+        // The DocMDP transform (§12.8.2.2, Tables 253/254).
         // `/V /1.2` is a NAME, not a number (Table 254's own note); the
         // `DigestMethod`/`DigestValue` entries of the reference dictionary are
         // omitted — deprecated in PDF 2.0 (ISO 32000-2 corrigendum #117).
@@ -42263,7 +41643,7 @@ impl EditSession {
                 Object::Array(vec![Object::Dict(sigref)]),
             );
         }
-        // `Pass 10.13`: a reused field's `/Lock` (Table 233) becomes a
+        // A reused field's `/Lock` (Table 233) becomes a
         // `/FieldMDP` reference (§12.8.2.4, Table 256) — `Action`/`Fields`
         // COPIED from the lock (direct objects: a signature dictionary
         // under a byte-range signature holds no references), `/Data` the
@@ -42356,8 +41736,7 @@ impl EditSession {
             before: None,
             after: Some(Object::Dict(sig)),
         }];
-        // A visible signature's appearance (`Pass 10.14`, `Pass 700.10`):
-        // the thin frame, the composed lines in standard-14 Helvetica shrunk
+        // A visible signature's appearance: the thin frame, the composed lines in standard-14 Helvetica shrunk
         // to fit, and the request's image; refused by name when it does not
         // fit, never clipped. The lines are disclosed on the report (rule 4).
         let mut appearance_lines = Vec::new();
@@ -42388,9 +41767,8 @@ impl EditSession {
             objects.extend(self.annots_writes(page_id, field_id, &slots)?);
         }
 
-        // /AcroForm: register the field and set /SigFlags 3 on whichever
-        // dictionary holds the form (indirect /AcroForm, or inline in the
-        // catalog — `acroform_register_write` returns the right object).
+        // Register the field; /SigFlags 3 goes on whichever dictionary
+        // holds the form (`acroform_register_write` returns it).
         let (mut af_write, held) = if reuse.is_some() {
             (self.acroform_sigflags_write()?, Vec::new())
         } else {
@@ -42406,12 +41784,10 @@ impl EditSession {
                 d.insert(Name::from(b"SigFlags"), Object::Integer(3));
             }
         }
-        // `Pass 10.12`: the catalog's `/Perms /DocMDP` (§12.8.4, Table 258)
-        // — the entry a conforming reader SHALL enforce — in the SAME
-        // update. Written into the catalog write `acroform_register_write`
-        // already produced when the AcroForm is inline (one write per
-        // object per command), else as its own catalog write. An existing
-        // `/Perms` (a `/UR3`, say) keeps its other keys.
+        // The catalog's `/Perms /DocMDP` (§12.8.4, Table 258), which a
+        // reader SHALL enforce, in the SAME update: folded into the catalog
+        // write when the AcroForm is inline (one write per object per
+        // command); an existing `/Perms` keeps its other keys.
         if request.certify.is_some() {
             let catalog_id = self.graph().catalog_id().ok_or(EditError::NotADictionary {
                 id: ObjId::new(0, 0),

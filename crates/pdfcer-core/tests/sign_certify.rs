@@ -46,7 +46,9 @@ fn certify(level: MdpPermission) -> SignRequest {
 
 fn sign(base: &[u8], req: &SignRequest) -> Result<Vec<u8>, SignApplyError> {
     let mut s = EditSession::new(Document::from_bytes(base.to_vec()).unwrap());
-    let (out, report) = s.sign(&rsa(), req, &SaveOptions::identity())?;
+    let (out, report) = s
+        .signing_mut()
+        .sign(&rsa(), req, &SaveOptions::identity())?;
     assert_eq!(report.certification, req.certify);
     assert_eq!(&out[..base.len()], base, "incremental");
     Ok(out)
@@ -145,6 +147,7 @@ fn a_second_certification_is_refused_by_name_and_writes_nothing() {
     let once = sign(&read("hello.pdf"), &certify(MdpPermission::FormFillAndSign)).unwrap();
     let mut s = EditSession::new(Document::from_bytes(once.clone()).unwrap());
     let err = s
+        .signing_mut()
         .sign(
             &rsa(),
             &certify(MdpPermission::NoChanges),
@@ -164,6 +167,7 @@ fn a_certification_over_an_existing_approval_is_refused_by_name() {
     let approved = sign(&read("hello.pdf"), &SignRequest::at(T0)).unwrap();
     let mut s = EditSession::new(Document::from_bytes(approved).unwrap());
     let err = s
+        .signing_mut()
         .sign(
             &rsa(),
             &certify(MdpPermission::FormFillAndSign),
@@ -179,6 +183,7 @@ fn a_certification_over_an_existing_approval_is_refused_by_name() {
     let mut s =
         EditSession::new(Document::from_bytes(read("signing/foreign-pyhanko-first.pdf")).unwrap());
     let err = s
+        .signing_mut()
         .sign(
             &rsa(),
             &certify(MdpPermission::FormFillAndSign),
@@ -218,6 +223,7 @@ fn the_approval_after_certification_matrix() {
     assert_eq!(all_verified(&locked), 1);
     let mut s = EditSession::new(Document::from_bytes(locked).unwrap());
     let err = s
+        .signing_mut()
         .sign(&rsa(), &SignRequest::at(T0), &SaveOptions::identity())
         .unwrap_err();
     assert!(

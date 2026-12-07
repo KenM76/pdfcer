@@ -149,7 +149,7 @@ fn sign_hello(
     tsa: &dyn TimestampAuthority,
 ) -> Result<(Vec<u8>, SignReport), SignApplyError> {
     let mut s = EditSession::new(Document::load(&fixtures().join("hello.pdf")).unwrap());
-    s.sign_with_timestamp(
+    s.signing_mut().sign_with_timestamp(
         &signer(pfx),
         tsa,
         &SignRequest::at(T0),
@@ -437,7 +437,7 @@ fn doc_stamp(
     tsa: &dyn TimestampAuthority,
 ) -> Result<(Vec<u8>, DocTimestampReport), SignApplyError> {
     let mut s = EditSession::new(Document::from_bytes(base).unwrap());
-    s.add_document_timestamp(
+    s.signing_mut().add_document_timestamp(
         tsa,
         &DocTimestampRequest::default(),
         &SaveOptions::identity(),
@@ -446,13 +446,14 @@ fn doc_stamp(
 
 fn signed_hello() -> Vec<u8> {
     let mut s = EditSession::new(Document::load(&fixtures().join("hello.pdf")).unwrap());
-    s.sign(
-        &signer("rsa2048-modern.pfx"),
-        &SignRequest::at(T0),
-        &SaveOptions::identity(),
-    )
-    .expect("sign")
-    .0
+    s.signing_mut()
+        .sign(
+            &signer("rsa2048-modern.pfx"),
+            &SignRequest::at(T0),
+            &SaveOptions::identity(),
+        )
+        .expect("sign")
+        .0
 }
 
 /// The `/Contents` hex of the verdict named `field`, decoded and trimmed
@@ -489,7 +490,8 @@ fn hole_and_covered(bytes: &[u8], field: &str) -> (Vec<u8>, Vec<u8>) {
 fn a_document_timestamp_after_the_dss_is_b_lta_and_openssl_verifies_the_token() {
     let signed = signed_hello();
     let mut s = EditSession::new(Document::from_bytes(signed.clone()).unwrap());
-    s.add_validation_material(&ValidationMaterial::default())
+    s.signing_mut()
+        .add_validation_material(&ValidationMaterial::default())
         .expect("dss");
     let with_dss = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
 

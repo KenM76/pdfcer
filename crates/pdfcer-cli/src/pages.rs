@@ -456,7 +456,7 @@ pub(crate) fn cmd_reorder_pages(
         Ok(ranges) => ranges,
         Err(err) => return report_edit_error(input, &err),
     };
-    let impact = session.signature_impact_of_save(match mode {
+    let impact = session.signing().signature_impact_of_save(match mode {
         SaveMode::Incremental => CoreSaveMode::Incremental,
         SaveMode::Full => CoreSaveMode::FullRewrite,
     });
@@ -515,7 +515,7 @@ pub(crate) fn cmd_rotate(
         Ok(rotated) => rotated,
         Err(err) => return report_edit_error(input, &err),
     };
-    let impact = session.signature_impact_of_save(match mode {
+    let impact = session.signing().signature_impact_of_save(match mode {
         SaveMode::Incremental => CoreSaveMode::Incremental,
         SaveMode::Full => CoreSaveMode::FullRewrite,
     });

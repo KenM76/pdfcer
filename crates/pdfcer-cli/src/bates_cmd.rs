@@ -55,11 +55,8 @@ fn output_name(input: &Path, name: BatesNameArg, outcome: &BatesOutcome) -> std:
 /// file stamps and every output path is free of the inputs and of each other.
 pub(crate) fn cmd_bates_stamp(args: &BatesArgs<'_>) -> u8 {
     use pdfcer_core::writer::SaveOptions;
-    let mut stamp = BatesStamp::new(BatesNumbering::new(
-        args.prefix.clone(),
-        args.digits,
-        args.suffix.clone(),
-    ));
+    let numbering = BatesNumbering::new(args.prefix.clone(), args.digits, args.suffix.clone());
+    let mut stamp = BatesStamp::new(numbering);
     stamp.position = position(args.position);
     stamp.margin = args.margin;
     stamp.font_size = args.size;
@@ -97,7 +94,8 @@ pub(crate) fn cmd_bates_stamp(args: &BatesArgs<'_>) -> u8 {
             Ok(o) => o,
             Err(err) => return report_edit_error(input, &err),
         };
-        let impact = session.signature_impact_of_save(CoreSaveMode::Incremental);
+        let signing = session.signing();
+        let impact = signing.signature_impact_of_save(CoreSaveMode::Incremental);
         let bytes = match session.to_incremental_bytes(&SaveOptions::identity()) {
             Ok((bytes, saved)) => {
                 crate::edit_common::disclose_rc4(input, saved.rc4_keystream_reused);
@@ -190,7 +188,8 @@ pub(crate) fn cmd_bates_remove(inputs: &[PathBuf], out_dir: &Path, pages: &str) 
             Ok(r) => r,
             Err(err) => return report_edit_error(input, &err),
         };
-        let impact = session.signature_impact_of_save(CoreSaveMode::Incremental);
+        let signing = session.signing();
+        let impact = signing.signature_impact_of_save(CoreSaveMode::Incremental);
         let bytes = match session.to_incremental_bytes(&SaveOptions::identity()) {
             Ok((bytes, saved)) => {
                 crate::edit_common::disclose_rc4(input, saved.rc4_keystream_reused);

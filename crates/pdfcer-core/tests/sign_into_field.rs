@@ -51,7 +51,9 @@ fn sign(
     req: &SignRequest,
 ) -> Result<(Vec<u8>, pdfcer_core::sign::apply::SignReport), SignApplyError> {
     let mut s = EditSession::new(Document::from_bytes(base.to_vec()).unwrap());
-    let out = s.sign(&rsa(), req, &SaveOptions::identity())?;
+    let out = s
+        .signing_mut()
+        .sign(&rsa(), req, &SaveOptions::identity())?;
     assert_eq!(&out.0[..base.len()], base, "incremental");
     Ok(out)
 }
@@ -157,6 +159,7 @@ fn the_refusals_by_name_write_nothing() {
     let (once, _) = sign(&base, &into("SignHere")).unwrap();
     let mut s = EditSession::new(Document::from_bytes(once).unwrap());
     let err = s
+        .signing_mut()
         .sign(&rsa(), &into("SignHere"), &SaveOptions::identity())
         .unwrap_err();
     assert!(

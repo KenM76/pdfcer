@@ -324,13 +324,14 @@ pub(crate) fn cmd_purge_password_values(
     output: &Path,
     invalidate_signatures: bool,
 ) -> u8 {
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_core::{password_history::scan_stored_password_values, writer::SaveOptions};
     let (_source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let impact = session.signature_impact_of_save(CoreSaveMode::FullRewrite);
-    if session.signature_census().any() && !invalidate_signatures {
+    let signing = session.signing();
+    let impact = signing.signature_impact_of_save(CoreSaveMode::FullRewrite);
+    if signing.signature_census().any() && !invalidate_signatures {
         eprintln!(
             "pdfcer: {}: this document is signed. Removing the values needs a full rewrite, which \
 invalidates every signature; pass --invalidate-signatures to do it anyway.",
@@ -373,8 +374,7 @@ other fields' values too, so it was not removed and is still in the output."
             outcome.read_only_purged.len()
         );
     }
-    let rescan =
-        pdfcer_core::password_history::scan_stored_password_values(&bytes, open_document_bytes);
+    let rescan = scan_stored_password_values(&bytes, open_document_bytes);
     let remaining = rescan.stored.len();
     println!(
         "purge-password-values {} -> {} purged={} read_only={} inherited={} appearances_removed={} \

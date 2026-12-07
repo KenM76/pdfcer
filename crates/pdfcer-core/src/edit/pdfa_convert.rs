@@ -148,7 +148,7 @@ impl EditSession {
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
-        let signatures = self.signature_census().signatures;
+        let signatures = self.signing().signature_census().signatures;
         if signatures > 0 && !conversion.allow_signed && !conversion.remove_signatures {
             return Err(EditError::SignedInputRefused { signatures });
         }

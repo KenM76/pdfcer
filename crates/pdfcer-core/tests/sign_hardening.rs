@@ -56,7 +56,10 @@ const T0: &str = "D:20260906031844Z";
 
 fn sign_bytes(base: &[u8], signer: &dyn Signer, req: &SignRequest) -> Vec<u8> {
     let mut s = EditSession::new(Document::from_bytes(base.to_vec()).unwrap());
-    let (out, _) = s.sign(signer, req, &SaveOptions::identity()).expect("sign");
+    let (out, _) = s
+        .signing_mut()
+        .sign(signer, req, &SaveOptions::identity())
+        .expect("sign");
     // Criterion 4, measured on every write: the base revision is untouched.
     assert_eq!(
         &out[..base.len()],
@@ -368,6 +371,7 @@ fn the_appearance_carries_signer_date_reason_and_location() {
     let rsa = pfx("rsa2048-modern.pfx");
     let mut s = EditSession::new(Document::from_bytes(read("hello.pdf")).unwrap());
     let (bytes, report) = s
+        .signing_mut()
         .sign(&rsa, &visible(230.0, 60.0), &SaveOptions::identity())
         .unwrap();
     assert_eq!(
@@ -397,6 +401,7 @@ fn the_appearance_carries_signer_date_reason_and_location() {
     assert!(is_verified(verdict(&verdicts(&bytes), "Signature1")));
     // Invisible: nothing composed, nothing claimed.
     let (_, invisible) = EditSession::new(Document::from_bytes(read("hello.pdf")).unwrap())
+        .signing_mut()
         .sign(&rsa, &SignRequest::at(T0), &SaveOptions::identity())
         .unwrap();
     assert!(invisible.appearance_lines.is_empty());
@@ -407,6 +412,7 @@ fn a_rectangle_too_small_for_the_appearance_is_refused_before_any_write() {
     let rsa = pfx("rsa2048-modern.pfx");
     let mut s = EditSession::new(Document::from_bytes(read("hello.pdf")).unwrap());
     let err = s
+        .signing_mut()
         .sign(&rsa, &visible(20.0, 8.0), &SaveOptions::identity())
         .expect_err("four lines do not fit 20 x 8 pt at 4 pt");
     assert!(
@@ -417,7 +423,8 @@ fn a_rectangle_too_small_for_the_appearance_is_refused_before_any_write() {
     assert_eq!(s.undo_depth(), 0, "nothing was staged");
     assert!(!s.is_modified());
     // The same session signs fine with a rectangle that fits.
-    s.sign(&rsa, &visible(230.0, 60.0), &SaveOptions::identity())
+    s.signing_mut()
+        .sign(&rsa, &visible(230.0, 60.0), &SaveOptions::identity())
         .expect("a fitting rectangle signs");
 }
 
@@ -430,6 +437,7 @@ fn ecdsa_p384_signs_and_both_verifiers_accept_it() {
     let ec = pfx("ecp384-modern.pfx");
     let mut s = EditSession::new(Document::from_bytes(read("hello.pdf")).unwrap());
     let (bytes, report) = s
+        .signing_mut()
         .sign(&ec, &SignRequest::at(T0), &SaveOptions::identity())
         .unwrap();
     assert_eq!(report.algorithm, SignatureAlgorithm::EcdsaP384Sha384);

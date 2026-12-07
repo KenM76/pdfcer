@@ -858,7 +858,7 @@ fn remove_signatures_strips_a_certified_document_and_claims() {
         .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_remove_signatures(true))
         .expect("converts");
     assert!(report.claimed, "{:?}", report.disclosures);
-    assert_eq!(s.signature_census().signatures, 0);
+    assert_eq!(s.signing().signature_census().signatures, 0);
     let cat = catalog(&s);
     assert!(cat.get(b"Perms").is_none());
     let acro = cat
@@ -879,7 +879,7 @@ fn remove_signatures_strips_a_certified_document_and_claims() {
     }
     assert!(!report.disclosures.iter().any(|d| d.contains("invalidates")));
     assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
-    assert_eq!(s.signature_census().signatures, 1);
+    assert_eq!(s.signing().signature_census().signatures, 1);
 }
 
 /// Widgets with no `/AP` and no `/NeedAppearances` (IA-12): a filled text

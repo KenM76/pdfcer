@@ -26,7 +26,7 @@ file pdfcer-cli/src/render_export.rs | 3518
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/annot_author.rs | 6137
-file pdfcer-core/src/edit.rs | 42549
+file pdfcer-core/src/edit.rs | 41925
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
@@ -219,7 +219,6 @@ fn pdfcer-core/src/annot_author.rs::text_markup | 94
 fn pdfcer-core/src/annot_author.rs::text_spec_from_dict | 104
 fn pdfcer-core/src/annot_author.rs::transform_spec | 166
 fn pdfcer-core/src/edit.rs::acroform_write_parts | 82
-fn pdfcer-core/src/edit.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit.rs::add_image | 113
 fn pdfcer-core/src/edit.rs::add_markup_inner | 156
 fn pdfcer-core/src/edit.rs::add_named_destination | 119
@@ -227,7 +226,6 @@ fn pdfcer-core/src/edit.rs::add_outline_item | 191
 fn pdfcer-core/src/edit.rs::add_replace_text | 90
 fn pdfcer-core/src/edit.rs::add_reply_with | 125
 fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
-fn pdfcer-core/src/edit.rs::add_validation_material | 210
 fn pdfcer-core/src/edit.rs::adopt_plan | 131
 fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
 fn pdfcer-core/src/edit.rs::append_outline_items | 93
@@ -276,7 +274,7 @@ fn pdfcer-core/src/edit.rs::rewrite_oc_sections | 144
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
 fn pdfcer-core/src/edit.rs::set_field_script | 181
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
-fn pdfcer-core/src/edit.rs::sign_impl | 493
+fn pdfcer-core/src/edit.rs::sign_impl | 473
 fn pdfcer-core/src/edit.rs::stage_layer_edit | 113
 fn pdfcer-core/src/edit.rs::unembed_fonts | 135
 fn pdfcer-core/src/edit.rs::unshare_form | 129
@@ -320,6 +318,8 @@ fn pdfcer-core/src/edit/page_handle/read.rs::page_tab_sequence | 239
 fn pdfcer-core/src/edit/page_handle/read.rs::set_page_tabs | 92
 fn pdfcer-core/src/edit/page_handle/scale.rs::scale_pages | 346
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
+fn pdfcer-core/src/edit/sign_handle/ltv.rs::add_validation_material | 210
+fn pdfcer-core/src/edit/sign_handle/sign.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
 fn pdfcer-core/src/edit/text_handle/format.rs::format_text | 127
@@ -523,7 +523,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 949
+type pdfcer-core::EditSession | 945
 type pdfcer-core::EditableTextModel | 51
 type pdfcer-core::Painter | 76
 type pdfcer-core::Walk | 71

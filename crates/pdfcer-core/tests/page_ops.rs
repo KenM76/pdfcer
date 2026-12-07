@@ -704,7 +704,7 @@ fn an_unsigned_document_reports_no_signature_impact() {
     let outcome = s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(outcome.signature, SignatureImpact::None);
     assert_eq!(
-        s.signature_impact_of_save(SaveMode::FullRewrite),
+        s.signing().signature_impact_of_save(SaveMode::FullRewrite),
         SignatureImpact::None
     );
 }
@@ -719,12 +719,12 @@ fn a_metadata_only_edit_on_a_signed_document_reports_byte_range_preserved() {
         .unwrap();
     assert!(!s.changes_structure());
     assert_eq!(
-        s.signature_impact_of_save(SaveMode::Incremental),
+        s.signing().signature_impact_of_save(SaveMode::Incremental),
         SignatureImpact::ByteRangePreserved
     );
     // ...and a full rewrite fails stage 1 outright.
     assert_eq!(
-        s.signature_impact_of_save(SaveMode::FullRewrite),
+        s.signing().signature_impact_of_save(SaveMode::FullRewrite),
         SignatureImpact::Invalidated
     );
 }

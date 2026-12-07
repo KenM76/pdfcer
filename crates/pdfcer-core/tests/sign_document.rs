@@ -56,7 +56,8 @@ fn sign_hello(
     request: &SignRequest,
 ) -> (Vec<u8>, pdfcer_core::sign::apply::SignReport) {
     let mut s = session("hello.pdf");
-    s.sign(signer, request, &SaveOptions::identity())
+    s.signing_mut()
+        .sign(signer, request, &SaveOptions::identity())
         .expect("sign")
 }
 
@@ -300,6 +301,7 @@ fn a_second_signature_appends_and_the_first_still_verifies() {
 
     let mut s2 = EditSession::new(Document::from_bytes(first.clone()).unwrap());
     let (second, r2) = s2
+        .signing_mut()
         .sign(
             &ec,
             &SignRequest::at("D:20260905130000Z"),
@@ -348,6 +350,7 @@ fn refusals_are_named_and_write_nothing() {
     let mut s = session("hello.pdf");
     let depth = s.undo_depth();
     let err = s
+        .signing_mut()
         .sign(
             &rsa,
             &SignRequest::at("2026-09-05"),
@@ -365,6 +368,7 @@ fn refusals_are_named_and_write_nothing() {
     let mut req = SignRequest::at(T0);
     req.reserve = 64;
     let err = s
+        .signing_mut()
         .sign(&rsa, &req, &SaveOptions::identity())
         .expect_err("64 bytes cannot hold an RSA-2048 CMS");
     assert!(
@@ -383,6 +387,7 @@ fn refusals_are_named_and_write_nothing() {
     let mut req = SignRequest::at(T0);
     req.field_name = Some("Signature1".to_owned());
     let err = s2
+        .signing_mut()
         .sign(&rsa, &req, &SaveOptions::identity())
         .expect_err("taken");
     assert!(
@@ -403,6 +408,7 @@ fn refusals_are_named_and_write_nothing() {
     ));
     let mut s3 = session("hello.pdf");
     let err = s3
+        .signing_mut()
         .sign(&rsa, &req, &SaveOptions::identity())
         .expect_err("no page 8");
     assert!(
@@ -476,6 +482,7 @@ fn an_opted_in_rc4_document_signs_and_a_later_edit_keeps_the_signature() {
         let mut s = EditSession::new(open(&original));
         s.set_rc4_append(Rc4Append::Preserve);
         let (signed, report) = s
+            .signing_mut()
             .sign(
                 &pfx("rsa2048-modern.pfx"),
                 &SignRequest::at(T0),
@@ -512,6 +519,7 @@ fn an_owner_opened_aes_document_signs_and_verifies() {
         let doc = Document::from_bytes_with_password(original.clone(), Some(b"ownerpw")).unwrap();
         let signer = pfx("rsa2048-modern.pfx");
         let (bytes, report) = EditSession::new(doc)
+            .signing_mut()
             .sign(&signer, &SignRequest::at(T0), &SaveOptions::identity())
             .expect("signs");
         assert!(report.self_verified, "{name}");

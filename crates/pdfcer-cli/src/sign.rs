@@ -300,9 +300,10 @@ pub(crate) fn cmd_sign(args: &SignArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     let save = pdfcer_core::writer::SaveOptions::identity();
+    let mut signing = session.signing_mut();
     let signed = match tsa(args.tsa_url) {
-        Some(authority) => session.sign_with_timestamp(&signer, &authority, &request, &save),
-        None => session.sign(&signer, &request, &save),
+        Some(authority) => signing.sign_with_timestamp(&signer, &authority, &request, &save),
+        None => signing.sign(&signer, &request, &save),
     };
     let (bytes, report) = match signed {
         Ok(pair) => pair,
@@ -395,8 +396,7 @@ pub(crate) fn cmd_sign(args: &SignArgs<'_>) -> u8 {
             }
         );
     }
-    // Rule 4: the operator cannot read the appearance back without a viewer,
-    // so say what the box shows.
+    // Rule 4: the operator cannot read the appearance back, so say what it shows.
     if !report.appearance_lines.is_empty() {
         println!(
             "  appearance: {}",
@@ -461,7 +461,7 @@ pub(crate) fn cmd_add_ltv(args: &AddLtvArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let report = match session.add_validation_material(&material) {
+    let report = match session.signing_mut().add_validation_material(&material) {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),
     };
@@ -648,8 +648,8 @@ pub(crate) fn cmd_timestamp(args: &TimestampArgs<'_>) -> u8 {
     }
     #[cfg(feature = "download")]
     {
-        use pdfcer_core::sign::apply::SignApplyError;
         use pdfcer_core::sign::timestamp::{DocTimestampDigest, DocTimestampRequest};
+        use pdfcer_core::{sign::apply::SignApplyError, writer::SaveOptions};
 
         let mut request = DocTimestampRequest::default();
         request.field_name = args.field_name.map(str::to_owned);
@@ -663,9 +663,9 @@ pub(crate) fn cmd_timestamp(args: &TimestampArgs<'_>) -> u8 {
             Ok(pair) => pair,
             Err(code) => return code,
         };
-        let save = pdfcer_core::writer::SaveOptions::identity();
+        let (save, mut sig) = (SaveOptions::identity(), session.signing_mut());
         let (bytes, report) =
-            match session.add_document_timestamp(&HttpTsa(args.tsa_url), &request, &save) {
+            match sig.add_document_timestamp(&HttpTsa(args.tsa_url), &request, &save) {
                 Ok(pair) => pair,
                 Err(err) => {
                     eprintln!("pdfcer: {}: {err}", args.input.display());

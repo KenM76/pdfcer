@@ -63,13 +63,14 @@ fn pfx() -> Pkcs12Signer {
 
 fn sign_with(signer: &dyn Signer) -> Vec<u8> {
     let mut s = EditSession::new(Document::load(&synthetic().join("hello.pdf")).unwrap());
-    s.sign(
-        signer,
-        &SignRequest::at("D:20260930000000Z"),
-        &SaveOptions::identity(),
-    )
-    .expect("sign")
-    .0
+    s.signing_mut()
+        .sign(
+            signer,
+            &SignRequest::at("D:20260930000000Z"),
+            &SaveOptions::identity(),
+        )
+        .expect("sign")
+        .0
 }
 
 fn signed() -> Vec<u8> {

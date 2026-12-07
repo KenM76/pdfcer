@@ -144,7 +144,7 @@ impl EditSession {
         }
         let remove = signatures == XfaSignatures::Remove;
         let census = if remove {
-            self.signature_census()
+            self.signing().signature_census()
         } else {
             self.check_certification()?
         };
