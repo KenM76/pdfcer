@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1860th filing) — imposed-sheet vector printing and `pdfcer impose` filed as Passes 821.0 and 822.0
+
+**Filed (operator request, engineer-reported premises; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 821.0`, in *Next up*, not started:** the driver print path composes N-up / booklet sheets with `pdfcer_print::compose::compose` and sends them through the vector path, instead of rasterising ("(imposed sheets)" in `why_all_raster`, `print_vector.rs` line 129, confirmed by grep). Other raster reasons stay. GUI print path notified via FeatureRequests.
+- **`Pass 822.0`, in *Next up*, not started:** new verb `pdfcer impose` writing an imposed PDF without printing; core API is `compose` / `Composed`; the GUI Tools entry is `pdfcer-gui`'s.
+- **Ledgers:** `821.0`, `822.0` grep-checked unused across `docs/`; next free Pass `823.0`; no decision, no rule. **`FEATURES.md`:** two new *Planned* rows (no box ticked for 821.0; 822.0 core `[x]` because `compose` exists); the pdf-direct and imposition rows carry a pointer and `xc: none`.
+
+**For next session:** `821.0` and `822.0` after `820.0`; `805.0` remains the `X161` head.
+
 ## 2026-12-07 (1859th filing) — `X176` filed as Pass 820.0
 
 **Filed (engineer-reported; this role has no shell and checked no git state, CI or backups):**
