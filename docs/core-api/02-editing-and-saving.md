@@ -18,7 +18,7 @@ answers *"I want to do X — what do I call, in what order, and what will bite m
 | **Date** | 2026-08-29 |
 | **Verified against** | `5c37c7c` (`git rev-parse --short HEAD`) — *"he gave no reason" was a claim, and it has been corrected* |
 | **Primary subject** | `crates/pdfcer-core/src/edit.rs` (35655) |
-| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 476 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
+| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 478 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
 | **Does NOT cover** | Document loading and the read-only object model → **`01-reading-and-model.md`**. Per-feature capability guides (ce dimensions, forms, annotations, redaction, OCR, printing) → **`03-capabilities.md`**. This document covers the *session mechanics* those features flow through; part 3 covers the features. |
 | **Terminology** | Project rule 15. **ce dimensions** = the dimension objects pdfcer authors (a measurement annotation per `pdfcer_dimension::annot_form` + baked `/AP` + `/PieceInfo` sidecar). **pdf dimensions** = dimensions already present in the page content, exported by CAD. Never bare "dimension". This document only concerns ce dimensions. |
 
@@ -73,9 +73,9 @@ Five consequences a GUI author must internalise before writing any code:
 
 ---
 
-## 1. Verb index — all 476 public `EditSession` methods
+## 1. Verb index — all 478 public `EditSession` methods
 
-**Count: 476.** Established by brace-matched extraction of the
+**Count: 478.** Established by brace-matched extraction of the
 `impl EditSession` blocks in `edit.rs` and its `edit/` child modules, matching `pub fn` / `pub const fn`, and checked
 on every run by `tools/check-core-api-verbs.py` — which is what caught this
 figure at 120 when `add_outline_item` landed, and caught it again at 227 when
@@ -100,7 +100,7 @@ added `add_file_attachment_annotation`, and at 274 when `Pass 261.1` added
 `add_caret_annotation` and `add_replace_text`, and at 275 when `Pass 261.2`
 added `add_sound_annotation`, and at 276 when `Pass 261.3` added
 `add_screen_annotation`, and at 277 when `Pass 142.3` added
-`preview_style_ladder_with_donors`, and at 279 when `Pass 375.0` added `set_crop_boxes` and `resize_pages`, at 283 when Bates numbering added `stamp_bates`, and at 284 when `remove_bates` followed, and at 348 when `G154` added `insert_node`, `convert_node`, `convert_segment` and their three `_in_form` twins, and at 349 when `G160` added `turn_widget`, and at 350 when `G168` added `set_3d_views`, and at 352 when `G164` added `metadata_inventory` and `remove_metadata`, and at 355 when `G165` added `page_scan_image`, `detect_image_skew` and `deskew_image`, and at 356 when `G171` added `coalesce_last_same`, and at 371 when `G198` added `upscale_image`, and at 385 when `Pass 55.10` added `stamp_running_text`, and at 386 when `Pass 55.11` added `add_printer_marks`, and at 387 when `G238` added `decorate_for_print`, and at 388 when `G247` added `set_3d_opening_view`, and at 391 when `G243` added `fork_for_print` and `decorated_for_print`, and at 401 when `Pass 694.2` added `set_page_boxes`, and at 402 when `Pass 700.9` added `fill_rich_text_field`, and at 404 when its follow-up added `set_rich_style_precedence` and `rich_style_precedence`, and at 423 when `Pass 722.0` added `extend_path`, `open_subpath` and their two `_in_form` twins, and at 427 when `G295` added `can_extend_path`, `can_open_subpath` and their two `_in_form` twins, and at 428 when `G301` added `materialize_merged_xfa`, and at 429 when `X101` added `deskew_image_with`, and at 430 when `G317` added `edit_capability_for`, and at 431 when `G319` added `insert_pages_with_options`, and at 432 when `G321` added `fill_rich_text_field_runs`, and at 433 when `G324` added `page_snap_geometry`, and at 436 when `Pass 748.3` added `inks`, `alias_ink` and `spot_to_process`, and at 438 when `Pass 748.1` added `flatten_transparency`, and at 439 when `Pass 748.4` added `convert_colours`, and at 440 when `Pass 748.6` added `convert_to_pdfx`, and at 448 when `Pass 748.8` added `validate_pdfua`, `document_language`, `set_document_language`, `set_display_doc_title`, `set_pdfua_tab_order`, `mark_untagged_as_artifacts`, `write_pdfua_identification` and `fix_pdfua`, and at 450 when `Pass 748.9` added `apply_fixup` and `apply_profile_fixups`, and at 451 when `Pass 756.0` added `snapshot`, and at 452 when `G329` added `set_circular_circle_shown`, and at 454 when `G330` added `set_centre_mark` and `centre_mark_host`, and at 459 when `G332` added `set_dimension_anchor`, `add_dimension_anchored`, `dimension_anchors`, `anchor_dependents` and `last_anchor_resolutions`, and at 460 when `X122` added `attach_file_with`, and at 461 when `G340` added `paste_fields_each`, and at 462 when `Pass 729.1` added `convert_to_pdfa`, and at 463 when `Pass 729.1.d` added `convert_to_pdfa_flattening`, which `Pass 729.1.e` replaced with `convert_to_pdfa_using`, and at 464 when `Pass 647.3g` added `fill_xfa_field_at`, and at 466 when `Pass 805.0` added the ce dimension handle accessors `dimensions` and `dimensions_mut` (the 43 ce dimension verbs stay counted while their `#[deprecated]` forwarders exist; see `03-capabilities.md` §1.3), and at 468 when its step d added the form-field handle accessors `forms` and `forms_mut` (47 form verbs, forwarders likewise counted; see `03-capabilities.md` §2), and at 472 when its step e added the annotation handle accessors `annotations`, `annotations_mut`, `annotation_shapes` and `annotation_shapes_mut` (64 annotation verbs, forwarders likewise counted; see `03-capabilities.md` §3), and at 474 when its step f added the page handle accessors `page_ops` and `page_ops_mut` (26 page verbs, forwarders likewise counted; see §1.8), and at 476 when its step g added the text handle accessors `text` and `text_mut` (40 text verbs, forwarders likewise counted; see §1.9).
+`preview_style_ladder_with_donors`, and at 279 when `Pass 375.0` added `set_crop_boxes` and `resize_pages`, at 283 when Bates numbering added `stamp_bates`, and at 284 when `remove_bates` followed, and at 348 when `G154` added `insert_node`, `convert_node`, `convert_segment` and their three `_in_form` twins, and at 349 when `G160` added `turn_widget`, and at 350 when `G168` added `set_3d_views`, and at 352 when `G164` added `metadata_inventory` and `remove_metadata`, and at 355 when `G165` added `page_scan_image`, `detect_image_skew` and `deskew_image`, and at 356 when `G171` added `coalesce_last_same`, and at 371 when `G198` added `upscale_image`, and at 385 when `Pass 55.10` added `stamp_running_text`, and at 386 when `Pass 55.11` added `add_printer_marks`, and at 387 when `G238` added `decorate_for_print`, and at 388 when `G247` added `set_3d_opening_view`, and at 391 when `G243` added `fork_for_print` and `decorated_for_print`, and at 401 when `Pass 694.2` added `set_page_boxes`, and at 402 when `Pass 700.9` added `fill_rich_text_field`, and at 404 when its follow-up added `set_rich_style_precedence` and `rich_style_precedence`, and at 423 when `Pass 722.0` added `extend_path`, `open_subpath` and their two `_in_form` twins, and at 427 when `G295` added `can_extend_path`, `can_open_subpath` and their two `_in_form` twins, and at 428 when `G301` added `materialize_merged_xfa`, and at 429 when `X101` added `deskew_image_with`, and at 430 when `G317` added `edit_capability_for`, and at 431 when `G319` added `insert_pages_with_options`, and at 432 when `G321` added `fill_rich_text_field_runs`, and at 433 when `G324` added `page_snap_geometry`, and at 436 when `Pass 748.3` added `inks`, `alias_ink` and `spot_to_process`, and at 438 when `Pass 748.1` added `flatten_transparency`, and at 439 when `Pass 748.4` added `convert_colours`, and at 440 when `Pass 748.6` added `convert_to_pdfx`, and at 448 when `Pass 748.8` added `validate_pdfua`, `document_language`, `set_document_language`, `set_display_doc_title`, `set_pdfua_tab_order`, `mark_untagged_as_artifacts`, `write_pdfua_identification` and `fix_pdfua`, and at 450 when `Pass 748.9` added `apply_fixup` and `apply_profile_fixups`, and at 451 when `Pass 756.0` added `snapshot`, and at 452 when `G329` added `set_circular_circle_shown`, and at 454 when `G330` added `set_centre_mark` and `centre_mark_host`, and at 459 when `G332` added `set_dimension_anchor`, `add_dimension_anchored`, `dimension_anchors`, `anchor_dependents` and `last_anchor_resolutions`, and at 460 when `X122` added `attach_file_with`, and at 461 when `G340` added `paste_fields_each`, and at 462 when `Pass 729.1` added `convert_to_pdfa`, and at 463 when `Pass 729.1.d` added `convert_to_pdfa_flattening`, which `Pass 729.1.e` replaced with `convert_to_pdfa_using`, and at 464 when `Pass 647.3g` added `fill_xfa_field_at`, and at 466 when `Pass 805.0` added the ce dimension handle accessors `dimensions` and `dimensions_mut` (the 43 ce dimension verbs stay counted while their `#[deprecated]` forwarders exist; see `03-capabilities.md` §1.3), and at 468 when its step d added the form-field handle accessors `forms` and `forms_mut` (47 form verbs, forwarders likewise counted; see `03-capabilities.md` §2), and at 472 when its step e added the annotation handle accessors `annotations`, `annotations_mut`, `annotation_shapes` and `annotation_shapes_mut` (64 annotation verbs, forwarders likewise counted; see `03-capabilities.md` §3), and at 474 when its step f added the page handle accessors `page_ops` and `page_ops_mut` (26 page verbs, forwarders likewise counted; see §1.8), and at 476 when its step g added the text handle accessors `text` and `text_mut` (40 text verbs, forwarders likewise counted; see §1.9), and at 478 when step h added the redaction handle accessors `redaction` and `redaction_mut` (22 redaction verbs, forwarders likewise counted; see §1.16).
 There are no `EditSession` methods in any other file
 (`grep -rn "impl EditSession" crates/pdfcer-core/src/` returns those lines only).
 
@@ -3157,6 +3157,36 @@ rather than pushed onto every consumer as an unconstructable type.
 > and discards stderr must still be told so.
 
 ### 1.16 Search-driven redaction marking (5)
+
+**The call shape: a redaction handle (decision 234, `Pass 805.0` step h).**
+Every redaction verb — marking, search-driven marking, inverse marking,
+apply, staged apply, the redaction state and metadata removal — lives on
+a handle. Redaction is the minimal-diff exception (§5); the move changes
+no behaviour.
+
+- `session.redaction()` returns `Redactions<'_>` (`Copy`, shared borrow)
+  for the 5 read verbs: `save_applying_redaction`, `metadata_inventory`,
+  `residual_scope`, `has_applied_redaction`, `has_pending_redaction`.
+- `session.redaction_mut()` returns `RedactionsMut<'_>` (exclusive borrow)
+  for the 17 others: `add_redaction`, `delete_redaction_mark`,
+  `mark_redaction_outside`, `apply_redactions`,
+  `apply_redactions_deferred`, `cancel_pending_redaction`,
+  `set_residual_scope`, `remove_metadata`, and the nine search verbs
+  `mark_redactions_by_search`, `mark_redactions_by_search_with`,
+  `mark_redactions_by_search_styled`, `search_and_mark_redactions`,
+  `search_and_mark_redactions_styled`, `mark_redactions_by_pattern`,
+  `mark_redactions_by_pattern_styled`,
+  `search_and_mark_redactions_by_pattern`,
+  `search_and_mark_redactions_by_pattern_styled`.
+
+The names `redaction`/`redaction_mut` collide with no existing
+`EditSession` method. `delete_annotation` still routes a `/Redact` mark
+to `delete_redaction_mark`. Names, arguments, returns and errors are
+unchanged. The old `EditSession::<verb>` spellings remain as
+`#[deprecated]` forwarders until pdfcer-gui replies
+`reply_X166_migrated_redaction.md`. Tables here and in §1.13 and §1.15
+that write `<verb>(&self, …)`/`(&mut self, …)` for these verbs mean the
+handle call.
 
 | I want to… | Call | Returns |
 |---|---|---|

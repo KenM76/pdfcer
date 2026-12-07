@@ -111,6 +111,7 @@ fn a_kerning_number_carrying_the_needles_digits_is_not_blanked() {
     let doc = Document::from_bytes(fixture()).expect("the fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("1234", false)
         .expect("the search marks something");
     assert!(!marked.is_empty(), "the fixture must have text to redact");

@@ -247,7 +247,7 @@ pub(crate) fn apply_over(input: Vec<u8>, rect: [f64; 4]) -> (Vec<u8>, Vec<String
         overlay_text: None,
         quadding: Quadding::Left,
     };
-    session.add_redaction(0, &spec).unwrap();
+    session.redaction_mut().add_redaction(0, &spec).unwrap();
     let (marked, _) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap();

@@ -293,8 +293,8 @@ fn a_redaction_overlay_on_an_inheriting_page_keeps_the_inherited_fonts() {
         overlay_text: Some("X".to_owned()),
         quadding: pdfcer_core::vartext::Quadding::default(),
     };
-    s.add_redaction(0, &spec).expect("marks");
-    s.apply_redactions().expect("applies");
+    s.redaction_mut().add_redaction(0, &spec).expect("marks");
+    s.redaction_mut().apply_redactions().expect("applies");
 
     let page = obj_dict(&s, 3);
     let res = dict_of(

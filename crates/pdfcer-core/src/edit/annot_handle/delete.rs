@@ -176,7 +176,7 @@ fn delete_annotation(
     // after this verb's guards rather than instead of them.
     match this.delegated_route_for(annot_id, &target) {
         Some(AnnotationDeletionRoute::RedactionMark) => {
-            this.delete_redaction_mark(annot_id)?;
+            this.redaction_mut().delete_redaction_mark(annot_id)?;
             return Ok(AnnotationDeletion {
                 subtype,
                 route: AnnotationDeletionRoute::RedactionMark,

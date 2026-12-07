@@ -1,6 +1,7 @@
-//! Listing and removing metadata ([`EditSession::metadata_inventory`],
-//! [`EditSession::remove_metadata`]).
+//! Listing and removing metadata ([`Redactions::metadata_inventory`],
+//! [`RedactionsMut::remove_metadata`]).
 
+use super::{Redactions, RedactionsMut};
 use std::collections::{BTreeMap, HashSet};
 
 use super::{
@@ -23,106 +24,6 @@ pub(super) struct Staged {
 }
 
 impl EditSession {
-    /// Every carrier of metadata or hidden information in the document as
-    /// it stands in this session; see
-    /// [`doc_metadata::metadata_inventory`](crate::doc_metadata::metadata_inventory).
-    /// The earlier-revisions item reflects the file as opened.
-    #[must_use]
-    pub fn metadata_inventory(&self) -> MetadataInventory {
-        crate::doc_metadata::metadata_inventory(&self.view(), self.core.base.bytes())
-    }
-
-    /// Remove the items `ids` names, taken from
-    /// [`Self::metadata_inventory`]. One undo entry.
-    ///
-    /// - Comments, attachments, hidden layers (with their content) and form
-    ///   data go through [`Self::delete_annotation`], [`Self::detach_file`],
-    ///   [`Self::delete_layer`] and [`Self::reset_form`]; form data resets
-    ///   to each field's `/DV` (§12.7.5.3), skipping signatures and
-    ///   read-only fields, which is disclosed.
-    /// - Every other item deletes its key; objects nothing refers to
-    ///   afterwards are deleted too ([`MetadataRemoval::objects_freed`]).
-    /// - `document-id` follows [`MetadataRemoveOptions::document_id`], and
-    ///   is refused in an encrypted file, whose key derives from it (§7.6.4.3.2).
-    /// - `revisions` changes nothing here: earlier revisions leave on a full
-    ///   rewrite (`to_full_bytes`), which is also the only save that removes
-    ///   anything else, so [`MetadataRemoval::needs_full_rewrite`] is set
-    ///   whenever anything was removed.
-    ///
-    /// An item that fails is reported in [`MetadataRemoval::not_removed`]
-    /// and the rest still go; an id not in the inventory is in
-    /// [`MetadataRemoval::not_found`].
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`] when the permissions forbid
-    /// modifying the document.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::edit::EditSession;
-    /// # use pdfcer_core::doc_metadata::MetadataRemoveOptions;
-    /// # fn demo(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
-    /// let ids: Vec<_> = session.metadata_inventory().items.into_iter().map(|i| i.id).collect();
-    /// let report = session.remove_metadata(&ids, &MetadataRemoveOptions::default())?;
-    /// assert!(report.not_found.is_empty());
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub fn remove_metadata(
-        &mut self,
-        ids: &[MetadataItemId],
-        options: &MetadataRemoveOptions,
-    ) -> Result<MetadataRemoval, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let listed: HashSet<MetadataItemId> = self
-            .metadata_inventory()
-            .items
-            .into_iter()
-            .map(|i| i.id)
-            .collect();
-        let mut out = MetadataRemoval::default();
-        let mut seen = HashSet::new();
-        let mut verbs = Vec::new();
-        let mut direct = Vec::new();
-        for id in ids.iter().filter(|id| seen.insert(*id)) {
-            match id.target().filter(|_| listed.contains(id)) {
-                None => out.not_found.push(id.clone()),
-                Some(
-                    t @ (Target::Comment(_)
-                    | Target::Attachment(_)
-                    | Target::Layer(_)
-                    | Target::FormData),
-                ) => {
-                    verbs.push((id.clone(), t));
-                }
-                Some(t) => direct.push((id.clone(), t)),
-            }
-        }
-        let checkpoint = self.checkpoint();
-        for (id, target) in verbs {
-            let result = self.remove_by_verb(&target, &mut out.disclosures);
-            record(&mut out, id, result);
-        }
-        let mut staged = Staged::default();
-        for (id, target) in direct {
-            let result = self.stage_metadata(&target, options, &mut staged, &mut out.disclosures);
-            record(&mut out, id, result);
-        }
-        self.drop_emptied_info(&mut staged);
-        out.objects_freed = self.commit_metadata_edits(staged);
-        let pushed = self.pushed_since(&checkpoint);
-        if !self.coalesce_last(pushed, CommandKind::RemoveMetadata) {
-            out.disclosures
-                .push("the removal takes more than one undo".to_owned());
-        }
-        out.needs_full_rewrite = !out.removed.is_empty();
-        Ok(out)
-    }
-
     fn remove_by_verb(&mut self, target: &Target, notes: &mut Vec<String>) -> Result<(), String> {
         let text = |e: EditError| e.to_string();
         match target {
@@ -410,5 +311,112 @@ fn strip_dict<'p>(
             Err("already absent".to_owned())
         }
         None => Err("already absent".to_owned()),
+    }
+}
+
+impl<'a> Redactions<'a> {
+    /// Every carrier of metadata or hidden information in the document as
+    /// it stands in this session; see
+    /// [`doc_metadata::metadata_inventory`](crate::doc_metadata::metadata_inventory).
+    /// The earlier-revisions item reflects the file as opened.
+    #[must_use]
+    pub fn metadata_inventory(self) -> MetadataInventory {
+        let this = self.session;
+        crate::doc_metadata::metadata_inventory(&this.view(), this.core.base.bytes())
+    }
+}
+
+impl RedactionsMut<'_> {
+    /// Remove the items `ids` names, taken from
+    /// [`Redactions::metadata_inventory`]. One undo entry.
+    ///
+    /// - Comments, attachments, hidden layers (with their content) and form
+    ///   data go through [`EditSession::delete_annotation`], [`EditSession::detach_file`],
+    ///   [`EditSession::delete_layer`] and [`EditSession::reset_form`]; form data resets
+    ///   to each field's `/DV` (§12.7.5.3), skipping signatures and
+    ///   read-only fields, which is disclosed.
+    /// - Every other item deletes its key; objects nothing refers to
+    ///   afterwards are deleted too ([`MetadataRemoval::objects_freed`]).
+    /// - `document-id` follows [`MetadataRemoveOptions::document_id`], and
+    ///   is refused in an encrypted file, whose key derives from it (§7.6.4.3.2).
+    /// - `revisions` changes nothing here: earlier revisions leave on a full
+    ///   rewrite (`to_full_bytes`), which is also the only save that removes
+    ///   anything else, so [`MetadataRemoval::needs_full_rewrite`] is set
+    ///   whenever anything was removed.
+    ///
+    /// An item that fails is reported in [`MetadataRemoval::not_removed`]
+    /// and the rest still go; an id not in the inventory is in
+    /// [`MetadataRemoval::not_found`].
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::DocumentEncrypted`] when the permissions forbid
+    /// modifying the document.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use pdfcer_core::edit::EditSession;
+    /// # use pdfcer_core::doc_metadata::MetadataRemoveOptions;
+    /// # fn demo(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
+    /// let ids: Vec<_> = session.redaction().metadata_inventory().items.into_iter().map(|i| i.id).collect();
+    /// let report = session.redaction_mut().remove_metadata(&ids, &MetadataRemoveOptions::default())?;
+    /// assert!(report.not_found.is_empty());
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn remove_metadata(
+        &mut self,
+        ids: &[MetadataItemId],
+        options: &MetadataRemoveOptions,
+    ) -> Result<MetadataRemoval, EditError> {
+        let this = &mut *self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(EditError::DocumentEncrypted);
+        }
+        let listed: HashSet<MetadataItemId> = this
+            .redaction()
+            .metadata_inventory()
+            .items
+            .into_iter()
+            .map(|i| i.id)
+            .collect();
+        let mut out = MetadataRemoval::default();
+        let mut seen = HashSet::new();
+        let mut verbs = Vec::new();
+        let mut direct = Vec::new();
+        for id in ids.iter().filter(|id| seen.insert(*id)) {
+            match id.target().filter(|_| listed.contains(id)) {
+                None => out.not_found.push(id.clone()),
+                Some(
+                    t @ (Target::Comment(_)
+                    | Target::Attachment(_)
+                    | Target::Layer(_)
+                    | Target::FormData),
+                ) => {
+                    verbs.push((id.clone(), t));
+                }
+                Some(t) => direct.push((id.clone(), t)),
+            }
+        }
+        let checkpoint = this.checkpoint();
+        for (id, target) in verbs {
+            let result = this.remove_by_verb(&target, &mut out.disclosures);
+            record(&mut out, id, result);
+        }
+        let mut staged = Staged::default();
+        for (id, target) in direct {
+            let result = this.stage_metadata(&target, options, &mut staged, &mut out.disclosures);
+            record(&mut out, id, result);
+        }
+        this.drop_emptied_info(&mut staged);
+        out.objects_freed = this.commit_metadata_edits(staged);
+        let pushed = this.pushed_since(&checkpoint);
+        if !this.coalesce_last(pushed, CommandKind::RemoveMetadata) {
+            out.disclosures
+                .push("the removal takes more than one undo".to_owned());
+        }
+        out.needs_full_rewrite = !out.removed.is_empty();
+        Ok(out)
     }
 }

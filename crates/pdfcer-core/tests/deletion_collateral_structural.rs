@@ -221,7 +221,7 @@ fn a_label_edit_control_still_changes_the_label() {
 #[test]
 fn deleting_a_redaction_mark_does_not_free_a_non_stream_appearance() {
     let mut s = session("redact-ap-names-pagetree.pdf");
-    let _ = s.delete_redaction_mark(ObjId::new(4, 0));
+    let _ = s.redaction_mut().delete_redaction_mark(ObjId::new(4, 0));
     assert_document_survived(&s, "delete_redaction_mark /AP /N");
 }
 
@@ -233,7 +233,7 @@ fn deleting_a_redaction_mark_does_not_free_a_non_stream_appearance() {
 #[test]
 fn deleting_a_redaction_mark_that_is_structural_is_refused() {
     let mut s = session("redact-mark-is-pagetree-node.pdf");
-    let _ = s.delete_redaction_mark(ObjId::new(2, 0));
+    let _ = s.redaction_mut().delete_redaction_mark(ObjId::new(2, 0));
     assert_document_survived(&s, "delete_redaction_mark annot_id");
 }
 
@@ -241,7 +241,8 @@ fn deleting_a_redaction_mark_that_is_structural_is_refused() {
 #[test]
 fn deleting_an_ordinary_redaction_mark_still_works() {
     let mut s = session("redact-control.pdf");
-    s.delete_redaction_mark(ObjId::new(4, 0))
+    s.redaction_mut()
+        .delete_redaction_mark(ObjId::new(4, 0))
         .expect("an ordinary /Redact mark");
     assert_document_survived(&s, "delete_redaction_mark CONTROL");
 }

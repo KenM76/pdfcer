@@ -334,7 +334,7 @@ pub(crate) fn cmd_redact_offpage_batch(
     exit::SUCCESS
 }
 
-/// Implement `pdfcer redact-offpage` (`Pass 294.0`).
+/// Implement `pdfcer redact-offpage`.
 ///
 /// Two acts, in one command and in this order: author a `/Redact` mark over
 /// each band of off-page area, then apply them. Marking and applying are
@@ -409,7 +409,10 @@ pub(crate) fn cmd_redact_offpage(
                 marks += 1;
                 continue;
             }
-            match session.add_redaction(scan.page_index, &spec) {
+            let marked = session
+                .redaction_mut()
+                .add_redaction(scan.page_index, &spec);
+            match marked {
                 Ok(_) => marks += 1,
                 Err(err) => {
                     eprintln!("pdfcer: {}: {err}", input.display());
@@ -436,11 +439,8 @@ pub(crate) fn cmd_redact_offpage(
         return exit::SUCCESS;
     }
 
-    // The marks have to be IN a document before they can be applied: a
-    // `/Redact` annotation is file state, and `apply_redactions` reads a
-    // document rather than a session. So the marked revision is materialised
-    // in memory and re-opened -- no temporary file, and the intermediate is
-    // never written where anybody could mistake it for the output.
+    // `apply_redactions` reads a document, not a session: the marked revision
+    // is materialised in memory and re-opened, never written to disk.
     let marked = match session.to_full_bytes(&SaveOptions::default()) {
         Ok((bytes, _)) => bytes,
         Err(err) => {
@@ -476,9 +476,7 @@ pub(crate) fn cmd_redact_offpage(
         output.display(),
         bytes.len(),
     );
-    // The same figures `redact-apply` prints, because the surgery is the same
-    // surgery -- an operator comparing the two outputs should not have to
-    // translate between two vocabularies for one act.
+    // The same figures `redact-apply` prints, for the same surgery.
     println!(
         "  pages_redacted={} marks_applied={} glyphs_removed={} shows_edited={} paths_cut={}",
         report.pages_redacted,

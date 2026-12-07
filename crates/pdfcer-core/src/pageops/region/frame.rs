@@ -91,7 +91,7 @@ pub(super) fn mark_bands(doc: Document, rect: Rect) -> Result<Vec<u8>, RegionErr
             overlay_text: None,
             quadding: Quadding::Left,
         };
-        session.add_redaction(0, &spec)?;
+        session.redaction_mut().add_redaction(0, &spec)?;
     }
     Ok(session.to_full_bytes(&SaveOptions::identity())?.0)
 }

@@ -20,13 +20,13 @@ file pdfcer-cli/src/field_edit.rs | 3176
 file pdfcer-cli/src/listing.rs | 2692
 file pdfcer-cli/src/navigation.rs | 2080
 file pdfcer-cli/src/objects.rs | 1552
-file pdfcer-cli/src/page_edit.rs | 921
+file pdfcer-cli/src/page_edit.rs | 918
 file pdfcer-cli/src/print.rs | 2674
 file pdfcer-cli/src/render_export.rs | 3518
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/annot_author.rs | 6137
-file pdfcer-core/src/edit.rs | 43357
+file pdfcer-core/src/edit.rs | 42549
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
@@ -174,11 +174,11 @@ fn pdfcer-cli/src/navigation.rs::cmd_merge_document | 160
 fn pdfcer-cli/src/navigation.rs::cmd_move_bookmark | 164
 fn pdfcer-cli/src/navigation.rs::cmd_tab_order | 155
 fn pdfcer-cli/src/objects.rs::cmd_object_paste | 146
-fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage | 171
+fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage | 169
 fn pdfcer-cli/src/offpage.rs::cmd_redact_offpage_batch | 112
 fn pdfcer-cli/src/offpage.rs::cmd_scan_offpage | 155
 fn pdfcer-cli/src/page_edit.rs::cmd_annotate | 179
-fn pdfcer-cli/src/page_edit.rs::cmd_redact_mark | 143
+fn pdfcer-cli/src/page_edit.rs::cmd_redact_mark | 140
 fn pdfcer-cli/src/page_edit.rs::cmd_scale_pages | 132
 fn pdfcer-cli/src/page_edit.rs::cmd_set_page_size | 186
 fn pdfcer-cli/src/pages.rs::cmd_delete_pages | 98
@@ -224,7 +224,6 @@ fn pdfcer-core/src/edit.rs::add_image | 113
 fn pdfcer-core/src/edit.rs::add_markup_inner | 156
 fn pdfcer-core/src/edit.rs::add_named_destination | 119
 fn pdfcer-core/src/edit.rs::add_outline_item | 191
-fn pdfcer-core/src/edit.rs::add_redaction | 88
 fn pdfcer-core/src/edit.rs::add_replace_text | 90
 fn pdfcer-core/src/edit.rs::add_reply_with | 125
 fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
@@ -241,7 +240,6 @@ fn pdfcer-core/src/edit.rs::copy_selection | 83
 fn pdfcer-core/src/edit.rs::cut_selection | 98
 fn pdfcer-core/src/edit.rs::delete_layer | 134
 fn pdfcer-core/src/edit.rs::delete_outline_item | 174
-fn pdfcer-core/src/edit.rs::delete_redaction_mark | 109
 fn pdfcer-core/src/edit.rs::detach_file | 134
 fn pdfcer-core/src/edit.rs::disclose_submit | 109
 fn pdfcer-core/src/edit.rs::dropped_properties | 83
@@ -321,6 +319,7 @@ fn pdfcer-core/src/edit/page_handle/labels.rs::reorder_pages_with_labels | 110
 fn pdfcer-core/src/edit/page_handle/read.rs::page_tab_sequence | 239
 fn pdfcer-core/src/edit/page_handle/read.rs::set_page_tabs | 92
 fn pdfcer-core/src/edit/page_handle/scale.rs::scale_pages | 346
+fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
 fn pdfcer-core/src/edit/text_handle/format.rs::format_text | 127
@@ -524,7 +523,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 969
+type pdfcer-core::EditSession | 949
 type pdfcer-core::EditableTextModel | 51
 type pdfcer-core::Painter | 76
 type pdfcer-core::Walk | 71

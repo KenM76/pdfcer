@@ -1231,6 +1231,7 @@ fn a_pattern_driven_redaction_reports_the_text_it_could_not_read() {
     // `?` matches any single character, so this is the readable `HI!` run
     // reached through the pattern matcher rather than the literal one.
     let marked = session
+        .redaction_mut()
         .search_and_mark_redactions_by_pattern("HI?", false)
         .expect("marking runs");
 
@@ -1250,6 +1251,7 @@ fn a_pattern_driven_redaction_reports_the_text_it_could_not_read() {
     let doc2 = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session2 = EditSession::new(doc2);
     let ids = session2
+        .redaction_mut()
         .mark_redactions_by_pattern("HI?", false)
         .expect("marking runs");
     assert_eq!(
@@ -1267,6 +1269,7 @@ fn a_search_driven_redaction_reports_the_text_it_could_not_read() {
     let mut session = EditSession::new(doc);
 
     let marked = session
+        .redaction_mut()
         .search_and_mark_redactions("HI!", &TextSearchOptions::default())
         .expect("marking runs");
 
@@ -1286,6 +1289,7 @@ fn a_search_driven_redaction_reports_the_text_it_could_not_read() {
     let doc2 = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session2 = EditSession::new(doc2);
     let ids = session2
+        .redaction_mut()
         .mark_redactions_by_search("HI!", false)
         .expect("marking runs");
     assert_eq!(
@@ -1308,6 +1312,7 @@ fn an_empty_redaction_query_is_a_no_op() {
     let doc = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let marked = session
+        .redaction_mut()
         .search_and_mark_redactions("", &TextSearchOptions::default())
         .expect("an empty query is not an error");
     assert!(marked.created.is_empty());

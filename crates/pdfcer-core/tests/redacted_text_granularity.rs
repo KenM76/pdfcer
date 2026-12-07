@@ -123,8 +123,11 @@ fn redact_whole_run() -> pdfcer_core::redact::RedactionReport {
         overlay_text: None,
         quadding: pdfcer_core::vartext::Quadding::default(),
     };
-    session.add_redaction(0, &spec).expect("mark the run");
-    session.apply_redactions().expect("apply")
+    session
+        .redaction_mut()
+        .add_redaction(0, &spec)
+        .expect("mark the run");
+    session.redaction_mut().apply_redactions().expect("apply")
 }
 
 /// THE DEFECT: one entry, carrying the words, not seven carrying letters.
@@ -185,8 +188,11 @@ fn the_joined_entry_describes_a_removal_that_actually_happened() {
         overlay_text: None,
         quadding: pdfcer_core::vartext::Quadding::default(),
     };
-    session.add_redaction(0, &spec).expect("mark");
-    let report = session.apply_redactions().expect("apply");
+    session
+        .redaction_mut()
+        .add_redaction(0, &spec)
+        .expect("mark");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
 
     assert_eq!(
         report.glyphs_removed, 7,
@@ -224,11 +230,15 @@ fn two_marks_produce_two_entries_and_do_not_merge() {
         quadding: pdfcer_core::vartext::Quadding::default(),
     };
     // `3.5` sits at x = 40..64; `TYP` at x = 64..88.
-    session.add_redaction(0, &quad(35.0, 63.0)).expect("mark 1");
     session
+        .redaction_mut()
+        .add_redaction(0, &quad(35.0, 63.0))
+        .expect("mark 1");
+    session
+        .redaction_mut()
         .add_redaction(0, &quad(65.0, 110.0))
         .expect("mark 2");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
 
     assert_eq!(
         report.redacted_text.len(),

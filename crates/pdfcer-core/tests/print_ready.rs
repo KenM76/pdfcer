@@ -365,7 +365,7 @@ fn with_redact_mark() -> Vec<u8> {
 #[test]
 fn a_staged_redaction_is_refused_rather_than_printed_as_applied() {
     let mut session = EditSession::new(Document::from_bytes(with_redact_mark()).unwrap());
-    session.apply_redactions_deferred().unwrap();
+    session.redaction_mut().apply_redactions_deferred().unwrap();
     assert!(matches!(
         session.to_print_ready_bytes(FreeTextC::default()),
         Err(PrintReadyError::Write(WriteError::RedactionPending))

@@ -225,12 +225,16 @@ fn redact_orphan_fixture() -> (Vec<u8>, RedactionReport) {
 fn redact_orphan_fixture_at(scope: ResidualScope) -> (Vec<u8>, RedactionReport) {
     let doc = Document::from_bytes(pdf_with_orphans()).expect("the fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    session.set_residual_scope(scope);
+    session.redaction_mut().set_residual_scope(scope);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("CONFIDENTIAL", false)
         .expect("mark the region");
     assert!(!marked.is_empty(), "the search found the drawn text");
-    let report = session.apply_redactions().expect("apply the redaction");
+    let report = session
+        .redaction_mut()
+        .apply_redactions()
+        .expect("apply the redaction");
     let (bytes, _) = session
         .to_full_bytes(&SaveOptions::default())
         .expect("a redacted session saves");
@@ -384,11 +388,14 @@ fn a_stream_that_cannot_be_blanked_is_still_named() {
     // `WholeDocument` for the same reason as the test above: "cannot blank" is
     // only a reachable answer once blanking has been attempted, and no
     // narrower scope attempts it (`Pass 310.0`).
-    session.set_residual_scope(ResidualScope::WholeDocument);
     session
+        .redaction_mut()
+        .set_residual_scope(ResidualScope::WholeDocument);
+    session
+        .redaction_mut()
         .mark_redactions_by_search("CONFIDENTIAL", false)
         .expect("mark");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
 
     assert_eq!(
         carrier(&report, "residual_sweep"),
@@ -515,12 +522,15 @@ fn a_shared_word_does_not_blank_an_unmarked_stream_even_whole_document() {
     ))
     .expect("the fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    session.set_residual_scope(ResidualScope::WholeDocument);
+    session
+        .redaction_mut()
+        .set_residual_scope(ResidualScope::WholeDocument);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("INVOICE 4412", false)
         .expect("mark the region");
     assert!(!marked.is_empty(), "the search found the drawn phrase");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
     let (bytes, _) = session
         .to_full_bytes(&SaveOptions::default())
         .expect("a redacted session saves");
@@ -581,12 +591,15 @@ fn blanking_a_matching_stream_does_not_take_its_other_words_with_it() {
     ))
     .expect("the fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    session.set_residual_scope(ResidualScope::WholeDocument);
+    session
+        .redaction_mut()
+        .set_residual_scope(ResidualScope::WholeDocument);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("INVOICE 4412", false)
         .expect("mark the region");
     assert!(!marked.is_empty(), "the search found the drawn phrase");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
     let (bytes, _) = session
         .to_full_bytes(&SaveOptions::default())
         .expect("a redacted session saves");
@@ -624,12 +637,15 @@ fn a_case_variant_of_the_run_is_blanked_rather_than_disclosed() {
     let doc = Document::from_bytes(pdf_with_orphans_drawing("INVOICE 4412", &["Invoice 4412"]))
         .expect("the fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    session.set_residual_scope(ResidualScope::WholeDocument);
+    session
+        .redaction_mut()
+        .set_residual_scope(ResidualScope::WholeDocument);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("INVOICE 4412", false)
         .expect("mark the region");
     assert!(!marked.is_empty(), "the search found the drawn phrase");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
     let (bytes, _) = session
         .to_full_bytes(&SaveOptions::default())
         .expect("a redacted session saves");
@@ -673,10 +689,11 @@ fn a_case_variant_in_an_xmp_packet_is_still_scrubbed() {
     .expect("the fixture loads");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("Confidential", false)
         .expect("mark the region");
     assert!(!marked.is_empty(), "the search found the drawn phrase");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
     let (bytes, _) = session
         .to_full_bytes(&SaveOptions::default())
         .expect("a redacted session saves");
@@ -728,9 +745,10 @@ fn a_file_with_no_orphans_reports_the_sweep_clean() {
     .expect("load hello.pdf");
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     session
+        .redaction_mut()
         .mark_redactions_by_search("Hello", false)
         .expect("mark");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
 
     assert_eq!(
         carrier(&report, "residual_sweep"),
@@ -768,9 +786,10 @@ fn an_image_only_redaction_reports_the_sweep_as_not_applicable() {
         quadding: pdfcer_core::vartext::Quadding::default(),
     };
     session
+        .redaction_mut()
         .add_redaction(0, &spec)
         .expect("mark an empty region");
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
 
     assert!(
         report.redacted_text.is_empty(),

@@ -78,12 +78,16 @@ fn fixture() -> Vec<u8> {
 
 fn redacted(scope: ResidualScope) -> Vec<u8> {
     let mut session = EditSession::new(Document::from_bytes(fixture()).expect("fixture loads"));
-    session.set_residual_scope(scope);
+    session.redaction_mut().set_residual_scope(scope);
     let marks = session
+        .redaction_mut()
         .mark_redactions_by_search("CONFIDENTIAL", false)
         .expect("search marks");
     assert_eq!(marks.len(), 1, "only the drawn word is a search hit");
-    session.apply_redactions().expect("redaction applies");
+    session
+        .redaction_mut()
+        .apply_redactions()
+        .expect("redaction applies");
     session
         .to_full_bytes(&SaveOptions::default())
         .expect("saves")

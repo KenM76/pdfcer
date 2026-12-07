@@ -155,7 +155,7 @@ fuzz_target!(|data: &[u8]| {
             overlay_text: None,
             quadding: Quadding::Left,
         };
-        let _ = session.add_redaction(0, &spec);
+        let _ = session.redaction_mut().add_redaction(0, &spec);
     }
 
     let Ok((marked, _)) = session.to_incremental_bytes(&SaveOptions::identity()) else {

@@ -309,9 +309,10 @@ fn main() {
             "redact-ap-names-pagetree.pdf",
             false,
             |s| {
-                show(s.delete_redaction_mark(ObjId::new(4, 0)), |()| {
-                    "Ok".to_owned()
-                })
+                show(
+                    s.redaction_mut().delete_redaction_mark(ObjId::new(4, 0)),
+                    |()| "Ok".to_owned(),
+                )
             },
         ),
         run(
@@ -319,9 +320,10 @@ fn main() {
             "redact-mark-is-pagetree-node.pdf",
             false,
             |s| {
-                show(s.delete_redaction_mark(ObjId::new(2, 0)), |()| {
-                    "Ok".to_owned()
-                })
+                show(
+                    s.redaction_mut().delete_redaction_mark(ObjId::new(2, 0)),
+                    |()| "Ok".to_owned(),
+                )
             },
         ),
         run(
@@ -329,9 +331,10 @@ fn main() {
             "redact-control.pdf",
             true,
             |s| {
-                show(s.delete_redaction_mark(ObjId::new(4, 0)), |()| {
-                    "Ok".to_owned()
-                })
+                show(
+                    s.redaction_mut().delete_redaction_mark(ObjId::new(4, 0)),
+                    |()| "Ok".to_owned(),
+                )
             },
         ),
         // -- SITE 4: flatten_fields ----------------------------------------

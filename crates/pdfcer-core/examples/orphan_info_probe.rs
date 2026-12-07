@@ -100,11 +100,12 @@ fn main() {
 
     let mut session = EditSession::new(doc);
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("CONFIDENTIAL", false)
         .expect("mark");
     println!("marked {} region(s)", marked.len());
 
-    let report = session.apply_redactions().expect("apply");
+    let report = session.redaction_mut().apply_redactions().expect("apply");
     println!("redacted_text = {:?}", report.redacted_text);
     println!("info_strings_scrubbed = {}", report.info_strings_scrubbed);
     println!(

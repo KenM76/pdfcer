@@ -23,11 +23,15 @@ fn hello() -> Document {
 fn a_redaction_applied_into_the_session_removes_the_text_from_saved_bytes() {
     let mut session = EditSession::new(hello());
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("Hello", false)
         .expect("mark redactions");
     assert!(!marked.is_empty(), "the search found and marked 'Hello'");
 
-    let report = session.apply_redactions().expect("apply the redaction");
+    let report = session
+        .redaction_mut()
+        .apply_redactions()
+        .expect("apply the redaction");
     assert!(
         report.redacted_text.iter().any(|t| t.contains("Hello")),
         "the report discloses the removed text, got {:?}",
@@ -36,7 +40,7 @@ fn a_redaction_applied_into_the_session_removes_the_text_from_saved_bytes() {
 
     // The session is finalized: undo is cleared and the flag is set.
     assert_eq!(session.undo_depth(), 0, "apply finalizes: undo is cleared");
-    assert!(session.has_applied_redaction());
+    assert!(session.redaction().has_applied_redaction());
 
     // BOTH save modes are allowed (the base is clean) and NEITHER leaks.
     for opts in [SaveOptions::identity(), SaveOptions::default()] {
@@ -60,7 +64,7 @@ fn apply_without_marks_is_refused_by_name() {
     use pdfcer_core::redact::RedactError;
     let mut session = EditSession::new(hello());
     assert!(matches!(
-        session.apply_redactions(),
+        session.redaction_mut().apply_redactions(),
         Err(RedactError::NothingToApply)
     ));
 }
@@ -84,19 +88,21 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
     assert!(undo_before >= 1, "there is undo history to preserve");
 
     let marked = session
+        .redaction_mut()
         .mark_redactions_by_search("Hello", false)
         .expect("mark redactions");
     assert!(!marked.is_empty());
 
     // Stage the redaction (deferred). The preview report discloses the removal.
     let report = session
+        .redaction_mut()
         .apply_redactions_deferred()
         .expect("stage the deferred redaction");
     assert!(
         report.redacted_text.iter().any(|t| t.contains("Hello")),
         "the preview report discloses the text that WILL be removed"
     );
-    assert!(session.has_pending_redaction());
+    assert!(session.redaction().has_pending_redaction());
 
     // Undo history is UNTOUCHED -- that is the whole point of the deferred
     // variant (contrast apply_redactions, which clears it).
@@ -119,6 +125,7 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
     // The applying save succeeds, removes the text, and does NOT mutate the
     // session (it takes &self): undo still works afterward.
     let (bytes, _) = session
+        .redaction()
         .save_applying_redaction(&SaveOptions::default())
         .expect("the applying save produces redacted bytes");
     assert!(
@@ -131,7 +138,7 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
     );
 
     // Session untouched by the save: still pending, still undoable.
-    assert!(session.has_pending_redaction());
+    assert!(session.redaction().has_pending_redaction());
     assert!(
         session.can_undo(),
         "the &self save left the undo history intact"
@@ -142,15 +149,17 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
 fn cancelling_a_deferred_redaction_restores_ordinary_saves() {
     let mut session = EditSession::new(hello());
     session
+        .redaction_mut()
         .mark_redactions_by_search("Hello", false)
         .expect("mark");
     session
+        .redaction_mut()
         .apply_redactions_deferred()
         .expect("stage the redaction");
-    assert!(session.has_pending_redaction());
+    assert!(session.redaction().has_pending_redaction());
 
-    session.cancel_pending_redaction();
-    assert!(!session.has_pending_redaction());
+    session.redaction_mut().cancel_pending_redaction();
+    assert!(!session.redaction().has_pending_redaction());
     // Ordinary saves work again (the session was never mutated by staging).
     assert!(session.to_full_bytes(&SaveOptions::default()).is_ok());
 }
@@ -165,12 +174,14 @@ fn the_encryption_writers_refuse_while_a_redaction_is_staged() {
 
     let mut session = EditSession::new(hello());
     session
+        .redaction_mut()
         .mark_redactions_by_search("Hello", false)
         .expect("mark");
     session
+        .redaction_mut()
         .apply_redactions_deferred()
         .expect("stage the redaction");
-    assert!(session.has_pending_redaction());
+    assert!(session.redaction().has_pending_redaction());
 
     let opts = SaveOptions::default();
     let settings = EncryptionSettings::new(b"u".to_vec(), b"o".to_vec());
@@ -192,6 +203,6 @@ fn the_encryption_writers_refuse_while_a_redaction_is_staged() {
 
     // Cancel, and the guard lifts (set_encryption now reaches its real logic and
     // succeeds on the unencrypted doc).
-    session.cancel_pending_redaction();
+    session.redaction_mut().cancel_pending_redaction();
     assert!(session.set_encryption(&settings, &opts).is_ok());
 }

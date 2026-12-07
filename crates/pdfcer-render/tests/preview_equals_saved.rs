@@ -1080,6 +1080,7 @@ fn flatten_preview_equals_saved() {
 fn redaction_mark_preview_equals_saved() {
     let mut s = session("redact", "demo-secret.pdf");
     let ids = s
+        .redaction_mut()
         .mark_redactions_by_search("SECRET", false)
         .expect("mark_redactions_by_search applies");
     assert!(

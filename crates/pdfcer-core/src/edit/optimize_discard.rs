@@ -23,7 +23,7 @@ impl EditSession {
             );
             return Vec::new();
         }
-        let inventory = self.metadata_inventory();
+        let inventory = self.redaction().metadata_inventory();
         if inventory.truncated {
             notes.push(
                 "the metadata inventory was cut short; only the items listed are discarded".into(),
@@ -58,7 +58,9 @@ impl EditSession {
             return Ok(0);
         };
         let ids: Vec<_> = items.iter().map(|i| i.id.clone()).collect();
-        let result = self.remove_metadata(&ids, &MetadataRemoveOptions::default());
+        let result = self
+            .redaction_mut()
+            .remove_metadata(&ids, &MetadataRemoveOptions::default());
         fold.absorb(self);
         let (item, reason) = match result {
             Err(e) => (first.id.clone(), e.to_string()),

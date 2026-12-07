@@ -4549,7 +4549,10 @@ mod tests {
     fn mark_and_save_text(input: &[u8], needle: &str) -> Vec<u8> {
         let doc = Document::from_bytes(input.to_vec()).unwrap();
         let mut session = EditSession::new(doc);
-        let ids = session.mark_redactions_by_search(needle, false).unwrap();
+        let ids = session
+            .redaction_mut()
+            .mark_redactions_by_search(needle, false)
+            .unwrap();
         assert!(!ids.is_empty(), "search should have found {needle}");
         let (bytes, _) = session
             .to_incremental_bytes(&SaveOptions::identity())
@@ -4590,6 +4593,7 @@ mod tests {
         );
 
         session
+            .redaction_mut()
             .add_redaction(
                 0,
                 &RedactSpec {
@@ -4663,7 +4667,10 @@ mod tests {
         let mut session = EditSession::new(doc);
 
         let id = redaction_marks(&session.graph())[0].annot_id;
-        session.delete_redaction_mark(id).expect("the mark exists");
+        session
+            .redaction_mut()
+            .delete_redaction_mark(id)
+            .expect("the mark exists");
         assert_eq!(
             count_redaction_marks(&session.graph()),
             0,
@@ -4710,6 +4717,7 @@ mod tests {
         let mut session = EditSession::new(doc);
         // Object 3 is the page dictionary — a real object, not a mark.
         let err = session
+            .redaction_mut()
             .delete_redaction_mark(ObjId::new(3, 0))
             .expect_err("a page is not a redaction mark");
         assert!(
@@ -4884,7 +4892,7 @@ mod tests {
                 overlay_text: None,
                 quadding: crate::vartext::Quadding::Left,
             };
-            session.add_redaction(0, &spec).unwrap();
+            session.redaction_mut().add_redaction(0, &spec).unwrap();
         }
         let (marked, _) = session
             .to_incremental_bytes(&SaveOptions::identity())
@@ -6035,6 +6043,7 @@ mod tests {
             quadding: Quadding::Center,
         };
         let ids = session
+            .redaction_mut()
             .mark_redactions_by_search_styled(
                 "SECRET",
                 &crate::edit::TextSearchOptions::default(),

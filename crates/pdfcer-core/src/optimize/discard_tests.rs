@@ -37,6 +37,7 @@ fn kinds(plan: &OptimizePlan) -> Vec<MetadataKind> {
 
 fn present(s: &crate::edit::EditSession) -> Vec<MetadataKind> {
     let mut v: Vec<MetadataKind> = s
+        .redaction()
         .metadata_inventory()
         .items
         .iter()

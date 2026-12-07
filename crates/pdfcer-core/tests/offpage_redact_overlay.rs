@@ -66,7 +66,10 @@ fn marked() -> Document {
         overlay_text: None,
         quadding: Quadding::Left,
     };
-    session.add_redaction(0, &spec).expect("mark authored");
+    session
+        .redaction_mut()
+        .add_redaction(0, &spec)
+        .expect("mark authored");
     let bytes = session.to_full_bytes(&SaveOptions::default()).unwrap().0;
     Document::from_bytes(bytes).unwrap()
 }
@@ -91,7 +94,7 @@ fn a_black_fill_offpage_redaction_leaves_nothing_off_the_page() {
 #[test]
 fn the_session_apply_also_leaves_nothing_off_the_page() {
     let mut session = EditSession::new(marked());
-    session.apply_redactions().unwrap();
+    session.redaction_mut().apply_redactions().unwrap();
     let bytes = session.to_full_bytes(&SaveOptions::default()).unwrap().0;
     assert!(rescan_is_clean(bytes));
 }

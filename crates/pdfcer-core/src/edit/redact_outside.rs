@@ -1,7 +1,6 @@
-//! Mark everything on a page **outside** a kept rectangle for redaction
-//! (Pass 694.1).
+//! Mark everything on a page **outside** a kept rectangle for redaction.
 
-use super::{EditError, EditSession};
+use super::{EditError, RedactionsMut};
 use crate::annot_author::{Quad, RedactAppearance};
 use crate::object::ObjId;
 use crate::page_tree::Rect;
@@ -10,7 +9,7 @@ use crate::page_tree::Rect;
 /// bounds touch the MediaBox edge is strictly inside a strip.
 const OUTER_MARGIN: f64 = 1.0;
 
-impl EditSession {
+impl RedactionsMut<'_> {
     /// Mark for redaction everything on page `page_index` **outside**
     /// `keep`, as one `/Redact` annotation (ISO 32000-1 §12.5.6.23) whose
     /// `/QuadPoints` are the up-to-four strips around it.
@@ -38,14 +37,15 @@ impl EditSession {
         keep: Rect,
         appearance: &RedactAppearance,
     ) -> Result<ObjId, EditError> {
-        let pages = self.pages()?;
+        let this = &mut *self.session;
+        let pages = this.pages()?;
         let count = pages.len();
         let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
             index: page_index,
             count,
         })?;
         let mut outer = page.media_box;
-        match self.page_objects(page_index) {
+        match this.page_objects(page_index) {
             Ok(model) => {
                 let b = model.page_bbox();
                 if !b.is_empty() {
@@ -70,6 +70,7 @@ impl EditSession {
         if quads.is_empty() {
             return Err(EditError::RedactOutsideNothing { page_index });
         }
-        self.add_redaction(page_index, &appearance.to_spec(quads))
+        this.redaction_mut()
+            .add_redaction(page_index, &appearance.to_spec(quads))
     }
 }

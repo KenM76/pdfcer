@@ -431,7 +431,11 @@ fuzz_target!(|data: &[u8]| {
             // refusal — which is the point: that guard is what stops this
             // becoming a back door around the general verb's cascades.
             4 => {
-                if session.delete_redaction_mark(target).is_ok() {
+                if session
+                    .redaction_mut()
+                    .delete_redaction_mark(target)
+                    .is_ok()
+                {
                     applied += 1;
                 }
             }

@@ -20,7 +20,7 @@ pub(crate) fn cmd_list_metadata(input: &Path, json: bool) -> u8 {
         Ok(s) => s,
         Err(code) => return code,
     };
-    let inventory = session.metadata_inventory();
+    let inventory = session.redaction().metadata_inventory();
     if json {
         println!("{}", inventory_json(&inventory));
     } else {
@@ -83,7 +83,7 @@ pub(crate) struct RemoveMetadataArgs<'a> {
 /// The ids `args` selects: `--all`, every item of a `--kind`, and each
 /// `--item` as given (so an unknown one is reported by the removal).
 fn selected(session: &EditSession, args: &RemoveMetadataArgs<'_>) -> Vec<MetadataItemId> {
-    let inventory = session.metadata_inventory();
+    let inventory = session.redaction().metadata_inventory();
     let mut ids: Vec<MetadataItemId> = inventory
         .items
         .into_iter()
@@ -119,7 +119,7 @@ pub(crate) fn cmd_remove_metadata(args: &RemoveMetadataArgs<'_>) -> u8 {
         DocumentIdArg::Remove => DocumentIdAction::Remove,
     };
     let options = MetadataRemoveOptions::default().with_document_id(action);
-    let report = match session.remove_metadata(&ids, &options) {
+    let report = match session.redaction_mut().remove_metadata(&ids, &options) {
         Ok(r) => r,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.input.display());

@@ -96,10 +96,14 @@ fn page_text(pdf: Vec<u8>) -> String {
 fn redact_secret(pdf: Vec<u8>) -> Vec<u8> {
     let mut session = EditSession::new(Document::from_bytes(pdf).expect("fixture loads"));
     let marks = session
+        .redaction_mut()
         .mark_redactions_by_search("SECRET", false)
         .expect("search marks");
     assert!(!marks.is_empty(), "SECRET is found");
-    session.apply_redactions().expect("redaction applies");
+    session
+        .redaction_mut()
+        .apply_redactions()
+        .expect("redaction applies");
     session
         .to_full_bytes(&SaveOptions::default())
         .expect("saves")

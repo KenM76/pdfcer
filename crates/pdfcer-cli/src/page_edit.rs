@@ -728,7 +728,7 @@ undo_verified={} undo_identical={} delinearized={}",
 }
 
 // ---------------------------------------------------------------------------
-// Redaction subcommands (Pass 8, ISO 32000-1 §12.5.6.23)
+// Redaction subcommands (ISO 32000-1 §12.5.6.23)
 // ---------------------------------------------------------------------------
 
 /// Parsed `redact-mark` flags.
@@ -768,9 +768,7 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
         None => None,
     };
     let overlay_text = args.overlay_text.map(str::to_string);
-    // ONE appearance, used by all three marking paths. It used to be built
-    // only on the --rect path; --search printed a note saying the settings
-    // were ignored, and --pattern dropped them with no note at all.
+    // ONE appearance, used by all three marking paths.
     let appearance = RedactAppearance {
         fill,
         overlay_text,
@@ -796,9 +794,13 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
             }
         };
         let marked = if args.outside {
-            session.mark_redaction_outside(index, rect, &appearance)
+            session
+                .redaction_mut()
+                .mark_redaction_outside(index, rect, &appearance)
         } else {
-            session.add_redaction(index, &appearance.to_spec(vec![Quad::from_rect(rect)]))
+            session
+                .redaction_mut()
+                .add_redaction(index, &appearance.to_spec(vec![Quad::from_rect(rect)]))
         };
         match marked {
             Ok(_) => 1usize,
@@ -807,11 +809,13 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
     } else if let Some(query) = args.search {
         let options =
             pdfcer_core::edit::TextSearchOptions::default().with_case_insensitive(args.ignore_case);
-        // `search_and_mark_redactions_styled`, not the `Vec<ObjId>` sibling:
-        // the diagnostics are what separate "the term is not here" from
-        // "this document's text was never readable", and on a redaction path
-        // those need opposite reactions from the operator.
-        match session.search_and_mark_redactions_styled(query, &options, &appearance) {
+        // Not the `Vec<ObjId>` sibling: the diagnostics separate "the term is
+        // not here" from "the text was never readable".
+        match session.redaction_mut().search_and_mark_redactions_styled(
+            query,
+            &options,
+            &appearance,
+        ) {
             Ok(marked) => {
                 report_unsearchable_redaction(args.input, &marked.diagnostics);
                 diagnostics = marked.diagnostics;
@@ -820,18 +824,11 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
             Err(err) => return report_edit_error(args.input, &err),
         }
     } else if let Some(pattern) = args.pattern {
-        // The same disclosure as `--search`, which this branch did NOT make
-        // until `Pass 296.3`. The diagnostics were computed on this path all
-        // along and thrown away one `.map` short of the caller, so `pdfcer`
-        // itself was silent about unreadable text on a pattern redaction --
-        // rule 4's failure mode in pdfcer's own shell, on the route an
-        // operator reaches for wildcards to clean structured confidential
-        // material.
-        match session.search_and_mark_redactions_by_pattern_styled(
-            pattern,
-            args.ignore_case,
-            &appearance,
-        ) {
+        // The same unreadable-text disclosure as `--search` (rule 4).
+        match session
+            .redaction_mut()
+            .search_and_mark_redactions_by_pattern_styled(pattern, args.ignore_case, &appearance)
+        {
             Ok(marked) => {
                 report_unsearchable_redaction(args.input, &marked.diagnostics);
                 diagnostics = marked.diagnostics;
@@ -878,7 +875,7 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
         r.bytes_written,
         // Appended, never reordered; the same fields and spellings as
         // `find-text`, so a batch caller has the unreadable-text signal on
-        // stdout. The exit code stays 0 (decision in the Pass 127.2 filing).
+        // stdout. The exit code stays 0.
         diagnostics.ladder_failures,
         diagnostics.type3_fonts_without_to_unicode,
         diagnostics.identity_fonts_without_to_unicode,

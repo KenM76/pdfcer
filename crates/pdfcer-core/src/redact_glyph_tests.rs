@@ -45,7 +45,10 @@ fn page_pdf(content: &str) -> Vec<u8> {
 fn redact_and_extract(content: &str, needle: &str) -> String {
     let doc = Document::from_bytes(page_pdf(content)).unwrap();
     let mut session = EditSession::new(doc);
-    let ids = session.mark_redactions_by_search(needle, false).unwrap();
+    let ids = session
+        .redaction_mut()
+        .mark_redactions_by_search(needle, false)
+        .unwrap();
     assert!(!ids.is_empty(), "the fixture must show {needle}");
     let (marked, _) = session
         .to_incremental_bytes(&SaveOptions::identity())

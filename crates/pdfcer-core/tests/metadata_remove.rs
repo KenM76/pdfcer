@@ -59,6 +59,7 @@ fn session() -> EditSession {
 
 fn ids(session: &EditSession) -> Vec<String> {
     session
+        .redaction()
         .metadata_inventory()
         .items
         .into_iter()
@@ -74,7 +75,7 @@ fn contains(haystack: &[u8], needle: &str) -> bool {
 
 #[test]
 fn inventory_lists_every_carrier_once() {
-    let inventory = session().metadata_inventory();
+    let inventory = session().redaction().metadata_inventory();
     let got: Vec<(String, MetadataKind)> = inventory
         .items
         .iter()
@@ -114,6 +115,7 @@ fn inventory_lists_every_carrier_once() {
 fn removing_everything_leaves_none_of_it_in_a_full_rewrite() {
     let mut s = session();
     let all: Vec<MetadataItemId> = s
+        .redaction()
         .metadata_inventory()
         .items
         .into_iter()
@@ -121,6 +123,7 @@ fn removing_everything_leaves_none_of_it_in_a_full_rewrite() {
         .collect();
     let undo_before = s.undo_depth();
     let report = s
+        .redaction_mut()
         .remove_metadata(&all, &MetadataRemoveOptions::default())
         .unwrap();
     assert_eq!(report.removed.len(), all.len(), "{report:?}");
@@ -172,7 +175,7 @@ fn an_unknown_id_is_reported_and_the_identifier_can_be_dropped() {
         MetadataItemId::new("info/Title"),
         MetadataItemId::new("nonsense"),
     ];
-    let report = s.remove_metadata(&asked, &options).unwrap();
+    let report = s.redaction_mut().remove_metadata(&asked, &options).unwrap();
     assert_eq!(report.removed, [MetadataItemId::new("document-id")]);
     assert_eq!(report.not_found.len(), 2);
     assert!(!ids(&s).contains(&"document-id".to_owned()));
@@ -182,6 +185,7 @@ fn an_unknown_id_is_reported_and_the_identifier_can_be_dropped() {
 fn removing_nothing_needs_no_full_rewrite() {
     let mut s = session();
     let report = s
+        .redaction_mut()
         .remove_metadata(
             &[MetadataItemId::new("nonsense")],
             &MetadataRemoveOptions::default(),
@@ -199,6 +203,7 @@ fn info_emptied_key_by_key_leaves_the_trailer() {
         MetadataItemId::new("info/Producer"),
     ];
     let report = s
+        .redaction_mut()
         .remove_metadata(&asked, &MetadataRemoveOptions::default())
         .unwrap();
     assert_eq!(report.removed.len(), 2);
@@ -214,7 +219,8 @@ fn an_incremental_save_drops_the_info_key_but_keeps_the_old_revision() {
         MetadataItemId::new("info/Author"),
         MetadataItemId::new("info/Producer"),
     ];
-    s.remove_metadata(&asked, &MetadataRemoveOptions::default())
+    s.redaction_mut()
+        .remove_metadata(&asked, &MetadataRemoveOptions::default())
         .unwrap();
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::default()).unwrap();
     let back = EditSession::new(Document::from_bytes(bytes.clone()).unwrap());

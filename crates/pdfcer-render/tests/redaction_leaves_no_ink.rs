@@ -129,6 +129,7 @@ fn the_redacted_region_renders_white_and_the_rest_still_paints() {
     let doc = Document::from_bytes(page()).unwrap();
     let mut session = EditSession::new(doc);
     session
+        .redaction_mut()
         .add_redaction(
             0,
             &RedactSpec {
@@ -212,6 +213,7 @@ fn an_axial_and_a_radial_shading_are_cut_out_of_the_region() {
     let doc = Document::from_bytes(shading_page()).unwrap();
     let mut session = EditSession::new(doc);
     session
+        .redaction_mut()
         .add_redaction(
             0,
             &RedactSpec {

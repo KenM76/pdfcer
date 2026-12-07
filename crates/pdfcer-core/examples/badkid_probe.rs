@@ -248,7 +248,7 @@ fn main() {
                 observe(&session, "after delete_annotation");
             }
             4 => {
-                let result = session.delete_redaction_mark(target);
+                let result = session.redaction_mut().delete_redaction_mark(target);
                 println!(
                     "step {step}: op={op} param={param} delete_redaction_mark({target:?}) -> {}",
                     match &result {
