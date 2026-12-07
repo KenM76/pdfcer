@@ -250,6 +250,7 @@
 //! the diagnostic — so it cannot drift into a second, disagreeing
 //! parser.
 
+mod channels;
 use hayro_jpeg2000::{ColorSpace, DecodeSettings, DecoderContext, Image};
 
 use super::{Codec, CodecColorModel, CodecNotes, CodedImage, ImageCodecError, peak::DecodeLimits};
@@ -409,9 +410,8 @@ pub(super) fn decode(
     }
     let image = Image::new(data, &settings).map_err(|e| map_error(e, data))?;
     let (width, height) = (image.width(), image.height());
-    let color = image.color_space().clone();
+    let (color, has_alpha, smask) = channels::dict_owned(&image, doc, dict);
     let colour_channels = u64::from(color.num_channels());
-    let has_alpha = image.has_alpha();
     let total_channels = colour_channels + u64::from(has_alpha);
 
     // The ONE correct place for the budget: after the SIZ marker has
@@ -428,8 +428,6 @@ pub(super) fn decode(
     if colour_channels == 0 {
         return Err(corrupt("codestream declares no colour channels"));
     }
-
-    let smask = smask_in_data(doc, dict);
 
     let mut context = DecoderContext::default();
     let decoded = image.decode(&mut context).map_err(|e| map_error(e, data))?;

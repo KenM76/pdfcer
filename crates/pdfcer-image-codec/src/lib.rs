@@ -1660,6 +1660,26 @@ mod tests {
     // Needs the `jpx` codec compiled in; see the feature block in Cargo.toml.
     #[cfg(feature = "jpx")]
     #[test]
+    fn jpx_bare_four_channel_codestream_under_device_cmyk_keeps_its_black() {
+        // A bare codestream carries no colour box, so the decoder guesses
+        // its fourth channel is opacity. §7.4.9: a present `/ColorSpace`
+        // wins, and DeviceCMYK says all four are colour.
+        let jp2 = fixtures_jpx::JPX_CMYK_8_JP2;
+        let start = jp2.windows(2).position(|w| w == [0xFF, 0x4F]).unwrap();
+        let dict = jpx_dict(vec![
+            (b"Width", Object::Integer(4)),
+            (b"Height", Object::Integer(2)),
+            (b"ColorSpace", name(b"DeviceCMYK")),
+        ]);
+        let img = decode_fixture(&jp2[start..], &dict).unwrap();
+        assert_eq!(img.components, 4);
+        assert_eq!(img.samples, fixtures_jpx::JPX_CMYK_8_SAMPLES);
+        assert!(!img.notes.geometry_mismatch);
+    }
+
+    // Needs the `jpx` codec compiled in; see the feature block in Cargo.toml.
+    #[cfg(feature = "jpx")]
+    #[test]
     fn jpx_absent_colour_space_is_conformant_and_the_codestream_supplies_it() {
         // THE Table 89 inversion, from the side that a conventional
         // reader gets wrong: `/ColorSpace` is "Required for images,
