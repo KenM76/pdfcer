@@ -19,6 +19,7 @@ use pdfcer_print::pdf_direct::FallbackReason;
 
 use super::*;
 use crate::print_output::PrintOutput;
+use crate::print_presets::Effective;
 use crate::print_remote::{Prepared, RemoteJob, Staged};
 
 /// `--pdf-direct` on `print`.
@@ -33,6 +34,14 @@ pub(crate) enum PdfDirectArg {
     On,
 }
 
+/// The `layout_flags` entry for a job given more than one job shape.
+pub(crate) const MANY_SHAPES: &str = "more than one of --n-up, --booklet and --poster";
+
+/// `print` through the driver: the file, the output options, and for a
+/// composed file of imposed sheets the job it carries (printed at fit, all
+/// pages, no presets).
+pub(crate) type Driver<'a> = dyn FnMut(&Path, &PrintOutput, Option<&Effective>) -> u8 + 'a;
+
 /// A `print` job that may go straight to the printer.
 pub(crate) struct DirectJob<'a> {
     pub mode: PdfDirectArg,
@@ -40,6 +49,10 @@ pub(crate) struct DirectJob<'a> {
     /// route can honour.
     pub remote: RemoteJob<'a>,
     pub reverse: bool,
+    /// `--comments`: which annotations reach the paper.
+    // Read only by the Windows vector-sheet route.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub comments: CommentsArg,
     pub shape: Shape,
     /// `--paper` or `--paper-size` was given, so the sheets are composed
     /// for that paper.
@@ -83,10 +96,29 @@ pub(crate) fn print_direct(
     job: &DirectJob<'_>,
     paper: Option<&str>,
     paper_size: Option<&str>,
-    driver: &mut dyn FnMut(&Path, &PrintOutput) -> u8,
+    driver: &mut Driver<'_>,
 ) -> u8 {
     if job.mode == PdfDirectArg::Off {
-        return driver(input, job.remote.output);
+        #[cfg(windows)]
+        if !job.remote.layout_flags.contains(&MANY_SHAPES)
+            && crate::print_direct::impose::vector_sheets_wanted(
+                job.shape,
+                job.remote.output,
+                job.comments,
+            )
+        {
+            let mut sheets = |i: &Path, j: &Effective, o: &PrintOutput| driver(i, o, Some(j));
+            let printed = crate::print_direct::impose::print_as_vector_sheets(
+                input,
+                job,
+                (paper, paper_size),
+                &mut sheets,
+            );
+            if let Some(code) = printed {
+                return code;
+            }
+        }
+        return driver(input, job.remote.output, None);
     }
     #[cfg(windows)]
     {
@@ -131,7 +163,7 @@ pub(crate) fn direct_to(
     name: &str,
     queue: &dyn Fn() -> Result<QueuePort, String>,
     paper: &dyn Fn() -> Result<Paper, u8>,
-    driver: &mut dyn FnMut(&Path, &PrintOutput) -> u8,
+    driver: &mut Driver<'_>,
 ) -> u8 {
     if let Some(flags) =
         (!job.remote.layout_flags.is_empty()).then(|| job.remote.layout_flags.join(", "))
@@ -243,12 +275,7 @@ fn find_pdf_printer(
 }
 
 /// Refuse under `on`; print through the driver under `auto`, saying why.
-fn fall_back(
-    input: &Path,
-    job: &DirectJob<'_>,
-    fb: Fallback,
-    driver: &mut dyn FnMut(&Path, &PrintOutput) -> u8,
-) -> u8 {
+fn fall_back(input: &Path, job: &DirectJob<'_>, fb: Fallback, driver: &mut Driver<'_>) -> u8 {
     if job.mode == PdfDirectArg::On {
         eprintln!(
             "pdfcer: --pdf-direct on: the PDF cannot be sent directly: {}.",
@@ -259,7 +286,7 @@ fn fall_back(
     eprintln!("pdfcer: printing through the driver: {}.", fb.why);
     let mut output = job.remote.output.clone();
     output.route = Some(format!("route=driver fallback={}", fb.reason.keyword()));
-    driver(input, &output)
+    driver(input, &output, None)
 }
 
 /// How preparing stopped.
@@ -386,5 +413,7 @@ fn compose_sheets(
     Ok(composed)
 }
 
+pub(crate) mod impose;
+pub(crate) mod impose_cmd;
 #[cfg(test)]
 mod tests;

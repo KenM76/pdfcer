@@ -4335,9 +4335,9 @@ pub(crate) enum Command {
         #[arg(long, value_enum, default_value_t = SaveMode::Full)]
         mode: SaveMode,
     },
-
-    /// **Send pages to a printer.** Does a DRY RUN unless `--send` is
-    /// given.
+    /// Write an N-up, booklet or poster PDF, as vectors, without printing.
+    Impose(crate::print_direct::impose_cmd::ImposeArgs),
+    /// **Send pages to a printer.** Does a DRY RUN unless `--send` is given.
     ///
     /// Without `--send` it reports what printing this document WOULD do,
     /// without printing: it resolves the printer, reads its resolution and

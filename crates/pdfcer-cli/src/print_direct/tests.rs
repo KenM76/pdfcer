@@ -66,6 +66,7 @@ fn job<'a>(mode: PdfDirectArg, shape: Shape, output: &'a PrintOutput) -> DirectJ
             layout_flags: Vec::new(),
         },
         reverse: false,
+        comments: CommentsArg::Document,
         shape,
         resize: false,
         ignored: Vec::new(),
@@ -85,10 +86,11 @@ fn run(job: &DirectJob<'_>, input: &Path, port: Option<u16>) -> (u8, Vec<Option<
         None => Err("the queue was read".to_owned()),
     };
     let mut calls = Vec::new();
-    let mut driver = |_: &Path, output: &PrintOutput| {
-        calls.push(output.route.clone());
-        exit::SUCCESS
-    };
+    let mut driver =
+        |_: &Path, output: &PrintOutput, _: Option<&crate::print_presets::Effective>| {
+            calls.push(output.route.clone());
+            exit::SUCCESS
+        };
     let code = direct_to(input, job, "Office", &queue, &letter, &mut driver);
     (code, calls)
 }
@@ -176,10 +178,11 @@ fn off_is_the_driver_with_the_output_unchanged() {
     let output = PrintOutput::default();
     let job = job(PdfDirectArg::Off, Shape::Pages, &output);
     let mut calls = Vec::new();
-    let mut driver = |input: &Path, output: &PrintOutput| {
-        calls.push((input.to_path_buf(), output.route.clone()));
-        exit::SUCCESS
-    };
+    let mut driver =
+        |input: &Path, output: &PrintOutput, _: Option<&crate::print_presets::Effective>| {
+            calls.push((input.to_path_buf(), output.route.clone()));
+            exit::SUCCESS
+        };
     // No file, no queue and no printer: off reaches none of them.
     let code = print_direct(Path::new("missing.pdf"), &job, None, None, &mut driver);
     assert_eq!(code, exit::SUCCESS);
@@ -210,10 +213,11 @@ fn a_port_with_no_address_falls_back() {
     let job = job(PdfDirectArg::Auto, Shape::Pages, &output);
     let queue = || Ok(QueuePort::named("USB001"));
     let mut calls = Vec::new();
-    let mut driver = |_: &Path, output: &PrintOutput| {
-        calls.push(output.route.clone());
-        exit::SUCCESS
-    };
+    let mut driver =
+        |_: &Path, output: &PrintOutput, _: Option<&crate::print_presets::Effective>| {
+            calls.push(output.route.clone());
+            exit::SUCCESS
+        };
     let code = direct_to(
         Path::new("missing.pdf"),
         &job,

@@ -18,7 +18,6 @@ pub(crate) fn run() -> ExitCode {
         Ok(cli) => cli,
         Err(err) => err.exit(),
     };
-
     // Resolve the password BEFORE any subcommand runs, so a bad
     // --password-file fails immediately and by name rather than surfacing
     // later as "this document is password-protected".
@@ -83,6 +82,7 @@ pub(crate) fn run() -> ExitCode {
             output,
             no_bookmarks,
         } => cmd_merge(&inputs, &output, !no_bookmarks),
+        Command::Impose(a) => crate::print_direct::impose_cmd::cmd_impose(&a),
         Command::Split {
             input,
             out_dir,
@@ -1168,7 +1168,7 @@ pub(crate) fn run() -> ExitCode {
                         ("--printer-config", printer_config.is_some()),
                         ("--comments", comments != CommentsArg::Document),
                         (
-                            "more than one of --n-up, --booklet and --poster",
+                            crate::print_direct::MANY_SHAPES,
                             u8::from(n_up.is_some()) + u8::from(booklet) + u8::from(poster) > 1,
                         ),
                         ("--line-width", line_width.is_some()),
@@ -1185,6 +1185,7 @@ pub(crate) fn run() -> ExitCode {
                     ]),
                 },
                 reverse,
+                comments,
                 shape: crate::print_direct::shape(
                     n_up.map(|count| (count, n_up_border)),
                     booklet.then_some((binding, booklet_subset)),
@@ -1201,34 +1202,31 @@ pub(crate) fn run() -> ExitCode {
                 ignored: crate::print_remote::set_flags(&[("--max-dpi", max_dpi != 300)]),
             };
             crate::print_output::print_each(&input, to_file.as_deref(), |input| {
-                let mut driver = |input: &Path, output: &crate::print_output::PrintOutput| {
+                let mut driver = |input: &Path, output: &_, sheets: Option<&_>| {
+                    let k = sheets.is_none();
                     cmd_print(
                         input,
                         printer.as_deref(),
-                        crate::print_presets::Requested {
-                            scale,
-                            scale_percent,
-                            pages: pages.clone(),
-                            copies,
-                            duplex,
-                            pick_tray,
-                        },
-                        ignore_document_presets,
+                        sheets.map_or_else(
+                            || direct.remote.requested.clone(),
+                            crate::print_direct::impose::sheet_request,
+                        ),
+                        ignore_document_presets || !k,
                         send,
                         max_dpi,
                         to_file.clone(),
                         uncollated,
-                        subset,
-                        reverse,
-                        orientation,
+                        if k { subset } else { SubsetArg::All },
+                        reverse && k,
+                        if k { orientation } else { OrientationArg::Auto },
                         paper.as_deref(),
                         paper_size.as_deref(),
                         printer_config.as_deref(),
-                        comments,
-                        n_up,
+                        if k { comments } else { CommentsArg::Document },
+                        n_up.filter(|_| k),
                         n_up_border,
-                        booklet,
-                        poster,
+                        booklet && k,
+                        poster && k,
                         poster_scale,
                         poster_overlap,
                         poster_large_only,
