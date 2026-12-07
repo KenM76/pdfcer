@@ -126,9 +126,15 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a (callers migrated); gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_pages.md`). No `FEATURES.md` row change (`xc: none "internal reshape"`).
 - **Remaining `X161` handles:** text editing, redaction, signing, 3D, links, attachments, the rest.
 
-### Pass 822.1 — imposition logic moves from `pdfcer-cli` into `pdfcer-print` (crate-size audit) — IN PROGRESS, not committed (1863rd filing)
+### Pass 822.1 — imposition logic moves from `pdfcer-cli` into `pdfcer-print`; the clipboard writer moves into `pdfcer-host` (crate-size audit) — SHIPPED `51eab3f5`, 2026-12-07 (1864th filing); on `x-filing`, not pushed; unreleased
 
-`check-crate-size.py` fails: `pdfcer-cli` 87,245 vs ceiling 86,840, caused by the `821.0` / `822.0` imposition code in the CLI. Engineer is moving that logic into `pdfcer-print`. A sub-Pass of `822.0`, not a new capability: no `FEATURES.md` change. File its Shipped entry when it lands.
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(print): imposition logic moves from the CLI into pdfcer-print (Pass 822.1)"). A sub-Pass of `822.0`, not a new capability. Fixes cause (d) of the red CI recorded in the 1863rd `SESSION_LOG.md` entry.
+- **Size:** `check-crate-size.py` green again. `pdfcer-cli` 87,245 -> 86,673 production lines = -572 (needed -405 to get under the 86,840 ceiling). Baseline lowered (cli 86,673, core 258,461); nothing raised.
+- **Imposition:** sheet-size parsing, margin / paper, comment dropping and a single `impose()` entry point now live in `pdfcer-print`. `cmd_impose` only maps arguments, prints and exits; messages and exit codes unchanged; tests moved with the code. `pdfcer-print` still has no `pdfcer-render` dependency.
+- **Clipboard:** the clipboard writer (`clipboard.rs`, used by `copy-page`) moved whole, with its tests, into `pdfcer-host`; the GUI can call it directly (`docs/core-api/` updated by the engineer). The clipboard reader stays in the CLI.
+- **Dependencies:** none new. `Cargo.lock` only gained edges to crates already in the tree; the CLI dropped `thiserror`; `cargo tree` clean; `THIRD_PARTY_LICENSES.md` unchanged.
+- **Verified (engineer-reported):** CLI 1,230 passed (2 ignored) + 134; `pdfcer-print` / `pdfcer-host` 11, 16, 195, 3, 5 passed. Workspace clippy, linux-target CLI check, code-structure, clap-help, forwarders, engine-lint-policy, core-api-verbs and suite-name gates green.
+- **Delivered:** core n/a; cli `[x]` (surface unchanged); gui benefits (clipboard writer now reachable, not yet called). No `FEATURES.md` row change (rows name no crate; internal reshape).
 
 ### Pass 823.0 — a bare JPEG 2000 codestream under `/DeviceCMYK` keeps its black channel — SHIPPED `f93b92bd`, 2026-12-07 (1862nd filing); not pushed; unreleased
 
@@ -30618,7 +30624,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1863rd filing; NEWEST): `Pass 805.0` step f (`b3b3b741`) shipped; `Pass 822.1` in progress; `Pass 805.0` remains the head of the `X161` reshape.** Next: finish `822.1`, push `b3b3b741` + `c7d7be32` + `822.1` + filings, confirm CI green on GitHub, then the next `X161` handle (text editing). Next free Pass `824.0` (`822.1` is a sub-Pass); decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
+> **Head (1864th filing; NEWEST): `Pass 822.1` shipped (`51eab3f5`); `Pass 805.0` step f (`b3b3b741`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next: push `b3b3b741` + `c7d7be32` + `51eab3f5` + filings, confirm CI green on GitHub, then the next `X161` handle (text editing). Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1861st filing): `Pass 820.0`, `821.0` and `822.0` SHIPPED (see *Shipped*); the three entries below are superseded history.** `820.0` `5382c34f`; `821.0` + `822.0` together in `126a6271`. Not pushed. `Pass 805.0` is again the head of the `X161` reshape; release HELD until `805.0` / `X161` completes. Next free Pass `823.0`; decision 235. Open from this round: `--pdf-direct auto` fallback still rasterises imposed sheets; dry-run report names the temp composed file. Engineer-reported; git and CI not checked from here.
 >

@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1864th filing) — Pass 822.1 shipped (`51eab3f5`): imposition into `pdfcer-print`, clipboard writer into `pdfcer-host`
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 822.1`, `51eab3f5`:** `check-crate-size.py` green again; `pdfcer-cli` 87,245 -> 86,673 production lines (-572, needed -405). Baseline lowered (cli 86,673, core 258,461), nothing raised. Imposition logic (a single `impose()` entry point) moved into `pdfcer-print`; the clipboard writer moved whole into `pdfcer-host` (GUI can call it); clipboard reader stays in the CLI. CLI surface, messages and exit codes unchanged. No new dependency; CLI dropped `thiserror`; `cargo tree` clean. CLI 1,230 passed (2 ignored) + 134; print / host 11, 16, 195, 3, 5 passed; workspace clippy and the script gates green. Full detail in the *Shipped* entry.
+- This closes cause (d) of the red CI recorded in the 1863rd entry; causes (a)-(c) were fixed by `c7d7be32` and `b3b3b741`.
+
+**`FEATURES.md`:** no row changed. Next free Pass `824.0`, decision 235.
+
+**For next session:** push `b3b3b741` + `c7d7be32` + `51eab3f5` + filings; confirm GitHub CI green (the pre-push hook cannot see the doc, no-default-feature or crate-size jobs); then the next `X161` handle (text editing). Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1863rd filing) — Pass 805.0 step f shipped (`b3b3b741`); origin/main CI red since `7275e21c`
 
 **Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
