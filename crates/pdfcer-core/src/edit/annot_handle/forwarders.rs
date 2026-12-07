@@ -4,6 +4,7 @@ use crate::annot_author::{FreeTextPreview, Quad};
 use crate::edit::*;
 use crate::emf_import::ImportedEmf;
 use crate::page_tree::Rect;
+#[cfg(feature = "svg-import")]
 use crate::svg_import::ImportedSvg;
 use crate::vector::MarkupSnapGeometry;
 
@@ -688,6 +689,7 @@ impl EditSession {
     }
 
     /// Forwarder for [`AnnotationsMut::add_svg_stamp`].
+    #[cfg(feature = "svg-import")]
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_svg_stamp`; forwarder: gui"
