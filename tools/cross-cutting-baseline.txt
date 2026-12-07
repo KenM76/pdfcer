@@ -20,7 +20,6 @@ untagged-kind annot.sound
 untagged-kind annot.screen
 untagged-kind annot.three_d
 untagged-kind annot.link
-untagged-kind annot.redact
 untagged-kind annot.watermark
 untagged-kind annot.unknown
 untagged-kind doc.page
