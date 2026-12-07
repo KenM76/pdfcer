@@ -116,6 +116,30 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 822.0 — `pdfcer impose IN -o OUT` writes an N-up, booklet or poster PDF without printing — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; unreleased
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Shipped in the same commit as `Pass 821.0`.
+- **Verb:** exactly one of `--n-up` / `--booklet` / `--poster` (clap group; conflict or none exits 2); `--paper` (letter, legal, tabloid, a3, a4, a5, or `WxH` points; default the first imposed page's size), `--margin`, `--orientation`, `--pages`, `--comments`, plus every poster / booklet sub-option as `print` spells them. Refuses OUT == IN (exit 9). Prints the `compose` notes and `impose IN pages=N sheets=M paper=WxH output=OUT`.
+- **Acceptance met:** test `impose_writes_vector_sheets_and_leaves_the_source_alone` (4 pages 2-up -> 2 pages, no `/Image`, source bytes unchanged; booklet succeeds; no shape refused). Smoke: 2-up and booklet of `four-pages.pdf` each give 2 sheet sides and 0 image XObjects. README subcommand count 277 -> 278.
+- **Delivered:** core `[x]` (`compose` already existed), cli `[x]`, gui `[ ]` (GUI notified, `open/note_E075_imposed_sheets_print_as_vectors_and_impose_verb.md`). `xc: none`. Gates: see `Pass 821.0` below (shared commit).
+
+### Pass 821.0 — imposed sheets print as vectors through a driver, not images — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; unreleased
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message.
+- **What changed:** on the CLI driver route (pdf-direct off), `--n-up` / `--booklet` / `--poster` are composed with `pdfcer_print::compose` onto a `Paper` exactly the printable area, then each sheet goes through the existing per-page vector route. "(imposed sheets)" is no longer a raster reason. Header / footer / marks are stamped on the source; annotations outside `--comments` scope are deleted before compose.
+- **Falls back to raster (and says so):** compose failure, low-quality-print-only permission, an undeletable annotation, temp-write failure. `--comments fields-only` and the other raster reasons stay raster.
+- **Acceptance (a)(b)(c) met:** dry-run smoke `pdfcer print --n-up 2 fixtures/synthetic/pageops/four-pages.pdf --printer "Microsoft Print to PDF"` reported "composed 2 sheet side(s)...", "page 1: vector", "page 2: vector", mode=vector.
+- **OPEN (known limits, not defects hidden):** (1) the `--pdf-direct auto` fallback route still prints imposed sheets as images; (2) the dry-run report line names the temp composed file, not the source.
+- **Delivered:** core `[x]`, cli `[x]`, gui `[ ]` (E075 note above). `xc: none`.
+- **Gates (both Passes, engineer-reported):** print_direct tests 14 + impose tests 7 green; clippy `-D warnings`; `x86_64-unknown-linux-gnu` `cargo check -p pdfcer-cli --tests`; check-code-structure (533 baseline, none grown), check-clap-help (278), check-string-gaps, check-cli-help-leads, check-test-temp-unique, check-tests-harnessed, check-outcome-disclosed, check-public-fns-documented. No manifest touched, no `cargo tree` change. No decision minted (next free 235); next free Pass `823.0`.
+
+### Pass 820.0 (`X176`) — two-line ce dimension picks are projected onto their own lines — SHIPPED `5382c34f`, 2026-12-07 (1861st filing); not pushed; unreleased
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Commit: "fix(dimension): project two-line picks onto their lines". Filed as `X176` by `feea9b97`.
+- **Files:** `crates/pdfcer-vector/src/lines.rs`, `crates/pdfcer-dimension/src/two_lines.rs`, `crates/pdfcer-dimension/src/centre.rs`.
+- **Tests:** `cargo test -p pdfcer-core -p pdfcer-cli` green, 0 failed.
+- **Delivered:** core only; no new cli or gui surface. `FEATURES.md`: no row change (`xc: none`).
+
 ### Pass 805.0 (part 5, step e) — the 64 annotation verbs move onto four `Annotations*` handles (`X161`, decisions 230 + 234) — SHIPPED `7275e21c`, 2026-12-07 (1858th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): annotation verbs move onto feature handles (Pass 805.0 step e)"). The third feature handle, same recipe as steps c (`53f65131`) and d (`66b9841a`). `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
@@ -30572,7 +30596,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1860th filing; NEWEST): `Pass 821.0` and `Pass 822.0` filed (operator request, 2026-12-07: imposed sheets print as vectors; a verb that writes them without printing).** `Pass 805.0` stays the head of the `X161` reshape and `820.0` stays queued. Next free Pass `823.0` (`821.0` and `822.0` grep-checked unused across `docs/` before filing); decision ceiling 234, next free 235 (none minted). Not started; premises are engineer-measured (`compose`, `why_all_raster` line 129 of `crates/pdfcer-cli/src/print_vector.rs` re-read from here); git and CI not checked from here.
+> **Head (1861st filing; NEWEST): `Pass 820.0`, `821.0` and `822.0` SHIPPED (see *Shipped*); the three entries below are superseded history.** `820.0` `5382c34f`; `821.0` + `822.0` together in `126a6271`. Not pushed. `Pass 805.0` is again the head of the `X161` reshape; release HELD until `805.0` / `X161` completes. Next free Pass `823.0`; decision 235. Open from this round: `--pdf-direct auto` fallback still rasterises imposed sheets; dry-run report names the temp composed file. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1860th filing): `Pass 821.0` and `Pass 822.0` filed (operator request, 2026-12-07: imposed sheets print as vectors; a verb that writes them without printing).** `Pass 805.0` stays the head of the `X161` reshape and `820.0` stays queued. Next free Pass `823.0` (`821.0` and `822.0` grep-checked unused across `docs/` before filing); decision ceiling 234, next free 235 (none minted). Not started; premises are engineer-measured (`compose`, `why_all_raster` line 129 of `crates/pdfcer-cli/src/print_vector.rs` re-read from here); git and CI not checked from here.
 >
 > - **`Pass 821.0` imposed sheets print as vectors, not images.** Operator, verbatim: "when I go to print I get the message N-up and booklet sheets are sent as images. can we keep these sent as vectors?" Today the driver print path rasterises every imposed sheet: `why_all_raster` adds " (imposed sheets)". `pdfcer_print::compose::compose(&mut EditSession, &[usize], &Request) -> Composed { pdf, pages, notes }` already builds N-up, booklet and poster sheets as a new vector PDF (`Shape::{Pages, NUp, Booklet}`) but only `pdfcer print --pdf-direct` reaches it (`Pass 700.16`).
 >   - **Plan.** The driver path composes the sheets with `compose` and sends each composed sheet through the existing vector print path instead of rasterising. Raster stays only for the other reasons `why_all_raster` lists (`--print-as-image`, separations, grayscale / black-only, ICC profiles).

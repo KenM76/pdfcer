@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1861st filing) — Passes 820.0, 821.0 and 822.0 shipped (`5382c34f`, `126a6271`)
+
+**Shipped (engineer-reported; not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 820.0` (`X176`), `5382c34f`:** two-line ce dimension picks are projected onto their own lines (`lines.rs`, `two_lines.rs`, `centre.rs`). Core only. `cargo test -p pdfcer-core -p pdfcer-cli` green.
+- **`Pass 821.0`, `126a6271`:** the CLI driver print route composes `--n-up` / `--booklet` / `--poster` sheets and sends each through the per-page vector route; "(imposed sheets)" is no longer a raster reason. Falls back to raster and says why on compose failure, low-quality-print-only permission, an undeletable annotation, or temp-write failure. Dry-run smoke on `four-pages.pdf`: mode=vector.
+- **`Pass 822.0`, same commit:** new verb `pdfcer impose IN -o OUT` (one shape required, exit 2 otherwise; refuses OUT == IN, exit 9). README subcommand count 277 -> 278.
+- **Open limits, recorded not hidden:** `--pdf-direct auto` fallback still prints imposed sheets as images; the dry-run report names the temp composed file, not the source.
+- **Gates (engineer-reported):** print_direct 14 + impose 7 tests, clippy, linux `cargo check --tests`, structure (533 baseline, none grown), clap-help (278), and the other listed checks green. No manifest change; no decision (next free 235); next free Pass `823.0`.
+- **`FEATURES.md`:** the two Planned rows moved to *Implemented* (Reading, navigation & printing): core `[x]` cli `[x]` gui `[ ]`; two older print rows' pointer text updated. `820.0`: no row. GUI notified via FeatureRequests `open/note_E075_imposed_sheets_print_as_vectors_and_impose_verb.md`.
+
+**Operator preference recorded (2026-12-07, global rule in `C:\Users\Ken\.claude\CLAUDE.md`, not edited here):** keep code out of the chat window: small diffs, filtered output, outcomes not code. Noted in `NEXT_SESSION.md`.
+
+**For next session:** push; JPX false `codec_geometry_mismatch` note on CMYK JPX (fixture test owed); page-168 textbook image report awaits Ken naming the app/action (engine renders it fine); continue the `X161` handles; no release until `805.0` completes.
+
 ## 2026-12-07 (1860th filing) — imposed-sheet vector printing and `pdfcer impose` filed as Passes 821.0 and 822.0
 
 **Filed (operator request, engineer-reported premises; this role has no shell and checked no git state, CI or backups):**
