@@ -4,6 +4,10 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1865th filing) — correction: stale clipboard-writer path after Pass 822.1
+
+`docs/FEATURES.md` line 773 (copy-page row) cited `crates/pdfcer-cli/src/clipboard.rs`; the writer now lives at `crates/pdfcer-host/src/clipboard.rs` (verified by Glob; reader stays in `pdfcer-cli/src/clipboard_read.rs`). Path corrected, no box changes. Sweep of FEATURES.md, ROADMAP.md and `docs/core-api/` for `drop_unprinted_comments` / `impose_cmd` / `print_direct` found no live references (those helpers still sit in `crates/pdfcer-cli/src/print_direct/` by Grep; only `impose` moved into `crates/pdfcer-print/src/compose/impose.rs`). Survivors left deliberately: ROADMAP.md line 4884 and the Pass 248.2 banner at ~32910 are Shipped-history citations of the then-current path.
+
 ## 2026-12-07 (1864th filing) — Pass 822.1 shipped (`51eab3f5`): imposition into `pdfcer-print`, clipboard writer into `pdfcer-host`
 
 **Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
