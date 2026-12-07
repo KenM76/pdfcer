@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1868th filing) — Pass 805.0 step i shipped (`ca8ee6ad`): signing verbs on `signing()` / `signing_mut()`
+
+**Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 9, step i, `ca8ee6ad`:** 6 signing verbs moved to `crates/pdfcer-core/src/edit/sign_handle/`: 2 read on `signing()` (`signature_impact_of_save`, `signature_census`), 4 on `signing_mut()` (`sign`, `sign_with_timestamp`, `add_document_timestamp`, `add_validation_material`; `signing` Cargo feature only). 6 new deprecated `forwarder: gui` forwarders (242 -> 248); `EditSession` inherent methods 949 -> 945; `edit.rs` 42,549 -> 41,925 lines; baselines lowered only. 58 call sites migrated, zero deprecation warnings. Core 5,948 / CLI 1,364 passed, 0 failed; signing suites 73 passed individually, incremental save byte-identical; all listed gates green. Revision tag `pre-editsession-reshape-5` = `4beb877a` (local only). GUI notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_signing.md`. Full detail in the *Shipped* entry.
+- Step h was pushed as `4beb877a` (with filing `1b9225f6`; it also dropped the stale `untagged-kind annot.redact` baseline line). CI run 47934291139 on `aa2753b7` went GREEN; the run on `4beb877a` was in progress at filing time.
+- **Deferred / carried:** font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; fuzz crate's calls to old annotation / ce dimension forwarders.
+
+**`FEATURES.md`:** no box changed; the sign, B-LT (`add_validation_material`) and B-LTA (`add_document_timestamp`) rows now cite `session.signing_mut().<verb>`, each tagged `xc: none "API reshape, no behaviour change"`.
+
+**For next session:** remaining `X161` handles (3D, links, attachments, the rest); watch for `reply_X166_migrated_signing.md`. Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1867th filing) — Pass 805.0 step h shipped (`dcafb03c`): redaction verbs on `redaction()` / `redaction_mut()`
 
 **Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**

@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 805.0 (part 9, step i) — the 6 signing verbs move onto `signing()` / `signing_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `ca8ee6ad`, 2026-12-07 (1868th filing); on `x-filing`; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): signing verbs move onto feature handles (Pass 805.0 step i)"). Seventh feature handle, same recipe as steps c-h. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
+- **What moved:** 6 signing verbs off `EditSession` into `crates/pdfcer-core/src/edit/sign_handle/`. `signing()` has 2 read verbs (`signature_impact_of_save`, `signature_census`). `signing_mut()` has 4 (`sign`, `sign_with_timestamp`, `add_document_timestamp`, `add_validation_material`) and exists only with the `signing` Cargo feature.
+- **Forwarders:** 6 new `#[deprecated(since = "0.194.0")]` `forwarder: gui` forwarders (242 -> 248 workspace-wide). `EditSession` inherent methods 949 -> 945. `edit.rs` 42,549 -> 41,925 lines; `sign_impl` 493 -> 473. Baselines lowered only. 58 in-repo call sites migrated; zero deprecation warnings with `--all-features`; CLI command functions take the handle once at the top to stay under the structure baselines. Revision tag `pre-editsession-reshape-5` = `4beb877a` (local only, not pushed).
+- **Behaviour unchanged:** byte-identical incremental save; signing suites (certify, document, hardening, into-field, LTV, timestamp, coverage, revocation, verify) 73 passed individually.
+- **Verified (engineer-reported):** pdfcer-core 5,948 passed and pdfcer-cli 1,364 passed, 0 failed. Green: both clippy runs, `cargo doc` with broken intra-doc links denied, rustfmt, `check-clap-help`, `check-code-structure`, `check-crate-size`, forwarders, `check-core-api-verbs` (480 verbs; handle note under `docs/core-api` "1.31 Digital signing"; §5.6 example uses `signing()`).
+- **CI / push state (engineer-reported):** step h was pushed as `4beb877a` (with its filing `1b9225f6`; that commit also removed the now-stale `untagged-kind annot.redact` line from `tools/cross-cutting-baseline.txt`). CI run 47934291139 on `aa2753b7` (step g) went GREEN; the run on `4beb877a` was in progress at filing time.
+- **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_signing.md`, reply requested as `reply_X166_migrated_signing.md`). `FEATURES.md`: no box change; the three signing rows (sign, `add_validation_material` B-LT, `add_document_timestamp` B-LTA) now cite `session.signing_mut().<verb>` and gained `xc: none "API reshape, no behaviour change"`.
+- **Remaining `X161` handles:** 3D, links, attachments, the rest. Earlier deferrals still open: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; the fuzz crate's calls to old annotation / ce dimension forwarders also still open.
+
 ### Pass 805.0 (part 8, step h) — the 22 redaction verbs move onto `redaction()` / `redaction_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `dcafb03c`, 2026-12-07 (1867th filing); on `x-filing`; unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): redaction verbs move onto feature handles (Pass 805.0 step h)"). Sixth feature handle, same recipe as steps c-g. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
