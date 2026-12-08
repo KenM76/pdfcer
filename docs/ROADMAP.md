@@ -116,7 +116,7 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 824.0 follow-up — the booklet-bands assembly note carried 18-space gaps mid-sentence — FIXED `49e1176b`, 2026-12-08 (1878th filing); unreleased, ships in `v0.194.0`
+### Pass 824.0 (note fix) — the booklet-bands assembly note carried 18-space gaps mid-sentence — FIXED `49e1176b`, 2026-12-08 (1878th filing); unreleased, ships in `v0.194.0`
 
 Engineer-reported (from the engineer's shell); this role checked no git, CI or backup state. Reasoning is in the commit message ("fix(print): booklet-bands assembly note carried 18-space gaps mid-sentence (Pass 824.0)").
 - **Defect:** `crates/pdfcer-print/src/imposition/booklet_bands.rs` lines 313 and 326 had 18-space runs inside two wrapped string literals (a continuation backslash was lost), so the operator-visible assembly note read "sheet(s){blank}.<18 spaces>Cut along..." and "stack<18 spaces>them in order". Introduced by `Pass 824.0`'s `b647a0c5`.
