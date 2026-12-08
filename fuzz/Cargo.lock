@@ -896,7 +896,9 @@ dependencies = [
 name = "pdfcer-attach"
 version = "0.193.0"
 dependencies = [
+ "pdfcer-annot",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-model",
  "thiserror",
 ]
@@ -930,6 +932,8 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-ocr-addons",
+ "pdfcer-ocr-pins",
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pkix",
@@ -994,11 +998,14 @@ dependencies = [
 name = "pdfcer-forms"
 version = "0.193.0"
 dependencies = [
+ "pdfcer-3d-annot",
  "pdfcer-annot",
+ "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-session",
+ "pdfcer-text",
  "thiserror",
 ]
 
@@ -1096,6 +1103,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-ocr-addons"
+version = "0.193.0"
+dependencies = [
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-ocr-pins"
+version = "0.193.0"
+
+[[package]]
 name = "pdfcer-optimize"
 version = "0.193.0"
 dependencies = [
@@ -1131,6 +1150,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-raster"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-ink",
+ "tiny-skia",
+]
+
+[[package]]
 name = "pdfcer-render"
 version = "0.193.0"
 dependencies = [
@@ -1138,8 +1166,17 @@ dependencies = [
  "icccer-color",
  "icccer-profile",
  "jpeg-encoder",
+ "pdfcer-annot",
+ "pdfcer-color",
  "pdfcer-core",
+ "pdfcer-fonts",
+ "pdfcer-function",
+ "pdfcer-image-codec",
  "pdfcer-ink",
+ "pdfcer-model",
+ "pdfcer-optimize",
+ "pdfcer-raster",
+ "pdfcer-text",
  "png",
  "skrifa",
  "subsetter",
