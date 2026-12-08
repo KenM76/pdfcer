@@ -116,6 +116,27 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 702.1 (first slice) — rasterizer becomes its own crate `pdfcer-raster` (request `X066`) — SHIPPED `124a6e46`, 2026-12-07 (1875th filing); on `x-filing`, not pushed; unreleased; PARTIAL
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(render): rasterizer becomes pdfcer-raster (Pass 702.1)", worker original `c00aa67d`). `702.1` remainder and `702.2`-`702.6` stay open (arc entry in *Backlog*).
+- **New crate** `crates/pdfcer-raster` (`publish = false`): `compositor` (§11 compositing, blend mapping, backdrop removal) and `cmyk_buffer` (CMYK + spot colorant buffer, sized by the caller to page or band), both `git mv`; `process` (`rgb_to_cmyk`, `cmyk_to_rgb`, `PROCESS_INKS`). `to_proofed_srgb` takes a CMYK-to-sRGB closure instead of icccer's transform. `pdfcer-render` re-exports at the old paths. Lints: `forbid(unsafe_code)` plus the full engine deny block including `arithmetic_side_effects` (40 integer ops made saturating or checked).
+- **`cargo tree` (engineer-reported):** raster depends on `tiny-skia 0.11.4` (png, flate2, miniz_oxide), `pdfcer-color`, `pdfcer-ink` (thiserror); no GUI, windowing or network crate on host, msvc or wasm32.
+- **CI:** raster added to the GUI-dep, no-network, codec SIMD and wasm32 lists and given its own `cargo tree` step. **Gap:** `check-ci-crate-lists.py` only enforces crates core reaches, so raster's entries are not enforced. The GUI-dep step's "(10 checks)" count is stale, known, unfixed.
+- **Baselines lowered:** render crate 61,047 -> ~60,470; core 258,445 -> ~256,748; code-structure `overprint.rs` 1,610 -> 1,535, render `lib.rs` 2,116 -> 2,056.
+- **Verified (engineer-reported), merged `x-filing` tree** (render, raster, cli, print, emf, fonts, text, optimize): 3,467 passed, 0 failed; workspace clippy `--all-targets --all-features` clean; reexport-closure, engine-lint-policy (38 crates), ci-crate-lists, public-fns-documented, tests-harnessed, cross-cutting, crate-size, code-structure, core-api-verbs all clean.
+- **Still in render (later slices):** `canvas` + `display_list`, overprint's colour-space half, `plates`, `banding`, the target-region API type.
+- **Delivered:** architecture only, no operator-visible capability. `FEATURES.md`: the `702.x` Planned row stays `[ ]`, partial note added. `xc: none`.
+
+### Pass 702.0 — the renderer stops reaching into core's conveniences (request `X066`, planned as `702.0`-`702.6`) — SHIPPED `9d6c976e`, 2026-12-07 (1874th filing); on `x-filing`, not pushed; unreleased
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(render): render stops reaching into core conveniences (Pass 702.0)", worker original `1c18d0c2`). Operator: "Let's get these done for pdfcraft and then do a release".
+- **Delivered:** `pdfcer-render` no longer uses core's `settings`, `view`, `text_edit`, `optimize`, `compare`, `edit` or `pageops` in code (three prose mentions remain in doc comments). Types moved to their leaf crates and core re-exports each at the old path: `pdfcer-fonts` (`program_glyphs`, `subset_augment`, `replacement_faces`, `resubset`), `pdfcer-text` (`edit_preview`, pub constructors, types `non_exhaustive`), `pdfcer-optimize` (`ssim`), `pdfcer-annot` (`region_mark`), `pdfcer-color` (`policy`), `pdfcer-image-codec` (`sampling`). Moved enums gained `settings_token`, which core's settings serialiser calls.
+- **`RenderOptions` is now render-owned:** every field type comes from a leaf crate. Render's reflow test moved to `crates/pdfcer-render/tests/reflowed_output_renders.rs`.
+- **No logic change.** SSIM window arithmetic is saturating; inputs were already at least the window size.
+- **Remaining:** 290 `pdfcer_core::` uses in render `src` (page_tree 54, object 41, annot 34, color 23, function 20, document 18, graph 16, content 16, image_codec 11, smaller rest): `702.2`'s object-source trait.
+- **Verified:** with `702.1`'s first slice on the merged tree (entry above): 3,467 passed, 0 failed, gates clean.
+- **Delivered:** architecture only. `xc: none`.
+
 ### Pass 825.0 — the Windows print route sends text as text with the document's own fonts, not as outlines (operator question) — SHIPPED `81f4267c`, 2026-12-07 (1873rd filing); on `x-filing`, not pushed; unreleased
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("feat(print): text prints as text with the document's own fonts on the Windows route (Pass 825.0)", cherry-picked from worker `94bd2a4c`). Operator, verbatim: "Do fonts get sent to printers where appropriate? I noticed printing to Microsoft pdf printer may have resulted in characters being turned into vectors. This doesn't happen out of Outlook".
@@ -30707,7 +30728,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1873rd filing; NEWEST): `Pass 824.0` (booklets per sheet, `24dc637b`..`b647a0c5`) and `Pass 825.0` (printer fonts on the Windows route, `81f4267c`) shipped; next `Pass 825.1`.** `805.0` remains the head of the `X161` reshape (forms / attach crate split `801.10` part 3 / `801.11` remainder on worker branch `p801-forms`; renderer arc `702.0` / `702.1` on `p702-render`, `702.0` = `1c18d0c2` there, unmerged). Then a release the operator asked for ("Let's get these done for pdfcraft and then do a release"). Owed: tighten `check-crate-size` to count code only. Next free Pass `826.0`; decision 235. Engineer-reported; git and CI not checked from here.
+> **Head (1875th filing; NEWEST): `Pass 702.0` (`9d6c976e`) and the first slice of `Pass 702.1` (`124a6e46`, new crate `pdfcer-raster`) merged on `x-filing`, not pushed.** `702.1` is PARTIAL: its remainder and `702.2`-`702.6` still open (detail under the arc entry in *Backlog*). Forms / attach split (`p801-forms`) still in flight; then the release. Next free Pass `826.0`; decision 235. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1873rd filing): `Pass 824.0` (booklets per sheet, `24dc637b`..`b647a0c5`) and `Pass 825.0` (printer fonts on the Windows route, `81f4267c`) shipped; next `Pass 825.1`.** `805.0` remains the head of the `X161` reshape (forms / attach crate split `801.10` part 3 / `801.11` remainder on worker branch `p801-forms`; renderer arc `702.0` / `702.1` on `p702-render`, `702.0` = `1c18d0c2` there, unmerged). Then a release the operator asked for ("Let's get these done for pdfcraft and then do a release"). Owed: tighten `check-crate-size` to count code only. Next free Pass `826.0`; decision 235. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1871st filing): `Pass 805.0` step l (`7f4b3611`, 57 vector object verbs on `objects()` / `objects_mut()` / `nodes_mut()`) shipped.** `805.0` remains the head of the `X161` reshape; 132 verbs (engineer's list) remain on `EditSession`, next layers, undo, save, the rest. Open: fuzz crate's 23 deprecation warnings. `Pass 824.0` IN PROGRESS (below). Next free Pass `825.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
 >
@@ -42452,7 +42475,7 @@ Request `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X067_renderer
 - **`705.B3`** Adaptive or per-room probe placement, only if `705.2`'s leak bounds fail on real buildings.
 - *FEATURES:* four Planned rows added after the GPU snapshot row (bounced light and colour bleed; reflections; traced quality for saved pictures; planar mirrors), all `[ ]`.
 
-### `Pass 702.0`-`702.6` — renderer usable without `pdfcer-core` (ARC, ACCEPTED, NOT STARTED; filed 1484th filing; request `X066`, operator as crates consumer; **1486th filing: `703.0`-`703.14` (`X067`) now goes first after `v0.142.0`; this arc follows**)
+### `Pass 702.0`-`702.6` — renderer usable without `pdfcer-core` (ARC, ACCEPTED, `702.0` SHIPPED, `702.1` PARTIAL (first slice shipped), rest NOT STARTED (1875th filing); filed 1484th filing; request `X066`, operator as crates consumer; **1486th filing: `703.0`-`703.14` (`X067`) now goes first after `v0.142.0`; this arc follows**)
 
 Request `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X066_renderer_independent_of_core.md`; reply `open\reply_X066_renderer_independent_of_core_ACCEPTED.md` (2026-11-10). Shape: a rasterizer crate that knows no PDF objects, an interpreter reached through an object-source trait, `pdfcer-core` behind an adapter. `pdfcer-render` (about 71k lines) is split in phases; **each phase is behaviour-neutral**: every render test and pixel-parity check unchanged, and each stands alone if the arc pauses. A channel reply follows each phase with the commit and `cargo tree` output. "Acceptance line N" below numbers the request's own list.
 
@@ -42466,6 +42489,8 @@ Request `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X066_renderer
 | 702.5 | Caller-suppliable font resolver; bundled standard-14 faces behind a default feature, licence and attribution file beside them. | line 5, the bundled-faces line |
 | 702.6 | Per-crate lint, forbid-unsafe, wasm32 and MIT checks; a render-profile non-regression run; the decision-log entry; crates.io publication at the next release. | lines 6, 7, the decision log |
 
+- **Status (1875th filing, engineer-reported): `702.0` SHIPPED (`9d6c976e`); `702.1` is PARTIAL (first slice `124a6e46`). `702.1` remainder and `702.2`-`702.6` are still open.** Remaining for `702.1`: `canvas` and `display_list` (need interpret / text / shading / gstate / gpu), overprint's colour-space half (classify, spot_lut, resolve_spot_planes, colorant_space), `plates` (needs `render_page`), `banding` (needs core `page_tree` and the model view), the target-region API type. Render still has 290 `pdfcer_core::` uses in `src` (page_tree 54, object 41, annot 34, color 23, function 20, document 18, graph 16, content 16, image_codec 11, smaller rest): that is `702.2` territory.
+- **Gap to close:** `tools/check-ci-crate-lists.py` only enforces crates `pdfcer-core` reaches, so `pdfcer-raster`'s entries in the CI lists (GUI-dep, no-network, codec SIMD, wasm32, own `cargo tree` step) are not enforced. Known, unfixed. The CI GUI-dep step's name still says "(10 checks)"; stale count, known, unfixed.
 - **Names provisional until 702.1 lands.** `pdfcer-render` stays as the façade so existing callers do not change.
 - **`catch_unwind`** stays at the façade's render entry; the rasterizer and interpreter do not catch panics (their lint blocks forbid them).
 - *Invariants to check at each phase:* `cargo tree -p pdfcer-render` and the new crates show no GUI/windowing dependency (rule 2); render output byte-identical on the existing pixel-parity set.

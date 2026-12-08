@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1874th and 1875th filings) — Pass 702.0 (`9d6c976e`) and Pass 702.1 first slice (`124a6e46`) shipped: renderer independence, request `X066`
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **1874th, `Pass 702.0`, `9d6c976e`** (worker original `1c18d0c2`): `pdfcer-render` no longer uses core's `settings`, `view`, `text_edit`, `optimize`, `compare`, `edit`, `pageops` in code. Types moved to leaf crates (fonts, text, optimize, annot, color, image-codec), core re-exports at the old paths; `RenderOptions` is render-owned. No logic change. 290 `pdfcer_core::` uses remain in render `src` (`702.2` territory).
+- **1875th, `Pass 702.1` first slice, `124a6e46`** (worker original `c00aa67d`): new crate `pdfcer-raster` (`publish = false`) with `compositor`, `cmyk_buffer`, `process`; render re-exports at old paths; `forbid(unsafe_code)` + full engine deny block. `cargo tree`: `tiny-skia 0.11.4`, `pdfcer-color`, `pdfcer-ink`, no GUI / windowing / network crate on host, msvc or wasm32. Baselines lowered (render 61,047 -> ~60,470; core 258,445 -> ~256,748). 3,467 passed, 0 failed on the merged tree; clippy and all listed gates clean.
+- **`702.1` is PARTIAL:** `canvas`, `display_list`, overprint's colour-space half, `plates`, `banding` and the target-region type remain in render. `702.1` remainder and `702.2`-`702.6` open.
+
+**Known gaps (unfixed):** `check-ci-crate-lists.py` enforces only crates core reaches, so `pdfcer-raster`'s CI list entries are unenforced; the CI GUI-dep step name's "(10 checks)" count is stale.
+
+**`FEATURES.md`:** the `702.x` Planned row stays `[ ]` (partial note and `xc` tag added); no box ticked. Architecture, not an operator capability.
+
+**For next session (also in `NEXT_SESSION.md`):** forms / attach split (`p801-forms`) still in flight; then the release the operator asked for. Next free Pass `826.0`; decision 235.
+
 ## 2026-12-07 (1873rd filing) — Pass 825.0 shipped (`81f4267c`): text prints as text with the document's own fonts on the Windows route
 
 **Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
