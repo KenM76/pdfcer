@@ -5,60 +5,7 @@
 use crate::preflight::{PdfxLevel, PdfxReport, PdfxVerdict};
 use crate::transparency::{FlattenOptions, FlattenTransparencyReport};
 
-use super::{ConvertColoursReport, InkEditReport, InkSelection, IntentChoice};
-
-/// The printing condition a PDF/X file is prepared for: the `/GTS_PDFX`
-/// output intent (ISO 32000-2 §14.11.5, Table 365).
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct PdfxOutputIntent {
-    /// The destination ICC profile, embedded as `/DestOutputProfile` and
-    /// the target every converted colour is moved to.
-    pub profile: Vec<u8>,
-    /// `/OutputConditionIdentifier`, such as a registered condition name
-    /// (`FOGRA39`). `None` uses the profile's description, or `Custom`
-    /// when it has none.
-    pub condition: Option<String>,
-    /// `/RegistryName`, conventionally `http://www.color.org`.
-    pub registry_name: Option<String>,
-    /// `/Info`, the human-readable condition. `None` keeps the profile's
-    /// description.
-    pub info: Option<String>,
-}
-
-impl PdfxOutputIntent {
-    /// An intent for `profile`, named by the profile's description.
-    #[must_use]
-    pub const fn new(profile: Vec<u8>) -> Self {
-        Self {
-            profile,
-            condition: None,
-            registry_name: None,
-            info: None,
-        }
-    }
-
-    /// Set [`Self::condition`].
-    #[must_use]
-    pub fn with_condition(mut self, condition: impl Into<String>) -> Self {
-        self.condition = Some(condition.into());
-        self
-    }
-
-    /// Set [`Self::registry_name`].
-    #[must_use]
-    pub fn with_registry_name(mut self, registry: impl Into<String>) -> Self {
-        self.registry_name = Some(registry.into());
-        self
-    }
-
-    /// Set [`Self::info`].
-    #[must_use]
-    pub fn with_info(mut self, info: impl Into<String>) -> Self {
-        self.info = Some(info.into());
-        self
-    }
-}
+use super::{ConvertColoursReport, InkEditReport, InkSelection, IntentChoice, PdfxOutputIntent};
 
 /// How [`crate::edit::EditSession::convert_to_pdfx`] converts.
 #[derive(Debug, Clone, PartialEq)]

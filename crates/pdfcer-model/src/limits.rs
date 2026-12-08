@@ -39,3 +39,13 @@ pub const MAX_REACHABLE_OBJECTS: usize = 5_000_000;
 /// degrades that sub-value to `null` and counts it, rather than
 /// truncating the copy silently.
 pub const MAX_COPY_DEPTH: usize = 64;
+
+/// How many bytes of a `/Metadata` packet are scanned for a PDF/A or PDF/X
+/// claim.
+///
+/// The identifier lives in the packet's header region — `pdfaid:part` is
+/// emitted inside the first `rdf:Description` by every producer that emits
+/// it at all — so a bounded scan finds it. The bound exists because
+/// `/Metadata` is attacker-influenced bytes and `ARCHITECTURE.md` §10.1
+/// requires a ceiling on anything that consumes them.
+pub const MAX_METADATA_SCAN_BYTES: usize = 512 * 1024;

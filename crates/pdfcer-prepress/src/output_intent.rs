@@ -3,11 +3,9 @@
 
 use std::sync::Arc;
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::view::DocumentView;
-
-use super::PdfxOutputIntent;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::view::DocumentView;
 
 /// The output intent pdfcer uses, from [`output_intent`]: its decoded
 /// destination profile and its identifying entries (ISO 32000-2 §14.11.5,
@@ -53,12 +51,12 @@ pub struct DocumentOutputIntent {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::prepress::output_intent;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_prepress::output_intent;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
-///     include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec(),
+///     include_bytes!("../../../fixtures/synthetic/hello.pdf").to_vec(),
 /// )?;
 /// assert!(output_intent(&doc.view()).is_none());
 /// # Ok(())
@@ -80,7 +78,7 @@ pub fn output_intent(view: &DocumentView<'_>) -> Option<DocumentOutputIntent> {
         };
         let components = st.dict.get(b"N").map(|o| view.resolve(o))?.as_int()?;
         let raw = view.slice(st.data_span)?;
-        let profile = crate::filters::decode_stream(&st.dict, raw).ok()?;
+        let profile = pdfcer_model::filters::decode_stream(&st.dict, raw).ok()?;
         let text = |key: &[u8]| text_entry(view, intent, key);
         Some(DocumentOutputIntent {
             profile: Arc::from(profile),
@@ -99,8 +97,61 @@ pub fn output_intent(view: &DocumentView<'_>) -> Option<DocumentOutputIntent> {
 
 fn text_entry(view: &DocumentView<'_>, dict: &Dict, key: &[u8]) -> Option<String> {
     match view.resolve(dict.get(key)?) {
-        Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
+        Object::String(s) => Some(pdfcer_fonts::textstring::decode_text_string(s).text),
         _ => None,
+    }
+}
+
+/// The printing condition a PDF/X file is prepared for: the `/GTS_PDFX`
+/// output intent (ISO 32000-2 §14.11.5, Table 365).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct PdfxOutputIntent {
+    /// The destination ICC profile, embedded as `/DestOutputProfile` and
+    /// the target every converted colour is moved to.
+    pub profile: Vec<u8>,
+    /// `/OutputConditionIdentifier`, such as a registered condition name
+    /// (`FOGRA39`). `None` uses the profile's description, or `Custom`
+    /// when it has none.
+    pub condition: Option<String>,
+    /// `/RegistryName`, conventionally `http://www.color.org`.
+    pub registry_name: Option<String>,
+    /// `/Info`, the human-readable condition. `None` keeps the profile's
+    /// description.
+    pub info: Option<String>,
+}
+
+impl PdfxOutputIntent {
+    /// An intent for `profile`, named by the profile's description.
+    #[must_use]
+    pub const fn new(profile: Vec<u8>) -> Self {
+        Self {
+            profile,
+            condition: None,
+            registry_name: None,
+            info: None,
+        }
+    }
+
+    /// Set [`Self::condition`].
+    #[must_use]
+    pub fn with_condition(mut self, condition: impl Into<String>) -> Self {
+        self.condition = Some(condition.into());
+        self
+    }
+
+    /// Set [`Self::registry_name`].
+    #[must_use]
+    pub fn with_registry_name(mut self, registry: impl Into<String>) -> Self {
+        self.registry_name = Some(registry.into());
+        self
+    }
+
+    /// Set [`Self::info`].
+    #[must_use]
+    pub fn with_info(mut self, info: impl Into<String>) -> Self {
+        self.info = Some(info.into());
+        self
     }
 }
 

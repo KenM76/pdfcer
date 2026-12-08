@@ -8,14 +8,16 @@
 //! rendering intent in force is tracked from `ri` and `/RI` (§8.6.5.8) for
 //! [`super::IntentChoice::ObjectsOwn`].
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::color::RenderingIntent;
-use crate::content::{ContentStream, ContentTokenKind, Operation};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::page_tree::Page;
-use crate::preflight::walk::first_operand;
+use crate::walk::first_operand;
+use pdfcer_color::color::RenderingIntent;
+use pdfcer_model::content::{ContentStream, ContentTokenKind, Operation};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::page_tree::Page;
 
 use super::super::inks::Planned;
 use super::super::rewrite::{

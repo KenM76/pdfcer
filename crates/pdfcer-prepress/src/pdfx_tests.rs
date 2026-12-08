@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use super::*;
-use crate::document::Document;
-use crate::optimize::tests::build;
-use crate::test_pdf::stream;
+use crate::tests::build;
+use crate::tests::stream;
+use pdfcer_model::document::Document;
 
 /// 1 catalog with `catalog_extra`, 2 pages, 3 page, 4 Info with `info`,
 /// 5 an XMP packet when `xmp` is given.

@@ -3,8 +3,10 @@
 //! shadings (§8.7.4.5.3, §8.7.4.5.4), each mapped through the space's tint
 //! transform.
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
 
 use super::super::inks::{InkPlan, Planned};
 use super::super::rewrite::{
@@ -51,7 +53,7 @@ pub(super) fn image(
     dict.remove(b"DecodeParms");
     Some(Planned::Stream {
         dict,
-        data: crate::filters::flate::encode(&out),
+        data: pdfcer_model::filters::flate::encode(&out),
     })
 }
 

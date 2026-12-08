@@ -1,12 +1,14 @@
 //! Which colour spaces convert, the destination they convert to, and the
 //! memoised transforms between them.
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::HashMap;
 
-use crate::color::RenderingIntent;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::view::DocumentView;
+use pdfcer_color::color::RenderingIntent;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 use super::{
     ColourConversion, ColourConverter, ColourSource, ColourTransform, ConvertColoursReport,
@@ -265,7 +267,7 @@ impl<'a, 'd> Registry<'a, 'd> {
         let profile = self
             .view
             .slice(s.data_span)
-            .and_then(|raw| crate::filters::decode_stream(&s.dict, raw).ok())
+            .and_then(|raw| pdfcer_model::filters::decode_stream(&s.dict, raw).ok())
             .ok_or_else(|| "an ICCBased profile cannot be decoded".to_owned())?;
         if profile == self.dest.profile {
             return Ok(None);
@@ -429,7 +431,7 @@ fn cal_gray(view: &DocumentView<'_>, d: &Dict) -> Source {
 }
 
 /// The document's chosen output intent's decoded profile
-/// ([`crate::prepress::output_intent`]), the one the renderer also uses.
+/// ([`crate::output_intent`]), the one the renderer also uses.
 pub(crate) fn output_intent_profile(view: &DocumentView<'_>) -> Option<Vec<u8>> {
-    crate::prepress::output_intent(view).map(|i| i.profile.to_vec())
+    crate::output_intent(view).map(|i| i.profile.to_vec())
 }

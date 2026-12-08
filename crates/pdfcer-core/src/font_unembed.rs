@@ -247,19 +247,11 @@ use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::view::DocumentView;
 
-/// How many bytes of a `/Metadata` packet are scanned for a PDF/A claim.
-///
-/// The identifier lives in the packet's header region — `pdfaid:part` is
-/// emitted inside the first `rdf:Description` by every producer that emits
-/// it at all — so a bounded scan finds it. The bound exists because
-/// `/Metadata` is attacker-influenced bytes and `ARCHITECTURE.md` §10.1
-/// requires a ceiling on anything that consumes them.
-///
-/// A packet larger than this is scanned to the limit and, if no claim is
+/// A packet larger than the bound is scanned to the limit and, if no claim is
 /// found there, reported as [`PdfaClaim::None`] — not as "unreadable",
 /// because the scan succeeded; it simply did not find a claim in the region
 /// where one is written.
-pub const MAX_METADATA_SCAN_BYTES: usize = 512 * 1024;
+pub use pdfcer_model::limits::MAX_METADATA_SCAN_BYTES;
 
 /// Whether the document identifies itself as PDF/A.
 ///

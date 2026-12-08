@@ -4,13 +4,15 @@
 //! re-sampling a shading function as a stitched type 3 function (§7.10.3,
 //! §7.10.4).
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::{BTreeMap, HashMap};
 
-use crate::content::Operation;
-use crate::function::PdfFunction;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::view::DocumentView;
+use pdfcer_function::function::PdfFunction;
+use pdfcer_model::content::Operation;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::view::DocumentView;
 
 use super::inks::Planned;
 
@@ -113,7 +115,7 @@ pub(crate) fn flate_writes(
             let mut dict = s.dict.clone();
             dict.insert(Name::from(b"Filter"), name(b"FlateDecode"));
             dict.remove(b"DecodeParms");
-            let data = crate::filters::flate::encode(&data);
+            let data = pdfcer_model::filters::flate::encode(&data);
             writes.insert(id, Planned::Stream { dict, data });
         }
     }
@@ -213,7 +215,7 @@ pub(crate) fn image_samples(
         .ok_or_else(|| "is too large to convert".to_owned())?;
     let data = match view
         .slice(s.data_span)
-        .map(|raw| crate::filters::decode_stream(&s.dict, raw))
+        .map(|raw| pdfcer_model::filters::decode_stream(&s.dict, raw))
     {
         Some(Ok(d)) => d,
         Some(Err(e)) => return Err(format!("cannot be decoded ({e})")),
@@ -318,7 +320,7 @@ pub(crate) fn lookup_table(view: &DocumentView<'_>, table: &Object) -> Option<Ve
         Object::String(b) => Some(b.clone()),
         Object::Stream(s) => view
             .slice(s.data_span)
-            .and_then(|raw| crate::filters::decode_stream(&s.dict, raw).ok()),
+            .and_then(|raw| pdfcer_model::filters::decode_stream(&s.dict, raw).ok()),
         _ => None,
     }
 }
@@ -408,7 +410,7 @@ pub(crate) fn numbers(op: &Operation<'_>) -> Option<Vec<f64>> {
     op.operands
         .iter()
         .map(|t| match &t.kind {
-            crate::content::ContentTokenKind::Operand(o) => o.as_number(),
+            pdfcer_model::content::ContentTokenKind::Operand(o) => o.as_number(),
             _ => None,
         })
         .collect()
@@ -418,9 +420,17 @@ pub(crate) fn numbers(op: &Operation<'_>) -> Option<Vec<f64>> {
 pub(crate) fn colour_text(values: &[f64], op: &str) -> String {
     let mut s = String::new();
     for v in values {
-        s.push_str(&crate::bates::number(*v));
+        s.push_str(&pdfcer_pagemarks::bates::number(*v));
         s.push(' ');
     }
     s.push_str(op);
     s
+}
+
+/// Whether `dict` is an image XObject (`/Subtype /Image`).
+#[doc(hidden)] // workspace-internal: pdfcer-core's optimizer uses it too
+pub fn is_image(dict: &Dict) -> bool {
+    dict.get(b"Subtype")
+        .and_then(Object::as_name)
+        .is_some_and(|n| n.as_bytes() == b"Image")
 }

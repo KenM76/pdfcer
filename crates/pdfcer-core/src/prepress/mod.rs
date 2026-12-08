@@ -1,34 +1,25 @@
 //! Print-production questions about a whole document, answered before any
 //! page is drawn: does anything it draws ask for overprint, and which
 //! PDF/X level does it claim, and which inks it names.
+//!
+//! The reports and plans live in the `pdfcer-prepress` crate (decision 230);
+//! this module re-exports them at their old paths and keeps the parts that
+//! need the editing session or the optimizer.
 
-mod convert_colours;
-mod ink_alias;
-mod inks;
-mod output_intent;
-mod pdfx;
 mod pdfx_conversion;
-mod rewrite;
-mod spot_process;
 
-pub use convert_colours::{
+pub use pdfcer_prepress::{
     ColourConversion, ColourConverter, ColourDestination, ColourSource, ColourTransform,
-    ConvertColoursReport, ConvertFailure, ConvertScope, ConvertedColour, ImageConversion,
-    IntentChoice, OutputIntentChange, SourceCount, SourceFamily, Unconverted,
+    ConvertColoursReport, ConvertFailure, ConvertScope, ConvertedColour, DocumentOutputIntent,
+    ImageConversion, InkEditReport, InkKind, InkList, InkRefusal, InkSelection, InkUse,
+    IntentChoice, OutputIntentChange, PdfxClaim, PdfxOutputIntent, SourceCount, SourceFamily,
+    Unconverted, ink_name_bytes, inks, output_intent, pdfx_claim, pdfx_output_intents,
 };
-pub(crate) use convert_colours::{
-    ConvertPlan, PlanError, describe as describe_profile, embed_writes, plan_convert_colours,
+pub(crate) use pdfcer_prepress::{
+    ConvertPlan, InkPlan, PlanError, Planned, describe_profile, each_array, embed_writes, live_ids,
+    plan_alias, plan_convert_colours, plan_spot_to_process,
 };
-pub(crate) use ink_alias::plan_alias;
-pub use inks::{
-    InkEditReport, InkKind, InkList, InkRefusal, InkSelection, InkUse, ink_name_bytes, inks,
-};
-pub(crate) use inks::{InkPlan, Planned};
-pub(crate) use inks::{each_array, live_ids};
-pub use output_intent::{DocumentOutputIntent, output_intent};
-pub use pdfx::{PdfxClaim, pdfx_claim, pdfx_output_intents};
-pub use pdfx_conversion::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
-pub(crate) use spot_process::plan_spot_to_process;
+pub use pdfx_conversion::{PdfxConversion, PdfxConversionReport};
 
 use crate::object::ObjId;
 use crate::view::DocumentView;

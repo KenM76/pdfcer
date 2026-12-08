@@ -8,12 +8,14 @@
 //! another. A refused `DeviceN` protects every object it reaches; the alias
 //! is refused when it would write one, and when the walk was cut short.
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::{BTreeMap, HashSet};
 
-use crate::graph::ObjectGraph;
-use crate::object::{Name, ObjId, Object};
-use crate::preflight::walk::MAX_COLORANTS;
-use crate::view::DocumentView;
+use crate::walk::MAX_COLORANTS;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 use super::inks::{InkPlan, InkUse, Planned, ink_space, inks, live_ids, text};
 
@@ -31,11 +33,7 @@ const MAX_VISITS: usize = 1 << 22;
 /// or when a write would change an object a refused `DeviceN` reaches.
 /// Both are checked after the whole walk, so the answer does not depend on
 /// the order objects are visited in.
-pub(crate) fn plan_alias(
-    view: &DocumentView<'_>,
-    from: &[u8],
-    to: &[u8],
-) -> Result<InkPlan, String> {
+pub fn plan_alias(view: &DocumentView<'_>, from: &[u8], to: &[u8]) -> Result<InkPlan, String> {
     let listed = inks(view).inks;
     let mut r = Renamer {
         view,

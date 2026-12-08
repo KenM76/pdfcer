@@ -4,12 +4,14 @@
 //! entered: a soft mask's colours are luminosity or alpha (ISO 32000-2
 //! §11.6.5.2), not colours to print, and a thumbnail is a preview.
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::BTreeSet;
 
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
-use crate::page_tree::Page;
-use crate::view::DocumentView;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::view::DocumentView;
 
 /// Keys never followed.
 const CUT: [&[u8]; 3] = [b"SMask", b"Mask", b"Thumb"];
@@ -89,7 +91,7 @@ impl<'a, 'd> Walk<'a, 'd> {
 
     fn run(&mut self, mut stack: Vec<ObjId>) {
         while let Some(id) = stack.pop() {
-            if self.ids.len() >= crate::edit::MAX_REACHABLE_OBJECTS {
+            if self.ids.len() >= pdfcer_model::limits::MAX_REACHABLE_OBJECTS {
                 return;
             }
             let Some(value) = self.view.graph().value(id) else {
@@ -127,7 +129,7 @@ impl<'a, 'd> Walk<'a, 'd> {
         }
     }
 
-    fn entries(&mut self, d: &crate::object::Dict, depth: usize, out: &mut Vec<ObjId>) {
+    fn entries(&mut self, d: &pdfcer_model::object::Dict, depth: usize, out: &mut Vec<ObjId>) {
         for (key, v) in d.iter() {
             let key = key.as_bytes();
             if CUT.contains(&key) {

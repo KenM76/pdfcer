@@ -8,12 +8,14 @@
 //! entered; a stream that cannot be decoded is reported, never skipped
 //! silently.
 
-use crate::content::{ContentStream, ContentTokenKind, Operation};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::view::DocumentView;
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use super::ColourFamily;
+use pdfcer_model::content::{ContentStream, ContentTokenKind, Operation};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::view::DocumentView;
+
+use crate::ColourFamily;
 
 /// Forms, patterns and appearances nest at most this deep.
 const MAX_DEPTH: usize = 32;
@@ -23,14 +25,14 @@ const MAX_EVENTS: usize = 4096;
 /// What drew a use: the page's own content (and forms under it) or one
 /// annotation's appearance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Origin {
+pub enum Origin {
     Page,
     Annotation(ObjId),
 }
 
 /// One colour space a page paints with.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ColourUse {
+pub struct ColourUse {
     pub family: ColourFamily,
     /// Spot colorants named by a `Separation` or `DeviceN` space, process
     /// names, `All` and `None` excluded.
@@ -46,7 +48,7 @@ pub(crate) struct ColourUse {
 
 /// One thing the walk saw.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Event {
+pub enum Event {
     Colour(ColourUse),
     /// An `ExtGState` with `/OP` or `/op` true was set.
     Overprint(Option<ObjId>),
@@ -55,9 +57,9 @@ pub(crate) enum Event {
 }
 
 /// Every event on one page, in content order, each with its origin.
-pub(crate) fn page_events(
+pub fn page_events(
     view: &DocumentView<'_>,
-    page: &crate::page_tree::Page,
+    page: &pdfcer_model::page_tree::Page,
 ) -> Vec<(Origin, Event)> {
     let mut w = Walker {
         view,
@@ -79,7 +81,7 @@ pub(crate) fn page_events(
 }
 
 /// The page's `/Annots` entries that are indirect references.
-pub(super) fn annotations(view: &DocumentView<'_>, page: ObjId) -> Vec<ObjId> {
+pub fn annotations(view: &DocumentView<'_>, page: ObjId) -> Vec<ObjId> {
     view.graph()
         .value(page)
         .and_then(Object::as_dict)
@@ -363,7 +365,7 @@ impl Walker<'_, '_> {
 }
 
 /// The first operand of `op`, skipping comments and whitespace tokens.
-pub(crate) fn first_operand(op: &Operation<'_>) -> Option<Object> {
+pub fn first_operand(op: &Operation<'_>) -> Option<Object> {
     op.operands.iter().find_map(|t| match &t.kind {
         ContentTokenKind::Operand(o) => Some(o.clone()),
         _ => None,
@@ -371,7 +373,7 @@ pub(crate) fn first_operand(op: &Operation<'_>) -> Option<Object> {
 }
 
 /// The operation's last operand, owned.
-pub(super) fn last_operand(op: &Operation<'_>) -> Option<Object> {
+pub fn last_operand(op: &Operation<'_>) -> Option<Object> {
     op.operands.iter().rev().find_map(|t| match &t.kind {
         ContentTokenKind::Operand(o) => Some(o.clone()),
         _ => None,
@@ -380,7 +382,7 @@ pub(super) fn last_operand(op: &Operation<'_>) -> Option<Object> {
 
 /// `resources/<category>/<name>`, unresolved (so an indirect entry keeps
 /// its id).
-pub(super) fn resource<'a>(
+pub fn resource<'a>(
     view: &'a DocumentView<'_>,
     resources: &'a Dict,
     category: &[u8],
@@ -395,7 +397,7 @@ pub(super) fn resource<'a>(
 
 /// Classify a colour-space object (ISO 32000-2 §8.6). `Indexed` reports its
 /// base; a pattern space reports `Pattern`. `None` for an unknown space.
-pub(crate) fn classify(view: &DocumentView<'_>, cs: &Object, depth: usize) -> Option<ColourUse> {
+pub fn classify(view: &DocumentView<'_>, cs: &Object, depth: usize) -> Option<ColourUse> {
     if depth > 4 {
         return None;
     }
@@ -490,13 +492,13 @@ fn classify_array(view: &DocumentView<'_>, items: &[Object], depth: usize) -> Op
 /// Colorants read from one `DeviceN` space: the most a reader has to
 /// accept (ISO 32000-1 Annex C, Table C.1). Past it the rest of the names
 /// array is not read, so a shared array costs each space at most this many.
-pub(crate) const MAX_COLORANTS: usize = 32;
+pub const MAX_COLORANTS: usize = 32;
 
 /// A name's bytes as text that keeps distinct names distinct: UTF-8 as is,
 /// `#` and any byte that is not UTF-8 as `#XX`, the escape ISO 32000-1
 /// §7.3.5 uses in a written name. Reversed by
-/// [`crate::prepress::ink_name_bytes`].
-pub(crate) fn name_text(name: &[u8]) -> String {
+/// [`crate::ink_name_bytes`].
+pub fn name_text(name: &[u8]) -> String {
     use std::fmt::Write as _;
     let mut out = String::with_capacity(name.len());
     for chunk in name.utf8_chunks() {
@@ -517,7 +519,7 @@ pub(crate) fn name_text(name: &[u8]) -> String {
 /// Whether a colorant name is a spot: not `All` or `None` (§8.6.6.4), and
 /// not `Cyan`, `Magenta`, `Yellow` or `Black`, which are always process
 /// colorants (§8.6.6.5).
-pub(crate) fn is_spot_colorant(name: &[u8]) -> bool {
+pub fn is_spot_colorant(name: &[u8]) -> bool {
     const NOT_SPOT: [&[u8]; 6] = [b"All", b"None", b"Cyan", b"Magenta", b"Yellow", b"Black"];
     !NOT_SPOT.contains(&name)
 }

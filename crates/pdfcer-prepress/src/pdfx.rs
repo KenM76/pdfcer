@@ -9,9 +9,11 @@
 //! and -4 §5). A `/GTS_PDFX` output intent alone is not a claim (15930-3
 //! §6.2.2 requires it; no part identifies a file by it).
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::view::DocumentView;
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::view::DocumentView;
 
 /// The PDF/X identification namespace (`pdfxid`).
 const PDFXID_NS: &[u8] = b"http://www.npes.org/pdfx/ns/id/";
@@ -92,12 +94,12 @@ impl PdfxClaim {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::prepress::pdfx_claim;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_prepress::pdfx_claim;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
-///     include_bytes!("../../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf").to_vec(),
+///     include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf").to_vec(),
 /// )?;
 /// assert_eq!(pdfx_claim(&doc.view()), None);
 /// # Ok(())
@@ -133,7 +135,7 @@ pub fn pdfx_claim(view: &DocumentView<'_>) -> Option<PdfxClaim> {
 
 fn text_entry(view: &DocumentView<'_>, dict: &Dict, key: &[u8]) -> Option<String> {
     match view.resolve(dict.get(key)?) {
-        Object::String(s) => claim_value(&crate::textstring::decode_text_string(s).text),
+        Object::String(s) => claim_value(&pdfcer_fonts::textstring::decode_text_string(s).text),
         _ => None,
     }
 }
@@ -184,12 +186,12 @@ fn xmp_version(view: &DocumentView<'_>, catalog: &Dict) -> Option<String> {
     };
     let bytes = view
         .slice(stream.data_span)
-        .and_then(|raw| crate::filters::decode_stream(&stream.dict, raw).ok())?;
+        .and_then(|raw| pdfcer_model::filters::decode_stream(&stream.dict, raw).ok())?;
     let window = bytes
         .get(
             ..bytes
                 .len()
-                .min(crate::font_unembed::MAX_METADATA_SCAN_BYTES),
+                .min(pdfcer_model::limits::MAX_METADATA_SCAN_BYTES),
         )
         .unwrap_or(&bytes);
     namespace_prefixes(window, PDFXID_NS)

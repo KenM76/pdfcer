@@ -10,17 +10,19 @@
 //! CMYK from it is a colour conversion, which pdfcer leaves to icccer
 //! (decision 064).
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 mod content;
 mod samples;
 
 use std::collections::BTreeMap;
 
-use crate::function::PdfFunction;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::optimize::objects::is_image;
-use crate::preflight::walk::{MAX_COLORANTS, is_spot_colorant};
-use crate::view::DocumentView;
+use crate::rewrite::is_image;
+use crate::walk::{MAX_COLORANTS, is_spot_colorant};
+use pdfcer_function::function::PdfFunction;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 use super::inks::{InkPlan, InkSelection, each_array, family_name, ink_space, live_ids, text};
 use super::rewrite::{SHADING_SEGMENTS, current, keep};
@@ -165,7 +167,7 @@ impl<'v, 'd> Spaces<'v, 'd> {
 
 /// Work out converting the selected spot inks to process everywhere this
 /// pass reaches.
-pub(crate) fn plan_spot_to_process(view: &DocumentView<'_>, selection: &InkSelection) -> InkPlan {
+pub fn plan_spot_to_process(view: &DocumentView<'_>, selection: &InkSelection) -> InkPlan {
     let mut plan = InkPlan::default();
     let mut spaces = Spaces::new(view, selection);
     let ids = live_ids(view);

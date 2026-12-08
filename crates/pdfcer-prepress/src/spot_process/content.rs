@@ -9,12 +9,14 @@
 //! did. Under mode 0, and for images and shadings, to which mode 1 never
 //! applies, the converted paint knocks out; those streams are reported.
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::BTreeMap;
 
-use crate::content::{ContentStream, ContentTokenKind, Operation};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::preflight::walk::first_operand;
+use crate::walk::first_operand;
+use pdfcer_model::content::{ContentStream, ContentTokenKind, Operation};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 use super::super::inks::InkPlan;
 use super::super::rewrite::{Edit, appearances, apply, colour_text, edit, flate_writes, resource};
@@ -53,7 +55,7 @@ struct Rewriter<'a, 'v, 'd> {
 /// Rewrite every page's content and annotation appearances.
 pub(super) fn rewrite_pages(spaces: &mut Spaces<'_, '_>, plan: &mut InkPlan) {
     let view = spaces.view;
-    let Ok(pages) = crate::page_tree::pages_in(view.graph()) else {
+    let Ok(pages) = pdfcer_model::page_tree::pages_in(view.graph()) else {
         plan.report
             .disclose("The page tree could not be read; no page content was converted.".to_owned());
         return;

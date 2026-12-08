@@ -896,7 +896,6 @@ dependencies = [
 name = "pdfcer-attach"
 version = "0.194.0"
 dependencies = [
- "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-model",
@@ -937,6 +936,7 @@ dependencies = [
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pkix",
+ "pdfcer-prepress",
  "pdfcer-session",
  "pdfcer-sign",
  "pdfcer-structure",
@@ -957,7 +957,6 @@ dependencies = [
 name = "pdfcer-dimension"
 version = "0.194.0"
 dependencies = [
- "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
@@ -1000,7 +999,6 @@ version = "0.194.0"
 dependencies = [
  "pdfcer-3d-annot",
  "pdfcer-annot",
- "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
@@ -1037,6 +1035,7 @@ name = "pdfcer-geom"
 version = "0.194.0"
 dependencies = [
  "pdfcer-color",
+ "pdfcer-model",
 ]
 
 [[package]]
@@ -1097,6 +1096,7 @@ dependencies = [
  "cbc",
  "flate2",
  "getrandom 0.2.17",
+ "pdfcer-color",
  "sha2",
  "thiserror",
  "weezl",
@@ -1135,6 +1135,18 @@ name = "pdfcer-pkix"
 version = "0.194.0"
 dependencies = [
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-prepress"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-function",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
  "thiserror",
 ]
 
@@ -1233,7 +1245,6 @@ version = "0.194.0"
 name = "pdfcer-vector"
 version = "0.194.0"
 dependencies = [
- "pdfcer-annot",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",

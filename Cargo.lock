@@ -1169,6 +1169,7 @@ dependencies = [
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pkix",
+ "pdfcer-prepress",
  "pdfcer-session",
  "pdfcer-sign",
  "pdfcer-structure",
@@ -1388,6 +1389,18 @@ name = "pdfcer-pkix"
 version = "0.194.0"
 dependencies = [
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-prepress"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-function",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
  "thiserror",
 ]
 

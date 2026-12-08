@@ -2,7 +2,7 @@
 //! source spaces (`DeviceRGB`, `ICCBased` RGB and grey, `Lab`, `CalRGB`,
 //! `CalGray`, `DeviceGray`, and `DeviceCMYK` read through a supplied
 //! profile) into one destination profile's device space,
-//! for [`crate::edit::EditSession::convert_colours`].
+//! for `EditSession::convert_colours`.
 //!
 //! pdfcer does not convert colour itself (decision 064): it finds every
 //! colour, hands each value to a [`ColourConverter`] the shell supplies
@@ -10,19 +10,21 @@
 //! `DeviceGray`, `DeviceRGB` or `DeviceCMYK` according to the destination
 //! profile's data colour space (ICC.1:2022 §7.2.6).
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 mod content;
 mod embed;
 mod objects;
 mod scope;
 mod sources;
 
-use crate::color::RenderingIntent;
-use crate::object::ObjId;
+use pdfcer_color::color::RenderingIntent;
+use pdfcer_model::object::ObjId;
 
-pub(crate) use embed::{describe, embed_writes};
-pub(crate) use objects::{ConvertPlan, PlanError, plan_convert_colours};
+pub use embed::{describe, embed_writes};
+pub use objects::{ConvertPlan, PlanError, plan_convert_colours};
 
-/// The colour engine behind [`crate::edit::EditSession::convert_colours`].
+/// The colour engine behind `EditSession::convert_colours`.
 ///
 /// pdfcer-core finds the colours; an implementation converts them. pdfcer
 /// ships one in pdfcer-render (`IcccerConverter`), backed by icccer.
@@ -220,7 +222,7 @@ pub enum IntentChoice {
     ObjectsOwn,
 }
 
-/// Which part of the document [`crate::edit::EditSession::convert_colours`]
+/// Which part of the document `EditSession::convert_colours`
 /// converts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConvertScope {
@@ -232,7 +234,7 @@ pub enum ConvertScope {
     Pages(Vec<usize>),
 }
 
-/// What [`crate::edit::EditSession::convert_colours`] converts, and how.
+/// What `EditSession::convert_colours` converts, and how.
 ///
 /// Build one with [`Self::new`] and set the public fields to change the
 /// defaults.
@@ -365,7 +367,7 @@ pub struct Unconverted {
     pub reason: String,
 }
 
-/// What [`crate::edit::EditSession::convert_colours`] did to the output
+/// What `EditSession::convert_colours` did to the output
 /// intents.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -383,7 +385,7 @@ pub enum OutputIntentChange {
     },
 }
 
-/// What [`crate::edit::EditSession::convert_colours`] changed.
+/// What `EditSession::convert_colours` changed.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct ConvertColoursReport {

@@ -2,12 +2,14 @@
 //! space names (ISO 32000-2 §8.6.6.4, §8.6.6.5), where it is drawn, and the
 //! report types the two ink edits share.
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::preflight::walk::{self, Event, MAX_COLORANTS, name_text};
-use crate::view::DocumentView;
+use crate::walk::{self, Event, MAX_COLORANTS, name_text};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 /// Nesting followed inside one object when looking for colour spaces.
 const MAX_NESTING: usize = 24;
@@ -42,7 +44,7 @@ pub struct InkUse {
     /// The colorant name as text that keeps distinct names distinct: UTF-8
     /// as is, `#` and any byte that is not UTF-8 as `#XX` (the escape of
     /// ISO 32000-1 §7.3.5), so `Spot#80` is byte 0x80 and `Spot#2380` the
-    /// literal `Spot#80`. [`crate::edit::EditSession::alias_ink`] and
+    /// literal `Spot#80`. `EditSession::alias_ink` and
     /// [`InkSelection`] take this spelling; [`ink_name_bytes`] reverses it.
     pub name: String,
     /// Process or spot.
@@ -59,7 +61,7 @@ pub struct InkUse {
     pub uses: usize,
 }
 
-/// Which inks [`crate::edit::EditSession::spot_to_process`] converts.
+/// Which inks `EditSession::spot_to_process` converts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InkSelection {
     /// Every spot ink.
@@ -149,7 +151,7 @@ impl InkEditReport {
 
 /// One object an ink edit writes.
 #[derive(Debug, Clone)]
-pub(crate) enum Planned {
+pub enum Planned {
     /// A replacement value; a stream keeps its data.
     Object(Object),
     /// A stream with new data, encoded as `dict`'s `/Filter` says;
@@ -159,9 +161,9 @@ pub(crate) enum Planned {
 
 /// An ink edit worked out against a view, before it is committed.
 #[derive(Debug, Default)]
-pub(crate) struct InkPlan {
-    pub(crate) writes: BTreeMap<ObjId, Planned>,
-    pub(crate) report: InkEditReport,
+pub struct InkPlan {
+    pub writes: BTreeMap<ObjId, Planned>,
+    pub report: InkEditReport,
 }
 
 /// A parsed `Separation` or `DeviceN` array.
@@ -232,7 +234,7 @@ pub(crate) fn text(bytes: &[u8]) -> String {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::prepress::ink_name_bytes;
+/// use pdfcer_prepress::ink_name_bytes;
 ///
 /// assert_eq!(ink_name_bytes("Spot#80"), Some(b"Spot\x80".to_vec()));
 /// assert_eq!(ink_name_bytes("No#232"), Some(b"No#2".to_vec()));
@@ -259,12 +261,12 @@ pub fn ink_name_bytes(name: &str) -> Option<Vec<u8>> {
 }
 
 /// Every object reachable from the trailer's `/Root` and `/Info`, ascending.
-pub(crate) fn live_ids(view: &DocumentView<'_>) -> Vec<ObjId> {
+pub fn live_ids(view: &DocumentView<'_>) -> Vec<ObjId> {
     let roots: Vec<ObjId> = [b"Root".as_slice(), b"Info"]
         .iter()
         .filter_map(|k| view.trailer_entry(k).and_then(Object::as_reference))
         .collect();
-    let mut ids: Vec<ObjId> = crate::edit::reachable(view.graph(), &roots, &HashSet::new())
+    let mut ids: Vec<ObjId> = pdfcer_model::reach::reachable(view.graph(), &roots, &HashSet::new())
         .into_iter()
         .collect();
     ids.sort_unstable();
@@ -272,9 +274,9 @@ pub(crate) fn live_ids(view: &DocumentView<'_>) -> Vec<ObjId> {
 }
 
 /// Call `f` on every array inside `obj`, itself included, without
-/// following references. False when nesting deeper than [`MAX_NESTING`]
+/// following references. False when nesting deeper than `MAX_NESTING`
 /// was left unvisited.
-pub(crate) fn each_array(obj: &Object, depth: usize, f: &mut dyn FnMut(&[Object])) -> bool {
+pub fn each_array(obj: &Object, depth: usize, f: &mut dyn FnMut(&[Object])) -> bool {
     let is_container = matches!(obj, Object::Array(_) | Object::Dict(_) | Object::Stream(_));
     if !is_container {
         return true;
@@ -318,12 +320,12 @@ pub(crate) fn each_array(obj: &Object, depth: usize, f: &mut dyn FnMut(&[Object]
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::prepress::inks;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_prepress::inks;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
-///     include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec(),
+///     include_bytes!("../../../fixtures/synthetic/hello.pdf").to_vec(),
 /// )?;
 /// let list = inks(&doc.view());
 /// assert!(list.inks.is_empty() && list.complete);
@@ -379,7 +381,7 @@ fn defined(view: &DocumentView<'_>, found: &mut Found) -> bool {
 
 /// Where pages draw with each ink.
 fn drawn(view: &DocumentView<'_>, found: &mut Found) {
-    let Ok(pages) = crate::page_tree::pages_in(view.graph()) else {
+    let Ok(pages) = pdfcer_model::page_tree::pages_in(view.graph()) else {
         return;
     };
     for (i, page) in pages.iter().enumerate() {

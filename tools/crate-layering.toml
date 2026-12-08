@@ -16,7 +16,7 @@ tiers = [
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
-   "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks",
+   "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-prepress",
    "pdfcer-sign", "pdfcer-structure", "pdfcer-vector"],
   # 3: the renderer.
   ["pdfcer-render"],
@@ -52,6 +52,11 @@ reason = "ce dimensions snap to vector geometry (axis constraints, hit targets)"
 from = "pdfcer-structure"
 to = "pdfcer-vector"
 reason = "tagging works on decomposed path objects"
+
+[[edge]]
+from = "pdfcer-prepress"
+to = "pdfcer-pagemarks"
+reason = "rewritten colour operands use the shared content-stream number format (bates::number)"
 
 [[edge]]
 from = "pdfcer-render"

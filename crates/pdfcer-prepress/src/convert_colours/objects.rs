@@ -2,13 +2,15 @@
 //! (ISO 32000-2 §8.9.5), `Indexed` lookup tables (§8.6.6.3) and axial and
 //! radial shadings (§8.7.4.5.3, §8.7.4.5.4).
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::color::RenderingIntent;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::optimize::objects::is_image;
-use crate::view::DocumentView;
+use crate::rewrite::is_image;
+use pdfcer_color::color::RenderingIntent;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::view::DocumentView;
 
 use super::super::inks::Planned;
 use super::super::rewrite::{
@@ -27,15 +29,15 @@ use super::{
 const MAX_NESTING: usize = 24;
 
 /// A conversion worked out against a view, before it is committed.
-pub(crate) struct ConvertPlan {
-    pub(crate) writes: BTreeMap<ObjId, Planned>,
-    pub(crate) report: ConvertColoursReport,
+pub struct ConvertPlan {
+    pub writes: BTreeMap<ObjId, Planned>,
+    pub report: ConvertColoursReport,
     /// The output intent to embed; it needs a new object number.
-    pub(crate) embed: Option<EmbedPlan>,
+    pub embed: Option<EmbedPlan>,
 }
 
 /// Why a conversion cannot start.
-pub(crate) enum PlanError {
+pub enum PlanError {
     /// No destination, or no source selected.
     Refused(String),
     /// A page index past the end.
@@ -43,7 +45,7 @@ pub(crate) enum PlanError {
 }
 
 /// Work out converting `conversion`'s sources in `scope`.
-pub(crate) fn plan_convert_colours(
+pub fn plan_convert_colours(
     view: &DocumentView<'_>,
     scope: &ConvertScope,
     conversion: &ColourConversion,
@@ -64,7 +66,7 @@ pub(crate) fn plan_convert_colours(
         })?,
     };
     let dest = Destination::from_profile(profile).map_err(PlanError::Refused)?;
-    let pages = crate::page_tree::pages_in(view.graph())
+    let pages = pdfcer_model::page_tree::pages_in(view.graph())
         .map_err(|e| PlanError::Refused(format!("the page tree cannot be read ({e})")))?;
     let (chosen, reach) = scoped(view, scope, &pages)?;
     let mut reg = Registry::new(view, conversion, converter, dest);
@@ -104,8 +106,8 @@ pub(crate) fn plan_convert_colours(
 fn scoped<'p>(
     view: &DocumentView<'_>,
     scope: &ConvertScope,
-    pages: &'p [crate::page_tree::Page],
-) -> Result<(Vec<&'p crate::page_tree::Page>, Reach), PlanError> {
+    pages: &'p [pdfcer_model::page_tree::Page],
+) -> Result<(Vec<&'p pdfcer_model::page_tree::Page>, Reach), PlanError> {
     match scope {
         ConvertScope::All => Ok((pages.iter().collect(), scope::whole(view))),
         ConvertScope::Pages(list) => {
@@ -117,7 +119,7 @@ fn scoped<'p>(
                 })?;
                 if !chosen
                     .iter()
-                    .any(|p: &&crate::page_tree::Page| p.id == page.id)
+                    .any(|p: &&pdfcer_model::page_tree::Page| p.id == page.id)
                 {
                     chosen.push(page);
                 }
@@ -194,7 +196,7 @@ fn image(reg: &mut Registry<'_, '_>, id: ObjId, s: &Stream) -> Option<Planned> {
             "data is shorter than its size, or its colours cannot be converted",
         );
     };
-    let data = crate::filters::flate::encode(&out);
+    let data = pdfcer_model::filters::flate::encode(&out);
     reg.report.count(family, Counted::Image, oog);
     reg.report.images.push(ImageConversion {
         object: id,
@@ -416,14 +418,14 @@ fn disclose(
 fn shared(
     view: &DocumentView<'_>,
     scope: &ConvertScope,
-    pages: &[crate::page_tree::Page],
+    pages: &[pdfcer_model::page_tree::Page],
     writes: &BTreeMap<ObjId, Planned>,
     report: &mut ConvertColoursReport,
 ) {
     let ConvertScope::Pages(list) = scope else {
         return;
     };
-    let others: Vec<&crate::page_tree::Page> = pages
+    let others: Vec<&pdfcer_model::page_tree::Page> = pages
         .iter()
         .enumerate()
         .filter(|(i, _)| !list.contains(i))

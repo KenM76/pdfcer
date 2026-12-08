@@ -2,11 +2,13 @@
 //! §14.11.5, Table 365), and reading an ICC profile's description
 //! (ICC.1:2022 §9.2.41).
 
+#![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
+
 use std::collections::BTreeMap;
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::view::DocumentView;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 use super::super::inks::Planned;
 use super::super::rewrite::{current, keep, name};
@@ -14,7 +16,7 @@ use super::sources::Destination;
 use super::{ConvertColoursReport, OutputIntentChange};
 
 /// An output intent waiting for its profile's object number.
-pub(crate) struct EmbedPlan {
+pub struct EmbedPlan {
     subtype: String,
     description: Option<String>,
     n: usize,
@@ -46,7 +48,7 @@ pub(crate) fn embed_plan(
 
 /// Add the profile as object `profile_id` and its output intent to the
 /// catalog's `/OutputIntents`, replacing the entry of the same `/S`.
-pub(crate) fn embed_writes(
+pub fn embed_writes(
     view: &DocumentView<'_>,
     plan: EmbedPlan,
     profile_id: ObjId,
@@ -67,7 +69,7 @@ pub(crate) fn embed_writes(
         Object::Integer(i64::try_from(plan.n).unwrap_or(4)),
     );
     stream.insert(Name::from(b"Filter"), name(b"FlateDecode"));
-    let data = crate::filters::flate::encode(&plan.profile);
+    let data = pdfcer_model::filters::flate::encode(&plan.profile);
     writes.insert(profile_id, Planned::Stream { dict: stream, data });
     let entry = Object::Dict(intent_dict(&plan, profile_id));
     match catalog.get(b"OutputIntents").cloned() {
@@ -106,7 +108,7 @@ pub(crate) fn embed_writes(
 /// `<< /Type /OutputIntent /S .. /OutputConditionIdentifier .. /Info ..
 /// /DestOutputProfile .. >>`.
 fn intent_dict(plan: &EmbedPlan, profile_id: ObjId) -> Dict {
-    let text = |s: &str| Object::String(crate::textstring::encode_text_string(s));
+    let text = |s: &str| Object::String(pdfcer_fonts::textstring::encode_text_string(s));
     let mut d = Dict::default();
     d.insert(Name::from(b"Type"), name(b"OutputIntent"));
     d.insert(Name::from(b"S"), name(plan.subtype.as_bytes()));
@@ -146,7 +148,7 @@ fn place(
         .and_then(|i| view.resolve(i).as_dict())
         .and_then(|d| d.get(b"OutputConditionIdentifier"))
         .map(|o| match view.resolve(o) {
-            Object::String(s) => crate::textstring::decode_text_string(s).text,
+            Object::String(s) => pdfcer_fonts::textstring::decode_text_string(s).text,
             _ => String::new(),
         })
         .unwrap_or_default();
@@ -159,7 +161,7 @@ fn place(
 /// A profile's `desc` tag text: `textDescriptionType`'s ASCII part
 /// (ICC.1:1998-09 §6.5.16) or `multiLocalizedUnicodeType`'s first record
 /// (ICC.1:2022 §10.15, Table 54).
-pub(crate) fn describe(profile: &[u8]) -> Option<String> {
+pub fn describe(profile: &[u8]) -> Option<String> {
     let u32_at = |at: usize| -> Option<usize> {
         let b: [u8; 4] = profile.get(at..at + 4)?.try_into().ok()?;
         usize::try_from(u32::from_be_bytes(b)).ok()
