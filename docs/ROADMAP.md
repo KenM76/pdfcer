@@ -116,10 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 824.0 follow-up — the booklet-bands assembly note carried 18-space gaps mid-sentence — FIXED `49e1176b`, 2026-12-08 (1878th filing); unreleased, ships in `v0.194.0`
+
+Engineer-reported (from the engineer's shell); this role checked no git, CI or backup state. Reasoning is in the commit message ("fix(print): booklet-bands assembly note carried 18-space gaps mid-sentence (Pass 824.0)").
+- **Defect:** `crates/pdfcer-print/src/imposition/booklet_bands.rs` lines 313 and 326 had 18-space runs inside two wrapped string literals (a continuation backslash was lost), so the operator-visible assembly note read "sheet(s){blank}.<18 spaces>Cut along..." and "stack<18 spaces>them in order". Introduced by `Pass 824.0`'s `b647a0c5`.
+- **How it surfaced:** CI run `47994681294` on `c524b371` (the 1877th filing) FAILED one job, "repository audits (37 checks)", step "check no operator-facing string has a baked-in gap" (`tools/check-string-gaps.sh`). The gate worked; the defect had shipped to `main` before it was seen.
+- **Why the local `run-gates.sh` did not catch it first:** unknown, not investigated.
+- **Verified (engineer-reported):** `pdfcer-print` tests 215 + 14 passed; `check-string-gaps` PASS; all 36 run-steps of the CI audits job re-run locally green; rustfmt clean.
+- **Delivered:** a correction to a shipped string only. `FEATURES.md`: no change (the `824.0` row describes the capability, not the note's wording). `xc: none`.
+
 ### `v0.194.0` version bump `59f450f5`; release IN PROGRESS, 2026-12-08 (1877th filing)
 
 Engineer-reported; git, push and CI were not checked from here (no shell). `59f450f5` (`chore: bump version to 0.194.0`; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, version-only lock diff) moves the workspace from 0.193.0 to 0.194.0. Unreleased at filing. No crates.io (`publish = false` since `0876c2c2`).
-- **Carries since `v0.193.0`:** `Pass 824.0` (booklets per sheet), `Pass 825.0` (`--print-text fonts|outlines`), `Pass 702.0` + `702.1` first slice (`pdfcer-raster`), `Pass 801.10` part 3 + `801.11` (`pdfcer-forms`, `pdfcer-attach`), `805.0` steps f-l, `820.0`-`822.1`, and anything else unreleased per the Shipped entries below.
+- **Carries since `v0.193.0`:** `Pass 824.0` (booklets per sheet; plus its string-gap fix `49e1176b`, 1878th filing), `Pass 825.0` (`--print-text fonts|outlines`), `Pass 702.0` + `702.1` first slice (`pdfcer-raster`), `Pass 801.10` part 3 + `801.11` (`pdfcer-forms`, `pdfcer-attach`), `805.0` steps f-l, `820.0`-`822.1`, and anything else unreleased per the Shipped entries below.
 - **`d5a3d9ff` (`chore(ci)`):** the GUI-dep job name now reads "(11 checks)" (was a stale "(10 checks)", the gap noted in the 1875th filing; `check-ci-job-names.py` caught it). `fuzz/Cargo.lock` gains `pdfcer-raster` and the OCR crates (lock catching up with workspace members, no version change).
 - **Gate fix, channel only (no pdfcer commit):** `reply_X176_SHIPPED.md` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\` now names `request_X176_two_line_picks_projected_onto_their_lines.md`, so `check-requests-scoped.py` sees `X176` answered.
 - **`tools/run-gates.sh` on `7d0d7370` + filing `529c4b19`:** green except three gates: `ci-job-names` and `requests-scoped`, both fixed (above); `fmt-excluded` is not fixed and is a **known false red in a git worktree:** it fails only inside a worktree, because `vendor/ocrcer-core` resolves the parent checkout's workspace; a worktree artefact, not a code defect.

@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1878th filing) — CI red on the 1877th push: booklet-bands assembly note had 18-space gaps; fixed `49e1176b`
+
+**Filed (engineer-reported, from the engineer's shell; this role checked no git, CI or backup state):**
+- Push of `c524b371` (1877th filing) to `main` succeeded. CI run `47994681294` on it FAILED one job, "repository audits (37 checks)", step "check no operator-facing string has a baked-in gap" (`tools/check-string-gaps.sh`): `crates/pdfcer-print/src/imposition/booklet_bands.rs` lines 313 and 326 held 18-space runs inside wrapped string literals (lost continuation backslash), so the assembly note read "sheet(s){blank}.<18 spaces>Cut along..." and "stack<18 spaces>them in order". Introduced by `Pass 824.0`'s `b647a0c5`; operator-visible.
+- Fix `49e1176b`: `pdfcer-print` tests 215 + 14 pass; `check-string-gaps` PASS; all 36 run-steps of the audits job re-run locally green; rustfmt clean. Unreleased; ships in `v0.194.0`.
+- Why the local `run-gates.sh` missed it: unknown, not investigated.
+- `ROADMAP.md`: follow-up entry under *Shipped*; `v0.194.0` carry list updated. `FEATURES.md`: no change.
+
+**Decisions:** none. Next free Pass `827.0`; decision 235.
+
+**For next session:** release `v0.194.0` still in progress: tag goes on this filing commit once CI is green, then package, smoke test, `verify-release.py`, OneDrive. Open question for the engineer: why `run-gates.sh` did not run `check-string-gaps.sh` (or ran it green). Premise checked: `1878th` was absent from `docs/` before this filing.
+
 ## 2026-12-08 (1877th filing) — file the v0.194.0 bump 59f450f5, release in progress; CI-name and fuzz-lock chore d5a3d9ff
 
 **Filed (engineer-reported; no shell, no git, CI or backup state checked from here):**
