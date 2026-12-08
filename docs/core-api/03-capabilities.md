@@ -4439,8 +4439,9 @@ pixmap per **sheet**:
 | planner | `imposition.rs` | returns |
 |---|---|---|
 | `plan_n_up(printable_pt, &page_sizes, &NUpSpec)` | `660` | `Result<NUpLayout, ImpositionError>` |
-| `plan_booklet(printable_pt, &page_sizes, &BookletSpec)` | `imposition/booklet.rs:404` | `Result<BookletLayout, ImpositionError>` |
-| `booklet_pairing(page_count, Binding)` | `imposition/booklet.rs:260` | `Result<Vec<BookletSheet>, ImpositionError>` |
+| `plan_booklet(printable_pt, &page_sizes, &BookletSpec)` | `imposition/booklet.rs:432` | `Result<BookletLayout, ImpositionError>` |
+| `booklet_pairing(page_count, Binding)` | `imposition/booklet.rs:271` | `Result<Vec<BookletSheet>, ImpositionError>` |
+| `leaf_pairing(page_count, Binding)` | `imposition/booklet/leaves.rs` | `Result<Vec<BookletSheet>, ImpositionError>` (front spread only) |
 | `plan_poster(printable_pt, page_pt, &PosterSpec)` | `1109` | `Result<PosterLayout, ImpositionError>` |
 | `poster_tile_label(row, column, rows, columns, document)` | `926` | `String` |
 | `fit_into_cell(page, cell, auto_rotate)` | `275` | `CellFit { rect, scale, rotated }` |
@@ -4453,8 +4454,9 @@ Specs: `NUpSpec { grid: NUpGrid, order: PageOrder, border, auto_rotate }`
 `MAX_BOOKLETS_PER_SHEET = 16`.
 
 **Booklet bands** (`imposition/booklet_bands.rs`). `BookletBands {
-per_sheet, order: BandOrder, sides: BandSides, cut_marks }`, default
-`{ 1, CutAndStack, Double, false }` — one booklet face per printed sheet, identical to a spec without
+per_sheet, order: BandOrder, sides: BandSides, instructions:
+BookletInstructions, cut_marks }`, default `{ 1, CutAndStack, Double, None,
+false }` — one booklet face per printed sheet, identical to a spec without
 bands. With `per_sheet` N above 1 each printed sheet is a grid of N bands
 (the grid that places the pages largest), each laid out as a whole booklet
 sheet at that size; the operator cuts the stack along the band edges.
@@ -4478,7 +4480,8 @@ sheet at that size; the operator cuts the stack along the band edges.
   pushes it into `Composed::notes`. `BookletBands::{check, printed_sheets,
   booklet_sheet_at, blank_bands}` are the arithmetic.
 - `BandSides::Double` (default) prints a booklet sheet's inner face
-  behind its outer one. `BandSides::Single` prints everything on the front
+  behind its outer one; `BandSides::is_single()` is true for the other
+  two. `BandSides::SinglePasted` prints everything on the front
   of the paper: the band stream is booklet **faces** (sheet 1 outer, sheet
   1 inner, sheet 2 outer, …) and the orders above apply over F = 2·S faces
   instead of S sheets (`Repeat`: one printed page per face). The operator
@@ -4487,15 +4490,35 @@ sheet at that size; the operator cuts the stack along the band edges.
   print one page: top band (4, 1), bottom band (2, 3). Cut marks and
   `sheets` (still booklet sheets) are unchanged; `bands_note` adds the
   pasting step and is `Some` even at one face per sheet.
+- `BandSides::SingleFolded` prints **leaves** (`leaf_pairing`): leaf k
+  carries pages 2k+1 and 2k+2 side by side on one face, padded to a
+  multiple of 2, no nesting. Folded in half with the print outside, the
+  first half is the leaf's front; the leaves stack in order and bind along
+  the open edges. `Left`: `2k+1 | 2k+2`; `Right`: `2k+2 | 2k+1`;
+  `LeftTall` (top binding): `2k+1` above `2k+2`; `RightTall` (bottom):
+  `2k+2` above `2k+1`. Orders apply over leaves; `sheets` and
+  `BookletSlot::sheet` count leaves; `padded_pages` is 2 per leaf.
 - `BookletSlot::side` is the side of the **printed** sheet (always `Front`
   when single-sided); `BookletSlot::face` is the booklet sheet's face that
   slot holds, equal to `side` when double-sided.
+- **Printed instructions** (`imposition/booklet_bands/instructions.rs`),
+  off by default; the `bands_note` disclosure is unaffected.
+  `BookletInstructions::None` adds nothing. `Page` appends one sheet:
+  `BookletSpec::instruction_page(printable_pt) -> Vec<InstructionLine>`
+  (title, then numbered `assembly_steps()`; empty unless `Page`).
+  `Margin` reserves an `INSTRUCTION_STRIP_PT` (12 pt) strip below the bands
+  on every face (mirrored on backs) and sets
+  `BookletLayout::margin_instruction: Option<InstructionLine>` — one line
+  (`BookletSpec::assembly_line()`), drawn on **fronts only**.
+  `InstructionLine { rect, text }`: printable coordinates, font size =
+  `rect.height`, baseline 0.22·height above the bottom, Helvetica.
+  `compose` draws both; the CLI driver route rasterises them.
 - A count of 0 or above 16 is `ImpositionError::BookletBandsOutOfRange`;
-  `Single` with a `FrontOnly`/`BackOnly` subset is
+  either single mode with a `FrontOnly`/`BackOnly` subset is
   `ImpositionError::BookletSubsetWithSingleSided`.
 - CLI: `--booklets-per-sheet N`, `--booklet-order
-  cut-and-stack|sequential|repeat`, `--booklet-sides double|single`,
-  `--booklet-cut-marks` on `print` and `impose`. Shape-only flags
+  cut-and-stack|sequential|repeat`, `--booklet-sides double|single-pasted|single-folded`,
+  `--booklet-instructions none|page|margin`, `--booklet-cut-marks` on `print` and `impose`. Shape-only flags
   (`--booklet-*`, `--n-up-border`, `--poster-cut-marks`,
   `--poster-labels`) are refused with another shape.
 

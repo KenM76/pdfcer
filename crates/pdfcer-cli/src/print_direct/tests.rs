@@ -275,8 +275,10 @@ fn print_refuses_a_flag_for_another_shape() {
     assert!(parse(&["--n-up", "2", "--poster-cut-marks"]).is_err());
     assert!(parse(&["--booklet", "--n-up-border"]).is_err());
     assert!(parse(&["--n-up-border"]).is_err());
-    assert!(parse(&["--poster", "--booklet-sides", "single"]).is_err());
+    assert!(parse(&["--poster", "--booklet-sides", "single-folded"]).is_err());
+    assert!(parse(&["--booklet-instructions", "margin"]).is_err());
     assert!(parse(&["--n-up", "2", "--n-up-border"]).is_ok());
     assert!(parse(&["--poster", "--poster-labels"]).is_ok());
-    assert!(parse(&["--booklet", "--booklet-sides", "single"]).is_ok());
+    assert!(parse(&["--booklet", "--booklet-sides", "single-folded"]).is_ok());
+    assert!(parse(&["--booklet", "--booklet-instructions", "margin"]).is_ok());
 }

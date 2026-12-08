@@ -134,9 +134,6 @@ pub(crate) fn cmd_merge(inputs: &[PathBuf], output: &Path, bookmarks: bool) -> u
 /// new document; the session verb saves incrementally and merges none of
 /// them, so form fields arrive as widgets nobody owns.
 ///
-/// Measured 2026-08-19 on the same 12-field source: this route produces an
-/// `/AcroForm` with 13 widgets and `fields_dropped=0`.
-///
 /// Named here because the two verbs share a name and a reader arriving from
 /// either side will assume there is only one.
 pub(crate) fn cmd_insert_pages(

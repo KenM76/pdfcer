@@ -1,6 +1,8 @@
 //! The booklets-per-sheet flags, shared by `print` and `impose`.
 
-use pdfcer_print::imposition::{BandOrder, BandSides, BookletBands, MAX_BOOKLETS_PER_SHEET};
+use pdfcer_print::imposition::{
+    BandOrder, BandSides, BookletBands, BookletInstructions, MAX_BOOKLETS_PER_SHEET,
+};
 
 /// Several booklet sheet faces on one printed sheet.
 #[derive(Clone, Debug, clap::Args)]
@@ -24,10 +26,17 @@ pub(crate) struct BookletBandsArg {
     /// sheet) or `repeat` (every band the same sheet, one copy per band).
     #[arg(long, default_value = "cut-and-stack", value_parser = ["cut-and-stack", "sequential", "repeat"])]
     pub booklet_order: String,
-    /// Print on both sides of the paper (`double`, needs duplex) or on one
-    /// (`single`: each face in its own band, pasted back to back once cut).
-    #[arg(long, default_value = "double", value_parser = ["double", "single"])]
+    /// Print on both sides of the paper (`double`, needs duplex) or on one:
+    /// `single-pasted` puts each face in its own band, pasted back to back
+    /// once cut; `single-folded` prints leaves of two pages each, folded in
+    /// half with the print outside, stacked and bound along the open edges.
+    #[arg(long, default_value = "double", value_parser = ["double", "single-pasted", "single-folded"])]
     pub booklet_sides: String,
+    /// Print the assembly steps: `none` (only the on-screen note), `page`
+    /// (one extra sheet listing the steps) or `margin` (one small line
+    /// below the bands on every front).
+    #[arg(long, default_value = "none", value_parser = ["none", "page", "margin"])]
+    pub booklet_instructions: String,
     /// Draw cut lines between the bands, on the front faces only.
     #[arg(long)]
     pub booklet_cut_marks: bool,
@@ -44,8 +53,14 @@ impl BookletBandsArg {
                 _ => BandOrder::CutAndStack,
             },
             sides: match self.booklet_sides.as_str() {
-                "single" => BandSides::Single,
+                "single-pasted" => BandSides::SinglePasted,
+                "single-folded" => BandSides::SingleFolded,
                 _ => BandSides::Double,
+            },
+            instructions: match self.booklet_instructions.as_str() {
+                "page" => BookletInstructions::Page,
+                "margin" => BookletInstructions::Margin,
+                _ => BookletInstructions::None,
             },
             cut_marks: self.booklet_cut_marks,
         }

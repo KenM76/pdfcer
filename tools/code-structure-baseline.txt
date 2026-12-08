@@ -18,11 +18,11 @@ file pdfcer-cli/src/dispatch.rs | 5202
 file pdfcer-cli/src/extract.rs | 2701
 file pdfcer-cli/src/field_edit.rs | 3176
 file pdfcer-cli/src/listing.rs | 2688
-file pdfcer-cli/src/navigation.rs | 2077
+file pdfcer-cli/src/navigation.rs | 2073
 file pdfcer-cli/src/objects.rs | 1552
 file pdfcer-cli/src/page_edit.rs | 918
-file pdfcer-cli/src/print.rs | 2666
-file pdfcer-cli/src/render_export.rs | 3472
+file pdfcer-cli/src/print.rs | 2656
+file pdfcer-cli/src/render_export.rs | 3467
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/annot_author.rs | 6137
@@ -168,7 +168,7 @@ fn pdfcer-cli/src/listing.rs::cmd_verify_signatures | 231
 fn pdfcer-cli/src/navigation.rs::cmd_add_bookmark | 121
 fn pdfcer-cli/src/navigation.rs::cmd_adopt_widget | 146
 fn pdfcer-cli/src/navigation.rs::cmd_edit_bookmark | 90
-fn pdfcer-cli/src/navigation.rs::cmd_list_annotations | 247
+fn pdfcer-cli/src/navigation.rs::cmd_list_annotations | 243
 fn pdfcer-cli/src/navigation.rs::cmd_list_outline | 183
 fn pdfcer-cli/src/navigation.rs::cmd_merge_document | 160
 fn pdfcer-cli/src/navigation.rs::cmd_move_bookmark | 164
@@ -184,7 +184,7 @@ fn pdfcer-cli/src/page_edit.rs::cmd_set_page_size | 186
 fn pdfcer-cli/src/pages.rs::cmd_delete_pages | 98
 fn pdfcer-cli/src/pages.rs::cmd_split | 104
 fn pdfcer-cli/src/print.rs::a_magnification_too_large_to_raster_whole_still_tiles | 105
-fn pdfcer-cli/src/print.rs::cmd_print | 889
+fn pdfcer-cli/src/print.rs::cmd_print | 886
 fn pdfcer-cli/src/print.rs::cmd_print_preview | 171
 fn pdfcer-cli/src/print.rs::poster_sheets_for_page | 130
 fn pdfcer-cli/src/print.rs::resolve_paper | 146
@@ -192,7 +192,7 @@ fn pdfcer-cli/src/render_export.rs::cmd_copy_page | 275
 fn pdfcer-cli/src/render_export.rs::cmd_export_dxf | 359
 fn pdfcer-cli/src/render_export.rs::cmd_export_image | 534
 fn pdfcer-cli/src/render_export.rs::cmd_render_page | 208
-fn pdfcer-cli/src/render_export.rs::render_counters_line | 418
+fn pdfcer-cli/src/render_export.rs::render_counters_line | 413
 fn pdfcer-cli/src/render_export.rs::report_diagnostics | 378
 fn pdfcer-cli/src/render_export.rs::report_shading_diagnostics | 128
 fn pdfcer-cli/src/render_export.rs::resolve_render_options | 269

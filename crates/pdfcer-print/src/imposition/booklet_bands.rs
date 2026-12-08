@@ -14,6 +14,9 @@
 
 use super::*;
 
+mod instructions;
+pub use instructions::*;
+
 /// Upper bound on [`BookletBands::per_sheet`].
 ///
 /// Sixteen booklet faces on a Letter sheet gives each page a cell about 77
@@ -43,7 +46,8 @@ pub enum BandOrder {
     Repeat,
 }
 
-/// Whether the bands print on both sides of the paper or on one.
+/// Whether the bands print on both sides of the paper or on one, and how
+/// single-sided pieces are assembled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BandSides {
     /// Each band carries one booklet sheet: its outer face on the front of
@@ -54,9 +58,25 @@ pub enum BandSides {
     /// own: the band stream is booklet sheet 1's outer face, its inner
     /// face, sheet 2's outer face, and so on, and [`BandOrder`] counts
     /// faces instead of sheets. After cutting, paste each outer face back
-    /// to back with the inner face that follows it, or fold and staple the
-    /// pieces as single-sided inserts. For printers without duplex.
-    Single,
+    /// to back with the inner face that follows it. For printers without
+    /// duplex.
+    SinglePasted,
+    /// No saddle fold: each band carries one LEAF, two consecutive
+    /// document pages side by side on one side of the paper. Fold each leaf
+    /// in half with the print outside, stack the leaves in order and bind
+    /// along the open edges (stab, staple or comb: a Japanese or French
+    /// fold). [`BandOrder`] counts leaves, the document pads to a multiple
+    /// of two, and [`BookletSpec::sheets`] counts leaves. Placement:
+    /// [`leaf_pairing`].
+    SingleFolded,
+}
+
+impl BandSides {
+    /// Whether every piece prints on the front of the paper.
+    #[must_use]
+    pub fn is_single(self) -> bool {
+        self != Self::Double
+    }
 }
 
 /// Several booklet sheet faces per printed sheet: the
@@ -72,6 +92,9 @@ pub struct BookletBands {
     pub order: BandOrder,
     /// Both sides of the paper, or one.
     pub sides: BandSides,
+    /// Whether the assembly steps are printed too; the on-screen note
+    /// ([`BookletLayout::bands_note`]) is given either way.
+    pub instructions: BookletInstructions,
     /// Full-width cut lines along the band boundaries, on front faces only.
     /// Printed on one face because a second set on the back shows as a
     /// double line wherever duplex registration drifts.
@@ -84,6 +107,7 @@ impl Default for BookletBands {
             per_sheet: 1,
             order: BandOrder::CutAndStack,
             sides: BandSides::Double,
+            instructions: BookletInstructions::None,
             cut_marks: false,
         }
     }
@@ -107,7 +131,8 @@ impl BookletBands {
     }
 
     /// Printed sheets needed for `booklet_sheets` units: booklet sheets,
-    /// or booklet faces with [`BandSides::Single`].
+    /// booklet faces with [`BandSides::SinglePasted`], or leaves with
+    /// [`BandSides::SingleFolded`].
     ///
     /// # Examples
     ///
@@ -225,10 +250,11 @@ fn smallest_scale(
         .fold(f64::INFINITY, f64::min)
 }
 
-/// Full-length cut lines along the internal band boundaries, or none when
-/// the spec does not ask for them.
+/// Full-length cut lines along the internal band boundaries of `area`,
+/// plus one along its bottom edge when margin instructions sit below it,
+/// or none when the spec does not ask for them.
 pub(super) fn band_cut_marks(
-    printable_pt: (f64, f64),
+    area: Rect,
     grid: (usize, usize),
     bands: &BookletBands,
 ) -> Vec<MarkSegment> {
@@ -236,66 +262,84 @@ pub(super) fn band_cut_marks(
         return Vec::new();
     }
     let (rows, cols) = grid;
-    let (w, h) = printable_pt;
     let vertical = (1..cols).map(|c| {
-        let x = w * c as f64 / cols as f64;
+        let x = area.x + area.width * c as f64 / cols as f64;
         MarkSegment {
-            from: (x, 0.0),
-            to: (x, h),
+            from: (x, area.y),
+            to: (x, area.bottom()),
         }
     });
-    let horizontal = (1..rows).map(|r| {
-        let y = h * r as f64 / rows as f64;
+    let strip = usize::from(bands.instructions == BookletInstructions::Margin);
+    let horizontal = (1..rows + strip).map(|r| {
+        let y = area.y + area.height * r as f64 / rows as f64;
         MarkSegment {
-            from: (0.0, y),
-            to: (w, y),
+            from: (area.x, y),
+            to: (area.right(), y),
         }
     });
     vertical.chain(horizontal).collect()
 }
 
 impl BookletLayout {
-    /// A one-line note for the operator when `bands` puts more than one
+    /// A short note for the operator when `bands` puts more than one
     /// booklet face on a printed sheet, or prints single-sided: the grid,
     /// any blank bands, and how to cut and assemble. `None` for an
     /// ordinary double-sided booklet at one face per sheet.
     #[must_use]
     pub fn bands_note(&self, bands: &BookletBands) -> Option<String> {
-        let single = bands.sides == BandSides::Single;
+        let single = bands.sides.is_single();
         if bands.per_sheet < 2 && !single {
             return None;
         }
-        let units = match bands.order {
-            BandOrder::Repeat => self.printed_sheets,
-            _ => self
-                .slots
-                .iter()
-                .map(|s| (s.sheet, single.then_some(s.face == BookletSide::Back)))
-                .collect::<std::collections::BTreeSet<_>>()
-                .len(),
-        };
-        let blank = match bands.blank_bands(units) {
-            0 => String::new(),
-            n => format!(", {n} band(s) left blank"),
-        };
-        let assemble = match bands.order {
-            BandOrder::CutAndStack => {
-                "nest the piles in band order, the first band's pile outermost"
-            }
-            BandOrder::Sequential => "sort the pieces by booklet sheet before folding",
-            BandOrder::Repeat => "each pile is a complete copy of the booklet",
-        };
-        let pasting = if single {
-            " Single-sided: paste each outer face back to back with the inner face after it."
+        let folded = bands.sides == BandSides::SingleFolded;
+        let mut note = if bands.per_sheet < 2 {
+            format!("Printed on one side, {} sheet(s).", self.printed_sheets)
         } else {
-            ""
+            let units = match bands.order {
+                BandOrder::Repeat => self.printed_sheets,
+                _ => self
+                    .slots
+                    .iter()
+                    .map(|s| (s.sheet, single && s.face == BookletSide::Back))
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len(),
+            };
+            let blank = match bands.blank_bands(units) {
+                0 => String::new(),
+                n => format!(", {n} band(s) left blank"),
+            };
+            let (rows, cols) = self.grid;
+            format!(
+                "{} {} per printed sheet in a {rows}x{cols} grid on {} sheet(s){blank}.                  Cut along the band edges, then {}.",
+                bands.per_sheet,
+                if folded { "leaves" } else { "booklet faces" },
+                self.printed_sheets,
+                pile_assembly(bands.order, folded)
+            )
         };
-        let (rows, cols) = self.grid;
-        Some(format!(
-            "{} booklet faces per printed sheet in a {rows}x{cols} grid on {} sheet(s){blank}. \
-             Cut along the band edges, then {assemble}.{pasting}",
-            bands.per_sheet, self.printed_sheets
-        ))
+        note.push_str(match bands.sides {
+            BandSides::Double => "",
+            BandSides::SinglePasted => {
+                " Single-sided: paste each outer face back to back with the inner face after it."
+            }
+            BandSides::SingleFolded => {
+                " Single-sided leaves: fold each leaf in half with the print outside, stack                  them in order and bind along the open edges."
+            }
+        });
+        Some(note)
+    }
+}
+
+/// How the cut piles go back together.
+fn pile_assembly(order: BandOrder, folded: bool) -> &'static str {
+    match (order, folded) {
+        (BandOrder::CutAndStack, false) => {
+            "nest the piles in band order, the first band's pile outermost"
+        }
+        (BandOrder::CutAndStack, true) => "stack the piles in band order, the first band's on top",
+        (BandOrder::Sequential, false) => "sort the pieces by booklet sheet before folding",
+        (BandOrder::Sequential, true) => "sort the pieces by leaf",
+        (BandOrder::Repeat, _) => "each pile is a complete copy of the booklet",
     }
 }
 
@@ -319,6 +363,7 @@ mod tests {
                 per_sheet,
                 order,
                 sides: BandSides::Double,
+                instructions: BookletInstructions::None,
                 cut_marks: false,
             },
             ..BookletSpec::default()
@@ -327,7 +372,7 @@ mod tests {
 
     fn single(per_sheet: usize, order: BandOrder) -> BookletSpec {
         let mut spec = spec(per_sheet, order);
-        spec.bands.sides = BandSides::Single;
+        spec.bands.sides = BandSides::SinglePasted;
         spec
     }
 

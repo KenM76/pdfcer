@@ -249,11 +249,7 @@ flags=0x{:X} widget={} disposition={disposition} ap={ap_shape} action={} author=
                 page_index + 1,
                 annot.flags.0,
                 usize::from(annot.is_widget()),
-                // `Pass 133.0`. WHAT THIS ANNOTATION DOES WHEN CLICKED —
-                // the one entry in Table 164 that describes a consequence
-                // for the operator, and the one this line used to omit. A
-                // widget that submits a form to a web server printed
-                // identically to one that does nothing.
+                // What this annotation does when clicked (Table 164).
                 annot.action_type.as_deref().map_or_else(
                     || "none".to_owned(),
                     |a| {

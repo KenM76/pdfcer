@@ -581,20 +581,10 @@ pub(crate) fn classify_for_listing(
 /// writes a space in one as `#20`, so a decoded subtype containing raw
 /// whitespace really is pathological and mangling it costs nothing.
 ///
-/// **It must never be applied to a §7.9.2 TEXT STRING.** This function's
-/// doc comment used to assert the §7.3.5 rule as though it covered every
-/// caller, and on that reasoning it was applied to a form field's `/T`, its
-/// `/V` and a widget's `/MK` `/CA` — none of which are name objects and all
-/// of which may legally contain spaces.
-///
-/// The cost, measured on a real government form (2026-08-09): `list-fields`
-/// printed `Home_Phone` for a field whose `/T` is `Home Phone`, while every
-/// write verb's `--name` documents itself as taking the name *"as
-/// `list-fields` reports it"*. The discovery path emitted names the write
-/// path rejected, for the majority of fields on any Acrobat-authored form —
-/// Acrobat derives field names from nearby label text, so spaces are the
-/// norm rather than the exception. Those columns are now debug-quoted; see
-/// the comment at their construction.
+/// **It must never be applied to a §7.9.2 TEXT STRING** — a field's `/T`,
+/// `/V` or a widget's `/MK` `/CA` may legally contain spaces, and the write
+/// verbs take field names exactly as `list-fields` prints them; those
+/// columns are debug-quoted instead.
 pub(crate) fn sanitize_token(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_whitespace() { '_' } else { c })

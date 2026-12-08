@@ -216,11 +216,6 @@
 //! zero) cannot be confused. The metrics line always comes FIRST, so a
 //! script that reads one line off this command is unaffected.
 //!
-//! **Every key is listed.** Each counter placeholder is `<n>`, a
-//! non-negative integer; `need_appearances=<0|1>` is a flag.
-//! `tools/check-metrics-line-contract.py` checks this block against the
-//! `println!`.
-//!
 //! `render-page`'s line is deliberately split by the first `"; "` into a
 //! **narrative half** and a **metrics half**:
 //!

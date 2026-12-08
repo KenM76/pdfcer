@@ -59,20 +59,9 @@ pub(crate) fn cmd_inspect(file: &Path) -> u8 {
             if let Some(doc) = full {
                 disclose_load_anomalies(file, doc);
             }
-            // The header probe succeeding is NOT the same as the document
-            // being readable, and `inspect` used to say only the former.
-            //
-            // An encrypted PDF produced exactly the line above and exit 0 —
-            // byte-identical in shape to a plain readable file. An operator
-            // sweeping a directory to find what pdfcer can handle would have
-            // been told every file was fine, and found out otherwise one
-            // command later.
-            //
-            // That is R186's shape a third time: the refusal fires correctly
-            // at the LOAD layer, and the layer a sweep actually runs first
-            // never mentioned it. Reported here rather than moved, because
-            // the probe line is genuinely useful on a file whose body will
-            // not load — it is how you learn it is a PDF at all.
+            // The header probe succeeding is NOT the document being
+            // readable (an encrypted file passes it). The probe line still
+            // prints: it is how you learn a body-less file is a PDF at all.
             if let Err(err) = &full_result {
                 eprintln!(
                     "pdfcer: {}: the header reads as PDF {version}, but pdfcer could NOT load the document body: {err}. Anything reported above describes the header alone.",

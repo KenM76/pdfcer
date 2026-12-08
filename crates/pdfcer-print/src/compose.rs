@@ -256,8 +256,8 @@ struct Sheet {
     pub lines: Vec<((f64, f64), (f64, f64))>,
     /// N-up cell borders, in media points.
     pub boxes: Vec<Rect>,
-    /// A poster tile's label box and text.
-    pub label: Option<(Rect, String)>,
+    /// Text in Helvetica: baseline origin in media points, font size, text.
+    pub texts: Vec<((f64, f64), f64, String)>,
 }
 
 /// A source page's crop box and its `/Rotate`, normalised to 0..360.
@@ -589,9 +589,19 @@ fn tile_sheet(
             .map(|m| (at(m.from), at(m.to)))
             .collect(),
         boxes: Vec::new(),
-        label: layout
+        texts: layout
             .label_rect(tile)
-            .map(|r| (moved(r, area), layout.tile_label(tile, label))),
+            .map(|r| {
+                let r = moved(r, area);
+                let origin = (r.x, r.bottom() - r.height * 0.2);
+                (
+                    origin,
+                    (r.height * 0.8).max(4.0),
+                    layout.tile_label(tile, label),
+                )
+            })
+            .into_iter()
+            .collect(),
     }
 }
 
@@ -640,7 +650,7 @@ fn build(
         .map_err(engine)
 }
 
-/// Draw one sheet's pages, marks, borders and label on `target`'s page
+/// Draw one sheet's pages, marks, borders and text on `target`'s page
 /// `index`, whose media box is `media` points.
 fn place_sheet(
     source: &mut EditSession,
@@ -671,13 +681,13 @@ fn place_sheet(
     if let Some(svg) = strokes_svg(sheet, media) {
         place_strokes(target, index, &svg, media)?;
     }
-    if let Some((r, text)) = &sheet.label {
+    for (origin, size, text) in &sheet.texts {
         let mut req = pdfcer_core::text_edit::AddTextRequest::new(
             index,
-            (r.x, media.1 - r.bottom() + r.height * 0.2),
+            (origin.0, media.1 - origin.1),
             text.clone(),
         );
-        req.size = (r.height * 0.8).max(4.0);
+        req.size = *size;
         target.text_mut().add_text(&req).map_err(engine)?;
     }
     Ok(())

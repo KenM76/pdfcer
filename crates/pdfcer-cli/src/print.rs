@@ -3,7 +3,7 @@ use super::*;
 #[cfg(windows)]
 mod cut_marks;
 #[cfg(windows)]
-use cut_marks::stroke_cut_marks;
+use cut_marks::{draw_instruction_lines, instruction_face, stroke_cut_marks};
 
 /// The scaling modes, as command-line words.
 ///
@@ -389,10 +389,8 @@ pub(crate) fn cmd_print(
         if pick_tray {
             match features.form_source_bin {
                 pdfcer_print::FormSourceSupport::Listed => {}
-                // NOT a refusal. Measured 2026-08-18: "Microsoft Print to
-                // PDF" reports no bin list at all and its own default is
-                // already DMBIN_FORMSOURCE, so treating silence as "no"
-                // would deny a working capability.
+                // NOT a refusal: a driver may list no bins and still
+                // default to DMBIN_FORMSOURCE.
                 pdfcer_print::FormSourceSupport::NotListed
                 | pdfcer_print::FormSourceSupport::Unknown => eprintln!(
                     "pdfcer: {name:?} does not advertise a size-matched input tray. The \
@@ -639,7 +637,7 @@ pub(crate) fn cmd_print(
             |n| n.to_string_lossy().into_owned(),
         );
         if poster_labels {
-            let (_, replaced) = winansi_bytes(&label_name);
+            let (_, replaced) = pdfcer_core::vartext::encode_winansi(&label_name);
             if replaced > 0 {
                 eprintln!(
                     "pdfcer: {replaced} character(s) of the file name have no glyph in the label font and print as '?'."
@@ -804,6 +802,7 @@ untiled; {tiled_pages} page(s) were tiled."
             .collect();
         keys.sort_unstable();
         keys.dedup();
+        let device_scale = f64::from(resolution.dpi) / 72.0;
         for (sheet_no, is_back) in keys {
             let Some(mut face) = pdfcer_render::tiny_skia::Pixmap::new(sw, sh) else {
                 eprintln!("pdfcer: a sheet of {sw}x{sh} pixels is too large to compose");
@@ -854,11 +853,8 @@ untiled; {tiled_pages} page(s) were tiled."
                 );
             }
             if !is_back {
-                stroke_cut_marks(
-                    &mut face,
-                    &layout.cut_marks,
-                    f64::from(resolution.dpi) / 72.0,
-                );
+                stroke_cut_marks(&mut face, &layout.cut_marks, device_scale);
+                draw_instruction_lines(&mut face, &layout.margin_instruction, device_scale);
             }
             faces.push(pdfcer_print::PageBitmap {
                 width: face.width(),
@@ -878,6 +874,7 @@ untiled; {tiled_pages} page(s) were tiled."
              Print two-sided on the long edge, or print one side and re-feed.",
             layout.total_sheets, layout.padded_pages, layout.blank_positions
         );
+        faces.extend(instruction_face(&spec_b, device.printable_pt, device_scale));
         layout
             .bands_note(&booklet_bands)
             .into_iter()
@@ -1460,29 +1457,6 @@ pub(crate) fn draw_poster_marks(
     Ok(())
 }
 
-/// `text` as WinAnsi codes, and how many characters had no WinAnsi code and
-/// became `?`.
-#[cfg(windows)]
-pub(crate) fn winansi_bytes(text: &str) -> (Vec<u8>, usize) {
-    use pdfcer_core::fontdata::{BaseEncoding, encoding_glyph_name, glyph_name_to_unicode};
-    let mut replaced = 0;
-    let bytes = text
-        .chars()
-        .map(|ch| {
-            (0x20..=0xFF_u8)
-                .find(|&code| {
-                    encoding_glyph_name(BaseEncoding::WinAnsi, code).and_then(glyph_name_to_unicode)
-                        == Some(ch)
-                })
-                .unwrap_or_else(|| {
-                    replaced += 1;
-                    b'?'
-                })
-        })
-        .collect();
-    (bytes, replaced)
-}
-
 /// Rasterise a poster label: `text` in Helvetica at `height_pt`, on a
 /// transparent `width_pt` × `height_pt` box, at `device_scale` pixels per
 /// point.
@@ -1500,7 +1474,7 @@ pub(crate) fn render_poster_label(
     height_pt: f64,
     device_scale: f64,
 ) -> Result<pdfcer_render::tiny_skia::Pixmap, String> {
-    let (codes, _) = winansi_bytes(text);
+    let (codes, _) = pdfcer_core::vartext::encode_winansi(text);
     let mut content =
         format!("BT /F1 {height_pt:.3} Tf 0 {:.3} Td (", height_pt * 0.22).into_bytes();
     for b in codes {
@@ -1766,13 +1740,6 @@ pub(crate) fn cmd_print_preview(
 
 /// The non-Windows arm — reports rather than vanishing, for the reason
 /// given on `cmd_list_printers`.
-///
-/// Added 2026-08-18. `cmd_print` had been portable until the driver-sourced
-/// `DEVMODE` work gave it four `#[cfg(windows)]` callees; the Windows build
-/// stayed green and the Linux one stopped compiling. Every sibling in this
-/// file already had its non-Windows arm, which is why the omission was
-/// invisible locally — the pattern was established and simply not extended
-/// to the one function that changed.
 #[allow(clippy::too_many_arguments)]
 #[cfg(not(windows))]
 pub(crate) fn cmd_print(
@@ -2684,9 +2651,7 @@ mod print_line_width_arg_tests {
 
 #[cfg(all(test, windows))]
 mod poster_marks_tests {
-    use super::{
-        CommentsArg, draw_poster_marks, print_render_options, render_poster_label, winansi_bytes,
-    };
+    use super::{CommentsArg, draw_poster_marks, print_render_options, render_poster_label};
     use pdfcer_print::imposition::{PosterLayout, PosterSpec, Rect, plan_poster};
     use pdfcer_render::tiny_skia::{Color, Pixmap};
 
@@ -2770,13 +2735,6 @@ mod poster_marks_tests {
         assert!(label.pixels().iter().all(|p| p.alpha() == 0));
         let label = render_poster_label("row 1", 200.0, 12.0, SCALE).expect("renders");
         assert!(label.pixels().iter().any(|p| p.alpha() > 0));
-    }
-
-    #[test]
-    fn characters_outside_winansi_become_question_marks_and_are_counted() {
-        let (bytes, replaced) = winansi_bytes("a\u{2014}\u{e9}\u{20ac}\u{6f22}");
-        assert_eq!(bytes, vec![b'a', 0x97, 0xE9, 0x80, b'?']);
-        assert_eq!(replaced, 1);
     }
 
     #[test]

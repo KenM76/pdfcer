@@ -288,15 +288,17 @@ mod tests {
         assert!(parse(&["--booklet", "--poster-labels"]).is_err());
         assert!(parse(&["--poster", "--n-up-border"]).is_err());
         assert!(parse(&["--booklet", "--n-up-border"]).is_err());
-        assert!(parse(&["--n-up", "2", "--booklet-sides", "single"]).is_err());
+        assert!(parse(&["--n-up", "2", "--booklet-sides", "single-pasted"]).is_err());
+        assert!(parse(&["--booklet-instructions", "page"]).is_err());
+        assert!(parse(&["--booklet", "--booklet-instructions", "page"]).is_ok());
+        assert!(parse(&["--booklet", "--booklet-instructions", "back"]).is_err());
+        assert!(parse(&["--booklet", "--booklet-sides", "single"]).is_err());
         assert!(parse(&["--n-up", "2", "--n-up-border"]).is_ok());
         assert!(parse(&["--poster", "--poster-cut-marks", "--poster-labels"]).is_ok());
     }
 
-    /// Four pages, two booklet faces per page, single-sided: one printed
-    /// page carrying both faces.
-    #[test]
-    fn impose_single_sided_booklet_bands_fit_one_page() {
+    /// Pages written by `impose` on the four-page fixture with `extra`.
+    fn impose_four(extra: &[&str]) -> usize {
         #[derive(clap::Parser)]
         struct T {
             #[command(flatten)]
@@ -304,31 +306,44 @@ mod tests {
         }
         let src = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/synthetic/pageops/four-pages.pdf");
-        let out =
-            std::env::temp_dir().join(format!("pdfcer-p824-single-{}.pdf", std::process::id()));
-        let argv = [
-            "t",
-            src.to_str().unwrap(),
-            "-o",
-            out.to_str().unwrap(),
-            "--booklet",
-            "--booklets-per-sheet",
-            "2",
-            "--booklet-sides",
-            "single",
-            "--paper",
-            "letter",
-        ];
+        let out = std::env::temp_dir().join(format!(
+            "pdfcer-p824-{}-{}.pdf",
+            extra.join(""),
+            std::process::id()
+        ));
+        let argv = ["t", src.to_str().unwrap(), "-o", out.to_str().unwrap()];
+        let argv = argv.iter().chain(extra).chain(&["--paper", "letter"]);
         let args = <T as clap::Parser>::try_parse_from(argv).expect("parses").a;
         assert_eq!(cmd_impose(&args), exit::SUCCESS);
         let doc =
             crate::cli::open_document_bytes(std::fs::read(&out).expect("written")).expect("opens");
         let _ = std::fs::remove_file(&out);
         let session = pdfcer_core::edit::EditSession::new(doc);
+        session.pages().expect("pages").len()
+    }
+
+    /// Four pages, two bands per page, single-sided either way: one printed
+    /// page carrying both faces or both leaves.
+    #[test]
+    fn impose_single_sided_booklet_bands_fit_one_page() {
+        for sides in ["single-pasted", "single-folded"] {
+            let bands = ["--booklet", "--booklets-per-sheet", "2", "--booklet-sides"];
+            let argv: Vec<&str> = bands.iter().copied().chain([sides]).collect();
+            assert_eq!(impose_four(&argv), 1, "{sides}");
+        }
+    }
+
+    /// A printed instruction page is one extra page; the default adds none.
+    #[test]
+    fn impose_appends_the_instruction_page_only_when_asked() {
+        assert_eq!(impose_four(&["--booklet"]), 2);
         assert_eq!(
-            session.pages().expect("pages").len(),
-            1,
-            "both faces on one page"
+            impose_four(&["--booklet", "--booklet-instructions", "page"]),
+            3
+        );
+        assert_eq!(
+            impose_four(&["--booklet", "--booklet-instructions", "margin"]),
+            2
         );
     }
 }

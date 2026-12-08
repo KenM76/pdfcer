@@ -199,3 +199,70 @@ fn a_poster_tile_shows_its_part_of_the_page() {
         assert!((s - 2.0).abs() < 1e-9, "tile {i}: {s}");
     }
 }
+
+/// Every content stream of `page`, as text.
+fn content(session: &EditSession, page: usize) -> String {
+    let pages = session.pages().unwrap();
+    let view = session.view();
+    pages[page]
+        .contents
+        .iter()
+        .filter_map(|id| match view.graph().value(*id) {
+            Some(Object::Stream(s)) => Some(
+                String::from_utf8_lossy(view.slice(s.data_span).unwrap_or_default()).into_owned(),
+            ),
+            _ => None,
+        })
+        .collect()
+}
+
+fn booklet(instructions: imposition::BookletInstructions) -> (Composed, EditSession) {
+    let mut src = source(8);
+    let bands = BookletBands {
+        per_sheet: 2,
+        instructions,
+        ..BookletBands::default()
+    };
+    let req = Request {
+        paper: letter(),
+        shape: Shape::for_job(None, Some((Binding::Left, BookletSubset::BothSides)), None)
+            .with_booklet_bands(bands),
+        mode: ScaleMode::Fit,
+        orientation: Orientation::Auto,
+        label: "a.pdf",
+    };
+    let composed = compose(&mut src, &(0..8).collect::<Vec<_>>(), &req).unwrap();
+    let out = EditSession::new(Document::from_bytes(composed.pdf.clone()).unwrap());
+    (composed, out)
+}
+
+#[test]
+fn printed_instructions_are_off_by_default() {
+    let (composed, out) = booklet(imposition::BookletInstructions::None);
+    assert_eq!(composed.pages, 2);
+    for page in 0..2 {
+        assert!(!content(&out, page).contains("Tj"), "page {page}");
+    }
+}
+
+#[test]
+fn an_instruction_page_is_appended() {
+    let (composed, out) = booklet(imposition::BookletInstructions::Page);
+    assert_eq!(composed.pages, 3);
+    let last = content(&out, 2);
+    assert!(last.contains("How to assemble"), "{last}");
+    assert!(last.contains("Staple along the fold"), "{last}");
+    assert!(!content(&out, 0).contains("assemble"));
+}
+
+#[test]
+fn margin_instructions_print_on_fronts_only() {
+    let (composed, out) = booklet(imposition::BookletInstructions::Margin);
+    assert_eq!(composed.pages, 2);
+    assert!(
+        content(&out, 0).contains("Assembly: cut apart"),
+        "{}",
+        content(&out, 0)
+    );
+    assert!(!content(&out, 1).contains("Assembly"));
+}
