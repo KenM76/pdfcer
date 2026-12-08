@@ -4,6 +4,24 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1876th filing) — Pass 801.10 part 3 and Pass 801.11 remainder shipped: `pdfcer-forms` and `pdfcer-attach` (`36b18763`..`29917796`, `7d0d7370`)
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 801.10` part 3:** `annot_author`, `richtext`, `widget_draw` (`36b18763`) and `forms_author` (`39ca26f9`) join `pdfcer-forms`.
+- **`Pass 801.11` remainder:** `password_history` (`46b0f982`), `layers` (`19bb5ac2`), `doc_metadata` (`29917796`) join `pdfcer-attach`, which now depends on `pdfcer-forms` and `pdfcer-annot`.
+- **Gate chore `7d0d7370`:** `pdfcer-core` ceiling lowered to the measured 241,060 production lines (258,445 before; 17,385 down, including ~1,700 from `702.1`); re-keyed the compositor knockout panic allow that moved to `pdfcer-raster`; dropped two core-api line citations from the booklet rows of `824.0`.
+- Old core paths are `pub use` façades; session verbs stay in core. `reachable` / `collect_references` -> `pdfcer_model::reach`; `MAX_REACHABLE_OBJECTS`, `MAX_COPY_DEPTH` -> `pdfcer_model::limits`. `strip_subset_tag` (moved by both `702.0` and this work) resolved to ONE home, `pdfcer_fonts::face_name`. `#[non_exhaustive]` cross-crate constructors are `doc(hidden)`, no wildcard arms.
+
+**Decisions:** none minted (decision 235 stays next free). `formclip` deliberately NOT moved: two-way edges with `vector::clip`, `xcut::carry`, `edit::FieldDeletion`, `edit::MAX_UNDO_DEPTH`; filed as **`Pass 826.0`**. Next free Pass `827.0`.
+
+**Verified (engineer-reported), worker branch:** clippy workspace all-targets all-features; core `--no-default-features` clippy; wasm32 check; `cargo doc` deny broken links; 7,489 passed, 0 failed, 6 ignored (forms + attach + core + cli); `pdfcer-model` 521 passed; `cargo tree` no GUI, windowing or network crate; all crates `publish = false`. Re-run on the merged tree (`7d0d7370`): workspace clippy `--all-targets --all-features` clean; core, forms, attach, fonts, model, cli, render, raster tests 9,537 passed, 0 failed; Linux cross-check of the CLI clean.**
+
+**Superseded wording (not edited, append-only):** the `801.10` part 2 entry's "Remaining in 801.10" and the `801.11` entry's "remainder BLOCKED on 801.10" / "Remainder (owed)" are closed by this filing, except `formclip`.
+
+**`FEATURES.md`:** new Planned row (forms and attachments as crates); no box ticked.
+
+**For next session (also in `NEXT_SESSION.md`):** push, then release. Post-release: `825.1`, crate-size gate counting code lines only, `X161` continuation + 23 fuzz deprecation warnings, `826.0`, `702.1` remainder.
+
 ## 2026-12-07 (1874th and 1875th filings) — Pass 702.0 (`9d6c976e`) and Pass 702.1 first slice (`124a6e46`) shipped: renderer independence, request `X066`
 
 **Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
