@@ -34,7 +34,7 @@ impl PartialEq for ViewSource {
     }
 }
 
-/// What [`crate::edit::EditSession::set_3d_view_measurements`] did.
+/// What [`crate::edit::ThreeDMut::set_3d_view_measurements`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDViewMeasuresOutcome {

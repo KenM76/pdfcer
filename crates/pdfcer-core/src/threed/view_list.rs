@@ -27,7 +27,7 @@ pub struct SavedViews {
 /// Every saved view of `artwork`, with the index of its named default.
 ///
 /// Empty for a RichMedia asset (no 3D stream dictionary) or a stream
-/// without `/VA`. [`crate::edit::EditSession::set_3d_views`] writes the list
+/// without `/VA`. [`crate::edit::ThreeDMut::set_3d_views`] writes the list
 /// back and keeps what a listed view holds beyond these fields.
 ///
 /// # Examples

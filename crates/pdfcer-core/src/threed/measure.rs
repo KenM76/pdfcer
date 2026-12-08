@@ -58,7 +58,7 @@ impl ThreeDMeasureKind {
 
 /// One 3D measurement dictionary (Tables 326-331). Every key is kept as
 /// written, `None` when absent; which are required depends on
-/// [`Self::kind`], and [`crate::edit::EditSession::set_3d_views`] refuses
+/// [`Self::kind`], and [`crate::edit::ThreeDMut::set_3d_views`] refuses
 /// a measurement missing one. Points and directions are in world space.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]

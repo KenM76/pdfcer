@@ -551,7 +551,7 @@ pub enum ThreeDEmbedError {
         /// The sniffed format's label.
         sniffed: String,
     },
-    /// [`crate::edit::EditSession::set_3d_poster`] was pointed at an
+    /// [`crate::edit::ThreeDMut::set_3d_poster`] was pointed at an
     /// annotation that is not `/Subtype /3D`.
     #[error(
         "the {subtype} annotation is not a 3D annotation; only a 3D annotation has a poster or 3D views"
@@ -560,14 +560,14 @@ pub enum ThreeDEmbedError {
         /// The annotation's `/Subtype`.
         subtype: String,
     },
-    /// [`crate::edit::EditSession::set_3d_views`]: view `index` has an empty
+    /// [`crate::edit::ThreeDMut::set_3d_views`]: view `index` has an empty
     /// name; a reader lists views by name (Table 304 `/XN` is required).
     #[error("3D view {index} has no name; a reader lists views by name")]
     ViewNameEmpty {
         /// The view's position in the list.
         index: usize,
     },
-    /// [`crate::edit::EditSession::set_3d_views`]: view `index` cannot be
+    /// [`crate::edit::ThreeDMut::set_3d_views`]: view `index` cannot be
     /// written as a Table 304 view.
     #[error("3D view {index} cannot be written: {why}")]
     ViewInvalid {
@@ -576,7 +576,7 @@ pub enum ThreeDEmbedError {
         /// What is wrong with it.
         why: String,
     },
-    /// [`crate::edit::EditSession::set_3d_views`]: the default view is not
+    /// [`crate::edit::ThreeDMut::set_3d_views`]: the default view is not
     /// one of the views given.
     #[error("the default 3D view {index} is not one of the {count} views given")]
     DefaultViewOutOfRange {
@@ -585,7 +585,7 @@ pub enum ThreeDEmbedError {
         /// How many views were given.
         count: usize,
     },
-    /// [`crate::edit::EditSession::set_3d_view_measurements`]: the artwork
+    /// [`crate::edit::ThreeDMut::set_3d_view_measurements`]: the artwork
     /// has no saved view at that index.
     #[error("3D view {index} is not one of the artwork's {count} saved views")]
     ViewIndexOutOfRange {
@@ -594,7 +594,7 @@ pub enum ThreeDEmbedError {
         /// How many saved views there are.
         count: usize,
     },
-    /// [`crate::edit::EditSession::set_3d_views`]: more than
+    /// [`crate::edit::ThreeDMut::set_3d_views`]: more than
     /// [`MAX_3D_VIEWS`] views.
     #[error("{count} 3D views is more than the {max} pdfcer writes")]
     TooManyViews {
@@ -603,14 +603,14 @@ pub enum ThreeDEmbedError {
         /// [`MAX_3D_VIEWS`].
         max: usize,
     },
-    /// [`crate::edit::EditSession::set_3d_views`]: the annotation's `/3DD`
+    /// [`crate::edit::ThreeDMut::set_3d_views`]: the annotation's `/3DD`
     /// names no 3D stream to hold views (absent, or not a stream).
     #[error("the 3D annotation has no 3D stream to hold views")]
     NoThreeDStream,
 }
 
 /// A U3D or PRC model to embed as a `/3D` annotation with
-/// [`crate::edit::EditSession::add_3d_annotation`].
+/// [`crate::edit::ThreeDMut::add_3d_annotation`].
 ///
 /// Build with [`Self::new`] (format from the bytes' signature) or
 /// [`Self::with_format`]. The model is carried as given: nothing decodes it.
@@ -729,7 +729,7 @@ impl ThreeDSpec {
     }
 }
 
-/// What [`crate::edit::EditSession::add_3d_annotation`] wrote.
+/// What [`crate::edit::ThreeDMut::add_3d_annotation`] wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDEmbedOutcome {

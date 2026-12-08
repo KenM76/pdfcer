@@ -1,7 +1,8 @@
-//! Writing a 3D annotation's views ([`EditSession::set_3d_views`]).
+//! Writing a 3D annotation's views ([`ThreeDMut::set_3d_views`]).
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
+use super::ThreeDMut;
 use crate::annot::Annotation;
+use crate::edit::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::threed::{
@@ -42,7 +43,7 @@ struct ViewEntries {
     not_carried: bool,
 }
 
-impl EditSession {
+impl ThreeDMut<'_> {
     /// Replace the named views of the `/3D` annotation `annot_id` on page
     /// `page_index` with `views`, and make `default` (an index into
     /// `views`) the one a reader opens on. One undo entry.
@@ -92,7 +93,7 @@ impl EditSession {
     /// let back = ThreeDSavedView::new("Back", [1., 0., 0., 0., 0., 1., 0., -1., 0., 0., 5., 0.])
     ///     .with_orbit_distance(5.0)
     ///     .with_perspective(30.0);
-    /// let outcome = session.set_3d_views(0, annot, &[back], Some(0))?;
+    /// let outcome = session.three_d_mut().set_3d_views(0, annot, &[back], Some(0))?;
     /// assert_eq!(outcome.views_after, 1);
     /// # Ok(())
     /// # }
@@ -104,17 +105,18 @@ impl EditSession {
         views: &[ThreeDSavedView],
         default: Option<usize>,
     ) -> Result<ThreeDViewsOutcome, EditError> {
+        let this = &mut *self.session;
         check_views(views, default)?;
-        let (_target, annot) = self.three_d_annot(page_index, annot_id)?;
-        let (stream_id, shared_stream) = self.three_d_stream_id(&annot)?;
-        let Some(Object::Stream(mut stream)) = self.value(stream_id).cloned() else {
+        let (_target, annot) = this.three_d_annot(page_index, annot_id)?;
+        let (stream_id, shared_stream) = this.three_d_stream_id(&annot)?;
+        let Some(Object::Stream(mut stream)) = this.value(stream_id).cloned() else {
             return Err(ThreeDEmbedError::NoThreeDStream.into());
         };
-        let views_before = match stream.dict.get(b"VA").map(|o| self.resolve_value(o)) {
+        let views_before = match stream.dict.get(b"VA").map(|o| this.resolve_value(o)) {
             Some(Object::Array(a)) => a.len(),
             _ => 0,
         };
-        let built = self.view_entries(&stream.dict, views)?;
+        let built = this.view_entries(&stream.dict, views)?;
         stream.dict.remove(b"VA");
         stream.dict.remove(b"DV");
         let default_object = default
@@ -136,17 +138,17 @@ impl EditSession {
         let mut objects = vec![
             ObjectWrite {
                 id: stream_id,
-                before: self.core.state.get(&stream_id).cloned(),
+                before: this.core.state.get(&stream_id).cloned(),
                 after: Some(Object::Stream(stream)),
             },
             ObjectWrite {
                 id: annot_id,
-                before: self.core.state.get(&annot_id).cloned(),
+                before: this.core.state.get(&annot_id).cloned(),
                 after: Some(Object::Dict(new_annot)),
             },
         ];
         objects.extend(built.writes);
-        self.commit(Command {
+        this.commit(Command {
             kind: CommandKind::SetThreeDViews,
             objects,
             removals: Vec::new(),
@@ -162,7 +164,9 @@ impl EditSession {
             disclosures,
         })
     }
+}
 
+impl EditSession {
     /// The new `/VA` entries for `views`, each a read view's own entry or
     /// dictionary with its changes written in, else a fresh dictionary.
     fn view_entries(
@@ -228,7 +232,7 @@ impl EditSession {
     }
 
     /// The `/3D` annotation `annot_id` on page `page_index` and its
-    /// dictionary, refused as [`Self::set_3d_poster`] documents (encrypted,
+    /// dictionary, refused as [`ThreeDMut::set_3d_poster`] documents (encrypted,
     /// certification, page, not listed, another subtype, locked).
     pub(super) fn three_d_annot(
         &mut self,

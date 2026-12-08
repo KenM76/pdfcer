@@ -8,7 +8,7 @@ use super::{ThreeDFormat, ThreeDSpec};
 use crate::image_import::ImportedImage;
 use crate::object::ObjId;
 
-/// Which poster [`crate::edit::EditSession::add_3d_annotation`] drew.
+/// Which poster [`crate::edit::ThreeDMut::add_3d_annotation`] drew.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ThreeDPoster {
@@ -97,7 +97,7 @@ impl fmt::Display for PlaceholderReason {
     }
 }
 
-/// What [`crate::edit::EditSession::set_3d_poster`] wrote.
+/// What [`crate::edit::ThreeDMut::set_3d_poster`] wrote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDPosterOutcome {

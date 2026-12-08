@@ -371,10 +371,10 @@ pub enum CommandKind {
     /// restores VISIBILITY, and a shell labelling its undo stack must not
     /// call that "note" or "window state".
     SetAnnotationFlags,
-    /// `EditSession::set_3d_poster` replaced a `/3D` annotation's
+    /// `ThreeDMut::set_3d_poster` replaced a `/3D` annotation's
     /// `/AP /N` poster.
     SetThreeDPoster,
-    /// `EditSession::set_3d_views` rewrote a 3D stream's `/VA` and `/DV`
+    /// `ThreeDMut::set_3d_views` rewrote a 3D stream's `/VA` and `/DV`
     /// and its annotation's `/3DV`.
     SetThreeDViews,
     /// `EditSession::set_text_annot_style` changed a text-bearing

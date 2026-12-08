@@ -1,13 +1,14 @@
 //! Writing a placed model's lit opening view
-//! ([`EditSession::set_3d_opening_view`]).
+//! ([`ThreeDMut::set_3d_opening_view`]).
 
-use super::{EditError, EditSession};
+use super::ThreeDMut;
+use crate::edit::EditError;
 use crate::object::ObjId;
 use crate::threed::{
     ThreeDLighting, ThreeDOpeningView, ThreeDSpec, opening_lighting, opening_view,
 };
 
-impl EditSession {
+impl ThreeDMut<'_> {
     /// Write the view a reader opens the `/3D` annotation `annot_id` on
     /// page `page_index` with, for the model `spec` placed there: one view
     /// named [`crate::threed::OPENING_VIEW_NAME`], made the default, through
@@ -41,7 +42,7 @@ impl EditSession {
     /// # use pdfcer_core::{edit::EditSession, object::ObjId, threed::ThreeDSpec};
     /// # use pdfcer_core::threed::ThreeDLighting;
     /// # fn demo(session: &mut EditSession, annot: ObjId, spec: &ThreeDSpec) -> Result<(), Box<dyn std::error::Error>> {
-    /// if let Some(opened) = session.set_3d_opening_view(0, annot, spec, None, true)? {
+    /// if let Some(opened) = session.three_d_mut().set_3d_opening_view(0, annot, spec, None, true)? {
     ///     assert_eq!(opened.lighting, ThreeDLighting::Cad);
     ///     println!("note: {}", opened.disclosure());
     /// }

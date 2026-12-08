@@ -59,6 +59,11 @@ fn print_measurements(list: &[pdfcer_core::threed::ThreeDMeasurement], view: &st
     }
 }
 
+fn edit_refused(input: &Path, err: impl std::fmt::Display) -> u8 {
+    eprintln!("pdfcer: {}: {err}", input.display());
+    exit::EDIT_REFUSED
+}
+
 fn measure_kind(k: pdfcer_core::threed::ThreeDMeasureKind) -> &'static str {
     use pdfcer_core::threed::ThreeDMeasureKind as K;
     match k {

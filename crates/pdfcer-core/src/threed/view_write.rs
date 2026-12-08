@@ -10,10 +10,10 @@ use super::measure::{MAX_3D_MEASUREMENTS, ThreeDMeasurement, check_measurement, 
 use super::view::{OrthoBinding, ThreeDSavedView};
 use super::{ThreeDLighting, ThreeDRenderMode};
 
-/// Most views [`crate::edit::EditSession::set_3d_views`] writes.
+/// Most views [`crate::edit::ThreeDMut::set_3d_views`] writes.
 pub const MAX_3D_VIEWS: usize = 4096;
 
-/// What [`crate::edit::EditSession::set_3d_views`] wrote.
+/// What [`crate::edit::ThreeDMut::set_3d_views`] wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDViewsOutcome {

@@ -143,6 +143,8 @@ mod sign_handle;
 pub use sign_handle::Signing;
 #[cfg(feature = "signing")]
 pub use sign_handle::SigningMut;
+mod three_d_handle;
+pub use three_d_handle::ThreeDMut;
 mod text_handle;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::forms::match_option;
@@ -252,10 +254,6 @@ mod rc4_append;
 pub(crate) mod stream_localize;
 #[cfg(feature = "svg-import")]
 mod svg;
-mod threed_opening;
-mod threed_poster;
-mod threed_view_measures;
-mod threed_views;
 mod xfa_fields;
 mod xfa_fill;
 mod xfa_materialize;
@@ -961,21 +959,9 @@ pub struct FieldAuthorDisclosures {
     /// shape rule 4 exists for — pdfcer did something the operator did not ask
     /// for (nothing) and would otherwise discover by clicking.
     ///
-    /// # This flag is about CREATION, and that distinction became load-bearing
-    ///
-    /// This doc block used to say *"there is no state in which a
-    /// pdfcer-authored push button HAS an action"*, and that was true when it
-    /// was written and is now false: `Pass 182.0` and `Pass 183.0` gave
-    /// [`EditSession::set_button_action`] a reset, a submit, in-document
-    /// navigation, the four named page actions and a URI.
-    ///
-    /// The **flag** is unchanged and still always `true` for a created push
-    /// button, because giving one behaviour is a deliberate second act a
-    /// shell has to go out of its way to call — which is the property that
-    /// makes an inert default worth having. Only the sentence explaining it
-    /// was wrong, and it is recorded here rather than silently rewritten
-    /// because a claim about what pdfcer *can never do* ages differently from
-    /// a claim about what it *did on this call*.
+    /// The flag is about creation: a created push button is always inert,
+    /// even though [`EditSession::set_button_action`] can give it an action
+    /// afterwards.
     pub push_button_inert: bool,
     /// A push button was created with an **empty `/MK` `/CA`** — a blank
     /// plate with no label. Always `false` for other types.
@@ -4194,16 +4180,8 @@ fn reshape_spec(
             // per-point ink editing at any version -- move, resize or delete
             // the whole annotation instead."
             //
-            // The Acrobat fact is still true and is no longer the answer:
-            // parity is this project's FLOOR, not its ceiling, and the
-            // operator asked for the capability by name. `Pass 278.0` ships it
-            // under its own verbs, because an /InkList is a list OF lists and
-            // `VertexEdit` carries one index.
-            //
-            // The refusal STAYS here — a caller at this verb has an
-            // unaddressable index, not a missing feature — and it names where
-            // to go. That is the whole difference between a limitation and a
-            // signpost, and the difference `Pass 274.0` was about.
+            // Per-point ink editing has its own verbs: an /InkList is a list
+            // OF lists and this verb carries one index, so the refusal names them.
             return Err(refuse(
                 "an /InkList is a list OF strokes, so a point in it needs a (stroke, point) \
                  address and this verb carries one index — use reshape_ink, or its named \
@@ -4549,26 +4527,7 @@ pub struct MarkupStyle {
     /// **including a dash pdfcer did not author** — which is the whole
     /// point of the field's existence.
     ///
-    /// # Why this field exists, and what shipped before it
-    ///
-    /// Before `Pass 258.0` a dashed mark in the operator's file was
-    /// **silently converted to a solid one the first time its colour was
-    /// changed**. Nothing was wrong with the reasoning that produced that:
-    /// `set_markup_style` regenerates `/AP` from the spec, the spec had no
-    /// dash, and R43 means pdfcer paints from `/AP`. The `/BS /D` key
-    /// survived in the dictionary, so the file's two halves disagreed and
-    /// the appearance won.
-    ///
-    /// It was **disclosed** — `DroppedProperty::DashPattern` fired — and
-    /// disclosure is the rule's floor, not its ceiling. `pdfcer-gui` put
-    /// it exactly right when it asked for this: *"an operator who wanted a
-    /// red dashed cloud and pressed the colour swatch has been given a red
-    /// solid one, and 'we told you' is a poor second to 'we kept it'."*
-    ///
-    /// The fix follows `Pass 98.0`'s `/BE` precedent — read the property
-    /// back on the way IN so a restyle re-authors it — and this field is
-    /// the half that then lets a shell *change* it. A restyle that does
-    /// not mention `dash` now preserves one.
+    /// A restyle that does not mention `dash` preserves the existing one.
     ///
     /// Ignored by the text-markup family, which has no border; ask
     /// [`MarkupStyleSupport::takes_border`] rather than assuming.
@@ -4913,19 +4872,8 @@ impl MarkupNote {
 /// change; that is the honest price of a struct callers build, and it is
 /// paid here rather than pushed onto every consumer as an
 /// unconstructable type.
-/// **`Copy` WAS DROPPED BY `Pass 150.0`, and that is a breaking change.**
 ///
-/// This type carried `Copy` while every field was a scalar. `note` holds a
-/// `String`, so it cannot. The alternative was to keep `Copy` by putting the
-/// note somewhere else — a second parameter, or its own verb — and that would
-/// split one concept ("the options this annotation is authored with") across
-/// two places purely to preserve a marker trait. The type's own note above
-/// already accepts that adding a field here is breaking; this is the same
-/// price, one notch louder.
-///
-/// Callers pass `&MarkupOptions` on both author routes, so in practice the
-/// break is limited to code that relied on an implicit copy of an owned
-/// value — `let a = opts; let b = opts;`.
+/// Not `Copy`: `note` holds a `String`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MarkupOptions {
     /// The optional-content group (layer) the markup is placed on, or `None`
@@ -8832,7 +8780,7 @@ pub enum EditError {
         reason: String,
     },
     /// A 3D model that cannot be embedded
-    /// ([`EditSession::add_3d_annotation`]).
+    /// ([`ThreeDMut::add_3d_annotation`]).
     #[error(transparent)]
     ThreeD(#[from] crate::threed::ThreeDEmbedError),
     /// A header or footer that cannot be written

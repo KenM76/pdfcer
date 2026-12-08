@@ -1,11 +1,12 @@
 //! Writing one saved 3D view's measurements
-//! ([`EditSession::set_3d_view_measurements`]).
+//! ([`ThreeDMut::set_3d_view_measurements`]).
 
-use super::threed_views::{
+use super::ThreeDMut;
+use super::views::{
     COMMENT_DISCLOSURE, MEASURE_DISCLOSURE, REMOVED_COMMENT_DISCLOSURE, SHARED_DISCLOSURE,
     UNREAD_MEASURES_DISCLOSURE,
 };
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
+use crate::edit::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::threed::{
@@ -13,7 +14,7 @@ use crate::threed::{
     check_new_measurements, merge_measurements, put_measurements, view_slots,
 };
 
-impl EditSession {
+impl ThreeDMut<'_> {
     /// Set the `/MA` of the saved view `view_index` of the `/3D` annotation
     /// `annot_id` on page `page_index` to `measurements`, leaving every other
     /// key of that view and every other view as they are (ISO 32000-2
@@ -52,7 +53,7 @@ impl EditSession {
     /// # fn demo(session: &mut EditSession, annot: ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let m = ThreeDMeasurement::linear([0.0; 3], [3.0, 4.0, 0.0], [0.0, 0.0, 1.0], "mm")
     ///     .expect("a measurement");
-    /// let outcome = session.set_3d_view_measurements(0, annot, 0, &[m])?;
+    /// let outcome = session.three_d_mut().set_3d_view_measurements(0, annot, 0, &[m])?;
     /// assert_eq!(outcome.measurements_after, 1);
     /// # Ok(())
     /// # }
@@ -64,12 +65,13 @@ impl EditSession {
         view_index: usize,
         measurements: &[ThreeDMeasurement],
     ) -> Result<ThreeDViewMeasuresOutcome, EditError> {
-        let (_target, annot) = self.three_d_annot(page_index, annot_id)?;
-        let (stream_id, shared_stream) = self.three_d_stream_id(&annot)?;
-        let (write, merge) = self.view_measures_write(stream_id, view_index, measurements)?;
+        let this = &mut *self.session;
+        let (_target, annot) = this.three_d_annot(page_index, annot_id)?;
+        let (stream_id, shared_stream) = this.three_d_stream_id(&annot)?;
+        let (write, merge) = this.view_measures_write(stream_id, view_index, measurements)?;
         let written = write.as_ref().map(|w| w.id);
         if let Some(write) = write {
-            self.commit(Command {
+            this.commit(Command {
                 kind: CommandKind::SetThreeDViews,
                 objects: vec![write],
                 removals: Vec::new(),
@@ -88,7 +90,9 @@ impl EditSession {
             disclosures: disclosures(written.is_some(), &merge, shared_stream),
         })
     }
+}
 
+impl EditSession {
     /// The one write that gives view `view_index` these measurements, `None`
     /// when it already holds them, and how the `/MA` was merged.
     fn view_measures_write(

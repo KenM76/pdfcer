@@ -3615,7 +3615,7 @@ holds; the value is computed from the points and never re-measured:
 Each leaves the markup colour unset, which a reader takes as white (the `/C`
 default), so set `color` for a light background. 3D units (`/3DU`, Table 325) are not
 read. The write side of these fields is
-`EditSession::set_3d_views` (`02-editing-and-saving.md`).
+`session.three_d_mut().set_3d_views` (`02-editing-and-saving.md`).
 
 **Named views and the up axis** (`pdfcer-3d`, no feature gate).
 `NamedView` — `Iso`, `Front`, `Back`, `Left`, `Right`, `Top`, `Bottom`

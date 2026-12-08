@@ -52,7 +52,8 @@ pub(crate) fn cmd_view_measures_3d(a: &ViewMeasuresArgs<'_>) -> u8 {
         Err(why) => return refuse(why),
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let outcome = match session.set_3d_view_measurements(page_index, annot_id, a.view, &list) {
+    let mut three_d = session.three_d_mut();
+    let outcome = match three_d.set_3d_view_measurements(page_index, annot_id, a.view, &list) {
         Ok(o) => o,
         Err(err) => return refuse(err.to_string()),
     };

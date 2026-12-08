@@ -26,7 +26,7 @@ file pdfcer-cli/src/render_export.rs | 3518
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/annot_author.rs | 6137
-file pdfcer-core/src/edit.rs | 41925
+file pdfcer-core/src/edit.rs | 41873
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
@@ -121,7 +121,7 @@ fn pdfcer-cli/src/annot_edit.rs::cmd_rotate_annotation | 122
 fn pdfcer-cli/src/annot_edit.rs::cmd_set_annotation_flags | 93
 fn pdfcer-cli/src/annot_edit.rs::cmd_set_markup_note | 126
 fn pdfcer-cli/src/annot_edit.rs::cmd_set_markup_style | 141
-fn pdfcer-cli/src/bates_cmd.rs::cmd_bates_stamp | 108
+fn pdfcer-cli/src/bates_cmd.rs::cmd_bates_stamp | 106
 fn pdfcer-cli/src/dimension.rs::cmd_annotation_vertex | 195
 fn pdfcer-cli/src/dimension.rs::cmd_dimension_add | 273
 fn pdfcer-cli/src/dimension.rs::cmd_dimension_list | 254
@@ -268,7 +268,7 @@ fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::reindex_goto_e_targets | 121
 fn pdfcer-core/src/edit.rs::remove_bates | 102
 fn pdfcer-core/src/edit.rs::remove_fields_from_form | 293
-fn pdfcer-core/src/edit.rs::reshape_spec | 118
+fn pdfcer-core/src/edit.rs::reshape_spec | 110
 fn pdfcer-core/src/edit.rs::reusable_sig_field | 153
 fn pdfcer-core/src/edit.rs::rewrite_oc_sections | 144
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
@@ -523,7 +523,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 945
+type pdfcer-core::EditSession | 940
 type pdfcer-core::EditableTextModel | 51
 type pdfcer-core::Painter | 76
 type pdfcer-core::Walk | 71

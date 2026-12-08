@@ -1,15 +1,18 @@
-//! Embedding a 3D model ([`EditSession::add_3d_annotation`]) and replacing
-//! its poster ([`EditSession::set_3d_poster`]).
+//! Embedding a 3D model ([`ThreeDMut::add_3d_annotation`]) and replacing
+//! its poster ([`ThreeDMut::set_3d_poster`]).
 
-use super::{AnnotKind, Command, CommandKind, EditError, EditSession, MarkupOptions, ObjectWrite};
+use super::ThreeDMut;
 use crate::annot_author::{self, AuthoredTextAnnot, Color};
+use crate::edit::{
+    AnnotKind, Command, CommandKind, EditError, EditSession, MarkupOptions, ObjectWrite,
+};
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::threed::{
     ThreeDEmbedOutcome, ThreeDFormat, ThreeDPoster, ThreeDPosterOutcome, ThreeDSpec,
 };
 
-impl EditSession {
+impl ThreeDMut<'_> {
     /// Embed a U3D or PRC model as a **3D annotation** (ISO 32000-1
     /// §13.6.2 Table 298) on page `page_index`. One undo entry.
     ///
@@ -34,7 +37,7 @@ impl EditSession {
     /// # Errors
     ///
     /// [`EditError::ThreeD`] when the spec fails [`ThreeDSpec::validate`];
-    /// otherwise as [`Self::add_file_attachment_annotation`]. A model that
+    /// otherwise as [`crate::edit::AnnotationsMut::add_file_attachment_annotation`]. A model that
     /// cannot be rendered is not an error: it gets the placeholder.
     ///
     /// # Examples
@@ -47,7 +50,7 @@ impl EditSession {
     /// let mut session = EditSession::new(doc);
     /// let rect = Rect { llx: 72.0, lly: 400.0, urx: 372.0, ury: 700.0 };
     /// let outcome =
-    ///     session.add_3d_annotation(0, &ThreeDSpec::new(rect, prc)?, &MarkupOptions::default())?;
+    ///     session.three_d_mut().add_3d_annotation(0, &ThreeDSpec::new(rect, prc)?, &MarkupOptions::default())?;
     /// if let ThreeDPoster::Placeholder(why) = &outcome.poster {
     ///     println!("placeholder poster: {why}");
     /// }
@@ -60,10 +63,11 @@ impl EditSession {
         spec: &ThreeDSpec,
         options: &MarkupOptions,
     ) -> Result<ThreeDEmbedOutcome, EditError> {
+        let this = &mut *self.session;
         options.validate()?;
         spec.validate()?;
-        let document_version = self.core.base.version();
-        self.on_layer_if(page_index, options.layer, |s| {
+        let document_version = this.core.base.version();
+        this.on_layer_if(page_index, options.layer, |s| {
             let (slots, page_id) = s.annotation_author_target(page_index)?;
             let mut objects = Vec::new();
             let mut authored = annot_author::three_d_placeholder(spec.rect, spec.color);
@@ -135,7 +139,7 @@ impl EditSession {
     /// # fn demo(session: &mut EditSession, annot: ObjId, png: &[u8])
     /// #     -> Result<(), Box<dyn std::error::Error>> {
     /// let image = image_import::import(png)?;
-    /// let outcome = session.set_3d_poster(0, annot, &image)?;
+    /// let outcome = session.three_d_mut().set_3d_poster(0, annot, &image)?;
     /// assert_eq!(outcome.annot_id, annot);
     /// # Ok(())
     /// # }
@@ -146,7 +150,8 @@ impl EditSession {
         annot_id: ObjId,
         image: &ImportedImage,
     ) -> Result<ThreeDPosterOutcome, EditError> {
-        let (target, dict) = self.three_d_annot(page_index, annot_id)?;
+        let this = &mut *self.session;
+        let (target, dict) = this.three_d_annot(page_index, annot_id)?;
         let rect = target
             .rect
             .ok_or_else(|| EditError::AnnotationRectMissing {
@@ -154,14 +159,14 @@ impl EditSession {
             })?;
         let mut objects = Vec::new();
         let mut authored = annot_author::three_d_placeholder(rect, Color::Gray(0.0));
-        let poster_image_id = self.attach_fitted_image(&mut authored, image, &mut objects)?;
-        let appearance_id = ObjId::new(self.alloc_number()?, 0);
+        let poster_image_id = this.attach_fitted_image(&mut authored, image, &mut objects)?;
+        let appearance_id = ObjId::new(this.alloc_number()?, 0);
         let mut ap_dict = authored.ap_dict;
         ap_dict.insert(
             Name::from(b"Length"),
             Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
         );
-        let data_span = self.stage_bytes(&authored.ap_content);
+        let data_span = this.stage_bytes(&authored.ap_content);
         objects.push(ObjectWrite {
             id: appearance_id,
             before: None,
@@ -170,7 +175,7 @@ impl EditSession {
                 data_span,
             })),
         });
-        let mut ap = match dict.get(b"AP").map(|o| self.resolve_value(o)) {
+        let mut ap = match dict.get(b"AP").map(|o| this.resolve_value(o)) {
             Some(Object::Dict(existing)) => existing.clone(),
             _ => Dict::new(),
         };
@@ -179,10 +184,10 @@ impl EditSession {
         annot.insert(Name::from(b"AP"), Object::Dict(ap));
         objects.push(ObjectWrite {
             id: annot_id,
-            before: self.core.state.get(&annot_id).cloned(),
+            before: this.core.state.get(&annot_id).cloned(),
             after: Some(Object::Dict(annot)),
         });
-        self.commit(Command {
+        this.commit(Command {
             kind: CommandKind::SetThreeDPoster,
             objects,
             removals: Vec::new(),
@@ -194,7 +199,9 @@ impl EditSession {
             poster_image_id,
         })
     }
+}
 
+impl EditSession {
     /// Draw `spec`'s poster into `authored`: the supplied image, else the
     /// rendered default view, else the placeholder (whose colour goes in
     /// `/C` for `three_d_poster_rebuild` to redraw it on resize).
@@ -224,7 +231,7 @@ impl EditSession {
 
     /// Stage `img` as an image XObject and make `authored`'s appearance draw
     /// it as `/Poster`, fitted inside `authored.rect`. Returns the image id.
-    pub(super) fn attach_fitted_image(
+    pub(in crate::edit) fn attach_fitted_image(
         &mut self,
         authored: &mut AuthoredTextAnnot,
         img: &ImportedImage,

@@ -116,12 +116,10 @@ pub(crate) fn cmd_embed_3d(a: &EmbedThreeDArgs<'_>) -> u8 {
         ..Default::default()
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let outcome = match session.add_3d_annotation(page_index, &spec, &options) {
+    let mut three_d = session.three_d_mut();
+    let outcome = match three_d.add_3d_annotation(page_index, &spec, &options) {
         Ok(o) => o,
-        Err(err) => {
-            eprintln!("pdfcer: {}: {err}", a.input.display());
-            return exit::EDIT_REFUSED;
-        }
+        Err(err) => return edit_refused(a.input, err),
     };
     println!(
         "3d-embed {} page={} annot={} stream={} format={} bytes={} poster={} activate={} mode={} applied={}",
@@ -141,7 +139,7 @@ pub(crate) fn cmd_embed_3d(a: &EmbedThreeDArgs<'_>) -> u8 {
     // A glTF model with lights is lit by them, as a PRC or U3D model is.
     let converted = gltf.as_ref().is_some_and(|g| g.1 == 0);
     if let Err(code) = light_view(
-        &mut session,
+        &mut session.three_d_mut(),
         page_index,
         outcome.annot_id,
         &spec,
@@ -187,16 +185,16 @@ fn print_format_lines(format: ThreeDFormatArg, spec: &ThreeDSpec, gltf: Option<&
 /// Write the default view lit by the scheme `arg` names (with `auto`,
 /// `cad` for a `converted` glTF model without lights, else nothing),
 /// saying so
-/// ([`pdfcer_core::edit::EditSession::set_3d_opening_view`]).
+/// ([`pdfcer_core::edit::ThreeDMut::set_3d_opening_view`]).
 fn light_view(
-    session: &mut pdfcer_core::edit::EditSession,
+    three_d: &mut pdfcer_core::edit::ThreeDMut<'_>,
     page_index: usize,
     annot: pdfcer_core::object::ObjId,
     spec: &ThreeDSpec,
     arg: ThreeDLightingArg,
     converted: bool,
 ) -> Result<(), u8> {
-    match session.set_3d_opening_view(page_index, annot, spec, scheme_of(arg), converted) {
+    match three_d.set_3d_opening_view(page_index, annot, spec, scheme_of(arg), converted) {
         Ok(Some(opened)) => {
             let hint = if opened.automatic {
                 "; --lighting picks another"
@@ -339,12 +337,10 @@ pub(crate) fn cmd_set_3d_poster(a: &PosterThreeDArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let outcome = match session.set_3d_poster(page_index, annot_id, &image) {
+    let mut three_d = session.three_d_mut();
+    let outcome = match three_d.set_3d_poster(page_index, annot_id, &image) {
         Ok(o) => o,
-        Err(err) => {
-            eprintln!("pdfcer: {}: {err}", a.input.display());
-            return exit::EDIT_REFUSED;
-        }
+        Err(err) => return edit_refused(a.input, err),
     };
     let (w, h) = image.display_size_px();
     println!(

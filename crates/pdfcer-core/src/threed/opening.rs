@@ -1,14 +1,14 @@
 //! A placed model's opening view: the view a reader opens a new `/3D`
 //! annotation on, framed as its rendered poster and lit by a chosen scheme
-//! ([`crate::edit::EditSession::set_3d_opening_view`]).
+//! ([`crate::edit::ThreeDMut::set_3d_opening_view`]).
 
 use super::{ThreeDLighting, ThreeDSavedView, ThreeDSpec, ThreeDViewsOutcome};
 
-/// The name of the view [`crate::edit::EditSession::set_3d_opening_view`]
+/// The name of the view [`crate::edit::ThreeDMut::set_3d_opening_view`]
 /// writes.
 pub const OPENING_VIEW_NAME: &str = "Default";
 
-/// What [`crate::edit::EditSession::set_3d_opening_view`] wrote.
+/// What [`crate::edit::ThreeDMut::set_3d_opening_view`] wrote.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ThreeDOpeningView {
