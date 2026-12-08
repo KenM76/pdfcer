@@ -84,7 +84,7 @@
 //! semantics as a stroke width.
 #![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
-use pdfcer_annot::style::Color;
+use pdfcer_model::device_color::Color;
 
 use super::author::DimensionStyle;
 use super::centre::CentreMarkSize;

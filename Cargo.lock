@@ -1191,7 +1191,6 @@ dependencies = [
 name = "pdfcer-dimension"
 version = "0.194.0"
 dependencies = [
- "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
@@ -1267,6 +1266,7 @@ name = "pdfcer-geom"
 version = "0.194.0"
 dependencies = [
  "pdfcer-color",
+ "pdfcer-model",
 ]
 
 [[package]]
@@ -1342,6 +1342,7 @@ dependencies = [
  "cbc",
  "flate2",
  "getrandom",
+ "pdfcer-color",
  "sha2",
  "thiserror",
  "weezl",

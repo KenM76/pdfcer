@@ -36,6 +36,7 @@
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::standard14_font_dict;
 use pdfcer_geom::geometry::Point;
+use pdfcer_model::device_color::Color;
 use pdfcer_model::object::{Dict, Name, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
@@ -106,7 +107,7 @@ pub struct DimensionStyle {
     pub arrow_form: ArrowForm,
     /// Line, text and terminator colour, in the device space it names: Gray,
     /// RGB or CMYK (`g`/`rg`/`k` in the appearance, a 1-, 3- or 4-number `/C`).
-    pub color: pdfcer_annot::style::Color,
+    pub color: Color,
     /// The tolerance drawn beside (or, for a limit tolerance, instead of) the
     /// nominal value.
     pub tolerance: Tolerance,
@@ -837,14 +838,12 @@ pub(super) fn begin_strokes(b: &mut ContentBuilder, style: DimensionStyle) {
 
 /// `color` as the operators [`begin_strokes`] writes it: a pure grey RGB as
 /// `g`/`G`, everything else in its own space.
-pub(super) fn stroke_paint(color: pdfcer_annot::style::Color) -> pdfcer_annot::style::Color {
+pub(super) fn stroke_paint(color: Color) -> Color {
     match color {
         // Exact equality is the intent: only an untouched/explicitly-grey
         // colour takes the legacy path.
         #[allow(clippy::float_cmp)]
-        pdfcer_annot::style::Color::Rgb(r, g, bl) if r == g && g == bl => {
-            pdfcer_annot::style::Color::Gray(r)
-        }
+        Color::Rgb(r, g, bl) if r == g && g == bl => Color::Gray(r),
         other => other,
     }
 }

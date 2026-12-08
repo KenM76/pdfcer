@@ -647,3 +647,13 @@ pub fn rect_corners(x: f64, y: f64, w: f64, h: f64) -> [Point; 4] {
         Point::new(x, y + h),
     ]
 }
+
+/// A vector [`Rgb`] as DeviceRGB, so an RGB swatch passes straight to any
+/// verb taking a [`Color`](pdfcer_model::device_color::Color). Each `f32`
+/// component keeps its shortest spelling (`0.3`, not `0.30000001192092896`).
+impl From<Rgb> for pdfcer_model::device_color::Color {
+    fn from(c: Rgb) -> Self {
+        use pdfcer_model::device_color::mk_component;
+        Self::Rgb(mk_component(c.r), mk_component(c.g), mk_component(c.b))
+    }
+}

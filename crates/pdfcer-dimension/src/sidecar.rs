@@ -46,7 +46,7 @@ use super::part_stroke::PartStroke;
 use super::style::{ArrowForm, GroupStyle, StyleOverrides};
 use super::tolerance::Tolerance;
 use super::units::{DecimalMarker, FractionMode, NumberFormat, ScaleState, Unit};
-use pdfcer_annot::style::Color;
+use pdfcer_model::device_color::Color;
 
 /// The sidecar schema version pdfcer writes (bumped only on a breaking layout
 /// change; readers ignore unknown extra keys, §14.5 forward-compat).

@@ -22,6 +22,7 @@
     clippy::unimplemented
 )]
 
+mod device_color;
 pub mod face_name;
 pub mod font_embed;
 pub mod fontdata;

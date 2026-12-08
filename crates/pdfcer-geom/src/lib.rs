@@ -1,8 +1,8 @@
 //! 2-D affine geometry for pdfcer (ISO 32000-1 §8.3, §8.5).
 //!
 //! [`geometry`] holds [`geometry::Point`], [`geometry::Matrix`],
-//! [`geometry::Bounds`] and [`geometry::Rgb`]. Depends only on
-//! `pdfcer-color`; `pdfcer-core` re-exports the module at `vector::geometry`.
+//! [`geometry::Bounds`] and [`geometry::Rgb`]. Depends on
+//! `pdfcer-color` and `pdfcer-model` (for `Rgb` into the device colour); `pdfcer-core` re-exports the module at `vector::geometry`.
 
 #![forbid(unsafe_code)]
 #![deny(

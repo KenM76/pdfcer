@@ -6,7 +6,7 @@
 use super::dash::DimDash;
 use super::group::DimStandard;
 use super::line_type::LineTypeRef;
-use pdfcer_annot::style::Color;
+use pdfcer_model::device_color::Color;
 
 /// Overrides for the stroke of one drawn part of a ce dimension (today the
 /// circle of a radius/diameter ce dimension). Every `None` follows the ce

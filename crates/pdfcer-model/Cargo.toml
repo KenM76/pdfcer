@@ -15,6 +15,8 @@ keywords = ["pdf", "parser", "cos", "xref", "iso-32000"]
 categories = ["parser-implementations", "encoding"]
 
 [dependencies]
+# device_color::Color::to_device_rgb renders CMYK through its conversion.
+pdfcer-color.workspace = true
 # thiserror: the ecosystem-standard derive for well-behaved error types
 # (Rust API Guidelines C-GOOD-ERR — errors implement std::error::Error and
 # are Send + Sync + 'static). License: MIT OR Apache-2.0 (permissive, no

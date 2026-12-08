@@ -19,6 +19,8 @@ categories = ["graphics", "mathematics"]
 [dependencies]
 # Device colour conversion for Rgb, and the CMYK intent it takes.
 pdfcer-color.workspace = true
+# From<Rgb> for the device colour value type.
+pdfcer-model.workspace = true
 
 [[test]]
 name = "all"
