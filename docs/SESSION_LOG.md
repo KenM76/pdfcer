@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1880th filing) — `package-portable.py` honours `CARGO_TARGET_DIR` (`0a7e1276`); 1879th filing pushed
+
+**Filed (engineer-reported, from the engineer's shell; this role checked no git, CI, GitHub or backup state):**
+- `0a7e1276` "fix(tools): package-portable finds binaries under CARGO_TARGET_DIR", unreleased, tools-only (5+/2-). `TARGET = Path(os.environ.get("CARGO_TARGET_DIR") or REPO / "target")` in `tools/package-portable.py`; `target/release` and `target/tesseract-bundle` resolve through it.
+- Verified: `--no-build` from `x-filing` with `CARGO_TARGET_DIR=D:/Dev/pdfcer/target` packaged `pdfcer.exe` (56,951,296 B) and the tesseract bundle with no junctions; test output deleted. The two release-time junctions were removed.
+- Closes the "open tooling item (no Pass number minted)" in the 1879th filing, by reference, no Pass ID.
+- 1879th filing `f0bc3931` pushed to `main` (engineer-reported: main = `f0bc3931`).
+- `ROADMAP.md`: short Shipped entry, and a CLOSED note on the `v0.194.0` entry's Portable bullet. `FEATURES.md`: no change.
+
+**Decisions:** none. Next free Pass `827.0`; decision 235.
+
+**For next session:** post-release queue as in the 1879th filing minus the `CARGO_TARGET_DIR` item. Whether the 2026-12-02 backlog pause still holds was not stated; ask.
+
 ## 2026-12-08 (1879th filing) — `v0.194.0` PUBLISHED (tag on `a9c6a833`); channel reply for `X161` / `X066`
 
 **Filed (engineer-reported, from the engineer's shell; this role checked no git, CI, GitHub, OneDrive or backup state):**
