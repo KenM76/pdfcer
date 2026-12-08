@@ -5,8 +5,8 @@ use super::{
     FieldAppearance, FontResource, Quadding, Rect, VarTextError, WidgetChrome, field_box_art,
     field_has_border, text_form_dict, vartext,
 };
-use crate::edit::BorderStyle;
 use crate::field_display::ListRows;
+use pdfcer_annot::style::BorderStyle;
 
 /// Build a `w × h` list box showing `rows`, with `/DA` `da` and `/Q` `quad`.
 ///
@@ -16,7 +16,8 @@ use crate::field_display::ListRows;
 /// # Errors
 ///
 /// As [`vartext::build_list_box_text`].
-pub(crate) fn build_list_box_appearance(
+#[doc(hidden)]
+pub fn build_list_box_appearance(
     w: f64,
     h: f64,
     rows: &ListRows,

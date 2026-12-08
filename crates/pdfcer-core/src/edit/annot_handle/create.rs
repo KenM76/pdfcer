@@ -184,11 +184,11 @@ impl AnnotationsMut<'_> {
         validate_geometry(spec)?;
         let authored = annot_author::build_appearance_opts(
             spec,
-            &annot_author::AppearanceOptions {
-                quad_order: self.session.quad_point_order,
-                dash: options.dash.clone(),
-                highlighter: options.highlighter,
-            },
+            &annot_author::AppearanceOptions::new(
+                self.session.quad_point_order,
+                options.dash.clone(),
+                options.highlighter,
+            ),
         );
         let clip = markup_content_clip(&authored, options.opacity);
         let before = match self.session.objects_mut().page_objects(page_index) {

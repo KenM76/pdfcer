@@ -7,10 +7,10 @@ use super::{
     Color, FreeTextFrame, LineEnding, emit_line_ending, line_ending_of, read_border_effect,
     read_name_value, read_numbers,
 };
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, Object};
-use crate::page_tree::Rect;
-use crate::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::content::{ContentBuilder, LineCap, LineJoin, Paint};
 
 /// A `/FreeText` callout line and the text box it leads to (§12.5.6.6,
 /// `/IT /FreeTextCallout`). Coordinates are in default user space.
@@ -193,7 +193,8 @@ pub(super) fn read_callout<G: ObjectGraph + ?Sized>(
 /// but does not depict: a callout `/LE` style outside [`LineEnding`], a
 /// callout `/CL` that is not four or six numbers, and a cloudy `/BE`
 /// (pdfcer draws a FreeText's border straight).
-pub(crate) fn keys_not_drawn<G: ObjectGraph + ?Sized>(graph: &G, annot: &Dict) -> Vec<String> {
+#[doc(hidden)]
+pub fn keys_not_drawn<G: ObjectGraph + ?Sized>(graph: &G, annot: &Dict) -> Vec<String> {
     let mut keys = Vec::new();
     if is_callout(graph, annot) {
         if read_callout(graph, annot).is_none() && annot.contains_key(b"CL") {

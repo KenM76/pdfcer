@@ -65,7 +65,7 @@ const MAX_BLANK_PARAGRAPHS: usize = MAX_RICH_BYTES / "<p></p>".len();
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::richtext::{self, Run, Style};
+/// use pdfcer_forms::richtext::{self, Run, Style};
 ///
 /// let runs = vec![
 ///     Run { text: "plain ".into(), style: Style::default(), paragraph: 0 },

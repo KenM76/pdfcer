@@ -4,8 +4,6 @@ dup pdfcer-core::op_span in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit
 dup pdfcer-core::put_bytes in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/clip.rs
 dup pdfcer-core::put_f64 in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/clip.rs
 dup pdfcer-core::put_u32 in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/clip.rs
-dup pdfcer-core::rect_array in pdfcer-core/src/annot_author.rs, pdfcer-core/src/edit.rs
-dup pdfcer-core::rect_object in pdfcer-core/src/annot_author.rs, pdfcer-core/src/pageops/scale.rs
 dup pdfcer-core::stage in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
 file pdfcer-annot/src/annot.rs | 2583
@@ -25,7 +23,6 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/annot_author.rs | 6137
 file pdfcer-core/src/edit.rs | 38146
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
@@ -61,6 +58,7 @@ file pdfcer-fonts/src/fontdata/mod.rs | 922
 file pdfcer-fonts/src/fontdata/tables.rs | 2582
 file pdfcer-fonts/src/fontinfo.rs | 2101
 file pdfcer-fonts/src/vartext.rs | 1406
+file pdfcer-forms/src/annot_author.rs | 6132
 file pdfcer-forms/src/fdf.rs | 912
 file pdfcer-forms/src/forms.rs | 3250
 file pdfcer-function/src/function.rs | 3393
@@ -204,20 +202,6 @@ fn pdfcer-cli/src/sign.rs::report_assemble | 99
 fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack | 91
 fn pdfcer-cli/src/structure.rs::cmd_list_objects | 90
 fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
-fn pdfcer-core/src/annot_author.rs::build_appearance_inner | 109
-fn pdfcer-core/src/annot_author.rs::build_radio_button_appearances | 102
-fn pdfcer-core/src/annot_author.rs::cloud_path | 84
-fn pdfcer-core/src/annot_author.rs::decode_spec | 138
-fn pdfcer-core/src/annot_author.rs::encode_spec | 119
-fn pdfcer-core/src/annot_author.rs::file_attachment | 99
-fn pdfcer-core/src/annot_author.rs::fit_stamp_label | 82
-fn pdfcer-core/src/annot_author.rs::rectangle_like | 110
-fn pdfcer-core/src/annot_author.rs::sound | 99
-fn pdfcer-core/src/annot_author.rs::spec_from_dict | 168
-fn pdfcer-core/src/annot_author.rs::stamp | 118
-fn pdfcer-core/src/annot_author.rs::text_markup | 94
-fn pdfcer-core/src/annot_author.rs::text_spec_from_dict | 104
-fn pdfcer-core/src/annot_author.rs::transform_spec | 166
 fn pdfcer-core/src/edit.rs::acroform_write_parts | 82
 fn pdfcer-core/src/edit.rs::add_image | 113
 fn pdfcer-core/src/edit.rs::add_markup_inner | 156
@@ -228,10 +212,8 @@ fn pdfcer-core/src/edit.rs::adopt_plan | 131
 fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
 fn pdfcer-core/src/edit.rs::append_outline_items | 93
 fn pdfcer-core/src/edit.rs::apply_ink_edit | 122
-fn pdfcer-core/src/edit.rs::apply_markup_style | 153
 fn pdfcer-core/src/edit.rs::build_button_states | 137
 fn pdfcer-core/src/edit.rs::button_ap_plan | 112
-fn pdfcer-core/src/edit.rs::composite_font_codes | 94
 fn pdfcer-core/src/edit.rs::delete_layer | 134
 fn pdfcer-core/src/edit.rs::disclose_submit | 109
 fn pdfcer-core/src/edit.rs::dropped_properties | 83
@@ -397,6 +379,22 @@ fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 221
 fn pdfcer-emf/src/lib.rs::write_ops | 91
 fn pdfcer-fonts/src/fontinfo.rs::model | 113
 fn pdfcer-fonts/src/vartext.rs::build_variable_text | 153
+fn pdfcer-forms/src/annot_author.rs::build_appearance_inner | 109
+fn pdfcer-forms/src/annot_author.rs::build_radio_button_appearances | 102
+fn pdfcer-forms/src/annot_author.rs::cloud_path | 84
+fn pdfcer-forms/src/annot_author.rs::decode_spec | 138
+fn pdfcer-forms/src/annot_author.rs::encode_spec | 119
+fn pdfcer-forms/src/annot_author.rs::file_attachment | 99
+fn pdfcer-forms/src/annot_author.rs::fit_stamp_label | 82
+fn pdfcer-forms/src/annot_author.rs::rectangle_like | 110
+fn pdfcer-forms/src/annot_author.rs::sound | 99
+fn pdfcer-forms/src/annot_author.rs::spec_from_dict | 168
+fn pdfcer-forms/src/annot_author.rs::stamp | 118
+fn pdfcer-forms/src/annot_author.rs::text_markup | 94
+fn pdfcer-forms/src/annot_author.rs::text_spec_from_dict | 104
+fn pdfcer-forms/src/annot_author.rs::transform_spec | 166
+fn pdfcer-forms/src/annot_author/restyle.rs::apply_markup_style | 153
+fn pdfcer-forms/src/dr_fonts.rs::composite_font_codes | 94
 fn pdfcer-forms/src/fdf.rs::parse_element | 85
 fn pdfcer-forms/src/form_script/recompute.rs::plan | 92
 fn pdfcer-forms/src/forms.rs::model_widget | 110

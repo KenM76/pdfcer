@@ -1240,11 +1240,15 @@ dependencies = [
 name = "pdfcer-forms"
 version = "0.193.0"
 dependencies = [
+ "pdfcer-3d-annot",
  "pdfcer-annot",
+ "pdfcer-color",
+ "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-session",
+ "pdfcer-text",
  "thiserror",
 ]
 

@@ -181,14 +181,7 @@ impl FaceCandidate {
     }
 }
 
-/// `base_font` without a §9.6.4 subset tag (`ABCDEF+`).
-#[must_use]
-pub fn strip_subset_tag(base_font: &str) -> &str {
-    match base_font.split_once('+') {
-        Some((tag, rest)) if tag.len() == 6 && tag.bytes().all(|b| b.is_ascii_uppercase()) => rest,
-        _ => base_font,
-    }
-}
+pub use crate::face_name::strip_subset_tag;
 
 /// Rung 1: whether `postscript_name` (name ID 6) is `base_font` with any
 /// subset tag removed. Exact, case-sensitive.

@@ -1128,18 +1128,12 @@ const fn missing_as_token(policy: MissingAppearanceState) -> &'static str {
 /// [`separation_token`].
 /// The settings-file token for a [`FreeTextC`].
 const fn free_text_c_token(c: FreeTextC) -> &'static str {
-    match c {
-        FreeTextC::Fill => "fill",
-        FreeTextC::Border => "border",
-    }
+    c.settings_token()
 }
 
 /// The settings-file token for a [`RichStylePrecedence`].
 const fn rich_style_precedence_token(p: RichStylePrecedence) -> &'static str {
-    match p {
-        RichStylePrecedence::DefaultAppearanceFirst => "default_appearance_first",
-        RichStylePrecedence::RichStyleFirst => "rich_style_first",
-    }
+    p.settings_token()
 }
 
 /// The settings-file token for a [`QuadPointOrder`].

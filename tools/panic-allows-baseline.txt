@@ -22,12 +22,16 @@ crates/pdfcer-dimension/src/sidecar.rs | arithmetic_side_effects | const SIDECAR
 crates/pdfcer-dimension/src/style.rs | arithmetic_side_effects | enum ArrowForm
 crates/pdfcer-dimension/src/units.rs | arithmetic_side_effects | enum Unit
 crates/pdfcer-fonts/src/textstring.rs | indexing_slicing | fn build_pdf_doc_encoding
+crates/pdfcer-forms/src/annot_author.rs | arithmetic_side_effects | enum TextMarkupKind
+crates/pdfcer-forms/src/dr_fonts.rs | arithmetic_side_effects | fn quarter_turn_matrix
 crates/pdfcer-forms/src/fdf.rs | arithmetic_side_effects | struct FieldData
 crates/pdfcer-forms/src/field_display.rs | arithmetic_side_effects | struct DisplayNotes
 crates/pdfcer-forms/src/form_script/mod.rs | arithmetic_side_effects | mod calc;
 crates/pdfcer-forms/src/formcsv.rs | arithmetic_side_effects | const FORMULA_LEADS
 crates/pdfcer-forms/src/forms.rs | arithmetic_side_effects | const MAX_FORM_FIELDS
+crates/pdfcer-forms/src/richtext.rs | arithmetic_side_effects | mod draw;
 crates/pdfcer-forms/src/test_support.rs | arithmetic_side_effects | fn build_pdf_bytes
+crates/pdfcer-forms/src/widget_draw.rs | arithmetic_side_effects | mod geometry;
 crates/pdfcer-geom/src/geometry.rs | arithmetic_side_effects | struct Point
 crates/pdfcer-import/src/emf_import/dc.rs | arithmetic_side_effects | struct Affine
 crates/pdfcer-import/src/emf_import/draw.rs | arithmetic_side_effects | struct Bracket

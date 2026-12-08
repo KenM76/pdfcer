@@ -179,3 +179,16 @@ pub use synth::{
     BOLD_STROKE_RATIO, OBLIQUE_TAN, StyleSynthesis, SynthesisOffer, SynthesisPath,
     bold_stroke_width, detect as detect_style_synthesis,
 };
+
+/// A Format colour ([`NewFill`]) in the device space it
+/// names. A missing component reads as 0.
+impl From<&NewFill> for crate::annot_author::Color {
+    fn from(fill: &NewFill) -> Self {
+        let c = |i: usize| fill.components.get(i).copied().unwrap_or(0.0);
+        match fill.model {
+            FillModel::Gray => Self::Gray(c(0)),
+            FillModel::Rgb => Self::Rgb(c(0), c(1), c(2)),
+            FillModel::Cmyk => Self::Cmyk(c(0), c(1), c(2), c(3)),
+        }
+    }
+}

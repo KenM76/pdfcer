@@ -26,9 +26,19 @@ pdfcer-annot.workspace = true
 pdfcer-geom.workspace = true
 # The script `Trigger` kind, for form_script.
 pdfcer-session.workspace = true
+# ToUnicode CMaps of a composite /DR font.
+pdfcer-text.workspace = true
+# Sound annotation data, for annot_author's /Sound spec.
+pdfcer-3d-annot.workspace = true
+# The measurement-kind key annot_author reads back from a ce dimension.
+pdfcer-dimension.workspace = true
 # FdfError, CsvError.
 thiserror = "2"
 
 [[test]]
 name = "all"
 path = "tests/all.rs"
+
+[dev-dependencies]
+# cmyk_to_srgb, for the redact /IC test.
+pdfcer-color.workspace = true

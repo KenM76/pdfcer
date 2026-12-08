@@ -165,7 +165,7 @@ impl EditSession {
     pub(super) fn redraw_matrix(&self, widget: &forms::Widget, quarter: i64) -> Option<[f64; 6]> {
         match self.free_turn(widget) {
             Some(t) => Some(rotation_matrix(quarter as f64 + t.degrees)),
-            None => Self::quarter_turn_matrix(quarter),
+            None => pdfcer_forms::dr_fonts::quarter_turn_matrix(quarter),
         }
     }
 

@@ -9,11 +9,10 @@
 use std::borrow::Cow;
 
 use super::{WidgetAppearances, comb_cells, displayed_text};
-use crate::edit::EditSession;
 use crate::forms::{Field, FieldFlags, FieldType};
-use crate::object::ObjId;
-use crate::page_tree::Rect;
-use crate::vartext::{self, CharSpan, TextLayout};
+use pdfcer_fonts::vartext::{self, CharSpan, TextLayout};
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 /// A point in page space (PDF user space, y up).
 pub type PagePoint = [f64; 2];
@@ -152,7 +151,7 @@ impl WidgetAppearances {
             Cow::Borrowed(_) => laid,
         };
         let turn =
-            EditSession::quarter_turn_matrix(quarter).unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+            crate::dr_fonts::quarter_turn_matrix(quarter).unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
         Some(FieldTextGeometry::new(laid, place(turn, bbox, rect)))
     }
 }

@@ -6,24 +6,29 @@
 //! dynamically at viewing time"; §12.5.2's `/AP` row lets a handler supply
 //! its own appearance for any widget. The obligation is on pixels, not
 //! bytes: [`WidgetAppearances`] lays a widget out exactly as
-//! [`crate::edit::EditSession::regenerate_appearances`] would, and hands the
+//! `pdfcer_core::edit::EditSession::regenerate_appearances` would, and hands the
 //! result to a renderer. The document is untouched.
+
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use crate::annot::AppearanceKind;
 use crate::annot_author::{self, CheckStyle, WidgetChrome};
-use crate::edit::{EditSession, choice_display_text};
+use crate::field_display::choice_display_text;
 use crate::field_display::{self, DisplayNotes};
 use crate::forms::{self, ButtonKind, Field, FieldFlags, FieldType, FieldValue, Widget};
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::textstring::decode_text_string;
-use crate::vartext::FontResource;
-use crate::view::DocumentView;
+use pdfcer_annot::annot::AppearanceKind;
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_fonts::vartext::FontResource;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 mod geometry;
-pub(crate) mod signature;
+#[doc(hidden)]
+pub mod signature;
 pub use geometry::{FieldCaret, FieldTextChar, FieldTextGeometry, FieldTextLine, PagePoint};
 pub use signature::{
     APPEARANCE_MAX_SIZE, APPEARANCE_MIN_SIZE, SignatureAppearance, SignatureAppearanceBuilder,
@@ -96,7 +101,7 @@ impl WidgetAppearances {
                 index.insert(widget.id, (fi, wi));
             }
         }
-        let fonts = EditSession::dr_fonts_of(view, view);
+        let fonts = crate::dr_fonts::dr_fonts_of(view, view);
         Some(Self {
             faces: crate::richtext::draw::dr_faces(view, &fonts),
             fonts,
@@ -159,9 +164,9 @@ impl WidgetAppearances {
         };
         let mut out = self.draw(view, field, widget, (w, h), kind)?;
         if field.field_type != Some(FieldType::Signature) {
-            EditSession::bind_dr_fonts_of(view, view, &mut out.ap_dict);
+            crate::dr_fonts::bind_dr_fonts_of(view, view, &mut out.ap_dict);
         }
-        if let Some(m) = EditSession::quarter_turn_matrix(quarter) {
+        if let Some(m) = crate::dr_fonts::quarter_turn_matrix(quarter) {
             out.ap_dict.insert(
                 Name::from(b"Matrix"),
                 Object::Array(m.iter().map(|v| Object::Real(*v)).collect()),
@@ -381,7 +386,8 @@ fn chrome_of(widget: &Widget) -> WidgetChrome {
 /// The text a field shows for `text`: a `Password` field's value is
 /// "echoed in some unreadable form, such as asterisks" (§12.7.4.3 Table 228,
 /// bit 14).
-pub(crate) fn displayed_text<'a>(field: &Field, text: &'a str) -> Cow<'a, str> {
+#[doc(hidden)]
+pub fn displayed_text<'a>(field: &Field, text: &'a str) -> Cow<'a, str> {
     if field.flags.has(FieldFlags::PASSWORD) {
         Cow::Owned("*".repeat(text.chars().filter(|c| !matches!(c, '\r' | '\n')).count()))
     } else {
@@ -392,7 +398,8 @@ pub(crate) fn displayed_text<'a>(field: &Field, text: &'a str) -> Cow<'a, str> {
 /// The comb cell count, only where Table 228 bit 25 permits a comb: `/MaxLen`
 /// present and positive, Multiline/Password/FileSelect clear. An ill-formed
 /// comb is drawn as plain text.
-pub(crate) fn comb_cells(field: &Field, multiline: bool) -> Option<usize> {
+#[doc(hidden)]
+pub fn comb_cells(field: &Field, multiline: bool) -> Option<usize> {
     let f = field.flags;
     (f.has(FieldFlags::COMB)
         && !multiline

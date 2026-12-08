@@ -326,11 +326,11 @@ impl EditSession {
                 border_width: border.width,
                 border_effect: None,
             },
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
-                dash: border.dash.clone(),
-                ..Default::default()
-            },
+            &annot_author::AppearanceOptions::new(
+                self.quad_point_order,
+                border.dash.clone(),
+                false,
+            ),
         );
         for key in [&b"BS"[..], b"C"] {
             if let Some(v) = authored.annot.get(key) {

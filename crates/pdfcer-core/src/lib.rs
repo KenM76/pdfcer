@@ -45,8 +45,8 @@
 )]
 
 pub use pdfcer_annot::annot;
-pub mod annot_author;
 pub use pdfcer_attach as attachments;
+pub use pdfcer_forms::annot_author;
 pub use pdfcer_pagemarks::bates;
 /// Build provenance — what this binary is and when it was made
 /// (`Pass 101.0`; see the module's own docs for the `icccer` question).
@@ -108,7 +108,7 @@ mod redact_overlay_trim;
 mod redact_proof;
 mod redact_quad_inset;
 mod redact_vector;
-pub mod richtext;
+pub use pdfcer_forms::richtext;
 pub use pdfcer_pagemarks::running_text;
 pub mod settings;
 #[cfg(feature = "signing")]
@@ -134,7 +134,7 @@ pub mod transparency;
 #[cfg(feature = "signing")]
 use pdfcer_sign::tst_info;
 pub mod vector;
-pub mod widget_draw;
+pub use pdfcer_forms::widget_draw;
 pub mod wrapper;
 pub mod xcut;
 pub mod xfa;

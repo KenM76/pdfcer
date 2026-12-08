@@ -288,15 +288,6 @@ fn rect_of(resolve: &dyn Fn(&Object) -> Object, o: &Object) -> Option<Rect> {
     }
 }
 
-fn rect_object(r: Rect) -> Object {
-    Object::Array(vec![
-        Object::Real(r.llx),
-        Object::Real(r.lly),
-        Object::Real(r.urx),
-        Object::Real(r.ury),
-    ])
-}
-
 /// Map a rectangle; the result is re-normalized (§7.9.5).
 #[must_use]
 pub(crate) fn map_rect(r: Rect, p: &PagePlacement) -> Rect {
@@ -342,7 +333,10 @@ pub(crate) fn transform_annotation(
         } else {
             map_rect(r, p)
         };
-        out.insert(Name::from(b"Rect"), rect_object(mapped));
+        out.insert(
+            Name::from(b"Rect"),
+            pdfcer_forms::annot_author::rect_array(mapped),
+        );
         changed = true;
     }
     if fixed_size {
@@ -463,7 +457,10 @@ pub(crate) fn transform_viewport(
 ) -> Option<Dict> {
     let r = vp.get(b"BBox").and_then(|o| rect_of(resolve, o))?;
     let mut out = vp.clone();
-    out.insert(Name::from(b"BBox"), rect_object(map_rect(r, p)));
+    out.insert(
+        Name::from(b"BBox"),
+        pdfcer_forms::annot_author::rect_array(map_rect(r, p)),
+    );
     Some(out)
 }
 
@@ -475,7 +472,10 @@ pub(crate) fn transform_bead(
 ) -> Option<Dict> {
     let r = bead.get(b"R").and_then(|o| rect_of(resolve, o))?;
     let mut out = bead.clone();
-    out.insert(Name::from(b"R"), rect_object(map_rect(r, p)));
+    out.insert(
+        Name::from(b"R"),
+        pdfcer_forms::annot_author::rect_array(map_rect(r, p)),
+    );
     Some(out)
 }
 

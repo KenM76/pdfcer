@@ -257,11 +257,11 @@ fn resize_annotation(
                     dict,
                     &annot_author::build_appearance_opts(
                         &original,
-                        &annot_author::AppearanceOptions {
-                            quad_order: this.quad_point_order,
-                            dash: resize_dash.clone(),
-                            highlighter: annot_author::is_highlighter(dict),
-                        },
+                        &annot_author::AppearanceOptions::new(
+                            this.quad_point_order,
+                            resize_dash.clone(),
+                            annot_author::is_highlighter(dict),
+                        ),
                     )
                     .ap_content,
                 )
@@ -487,11 +487,11 @@ fn resize_annotation(
                 let spec = annot_author::spec_from_dict(&this.graph(), &updated)?;
                 let a = annot_author::build_appearance_opts(
                     &spec,
-                    &annot_author::AppearanceOptions {
-                        quad_order: this.quad_point_order,
-                        dash: resize_dash.clone(),
-                        highlighter: annot_author::is_highlighter(&updated),
-                    },
+                    &annot_author::AppearanceOptions::new(
+                        this.quad_point_order,
+                        resize_dash.clone(),
+                        annot_author::is_highlighter(&updated),
+                    ),
                 );
                 (a.annot, a.ap_dict, a.ap_content)
             }

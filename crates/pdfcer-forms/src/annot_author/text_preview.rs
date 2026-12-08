@@ -2,14 +2,14 @@
 //! staged (pdfcer-gui request G282).
 
 use super::{AuthoredTextAnnot, TextAnnotSpec, build_text_annotation, free_text_da, positive_rect};
-use crate::page_tree::Rect;
-use crate::vartext::{self, TextLayout, VarTextError};
+use pdfcer_fonts::vartext::{self, TextLayout, VarTextError};
+use pdfcer_model::page_tree::Rect;
 
 /// What a `/FreeText` will look like once committed, and where each
 /// character of its text is drawn.
 ///
 /// Built by [`free_text_preview`] for a box not yet in the document and by
-/// [`EditSession::free_text_note_preview`](crate::edit::EditSession::free_text_note_preview)
+/// `EditSession::free_text_note_preview`
 /// for one being retyped. `pdfcer_render::edit_preview::paint_text_annotation_preview`
 /// paints [`Self::authored`].
 ///
@@ -96,10 +96,10 @@ impl FreeTextPreview {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::annot_author::{FreeTextFrame, TextAnnotSpec, free_text_preview};
-/// use pdfcer_core::fontdata::Std14;
-/// use pdfcer_core::page_tree::Rect;
-/// use pdfcer_core::vartext::{Quadding, TextColor};
+/// use pdfcer_forms::annot_author::{FreeTextFrame, TextAnnotSpec, free_text_preview};
+/// use pdfcer_fonts::fontdata::Std14;
+/// use pdfcer_model::page_tree::Rect;
+/// use pdfcer_fonts::vartext::{Quadding, TextColor};
 ///
 /// let spec = TextAnnotSpec::FreeText {
 ///     rect: Rect { llx: 100.0, lly: 100.0, urx: 160.0, ury: 120.0 },
@@ -117,7 +117,7 @@ impl FreeTextPreview {
 /// assert!(preview.layout.lines.len() > 1);
 /// assert!(preview.clips());
 /// assert_eq!(preview.rect_grown_downward().ury, 120.0);
-/// # Ok::<(), pdfcer_core::vartext::VarTextError>(())
+/// # Ok::<(), pdfcer_fonts::vartext::VarTextError>(())
 /// ```
 pub fn free_text_preview(spec: &TextAnnotSpec) -> Result<Option<FreeTextPreview>, VarTextError> {
     let TextAnnotSpec::FreeText {

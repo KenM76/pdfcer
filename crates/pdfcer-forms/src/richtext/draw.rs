@@ -10,15 +10,16 @@
 //! weight and slant, then the standard 14.
 
 use super::{Align, Run, Style};
-use crate::edit::EditSession;
 use crate::field_display::DisplayNotes;
-use crate::fontdata::{Std14, basefont_to_std14, std14_base_font_name, std14_styled};
 use crate::forms::{Field, FieldFlags};
-use crate::graph::ObjectGraph;
-use crate::object::Object;
-use crate::text_edit::face_ladder::{family_key, strip_subset_tag};
-use crate::textstring::decode_text_string;
-use crate::vartext::{FontResource, Quadding, RichSpan, TextColor, parse_default_appearance};
+use pdfcer_fonts::face_name::{family_key, strip_subset_tag};
+use pdfcer_fonts::fontdata::{Std14, basefont_to_std14, std14_base_font_name, std14_styled};
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_fonts::vartext::{
+    FontResource, Quadding, RichSpan, TextColor, parse_default_appearance,
+};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 /// Which of `/DS` and `/DA` supplies the font, size or colour of a
 /// rich-text run that does not set it itself, when both could (RT-A6:
@@ -37,9 +38,21 @@ pub enum RichStylePrecedence {
     DefaultAppearanceFirst,
 }
 
-/// What [`crate::vartext::build_rich_text`] needs for one field.
+impl RichStylePrecedence {
+    /// The settings-file token for this policy.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::DefaultAppearanceFirst => "default_appearance_first",
+            Self::RichStyleFirst => "rich_style_first",
+        }
+    }
+}
+
+/// What [`pdfcer_fonts::vartext::build_rich_text`] needs for one field.
 #[derive(Debug, Clone)]
-pub(crate) struct RichPlan {
+pub struct RichPlan {
     pub spans: Vec<RichSpan>,
     pub aligns: Vec<Quadding>,
     /// `fonts` plus any standard-14 face a run needed that `/DR` lacks.
@@ -48,7 +61,7 @@ pub(crate) struct RichPlan {
 
 /// The document-level inputs to [`plan`].
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct RichEnv<'a> {
+pub struct RichEnv<'a> {
     /// The `/DR` font resources the appearance may name.
     pub fonts: &'a [FontResource],
     /// The drawable `/DR` faces, from [`dr_faces`].
@@ -62,7 +75,7 @@ pub(crate) struct RichEnv<'a> {
 
 /// One drawable `/DR /Font` entry, keyed for family matching.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct DrFace {
+pub struct DrFace {
     name: Vec<u8>,
     family: String,
     /// The `/BaseFont` without its subset tag, for notes.
@@ -73,14 +86,14 @@ pub(crate) struct DrFace {
 
 /// The rich value a redraw should use, when the caller is about to write
 /// one: `Some(None)` = the field is becoming plain.
-pub(crate) type RichOverride<'a> = Option<Option<&'a [u8]>>;
+pub type RichOverride<'a> = Option<Option<&'a [u8]>>;
 
 /// The form's `/DR` fonts a run may be drawn with: those whose `/BaseFont`
 /// is standard-14 (drawn through the standard face) or that the appearance
 /// binds in place (simple and bindable, or composite Identity-H). Any other
 /// would draw a Helvetica stand-in under the font's name.
-pub(crate) fn dr_faces(graph: &impl ObjectGraph, fonts: &[FontResource]) -> Vec<DrFace> {
-    let Some(dr) = EditSession::dr_font_dict(graph) else {
+pub fn dr_faces(graph: &impl ObjectGraph, fonts: &[FontResource]) -> Vec<DrFace> {
+    let Some(dr) = crate::dr_fonts::dr_font_dict(graph) else {
         return Vec::new();
     };
     dr.iter()
@@ -90,7 +103,7 @@ pub(crate) fn dr_faces(graph: &impl ObjectGraph, fonts: &[FontResource]) -> Vec<
             let res = fonts.iter().find(|f| f.name == name.as_bytes())?;
             let drawable = basefont_to_std14(raw).is_some()
                 || res.cid.is_some()
-                || EditSession::dr_font_is_bindable(graph, fd);
+                || crate::dr_fonts::dr_font_is_bindable(graph, fd);
             drawable.then(|| DrFace::new(name.as_bytes().to_vec(), &String::from_utf8_lossy(raw)))
         })
         .collect()
@@ -126,7 +139,7 @@ fn split_style(base: &str) -> (&str, &str) {
 /// The styled spans for `field`, or `None` to draw it as plain text: not a
 /// rich-text field, a password or comb field, no `/RV`, or an `/RV` that
 /// will not parse or decode (recorded in `notes.rich_unreadable`).
-pub(crate) fn plan(
+pub fn plan(
     field: &Field,
     rv: RichOverride<'_>,
     da: &[u8],
@@ -200,7 +213,11 @@ struct Fill {
 }
 
 impl Fill {
-    fn new(da: Option<&crate::vartext::DefaultAppearance>, ds: &Style, da_first: bool) -> Self {
+    fn new(
+        da: Option<&pdfcer_fonts::vartext::DefaultAppearance>,
+        ds: &Style,
+        da_first: bool,
+    ) -> Self {
         let da_size = da.map_or(0.0, |d| d.font_size);
         let da_colour = da.and_then(|d| d.color);
         let ds_colour = ds.color.map(|[r, g, b]| TextColor::Rgb(r, g, b));

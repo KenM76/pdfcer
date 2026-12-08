@@ -157,6 +157,15 @@ pub use attach_handle::{Attachments, AttachmentsMut};
 pub use three_d_handle::ThreeDMut;
 mod text_handle;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
+use pdfcer_forms::annot_author::rect_array;
+pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
+use pdfcer_forms::annot_author::restyle::{apply_markup_style, apply_text_annot_style};
+use pdfcer_forms::annot_author::spec_kind::{
+    VertexGeometry, annot_kind_of, spec_vertex_count, text_annot_kind_of, vertex_geometry_mut,
+    vertex_shortfall,
+};
+use pdfcer_forms::dr_fonts;
+use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::forms::match_option;
 pub use text_handle::{TextEdits, TextEditsMut};
 mod dimension_merge;
@@ -307,7 +316,6 @@ use crate::dimension::{
 use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
-use crate::fontdata::Std14;
 use crate::forms::{self, ButtonKind, Field, FieldType};
 use crate::forms_author::{self, FieldPath, FieldShape, FormAuthorError};
 use crate::graph::ObjectGraph;
@@ -2605,149 +2613,6 @@ enum AppearanceSlot {
     Allocate,
 }
 
-/// Apply a [`MarkupStyle`] to a [`annot_author::MarkupSpec`], leaving
-/// every property the override did not mention exactly as the file had
-/// it.
-///
-/// A free function taking and returning the spec by value rather than a
-/// method mutating one: the spec came out of a dictionary read and goes
-/// straight into `build_appearance`, so there is no state to keep, and a
-/// pure transformation is what the tests want to exercise without a
-/// document.
-///
-/// # The two shapes that look like bugs and are not
-///
-/// **`interior` on a subtype with no interior is ignored, not an error.**
-/// `PolyLine` and `Ink` have no `/IC` and nothing to fill. A
-/// Format tab that shows one set of controls for every markup type will
-/// send `interior` along with everything else; refusing would make the
-/// colour change fail because an unrelated control had a value.
-///
-/// **`endings` applies only to `Line`.** §12.5.6.7 defines `/LE` for
-/// `Line`, and §12.5.6.13 for `PolyLine` — but pdfcer's `PolyLine`
-/// authoring does not emit endings, so accepting them here would set a
-/// field `build_appearance` then ignores, which is worse than not
-/// accepting them. Named rather than silently dropped: it is a real
-/// remainder, not a decision.
-/// Apply a [`TextAnnotStyle`] to a spec, leaving every field the caller did
-/// not name exactly as it was.
-///
-/// A free function beside [`apply_markup_style`], and shaped like it, so the
-/// two override models stay legible as the same idea applied to two spec
-/// families rather than drifting into two conventions.
-fn apply_text_annot_style(
-    spec: annot_author::TextAnnotSpec,
-    style: &TextAnnotStyle,
-    // The MEASURED `multiline` for a `/FreeText` -- see
-    // `EditSession::measure_free_text_multiline`. `None` keeps whatever the
-    // spec carries, which for a spec straight out of the reader is `false`;
-    // the caller is expected to have decided by then whether re-baking at
-    // all is safe.
-    measured_multiline: Option<bool>,
-) -> annot_author::TextAnnotSpec {
-    use annot_author::TextAnnotSpec;
-    match spec {
-        TextAnnotSpec::Sticky {
-            rect,
-            icon,
-            contents,
-            color,
-            open,
-        } => TextAnnotSpec::Sticky {
-            rect,
-            icon: style.icon.clone().unwrap_or(icon),
-            contents,
-            color: style.color.unwrap_or(color),
-            open,
-        },
-        TextAnnotSpec::Stamp {
-            rect,
-            name,
-            label,
-            color,
-            style: stamp_style,
-        } => TextAnnotSpec::Stamp {
-            rect,
-            name,
-            // `Clear` returns the face to the `/Name`'s default words.
-            label: match &style.label {
-                Some(StyleEdit::Set(text)) => Some(text.clone()),
-                Some(StyleEdit::Clear) => None,
-                None => label,
-            },
-            color: style.color.unwrap_or(color),
-            style: restyled_stamp_style(stamp_style, style),
-        },
-        // A `/FreeText`'s `/C` is its FRAME colour, and the spec models it
-        // as `Option<Color>` because a frameless text box is a real thing.
-        // `Some` sets it; `None` leaves it, which means this verb cannot
-        // REMOVE a frame -- the same limit `TextAnnotStyle::color` documents
-        // for the other two, and for the same reason: there is no way to
-        // say "remove" that is distinguishable from "do not touch".
-        TextAnnotSpec::FreeText {
-            rect,
-            text,
-            font,
-            font_size,
-            color,
-            quadding,
-            multiline,
-            border,
-            border_width,
-            frame,
-        } => {
-            let (border, border_width, frame) =
-                restyled_free_text_frame(style, border, border_width, frame);
-            TextAnnotSpec::FreeText {
-                rect,
-                text,
-                font: style.font.unwrap_or(font),
-                // Written through `/DA`'s `Tf` by the re-bake (G148).
-                font_size: style.font_size.unwrap_or(font_size),
-                color: style.text_color.unwrap_or(color),
-                quadding,
-                // The measured value wins over the reader's placeholder.
-                multiline: measured_multiline.unwrap_or(multiline),
-                border,
-                border_width,
-                frame,
-            }
-        }
-    }
-}
-
-/// A `/FreeText`'s border colour, width and frame after `style`. A width on
-/// a borderless box gives it a border, in `style.color` else black; a zero
-/// width removes it.
-fn restyled_free_text_frame(
-    style: &TextAnnotStyle,
-    border: Option<annot_author::Color>,
-    border_width: f64,
-    mut frame: annot_author::FreeTextFrame,
-) -> (
-    Option<annot_author::Color>,
-    f64,
-    annot_author::FreeTextFrame,
-) {
-    let mut border = style.color.or(border);
-    let mut border_width = border_width;
-    if let Some(w) = style.border_width {
-        border_width = w.max(0.0);
-        border = (border_width > 0.0).then(|| border.unwrap_or(annot_author::Color::Gray(0.0)));
-    }
-    match &style.fill {
-        Some(StyleEdit::Set(c)) => frame.fill = Some(*c),
-        Some(StyleEdit::Clear) => frame.fill = None,
-        None => {}
-    }
-    match &style.dash {
-        Some(StyleEdit::Set(d)) => frame.dash = Some(d.clone()),
-        Some(StyleEdit::Clear) => frame.dash = None,
-        None => {}
-    }
-    (border, border_width, frame)
-}
-
 /// Refuse, before anything is written, a [`TextAnnotStyle`] property the
 /// annotation's subtype does not have (`Pass 258.0`: a swallowed request is
 /// worse than a named refusal), and an opacity outside `0.0..=1.0`.
@@ -2797,26 +2662,6 @@ fn refuse_inapplicable_text_style(
     }
 }
 
-/// A stamp's label style after `style`: the size and fit policy when a size
-/// was named, otherwise untouched.
-fn restyled_stamp_style(
-    stamp_style: annot_author::StampStyle,
-    style: &TextAnnotStyle,
-) -> annot_author::StampStyle {
-    // The stamp's own sizing survives a colour restyle untouched —
-    // a restyle that quietly resized the label would be the same
-    // class of surprise `Pass 287.0` exists to remove. `Pass 292.0`
-    // adds the OTHER half: when the caller asks for a size, it is
-    // applied here, and the fit policy comes with it because a new
-    // size can stop fitting the old box.
-    let fit = style.stamp_fit.unwrap_or_default();
-    match (style.font_size, &style.label) {
-        (Some(size), _) => stamp_style.with_font_size(Some(size)).with_fit(fit),
-        (None, Some(_)) => stamp_style.with_fit(fit),
-        (None, None) => stamp_style,
-    }
-}
-
 /// Write `options`' `/CA` and its note's `/Contents`, `/T` and `/M`
 /// (ISO 32000-1 Tables 164 and 170) into the annotation dictionary `annot`.
 pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
@@ -2834,176 +2679,6 @@ pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
         if let Some(m) = &note.modified {
             annot.insert(Name::from(b"M"), Object::String(m.as_bytes().to_vec()));
         }
-    }
-}
-
-/// `Clear` draws no endings; dropping the `/LE` key is `set_markup_style`'s
-/// business, since a `MarkupSpec` cannot say "absent".
-fn restyled_endings(
-    current: (annot_author::LineEnding, annot_author::LineEnding),
-    edit: Option<StyleEdit<(annot_author::LineEnding, annot_author::LineEnding)>>,
-) -> (annot_author::LineEnding, annot_author::LineEnding) {
-    match edit {
-        None => current,
-        Some(StyleEdit::Clear) => (
-            annot_author::LineEnding::None,
-            annot_author::LineEnding::None,
-        ),
-        Some(StyleEdit::Set(e)) => e,
-    }
-}
-
-fn apply_markup_style(
-    spec: annot_author::MarkupSpec,
-    style: &MarkupStyle,
-) -> annot_author::MarkupSpec {
-    use annot_author::{Color, MarkupSpec};
-
-    // `None` = leave alone; `Some(Clear)` = remove; `Some(Set(c))` = set.
-    fn colour(current: Option<Color>, edit: Option<StyleEdit<Color>>) -> Option<Color> {
-        match edit {
-            None => current,
-            Some(StyleEdit::Clear) => None,
-            Some(StyleEdit::Set(c)) => Some(c),
-        }
-    }
-    // A required (non-optional) colour cannot be cleared — §12.5.6.7's
-    // `/Line` and §12.5.6.10's text markup draw a stroke unconditionally,
-    // so "no colour" there means black rather than an invisible
-    // annotation the operator cannot find again.
-    fn required(current: Color, edit: Option<StyleEdit<Color>>) -> Color {
-        match edit {
-            None => current,
-            Some(StyleEdit::Clear) => Color::Gray(0.0),
-            Some(StyleEdit::Set(c)) => c,
-        }
-    }
-    // Widths are clamped non-negative: §12.5.4's `/W` is the border width
-    // in points, and a negative pen has no meaning, while
-    // `build_appearance` would happily inset a rectangle by it and
-    // produce a shape larger than its own BBox.
-    let width = |current: f64| style.width.map_or(current, |w| w.max(0.0));
-    let cloud_before = match &spec {
-        MarkupSpec::Cloud { intensity, .. } => Some(*intensity),
-        _ => None,
-    };
-
-    match spec {
-        MarkupSpec::Square {
-            rect,
-            border,
-            interior,
-            border_width,
-            border_effect,
-        } => MarkupSpec::Square {
-            rect,
-            border: colour(border, style.stroke),
-            interior: colour(interior, style.interior),
-            border_width: width(border_width),
-            // Kept unless `border_effect` names it: restyling a cloudy box's
-            // colour keeps it cloudy.
-            border_effect: match style.border_effect {
-                None => border_effect,
-                Some(StyleEdit::Clear) => None,
-                Some(StyleEdit::Set(i)) => Some(i),
-            },
-        },
-        MarkupSpec::Circle {
-            rect,
-            border,
-            interior,
-            border_width,
-        } => MarkupSpec::Circle {
-            rect,
-            border: colour(border, style.stroke),
-            interior: colour(interior, style.interior),
-            border_width: width(border_width),
-        },
-        MarkupSpec::Line {
-            start,
-            end,
-            color,
-            width: w,
-            endings,
-            interior,
-        } => MarkupSpec::Line {
-            start,
-            end,
-            interior: colour(interior, style.interior),
-            color: required(color, style.stroke),
-            width: width(w),
-            // `Clear` draws no endings AND drops the key; the
-            // key-dropping half is the dictionary's business and is done
-            // by `set_markup_style`, since `MarkupSpec` has no way to say
-            // "absent" — see `MarkupStyle::endings`.
-            endings: restyled_endings(endings, style.endings),
-        },
-        MarkupSpec::Ink {
-            strokes,
-            color,
-            width: w,
-        } => MarkupSpec::Ink {
-            strokes,
-            color: required(color, style.stroke),
-            width: width(w),
-        },
-        // A cloud is a `/Polygon` with `/BE`, so `border_effect` moves a
-        // polygon between the two variants.
-        MarkupSpec::Polygon {
-            vertices,
-            border,
-            interior,
-            width: w,
-        }
-        | MarkupSpec::Cloud {
-            vertices,
-            border,
-            interior,
-            width: w,
-            ..
-        } => {
-            let border = colour(border, style.stroke);
-            let interior = colour(interior, style.interior);
-            let width = width(w);
-            let intensity = match style.border_effect {
-                None => cloud_before,
-                Some(StyleEdit::Clear) => None,
-                Some(StyleEdit::Set(i)) => Some(i),
-            };
-            match intensity {
-                Some(intensity) => MarkupSpec::Cloud {
-                    vertices,
-                    border,
-                    interior,
-                    width,
-                    intensity,
-                },
-                None => MarkupSpec::Polygon {
-                    vertices,
-                    border,
-                    interior,
-                    width,
-                },
-            }
-        }
-        MarkupSpec::PolyLine {
-            vertices,
-            color,
-            width: w,
-            endings,
-            interior,
-        } => MarkupSpec::PolyLine {
-            vertices,
-            color: required(color, style.stroke),
-            width: width(w),
-            interior: colour(interior, style.interior),
-            endings: restyled_endings(endings, style.endings),
-        },
-        MarkupSpec::TextMarkup { kind, quads, color } => MarkupSpec::TextMarkup {
-            kind,
-            quads,
-            color: required(color, style.stroke),
-        },
     }
 }
 
@@ -4162,10 +3837,9 @@ fn reshape_spec(
     };
 
     let mut out = spec.clone();
-    let (points, minimum): (&mut Vec<(f64, f64)>, usize) = match &mut out {
-        MarkupSpec::Polygon { vertices, .. } | MarkupSpec::Cloud { vertices, .. } => (vertices, 3),
-        MarkupSpec::PolyLine { vertices, .. } => (vertices, 2),
-        MarkupSpec::Line { start, end, .. } => {
+    let (points, minimum) = match vertex_geometry_mut(&mut out) {
+        VertexGeometry::Vertices(vertices, minimum) => (vertices, minimum),
+        VertexGeometry::Line(start, end) => {
             return match edit {
                 VertexEdit::Move { index, dx, dy } => {
                     let target = match index {
@@ -4183,7 +3857,7 @@ fn reshape_spec(
                 )),
             };
         }
-        MarkupSpec::Ink { .. } => {
+        VertexGeometry::Ink => {
             // THIS REFUSAL USED TO BE THE ANSWER; IT IS NOW A SIGNPOST. It
             // read: "per-point ink editing is refused by name: an /InkList
             // stroke is a recorded pen trace, and Acrobat has never offered
@@ -4199,13 +3873,13 @@ fn reshape_spec(
                  replace_ink_stroke to swap a whole stroke's point list",
             ));
         }
-        MarkupSpec::Square { .. } | MarkupSpec::Circle { .. } => {
+        VertexGeometry::Rect => {
             return Err(refuse(
                 "a /Square or /Circle is defined by its /Rect, not by vertices — use \
                  resize_annotation",
             ));
         }
-        MarkupSpec::TextMarkup { .. } => {
+        VertexGeometry::TextMarkup => {
             return Err(refuse(
                 "/QuadPoints are text-anchored quadrilaterals that follow the text they mark, \
                  not free vertices",
@@ -4244,21 +3918,6 @@ fn reshape_spec(
         }
     }
     Ok(out)
-}
-
-/// How many vertices a spec has, as [`ReshapeForecast::vertices_before`]
-/// counts them: `/Vertices` length, 2 for a `/Line`, every point of every
-/// stroke for `/Ink`, and 0 for the rectangle- and quad-based shapes,
-/// which have none.
-fn spec_vertex_count(spec: &MarkupSpec) -> usize {
-    match spec {
-        MarkupSpec::Polygon { vertices, .. }
-        | MarkupSpec::Cloud { vertices, .. }
-        | MarkupSpec::PolyLine { vertices, .. } => vertices.len(),
-        MarkupSpec::Line { .. } => 2,
-        MarkupSpec::Ink { strokes, .. } => strokes.iter().map(Vec::len).sum(),
-        MarkupSpec::Square { .. } | MarkupSpec::Circle { .. } | MarkupSpec::TextMarkup { .. } => 0,
-    }
 }
 
 /// Put the file's own `/BM` back after a regeneration has merged pdfcer's
@@ -4428,138 +4087,6 @@ fn normalize_media_box(rect: page_tree::Rect) -> Result<page_tree::Rect, EditErr
     Ok(target)
 }
 
-/// A `[llx lly urx ury]` rectangle array (§7.9.5), emitted normalized.
-///
-/// A local twin of `annot_author`'s private helper of the same name
-/// rather than a shared one: that module builds annotation geometry and
-/// this one writes a page attribute, and hoisting a four-line array
-/// constructor into a shared surface only to give two unrelated callers a
-/// common dependency is not a saving.
-fn rect_array(r: page_tree::Rect) -> Object {
-    Object::Array(vec![
-        Object::Real(r.llx),
-        Object::Real(r.lly),
-        Object::Real(r.urx),
-        Object::Real(r.ury),
-    ])
-}
-
-/// A change to one optional style property: set it, or remove it.
-///
-/// `Option<StyleEdit<T>>` gives the three states a partial style override
-/// genuinely has, without the unreadable `Option<Option<T>>`:
-///
-/// | value | meaning |
-/// |---|---|
-/// | `None` | leave this property exactly as the file has it |
-/// | `Some(StyleEdit::Set(v))` | make it `v` |
-/// | `Some(StyleEdit::Clear)` | remove it — no stroke, transparent interior, fully opaque |
-///
-/// The third state has to exist and cannot be folded into the second.
-/// "No border colour" is a real markup style (a filled rectangle with no
-/// outline), and §12.5.6 spells it as an **absent** `/C`, not as a
-/// colour — there is no "transparent" value in a DeviceRGB array. Exactly
-/// the same argument the ce-dimension
-/// [`crate::dimension::style::StyleOverrides`] makes for its `tolerance`
-/// field: inherit and explicitly-none are different requests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StyleEdit<T> {
-    /// Set the property to this value.
-    Set(T),
-    /// Remove the property, restoring the standard's default for it.
-    Clear,
-}
-
-/// A partial style override for an existing markup annotation, applied by
-/// [`EditSession::set_markup_style`].
-///
-/// Every field is `None` by default, so `MarkupStyle { width: Some(3.0),
-/// ..Default::default() }` changes the border width and nothing else.
-/// That shape is deliberate: a Format tab whose colour picker also had to
-/// restate the current width would overwrite whatever the operator had
-/// set from the other control.
-/// Deliberately **not** `#[non_exhaustive]`, unlike the report types this
-/// module returns. `#[non_exhaustive]` on an INPUT struct makes it
-/// unbuildable from another crate — `pdfcer` cannot write
-/// `MarkupStyle { .. }` at all — so it belongs on the outputs a consumer
-/// `match`es, not on the ones it constructs. The house precedent is
-/// [`crate::dimension::style::StyleOverrides`], which is the same kind of
-/// thing and is likewise plain. Adding a field here is a breaking change;
-/// that is the honest cost of a struct callers build.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct MarkupStyle {
-    /// `/C` — the stroke/border colour (§12.5.6).
-    pub stroke: Option<StyleEdit<annot_author::Color>>,
-    /// `/IC` — the interior (fill) colour. Meaningful for `Square`,
-    /// `Circle` and `Polygon`, and for `Line`, where it fills the closed
-    /// line endings (§12.5.6.7 Table 175); ignored by the subtypes that have no
-    /// interior, which is a property of the shape and not an error.
-    pub interior: Option<StyleEdit<annot_author::Color>>,
-    /// `/BS` `/W` — the stroke width in points.
-    ///
-    /// ⚠️ For every subtype except `Square` and `Circle` this **moves
-    /// `/Rect`**: the rectangle is derived from the geometry plus a margin
-    /// that contains the stroke and any arrowheads, so a wider pen needs a
-    /// bigger box. Reported in [`MarkupStyleChange::rect_after`].
-    pub width: Option<f64>,
-    /// `/CA` — the annotation's constant opacity, `0.0`–`1.0`
-    /// (§12.5.2, Table 164).
-    ///
-    /// Applied to the annotation **as composited onto the page**, not
-    /// inside its appearance stream — so it does not compound with
-    /// anything, because pdfcer's generated appearances leave their own
-    /// graphics-state alpha at 1.0. See
-    /// [`crate::annot::Annotation::constant_alpha`].
-    pub opacity: Option<StyleEdit<f64>>,
-    /// `/LE` — the line-ending styles (§12.5.6.7, Table 176). `Line`
-    /// only.
-    ///
-    /// **`Clear` REMOVES the key; it does not write `[/None /None]`**
-    /// (`Pass 258.0`, `pdfcer-gui` request 2026-09-06). This field was a
-    /// bare `Option<(LineEnding, LineEnding)>` until then, which made
-    /// *"draw no arrowheads"* expressible and *"have no `/LE` at all"*
-    /// not — so an operator who turned an arrow's heads off got a file
-    /// that no longer matched the one they opened, differing in a key
-    /// neither UI shows. Table 176's default for both ends **is**
-    /// `/None`, so the written array said exactly what its absence would
-    /// have said: the least informative option available.
-    ///
-    /// `Set((None, None))` still writes the explicit array, for a caller
-    /// that wants the key present and empty-handed. The two are different
-    /// bytes and this project does not treat different bytes as the same
-    /// document.
-    pub endings: Option<StyleEdit<(annot_author::LineEnding, annot_author::LineEnding)>>,
-    /// `/BS` `/S` + `/D` — the border **line style**: dashed, or solid
-    /// (§12.5.4, Table 166).
-    ///
-    /// `Set(dash)` makes the border dashed with that pattern; `Clear`
-    /// makes it solid; `None` leaves whatever the annotation already has,
-    /// **including a dash pdfcer did not author** — which is the whole
-    /// point of the field's existence.
-    ///
-    /// A restyle that does not mention `dash` preserves the existing one.
-    ///
-    /// Ignored by the text-markup family, which has no border; ask
-    /// [`MarkupStyleSupport::takes_border`] rather than assuming.
-    pub dash: Option<StyleEdit<annot_author::BorderDash>>,
-    /// `/BE` — the cloudy border effect (§12.5.4, Table 167), `Pass 264.3`.
-    ///
-    /// `Set(i)` makes the border cloudy at intensity `i` (`0.0..=2.0`,
-    /// Table 167's continuous range — out of range or non-finite is
-    /// [`EditError::BorderEffectIntensityOutOfRange`]); on a cloud it
-    /// changes the intensity. `Clear` makes the border straight and removes
-    /// `/BE` (and, on a `/Square`, the `/RD` inset the cloud's bulge
-    /// wrote). `None` leaves the effect as it is.
-    ///
-    /// `/Square` and `/Polygon` only — the subtypes pdfcer bakes a cloud
-    /// for. A `/Polygon` made cloudy becomes a [`MarkupSpec::Cloud`] and
-    /// a cloud made straight becomes a plain `/Polygon`; the subtype is
-    /// `/Polygon` either way. Anything else is
-    /// [`EditError::StylePropertyNotApplicable`]; ask
-    /// [`MarkupStyleSupport::takes_border_effect`].
-    pub border_effect: Option<StyleEdit<f64>>,
-}
-
 /// Which [`MarkupStyle`] properties a given `/Subtype` can actually take.
 ///
 /// # Why this exists rather than a shell matching on `MarkupSpec`
@@ -4670,14 +4197,6 @@ impl MarkupStyleSupport {
                 takes_border_effect: false,
             },
         }
-    }
-}
-
-impl MarkupStyle {
-    /// Whether this override changes nothing.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
     }
 }
 
@@ -12055,11 +11574,11 @@ impl EditSession {
         let (moved, enclosed) = annot_author::transform_spec(&spec, at);
         let authored = annot_author::build_appearance_opts(
             &moved,
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
+            &annot_author::AppearanceOptions::new(
+                self.quad_point_order,
                 dash,
-                highlighter: annot_author::is_highlighter(&current),
-            },
+                annot_author::is_highlighter(&current),
+            ),
         );
         let mut regen = self.regenerate_markup_appearance(annot_id, &current, authored)?;
         let added = self.keep_markup_source_keys(
@@ -15512,131 +15031,6 @@ pub enum RectDerivation {
     /// A shell that wants a composable rotate grip on such an annotation
     /// must give it an appearance first.
     PreviousRect,
-}
-
-/// What to change about an existing text-bearing annotation's appearance —
-/// [`EditSession::set_text_annot_style`].
-///
-/// # Why this is not `MarkupStyle`
-///
-/// `MarkupStyle` reaches its annotation through
-/// [`annot_author::spec_from_dict`], whose arms are the geometric family and
-/// the four text markups. **There is no `/Text` arm**, and its own
-/// `SpecReadError::UnsupportedSubtype` names `Text` explicitly. So the two
-/// verbs are not a split anyone chose for tidiness — they read through
-/// different functions because the two families are modelled by different
-/// spec types, and `TextAnnotSpec` only became readable in `Pass 258.1`.
-///
-/// # A field left `None` is left alone
-///
-/// Same contract as `MarkupStyle`: this is an override set, not a
-/// replacement. A call that names only the icon does not touch the colour.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TextAnnotStyle {
-    /// `/Name` — which icon a `/Text` sticky note displays (§12.5.6.4).
-    ///
-    /// **`/Text` only.** Refused by name on any other subtype
-    /// ([`EditError::StylePropertyNotApplicable`]): a `/Stamp`'s face comes
-    /// from its own `/Name` vocabulary and a `/FreeText` has no icon at all,
-    /// so silently ignoring this would be the swallowed-`width` defect
-    /// `Pass 258.0` closed, one family along.
-    pub icon: Option<annot_author::StickyIcon>,
-    /// `/C` — the annotation's colour (§12.5.2, Table 164).
-    ///
-    /// # Why this cannot CLEAR the colour, unlike `MarkupStyle::stroke`
-    ///
-    /// `TextAnnotSpec`'s three variants all carry a **required** `Color`:
-    /// a sticky note's icon, a stamp's face and a free text's frame are
-    /// drawn in one, and "no colour" is not a state the authoring type can
-    /// express. A `StyleEdit::Clear` here would have to invent a fallback —
-    /// silently picking yellow for a note whose colour an operator asked to
-    /// remove — so the option is not offered rather than offered and faked.
-    ///
-    /// The read half reports the file's truth either way:
-    /// [`crate::annot::Annotation::color`] distinguishes an absent `/C`
-    /// from an explicitly empty one.
-    pub color: Option<annot_author::Color>,
-    /// A new label size in points, for a `/Stamp` or a `/FreeText`
-    /// (`Pass 292.0`).
-    ///
-    /// # The gap this closes
-    ///
-    /// `Pass 287.0` made a stamp's label size a property and let an operator
-    /// choose it **when placing the stamp**. Afterwards there was no verb at
-    /// all — not a refusal, nothing to call — so a stamp already on the page
-    /// had a size that could be neither read nor changed. The consuming shell
-    /// declined to work around it by deleting and re-authoring the
-    /// annotation, and was right to: that changes the object id, drops any
-    /// reply thread hanging off it, and turns one undo step into two.
-    ///
-    /// # Refused by name on a sticky note
-    ///
-    /// A `/Text` annotation draws an ICON, not text, so there is no label to
-    /// size — [`EditError::StylePropertyNotApplicable`], the same treatment
-    /// [`Self::icon`] gets on the other two subtypes and for the same reason
-    /// (`Pass 258.0`: a silently swallowed request is worse than a named
-    /// refusal).
-    ///
-    /// # What it does to the box
-    ///
-    /// Re-sizing a label can make it stop fitting the rectangle it is in, so
-    /// the re-bake runs the SAME fit policy the authoring path runs (see
-    /// [`Self::stamp_fit`]) and reports the outcome in
-    /// [`TextAnnotStyleChange::stamp_label_fit`]. Writing `/DA` without
-    /// touching `/Rect` would re-open the clipped-stamp trap `Pass 287.0`
-    /// closed, through a different route.
-    pub font_size: Option<f64>,
-    /// Which fit policy the re-bake uses when a resized label no longer fits
-    /// its box (`Pass 292.0`). Ignored unless [`Self::font_size`] or
-    /// [`Self::label`] is set, and meaningless on a `/FreeText`.
-    ///
-    /// `None` means [`crate::annot_author::StampFit::GrowToText`], the
-    /// authoring default — the box widens and the operator can SEE that it
-    /// did, which is the least surprising thing to do to a rectangle nobody
-    /// asked to change.
-    ///
-    /// It is a caller's choice rather than a recovered one because **nothing
-    /// in the file records the author's fit intent**, and a guess from the
-    /// current geometry would invent a decision nobody made. Same reason
-    /// `text_spec_from_dict` does not recover it.
-    pub stamp_fit: Option<annot_author::StampFit>,
-    /// On a `/FreeText` pdfcer cannot redraw faithfully, redraw it anyway as
-    /// pdfcer's plain-text rendering instead of refusing (pdfcer-gui request
-    /// G148). Default `false`: refuse.
-    ///
-    /// Two cases. A **foreign** appearance (one no pdfcer layout reproduces)
-    /// is replaced and wrapped within its box, since its wrapping cannot be
-    /// measured and wrapping keeps the text inside the rectangle. **Rich
-    /// text**: `/RC` and `/DS` are removed and `/Contents` is drawn, reported
-    /// in [`TextAnnotStyleChange::rich_text_dropped`]. Ignored on the other
-    /// subtypes.
-    pub redraw_as_plain: bool,
-    /// `/CA`, the annotation's constant opacity `0.0`–`1.0` (§12.5.2 Table
-    /// 170), composited onto the page with the whole appearance. `Clear`
-    /// removes the key (opaque). Any of the three subtypes.
-    pub opacity: Option<StyleEdit<f64>>,
-    /// A `/FreeText`'s background (written as `/IC`, painted under the text
-    /// across its rectangle). `Clear` makes it transparent. `/FreeText`
-    /// only, like every field below.
-    pub fill: Option<StyleEdit<annot_author::Color>>,
-    /// The border width in points (`/BS /W`); `0.0` removes the border. A
-    /// width given to a box with no border draws one in [`Self::color`],
-    /// else black.
-    pub border_width: Option<f64>,
-    /// `/BS /D`: `Set` dashes the border, `Clear` makes it solid.
-    pub dash: Option<StyleEdit<annot_author::BorderDash>>,
-    /// The text colour, the colour operator of `/DA`.
-    pub text_color: Option<crate::vartext::TextColor>,
-    /// The text face, the font of `/DA` (a standard-14 face; symbolic faces
-    /// are refused by the re-bake).
-    pub font: Option<Std14>,
-    /// A `/Stamp`'s label, the words on its face. `Set` replaces them (an
-    /// empty or blank label is [`EditError::StampLabelEmpty`]); `Clear`
-    /// returns to the default words of the stamp's `/Name`. The recovered
-    /// size is kept and [`Self::stamp_fit`] decides a label that no longer
-    /// fits. `/Contents`, the comment about the stamp, is not touched.
-    /// `/Stamp` only.
-    pub label: Option<StyleEdit<String>>,
 }
 
 /// A review status a state annotation can carry (§12.5.6.3, Table 171;
@@ -20792,32 +20186,6 @@ fn default_choice_selection(field: &Field) -> ChoiceSelection {
     ChoiceSelection { display, indices }
 }
 
-/// The display text a choice field's current `/V` should show: each stored
-/// **export** value mapped to its `/Opt` **display** value, joined by newline
-/// (§12.7.4.4 — the appearance shows the display, `/V` stores the export).
-/// `None` when the field has no value.
-pub(crate) fn choice_display_text(field: &Field) -> Option<String> {
-    let exports: Vec<Vec<u8>> = match &field.value {
-        forms::FieldValue::Choice(items) => items.clone(),
-        _ => return None,
-    };
-    if exports.is_empty() {
-        return None;
-    }
-    let lines: Vec<String> = exports
-        .iter()
-        .map(|ex| {
-            let ex_text = decode_text_string(ex).text;
-            field
-                .options
-                .iter()
-                .find(|o| decode_text_string(&o.export).text == ex_text)
-                .map_or(ex_text, |o| decode_text_string(&o.display).text)
-        })
-        .collect();
-    Some(lines.join("\n"))
-}
-
 /// The §12.5.5 placement matrix **A** that maps an appearance form XObject's
 /// `/BBox` (transformed by its `/Matrix`) onto a widget's `/Rect`, emitted as
 /// the `cm` before a `/Name Do` (the `Do` procedure itself re-applies
@@ -23056,11 +22424,11 @@ impl EditSession {
         // Generate the appearance + annotation dictionary.
         let authored = annot_author::build_appearance_opts(
             spec,
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
-                dash: options.dash.clone(),
-                highlighter: options.highlighter,
-            },
+            &annot_author::AppearanceOptions::new(
+                self.quad_point_order,
+                options.dash.clone(),
+                options.highlighter,
+            ),
         );
 
         // Allocate object numbers: appearance stream, then annotation.
@@ -23480,10 +22848,7 @@ impl EditSession {
 
             let strike = annot_author::build_appearance_opts(
                 &strike_spec,
-                &annot_author::AppearanceOptions {
-                    quad_order: s.quad_point_order,
-                    ..Default::default()
-                },
+                &annot_author::AppearanceOptions::new(s.quad_point_order, None, false),
             );
             let strike_ap_id = ObjId::new(s.alloc_number()?, 0);
             let strike_id = ObjId::new(s.alloc_number()?, 0);
@@ -24495,11 +23860,11 @@ impl EditSession {
             &current,
             &annot_author::build_appearance_opts(
                 &original,
-                &annot_author::AppearanceOptions {
-                    quad_order: self.quad_point_order,
-                    dash: dash.clone(),
-                    highlighter: annot_author::is_highlighter(&current),
-                },
+                &annot_author::AppearanceOptions::new(
+                    self.quad_point_order,
+                    dash.clone(),
+                    annot_author::is_highlighter(&current),
+                ),
             )
             .ap_content,
         );
@@ -24511,11 +23876,11 @@ impl EditSession {
         };
         let authored = annot_author::build_appearance_opts(
             &reshaped,
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
+            &annot_author::AppearanceOptions::new(
+                self.quad_point_order,
                 dash,
-                highlighter: annot_author::is_highlighter(&current),
-            },
+                annot_author::is_highlighter(&current),
+            ),
         );
 
         let forecast = InkForecast {
@@ -24597,11 +23962,11 @@ impl EditSession {
         // the resize route above.
         let authored = annot_author::build_appearance_opts(
             &reshaped,
-            &annot_author::AppearanceOptions {
-                quad_order: self.quad_point_order,
-                dash: annot_author::read_border_dash(&self.graph(), &current),
-                highlighter: annot_author::is_highlighter(&current),
-            },
+            &annot_author::AppearanceOptions::new(
+                self.quad_point_order,
+                annot_author::read_border_dash(&self.graph(), &current),
+                annot_author::is_highlighter(&current),
+            ),
         );
 
         let forecast = ReshapeForecast {
@@ -28733,7 +28098,7 @@ impl EditSession {
         // counterclockwise too, so there is NO sign flip. The instinct to
         // negate comes from the page's `/Rotate`, which is the clockwise
         // outlier.
-        if let Some(m) = Self::quarter_turn_matrix(quarter) {
+        if let Some(m) = dr_fonts::quarter_turn_matrix(quarter) {
             for state in &mut states {
                 state.ap_dict.insert(
                     Name::from(b"Matrix"),
@@ -28811,476 +28176,14 @@ impl EditSession {
         .is_some_and(|bytes| bytes == expected)
     }
 
-    /// The form-XObject `/Matrix` for a quarter-turn widget rotation, or `None`
-    /// for an unrotated (or non-quarter-turn) one (`Pass 177.0`).
-    ///
-    /// `quarter` is the rotation already reduced into `[0, 360)`.
-    ///
-    /// # The sense is COUNTERCLOCKWISE, and that is not the obvious choice
-    ///
-    /// ISO 32000-1 §12.5.6.19 Table 189 (= ISO 32000-2 Table 192), the `/R` entry,
-    /// verbatim: *"The number of degrees by which the widget annotation shall be
-    /// rotated **counterclockwise** relative to the page. The value shall be a
-    /// multiple of 90. Default value: 0."*
-    ///
-    /// The page object's `/Rotate` (§7.7.3.3 Table 30) is word-for-word parallel
-    /// — *"the number of degrees by which the page shall be rotated **clockwise**
-    /// when displayed or printed. The value shall be a multiple of 90. Default
-    /// value: 0."* — and **the direction word is the only difference between the
-    /// two sentences.** The standard flags the clash exactly once, on the
-    /// transition dictionary's `/Di` row, nowhere near either of them.
-    ///
-    /// So the matrices below are §8.3.4's rotation matrix `[cos q, sin q, -sin q,
-    /// cos q, 0, 0]` used **unnegated**. §8.3.4 is itself counterclockwise
-    /// (*"rotating the coordinate system axes by an angle q counter clockwise"*)
-    /// and is literally [`crate::vector::Matrix::rotate`], so `/MK /R` and pdfcer's
-    /// internal angle already agree. **Anyone who "fixes" a sign here is
-    /// remembering page rotation.**
-    ///
-    /// # No translation component, and why none is needed
-    ///
-    /// §12.5.5 step (b) computes the matrix that maps the *transformed appearance
-    /// box* — the upright box bounding the `/BBox` corners after `/Matrix` — onto
-    /// `/Rect`. That step supplies the translation, and the scale too. A rotated
-    /// `/BBox` lands with negative coordinates (a quarter turn of `[0 0 h w]`
-    /// spans `x` from `-w` to `0`); step (b) slides it into place. Adding a
-    /// translation here would be applied twice.
-    pub(crate) const fn quarter_turn_matrix(quarter: i64) -> Option<[f64; 6]> {
-        match quarter {
-            90 => Some([0.0, 1.0, -1.0, 0.0, 0.0, 0.0]),
-            180 => Some([-1.0, 0.0, 0.0, -1.0, 0.0, 0.0]),
-            270 => Some([0.0, -1.0, 1.0, 0.0, 0.0, 0.0]),
-            // 0 -- and any non-quarter-turn value a non-conforming file might
-            // carry. Emitting nothing for `0` is what keeps an unrotated
-            // appearance dict byte-identical to every earlier build's (R34); a
-            // non-multiple of 90 is refused at the verb, so reaching here means a
-            // file stated one, and honouring it with a free-angle matrix would
-            // distort the field rather than report the file's non-conformance.
-            _ => None,
-        }
-    }
-
-    /// Build the [`FontResource`] set the variable-text generator resolves a
-    /// field `/DA` font name against, from the AcroForm `/DR` `/Font`
-    /// (§12.7.2 / §12.7.3.3).
-    ///
-    /// Each `/DR` `/Font` entry maps a resource name to a font dictionary;
-    /// pdfcer resolves its `/BaseFont` to a standard-14 face (the Base-14
-    /// generator's remit — an embedded/CID form font is not laid out by this
-    /// path, and its name simply falls through to the Helvetica default). A
-    /// synthetic `Helv → Helvetica` entry is always included so the common
-    /// `/DA /Helv …` resolves even when a producer omitted `/DR`.
+    /// [`dr_fonts::dr_fonts_of`] over this session.
     fn resolve_dr_fonts(&self) -> Vec<FontResource> {
-        Self::dr_fonts_of(&self.graph(), &self.view())
+        dr_fonts::dr_fonts_of(&self.graph(), &self.view())
     }
 
-    /// [`Self::resolve_dr_fonts`] over any read view, so the renderer can
-    /// lay a field out exactly as a redraw would without a session.
-    pub(crate) fn dr_fonts_of(
-        graph: &impl ObjectGraph,
-        view: &DocumentView<'_>,
-    ) -> Vec<FontResource> {
-        let mut out = vec![FontResource {
-            name: b"Helv".to_vec(),
-            font: Std14::Helvetica,
-            widths: None,
-            ascent: None,
-            descent: None,
-            codes: None,
-            cid: None,
-        }];
-        let dr_font = Self::dr_font_dict(graph);
-        if let Some(fonts) = dr_font {
-            for (name, val) in fonts.iter() {
-                let fd = graph.resolve(val).as_dict();
-                let base = fd
-                    .and_then(|fd| fd.get(b"BaseFont"))
-                    .and_then(Object::as_name)
-                    .and_then(|n| crate::fontdata::basefont_to_std14(n.as_bytes()))
-                    .unwrap_or(Std14::Helvetica);
-                // Measured with the font's own `/Widths` exactly when
-                // `bind_dr_fonts` will draw with it, so layout and glyphs
-                // come from one font.
-                let bound = fd.filter(|fd| Self::dr_font_is_bindable(graph, fd));
-                let widths = bound.and_then(|fd| Self::simple_font_widths(graph, fd));
-                let codes = bound.and_then(|fd| Self::simple_font_codes(graph, fd));
-                let cid = fd
-                    .and_then(|fd| Self::composite_font_codes(view, fd))
-                    .map(Box::new);
-                let metric = |key: &[u8]| {
-                    if cid.is_some() {
-                        fd.and_then(|fd| Self::composite_descendant(graph, fd))
-                            .and_then(|d| Self::font_metric(graph, &d, key))
-                    } else {
-                        bound.and_then(|fd| Self::font_metric(graph, fd, key))
-                    }
-                };
-                let ascent = metric(b"Ascent");
-                let descent = metric(b"Descent");
-                let nm = name.as_bytes().to_vec();
-                if !out.iter().any(|r| r.name == nm) {
-                    out.push(FontResource {
-                        name: nm,
-                        font: base,
-                        widths,
-                        ascent,
-                        descent,
-                        codes,
-                        cid,
-                    });
-                }
-            }
-        }
-        out
-    }
-
-    /// Point a regenerated appearance's `/Resources` `/Font` entries at the
-    /// document's own `/DR` fonts where those are not standard-14.
-    ///
-    /// The generator writes a standard-14 font dictionary for every face it
-    /// lays out with; for a `/DR` font such as an embedded TrueType that made
-    /// the field draw in Helvetica. The `/DR` object is used instead when it
-    /// is a simple font (§9.6) whose encoding is `/WinAnsiEncoding` with no
-    /// `/Differences` — the code set the generator writes — so the glyphs
-    /// are the document's. Any other encoding keeps the standard-14 stand-in,
-    /// because the generator's bytes would select the wrong glyphs.
+    /// [`dr_fonts::bind_dr_fonts_of`] over this session.
     fn bind_dr_fonts(&self, ap_dict: &mut Dict) {
-        Self::bind_dr_fonts_of(&self.graph(), &self.view(), ap_dict);
-    }
-
-    /// The AcroForm `/DR /Font` dictionary (§12.7.2 Table 224), if any.
-    pub(crate) fn dr_font_dict(graph: &impl ObjectGraph) -> Option<Dict> {
-        graph
-            .catalog_dict()
-            .and_then(|c| c.get(b"AcroForm").map(|o| graph.resolve(o)))
-            .and_then(Object::as_dict)
-            .and_then(|af| af.get(b"DR").map(|o| graph.resolve(o)))
-            .and_then(Object::as_dict)
-            .and_then(|dr| dr.get(b"Font").map(|o| graph.resolve(o)))
-            .and_then(Object::as_dict)
-            .cloned()
-    }
-
-    /// [`Self::bind_dr_fonts`] over any read view.
-    pub(crate) fn bind_dr_fonts_of(
-        graph: &impl ObjectGraph,
-        view: &DocumentView<'_>,
-        ap_dict: &mut Dict,
-    ) {
-        let Some(dr_fonts) = Self::dr_font_dict(graph) else {
-            return;
-        };
-        let Some(Object::Dict(mut res)) = ap_dict.get(b"Resources").cloned() else {
-            return;
-        };
-        let Some(Object::Dict(mut fonts)) = res.get(b"Font").cloned() else {
-            return;
-        };
-        for (key, slot) in &mut fonts.0 {
-            let Some(raw) = dr_fonts.get(key.as_bytes()) else {
-                continue;
-            };
-            if graph.resolve(raw).as_dict().is_some_and(|fd| {
-                Self::dr_font_is_bindable(graph, fd)
-                    || Self::composite_font_codes(view, fd).is_some()
-            }) {
-                *slot = raw.clone();
-            }
-        }
-        res.insert(Name::from(b"Font"), Object::Dict(fonts));
-        ap_dict.insert(Name::from(b"Resources"), Object::Dict(res));
-    }
-
-    /// Whether a `/DR` font can be drawn in place of its standard-14
-    /// stand-in: a simple font (§9.6) that is not standard-14, and either
-    /// encoded `/WinAnsiEncoding` with no `/Differences` (the generator's own
-    /// bytes), or carrying a code table [`Self::simple_font_codes`] can read
-    /// and its own `/Widths` to measure those codes with.
-    pub(crate) fn dr_font_is_bindable(graph: &impl ObjectGraph, fd: &Dict) -> bool {
-        let simple = fd
-            .get(b"Subtype")
-            .and_then(Object::as_name)
-            .is_some_and(|n| matches!(n.as_bytes(), b"Type1" | b"TrueType" | b"MMType1"));
-        let standard = fd
-            .get(b"BaseFont")
-            .and_then(Object::as_name)
-            .and_then(|n| crate::fontdata::basefont_to_std14(n.as_bytes()))
-            .is_some();
-        let winansi = match fd.get(b"Encoding").map(|o| graph.resolve(o)) {
-            Some(Object::Name(n)) => n.as_bytes() == b"WinAnsiEncoding",
-            Some(Object::Dict(e)) => {
-                e.get(b"Differences").is_none()
-                    && e.get(b"BaseEncoding")
-                        .and_then(Object::as_name)
-                        .is_some_and(|n| n.as_bytes() == b"WinAnsiEncoding")
-            }
-            _ => false,
-        };
-        simple
-            && !standard
-            && (winansi
-                || (Self::simple_font_codes(graph, fd).is_some()
-                    && Self::simple_font_widths(graph, fd).is_some()))
-    }
-
-    /// A simple font's code→character table from its own `/Encoding`
-    /// (§9.6.6.1 Table 114): a named `/WinAnsiEncoding`, `/MacRomanEncoding`
-    /// or `/StandardEncoding` base, with any `/Differences` over it, each
-    /// glyph name mapped through the AGL.
-    ///
-    /// `None` — so the field keeps its standard-14 stand-in — when:
-    /// - the encoding is plain `/WinAnsiEncoding` (the generator's own codes
-    ///   already; no table needed);
-    /// - there is no named base: the implicit base of an embedded font is its
-    ///   program's built-in encoding, which is not readable from objects;
-    /// - the descriptor's Symbolic flag is set (Table 123 bit 3): a symbolic
-    ///   TrueType ignores `/Encoding` (§9.6.6.4);
-    /// - code 32 is not space or code 63 is not `?`: line wrapping breaks at
-    ///   code 32 and an unencodable character is written as `?`.
-    fn simple_font_codes(graph: &impl ObjectGraph, fd: &Dict) -> Option<Box<[Option<char>; 256]>> {
-        use crate::fontdata::{BaseEncoding, encoding_glyph_name, glyph_name_to_unicode};
-        let symbolic = fd
-            .get(b"FontDescriptor")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"Flags"))
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_int)
-            .is_some_and(|f| f & 4 != 0);
-        if symbolic {
-            return None;
-        }
-        let encoding = fd.get(b"Encoding").map(|o| graph.resolve(o))?;
-        let (base, differences) = match encoding {
-            Object::Name(n) => (n.as_bytes().to_vec(), None),
-            Object::Dict(d) => (
-                d.get(b"BaseEncoding")
-                    .map(|o| graph.resolve(o))
-                    .and_then(Object::as_name)?
-                    .as_bytes()
-                    .to_vec(),
-                d.get(b"Differences")
-                    .map(|o| graph.resolve(o))
-                    .and_then(Object::as_array),
-            ),
-            _ => return None,
-        };
-        let base = match base.as_slice() {
-            b"WinAnsiEncoding" if differences.is_none() => return None,
-            b"WinAnsiEncoding" => BaseEncoding::WinAnsi,
-            b"MacRomanEncoding" => BaseEncoding::MacRoman,
-            b"StandardEncoding" => BaseEncoding::Standard,
-            _ => return None,
-        };
-        let mut names: [Option<Vec<u8>>; 256] = std::array::from_fn(|c| {
-            u8::try_from(c)
-                .ok()
-                .and_then(|c| encoding_glyph_name(base, c))
-                .map(|n| n.as_bytes().to_vec())
-        });
-        // "an integer sets the current code, each following name assigns and
-        // increments"; a name before any integer is skipped.
-        let mut cur: Option<usize> = None;
-        for item in differences.into_iter().flatten() {
-            match graph.resolve(item) {
-                Object::Integer(v) => cur = usize::try_from(*v).ok(),
-                Object::Name(n) => {
-                    if let Some(code) = cur {
-                        if let Some(slot) = names.get_mut(code) {
-                            *slot = Some(n.as_bytes().to_vec());
-                        }
-                        cur = code.checked_add(1);
-                    }
-                }
-                _ => {}
-            }
-        }
-        let codes: Box<[Option<char>; 256]> = Box::new(std::array::from_fn(|c| {
-            names
-                .get(c)
-                .and_then(Option::as_deref)
-                .and_then(|n| std::str::from_utf8(n).ok())
-                .and_then(glyph_name_to_unicode)
-        }));
-        (codes.get(32) == Some(&Some(' ')) && codes.get(63) == Some(&Some('?'))).then_some(codes)
-    }
-
-    /// A simple font's advance widths by code: `Widths[code - FirstChar]`,
-    /// else `/FontDescriptor` `/MissingWidth` (default 0) — §9.6.2.1
-    /// Table 111, §9.8.1 Table 122. `None` when `/Widths` or `/FirstChar`
-    /// is absent or malformed.
-    fn simple_font_widths(graph: &impl ObjectGraph, fd: &Dict) -> Option<Box<[u16; 256]>> {
-        let first = fd
-            .get(b"FirstChar")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_int)?;
-        let widths = fd
-            .get(b"Widths")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_array)?;
-        let number = |o: &Object| match graph.resolve(o) {
-            Object::Integer(i) => Some(*i as f64),
-            Object::Real(r) => Some(*r),
-            _ => None,
-        };
-        let missing = fd
-            .get(b"FontDescriptor")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"MissingWidth"))
-            .and_then(number)
-            .unwrap_or(0.0);
-        let clamp = |w: f64| w.round().clamp(0.0, f64::from(u16::MAX)) as u16;
-        let mut out = Box::new([clamp(missing); 256]);
-        for (i, w) in widths.iter().enumerate() {
-            let Some(code) = i64::try_from(i)
-                .ok()
-                .and_then(|i| usize::try_from(first + i).ok())
-            else {
-                continue;
-            };
-            if let (Some(slot), Some(w)) = (out.get_mut(code), number(w)) {
-                *slot = clamp(w);
-            }
-        }
-        Some(out)
-    }
-
-    /// A font's `/FontDescriptor` `/Ascent` (§9.8.1 Table 122), rounded;
-    /// `None` when absent, not a number, or not positive (a zero or negative
-    /// ascent would put the baseline at or above the box top).
-    /// The code table a `/Type0` `/DR` font is drawn with (§9.7), or
-    /// `None` so the field keeps its standard-14 stand-in.
-    ///
-    /// Bound only when every piece the generator needs is readable:
-    /// `/Encoding /Identity-H` (two-byte codes, code = CID, §9.7.5.2; a
-    /// vertical or predefined CMap is not), a horizontal descendant CIDFont,
-    /// and a `/ToUnicode` CMap (§9.10.3) from which each character maps back
-    /// to exactly one code (R110 — a character two codes produce is left out
-    /// and so written as unencodable) that names U+0020 (line wrapping
-    /// breaks there). Widths come from the descendant's `/W`, else `/DW`,
-    /// default 1000 (§9.7.4.3 Table 117).
-    fn composite_font_codes(
-        view: &DocumentView<'_>,
-        fd: &Dict,
-    ) -> Option<crate::vartext::CidCodes> {
-        use crate::text_extract::cmap::ToUnicodeCMap;
-        let name = |d: &Dict, k: &[u8]| {
-            d.get(k)
-                .map(|o| view.resolve(o))
-                .and_then(Object::as_name)
-                .map(|n| n.as_bytes().to_vec())
-        };
-        if name(fd, b"Subtype").as_deref() != Some(b"Type0")
-            || name(fd, b"Encoding").as_deref() != Some(b"Identity-H")
-        {
-            return None;
-        }
-        let descendant = Self::composite_descendant(view, fd)?;
-        let Object::Stream(stream) = view.resolve(fd.get(b"ToUnicode")?) else {
-            return None;
-        };
-        let raw = view.slice(stream.data_span)?;
-        let decoded = crate::filters::decode_stream(&stream.dict, raw).ok()?;
-        let inverse = ToUnicodeCMap::parse(&decoded).partial_inverse().ok()?;
-        let codes: std::collections::BTreeMap<char, u16> = inverse
-            .unambiguous
-            .into_iter()
-            .filter_map(|(ch, code)| u16::try_from(code).ok().map(|c| (ch, c)))
-            .collect();
-        if !codes.contains_key(&' ') {
-            return None;
-        }
-        let number = |o: &Object| match view.resolve(o) {
-            Object::Integer(i) => Some(*i as f64),
-            Object::Real(r) => Some(*r),
-            _ => None,
-        };
-        let to_width = |w: f64| (w.max(0.0).round().min(f64::from(u16::MAX))) as u16;
-        let default_width = descendant
-            .get(b"DW")
-            .and_then(number)
-            .map_or(1000, to_width);
-        let mut widths = std::collections::BTreeMap::new();
-        if let Some(items) = descendant
-            .get(b"W")
-            .map(|o| view.resolve(o))
-            .and_then(Object::as_array)
-        {
-            // `c [w1 … wn]` or `cfirst clast w` (§9.7.4.3). Only codes the
-            // table can write are kept, so a malicious range cannot
-            // allocate more than 65,536 entries.
-            let mut i = 0usize;
-            while let Some(first) = items
-                .get(i)
-                .and_then(number)
-                .filter(|f| *f >= 0.0 && *f <= f64::from(u16::MAX))
-            {
-                let first = first as u32;
-                match items.get(i + 1).map(|o| view.resolve(o)) {
-                    Some(Object::Array(list)) => {
-                        for (k, w) in list.iter().enumerate() {
-                            let Some(cid) = u32::try_from(k)
-                                .ok()
-                                .and_then(|k| first.checked_add(k))
-                                .and_then(|c| u16::try_from(c).ok())
-                            else {
-                                break;
-                            };
-                            if let Some(w) = number(w) {
-                                widths.insert(cid, to_width(w));
-                            }
-                        }
-                        i += 2;
-                    }
-                    Some(last) => {
-                        let (Some(last), Some(w)) =
-                            (number(last), items.get(i + 2).and_then(number))
-                        else {
-                            break;
-                        };
-                        let last = last.clamp(0.0, f64::from(u16::MAX)) as u32;
-                        for cid in codes
-                            .values()
-                            .filter(|&&c| (first..=last).contains(&u32::from(c)))
-                        {
-                            widths.insert(*cid, to_width(w));
-                        }
-                        i += 3;
-                    }
-                    None => break,
-                }
-            }
-        }
-        Some(crate::vartext::CidCodes::new(codes, widths, default_width))
-    }
-
-    /// A `/Type0` font's single descendant CIDFont dictionary (§9.7.6.1
-    /// Table 119), when it is horizontal: a `/W2` or `/DW2` means vertical
-    /// metrics, which the generator does not lay out.
-    fn composite_descendant(graph: &impl ObjectGraph, fd: &Dict) -> Option<Dict> {
-        let arr = graph.resolve(fd.get(b"DescendantFonts")?).as_array()?;
-        let d = graph.resolve(arr.first()?).as_dict()?;
-        (d.get(b"W2").is_none() && d.get(b"DW2").is_none()).then(|| d.clone())
-    }
-
-    /// A `/FontDescriptor` `/Ascent` or `/Descent` (Table 122) as a positive
-    /// glyph-space magnitude. `/Descent` is negative by convention, so its sign
-    /// is dropped; an `/Ascent` below 1 is unusable.
-    fn font_metric(graph: &impl ObjectGraph, fd: &Dict, key: &[u8]) -> Option<u16> {
-        let v = match fd
-            .get(b"FontDescriptor")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(key))
-            .map(|o| graph.resolve(o))?
-        {
-            Object::Integer(i) => *i as f64,
-            Object::Real(r) => *r,
-            _ => return None,
-        };
-        let v = if key == b"Descent" { v.abs() } else { v };
-        (v >= 1.0).then(|| v.round().min(f64::from(u16::MAX)) as u16)
+        dr_fonts::bind_dr_fonts_of(&self.graph(), &self.view(), ap_dict);
     }
 
     // -- Pass 7.1: export/import, regenerate, flatten -------------------
@@ -31764,74 +30667,16 @@ fn validate_geometry(spec: &MarkupSpec) -> Result<(), EditError> {
     // differently (R27). Collapsing them into one error is what made a
     // two-vertex polygon report "the annotation has no geometry to draw",
     // which is false and points the caller at the wrong input.
-    let (subtype, needed, given) = match spec {
-        MarkupSpec::Polygon { vertices, .. } => ("Polygon", 3, vertices.len()),
-        // A cloud IS a polygon with a border effect, so it inherits the
-        // rule rather than restating it (`Pass 82.1` acceptance 2).
-        MarkupSpec::Cloud { vertices, .. } => ("Cloud", 3, vertices.len()),
-        MarkupSpec::PolyLine { vertices, .. } => ("PolyLine", 2, vertices.len()),
-        MarkupSpec::Ink { strokes, .. } => {
-            return if strokes.is_empty() || strokes.iter().all(std::vec::Vec::is_empty) {
-                Err(EditError::EmptyGeometry)
-            } else {
-                Ok(())
-            };
-        }
-        MarkupSpec::TextMarkup { quads, .. } => {
-            return if quads.is_empty() {
-                Err(EditError::EmptyGeometry)
-            } else {
-                Ok(())
-            };
-        }
-        MarkupSpec::Square { .. } | MarkupSpec::Circle { .. } | MarkupSpec::Line { .. } => {
-            return Ok(());
-        }
-    };
-    if given == 0 {
+    match vertex_shortfall(spec) {
+        None => Ok(()),
         // An empty list is genuinely "no geometry", and saying so is more
         // useful than "needs at least 3, got 0".
-        Err(EditError::EmptyGeometry)
-    } else if given < needed {
-        Err(EditError::TooFewVertices {
+        Some((_, _, 0)) => Err(EditError::EmptyGeometry),
+        Some((subtype, needed, given)) => Err(EditError::TooFewVertices {
             subtype,
             needed,
             given,
-        })
-    } else {
-        Ok(())
-    }
-}
-
-/// The [`AnnotKind`] undo label for a markup spec.
-const fn annot_kind_of(spec: &MarkupSpec) -> AnnotKind {
-    use crate::annot_author::TextMarkupKind;
-    match spec {
-        MarkupSpec::Square { .. } => AnnotKind::Square,
-        MarkupSpec::Circle { .. } => AnnotKind::Circle,
-        MarkupSpec::Line { .. } => AnnotKind::Line,
-        MarkupSpec::Ink { .. } => AnnotKind::Ink,
-        MarkupSpec::Polygon { .. } => AnnotKind::Polygon,
-        // A cloud writes /Subtype /Polygon, so the undo label says Polygon
-        // too — the label names what landed in the file, and a "Cloud"
-        // label would describe an entry no reader will find there.
-        MarkupSpec::Cloud { .. } => AnnotKind::Polygon,
-        MarkupSpec::PolyLine { .. } => AnnotKind::PolyLine,
-        MarkupSpec::TextMarkup { kind, .. } => match kind {
-            TextMarkupKind::Highlight => AnnotKind::Highlight,
-            TextMarkupKind::Underline => AnnotKind::Underline,
-            TextMarkupKind::StrikeOut => AnnotKind::StrikeOut,
-            TextMarkupKind::Squiggly => AnnotKind::Squiggly,
-        },
-    }
-}
-
-/// The [`AnnotKind`] undo label for a text-bearing spec (Pass 6.2).
-const fn text_annot_kind_of(spec: &TextAnnotSpec) -> AnnotKind {
-    match spec {
-        TextAnnotSpec::FreeText { .. } => AnnotKind::FreeText,
-        TextAnnotSpec::Sticky { .. } => AnnotKind::Text,
-        TextAnnotSpec::Stamp { .. } => AnnotKind::Stamp,
+        }),
     }
 }
 

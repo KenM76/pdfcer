@@ -9,12 +9,12 @@
 
 use crate::annot_author::{self, WidgetChrome};
 use crate::field_display::DisplayNotes;
-use crate::fontdata::{self, BaseEncoding, Std14};
 use crate::forms::{Field, FieldValue, MAX_FIELD_TREE_DEPTH};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::textstring::decode_text_string;
-use crate::view::DocumentView;
+use pdfcer_fonts::fontdata::{self, BaseEncoding, Std14};
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 /// Smallest size the layout will use; below this the text is not legible in
 /// print, so the layout drops optional lines or refuses instead (rule 4).
@@ -72,14 +72,14 @@ impl SignatureImage {
 /// reason, never by overflowing it.
 ///
 /// ```
-/// use pdfcer_core::widget_draw::SignatureAppearanceBuilder;
+/// use pdfcer_forms::widget_draw::SignatureAppearanceBuilder;
 ///
 /// let ap = SignatureAppearanceBuilder::new("A. Tester", "D:20261111120000Z")
 ///     .reason("Approved")
 ///     .build(160.0, 40.0)?;
 /// assert_eq!(ap.lines, ["A. Tester", "2026.11.11 12:00:00 Z", "Reason: Approved"]);
 /// assert!(ap.dropped.is_empty());
-/// # Ok::<(), pdfcer_core::widget_draw::SignatureAppearanceError>(())
+/// # Ok::<(), pdfcer_forms::widget_draw::SignatureAppearanceError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct SignatureAppearanceBuilder {
@@ -273,7 +273,7 @@ pub enum SignatureAppearanceError {
 /// An unsigned signature field's placeholder: the `/MK` background and
 /// border, and a neutral grey "sign here" mark (a cross on a baseline)
 /// drawn as vector strokes, with no text and no font.
-pub(crate) fn placeholder(chrome: &WidgetChrome, w: f64, h: f64) -> (Dict, Vec<u8>) {
+pub fn placeholder(chrome: &WidgetChrome, w: f64, h: f64) -> (Dict, Vec<u8>) {
     let (w, h) = (finite_extent(w), finite_extent(h));
     let mut content = annot_author::field_box_art(chrome, w, h, None);
     let s = (h * 0.4).min(w * 0.2);
@@ -303,7 +303,7 @@ pub(crate) fn placeholder(chrome: &WidgetChrome, w: f64, h: f64) -> (Dict, Vec<u
 }
 
 /// [`view_look`] as a [`super::SynthesizedAppearance`].
-pub(crate) fn synthesized(
+pub fn synthesized(
     view: &DocumentView<'_>,
     field: &Field,
     chrome: &WidgetChrome,
@@ -329,7 +329,7 @@ pub(crate) fn synthesized(
 /// drawn and what was not goes in `notes`. A document timestamp's
 /// properties are not drawn: Table 252 says that with `/SubFilter
 /// /ETSI.RFC3161` they "should not be used and should be ignored".
-pub(crate) fn view_look(
+pub fn view_look(
     view: &DocumentView<'_>,
     field: &Field,
     chrome: &WidgetChrome,
@@ -545,7 +545,7 @@ fn num(v: f64) -> f64 {
 
 /// `D:YYYYMMDDHHmmSS<zone>` → `YYYY.MM.DD HH:mm:SS <zone>`; anything that
 /// is not that shape is returned as given.
-pub(crate) fn human_pdf_date(s: &str) -> String {
+pub fn human_pdf_date(s: &str) -> String {
     let d = s.strip_prefix("D:").unwrap_or(s);
     let digits = d.bytes().take_while(u8::is_ascii_digit).count();
     if digits < 14 {

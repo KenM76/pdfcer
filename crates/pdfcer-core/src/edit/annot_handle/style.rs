@@ -399,11 +399,11 @@ fn set_markup_style(
         &current,
         &annot_author::build_appearance_opts(
             &original,
-            &annot_author::AppearanceOptions {
-                quad_order: this.quad_point_order,
-                dash: dash_before.clone(),
-                highlighter: annot_author::is_highlighter(&current),
-            },
+            &annot_author::AppearanceOptions::new(
+                this.quad_point_order,
+                dash_before.clone(),
+                annot_author::is_highlighter(&current),
+            ),
         )
         .ap_content,
     );
@@ -411,11 +411,11 @@ fn set_markup_style(
     let spec = apply_markup_style(original, style);
     let authored = annot_author::build_appearance_opts(
         &spec,
-        &annot_author::AppearanceOptions {
-            quad_order: this.quad_point_order,
-            dash: dash_after.clone(),
-            highlighter: annot_author::is_highlighter(&current),
-        },
+        &annot_author::AppearanceOptions::new(
+            this.quad_point_order,
+            dash_after.clone(),
+            annot_author::is_highlighter(&current),
+        ),
     );
     let mut regen = this.regenerate_markup_appearance(annot_id, &current, authored)?;
     // Only the properties this restyle names are written; a key the

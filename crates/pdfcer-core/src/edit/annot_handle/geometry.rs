@@ -149,11 +149,11 @@ impl AnnotationShapesMut<'_> {
             &plan.current,
             &annot_author::build_appearance_opts(
                 &plan.original,
-                &annot_author::AppearanceOptions {
-                    quad_order: self.session.quad_point_order,
-                    dash: reshape_dash.clone(),
-                    highlighter: annot_author::is_highlighter(&plan.current),
-                },
+                &annot_author::AppearanceOptions::new(
+                    self.session.quad_point_order,
+                    reshape_dash.clone(),
+                    annot_author::is_highlighter(&plan.current),
+                ),
             )
             .ap_content,
         );

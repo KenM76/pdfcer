@@ -2,7 +2,7 @@
 //! own dictionary states (decision 203: derived, not invented).
 //!
 //! One derivation, two callers: `pdfcer-render` paints it and stores nothing;
-//! [`crate::edit::EditSession::bake_missing_appearances`] writes it as a real
+//! `pdfcer_core::edit::EditSession::bake_missing_appearances` writes it as a real
 //! `/AP` on request. Anything the file does not state is declined with a
 //! reason or, where ISO 32000 leaves it open, settled and disclosed in
 //! [`DerivedAppearance::notes`].
@@ -18,10 +18,10 @@
 //!   ARR-A1); the callout is drawn by the restyle's own builder and noted.
 
 use super::{ColorEntry, MarkupSpec, Rect, TextAnnotSpec};
-use crate::fontdata::{self, Std14};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::vartext;
+use pdfcer_fonts::fontdata::{self, Std14};
+use pdfcer_fonts::vartext;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 /// Which colour a `/FreeText`'s `/C` is when its look is derived and it has
 /// no `/IC` (ISO 32000 defines no FreeText fill key).
@@ -33,6 +33,18 @@ pub enum FreeTextC {
     Fill,
     /// `/C` strokes the border, as pdfcer's own FreeText writes it.
     Border,
+}
+
+impl FreeTextC {
+    /// The settings-file token for this policy.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::Fill => "fill",
+            Self::Border => "border",
+        }
+    }
 }
 
 /// The `/Subtype`s whose look [`derive_appearance`] can derive.
@@ -122,7 +134,7 @@ impl DerivedAppearance {
                 let (dx, dy) = (b.llx - look.llx, b.lly - look.lly);
                 let widened = [u.llx + dx, u.lly + dy, u.urx + dx, u.ury + dy];
                 ap_dict.insert(
-                    crate::object::Name::from(b"BBox"),
+                    pdfcer_model::object::Name::from(b"BBox"),
                     Object::Array(widened.iter().map(|v| Object::Real(*v)).collect()),
                 );
                 u
@@ -222,7 +234,7 @@ fn is_dimension_shape<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> bool {
     name_is(graph, dict, b"IT", b"PolygonDimension")
         || name_is(graph, dict, b"IT", b"PolyLineDimension")
         || dict
-            .get(crate::dimension::annot_form::MEASURE_KIND_KEY)
+            .get(pdfcer_dimension::annot_form::MEASURE_KIND_KEY)
             .is_some()
 }
 

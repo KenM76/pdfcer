@@ -263,3 +263,31 @@ fn v_selection(field: &Field) -> Vec<usize> {
         .filter_map(|v| match_option(&field.options, v).map(|(i, _)| i))
         .collect()
 }
+
+/// The display text a choice field's current `/V` should show: each stored
+/// **export** value mapped to its `/Opt` **display** value, joined by newline
+/// (§12.7.4.4 — the appearance shows the display, `/V` stores the export).
+/// `None` when the field has no value.
+#[doc(hidden)]
+#[must_use]
+pub fn choice_display_text(field: &Field) -> Option<String> {
+    let exports: Vec<Vec<u8>> = match &field.value {
+        FieldValue::Choice(items) => items.clone(),
+        _ => return None,
+    };
+    if exports.is_empty() {
+        return None;
+    }
+    let lines: Vec<String> = exports
+        .iter()
+        .map(|ex| {
+            let ex_text = decode_text_string(ex).text;
+            field
+                .options
+                .iter()
+                .find(|o| decode_text_string(&o.export).text == ex_text)
+                .map_or(ex_text, |o| decode_text_string(&o.display).text)
+        })
+        .collect();
+    Some(lines.join("\n"))
+}

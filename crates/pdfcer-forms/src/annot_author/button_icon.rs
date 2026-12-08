@@ -7,9 +7,9 @@ use super::{
     FieldAppearance, Rect, WidgetChrome, push_button_caption, push_button_caption_font,
     push_button_plate,
 };
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::vartext::{self, FontResource, VarTextError};
-use crate::writer::content::{ContentBuilder, Paint};
+use pdfcer_fonts::vartext::{self, FontResource, VarTextError};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::writer::content::{ContentBuilder, Paint};
 
 /// The resource name a push button's `/AP /N` draws its icon form under.
 pub(crate) const ICON_RESOURCE: &[u8] = b"Icon";
@@ -51,7 +51,7 @@ pub enum IconScaling {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::annot_author::{IconFit, IconScaling};
+/// use pdfcer_forms::annot_author::{IconFit, IconScaling};
 /// let fit = IconFit::default();
 /// assert_eq!(fit.scaling, IconScaling::Proportional);
 /// assert_eq!(IconFit::from_dict(&fit.to_dict()), fit);
@@ -169,13 +169,14 @@ impl IconFit {
 
 /// A push button's icon as its appearance draws it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct ButtonIcon {
+#[doc(hidden)]
+pub struct ButtonIcon {
     /// The icon form's drawn extent: its `/BBox` through its `/Matrix`.
-    pub(crate) bounds: Rect,
+    pub bounds: Rect,
     /// `/MK /TP`; [`CaptionPosition::CaptionOnly`] draws no icon.
-    pub(crate) position: CaptionPosition,
+    pub position: CaptionPosition,
     /// `/MK /IF`.
-    pub(crate) fit: IconFit,
+    pub fit: IconFit,
 }
 
 /// Split `area` into the icon's box and the caption's for `position`.
@@ -291,7 +292,8 @@ fn build_push_button_icon_appearance(
 
 /// [`build_push_button_icon_appearance`] with `/Resources /XObject` naming
 /// the icon form `form` as [`ICON_RESOURCE`].
-pub(crate) fn push_button_with_icon(
+#[doc(hidden)]
+pub fn push_button_with_icon(
     size: (f64, f64),
     caption: &str,
     da: &[u8],

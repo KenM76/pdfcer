@@ -119,10 +119,8 @@ impl AnnotationsMut<'_> {
         }
         check_quads(annot_id, quads)?;
 
-        let options = annot_author::AppearanceOptions {
-            quad_order: self.session.quad_point_order,
-            ..Default::default()
-        };
+        let options =
+            annot_author::AppearanceOptions::new(self.session.quad_point_order, None, false);
         let was_pdfces = self.session.appearance_matches(
             &current,
             &annot_author::build_appearance_opts(&original, &options).ap_content,

@@ -108,9 +108,14 @@
 //! rows), 246 (FDF `/RV`); mandates RT-M2, RT-M6, RT-M12; ambiguity
 //! RT-A6.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use crate::fdf::{XmlElement, XmlNode};
 
-pub(crate) mod draw;
+#[doc(hidden)]
+pub mod draw;
 mod flat;
 mod write;
 
@@ -339,7 +344,7 @@ pub struct RichText {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::richtext::{self, Align};
+/// use pdfcer_forms::richtext::{self, Align};
 ///
 /// let rv = "<body xmlns='http://www.w3.org/1999/xhtml' \
 ///           xmlns:xfa='http://www.xfa.org/schema/xfa-data/1.0/' xfa:spec='2.4'>\
@@ -370,12 +375,12 @@ pub fn parse(rv: &str, ds: Option<&str>) -> Result<Vec<Run>, RichTextError> {
 /// # Examples
 ///
 /// ```
-/// let rt = pdfcer_core::richtext::parse_noting(
+/// let rt = pdfcer_forms::richtext::parse_noting(
 ///     "<body><p>a<u>b</u></p></body>",
 ///     Some("letter-spacing: 1pt"),
 /// )?;
 /// assert_eq!(rt.ignored, ["letter-spacing", "<u>"]);
-/// # Ok::<(), pdfcer_core::richtext::RichTextError>(())
+/// # Ok::<(), pdfcer_forms::richtext::RichTextError>(())
 /// ```
 pub fn parse_noting(rv: &str, ds: Option<&str>) -> Result<RichText, RichTextError> {
     if rv.len() > MAX_RICH_BYTES {

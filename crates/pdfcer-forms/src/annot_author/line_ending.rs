@@ -9,8 +9,8 @@
 //! forms are their mirror about the endpoint.
 
 use super::emit_ellipse;
-use crate::object::{Name, Object};
-use crate::writer::content::{ContentBuilder, Paint};
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::writer::content::{ContentBuilder, Paint};
 
 /// A line-ending style (`/LE`, ISO 32000-2 Table 179; 32000-1 Table 176).
 /// The closed shapes (`Square`, `Circle`, `Diamond`, `ClosedArrow`,
@@ -79,7 +79,7 @@ impl LineEnding {
     /// Names are case-sensitive, as PDF names are (§7.3.5).
     ///
     /// ```
-    /// use pdfcer_core::annot_author::LineEnding;
+    /// use pdfcer_forms::annot_author::LineEnding;
     /// assert_eq!(LineEnding::from_name(b"Slash"), Some(LineEnding::Slash));
     /// assert_eq!(LineEnding::from_name(b"slash"), None);
     /// ```

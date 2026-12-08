@@ -18,10 +18,15 @@
     clippy::unimplemented
 )]
 
+pub mod annot_author;
+#[doc(hidden)]
+pub mod dr_fonts;
 pub mod fdf;
 pub mod field_display;
 pub mod form_script;
 pub mod formcsv;
 pub mod forms;
+pub mod richtext;
 #[cfg(test)]
 mod test_support;
+pub mod widget_draw;

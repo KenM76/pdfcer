@@ -26,7 +26,7 @@ pub enum FlatText {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::richtext::{self, FlatText};
+/// use pdfcer_forms::richtext::{self, FlatText};
 ///
 /// let runs = richtext::parse("<body><p>a <b>b</b></p><p>c</p></body>", None)?;
 /// assert_eq!(richtext::flat_text(&runs, FlatText::ParagraphLines), "a b\nc");

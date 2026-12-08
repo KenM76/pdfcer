@@ -210,10 +210,8 @@ fn mark_one(
             return Ok(0);
         };
         in_range(&at)?;
-        let spec = CaretSpec {
-            color: DELETED_COLOR,
-            ..CaretSpec::new(caret_rect(at.rect))
-        };
+        let mut spec = CaretSpec::new(caret_rect(at.rect));
+        spec.color = DELETED_COLOR;
         session
             .annotations_mut()
             .add_caret_annotation(at.page, &spec, &opts)
