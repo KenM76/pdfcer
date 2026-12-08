@@ -82,7 +82,7 @@ crates/pdfcer-pagemarks/src/page_labels.rs | arithmetic_side_effects | fn ranges
 crates/pdfcer-pkix/src/asn1.rs | indexing_slicing | fn integer_bytes
 crates/pdfcer-pkix/src/asn1.rs | indexing_slicing | fn read
 crates/pdfcer-pkix/src/asn1.rs | indexing_slicing | fn string_value
-crates/pdfcer-render/src/compositor.rs | indexing_slicing | fn composite_element_knockout
+crates/pdfcer-raster/src/compositor.rs | indexing_slicing | fn composite_element_knockout
 crates/pdfcer-render/src/svg.rs | indexing_slicing | fn base64
 crates/pdfcer-sign/src/signature.rs | arithmetic_side_effects | struct ByteRangeCoverage
 crates/pdfcer-sign/src/signature_verify.rs | arithmetic_side_effects | enum Integrity

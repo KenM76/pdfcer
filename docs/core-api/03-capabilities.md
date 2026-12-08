@@ -4439,8 +4439,8 @@ pixmap per **sheet**:
 | planner | `imposition.rs` | returns |
 |---|---|---|
 | `plan_n_up(printable_pt, &page_sizes, &NUpSpec)` | `660` | `Result<NUpLayout, ImpositionError>` |
-| `plan_booklet(printable_pt, &page_sizes, &BookletSpec)` | `imposition/booklet.rs:432` | `Result<BookletLayout, ImpositionError>` |
-| `booklet_pairing(page_count, Binding)` | `imposition/booklet.rs:271` | `Result<Vec<BookletSheet>, ImpositionError>` |
+| `plan_booklet(printable_pt, &page_sizes, &BookletSpec)` | `imposition/booklet.rs` | `Result<BookletLayout, ImpositionError>` |
+| `booklet_pairing(page_count, Binding)` | `imposition/booklet.rs` | `Result<Vec<BookletSheet>, ImpositionError>` |
 | `leaf_pairing(page_count, Binding)` | `imposition/booklet/leaves.rs` | `Result<Vec<BookletSheet>, ImpositionError>` (front spread only) |
 | `plan_poster(printable_pt, page_pt, &PosterSpec)` | `1109` | `Result<PosterLayout, ImpositionError>` |
 | `poster_tile_label(row, column, rows, columns, document)` | `926` | `String` |
