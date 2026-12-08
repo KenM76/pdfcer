@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1888th filing) — `Pass 828.0` shipped: prepress into `pdfcer-prepress` (`X161`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `efd4bfc1` "refactor(prepress): move prepress into the pdfcer-prepress feature crate (Pass 828.0)" (worker `93f3a08f`, cherry-picked onto `x-filing`, not pushed). Behaviour-neutral. Core production lines 238,662 -> 233,365 (-5,297). Prepress 14 unit + 4 doctests, core 5,795, cli 1,368; merged-tree re-verification was in progress (pre-merge tree 9,299 passed, 0 failed); gates green bar `fmt-excluded` (worktree false red); clippy, wasm32, `cargo doc` clean; `cargo tree` shows no core, GUI or network crate.
+- `ROADMAP.md`: Shipped entry (Pass minted here, never in Next up), head. `FEATURES.md`: new Implemented row (core `[x]`, cli and gui `—`). `NEXT_SESSION.md` head. `xc: none`.
+
+**Correction to the 1887th filing:** it recorded `828.0` as the preflight split in flight. The slice became prepress; preflight stays in core because its fixups and checks reach edit, optimize, transparency and settings, and prepress and preflight depended on each other. Prepress moved first with the colour walk, so preflight can now follow one-way.
+
+**For next session:** preflight split; optionally move `bates::number` down to drop the prepress->pagemarks edge. Next free Pass `829.0`; decision 236.
+
 ## 2026-12-08 (1887th filing) — `Pass 702.2` first slice shipped (PARTIAL): `ObjectSource`, render reads through it
 
 **Filed (engineer-reported; this role checked no git or CI):**
