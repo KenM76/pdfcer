@@ -1,7 +1,7 @@
 //! `/LS`, a 3D view's lighting scheme (ISO 32000-1 §13.6.4.5 Tables 309,
 //! 310; PDF 1.7).
 
-use crate::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// A lighting scheme's `/Subtype` (ISO 32000-1 Table 309).
 ///
@@ -57,7 +57,7 @@ const NAMES: [(ThreeDLighting, &[u8]); 12] = [
 /// is lit: `pdfcer_3d::RenderOptions::lighting`.
 ///
 /// ```
-/// use pdfcer_core::threed::ThreeDLighting;
+/// use pdfcer_threed::ThreeDLighting;
 /// let scheme = pdfcer_3d::LightingScheme::from(ThreeDLighting::Cad);
 /// assert_eq!(scheme, pdfcer_3d::LightingScheme::Cad);
 /// ```
@@ -88,7 +88,7 @@ impl ThreeDLighting {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDLighting;
+    /// use pdfcer_threed::ThreeDLighting;
     /// assert_eq!(ThreeDLighting::Cad.as_name(), b"CAD");
     /// assert_eq!(ThreeDLighting::from_name(b"Headlamp"), Some(ThreeDLighting::Headlamp));
     /// assert_eq!(ThreeDLighting::from_name(b"Disco"), None);
@@ -109,7 +109,8 @@ impl ThreeDLighting {
     }
 
     /// The Table 309 dictionary.
-    pub(crate) fn to_dict(self) -> Dict {
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub fn to_dict(self) -> Dict {
         let mut d = Dict::new();
         d.insert(
             Name::from(b"Type"),

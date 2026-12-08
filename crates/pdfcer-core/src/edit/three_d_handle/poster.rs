@@ -99,14 +99,14 @@ impl ThreeDMut<'_> {
                 removals: Vec::new(),
                 trailer: None,
             });
-            Ok(ThreeDEmbedOutcome {
+            Ok(ThreeDEmbedOutcome::new(
                 annot_id,
                 stream_id,
                 poster_image_id,
                 poster,
-                required_version: spec.required_version(),
+                spec.required_version(),
                 document_version,
-            })
+            ))
         })
     }
 
@@ -193,11 +193,11 @@ impl ThreeDMut<'_> {
             removals: Vec::new(),
             trailer: None,
         });
-        Ok(ThreeDPosterOutcome {
+        Ok(ThreeDPosterOutcome::new(
             annot_id,
             appearance_id,
             poster_image_id,
-        })
+        ))
     }
 }
 

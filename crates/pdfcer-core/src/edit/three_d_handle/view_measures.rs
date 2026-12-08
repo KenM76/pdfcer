@@ -78,17 +78,17 @@ impl ThreeDMut<'_> {
                 trailer: None,
             });
         }
-        Ok(ThreeDViewMeasuresOutcome {
+        Ok(ThreeDViewMeasuresOutcome::new(
             annot_id,
             stream_id,
             view_index,
             written,
-            measurements_before: merge.before,
-            measurements_after: measurements.len(),
-            unread_entries_kept: merge.unread,
+            merge.before,
+            measurements.len(),
+            merge.unread,
             shared_stream,
-            disclosures: disclosures(written.is_some(), &merge, shared_stream),
-        })
+            disclosures(written.is_some(), &merge, shared_stream),
+        ))
     }
 }
 

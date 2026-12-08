@@ -1,5 +1,5 @@
 use super::*;
-use crate::object::ObjId;
+use pdfcer_model::object::ObjId;
 use pdfcer_vec3::length;
 
 struct NoGraph;

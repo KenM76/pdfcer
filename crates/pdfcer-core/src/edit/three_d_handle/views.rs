@@ -154,15 +154,15 @@ impl ThreeDMut<'_> {
             removals: Vec::new(),
             trailer: None,
         });
-        Ok(ThreeDViewsOutcome {
+        Ok(ThreeDViewsOutcome::new(
             annot_id,
             stream_id,
             views_before,
-            views_after: views.len(),
-            default: default.filter(|_| !views.is_empty()),
+            views.len(),
+            default.filter(|_| !views.is_empty()),
             shared_stream,
             disclosures,
-        })
+        ))
     }
 }
 

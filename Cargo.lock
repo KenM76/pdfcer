@@ -1151,7 +1151,6 @@ dependencies = [
  "pbkdf2",
  "pdfcer-3d",
  "pdfcer-3d-annot",
- "pdfcer-3d-nav",
  "pdfcer-annot",
  "pdfcer-attach",
  "pdfcer-color",
@@ -1175,7 +1174,7 @@ dependencies = [
  "pdfcer-sign",
  "pdfcer-structure",
  "pdfcer-text",
- "pdfcer-vec3",
+ "pdfcer-threed",
  "pdfcer-vector",
  "rand_core",
  "rc2",
@@ -1514,6 +1513,19 @@ version = "0.194.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-threed"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-3d",
+ "pdfcer-3d-nav",
+ "pdfcer-fonts",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-vec3",
  "thiserror",
 ]
 

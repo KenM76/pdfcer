@@ -129,10 +129,10 @@ pub use pdfcer_import::svg_import;
 use pdfcer_structure::struct_page;
 pub use pdfcer_structure::{structure, table_detect};
 pub mod text_edit;
-pub mod threed;
 pub use pdfcer_preflight::transparency;
 #[cfg(feature = "signing")]
 use pdfcer_sign::tst_info;
+pub use pdfcer_threed as threed;
 pub mod vector;
 pub use pdfcer_forms::widget_draw;
 pub mod wrapper;

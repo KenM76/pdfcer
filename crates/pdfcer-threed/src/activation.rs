@@ -1,8 +1,8 @@
 //! When 3D artwork activates (ISO 32000-1 §13.6.2 Table 299 `/A`; RichMedia
 //! `/Activation /Condition`, ISO 32000-2 §13.7).
 
-use crate::graph::ObjectGraph;
-use crate::object::Dict;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Dict;
 
 use super::name_of;
 
@@ -36,7 +36,7 @@ impl ThreeDActivation {
     /// `None` for a name the standard does not list.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDActivation;
+    /// use pdfcer_threed::ThreeDActivation;
     /// assert_eq!(ThreeDActivation::from_name(b"PO"), Some(ThreeDActivation::PageOpen));
     /// assert_eq!(ThreeDActivation::from_name(b"XA").map(ThreeDActivation::name), Some(&b"XA"[..]));
     /// assert_eq!(ThreeDActivation::from_name(b"Now"), None);

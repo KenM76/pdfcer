@@ -1,14 +1,14 @@
 //! A placed model's opening view: the view a reader opens a new `/3D`
 //! annotation on, framed as its rendered poster and lit by a chosen scheme
-//! ([`crate::edit::ThreeDMut::set_3d_opening_view`]).
+//! (`pdfcer_core`'s `ThreeDMut::set_3d_opening_view`).
 
 use super::{ThreeDLighting, ThreeDSavedView, ThreeDSpec, ThreeDViewsOutcome};
 
-/// The name of the view [`crate::edit::ThreeDMut::set_3d_opening_view`]
+/// The name of the view `pdfcer_core`'s `ThreeDMut::set_3d_opening_view`
 /// writes.
 pub const OPENING_VIEW_NAME: &str = "Default";
 
-/// What [`crate::edit::ThreeDMut::set_3d_opening_view`] wrote.
+/// What `pdfcer_core`'s `ThreeDMut::set_3d_opening_view` wrote.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ThreeDOpeningView {
@@ -25,6 +25,28 @@ pub struct ThreeDOpeningView {
     pub view: ThreeDSavedView,
     /// What writing it changed, with its disclosures.
     pub outcome: ThreeDViewsOutcome,
+}
+
+impl ThreeDOpeningView {
+    /// Every field in declaration order, for pdfcer-core, which cannot build
+    /// this non_exhaustive type with a struct expression.
+    #[doc(hidden)] // workspace-internal: built by pdfcer-core, not API
+    #[must_use]
+    pub fn new(
+        lighting: ThreeDLighting,
+        automatic: bool,
+        framed: bool,
+        view: ThreeDSavedView,
+        outcome: ThreeDViewsOutcome,
+    ) -> Self {
+        Self {
+            lighting,
+            automatic,
+            framed,
+            view,
+            outcome,
+        }
+    }
 }
 
 impl ThreeDOpeningView {

@@ -1,0 +1,37 @@
+[package]
+name = "pdfcer-threed"
+description = "pdfcer embedded 3D artwork: find 3D and RichMedia models, extract their bytes, read and build saved views, lighting, render modes and measurements, and draw the default poster. Re-exported by pdfcer-core as `threed`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "3d", "u3d", "prc", "annotation"]
+categories = ["graphics"]
+
+[features]
+default = ["3d"]
+# PRC model decoding for the default 3D poster and the saved-view conversion
+# to pdfcer-3d-nav. Forwarded from pdfcer-core's `3d`; off, the poster falls
+# back to the placeholder (`PlaceholderReason::NoDecoder`).
+3d = ["dep:pdfcer-3d", "pdfcer-3d/render", "dep:pdfcer-3d-nav"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# Text-string decoding and encoding (§7.9.2).
+pdfcer-fonts.workspace = true
+# The poster image a 3D annotation's appearance draws.
+pdfcer-import.workspace = true
+# Vector arithmetic for views and measurements.
+pdfcer-vec3.workspace = true
+# PRC decoding and rendering (`3d` feature). MIT, in-workspace.
+pdfcer-3d = { workspace = true, optional = true }
+pdfcer-3d-nav = { workspace = true, optional = true }
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"

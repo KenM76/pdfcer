@@ -43,7 +43,7 @@ impl ThreeDMeasurement {
     /// parallel to `normal`, either is zero, or a number is not finite.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDMeasurement;
+    /// use pdfcer_threed::ThreeDMeasurement;
     /// let m = ThreeDMeasurement::perpendicular(
     ///     [0.0; 3],
     ///     [3.0, 4.0, 0.0],
@@ -101,7 +101,7 @@ impl ThreeDMeasurement {
     /// `plane` is zero, or a number is not finite.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDMeasurement;
+    /// use pdfcer_threed::ThreeDMeasurement;
     /// let m = ThreeDMeasurement::angular(
     ///     [0.0; 3],
     ///     [2.0, 0.0, 0.0],
@@ -150,7 +150,7 @@ impl ThreeDMeasurement {
     /// is not finite.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDMeasurement;
+    /// use pdfcer_threed::ThreeDMeasurement;
     /// let m = ThreeDMeasurement::radial(
     ///     [2.0, 0.0, 0.0],
     ///     [0.0, 2.0, 0.0],
@@ -197,7 +197,7 @@ impl ThreeDMeasurement {
     /// `None` when `text` is empty or a coordinate is not finite.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDMeasurement;
+    /// use pdfcer_threed::ThreeDMeasurement;
     /// let m = ThreeDMeasurement::comment([1.0, 2.0, 3.0], "check this").expect("a note");
     /// assert_eq!(m.value_text().as_deref(), Some("check this"));
     /// ```

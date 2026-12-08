@@ -5,10 +5,10 @@
 use std::fmt;
 
 use super::{ThreeDFormat, ThreeDSpec};
-use crate::image_import::ImportedImage;
-use crate::object::ObjId;
+use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::object::ObjId;
 
-/// Which poster [`crate::edit::ThreeDMut::add_3d_annotation`] drew.
+/// Which poster `pdfcer_core`'s `ThreeDMut::add_3d_annotation` drew.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ThreeDPoster {
@@ -97,7 +97,7 @@ impl fmt::Display for PlaceholderReason {
     }
 }
 
-/// What [`crate::edit::ThreeDMut::set_3d_poster`] wrote.
+/// What `pdfcer_core`'s `ThreeDMut::set_3d_poster` wrote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDPosterOutcome {
@@ -107,6 +107,20 @@ pub struct ThreeDPosterOutcome {
     pub appearance_id: ObjId,
     /// The poster's image XObject.
     pub poster_image_id: ObjId,
+}
+
+impl ThreeDPosterOutcome {
+    /// Every field in declaration order, for pdfcer-core, which cannot build
+    /// this non_exhaustive type with a struct expression.
+    #[doc(hidden)] // workspace-internal: built by pdfcer-core, not API
+    #[must_use]
+    pub fn new(annot_id: ObjId, appearance_id: ObjId, poster_image_id: ObjId) -> Self {
+        Self {
+            annot_id,
+            appearance_id,
+            poster_image_id,
+        }
+    }
 }
 
 /// Rendered-poster pixels per point of the annotation rectangle.
@@ -127,7 +141,8 @@ fn poster_size(spec: &ThreeDSpec) -> (u32, u32) {
 
 /// The poster drawn when [`ThreeDSpec::poster`] is `None`: the model's
 /// default view for a PRC model that meshes, else the reason it is not.
-pub(crate) fn default_poster(
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn default_poster(
     spec: &ThreeDSpec,
 ) -> Result<(ImportedImage, RenderedPoster), PlaceholderReason> {
     if !spec.render_poster {
@@ -159,9 +174,12 @@ fn render(
         .flat_map(|&[r, g, b, _]| [r, g, b, 255])
         .collect();
     let imported =
-        crate::image_import::ImportedImage::from_rgba8(image.width, image.height, &opaque)
+        pdfcer_import::image_import::ImportedImage::from_rgba8(image.width, image.height, &opaque)
             .map_err(|err| undecodable(err.to_string()))?;
-    let uncoloured = model.meshes.len() - model.colours.iter().flatten().count();
+    let uncoloured = model
+        .meshes
+        .len()
+        .saturating_sub(model.colours.iter().flatten().count());
     Ok((
         imported,
         RenderedPoster {
@@ -195,7 +213,7 @@ fn render(
 #[allow(clippy::expect_used)]
 mod tests {
     use super::*;
-    use crate::page_tree::Rect;
+    use pdfcer_model::page_tree::Rect;
 
     fn spec(w: f64, h: f64) -> ThreeDSpec {
         let rect = Rect {

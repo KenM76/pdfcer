@@ -1,9 +1,9 @@
 //! Every saved view of a 3D artwork (ISO 32000-1 §13.6.3 Table 300 `/VA`,
 //! `/DV`; §13.6.2 Table 298 `/3DV`).
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::textstring::decode_text_string;
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 use super::view::{MAX_VIEWS_SEARCHED, internal_name, read_view, view_box, views_of};
 use super::view_carry::ViewSource;
@@ -27,16 +27,16 @@ pub struct SavedViews {
 /// Every saved view of `artwork`, with the index of its named default.
 ///
 /// Empty for a RichMedia asset (no 3D stream dictionary) or a stream
-/// without `/VA`. [`crate::edit::ThreeDMut::set_3d_views`] writes the list
+/// without `/VA`. `pdfcer_core`'s `ThreeDMut::set_3d_views` writes the list
 /// back and keeps what a listed view holds beyond these fields.
 ///
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::threed::{list_3d, saved_3d_views};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_threed::{list_3d, saved_3d_views};
 /// let doc = Document::from_bytes(
-///     include_bytes!("../../../../fixtures/synthetic/minimal.pdf").to_vec(),
+///     include_bytes!("../../../fixtures/synthetic/minimal.pdf").to_vec(),
 /// )?;
 /// assert!(list_3d(&doc).iter().all(|a| saved_3d_views(&doc, a).views.is_empty()));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -68,7 +68,8 @@ pub fn saved_3d_views<G: ObjectGraph + ?Sized>(graph: &G, artwork: &ThreeDArtwor
 }
 
 /// The `/VA` position of each entry [`SavedViews::views`] lists.
-pub(crate) fn view_slots<G: ObjectGraph + ?Sized>(graph: &G, entries: &[Object]) -> Vec<usize> {
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn view_slots<G: ObjectGraph + ?Sized>(graph: &G, entries: &[Object]) -> Vec<usize> {
     entries
         .iter()
         .take(MAX_VIEWS_SEARCHED)

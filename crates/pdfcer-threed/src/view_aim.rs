@@ -59,7 +59,7 @@ impl ThreeDSavedView {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::threed::{ThreeDSavedView, ViewFit};
+    /// use pdfcer_threed::{ThreeDSavedView, ViewFit};
     ///
     /// let mut view = ThreeDSavedView::default();
     /// assert!(view.aim(1.0).is_none(), "no camera matrix");

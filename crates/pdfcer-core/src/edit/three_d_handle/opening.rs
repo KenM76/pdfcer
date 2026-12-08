@@ -64,12 +64,12 @@ impl ThreeDMut<'_> {
         let framed = view.camera_to_world.is_some();
         let outcome =
             self.set_3d_views(page_index, annot_id, std::slice::from_ref(&view), Some(0))?;
-        Ok(Some(ThreeDOpeningView {
-            lighting: scheme,
-            automatic: lighting.is_none(),
+        Ok(Some(ThreeDOpeningView::new(
+            scheme,
+            lighting.is_none(),
             framed,
             view,
             outcome,
-        }))
+        )))
     }
 }

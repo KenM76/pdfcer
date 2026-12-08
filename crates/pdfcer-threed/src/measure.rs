@@ -5,9 +5,9 @@
 //! measurement promoted to a comment links a Projection annotation through
 //! `/S` (§13.6.7.4); pdfcer reads that link's presence but never writes it.
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, Object};
-use crate::textstring::{decode_text_string, encode_text_string};
+use pdfcer_fonts::textstring::{decode_text_string, encode_text_string};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, Object};
 
 use pdfcer_vec3::{cross, dot, sub};
 
@@ -58,7 +58,7 @@ impl ThreeDMeasureKind {
 
 /// One 3D measurement dictionary (Tables 326-331). Every key is kept as
 /// written, `None` when absent; which are required depends on
-/// [`Self::kind`], and [`crate::edit::ThreeDMut::set_3d_views`] refuses
+/// [`Self::kind`], and `pdfcer_core`'s `ThreeDMut::set_3d_views` refuses
 /// a measurement missing one. Points and directions are in world space.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -162,7 +162,7 @@ impl ThreeDMeasurement {
     /// normal, or a number is not finite.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDMeasurement;
+    /// use pdfcer_threed::ThreeDMeasurement;
     /// let m = ThreeDMeasurement::linear([0.0; 3], [3.0, 4.0, 0.0], [0.0, 0.0, 1.0], "mm")
     ///     .expect("a measurement");
     /// assert_eq!(m.value, Some(5.0));

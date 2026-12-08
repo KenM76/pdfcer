@@ -156,8 +156,9 @@ ocr-vl = ["dep:rten", "dep:rten-tensor"]
 # no GUI/network/thread dependency, wasm32-clean; its own deps are
 # `thiserror` and `flate2`, already here. Decision 180.
 # The saved-view conversion to `pdfcer-3d-nav`'s `SavedAim`/`ViewFrame`
-# (X053) needs that crate; it depends only on `pdfcer-3d`.
-3d = ["dep:pdfcer-3d", "pdfcer-3d/render", "dep:pdfcer-3d-nav"]
+# (X053) needs that crate; it depends only on `pdfcer-3d`. Both are
+# dependencies of `pdfcer-threed`, which this feature forwards to.
+3d = ["pdfcer-threed/3d"]
 
 # SVG import (decision 186): usvg parses SVG to a simplified tree; text
 # shaping, system fonts and file access stay off.
@@ -190,9 +191,6 @@ pdfcer-text.workspace = true
 # pdfcer-json: the JSON reader, shared with pdfcer-3d (Pass 648.0); re-exported
 # at `ocr::json_lite`.
 pdfcer-json.workspace = true
-# pdfcer-vec3: vector arithmetic shared with pdfcer-3d (X046). Unconditional
-# because the 3D measurement builder is not behind the `3d` feature.
-pdfcer-vec3.workspace = true
 # The pinned OCR download sets, re-exported as ocr::models (decision 230).
 pdfcer-ocr-pins.workspace = true
 # OCR add-on manifest, discovery and verification, re-exported as
@@ -255,6 +253,8 @@ pdfcer-prepress.workspace = true
 # pdfcer-preflight: preflight checks, profiles and reports, the transparency
 # scan and the PDF/A claim reader (preflight, transparency).
 pdfcer-preflight.workspace = true
+# pdfcer-threed: embedded 3D artwork, its views and the default poster (threed).
+pdfcer-threed.workspace = true
 aes = { version = "0.9.2", default-features = false }
 cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
@@ -371,10 +371,6 @@ ocrs = { version = "0.12.2", optional = true }
 # use here. License: MIT OR Apache-2.0.
 rten = { version = "0.24", optional = true }
 rten-tensor = { version = "0.24", optional = true }
-# pdfcer-3d: PRC decoding and rendering for the default 3D poster (`3d`
-# feature). MIT, in-workspace.
-pdfcer-3d = { workspace = true, optional = true }
-pdfcer-3d-nav = { workspace = true, optional = true }
 
 # XFA packets (decision 204). MIT OR Apache-2.0, no dependencies of its own;
 # already in the graph via usvg. DTDs are refused (no entity expansion).
@@ -388,6 +384,10 @@ roxmltree = "0.20"
 # reads every path dependency's manifest, so a clone without it (CI) would not
 # resolve.
 ocrcer-core = { path = "../../vendor/ocrcer-core", version = "=0.2.0", optional = true }
+
+[dev-dependencies]
+# The opening-view test recomputes the camera pdfcer-threed derives.
+pdfcer-3d.workspace = true
 
 [[test]]
 name = "all"

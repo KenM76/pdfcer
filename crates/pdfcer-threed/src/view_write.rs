@@ -1,7 +1,7 @@
 //! Building and writing 3D view dictionaries (ISO 32000-1 §13.6.4 Table
 //! 304, Table 305 projection), the write side of [`super::view`].
 
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 #[cfg(feature = "3d")]
 use pdfcer_vec3::{cross, dot, scale, sub};
 
@@ -10,10 +10,10 @@ use super::measure::{MAX_3D_MEASUREMENTS, ThreeDMeasurement, check_measurement, 
 use super::view::{OrthoBinding, ThreeDSavedView};
 use super::{ThreeDLighting, ThreeDRenderMode};
 
-/// Most views [`crate::edit::ThreeDMut::set_3d_views`] writes.
+/// Most views `pdfcer_core`'s `ThreeDMut::set_3d_views` writes.
 pub const MAX_3D_VIEWS: usize = 4096;
 
-/// What [`crate::edit::ThreeDMut::set_3d_views`] wrote.
+/// What `pdfcer_core`'s `ThreeDMut::set_3d_views` wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDViewsOutcome {
@@ -35,6 +35,32 @@ pub struct ThreeDViewsOutcome {
     pub disclosures: Vec<String>,
 }
 
+impl ThreeDViewsOutcome {
+    /// Every field in declaration order, for pdfcer-core, which cannot build
+    /// this non_exhaustive type with a struct expression.
+    #[doc(hidden)] // workspace-internal: built by pdfcer-core, not API
+    #[must_use]
+    pub fn new(
+        annot_id: ObjId,
+        stream_id: ObjId,
+        views_before: usize,
+        views_after: usize,
+        default: Option<usize>,
+        shared_stream: bool,
+        disclosures: Vec<String>,
+    ) -> Self {
+        Self {
+            annot_id,
+            stream_id,
+            views_before,
+            views_after,
+            default,
+            shared_stream,
+            disclosures,
+        }
+    }
+}
+
 impl ThreeDSavedView {
     /// A view named `name` (Table 304 `/XN`, the label a reader lists)
     /// with camera-to-world matrix `camera_to_world` (`/C2W`, laid out as
@@ -42,7 +68,7 @@ impl ThreeDSavedView {
     /// 90° until [`Self::with_perspective`] or [`Self::with_orthographic`].
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDSavedView;
+    /// use pdfcer_threed::ThreeDSavedView;
     /// let v = ThreeDSavedView::new("Back", [1., 0., 0., 0., 0., 1., 0., -1., 0., 0., 5., 0.])
     ///     .with_orbit_distance(5.0);
     /// assert_eq!(v.aim(1.0).map(|a| a.direction), Some([0., -1., 0.]));
@@ -130,7 +156,7 @@ impl ThreeDSavedView {
     ///
     /// ```
     /// use pdfcer_3d::{Bounds, Camera, FisheyeMapping, NamedView, Projection, UpAxis};
-    /// use pdfcer_core::threed::ThreeDSavedView;
+    /// use pdfcer_threed::ThreeDSavedView;
     /// let bounds = Bounds { min: [-1.0; 3], max: [1.0; 3] };
     /// let (dir, up) = NamedView::Front.direction(UpAxis::Z);
     /// let camera = Camera::fit(&bounds, dir, up, true, 1.0)?;
@@ -194,14 +220,16 @@ fn unit(a: [f64; 3]) -> Option<[f64; 3]> {
 }
 
 /// Why view `index` cannot be written, if it cannot.
-pub(crate) fn check_view(index: usize, v: &ThreeDSavedView) -> Result<(), ThreeDEmbedError> {
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn check_view(index: usize, v: &ThreeDSavedView) -> Result<(), ThreeDEmbedError> {
     check_view_fields(index, v)?;
     let all: Vec<usize> = (0..v.measurements.len()).collect();
     check_new_measurements(index, &v.measurements, &all)
 }
 
 /// [`check_view`] without the measurements.
-pub(crate) fn check_view_fields(index: usize, v: &ThreeDSavedView) -> Result<(), ThreeDEmbedError> {
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn check_view_fields(index: usize, v: &ThreeDSavedView) -> Result<(), ThreeDEmbedError> {
     let invalid = |why: &str| ThreeDEmbedError::ViewInvalid {
         index,
         why: why.to_owned(),
@@ -213,7 +241,12 @@ pub(crate) fn check_view_fields(index: usize, v: &ThreeDSavedView) -> Result<(),
         if !m.iter().all(|c| c.is_finite()) {
             return Err(invalid("its camera matrix has a number that is not finite"));
         }
-        let column_zero = |k: usize| m.iter().skip(k * 3).take(3).all(|c| *c == 0.0);
+        let column_zero = |k: usize| {
+            m.iter()
+                .skip(k.saturating_mul(3))
+                .take(3)
+                .all(|c| *c == 0.0)
+        };
         if column_zero(1) || column_zero(2) {
             return Err(invalid("its camera matrix has no up or look direction"));
         }
@@ -238,7 +271,8 @@ pub(crate) fn check_view_fields(index: usize, v: &ThreeDSavedView) -> Result<(),
 /// Why `measurements` cannot go into view `index`, if they cannot. Only the
 /// positions in `new` are written anew and checked: an entry a file already
 /// holds stays as it is, whether or not it has every key its kind requires.
-pub(crate) fn check_new_measurements(
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn check_new_measurements(
     index: usize,
     measurements: &[ThreeDMeasurement],
     new: &[usize],
@@ -261,12 +295,13 @@ pub(crate) fn check_new_measurements(
 /// to `/XN`; [`ThreeDSavedView::view_box`] belongs to the annotation and is
 /// not written. A perspective view with no field of view writes no `/P`,
 /// which a reader takes as perspective at 90°.
-pub(crate) fn view_dict(v: &ThreeDSavedView) -> Dict {
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn view_dict(v: &ThreeDSavedView) -> Dict {
     let mut d = Dict::new();
     d.insert(Name::from(b"Type"), Object::Name(Name::from(b"3DView")));
     d.insert(
         Name::from(b"XN"),
-        Object::String(crate::textstring::encode_text_string(&v.name)),
+        Object::String(pdfcer_fonts::textstring::encode_text_string(&v.name)),
     );
     if let Some(m) = v.camera_to_world {
         d.insert(Name::from(b"MS"), Object::Name(Name::from(b"M")));

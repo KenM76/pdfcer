@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 use super::measure::{ThreeDMeasurement, measurement_dict, measurement_entries};
 use super::view::{ThreeDSavedView, read_view};
@@ -14,7 +14,8 @@ use super::view_write::view_dict;
 /// The dictionary a view was read from. Compares equal to any other, so a
 /// view read from a file still equals one built with the same fields.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct ViewSource(Option<Arc<Dict>>);
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub struct ViewSource(Option<Arc<Dict>>);
 
 impl ViewSource {
     /// Remember `dict`, the view dictionary as the file wrote it.
@@ -23,7 +24,8 @@ impl ViewSource {
     }
 
     /// The remembered dictionary; `None` for a view built rather than read.
-    pub(crate) fn dict(&self) -> Option<&Dict> {
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub fn dict(&self) -> Option<&Dict> {
         self.0.as_deref()
     }
 }
@@ -34,7 +36,7 @@ impl PartialEq for ViewSource {
     }
 }
 
-/// What [`crate::edit::ThreeDMut::set_3d_view_measurements`] did.
+/// What `pdfcer_core`'s `ThreeDMut::set_3d_view_measurements` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ThreeDViewMeasuresOutcome {
@@ -62,29 +64,68 @@ pub struct ThreeDViewMeasuresOutcome {
     pub disclosures: Vec<String>,
 }
 
+impl ThreeDViewMeasuresOutcome {
+    /// Every field in declaration order, for pdfcer-core, which cannot build
+    /// this non_exhaustive type with a struct expression.
+    #[doc(hidden)] // workspace-internal: built by pdfcer-core, not API
+    #[must_use]
+    #[allow(clippy::too_many_arguments)] // one argument per field of a non_exhaustive outcome
+    pub fn new(
+        annot_id: ObjId,
+        stream_id: ObjId,
+        view_index: usize,
+        written: Option<ObjId>,
+        measurements_before: usize,
+        measurements_after: usize,
+        unread_entries_kept: usize,
+        shared_stream: bool,
+        disclosures: Vec<String>,
+    ) -> Self {
+        Self {
+            annot_id,
+            stream_id,
+            view_index,
+            written,
+            measurements_before,
+            measurements_after,
+            unread_entries_kept,
+            shared_stream,
+            disclosures,
+        }
+    }
+}
+
 /// A view's `/MA` as it should become.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct MeasureMerge {
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub struct MeasureMerge {
     /// The new array. An entry for a measurement the view already held is
     /// its original object, unknown keys and `/S` included.
-    pub(crate) entries: Vec<Object>,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub entries: Vec<Object>,
     /// Positions in the wanted list that are written anew, the rest being
     /// entries the view already held.
-    pub(crate) new: Vec<usize>,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub new: Vec<usize>,
     /// Measurements read from the view before.
-    pub(crate) before: usize,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub before: usize,
     /// A measurement written anew had a comment link it cannot carry.
-    pub(crate) lost_comment: bool,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub lost_comment: bool,
     /// A measurement left out was linked to a comment.
-    pub(crate) removed_comment: bool,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub removed_comment: bool,
     /// Entries pdfcer cannot read, kept in place.
-    pub(crate) unread: usize,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub unread: usize,
 }
 
 /// `wanted` merged into `view`'s `/MA`. Unreadable entries keep their position;
 /// `wanted`, in its own order, fills the slots of the readable ones and any
 /// excess goes on the end.
-pub(crate) fn merge_measurements<G: ObjectGraph + ?Sized>(
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn merge_measurements<G: ObjectGraph + ?Sized>(
     graph: &G,
     view: &Dict,
     wanted: &[ThreeDMeasurement],
@@ -127,7 +168,7 @@ pub(crate) fn merge_measurements<G: ObjectGraph + ?Sized>(
     }
     entries.extend(placed);
     MeasureMerge {
-        unread: existing.len() - before,
+        unread: existing.len().saturating_sub(before),
         entries,
         new,
         before,
@@ -137,7 +178,8 @@ pub(crate) fn merge_measurements<G: ObjectGraph + ?Sized>(
 }
 
 /// Set `view`'s `/MA` to `entries`, removing the key when there are none.
-pub(crate) fn put_measurements(view: &mut Dict, entries: Vec<Object>) {
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn put_measurements(view: &mut Dict, entries: Vec<Object>) {
     if entries.is_empty() {
         view.remove(b"MA");
     } else {
@@ -147,7 +189,8 @@ pub(crate) fn put_measurements(view: &mut Dict, entries: Vec<Object>) {
 
 /// `source` with `v`'s differences written in. `dict` is `None` when `v` is
 /// what `source` reads as, so the entry stays as it is.
-pub(crate) fn carry_view<G: ObjectGraph + ?Sized>(
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub fn carry_view<G: ObjectGraph + ?Sized>(
     graph: &G,
     source: &Dict,
     v: &ThreeDSavedView,

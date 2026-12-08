@@ -10,27 +10,39 @@
 //!   (ISO 32000-2 §13.7, Tables 341–343).
 //!
 //! Nothing here decodes a model: [`extract_3d`] undoes the `/Filter` chain
-//! (bounded by [`crate::filters::MAX_DECODED_LEN`]) and returns the file's
+//! (bounded by [`pdfcer_model::filters::MAX_DECODED_LEN`]) and returns the file's
 //! U3D / PRC / STEP bytes, untrusted.
 //!
-//! Walks are bounded ([`crate::annot::MAX_ANNOTS_PER_PAGE`] per page,
+//! Walks are bounded ([`pdfcer_model::limits::MAX_ANNOTS_PER_PAGE`] per page,
 //! [`MAX_RICH_MEDIA_ENTRIES`] configurations and instances,
 //! [`MAX_3D_ARTWORKS`] in all); a hit sets [`ThreeDNotes::truncated`].
+//!
+//! The verbs that write 3D annotations live on `pdfcer-core`'s edit session
+//! (`ThreeDMut`); `pdfcer-core` re-exports this crate as `threed`.
+
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 use std::collections::HashSet;
 
-use crate::PdfVersion;
-use crate::annot::MAX_ANNOTS_PER_PAGE;
-use crate::annot_author::Color;
-use crate::filters::{self, FilterError};
-use crate::graph::ObjectGraph;
-use crate::image_import::ImportedImage;
-use crate::object::{Dict, ObjId, Object};
-use crate::page_tree::Rect;
-use crate::textstring::decode_text_string;
-use crate::view::DocumentView;
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::filters::{self, FilterError};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::limits::MAX_ANNOTS_PER_PAGE;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 mod activation;
+mod embed;
 mod lighting;
 mod measure;
 mod opening;
@@ -43,20 +55,25 @@ mod view_list;
 mod view_write;
 pub use activation::ThreeDActivation;
 use activation::activation_of;
+pub use embed::{ThreeDEmbedError, ThreeDEmbedOutcome, ThreeDSpec};
 pub use lighting::ThreeDLighting;
 pub use measure::{MAX_3D_MEASUREMENTS, ThreeDMeasureKind, ThreeDMeasurement};
 pub use opening::{OPENING_VIEW_NAME, ThreeDOpeningView, opening_lighting, opening_view};
-pub(crate) use poster::default_poster;
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub use poster::default_poster;
 pub use poster::{PlaceholderReason, RenderedPoster, ThreeDPoster, ThreeDPosterOutcome};
 pub use render_mode::{ThreeDRenderMode, ThreeDRenderModeKind};
 pub use view::{OrthoBinding, ThreeDSavedView, default_3d_view};
 pub use view_aim::{SavedViewAim, ViewFit};
 pub use view_carry::ThreeDViewMeasuresOutcome;
-pub(crate) use view_carry::{MeasureMerge, carry_view, merge_measurements, put_measurements};
-pub(crate) use view_list::view_slots;
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub use view_carry::{MeasureMerge, carry_view, merge_measurements, put_measurements};
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub use view_list::view_slots;
 pub use view_list::{SavedViews, saved_3d_views};
 pub use view_write::{MAX_3D_VIEWS, ThreeDViewsOutcome};
-pub(crate) use view_write::{check_new_measurements, check_view, check_view_fields, view_dict};
+#[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+pub use view_write::{check_new_measurements, check_view, check_view_fields, view_dict};
 
 /// Ceiling on how many artworks one listing reports (a pdfcer guard; the
 /// spec sets none).
@@ -87,7 +104,7 @@ impl ThreeDFormat {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDFormat;
+    /// use pdfcer_threed::ThreeDFormat;
     /// assert_eq!(ThreeDFormat::Prc.extension(), "prc");
     /// assert_eq!(ThreeDFormat::Other(b"X".to_vec()).extension(), "bin");
     /// ```
@@ -123,7 +140,7 @@ impl ThreeDFormat {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::threed::{sniff_3d_format, ThreeDFormat};
+/// use pdfcer_threed::{sniff_3d_format, ThreeDFormat};
 /// assert_eq!(sniff_3d_format(b"U3D\0\x18\0\0\0"), Some(ThreeDFormat::U3d));
 /// assert_eq!(sniff_3d_format(b"PRC\x08"), Some(ThreeDFormat::Prc));
 /// assert_eq!(sniff_3d_format(b"ISO-10303-21;\n"), Some(ThreeDFormat::Step));
@@ -156,7 +173,7 @@ pub enum ThreeDSource {
     RichMediaAsset {
         /// The asset's `/UF` (else `/F`) filename, decoded as a §7.9.2
         /// text string. Untrusted: pass it through
-        /// [`crate::attachments::sanitize_attachment_name`] before using
+        /// `pdfcer_core::attachments::sanitize_attachment_name` before using
         /// it as a path.
         name: Option<String>,
         /// The file specification's object id, when indirect.
@@ -256,8 +273,8 @@ impl Extracted3D {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::threed::list_3d;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_threed::list_3d;
 /// let doc = Document::from_bytes(
 ///     include_bytes!("../../../fixtures/synthetic/minimal.pdf").to_vec(),
 /// )?;
@@ -274,7 +291,7 @@ pub fn list_3d<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<ThreeDArtwork> {
 pub fn list_3d_with_notes<G: ObjectGraph + ?Sized>(graph: &G) -> (Vec<ThreeDArtwork>, ThreeDNotes) {
     let mut out = Vec::new();
     let mut notes = ThreeDNotes::default();
-    let Ok(pages) = crate::page_tree::pages_in(graph) else {
+    let Ok(pages) = pdfcer_model::page_tree::pages_in(graph) else {
         notes.page_tree_unwalkable = true;
         return (out, notes);
     };
@@ -313,7 +330,8 @@ pub fn list_3d_with_notes<G: ObjectGraph + ?Sized>(graph: &G) -> (Vec<ThreeDArtw
                 _ => continue,
             }
             if out.len() == before {
-                notes.annotations_without_stream += 1;
+                notes.annotations_without_stream =
+                    notes.annotations_without_stream.saturating_add(1);
             }
             if out.len() >= MAX_3D_ARTWORKS {
                 out.truncate(MAX_3D_ARTWORKS);
@@ -520,240 +538,4 @@ pub fn extract_3d(
     let data = filters::decode_stream(&stream.dict, raw)?;
     let sniffed = sniff_3d_format(&data);
     Ok(Extracted3D { data, sniffed })
-}
-
-/// Why a model cannot be embedded as a `/3D` annotation.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum ThreeDEmbedError {
-    /// The data is empty.
-    #[error("the 3D model is empty")]
-    Empty,
-    /// The bytes open with neither the U3D nor the PRC signature, and no
-    /// format was stated.
-    #[error(
-        "the data is not a U3D or PRC model (no recognised signature); state the format to embed it anyway"
-    )]
-    Unrecognised,
-    /// The format may not be carried by a `/3D` annotation: only U3D and
-    /// PRC may (ISO 32000-2 §13.6.3 Table 311; STEP is prohibited by
-    /// erratum #156's Table 323a).
-    #[error("{format} cannot be embedded as a 3D annotation; only U3D and PRC can")]
-    NotEmbeddable {
-        /// The format's label.
-        format: String,
-    },
-    /// The stated format contradicts the signature the bytes carry.
-    #[error("the model was stated as {stated} but its bytes are {sniffed}")]
-    Mismatch {
-        /// The stated format's label.
-        stated: String,
-        /// The sniffed format's label.
-        sniffed: String,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_poster`] was pointed at an
-    /// annotation that is not `/Subtype /3D`.
-    #[error(
-        "the {subtype} annotation is not a 3D annotation; only a 3D annotation has a poster or 3D views"
-    )]
-    NotA3dAnnotation {
-        /// The annotation's `/Subtype`.
-        subtype: String,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_views`]: view `index` has an empty
-    /// name; a reader lists views by name (Table 304 `/XN` is required).
-    #[error("3D view {index} has no name; a reader lists views by name")]
-    ViewNameEmpty {
-        /// The view's position in the list.
-        index: usize,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_views`]: view `index` cannot be
-    /// written as a Table 304 view.
-    #[error("3D view {index} cannot be written: {why}")]
-    ViewInvalid {
-        /// The view's position in the list.
-        index: usize,
-        /// What is wrong with it.
-        why: String,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_views`]: the default view is not
-    /// one of the views given.
-    #[error("the default 3D view {index} is not one of the {count} views given")]
-    DefaultViewOutOfRange {
-        /// The default asked for.
-        index: usize,
-        /// How many views were given.
-        count: usize,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_view_measurements`]: the artwork
-    /// has no saved view at that index.
-    #[error("3D view {index} is not one of the artwork's {count} saved views")]
-    ViewIndexOutOfRange {
-        /// The view asked for.
-        index: usize,
-        /// How many saved views there are.
-        count: usize,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_views`]: more than
-    /// [`MAX_3D_VIEWS`] views.
-    #[error("{count} 3D views is more than the {max} pdfcer writes")]
-    TooManyViews {
-        /// How many views were given.
-        count: usize,
-        /// [`MAX_3D_VIEWS`].
-        max: usize,
-    },
-    /// [`crate::edit::ThreeDMut::set_3d_views`]: the annotation's `/3DD`
-    /// names no 3D stream to hold views (absent, or not a stream).
-    #[error("the 3D annotation has no 3D stream to hold views")]
-    NoThreeDStream,
-}
-
-/// A U3D or PRC model to embed as a `/3D` annotation with
-/// [`crate::edit::ThreeDMut::add_3d_annotation`].
-///
-/// Build with [`Self::new`] (format from the bytes' signature) or
-/// [`Self::with_format`]. The model is carried as given: nothing decodes it.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct ThreeDSpec {
-    /// The annotation rectangle, in default user space.
-    pub rect: Rect,
-    /// [`ThreeDFormat::U3d`] or [`ThreeDFormat::Prc`], written as the 3D
-    /// stream's `/Subtype`.
-    pub format: ThreeDFormat,
-    /// The model bytes, stored Flate-compressed in the 3D stream.
-    pub data: Vec<u8>,
-    /// The poster image, fitted inside the rectangle preserving its aspect
-    /// ratio. `None` renders the model from its default view when it is a
-    /// PRC model that meshes and [`Self::render_poster`] is set, else draws
-    /// pdfcer's placeholder (a frame and a wireframe cube in
-    /// [`Self::color`]); [`ThreeDEmbedOutcome::poster`] says which.
-    pub poster: Option<ImportedImage>,
-    /// With no [`Self::poster`], render one from the model (default `true`);
-    /// `false` draws the placeholder.
-    pub render_poster: bool,
-    /// When the artwork activates.
-    pub activation: ThreeDActivation,
-    /// The placeholder poster's colour.
-    pub color: Color,
-}
-
-impl ThreeDSpec {
-    /// A spec whose format is read from the bytes' signature.
-    ///
-    /// # Errors
-    ///
-    /// [`ThreeDEmbedError::Empty`], [`ThreeDEmbedError::Unrecognised`], or
-    /// [`ThreeDEmbedError::NotEmbeddable`] for a STEP file.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use pdfcer_core::page_tree::Rect;
-    /// use pdfcer_core::threed::{ThreeDFormat, ThreeDSpec};
-    ///
-    /// let rect = Rect { llx: 72.0, lly: 400.0, urx: 372.0, ury: 700.0 };
-    /// let spec = ThreeDSpec::new(rect, b"PRC\x08\x00".to_vec())?;
-    /// assert_eq!(spec.format, ThreeDFormat::Prc);
-    /// assert!(ThreeDSpec::new(rect, b"%PDF".to_vec()).is_err());
-    /// # Ok::<(), pdfcer_core::threed::ThreeDEmbedError>(())
-    /// ```
-    pub fn new(rect: Rect, data: Vec<u8>) -> Result<Self, ThreeDEmbedError> {
-        if data.is_empty() {
-            return Err(ThreeDEmbedError::Empty);
-        }
-        let format = sniff_3d_format(&data).ok_or(ThreeDEmbedError::Unrecognised)?;
-        Self::with_format(rect, format, data)
-    }
-
-    /// A spec with a stated format. Bytes with no recognised signature are
-    /// accepted; bytes whose signature names another format are not.
-    ///
-    /// # Errors
-    ///
-    /// [`ThreeDEmbedError::Empty`], [`ThreeDEmbedError::NotEmbeddable`]
-    /// unless `format` is U3D or PRC, [`ThreeDEmbedError::Mismatch`].
-    pub fn with_format(
-        rect: Rect,
-        format: ThreeDFormat,
-        data: Vec<u8>,
-    ) -> Result<Self, ThreeDEmbedError> {
-        let spec = Self {
-            rect,
-            format,
-            data,
-            poster: None,
-            render_poster: true,
-            activation: ThreeDActivation::default(),
-            color: Color::Rgb(0.25, 0.25, 0.25),
-        };
-        spec.validate()?;
-        Ok(spec)
-    }
-
-    /// Check the format and data. The session calls this again, since the
-    /// fields are public.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::with_format`].
-    pub fn validate(&self) -> Result<(), ThreeDEmbedError> {
-        if self.data.is_empty() {
-            return Err(ThreeDEmbedError::Empty);
-        }
-        if !matches!(self.format, ThreeDFormat::U3d | ThreeDFormat::Prc) {
-            return Err(ThreeDEmbedError::NotEmbeddable {
-                format: self.format.label(),
-            });
-        }
-        match sniff_3d_format(&self.data) {
-            Some(sniffed) if sniffed != self.format => Err(ThreeDEmbedError::Mismatch {
-                stated: self.format.label(),
-                sniffed: sniffed.label(),
-            }),
-            _ => Ok(()),
-        }
-    }
-
-    /// The lowest PDF version whose standard defines this format in a 3D
-    /// stream: 1.6 for U3D (ISO 32000-1 §13.6), 2.0 for PRC (ISO 32000-2
-    /// Table 311; Acrobat also reads PRC in 1.7 files under Adobe
-    /// ExtensionLevel 1).
-    #[must_use]
-    pub fn required_version(&self) -> PdfVersion {
-        match self.format {
-            ThreeDFormat::Prc => PdfVersion { major: 2, minor: 0 },
-            _ => PdfVersion { major: 1, minor: 6 },
-        }
-    }
-}
-
-/// What [`crate::edit::ThreeDMut::add_3d_annotation`] wrote.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct ThreeDEmbedOutcome {
-    /// The `/3D` annotation.
-    pub annot_id: ObjId,
-    /// The 3D stream (`/Type /3D`).
-    pub stream_id: ObjId,
-    /// The poster's image XObject, supplied or rendered; `None` for the
-    /// placeholder.
-    pub poster_image_id: Option<ObjId>,
-    /// Which poster was drawn, and why when it is the placeholder.
-    pub poster: ThreeDPoster,
-    /// [`ThreeDSpec::required_version`].
-    pub required_version: PdfVersion,
-    /// The document's version. No pdfcer verb raises it; when it is below
-    /// [`Self::required_version`] a reader may ignore the annotation and
-    /// show only its poster, and a caller should say so.
-    pub document_version: PdfVersion,
-}
-
-impl ThreeDEmbedOutcome {
-    /// `true` when the document's version predates the format.
-    #[must_use]
-    pub fn below_required_version(&self) -> bool {
-        self.document_version < self.required_version
-    }
 }

@@ -1,9 +1,9 @@
 //! The 3D view a reader opens an artwork on (ISO 32000-1 §13.6.2 Table 298
 //! `/3DV`, §13.6.3 Table 300 `/VA` and `/DV`, §13.6.4 Table 304).
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::textstring::decode_text_string;
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 use super::measure::read_measurements;
 use super::view_carry::ViewSource;
@@ -64,7 +64,8 @@ pub struct ThreeDSavedView {
     pub measurements: Vec<ThreeDMeasurement>,
     /// The dictionary [`super::saved_3d_views`] read this from, so writing it
     /// back keeps what these fields do not hold.
-    pub(crate) source: ViewSource,
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub source: ViewSource,
 }
 
 impl Default for ThreeDSavedView {
@@ -118,10 +119,10 @@ pub enum OrthoBinding {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::threed::{default_3d_view, list_3d};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_threed::{default_3d_view, list_3d};
 /// let doc = Document::from_bytes(
-///     include_bytes!("../../../../fixtures/synthetic/minimal.pdf").to_vec(),
+///     include_bytes!("../../../fixtures/synthetic/minimal.pdf").to_vec(),
 /// )?;
 /// assert!(list_3d(&doc).iter().all(|a| default_3d_view(&doc, a).is_none()));
 /// # Ok::<(), Box<dyn std::error::Error>>(())

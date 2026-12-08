@@ -1,8 +1,8 @@
 //! `/RM`, a 3D view's render mode (ISO 32000-1 §13.6.4.4 Tables 307,
 //! 308; PDF 1.7).
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, Object};
 
 use super::name_of;
 
@@ -77,7 +77,7 @@ impl ThreeDRenderModeKind {
     /// The `/Subtype` name, as written.
     ///
     /// ```
-    /// use pdfcer_core::threed::ThreeDRenderModeKind;
+    /// use pdfcer_threed::ThreeDRenderModeKind;
     /// assert_eq!(ThreeDRenderModeKind::Vertices.as_name(), b"Vertices");
     /// // Table 307's NOTE says "Points"; no such mode exists.
     /// assert_eq!(ThreeDRenderModeKind::from_name(b"Points"), None);
@@ -136,7 +136,8 @@ impl ThreeDRenderMode {
     /// The Table 307 dictionary. Each entry at its default, and a
     /// non-finite `/O` or `/CV`, is left out; colour components are
     /// clamped to 0–1.
-    pub(crate) fn to_dict(self) -> Dict {
+    #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API
+    pub fn to_dict(self) -> Dict {
         let mut d = Dict::new();
         let name = |n: &[u8]| Object::Name(Name::from(n));
         d.insert(Name::from(b"Type"), name(b"3DRenderMode"));
@@ -169,7 +170,7 @@ impl ThreeDRenderMode {
 /// the choices Table 308 leaves open keep the renderer's defaults.
 ///
 /// ```
-/// use pdfcer_core::threed::{ThreeDRenderMode, ThreeDRenderModeKind};
+/// use pdfcer_threed::{ThreeDRenderMode, ThreeDRenderModeKind};
 /// let mode = pdfcer_3d::RenderMode::from(ThreeDRenderMode::new(ThreeDRenderModeKind::Illustration));
 /// assert_eq!(mode.kind, pdfcer_3d::RenderModeKind::Illustration);
 /// assert_eq!(mode.face_colour, pdfcer_3d::FaceColour::Background);
@@ -243,7 +244,7 @@ fn rgb<G: ObjectGraph + ?Sized>(graph: &G, o: &Object) -> Option<[f64; 3]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::object::ObjId;
+    use pdfcer_model::object::ObjId;
 
     struct NoGraph;
     impl ObjectGraph for NoGraph {
