@@ -59,7 +59,7 @@
 //! immediately for the semantic view; the raw span still re-emits the
 //! original abbreviated bytes for untouched images (round-trip, §5).
 
-use crate::filters::{self, FilterError};
+use crate::filters::FilterError;
 // NOTE: `crate::graph::ObjectGraph` is not imported: `from_page` reaches the
 // graph via `DocumentView::graph()`, whose `&dyn ObjectGraph` resolves trait
 // methods without the trait being in scope.
@@ -102,6 +102,7 @@ pub const MAX_FORM_DEPTH: usize = 64;
 
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::Page;
+use crate::source::{ObjectSource, SourceError};
 use crate::span::ByteSpan;
 use crate::view::DocumentView;
 
@@ -210,6 +211,15 @@ pub enum ContentError {
     NotAStream,
 }
 
+impl From<SourceError> for ContentError {
+    fn from(e: SourceError) -> Self {
+        match e {
+            SourceError::Filter(f) => Self::Decode(f),
+            SourceError::MissingData | SourceError::NotAStream => Self::NotAStream,
+        }
+    }
+}
+
 /// [`ContentStream::parse_from`]'s tokenizer, appending to `tokens`. On an
 /// error, `tokens` holds every token that ended before it.
 fn tokenize(buf: &[u8], tokens: &mut Vec<ContentToken>, from: usize) -> Result<(), ContentError> {
@@ -302,43 +312,9 @@ impl ContentStream {
     ///
     /// [`ContentError`] — decode failures or malformed content syntax.
     pub fn from_page(view: &DocumentView<'_>, page: &Page) -> Result<Self, ContentError> {
-        let mut buf: Vec<u8> = Vec::new();
-        for (i, id) in page.contents.iter().enumerate() {
-            // `graph().value` rather than `doc.get(id).map(|io| &io.value)`:
-            // the graph is the one abstraction both a `Document` and an
-            // `EditSession` overlay answer, and an `IndirectObject`'s
-            // provenance is of no interest to a reader (decision 018 §3).
-            let obj = view.graph().value(*id).ok_or(ContentError::NotAStream)?;
-            let Object::Stream(stream) = obj else {
-                return Err(ContentError::NotAStream);
-            };
-            // `view.slice` rather than `span.slice(doc.bytes())`: a session
-            // view has TWO buffers (base + R45 staging) and a content stream
-            // rewritten this session — by `edit_text`, `format_text`,
-            // `apply_reflow` or a 9c-min vector edit — has its payload in the
-            // staging half. Indexing the base alone is exactly how those
-            // edits stayed invisible.
-            let raw = view
-                .slice(stream.data_span)
-                .ok_or(ContentError::NotAStream)?;
-            let decoded = filters::decode_stream(&stream.dict, raw)?;
-            // A separator only where there is something to separate. An
-            // EMPTY payload is routine here: `EditSession::text_edit_command`
-            // folds a multi-stream page into its first object and empties the
-            // rest IN PLACE (object identity is preserved for minimal-diff
-            // reasons), so a page edited this session concatenates as
-            // "content" + "" + "" ... An unconditional separator would append
-            // one whitespace byte per emptied stream on EVERY re-read, and a
-            // session re-reads its own content on every subsequent edit -- the
-            // staging buffer would grow by a byte per extra stream per edit,
-            // forever. Skipping it also makes a re-read of an already-folded
-            // page byte-identical to what was staged.
-            if i > 0 && !decoded.is_empty() {
-                buf.push(b'\n');
-            }
-            buf.extend_from_slice(&decoded);
-        }
-        Self::parse(buf)
+        // The view's `stream_raw` reads whichever buffer holds the payload
+        // (base or this session's staging), so an edited stream is seen.
+        Self::parse(view.page_content(page)?)
     }
 
     /// One **form XObject's** own decoded content (`Pass 119.0`).
@@ -365,10 +341,7 @@ impl ContentStream {
         let Some(Object::Stream(stream)) = view.graph().value(id) else {
             return Err(ContentError::NotAStream);
         };
-        let raw = view
-            .slice(stream.data_span)
-            .ok_or(ContentError::NotAStream)?;
-        Self::parse(filters::decode_stream(&stream.dict, raw)?)
+        Self::parse(view.decoded_stream(stream)?)
     }
 
     /// Tokenize decoded content bytes into the lossless token stream.

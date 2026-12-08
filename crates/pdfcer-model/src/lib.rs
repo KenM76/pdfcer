@@ -51,6 +51,7 @@ pub mod parser;
 pub mod private_keys;
 pub mod reach;
 pub mod recover;
+pub mod source;
 pub mod span;
 pub mod view;
 pub mod writer;

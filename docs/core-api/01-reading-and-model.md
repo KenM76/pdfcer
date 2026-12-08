@@ -103,6 +103,7 @@ builds `--no-default-features`, so both configurations compile.
 | Read a dictionary key (null-collapsing, per spec) | `Dict::get(&[u8]) -> Option<&Object>` — `object.rs` | §4.2 |
 | Get a page list with inheritance resolved | `page_tree::pages(&Document) -> Result<Vec<Page>, _>` — `page_tree.rs` | §6 |
 | Do the same over an edit session or any graph | `page_tree::pages_in::<G: ObjectGraph>(&G)` — `page_tree.rs` | §6 |
+| Read pages, decoded streams and named resources over any graph (the renderer's read surface; a foreign object model implements `ObjectGraph` and gets it free) | `source::ObjectSource` — `page_list`, `decoded_stream`, `page_content`, `resource_entry`, `named_resource`; errors `SourceError` — `pdfcer-model` `source.rs` | §6, §7 |
 | Get a page's MediaBox / CropBox / rotation | `Page::media_box`, `::crop_box`, `::rotate` — `page_tree.rs` | §6 |
 | Build a read view to pass to render/vector/content | `Document::view() -> DocumentView<'_>` — `document.rs` | §5.2 |
 | Decode + tokenize a page's content streams | `ContentStream::from_page(&DocumentView, &Page)` — `content.rs` | §7 |
