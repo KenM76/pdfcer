@@ -249,3 +249,34 @@ fn reorder_keeps_only_the_sequence_in_its_order() {
     let after: Vec<_> = s.pages().unwrap().iter().map(|p| p.id).collect();
     assert_eq!(after, [before[3], before[1]]);
 }
+
+/// `print` refuses a flag that belongs to a shape it was not given,
+/// rather than parsing it and printing without it.
+#[test]
+fn print_refuses_a_flag_for_another_shape() {
+    // The full command tree outgrows a test thread's stack, as in `main`.
+    let parse = |extra: &[&str]| {
+        let argv: Vec<String> = ["pdfcer", "print", "a.pdf"]
+            .iter()
+            .chain(extra)
+            .map(|a| (*a).to_owned())
+            .collect();
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                <crate::cli::Cli as clap::Parser>::try_parse_from(argv)
+                    .map(|_| ())
+                    .map_err(|e| e.kind())
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    };
+    assert!(parse(&["--n-up", "2", "--poster-cut-marks"]).is_err());
+    assert!(parse(&["--booklet", "--n-up-border"]).is_err());
+    assert!(parse(&["--n-up-border"]).is_err());
+    assert!(parse(&["--poster", "--booklet-sides", "single"]).is_err());
+    assert!(parse(&["--n-up", "2", "--n-up-border"]).is_ok());
+    assert!(parse(&["--poster", "--poster-labels"]).is_ok());
+    assert!(parse(&["--booklet", "--booklet-sides", "single"]).is_ok());
+}

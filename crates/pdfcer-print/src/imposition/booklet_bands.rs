@@ -43,6 +43,22 @@ pub enum BandOrder {
     Repeat,
 }
 
+/// Whether the bands print on both sides of the paper or on one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BandSides {
+    /// Each band carries one booklet sheet: its outer face on the front of
+    /// the paper and its inner face behind it on the back. Needs duplex.
+    #[default]
+    Double,
+    /// Every face prints on the front of the paper, each in a band of its
+    /// own: the band stream is booklet sheet 1's outer face, its inner
+    /// face, sheet 2's outer face, and so on, and [`BandOrder`] counts
+    /// faces instead of sheets. After cutting, paste each outer face back
+    /// to back with the inner face that follows it, or fold and staple the
+    /// pieces as single-sided inserts. For printers without duplex.
+    Single,
+}
+
 /// Several booklet sheet faces per printed sheet: the
 /// [`BookletSpec::bands`] setting.
 ///
@@ -54,6 +70,8 @@ pub struct BookletBands {
     pub per_sheet: usize,
     /// Which booklet sheet goes in which band.
     pub order: BandOrder,
+    /// Both sides of the paper, or one.
+    pub sides: BandSides,
     /// Full-width cut lines along the band boundaries, on front faces only.
     /// Printed on one face because a second set on the back shows as a
     /// double line wherever duplex registration drifts.
@@ -65,6 +83,7 @@ impl Default for BookletBands {
         Self {
             per_sheet: 1,
             order: BandOrder::CutAndStack,
+            sides: BandSides::Double,
             cut_marks: false,
         }
     }
@@ -87,7 +106,8 @@ impl BookletBands {
         }
     }
 
-    /// Printed sheets needed for `booklet_sheets` booklet sheets.
+    /// Printed sheets needed for `booklet_sheets` units: booklet sheets,
+    /// or booklet faces with [`BandSides::Single`].
     ///
     /// # Examples
     ///
@@ -236,23 +256,25 @@ pub(super) fn band_cut_marks(
 
 impl BookletLayout {
     /// A one-line note for the operator when `bands` puts more than one
-    /// booklet face on a printed sheet: the grid, any blank bands, and how
-    /// to cut and assemble. `None` at one face per sheet.
+    /// booklet face on a printed sheet, or prints single-sided: the grid,
+    /// any blank bands, and how to cut and assemble. `None` for an
+    /// ordinary double-sided booklet at one face per sheet.
     #[must_use]
     pub fn bands_note(&self, bands: &BookletBands) -> Option<String> {
-        if bands.per_sheet < 2 {
+        let single = bands.sides == BandSides::Single;
+        if bands.per_sheet < 2 && !single {
             return None;
         }
-        let selected = match bands.order {
+        let units = match bands.order {
             BandOrder::Repeat => self.printed_sheets,
             _ => self
                 .slots
                 .iter()
-                .map(|s| s.sheet)
+                .map(|s| (s.sheet, single.then_some(s.face == BookletSide::Back)))
                 .collect::<std::collections::BTreeSet<_>>()
                 .len(),
         };
-        let blank = match bands.blank_bands(selected) {
+        let blank = match bands.blank_bands(units) {
             0 => String::new(),
             n => format!(", {n} band(s) left blank"),
         };
@@ -263,10 +285,15 @@ impl BookletLayout {
             BandOrder::Sequential => "sort the pieces by booklet sheet before folding",
             BandOrder::Repeat => "each pile is a complete copy of the booklet",
         };
+        let pasting = if single {
+            " Single-sided: paste each outer face back to back with the inner face after it."
+        } else {
+            ""
+        };
         let (rows, cols) = self.grid;
         Some(format!(
             "{} booklet faces per printed sheet in a {rows}x{cols} grid on {} sheet(s){blank}. \
-             Cut along the band edges, then {assemble}.",
+             Cut along the band edges, then {assemble}.{pasting}",
             bands.per_sheet, self.printed_sheets
         ))
     }
@@ -291,10 +318,36 @@ mod tests {
             bands: BookletBands {
                 per_sheet,
                 order,
+                sides: BandSides::Double,
                 cut_marks: false,
             },
             ..BookletSpec::default()
         }
+    }
+
+    fn single(per_sheet: usize, order: BandOrder) -> BookletSpec {
+        let mut spec = spec(per_sheet, order);
+        spec.bands.sides = BandSides::Single;
+        spec
+    }
+
+    /// `(printed sheet, band, booklet sheet, booklet face is the inner one)`
+    /// for every printed spread.
+    fn faces(layout: &BookletLayout) -> Vec<(usize, usize, usize, bool)> {
+        let mut v: Vec<_> = layout
+            .slots
+            .iter()
+            .map(|s| {
+                (
+                    s.printed_sheet,
+                    s.band,
+                    s.sheet,
+                    s.face == BookletSide::Back,
+                )
+            })
+            .collect();
+        v.dedup();
+        v
     }
 
     fn plan(pages: usize, spec: &BookletSpec) -> BookletLayout {
@@ -494,5 +547,79 @@ mod tests {
         );
         assert!(layout.cut_marks.is_empty());
         assert_eq!(layout.bands_note(&BookletBands::default()), None);
+    }
+    /// The operator's single-sided example: four pages, two per printed
+    /// page, one side of the paper. The outer face (4, 1) fills the top
+    /// band and the inner face (2, 3) the bottom one.
+    #[test]
+    fn single_sided_four_pages_put_both_faces_on_one_page() {
+        let layout = plan(4, &single(2, BandOrder::CutAndStack));
+        assert_eq!((layout.grid, layout.printed_sheets), ((2, 1), 1));
+        assert!(layout.slots.iter().all(|s| s.side == BookletSide::Front));
+        let placed: Vec<_> = layout.slots.iter().map(|s| (s.band, s.source)).collect();
+        assert_eq!(
+            placed,
+            vec![(0, Some(3)), (0, Some(0)), (1, Some(1)), (1, Some(2))]
+        );
+        let lower = layout.slots.iter().find(|s| s.band == 1).expect("band 1");
+        assert_eq!(lower.cell, Rect::new(0.0, 396.0, 306.0, 396.0));
+        let note = layout
+            .bands_note(&single(2, BandOrder::CutAndStack).bands)
+            .expect("noted");
+        assert!(note.contains("Single-sided") && !note.contains("left blank"));
+    }
+
+    #[test]
+    fn single_sided_orders_count_faces() {
+        let stacked = plan(8, &single(2, BandOrder::CutAndStack));
+        assert_eq!(stacked.printed_sheets, 2);
+        assert_eq!(
+            faces(&stacked),
+            vec![
+                (1, 0, 1, false),
+                (1, 1, 2, false),
+                (2, 0, 1, true),
+                (2, 1, 2, true)
+            ]
+        );
+        let sequential = plan(8, &single(2, BandOrder::Sequential));
+        assert_eq!(
+            faces(&sequential),
+            vec![
+                (1, 0, 1, false),
+                (1, 1, 1, true),
+                (2, 0, 2, false),
+                (2, 1, 2, true)
+            ]
+        );
+    }
+
+    #[test]
+    fn single_sided_repeat_prints_one_page_per_face() {
+        let layout = plan(4, &single(2, BandOrder::Repeat));
+        assert_eq!(layout.printed_sheets, 2);
+        assert_eq!(
+            faces(&layout),
+            vec![
+                (1, 0, 1, false),
+                (1, 1, 1, false),
+                (2, 0, 1, true),
+                (2, 1, 1, true)
+            ]
+        );
+    }
+
+    #[test]
+    fn single_sided_refuses_a_one_pass_subset_and_notes_one_per_sheet() {
+        let mut spec = single(2, BandOrder::CutAndStack);
+        spec.subset = BookletSubset::FrontOnly;
+        assert_eq!(
+            plan_booklet(LETTER, &[PORTRAIT; 4], &spec),
+            Err(ImpositionError::BookletSubsetWithSingleSided)
+        );
+        let one = single(1, BandOrder::CutAndStack);
+        let layout = plan(4, &one);
+        assert_eq!(layout.printed_sheets, 2);
+        assert!(layout.bands_note(&one.bands).is_some());
     }
 }

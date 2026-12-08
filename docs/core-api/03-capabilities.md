@@ -4453,8 +4453,8 @@ Specs: `NUpSpec { grid: NUpGrid, order: PageOrder, border, auto_rotate }`
 `MAX_BOOKLETS_PER_SHEET = 16`.
 
 **Booklet bands** (`imposition/booklet_bands.rs`). `BookletBands {
-per_sheet, order: BandOrder, cut_marks }`, default `{ 1, CutAndStack,
-false }` — one booklet face per printed sheet, identical to a spec without
+per_sheet, order: BandOrder, sides: BandSides, cut_marks }`, default
+`{ 1, CutAndStack, Double, false }` — one booklet face per printed sheet, identical to a spec without
 bands. With `per_sheet` N above 1 each printed sheet is a grid of N bands
 (the grid that places the pages largest), each laid out as a whole booklet
 sheet at that size; the operator cuts the stack along the band edges.
@@ -4477,10 +4477,27 @@ sheet at that size; the operator cuts the stack along the band edges.
   one-line disclosure (grid, blank bands, how to assemble); `compose`
   pushes it into `Composed::notes`. `BookletBands::{check, printed_sheets,
   booklet_sheet_at, blank_bands}` are the arithmetic.
-- A count of 0 or above 16 is `ImpositionError::BookletBandsOutOfRange`.
+- `BandSides::Double` (default) prints a booklet sheet's inner face
+  behind its outer one. `BandSides::Single` prints everything on the front
+  of the paper: the band stream is booklet **faces** (sheet 1 outer, sheet
+  1 inner, sheet 2 outer, …) and the orders above apply over F = 2·S faces
+  instead of S sheets (`Repeat`: one printed page per face). The operator
+  pastes each outer face back to back with the inner face after it, or
+  uses the pieces as fold-and-staple inserts. Four pages at 2 per sheet
+  print one page: top band (4, 1), bottom band (2, 3). Cut marks and
+  `sheets` (still booklet sheets) are unchanged; `bands_note` adds the
+  pasting step and is `Some` even at one face per sheet.
+- `BookletSlot::side` is the side of the **printed** sheet (always `Front`
+  when single-sided); `BookletSlot::face` is the booklet sheet's face that
+  slot holds, equal to `side` when double-sided.
+- A count of 0 or above 16 is `ImpositionError::BookletBandsOutOfRange`;
+  `Single` with a `FrontOnly`/`BackOnly` subset is
+  `ImpositionError::BookletSubsetWithSingleSided`.
 - CLI: `--booklets-per-sheet N`, `--booklet-order
-  cut-and-stack|sequential|repeat`, `--booklet-cut-marks` on `print` and
-  `impose`.
+  cut-and-stack|sequential|repeat`, `--booklet-sides double|single`,
+  `--booklet-cut-marks` on `print` and `impose`. Shape-only flags
+  (`--booklet-*`, `--n-up-border`, `--poster-cut-marks`,
+  `--poster-labels`) are refused with another shape.
 
 **Poster marks and labels.** When `cut_marks` or `labels` is set,
 `plan_poster` reserves a `POSTER_MARK_BAND_PT` (18 pt) band:

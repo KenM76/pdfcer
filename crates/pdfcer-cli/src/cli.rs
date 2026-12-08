@@ -4630,7 +4630,7 @@ pub(crate) enum Command {
         #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(2..=1024))]
         n_up: Option<u32>,
         /// Draw a border around each page's cell when using `--n-up`.
-        #[arg(long)]
+        #[arg(long, requires = "n_up", conflicts_with_all = ["booklet", "poster"])]
         n_up_border: bool,
         /// Impose as a folded booklet: two page-halves per sheet face,
         /// remapped so the fold reads in order.
@@ -4686,11 +4686,11 @@ pub(crate) enum Command {
         /// left edges.
         ///
         /// The strip costs printable area, so a poster can need more sheets.
-        #[arg(long, requires = "poster")]
+        #[arg(long, requires = "poster", conflicts_with_all = ["n_up", "booklet"])]
         poster_cut_marks: bool,
         /// Print a label on each poster sheet naming the file and the
         /// tile's row and column, in a strip along the top edge.
-        #[arg(long, requires = "poster")]
+        #[arg(long, requires = "poster", conflicts_with_all = ["n_up", "booklet"])]
         poster_labels: bool,
     },
 

@@ -147,14 +147,6 @@ pub const MAX_CELLS_PER_SHEET: u32 = 1024;
 /// docs). Refusing costs a re-typed number; not refusing costs a ream.
 pub const DEFAULT_MAX_TILES: u32 = 400;
 
-/// Upper bound on sheets a booklet may produce.
-///
-/// Purely an allocation guard. [`plan_booklet`]'s page count comes from a
-/// real slice and cannot realistically reach this, but
-/// [`booklet_pairing`] takes a bare count and is public, so a caller can
-/// hand it `usize::MAX`.
-pub const MAX_BOOKLET_SHEETS: usize = 100_000;
-
 // ---------------------------------------------------------------------------
 // Shared geometry
 // ---------------------------------------------------------------------------
@@ -398,6 +390,12 @@ pub enum ImpositionError {
         /// The ceiling.
         limit: usize,
     },
+
+    /// A front-only or back-only subset with single-sided booklet bands,
+    /// which print every face on one side of the paper and have no second
+    /// pass to split off.
+    #[error("a single-sided booklet prints every face on one side; it has no front or back pass")]
+    BookletSubsetWithSingleSided,
 
     /// More booklet sheets than [`MAX_BOOKLET_SHEETS`], or a page count
     /// whose padding overflows.

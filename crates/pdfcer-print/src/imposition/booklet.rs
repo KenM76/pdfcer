@@ -2,6 +2,14 @@
 
 use super::*;
 
+/// Upper bound on sheets a booklet may produce.
+///
+/// Purely an allocation guard. [`plan_booklet`]'s page count comes from a
+/// real slice and cannot realistically reach this, but
+/// [`booklet_pairing`] takes a bare count and is public, so a caller can
+/// hand it `usize::MAX`.
+pub const MAX_BOOKLET_SHEETS: usize = 100_000;
+
 /// Which edge the finished booklet is bound on, and therefore how a sheet
 /// is split.
 ///
@@ -332,8 +340,13 @@ pub struct BookletSlot {
     /// Zero-based band of the printed sheet, in reading order of the FRONT
     /// face; always 0 at one face per printed sheet.
     pub band: usize,
-    /// Which face of the sheet.
+    /// Which side of the PRINTED sheet: always [`BookletSide::Front`]
+    /// with [`BandSides::Single`].
     pub side: BookletSide,
+    /// Which face of the BOOKLET sheet this spread is. Equal to
+    /// [`Self::side`] except with [`BandSides::Single`], where an inner
+    /// face is printed on the front of the paper.
+    pub face: BookletSide,
     /// Which physical half of that face's band.
     pub half: SheetHalf,
     /// The half's rectangle in printable coordinates. Present even for a
@@ -389,6 +402,8 @@ pub struct BookletLayout {
 ///   positive extent.
 /// - [`ImpositionError::BookletBandsOutOfRange`] for a band count of zero
 ///   or above [`MAX_BOOKLETS_PER_SHEET`].
+/// - [`ImpositionError::BookletSubsetWithSingleSided`] for a front-only or
+///   back-only subset with [`BandSides::Single`].
 /// - [`ImpositionError::BookletTooLarge`] past [`MAX_BOOKLET_SHEETS`].
 /// - [`ImpositionError::SheetRangeEmpty`] when [`BookletSpec::sheets`]
 ///   selects nothing — `from` of zero (the control is 1-based) or `from`
@@ -413,28 +428,33 @@ pub fn plan_booklet(
         });
     }
     spec.bands.check()?;
+    let single = spec.bands.sides == BandSides::Single;
+    if single && spec.subset != BookletSubset::BothSides {
+        return Err(ImpositionError::BookletSubsetWithSingleSided);
+    }
     let sheets = booklet_pairing(page_sizes.len(), spec.binding)?;
     let total_sheets = sheets.len();
     let (from, to) = selected_range(spec.sheets, total_sheets)?;
     let selected = sheets.get(from.saturating_sub(1)..to).unwrap_or_default();
     let grid = band_grid(printable_pt, page_sizes, spec, selected);
-    let printed_sheets = spec.bands.printed_sheets(selected.len());
-    let sides = [BookletSide::Front, BookletSide::Back]
-        .into_iter()
-        .filter(|side| match spec.subset {
-            BookletSubset::BothSides => true,
-            BookletSubset::FrontOnly => *side == BookletSide::Front,
-            BookletSubset::BackOnly => *side == BookletSide::Back,
-        })
-        .collect::<Vec<_>>();
+    let units: Vec<(&BookletSheet, Option<BookletSide>)> = if single {
+        selected
+            .iter()
+            .flat_map(|s| [(s, Some(BookletSide::Front)), (s, Some(BookletSide::Back))])
+            .collect()
+    } else {
+        selected.iter().map(|s| (s, None)).collect()
+    };
+    let printed_sheets = spec.bands.printed_sheets(units.len());
+    let sides = printed_sides(spec);
     let mut slots = Vec::new();
     for printed in 0..printed_sheets {
         for &side in &sides {
             for band in 0..spec.bands.per_sheet {
-                let Some(sheet) = spec
+                let Some(&(sheet, face)) = spec
                     .bands
-                    .booklet_sheet_at(selected.len(), printed, band)
-                    .and_then(|i| selected.get(i))
+                    .booklet_sheet_at(units.len(), printed, band)
+                    .and_then(|i| units.get(i))
                 else {
                     continue;
                 };
@@ -442,6 +462,7 @@ pub fn plan_booklet(
                     printed_sheet: printed + 1,
                     band,
                     side,
+                    face: face.unwrap_or(side),
                     rect: band_rect(printable_pt, grid, band, side, spec.binding),
                 };
                 slots.extend(place_spread(sheet, &at, page_sizes, spec));
@@ -461,6 +482,22 @@ pub fn plan_booklet(
         cut_marks: band_cut_marks(printable_pt, grid, &spec.bands),
         slots,
     })
+}
+
+/// The sides of the paper that print: the subset's, or the front alone
+/// for single-sided bands.
+fn printed_sides(spec: &BookletSpec) -> Vec<BookletSide> {
+    if spec.bands.sides == BandSides::Single {
+        return vec![BookletSide::Front];
+    }
+    [BookletSide::Front, BookletSide::Back]
+        .into_iter()
+        .filter(|side| match spec.subset {
+            BookletSubset::BothSides => true,
+            BookletSubset::FrontOnly => *side == BookletSide::Front,
+            BookletSubset::BackOnly => *side == BookletSide::Back,
+        })
+        .collect()
 }
 
 /// The 1-based inclusive booklet sheet range `sheets` selects, end clamped.
@@ -488,6 +525,7 @@ struct SpreadAt {
     printed_sheet: usize,
     band: usize,
     side: BookletSide,
+    face: BookletSide,
     rect: Rect,
 }
 
@@ -499,7 +537,7 @@ fn place_spread(
     page_sizes: &[(f64, f64)],
     spec: &BookletSpec,
 ) -> [BookletSlot; 2] {
-    let spread = match at.side {
+    let spread = match at.face {
         BookletSide::Front => sheet.front,
         BookletSide::Back => sheet.back,
     };
@@ -514,6 +552,7 @@ fn place_spread(
         printed_sheet: at.printed_sheet,
         band: at.band,
         side: at.side,
+        face: at.face,
         half,
         cell,
         source,

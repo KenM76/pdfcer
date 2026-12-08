@@ -78,7 +78,7 @@ file pdfcer-model/src/writer/mod.rs | 946
 file pdfcer-model/src/writer/save.rs | 1611
 file pdfcer-model/src/xref.rs | 1369
 file pdfcer-print/src/devmode.rs | 974
-file pdfcer-print/src/imposition.rs | 1266
+file pdfcer-print/src/imposition.rs | 1264
 file pdfcer-render/src/annot.rs | 1177
 file pdfcer-render/src/color.rs | 2500
 file pdfcer-render/src/display_list.rs | 2191

@@ -26,7 +26,7 @@ pub(crate) struct ImposeArgs {
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(2..=1024))]
     pub n_up: Option<u32>,
     /// Draw a border around each page's cell with `--n-up`.
-    #[arg(long, requires = "n_up")]
+    #[arg(long, requires = "n_up", conflicts_with_all = ["booklet", "poster"])]
     pub n_up_border: bool,
     /// A folded booklet: two pages per sheet face, ordered so the fold
     /// reads in order; padded to a multiple of four with blank pages.
@@ -56,10 +56,10 @@ pub(crate) struct ImposeArgs {
     #[arg(long, default_value_t = pdfcer_print::imposition::DEFAULT_MAX_TILES)]
     pub poster_max_tiles: u32,
     /// Cut marks along the top and left edges of each poster sheet.
-    #[arg(long, requires = "poster")]
+    #[arg(long, requires = "poster", conflicts_with_all = ["n_up", "booklet"])]
     pub poster_cut_marks: bool,
     /// A label on each poster sheet naming the file, row and column.
-    #[arg(long, requires = "poster")]
+    #[arg(long, requires = "poster", conflicts_with_all = ["n_up", "booklet"])]
     pub poster_labels: bool,
     /// Sheet size: letter, legal, tabloid, a3, a4, a5, or `WIDTHxHEIGHT`
     /// in points. Default: the first imposed page's size.
@@ -268,6 +268,67 @@ mod tests {
             session.pages().expect("pages").len(),
             2,
             "one sheet, two faces"
+        );
+    }
+    /// A flag that only means something to one shape is refused with any
+    /// other shape rather than parsed and ignored.
+    #[test]
+    fn impose_refuses_a_flag_for_another_shape() {
+        #[derive(clap::Parser)]
+        struct T {
+            #[command(flatten)]
+            a: ImposeArgs,
+        }
+        let parse = |extra: &[&str]| {
+            <T as clap::Parser>::try_parse_from(["t", "a.pdf", "-o", "b.pdf"].iter().chain(extra))
+                .map(|_| ())
+        };
+        assert!(parse(&["--n-up", "2", "--poster-cut-marks"]).is_err());
+        assert!(parse(&["--n-up", "2", "--poster-labels"]).is_err());
+        assert!(parse(&["--booklet", "--poster-labels"]).is_err());
+        assert!(parse(&["--poster", "--n-up-border"]).is_err());
+        assert!(parse(&["--booklet", "--n-up-border"]).is_err());
+        assert!(parse(&["--n-up", "2", "--booklet-sides", "single"]).is_err());
+        assert!(parse(&["--n-up", "2", "--n-up-border"]).is_ok());
+        assert!(parse(&["--poster", "--poster-cut-marks", "--poster-labels"]).is_ok());
+    }
+
+    /// Four pages, two booklet faces per page, single-sided: one printed
+    /// page carrying both faces.
+    #[test]
+    fn impose_single_sided_booklet_bands_fit_one_page() {
+        #[derive(clap::Parser)]
+        struct T {
+            #[command(flatten)]
+            a: ImposeArgs,
+        }
+        let src = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/synthetic/pageops/four-pages.pdf");
+        let out =
+            std::env::temp_dir().join(format!("pdfcer-p824-single-{}.pdf", std::process::id()));
+        let argv = [
+            "t",
+            src.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--booklet",
+            "--booklets-per-sheet",
+            "2",
+            "--booklet-sides",
+            "single",
+            "--paper",
+            "letter",
+        ];
+        let args = <T as clap::Parser>::try_parse_from(argv).expect("parses").a;
+        assert_eq!(cmd_impose(&args), exit::SUCCESS);
+        let doc =
+            crate::cli::open_document_bytes(std::fs::read(&out).expect("written")).expect("opens");
+        let _ = std::fs::remove_file(&out);
+        let session = pdfcer_core::edit::EditSession::new(doc);
+        assert_eq!(
+            session.pages().expect("pages").len(),
+            1,
+            "both faces on one page"
         );
     }
 }
