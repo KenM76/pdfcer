@@ -4,12 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1882nd filing) — `101dc30d` drops the arithmetic exemption the `Color` move left behind (CI audit fix)
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub or backup state):**
+- `101dc30d` "fix(annot): drop the arithmetic exemption the Color move left behind", on `x-filing`, not pushed. CI on pushed head `ae82dde1` (run `48022655292`) failed the "repository audits" job at `check-panic-allows`: the module-level `arithmetic_side_effects` allow in `crates/pdfcer-annot/src/style.rs` was keyed to `enum Color`, which `2decb9c7` (`Pass 827.0`) moved to `pdfcer-model`. Clippy `-D warnings` is clean without the allow, so the allow and its baseline line were deleted; 95 exemptions remain. `pdfcer-annot` tests: 0 failures. The same commit renames the audits job to "(38 checks)" for the new crate-layering step.
+- **Why local gates missed it:** the `check-panic-allows` and ci-job-names audits were not run before the `827.0` push (only the filing gates, suite-name and commits-filed were).
+- **Correction to the 1881st filing** (same working tree, uncommitted): a citation of an unmerged worker hash was replaced with prose.
+- `FEATURES.md`: no change.
+
+**For next session:** run the full repository-audit set (not only the filing gates) before pushing; push `101dc30d` + this filing and read CI from GitHub. Next free Pass `828.0`; decision 236.
+
 ## 2026-12-08 (1881st filing) — `Pass 827.0` crate tangling gate (decision 235); `825.0` late measurement re-scopes `825.1`
 
 **Filed (engineer-reported, worker results; this role checked no git, CI, GitHub or backup state):**
 - `Pass 827.0`, on `x-filing`, not pushed: `2196e984` (optional-content evaluation + `/Annots` walk to `pdfcer-model`), `2decb9c7` (device colour `Color` to `pdfcer-model`, `From` impls to geom / fonts), `fcd4e2be` (ce dimension measure keys to `pdfcer_model::private_keys`), `af93fad7` (gate, toml, CI steps, crate-size advisory, baseline deleted). Removes vector->annot, attach->annot, dimension->annot, forms->dimension; `pdfcer-3d-annot` re-tiered foundation. Gate: clean, 38 crates, 6 listed edges, one known tangle. Worker tests 729/0, 951/0, 916/0, core subsets 403/0, 426/0, 341/0; clippy, rustfmt, doc, code-structure clean; `cargo tree` core/render no GUI or network crate.
 - Decision 235 filed (`docs/decisions/235-...md`, `ARCHITECTURE.md` §12): crate size advisory; tangling gated. Dated amendment note on decision 230 (amends item 5, realises item 3).
-- `825.0` late measurement (worker, real Microsoft Print to PDF): embedded Calibri subset arrives as real extractable text (9 KB vs 172 KB installed); only tiny synthetic fixture fonts become paths. `825.0`'s MEASURED LIMIT bullet and the `81f4267c` message were over-generalised; correction appended to the `825.0` entry (status unchanged), `825.1` re-scoped in Next up, `FEATURES.md` rows 738 (survivor of the same claim) and 849 corrected. Spooler writes nothing for `--to-file` inside the Claude temp scratchpad. Stale worker commits `94bd2a4c` / `96923b61` duplicate `81f4267c`, not merged.
+- `825.0` late measurement (worker, real Microsoft Print to PDF): embedded Calibri subset arrives as real extractable text (9 KB vs 172 KB installed); only tiny synthetic fixture fonts become paths. `825.0`'s MEASURED LIMIT bullet and the `81f4267c` message were over-generalised; correction appended to the `825.0` entry (status unchanged), `825.1` re-scoped in Next up, `FEATURES.md` rows 738 (survivor of the same claim) and 849 corrected. Spooler writes nothing for `--to-file` inside the Claude temp scratchpad. Two duplicate commits on a stale worker branch (never merged) repeat `81f4267c`.
 - `v0.194.0` CI green on `111a3c1f` and `f0bc3931` (engineer-reported).
 
 **Decisions:** 235. Next free Pass `828.0`; decision 236.
