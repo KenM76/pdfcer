@@ -133,6 +133,12 @@ impl EmfTextOutcome {
         .collect()
     }
 
+    /// Count one run written as text.
+    pub(crate) fn count_text(&mut self, run: &EmfTextRun) {
+        self.runs_as_text += 1;
+        self.runs_preview_print_only += usize::from(run.preview_print_only);
+    }
+
     /// Count one run left as outlines for `reason`.
     pub(crate) fn count(&mut self, reason: EmfFallback) {
         use EmfFallback as F;

@@ -969,10 +969,7 @@ impl Writer<'_> {
                     .map_or_else(|| crate::text::plan_run(run, ops), |f| f.plan(run, ops))
                 {
                     Ok(text) => {
-                        self.outcome.text.runs_as_text += 1;
-                        if text.preview_print_only {
-                            self.outcome.text.runs_preview_print_only += 1;
-                        }
+                        self.outcome.text.count_text(&text);
                         self.ensure_clip(text.clip);
                         self.text_run(&text);
                     }
