@@ -310,7 +310,7 @@ impl BookletLayout {
             };
             let (rows, cols) = self.grid;
             format!(
-                "{} {} per printed sheet in a {rows}x{cols} grid on {} sheet(s){blank}.                  Cut along the band edges, then {}.",
+                "{} {} per printed sheet in a {rows}x{cols} grid on {} sheet(s){blank}. Cut along the band edges, then {}.",
                 bands.per_sheet,
                 if folded { "leaves" } else { "booklet faces" },
                 self.printed_sheets,
@@ -323,7 +323,7 @@ impl BookletLayout {
                 " Single-sided: paste each outer face back to back with the inner face after it."
             }
             BandSides::SingleFolded => {
-                " Single-sided leaves: fold each leaf in half with the print outside, stack                  them in order and bind along the open edges."
+                " Single-sided leaves: fold each leaf in half with the print outside, stack them in order and bind along the open edges."
             }
         });
         Some(note)
