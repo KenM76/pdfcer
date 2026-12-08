@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1885th filing) — `Pass 825.1` structure follow-up `7a31385a`
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `7a31385a` "refactor(emf): count text runs in EmfTextOutcome::count_text": behaviour-neutral. Moves the `runs_preview_print_only` counting out of `pdfcer-emf` `write_ops` into `pdfcer-emf/src/text.rs`, so `lib.rs` (1332) and `write_ops` (91) stay at their structure-baseline sizes after `6eba4253` had grown them to 1335 and 94. Tests `pdfcer-emf` 117 + 18 + 8 pass; clippy clean; CI reported green on `7a31385a`.
+- Appended as a follow-up bullet to the `Pass 825.1` Shipped entry in `ROADMAP.md`. No `FEATURES.md` change (no capability change).
+
+**For next session:** next free Pass `828.0`; decision 236. The 1883rd to 1885th filings' commits are on `x-filing`, push state not checked here.
+
 ## 2026-12-08 (1884th filing) — `E076` shipped by the GUI: booklet bands in the Print window
 
 **Filed (from the GUI's reply `reply_E076_booklet_bands_in_the_print_dialog_SHIPPED.md`; this role checked no git, CI, GitHub or GUI source):**

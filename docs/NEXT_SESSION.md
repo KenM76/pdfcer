@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-12-08 update (filing 1884th; NEWEST).** The GUI shipped `E076`: the Print window (Sizing = Booklet, also File > Print > Imposition…) now exposes booklets per sheet, bands, printed, assembly steps and cut marks, with preview cut lines and steps (engine `v0.194.0`). The `Pass 824.0` "GUI notice owed" item is closed; `FEATURES.md` gui box ticked. Everything else unchanged. From the GUI's reply file; nothing checked from here.
+**2026-12-08 update (filing 1885th; NEWEST).** `7a31385a` is a behaviour-neutral follow-up to `Pass 825.1`: the preview-and-print run counting moved into `EmfTextOutcome::count_text` so `pdfcer-emf` `lib.rs` and `write_ops` stay at their structure-baseline sizes; tests and clippy clean, CI green (engineer-reported). Nothing else changed.
+
+**2026-12-08 update (filing 1884th).** The GUI shipped `E076`: the Print window (Sizing = Booklet, also File > Print > Imposition…) now exposes booklets per sheet, bands, printed, assembly steps and cut marks, with preview cut lines and steps (engine `v0.194.0`). The `Pass 824.0` "GUI notice owed" item is closed; `FEATURES.md` gui box ticked. Everything else unchanged. From the GUI's reply file; nothing checked from here.
 
 **2026-12-08 update (filing 1883rd; superseded by the paragraph above).** `Pass 825.1` SHIPPED `6eba4253` (on `x-filing`, **not pushed**): the cause is the licence flag, not tiny fonts. Microsoft Print to PDF outlines a font whose OS/2 `fsType` is Preview & Print (`0x4`, nothing less restrictive); `0x0`/`0x8` stay text. The fixtures went to paths because their generator sets `0x4` (23 of 26). `pdfcer print` now prints a per-page stderr line counting such runs. `FR_PRIVATE` idea CLOSED; never rewrite `fsType` (licence). Deferred, in Backlog: fixture generator to write `0x0` for ordinary text fixtures. `825.1` is off the post-release queue. Engineer-reported; git and CI not checked from here.
 
