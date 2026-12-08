@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
 import stat
@@ -93,6 +94,8 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 REPO = Path(__file__).resolve().parent.parent
+# Cargo builds into CARGO_TARGET_DIR when set (a worktree sharing one target dir).
+TARGET = Path(os.environ.get("CARGO_TARGET_DIR") or REPO / "target")
 DEFAULT_DEST = Path("D:/builds")
 
 #: Payload files copied verbatim from the repo root. Order is the order
@@ -315,7 +318,7 @@ def main() -> int:
             print("package-portable: the release build failed; nothing packaged.")
             return 1
 
-    rel = REPO / "target" / "release"
+    rel = TARGET / "release"
     missing = [b for b in BINARIES if not (rel / b).is_file()]
     if missing:
         print(f"package-portable: missing binaries in {rel}: {', '.join(missing)}")
@@ -380,7 +383,7 @@ def main() -> int:
     # that ships whole as `models/tesseract`. The manifest making it a
     # program add-on (decision 184) is rewritten over the staged copy, so
     # its hashes are of exactly the files that ship.
-    tess_src = REPO / "target" / "tesseract-bundle"
+    tess_src = TARGET / "tesseract-bundle"
     if (tess_src / "tesseract.exe").is_file() and (tess_src / "PROVENANCE.md").is_file():
         tess_out = out / "models" / "tesseract"
         shutil.copytree(tess_src, tess_out)
