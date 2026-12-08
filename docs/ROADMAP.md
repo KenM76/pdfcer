@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 829.0 — preflight moves into the new `pdfcer-preflight` feature crate (`X161`, decision 230) — SHIPPED `9910e658`, 2026-12-08 (1889th filing); on `x-filing`, not pushed; unreleased
+
+Engineer-reported; this role checked no git state, CI or backups. Reasoning is in the commit message (worker original `6494b10a`, cherry-picked). Minted in this filing (never in Next up). Behaviour-neutral. Request `X161`, operator: "keep going with the crate splits". Unblocked by `828.0` (prepress moved first, so the edge is one-way).
+- **New crate `crates/pdfcer-preflight`** (publish=false, MIT, engine lint block): profiles, checks, coverage, hairlines, text and JSON reports; fixup value types and their JSON; PDF/A, PDF/UA and PDF/X validators; the transparency scan and flatten value types; `PdfxConversion` types (out of core prepress); `PdfuaFixup` family (out of `edit/pdfua_fix.rs`); `PdfaClaim` / `detect_pdfa` and the XMP claim scan (out of `font_unembed.rs`).
+- **Pushed down, never copied:** into `pdfcer-model` the XFA form-kind check, name-tree readers and `days_from_civil`; into `pdfcer-optimize` `ResampleMethod`. Core, `pdfcer-sign` and `pageops::references` re-export them.
+- **Stayed in core:** PDF/A conversion (calls font embedding) and every `EditSession` fixup verb; the flatten verb's tests moved beside it.
+- **Facades:** every old `pdfcer_core::preflight::`, `transparency`, `prepress::PdfxConversion` and `PdfaClaim` path resolves; internals core uses are `#[doc(hidden)] pub`; core's matches on `Fixup` and `PdfuaFixup` gained refusing `_` arms; preflight's page loop uses `saturating_add`. CLI output unchanged. One `docs/core-api` line points the XMP claim scan at its new home.
+- **Size:** core production lines 233,365 -> 222,383 (-10,982).
+- **Wiring:** workspace member and dependency, tier 2 in `tools/crate-layering.toml` with edges to prepress, annot, optimize and vector, all CI crate lists, fuzz lockfile. 18 moved-debt `panic-allows` baseline entries (file-level `arithmetic_side_effects` allows plus a test-fixture builder; the crate has its own builder copy, per-crate duplicate check passed), same pattern as `828.0`. No new external dependency.
+- **Verified (engineer-reported):** preflight 96 unit + 9 doctests; core, cli, render, prepress, model, optimize, sign green; merged-tree re-verification on `x-filing` was in progress at filing. Gates green: workspace clippy all-targets all-features, core `--no-default-features`, wasm32 (preflight, core no-default), `cargo doc` broken links denied, layering, CI crate lists, code-structure, core-api verbs. `cargo tree -p pdfcer-preflight`: no core, GUI or network crate.
+- **Leftovers:** next `X161` candidates need a survey of core's remaining capabilities for one-way splits.
+- **Delivered:** architecture only. `FEATURES.md`: new Implemented row (core `[x]`, cli and gui `—`); the prepress row's "stay in core" clause corrected. `xc: none`.
+
 ### Pass 828.0 — prepress moves into the new `pdfcer-prepress` feature crate (`X161`, decision 230) — SHIPPED `efd4bfc1`, 2026-12-08 (1888th filing); on `x-filing`, not pushed; unreleased
 
 Engineer-reported; this role checked no git state, CI or backups. Reasoning is in the commit message (worker original `93f3a08f`, cherry-picked). Minted in this filing (never in Next up). Behaviour-neutral. Request `X161`, operator: "keep going with the crate splits".
@@ -30838,7 +30851,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1888th filing; NEWEST): `Pass 828.0` SHIPPED `efd4bfc1`, on `x-filing`, not pushed (see *Shipped*); it was minted in this filing.** It moved prepress (not preflight, as the 1887th head said) into the new `pdfcer-prepress` crate; core production lines -5,297. Post-release queue: `X161` continuation (preflight split now unblocked) plus the fuzz crate's 23 deprecation warnings, `702.2` remainder and `702.3`-`702.6`. Next free Pass `829.0`; decision 236. Engineer-reported; git and CI not checked from here.
+> **Head (1889th filing; NEWEST): `Pass 829.0` SHIPPED `9910e658`, on `x-filing`, not pushed (see *Shipped*); it was minted in this filing (named "preflight split unblocked next" in the 1888th head).** Preflight now lives in the new `pdfcer-preflight` crate; core production lines -10,982. Post-release queue: `X161` next candidates (survey the remaining core capabilities for one-way splits) and the `702.2` remainder (render's last ~35 core uses; the preflight and prepress ones may now point at the new crates), then `702.3`-`702.6` and the fuzz crate's 23 deprecation warnings. Next free Pass `830.0`; decision 236. The 1888th filing's predecessors (`826.0`, `702.2` slice, `828.0` filings) are pushed to main, CI run `48162721319` in progress at filing time. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1888th filing): `Pass 828.0` SHIPPED `efd4bfc1`, on `x-filing`, not pushed (see *Shipped*); it was minted in this filing.** It moved prepress (not preflight, as the 1887th head said) into the new `pdfcer-prepress` crate; core production lines -5,297. Post-release queue: `X161` continuation (preflight split now unblocked) plus the fuzz crate's 23 deprecation warnings, `702.2` remainder and `702.3`-`702.6`. Next free Pass `829.0`; decision 236. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1887th filing): `Pass 702.2` first slice SHIPPED (PARTIAL) `f3988497` + `5a37e11a`, on `x-filing`, not pushed (see *Shipped*).** Render's `pdfcer_core::` uses in `src` 290 -> 35; the render->core edge stays until the remainder lands. The 1886th filing's `826.0` (`3d4baafe`) is now pushed and CI is green on it (run `48136283161`, engineer-reported). Post-release queue: `X161` continuation plus the fuzz crate's 23 deprecation warnings, `702.2` remainder and `702.3`-`702.6`. In flight, not shipped: `Pass 828.0` (X161 preflight crate split, a worker). Next free Pass `829.0`; decision 236. Engineer-reported; git and CI not checked from here.
 >

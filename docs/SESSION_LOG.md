@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1889th filing) — `Pass 829.0` shipped: preflight into `pdfcer-preflight` (`X161`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `9910e658` "refactor(preflight): move preflight into the pdfcer-preflight feature crate (Pass 829.0)" (worker `6494b10a`, cherry-picked onto `x-filing`, not pushed). Behaviour-neutral. Core production lines 233,365 -> 222,383 (-10,982). Preflight 96 unit + 9 doctests, other crates green; merged-tree re-verification in progress; clippy, wasm32, `cargo doc`, layering, code-structure green; `cargo tree` shows no core, GUI or network crate; 18 moved-debt panic-allows entries.
+- Pushed down: XFA form-kind, name-tree readers, `days_from_civil` into `pdfcer-model`; `ResampleMethod` into `pdfcer-optimize`. PDF/A conversion and all session fixup verbs stay in core.
+- `ROADMAP.md`: Shipped entry (Pass minted here), head. `FEATURES.md`: new Implemented row; prepress row's stay-in-core clause corrected (PDF/X conversion types moved). `NEXT_SESSION.md` head. `xc: none`.
+- Also recorded: the 1888th filing's three predecessors (`826.0`, `702.2` slice, `828.0` filings) are pushed to main; CI run `48162721319` in progress at filing time (engineer-reported).
+
+**For next session:** survey core's remaining capabilities for one-way `X161` splits; `702.2` remainder (render's last ~35 core uses, preflight and prepress ones may now point at the new crates). Push `9910e658` + this filing and read CI from GitHub. Next free Pass `830.0`; decision 236.
+
 ## 2026-12-08 (1888th filing) — `Pass 828.0` shipped: prepress into `pdfcer-prepress` (`X161`)
 
 **Filed (engineer-reported; this role checked no git or CI):**
