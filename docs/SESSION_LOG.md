@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1879th filing) — `v0.194.0` PUBLISHED (tag on `a9c6a833`); channel reply for `X161` / `X066`
+
+**Filed (engineer-reported, from the engineer's shell; this role checked no git, CI, GitHub, OneDrive or backup state):**
+- Annotated tag `v0.194.0` on `a9c6a833` (1878th filing's heading-qualifier commit; that filing is `f74992d7` + `a9c6a833`, the ledger gate having flagged a duplicate `Pass 824.0` heading, renamed `Pass 824.0 (note fix)`). Bump `59f450f5`. Tag pushed. CI run `48000671521` on `a9c6a833`: success. Earlier run `47994681294` on `c524b371` failed only the string-gaps audit, fixed by `49e1176b`.
+- Portable `D:\builds\pdfcer-20261208-0229-a9c6a83` (`pdfcer.exe` 56,951,296 bytes; `--version` 0.194.0). Fresh-folder smoke `D:\builds\rel194-smoke` passed, including `impose --booklet --booklets-per-sheet 2 ...` showing the note-gap fix.
+- GitHub release: 8 assets, `gh-release.py` PASS; main zip 34,264,942 B; add-ons `ocrs` 11,352,276, `tesseract` 4,483,685 (fresh), `ocrcer` 3,789,155 (carried from `rel193`). No crates.io. OneDrive: `pdfcer1` = 0.194.0, `pdfcer2` = 0.193.0; next release writes `pdfcer2`.
+- `verify-release.py`: all ok bar "working tree clean" (standing exception); the `v0.193.0` false CI failure did not recur.
+- **Packaging gotcha (worktree):** `package-portable.py` looks in `<repo>/target/release` and ignores `CARGO_TARGET_DIR`; worked around with directory junctions to `D:\Dev\pdfcer\target`, then `--no-build`. Open tooling item, no Pass minted.
+- Channel: `reply_X161_X066_progress_2026-12-08_forms_attach_raster_v0.194.0.md` (forms and attach shipped core-free except `formclip` = `Pass 826.0`; `pdfcer-raster` core-free; `pdfcer-render` still depends on core, ~290 uses, `702.2`-`702.6` remain) and `notice_2026-12-08_release_v0.194.0.md`.
+- `ROADMAP.md`: `v0.194.0` PUBLISHED entry; 1877th in-progress entry marked superseded; 58 Shipped headings (by `Grep` count) that said "unreleased" now read "released in `v0.194.0`"; *Next up* head replaced. `FEATURES.md`: no change.
+
+**Decisions:** none. Next free Pass `827.0`; decision 235.
+
+**For next session:** no release in flight. Post-release queue: `825.1`, `826.0`, crate-size gate counting code lines only, `X161` continuation, `702.1` remainder and `702.2`-`702.6`, `package-portable.py` honouring `CARGO_TARGET_DIR`. Whether the 2026-12-02 backlog pause still holds was not stated this session; ask.
+
 ## 2026-12-08 (1878th filing) — CI red on the 1877th push: booklet-bands assembly note had 18-space gaps; fixed `49e1176b`
 
 **Filed (engineer-reported, from the engineer's shell; this role checked no git, CI or backup state):**

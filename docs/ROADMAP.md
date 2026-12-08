@@ -116,7 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 824.0 (note fix) — the booklet-bands assembly note carried 18-space gaps mid-sentence — FIXED `49e1176b`, 2026-12-08 (1878th filing); unreleased, ships in `v0.194.0`
+### `v0.194.0` PUBLISHED, 2026-12-08 (1879th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.194.0` is on `a9c6a833` (the 1878th filing's heading-qualifier commit; the 1878th filing itself is `f74992d7` + `a9c6a833`, because the ledger gate flagged a duplicate `Pass 824.0` heading and it was renamed `Pass 824.0 (note fix)`). Bump `59f450f5`. Tag pushed. CI run `48000671521` on `a9c6a833`: success. The earlier run `47994681294` on `c524b371` failed only the string-gaps audit, fixed by `49e1176b`. **Carries** (`v0.193.0..v0.194.0`): Passes `801.0`, `801.1` (7 cuts), `801.2` (4 cuts), `801.3`, `801.5`, `801.8` p1, `801.10` (parts 1-3), `801.11`, `801.12` (p1-3), `801.14` p1, `801.16` p1, `801.17`, `801.18`, `802.0`, `802.1`, `803.0`, `804.0`, `805.0` (a-l), `806.0`-`822.1` (`806`, `807`, `808`, `809`, `810`, `811`, `812`, `813`, `814`, `815.0`, `815.1`, `816`, `817`, `818`, `819`, `820`, `821`, `822.0`, `822.1`), `823.0`, `824.0` (+ note fix `49e1176b`), `825.0`, `702.0`, `702.1` (first slice), the `X162` / `X163` build items. Their Shipped headings now read "released in `v0.194.0`" (the "not pushed" in them was true at their own filing).
+- **Portable:** `D:\builds\pdfcer-20261208-0229-a9c6a83` (`pdfcer.exe` 56,951,296 bytes; `--version` 0.194.0, revision `v0.194.0`). **Packaging gotcha:** `package-portable.py` looks in `<repo>/target/release` and ignores `CARGO_TARGET_DIR`; in a worktree with a shared target dir it built, then reported "missing binaries: pdfcer.exe". Worked around with directory junctions `target/release` and `target/tesseract-bundle` pointing to `D:\Dev\pdfcer\target`, then `--no-build`. **Open tooling item, no Pass minted here:** teach `package-portable.py` to honour `CARGO_TARGET_DIR`.
+- **Fresh-folder smoke** (`D:\builds\rel194-smoke`) passed: `--version`; `render-page` and `extract-text` on `fixtures/synthetic/cmyk-variants/v0.pdf` exit 0; `impose --booklet --booklets-per-sheet 2 --booklet-sides single-folded --booklet-instructions page` exit 0, and the report text shows the gap fix ("...sheet(s), 1 band(s) left blank. Cut along ... stack them in order...").
+- **GitHub release** "pdfcer v0.194.0": 8 assets, `gh-release.py` PASS. `pdfcer-v0.194.0-windows-x64.zip` 34,264,942 B in `D:\builds\rel194`; `ocr-addon-ocrs.zip` 11,352,276 B and `ocr-addon-tesseract.zip` 4,483,685 B built fresh; `ocr-addon-ocrcer.zip` 3,789,155 B carried from `rel193`; each with a `.sha256`.
+- **crates.io:** none (all crates `publish = false` since `0876c2c2`).
+- **OneDrive:** `pdfcer1` = 0.194.0; `pdfcer2` keeps 0.193.0. The next release writes `pdfcer2`.
+- **`verify-release.py` v0.194.0:** all ok, including "CI is GREEN at the tagged commit" (the `v0.193.0` false failure did not recur), except "working tree clean" (agent-memory files and a stray `--help` file; the standing exception).
+- **Channel:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\reply_X161_X066_progress_2026-12-08_forms_attach_raster_v0.194.0.md` (answers `request_X161_split_core_into_feature_crates_over_a_small_document_base.md` and `request_X066_renderer_independent_of_core.md`: `pdfcer-forms` and `pdfcer-attach` shipped core-free except `formclip` (`Pass 826.0`); `pdfcer-raster` core-free; `pdfcer-render` still depends on core, ~290 uses, `702.2`-`702.6` remain) and `notice_2026-12-08_release_v0.194.0.md` (booklets-per-sheet Tools entry and `--print-text` for `pdfcer-gui`).
+- `FEATURES.md`: no release row, no change.
+
+### Pass 824.0 (note fix) — the booklet-bands assembly note carried 18-space gaps mid-sentence — FIXED `49e1176b`, 2026-12-08 (1878th filing); released in `v0.194.0`
 
 Engineer-reported (from the engineer's shell); this role checked no git, CI or backup state. Reasoning is in the commit message ("fix(print): booklet-bands assembly note carried 18-space gaps mid-sentence (Pass 824.0)").
 - **Defect:** `crates/pdfcer-print/src/imposition/booklet_bands.rs` lines 313 and 326 had 18-space runs inside two wrapped string literals (a continuation backslash was lost), so the operator-visible assembly note read "sheet(s){blank}.<18 spaces>Cut along..." and "stack<18 spaces>them in order". Introduced by `Pass 824.0`'s `b647a0c5`.
@@ -125,7 +137,7 @@ Engineer-reported (from the engineer's shell); this role checked no git, CI or b
 - **Verified (engineer-reported):** `pdfcer-print` tests 215 + 14 passed; `check-string-gaps` PASS; all 36 run-steps of the CI audits job re-run locally green; rustfmt clean.
 - **Delivered:** a correction to a shipped string only. `FEATURES.md`: no change (the `824.0` row describes the capability, not the note's wording). `xc: none`.
 
-### `v0.194.0` version bump `59f450f5`; release IN PROGRESS, 2026-12-08 (1877th filing)
+### `v0.194.0` version bump `59f450f5`; release IN PROGRESS (superseded by the PUBLISHED entry above), 2026-12-08 (1877th filing)
 
 Engineer-reported; git, push and CI were not checked from here (no shell). `59f450f5` (`chore: bump version to 0.194.0`; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, version-only lock diff) moves the workspace from 0.193.0 to 0.194.0. Unreleased at filing. No crates.io (`publish = false` since `0876c2c2`).
 - **Carries since `v0.193.0`:** `Pass 824.0` (booklets per sheet; plus its string-gap fix `49e1176b`, 1878th filing), `Pass 825.0` (`--print-text fonts|outlines`), `Pass 702.0` + `702.1` first slice (`pdfcer-raster`), `Pass 801.10` part 3 + `801.11` (`pdfcer-forms`, `pdfcer-attach`), `805.0` steps f-l, `820.0`-`822.1`, and anything else unreleased per the Shipped entries below.
@@ -134,7 +146,7 @@ Engineer-reported; git, push and CI were not checked from here (no shell). `59f4
 - **`tools/run-gates.sh` on `7d0d7370` + filing `529c4b19`:** green except three gates: `ci-job-names` and `requests-scoped`, both fixed (above); `fmt-excluded` is not fixed and is a **known false red in a git worktree:** it fails only inside a worktree, because `vendor/ocrcer-core` resolves the parent checkout's workspace; a worktree artefact, not a code defect.
 - `FEATURES.md`: no release row, no change.
 
-### Pass 801.10 (part 3) + Pass 801.11 (remainder) — `pdfcer-forms` and `pdfcer-attach` take the rest of their modules, except `formclip` (`X161`, decision 230; operator: "Let's get these done for pdfcraft and then do a release") — SHIPPED `36b18763`, `39ca26f9` (801.10 part 3), `46b0f982`, `19bb5ac2`, `29917796` (801.11), gate chore `7d0d7370`, 2026-12-07 (1876th filing); on `x-filing`, not pushed; unreleased; `801.10` COMPLETE bar `formclip`, `801.11` COMPLETE bar nothing of its own
+### Pass 801.10 (part 3) + Pass 801.11 (remainder) — `pdfcer-forms` and `pdfcer-attach` take the rest of their modules, except `formclip` (`X161`, decision 230; operator: "Let's get these done for pdfcraft and then do a release") — SHIPPED `36b18763`, `39ca26f9` (801.10 part 3), `46b0f982`, `19bb5ac2`, `29917796` (801.11), gate chore `7d0d7370`, 2026-12-07 (1876th filing); on `x-filing`, not pushed; released in `v0.194.0`; `801.10` COMPLETE bar `formclip`, `801.11` COMPLETE bar nothing of its own
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit messages. pdfcraft asked for "form fields and attachments" feature crates after the `pdfcer-session` base; this is that.
 - **Moved to `pdfcer-forms`:** `annot_author`, `richtext`, `widget_draw` (`36b18763`), `forms_author` (`39ca26f9`). **Moved to `pdfcer-attach`:** `password_history` (`46b0f982`), `layers` (`19bb5ac2`; value types and parsing in `attach/src/layers/values.rs`), `doc_metadata` (`29917796`). Every old `pdfcer_core::` path stays a `pub use` façade; the session verbs stay in core. `pdfcer-attach` now depends on `pdfcer-forms` and `pdfcer-annot`.
@@ -146,7 +158,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Verified (engineer-reported), worker branch:** workspace clippy `--all-targets --all-features`; core `--no-default-features` clippy; wasm32 check of forms, attach and core `--no-default-features`; `cargo doc` with broken links denied; tests forms + attach + core + cli **7,489 passed, 0 failed, 6 ignored**; `pdfcer-model` 521 passed. Re-run on the merged tree (`7d0d7370`): workspace clippy `--all-targets --all-features` clean; core, forms, attach, fonts, model, cli, render, raster tests 9,537 passed, 0 failed; Linux cross-check of the CLI clean.
 - **Delivered:** architecture only, no operator-visible capability. `FEATURES.md`: new Planned row for the capability (core `[ ]` until `826.0` lands); no box ticked. `xc: none`.
 
-### Pass 702.1 (first slice) — rasterizer becomes its own crate `pdfcer-raster` (request `X066`) — SHIPPED `124a6e46`, 2026-12-07 (1875th filing); on `x-filing`, not pushed; unreleased; PARTIAL
+### Pass 702.1 (first slice) — rasterizer becomes its own crate `pdfcer-raster` (request `X066`) — SHIPPED `124a6e46`, 2026-12-07 (1875th filing); on `x-filing`, not pushed; released in `v0.194.0`; PARTIAL
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(render): rasterizer becomes pdfcer-raster (Pass 702.1)", worker original `c00aa67d`). `702.1` remainder and `702.2`-`702.6` stay open (arc entry in *Backlog*).
 - **New crate** `crates/pdfcer-raster` (`publish = false`): `compositor` (§11 compositing, blend mapping, backdrop removal) and `cmyk_buffer` (CMYK + spot colorant buffer, sized by the caller to page or band), both `git mv`; `process` (`rgb_to_cmyk`, `cmyk_to_rgb`, `PROCESS_INKS`). `to_proofed_srgb` takes a CMYK-to-sRGB closure instead of icccer's transform. `pdfcer-render` re-exports at the old paths. Lints: `forbid(unsafe_code)` plus the full engine deny block including `arithmetic_side_effects` (40 integer ops made saturating or checked).
@@ -157,7 +169,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Still in render (later slices):** `canvas` + `display_list`, overprint's colour-space half, `plates`, `banding`, the target-region API type.
 - **Delivered:** architecture only, no operator-visible capability. `FEATURES.md`: the `702.x` Planned row stays `[ ]`, partial note added. `xc: none`.
 
-### Pass 702.0 — the renderer stops reaching into core's conveniences (request `X066`, planned as `702.0`-`702.6`) — SHIPPED `9d6c976e`, 2026-12-07 (1874th filing); on `x-filing`, not pushed; unreleased
+### Pass 702.0 — the renderer stops reaching into core's conveniences (request `X066`, planned as `702.0`-`702.6`) — SHIPPED `9d6c976e`, 2026-12-07 (1874th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(render): render stops reaching into core conveniences (Pass 702.0)", worker original `1c18d0c2`). Operator: "Let's get these done for pdfcraft and then do a release".
 - **Delivered:** `pdfcer-render` no longer uses core's `settings`, `view`, `text_edit`, `optimize`, `compare`, `edit` or `pageops` in code (three prose mentions remain in doc comments). Types moved to their leaf crates and core re-exports each at the old path: `pdfcer-fonts` (`program_glyphs`, `subset_augment`, `replacement_faces`, `resubset`), `pdfcer-text` (`edit_preview`, pub constructors, types `non_exhaustive`), `pdfcer-optimize` (`ssim`), `pdfcer-annot` (`region_mark`), `pdfcer-color` (`policy`), `pdfcer-image-codec` (`sampling`). Moved enums gained `settings_token`, which core's settings serialiser calls.
@@ -167,7 +179,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Verified:** with `702.1`'s first slice on the merged tree (entry above): 3,467 passed, 0 failed, gates clean.
 - **Delivered:** architecture only. `xc: none`.
 
-### Pass 825.0 — the Windows print route sends text as text with the document's own fonts, not as outlines (operator question) — SHIPPED `81f4267c`, 2026-12-07 (1873rd filing); on `x-filing`, not pushed; unreleased
+### Pass 825.0 — the Windows print route sends text as text with the document's own fonts, not as outlines (operator question) — SHIPPED `81f4267c`, 2026-12-07 (1873rd filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("feat(print): text prints as text with the document's own fonts on the Windows route (Pass 825.0)", cherry-picked from worker `94bd2a4c`). Operator, verbatim: "Do fonts get sent to printers where appropriate? I noticed printing to Microsoft pdf printer may have resulted in characters being turned into vectors. This doesn't happen out of Outlook".
 - **Root cause:** the GDI print route used `EmfOptions::default()` = `EmfText::Outlines`, so every glyph reached the driver as a path.
@@ -177,7 +189,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Verified (engineer-reported):** cli / print / emf / render 3,125 passed, 0 failed on the merged tree; builds for Linux.
 - **Delivered:** core `[x]`, cli `[x]`, gui `[ ]` (the GUI does not call `--print-text`). `FEATURES.md`: new Implemented row; Planned row for `825.1`. `xc: none`.
 
-### Pass 824.0 — several booklet faces per printed sheet, single- or double-sided, with optional printed assembly instructions (operator request; exceeds Acrobat) — SHIPPED `24dc637b` + `4a275b34` + `76ca79a5` + `b647a0c5`, 2026-12-07 (1872nd filing); on `x-filing`, not pushed; unreleased
+### Pass 824.0 — several booklet faces per printed sheet, single- or double-sided, with optional printed assembly instructions (operator request; exceeds Acrobat) — SHIPPED `24dc637b` + `4a275b34` + `76ca79a5` + `b647a0c5`, 2026-12-07 (1872nd filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the four commit messages. Operator, verbatim: "pick how many booklet pages they get to have per printed page... also have this under tools in the GUI"; follow-ups "an option to do single sided where the pages aren't glued back to back" and "Folding instructions is a great idea just be sure to make it optional to print them."
 - **Engine:** `pdfcer_print::imposition::BookletBands { per_sheet (1..=16), order: BandOrder {CutAndStack (default), Sequential, Repeat}, cut_marks, sides: BandSides {Double (default), SinglePasted, SingleFolded}, instructions: BookletInstructions {None (default), Page, Margin} }`. Folded leaf k = pages 2k+1 / 2k+2, placed by binding (Left 2k+1 | 2k+2, Right reversed, LeftTall 2k+1 on top, RightTall 2k+2 on top), padded to a multiple of 2; leaves do not nest. `ImpositionError::BookletSubsetWithSingleSided` refuses a page subset with single-sided booklets.
@@ -187,7 +199,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Verified (engineer-reported):** CLI + print 1,613 passed, 0 failed on the merged tree. `cargo tree`: no manifest changes.
 - **Delivered:** core `[x]`, cli `[x]`, **gui `[ ]`**: the GUI Tools entry is not built; a notice to `pdfcer-gui` is owed (not written by this role). `FEATURES.md`: Planned row moved to Implemented, gui unticked. `xc: none "print imposition, no editable kind"`.
 
-### Pass 805.0 (part 12, step l) — 57 vector object verbs move onto `objects()` / `objects_mut()` / `nodes_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `7f4b3611`, 2026-12-07 (1871st filing); on `x-filing`; unreleased; NOT COMPLETE
+### Pass 805.0 (part 12, step l) — 57 vector object verbs move onto `objects()` / `objects_mut()` / `nodes_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `7f4b3611`, 2026-12-07 (1871st filing); on `x-filing`; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): vector object verbs move onto feature handles (Pass 805.0 step l)", 128 files). Twelfth and thirteenth feature handles, same recipe as steps c-k. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 57 verbs. `objects()` (read, `Copy`) 4: `copy_objects`, `copy_selection`, `paste_preview`, `transform_preview`. `objects_mut()` 27: move, transform, paste, cut, delete, paint, stroke style, group / ungroup, restack, the in-form variants, `page_objects`, `copy_objects_in_form`. `nodes_mut()` 26: node / handle / segment / subpath verbs, in-form variants, the `can_*` preflights; no read handle. Modules `edit/object_handle/`, `edit/node_handle/`.
@@ -198,7 +210,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Owed:** the fuzz crate still emits 23 deprecation warnings from earlier steps (form 8, page 5, ce dimensions 3, annotations 4, others); migrate before forwarders are deleted.
 - **Remaining unmoved on `EditSession`:** layers 14 (+ `set_objects_layer`), undo 20, save / encryption 14, session core 12, PDF/A-UA-X 10, images / SVG / EMF 9, doc info 9, misc 9, settings 8, fonts 7, inks 6, print 4, OCR 3, optimize 3, Bates 3. Step k filed 192 remaining and step l's plan said 61 vector verbs; 192 - 57 = 135 does not equal the engineer's list (131, or 132 with `set_objects_layer`); not reconciled here.
 
-### Pass 805.0 (part 11, step k) — 19 link, outline and attachment verbs move onto `links()` / `outline()` / `attachments()` handles (`X161`, decisions 230 + 234) — SHIPPED `980c3a69`, 2026-12-07 (1870th filing); on `x-filing`; unreleased; NOT COMPLETE
+### Pass 805.0 (part 11, step k) — 19 link, outline and attachment verbs move onto `links()` / `outline()` / `attachments()` handles (`X161`, decisions 230 + 234) — SHIPPED `980c3a69`, 2026-12-07 (1870th filing); on `x-filing`; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): link and attachment verbs move onto feature handles (Pass 805.0 step k)"). Ninth-to-eleventh feature handles, same recipe as steps c-j. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 19 verbs on 3 handle pairs. `links()` {`link`} / `links_mut()` {`add_link`, `set_link_target`, `set_link_border`, `add_named_destination`}. `outline()` {`copy_outline_item`} / `outline_mut()` {add, rename, delete, open/close, move, cut, paste outline item}; the types are `OutlineItems*` because `Outline` already exists. `attachments()` {`copy_attachment`} / `attachments_mut()` {`attach_file`, `attach_file_with`, `detach_file`, `cut_attachment`, `paste_attachment`}. The file-attachment ANNOTATION stays on `annotations_mut()`.
@@ -208,7 +220,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a; gui pending (notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_links_attachments.md`). `FEATURES.md`: no box change; the link-reading row now cites `session.links().link` / `links_mut().set_link_target` and gained `xc: none "API reshape, no behaviour change"`. Other rows name these verbs bare (rows for links, bookmarks, named destinations, attachments) and were left as they are.
 - **Remaining unmoved on `EditSession` (192):** vector objects 61, undo/history 20, layers 14, save/encryption 14, session core/read views 12, PDF/A-UA-X 10, images/SVG/EMF 9, doc info/XMP/lang 9, misc 9, settings 8, fonts 7, inks/colour 6, print 4, OCR 3, optimize 3, Bates/running text 3. Next: step l, vector objects.
 
-### Pass 805.0 (part 10, step j) — the 5 3D verbs move onto `three_d_mut()` (`ThreeDMut`) (`X161`, decisions 230 + 234) — SHIPPED `e0196dad`, 2026-12-07 (1869th filing); on `x-filing`; unreleased; NOT COMPLETE
+### Pass 805.0 (part 10, step j) — the 5 3D verbs move onto `three_d_mut()` (`ThreeDMut`) (`X161`, decisions 230 + 234) — SHIPPED `e0196dad`, 2026-12-07 (1869th filing); on `x-filing`; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): 3D verbs move onto feature handles (Pass 805.0 step j)"). Eighth feature handle, same recipe as steps c-i. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 5 verbs off `EditSession` onto `session.three_d_mut()` (`ThreeDMut`, `crates/pdfcer-core/src/edit/three_d_handle/`): `add_3d_annotation`, `set_3d_poster`, `set_3d_views`, `set_3d_view_measurements`, `set_3d_opening_view`. All five mutate, so there is no read handle; the free function `three_d()` stays free. `edit/threed_{opening,poster,views,view_measures}.rs` moved into `three_d_handle/`.
@@ -218,7 +230,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_3d.md`, reply requested as `reply_X166_migrated_3d.md`). `FEATURES.md`: no box change; five 3D rows (embed, poster replace, named views, view measurements, opening view) now cite `session.three_d_mut().<verb>` and gained `xc: none "API reshape, no behaviour change"`; the embed row was trimmed to stay under the cap.
 - **Remaining `X161` handles:** links, attachments, the rest. Earlier deferrals still open: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; the fuzz crate's calls to old annotation / ce dimension forwarders also still open.
 
-### Pass 805.0 (part 9, step i) — the 6 signing verbs move onto `signing()` / `signing_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `ca8ee6ad`, 2026-12-07 (1868th filing); on `x-filing`; unreleased; NOT COMPLETE
+### Pass 805.0 (part 9, step i) — the 6 signing verbs move onto `signing()` / `signing_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `ca8ee6ad`, 2026-12-07 (1868th filing); on `x-filing`; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): signing verbs move onto feature handles (Pass 805.0 step i)"). Seventh feature handle, same recipe as steps c-h. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 6 signing verbs off `EditSession` into `crates/pdfcer-core/src/edit/sign_handle/`. `signing()` has 2 read verbs (`signature_impact_of_save`, `signature_census`). `signing_mut()` has 4 (`sign`, `sign_with_timestamp`, `add_document_timestamp`, `add_validation_material`) and exists only with the `signing` Cargo feature.
@@ -229,7 +241,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_signing.md`, reply requested as `reply_X166_migrated_signing.md`). `FEATURES.md`: no box change; the three signing rows (sign, `add_validation_material` B-LT, `add_document_timestamp` B-LTA) now cite `session.signing_mut().<verb>` and gained `xc: none "API reshape, no behaviour change"`.
 - **Remaining `X161` handles:** 3D, links, attachments, the rest. Earlier deferrals still open: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; the fuzz crate's calls to old annotation / ce dimension forwarders also still open.
 
-### Pass 805.0 (part 8, step h) — the 22 redaction verbs move onto `redaction()` / `redaction_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `dcafb03c`, 2026-12-07 (1867th filing); on `x-filing`; unreleased; NOT COMPLETE
+### Pass 805.0 (part 8, step h) — the 22 redaction verbs move onto `redaction()` / `redaction_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `dcafb03c`, 2026-12-07 (1867th filing); on `x-filing`; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): redaction verbs move onto feature handles (Pass 805.0 step h)"). Sixth feature handle, same recipe as steps c-g. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 22 redaction verbs off `EditSession` into `crates/pdfcer-core/src/edit/redact_handle/`. `redaction()` has 5 read verbs (`save_applying_redaction`, `metadata_inventory`, `residual_scope`, `has_applied_redaction`, `has_pending_redaction`). `redaction_mut()` has 17: `add_redaction`, `delete_redaction_mark`, `mark_redaction_outside`, `apply_redactions`, `apply_redactions_deferred`, `cancel_pending_redaction`, `set_residual_scope`, `remove_metadata` and nine search / pattern marking verbs. The 5 state verbs moved from `edit.rs` into `state.rs`; being `const fn`, both accessors are `const fn`.
@@ -240,7 +252,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_redaction.md`, reply requested as `reply_X166_migrated_redaction.md`). `FEATURES.md`: no box change; two rows (`Pass 250.1` / `250.2`) that named `EditSession::apply_redactions` / `apply_redactions_deferred` now cite `session.redaction_mut().<verb>`.
 - **Remaining `X161` handles:** signing, 3D, links, attachments, the rest. Earlier deferrals still open: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`.
 
-### Pass 805.0 (part 7, step g) — the 40 page-content text-editing verbs move onto `text()` / `text_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `370de9ab`, 2026-12-07 (1866th filing); on `x-filing`; unreleased; NOT COMPLETE
+### Pass 805.0 (part 7, step g) — the 40 page-content text-editing verbs move onto `text()` / `text_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `370de9ab`, 2026-12-07 (1866th filing); on `x-filing`; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): text-editing verbs move onto feature handles (Pass 805.0 step g)"). Fifth feature handle, same recipe as steps c-f. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 40 page-content text-editing verbs off `EditSession` into `crates/pdfcer-core/src/edit/text_handle/`: 14 read verbs (previews, checks, find / search) on `text()`, 26 mutating verbs (replace, add, place, restyle, reflow, block text, run surgery and their `_in_form` twins) on `text_mut()`. FreeText annotation verbs stay on the annotation handle.
@@ -250,7 +262,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_text.md`, reply requested as `reply_X166_migrated_text.md`). No `FEATURES.md` row change (a Grep of `FEATURES.md` for `session.<moved verb>` paths found none; `xc: none "API reshape, no behaviour change"`).
 - **Remaining `X161` handles:** redaction, signing, 3D, links, attachments, the rest.
 
-### Pass 805.0 (part 6, step f) — the 26 page verbs move onto `page_ops()` / `page_ops_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `b3b3b741`, 2026-12-07 (1863rd filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+### Pass 805.0 (part 6, step f) — the 26 page verbs move onto `page_ops()` / `page_ops_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `b3b3b741`, 2026-12-07 (1863rd filing); on `x-filing`, not pushed; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): page verbs move onto feature handles (Pass 805.0 step f)"). Fourth feature handle, same recipe as steps c-e. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **What moved:** 26 page verbs off `EditSession` into `crates/pdfcer-core/src/edit/page_handle/`: 2 read verbs on `page_ops()`, 24 mutating verbs on `page_ops_mut()`. The accessor is `page_ops`, not `pages`, because `EditSession::pages()` already exists as a query.
@@ -260,7 +272,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`; cli n/a (callers migrated); gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_pages.md`). No `FEATURES.md` row change (`xc: none "internal reshape"`).
 - **Remaining `X161` handles:** text editing, redaction, signing, 3D, links, attachments, the rest.
 
-### Pass 822.1 — imposition logic moves from `pdfcer-cli` into `pdfcer-print`; the clipboard writer moves into `pdfcer-host` (crate-size audit) — SHIPPED `51eab3f5`, 2026-12-07 (1864th filing); on `x-filing`, not pushed; unreleased
+### Pass 822.1 — imposition logic moves from `pdfcer-cli` into `pdfcer-print`; the clipboard writer moves into `pdfcer-host` (crate-size audit) — SHIPPED `51eab3f5`, 2026-12-07 (1864th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(print): imposition logic moves from the CLI into pdfcer-print (Pass 822.1)"). A sub-Pass of `822.0`, not a new capability. Fixes cause (d) of the red CI recorded in the 1863rd `SESSION_LOG.md` entry.
 - **Size:** `check-crate-size.py` green again. `pdfcer-cli` 87,245 -> 86,673 production lines = -572 (needed -405 to get under the 86,840 ceiling). Baseline lowered (cli 86,673, core 258,461); nothing raised.
@@ -270,7 +282,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Verified (engineer-reported):** CLI 1,230 passed (2 ignored) + 134; `pdfcer-print` / `pdfcer-host` 11, 16, 195, 3, 5 passed. Workspace clippy, linux-target CLI check, code-structure, clap-help, forwarders, engine-lint-policy, core-api-verbs and suite-name gates green.
 - **Delivered:** core n/a; cli `[x]` (surface unchanged); gui benefits (clipboard writer now reachable, not yet called). No `FEATURES.md` row change (rows name no crate; internal reshape).
 
-### Pass 823.0 — a bare JPEG 2000 codestream under `/DeviceCMYK` keeps its black channel — SHIPPED `f93b92bd`, 2026-12-07 (1862nd filing); not pushed; unreleased
+### Pass 823.0 — a bare JPEG 2000 codestream under `/DeviceCMYK` keeps its black channel — SHIPPED `f93b92bd`, 2026-12-07 (1862nd filing); not pushed; released in `v0.194.0`
 
 Engineer-found defect, fixed on discovery (no `X` item); engineer-reported, this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message.
 - **Defect:** a raw JPX codestream (no JP2 colour box) with four components was decoded as RGB + opacity, so `/DeviceCMYK` images lost K and each raised `codec_geometry_mismatch` (13 on page 168 of the textbook Ken reported). Not a false note: a real dropped channel.
@@ -278,14 +290,14 @@ Engineer-found defect, fixed on discovery (no `X` item); engineer-reported, this
 - **Verified (engineer-reported):** test `jpx_bare_four_channel_codestream_under_device_cmyk_keeps_its_black` (3 vs 4 before); `pdfcer-image-codec` lib 129 pass; `pdfcer-render` green; clippy and structure gate clean; real page mismatch 13 -> 0, about 10k pixels darker. No `Cargo.toml` change.
 - **Delivered:** core `[x]` (render path), cli n/a, gui n/a. `xc: none`.
 
-### Pass 822.0 — `pdfcer impose IN -o OUT` writes an N-up, booklet or poster PDF without printing — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; unreleased
+### Pass 822.0 — `pdfcer impose IN -o OUT` writes an N-up, booklet or poster PDF without printing — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Shipped in the same commit as `Pass 821.0`.
 - **Verb:** exactly one of `--n-up` / `--booklet` / `--poster` (clap group; conflict or none exits 2); `--paper` (letter, legal, tabloid, a3, a4, a5, or `WxH` points; default the first imposed page's size), `--margin`, `--orientation`, `--pages`, `--comments`, plus every poster / booklet sub-option as `print` spells them. Refuses OUT == IN (exit 9). Prints the `compose` notes and `impose IN pages=N sheets=M paper=WxH output=OUT`.
 - **Acceptance met:** test `impose_writes_vector_sheets_and_leaves_the_source_alone` (4 pages 2-up -> 2 pages, no `/Image`, source bytes unchanged; booklet succeeds; no shape refused). Smoke: 2-up and booklet of `four-pages.pdf` each give 2 sheet sides and 0 image XObjects. README subcommand count 277 -> 278.
 - **Delivered:** core `[x]` (`compose` already existed), cli `[x]`, gui `[ ]` (GUI notified, `open/note_E075_imposed_sheets_print_as_vectors_and_impose_verb.md`). `xc: none`. Gates: see `Pass 821.0` below (shared commit).
 
-### Pass 821.0 — imposed sheets print as vectors through a driver, not images — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; unreleased
+### Pass 821.0 — imposed sheets print as vectors through a driver, not images — SHIPPED `126a6271`, 2026-12-07 (1861st filing); not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message.
 - **What changed:** on the CLI driver route (pdf-direct off), `--n-up` / `--booklet` / `--poster` are composed with `pdfcer_print::compose` onto a `Paper` exactly the printable area, then each sheet goes through the existing per-page vector route. "(imposed sheets)" is no longer a raster reason. Header / footer / marks are stamped on the source; annotations outside `--comments` scope are deleted before compose.
@@ -295,14 +307,14 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivered:** core `[x]`, cli `[x]`, gui `[ ]` (E075 note above). `xc: none`.
 - **Gates (both Passes, engineer-reported):** print_direct tests 14 + impose tests 7 green; clippy `-D warnings`; `x86_64-unknown-linux-gnu` `cargo check -p pdfcer-cli --tests`; check-code-structure (533 baseline, none grown), check-clap-help (278), check-string-gaps, check-cli-help-leads, check-test-temp-unique, check-tests-harnessed, check-outcome-disclosed, check-public-fns-documented. No manifest touched, no `cargo tree` change. No decision minted (next free 235); next free Pass `823.0`.
 
-### Pass 820.0 (`X176`) — two-line ce dimension picks are projected onto their own lines — SHIPPED `5382c34f`, 2026-12-07 (1861st filing); not pushed; unreleased
+### Pass 820.0 (`X176`) — two-line ce dimension picks are projected onto their own lines — SHIPPED `5382c34f`, 2026-12-07 (1861st filing); not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Commit: "fix(dimension): project two-line picks onto their lines". Filed as `X176` by `feea9b97`.
 - **Files:** `crates/pdfcer-vector/src/lines.rs`, `crates/pdfcer-dimension/src/two_lines.rs`, `crates/pdfcer-dimension/src/centre.rs`.
 - **Tests:** `cargo test -p pdfcer-core -p pdfcer-cli` green, 0 failed.
 - **Delivered:** core only; no new cli or gui surface. `FEATURES.md`: no row change (`xc: none`).
 
-### Pass 805.0 (part 5, step e) — the 64 annotation verbs move onto four `Annotations*` handles (`X161`, decisions 230 + 234) — SHIPPED `7275e21c`, 2026-12-07 (1858th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+### Pass 805.0 (part 5, step e) — the 64 annotation verbs move onto four `Annotations*` handles (`X161`, decisions 230 + 234) — SHIPPED `7275e21c`, 2026-12-07 (1858th filing); on `x-filing`, not pushed; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): annotation verbs move onto feature handles (Pass 805.0 step e)"). The third feature handle, same recipe as steps c (`53f65131`) and d (`66b9841a`). `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
 - **Call shape:** module `crates/pdfcer-core/src/edit/annot_handle/`. `annotations()` -> `Annotations<'_>` (`Copy`, 8 read verbs); `annotations_mut()` -> `AnnotationsMut<'_>` (43 mutating); `annotation_shapes()` -> `AnnotationShapes<'_>` (2 geometry previews); `annotation_shapes_mut()` -> `AnnotationShapesMut<'_>` (11 vertex / ink-point / ink-stroke verbs). 8 + 43 + 2 + 11 = 64. The shapes pair exists so `AnnotationsMut` stays under the 50-inherent-method cap. Names, arguments, returns, errors unchanged. The CLI calls the handles directly.
@@ -312,7 +324,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Gates (engineer-reported):** clippy `--workspace --all-targets --all-features -D warnings`, rustfmt, code-structure, forwarders, public-fns-documented, cross-cutting, crate-size clean; `pdfcer-core` + `pdfcer-cli` tests 7,319 passed, 0 failed.
 - **Remaining `X161` handles:** pages, text editing, redaction, signing, 3D, links, attachments (`inks()` is taken by the spot-ink manager, so name accordingly). `FEATURES.md`: no change (API reshape; `xc: none "API reshape, no capability change"`).
 
-### Pass 805.0 (part 4, step d) — the 47 form-field verbs move onto `Forms` / `FormsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `66b9841a`, 2026-12-04 (1856th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+### Pass 805.0 (part 4, step d) — the 47 form-field verbs move onto `Forms` / `FormsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `66b9841a`, 2026-12-04 (1856th filing); on `x-filing`, not pushed; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("core: move the 47 form-field verbs onto Forms/FormsMut handles -- Pass 805.0 step d"). The second feature handle of the `EditSession` reshape, same recipe as step c (`53f65131`). `805.0` stays IN PROGRESS: annotations, pages, text editing, redaction, signing, then the rest remain. **No release until `805.0` completes.** (This "step d" is the forms handle, not the forwarder-gate "step d" of the original a-f list, which step c closed.)
 - **Call shape:** `EditSession::forms()` -> `Forms<'_>` (`Copy`, shared borrow, 6 read verbs: `button_action`, `copy_field`, `copy_fields`, `export_form_data`, `field_defaults`, `widget_rects`) and `EditSession::forms_mut()` -> `FormsMut<'_>` (exclusive borrow, 41 mutating verbs). New module `crates/pdfcer-core/src/edit/form_handle/`. Names, arguments, returns and errors are unchanged.
@@ -325,7 +337,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Inbound to send (engineer's channel):** `pdfcer-gui` must be told the forms handle exists (old -> new list for the 47); the `reply_X166_migrated_forms.md` reply is the deletion trigger.
 - **FEATURES.md:** no row change (pure API reshape). `xc: none "API reshaping, no capability change"`. **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
 
-### Pass 819.0 — the OCR engine loads the bytes the manifest hashed (`X175`, inbound from pdfcer-gui) — SHIPPED `a601fdca`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 819.0 — the OCR engine loads the bytes the manifest hashed (`X175`, inbound from pdfcer-gui) — SHIPPED `a601fdca`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("ocr: the engine loads the bytes the manifest hashed -- Pass 819.0 (X175)"). Reply: `reply_X175_SHIPPED.md`.
 - **Call shape:** `OcrModel::hold_verified(&mut budget, exclusive) -> HeldFiles` hashes every listed file and keeps the handles open through the engine load. Windows (`exclusive`): read-only sharing, so the engine's own open by path reads the hashed bytes. Unix: `HeldFiles::recheck` after the load refuses a path whose device, inode or change time moved, or that is no longer a plain file of the hashed length. `ocrcer` is built from `HeldFiles::read` (re-hashed bytes).
@@ -337,7 +349,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **FEATURES.md:** new row *OCR add-on files are loaded from the bytes the manifest hashed* (with `818.0`); boxes core `[x]` cli `[x]` gui `[ ]`; `xc: none`. **Ledgers:** no decision (next free 235); no rule; next free Pass `820.0`.
 - **Follow-up `f6e51f2c` (1857th filing):** CI went red on `8290a885` (`cargo test`, windows + ubuntu): `crates/pdfcer-ocr-host/tests/paddle_vl_addon.rs` (feature `ocr-vl`) wrote a manifest with no `sha256` lines, so `a_complete_vl_folder_is_runnable_and_its_engine_judges_the_files` got `Unlisted`, not `RunnerError::Engine`. The fixture now lists SHA-256("placeholder") per VL file. Test-only; `xc: none "test fixture only"`; no FEATURES.md change. Engineer-reported: `pdfcer-ocr-host` + `pdfcer-ocr-addons` `--all-features` 0 failed, clippy clean. The same CI run's code-structure growth in `pdfcer-cli` `dimension.rs`/`listing.rs` was already fixed by `66b9841a` (lowered baseline).
 
-### Pass 818.0 — OCR add-on files are opened without following a link swapped in after the look (`X174`, inbound from pdfcer-gui) — SHIPPED `fb44c06c`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 818.0 — OCR add-on files are opened without following a link swapped in after the look (`X174`, inbound from pdfcer-gui) — SHIPPED `fb44c06c`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("ocr: open add-on files without following a link swapped in after the look -- Pass 818.0 (X174)"). Reply: `reply_X174_SHIPPED.md`.
 - **New `open_seen(path, seen, exclusive)`** in `crates/pdfcer-ocr-addons/src/plain_open.rs` (re-exported from `addons`), tying the open to the earlier `symlink_metadata` look. Unix: same device and inode, else `VerifyError::Changed`. Windows: `FILE_FLAG_OPEN_REPARSE_POINT`, no delete sharing; a link, junction or mount point at the last name is `Changed`.
@@ -348,7 +360,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivery:** core (add-on crate) `[x]`, cli `[x]` (`pdfcer ocr` / `ocr-models` use it); gui unchanged (may see a `Link` note).
 - **FEATURES.md:** covered by the new row filed with `819.0`. **Ledgers:** no decision (next free 235); no rule.
 
-### Pass 817.0 — `FreeTextPreview::layout_box` says where a callout's text sits (`G350`, inbound from pdfcer-gui) — SHIPPED `d99d923f` + `dd7a4e0a`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 817.0 — `FreeTextPreview::layout_box` says where a callout's text sits (`G350`, inbound from pdfcer-gui) — SHIPPED `d99d923f` + `dd7a4e0a`, 2026-12-04 (1855th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit messages. Reply: `reply_G350_SHIPPED.md`.
 - **New pub field `FreeTextPreview::layout_box: Rect`** (page user space): `authored.rect` for a plain box; the `/RD` inner rectangle for a callout, or the whole rectangle when the insets cross (the baker's own fallback). Caret = `layout_box` lower-left plus layout coordinates. `dd7a4e0a` made it a field rather than a method so `pdfcer-core` stays under its crate-size ceiling.
@@ -357,7 +369,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivery:** core `[x]` only (no CLI caller; gui is the separate project, asked to place the caret from `layout_box`).
 - **FEATURES.md:** the *Live preview of a text box (FreeText)* row gains one clause; boxes unchanged; `xc: none`. **Ledgers:** no decision; no rule.
 
-### Pass 805.0 (part 3, step c) — the ce dimension verbs move onto `Dimensions` / `DimensionsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `53f65131`, 2026-12-04 (1854th filing); on `x-filing`, not pushed (it will be pushed to `main` as-is); unreleased; NOT COMPLETE
+### Pass 805.0 (part 3, step c) — the ce dimension verbs move onto `Dimensions` / `DimensionsMut` handles (`X161`, decisions 230 + 234) — SHIPPED `53f65131`, 2026-12-04 (1854th filing); on `x-filing`, not pushed (it will be pushed to `main` as-is); released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("core: move the 43 ce dimension verbs onto Dimensions/DimensionsMut handles -- Pass 805.0 step c"). The first feature handle of the `EditSession` reshape. `805.0` stays IN PROGRESS: forms, annotations, pages, text editing, redaction, signing, then the rest remain. **No release until `805.0` completes.**
 - **Call shape:** all 43 ce dimension verbs left `EditSession` for `EditSession::dimensions()` -> `Dimensions<'_>` (`Copy`, shared borrow, 13 read verbs) and `EditSession::dimensions_mut()` -> `DimensionsMut<'_>` (exclusive borrow, 30 mutating verbs). New module `crates/pdfcer-core/src/edit/dimension_handle/` (`mod`, `read`, `author`, `groups`, `props`, `geometry`). Names, arguments, returns and errors are unchanged.
@@ -372,7 +384,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **FEATURES.md:** no row change (pure API reshape). **Ledgers:** no decision (next free 235); no rule; next free Pass `817.0`.
 - **CI repair `aa5882e0` (1855th filing; not pushed; no Pass number):** "ci: rustfmt the nine files 805.0 step c left unformatted; audits job runs 37 checks". Pushed head `b3b1096f` was red on `cargo fmt --check` (nine files from this step: six in `crates/pdfcer-cli/src`, three in `crates/pdfcer-render/tests`) and on `ci-job-names` (`check-forwarders.py` made the audits job 37 checks, name said 36). Cause of the miss: in this nested worktree `cargo fmt --all --check` exits 0 without checking (`cargo metadata` fails inside the parent workspace); use `git ls-files '*.rs' | xargs rustfmt --edition 2024 --check -l`. No decision; no FEATURES change. Engineer-reported; CI after the repair not checked.
 
-### Pass 816.0 — PP-DocLayoutV4 layout on `rten`, and a version-neutral add-on builder (`G348`, partial) — SHIPPED `a765ca77`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 816.0 — PP-DocLayoutV4 layout on `rten`, and a version-neutral add-on builder (`G348`, partial) — SHIPPED `a765ca77`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("feat(816.0): PP-DocLayoutV4 layout on rten, and a version-neutral builder (G348)"). Reply: `reply_G348_SHIPPED.md` (partial; the 1.8 export is `Pass 816.1`).
 - **Engine:** `LayoutEngine` (feature `ocr-vl`) loads PP-DocLayoutV3 or V4 from `layout.onnx`; V4 is detected by the output `fetch_name_3`. New `ocr/layout_v4.rs` decodes V4 rows `[class, score, 4 corner x,y pairs]` into V3's 7-wide rows (bounding box of the corners), ordered by the model's pairwise reading-order logits (`fetch_name_3` `[1,300,300]`; `m[a][b] > 0` means a reads before b), queries from `fetch_name_2`.
@@ -383,7 +395,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **FEATURES.md:** *Layout-aware OCR (PaddleOCR-VL)* row names V3 or V4; boxes unchanged; `xc: none`.
 - **Ledgers:** no decision (next free 235); no rule; next free Pass `817.0` (`816.1` Backlog).
 
-### Pass 815.1 — an empty record placeholder is filled, not duplicated (`G349`) — SHIPPED `b949bb6e`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 815.1 — an empty record placeholder is filled, not duplicated (`G349`) — SHIPPED `b949bb6e`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(815.1): an empty record placeholder is filled, not duplicated (G349)").
 - **Cause:** Designer writes data as `<form1/>`. An empty element loads as a data value (XFA 3.3 p.150), so the merge found no record: a page fill wrote a second `<form1>`, a body fill wrote at the data root, and `<form1/>` counted as 1 unbound value. `815.0` alone still reported `unbound-values=1` on the GUI's repro (`pdfcer-gui` `fixtures/page-number-xfa.pdf`, `pdfcer xfa-fill ... --set '0.0.0.1@1=2'`, then `pdfcer xfa-layout`).
@@ -392,7 +404,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Tests (engineer-reported):** core lib 1,980 passed; `all` 3,699 passed / 2 ignored, plus 266 and 1; clippy `-D warnings` and code-structure clean.
 - **FEATURES.md:** same two XFA rows as `815.0`; `xc: none` kept.
 
-### Pass 815.0 — per-page values and padding are not counted unbound (`G349`) — SHIPPED `83599143`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 815.0 — per-page values and padding are not counted unbound (`G349`) — SHIPPED `83599143`, 2026-12-04 (1853rd filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(815.0): per-page values and padding are not counted unbound (G349)"). Reply: `reply_G349_SHIPPED.md`. Files: `xfa/merge.rs`, `xfa/merge/page_bg.rs`, `tests/xfa_page_background.rs`, `docs/core-api/03-capabilities.md`.
 - **Under `PageBackgroundData::PerPage`:** a value a page-background field takes on its page counts as bound in `MergeReport` / `MergedForm` `unbound_values`; `pageArea` data groups (empty padding groups included) are never counted; a stray value in a page group still counts.
@@ -400,7 +412,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivery:** core `[x]`; cli `[x]` (`xfa-layout` prints the corrected `unbound-values=N`, no flag change); gui unchanged. On the GUI's repro `815.0` alone still reported 1; `Pass 815.1` closes it.
 - **FEATURES.md:** *page-background fields bind per page* and *instances created from data and unfilled counts* rows name the rule; boxes unchanged; `xc: none`.
 
-### Pass 814.0 — a dimension record keeps its ids and unknown keys (`X172`, inbound from pdfcer-gui) — SHIPPED `b4427c6b`, 2026-12-04 (1852nd filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 814.0 — a dimension record keeps its ids and unknown keys (`X172`, inbound from pdfcer-gui) — SHIPPED `b4427c6b`, 2026-12-04 (1852nd filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(814.0): a dimension record keeps its ids and unknown keys"). New module `crates/pdfcer-dimension/src/ids.rs`.
 - **Ids stay retired:** the ce dimension sidecar (`/PieceInfo /pdfcer /Private`) writes `/NextDim` (and `/NextGroup`, from `Pass 800.0`) whenever a deleted id would otherwise be reused after reload; a stored record that fails to parse keeps its `/Id` retired.
@@ -411,7 +423,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **FEATURES.md:** the *ce dimension* authoring row's sidecar sentence extended; xc `annot.ce_dimension` kept. The *Centre line between two lines* row (`Pass 813.0`) was missing its xc tag (failed `check-cross-cutting.py`); `annot.ce_dimension` added.
 - **Ledgers:** no decision (next free 235); no rule; next free Pass `815.0`.
 
-### Pass 813.0 — a centre line stays in the picked angle (`X173`, inbound from a crates consumer) — SHIPPED `223d913e`, 2026-12-04 (1851st filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 813.0 — a centre line stays in the picked angle (`X173`, inbound from a crates consumer) — SHIPPED `223d913e`, 2026-12-04 (1851st filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(813.0): a centre line stays in the picked angle"). Crates `pdfcer-dimension` (`centre.rs`) and `pdfcer-vector` (`lines.rs`).
 - **Between crossing lines:** the overlap's low end is clamped to the apex, so the line no longer runs into the opposite angle; the reported overlap is the picked side's only.
@@ -421,7 +433,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Delivery:** core `[x]`; the CLI's existing `centre-line` command gains the fix with no flag change; gui `—` unchanged. **Tests (engineer-reported):** 4 new in `pdfcer-dimension` `centre.rs` `picked_angle_tests`, each shown failing with its fix sabotaged (floor, turn, canonical side, relative tolerance). **Gates (engineer-reported):** `pdfcer-dimension` 132 lib tests, `pdfcer-vector`, core centre/linepick and CLI centre tests green; fmt, clippy `-D warnings`, code-structure, crate-size, panic-allows, core-api-verbs, cross-cutting, rustdoc links clean.
 - **FEATURES.md:** the *Centre line between two lines* row's behaviour sentence tightened; no box change. xc `annot.ce_dimension` (unchanged).
 
-### Pass 812.0 — `parse_length` refuses what it used to misread (`X171`, inbound) — SHIPPED `9961bec7`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 812.0 — `parse_length` refuses what it used to misread (`X171`, inbound) — SHIPPED `9961bec7`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(812.0): parse_length refuses what it used to misread").
 - **Refused now:** a trailing hyphen after feet (`12'-`); a sign or second hyphen with feet and inches; a sign inside a mixed number or under the bar; a decimal whole part in a mixed number (`1.5 1/2`); a comma not between whole groups of three (`1,5`); `inf` and `nan` spelled out. `4' - 6"` still reads 4.5. A no-break space before a fraction reads as a space.
@@ -430,7 +442,7 @@ Engineer-reported (engineer's shell); this role has no shell and checked no git 
 - **Tests (engineer-reported):** 7 new in `length_parse`, each shown failing with its fix reverted.
 - **FEATURES.md:** new row (typed lengths read strictly), `xc: none "pure parser"`.
 
-### Pass 811.0 — a group change refuses locked members and unstorable formats (`X170`, inbound from a crates consumer) — SHIPPED `0724937e`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; unreleased (in the next release)
+### Pass 811.0 — a group change refuses locked members and unstorable formats (`X170`, inbound from a crates consumer) — SHIPPED `0724937e`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("fix(811.0): a group change refuses locked members and unstorable formats").
 - **Refuse, write nothing:** `set_group_scale` and `set_dimension_style` refuse the whole operation if a regenerated member is locked, naming the annotation.
@@ -442,11 +454,11 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Gates at `9961bec7`'s tree (engineer-reported):** tests green for `pdfcer-dimension`, core (lib 3,697), cli (1,230); fmt; clippy `-D warnings`; code-structure (533 baseline); crate-size; panic-allows; core-api-verbs; cross-cutting; rustdoc broken-links, all clean.
 - **FEATURES.md:** new row, `xc: annot.ce_dimension` (the existing kind id; `docs/cross-cutting.md` has no `dimension` id).
 
-### Pass 805.0 (part 2, step a) — pure line geometry moves to `pdfcer-vector` (`X161`) — SHIPPED `6282e97`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; unreleased; NOT COMPLETE
+### Pass 805.0 (part 2, step a) — pure line geometry moves to `pdfcer-vector` (`X161`) — SHIPPED `6282e97`, 2026-12-04 (1850th filing); on `x-filing`, not pushed; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell. It was committed but unfiled (`check-commits-filed` flagged it). Commit "refactor(vector): move pure line geometry to pdfcer-vector (Pass 805.0 a)". This is step `a` of a-f of `Pass 805.0`'s remaining list (distinct from the `805.0` PART 1 entry below, whose "a" is `cdcdca94`); `805.0` stays in progress. A pure move: no `FEATURES.md` box change; `xc: none "internal crate move"`.
 
-### Pass 810.0 — OCR add-on discovery and verification never follow a link and are bounded; new crate `pdfcer-ocr-addons` (`X169`, inbound) — SHIPPED `6d18c104`, 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; unreleased
+### Pass 810.0 — OCR add-on discovery and verification never follow a link and are bounded; new crate `pdfcer-ocr-addons` (`X169`, inbound) — SHIPPED `6d18c104`, 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Reply: `reply_X169_SHIPPED.md` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`. Request: `request_X169_ocr_addons_do_not_follow_links_and_cap_hashing.md`.
 - **Discovery:** never follows a link below a root (`DiscoveryNote::Link`); caps of 10,000 entries per folder and 100,000 per walk (`Ceiling` notes).
@@ -459,7 +471,7 @@ Engineer-reported (engineer's shell); this role has no shell and checked no git 
 - **Tests / gates (engineer-reported):** 20 unit + 1 doctest in `pdfcer-ocr-addons`; `pdfcer-ocr-host` 24 passed; five new tests each shown failing with its fix reverted; the link tests make real links on Windows (junction fallback). Clean: fmt, clippy `-D warnings`, code-structure, crate-size, control-bytes, core-api-verbs, cross-cutting, engine-lint-policy, ci-crate-lists, ledger-numbers, register-entry-size, passes-filed, cited-commits-exist, wasm32 check (core, dimension, ocr-addons).
 - **FEATURES.md:** new row (add-on folders refuse links and are bounded), `xc: none "OCR add-on folders are files on disk, not document objects"`. The existing add-on folders row is unchanged.
 
-### Pass 809.0 — read a centre line and a centre mark tagged on the annotation, with no sidecar (`X168`, inbound) — SHIPPED `4ab63c16` (core-api text in `6d18c104`), 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; unreleased
+### Pass 809.0 — read a centre line and a centre mark tagged on the annotation, with no sidecar (`X168`, inbound) — SHIPPED `4ab63c16` (core-api text in `6d18c104`), 2026-12-04 (1849th filing); on `x-filing`, being pushed to `main`; released in `v0.194.0`
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Reply: `reply_X168_SHIPPED.md` (same `open/` directory); it is also how `pdfcer-gui` was notified.
 - **Read:** a `/Line` with `/PCMeasureKind /CentreLine` reads as a CentreLine (from `/L`); an `/Ink` with `/PCMeasureKind /CentreMark` reads as a CentreMark: centre = first stroke midpoint, angle from its first point, extension lines = more than two strokes, radius = farthest reach of any stroke and at least the arm. **The true rim is not stored, so that radius is a stand-in** (disclosed here, not hidden). Bounded at 2048 strokes; malformed input is refused. An unrecorded tagged form is adopted into the default group (same path as `806.0`'s angle form).
@@ -471,7 +483,7 @@ Engineer-reported; this role has no shell and checked no git state, CI or backup
 - **Tests (engineer-reported):** 40 `dimension_annot_form` + `dimension_centre` tests pass; `pdfcer-core` full suite 3,695 passed, 0 failed, 2 ignored.
 - **FEATURES.md:** new row, `xc: annot.ce_dimension`.
 
-### Pass 808.0 — Paddle dictionary keeps U+3000; fetchable PP-OCRv6 sets; det.yml thresholds; pin list in `pdfcer-ocr-pins` (`G346` + `G347`) — SHIPPED `739a7659` + `34ade7ef`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased
+### Pass 808.0 — Paddle dictionary keeps U+3000; fetchable PP-OCRv6 sets; det.yml thresholds; pin list in `pdfcer-ocr-pins` (`G346` + `G347`) — SHIPPED `739a7659` + `34ade7ef`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit messages. Replies: `reply_G346_SHIPPED.md`, `reply_G347_SHIPPED.md` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`. (`G348`, PaddleOCR-VL 1.8, has also arrived: not filed here.)
 - **`G346`:** Paddle `inference.yml` dictionary items trim only spaces and tabs, so U+3000 (the ideographic space) is a dictionary entry instead of being trimmed to nothing.
@@ -482,7 +494,7 @@ Engineer-reported (engineer's shell); this role has no shell and checked no git 
 - **Tests / gates at HEAD (engineer-reported):** `pdfcer-core` lib 3,694 passed; clippy `-D warnings` clean; wasm32 check of core and `pdfcer-ocr-pins` clean; code-structure, crate-size, control-bytes, core-api-verbs, cross-cutting, engine-lint-policy and ci-crate-lists clean.
 - **FEATURES.md:** the download row rewritten (seven pinned sets, was four); one new row for the det.yml thresholds and U+3000; both `xc: none "model download / engine config, no document object"`.
 
-### Pass 807.0 — a `/Circle` with `/Subj Radius|Diameter` reads as a circular ce dimension (`X167`) — SHIPPED `e18bf030`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased
+### Pass 807.0 — a `/Circle` with `/Subj Radius|Diameter` reads as a circular ce dimension (`X167`) — SHIPPED `e18bf030`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell. Reasoning is in the commit message. Reply: `reply_X167_SHIPPED.md` (same `open/` directory). (`X168`, read centre geometry tagged on the annotation, has also arrived: not filed here.)
 - **Read:** a `/Circle` annotation whose `/Subj` is `Radius` or `Diameter` reads as a circular ce dimension with no sidecar record and is adopted into the default group. Its picks are refit from `/PCMeasurePoints` (3 to 2048 points) when present, else from `/L`.
@@ -492,7 +504,7 @@ Engineer-reported; this role has no shell. Reasoning is in the commit message. R
 - **Delivery:** core `[x]`, cli unchanged (no flag or output change made), gui `[ ]` (not yet consumed).
 - **FEATURES.md:** new row, `xc: annot.ce_dimension`.
 
-### Pass 806.0 — read and write the polyline angle form of an angular ce dimension (`X166`, inbound) — SHIPPED `6bc204ac`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased
+### Pass 806.0 — read and write the polyline angle form of an angular ce dimension (`X166`, inbound) — SHIPPED `6bc204ac`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported; this role has no shell. Reasoning is in the commit message. Reply: `reply_X166_SHIPPED.md`. **Number collision, recorded not resolved:** the outbound `pdfcer-gui` request of the 1847th filing is also numbered `X166` (`D:\Dev\FeatureRequests\pdfcer-gui\request_X166_editsession_reshape_prepare_and_migrate.md`), so `X166` now names two different requests, and the `reply_X166_migrated_<feature>.md` the `805.0` banner asks pdfcer-gui for is easy to confuse with `reply_X166_SHIPPED.md`. The reshape request is "outbound X166", this one "inbound X166".
 - **Read:** a `/PolyLine` with `/PCMeasureKind /Angle` reads as an angular ce dimension, with or without a sidecar record, and is adopted into the default group; its geometry is the annotation's first three vertices.
@@ -502,7 +514,7 @@ Engineer-reported; this role has no shell. Reasoning is in the commit message. R
 - **FEATURES.md:** new row, `xc: annot.ce_dimension`.
 - **Survivors reported, not edited (outside this role's edit list):** `docs/core-api/03-capabilities.md` lines 48-51 still define a ce dimension as "`/Line` + `/IT /LineDimension` ... its `/Measure` dict", and line 7611 says `classify_annot` treats "any `/IT /LineDimension` line" as a ce dimension; both are now incomplete (an angle is a `/PolyLine` with no `/IT` or `/Measure`). Project `CLAUDE.md` rule 15 carries the same `/Line` + `/IT /LineDimension` ... `/Measure` definition.
 
-### Pass 805.0 (part 1, steps a and b) — EditSession reshape: ce dimensions leave core as `pdfcer-dimension` (`X161`, decisions 230 + 234) — SHIPPED `cdcdca94` + `b4275cc5`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; unreleased; NOT COMPLETE
+### Pass 805.0 (part 1, steps a and b) — EditSession reshape: ce dimensions leave core as `pdfcer-dimension` (`X161`, decisions 230 + 234) — SHIPPED `cdcdca94` + `b4275cc5`, 2026-12-04 (1848th filing); local on `x-filing`, not pushed; released in `v0.194.0`; NOT COMPLETE
 
 Engineer-reported; this role has no shell. Reasoning is in the commit messages and `docs/decisions/234-structure-gates-are-ratchets-and-editsession-is-reshaped.md`. `Pass 805.0` stays at the head of *Next up* with steps c-f.
 - **a `cdcdca94`:** `cargo fmt` of the linepick re-export.
@@ -510,7 +522,7 @@ Engineer-reported; this role has no shell. Reasoning is in the commit messages a
 - **Tests (engineer-reported):** `pdfcer-dimension` 115 passed; `pdfcer-core` lib 3,694 passed (HEAD, after `806.0`-`808.0`).
 - **Not done (steps c-f):** the `Dimensions<'_>` handle (`session.dimensions().x()`) with `#[deprecated]` forwarders; the forwarder check; `docs/core-api/` for the handle; gates, push, and the message to `pdfcer-gui`. Local tag `pre-editsession-reshape-1`: its hash was not supplied to this filing, owed.
 
-### Pass 804.0 — font unembed refuses a `/Differences` that names non-Latin glyphs (`X165`) — SHIPPED `493201c2` + `31bc443f`, 2026-12-04 (1847th filing); local on `x-filing`, not pushed; unreleased
+### Pass 804.0 — font unembed refuses a `/Differences` that names non-Latin glyphs (`X165`) — SHIPPED `493201c2` + `31bc443f`, 2026-12-04 (1847th filing); local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message. Request reply: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\reply_X165_SHIPPED.md`.
 - **Why (request `X165`):** a simple font whose `/Differences` names glyphs outside the three Latin encodings still passed the removability check; the verdict now refuses it by name instead.
@@ -521,7 +533,7 @@ Engineer-reported (engineer's shell); this role has no shell and checked no git 
 - **Second commit `31bc443f` (engineer-reported):** the two `..` added to `Encoding::Dictionary` patterns in `preflight/pdfua/fonts.rs` had grown core 2 lines past its crate-size ceiling of 271,128; the standard-encoding closure is now one expression, bringing core back to at most 271,128. The unembed verdict test was renamed `exactly_one_verdict_proceeds` and now includes `NonstandardGlyphNames`, closing the survivor below.
 - **Survivor owed (CLOSED by `31bc443f`; found by the filing sweep, `crates/` not edited by this role):** `crates/pdfcer-core/src/font_unembed.rs` test `exactly_one_of_the_nine_verdicts_proceeds` and its doc comment say "nine" and list 12 values; it lacks `NonstandardGlyphNames`, so it no longer lists every verdict. It still passes (the claim it checks is "exactly one is removable").
 
-### Pass 803.0 — structure baselines are ratchets and god types are gated (`X161`, decision 234) — SHIPPED `35cb1b37`, 2026-12-04 (1847th filing); local on `x-filing`, not pushed; unreleased
+### Pass 803.0 — structure baselines are ratchets and god types are gated (`X161`, decision 234) — SHIPPED `35cb1b37`, 2026-12-04 (1847th filing); local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message and `docs/decisions/234-structure-gates-are-ratchets-and-editsession-is-reshaped.md`.
 - **Why:** the structure gate let core regrow to a 380k-line crate. Its baselines let a listed item grow, and regenerating the baseline admitted new debt.
@@ -530,7 +542,7 @@ Engineer-reported (engineer's shell); this role has no shell and checked no git 
 - **FEATURES.md:** none. `xc: none "tooling gate"`; core, cli and gui are not applicable (tooling only).
 - **Sweep result:** `ARCHITECTURE.md` §8.4 described the baseline as "shrink-only" without sizes or the type gate; amended in this filing. The user's global `C:\Users\Ken\.claude\CLAUDE.md` "Code structure" section says "baseline of DEBT, not an allowlist" and cites this script as the reference implementation; it does not mention sizes or the type kind (flagged, not edited).
 
-### Pass 801.12 (part 3) — `pdfcer-structure`, PART 3: the docx/xlsx/ods export writers and `ooxml_zip` join `pdfcer-structure` (`X161`, decision 230) — PART 3 SHIPPED `044bb094`, 2026-12-03 (1846th filing); NOT complete; local on `x-filing`, not pushed (after `55302d6f`); unreleased
+### Pass 801.12 (part 3) — `pdfcer-structure`, PART 3: the docx/xlsx/ods export writers and `ooxml_zip` join `pdfcer-structure` (`X161`, decision 230) — PART 3 SHIPPED `044bb094`, 2026-12-03 (1846th filing); NOT complete; local on `x-filing`, not pushed (after `55302d6f`); released in `v0.194.0`
 
 Engineer-reported (engineer's shell; git and CI checked by the engineer); this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message.
 - **`044bb094`:** `export::{docx, xlsx, ods}` and their shared zip packager `ooxml_zip` moved from core into `pdfcer-structure`, beside `table_detect`. Core re-exports `pdfcer_core::export::{docx, ods, xlsx, PackageError}`; public paths unchanged. `pdfcer-structure` gains `flate2` (same pure-Rust `rust_backend` spec as `pdfcer-model`, MIT OR Apache-2.0, already in the tree: no `THIRD_PARTY_LICENSES.md` change). All 23 export unit tests now run in the new crate.
@@ -540,7 +552,7 @@ Engineer-reported (engineer's shell; git and CI checked by the engineer); this r
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. Delivery: core + cli, no gui change. No new decision.
 - **Checks, both cuts (`0a71961f`, `044bb094`; engineer): GREEN.** Clippy `-D warnings` for all-features and no-default. wasm32 builds for every split crate including `pdfcer-function`. All tests in the split crates and in core (core lib 2,091 passed / 2 ignored; core integration 297 passed); core no-default tests. `cargo deny` (advisories, bans, licenses, sources ok). `cargo tree` clean, no GUI or network dependency. Fuzz build. `tools/check-*.py` gates. **Known exceptions, pre-existing or expected:** `check-fmt-excluded` fails on `vendor/ocrcer-core`; `check-commits-filed` fails until this filing; rustdoc warns about links to private items in core `annot_author.rs`. No new third-party dependency enters the workspace.
 
-### Pass 801.18 — `pdfcer-function`: `mesh_shading` joins the pre-existing leaf crate (`X161`, decision 230) — SHIPPED `0a71961f`, 2026-12-03 (1846th filing); DEVIATES from the phase table (`mesh_shading` is in no 801.x row); local on `x-filing`, not pushed (after `55302d6f`); unreleased
+### Pass 801.18 — `pdfcer-function`: `mesh_shading` joins the pre-existing leaf crate (`X161`, decision 230) — SHIPPED `0a71961f`, 2026-12-03 (1846th filing); DEVIATES from the phase table (`mesh_shading` is in no 801.x row); local on `x-filing`, not pushed (after `55302d6f`); released in `v0.194.0`
 
 Engineer-reported; same caveats as `Pass 801.12 (part 3)` above. ID `801.18` grep-checked unused across `docs/` (the 1842nd filing only noted it was not needed; it was never assigned). Reasoning is in the commit message.
 - **`0a71961f`:** the mesh-shading reader, tessellator, re-expresser and writer (ISO 32000-1 §8.7.4.5.5–.8) moved unchanged from core into `pdfcer-function`. The `MeshPatchPadding` setting (spec ambiguity MSH-A1) moved with it. `pdfcer_core::settings::MeshPatchPadding` and `pdfcer_core::mesh_shading` re-export; public paths unchanged.
@@ -548,7 +560,7 @@ Engineer-reported; same caveats as `Pass 801.12 (part 3)` above. ID `801.18` gre
 - **Core size (production lines excl. tests):** 274,757 -> **273,010** (-1,747).
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. Delivery: core + cli. Checks: see `Pass 801.12 (part 3)` above (same batch).
 
-### Pass 801.12 (part 2) — `pdfcer-structure`, PART 2: `table_detect` joins `pdfcer-structure` (`X161`, decision 230) — PART 2 SHIPPED `632ed8c7`, 2026-12-03 (1845th filing); NOT complete; pushed (origin/main `55302d6f`, per the engineer, 1846th filing; was "local on `x-filing`, not pushed"); unreleased
+### Pass 801.12 (part 2) — `pdfcer-structure`, PART 2: `table_detect` joins `pdfcer-structure` (`X161`, decision 230) — PART 2 SHIPPED `632ed8c7`, 2026-12-03 (1845th filing); NOT complete; pushed (origin/main `55302d6f`, per the engineer, 1846th filing; was "local on `x-filing`, not pushed"); released in `v0.194.0`
 
 Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit message.
 - **`632ed8c7`:** `table_detect` moved unchanged from core into `pdfcer-structure`, which now also depends on `pdfcer-geom`, `pdfcer-text`, `pdfcer-vector` and `thiserror = "2"` (MIT OR Apache-2.0, already in the tree: no `THIRD_PARTY_LICENSES.md` change). Core re-exports `pdfcer_core::table_detect`; public paths unchanged. Core 276,301 -> 274,757 (-1,544).
@@ -558,7 +570,7 @@ Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI an
 - **Tests:** `pdfcer-structure` 10 unit + 3 doctests pass. Checks: see `Pass 801.16 (part 1)` below (same batch).
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. Delivery: core only; behaviour-neutral. No new decision number (amendment to 230 only).
 
-### Pass 801.16 (part 1) — `pdfcer-vector`, PART 1: the content decomposer leaves `pdfcer-core` as a FOUNDATION crate (`X161`, decision 230) — PART 1 SHIPPED `09066eb3`, 2026-12-03 (1845th filing); NOT complete; DEVIATES from the phase table; pushed (origin/main `55302d6f`, per the engineer, 1846th filing; was "local on `x-filing`, not pushed"); unreleased
+### Pass 801.16 (part 1) — `pdfcer-vector`, PART 1: the content decomposer leaves `pdfcer-core` as a FOUNDATION crate (`X161`, decision 230) — PART 1 SHIPPED `09066eb3`, 2026-12-03 (1845th filing); NOT complete; DEVIATES from the phase table; pushed (origin/main `55302d6f`, per the engineer, 1846th filing; was "local on `x-filing`, not pushed"); released in `v0.194.0`
 
 Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit message.
 - **`09066eb3`:** new `crates/pdfcer-vector` (MIT, `publish = false`, same lint block as the other new crates; depends on `pdfcer-model`, `pdfcer-geom`, `pdfcer-text`, `pdfcer-annot`; NOT `pdfcer-session`). Holds `vector::decompose` (+ `decompose/resume.rs`) and `vector::text_inherited`, moved unchanged. Core re-exports `pdfcer_core::vector::decompose`; public paths unchanged. Core 281,028 -> 276,301 (-4,727).
@@ -570,7 +582,7 @@ Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI an
 - **Core size (production lines excl. tests):** 281,028 -> 276,301 -> **274,757** (-6,271 over the two cuts = 4,727 + 1,544).
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. Delivery: core only; behaviour-neutral.
 
-### Pass 801.8 (part 1) — `pdfcer-optimize`, PART 1: `space_audit` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `461e7500`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.8 (part 1) — `pdfcer-optimize`, PART 1: `space_audit` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `461e7500`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit message.
 - **`461e7500`:** new `crates/pdfcer-optimize` (MIT; depends on `pdfcer-model` only) holds the space audit. Core re-exports `space_audit` at the old path. The optimize/prepress/preflight cycle stays in core (the phase row ships the cycle as one crate, so it remains owed). Core 282,390 -> 281,028 production lines (-1,362).
@@ -578,14 +590,14 @@ Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI an
 - **Tests:** 11 unit + 1 doctest in the new crate.
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision. Checks: see `Pass 801.12 (part 1)` below (same batch).
 
-### Pass 801.14 (part 1) — `pdfcer-3d-annot`, PART 1: `sound` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `90e638d8`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.14 (part 1) — `pdfcer-3d-annot`, PART 1: `sound` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `90e638d8`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (hashes checked by the engineer); git, CI and backups not checked from here.
 - **`90e638d8`:** new `crates/pdfcer-3d-annot` (MIT; depends on `pdfcer-model` + `thiserror`, already in the workspace) holds sound objects and the WAV importer. Core re-exports `sound`. `threed` stays in core (coupled to `edit`, `annot_author`), so it remains owed. Core 282,903 -> 282,390 (-513).
 - **Tests:** 1 doctest passes in the new crate.
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision. Checks: see `Pass 801.12 (part 1)` below (same batch).
 
-### Pass 801.12 (part 1) — `pdfcer-structure`, PART 1: `structure` + `struct_page` leave `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4a4668ed`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.12 (part 1) — `pdfcer-structure`, PART 1: `structure` + `struct_page` leave `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4a4668ed`, 2026-12-03 (1844th filing); NOT complete; local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (hashes checked by the engineer); git, CI and backups not checked from here.
 - **`4a4668ed`:** new `crates/pdfcer-structure` (MIT; depends on `pdfcer-model` only). `structure` (the COS/file-layout inspector) is re-exported by core at its old path. `struct_page` (structure-destination -> page resolution, ISO 32000-2 §12.3.2.3) is a doc-hidden module that core's page import, assembly and optimize code still call. `table_detect` and `export` stay in core (coupled to `vector`, `dimension`, `edit`), so they remain owed. Core 283,837 -> 282,903 (-934).
@@ -594,7 +606,7 @@ Engineer-reported (hashes checked by the engineer); git, CI and backups not chec
 - No behaviour change. `FEATURES.md` untouched. `xc: none "internal crate split, no capability change"`. No new decision.
 - **Next:** the remaining modules of each row (`table_detect`/`export`, `threed`, the optimize cycle), the signer, the remaining `801.10` modules; `tools/crate-coupling.py` first.
 
-### Pass 801.5 (part 1) — `pdfcer-sign`, PART 1: the signature reader (`signature`, `signature_verify`, `tst_info`) leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4597bf2a` + fix `7dc81c7e` + gate `e2ec6afb`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.5 (part 1) — `pdfcer-sign`, PART 1: the signature reader (`signature`, `signature_verify`, `tst_info`) leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `4597bf2a` + fix `7dc81c7e` + gate `e2ec6afb`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI and backups not checked from here. Reasoning is in the commit messages.
 - **`4597bf2a`:** new `crates/pdfcer-sign` (MIT, `publish = false`; deps `pdfcer-model`, `pdfcer-pkix`, `pdfcer-fonts`, `pdfcer-forms`, `pdfcer-session`; no GUI/network deps) holds `signature`, `signature_verify`, `tst_info`. Core re-exports at the old paths. CI crate lists (GUI-dep tree, wasm32, no-network) gained `pdfcer-sign`. Core 285,457 -> 283,835.
@@ -606,7 +618,7 @@ Engineer-reported (engineer's shell; hashes checked by the engineer); git, CI an
 - No behaviour change. `FEATURES.md` untouched (no crate-layout note names the feature crates). `xc: none "internal crate split, no capability change"`. No new decision.
 - **Next:** the signer's move (needs its own survey), or the remaining `801.10` modules.
 
-### Pass 801.10 (part 2) — `pdfcer-forms`, PART 2: `form_script`, `fdf`, `formcsv`, `field_display` join `pdfcer-forms` (`X161`, decision 230) — PART 2 SHIPPED `bd1df97e`, `845eb8eb`, `823ae81e`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.10 (part 2) — `pdfcer-forms`, PART 2: `form_script`, `fdf`, `formcsv`, `field_display` join `pdfcer-forms` (`X161`, decision 230) — PART 2 SHIPPED `bd1df97e`, `845eb8eb`, `823ae81e`, 2026-12-03 (1843rd filing); NOT complete; local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (hashes checked by the engineer); git, CI and backups not checked from here. Continues the PART 1 entry below. Core re-exports each module at its old path.
 - **`bd1df97e`:** `form_script` moved; `pdfcer-forms` gained a `pdfcer-session` dependency; 117 forms unit tests green. Core 290,841 -> 286,965.
@@ -615,7 +627,7 @@ Engineer-reported (hashes checked by the engineer); git, CI and backups not chec
 - **Remaining in 801.10:** `annot_author`, `richtext`, `widget_draw`, `formclip`, `forms_author` (`annot` was done under 801.17, `forms` in part 1). Checks are those listed under `Pass 801.5` above (same batch).
 - **Core size:** 290,841 -> **285,457** after part 2 (then 283,837 after 801.5). No behaviour change; `xc: none "internal crate split, no capability change"`; no `FEATURES.md` change.
 
-### Pass 801.10 (part 1) — `pdfcer-forms`, PART 1: the AcroForm READER (`forms`) leaves `pdfcer-core`, plus its `pdfcer-geom` / `pdfcer-annot` foundation (`X161`, decision 230) — PART 1 SHIPPED `c505c3d1` (+ foundation `f154702c`, `208031f5`; doctest fix `db0e8df4`), 2026-12-03 (1842nd filing); NOT complete; local on `x-filing`, not pushed; unreleased
+### Pass 801.10 (part 1) — `pdfcer-forms`, PART 1: the AcroForm READER (`forms`) leaves `pdfcer-core`, plus its `pdfcer-geom` / `pdfcer-annot` foundation (`X161`, decision 230) — PART 1 SHIPPED `c505c3d1` (+ foundation `f154702c`, `208031f5`; doctest fix `db0e8df4`), 2026-12-03 (1842nd filing); NOT complete; local on `x-filing`, not pushed; released in `v0.194.0`
 
 Engineer-reported (engineer's shell; x-filing HEAD `db0e8df4`, origin/main `80fef56f`, per the dispatch); git, CI and backups not checked from here. Foundation commits filed under this ID (no separate Pass; `801.18` was not needed). Reasoning is in the commit messages.
 - **`f154702c` (geom):** `vector::geometry` moved to new `crates/pdfcer-geom` (depends only on `pdfcer-color`). Core re-exports `pub use pdfcer_geom::geometry;` at `vector::geometry`. `From<Rgb> for Color` moved into `pdfcer-annot`'s `style.rs` (orphan rule); `pdfcer-annot` now depends on `pdfcer-geom`. Core 295,032 -> 294,378 production lines.
@@ -629,7 +641,7 @@ Engineer-reported (engineer's shell; x-filing HEAD `db0e8df4`, origin/main `80fe
 - No behaviour change; delivery core only (façade keeps every import path); no cli/gui change. `FEATURES.md`: no capability change; no row touched. `xc: none "internal crate split, no capability change"`. No new decision.
 - **Next:** a `tools/crate-coupling.py` survey to pick the next cut. The remaining cuts depend on the `annot_author` / `forms_author` / `edit` / `vector` / `text_edit` cycles. Re-check `801.11`'s blocked remainder (`layers`, `doc_metadata`, `password_history`) with the same tool; not asserted unblocked.
 
-### Pass 801.17 — Foundation lift: `pdfcer-annot` (annotation + outline readers out of `pdfcer-core`) (`X161`, decision 230) — SHIPPED, 2026-12-03 (1841st filing); `fa5fb341` + doctest fix `fcf33465`; local on `x-filing`, not pushed (main is `c8ff746d`); unreleased
+### Pass 801.17 — Foundation lift: `pdfcer-annot` (annotation + outline readers out of `pdfcer-core`) (`X161`, decision 230) — SHIPPED, 2026-12-03 (1841st filing); `fa5fb341` + doctest fix `fcf33465`; local on `x-filing`, not pushed (main is `c8ff746d`); released in `v0.194.0`
 
 Engineer-reported (engineer's shell); git, CI and backups not checked from here. ID `801.17` grep-checked unused across `docs/` (arc ran `801.0`-`801.16`). Reasoning is in the commit messages.
 - **Why:** the forms cut (`801.10`) is not clean: its dependency cycle runs through `edit`, `vector`, `text_edit` and the annot reader (the 1840th filing's "foundation-lift design step"). This removes the annot side.
@@ -642,7 +654,7 @@ Engineer-reported (engineer's shell); git, CI and backups not checked from here.
 - `FEATURES.md`: no capability change; no row touched. `xc: none "internal crate split, no capability change"`. No new decision.
 - **Next:** `Pass 801.10` (`pdfcer-forms`). Order `vector`/`text_edit` against it using `tools/crate-coupling.py` first (the `vector` -> `annot_author`/`annot` back-edges should now resolve through `pdfcer-annot`; verify, do not assume).
 
-### Pass 801.3 — `pdfcer-pagemarks`: the page-marks family leaves `pdfcer-core` (`X161`, decision 230) — SHIPPED, COMPLETE, 2026-12-03 (1840th filing); `807b7211`; unreleased
+### Pass 801.3 — `pdfcer-pagemarks`: the page-marks family leaves `pdfcer-core` (`X161`, decision 230) — SHIPPED, COMPLETE, 2026-12-03 (1840th filing); `807b7211`; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); git and CI not checked from here. Reasoning is in the commit message.
 - **What shipped:** `bates`, `running_text`, `printer_marks`, `print_presets`, `page_labels` now live in `crates/pdfcer-pagemarks` (`publish = false`). Core re-exports each at its old path, so `pdfcer_core::bates` etc. are unchanged. `InsertedPageLabels`/`DeletedPageLabels` moved from `pageops` into `page_labels`; `pageops` re-exports them. Helpers core's edit session calls became `#[doc(hidden)] pub` (workspace-internal; same pattern as `pdfcer-model`). `BatesOutcome`, `RunningTextOutcome`, `PrinterMarksOutcome` gained hidden constructors core uses. No behaviour change.
@@ -651,7 +663,7 @@ Engineer-reported (engineer's shell); git and CI not checked from here. Reasonin
 - `FEATURES.md`: no capability change; no row touched. `xc: none "internal crate split, no capability"`. No new decision.
 - **Next (CORRECTED, 1840th amendment):** a DESIGN step before `Pass 801.10` (`pdfcer-forms`); forms is NOT a clean next cut. Survey (engineer): every remaining phase (801.4 redact, 801.5 sign, 801.9 xfa, 801.7 pageops, 801.12 structure, 801.13 compare, 801.14 3d/sound) depends on `forms` or `annot_author`, so none can cut before it. But `tools/crate-coupling.py` shows `forms` depends downward on `vector`, `text_edit`, `outline`, `xcut::carry`, `settings`, `sound`, `vartext` and `edit` items (`EditSession` in `richtext/draw.rs` and `widget_draw.rs`; `BorderSpec`, `BorderStyle`, `Visibility`, `MAX_UNDO_DEPTH`, `free_turn_of`); back-edges `vector` -> `annot` (`oc_is_hidden`, `page_annotations`, `Annotation`) and `vector` -> `annot_author` (`Color`, `Quad`, `read_numbers`); and `xcut` -> `forms`/`formclip`. `edit` is a ~95k-line hub in one large cycle with `text_edit`, `vector`, `optimize`, `settings`. **Proposed design step:** a foundation lift moving the small shared types (annotation `Color`/`Quad`/`read_numbers`, `oc_is_hidden`/`page_annotations`, border types, `Visibility`) into a lower crate, plus repointing ~37 internal callers of `crate::edit::decode_text_string`/`encode_text_string` to `pdfcer_fonts::textstring` (edit's encode is a pure pass-through and can become a re-export; decode stays as a published `InfoText` adapter: one implementation, no drift). Per Ken, 2026-12-03: every split report quotes core's remaining production lines.
 
-### Pass 801.11 — `pdfcer-attach`, PART 1: `attachments` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `01563438` + rustdoc fix `89845131`, 2026-12-03 (1840th filing); remainder BLOCKED on 801.10; unreleased
+### Pass 801.11 — `pdfcer-attach`, PART 1: `attachments` leaves `pdfcer-core` (`X161`, decision 230) — PART 1 SHIPPED `01563438` + rustdoc fix `89845131`, 2026-12-03 (1840th filing); remainder BLOCKED on 801.10; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); git and CI not checked from here. 801.11 is **NOT complete**. Reasoning is in the commit message.
 - **What shipped:** `attachments` moved to new crate `crates/pdfcer-attach` (`read.rs` + `lib.rs`; `publish = false`). Core re-exports it at `pdfcer_core::attachments`. Three walk limits (`MAX_ANNOTS_PER_PAGE`, `MAX_NAME_TREE_NODES`, `MAX_NAME_TREE_DEPTH`) moved to new `pdfcer_model::limits`, re-exported from core's `annot` and `pageops::references`. `AttachmentClip` is `non_exhaustive`, so core's `copy_attachment` now builds it with `AttachmentClip::new`. No behaviour change.
@@ -660,7 +672,7 @@ Engineer-reported (engineer's shell); git and CI not checked from here. 801.11 i
 - **Remainder (owed):** `layers`, `doc_metadata`, `password_history` stay in core: they couple to `annot`/`forms`/`edit` (`LayerIntent`, `reachable`). Deferred until after `Pass 801.10` (forms).
 - `FEATURES.md`: no capability change; no row touched. `xc: none "internal crate split, no capability"`. No new decision.
 
-### Pass 801.2 — `pdfcer-import`: the import family leaves `pdfcer-core` (`X161`, decision 230) — SHIPPED, COMPLETE, 2026-12-03 (1839th filing); cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; unreleased
+### Pass 801.2 — `pdfcer-import`: the import family leaves `pdfcer-core` (`X161`, decision 230) — SHIPPED, COMPLETE, 2026-12-03 (1839th filing); cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; released in `v0.194.0`
 
 - **What shipped:** `jpeg_write` (cut 1 `45f9b28c`), `image_import` (cut 2 `9ba2341f`), `emf_import` (cut 3 `5c1028bc`), `svg_import` (cut 4 `e7e1a0c7`, behind the `svg` feature) now live in `crates/pdfcer-import`. Core re-exports each at its old path, so `pdfcer_core::emf_import` etc. are unchanged. No behaviour change. Per-cut detail: the *Next up* table row for 801.2 and the commit messages.
 - **Cut 3 (`5c1028bc`, engineer-reported):** `pdfcer-import` gains a `pdfcer-fonts` dependency (workspace crate, MIT; no external dependency added). `ImportedEmf` gains `content()`/`images()`/`fonts()` accessors replacing crate-visible fields; core's `edit/emf.rs` uses them. Moved files carry the file-level `arithmetic_side_effects` allow, baselined as debt (panic-allows +8); code-structure baseline paths renamed. Facade-free `tests/emf_import.rs` (2 tests). Core ceiling 305200 -> 302695 (2,505 lines).
@@ -669,7 +681,7 @@ Engineer-reported (engineer's shell); git and CI not checked from here. 801.11 i
 - `FEATURES.md`: no capability change; no row touched. `xc: none "internal crate split"`. No new decision.
 - **Next:** ~~`Pass 801.11` (`pdfcer-attach`), per `note_X161_consumer_priority_order.md`~~ **SUPERSEDED (1840th filing): `801.3` SHIPPED `807b7211` and `801.11` PART 1 SHIPPED `01563438`. Next is `Pass 801.10` (`pdfcer-forms`), the critical path: every remaining phase depends on `forms`/`annot_author`.**
 
-### Pass 801.1 — `pdfcer-session`: the session engine leaves `pdfcer-core` (`X161`, decision 230) — SHIPPED, COMPLETE, 2026-12-03 (1835th filing); cuts `39e969e6`, `f73825df`, `c04b5329`, `adc9b4e8`, `0c141095`, `78cd9d52`, `cb603b71`; sweep `f0b73740`; unreleased
+### Pass 801.1 — `pdfcer-session`: the session engine leaves `pdfcer-core` (`X161`, decision 230) — SHIPPED, COMPLETE, 2026-12-03 (1835th filing); cuts `39e969e6`, `f73825df`, `c04b5329`, `adc9b4e8`, `0c141095`, `78cd9d52`, `cb603b71`; sweep `f0b73740`; released in `v0.194.0`
 
 Engineer-reported (engineer's shell); git and CI not checked from here. Phase 801.1 of the `801.1-801.16` arc (the arc entry under *Next up* keeps the phase table and the per-cut detail, filed in the 1827th-1833rd filings). Delivery: core + cli; no gui change (the facade keeps every caller's imports). Behaviour-neutral.
 - **What moved:** the overlay, command log and history (`Command`, `ObjectWrite`, `Removal`, `Entry`), `SessionCore`, the apply loop (`commit`/`undo`/`redo`/`revert_last`) behind `pub trait SessionHost`, checkpoint/rollback, the dirty-set save diff and `to_incremental_bytes`/`to_full_bytes`, the signature status query, the read/write primitives, `CommandKind` and the history codec, into `crates/pdfcer-session` (MIT, `publish = false`, depends on `pdfcer-model` + `flate2` + `thiserror`). `EditSession` is a wrapper over `SessionCore`.
@@ -679,7 +691,7 @@ Engineer-reported (engineer's shell); git and CI not checked from here. Phase 80
 - `FEATURES.md`: no capability change; no row touched. `xc: none "internal crate split / CI"`.
 - **Next:** ~~`Pass 801.2` IN PROGRESS, cut 3 BLOCKED on `fontdata`/`vartext`~~ **SUPERSEDED (1839th filing): 801.2 is COMPLETE (`5c1028bc`); the "blocked" diagnosis was wrong, `fontdata`/`vartext` already live in `pdfcer-fonts`.** Next: `Pass 801.11` (`pdfcer-attach`), chosen by `note_X161_consumer_priority_order.md` (forms 801.10 first, attach 801.11 second; forms deferred as `forms.rs` is tightly coupled to `EditSession`, `xfa`, `vartext`/`richtext` and `annot`). Attach needs model + fonts plus three limit constants (`annot::MAX_ANNOTS_PER_PAGE`, `pageops::references::MAX_NAME_TREE_NODES`/`DEPTH`) moved into `pdfcer-model`, re-exported at their old core paths.
 
-### Pass 802.1 — dependency/licence gate, revert-proven tests, mutation advisory (`X163`) — SHIPPED `05136d8a`, 2026-12-03 (1834th filing); unreleased
+### Pass 802.1 — dependency/licence gate, revert-proven tests, mutation advisory (`X163`) — SHIPPED `05136d8a`, 2026-12-03 (1834th filing); released in `v0.194.0`
 
 Engineer-reported (engineer's shell); git, CI not checked from here; commit local, not pushed. Filed new and shipped in one filing. Request `X163` from the FeatureRequests channel, operator-relayed. `Pass 802.1` grep-checked unused across `ROADMAP.md`, `ARCHITECTURE.md`, `SESSION_LOG.md`, `NEXT_SESSION.md` (only "next free" mentions). Decision `232` (`docs/decisions/232-dependency-gate-and-revert-proof.md`). Delivery: tooling/CI only; core/cli/gui n/a. Reasoning is in the commit message.
 - **`deny.toml`** at the repo root: licence allow-list identical to `about.toml`'s accepted list (GPL/AGPL never; LGPL/MPL only by a named exception), every CI target, all features; advisories ignore list explicit and dated (now EMPTY); wildcard dependency and unknown-registry/unknown-git bans.
@@ -691,7 +703,7 @@ Engineer-reported (engineer's shell); git, CI not checked from here; commit loca
 - **Not in scope here:** the `pdfcer-gui` half of `X163` (its `run-all.sh` and hosted CI) belongs to the `pdfcer-gui` engineer. **Owed to `pdfcer-gui`.**
 - `FEATURES.md`: no row covers licence tooling; none touched. `xc: none "build tooling"`.
 
-### Pass 802.0 — shared compile cache and build-folder hygiene (`X162`) — SHIPPED `78c182d0`, 2026-12-03 (1828th filing); unreleased; cross-workspace-hit criterion OPEN on the GUI side
+### Pass 802.0 — shared compile cache and build-folder hygiene (`X162`) — SHIPPED `78c182d0`, 2026-12-03 (1828th filing); released in `v0.194.0`; cross-workspace-hit criterion OPEN on the GUI side
 
 Engineer-reported (engineer's shell); git, CI not checked from here; commit local, not pushed. Tooling only, no Rust code changed. Request: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X162_shared_compile_cache_and_build_dir_hygiene.md`. `Pass 802.0` grep-checked unused across `ROADMAP.md`, `ARCHITECTURE.md`, `SESSION_LOG.md`, `NEXT_SESSION.md` before filing. Reasoning is in the commit message.
 - **In repo:** `[profile.dev] debug = "line-tables-only"`; `.cargo/config.toml` `[build] incremental = false`; the engineer agent file gains a "Builds and disk" section (one target folder, worktrees build into `D:\Dev\pdfcer\target`; one-off target folders are deleted by their maker; free-space check before heavy builds, `tools/clean-target-cache.py` when the cache passes 40 GB; where the cache lives).
@@ -700,7 +712,7 @@ Engineer-reported (engineer's shell); git, CI not checked from here; commit loca
 - **ACCEPTANCE PARTLY MET.** `pdfcer-gui` built after pdfcer measured 0 hits of 39 compilations, because the rustc arguments differ: `pdfcer-gui` pins rustc 1.97.1 against pdfcer's 1.99.1, and lacks `+crt-static`; both are in the cache key. The "gui build shows hits" criterion is NOT met until `pdfcer-gui` matches the toolchain and `crt-static`; that change belongs to the GUI project. **Owed to `pdfcer-gui`.**
 - `FEATURES.md`: no capability row (build tooling). `xc: none "build tooling"`.
 
-### Pass 801.0 — crate-size cap, new-crate lint block, coupling report (`X161`, gates for the core split) — SHIPPED `8c76a7db`, 2026-12-03 (1826th filing); unreleased
+### Pass 801.0 — crate-size cap, new-crate lint block, coupling report (`X161`, gates for the core split) — SHIPPED `8c76a7db`, 2026-12-03 (1826th filing); released in `v0.194.0`
 
 Engineer-reported (engineer's shell); git, CI not checked from here. Tooling only; no Rust code changed, so no `cargo tree` change. Request: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X161_split_core_into_feature_crates_over_a_small_document_base.md`; reply with the survey and order: `reply_X161_split_core_into_feature_crates_ACCEPTED.md` (same folder). Layering and rules: `docs/decisions/230-feature-crates-over-a-session-base.md`. Reasoning is in the commit message.
 - **`tools/check-crate-size.py`** (CI step and local sweep via `check-ci-parity.py`): cap **40,000 production lines per crate**. `tools/crate-size-baseline.txt` ceilings at filing: `pdfcer-core` 316,060, `pdfcer-cli` 86,912, `pdfcer-render` 61,047. Over the ceiling fails; more than 2,000 under it fails until the ceiling is lowered, so ceilings only ratchet down. Each split in the arc must lower the core ceiling.
@@ -710,7 +722,7 @@ Engineer-reported (engineer's shell); git, CI not checked from here. Tooling onl
 - **Gates run by the engineer locally:** crate-size clean, engine-lint-policy PASS (22 crates), panic-allows clean, ci-parity clean, code-structure clean.
 - `FEATURES.md`: no capability rows change (tooling; the file has no engineering section). Decision `230` filed with this; opens the `801.1`-`801.16` arc (see *Next up*).
 
-### `v0.193.0` PUBLISHED, 2026-12-02 (1825th filing); the latest release
+### `v0.193.0` PUBLISHED, 2026-12-02 (1825th filing); superseded as latest by `v0.194.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub, crates.io and OneDrive were not checked from here. Annotated tag `v0.193.0` is on `2f2c86b7` (the 1824th filing commit); bump `5e87aff8`. CI run 46935509133: success, headSha `2f2c86b7c6dcd8a8977fe6c30190c8bda59746c4`. **Carries** (`v0.192.0..v0.193.0`): `Pass 797.0` (`691bebd2`), `798.0` (`d2246bbd` + `ba84ae61`), `799.0` (`0738db62`), `800.0` (`fb981064` + `79fa9fa4`), filings `9468f1f5`, `7304539a`, bump `5e87aff8`. Their Shipped headings now read "released in `v0.193.0`".
 - **Portable:** `D:\builds\pdfcer-20261202-1304-2f2c86b`. Fresh-folder smoke passed: `--version` 0.193.0, `render-page`, `extract-text`, `dimension-symbols`.
@@ -30758,7 +30770,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1876th filing; NEWEST): forms / attach split SHIPPED, merged on `x-filing`, not pushed (`Pass 801.10` part 3, `Pass 801.11` remainder; see *Shipped*).** Next: push, then the release the operator asked for. Post-release queue: `Pass 825.1`, crate-size gate counting code lines only (not comments), `X161` continuation plus the fuzz crate's 23 deprecation warnings, `Pass 826.0`, `702.1` remainder. Next free Pass `827.0`; decision 235 (none minted). Engineer-reported; git and CI not checked from here.
+> **Head (1879th filing; NEWEST): `v0.194.0` PUBLISHED (tag on `a9c6a833`, see *Shipped*); no release in flight.** Backlog stays paused only if the operator's 2026-12-02 pause is still in force (not re-stated this session). Post-release queue: `Pass 825.1`, `Pass 826.0` (below), crate-size gate counting code lines only, `X161` continuation plus the fuzz crate's 23 deprecation warnings, `702.1` remainder and `702.2`-`702.6`, and the open tooling item that `package-portable.py` ignores `CARGO_TARGET_DIR`. Next free Pass `827.0`; decision 235. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1876th filing): forms / attach split SHIPPED, merged on `x-filing`, not pushed (`Pass 801.10` part 3, `Pass 801.11` remainder; see *Shipped*).** Next: push, then the release the operator asked for. Post-release queue: `Pass 825.1`, crate-size gate counting code lines only (not comments), `X161` continuation plus the fuzz crate's 23 deprecation warnings, `Pass 826.0`, `702.1` remainder. Next free Pass `827.0`; decision 235 (none minted). Engineer-reported; git and CI not checked from here.
 >
 > - **`Pass 826.0` move `formclip` into `pdfcer-forms` after `vector::clip` and the `xcut` carry types move down.** Why not done in `801.10` part 3: `formclip` has two-way edges with core: `vector::clip` (`ClipError`, `ClipObject`, `rebuild_stream` <-> `formclip::FieldClip`), `xcut::carry` (`Strip`, `clone_then_patch` <-> `formclip::Closure`), `edit::FieldDeletion` (public field type), `edit::MAX_UNDO_DEPTH`. **Plan.** (1) Survey with `tools/crate-coupling.py`; (2) push the `vector::clip` and carry types into a shared crate (workspace-internal, core re-exports at the old paths); (3) move `formclip`, keep the old path as a `pub use` façade, lower the core ceiling. **Acceptance.** Behaviour-neutral; same gates as `801.10` part 3 (clippy, `--no-default-features`, wasm32, `cargo doc`, `cargo tree` no GUI crate). `xc: none`. *FEATURES:* folded into the Planned row for the forms / attachments crates.
 >
