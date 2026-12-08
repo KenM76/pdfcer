@@ -31371,21 +31371,8 @@ impl EditSession {
                     _ => vec![b"View".to_vec()],
                 };
                 let has = |n: &[u8]| current.iter().any(|c| c == n);
-                let already = match intent {
-                    LayerIntent::View => has(b"View") && !has(b"Design"),
-                    LayerIntent::Design => has(b"Design") && !has(b"View"),
-                    LayerIntent::Both => has(b"View") && has(b"Design"),
-                };
-                if !already {
-                    let value = match intent {
-                        LayerIntent::View => Object::Name(Name::from(b"View")),
-                        LayerIntent::Design => Object::Name(Name::from(b"Design")),
-                        LayerIntent::Both => Object::Array(vec![
-                            Object::Name(Name::from(b"View")),
-                            Object::Name(Name::from(b"Design")),
-                        ]),
-                    };
-                    g.insert(Name::from(b"Intent"), value);
+                if !intent.is_named_by(has) {
+                    g.insert(Name::from(b"Intent"), intent.to_object());
                 }
             }
             for (state, category, key) in [
@@ -32239,12 +32226,7 @@ impl EditSession {
             .ok_or_else(not_found)?
             .insert(
                 index,
-                OrderNode {
-                    label: Some(label.to_owned()),
-                    group: None,
-                    children: Vec::new(),
-                    position: Vec::new(),
-                },
+                OrderNode::from_parts(Some(label.to_owned()), None, Vec::new()),
             );
         let folder = RawOrder::Array {
             id: None,
@@ -32298,7 +32280,7 @@ impl EditSession {
         let tree = self.pending_order(&BTreeMap::new());
         let node = self.order_label_node(&tree, at)?;
         let (&last, container) = node
-            .position
+            .position()
             .split_last()
             .ok_or_else(|| EditError::LayerOrderPathNotFound { path: at.to_vec() })?;
         let text = RawOrder::Item(Object::String(encode_text_string(label)));
@@ -34032,42 +34014,7 @@ impl LayerEdit {
     }
 }
 
-/// Whether a layer is printed or exported (§8.11.4.4, Table 102 `Print` and
-/// `Export`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum LayerOutputState {
-    /// Follows the layer's visibility: no usage entry.
-    WhenVisible,
-    /// Always, even when hidden: usage state `ON`.
-    Always,
-    /// Never, even when shown: usage state `OFF`.
-    Never,
-}
-
-impl LayerOutputState {
-    /// The usage-state name this writes, `None` for no entry.
-    const fn as_name(self) -> Option<&'static [u8]> {
-        match self {
-            Self::WhenVisible => None,
-            Self::Always => Some(b"ON"),
-            Self::Never => Some(b"OFF"),
-        }
-    }
-}
-
-/// A layer's `/Intent` (Table 98): `View` layers are shown and hidden by
-/// the reader; `Design` layers belong to authoring tools.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum LayerIntent {
-    /// `/View`, the default.
-    View,
-    /// `/Design`.
-    Design,
-    /// `[/View /Design]`.
-    Both,
-}
+pub use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
 
 /// What [`EditSession::delete_layer`] does with the content drawn on the
 /// layer.
@@ -34470,12 +34417,7 @@ fn order_children_mut<'a>(
 fn strip_order(nodes: &[OrderNode]) -> Vec<OrderNode> {
     nodes
         .iter()
-        .map(|n| OrderNode {
-            label: n.label.clone(),
-            group: n.group,
-            children: strip_order(&n.children),
-            position: Vec::new(),
-        })
+        .map(|n| OrderNode::from_parts(n.label.clone(), n.group, strip_order(&n.children)))
         .collect()
 }
 
@@ -34502,11 +34444,11 @@ fn drop_empty_groupings(tree: &mut Vec<OrderNode>, path: &[usize]) {
 /// first and last indices of its own element and of the sublayer array that
 /// follows it, if any.
 fn order_extent(node: &OrderNode) -> Option<(Vec<usize>, usize, usize)> {
-    let (&start, container) = node.position.split_last()?;
+    let (&start, container) = node.position().split_last()?;
     let mut end = start;
     if let Some(child) = node.children.first()
-        && child.position.starts_with(container)
-        && let Some(&j) = child.position.get(container.len())
+        && child.position().starts_with(container)
+        && let Some(&j) = child.position().get(container.len())
     {
         end = end.max(j);
     }
@@ -34529,7 +34471,7 @@ fn order_insert_point(
         &order_node(tree, parent)?.children
     };
     if let Some(k) = kids.get(index) {
-        let (&at, c) = k.position.split_last()?;
+        let (&at, c) = k.position().split_last()?;
         return Some((c.to_vec(), at, false));
     }
     if index > kids.len() {
@@ -34546,10 +34488,10 @@ fn order_insert_point(
         return Some((Vec::new(), items.len(), false));
     }
     let node = order_node(tree, parent)?;
-    match root.at(&node.position)? {
-        RawOrder::Array { items, .. } => Some((node.position.clone(), items.len(), false)),
+    match root.at(node.position())? {
+        RawOrder::Array { items, .. } => Some((node.position().to_vec(), items.len(), false)),
         RawOrder::Item(_) => {
-            let (&at, c) = node.position.split_last()?;
+            let (&at, c) = node.position().split_last()?;
             Some((c.to_vec(), at + 1, true))
         }
     }

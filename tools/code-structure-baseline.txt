@@ -7,6 +7,7 @@ dup pdfcer-core::put_u32 in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/
 dup pdfcer-core::stage in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
 file pdfcer-annot/src/annot.rs | 2583
+file pdfcer-attach/src/layers.rs | 1886
 file pdfcer-attach/src/read.rs | 1738
 file pdfcer-cli/src/annot_edit.rs | 1906
 file pdfcer-cli/src/arg_types.rs | 1771
@@ -28,7 +29,6 @@ file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
 file pdfcer-core/src/formclip.rs | 1242
-file pdfcer-core/src/layers.rs | 1899
 file pdfcer-core/src/pageops/assemble.rs | 1517
 file pdfcer-core/src/redact.rs | 4427
 file pdfcer-core/src/redact_image.rs | 1706
@@ -107,6 +107,9 @@ file pdfcer-text/src/text_state.rs | 839
 file pdfcer-vector/src/decompose.rs | 4325
 fn pdfcer-3d-annot/src/sound.rs::from_wav | 154
 fn pdfcer-annot/src/annot.rs::model_annotation | 232
+fn pdfcer-attach/src/layers.rs::build_layer | 86
+fn pdfcer-attach/src/layers.rs::read_layers_with | 230
+fn pdfcer-attach/src/layers.rs::sweep_pages | 88
 fn pdfcer-attach/src/read.rs::collect_page_level | 96
 fn pdfcer-attach/src/read.rs::model_attachment | 142
 fn pdfcer-attach/src/read.rs::sanitize_attachment_name | 104
@@ -250,7 +253,7 @@ fn pdfcer-core/src/edit.rs::scan_text_matches | 89
 fn pdfcer-core/src/edit.rs::set_field_script | 181
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
 fn pdfcer-core/src/edit.rs::sign_impl | 473
-fn pdfcer-core/src/edit.rs::stage_layer_edit | 113
+fn pdfcer-core/src/edit.rs::stage_layer_edit | 100
 fn pdfcer-core/src/edit.rs::unembed_fonts | 135
 fn pdfcer-core/src/edit.rs::unshare_form | 129
 fn pdfcer-core/src/edit.rs::write_markup_note | 217
@@ -309,9 +312,6 @@ fn pdfcer-core/src/font_embed_missing.rs::plan | 162
 fn pdfcer-core/src/font_embed_missing.rs::reason | 86
 fn pdfcer-core/src/font_embed_missing.rs::target_edits | 138
 fn pdfcer-core/src/font_unembed.rs::plan | 226
-fn pdfcer-core/src/layers.rs::build_layer | 102
-fn pdfcer-core/src/layers.rs::read_layers_with | 230
-fn pdfcer-core/src/layers.rs::sweep_pages | 88
 fn pdfcer-core/src/ocr/layer.rs::add_ocr_layer | 83
 fn pdfcer-core/src/pageops/assemble.rs::assemble | 244
 fn pdfcer-core/src/pageops/assemble.rs::build_acroform | 125

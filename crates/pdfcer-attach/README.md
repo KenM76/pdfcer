@@ -6,7 +6,8 @@ extracts their bytes, and turns an untrusted embedded name into a safe file
 name. Adding and removing attachments is `pdfcer-core`'s edit session, which
 re-exports this crate as `pdfcer_core::attachments`.
 
-It also holds `password_history`, which finds password-field values that an
+It also holds `layers`, the optional-content (layer) reader re-exported as
+`pdfcer_core::layers`, and `password_history`, which finds password-field values that an
 earlier revision of an incrementally saved file still stores
 (`pdfcer_core::password_history`).
 
