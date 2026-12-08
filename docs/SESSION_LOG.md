@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1870th filing) — Pass 805.0 step k shipped (`980c3a69`): link, outline and attachment verbs on feature handles; Pass 824.0 filed
+
+**Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 11, step k, `980c3a69`:** 19 verbs on 3 handle pairs: `links()` / `links_mut()` (4 mutating), `outline()` / `outline_mut()` (types `OutlineItems*`), `attachments()` / `attachments_mut()` (5 mutating); the file-attachment annotation stays on `annotations_mut()`. Forwarders 253 -> 272; `EditSession` inherent methods 940 -> 927; `edit.rs` baseline 41,873 -> 39,925; five moved functions re-keyed smaller. Core lib 1,980, integration 221, CLI 133 + 1,232 passed; all gates green; 487 core-api verbs. Revision tag `pre-editsession-reshape-7` = `2ce0c2a6` (local only). Step j filing `2ce0c2a6` is pushed. GUI notice `note_X166_moved_links_attachments.md`. Full detail in the *Shipped* entry.
+
+**Filed:** `Pass 824.0`, several booklet faces per printed sheet (`BookletSpec.per_sheet`, band orders, cut marks, `--booklets-per-sheet`), operator request, IN PROGRESS, under *Next up*. Exceeds Acrobat parity.
+
+**`FEATURES.md`:** link-reading row now cites `session.links().link` / `links_mut().set_link_target` (xc tag added); new *Planned* row for `824.0`, boxes all unticked.
+
+**For next session:** step l, vector objects (61 verbs; 192 remain on `EditSession`); `824.0` core, CLI, then GUI notice. Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1869th filing) — Pass 805.0 step j shipped (`e0196dad`): 3D verbs on `three_d_mut()`
 
 **Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
