@@ -1,0 +1,60 @@
+# Crate layering (decision 235, refining decision 230 item 3).
+# A crate may depend on any crate in a LOWER tier. A same-tier dependency in
+# the feature tier, or any upward dependency, needs an [[edge]] entry with a
+# reason. Foundation crates may depend on each other freely (Cargo already
+# forbids cycles). Every workspace crate must appear in exactly one tier.
+# Checked by tools/check-crate-layering.py.
+
+tiers = [
+  # 0: building blocks with no notion of an edit session.
+  ["pdfcer-model", "pdfcer-color", "pdfcer-geom", "pdfcer-vec3", "pdfcer-json",
+   "pdfcer-jpeg-remux", "pdfcer-ink", "pdfcer-flatten", "pdfcer-function",
+   "pdfcer-fonts", "pdfcer-text", "pdfcer-image-codec", "pdfcer-pkix",
+   "pdfcer-3d", "pdfcer-3d-nav", "pdfcer-3d-annot", "pdfcer-ocr-addons", "pdfcer-ocr-pins",
+   "pdfcer-raster"],
+  # 1: the edit-session base.
+  ["pdfcer-session"],
+  # 2: feature crates, one capability each.
+  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
+   "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks",
+   "pdfcer-sign", "pdfcer-structure", "pdfcer-vector"],
+  # 3: the renderer.
+  ["pdfcer-render"],
+  # 4: the facade.
+  ["pdfcer-core"],
+  # 5: shell-side adapters (OS printing, EMF, OCR host, machine services, network).
+  ["pdfcer-print", "pdfcer-emf", "pdfcer-ocr-host", "pdfcer-host", "pdfcer-fetch"],
+  # 6: shells.
+  ["pdfcer-cli"],
+]
+
+[[edge]]
+from = "pdfcer-forms"
+to = "pdfcer-annot"
+reason = "form widgets are widget annotations and share their border and caption style"
+
+[[edge]]
+from = "pdfcer-sign"
+to = "pdfcer-forms"
+reason = "signature fields are AcroForm fields"
+
+[[edge]]
+from = "pdfcer-attach"
+to = "pdfcer-forms"
+reason = "the document-metadata scan and password history read field values"
+
+[[edge]]
+from = "pdfcer-dimension"
+to = "pdfcer-vector"
+reason = "ce dimensions snap to vector geometry (axis constraints, hit targets)"
+
+[[edge]]
+from = "pdfcer-structure"
+to = "pdfcer-vector"
+reason = "tagging works on decomposed path objects"
+
+[[edge]]
+from = "pdfcer-render"
+to = "pdfcer-core"
+reason = "the renderer still reads documents through the facade"
+debt = "X066: Passes 702.2-702.6 remove it"

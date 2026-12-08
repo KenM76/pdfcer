@@ -576,10 +576,14 @@ jobs:
       # must be deleted from the baseline, so the list only shrinks.
       - name: check code structure (fn/file length, duplicated helpers)
         run: python tools/check-code-structure.py
-      # No crate past 40k production lines; the ones already over carry a
-      # ceiling that only goes down (decision 230, the X161 split).
-      - name: check no crate grows past its size ceiling
+      # Crate size is a guide only: this reports large crates and never fails
+      # (decision 235).
+      - name: report crates over the size guide
         run: python tools/check-crate-size.py
+      # No crate tangled into another: dependencies only go down a tier, and
+      # a feature-to-feature edge needs a listed reason (decision 235).
+      - name: check crates are not tangled together
+        run: python tools/check-crate-layering.py
       # A `#[deprecated]` forwarder left when a verb moved onto a feature
       # handle carries its release and whether pdfcer-gui calls it; an engine
       # one fails two releases on (decision 234 item 3a).

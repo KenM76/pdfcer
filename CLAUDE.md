@@ -190,6 +190,21 @@ save, export, …) without the operator asking. Each Pass scopes its
 changed `FEATURES.md` rows carry `xc:` tags. Enforced by the `xcut` gate
 test and `tools/check-cross-cutting.py`. `docs/decisions/228-cross-cutting-coverage.md`.
 
+### 17. Crates: placement and tangling
+
+- **New code goes in the crate whose capability it is**, or in a new crate
+  when it is a capability of its own. Never in `pdfcer-core` (the facade) or
+  a shell because that was the nearest file.
+- **Size is a guide, not a reason to split.** `tools/check-crate-size.py`
+  reports large crates and never fails; split only when a crate holds things
+  that do not belong together.
+- **Tangling is enforced.** A crate depends only down the tiers in
+  `tools/crate-layering.toml`; a feature-to-feature edge needs a listed
+  reason. `tools/check-crate-layering.py` fails otherwise.
+- **A tangle found is fixed in the same session**: move the shared item down
+  a tier. Listing an edge is for a genuine capability relationship, never to
+  get past the gate. Decision 235.
+
 ## Typical session
 
 1. Read `docs/NEXT_SESSION.md`.
