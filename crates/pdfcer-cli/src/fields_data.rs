@@ -38,12 +38,6 @@ pub(crate) fn cmd_export_data(input: &Path, output: &Path, format: DataFormat) -
     // Rich-text disclosure, on stderr in prose like every other one this
     // binary emits. Counted from the data itself rather than re-derived from
     // the form, so it describes the FILE that was written.
-    //
-    // Note what it does NOT say. Until Pass 37.3's first slice this export
-    // dropped the formatting entirely and the GUI warned about that; the
-    // warning is now false there and has been corrected. The CLI never had
-    // one at all, which is its own gap — the two shells must not develop
-    // different accounts of the same behaviour.
     let rich = data
         .fields
         .iter()

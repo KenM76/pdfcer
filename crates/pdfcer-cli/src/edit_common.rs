@@ -186,9 +186,6 @@ pub(crate) fn cmd_round_trip(
     // reference resolve to null rather than an error, so the model reads
     // clean while the file is broken.
     //
-    // Without it `round-trip --mode full` reported SUCCESS on a catalog
-    // naming an absent `/Pages` object (R163: strengthen the gate).
-    //
     // The criterion is COMPARATIVE, and that is deliberate. Asking "does
     // the saved file have a page tree?" would fail every round-trip over
     // a legitimately broken corpus file, where faithfully preserving the
@@ -209,13 +206,6 @@ pub(crate) fn cmd_round_trip(
     // still names a /Pages object it does not contain, and an operator who
     // sees "round-trip ... identical=1" and nothing else will reasonably
     // conclude the output is usable. It is not.
-    //
-    // Stated plainly because it is the honest limit of this check: the
-    // 2026-08-07 `bad6.pdf` defect lands in the PRESERVED bucket, not the
-    // destroyed one, because pdfcer could not resolve the page tree on the
-    // input either. So check 2b alone would not have caught it — the NOTE
-    // below is the part that would have, by making the broken output
-    // visible instead of letting a clean-looking result line speak for it.
     let page_tree_before = resolves_page_tree(&doc);
     let page_tree_after = reloaded.as_ref().is_ok_and(resolves_page_tree);
     let page_tree_kept = !page_tree_before || page_tree_after;

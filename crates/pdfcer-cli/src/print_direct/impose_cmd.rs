@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use pdfcer_print::compose::{ImposeError, Imposition, Shape};
 
+use super::booklet_bands_arg::BookletBandsArg;
+
 use super::*;
 
 /// `pdfcer impose`'s arguments.
@@ -36,6 +38,8 @@ pub(crate) struct ImposeArgs {
     /// Write one face of each booklet sheet, for a printer without duplex.
     #[arg(long, value_enum, default_value_t = BookletSubsetArg::BothSides)]
     pub booklet_subset: BookletSubsetArg,
+    #[command(flatten)]
+    pub booklet_bands: BookletBandsArg,
     /// Tile each page across several sheets, to be taped together.
     #[arg(long)]
     pub poster: bool,
@@ -86,6 +90,7 @@ impl ImposeArgs {
                 max_tiles: self.poster_max_tiles,
             }),
         )
+        .with_booklet_bands(self.booklet_bands.to_bands())
     }
 }
 
@@ -199,5 +204,70 @@ mod tests {
         );
         let _ = std::fs::remove_file(&out);
         assert!(<T as clap::Parser>::try_parse_from(["t", "a.pdf", "-o", "b.pdf"]).is_err());
+    }
+
+    #[test]
+    fn impose_puts_two_booklet_faces_on_each_sheet() {
+        #[derive(clap::Parser)]
+        struct T {
+            #[command(flatten)]
+            a: ImposeArgs,
+        }
+        let parse = |extra: &[&str]| {
+            let base = ["t", "a.pdf", "-o", "b.pdf", "--booklet"];
+            <T as clap::Parser>::try_parse_from(base.iter().chain(extra))
+        };
+        let args = parse(&["--booklets-per-sheet", "2", "--booklet-order", "repeat"])
+            .expect("parses")
+            .a;
+        let Shape::Booklet(spec) = args.shape() else {
+            panic!("a booklet shape");
+        };
+        assert_eq!(spec.bands.per_sheet, 2);
+        assert_eq!(
+            spec.bands.order,
+            pdfcer_print::imposition::BandOrder::Repeat
+        );
+        assert!(parse(&["--booklets-per-sheet", "0"]).is_err());
+        assert!(parse(&["--booklets-per-sheet", "17"]).is_err());
+        assert!(
+            <T as clap::Parser>::try_parse_from([
+                "t",
+                "a.pdf",
+                "-o",
+                "b.pdf",
+                "--n-up",
+                "2",
+                "--booklets-per-sheet",
+                "2"
+            ])
+            .is_err()
+        );
+
+        let src = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/synthetic/pageops/four-pages.pdf");
+        let out = std::env::temp_dir().join(format!("pdfcer-p824-{}.pdf", std::process::id()));
+        let argv = [
+            "t",
+            src.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--booklet",
+            "--booklets-per-sheet",
+            "2",
+            "--paper",
+            "letter",
+        ];
+        let args = <T as clap::Parser>::try_parse_from(argv).expect("parses").a;
+        assert_eq!(cmd_impose(&args), exit::SUCCESS);
+        let doc =
+            crate::cli::open_document_bytes(std::fs::read(&out).expect("written")).expect("opens");
+        let _ = std::fs::remove_file(&out);
+        let session = pdfcer_core::edit::EditSession::new(doc);
+        assert_eq!(
+            session.pages().expect("pages").len(),
+            2,
+            "one sheet, two faces"
+        );
     }
 }

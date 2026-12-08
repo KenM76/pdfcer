@@ -16,11 +16,12 @@ use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
 use pdfcer_core::page_tree::Rect as PdfRect;
 
 use crate::imposition::{
-    self, Binding, BookletSpec, BookletSubset, ImpositionError, NUpGrid, NUpSpec, PageOrder,
-    PosterSpec, Rect,
+    self, Binding, BookletBands, BookletSpec, BookletSubset, ImpositionError, NUpGrid, NUpSpec,
+    PageOrder, PosterSpec, Rect,
 };
 use crate::{Orientation, ScaleMode};
 
+mod booklet;
 mod impose;
 pub use impose::{ImposeError, Imposition, SheetError, drop_annotations, impose, parse_sheet_size};
 
@@ -156,11 +157,33 @@ impl Shape {
             return Self::Booklet(BookletSpec {
                 binding,
                 subset,
-                sheets: None,
                 auto_rotate: true,
+                ..BookletSpec::default()
             });
         }
         poster.map_or(Self::Pages, Self::Poster)
+    }
+
+    /// This shape with several booklet faces per printed sheet; any other
+    /// shape is returned unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pdfcer_print::compose::Shape;
+    /// use pdfcer_print::imposition::{Binding, BookletBands, BookletSubset};
+    ///
+    /// let bands = BookletBands { per_sheet: 2, ..BookletBands::default() };
+    /// let shape = Shape::for_job(None, Some((Binding::Left, BookletSubset::BothSides)), None)
+    ///     .with_booklet_bands(bands);
+    /// assert!(matches!(shape, Shape::Booklet(spec) if spec.bands.per_sheet == 2));
+    /// ```
+    #[must_use]
+    pub fn with_booklet_bands(self, bands: BookletBands) -> Self {
+        match self {
+            Self::Booklet(spec) => Self::Booklet(BookletSpec { bands, ..spec }),
+            other => other,
+        }
     }
 
     /// Whether a job of this shape must be composed before a printer that
@@ -305,7 +328,7 @@ pub fn compose(
     let sheets = match req.shape {
         Shape::Pages => plan_pages(&srcs, sequence, req, &mut notes),
         Shape::NUp(spec) => plan_n_up(&srcs, sequence, req, spec)?,
-        Shape::Booklet(spec) => plan_booklet(&srcs, sequence, req, spec)?,
+        Shape::Booklet(spec) => booklet::plan_booklet(&srcs, sequence, req, spec, &mut notes)?,
         Shape::Poster(spec) => plan_poster(&srcs, sequence, req, spec, &mut notes)?,
     };
     let pdf = build(source, &sheets, &req.paper)?;
@@ -502,71 +525,6 @@ fn plan_n_up(
             crop: None,
         });
         sheet.boxes.extend(slot.border.map(|b| moved(b, area)));
-    }
-    Ok(sheets)
-}
-
-/// Booklet: each side of each sheet is one composed page, in the order the
-/// planner first names it.
-fn plan_booklet(
-    srcs: &[Src],
-    sequence: &[usize],
-    req: &Request<'_>,
-    spec: BookletSpec,
-) -> Result<Vec<Sheet>, ComposeError> {
-    let base = common_rotate(srcs, sequence, "a booklet")?;
-    let sizes: Vec<(f64, f64)> = sequence
-        .iter()
-        .filter_map(|&i| srcs.get(i))
-        .map(|s| s.size())
-        .collect();
-    let plan = |turn: u16, spec: &BookletSpec| {
-        let (_, area) = req.paper.frame(turn);
-        imposition::plan_booklet((area.width, area.height), &sizes, spec)
-            .map(|l| (l, area))
-            .map_err(ComposeError::from)
-    };
-    let first = sheet_turn(base, req, false);
-    let (mut layout, mut area) = plan(first, &spec)?;
-    let mut rotate = first;
-    if layout
-        .slots
-        .iter()
-        .any(|s| s.fit.is_some_and(|f| f.rotated))
-    {
-        rotate = sheet_turn(base, req, true);
-        (layout, area) = plan(
-            rotate,
-            &BookletSpec {
-                auto_rotate: false,
-                ..spec
-            },
-        )?;
-    }
-    let mut order: Vec<(usize, imposition::BookletSide)> = Vec::new();
-    let mut sheets: Vec<Sheet> = Vec::new();
-    for slot in &layout.slots {
-        let key = (slot.sheet, slot.side);
-        let at = order.iter().position(|k| *k == key).unwrap_or_else(|| {
-            order.push(key);
-            sheets.push(Sheet {
-                rotate,
-                ..Sheet::default()
-            });
-            order.len() - 1
-        });
-        let (Some(fit), Some(&source), Some(sheet)) = (
-            slot.fit,
-            slot.source.and_then(|s| sequence.get(s)),
-            sheets.get_mut(at),
-        ) else {
-            continue;
-        };
-        sheet.items.push(Item {
-            source,
-            rect: moved(fit.rect, area),
-            crop: None,
-        });
     }
     Ok(sheets)
 }

@@ -413,6 +413,7 @@ fn compose_sheets(
     Ok(composed)
 }
 
+pub(crate) mod booklet_bands_arg;
 pub(crate) mod impose;
 pub(crate) mod impose_cmd;
 #[cfg(test)]

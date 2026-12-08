@@ -32,10 +32,6 @@ pub(crate) fn cmd_inspect(file: &Path) -> u8 {
     // header-valid-but-otherwise-broken file still reports its version) —
     // but a RECOVERED open is disclosed and gets a distinct exit status
     // (R20, fuzzy-never-sneaky).
-    // The load ERROR is kept, not discarded. It used to be `.ok()`-ed away,
-    // which is why an encrypted document reported the same clean line as a
-    // readable one — the reason it could not be read was thrown away one
-    // expression before anyone could report it.
     let full_result = std::fs::read(file)
         .map_err(pdfcer_core::document::DocError::Io)
         .and_then(open_document_bytes);

@@ -473,8 +473,6 @@ fn disclose_xfa(name: &str, xfa: &XfaSync, may_disagree: bool) {
 /// Print the fuzzy-never-sneaky disclosures a fill owes (an applied
 /// auto-size, any unencodable characters) to stderr.
 pub(crate) fn disclose_fill(name: &str, out: &pdfcer_core::edit::FillOutcome) {
-    // `Pass 110.0`. Computed since the verb existed and emitted by nothing.
-    //
     // Stated only ABOVE ONE, deliberately. One widget per field is the
     // unremarkable case and printing it on every fill would be noise that
     // trains an operator to skip the line. More than one means the SAME field

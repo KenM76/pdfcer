@@ -1,5 +1,10 @@
 use super::*;
 
+#[cfg(windows)]
+mod cut_marks;
+#[cfg(windows)]
+use cut_marks::stroke_cut_marks;
+
 /// The scaling modes, as command-line words.
 ///
 /// A separate type from `pdfcer_print::ScaleMode` because that one carries a
@@ -275,6 +280,7 @@ pub(crate) fn cmd_print(
     poster_max_tiles: u32,
     binding: BindingArg,
     booklet_subset: BookletSubsetArg,
+    booklet_bands: pdfcer_print::imposition::BookletBands,
     line_width_mm: Option<f64>,
     poster_cut_marks: bool,
     poster_labels: bool,
@@ -628,10 +634,6 @@ pub(crate) fn cmd_print(
             tile_only_large_pages: poster_large_only,
             max_tiles: poster_max_tiles,
         };
-        // The sheet raster size now lives in `poster_sheets_for_page`, which
-        // is where the sheets are actually composed. It used to be computed
-        // here and threaded in, which is how a whole-page raster ended up
-        // being the thing that scaled with magnification.
         let label_name = input.file_name().map_or_else(
             || input.display().to_string(),
             |n| n.to_string_lossy().into_owned(),
@@ -760,23 +762,15 @@ untiled; {tiled_pages} page(s) were tiled."
         bitmaps = sheets;
     }
 
-    // ---- Booklet: folded imposition, two page-halves per sheet face ----
-    //
-    // Its own path for the same reason N-up is: it changes the SHAPE of
-    // the job. A booklet is not a scaling of the page sequence, it is a
-    // REMAPPING of it — sheet 1 carries the last page beside the first —
-    // and no `Placement` can express that.
-    //
-    // The blank positions are real slots with no source. They are
-    // rendered as empty sheet halves rather than skipped, because a
-    // booklet's blanks are structural: dropping them shortens the fold
-    // and every subsequent sheet carries the wrong pages.
+    // ---- Booklet: a remapping of the page sequence, so its own path. Blank
+    // positions render as empty halves: dropping one shifts every later sheet.
     if booklet {
         let spec_b = pdfcer_print::imposition::BookletSpec {
             binding: binding.to_binding(),
             subset: booklet_subset.to_subset(),
             sheets: None,
             auto_rotate: true,
+            bands: booklet_bands,
         };
         let sequence = spec.sequence();
         let ordered_sizes: Vec<(f64, f64)> = sequence
@@ -803,7 +797,7 @@ untiled; {tiled_pages} page(s) were tiled."
             .iter()
             .map(|s| {
                 (
-                    s.sheet,
+                    s.printed_sheet,
                     matches!(s.side, pdfcer_print::imposition::BookletSide::Back),
                 )
             })
@@ -817,7 +811,7 @@ untiled; {tiled_pages} page(s) were tiled."
             };
             face.fill(pdfcer_render::tiny_skia::Color::WHITE);
             for slot in layout.slots.iter().filter(|s| {
-                s.sheet == sheet_no
+                s.printed_sheet == sheet_no
                     && matches!(s.side, pdfcer_print::imposition::BookletSide::Back) == is_back
             }) {
                 let (Some(source_pos), Some(fit)) = (slot.source, slot.fit) else {
@@ -859,6 +853,13 @@ untiled; {tiled_pages} page(s) were tiled."
                     None,
                 );
             }
+            if !is_back {
+                stroke_cut_marks(
+                    &mut face,
+                    &layout.cut_marks,
+                    f64::from(resolution.dpi) / 72.0,
+                );
+            }
             faces.push(pdfcer_print::PageBitmap {
                 width: face.width(),
                 height: face.height(),
@@ -877,6 +878,10 @@ untiled; {tiled_pages} page(s) were tiled."
              Print two-sided on the long edge, or print one side and re-feed.",
             layout.total_sheets, layout.padded_pages, layout.blank_positions
         );
+        layout
+            .bands_note(&booklet_bands)
+            .into_iter()
+            .for_each(|n| eprintln!("pdfcer: {n}"));
         bitmaps = faces;
     }
 
@@ -1424,25 +1429,11 @@ pub(crate) fn draw_poster_marks(
     device_scale: f64,
     document: &str,
 ) -> Result<(), String> {
-    use pdfcer_render::tiny_skia::{Paint, PathBuilder, PixmapPaint, Stroke, Transform};
+    use pdfcer_render::tiny_skia::{PixmapPaint, Transform};
 
     #[allow(clippy::cast_possible_truncation)]
     let dev = |pt: f64| (pt * device_scale) as f32;
-    let segments = layout.cut_mark_segments(tile);
-    let mut pb = PathBuilder::new();
-    for seg in &segments {
-        pb.move_to(dev(seg.from.0), dev(seg.from.1));
-        pb.line_to(dev(seg.to.0), dev(seg.to.1));
-    }
-    if let Some(path) = pb.finish() {
-        let mut paint = Paint::default();
-        paint.set_color_rgba8(0, 0, 0, 255);
-        let stroke = Stroke {
-            width: dev(POSTER_CUT_MARK_WIDTH_PT).max(1.0),
-            ..Stroke::default()
-        };
-        sheet.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
-    }
+    stroke_cut_marks(sheet, &layout.cut_mark_segments(tile), device_scale);
 
     if let Some(rect) = layout.label_rect(tile) {
         if rect.width < 1.0 || rect.height < 1.0 {
@@ -1810,6 +1801,7 @@ pub(crate) fn cmd_print(
     _poster_max_tiles: u32,
     _binding: BindingArg,
     _booklet_subset: BookletSubsetArg,
+    _booklet_bands: pdfcer_print::imposition::BookletBands,
     _line_width_mm: Option<f64>,
     _poster_cut_marks: bool,
     _poster_labels: bool,

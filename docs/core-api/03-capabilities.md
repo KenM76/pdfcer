@@ -4253,7 +4253,9 @@ sends when the job needs it, and a shell calls the same function.
 - `Shape::{Pages, NUp(NUpSpec), Booklet(BookletSpec), Poster(PosterSpec)}`;
   `Shape::for_job(n_up: Option<(u32, bool)>, booklet: Option<(Binding,
   BookletSubset)>, poster: Option<PosterSpec>)` builds it with the planner
-  settings the driver route uses. `Shape::needs_composing(paper_chosen,
+  settings the driver route uses; `Shape::with_booklet_bands(BookletBands)`
+  sets a booklet's bands (any other shape is returned unchanged).
+  `Shape::needs_composing(paper_chosen,
   mode)` says whether the job must be composed at all (anything but whole
   pages, a chosen paper, or `ScaleMode::Custom`); when false, send the
   document's own bytes.
@@ -4436,18 +4438,49 @@ pixmap per **sheet**:
 
 | planner | `imposition.rs` | returns |
 |---|---|---|
-| `plan_n_up(printable_pt, &page_sizes, &NUpSpec)` | `644` | `Result<NUpLayout, ImpositionError>` |
-| `plan_booklet(printable_pt, &page_sizes, &BookletSpec)` | `1145` | `Result<BookletLayout, ImpositionError>` |
-| `booklet_pairing(page_count, Binding)` | `1025` | `Result<Vec<BookletSheet>, ImpositionError>` |
-| `plan_poster(printable_pt, page_pt, &PosterSpec)` | `1552` | `Result<PosterLayout, ImpositionError>` |
-| `poster_tile_label(row, column, rows, columns, document)` | `1369` | `String` |
-| `fit_into_cell(page, cell, auto_rotate)` | `269` | `CellFit { rect, scale, rotated }` |
+| `plan_n_up(printable_pt, &page_sizes, &NUpSpec)` | `660` | `Result<NUpLayout, ImpositionError>` |
+| `plan_booklet(printable_pt, &page_sizes, &BookletSpec)` | `imposition/booklet.rs:404` | `Result<BookletLayout, ImpositionError>` |
+| `booklet_pairing(page_count, Binding)` | `imposition/booklet.rs:260` | `Result<Vec<BookletSheet>, ImpositionError>` |
+| `plan_poster(printable_pt, page_pt, &PosterSpec)` | `1109` | `Result<PosterLayout, ImpositionError>` |
+| `poster_tile_label(row, column, rows, columns, document)` | `926` | `String` |
+| `fit_into_cell(page, cell, auto_rotate)` | `275` | `CellFit { rect, scale, rotated }` |
 
 Specs: `NUpSpec { grid: NUpGrid, order: PageOrder, border, auto_rotate }`
-; `BookletSpec { binding, subset, sheets: Option<(usize,usize)>, auto_rotate }`
+; `BookletSpec { binding, subset, sheets: Option<(usize,usize)>, auto_rotate, bands: BookletBands }`
 ; `PosterSpec { tile_scale, overlap_pt, cut_marks, labels, tile_only_large_pages, max_tiles }`
 . Limits: `MAX_CELLS_PER_SHEET = 1024`,
-`DEFAULT_MAX_TILES = 400`, `MAX_BOOKLET_SHEETS = 100_000`.
+`DEFAULT_MAX_TILES = 400`, `MAX_BOOKLET_SHEETS = 100_000`,
+`MAX_BOOKLETS_PER_SHEET = 16`.
+
+**Booklet bands** (`imposition/booklet_bands.rs`). `BookletBands {
+per_sheet, order: BandOrder, cut_marks }`, default `{ 1, CutAndStack,
+false }` — one booklet face per printed sheet, identical to a spec without
+bands. With `per_sheet` N above 1 each printed sheet is a grid of N bands
+(the grid that places the pages largest), each laid out as a whole booklet
+sheet at that size; the operator cuts the stack along the band edges.
+
+- `BandOrder::CutAndStack` (default): band k of printed sheet s carries
+  booklet sheet k·P + s, P = ⌈S/N⌉; one cut leaves N piles of consecutive
+  sheets, first band's pile outermost. Trailing bands are blank.
+  `Sequential`: band k carries s·N + k. `Repeat`: every band the same sheet
+  (N copies; P = S).
+- `BookletSpec::sheets` still counts **booklet** sheets; the range is
+  applied first and the selected sheets are shared over the bands, so every
+  range and count combine.
+- Back faces sit behind their fronts after the turn the pairing assumes:
+  columns mirror for `Left`/`Right`, rows for the `*Tall` bindings.
+- `BookletLayout` adds `printed_sheets`, `grid: (rows, columns)` and
+  `cut_marks: Vec<MarkSegment>` (printable coordinates, **front faces
+  only**). `BookletSlot::sheet` stays the booklet sheet; group faces by
+  `printed_sheet` (1-based) and read `band` (0-based, front reading order).
+- `BookletLayout::bands_note(&BookletBands) -> Option<String>` is the
+  one-line disclosure (grid, blank bands, how to assemble); `compose`
+  pushes it into `Composed::notes`. `BookletBands::{check, printed_sheets,
+  booklet_sheet_at, blank_bands}` are the arithmetic.
+- A count of 0 or above 16 is `ImpositionError::BookletBandsOutOfRange`.
+- CLI: `--booklets-per-sheet N`, `--booklet-order
+  cut-and-stack|sequential|repeat`, `--booklet-cut-marks` on `print` and
+  `impose`.
 
 **Poster marks and labels.** When `cut_marks` or `labels` is set,
 `plan_poster` reserves a `POSTER_MARK_BAND_PT` (18 pt) band:

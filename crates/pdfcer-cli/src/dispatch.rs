@@ -1031,6 +1031,7 @@ pub(crate) fn run() -> ExitCode {
             poster_max_tiles,
             binding,
             booklet_subset,
+            booklet_bands,
             line_width,
             poster_cut_marks,
             poster_labels,
@@ -1197,7 +1198,8 @@ pub(crate) fn run() -> ExitCode {
                         tile_only_large_pages: poster_large_only,
                         max_tiles: poster_max_tiles,
                     }),
-                ),
+                )
+                .with_booklet_bands(booklet_bands.to_bands()),
                 resize: paper.is_some() || paper_size.is_some(),
                 ignored: crate::print_remote::set_flags(&[("--max-dpi", max_dpi != 300)]),
             };
@@ -1233,6 +1235,7 @@ pub(crate) fn run() -> ExitCode {
                         poster_max_tiles,
                         binding,
                         booklet_subset,
+                        booklet_bands.to_bands(),
                         line_width,
                         poster_cut_marks,
                         poster_labels,
@@ -2535,10 +2538,8 @@ pub(crate) fn run() -> ExitCode {
             output,
             mode,
         } => {
-            // The whole word, assembled from the flags the operator passed.
-            // Table 165's bit VALUES live on `AnnotFlags`; this shell does not
-            // restate them, so a bit cannot be numbered differently here than
-            // in the engine.
+            // Table 165's bit values live on `AnnotFlags`, never restated here,
+            // so a bit cannot be numbered differently than in the engine.
             use pdfcer_core::annot::AnnotFlags as F;
             let mut w = 0u32;
             for (on, bit) in [
@@ -3985,10 +3986,8 @@ pub(crate) fn run() -> ExitCode {
         } => cmd_dimension_label(
             &input,
             dimension,
-            // `--clear` and `--text` are mutually exclusive at the clap layer
-            // and one of them is required, so this reads as the two-state
-            // choice it is rather than a three-state one with an unreachable
-            // arm.
+            // clap makes exactly one of `--clear` and `--text` present, so
+            // this is a two-state choice with no unreachable arm.
             if clear { None } else { text.as_deref() },
             &output,
             mode,

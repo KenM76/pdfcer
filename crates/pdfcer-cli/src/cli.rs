@@ -1698,11 +1698,6 @@ pub(crate) enum Command {
     /// whose verdict is `removable`, or name them individually with
     /// `--font`. There is no default: pdfcer does not guess at the scope of
     /// an edit, least of all a destructive one.
-    // Same `required(true)` hazard as `embed-font` above, shipped in the same
-    // Pass and found by checking whether that bug was a one-off. It was not:
-    // `unembed-font <file>` parsed cleanly, selected nothing, and printed
-    // `fonts=0 refused=0 unmatched=0` followed by "Every refusal is printed
-    // above with its reason" — with nothing printed.
     #[command(group = clap::ArgGroup::new("which").required(true))]
     UnembedFont {
         /// Input PDF.
@@ -1795,15 +1790,7 @@ pub(crate) enum Command {
     // `required(true)` IS LOAD-BEARING, not tidiness. `#[arg(group = "x")]`
     // makes a group that enforces mutual exclusion but is NOT required by
     // default, so "exactly one of these" silently means "zero or one of
-    // these". With neither flag the selection parsed as an empty NAME LIST,
-    // and the resulting no-op was invisible in every direction: an empty
-    // name list selects no fonts, produces no `unmatched` rows (no name
-    // failed to match), and under a non-`AllMissing` selection an unselected
-    // font is deliberately not reported as a refusal. The operator got
-    // `fonts=0 refused=0 unmatched=0` over a document with missing fonts and
-    // a font folder that could resolve them — a shipped feature that read as
-    // completely broken. Every pre-existing test passed `--all-missing` and
-    // so could not see it (R151's shape). `unembed-font` had it too.
+    // these".
     #[command(group = clap::ArgGroup::new("which-embed").required(true))]
     EmbedFont {
         /// Input PDF.
@@ -4686,6 +4673,8 @@ pub(crate) enum Command {
         /// Print one face of each sheet, for a printer without duplex.
         #[arg(long, value_enum, default_value_t = BookletSubsetArg::BothSides)]
         booklet_subset: BookletSubsetArg,
+        #[command(flatten)]
+        booklet_bands: crate::print_direct::booklet_bands_arg::BookletBandsArg,
         /// Print every line at one width, in millimetres.
         ///
         /// Thin lines are thickened and thick lines thinned, so a drawing

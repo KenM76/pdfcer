@@ -688,11 +688,6 @@ which will overflow"
         // `/Separation`, `/DeviceN`, `/ICCBased`, `/Indexed` or `/Lab`
         // colour, none of which this generator can emit, so the text was
         // painted in §8.6.8's default black.
-        //
-        // Before `Pass 221.0` the parser aliased that onto "the /DA set no
-        // colour" -- which ALREADY meant "render black" -- so the narrowing
-        // was indistinguishable from the file's own instruction and nothing
-        // could report it.
         eprintln!(
             "pdfcer: {subject}: the field's default appearance names a colour space pdfcer cannot emit (Separation/DeviceN/ICCBased/Indexed/Lab), so this appearance was generated in BLACK -- a narrowing, not the colour the file asked for"
         );

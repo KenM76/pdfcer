@@ -857,12 +857,6 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         // §11.3.5 blend modes and §11.6.5 soft masks. Appended after every
         // pre-existing key.
         //
-        // SEVENTH copy of the stale-shortfall claim, corrected
-        // 2026-08-18. This read "Neither is implemented; before these
-        // existed neither was COUNTED either" — the second half is still
-        // true and worth keeping, the first half stopped being true when
-        // blend modes landed and again when soft masks landed (`cb20770`).
-        //
         // Where they actually stand, and neither is "implemented" without
         // a qualifier:
         //  * BLEND MODES — all 15 of Table 136 and Table 137 are applied,
@@ -874,11 +868,6 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         //    `nonseparable_composited`, because they take a different code
         //    path and the two can fail independently.
         //
-        //    This bullet said they were "recognised and DECLINED, so they
-        //    land in `blend_modes_ignored`" until 2026-08-19. That was the
-        //    EIGHTH copy of the claim, and it survived the commit that
-        //    announced it was fixing the eighth — the sweep report and the
-        //    sweep discharge drifted apart.
         //  * SOFT MASKS — built correctly, and since `Pass 97.0` applied
         //    to a transparency group's RESULT (§11.4.5) rather than folded
         //    into its contents' clip; see `soft_masks_on_group_result`
@@ -909,26 +898,6 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         d.transparency_groups_special,
         // §11.4.5 group compositing. `composited` counts groups rendered
         // to their own buffer and applied as a unit.
-        //
-        // NOT a clean census, and this was measured on 2026-08-18 rather
-        // than reasoned: a `tiny_skia::Pixmap` starts TRANSPARENT, and a
-        // transparent initial backdrop IS isolated semantics (§11.4.7).
-        // pdfcer allocates a buffer whenever the outer graphics state is
-        // non-neutral — so a NON-isolated group under a `/BM` silently
-        // becomes an isolated one, and every blend inside it composites
-        // against nothing. On the suite transparency patches that is 14,
-        // 15 and 7 wrong cells out of 16, and each one is counted here as
-        // a success. `Pass 97.0` SHIPPED that fix on 2026-08-21, and
-        // this sentence still read "until it lands this number over-reports"
-        // a day afterwards. A non-isolated group now renders over its own
-        // backdrop, so the over-report is gone on the additive path.
-        //
-        // AND IT IS GONE ON THE SUBTRACTIVE PATH TOO, as of
-        // `Pass 97.1g`. This sentence read "it survives on a SUBTRACTIVE
-        // page, where a non-isolated group is still composited as if
-        // isolated" until 2026-08-24. A subtractive page now takes the
-        // same two-walk route the additive one has taken since `97.0`,
-        // through `CmykBuffer::composite_non_isolated`.
         //
         // What survives is narrower and worth naming rather than
         // rounding to zero: a non-isolated group whose SECOND buffer
