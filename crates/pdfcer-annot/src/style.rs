@@ -4,10 +4,6 @@
 //! §12.5). Lifted out of `pdfcer-core`'s `annot_author` so readers below
 //! the edit session can use them; core re-exports each at its old path.
 
-// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
-// the lint and is baselined debt in tools/panic-allows-baseline.txt.
-#![allow(clippy::arithmetic_side_effects)]
-
 use crate::options::QuadPointOrder;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
