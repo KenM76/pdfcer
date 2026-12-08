@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1887th filing) — `Pass 702.2` first slice shipped (PARTIAL): `ObjectSource`, render reads through it
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `f3988497` "feat(model): ObjectSource, the renderer's read surface (Pass 702.2)" and `5a37e11a` "refactor(render): read pages, streams and resources through ObjectSource (Pass 702.2)" (worker `b1cc7d45` / `d0a0602d`, cherry-picked onto `x-filing`, not pushed). Behaviour-neutral, measured: page 1 of 1,154 files, 1,144 rendered, 0 differ in PNG bytes or diagnostics. Render `pdfcer_core::` uses 290 -> 35 in 21 files. Tests render 724, model 458+39+32+6 new, core 3,701/1,881/1,230, cli 240/553; gates green bar `fmt-excluded` (worktree false red); clippy, wasm32, `cargo doc` clean; `cargo tree -p pdfcer-render` shows no GUI or network crate.
+- `ROADMAP.md`: Shipped entry, arc status line (702.2 PARTIAL), head. `FEATURES.md`: the `702.x` Planned row stays `[ ]`, partial note updated. `xc: none`.
+- Also recorded: the 1886th filing's `826.0` (`3d4baafe`) is pushed and CI is green on it (run `48136283161`, engineer-reported).
+
+**Owed for 702.2:** `prepress::output_intent` and preflight TAC types below render; XFA render inputs off core; doc-only refs; then drop the render->core edge. **For 702.3:** a `DocumentView` over a foreign graph reads stream bytes from its own buffer, not the graph's `stream_raw`; decide whether trait methods are overridable; interpreter fuzz target.
+
+**For next session:** `Pass 828.0` (X161 preflight crate split) is in flight with a worker, not shipped. Next free Pass `829.0`; decision 236.
+
 ## 2026-12-08 (1886th filing) — `Pass 826.0` shipped: `formclip` into `pdfcer-forms`, `801.10` complete
 
 **Filed (engineer-reported; this role checked no git or CI):**
