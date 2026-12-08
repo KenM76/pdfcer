@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1884th filing) — `E076` shipped by the GUI: booklet bands in the Print window
+
+**Filed (from the GUI's reply `reply_E076_booklet_bands_in_the_print_dialog_SHIPPED.md`; this role checked no git, CI, GitHub or GUI source):**
+- `pdfcer-gui` shipped `E076` against engine `v0.194.0` (`a9c6a833`): the Print window, Sizing = Booklet (also via File > Print > Imposition…), now has Booklets per sheet, Bands, Printed, Assembly steps and Cut marks; the preview draws cut lines and steps. Driven by `print_booklets_several_per_sheet`. GUI hashes deliberately not cited (not pdfcer commits).
+- `FEATURES.md` row for `Pass 824.0` (several booklet faces per sheet, assembly instructions, cut marks): `gui` ticked `[x]`; "notice owed" removed. No other row changed; the separate `impose` Tools entry (row 736) is not claimed by the reply and stays as is.
+
+**For next session:** the `824.0` GUI notice is discharged. Next free Pass `828.0`; decision 236. Push state unchanged from the 1883rd filing.
+
 ## 2026-12-08 (1883rd filing) — `Pass 825.1` shipped re-scoped (`6eba4253`): Microsoft Print to PDF outlines Preview & Print-only fonts
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub or backup state):**
