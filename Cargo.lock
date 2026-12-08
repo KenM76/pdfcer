@@ -1243,7 +1243,6 @@ dependencies = [
  "pdfcer-3d-annot",
  "pdfcer-annot",
  "pdfcer-color",
- "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",

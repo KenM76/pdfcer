@@ -234,7 +234,7 @@ fn is_dimension_shape<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> bool {
     name_is(graph, dict, b"IT", b"PolygonDimension")
         || name_is(graph, dict, b"IT", b"PolyLineDimension")
         || dict
-            .get(pdfcer_dimension::annot_form::MEASURE_KIND_KEY)
+            .get(pdfcer_model::private_keys::MEASURE_KIND_KEY)
             .is_some()
 }
 

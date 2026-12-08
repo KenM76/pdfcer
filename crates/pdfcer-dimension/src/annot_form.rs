@@ -24,13 +24,11 @@ use pdfcer_model::object::{Dict, Name, Object};
 
 use super::DimensionKind;
 
-/// The private key naming a polyline's measurement kind.
-pub const MEASURE_KIND_KEY: &[u8] = b"PCMeasureKind";
+pub use pdfcer_model::private_keys::{MEASURE_KIND_KEY, MEASURE_POINTS_KEY};
+
 /// [`MEASURE_KIND_KEY`]'s value for an angle.
 pub const ANGLE: &[u8] = b"Angle";
 
-/// The other writer's rim picks on a circular `/Line`, refitted on read.
-pub const MEASURE_POINTS_KEY: &[u8] = b"PCMeasurePoints";
 /// At most this many picked pairs are read.
 const MAX_PICKS: usize = 2048;
 

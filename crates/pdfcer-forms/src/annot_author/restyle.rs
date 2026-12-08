@@ -23,7 +23,7 @@ use pdfcer_fonts::fontdata::Std14;
 /// outline), and §12.5.6 spells it as an **absent** `/C`, not as a
 /// colour — there is no "transparent" value in a DeviceRGB array. Exactly
 /// the same argument the ce-dimension
-/// [`pdfcer_dimension::style::StyleOverrides`] makes for its `tolerance`
+/// `pdfcer_dimension::style::StyleOverrides` makes for its `tolerance`
 /// field: inherit and explicitly-none are different requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StyleEdit<T> {
@@ -46,7 +46,7 @@ pub enum StyleEdit<T> {
 /// unbuildable from another crate — `pdfcer` cannot write
 /// `MarkupStyle { .. }` at all — so it belongs on the outputs a consumer
 /// `match`es, not on the ones it constructs. The house precedent is
-/// [`pdfcer_dimension::style::StyleOverrides`], which is the same kind of
+/// `pdfcer_dimension::style::StyleOverrides`, which is the same kind of
 /// thing and is likewise plain. Adding a field here is a breaking change;
 /// that is the honest cost of a struct callers build.
 #[derive(Debug, Clone, PartialEq, Default)]

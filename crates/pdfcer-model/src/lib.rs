@@ -48,6 +48,7 @@ pub mod optional_content;
 pub mod page_annots;
 pub mod page_tree;
 pub mod parser;
+pub mod private_keys;
 pub mod reach;
 pub mod recover;
 pub mod span;

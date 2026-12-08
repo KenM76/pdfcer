@@ -30,8 +30,6 @@ pdfcer-session.workspace = true
 pdfcer-text.workspace = true
 # Sound annotation data, for annot_author's /Sound spec.
 pdfcer-3d-annot.workspace = true
-# The measurement-kind key annot_author reads back from a ce dimension.
-pdfcer-dimension.workspace = true
 # FdfError, CsvError.
 thiserror = "2"
 
