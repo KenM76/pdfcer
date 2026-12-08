@@ -33,6 +33,7 @@
     clippy::unimplemented
 )]
 
+pub mod civil;
 pub mod content;
 pub mod crypto;
 pub mod device_color;
@@ -42,6 +43,7 @@ pub mod graph;
 pub mod lexer;
 pub mod limits;
 pub mod linearization;
+pub mod name_tree;
 pub mod object;
 pub mod objstm;
 pub mod optional_content;
@@ -55,6 +57,7 @@ pub mod source;
 pub mod span;
 pub mod view;
 pub mod writer;
+pub mod xfa_kind;
 pub mod xref;
 
 use std::fmt;

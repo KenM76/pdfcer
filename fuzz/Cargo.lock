@@ -936,6 +936,7 @@ dependencies = [
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pkix",
+ "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-session",
  "pdfcer-sign",
@@ -1135,6 +1136,22 @@ name = "pdfcer-pkix"
 version = "0.194.0"
 dependencies = [
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-preflight"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-json",
+ "pdfcer-model",
+ "pdfcer-optimize",
+ "pdfcer-prepress",
+ "pdfcer-vector",
  "thiserror",
 ]
 

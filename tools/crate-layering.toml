@@ -16,8 +16,8 @@ tiers = [
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
-   "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-prepress",
-   "pdfcer-sign", "pdfcer-structure", "pdfcer-vector"],
+   "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
+   "pdfcer-prepress", "pdfcer-sign", "pdfcer-structure", "pdfcer-vector"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -57,6 +57,26 @@ reason = "tagging works on decomposed path objects"
 from = "pdfcer-prepress"
 to = "pdfcer-pagemarks"
 reason = "rewritten colour operands use the shared content-stream number format (bates::number)"
+
+[[edge]]
+from = "pdfcer-preflight"
+to = "pdfcer-prepress"
+reason = "the ink, output-intent and PDF/X checks read prepress's inks, claims and colour walk"
+
+[[edge]]
+from = "pdfcer-preflight"
+to = "pdfcer-annot"
+reason = "the transparency scan and the PDF/A and PDF/UA annotation rows read page annotations"
+
+[[edge]]
+from = "pdfcer-preflight"
+to = "pdfcer-optimize"
+reason = "the image-resolution checks use the space audit's PPI, and fixups name a resample method"
+
+[[edge]]
+from = "pdfcer-preflight"
+to = "pdfcer-vector"
+reason = "the image, stroke and hairline checks walk decomposed page objects"
 
 [[edge]]
 from = "pdfcer-render"

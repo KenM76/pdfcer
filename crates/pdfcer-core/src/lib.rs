@@ -130,7 +130,7 @@ use pdfcer_structure::struct_page;
 pub use pdfcer_structure::{structure, table_detect};
 pub mod text_edit;
 pub mod threed;
-pub mod transparency;
+pub use pdfcer_preflight::transparency;
 #[cfg(feature = "signing")]
 use pdfcer_sign::tst_info;
 pub mod vector;

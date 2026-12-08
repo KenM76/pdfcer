@@ -159,10 +159,7 @@ impl EditSession {
             self.coalesce_top(own, CommandKind::ApplyFixup);
             own.min(1)
         };
-        FixupReport {
-            steps,
-            undo_entries,
-        }
+        FixupReport::new(steps, undo_entries)
     }
 
     /// Resolve what `fixup` reaches under `scope`, reading only.

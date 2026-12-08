@@ -49,6 +49,7 @@ members = [
     "crates/pdfcer-vector",
     "crates/pdfcer-dimension",
     "crates/pdfcer-prepress",
+    "crates/pdfcer-preflight",
     "crates/pdfcer-ocr-pins",
     "crates/pdfcer-ocr-addons",
     "crates/pdfcer-json",
@@ -165,6 +166,7 @@ pdfcer-optimize = { path = "crates/pdfcer-optimize", version = "0.194.0" }
 pdfcer-vector = { path = "crates/pdfcer-vector", version = "0.194.0" }
 pdfcer-dimension = { path = "crates/pdfcer-dimension", version = "0.194.0" }
 pdfcer-prepress = { path = "crates/pdfcer-prepress", version = "0.194.0" }
+pdfcer-preflight = { path = "crates/pdfcer-preflight", version = "0.194.0" }
 pdfcer-ocr-pins = { path = "crates/pdfcer-ocr-pins", version = "0.194.0" }
 pdfcer-ocr-addons = { path = "crates/pdfcer-ocr-addons", version = "0.194.0" }
 # Internal path dependencies, declared once here and referenced by members

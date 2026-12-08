@@ -515,3 +515,7 @@ fn disclosures(report: &FlattenTransparencyReport, ppi: f64) -> Vec<String> {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "flatten_transparency_tests.rs"]
+mod tests;

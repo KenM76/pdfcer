@@ -24,59 +24,8 @@ use std::fmt;
 use super::StreamAction;
 pub use crate::jpeg_write::Chroma;
 pub use convert::{COLORS_RANGE, Conversion, ImageConvert, Threshold};
+pub use pdfcer_optimize::ResampleMethod;
 pub use predict::Predictor;
-
-/// How an image is resampled when it is downsampled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum ResampleMethod {
-    /// Never resample.
-    Off,
-    /// Mean over each output pixel's footprint (Acrobat's "average").
-    Average,
-    /// The nearest source pixel, no blending.
-    Subsample,
-    /// Cubic convolution, a = -0.5.
-    #[default]
-    Bicubic,
-    /// Three-lobe Lanczos: sharper, more ringing.
-    Lanczos,
-}
-
-impl ResampleMethod {
-    /// Every method, in spelling order.
-    pub const ALL: [Self; 5] = [
-        Self::Off,
-        Self::Average,
-        Self::Subsample,
-        Self::Bicubic,
-        Self::Lanczos,
-    ];
-
-    /// The profile spelling.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Off => "off",
-            Self::Average => "average",
-            Self::Subsample => "subsample",
-            Self::Bicubic => "bicubic",
-            Self::Lanczos => "lanczos",
-        }
-    }
-
-    /// The method spelt `name`.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|m| m.as_str() == name)
-    }
-}
-
-impl fmt::Display for ResampleMethod {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
 
 /// How an image's samples are stored after optimisation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

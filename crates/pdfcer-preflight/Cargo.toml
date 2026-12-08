@@ -1,0 +1,37 @@
+[package]
+name = "pdfcer-preflight"
+description = "pdfcer preflight: profiles of checks run read-only over a document (PDF/A, PDF/UA, PDF/X, print rules), their findings and reports, the transparency scan, the PDF/A claim reader and the fixup descriptions. Re-exported by pdfcer-core as `preflight` and `transparency`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "preflight", "pdfa", "pdfua", "pdfx"]
+categories = ["graphics"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# Rendering intents and colour spaces (§8.6).
+pdfcer-color.workspace = true
+# Font inventory and text-string decoding (§9, §7.9.2).
+pdfcer-fonts.workspace = true
+# Matrices and bounds of decomposed objects.
+pdfcer-geom.workspace = true
+# Content decomposition the ink, stroke and image checks walk.
+pdfcer-vector.workspace = true
+# Image resolution and the resample method fixups name.
+pdfcer-optimize.workspace = true
+# Inks, PDF/X claims, colour families and the colour-conversion requests.
+pdfcer-prepress.workspace = true
+# Page annotations, for the transparency scan and PDF/A annotation rows.
+pdfcer-annot.workspace = true
+# Profile files are JSON.
+pdfcer-json.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"

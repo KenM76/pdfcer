@@ -5766,7 +5766,7 @@ Three consequences a GUI must plan for:
   dict's `Producer` key by hand through `ObjectGraph`.
 - **`/CreationDate` and `/ModDate` are not modelled either** — same place.
 - **XMP (`/Metadata`) has no public reader.** Grep finds only a private
-  byte-scan in `font_unembed.rs` (for `pdfaid:part`, PDF/A detection) and a
+  byte-scan in `pdfcer-preflight`'s `claim.rs` (for `pdfaid:part`, PDF/A detection) and a
   scrubber in `redact.rs`. Neither exposes structured metadata.
 
 For a read-only properties dialog, the lowest-friction route is raw:

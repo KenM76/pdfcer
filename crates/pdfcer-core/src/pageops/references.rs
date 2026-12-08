@@ -50,6 +50,9 @@ use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 
 pub use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
+pub(crate) use pdfcer_model::name_tree::{
+    collect_name_tree, name_tree_entries, name_tree_string_entries,
+};
 
 pub use crate::outline::MAX_OUTLINE_ITEMS;
 
@@ -102,18 +105,7 @@ impl DestinationResolver {
             .and_then(|names| names.get(b"Dests").map(|o| graph.resolve(o)))
             .and_then(Object::as_dict)
         {
-            let mut budget = MAX_NAME_TREE_NODES;
-            let mut visited = HashSet::new();
-            let mut from_tree = HashMap::new();
-            let _complete = flatten_name_tree(
-                graph,
-                tree,
-                0,
-                &mut budget,
-                &mut visited,
-                &mut from_tree,
-                true,
-            );
+            let (from_tree, _complete) = collect_name_tree(graph, tree, true);
             let in_tree = from_tree.keys().cloned().collect();
             named.extend(from_tree);
             return Self { named, in_tree };
@@ -279,115 +271,6 @@ impl DestinationResolver {
         // destination.
         self.resolve_destination(graph, action.get(b"D").or_else(|| action.get(b"SD"))?)
     }
-}
-
-/// Flatten a §7.9.6 name tree into `out`; `false` when a depth or node
-/// guard cut the walk short.
-///
-/// The `/Names` array alternates key, value, key, value — *"shall be an
-/// array of the form `[key₁ value₁ key₂ value₂ … keyₙ valueₙ]`"* — and
-/// `/Kids` holds intermediate nodes. Both may appear at a leaf/root in
-/// malformed files, so both are read wherever present rather than
-/// dispatched on.
-fn flatten_name_tree<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    node: &Dict,
-    depth: usize,
-    budget: &mut usize,
-    visited: &mut HashSet<ObjId>,
-    out: &mut HashMap<Vec<u8>, Object>,
-    names_ok: bool,
-) -> bool {
-    if depth > MAX_NAME_TREE_DEPTH || *budget == 0 {
-        return false;
-    }
-    *budget -= 1;
-    let mut complete = true;
-
-    if let Some(pairs) = node
-        .get(b"Names")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_array)
-    {
-        for pair in pairs.as_chunks::<2>().0 {
-            let (Some(key), Some(value)) = (pair.first(), pair.get(1)) else {
-                continue;
-            };
-            // §7.9.6: keys "shall be strings". A file using names is
-            // malformed but readable, and both are accepted here for the
-            // same reason `resolve_destination` accepts both.
-            let key_bytes = match graph.resolve(key) {
-                Object::String(bytes) => bytes.clone(),
-                Object::Name(name) if names_ok => name.as_bytes().to_vec(),
-                _ => continue,
-            };
-            out.insert(key_bytes, value.clone());
-        }
-    }
-
-    if let Some(kids) = node
-        .get(b"Kids")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_array)
-    {
-        for kid in kids {
-            // Cycle guard: a `/Kids` array pointing back at an ancestor
-            // is trivial to author and would otherwise recurse until the
-            // depth guard fires on every branch — quadratic, not just
-            // bounded.
-            if let Some(id) = kid.as_reference()
-                && !visited.insert(id)
-            {
-                continue;
-            }
-            if let Some(dict) = graph.resolve(kid).as_dict() {
-                complete &=
-                    flatten_name_tree(graph, dict, depth + 1, budget, visited, out, names_ok);
-            }
-        }
-    }
-    complete
-}
-
-/// Every entry of the §7.9.6 name tree rooted at `root`, or `None` when a
-/// depth or node guard stopped the walk, so the map may be missing entries.
-/// A `/Kids` cycle does not make it incomplete: it revisits nothing new.
-pub(crate) fn name_tree_entries<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    root: &Dict,
-) -> Option<HashMap<Vec<u8>, Object>> {
-    let mut budget = MAX_NAME_TREE_NODES;
-    let mut out = HashMap::new();
-    flatten_name_tree(
-        graph,
-        root,
-        0,
-        &mut budget,
-        &mut HashSet::new(),
-        &mut out,
-        true,
-    )
-    .then_some(out)
-}
-
-/// [`name_tree_entries`] keeping only the string keys §7.9.6 requires: a
-/// name key is skipped rather than read as the string it spells.
-pub(crate) fn name_tree_string_entries<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    root: &Dict,
-) -> Option<HashMap<Vec<u8>, Object>> {
-    let mut budget = MAX_NAME_TREE_NODES;
-    let mut out = HashMap::new();
-    flatten_name_tree(
-        graph,
-        root,
-        0,
-        &mut budget,
-        &mut HashSet::new(),
-        &mut out,
-        false,
-    )
-    .then_some(out)
 }
 
 /// What a structural operation would break, counted.

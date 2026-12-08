@@ -50,6 +50,8 @@ impl EditSession {
                 to_ppi,
                 method,
             } => self.step_downsample(step, reach, (*above_ppi, *to_ppi), *method),
+            // `Fixup` is non-exhaustive across the crate boundary.
+            _ => step.unavailable("Not run: this build does not know this fixup."),
         };
         let document_wide = matches!(
             fixup,

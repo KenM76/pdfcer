@@ -6,8 +6,7 @@
 //! this module re-exports them at their old paths and keeps the parts that
 //! need the editing session or the optimizer.
 
-mod pdfx_conversion;
-
+pub use pdfcer_preflight::{PdfxConversion, PdfxConversionReport};
 pub use pdfcer_prepress::{
     ColourConversion, ColourConverter, ColourDestination, ColourSource, ColourTransform,
     ConvertColoursReport, ConvertFailure, ConvertScope, ConvertedColour, DocumentOutputIntent,
@@ -16,10 +15,9 @@ pub use pdfcer_prepress::{
     Unconverted, ink_name_bytes, inks, output_intent, pdfx_claim, pdfx_output_intents,
 };
 pub(crate) use pdfcer_prepress::{
-    ConvertPlan, InkPlan, PlanError, Planned, describe_profile, each_array, embed_writes, live_ids,
-    plan_alias, plan_convert_colours, plan_spot_to_process,
+    ConvertPlan, InkPlan, PlanError, Planned, describe_profile, embed_writes, live_ids, plan_alias,
+    plan_convert_colours, plan_spot_to_process,
 };
-pub use pdfx_conversion::{PdfxConversion, PdfxConversionReport};
 
 use crate::object::ObjId;
 use crate::view::DocumentView;

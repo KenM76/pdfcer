@@ -252,6 +252,9 @@ pdfcer-vector.workspace = true
 pdfcer-dimension.workspace = true
 # pdfcer-prepress: inks, PDF/X claims and colour-rewrite plans (prepress).
 pdfcer-prepress.workspace = true
+# pdfcer-preflight: preflight checks, profiles and reports, the transparency
+# scan and the PDF/A claim reader (preflight, transparency).
+pdfcer-preflight.workspace = true
 aes = { version = "0.9.2", default-features = false }
 cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
