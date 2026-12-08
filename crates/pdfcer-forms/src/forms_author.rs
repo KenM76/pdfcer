@@ -77,8 +77,8 @@
 //! hand-built graph with no session at all.
 
 use crate::forms::{ButtonKind, FieldType, MAX_FIELD_TREE_DEPTH, MAX_FORM_FIELDS};
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
 use std::collections::HashSet;
 
 /// The physical shape of a terminal field, which decides whether attaching
@@ -245,7 +245,7 @@ pub enum FormAuthorError {
     /// # THE MESSAGE BELOW IS SHIPPED UI, AND IT SURVIVED THE CORRECTION
     /// THREE LINES ABOVE IT
     ///
-    /// [`crate::edit::EditError::FieldAuthoring`] is `#[error(transparent)]`,
+    /// `pdfcer_core::edit::EditError::FieldAuthoring` is `#[error(transparent)]`,
     /// so this template **is verbatim what `pdfcer` and the GUI print**.
     /// `Pass 174.9` corrected *"destroy"* in the rustdoc, in the choke-point
     /// comment and in `docs/core-api` — and stopped **three lines short of the
@@ -407,9 +407,9 @@ pub enum FormAuthorError {
 /// # Why this is public, and why it buys something on this side too
 ///
 /// The rule was *enforced* at three call sites and *askable* at none:
-/// `reject_dotted_partial` for [`crate::edit::EditSession::adopt_widget`] and
+/// `reject_dotted_partial` for `pdfcer_core::edit::EditSession::adopt_widget` and
 /// `sign`, the one-segment destructure inside
-/// [`crate::edit::EditSession::rename_field`], and
+/// `pdfcer_core::edit::EditSession::rename_field`, and
 /// `place_new_field_deferred` for the `add_*` family. That is the boundary
 /// drawn around the **verb** instead of around the **rule**.
 ///
@@ -450,7 +450,7 @@ pub enum FormAuthorError {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::forms_author::{validate_partial_name, FormAuthorError};
+/// use pdfcer_forms::forms_author::{validate_partial_name, FormAuthorError};
 ///
 /// assert!(validate_partial_name("Customer Name").is_ok());
 /// assert!(matches!(
@@ -472,7 +472,8 @@ pub fn validate_partial_name(partial: &str) -> Result<(), FormAuthorError> {
 /// predicate cannot have two readings. `rename_field` needs the VALUE, a
 /// caller greying a button needs only the verdict, and neither gets its own
 /// copy of "exactly one segment".
-pub(crate) fn single_segment(partial: &str) -> Result<String, FormAuthorError> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn single_segment(partial: &str) -> Result<String, FormAuthorError> {
     let segments = split_field_path(partial)?;
     let [only] = segments.as_slice() else {
         return Err(FormAuthorError::DottedPartialName {
@@ -595,9 +596,9 @@ pub fn resolve_field_path<G: ObjectGraph + ?Sized>(
         }
         deepest = Some(found);
 
-        let last = i + 1 == segments.len();
+        let rest = segments.get(i.saturating_add(1)..).unwrap_or_default();
         let children = child_fields(graph, found);
-        if last {
+        if rest.is_empty() {
             return Ok(if children.is_empty() {
                 FieldPath::Terminal {
                     id: found,
@@ -618,7 +619,7 @@ pub fn resolve_field_path<G: ObjectGraph + ?Sized>(
             // create beneath it as its own rules require.
             return Ok(FieldPath::Vacant {
                 deepest,
-                remaining: segments.get(i + 1..).unwrap_or_default().to_vec(),
+                remaining: rest.to_vec(),
             });
         }
         level = children;
@@ -643,7 +644,7 @@ fn partial_name<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> Option<String>
         Object::String(s) => s.clone(),
         _ => return None,
     };
-    Some(crate::textstring::decode_text_string(&bytes).text)
+    Some(pdfcer_fonts::textstring::decode_text_string(&bytes).text)
 }
 
 /// How many of a node's `/Kids` are CHILD FIELDS — zero means **terminal**.
@@ -658,7 +659,8 @@ fn partial_name<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> Option<String>
 /// A count rather than the `Vec`: the guard asks a yes/no question, and
 /// returning the ids would invite a caller to walk them and re-derive the
 /// answer differently.
-pub(crate) fn child_field_count<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> usize {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn child_field_count<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> usize {
     child_fields(graph, id).len()
 }
 
@@ -682,10 +684,8 @@ pub(crate) fn child_field_count<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -
 /// every other tree walk in this crate: a `/Parent` cycle in a hostile file
 /// must terminate, and a name is a diagnostic, so a truncated one is a far
 /// better outcome than a hang.
-pub(crate) fn fully_qualified_name<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    id: ObjId,
-) -> Option<String> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn fully_qualified_name<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> Option<String> {
     const MAX_DEPTH: usize = 64;
     let mut parts = vec![partial_name(graph, id)?];
     let mut current = id;

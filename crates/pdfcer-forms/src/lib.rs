@@ -26,6 +26,7 @@ pub mod field_display;
 pub mod form_script;
 pub mod formcsv;
 pub mod forms;
+pub mod forms_author;
 pub mod richtext;
 #[cfg(test)]
 mod test_support;

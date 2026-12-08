@@ -28,7 +28,6 @@ file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
 file pdfcer-core/src/formclip.rs | 1242
-file pdfcer-core/src/forms_author.rs | 874
 file pdfcer-core/src/layers.rs | 1899
 file pdfcer-core/src/pageops/assemble.rs | 1517
 file pdfcer-core/src/redact.rs | 4427
@@ -61,6 +60,7 @@ file pdfcer-fonts/src/vartext.rs | 1406
 file pdfcer-forms/src/annot_author.rs | 6132
 file pdfcer-forms/src/fdf.rs | 912
 file pdfcer-forms/src/forms.rs | 3250
+file pdfcer-forms/src/forms_author.rs | 874
 file pdfcer-function/src/function.rs | 3393
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1748
@@ -309,7 +309,6 @@ fn pdfcer-core/src/font_embed_missing.rs::plan | 162
 fn pdfcer-core/src/font_embed_missing.rs::reason | 86
 fn pdfcer-core/src/font_embed_missing.rs::target_edits | 138
 fn pdfcer-core/src/font_unembed.rs::plan | 226
-fn pdfcer-core/src/forms_author.rs::resolve_field_path | 85
 fn pdfcer-core/src/layers.rs::build_layer | 102
 fn pdfcer-core/src/layers.rs::read_layers_with | 230
 fn pdfcer-core/src/layers.rs::sweep_pages | 88
@@ -402,6 +401,7 @@ fn pdfcer-forms/src/forms.rs::parse_acroform | 115
 fn pdfcer-forms/src/forms.rs::retarget_inner | 90
 fn pdfcer-forms/src/forms.rs::scan_javascript | 189
 fn pdfcer-forms/src/forms.rs::walk_field | 260
+fn pdfcer-forms/src/forms_author.rs::resolve_field_path | 85
 fn pdfcer-function/src/function.rs::apply | 377
 fn pdfcer-function/src/function.rs::load_at_depth | 86
 fn pdfcer-function/src/function.rs::parse_block | 115

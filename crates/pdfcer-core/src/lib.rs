@@ -77,7 +77,7 @@ pub use pdfcer_forms::form_script;
 pub mod formclip;
 pub use pdfcer_forms::formcsv;
 pub use pdfcer_forms::forms;
-pub mod forms_author;
+pub use pdfcer_forms::forms_author;
 pub mod hand_sig;
 pub use pdfcer_import::image_import;
 mod image_resample;
