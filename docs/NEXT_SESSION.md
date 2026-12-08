@@ -5,7 +5,9 @@ Engineer-owned; replaced each session. The previous long-form handoff (mesh
 failure classes, probe recipes, release recipe detail) is in git:
 `git show 40e7d1d7:docs/NEXT_SESSION.md`. Grep it; do not re-adopt it wholesale.
 
-**2026-12-08 update (filing 1885th; NEWEST).** `7a31385a` is a behaviour-neutral follow-up to `Pass 825.1`: the preview-and-print run counting moved into `EmfTextOutcome::count_text` so `pdfcer-emf` `lib.rs` and `write_ops` stay at their structure-baseline sizes; tests and clippy clean, CI green (engineer-reported). Nothing else changed.
+**2026-12-08 update (filing 1886th; NEWEST).** `Pass 826.0` SHIPPED `5b3a6085` (on `x-filing`, **not pushed**): `formclip` is now `pdfcer-forms::formclip`; `pdfcer-session::clip` holds the shared clip base and `pdfcer-session::carry` the carry mechanism (core re-exports both at the old paths); `FieldCut` and the paste-outcome types stay in the core facade. Behaviour-neutral; 7,514 tests passed, clippy / wasm32 / `cargo doc` clean, 38 of 39 gates (`fmt-excluded` the known worktree red). `Pass 801.10` is COMPLETE; `pdfcer-forms` is core-free. `FEATURES.md` row moved to Implemented. Post-release queue: `X161` continuation + the fuzz crate's 23 deprecation warnings, `702.2`-`702.6`. Next free Pass `828.0`; decision 236. Engineer-reported; git and CI not checked from here.
+
+**2026-12-08 update (filing 1885th; superseded by the paragraph above).** `7a31385a` is a behaviour-neutral follow-up to `Pass 825.1`: the preview-and-print run counting moved into `EmfTextOutcome::count_text` so `pdfcer-emf` `lib.rs` and `write_ops` stay at their structure-baseline sizes; tests and clippy clean, CI green (engineer-reported). Nothing else changed.
 
 **2026-12-08 update (filing 1884th).** The GUI shipped `E076`: the Print window (Sizing = Booklet, also File > Print > Imposition…) now exposes booklets per sheet, bands, printed, assembly steps and cut marks, with preview cut lines and steps (engine `v0.194.0`). The `Pass 824.0` "GUI notice owed" item is closed; `FEATURES.md` gui box ticked. Everything else unchanged. From the GUI's reply file; nothing checked from here.
 

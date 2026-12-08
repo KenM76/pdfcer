@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1886th filing) — `Pass 826.0` shipped: `formclip` into `pdfcer-forms`, `801.10` complete
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `5b3a6085` "refactor(forms): move formclip into pdfcer-forms, clip base into session (Pass 826.0)": behaviour-neutral. `formclip` moves to `pdfcer-forms`; the shared clip base (`ClipObject`, `ClipError`, `put_*`, `rebuild_stream`, `Closure`) and `carry` move to `pdfcer-session`; `FieldCut` and the three paste-outcome types stay in the core facade; all old paths resolve via `pub use`. Tests 7,514 passed, 0 failed, 6 ignored; 38 of 39 CI gates green (`fmt-excluded` known worktree false red); clippy, wasm32, `cargo doc` clean; `cargo tree` shows forms core-free and session core-free.
+- `ROADMAP.md`: Shipped entry added, `826.0` removed from Next up, `801.10` marked COMPLETE. `FEATURES.md`: the forms / attachments-without-core row moved from Planned to Implemented, core `[x]`, cli and gui `—`.
+
+**Decision:** session chosen as the home of the clip base (tier 1, forms already depends on it, no new layering edge). No new decision number.
+
+**For next session:** next free Pass `828.0`; decision 236. `X161` continuation plus the fuzz crate's 23 deprecation warnings; `702.2`-`702.6`. `5b3a6085` is on `x-filing`, push state not checked here.
+
 ## 2026-12-08 (1885th filing) — `Pass 825.1` structure follow-up `7a31385a`
 
 **Filed (engineer-reported; this role checked no git or CI):**

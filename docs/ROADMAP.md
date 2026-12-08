@@ -116,6 +116,20 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 826.0 — `formclip` moves into `pdfcer-forms`; the clip base and carry move into `pdfcer-session` (`X161`, decision 230) — SHIPPED `5b3a6085`, 2026-12-08 (1886th filing); on `x-filing`, not pushed; unreleased; `801.10` COMPLETE
+
+Engineer-reported; git, CI and backups were not checked from here. Reasoning is in the commit message ("refactor(forms): move formclip into pdfcer-forms, clip base into session (Pass 826.0)"). Behaviour-neutral: no logic changes. Closes the `826.0` Next up item.
+- **Moved to `pdfcer-forms::formclip`** (with `actions`, `copy`, `set`): `FieldClip`, `FieldClipWidget`, `FieldClipSet`, `PasteTooltip`, `FieldPastePolicy`, `FieldCopyNaming`, the field-closure walk and the paste plan.
+- **New `pdfcer-session::clip`** (the model-only base shared by the object clip and the field clip): `ClipObject`, `ClipError`, the `put_*` encoders, `rebuild_stream`, `MAX_CLIP_OBJECTS`, `CLIP_SELF_MARKER`, `Closure`. Session was chosen because it is tier 1 and `pdfcer-forms` already depends on it, so no new layering edge. Three duplicated `put_*` helpers were removed and their dup-baseline lines deleted.
+- **`pdfcer-session::carry`** moved from `xcut/carry.rs`; `pdfcer_core::xcut::carry` re-exports it. `clone_then_patch` is still the only carry mechanism; `XCUT_BASE` untouched.
+- **Stays in the core facade `pdfcer_core::formclip`:** `FieldCut` (it carries the core-only `FieldDeletion`), `FieldPasteOutcome`, `FieldSetPasteOutcome`, `FieldSetPastePolicy`. Every old public path resolves via `pub use`; `docs/core-api/` unchanged; `check-core-api-verbs` green.
+- **Cross-crate constructors** are `#[doc(hidden)]`: `ClipObject::new`, `FieldClipSet::new`, `FieldPastePolicy::new_field_options`. Core's `PasteTooltip` match gained a `_` arm (undecided) because the enum is `#[non_exhaustive]`.
+- **Lints and baselines:** moved forms files carry the decision-230 file-level `arithmetic_side_effects` allow (panic-allows baseline +3); session code uses `saturating_add`. `formclip` file-size debt 1,242 -> 975 in forms.
+- **Size:** `pdfcer-core` -2,609 net lines including tests (engineer's figure).
+- **Verified (engineer-reported):** tests session, forms, core, attach, cli 7,514 passed, 0 failed, 6 ignored; 38 of 39 CI python gates green (`fmt-excluded` is the known false red inside a worktree); workspace clippy `--all-targets --all-features` clean; core `--no-default-features` clippy clean; wasm32 check of forms, session, core clean; `cargo doc` with broken links denied clean. `cargo tree`: `pdfcer-forms` has no `pdfcer-core` and no GUI or network crate; `pdfcer-session` no core; core no GUI crate.
+- **Effect:** `Pass 801.10` is COMPLETE (`formclip` was its only leftover); the forms crate is fully core-free for `X161`.
+- **Delivered:** architecture only, no operator-visible capability. `FEATURES.md`: the forms / attachments-without-core row (Planned since the 1876th filing) moved to Implemented with core `[x]`; cli and gui stay `—` (crates-consumer capability, no shell half). `xc: none`.
+
 ### Pass 825.1 (re-scoped) — print route discloses fonts a driver may outline: the cause is the Preview & Print licence flag, not font size — SHIPPED `6eba4253`, 2026-12-08 (1883rd filing); on `x-filing`, not pushed; unreleased
 
 Engineer-reported; git, CI and backups were not checked from here. Reasoning is in the commit message ("fix(print): say when text is in a preview & print-only font"). Closes the `825.1` Next up item (originally "load embedded fonts from a job-private temp file", re-scoped in the 1881st filing to "find why tiny fixture fonts go to paths").
@@ -30799,7 +30813,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1883rd filing; NEWEST): `Pass 825.1` SHIPPED (re-scoped) `6eba4253`, on `x-filing`, not pushed; it left Next up (see *Shipped*).** Cause: Microsoft Print to PDF outlines Preview & Print-only fonts (`fsType` `0x4`); `pdfcer print` now says so. Post-release queue is the 1881st head's minus `825.1`. Next free Pass `828.0`; decision 236. Engineer-reported; git and CI not checked from here.
+> **Head (1886th filing; NEWEST): `Pass 826.0` SHIPPED `5b3a6085`, on `x-filing`, not pushed; it left Next up (see *Shipped*).** `801.10` is COMPLETE and the `pdfcer-forms` / `pdfcer-attach` arc of `X161` is core-free. Post-release queue is the 1883rd head's minus `826.0`: `X161` continuation plus the fuzz crate's 23 deprecation warnings, `702.2`-`702.6`. Next free Pass `828.0`; decision 236. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1883rd filing): `Pass 825.1` SHIPPED (re-scoped) `6eba4253`, on `x-filing`, not pushed; it left Next up (see *Shipped*).** Cause: Microsoft Print to PDF outlines Preview & Print-only fonts (`fsType` `0x4`); `pdfcer print` now says so. Post-release queue is the 1881st head's minus `825.1`. Next free Pass `828.0`; decision 236. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1881st filing): `Pass 827.0` shipped (crate tangling gate, four tangles removed, crate size now advisory; decision 235), on `x-filing`, not pushed.** `v0.194.0` stays the latest release; CI green on `111a3c1f` and `f0bc3931` (engineer-reported). Post-release queue: **`Pass 825.1` re-scoped (below)**, `X161` continuation plus the fuzz crate's 23 deprecation warnings, `Pass 826.0` (`formclip`), `702.2`-`702.6` (the one known tangle, `X066`). The "crate-size gate counting code lines only" item is superseded by decision 235. Next free Pass `828.0`; decision 236. Engineer-reported; git and CI not checked from here.
 >
@@ -30807,7 +30823,7 @@ closes out the *prior* filing's business rather than opening this one's.
 >
 > **Superseded head (1876th filing): forms / attach split SHIPPED, merged on `x-filing`, not pushed (`Pass 801.10` part 3, `Pass 801.11` remainder; see *Shipped*).** Next: push, then the release the operator asked for. Post-release queue: `Pass 825.1`, crate-size gate counting code lines only (not comments), `X161` continuation plus the fuzz crate's 23 deprecation warnings, `Pass 826.0`, `702.1` remainder. Next free Pass `827.0`; decision 235 (none minted). Engineer-reported; git and CI not checked from here.
 >
-> - **`Pass 826.0` move `formclip` into `pdfcer-forms` after `vector::clip` and the `xcut` carry types move down.** Why not done in `801.10` part 3: `formclip` has two-way edges with core: `vector::clip` (`ClipError`, `ClipObject`, `rebuild_stream` <-> `formclip::FieldClip`), `xcut::carry` (`Strip`, `clone_then_patch` <-> `formclip::Closure`), `edit::FieldDeletion` (public field type), `edit::MAX_UNDO_DEPTH`. **Plan.** (1) Survey with `tools/crate-coupling.py`; (2) push the `vector::clip` and carry types into a shared crate (workspace-internal, core re-exports at the old paths); (3) move `formclip`, keep the old path as a `pub use` façade, lower the core ceiling. **Acceptance.** Behaviour-neutral; same gates as `801.10` part 3 (clippy, `--no-default-features`, wasm32, `cargo doc`, `cargo tree` no GUI crate). `xc: none`. *FEATURES:* folded into the Planned row for the forms / attachments crates.
+> *(`Pass 826.0`, `formclip` into `pdfcer-forms`, SHIPPED `5b3a6085` in the 1886th filing; it left Next up, see *Shipped*.)*
 >
 > **Superseded head (1875th filing): `Pass 702.0` (`9d6c976e`) and the first slice of `Pass 702.1` (`124a6e46`, new crate `pdfcer-raster`) merged on `x-filing`, not pushed.** `702.1` is PARTIAL: its remainder and `702.2`-`702.6` still open (detail under the arc entry in *Backlog*). Forms / attach split (`p801-forms`) still in flight; then the release. Next free Pass `826.0`; decision 235. Engineer-reported; git and CI not checked from here.
 >
