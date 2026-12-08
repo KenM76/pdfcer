@@ -69,6 +69,10 @@ use super::geometry::{Bounds, Matrix};
 
 mod annot_codec;
 
+pub(crate) use pdfcer_session::clip::rebuild_stream;
+pub use pdfcer_session::clip::{ClipError, ClipObject};
+use pdfcer_session::clip::{put_bytes, put_f64, put_u32};
+
 /// The clip format version pdfcer writes and the highest it reads.
 ///
 /// A clip from a **newer** build is refused rather than guessed at — the same
@@ -218,21 +222,6 @@ pub struct ClipBinding {
     pub name: Vec<u8>,
     /// The clip-local object number the name resolved to at copy time.
     pub object: u32,
-}
-
-/// One object in a clip's owned resource closure.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct ClipObject {
-    /// The object's value, with references renumbered into clip-local space.
-    ///
-    /// A [`Object::Stream`]'s `data_span` here is **meaningless** — the bytes
-    /// live in [`Self::payload`]. That is the price of owning the graph rather
-    /// than pointing at it, and it is why this type exists instead of a bare
-    /// `Object`.
-    pub value: Object,
-    /// A stream object's decoded-or-raw payload, owned.
-    pub payload: Option<Vec<u8>>,
 }
 
 /// An annotation carried as **its own dictionary plus the closure it
@@ -574,87 +563,6 @@ impl ObjectClip {
     }
 }
 
-/// Why a copy or paste was refused, by name.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum ClipError {
-    /// A resource name the copied bytes consume does not resolve in the source
-    /// page's `/Resources`.
-    ///
-    /// Copied anyway, the paste would draw text in no font, or invoke an
-    /// XObject that is not there — a silent nothing rather than an error.
-    /// Refused at COPY time, which is the earliest point at which the operator
-    /// can be told, and while their selection is still on screen.
-    #[error(
-        "the selection uses the resource /{name} ({category}), which does not resolve on this page -- copying it would paste content that draws nothing"
-    )]
-    UnresolvedResource {
-        /// The resource category.
-        category: String,
-        /// The name as written in the content stream.
-        name: String,
-    },
-    /// The clip was written by a newer build of pdfcer.
-    ///
-    /// Refused rather than partially understood: a format this build does not
-    /// know may carry items whose bytes depend on structure it would drop, and
-    /// pasting the part it recognises is exactly the silent-subset behaviour
-    /// `R168` exists to end.
-    #[error(
-        "this clipboard payload was written by a newer build of pdfcer (format {found}; this build reads {supported}) -- refusing rather than pasting the part it understands"
-    )]
-    NewerFormat {
-        /// The version found on the payload.
-        found: u32,
-        /// The highest version this build reads.
-        supported: u32,
-    },
-    /// The payload does not begin with [`CLIP_MAGIC`].
-    ///
-    /// Checked **first**, before any length prefix is read, so an unrelated
-    /// payload — the OS clipboard handing back something else, a truncated
-    /// file, a text file — is refused with a sentence rather than with
-    /// whatever a length prefix read out of the wrong bytes.
-    #[error("this is not a pdfcer clipboard payload (it does not carry the clip signature)")]
-    NotAClip,
-    /// The payload ended mid-structure.
-    #[error("the clipboard payload is truncated -- it ends in the middle of a value")]
-    Truncated,
-    /// A clip item names a clip-local object the clip does not carry.
-    ///
-    /// Impossible from [`copy_objects`](crate::edit::EditSession::copy_objects)'s
-    /// own output; reachable from a hand-built or truncated payload, which is
-    /// exactly what `Pass 120.1` will make possible.
-    #[error(
-        "the clipboard payload is inconsistent: it references object {object}, which it does not carry"
-    )]
-    DanglingClipObject {
-        /// The clip-local object number.
-        object: u32,
-    },
-    /// The item's content bytes could not be parsed.
-    #[error("a clipboard item's content could not be parsed: {0}")]
-    Content(String),
-
-    /// A payload claims more elements than this build will hold
-    /// (`Pass 167.0`).
-    ///
-    /// Separate from [`Self::Truncated`] because the two mean opposite
-    /// things about the sender: a truncated payload was cut short, an
-    /// oversized one was built that way. Checked BEFORE any allocation is
-    /// sized from the count, so a hostile length prefix cannot make a reader
-    /// reserve gigabytes on its way to being refused.
-    #[error(
-        "the clipboard payload declares {found} element(s), more than this build accepts ({limit}) -- refusing rather than allocating for it"
-    )]
-    ClipTooLarge {
-        /// The count the payload declared, or the count a copy would need.
-        found: usize,
-        /// The ceiling this build enforces.
-        limit: usize,
-    },
-}
-
 // ===========================================================================
 // Serialisation (`Pass 120.1`)
 // ===========================================================================
@@ -667,26 +575,6 @@ pub enum ClipError {
 /// sentence rather than with whatever a length prefix read out of the wrong
 /// bytes.
 pub const CLIP_MAGIC: &[u8; 12] = b"PDFCECLIP\x00\x00\x01";
-
-/// A little-endian `u32` appended to `out`.
-fn put_u32(out: &mut Vec<u8>, v: u32) {
-    out.extend_from_slice(&v.to_le_bytes());
-}
-
-/// A little-endian `f64` appended to `out`.
-///
-/// Bit-exact rather than decimal: a clip round-trips a CTM, and a matrix that
-/// changes in the last place on every copy/paste cycle would drift a shape
-/// visibly after enough of them, for no reason the operator caused.
-fn put_f64(out: &mut Vec<u8>, v: f64) {
-    out.extend_from_slice(&v.to_le_bytes());
-}
-
-/// A length-prefixed byte string appended to `out`.
-fn put_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
-    put_u32(out, u32::try_from(bytes.len()).unwrap_or(u32::MAX));
-    out.extend_from_slice(bytes);
-}
 
 /// How many annotations one clip may carry.
 ///
@@ -780,25 +668,6 @@ impl<'a> Reader<'a> {
             min: super::geometry::Point::new(min_x, min_y),
             max: super::geometry::Point::new(max_x, max_y),
         })
-    }
-}
-
-/// A carried object as the writer had it: a dictionary plus a payload is a
-/// stream (its span is meaningless here, as it was on the way out).
-///
-/// The writer attaches a payload only to a stream's dictionary, so a payload
-/// beside anything else is refused; kept, it would vanish on the next write
-/// and the clip would differ from its own round trip.
-pub(crate) fn rebuild_stream(value: Object, payload: Option<&[u8]>) -> Result<Object, ClipError> {
-    match (value, payload) {
-        (Object::Dict(dict), Some(bytes)) => Ok(Object::Stream(crate::object::Stream {
-            dict,
-            data_span: ByteSpan::new(0, bytes.len()),
-        })),
-        (_, Some(_)) => Err(ClipError::Content(
-            "a carried object has stream data but no stream dictionary".to_owned(),
-        )),
-        (value, None) => Ok(value),
     }
 }
 
@@ -1022,7 +891,7 @@ impl ObjectClip {
                 None
             };
             let value = rebuild_stream(value, payload.as_deref())?;
-            objects.insert(id, ClipObject { value, payload });
+            objects.insert(id, ClipObject::new(value, payload));
         }
 
         // Version 1 payloads stop here and carry no annotations; version 2

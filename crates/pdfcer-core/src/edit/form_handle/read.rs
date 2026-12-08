@@ -345,7 +345,7 @@ impl<'a> Forms<'a> {
             })?;
         copyable_field(field, fqn)?;
         let view = self.session.view();
-        let mut closure = crate::formclip::Closure::new(&view);
+        let mut closure = pdfcer_session::clip::Closure::new(&view);
         let mut clip = crate::formclip::build_field_clip(&mut closure, &view, &form, field)?;
         clip.objects = closure.objects;
         Ok(clip)

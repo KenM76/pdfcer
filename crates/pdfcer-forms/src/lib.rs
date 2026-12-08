@@ -24,6 +24,7 @@ pub mod dr_fonts;
 pub mod fdf;
 pub mod field_display;
 pub mod form_script;
+pub mod formclip;
 pub mod formcsv;
 pub mod forms;
 pub mod forms_author;

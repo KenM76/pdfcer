@@ -11366,7 +11366,7 @@ impl EditSession {
     ) -> Result<crate::vector::ClipAnnotation, EditError> {
         let subtype = String::from_utf8_lossy(&annot.subtype).into_owned();
         let view = self.view();
-        let mut closure = crate::formclip::Closure::new(&view);
+        let mut closure = pdfcer_session::clip::Closure::new(&view);
         closure.pin_self(id)?;
         let carried = crate::xcut::carry::clone_then_patch(dict, &mut closure, strip, Vec::new())?;
         Ok(crate::vector::ClipAnnotation::Raw(Box::new(
@@ -11419,7 +11419,7 @@ impl EditSession {
             .objects
             .iter()
             .filter(|(_, o)| {
-                matches!(&o.value, Object::Name(n) if n.as_bytes() == crate::formclip::CLIP_SELF_MARKER)
+                matches!(&o.value, Object::Name(n) if n.as_bytes() == pdfcer_session::clip::CLIP_SELF_MARKER)
             })
             .map(|(n, _)| (*n, annot_id))
             .collect();
@@ -12142,13 +12142,7 @@ impl EditSession {
             let clip_id = *next;
             *next += 1;
             let value = self.clip_value(entry, out, mapping, next)?;
-            out.insert(
-                clip_id,
-                crate::vector::ClipObject {
-                    value,
-                    payload: None,
-                },
-            );
+            out.insert(clip_id, crate::vector::ClipObject::new(value, None));
             return Ok(clip_id);
         };
         if let Some(existing) = mapping.get(&id) {
@@ -12160,13 +12154,7 @@ impl EditSession {
 
         let Some(value) = graph.value(id) else {
             // §7.3.10: a dangling reference is not an error; it is null.
-            out.insert(
-                clip_id,
-                crate::vector::ClipObject {
-                    value: Object::Null,
-                    payload: None,
-                },
-            );
+            out.insert(clip_id, crate::vector::ClipObject::new(Object::Null, None));
             return Ok(clip_id);
         };
         let owned = value.clone();
@@ -12188,7 +12176,7 @@ impl EditSession {
             }
             other => (self.clip_value(other, out, mapping, next)?, None),
         };
-        out.insert(clip_id, crate::vector::ClipObject { value, payload });
+        out.insert(clip_id, crate::vector::ClipObject::new(value, payload));
         Ok(clip_id)
     }
 
@@ -35709,8 +35697,6 @@ impl EditSession {
         imported: &mut BTreeMap<u32, ObjId>,
         widget: Option<usize>,
     ) -> Result<crate::formclip::FieldPasteOutcome, EditError> {
-        use crate::formclip::FieldPastePolicy;
-
         let Some(ft) = clip.field_type() else {
             return Err(EditError::FieldClipUntyped {
                 name: clip.source_name().to_owned(),
@@ -35730,12 +35716,8 @@ impl EditSession {
         paste_placement_disclosures(&author_disclosures, &mut disclosures);
         let tagged = author_disclosures.tagged_document;
 
-        let mut outcome = match policy {
-            FieldPastePolicy::NewField {
-                copy_value,
-                copy_actions,
-                ..
-            } => self.paste_new_field(
+        let mut outcome = match policy.new_field_options() {
+            Some((_, copy_value, copy_actions)) => self.paste_new_field(
                 clip,
                 &name,
                 page_id,
@@ -35743,13 +35725,13 @@ impl EditSession {
                 path,
                 rect,
                 &tooltip,
-                *copy_value,
-                *copy_actions,
+                copy_value,
+                copy_actions,
                 ft,
                 disclosures,
                 imported,
             ),
-            FieldPastePolicy::AdditionalWidget { .. } => self.paste_additional_widget(
+            None => self.paste_additional_widget(
                 clip,
                 &name,
                 page_id,
@@ -35775,13 +35757,13 @@ impl EditSession {
         policy: &crate::formclip::FieldPastePolicy,
         disclosures: &mut Vec<String>,
     ) -> TooltipChoice {
-        use crate::formclip::{FieldPastePolicy, PasteTooltip};
+        use crate::formclip::PasteTooltip;
         // `AdditionalWidget` declines for the widget itself, because the FIELD
         // already carries the answer and a widget kid is not what a screen
         // reader announces.
-        match policy {
-            FieldPastePolicy::AdditionalWidget { .. } => TooltipChoice::Declined,
-            FieldPastePolicy::NewField { tooltip, .. } => match tooltip {
+        match policy.new_field_options() {
+            None => TooltipChoice::Declined,
+            Some((tooltip, ..)) => match tooltip {
                 PasteTooltip::Undecided => TooltipChoice::Undecided,
                 PasteTooltip::Declined => TooltipChoice::Declined,
                 PasteTooltip::Text(t) => TooltipChoice::Text(t.clone()),
@@ -35801,6 +35783,9 @@ impl EditSession {
                         TooltipChoice::Declined
                     }
                 },
+                // `#[non_exhaustive]` across the crate boundary: a variant
+                // newer than this match asks, like `Undecided`.
+                _ => TooltipChoice::Undecided,
             },
         }
     }
@@ -44339,13 +44324,7 @@ fn markup_content_clip(
     let mut bindings: Vec<ClipBinding> = Vec::new();
     let mut bind = |category: &[u8], name: &[u8], value: Object| {
         let object = u32::try_from(objects.len() + 1).unwrap_or(u32::MAX);
-        objects.insert(
-            object,
-            ClipObject {
-                value,
-                payload: None,
-            },
-        );
+        objects.insert(object, ClipObject::new(value, None));
         bindings.push(ClipBinding {
             category: category.to_vec(),
             name: name.to_vec(),

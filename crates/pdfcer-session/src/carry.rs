@@ -16,13 +16,13 @@
 
 use std::collections::BTreeMap;
 
-use crate::formclip::Closure;
-use crate::object::{Dict, Name, Object};
-use crate::vector::ClipError;
+use crate::clip::{ClipError, Closure};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// How a stripped key leaves the carried dictionary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Strip {
+#[doc(hidden)]
+pub enum Strip {
     /// Removed without trace: the paste always re-supplies it (`/P`).
     Silent,
     /// Replaced by `null` so the paste can count or regenerate it.
@@ -32,7 +32,8 @@ pub(crate) enum Strip {
 /// Clone `src` through `closure`, stripping `strip` and then inserting
 /// `patch`. A key whose source value is already `null` is treated as absent
 /// and is neither carried nor marked.
-pub(crate) fn clone_then_patch(
+#[doc(hidden)]
+pub fn clone_then_patch(
     src: &Dict,
     closure: &mut Closure<'_>,
     strip: &[(&[u8], Strip)],
@@ -61,7 +62,8 @@ pub(crate) fn clone_then_patch(
 
 /// Remove every marked strip of `keys` from `dict`, counting each by name
 /// into `dropped`. Returns whether `regenerate` was marked (and removed).
-pub(crate) fn take_markers(
+#[doc(hidden)]
+pub fn take_markers(
     dict: &mut Dict,
     keys: &[&[u8]],
     regenerate: &[u8],
@@ -70,9 +72,10 @@ pub(crate) fn take_markers(
     for key in keys {
         if is_marker(dict, key) {
             dict.remove(key);
-            *dropped
+            let count = dropped
                 .entry(String::from_utf8_lossy(key).into_owned())
-                .or_default() += 1;
+                .or_default();
+            *count = count.saturating_add(1);
         }
     }
     let marked = is_marker(dict, regenerate);
@@ -90,14 +93,16 @@ fn is_marker(dict: &Dict, key: &[u8]) -> bool {
 }
 
 /// What [`take_markers`] would count for `dict`, without changing it.
-pub(crate) fn count_markers(dict: &Dict, keys: &[&[u8]], dropped: &mut BTreeMap<String, u64>) {
+#[doc(hidden)]
+pub fn count_markers(dict: &Dict, keys: &[&[u8]], dropped: &mut BTreeMap<String, u64>) {
     let mut probe = dict.clone();
     take_markers(&mut probe, keys, b"", dropped);
 }
 
 /// A `/NM` value (§12.5.2 Table 164: unique among the page's annotations)
 /// derived from `seed` and absent from `taken`.
-pub(crate) fn unique_name(seed: u32, taken: &[Vec<u8>]) -> Vec<u8> {
+#[doc(hidden)]
+pub fn unique_name(seed: u32, taken: &[Vec<u8>]) -> Vec<u8> {
     let candidate = |n: usize| match n {
         0 => format!("pdfcer-{seed}").into_bytes(),
         _ => format!("pdfcer-{seed}-{n}").into_bytes(),
@@ -106,5 +111,5 @@ pub(crate) fn unique_name(seed: u32, taken: &[Vec<u8>]) -> Vec<u8> {
     (0..=taken.len())
         .map(candidate)
         .find(|c| !taken.contains(c))
-        .unwrap_or_else(|| candidate(taken.len() + 1))
+        .unwrap_or_else(|| candidate(taken.len().saturating_add(1)))
 }

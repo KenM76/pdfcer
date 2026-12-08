@@ -24,7 +24,6 @@
 # Sorted; one per line; `#` comments and blank lines ignored.
 crates/pdfcer-attach/src/read.rs::list_attachments
 crates/pdfcer-dimension/src/group.rs::delete_group
-crates/pdfcer-core/src/formclip.rs::new
 crates/pdfcer-core/src/pageops/mod.rs::extract
 crates/pdfcer-core/src/text_edit/edit.rs::new
 crates/pdfcer-core/src/vector/clip.rs::to_bytes

@@ -9,12 +9,16 @@
 //! field list names fields by reference (§12.7.5.2 Table 236, §12.7.5.3 Table
 //! 238, §12.6.4.10 Table 210) names them by fully qualified name instead.
 
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
 use std::collections::BTreeMap;
 
 use crate::forms::AcroForm;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::textstring::encode_text_string;
+use pdfcer_fonts::textstring::encode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// How deep an action tree (`/Next` chains and arrays) is followed.
 const MAX_ACTION_DEPTH: usize = 32;

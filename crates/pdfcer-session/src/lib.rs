@@ -17,7 +17,10 @@
 )]
 
 pub mod apply;
+#[doc(hidden)]
+pub mod carry;
 pub mod checkpoint;
+pub mod clip;
 pub mod history;
 pub mod history_codec;
 pub mod history_kind;

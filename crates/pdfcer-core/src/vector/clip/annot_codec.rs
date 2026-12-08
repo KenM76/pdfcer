@@ -189,7 +189,7 @@ fn read_raw(r: &mut Reader<'_>) -> Result<RawAnnotation, ClipError> {
             None
         };
         let value = rebuild_stream(value, payload.as_deref())?;
-        objects.insert(id, ClipObject { value, payload });
+        objects.insert(id, ClipObject::new(value, payload));
     }
     Ok(RawAnnotation {
         subtype,

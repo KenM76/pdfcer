@@ -2,14 +2,15 @@
 //! resource two fields use (a `/DR` font, a shared appearance) travels once
 //! and lands once.
 
-use super::{
-    FIELD_CLIP_VERSION, FieldClip, FieldPasteOutcome, PasteTooltip, Reader, put_bytes, put_objects,
-    put_u32, read_objects,
-};
-use crate::object::{Name, Object};
-use crate::page_tree::Rect;
-use crate::span::ByteSpan;
-use crate::vector::clip::{ClipError, ClipObject};
+// Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
+// the lint and is baselined debt in tools/panic-allows-baseline.txt.
+#![allow(clippy::arithmetic_side_effects)]
+
+use super::{FIELD_CLIP_VERSION, FieldClip, Reader, put_bytes, put_objects, put_u32, read_objects};
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_session::clip::{ClipError, ClipObject};
 use std::collections::BTreeMap;
 
 /// The 12-byte signature a [`FieldClipSet`] payload begins with. Distinct
@@ -19,7 +20,7 @@ pub const FIELD_CLIP_SET_MAGIC: &[u8; 12] = b"PDFCEFST\x00\x00\x00\x01";
 
 /// The most fields one [`FieldClipSet`] carries — the undo-fold limit, since a
 /// paste lands every field in one undo entry.
-pub const MAX_CLIP_SET_FIELDS: usize = crate::edit::MAX_UNDO_DEPTH;
+pub const MAX_CLIP_SET_FIELDS: usize = pdfcer_session::apply::MAX_UNDO_DEPTH;
 
 /// How deep a `/AA` → `/C` → `/JS` reference chain is followed.
 const MAX_JS_CHAIN: usize = 16;
@@ -36,12 +37,21 @@ const MAX_JS_CHAIN: usize = 16;
 pub struct FieldClipSet {
     /// The fields, in copy order. Their own `objects` are empty; their
     /// clip-local references index [`Self::objects`].
-    pub(crate) fields: Vec<FieldClip>,
+    #[doc(hidden)]
+    pub fields: Vec<FieldClip>,
     /// The shared closure.
-    pub(crate) objects: BTreeMap<u32, ClipObject>,
+    #[doc(hidden)]
+    pub objects: BTreeMap<u32, ClipObject>,
 }
 
 impl FieldClipSet {
+    /// Cross-crate constructor: the type is `#[non_exhaustive]`.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new(fields: Vec<FieldClip>, objects: BTreeMap<u32, ClipObject>) -> Self {
+        Self { fields, objects }
+    }
+
     /// How many fields the set carries.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -146,11 +156,8 @@ impl FieldClipSet {
     /// Run `f` on member `index` with the shared object table lent to it, so
     /// the single-field paste path sees a self-contained clip. `None` when
     /// `index` is out of range.
-    pub(crate) fn with_member<R>(
-        &mut self,
-        index: usize,
-        f: impl FnOnce(&FieldClip) -> R,
-    ) -> Option<R> {
+    #[doc(hidden)]
+    pub fn with_member<R>(&mut self, index: usize, f: impl FnOnce(&FieldClip) -> R) -> Option<R> {
         let member = self.fields.get_mut(index)?;
         member.objects = std::mem::take(&mut self.objects);
         let out = f(member);
@@ -165,10 +172,8 @@ impl FieldClipSet {
     /// Only whole quoted literals are rewritten — `"A"` and `'A'`, never `A`
     /// inside a longer token — so a script that names a field the batch does
     /// not carry is left alone.
-    pub(crate) fn repoint_calculations(
-        &mut self,
-        renames: &BTreeMap<String, String>,
-    ) -> Vec<String> {
+    #[doc(hidden)]
+    pub fn repoint_calculations(&mut self, renames: &BTreeMap<String, String>) -> Vec<String> {
         let mut changed = Vec::new();
         for field in &mut self.fields {
             let mut value = Object::Dict(std::mem::take(&mut field.field));
@@ -248,7 +253,7 @@ fn rewrite_script(
             let Some(raw) = slot.as_ref() else {
                 return false;
             };
-            let Ok(decoded) = crate::filters::decode_stream(&stream.dict, raw) else {
+            let Ok(decoded) = pdfcer_model::filters::decode_stream(&stream.dict, raw) else {
                 return false;
             };
             let Some(new) = rewrite_js(&decoded, renames) else {
@@ -272,9 +277,9 @@ fn rewrite_script(
 /// when nothing matched. A UTF-16BE script (BOM) is decoded and re-encoded.
 fn rewrite_js(js: &[u8], renames: &BTreeMap<String, String>) -> Option<Vec<u8>> {
     if js.starts_with(&[0xFE, 0xFF]) {
-        let text = crate::textstring::decode_text_string(js).text;
+        let text = pdfcer_fonts::textstring::decode_text_string(js).text;
         let out = rewrite_literals(text.as_bytes(), renames)?;
-        return Some(crate::textstring::encode_text_string(
+        return Some(pdfcer_fonts::textstring::encode_text_string(
             &String::from_utf8_lossy(&out),
         ));
     }
@@ -358,57 +363,6 @@ impl FieldCopyNaming {
             .find(|c| !taken.contains(c))
             .unwrap_or_else(|| format!("{stem}{}", start + 10_000 + taken.len() as u64))
     }
-}
-
-/// What [`FieldClipSet`] paste should do with each field.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum FieldSetPastePolicy {
-    /// **Ctrl+V** — every field becomes a new, independent field, named by
-    /// `names` when given, else as `naming` derives a free name from a
-    /// source name already in use (in the document or earlier in the batch);
-    /// each derived name is disclosed and reported in
-    /// [`FieldSetPasteOutcome::names`]. The other three fields mean what
-    /// they mean on
-    /// [`FieldPastePolicy::NewField`](super::FieldPastePolicy::NewField), and
-    /// apply to every field.
-    NewFields {
-        /// The fully-qualified name for each copy, one per member in copy
-        /// order. Each must be free in the document and in the batch, or the
-        /// paste refuses with `FieldNameTaken`; a calculate script re-pointed
-        /// under `copy_actions` names these. `None` derives them by `naming`.
-        names: Option<Vec<String>>,
-        /// How a taken source name is changed when `names` is `None`.
-        naming: FieldCopyNaming,
-        /// The accessibility-name decision (R105), for every field.
-        tooltip: PasteTooltip,
-        /// Carry each source field's `/V`.
-        copy_value: bool,
-        /// Carry each source field's `/AA` and widget `/A`. Calculate
-        /// scripts naming another field of the batch are re-pointed at its
-        /// copy.
-        copy_actions: bool,
-    },
-    /// **Ctrl+Shift+V** — every copied widget becomes another widget of the
-    /// field bearing its source name here. A radio member whose on-state is
-    /// taken takes a fresh one, chosen against the group and the batch.
-    AdditionalWidgets,
-}
-
-/// What a set paste did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct FieldSetPasteOutcome {
-    /// One outcome per paste step: per field for
-    /// [`FieldSetPastePolicy::NewFields`], per widget for
-    /// [`FieldSetPastePolicy::AdditionalWidgets`]. Their own `disclosures`
-    /// are empty — every sentence is in [`Self::disclosures`], once.
-    pub fields: Vec<FieldPasteOutcome>,
-    /// The fully-qualified name each copied field landed under, in copy
-    /// order.
-    pub names: Vec<String>,
-    /// Everything the operator must be told, each sentence once.
-    pub disclosures: Vec<String>,
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ mod kind;
 mod op;
 mod policy;
 
-pub(crate) mod carry;
+pub(crate) use pdfcer_session::carry;
 // Only the gate test reads dumps until the 782.x columns drive them.
 #[cfg(test)]
 pub(crate) mod dump;

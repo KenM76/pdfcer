@@ -251,7 +251,7 @@ impl<'a> Forms<'a> {
         let form =
             forms::parse_acroform(&self.session.graph()).ok_or(EditError::NoInteractiveForm)?;
         let view = self.session.view();
-        let mut closure = crate::formclip::Closure::new(&view);
+        let mut closure = pdfcer_session::clip::Closure::new(&view);
         let mut fields = Vec::with_capacity(wanted.len());
         for fqn in wanted {
             let field = form
@@ -267,10 +267,7 @@ impl<'a> Forms<'a> {
                 field,
             )?);
         }
-        Ok(FieldClipSet {
-            fields,
-            objects: closure.objects,
-        })
+        Ok(FieldClipSet::new(fields, closure.objects))
     }
 }
 

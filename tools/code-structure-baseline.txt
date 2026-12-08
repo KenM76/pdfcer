@@ -1,9 +1,6 @@
 dup pdfcer-core::descendant_dict in pdfcer-core/src/font_embed_missing.rs, pdfcer-core/src/font_unembed.rs
 dup pdfcer-core::matches_name in pdfcer-core/src/font_embed_missing.rs, pdfcer-core/src/font_unembed.rs
 dup pdfcer-core::op_span in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
-dup pdfcer-core::put_bytes in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/clip.rs
-dup pdfcer-core::put_f64 in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/clip.rs
-dup pdfcer-core::put_u32 in pdfcer-core/src/formclip.rs, pdfcer-core/src/vector/clip.rs
 dup pdfcer-core::stage in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
 file pdfcer-annot/src/annot.rs | 2583
@@ -28,7 +25,6 @@ file pdfcer-core/src/edit.rs | 38146
 file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-core/src/font_embed_missing.rs | 1977
 file pdfcer-core/src/font_unembed.rs | 1362
-file pdfcer-core/src/formclip.rs | 1242
 file pdfcer-core/src/pageops/assemble.rs | 1517
 file pdfcer-core/src/redact.rs | 4427
 file pdfcer-core/src/redact_image.rs | 1706
@@ -59,6 +55,7 @@ file pdfcer-fonts/src/fontinfo.rs | 2101
 file pdfcer-fonts/src/vartext.rs | 1406
 file pdfcer-forms/src/annot_author.rs | 6132
 file pdfcer-forms/src/fdf.rs | 912
+file pdfcer-forms/src/formclip.rs | 975
 file pdfcer-forms/src/forms.rs | 3250
 file pdfcer-forms/src/forms_author.rs | 874
 file pdfcer-function/src/function.rs | 3393

@@ -121,7 +121,7 @@ impl EditSession {
             .objects
             .iter()
             .filter(|(_, o)| {
-                matches!(&o.value, Object::Name(n) if n.as_bytes() == crate::formclip::CLIP_SELF_MARKER)
+                matches!(&o.value, Object::Name(n) if n.as_bytes() == pdfcer_session::clip::CLIP_SELF_MARKER)
             })
             .map(|(n, _)| (*n, annot_id))
             .collect();

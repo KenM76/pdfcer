@@ -10,12 +10,12 @@ use super::actions::Detacher;
 use super::{Closure, FIELD_CLIP_VERSION, FieldClip, FieldClipWidget, MAX_CLIP_WIDGETS};
 use crate::forms::{self, FieldType};
 use crate::forms_author::{FIELD_ONLY_KEYS, WIDGET_KEYS_TO_MOVE};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, Object};
-use crate::page_tree::Rect;
-use crate::vector::clip::{ClipError, ClipObject};
-use crate::view::DocumentView;
-use crate::xcut::carry::{Strip, clone_then_patch};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::view::DocumentView;
+use pdfcer_session::carry::{Strip, clone_then_patch};
+use pdfcer_session::clip::{ClipError, ClipObject};
 
 /// The field's name and its place in the source's field tree; the paste
 /// supplies all four.
@@ -75,7 +75,7 @@ const MAX_PARENT_DEPTH: usize = 32;
 /// several fields can share one closure).
 ///
 /// `field` must be a terminal field from `form`; `view` must be the same
-/// document's view (a session's [`view`](crate::edit::EditSession::view), so
+/// document's view (a session's `view`, so
 /// authored appearance spans resolve into the staging buffer).
 ///
 /// # Errors
@@ -83,7 +83,7 @@ const MAX_PARENT_DEPTH: usize = 32;
 /// [`ClipError::ClipTooLarge`] when the field's closure exceeds
 /// [`MAX_CLIP_OBJECTS`](super::MAX_CLIP_OBJECTS), or when it carries more
 /// than [`MAX_CLIP_WIDGETS`] widgets.
-pub(crate) fn build_field_clip(
+pub fn build_field_clip(
     closure: &mut Closure<'_>,
     view: &DocumentView<'_>,
     form: &forms::AcroForm,
@@ -331,7 +331,7 @@ pub(super) fn da_font_name(dict: &Dict, objects: &BTreeMap<u32, ClipObject>) -> 
         },
         _ => return None,
     };
-    crate::vartext::parse_default_appearance(da)
+    pdfcer_fonts::vartext::parse_default_appearance(da)
         .ok()
         .map(|parsed| parsed.font_name)
 }
