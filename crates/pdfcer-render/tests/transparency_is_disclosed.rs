@@ -868,7 +868,7 @@ stream
     // the fixture and the renderer together instead of breaking this test
     // for a reason that has nothing to do with compositing.
     let want = pdfcer_core::color::cmyk_to_srgb_with(
-        pdfcer_core::settings::CmykIntent::default(),
+        pdfcer_color::color::CmykIntent::default(),
         1.0,
         0.0,
         1.0,

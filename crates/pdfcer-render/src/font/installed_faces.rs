@@ -2,9 +2,9 @@
 //! (decision 178): each face described from its own `name`, `OS/2`, `post`
 //! and `cmap` tables, the picked one subset for embedding.
 
-use pdfcer_core::font_embed::FontEmbedPlan;
-use pdfcer_core::fontinfo::FsTypeBits;
-use pdfcer_core::text_edit::{FaceCandidate, FaceClass, ReplacementFaces};
+use pdfcer_fonts::font_embed::FontEmbedPlan;
+use pdfcer_fonts::fontinfo::FsTypeBits;
+use pdfcer_fonts::replacement_faces::{FaceCandidate, FaceClass, ReplacementFaces};
 use skrifa::raw::TableProvider;
 use skrifa::string::StringId;
 use skrifa::{FontRef, MetadataProvider};
@@ -20,12 +20,13 @@ use crate::font::{FontData, FontEnvironment};
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::text_edit::EditOptions;
+/// use pdfcer_fonts::replacement_faces::ReplacementFaces;
 /// use pdfcer_render::font::InstalledFaces;
 ///
 /// let faces = InstalledFaces::new();
-/// let opts = EditOptions::default().with_replacement_faces(Box::leak(Box::new(faces)));
-/// assert!(opts.replacement_faces.is_some());
+/// // An editor installs it with `EditOptions::with_replacement_faces`.
+/// let faces: &dyn ReplacementFaces = &faces;
+/// assert!(faces.candidates(&['A']).is_empty());
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct InstalledFaces {

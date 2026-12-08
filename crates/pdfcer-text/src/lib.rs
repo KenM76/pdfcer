@@ -18,6 +18,7 @@
 )]
 
 pub mod block_layout;
+pub mod edit_preview;
 pub mod structure_bounds;
 pub mod structure_tree;
 pub mod tagged_layout;

@@ -370,7 +370,7 @@ pub(crate) fn paint_brush_coverage_into_cmyk(
 )]
 mod tests {
     use super::*;
-    use pdfcer_core::settings::CmykIntent;
+    use pdfcer_color::color::CmykIntent;
     use tiny_skia::PathBuilder;
 
     fn unit_square(w: f32, h: f32) -> Path {

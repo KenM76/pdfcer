@@ -62,7 +62,7 @@ use pdfcer_core::annot::{Annotation, Appearance};
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, ObjId, Object};
 use pdfcer_core::page_tree::{Page, Rect};
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{Point, Transform};
 
 use crate::canvas::Canvas;

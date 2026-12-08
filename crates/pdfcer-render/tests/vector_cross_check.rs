@@ -22,10 +22,10 @@
 //! renderer's `f32` vs the object model's `f64`). A divergence here is
 //! caught by this test rather than by a mis-placed dimension.
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::content::ContentStream;
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree::pages;
-use pdfcer_core::settings::CmykIntent;
 use pdfcer_core::vector::{Matrix, Segment, VectorObject, decompose_page};
 
 use pdfcer_render::RenderOptions;

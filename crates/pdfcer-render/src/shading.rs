@@ -142,11 +142,11 @@
 
 use std::sync::Arc;
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::function::PdfFunction;
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::settings::CmykIntent;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 
 use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::gstate::Rgb;
@@ -494,7 +494,7 @@ pub(crate) fn spot_setup(
     let kind = crate::overprint::classify(
         space,
         false,
-        pdfcer_core::settings::OverprintZeroTintScope::DeviceCmykOnly,
+        pdfcer_color::policy::OverprintZeroTintScope::DeviceCmykOnly,
     );
     let arity = space.components();
     let slots: Vec<(usize, std::sync::Arc<[u8]>)> = match &kind {

@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use pdfcer_core::graph::ObjectGraph as _;
 use pdfcer_core::object::Dict;
-use pdfcer_core::optimize::resubset::{FontUse, ResubsetRefusal, ResubsetRequest};
+use pdfcer_fonts::resubset::{FontUse, ResubsetRefusal, ResubsetRequest};
 
 use crate::font::FontEnvironment;
 use crate::font::coredata::{self, BaseEncoding};

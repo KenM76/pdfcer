@@ -2,7 +2,7 @@
 //! glyph matrices its preview draws, and the report's disclosures.
 
 use crate::content::ContentStream;
-use crate::text_edit::edit::{EditLayout, TextEditPreview, emit_tm, mat_mul};
+use crate::text_edit::edit::{EditLayout, TextEditPreview, emit_tm, mat_mul, preview_from_layout};
 use crate::text_edit::model::{BREAK_TAG, TEXT_BLOCK_TAG};
 use crate::text_edit::reflow_apply::{ReflowApplyError, origin_to_tm};
 use crate::text_edit::reflow_style::{Current, Item, code_bytes, emit_items, restore_bytes};
@@ -105,7 +105,7 @@ fn previews(input: &EmitInput<'_>, glyphs: Vec<Vec<Placed>>) -> Vec<TextEditPrev
             fallback: None,
         };
         let program = font.program.clone();
-        out.push(TextEditPreview::new(
+        out.push(preview_from_layout(
             input.page_index,
             layout,
             Vec::new(),

@@ -9,8 +9,8 @@ use pdfcer_core::forms::{ButtonKind, FieldType};
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::page_tree::Rect;
-use pdfcer_core::view::DocumentView;
 use pdfcer_core::widget_draw::{SynthesizedAppearance, SynthesizedKind, WidgetAppearances};
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{BlendMode, FillRule, PathBuilder, Stroke, Transform};
 
 use super::{

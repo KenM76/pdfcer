@@ -1,7 +1,7 @@
 // Test code: a failed fixture or unexpected shape should panic.
 #![allow(clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::compare::RegionKind;
+use pdfcer_annot::region_mark::RegionKind;
 
 use super::*;
 use crate::ChangedRegion;

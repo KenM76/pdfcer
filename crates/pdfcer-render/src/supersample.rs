@@ -104,7 +104,7 @@ pub(crate) fn tile_plan(
 /// `fine` carries the probe in fine whole-sheet pixels; the tile holding it
 /// answers (tile 0 answers one outside the sheet, as out of range).
 pub(crate) fn render_tiled(
-    doc: &pdfcer_core::view::DocumentView<'_>,
+    doc: &pdfcer_model::view::DocumentView<'_>,
     page: &pdfcer_core::page_tree::Page,
     scale: f32,
     region: Option<pdfcer_core::page_tree::Rect>,

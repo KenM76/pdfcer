@@ -12,7 +12,7 @@
 //! smaller pixmap needs no transform change; a partial last block stretches
 //! the image by under one device pixel.
 //!
-//! [`MinifyFilter::AreaAverage`]: pdfcer_core::settings::MinifyFilter::AreaAverage
+//! [`MinifyFilter::AreaAverage`]: pdfcer_image_codec::sampling::MinifyFilter::AreaAverage
 
 use tiny_skia::{Pixmap, Transform};
 

@@ -17,3 +17,4 @@
 )]
 
 pub mod space_audit;
+pub mod ssim;

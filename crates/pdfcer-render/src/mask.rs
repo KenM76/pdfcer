@@ -126,12 +126,13 @@
 //! is the same contract `image::ImageError` has for colour: a shortfall
 //! is named, never absorbed.
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_core::image_codec::{self, Codec, ImageCodecError};
 use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::settings::{CmykIntent, MaskResample};
-use pdfcer_core::view::DocumentView;
+use pdfcer_image_codec::sampling::MaskResample;
+use pdfcer_model::view::DocumentView;
 
 use crate::image::{decode_pairs, read_sample, resolve_space, row_stride};
 
@@ -1069,9 +1070,8 @@ impl ColourKey {
 /// Resolve a `/SMask`//`/Mask` entry to `(dictionary, still-encoded bytes)`.
 ///
 /// `doc.slice` rather than `span.slice(doc.bytes())` for the decision-018
-/// reason: on an [`EditSession`](pdfcer_core::edit::EditSession) view the
-/// payload may live in the R45 staging half, where there is no single
-/// buffer to index. A mask pdfcer *just wrote* this session is exactly the
+/// reason: on an editing session's view the payload may live in the R45
+/// staging half, where there is no single buffer to index. A mask pdfcer *just wrote* this session is exactly the
 /// case that must work.
 fn mask_stream<'d>(
     doc: &'d DocumentView<'_>,

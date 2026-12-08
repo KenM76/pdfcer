@@ -99,7 +99,7 @@
 
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, Name, Object};
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 
 /// Codes in a simple font's encoding (§9.6): one byte.
 const CODES: usize = 256;

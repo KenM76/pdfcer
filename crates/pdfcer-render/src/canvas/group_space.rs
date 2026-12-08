@@ -15,7 +15,7 @@ use crate::display_list::PoisonReason;
 /// The parameters a fresh colorant buffer needs on a page that has none.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct InkSetup {
-    pub intent: pdfcer_core::settings::CmykIntent,
+    pub intent: pdfcer_color::color::CmykIntent,
     pub max_bytes: Option<usize>,
 }
 

@@ -19,7 +19,7 @@ use std::cell::Cell;
 
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{
     FilterQuality, Mask, Paint, Pattern, Pixmap, PixmapPaint, Rect, SpreadMode, Transform,
 };

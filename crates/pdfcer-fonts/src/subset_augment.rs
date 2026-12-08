@@ -6,6 +6,9 @@
 //! supplied — and the embedded-subset floor asks it for a new program when
 //! route A (decision 172) finds no outline for a character. Core never sees
 //! a font path.
+//!
+//! Defined here rather than in `pdfcer-core` so a renderer can implement it
+//! without core; core re-exports it under `text_edit`.
 
 /// Which shared glyphs the identity check compares (decision 173 §3, I5).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -76,7 +79,7 @@ impl<'a> AugmentRequest<'a> {
     /// [`SubsetAugmenter`] without an edit session.
     ///
     /// ```
-    /// use pdfcer_core::text_edit::{AugmentRequest, OutlineCheck, ProgramAddressing};
+    /// use pdfcer_fonts::subset_augment::{AugmentRequest, OutlineCheck, ProgramAddressing};
     ///
     /// let known = [(1, 'A'), (2, 'B')];
     /// let request = AugmentRequest::new(b"sfnt", "ABCDEF+Face", &['C'])

@@ -6,8 +6,8 @@ use pdfcer_core::annot::{Annotation, Appearance, AppearanceKind, select_appearan
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::Object;
 use pdfcer_core::page_tree::Page;
-use pdfcer_core::view::DocumentView;
 use pdfcer_core::widget_draw::SynthesizedKind;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::Transform;
 
 use super::{markup, paint_appearance, paint_named_icon, widget};

@@ -1,4 +1,4 @@
-//! The [`FontResubsetter`](pdfcer_core::optimize::resubset::FontResubsetter) a shell installs for `pdfcer-core`'s optimize
+//! The [`FontResubsetter`](pdfcer_fonts::resubset::FontResubsetter) a shell installs for `pdfcer-core`'s optimize
 //! run: an embedded TrueType or CFF program with every glyph the document
 //! cannot draw emptied, and every glyph ID, table and mapping kept, and
 //! subsets of one face merged into one program (`docs/font-resubset-plan.md`).
@@ -10,7 +10,7 @@ mod merge;
 mod present;
 mod zero;
 
-use pdfcer_core::optimize::resubset::{
+use pdfcer_fonts::resubset::{
     FontResubsetter, PresentGlyphs, ResubsetProgram, ResubsetRefusal, ResubsetRequest,
 };
 
@@ -30,16 +30,17 @@ use crate::font::subset::{SubsetError, check_embedding_permission};
 /// # Example
 ///
 /// ```
-/// use pdfcer_core::optimize::resubset::ResubsetFonts;
+/// use pdfcer_fonts::resubset::FontResubsetter;
 /// use pdfcer_render::font::resubset::GLYPH_ZERO_RESUBSETTER;
 ///
-/// let request = ResubsetFonts::new(&GLYPH_ZERO_RESUBSETTER);
-/// # let _ = request;
+/// // Core's optimizer takes it as `ResubsetFonts::new(&GLYPH_ZERO_RESUBSETTER)`.
+/// let resubsetter: &dyn FontResubsetter = &GLYPH_ZERO_RESUBSETTER;
+/// # let _ = resubsetter;
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GlyphZeroResubsetter;
 
-/// The instance for [`pdfcer_core::optimize::resubset::ResubsetFonts::new`].
+/// The instance for `pdfcer_core::optimize::resubset::ResubsetFonts::new`.
 pub static GLYPH_ZERO_RESUBSETTER: GlyphZeroResubsetter = GlyphZeroResubsetter;
 
 impl FontResubsetter for GlyphZeroResubsetter {

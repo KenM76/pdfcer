@@ -86,7 +86,7 @@ pub(crate) mod opacity;
 /// half of `export_text`. Paginates around the shipped 16.1 boxed
 /// [`add_text`] rather than adding a second wrapper or a second emitter.
 pub mod placetext;
-pub mod program_glyphs;
+pub use pdfcer_fonts::program_glyphs;
 pub mod recognised_block;
 pub mod reflow;
 pub mod reflow_apply;
@@ -100,7 +100,7 @@ pub(crate) mod retype;
 pub mod same_program;
 pub(crate) mod sibling;
 pub(crate) mod size_span;
-pub mod subset_augment;
+pub use pdfcer_fonts::subset_augment;
 pub mod synth;
 pub(crate) mod unicode_map;
 pub mod workaround;

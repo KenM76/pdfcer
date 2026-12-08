@@ -1,10 +1,10 @@
-//! Outlines for a typing preview: [`pdfcer_core::text_edit::TextEditPreview`]
+//! Outlines for a typing preview: [`TextEditPreview`]
 //! turned into page-space glyph paths through the same font loading the
 //! page renderer uses, so a shell can draw typed text in the run's own font
 //! before the edit is committed.
 
-use pdfcer_core::text_edit::TextEditPreview;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
+use pdfcer_text::edit_preview::TextEditPreview;
 use tiny_skia::{Path, Transform};
 
 use crate::font::program::FontProgram;
@@ -50,7 +50,7 @@ pub struct PreviewOutlines {
 /// `Th`, `Trise`, `Tm` and the CTM). Fill with `preview.fill` and stroke
 /// with `preview.stroke` per `preview.render_mode` (§9.3.6).
 ///
-/// A glyph with [`PreviewGlyph::fallback`](pdfcer_core::text_edit::PreviewGlyph::fallback)
+/// A glyph with [`PreviewGlyph::fallback`](pdfcer_text::edit_preview::PreviewGlyph::fallback)
 /// set is drawn from `preview.fallback`'s face; a fallback face that does
 /// not load leaves those glyphs `None` and the rest drawn. `source` and
 /// `skipped` describe the run's own font.

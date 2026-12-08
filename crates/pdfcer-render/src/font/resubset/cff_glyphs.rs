@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use pdfcer_core::optimize::resubset::ResubsetRefusal;
+use pdfcer_fonts::resubset::ResubsetRefusal;
 use skrifa::raw::ps::cff::CffFontRef;
 use skrifa::raw::ps::cff::index::Index;
 use skrifa::raw::ps::cs::{self, CharstringContext, CharstringKind, CommandSink};

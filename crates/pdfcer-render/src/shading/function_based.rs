@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::settings::CmykIntent;
+use pdfcer_color::color::CmykIntent;
 
 use super::target::ShadeTarget;
 use super::{Geometry, Shading, ShadingDiagnostics, ShadingFunction, target_at, unit_terms};

@@ -60,6 +60,16 @@ paddle = ["pdfcer-core/paddle"]
 pdfcer-core.workspace = true
 # pdfcer-ink: in-ink compositing and coverage rules (one definition, shared).
 pdfcer-ink.workspace = true
+# In-workspace MIT leaves (also under pdfcer-core): render names the seam and
+# policy types at their defining crate rather than through core.
+pdfcer-annot.workspace = true
+pdfcer-color.workspace = true
+pdfcer-fonts.workspace = true
+pdfcer-function.workspace = true
+pdfcer-image-codec.workspace = true
+pdfcer-model.workspace = true
+pdfcer-optimize.workspace = true
+pdfcer-text.workspace = true
 # thiserror: error-type derive, same rationale + license (MIT OR Apache-2.0)
 # as pdfcer-core's entry.
 thiserror = "2"

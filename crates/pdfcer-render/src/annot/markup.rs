@@ -10,7 +10,7 @@ use pdfcer_core::annot::Annotation;
 use pdfcer_core::annot_author::{self, DERIVED_SUBTYPES, DerivedAppearance};
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::Object;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::Transform;
 
 use super::{

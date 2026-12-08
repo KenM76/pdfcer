@@ -129,6 +129,8 @@ use crate::view::DocumentView;
 use crate::writer::content::{emit_literal_string, emit_number};
 use crate::writer::{DirtySet, SaveOptions, WriteError, save_incremental};
 
+pub use pdfcer_text::edit_preview::{PreviewColour, PreviewGlyph, TextEditPreview};
+
 pub(crate) mod block_encode;
 
 // ===================================================================
@@ -2153,157 +2155,58 @@ impl FontWrites {
     }
 }
 
-/// A replacement laid out exactly as `crate::EditSession::edit_text` would
-/// commit it, with nothing written (`Pass 366.0`).
-///
-/// Returned by `crate::EditSession::edit_text_preview`. The glyph codes,
-/// positions and refusals come from the same plan the commit runs, so a
-/// shell drawing these glyphs while the operator types shows what Enter
-/// will produce. `pdfcer_render::edit_preview` turns it into outlines.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct TextEditPreview {
-    /// The page the run is on.
-    pub page_index: usize,
-    /// The font resource name (the `Tf` operand) the replacement is set in:
-    /// the run's own, or a same-face sibling under
-    /// [`EditOptions::sibling_fonts`].
-    pub font_resource: Vec<u8>,
-    /// That font's dictionary, as the session sees it.
-    pub font: Dict,
-    /// `/BaseFont`, verbatim.
-    pub base_font: String,
-    /// One entry per code of the replacement, in order.
-    pub glyphs: Vec<PreviewGlyph>,
-    /// The replacement's advance box `[x0, y0, x1, y1]` in page user space
-    /// (points, y up): the width the commit will occupy, and the font's
-    /// ascent to descent (§9.8 Table 122).
-    pub bbox: [f64; 4],
-    /// The run's non-stroking colour.
-    pub fill: PreviewColour,
-    /// The run's stroking colour (text render modes 1, 2, 5, 6).
-    pub stroke: PreviewColour,
-    /// The run's text rendering mode `Tr` (§9.3.6 Table 106).
-    pub render_mode: i64,
-    /// What the commit's [`EditReport::disclosures`] would say.
-    pub disclosures: Vec<String>,
-    /// The part of the request laid out, when the edit was narrowed to it:
-    /// the byte range of the request's `find` that is replaced and the
-    /// replacement text for it. `glyphs` and `bbox` cover that text only.
-    /// `None` when the whole `replace` was laid out.
-    ///
-    /// A match spanning several show operators is trimmed to what differs:
-    /// the common prefix and suffix of `find` and `replace` are left as the
-    /// producer placed them, keeping at least one `find` character (the
-    /// `span:` disclosure). Appending `_` to `"ab "` gives `Some((2..3, " _"))`.
-    pub rewritten: Option<(std::ops::Range<usize>, String)>,
-    /// The decoded font program the commit would embed in place of the
-    /// document's, when the edit augments a subset from an installed face
-    /// (decision 173, [`EditOptions::with_subset_augment`]). `font`'s
-    /// `/FontDescriptor` is then the new descriptor, inline, whose
-    /// `/FontFile2` does not resolve until the commit; draw from these bytes.
-    /// `None` when the document's own program is used.
-    pub font_program: Option<Vec<u8>>,
-    /// The decoded `/CIDToGIDMap` the commit would write in place of the
-    /// document's (ISO 32000-2 §9.7.4.2, Table 117), when the edit augments
-    /// a composite font whose map is a stream: `font`'s descendant then
-    /// refers to a stream that does not resolve until the commit; map CIDs
-    /// to glyphs through these bytes. `None` when the document's own map, or
-    /// `/Identity`, applies.
-    pub cid_to_gid: Option<Vec<u8>>,
-    /// The face the characters the run's font cannot take are set in, under
-    /// [`EditOptions::fallback`]; the glyphs with
-    /// [`PreviewGlyph::fallback`] set are drawn from it. `None` otherwise.
-    pub fallback: Option<PreviewFallback>,
-}
-
-/// One glyph of a [`TextEditPreview`].
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub struct PreviewGlyph {
-    /// The character typed, when the code maps back to one.
-    pub ch: Option<char>,
-    /// The character code the commit will write (§9.4.3).
-    pub code: u32,
-    /// Glyph space in text-space units (one unit = one em at size 1) to page
-    /// user space: `[Tfs×Th 0 0 Tfs x Trise] × Tm × CTM` (§9.4.4). A font
-    /// program's outline, scaled by `1/unitsPerEm`, lands on the page
-    /// through this matrix.
-    pub matrix: [f64; 6],
-    /// Whether the glyph is set in [`TextEditPreview::fallback`]'s face
-    /// rather than the run's font; `code` is then that face's code.
-    pub fallback: bool,
-}
-
-/// A run's colour as its operators set it (§8.6.4).
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub enum PreviewColour {
-    /// DeviceGray, one component in `0..=1`. Also the initial colour.
-    Gray(f64),
-    /// DeviceRGB.
-    Rgb([f64; 3]),
-    /// DeviceCMYK.
-    Cmyk([f64; 4]),
-    /// Any other space (ICC-based, Separation, a pattern…); the operator
-    /// bytes that set it.
-    Other(Vec<u8>),
-}
-
-impl PreviewColour {
-    fn from_state(state: &FillState) -> Self {
-        match state {
-            FillState::Default => Self::Gray(0.0),
-            FillState::Device { space, comps, raw } => match (space, comps.as_slice()) {
-                (DeviceSpace::Gray, [g]) => Self::Gray(*g),
-                (DeviceSpace::Rgb, [r, g, b]) => Self::Rgb([*r, *g, *b]),
-                (DeviceSpace::Cmyk, [c, m, y, k]) => Self::Cmyk([*c, *m, *y, *k]),
-                _ => Self::Other(raw.clone()),
-            },
-            FillState::Other { raw } => Self::Other(raw.clone()),
-        }
+/// A run's colour state as a preview colour (§8.6.4).
+fn preview_colour(state: &FillState) -> PreviewColour {
+    match state {
+        FillState::Default => PreviewColour::Gray(0.0),
+        FillState::Device { space, comps, raw } => match (space, comps.as_slice()) {
+            (DeviceSpace::Gray, [g]) => PreviewColour::Gray(*g),
+            (DeviceSpace::Rgb, [r, g, b]) => PreviewColour::Rgb([*r, *g, *b]),
+            (DeviceSpace::Cmyk, [c, m, y, k]) => PreviewColour::Cmyk([*c, *m, *y, *k]),
+            _ => PreviewColour::Other(raw.clone()),
+        },
+        FillState::Other { raw } => PreviewColour::Other(raw.clone()),
     }
 }
 
-impl TextEditPreview {
-    pub(crate) fn new(
-        page_index: usize,
-        layout: EditLayout,
-        disclosures: Vec<String>,
-        rewritten: Option<(std::ops::Range<usize>, String)>,
-        font_program: Option<Vec<u8>>,
-    ) -> Self {
-        let (fallback, flags) = layout.fallback.unzip();
-        let flags = flags.unwrap_or_default();
-        Self {
-            page_index,
-            font_resource: layout.font_name,
-            font: layout.font_dict,
-            base_font: layout.base_font,
-            glyphs: layout
-                .glyphs
-                .into_iter()
-                .enumerate()
-                .map(|(i, (ch, code, matrix))| PreviewGlyph {
-                    ch,
-                    code,
-                    matrix,
-                    fallback: flags.get(i).copied().unwrap_or(false),
-                })
-                .collect(),
-            bbox: layout.bbox,
-            fill: PreviewColour::from_state(&layout.fill),
-            stroke: PreviewColour::from_state(&layout.stroke),
-            // `Tr` is an integer operand (Table 106); 0 when unset.
-            #[allow(clippy::cast_possible_truncation)] // 0..=7 by §9.3.6
-            render_mode: layout.render_mode as i64,
-            disclosures,
-            rewritten,
-            font_program,
-            cid_to_gid: None,
-            fallback,
-        }
+/// The preview of `layout`, as `EditSession::edit_text_preview` returns it.
+pub(crate) fn preview_from_layout(
+    page_index: usize,
+    layout: EditLayout,
+    disclosures: Vec<String>,
+    rewritten: Option<(std::ops::Range<usize>, String)>,
+    font_program: Option<Vec<u8>>,
+) -> TextEditPreview {
+    let (fallback, flags) = layout.fallback.unzip();
+    let flags = flags.unwrap_or_default();
+    let mut preview = TextEditPreview::new(
+        page_index,
+        layout.font_name,
+        layout.font_dict,
+        layout.base_font,
+    );
+    preview.glyphs = layout
+        .glyphs
+        .into_iter()
+        .enumerate()
+        .map(|(i, (ch, code, matrix))| {
+            PreviewGlyph::new(ch, code, matrix)
+                .with_fallback(flags.get(i).copied().unwrap_or(false))
+        })
+        .collect();
+    preview.bbox = layout.bbox;
+    preview.fill = preview_colour(&layout.fill);
+    preview.stroke = preview_colour(&layout.stroke);
+    // `Tr` is an integer operand (Table 106); 0 when unset.
+    #[allow(clippy::cast_possible_truncation)] // 0..=7 by §9.3.6
+    {
+        preview.render_mode = layout.render_mode as i64;
     }
+    preview.disclosures = disclosures;
+    preview.rewritten = rewritten;
+    preview.font_program = font_program;
+    preview.fallback = fallback;
+    preview
 }
 
 /// The replacement text as the edit lays it out: one entry per code, in the

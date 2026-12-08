@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::settings::OverprintZeroTintScope;
+use pdfcer_color::policy::OverprintZeroTintScope;
 
 use super::{ColorRamp, GRADIENT_SAMPLES, Shading};
 use crate::canvas::SpotInk;

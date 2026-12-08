@@ -19,9 +19,9 @@ use pdfcer_core::mesh_shading::{
 };
 use pdfcer_core::object::{Dict, Name, ObjId, Object};
 use pdfcer_core::page_tree;
-use pdfcer_core::settings::MeshPatchPadding;
 use pdfcer_core::writer::IdentityEncoder;
 use pdfcer_core::writer::serialize::write_object;
+use pdfcer_function::mesh_shading::MeshPatchPadding;
 use pdfcer_render::RenderedPage;
 
 const SCALE: f32 = 2.0;

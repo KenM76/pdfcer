@@ -5,6 +5,9 @@
 //! [`EmbeddedGlyphs`] implementation on the session — `pdfcer-render`'s
 //! `EmbeddedProgramGlyphs` — and the embedded-subset floor asks it whether a
 //! character the page never shows is nevertheless outlined in the program.
+//!
+//! Defined here rather than in `pdfcer-core` so a renderer can implement it
+//! without core; core re-exports it under `text_edit`.
 
 /// One glyph an embedded font program draws for a character.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,7 +31,7 @@ impl ProgramGlyph {
 /// Reads embedded font programs on `pdfcer-core`'s behalf.
 ///
 /// Supplied per edit through
-/// [`EditOptions::with_embedded_glyphs`](crate::text_edit::EditOptions::with_embedded_glyphs).
+/// `pdfcer_core::text_edit::EditOptions::with_embedded_glyphs`.
 /// Implementations must be pure functions of their arguments, so a preview
 /// and the commit of the same edit agree.
 pub trait EmbeddedGlyphs: Send + Sync + std::fmt::Debug {

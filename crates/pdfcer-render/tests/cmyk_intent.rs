@@ -52,9 +52,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree;
-use pdfcer_core::settings::CmykIntent;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 /// Build an offset-consistent classic PDF from `(number, body)` pairs.

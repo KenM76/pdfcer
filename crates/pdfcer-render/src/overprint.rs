@@ -143,7 +143,7 @@
 //! [`ComponentRule`] for where that choice is made visible.
 
 use crate::color::{ColorSpace, Colorant};
-use pdfcer_core::settings::{CmykIntent, OverprintZeroTintScope};
+use pdfcer_color::{color::CmykIntent, policy::OverprintZeroTintScope};
 
 /// A spot colorant's name and its tint curve — the pair a plane is
 /// allocated from (`Pass 238.0`). Shared by the image decoder and the

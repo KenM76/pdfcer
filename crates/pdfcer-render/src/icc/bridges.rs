@@ -60,7 +60,7 @@ impl ColorBridges {
         &self,
         space: &crate::color::ColorSpace,
         comps: &[f32],
-        intent: pdfcer_core::settings::CmykIntent,
+        intent: pdfcer_color::color::CmykIntent,
         diag: &mut crate::color::ColorDiagnostics,
     ) -> Option<crate::gstate::Rgb> {
         if let Some(bridge) = &self.display
@@ -119,7 +119,7 @@ impl ColorBridges {
 pub(crate) fn ink_on_screen(
     bridge: &IccBridge,
     comps: &[f32],
-    intent: pdfcer_core::settings::CmykIntent,
+    intent: pdfcer_color::color::CmykIntent,
 ) -> Option<crate::gstate::Rgb> {
     let [c, m, y, k] = bridge.convert_components(comps)?;
     Some(crate::gstate::Rgb::from_cmyk(intent, c, m, y, k))

@@ -90,15 +90,11 @@ pub(crate) fn begin(
     let shown_chars = shown_chars(&t, &shown);
     let known = known_pairs(&t);
     let base_font = base_font(doc, &t.descendant).ok_or("the descendant has no /BaseFont")?;
-    let request = AugmentRequest {
-        program: &t.program,
-        base_font: &base_font,
-        chars: &append,
-        shown: &shown_chars,
-        outline_check: settings.outline_check,
-        hinting_mismatch: settings.hinting_mismatch,
-        addressing: ProgramAddressing::CidKeyed(&known),
-    };
+    let request = AugmentRequest::new(&t.program, &base_font, &append)
+        .with_shown(&shown_chars)
+        .with_outline_check(settings.outline_check)
+        .with_hinting_mismatch(settings.hinting_mismatch)
+        .with_addressing(ProgramAddressing::CidKeyed(&known));
     let mut program = settings.source.augment(&request).map_err(|r| r.reason)?;
     let cmap_note = same_program::augmented_cmap(doc, glyphs, mode, &mut program.program);
     if program.program.len() > crate::font_embed_missing::MAX_DONOR_BYTES {
@@ -484,15 +480,11 @@ pub(crate) fn augmentable(
     };
     let shown_chars = shown_chars(&t, &shown);
     let known = known_pairs(&t);
-    let mut request = AugmentRequest {
-        program: &t.program,
-        base_font: &base_font,
-        chars: &[],
-        shown: &shown_chars,
-        outline_check: settings.outline_check,
-        hinting_mismatch: settings.hinting_mismatch,
-        addressing: ProgramAddressing::CidKeyed(&known),
-    };
+    let mut request = AugmentRequest::new(&t.program, &base_font, &[])
+        .with_shown(&shown_chars)
+        .with_outline_check(settings.outline_check)
+        .with_hinting_mismatch(settings.hinting_mismatch)
+        .with_addressing(ProgramAddressing::CidKeyed(&known));
     let chars: Vec<char> = settings
         .source
         .candidates(&request)

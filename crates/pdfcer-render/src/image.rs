@@ -134,6 +134,7 @@
 
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::filters::{self, FilterError};
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::image_codec::peak::DecodeLimits;
@@ -141,8 +142,7 @@ use pdfcer_core::image_codec::{
     self, Codec, CodecColorModel, CodedImage, DecodeOptions, ImageCodecError, SizeLimit,
 };
 use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::settings::CmykIntent;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{Pixmap, PremultipliedColorU8};
 
 use crate::cancel::RenderCancel;
@@ -1528,7 +1528,7 @@ fn decode_sampled(
             // Pinned by `a_grey_image_is_never_upgraded_whatever_the_scope`,
             // so if the `!in_image_sample` guard is ever removed this becomes
             // a failing test rather than a stale comment.
-            pdfcer_core::settings::OverprintZeroTintScope::DeviceCmykOnly,
+            pdfcer_color::policy::OverprintZeroTintScope::DeviceCmykOnly,
         ) {
             Some(k @ crate::overprint::SourceKind::SeparationOrDeviceN { .. }) => Some(k),
             _ => None,
@@ -3465,7 +3465,7 @@ fn resolve_indexed(
             // Pinned by `a_grey_image_is_never_upgraded_whatever_the_scope`,
             // so if the `!in_image_sample` guard is ever removed this becomes
             // a failing test rather than a stale comment.
-            pdfcer_core::settings::OverprintZeroTintScope::DeviceCmykOnly,
+            pdfcer_color::policy::OverprintZeroTintScope::DeviceCmykOnly,
         ) {
             Some(k @ crate::overprint::SourceKind::SeparationOrDeviceN { .. }) => Some(k),
             _ => None,

@@ -5,10 +5,10 @@
 //! still delays whatever the operator asked for next. So the assertion
 //! here is about ELAPSED TIME, not about the returned value.
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::content::ContentStream;
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree;
-use pdfcer_core::settings::CmykIntent;
 use pdfcer_core::view::DocumentView;
 use pdfcer_render::cancel::RenderCancel;
 use pdfcer_render::font::FontEnvironment;

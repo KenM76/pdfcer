@@ -1,7 +1,7 @@
 //! Decision 173 §3: is an installed face the font an embedded subset was cut
 //! from? Every check is required; only the compared set (I5) has a setting.
 
-use pdfcer_core::text_edit::postscript_name_matches;
+use pdfcer_fonts::replacement_faces::postscript_name_matches;
 use skrifa::raw::TableProvider;
 use skrifa::raw::types::NameId;
 use skrifa::{FontRef, MetadataProvider};

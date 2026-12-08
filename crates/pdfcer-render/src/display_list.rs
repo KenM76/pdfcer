@@ -143,7 +143,7 @@ use std::sync::Arc;
 
 use pdfcer_core::object::ObjId;
 use pdfcer_core::page_tree::{Page, Rect as PageRect};
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{FillRule, Mask, Path, Pixmap, Stroke, Transform};
 
 use crate::canvas::{Brush, BrushSpec, Canvas, LayerPaint};

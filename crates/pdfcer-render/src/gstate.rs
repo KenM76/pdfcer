@@ -57,7 +57,7 @@
 //! docs §1–§2 for why an untagged device colour has no "correct" RGB
 //! and pdfcer is therefore choosing rather than matching.
 
-use pdfcer_core::settings::CmykIntent;
+use pdfcer_color::color::CmykIntent;
 use tiny_skia::Transform;
 
 /// A 2-D affine transform in `f64`, kept alongside the `f32`

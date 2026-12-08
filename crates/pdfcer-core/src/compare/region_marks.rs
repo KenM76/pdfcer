@@ -9,6 +9,8 @@ use crate::annot_author::{Color, MarkupSpec};
 use crate::edit::{CommandKind, EditError, EditSession, MarkupNote, MarkupOptions};
 use pdfcer_model::page_tree::Rect;
 
+pub use pdfcer_annot::region_mark::{RegionKind, RegionMark};
+
 use super::result::{INSERTED_COLOR, REPLACED_COLOR, ResultError, ResultOptions, Unmarked};
 
 /// Cloud intensity of a changed-region mark (`/BE /I`, §12.5.4).
@@ -17,56 +19,6 @@ const CLOUD: f64 = 1.0;
 const MARGIN: f64 = 3.0;
 /// How far inside the page edge an inserted page's frame is drawn, points.
 const INSET: f64 = 4.0;
-
-/// What a region mark says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum RegionKind {
-    /// The page's appearance changed here: an orange revision cloud.
-    Changed,
-    /// The whole page has no counterpart in the old document: a blue frame
-    /// just inside `rect`.
-    InsertedPage,
-}
-
-/// One region to mark.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct RegionMark {
-    /// 0-based page of the session's document.
-    pub page: usize,
-    /// The region (or, for [`RegionKind::InsertedPage`], the page box) in
-    /// the page's default user space.
-    pub rect: Rect,
-    /// Which mark to draw.
-    pub kind: RegionKind,
-    /// The annotation's note.
-    pub note: String,
-}
-
-impl RegionMark {
-    /// A changed region.
-    #[must_use]
-    pub fn changed(page: usize, rect: Rect, note: impl Into<String>) -> Self {
-        Self {
-            page,
-            rect,
-            kind: RegionKind::Changed,
-            note: note.into(),
-        }
-    }
-
-    /// A page only the new document has; `page_box` is its crop box.
-    #[must_use]
-    pub fn inserted_page(page: usize, page_box: Rect, note: impl Into<String>) -> Self {
-        Self {
-            page,
-            rect: page_box,
-            kind: RegionKind::InsertedPage,
-            note: note.into(),
-        }
-    }
-}
 
 /// What [`mark_regions`] did.
 #[derive(Debug, Clone, PartialEq)]
@@ -143,8 +95,9 @@ fn mark_one(
         ..MarkupOptions::default()
     };
     let (rect, color, effect) = match m.kind {
-        RegionKind::Changed => (grow(m.rect, MARGIN), REPLACED_COLOR, Some(CLOUD)),
         RegionKind::InsertedPage => (grow(m.rect, -INSET), INSERTED_COLOR, None),
+        // `RegionKind` is non-exhaustive: any other kind is drawn as a change.
+        _ => (grow(m.rect, MARGIN), REPLACED_COLOR, Some(CLOUD)),
     };
     let spec = square(rect, color, effect);
     session

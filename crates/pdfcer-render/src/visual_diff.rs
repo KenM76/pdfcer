@@ -5,8 +5,8 @@
 //! with the same page count.
 
 use pdfcer_core::document::Document;
-use pdfcer_core::optimize::structural_similarity;
 use pdfcer_core::page_tree::{self, PageTreeError};
+use pdfcer_optimize::ssim::structural_similarity;
 use tiny_skia::Pixmap;
 
 use crate::{RenderError, RenderOptions, RenderedPage, render_page_with};

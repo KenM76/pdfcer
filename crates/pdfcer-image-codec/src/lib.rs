@@ -120,6 +120,7 @@ pub mod jpx;
 #[cfg(feature = "jxl")]
 pub mod jxl;
 pub mod peak;
+pub mod sampling;
 
 /// Evidence bounds: declared geometry checked against the codestream's own
 /// length (decision 227).

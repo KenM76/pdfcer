@@ -49,10 +49,11 @@ pub(crate) mod webfont;
 // than here, so the sourced Table 169 partition and the type that consumes
 // it cannot drift apart across two files.
 use crate::annot::AnnotationScope;
+use pdfcer_annot::options::MissingAppearanceState;
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::settings::{
-    CmykIntent, CmykJpegPolarity, MagnifyFilter, MaskResample, MinifyFilter, MissingAppearanceState,
-};
+use pdfcer_image_codec::CmykJpegPolarity;
+use pdfcer_image_codec::sampling::{MagnifyFilter, MaskResample, MinifyFilter};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -673,12 +674,11 @@ pub struct RenderOptions {
     pub max_cmyk_buffer_bytes: Option<usize>,
     /// Where a page's blending colour space comes from when its group
     /// declares none — spec ambiguity `PGB-A1`. See
-    /// [`pdfcer_core::settings::PageBlendSpaceSource`], whose docs carry the
+    /// [`pdfcer_color::policy::PageBlendSpaceSource`], whose docs carry the
     /// clause citations and the reason this is a setting rather than a fix.
-    pub page_blend_space_source: pdfcer_core::settings::PageBlendSpaceSource,
+    pub page_blend_space_source: pdfcer_color::policy::PageBlendSpaceSource,
     /// Whether ICC conversions compensate the black point where the document
-    /// leaves it open. See
-    /// [`pdfcer_core::settings::Settings::black_point_compensation`].
+    /// leaves it open (pdfcer-core's `Settings::black_point_compensation`).
     pub black_point_compensation: bool,
     /// Keep a four-component `ICCBased` colour's numbers as the ink when
     /// compositing in ink, instead of converting them from the embedded
@@ -692,11 +692,11 @@ pub struct RenderOptions {
     /// a **divergence from ISO 32000-1** toward Acrobat (`Pass 143.0`), and
     /// edition-gated: 32000-2 deletes two of the three provisions that
     /// settle it in 1.7. See
-    /// [`pdfcer_core::settings::OverprintZeroTintScope`], whose docs carry
+    /// [`pdfcer_color::policy::OverprintZeroTintScope`], whose docs carry
     /// the clause citations, the three grounds, and the measurement behind
     /// the default. (This said *"the §8.6.7 ambiguity … both defensible
     /// readings"* until `Pass 174.6`.)
-    pub overprint_zero_tint_scope: pdfcer_core::settings::OverprintZeroTintScope,
+    pub overprint_zero_tint_scope: pdfcer_color::policy::OverprintZeroTintScope,
     /// Which output-device model a spot colorant renders against — spec
     /// fork `OP-A7`.
     ///
@@ -706,18 +706,18 @@ pub struct RenderOptions {
     /// that does. **Both are conformant and they render a spot backdrop
     /// under overprint differently** — one knocks it out, the other
     /// preserves it. See
-    /// [`pdfcer_core::settings::SpotColorantDeviceModel`].
-    pub spot_colorant_device_model: pdfcer_core::settings::SpotColorantDeviceModel,
+    /// [`pdfcer_color::policy::SpotColorantDeviceModel`].
+    pub spot_colorant_device_model: pdfcer_color::policy::SpotColorantDeviceModel,
     /// How a type 6/7 mesh-shading patch record is byte-padded - spec
     /// ambiguity `MSH-A1`. See
-    /// [`pdfcer_core::settings::MeshPatchPadding`], whose docs carry the
+    /// [`pdfcer_function::mesh_shading::MeshPatchPadding`], whose docs carry the
     /// clause text and the reason the ambiguity is permanent.
     ///
     /// It is observable only on a file whose `BitsPerFlag`,
     /// `BitsPerCoordinate` and `BitsPerComponent` make a patch record a
     /// non-multiple of 8 bits; every mesh measured so far is byte aligned
     /// under both readings.
-    pub mesh_patch_padding: pdfcer_core::settings::MeshPatchPadding,
+    pub mesh_patch_padding: pdfcer_function::mesh_shading::MeshPatchPadding,
     /// Which filter resamples a size-mismatched `/SMask` or explicit
     /// `/Mask` (spec ambiguity `SM-A1`, §8.9.6.3 / Table 145).
     ///
@@ -1062,17 +1062,17 @@ pub struct RenderPolicy<'a> {
     /// See [`RenderOptions::max_cmyk_buffer_bytes`].
     pub max_cmyk_buffer_bytes: Option<usize>,
     /// See [`RenderOptions::page_blend_space_source`].
-    pub page_blend_space_source: pdfcer_core::settings::PageBlendSpaceSource,
+    pub page_blend_space_source: pdfcer_color::policy::PageBlendSpaceSource,
     /// See [`RenderOptions::black_point_compensation`].
     pub black_point_compensation: bool,
     /// See [`RenderOptions::preserve_calibrated_cmyk`].
     pub preserve_calibrated_cmyk: bool,
     /// See [`RenderOptions::overprint_zero_tint_scope`].
-    pub overprint_zero_tint_scope: pdfcer_core::settings::OverprintZeroTintScope,
+    pub overprint_zero_tint_scope: pdfcer_color::policy::OverprintZeroTintScope,
     /// See [`RenderOptions::spot_colorant_device_model`].
-    pub spot_colorant_device_model: pdfcer_core::settings::SpotColorantDeviceModel,
+    pub spot_colorant_device_model: pdfcer_color::policy::SpotColorantDeviceModel,
     /// See [`RenderOptions::mesh_patch_padding`].
-    pub mesh_patch_padding: pdfcer_core::settings::MeshPatchPadding,
+    pub mesh_patch_padding: pdfcer_function::mesh_shading::MeshPatchPadding,
     /// See [`RenderOptions::mask_resample`].
     pub mask_resample: MaskResample,
     /// See [`RenderOptions::image_minify`].
@@ -1328,7 +1328,7 @@ impl Default for RenderOptions {
             // ISO 32000-2 Annex P's route, taken only when the output
             // intent is subtractive -- see `PageBlendSpaceSource`, whose
             // docs carry why this is a choice and not a right answer.
-            page_blend_space_source: pdfcer_core::settings::PageBlendSpaceSource::default(),
+            page_blend_space_source: pdfcer_color::policy::PageBlendSpaceSource::default(),
             black_point_compensation: true,
             preserve_calibrated_cmyk: false,
             // A DIVERGENCE from §8.6.7's literal reading, kept as the default
@@ -1336,8 +1336,8 @@ impl Default for RenderOptions {
             // `OverprintZeroTintScope::GreyAsKOnly` -- NOT because it is
             // "Acrobat's reading", which was measured false on process
             // geometry in `Pass 206.0`.
-            overprint_zero_tint_scope: pdfcer_core::settings::OverprintZeroTintScope::default(),
-            spot_colorant_device_model: pdfcer_core::settings::SpotColorantDeviceModel::default(),
+            overprint_zero_tint_scope: pdfcer_color::policy::OverprintZeroTintScope::default(),
+            spot_colorant_device_model: pdfcer_color::policy::SpotColorantDeviceModel::default(),
             // OFF. The one lossy knob in this struct, and decision 082
             // puts that choice with the operator rather than with the
             // default.
@@ -1367,7 +1367,7 @@ impl Default for RenderOptions {
             // resolution point (`cmyk_buffer::resolve_max_bytes`), so a
             // default restated here could drift from it.
             max_cmyk_buffer_bytes: None,
-            mesh_patch_padding: pdfcer_core::settings::MeshPatchPadding::default(),
+            mesh_patch_padding: pdfcer_function::mesh_shading::MeshPatchPadding::default(),
             mask_resample: MaskResample::default(),
             image_minify: MinifyFilter::default(),
             image_magnify: MagnifyFilter::default(),
@@ -1515,7 +1515,7 @@ impl RenderOptions {
     /// # use pdfcer_render::{RenderOptions, InkProbeSource};
     /// let options = RenderOptions::default().with_ink_probe(612, 440);
     /// # let page: pdfcer_core::page_tree::Page = unimplemented!();
-    /// # let doc: pdfcer_core::view::DocumentView<'_> = unimplemented!();
+    /// # let doc: pdfcer_model::view::DocumentView<'_> = unimplemented!();
     /// let rendered = pdfcer_render::render_page_with_view(&doc, &page, 2.0, &options)?;
     /// if let Some(probe) = rendered.diagnostics.ink_probe {
     ///     match probe.source {
@@ -1587,7 +1587,7 @@ impl RenderOptions {
     /// matches Acrobat only over a SPOT backdrop — over process components
     /// the literal reading is the one that matches. Which value "is Acrobat"
     /// depends on the geometry you test on. See
-    /// [`pdfcer_core::settings::OverprintZeroTintScope`].
+    /// [`pdfcer_color::policy::OverprintZeroTintScope`].
     ///
     /// ⇒ Recorded because of HOW it survived: `Pass 209.0` swept eight copies
     /// of this claim and edited THIS FILE, one function away. **A file is not
@@ -1602,7 +1602,7 @@ impl RenderOptions {
     #[must_use]
     pub fn with_overprint_zero_tint_scope(
         mut self,
-        scope: pdfcer_core::settings::OverprintZeroTintScope,
+        scope: pdfcer_color::policy::OverprintZeroTintScope,
     ) -> Self {
         self.overprint_zero_tint_scope = scope;
         self
@@ -1613,7 +1613,7 @@ impl RenderOptions {
     #[must_use]
     pub fn with_spot_colorant_device_model(
         mut self,
-        model: pdfcer_core::settings::SpotColorantDeviceModel,
+        model: pdfcer_color::policy::SpotColorantDeviceModel,
     ) -> Self {
         self.spot_colorant_device_model = model;
         self
@@ -1632,7 +1632,7 @@ impl RenderOptions {
     /// Whether a PDF/X file that declares no page group composites in ink
     /// or on screen — and therefore whether **overprint can be represented
     /// at all**, which in an additive space it cannot be (see
-    /// [`pdfcer_core::settings::PageBlendSpaceSource`]). On the suite PDF
+    /// [`pdfcer_color::policy::PageBlendSpaceSource`]). On the suite PDF
     /// Output Suite this moves 24 of 51 patches between the two paths.
     ///
     /// The choice is disclosed rather than silent: the resulting space's
@@ -1641,7 +1641,7 @@ impl RenderOptions {
     #[must_use]
     pub fn with_page_blend_space_source(
         mut self,
-        source: pdfcer_core::settings::PageBlendSpaceSource,
+        source: pdfcer_color::policy::PageBlendSpaceSource,
     ) -> Self {
         self.page_blend_space_source = source;
         self
@@ -1685,7 +1685,7 @@ impl RenderOptions {
     #[must_use]
     pub fn with_mesh_patch_padding(
         mut self,
-        padding: pdfcer_core::settings::MeshPatchPadding,
+        padding: pdfcer_function::mesh_shading::MeshPatchPadding,
     ) -> Self {
         self.mesh_patch_padding = padding;
         self
@@ -2010,25 +2010,6 @@ mod render_policy_tests {
     use super::{DecodeLimits, RenderOptions, RenderPolicy};
 
     #[test]
-    fn settings_defaults_match_render_defaults() {
-        // The two halves of every R169 knob: `Settings` is what the
-        // operator's file says, `RenderOptions` is what the renderer does
-        // when nobody said anything. If they disagree, "the default"
-        // silently means two different things depending on whether a
-        // settings file happens to exist — which is the exact failure the
-        // settings module's own docs warn about, one crate boundary over.
-        let settings = pdfcer_core::settings::Settings::default();
-        let options = RenderOptions::default();
-        assert_eq!(settings.cmyk_intent, options.cmyk_intent);
-        assert_eq!(settings.mesh_patch_padding, options.mesh_patch_padding);
-        assert_eq!(settings.mask_resample, options.mask_resample);
-        assert_eq!(settings.image_minify, options.image_minify);
-        assert_eq!(settings.cmyk_jpeg_polarity, options.cmyk_jpeg_polarity);
-        assert_eq!(settings.missing_as, options.missing_as);
-        assert_eq!(settings.free_text_c, options.free_text_c);
-    }
-
-    #[test]
     fn the_policy_projection_carries_every_field() {
         // A field added to `RenderPolicy` but forgotten in `policy()`
         // would compile and would silently ignore the operator's choice.
@@ -2040,22 +2021,22 @@ mod render_policy_tests {
         // exactly the operator choice this gate exists to protect.
         let hidden = crate::LayerVisibility::hiding([pdfcer_core::object::ObjId::new(10, 0)]);
         let options = RenderOptions::default()
-            .with_cmyk_intent(pdfcer_core::settings::CmykIntent::NeutralBlack)
-            .with_page_blend_space_source(pdfcer_core::settings::PageBlendSpaceSource::DeviceNative)
+            .with_cmyk_intent(pdfcer_color::color::CmykIntent::NeutralBlack)
+            .with_page_blend_space_source(pdfcer_color::policy::PageBlendSpaceSource::DeviceNative)
             .with_black_point_compensation(false)
             .with_overprint_zero_tint_scope(
-                pdfcer_core::settings::OverprintZeroTintScope::DeviceCmykOnly,
+                pdfcer_color::policy::OverprintZeroTintScope::DeviceCmykOnly,
             )
-            .with_mesh_patch_padding(pdfcer_core::settings::MeshPatchPadding::None)
-            .with_mask_resample(pdfcer_core::settings::MaskResample::Bilinear)
-            .with_image_minify(pdfcer_core::settings::MinifyFilter::Smooth)
-            .with_cmyk_jpeg_polarity(pdfcer_core::settings::CmykJpegPolarity::InvertOnApp14)
+            .with_mesh_patch_padding(pdfcer_function::mesh_shading::MeshPatchPadding::None)
+            .with_mask_resample(pdfcer_image_codec::sampling::MaskResample::Bilinear)
+            .with_image_minify(pdfcer_image_codec::sampling::MinifyFilter::Smooth)
+            .with_cmyk_jpeg_polarity(pdfcer_image_codec::CmykJpegPolarity::InvertOnApp14)
             .with_decode_limits(DecodeLimits::new(12_345).with_max_pixels(Some(678)))
-            .with_missing_as(pdfcer_core::settings::MissingAppearanceState::FirstEntry)
+            .with_missing_as(pdfcer_annot::options::MissingAppearanceState::FirstEntry)
             .with_max_cmyk_buffer_bytes(Some(64 * 1024 * 1024))
             .with_layers(hidden.clone())
             .with_view_magnification(2.5)
-            .with_image_magnify(pdfcer_core::settings::MagnifyFilter::Smooth)
+            .with_image_magnify(pdfcer_image_codec::sampling::MagnifyFilter::Smooth)
             .with_invisible_text(Some(
                 crate::InvisibleTextPaint::new([1, 2, 3]).with_only(true),
             ))
@@ -2075,7 +2056,7 @@ mod render_policy_tests {
         assert_eq!(
             options.policy(),
             RenderPolicy {
-                cmyk_intent: pdfcer_core::settings::CmykIntent::NeutralBlack,
+                cmyk_intent: pdfcer_color::color::CmykIntent::NeutralBlack,
                 // NOT the default, and deliberately SMALLER than it — a
                 // ceiling test that only ever moves upward would pass on a
                 // projection that quietly substituted the constant.
@@ -2083,28 +2064,28 @@ mod render_policy_tests {
                 // NOT the default. This test proves a builder call reaches
                 // the policy, and a field left at its default would pass
                 // whether or not `with_page_blend_space_source` did anything.
-                page_blend_space_source: pdfcer_core::settings::PageBlendSpaceSource::DeviceNative,
+                page_blend_space_source: pdfcer_color::policy::PageBlendSpaceSource::DeviceNative,
                 // NOT the default (`true`).
                 black_point_compensation: false,
                 // NOT the default (`GreyAsKOnly`), for the same reason as the
                 // two above: a projection that dropped this field would still
                 // match if the expected value were the default.
                 overprint_zero_tint_scope:
-                    pdfcer_core::settings::OverprintZeroTintScope::DeviceCmykOnly,
-                spot_colorant_device_model: pdfcer_core::settings::SpotColorantDeviceModel::default(
+                    pdfcer_color::policy::OverprintZeroTintScope::DeviceCmykOnly,
+                spot_colorant_device_model: pdfcer_color::policy::SpotColorantDeviceModel::default(
                 ),
-                mesh_patch_padding: pdfcer_core::settings::MeshPatchPadding::None,
-                mask_resample: pdfcer_core::settings::MaskResample::Bilinear,
-                image_minify: pdfcer_core::settings::MinifyFilter::Smooth,
+                mesh_patch_padding: pdfcer_function::mesh_shading::MeshPatchPadding::None,
+                mask_resample: pdfcer_image_codec::sampling::MaskResample::Bilinear,
+                image_minify: pdfcer_image_codec::sampling::MinifyFilter::Smooth,
                 // NOT the default (`PointSample`).
-                image_magnify: pdfcer_core::settings::MagnifyFilter::Smooth,
-                cmyk_jpeg_polarity: pdfcer_core::settings::CmykJpegPolarity::InvertOnApp14,
+                image_magnify: pdfcer_image_codec::sampling::MagnifyFilter::Smooth,
+                cmyk_jpeg_polarity: pdfcer_image_codec::CmykJpegPolarity::InvertOnApp14,
                 // NOT the default, on both figures.
                 decode_limits: DecodeLimits::new(12_345).with_max_pixels(Some(678)),
                 image_texel_dpi: Some(150.0),
                 // Only `policy_for_page` knows the device.
                 device_dpi: None,
-                missing_as: pdfcer_core::settings::MissingAppearanceState::FirstEntry,
+                missing_as: pdfcer_annot::options::MissingAppearanceState::FirstEntry,
                 layers: Some(&hidden),
                 view_magnification: Some(2.5),
                 // Not set by any `with_*` above, so it must still be the

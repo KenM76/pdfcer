@@ -23,11 +23,13 @@ use crate::text_edit::edit::{
 use crate::text_edit::face_ladder::{self, FaceMatch, FaceRequest, ReplacementFaces};
 use crate::text_edit::font_extend::FontExtension;
 use crate::text_edit::format::{CreatedFace, CreatedFont, embedded_probe, resolve_target_resource};
+
 use crate::text_edit::program_glyphs::EmbeddedGlyphs;
 use crate::text_edit::same_program::{self, CidFontProgram, CidProgramUse};
 use crate::text_edit::sibling;
 use crate::text_extract::font::ExtractFont;
 use crate::view::DocumentView;
+pub use pdfcer_text::edit_preview::PreviewFallback;
 
 /// The face [`EditOptions::fallback`](crate::text_edit::EditOptions::fallback)
 /// sets refused characters in.
@@ -78,23 +80,6 @@ pub struct FallbackUse {
     /// For [`FallbackSource::SameProgram`], which program the new resource
     /// embeds (decision 187); `None` for every other source.
     pub cid_program: Option<CidProgramUse>,
-}
-
-/// The fallback face a [`TextEditPreview`](crate::text_edit::TextEditPreview)
-/// draws its fallback glyphs from.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct PreviewFallback {
-    /// The `/Font` resource key the commit names it by.
-    pub font_resource: Vec<u8>,
-    /// Its font dictionary. For an added embedded subset the descendant and
-    /// descriptor are inline and the program does not resolve until the
-    /// commit; draw from [`Self::font_program`].
-    pub font: Dict,
-    /// `/BaseFont`, verbatim.
-    pub base_font: String,
-    /// The decoded program of an added embedded subset; `None` otherwise.
-    pub font_program: Option<Vec<u8>>,
 }
 
 /// The face a fallback sets its characters in: the caller's, or the
@@ -425,12 +410,9 @@ fn split(
         chosen_by: None,
         cid_program: resolved.cid_program,
     };
-    let preview = PreviewFallback {
-        font_resource: resolved.key,
-        font: resolved.dict,
-        base_font: resolved.font.base_font.clone(),
-        font_program: resolved.program,
-    };
+    let mut preview =
+        PreviewFallback::new(resolved.key, resolved.dict, resolved.font.base_font.clone());
+    preview.font_program = resolved.program;
     Ok(Fallback {
         glyphs,
         segments,

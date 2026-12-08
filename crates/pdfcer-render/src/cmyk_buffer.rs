@@ -709,7 +709,7 @@ pub(crate) struct CmykBuffer {
     /// ISO 32000-2 §11.4.7 asks for `RelativeColorimetric` on the final
     /// conversion "unless the processor has an implementation-dependent way
     /// of specifying otherwise". This setting is that way.
-    intent: pdfcer_core::settings::CmykIntent,
+    intent: pdfcer_color::color::CmykIntent,
     /// The allocation ceiling this buffer was created under, in bytes,
     /// already resolved (never `None`).
     ///
@@ -872,7 +872,7 @@ impl CmykBuffer {
     pub(crate) fn new(
         width: u32,
         height: u32,
-        intent: pdfcer_core::settings::CmykIntent,
+        intent: pdfcer_color::color::CmykIntent,
         max_bytes: Option<usize>,
     ) -> Option<Self> {
         if width == 0 || height == 0 {
@@ -1863,7 +1863,7 @@ impl CmykBuffer {
     /// seam at every group boundary — see [`CmykBuffer::intent`]'s field
     /// documentation for why that is the failure mode worth designing
     /// against.
-    pub(crate) const fn intent(&self) -> pdfcer_core::settings::CmykIntent {
+    pub(crate) const fn intent(&self) -> pdfcer_color::color::CmykIntent {
         self.intent
     }
 
@@ -2638,7 +2638,7 @@ impl CmykBuffer {
     /// **`RelativeColorimetric`** unless the processor has an
     /// implementation-dependent way of specifying otherwise, and leaves
     /// black point compensation implementation-dependent. `intent` is
-    /// pdfcer's own [`pdfcer_core::settings::CmykIntent`] — the setting the
+    /// pdfcer's own [`pdfcer_color::color::CmykIntent`] — the setting the
     /// operator can already change — which *is* that
     /// implementation-dependent way, and its default is the lattice fitted
     /// against a reference renderer rather than a naive formula.
@@ -2855,7 +2855,7 @@ impl CmykBuffer {
 )]
 mod tests {
     use super::*;
-    use pdfcer_core::settings::CmykIntent;
+    use pdfcer_color::color::CmykIntent;
 
     /// A page-sized coverage mask that is fully covered inside `region`.
     fn full_mask(w: u32, h: u32) -> Mask {

@@ -90,7 +90,7 @@ use std::sync::Arc;
 // the same code renders a loaded file or an editing session's unsaved state.
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 
 use crate::font::coredata::{self, BaseEncoding, Std14};
 use crate::font::program::FontProgram;

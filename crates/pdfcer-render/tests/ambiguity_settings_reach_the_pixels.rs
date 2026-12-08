@@ -54,7 +54,8 @@ use std::path::PathBuf;
 
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree;
-use pdfcer_core::settings::{CmykJpegPolarity, MagnifyFilter, MaskResample, MinifyFilter};
+use pdfcer_image_codec::CmykJpegPolarity;
+use pdfcer_image_codec::sampling::{MagnifyFilter, MaskResample, MinifyFilter};
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 /// Build an offset-consistent classic PDF from `(number, body)` pairs.
@@ -624,4 +625,23 @@ fn the_settings_file_describes_the_ceiling_the_renderer_actually_enforces() {
         "the file says 1gib reaches about 1035%; it now reaches {gib_percent:.0}%"
     );
     assert!(text.contains("about 1035%"));
+}
+
+#[test]
+fn settings_defaults_match_render_defaults() {
+    // The two halves of every R169 knob: `Settings` is what the
+    // operator's file says, `RenderOptions` is what the renderer does
+    // when nobody said anything. If they disagree, "the default"
+    // silently means two different things depending on whether a
+    // settings file happens to exist — which is the exact failure the
+    // settings module's own docs warn about, one crate boundary over.
+    let settings = pdfcer_core::settings::Settings::default();
+    let options = pdfcer_render::RenderOptions::default();
+    assert_eq!(settings.cmyk_intent, options.cmyk_intent);
+    assert_eq!(settings.mesh_patch_padding, options.mesh_patch_padding);
+    assert_eq!(settings.mask_resample, options.mask_resample);
+    assert_eq!(settings.image_minify, options.image_minify);
+    assert_eq!(settings.cmyk_jpeg_polarity, options.cmyk_jpeg_polarity);
+    assert_eq!(settings.missing_as, options.missing_as);
+    assert_eq!(settings.free_text_c, options.free_text_c);
 }

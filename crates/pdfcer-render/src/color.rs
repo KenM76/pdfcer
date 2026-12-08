@@ -125,11 +125,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::filters;
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::settings::CmykIntent;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 
 use crate::gstate::Rgb;
 

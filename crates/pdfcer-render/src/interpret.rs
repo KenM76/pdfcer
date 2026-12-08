@@ -141,7 +141,7 @@ use pdfcer_core::content::{
 use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::object::{Dict, ObjId, Object, Stream};
 use pdfcer_core::span::ByteSpan;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{
     FillRule, FilterQuality, LineCap as SkCap, LineJoin as SkJoin, Mask, Path, PathBuilder, Pixmap,
     Rect, Stroke, StrokeDash, Transform,
@@ -155,7 +155,7 @@ use crate::font::{FontEnvironment, RenderPolicy, StrokeDisplay};
 use crate::gstate::{GStateStack, GraphicsState, LineCap, LineJoin, Mat64, Rgb};
 use crate::image::{self, ImageError, ImageNotes, ImageOrigin};
 use crate::text::{LoadedFont, TextObject};
-use pdfcer_core::settings::{MagnifyFilter, MinifyFilter};
+use pdfcer_image_codec::sampling::{MagnifyFilter, MinifyFilter};
 
 /// Maximum nesting of `Do`-invoked form XObjects (pdfcer policy,
 /// ARCHITECTURE.md §10.1).
@@ -2222,7 +2222,7 @@ pub(crate) fn page_blend_space(
     page_id: ObjId,
     resources: &Dict,
     diag: &mut crate::color::ColorDiagnostics,
-    source: pdfcer_core::settings::PageBlendSpaceSource,
+    source: pdfcer_color::policy::PageBlendSpaceSource,
 ) -> (crate::compositor::BlendSpace, BlendSpaceFrom) {
     use crate::compositor::BlendSpace;
     let Some(dict) = doc.value(page_id).and_then(Object::as_dict) else {
@@ -2246,10 +2246,10 @@ pub(crate) fn page_blend_space(
     // and for pdfcer that is an `RGBA8` pixmap. Everything below is ISO
     // 32000-2 Annex P territory and is therefore opt-out-able.
     match source {
-        pdfcer_core::settings::PageBlendSpaceSource::DeviceNative => {
+        pdfcer_color::policy::PageBlendSpaceSource::DeviceNative => {
             (BlendSpace::Additive, BlendSpaceFrom::DeviceNative)
         }
-        pdfcer_core::settings::PageBlendSpaceSource::OutputIntentIfSubtractive => {
+        pdfcer_color::policy::PageBlendSpaceSource::OutputIntentIfSubtractive => {
             match output_intent_blend_space(doc) {
                 Some(BlendSpace::Subtractive) => {
                     (BlendSpace::Subtractive, BlendSpaceFrom::OutputIntent)
@@ -2263,7 +2263,7 @@ pub(crate) fn page_blend_space(
                 _ => (BlendSpace::Additive, BlendSpaceFrom::DeviceNative),
             }
         }
-        pdfcer_core::settings::PageBlendSpaceSource::OutputIntentAlways => {
+        pdfcer_color::policy::PageBlendSpaceSource::OutputIntentAlways => {
             output_intent_blend_space(doc)
                 .map_or((BlendSpace::Additive, BlendSpaceFrom::DeviceNative), |sp| {
                     (sp, BlendSpaceFrom::OutputIntent)
@@ -5781,7 +5781,7 @@ impl<'a> Interpreter<'a> {
             // the process channels and each spot to its own plane.
             let simulate = matches!(
                 self.policy.spot_colorant_device_model,
-                pdfcer_core::settings::SpotColorantDeviceModel::SimulateSeparations
+                pdfcer_color::policy::SpotColorantDeviceModel::SimulateSeparations
             );
             let colorants = shading.spot_colorants();
             let spot_planes: Vec<usize> = if simulate && !colorants.is_empty() {
@@ -6703,7 +6703,7 @@ impl<'a> Interpreter<'a> {
     fn plated_spot_inks(&self, shading: &crate::shading::Shading) -> Vec<crate::canvas::SpotInk> {
         if matches!(
             self.policy.spot_colorant_device_model,
-            pdfcer_core::settings::SpotColorantDeviceModel::SimulateSeparations
+            pdfcer_color::policy::SpotColorantDeviceModel::SimulateSeparations
         ) {
             shading.spot_inks()
         } else {
@@ -6782,7 +6782,7 @@ impl<'a> Interpreter<'a> {
     fn all_colorants_tint(&self, stroking: bool) -> Option<f32> {
         if matches!(
             self.policy.spot_colorant_device_model,
-            pdfcer_core::settings::SpotColorantDeviceModel::AlternateSpaceSubstitution
+            pdfcer_color::policy::SpotColorantDeviceModel::AlternateSpaceSubstitution
         ) {
             return None;
         }
@@ -6871,7 +6871,7 @@ impl<'a> Interpreter<'a> {
         // the default.
         if matches!(
             self.policy.spot_colorant_device_model,
-            pdfcer_core::settings::SpotColorantDeviceModel::AlternateSpaceSubstitution
+            pdfcer_color::policy::SpotColorantDeviceModel::AlternateSpaceSubstitution
         ) {
             return Vec::new();
         }
@@ -7661,7 +7661,7 @@ impl<'a> Interpreter<'a> {
             // (path × clip) is the clip.
             let simulate = matches!(
                 self.policy.spot_colorant_device_model,
-                pdfcer_core::settings::SpotColorantDeviceModel::SimulateSeparations
+                pdfcer_color::policy::SpotColorantDeviceModel::SimulateSeparations
             );
             let colorants = shading.spot_colorants();
             let spot_planes: Vec<usize> = if simulate && !colorants.is_empty() {
@@ -8914,7 +8914,7 @@ impl<'a> Interpreter<'a> {
                 // a fill, by returning nothing.
                 let simulate = matches!(
                     self.policy.spot_colorant_device_model,
-                    pdfcer_core::settings::SpotColorantDeviceModel::SimulateSeparations
+                    pdfcer_color::policy::SpotColorantDeviceModel::SimulateSeparations
                 );
                 let authored = decoded
                     .overprint

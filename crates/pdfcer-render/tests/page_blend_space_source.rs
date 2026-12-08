@@ -38,8 +38,8 @@
 
 use std::path::PathBuf;
 
+use pdfcer_color::policy::PageBlendSpaceSource;
 use pdfcer_core::document::Document;
-use pdfcer_core::settings::PageBlendSpaceSource;
 use pdfcer_render::{RenderOptions, RenderedPage};
 
 /// Resolve a patch id (`PCS1_011`) to a file, through the private map.

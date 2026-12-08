@@ -278,7 +278,7 @@ impl Builder<'_, '_, '_> {
             let b = r.layout.bbox;
             let rect = Rect::from_corners(b[0], b[1], b[2], b[3]);
             bbox = Some(bbox.map_or(rect, |a| union(a, rect)));
-            runs.push(TextEditPreview::new(
+            runs.push(crate::text_edit::edit::preview_from_layout(
                 self.ctx.page_index,
                 r.layout,
                 Vec::new(),

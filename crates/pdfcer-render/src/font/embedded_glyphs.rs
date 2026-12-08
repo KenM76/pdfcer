@@ -1,7 +1,7 @@
 //! `pdfcer-core`'s [`EmbeddedGlyphs`] seam, answered with the one skrifa
 //! parser (`R21`). Supply it per edit with `EditOptions::with_embedded_glyphs`.
 
-use pdfcer_core::text_edit::{EmbeddedGlyphs, ProgramGlyph};
+use pdfcer_fonts::program_glyphs::{EmbeddedGlyphs, ProgramGlyph};
 
 use super::program::FontProgram;
 

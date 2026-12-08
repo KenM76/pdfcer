@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use pdfcer_core::optimize::resubset::{ResubsetProgram, ResubsetRefusal};
+use pdfcer_fonts::resubset::{ResubsetProgram, ResubsetRefusal};
 
 use super::malformed;
 use super::zero::Glyphs;

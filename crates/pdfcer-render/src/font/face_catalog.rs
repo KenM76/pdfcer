@@ -5,8 +5,8 @@
 
 use std::fmt;
 
-use pdfcer_core::font_embed::FontEmbedPlan;
-use pdfcer_core::text_edit::{FaceCandidate, ReplacementFaces};
+use pdfcer_fonts::font_embed::FontEmbedPlan;
+use pdfcer_fonts::replacement_faces::{FaceCandidate, ReplacementFaces};
 use skrifa::{FontRef, MetadataProvider};
 
 use crate::font::installed_faces::{collection_indices, describe};
@@ -36,14 +36,15 @@ struct Entry {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::text_edit::EditOptions;
+/// use pdfcer_fonts::replacement_faces::ReplacementFaces;
 /// use pdfcer_render::font::FaceCatalog;
 ///
 /// // A shell's loader reads the file the label names; this one has none.
 /// let catalog = FaceCatalog::new(|label: &str| Err(format!("{label}: not found")));
 /// assert!(catalog.is_empty());
-/// let opts = EditOptions::default().with_replacement_faces(Box::leak(Box::new(catalog)));
-/// assert!(opts.replacement_faces.is_some());
+/// // An editor installs it with `EditOptions::with_replacement_faces`.
+/// let faces: &dyn ReplacementFaces = &catalog;
+/// assert!(faces.candidates(&['A']).is_empty());
 /// ```
 pub struct FaceCatalog {
     entries: Vec<Entry>,

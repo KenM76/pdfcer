@@ -13,7 +13,7 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
-use pdfcer_core::optimize::resubset::ResubsetRefusal;
+use pdfcer_fonts::resubset::ResubsetRefusal;
 
 use super::cff_glyphs;
 use super::malformed;

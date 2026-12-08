@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use pdfcer_core::compare::RegionMark;
+use pdfcer_annot::region_mark::RegionMark;
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree::{self, Rect};
 
@@ -78,7 +78,7 @@ impl VisualCompareReport {
     }
 
     /// The marks for the result, in row order, for
-    /// [`pdfcer_core::compare::mark_regions`] on `new` (the document this
+    /// `pdfcer_core::compare::mark_regions` on `new` (the document this
     /// report's `new` pages index): a frame on each inserted page's crop
     /// box, and a cloud on each changed region of a paired page. A deleted
     /// page has nowhere on `new` to go and gets none; an inserted page

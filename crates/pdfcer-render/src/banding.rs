@@ -15,7 +15,7 @@
 
 use crate::{RenderError, RenderOptions, RenderedPage, gstate, render_impl_rasterize};
 use pdfcer_core::page_tree::{Page, Rect};
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{Pixmap, Transform};
 
 /// Rows `y0..y0 + rows` and columns `x0..x0 + cols` of the whole-page

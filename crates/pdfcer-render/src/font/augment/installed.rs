@@ -2,7 +2,7 @@
 //! (decision 173): pick the face whose PostScript name is the subset's, prove
 //! it is the same font, append the glyphs.
 
-use pdfcer_core::text_edit::{
+use pdfcer_fonts::subset_augment::{
     AugmentRefusal, AugmentRequest, AugmentedProgram, HintingMismatch, OutlineCheck,
     ProgramAddressing, SubsetAugmenter,
 };
@@ -20,13 +20,14 @@ use crate::font::{FontData, FontEnvironment};
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::text_edit::SubsetAugment;
+/// use pdfcer_fonts::subset_augment::SubsetAugmenter;
 /// use pdfcer_render::FontEnvironment;
 /// use pdfcer_render::font::InstalledFaceAugmenter;
 ///
 /// let faces = InstalledFaceAugmenter::from_environment(&FontEnvironment::bundled());
-/// let settings = SubsetAugment::new(Box::leak(Box::new(faces)));
-/// # let _ = settings;
+/// // An editor installs it as `pdfcer_core::text_edit::SubsetAugment::new(..)`.
+/// let augmenter: &dyn SubsetAugmenter = &faces;
+/// # let _ = augmenter;
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct InstalledFaceAugmenter {

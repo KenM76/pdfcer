@@ -24,11 +24,11 @@
 //!    (the object moved to where the operator asked);
 //! 4. rasterize the edited page ([`render_page`]) to prove it paints.
 
+use pdfcer_color::color::CmykIntent;
 use pdfcer_core::content::ContentStream;
 use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::page_tree::{self, pages};
-use pdfcer_core::settings::CmykIntent;
 use pdfcer_core::vector::{Matrix, Point, Segment, VectorObject, decompose_page};
 use pdfcer_core::writer::SaveOptions;
 

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::optimize::resubset::ResubsetRefusal;
+use pdfcer_fonts::resubset::ResubsetRefusal;
 
 use super::malformed;
 use crate::font::augment::glyf::{closure, read_loca, record, write_loca};

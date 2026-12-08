@@ -130,7 +130,7 @@
 //!   resolve it** (RAG delta `D3`: the sentence is word-for-word
 //!   identical). Under the project's standing "a spec ambiguity becomes a
 //!   setting" rule this is
-//!   [`pdfcer_core::settings::MeshPatchPadding`], defaulting to
+//!   [`pdfcer_function::mesh_shading::MeshPatchPadding`], defaulting to
 //!   `PerRecord` — the only reading under which the deferral has any
 //!   content. It is observable **only** when
 //!   `BitsPerFlag + k·BitsPerCoordinate + m·BitsPerComponent` is not a
@@ -162,7 +162,7 @@
 //!   *first* patch is unrecoverable and is the one case that refuses
 //!   (`mesh_unusable`).
 
-use pdfcer_core::settings::MeshPatchPadding;
+use pdfcer_function::mesh_shading::MeshPatchPadding;
 
 use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::gstate::Rgb;
@@ -738,7 +738,7 @@ struct Params {
 struct ShadeContext<'a> {
     space: &'a ColorSpace,
     bridges: &'a crate::icc::ColorBridges,
-    intent: pdfcer_core::settings::CmykIntent,
+    intent: pdfcer_color::color::CmykIntent,
     /// The space's source kind and spot operand indices
     /// (`shading::spot_setup`); `None`/empty when it names no spot.
     kind: Option<&'a crate::overprint::SourceKind>,
@@ -916,7 +916,7 @@ pub struct ParseInput<'a> {
     /// Which `MSH-A1` reading is in force.
     pub patch_padding: MeshPatchPadding,
     /// Which fixed `DeviceCMYK` → sRGB table to use for corner colours.
-    pub intent: pdfcer_core::settings::CmykIntent,
+    pub intent: pdfcer_color::color::CmykIntent,
 }
 
 /// Decode a mesh stream into geometry, or say why not.

@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::optimize::resubset::{PresentGlyphs, ResubsetRefusal};
+use pdfcer_fonts::resubset::{PresentGlyphs, ResubsetRefusal};
 use skrifa::raw::ps::cff::CffFontRef;
 use skrifa::raw::ps::string::Sid;
 

@@ -88,7 +88,7 @@ impl<'a> TextEdits<'a> {
             opts,
             PlanMode::Preview,
         )?;
-        let mut preview = crate::text_edit::TextEditPreview::new(
+        let mut preview = crate::text_edit::edit::preview_from_layout(
             req.page_index,
             plan.layout,
             plan.report.disclosures,

@@ -124,15 +124,11 @@ pub(crate) fn plan(
     }
     let base_font = name_of(doc, font_dict, b"BaseFont").ok_or_else(|| refuse("no /BaseFont"))?;
     let shown_list: Vec<char> = shown.iter().map(|&(_, ch)| ch).collect();
-    let request = AugmentRequest {
-        program: &t.shape.program,
-        base_font: &base_font,
-        chars: &chars,
-        shown: &shown_list,
-        outline_check: settings.outline_check,
-        hinting_mismatch: settings.hinting_mismatch,
-        addressing: ProgramAddressing::Cmap,
-    };
+    let request = AugmentRequest::new(&t.shape.program, &base_font, &chars)
+        .with_shown(&shown_list)
+        .with_outline_check(settings.outline_check)
+        .with_hinting_mismatch(settings.hinting_mismatch)
+        .with_addressing(ProgramAddressing::Cmap);
     let program = settings
         .source
         .augment(&request)
@@ -239,15 +235,11 @@ fn offered(
     if chars.is_empty() {
         return BTreeSet::new();
     }
-    let request = AugmentRequest {
-        program: &t.shape.program,
-        base_font: &base_font,
-        chars: &chars,
-        shown: &shown_list,
-        outline_check: settings.outline_check,
-        hinting_mismatch: settings.hinting_mismatch,
-        addressing: ProgramAddressing::Cmap,
-    };
+    let request = AugmentRequest::new(&t.shape.program, &base_font, &chars)
+        .with_shown(&shown_list)
+        .with_outline_check(settings.outline_check)
+        .with_hinting_mismatch(settings.hinting_mismatch)
+        .with_addressing(ProgramAddressing::Cmap);
     settings.source.addable(&request).into_iter().collect()
 }
 

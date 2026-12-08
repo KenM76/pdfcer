@@ -99,7 +99,7 @@ use std::sync::Arc;
 
 use pdfcer_core::document::Document;
 use pdfcer_core::page_tree::Page;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{
     BlendMode, FillRule, LineCap, LineJoin, Mask, Path, PathSegment, Pixmap, Transform,
 };
