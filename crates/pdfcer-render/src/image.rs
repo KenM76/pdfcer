@@ -3166,14 +3166,6 @@ fn resolve_space_array(
                 .and_then(Object::as_int);
             // COLOUR-MANAGE IT WHEN BOTH ENDS EXIST, `Pass 214.0`.
             //
-            // Before this, an `ICCBased` image was collapsed to a device space
-            // by `/N` and its profile discarded -- so every ICC image in the
-            // corpus rendered UNMANAGED while the graphics-state path beside
-            // it was managed. Measured on a conformance patch that draws the
-            // same colour through the same embedded profile four ways: the two
-            // VECTOR cells landed within a level of correct and the two IMAGE
-            // cells reproduced the unmanaged answer bit-for-bit.
-            //
             // The fallback below is untouched and still runs whenever a bridge
             // cannot be built -- no output intent, an unparseable profile, a
             // non-CMYK destination. So a file this does not apply to renders
@@ -3302,9 +3294,6 @@ fn resolve_space_array(
 /// - **truncated** any base with more than four components. `DeviceN` is
 ///   the only PDF colour space whose component count is not fixed by its
 ///   family, and the print-conformance suite ships five- and six-colorant patches.
-///
-/// Both were found on 2026-08-21 by an operator reading a test patch's own
-/// caption, not by any gate this project owns.
 ///
 /// Short entries pad with the component's MINIMUM rather than failing: a
 /// lookup table one byte short is a malformed file, and §8.6.6.3 gives no
@@ -3455,15 +3444,8 @@ fn resolve_indexed(
     // Only the `Separation`/`DeviceN` row is kept, because it is the only one
     // whose shortfall this structure can express.
     //
-    // This comment used to justify that with "every other row paints `c_s`
-    // in all three columns, so an overprinting image in it is already rendered
-    // correctly by an ordinary paint and has nothing to carry". That is a
-    // correct reading of the process-component sub-row and drops the
-    // spot-colorant sub-row, which reads `c_b` under `OP true`. A process
-    // image over a spot backdrop IS rendered incorrectly by an ordinary paint;
-    // pdfcer simply has no plane to fix it with, and now says so rather than
-    // claiming there was nothing owed. See
-    // `Diagnostics::overprint_process_images_unsupported`.
+    // A process image over a spot backdrop is still wrong (no plane to
+    // fix it with); `Diagnostics::overprint_process_images_unsupported`.
     let op_kind = match &base {
         Space::Special { cs, .. } => match crate::overprint::classify(
             cs,
@@ -3521,10 +3503,7 @@ fn resolve_indexed(
         Vec::with_capacity(if spot_slots.is_empty() { 0 } else { hival + 1 });
     // EXACTLY `m` COMPONENTS, AND THE BUFFER IS SIZED FROM `m`.
     //
-    // This was a fixed `[0.0f32; 4]` passed whole to `to_rgb`, and it was
-    // wrong in two independent ways that both produced a PLAUSIBLE picture
-    // rather than a broken one — which is why it survived until an
-    // operator read a test patch's own caption on 2026-08-21.
+    // A fixed four-slot input is wrong in two ways, both plausible-looking:
     //
     // 1. **Arity.** `Space::Special` hands the slice straight to
     //    `ColorSpace::to_rgb`, and a `Separation`/`DeviceN` tint transform
@@ -3534,12 +3513,6 @@ fn resolve_indexed(
     //    back to its max-tint NEUTRAL. The palette comes out grey, the
     //    image renders, and nothing anywhere says the document's own
     //    transform never ran.
-    //
-    //    Measured on suite `PCS 8.2`, whose image space is
-    //    `[/Indexed [/DeviceN [/Cyan /Black] /DeviceCMYK <tint>] 255 …]`:
-    //    pdfcer rendered a neutral-grey manta ray where the duotone's cyan
-    //    should be, and the patch's own caption calls that exact outcome
-    //    an ERROR.
     //
     // 2. **Width.** Four slots cannot hold a five- or six-colorant
     //    `DeviceN`, and the suite ships both (`PCS 8.1`, `PCS 8.01`). The

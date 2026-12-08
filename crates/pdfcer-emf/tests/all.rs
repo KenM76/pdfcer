@@ -10,6 +10,7 @@ mod export_emf_keep_text;
 mod export_emf_mask;
 mod export_emf_mask_split;
 mod export_emf_patches;
+mod export_emf_print_fonts;
 mod export_emf_shading;
 mod export_emf_shading_bands;
 mod export_emf_spot;

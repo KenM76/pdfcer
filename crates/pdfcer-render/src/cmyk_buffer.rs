@@ -1067,20 +1067,6 @@ impl CmykBuffer {
     /// [`Self::set_pixel`], deliberately: a per-pixel widen would cost a
     /// branch and two comparisons in the innermost loop of the renderer,
     /// to compute something the caller already knows as a rectangle.
-    ///
-    /// # This doc block used to open with a description of `set_pixel`
-    ///
-    /// Two doc blocks had fused into one -- `set_pixel`'s four paragraphs
-    /// about clamping, then this function's, with no separation -- and
-    /// `set_pixel` itself sat forty lines below with no documentation at
-    /// all. So `mark_dirty` shipped a first sentence reading *"Write one
-    /// pixel, clamping into range"*, describing a different function.
-    ///
-    /// Nothing caught it. `rustfmt` and `clippy` are both content with a
-    /// contiguous weld; `clippy::doc_lazy_continuation` only sees the
-    /// blank-line variant. `tools/check-public-fns-documented.py` exists
-    /// because the *observable* symptom of a corrupted doc block is an
-    /// undocumented NEIGHBOUR, which is a thing a script can find.
     fn mark_dirty(&mut self, region: (u32, u32, u32, u32)) {
         let (x0, y0, x1, y1) = region;
         if x0 >= x1 || y0 >= y1 {
@@ -2460,9 +2446,7 @@ impl CmykBuffer {
         //
         // `debug_assert` is compiled out of the build operators run, so the
         // only guard against that was one that is not there when it matters.
-        // Found by the `R236` audit of this file (2026-08-31), which graded all
-        // ten of its assertions and singled this pair out: they were the only
-        // ones whose violation is invisible rather than fatal.
+        // Its violation is invisible rather than fatal, so it is checked.
         //
         // Unreachable today — `Canvas::begin_knockout_group` binds `(w, h)`
         // once and builds both buffers from it, five lines apart. So this costs

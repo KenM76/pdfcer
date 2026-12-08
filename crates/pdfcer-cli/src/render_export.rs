@@ -774,28 +774,8 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         // disclosure channel for the one feature whose correct behaviour
         // is "draw less" (R183).
         d.oc_sections_hidden,
-        // ---- §8.6 colour, appended after every pre-existing key ----
-        //
-        // `pdfcer_render::ColorDiagnostics` has carried twelve counters
-        // since the colour-space slice shipped, and **no shell read any of
-        // them** — they were computed, merged across nested form XObjects,
-        // unit-tested, and then dropped on the floor at the crate
-        // boundary. The cost is not abstract: a page whose gradients are
-        // `/Pattern` fills paints NOTHING for them, and
-        // `patterns_unpainted` was the only thing that could have said so.
-        // pdfcer reported such a page as a clean render. That is precisely
-        // the silence project rule 4 forbids, and it survived because the
-        // obligation is discharged in a *different crate* from the one
-        // that computes it — an engine-side counter with no shell caller
-        // discloses to nobody.
-        //
-        // All twelve go on the line, including the census ones
-        // (`tint_applied`, `sep_none_suppressed`, `pattern_spaces`,
-        // `indexed_clamped`). They are merged as a unit and documented
-        // individually as answering distinct operator questions, so a
-        // partial exposure would only create a second judgement call later
-        // about which half was worth reporting. The per-reason strings go
-        // to stderr with the rest.
+        // §8.6 colour: all twelve `ColorDiagnostics` counters, census ones
+        // included; an engine counter no shell prints discloses to nobody.
         d.color.spaces_unresolved,
         d.color.colors_not_set,
         d.color.icc_alternate_used,
@@ -840,44 +820,14 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         d.type3_glyph_procs_run,
         d.type3_glyphs_missing,
         d.type3_colors_ignored,
-        // Appended after every pre-existing key. Both exist because the
-        // pixel-parity harness reads THIS LINE and nothing else — a
-        // stderr sentence, however well written, is invisible to it, and
-        // a `Lab` image with a perfectly good explanation on stderr still
-        // landed in that harness's *unexplained* bucket.
-        //
-        // These two very nearly shipped as counters with no shell caller,
-        // which is the exact defect `Pass 84.0` existed to fix: the patch
-        // that was supposed to add them here aborted before writing, the
-        // engine-side half landed, and only the stable-line ORDER TEST
-        // caught the gap. That test is the reason this file cannot grow a
-        // counter the CLI does not print.
+        // Appended after every pre-existing key: the pixel-parity harness reads
+        // this line and nothing else.
         d.images_colorant_none,
         d.images_uncalibrated_colorimetry,
-        // §11.3.5 blend modes and §11.6.5 soft masks. Appended after every
-        // pre-existing key.
-        //
-        // Where they actually stand, and neither is "implemented" without
-        // a qualifier:
-        //  * BLEND MODES — all 15 of Table 136 and Table 137 are applied,
-        //    in device sRGB on an additive page (which is what §8.6.6.4
-        //    specifies for an additive device) and in the group's own
-        //    colour space on a subtractive one, since `Pass 97.1e`'s
-        //    colorant buffer. The 4 NONSEPARABLE modes are computed by pdfcer
-        //    itself (`pdfcer_render::blend_nonsep`) and counted separately on
-        //    `nonseparable_composited`, because they take a different code
-        //    path and the two can fail independently.
-        //
-        //  * SOFT MASKS — built correctly, and since `Pass 97.0` applied
-        //    to a transparency group's RESULT (§11.4.5) rather than folded
-        //    into its contents' clip; see `soft_masks_on_group_result`
-        //    below. Folding into the clip is still what happens to an
-        //    ELEMENTARY object and is correct there (§11.6.4.1 makes the
-        //    mask value that object's `q_m`). `/TR` is still counted and
-        //    never evaluated.
-        //
-        // `soft_masks_ignored` is still the one to watch: an ignored mask
-        // paints MORE than the document asked for.
+        // §11.3.5 blend modes: all 15 applied (nonseparable ones also counted on
+        // `nonseparable_composited`). §11.6.5 soft masks apply to a group's
+        // result; `/TR` is counted. `soft_masks_ignored` is the one to watch:
+        // an ignored mask paints MORE than the document asked for.
         d.blend_modes_applied,
         d.blend_modes_ignored,
         d.soft_masks_ignored,
@@ -896,20 +846,12 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         // result — a difference no blend-mode counter can express.
         d.transparency_groups_flattened,
         d.transparency_groups_special,
-        // §11.4.5 group compositing. `composited` counts groups rendered
-        // to their own buffer and applied as a unit.
-        //
-        // What survives is narrower and worth naming rather than
-        // rounding to zero: a non-isolated group whose SECOND buffer
-        // could not be allocated still falls back to the isolated
-        // approximation, and is still counted in
-        // `cmyk_groups_approximated`.
-        //
+        // §11.4.5 group compositing. `composited` counts groups rendered to
+        // their own buffer; a non-isolated group whose second buffer could not
+        // be allocated is approximated as isolated (`cmyk_groups_approximated`).
         // `knockout_approx` counts only the ELEMENTS inside a knockout group
-        // that read the destination back and so could not be given knockout
-        // semantics; a group rendered exactly reports zero. The implicit
-        // knockout population (§9.3.8 `/TK` text, §11.7.4.4 `B`/`b`, §11.6.7
-        // shading patterns) is never counted.
+        // that read the destination back; the implicit knockout population
+        // (§9.3.8 `/TK` text, §11.7.4.4 `B`/`b`, §11.6.7) is never counted.
         d.transparency_groups_composited,
         d.transparency_groups_knockout_approximated,
         // §8.6.7 overprint. SIMULATED since `bf75351`, per-pixel, through

@@ -266,11 +266,7 @@ pub(crate) fn paint_brush_coverage_into_cmyk(
     match &brush.brush {
         Brush::Solid { rgba } => {
             let alpha = f32::from(rgba[3]) / 255.0;
-            // `Pass 165.0`: whether this paint was AUTHORED or RECONSTRUCTED
-            // is decided here and nowhere else, so it is recorded here. The
-            // counter used to be incremented only on the image path, which made
-            // this doc comment's own promise ("every such paint is counted")
-            // false for every solid fill.
+            // Authored vs reconstructed is decided, and counted, here alone.
             // SPOT PLANES ARE ALL-OR-NOTHING FOR ONE PAINT, and that is
             // a correctness rule rather than a simplification.
             //

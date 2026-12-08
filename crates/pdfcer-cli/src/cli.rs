@@ -8,9 +8,7 @@ use super::*;
     // `--version` is what a HUMAN reads and is where the provenance goes.
     long_version = build_banner(),
     about = "pdfcer command-line batch shell — scriptable PDF operations.",
-    // WHY THIS SENTENCE CARRIES NO COUNT: it drifts. The count lives in
-    // README.md, where `tools/check-clap-help.py` checks it against this
-    // enum's own variants. A number here would be a second place to be wrong.
+    // No count here: README.md holds it, checked by `tools/check-clap-help.py`.
     long_about = "pdfcer is the command-line front end to the pdfcer PDF \
 engine: a scriptable shell over page operations, text and vector editing, \
 forms, annotations, signatures, encryption, redaction, OCR and rendering. \
@@ -492,10 +490,8 @@ pub(crate) fn resolve_cli_password(
             .map_err(|e| format!("reading the password file {}: {e}", path.display()))?
     };
 
-    // First line only, newline stripped. A password file is conventionally one
-    // line, and a trailing newline that every editor adds must not silently
-    // become part of the password — that failure looks exactly like a wrong
-    // password and is unusually hard to see.
+    // First line only: an editor's trailing newline must not become part of
+    // the password, which would look exactly like a wrong password.
     let line = raw.split('\n').next().unwrap_or("");
     let line = line.strip_suffix('\r').unwrap_or(line);
     Ok(Some(line.as_bytes().to_vec()))
@@ -1698,6 +1694,7 @@ pub(crate) enum Command {
     /// whose verdict is `removable`, or name them individually with
     /// `--font`. There is no default: pdfcer does not guess at the scope of
     /// an edit, least of all a destructive one.
+    // `required(true)`: see `EmbedFont`.
     #[command(group = clap::ArgGroup::new("which").required(true))]
     UnembedFont {
         /// Input PDF.
@@ -1787,10 +1784,8 @@ pub(crate) enum Command {
     /// WHICH FONTS IS REQUIRED — pass `--all-missing` to take every font
     /// the document is missing, or name them individually with `--font`.
     /// There is no default: pdfcer does not guess at the scope of an edit.
-    // `required(true)` IS LOAD-BEARING, not tidiness. `#[arg(group = "x")]`
-    // makes a group that enforces mutual exclusion but is NOT required by
-    // default, so "exactly one of these" silently means "zero or one of
-    // these".
+    // `required(true)` is load-bearing: a clap group only enforces exclusion,
+    // so with neither flag the selection parsed as empty and did nothing.
     #[command(group = clap::ArgGroup::new("which-embed").required(true))]
     EmbedFont {
         /// Input PDF.
@@ -4541,6 +4536,12 @@ pub(crate) enum Command {
         /// shading stays pixels. stderr counts both per page.
         #[arg(long, conflicts_with = "print_as_image")]
         vector_shadings: bool,
+        /// How text is sent to the printer: `fonts` (the default) sends real
+        /// characters in the document's own fonts, loaded for this job only,
+        /// falling back to outlines per run (counted on stderr); `outlines`
+        /// sends every character as a shape.
+        #[arg(long, value_enum, value_name = "MODE", default_value_t)]
+        print_text: crate::print_vector::PrintTextArg,
         /// Staple the printed copy. Checked against what the printer
         /// offers (`list-finishing`); one it does not offer is refused, not
         /// dropped.
@@ -15568,11 +15569,8 @@ pub(crate) enum Command {
         /// One anchor's destination, as `NODE,X,Y` — a 0-based anchor index
         /// (decomposition order, as `object-list` counts them) and an
         /// absolute page-space point. Repeat once per anchor.
-        // NOT `num_args = 1..`: that makes the flag GREEDY, so
-        // `--move 0,1,2 -o out.pdf` swallows `-o` and `out.pdf` as further
-        // move tokens and the command dies reporting `--output` missing.
-        // A `Vec` field already appends on repeat, which is the behaviour
-        // wanted — one value per occurrence, occur as often as you like.
+        // NOT `num_args = 1..`: a greedy flag swallows `-o out.pdf` as move
+        // tokens. A `Vec` field already appends one value per occurrence.
         #[arg(
             long = "move",
             value_name = "NODE,X,Y",

@@ -848,15 +848,6 @@ fn paint_appearance(
     // §12.5.2 /CA -- the annotation's CONSTANT OPACITY, applied to the
     // annotation AS COMPOSITED onto the page.
     //
-    // Until 2026-08-14 this was ignored entirely, and the consequence was not
-    // limited to markup pdfcer authors: EVERY IMPORTED ANNOTATION CARRYING /CA
-    // RENDERED SOLID. Reduced opacity is the house style for a shaded area or
-    // a fill over a drawing -- precisely because the drawing underneath has to
-    // stay readable -- so a Bluebeam or Acrobat cloud at 50% covered the thing
-    // the operator opened the file to read. Reported by the `pdfcer-gui` session,
-    // which correctly ranked it as a FIDELITY DEFECT IN THE CURRENT PRODUCT
-    // rather than a prerequisite of a future authoring control.
-    //
     // Absent means opaque (§12.5.2), so the common path is unchanged and pays
     // nothing: no scratch allocation, no composite.
     let alpha = annot.constant_alpha.unwrap_or(1.0);
@@ -993,17 +984,7 @@ fn fixed_placement_ctm(
 /// from `/Rect`, which §12.5.2 forces **upright**. So on a turned annotation
 /// every one of them is wrong — the operator sees an upright box visibly
 /// larger than the artwork and, as pdfcer's own `rotate_annotation` doc
-/// comment predicted, *"cannot tell that from a bug"*. He did exactly that
-/// on 2026-09-07.
-///
-/// `pdfcer-gui` reported (2026-09-07, decision 058) that reaching the answer
-/// without this function meant re-implementing §12.5.5 in the shell —
-/// including this module's `MIN_BOX_EXTENT` degeneracy floor copied by
-/// value and its `/AS` single-entry rule copied out of a doc comment. That
-/// is **a second implementation of a normative algorithm**, in a crate that
-/// does not model appearance-state subdictionaries. Exporting the one
-/// implementation deletes four copies of it and is the better shape; they
-/// asked for the field instead and said they would prefer this.
+/// comment predicted, *"cannot tell that from a bug"*.
 ///
 /// # The algorithm, unchanged and shared with the paint path
 ///

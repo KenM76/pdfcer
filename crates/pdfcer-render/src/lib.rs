@@ -261,6 +261,7 @@ mod overprint_preview;
 pub mod page_budget;
 mod page_overprint;
 pub mod plates;
+mod print_face;
 pub mod profile;
 mod separation_preview;
 pub mod shading;
@@ -351,10 +352,7 @@ pub use white_margins::{
 // path; `pdfcer` reaches `Pixmap::encode_png` through it.
 pub use tiny_skia;
 // Re-export the core types the rendering surface is built around, so a
-// consumer can name them through this crate alone (kept from Pass 0's
-// surface for continuity). `DocumentView` joins them at Pass 17.0 for
-// exactly the same reason: it is now a parameter type of this crate's
-// public entry points, so a consumer must be able to name it here.
+// consumer can name them, `DocumentView` included, through this crate alone.
 #[doc(inline)]
 pub use pdfcer_core::{PdfError, PdfVersion};
 

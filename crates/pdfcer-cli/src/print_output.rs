@@ -118,6 +118,8 @@ pub(crate) struct PrintOutput {
     /// `--vector-shadings`: smooth shadings printed as vector triangles.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub vector_shadings: bool,
+    /// `--print-text`: how a vector page's text is sent.
+    pub print_text: crate::print_vector::PrintTextArg,
     pub finishing: pdfcer_print::finishing::Finishing,
     // Read only by the `#[cfg(windows)]` print path.
     #[cfg_attr(not(windows), allow(dead_code))]
@@ -132,6 +134,11 @@ pub(crate) struct PrintOutput {
 // tested everywhere.
 #[cfg_attr(not(windows), allow(dead_code))]
 impl PrintOutput {
+    /// Whether `--print-text outlines` was given.
+    pub(crate) fn text_as_outlines(&self) -> bool {
+        self.print_text == crate::print_vector::PrintTextArg::Outlines
+    }
+
     /// The core marks request, or `None` when no `--marks` were given.
     /// `label` starts the information line.
     pub(crate) fn printer_marks(&self, label: &str) -> Option<PrinterMarks> {

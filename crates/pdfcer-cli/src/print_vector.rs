@@ -1,20 +1,64 @@
 //! `print`'s vector route: a page goes to the printer as an Enhanced
 //! Metafile when `pdfcer_emf::print_export_with` says the metafile
-//! is the whole page, and as a raster otherwise. Each page's route, and any
-//! embedded colour profile that could not be used, is reported on stderr
-//! (rule 4).
+//! is the whole page, and as a raster otherwise. Each page's route, how its
+//! text printed, and any embedded colour profile that could not be used, is
+//! reported on stderr (rule 4).
 
 // Called only by the `#[cfg(windows)]` `cmd_print`; pure, so compiled and
 // tested everywhere.
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use pdfcer_core::page_tree::Page;
-use pdfcer_emf::{EmfExport, EmfOptions, PrintMetafileError, print_export_with};
+use pdfcer_emf::{
+    EmfExport, EmfOptions, EmfText, EmfTextOutcome, PrintMetafileError, print_export_with,
+};
+use pdfcer_print::private_fonts::{PrivateFonts, installed_font_families};
 use pdfcer_render::{DocumentView, RenderOptions};
+
+/// How `print` sends a vector page's text to the printer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum PrintTextArg {
+    /// Send text as text in the document's own fonts, so the printer or a
+    /// PDF printer receives real characters. A font that cannot be sent
+    /// prints as outlines instead, and stderr says how many and why.
+    #[default]
+    Fonts,
+    /// Send every character as an outline shape, as earlier versions did.
+    Outlines,
+}
+
+/// The fonts one print job has loaded. Keep it alive until the job has
+/// ended: dropping it releases the fonts the spooler reads.
+#[derive(Debug, Default)]
+pub(crate) struct JobFonts {
+    text: EmfText,
+    installed: Arc<BTreeSet<String>>,
+    loaded: PrivateFonts,
+}
+
+impl JobFonts {
+    /// The job's fonts for `--print-text mode`; `fonts` lists the installed
+    /// families once per job.
+    pub(crate) fn new(mode: PrintTextArg) -> Self {
+        match mode {
+            PrintTextArg::Fonts => Self {
+                text: EmfText::EmbeddedFonts,
+                installed: Arc::new(installed_font_families()),
+                loaded: PrivateFonts::new(),
+            },
+            PrintTextArg::Outlines => Self::default(),
+        }
+    }
+}
 
 /// The page as a printable metafile at `scale` device pixels per point, or
 /// `Err` with the reason it prints as an image. `vector_transparency` is
-/// `--vector-transparency`, `vector_shadings` `--vector-shadings`.
+/// `--vector-transparency`, `vector_shadings` `--vector-shadings`. The
+/// page's fonts are loaded into `fonts`; if any will not load, the whole
+/// page's text prints as outlines, counted as unloadable.
 pub(crate) fn vector_page(
     view: &DocumentView<'_>,
     page: &Page,
@@ -22,15 +66,56 @@ pub(crate) fn vector_page(
     options: &RenderOptions,
     vector_transparency: bool,
     vector_shadings: bool,
+    fonts: &mut JobFonts,
 ) -> Result<EmfExport, String> {
     let emf = EmfOptions::default()
         .with_raster_dpi(scale * 72.0)
         .with_vector_transparency(vector_transparency)
-        .with_vector_shadings(vector_shadings);
-    print_export_with(view, page, options, &emf).map_err(|e| match e {
-        PrintMetafileError::Raster(why) => why.as_str().to_owned(),
-        other => other.to_string(),
-    })
+        .with_vector_shadings(vector_shadings)
+        .with_text(fonts.text)
+        .with_installed_faces(Arc::clone(&fonts.installed));
+    let export = |emf: &EmfOptions| {
+        print_export_with(view, page, options, emf).map_err(|e| match e {
+            PrintMetafileError::Raster(why) => why.as_str().to_owned(),
+            other => other.to_string(),
+        })
+    };
+    let first = export(&emf)?;
+    if first
+        .faces
+        .iter()
+        .all(|f| fonts.loaded.load(&f.name, &f.data))
+    {
+        return Ok(first);
+    }
+    // A face the player cannot load would draw glyph ids in a substitute.
+    let mut outlines = export(&emf.with_text(EmfText::Outlines))?;
+    let t = &first.outcome.text;
+    outlines.outcome.text.fallback_unloadable = t.runs_as_text + t.runs_as_outlines();
+    Ok(outlines)
+}
+
+/// Say how page `index` (0-based) printed its text, when it had any.
+fn report_text(index: usize, t: &EmfTextOutcome) {
+    let outlines = t.runs_as_outlines();
+    if t.runs_as_text + outlines == 0 {
+        return;
+    }
+    let why: Vec<String> = t
+        .reasons()
+        .iter()
+        .map(|(r, n)| format!("{r} {n}"))
+        .collect();
+    eprintln!(
+        "pdfcer: page {}: text: {} run(s) as text in the document's fonts, {outlines} as outlines{}",
+        index + 1,
+        t.runs_as_text,
+        if why.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", why.join(", "))
+        }
+    );
 }
 
 /// Say how page `index` (0-based) printed: `vector`, or `raster (why)`;
@@ -73,6 +158,7 @@ pub(crate) fn report_route(
                     eprintln!("pdfcer: note: page {}: {note}", index + 1);
                 }
             }
+            report_text(index, &export.outcome.text);
             report_unmodelled(index, &export.outcome.diagnostics);
         }
         Err(why) => eprintln!("pdfcer: page {}: raster ({why})", index + 1),
@@ -190,6 +276,7 @@ mod tests {
             &RenderOptions::default(),
             vector,
             shadings,
+            &mut JobFonts::new(PrintTextArg::Outlines),
         )
     }
 

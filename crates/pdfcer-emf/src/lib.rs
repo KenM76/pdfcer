@@ -95,6 +95,7 @@
     clippy::unimplemented
 )]
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use pdfcer_core::document::Document;
@@ -121,6 +122,7 @@ mod patch;
 mod pdf_flatten;
 mod plates;
 mod print;
+mod print_text;
 mod text;
 mod vector;
 mod vector_census;
@@ -135,6 +137,8 @@ pub use plates::{
 pub use print::{
     PrintMetafileError, RasterReason, print_export_with, print_metafile, print_metafile_with,
 };
+pub use print_text::EmfFace;
+pub use text::{EmfText, EmfTextOutcome};
 pub use vector::EmfVectorised;
 pub use vector_census::EmfNotFlat;
 
@@ -152,6 +156,9 @@ pub struct EmfOptions {
     /// Outlines by default: EMF cannot embed a font, so text records draw
     /// with whatever installed face has the recorded name.
     pub text: EmfText,
+    /// Face names installed where the EMF will play, consulted by
+    /// [`EmfText::EmbeddedFonts`] for non-embedded fonts. Empty by default.
+    pub installed_faces: Arc<BTreeSet<String>>,
     /// Every top-level blend is flattened (EMF has none);, first try keeping it a vector: the mark,
     /// made source-over, moved beneath the page, taken only where that
     /// looks the same as the blend (a highlight over black text on white).
@@ -194,61 +201,13 @@ pub struct EmfOptions {
     pub tight_mask_patches: bool,
 }
 
-/// How an EMF writes text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub enum EmfText {
-    /// Every glyph is a filled path. Looks the same everywhere; the text is
-    /// not editable or searchable.
-    #[default]
-    Outlines,
-    /// Each run that fits becomes one `EMR_EXTTEXTOUTW`: editable text in
-    /// the consumer's installed face of the same name, each character's
-    /// origin pinned by the `Dx` array (GDI, LibreOffice). Glyph shapes are
-    /// the consumer's; Inkscape ignores `Dx` and re-lays the line out. A run
-    /// that does not fit is written as outlines and counted in
-    /// [`EmfTextOutcome`].
-    KeepText,
-}
-
-/// What [`EmfText::KeepText`] did. All zero under [`EmfText::Outlines`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub struct EmfTextOutcome {
-    /// Runs written as `EMR_EXTTEXTOUTW`.
-    pub runs_as_text: usize,
-    /// Runs left as outlines: stroked, clipping, translucent, pattern,
-    /// shading or blended text, or colour/clip changing within the run.
-    pub fallback_paint: usize,
-    /// Runs left as outlines: a glyph with no single known BMP character.
-    pub fallback_unmapped: usize,
-    /// Runs left as outlines: skewed, mirrored or horizontally scaled text
-    /// (`Tz` ≠ 100), or glyphs off one baseline — EMF text is a uniform
-    /// size along one baseline.
-    pub fallback_geometry: usize,
-    /// Runs left as outlines: a symbol face (`Symbol`, `ZapfDingbats`,
-    /// Wingdings, Webdings), whose characters an installed face of the same
-    /// name draws differently.
-    pub fallback_symbol_face: usize,
-}
-
-impl EmfTextOutcome {
-    /// Runs left as outlines, every reason summed.
-    #[must_use]
-    pub fn runs_as_outlines(&self) -> usize {
-        self.fallback_paint
-            + self.fallback_unmapped
-            + self.fallback_geometry
-            + self.fallback_symbol_face
-    }
-}
-
 impl Default for EmfOptions {
     fn default() -> Self {
         Self {
             raster_dpi: 300.0,
             background: None,
             text: EmfText::Outlines,
+            installed_faces: Arc::default(),
             underlay_blends: true,
             patch_approximations: false,
             vector_transparency: false,
@@ -286,6 +245,13 @@ impl EmfOptions {
     #[must_use]
     pub fn with_text(mut self, text: EmfText) -> Self {
         self.text = text;
+        self
+    }
+
+    /// The player's installed faces; see [`Self::installed_faces`].
+    #[must_use]
+    pub fn with_installed_faces(mut self, faces: Arc<BTreeSet<String>>) -> Self {
+        self.installed_faces = faces;
         self
     }
 
@@ -420,6 +386,9 @@ pub struct EmfExport {
     pub emf: Vec<u8>,
     /// The disclosure.
     pub outcome: EmfOutcome,
+    /// [`EmfText::EmbeddedFonts`]: the fonts to load privately before
+    /// playing [`Self::emf`]. Empty otherwise.
+    pub faces: Vec<EmfFace>,
 }
 
 /// Export one page of a loaded document as an EMF.
@@ -449,7 +418,7 @@ pub fn export_emf_view(
 ) -> Result<EmfExport, RenderError> {
     let dpi = emf.dpi();
     let scale = dpi / 72.0;
-    let keep_text = emf.text == EmfText::KeepText;
+    let keep_text = emf.text != EmfText::Outlines;
     let mut recording = record_page_for_export(view, page, scale, render, keep_text)?;
     let (w_px, h_px) = recording.page_size;
     let (flattened, plan, vectorised) =
@@ -469,10 +438,14 @@ pub fn export_emf_view(
     if emf.vector_shadings {
         w.shadings = Some(&recording.shadings);
     }
+    let fonts = (emf.text == EmfText::EmbeddedFonts)
+        .then(|| print_text::PrintFonts::build(&recording.ops, emf.installed_faces.iter()));
+    w.fonts = fonts.as_ref();
     w.write_metafile(&recording.ops, plan.as_ref(), emf.background, size_u);
     Ok(EmfExport {
         emf: w.out,
         outcome: w.outcome,
+        faces: fonts.map(|f| f.faces).unwrap_or_default(),
     })
 }
 
@@ -600,6 +573,8 @@ struct Writer<'a> {
     /// With [`EmfOptions::vector_shadings`], the recording's harvested
     /// shadings; `None` writes every shading as a bitmap.
     shadings: Option<&'a [(Arc<Pixmap>, pdfcer_render::writer_seam::ShadingSource)]>,
+    /// With [`EmfText::EmbeddedFonts`], the page's rebuilt fonts.
+    fonts: Option<&'a print_text::PrintFonts>,
 }
 
 const FILL_MODE_ALTERNATE: u32 = 1;
@@ -614,6 +589,8 @@ const STOCK_BLACK_PEN: u32 = 0x8000_0007;
 /// [`IH`]).
 const IH_FONT: u32 = 2;
 const STOCK_DEVICE_DEFAULT_FONT: u32 = 0x8000_000E;
+/// `EmrText.Options`: the string is glyph ids ([MS-EMF] §2.1.11).
+const ETO_GLYPH_INDEX: u32 = 0x10;
 
 impl<'a> Writer<'a> {
     fn new(clips: &'a [ClipDef], unit: f32, page: (u32, u32), outcome: EmfOutcome) -> Self {
@@ -633,6 +610,7 @@ impl<'a> Writer<'a> {
             text_align_set: false,
             text_colour: None,
             shadings: None,
+            fonts: None,
         }
     }
 }
@@ -986,21 +964,17 @@ impl Writer<'_> {
                     self.stroke_solid(path, *rgba, stroke, *ctm);
                 }
                 // Only an export keeping text records `Op::Text`.
-                Op::Text { run, ops } => match crate::text::plan_run(run, ops) {
+                Op::Text { run, ops } => match self
+                    .fonts
+                    .map_or_else(|| crate::text::plan_run(run, ops), |f| f.plan(run, ops))
+                {
                     Ok(text) => {
                         self.outcome.text.runs_as_text += 1;
                         self.ensure_clip(text.clip);
                         self.text_run(&text);
                     }
                     Err(reason) => {
-                        use crate::text::EmfFallback as F;
-                        let t = &mut self.outcome.text;
-                        match reason {
-                            F::Paint => t.fallback_paint += 1,
-                            F::Unmapped => t.fallback_unmapped += 1,
-                            F::Geometry => t.fallback_geometry += 1,
-                            F::SymbolFace => t.fallback_symbol_face += 1,
-                        }
+                        self.outcome.text.count(reason);
                         self.write_ops(ops);
                     }
                 },
@@ -1037,7 +1011,8 @@ impl Writer<'_> {
         }
         let reference = (self.lu(run.origin.0), self.lu(run.origin.1));
         let dx = self.dx(run);
-        self.record(0x54, &exttextoutw_body(reference, &run.chars, &dx));
+        let options = if run.glyph_index { ETO_GLYPH_INDEX } else { 0 };
+        self.record(0x54, &exttextoutw_body(reference, &run.chars, &dx, options));
         self.record(0x25, &u32le(STOCK_DEVICE_DEFAULT_FONT));
         self.record(0x28, &u32le(IH_FONT)); // DELETEOBJECT
     }
@@ -1258,9 +1233,9 @@ fn logfont_record_body(run: &crate::text::EmfTextRun, unit: f32) -> Vec<u8> {
 }
 
 /// `EMR_EXTTEXTOUTW` after the 8-byte head: Bounds (ignored), graphics
-/// mode 1, scales 1.0, then `EmrText` with the Rectangle written and
-/// Options 0 (LibreOffice reads the Rectangle unconditionally).
-fn exttextoutw_body(reference: (i32, i32), chars: &[u16], dx: &[i32]) -> Vec<u8> {
+/// mode 1, scales 1.0, then `EmrText` with the Rectangle written (LibreOffice
+/// reads it unconditionally) and `options` 0 or [`ETO_GLYPH_INDEX`].
+fn exttextoutw_body(reference: (i32, i32), chars: &[u16], dx: &[i32], options: u32) -> Vec<u8> {
     debug_assert_eq!(chars.len(), dx.len());
     let n = chars.len();
     let string_bytes = (2 * n).div_ceil(4) * 4;
@@ -1274,7 +1249,7 @@ fn exttextoutw_body(reference: (i32, i32), chars: &[u16], dx: &[i32]) -> Vec<u8>
     #[allow(clippy::cast_possible_truncation)]
     b.extend_from_slice(&u32le(n as u32)); // Chars
     b.extend_from_slice(&u32le(76)); // offString
-    b.extend_from_slice(&u32le(0)); // Options
+    b.extend_from_slice(&u32le(options)); // Options
     b.extend_from_slice(&rectl(0, 0, -1, -1)); // Rectangle
     #[allow(clippy::cast_possible_truncation)]
     b.extend_from_slice(&u32le((76 + string_bytes) as u32)); // offDx
@@ -1381,7 +1356,7 @@ mod tests {
         // [MS-EMF] §3.2.10: 14 chars -> offString 76, offDx 104, Size 160.
         let chars: Vec<u16> = "Simple Sample\0".encode_utf16().collect();
         let dx = [9, 3, 11, 7, 3, 7, 4, 9, 7, 11, 7, 3, 7, 9];
-        let body = exttextoutw_body((10, 20), &chars, &dx);
+        let body = exttextoutw_body((10, 20), &chars, &dx, 0);
         assert_eq!(body.len() + 8, 160);
         let at = |o: usize| u32::from_le_bytes(body[o - 8..o - 4].try_into().unwrap());
         assert_eq!(at(44), 14);
@@ -1396,6 +1371,7 @@ mod tests {
     fn a_font_record_is_368_bytes_with_the_design_vector_signature() {
         let run = crate::text::EmfTextRun {
             chars: vec![65],
+            glyph_index: false,
             origin: (0.0, 0.0),
             along: vec![0.0, 10.0],
             em: 13.0,

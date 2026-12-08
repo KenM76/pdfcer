@@ -275,6 +275,16 @@ pub fn is_sfnt(data: &[u8]) -> bool {
 /// The run's one colour, blend and clip, when every paint is a plain solid
 /// nonzero anti-aliased fill sharing them.
 pub fn uniform_paint(ops: &[Op]) -> Option<([u8; 4], BlendMode, Option<ClipId>)> {
+    uniform_paint_edges(ops, false)
+}
+
+/// [`uniform_paint`], accepting hard-edged fills too when `any_edges`: a
+/// writer whose player rasterises text itself (EMF) has no use for the
+/// raster's edge mode.
+pub fn uniform_paint_edges(
+    ops: &[Op],
+    any_edges: bool,
+) -> Option<([u8; 4], BlendMode, Option<ClipId>)> {
     let mut found: Option<([u8; 4], BlendMode, Option<ClipId>)> = None;
     for op in ops {
         let Op::Fill {
@@ -286,7 +296,7 @@ pub fn uniform_paint(ops: &[Op]) -> Option<([u8; 4], BlendMode, Option<ClipId>)>
         let Brush::Solid { rgba } = &brush.brush else {
             return None;
         };
-        if *rule != FillRule::Winding || !brush.anti_alias {
+        if *rule != FillRule::Winding || !(brush.anti_alias || any_edges) {
             return None;
         }
         let this = (*rgba, brush.blend, *clip);

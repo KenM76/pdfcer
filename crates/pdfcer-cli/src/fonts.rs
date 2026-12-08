@@ -565,36 +565,11 @@ to perform this.",
     // produced by the same function.
     debug_assert_eq!(applied.targets.len(), plan.targets.len());
 
-    // ATTRIBUTION FOR pdfcer's OWN BUNDLED FACES, written into the document
-    // that will carry them.
-    //
-    // The bundled standard-14 substitutes are BSD-3-Clause (pdfium, over
-    // Foxit-origin code). That licence places no restriction on embedding —
-    // it is permissive — but it does attach one condition to redistribution
-    // in binary form: the copyright notice, the conditions and the disclaimer
-    // must be reproduced "in the documentation and/or other materials
-    // provided with the distribution". A font program copied INTO a PDF that
-    // the operator then sends to a printer, a client, or a store is exactly
-    // such a redistribution.
-    //
-    // Leaving that obligation entirely to the operator is defensible — the
-    // flag is opt-in and its help text states it — but it means the condition
-    // is discharged only if they remember, every time, for every file. So
-    // pdfcer discharges it itself, mechanically, at the one moment it knows
-    // for certain that a bundled face has been embedded.
-    //
-    // WHY AN ATTACHMENT rather than XMP metadata: an embedded file is
-    // literally a "material provided with the distribution" — a named,
-    // extractable file that travels inside the PDF and is visible in any
-    // reader's attachments pane. XMP would have been the other candidate,
-    // but pdfcer's spec corpus has NO XMP coverage (`xmp__* = 0 files`), and
-    // writing a metadata format from training-data recall is precisely what
-    // project rule 1 forbids. §7.11 is fully sourced; XMP is not.
-    //
-    // ONLY when a bundled face was actually embedded. A run that resolved
-    // everything from the operator's own font folder adds nothing — attaching
-    // a licence for fonts the document does not contain would be noise, and
-    // would make the attachment meaningless as a signal.
+    // Attribution for pdfcer's bundled faces. They are BSD-3-Clause, whose
+    // binary-redistribution condition applies to a font copied into a PDF,
+    // so pdfcer attaches the notice itself whenever it embeds one. An
+    // attachment (§7.11) rather than XMP, which the spec corpus does not
+    // cover; and only when a bundled face was actually embedded.
     let used_bundled = applied
         .targets
         .iter()

@@ -9,12 +9,8 @@
 //!
 //! ## Why cancellation is load-bearing, not a nicety
 //!
-//! Rasterization used to run inline on the UI thread. On a real CAD
-//! sheet that is ~10 s at 1× and ~58 s at 2× (measured 2026-08-07), so
-//! the application did not merely redraw slowly — it stopped answering
-//! entirely: no repaint, no progress, no way out. The operator's report
-//! was *"it took minutes to try and update the view and hung the entire
-//! gui."*
+//! A real CAD sheet takes ~10 s to rasterize; on the UI thread that
+//! freezes the application outright.
 //!
 //! Moving the work to a worker fixes the freeze but creates a second
 //! problem, and cancellation is the answer to that one:

@@ -377,11 +377,6 @@ pub struct LoadedFont {
 }
 
 /// The font shapes this crate renders.
-///
-/// This said "the two font shapes ... Type 3 is recognized and skipped"
-/// until `Pass 126.0`, which is the `R212` shape: a claim about the
-/// module sitting where a reader meets it first, with nothing under test
-/// to contradict it. There are three now.
 #[derive(Debug)]
 pub enum FontKind {
     /// `Type1` / `MMType1` / `TrueType` — one byte per glyph, fully

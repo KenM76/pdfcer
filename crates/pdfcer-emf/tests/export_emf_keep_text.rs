@@ -24,7 +24,7 @@ use skrifa::{FontRef, MetadataProvider};
 /// Points → EMF logical units (0.01 mm).
 const LU_PER_PT: f64 = 2540.0 / 72.0;
 
-fn fixture(name: &str) -> Vec<u8> {
+pub(crate) fn fixture(name: &str) -> Vec<u8> {
     let path = format!(
         "{}/../../fixtures/synthetic/{name}",
         env!("CARGO_MANIFEST_DIR")
@@ -58,7 +58,7 @@ fn build(objects: &[(u32, String)]) -> Vec<u8> {
 }
 
 /// A 200 × 120 pt page showing `content` with `/F1` = `base_font`.
-fn std14_page(base_font: &str, content: &str) -> Document {
+pub(crate) fn std14_page(base_font: &str, content: &str) -> Document {
     let stream = format!("{content}\n");
     Document::from_bytes(build(&[
         (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
@@ -80,7 +80,7 @@ fn std14_page(base_font: &str, content: &str) -> Document {
 }
 
 /// `hello.pdf` (200 × 120 pt) plus `text` at (20, 60) in the donor face.
-fn donor_page(text: &str, render_mode: u8) -> Document {
+pub(crate) fn donor_page(text: &str, render_mode: u8) -> Document {
     let plan = plan_subset(
         &fixture("text/subset-donor.ttf"),
         0,
@@ -109,7 +109,7 @@ fn export(doc: &Document, text: EmfText) -> EmfExport {
 }
 
 /// Every record of `kind`, head included.
-fn records(emf: &[u8], kind: u32) -> Vec<&[u8]> {
+pub(crate) fn records(emf: &[u8], kind: u32) -> Vec<&[u8]> {
     let mut off = 0;
     let mut out = Vec::new();
     for (t, s) in walk_records(emf).expect("well-formed") {
@@ -121,7 +121,7 @@ fn records(emf: &[u8], kind: u32) -> Vec<&[u8]> {
     out
 }
 
-fn i32_at(r: &[u8], o: usize) -> i32 {
+pub(crate) fn i32_at(r: &[u8], o: usize) -> i32 {
     i32::from_le_bytes(r[o..o + 4].try_into().unwrap())
 }
 
@@ -153,7 +153,7 @@ fn text_outs(emf: &[u8]) -> Vec<TextOut> {
 
 /// One `EMR_EXTCREATEFONTINDIRECTW`'s height, escapement, weight, italic
 /// and face name.
-fn fonts(emf: &[u8]) -> Vec<(i32, i32, i32, bool, String)> {
+pub(crate) fn fonts(emf: &[u8]) -> Vec<(i32, i32, i32, bool, String)> {
     records(emf, 0x52)
         .into_iter()
         .map(|r| {

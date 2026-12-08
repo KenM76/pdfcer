@@ -301,14 +301,9 @@ pub enum ColorSpace {
     ///
     /// This module contains no ICC colour-management engine.
     ///
-    /// That sentence used to read "pdfcer has no ICC colour-management
-    /// engine and this module does not contain one", and the first half
-    /// stopped being true at `Pass 199.2`, when icccer was wired in. The
-    /// SECOND half is still exactly true and is the load-bearing one: colour
-    /// management happens on the ink-compositing path, using the profile
-    /// carried on [`Self::IccBased`], and this resolution step still produces
-    /// the spec's fallback so that a page with no `/OutputIntent` — or a
-    /// profile that will not parse — renders at all.
+    /// Colour management happens on the ink-compositing path, using the
+    /// profile carried on [`Self::IccBased`]; this step still produces the
+    /// spec's fallback so a page with no `/OutputIntent` renders at all.
     ///
     /// §8.6.5.5 / Table 66 anticipate exactly that reader and
     /// say what it shall do, in the `Alternate` row, verbatim: an alternate
@@ -329,8 +324,7 @@ pub enum ColorSpace {
     /// alternate space shall be substituted").
     ///
     /// **This variant's own [`Self::to_rgb`] is that reinterpretation and
-    /// nothing more** — but it is no longer the whole story, and this
-    /// paragraph used to say it was ("pdfcer substitutes unconditionally").
+    /// nothing more** — but it is not the whole story.
     /// Since `Pass 199.2` a paint in this space on a subtractive page is
     /// converted through its embedded profile to the output intent
     /// (`Interpreter::authored_cmyk`); since `Pass 240.0` an `N 3` paint on
@@ -956,13 +950,6 @@ impl ColorSpace {
 /// space would not resolve", "this ICCBased space took its /Alternate rather
 /// than being colour-managed" and "the spot colour's tint transform was not
 /// evaluated" lead to three different next actions (rule R27).
-///
-/// The middle phrase used to read "pdfcer has no ICC engine", which became
-/// false at `Pass 199.2`. It is corrected rather than deleted because the
-/// DISTINCTION it was drawing survives: a space taking its `/Alternate` is
-/// still a different diagnosis from a space that failed to resolve, and the
-/// counters here still separate them. Only the reason changed — from "the
-/// engine does not exist" to "the engine did not run for this space".
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ColorDiagnostics {
     /// `cs`/`CS` named a colour space pdfcer could **not** resolve — a name
@@ -1767,13 +1754,6 @@ fn resolve_icc_based(
     match alternate {
         Some(alternate) => {
             diag.icc_alternate_used += 1;
-            // This note used to end "pdfcer has no ICC engine". That stopped
-            // being true when icccer was wired in: the profile is now carried
-            // on the space and used for terminal conversions. The counter is
-            // kept — the alternate IS still what paints in the additive path —
-            // but the parenthetical was a claim about pdfcer's capabilities,
-            // and a stale capability claim in an operator-visible diagnostic
-            // is worse than no parenthetical at all.
             diag.note("ICCBased rendered through its /Alternate (8.6.5.5)");
             Some(Arc::new(ColorSpace::IccBased {
                 n,
@@ -2642,13 +2622,6 @@ mod tests {
 
     /// **THE DEFECT.** `cs` + `scn` must change the colour that is actually
     /// PAINTED — not merely some interpreter state.
-    ///
-    /// Until 2026-08-10 `cs`/`CS`/`sc`/`scn`/`SC`/`SCN` were all in
-    /// `interpret.rs`'s "recognized, deferred to later slices" arm. A stream
-    /// that selected a colour space and set a colour therefore kept whatever
-    /// colour was previously in force — on a fresh page, black — and painted
-    /// real marks with it, with no diagnostic. On a CAD drawing using spot
-    /// colours, every line came out wrong.
     ///
     /// The assertion is on PIXELS on purpose: an implementation can track
     /// the space correctly and still paint stale, and it was the paint that

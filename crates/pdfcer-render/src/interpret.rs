@@ -41,10 +41,7 @@
 //! (parsed, with the tint transform **disclosed as unevaluated**), and
 //! `Pattern` (recognised, unpainted, counted). The model lives in
 //! [`crate::color`]; this module owns only the operator arms and the
-//! paint-suppression check. Until 2026-08-10 those six operators were
-//! deferred, which meant a stream that selected a space and set a colour
-//! painted in whatever colour was previously in force — see
-//! [`crate::color`]'s module docs for why that was worse than a gap.
+//! paint-suppression check.
 //!
 //! Recognized-but-deferred (counted in [`Diagnostics`], never silent —
 //! "fuzzy, never sneaky"): shading (`sh`), marked content, Type 3 glyph procedures
@@ -378,10 +375,6 @@ pub struct Diagnostics {
     /// profile: an `N 4` or `N 1` source on a page with no `/OutputIntent`, or
     /// any source whose profile failed to parse or model.
     ///
-    /// Until `Pass 240.0` an `N 3` fill on an ordinary page landed here on
-    /// every paint, because the only bridge ended at the output intent. It
-    /// now has a display bridge and counts as managed.
-    ///
     /// The disclosure half of `CLAUDE.md` rule 4: an operator whose file
     /// renders through the approximate path is entitled to know it did,
     /// off-canvas and without anything being drawn differently.
@@ -501,11 +494,6 @@ pub struct Diagnostics {
     /// design that motivated it and then argues against work that has
     /// become cheap. The `Pass 85.5` row carried the same defect — *"gated
     /// on `icccer`"* — and was falsified the same way, by someone trying it.
-    ///
-    /// The per-cell trap table that used to sit here (`PCS1_160` and
-    /// `PCS3_164`, three of four modes trapping) is **deleted rather than
-    /// corrected**: `PCS1_160` now PASSES, so a table of which of its cells
-    /// trap describes a document state that no longer exists.
     pub blend_modes_ignored: usize,
     /// Form XObjects carrying `/Group << /S /Transparency >>` (§11.4.7,
     /// Table 147) that pdfcer painted **straight onto the page** instead of
@@ -539,15 +527,6 @@ pub struct Diagnostics {
     /// the correction was invisible exactly where the claim was loudest.
     ///
     /// # Why this is counted, and what it does NOT mean
-    ///
-    /// **This heading used to read "Why this is counted and not applied",
-    /// and the section under it argued that pdfcer "composites in additive
-    /// RGB — so on the shipped path there is no per-colorant state for
-    /// overprint to preserve". `bf75351` made that false and did not
-    /// revise it.** Fourth copy of the same stale narrative found on
-    /// 2026-08-18; the others were the stdout note, the comment beside its
-    /// format arguments, and [`crate::gstate::GraphicsState::overprint_mode`].
-    /// One shortfall, written in four places, corrected in one.
     ///
     /// Overprint is a SUBTRACTIVE-device behaviour: an overprinting object
     /// leaves the backdrop's other colorants in place instead of replacing
@@ -706,14 +685,6 @@ pub struct Diagnostics {
     /// It now counts a **strictly smaller set**, so a number from an older
     /// release and a number from this one are answers to different
     /// questions and must not be diffed against each other.
-    ///
-    /// Until `Pass 130.2` it answered *"was the composite offered this
-    /// object CLASS?"*, and the answer was **no for every image** —
-    /// `overprint::composite` had exactly one call site, in the path and
-    /// glyph painter, and an image XObject did not reach it. The counter was
-    /// therefore deliberately **over-inclusive**: it counted every image
-    /// painted under `/OP` whether or not anything was actually owed, and
-    /// its own documentation said so and defended the choice.
     ///
     /// It now answers *"was the composite owed HERE, and did it fail to
     /// run?"*. `Canvas::fill_image_overprint` exists, so the plumbing
@@ -8268,17 +8239,9 @@ impl<'a> Interpreter<'a> {
                 )
             })
         };
-        // `/K` (knockout, Table 147). IMPLEMENTED SINCE `Pass 97.0` —
-        // `crate::canvas::KnockoutTarget` — and this comment used to open
-        // "is NOT implemented", with three sentences explaining that
-        // compositing a knockout group as an ordinary one "gets its outer
-        // boundary right and its internal occlusion order wrong". Deleted
-        // rather than kept, because it described the code that is no
-        // longer here.
-        //
-        // What follows is the part that SURVIVES the implementation, and
-        // both paragraphs are still load-bearing: the first because pdfcer
-        // still honours only the EXPLICIT `/K` slice, and the second
+        // `/K` (knockout, Table 147) is implemented by
+        // `crate::canvas::KnockoutTarget`. Below: pdfcer honours only the
+        // EXPLICIT `/K` slice, and the second paragraph
         // because it is the trap any test of this feature falls into.
         //
         // IT IS NOT A CORNER CASE, and the explicit `/K` groups pdfcer
@@ -10129,14 +10092,8 @@ fn intersect_clip(
     // run 24,128 times over ~350 µs each, so a ~25 ns timer is ~1e-4 of
     // the measured quantity.
     //
-    // This comment used to add that `render-profile` "prints the
-    // un-instrumented total beside it so the overhead is shown, not
-    // argued". **It cannot** — `timing_enabled()` is
-    // `cfg!(feature = "profile")`, a compile-time constant, so one
-    // invocation only ever produces one of the two totals. The claim was
-    // unimplementable rather than merely stale, and the same sentence
-    // was already corrected in `profile.rs`; this copy survived, which
-    // is the single-location-amendment failure again.
+    // One invocation produces only one of the two totals:
+    // `timing_enabled()` is `cfg!(feature = "profile")`, a compile-time constant.
     //
     // The overhead was measured instead, across builds: three
     // instrumented runs at 9.49 / 9.52 / 10.04 s (5.8% spread) against

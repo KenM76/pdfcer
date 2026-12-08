@@ -18,9 +18,7 @@ pub(crate) fn run() -> ExitCode {
         Ok(cli) => cli,
         Err(err) => err.exit(),
     };
-    // Resolve the password BEFORE any subcommand runs, so a bad
-    // --password-file fails immediately and by name rather than surfacing
-    // later as "this document is password-protected".
+    // Resolve the password first, so a bad --password-file fails by name.
     match resolve_cli_password(cli.open_password, cli.open_password_file) {
         Ok(pw) => {
             let _ = CLI_PASSWORD.set(pw);
@@ -74,9 +72,7 @@ pub(crate) fn run() -> ExitCode {
                 cmd_inspect(&file)
             }
         }
-        // The remaining stubs are named individually (rather than via a
-        // catch-all) so `--help` still documents each one's real
-        // argument shape.
+        // Stubs are named individually so `--help` shows each one's arguments.
         Command::Merge {
             inputs,
             output,
@@ -1052,6 +1048,7 @@ pub(crate) fn run() -> ExitCode {
             print_as_image,
             vector_transparency,
             vector_shadings,
+            print_text,
             staple,
             punch,
             punch_holes,
@@ -1086,6 +1083,7 @@ pub(crate) fn run() -> ExitCode {
                 print_as_image,
                 vector_transparency,
                 vector_shadings,
+                print_text,
                 finishing: crate::print_finishing::finishing(
                     staple,
                     punch,
@@ -1119,6 +1117,7 @@ pub(crate) fn run() -> ExitCode {
                     ("--print-as-image", print_as_image),
                     ("--vector-transparency", vector_transparency),
                     ("--vector-shadings", vector_shadings),
+                    ("--print-text outlines", output.text_as_outlines()),
                     ("--printer-profile", printer_profile.is_some()),
                     ("--proof-profile", proof_profile.is_some()),
                 ]);
@@ -1181,6 +1180,7 @@ pub(crate) fn run() -> ExitCode {
                         ("--print-as-image", print_as_image),
                         ("--vector-transparency", vector_transparency),
                         ("--vector-shadings", vector_shadings),
+                        ("--print-text outlines", output.text_as_outlines()),
                         ("--printer-profile", printer_profile.is_some()),
                         ("--proof-profile", proof_profile.is_some()),
                     ]),
@@ -2538,8 +2538,7 @@ pub(crate) fn run() -> ExitCode {
             output,
             mode,
         } => {
-            // Table 165's bit values live on `AnnotFlags`, never restated here,
-            // so a bit cannot be numbered differently than in the engine.
+            // Table 165's bit values live on `AnnotFlags`, not restated here.
             use pdfcer_core::annot::AnnotFlags as F;
             let mut w = 0u32;
             for (on, bit) in [
@@ -3228,8 +3227,7 @@ pub(crate) fn run() -> ExitCode {
             ),
             embed_styled_face,
             style_policy,
-            // clap's `conflicts_with` guarantees at most one is set, so this
-            // ladder cannot silently prefer one over another.
+            // clap's `conflicts_with` guarantees at most one is set.
             script: if superscript {
                 Some(pdfcer_core::text_edit::ScriptPosition::Superscript)
             } else if subscript {
@@ -3986,8 +3984,7 @@ pub(crate) fn run() -> ExitCode {
         } => cmd_dimension_label(
             &input,
             dimension,
-            // clap makes exactly one of `--clear` and `--text` present, so
-            // this is a two-state choice with no unreachable arm.
+            // clap makes exactly one of `--clear` and `--text` required.
             if clear { None } else { text.as_deref() },
             &output,
             mode,

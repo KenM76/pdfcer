@@ -440,11 +440,7 @@ pub struct GraphicsState {
     /// Mode 1 is the "nonzero overprint mode" in which a zero DeviceCMYK
     /// component leaves the backdrop alone.
     ///
-    /// **APPLIED since `bf75351`.** This doc used to end "pdfcer renders to
-    /// an additive RGB display, so on the shipped path this is tracked and
-    /// reported rather than applied", which stopped being true when
-    /// `overprint::composite` shipped and was not revised then. Third of
-    /// four copies of the same stale narrative found on 2026-08-18.
+    /// Applied by `overprint::composite`.
     ///
     /// The spec nuance the old wording was reaching for is real and worth
     /// keeping: §8.6.7 says mode 1 "shall not apply if the device's native

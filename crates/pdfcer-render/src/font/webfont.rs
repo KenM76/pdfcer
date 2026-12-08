@@ -38,7 +38,7 @@
 //! forbids. Only BMP characters are mapped, which is all format 4 can carry;
 //! the caller already refuses anything else.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::program::FontProgram;
 use super::sfnt::{Directory, assemble, format4, read_i16, read_u16};
@@ -80,10 +80,39 @@ pub(crate) fn build(
     chars: &BTreeMap<char, u16>,
     family: &str,
 ) -> Result<WebFont, WebFontError> {
+    let gids = chars.values().copied().collect();
+    subset_face(program, &gids, chars, Naming::IfMissing(family)).map(|b| b.font)
+}
+
+/// Where a subset's `name` table comes from.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Naming<'a> {
+    /// The source's, or a minimal one naming this family if it has none.
+    IfMissing(&'a str),
+    /// Always a minimal one naming this family.
+    Replace(&'a str),
+}
+
+/// A subset and where each source glyph id landed in it.
+#[derive(Debug, Clone)]
+pub(crate) struct Subset {
+    pub font: WebFont,
+    /// Source glyph id → subset glyph id, for every id in `gids`.
+    pub remap: BTreeMap<u16, u16>,
+}
+
+/// Subset `program` to `gids` (plus glyph 0) with a `cmap` from `chars`;
+/// see the module docs for the tables written.
+pub(crate) fn subset_face(
+    program: &[u8],
+    gids: &BTreeSet<u16>,
+    chars: &BTreeMap<char, u16>,
+    naming: Naming<'_>,
+) -> Result<Subset, WebFontError> {
     let converted;
     let program = match FontProgram::parse(program) {
         Ok(FontProgram::Type1(font)) => {
-            converted = type1_cff::convert(&font, chars.values().copied())
+            converted = type1_cff::convert(&font, gids.iter().copied())
                 .ok_or(WebFontError::Type1Convert)?;
             converted.as_slice()
         }
@@ -91,21 +120,20 @@ pub(crate) fn build(
     };
     let framed;
     let program = if program.starts_with(&[1, 0]) {
-        framed = wrap_cff(program, chars.values().copied()).ok_or(WebFontError::CffFrame)?;
+        framed = wrap_cff(program, gids.iter().copied()).ok_or(WebFontError::CffFrame)?;
         framed.as_slice()
     } else {
         program
     };
     let source = Directory::parse(program).ok_or(WebFontError::NotSfnt)?;
     let source_os2 = source.table(*b"OS/2");
-    if let Some(os2) = source_os2
-        && let Some(fs_type) = read_u16(os2, 8)
-        && fs_type & 0x000F == 0x0002
-    {
+    if fs_type(program).is_some_and(|fs| fs & 0x000F == 0x0002) {
         return Err(WebFontError::Restricted);
     }
 
     let mut mapper = subsetter::GlyphRemapper::new();
+    // Glyphs first, in id order: keeping every glyph then keeps every id.
+    let remap = gids.iter().map(|&g| (g, mapper.remap(g))).collect();
     let mut new_map = BTreeMap::new();
     for (&c, &gid) in chars {
         let c16 = u16::try_from(u32::from(c)).map_err(|_| WebFontError::TooLarge)?;
@@ -120,16 +148,38 @@ pub(crate) fn build(
         return Err(WebFontError::MissingMetrics);
     };
 
+    let replace_name = matches!(naming, Naming::Replace(_));
     let mut tables: Vec<([u8; 4], Vec<u8>)> = dir
         .tables
         .iter()
         .filter(|(tag, _)| !matches!(tag, b"cmap" | b"OS/2" | b"post"))
+        .filter(|(tag, _)| !(replace_name && tag == b"name"))
         .map(|(tag, data)| (*tag, data.to_vec()))
         .collect();
     tables.push((*b"cmap", cmap(&new_map)?));
     let first = new_map.keys().next().copied().unwrap_or(0x20);
     let last = new_map.keys().next_back().copied().unwrap_or(0x20);
-    let os2 = match source_os2.filter(|t| t.len() >= 78) {
+    let os2 = subset_os2(source_os2, head, hhea, first, last);
+    tables.push((*b"OS/2", os2));
+    match naming {
+        Naming::IfMissing(family) if dir.table(*b"name").is_none() => {
+            tables.push((*b"name", name_table(family)));
+        }
+        Naming::Replace(family) => tables.push((*b"name", name_table(family))),
+        Naming::IfMissing(_) => {}
+    }
+    tables.push((*b"post", post_v3(dir.table(*b"post"))));
+    let font = WebFont {
+        data: assemble(dir.flavor, tables),
+        cff: dir.flavor == u32::from_be_bytes(*b"OTTO"),
+    };
+    Ok(Subset { font, remap })
+}
+
+/// The subset's `OS/2`: the source's with its char range updated, or a
+/// synthesized one.
+fn subset_os2(source: Option<&[u8]>, head: &[u8], hhea: &[u8], first: u16, last: u16) -> Vec<u8> {
+    match source.filter(|t| t.len() >= 78) {
         Some(src) => {
             let mut t = src.to_vec();
             if let Some(d) = t.get_mut(64..66) {
@@ -138,19 +188,27 @@ pub(crate) fn build(
             if let Some(d) = t.get_mut(66..68) {
                 d.copy_from_slice(&last.to_be_bytes());
             }
+            // GDI refuses a face whose usWinAscent and usWinDescent are both 0.
+            if let Some(d) = t.get_mut(74..78).filter(|d| **d == [0; 4]) {
+                let up = read_i16(hhea, 4).unsigned_abs();
+                let down = read_i16(hhea, 6).unsigned_abs();
+                d.copy_from_slice(&[up.to_be_bytes(), down.to_be_bytes()].concat());
+            }
             t
         }
         None => synthesize_os2(head, hhea, first, last),
-    };
-    tables.push((*b"OS/2", os2));
-    if dir.table(*b"name").is_none() {
-        tables.push((*b"name", name_table(family)));
     }
-    tables.push((*b"post", post_v3(dir.table(*b"post"))));
-    Ok(WebFont {
-        data: assemble(dir.flavor, tables),
-        cff: dir.flavor == u32::from_be_bytes(*b"OTTO"),
-    })
+}
+
+/// `OS/2.fsType` of an sfnt program (face 0 of a collection); `None` for a
+/// bare CFF or Type 1 program, or an sfnt with no `OS/2`.
+pub(crate) fn fs_type(program: &[u8]) -> Option<u16> {
+    read_u16(Directory::parse(program)?.table(*b"OS/2")?, 8)
+}
+
+/// The glyph count in an sfnt program's `maxp`.
+pub(crate) fn glyph_count(program: &[u8]) -> Option<u16> {
+    read_u16(Directory::parse(program)?.table(*b"maxp")?, 4)
 }
 
 /// Frame a bare CFF program as an `OTTO` sfnt: `CFF ` verbatim, `head`,
@@ -341,9 +399,11 @@ fn name_table(family: &str) -> Vec<u8> {
     } else {
         ps
     };
-    let records: [(u16, String); 4] = [
+    // GDI's `AddFontMemResourceEx` refuses a face without ID 3.
+    let records: [(u16, String); 5] = [
         (1, family.to_owned()),
         (2, "Regular".to_owned()),
+        (3, family.to_owned()),
         (4, family.to_owned()),
         (6, ps),
     ];

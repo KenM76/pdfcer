@@ -27,4 +27,5 @@ pub use crate::gouraud::{
 };
 pub use crate::mask_source::MaskSource;
 pub use crate::plates::{plate_pixmap, probe_inks};
-pub use crate::svg_text::{family_of, is_sfnt, single_char, uniform_paint};
+pub use crate::print_face::{PrintFace, PrintFaceError, print_face};
+pub use crate::svg_text::{family_of, is_sfnt, single_char, uniform_paint, uniform_paint_edges};

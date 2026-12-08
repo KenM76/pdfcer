@@ -412,16 +412,8 @@ pub(crate) fn cmd_print(
         Some(pct) => pdfcer_print::ScaleMode::Custom(f64::from(pct) / 100.0),
         None => scale.to_mode(),
     };
-    // The placement and resolution arithmetic comes from `pdfcer-print`
-    // rather than being repeated here, so the GUI and the CLI cannot
-    // come to disagree about where a page lands — the drift whose
-    // symptom is a GUI print landing differently from a CLI print of the
-    // same document, which nobody thinks to compare.
-    // The DISPLAYED size, not the raw media box: /Rotate is a display
-    // rotation the renderer honours, so a page that is portrait in the
-    // file and landscape on screen must be planned as landscape or the
-    // placement and the pixels describe different shapes. See
-    // `displayed_page_size` for what went wrong before this.
+    // Placement comes from `pdfcer-print`, so the GUI and the CLI agree. The
+    // DISPLAYED size: /Rotate is a display rotation, so plan what is shown.
     let page_sizes: Vec<(f64, f64)> = page_list
         .iter()
         .map(|p| pdfcer_print::displayed_page_size(media_size_pt(p), i32::from(p.rotate)))
@@ -439,18 +431,9 @@ pub(crate) fn cmd_print(
             pdfcer_print::Collate::Collated
         },
     };
-    // TURNED for this job before ANY layout is computed against it —
-    // and it must be built after `spec`, because the page that decides
-    // `--orientation auto` is the first page the SEQUENCE sends, not
-    // `pages[0]`.
-    //
-    // `printer_caps` reports the device's default `DEVMODE`, so on a
-    // portrait-default printer it hands back a portrait printable area
-    // while a landscape job prints on a sheet the driver has turned.
-    // Every consumer below reads `device.printable_pt` — plain placement,
-    // n-up cells, poster tiles, booklet halves — so turning it here is
-    // what keeps all four honest rather than four separate fixes that
-    // would eventually disagree.
+    // TURNED for this job before any layout, after `spec`: the page that
+    // decides `--orientation auto` is the first the sequence sends. Every
+    // layout below reads `device.printable_pt`, so it is turned once here.
     let device = pdfcer_print::DeviceGeometry::from_caps(
         &caps,
         device_settings.orientation,
@@ -458,17 +441,8 @@ pub(crate) fn cmd_print(
     );
     // ---- The three job-shape modes are mutually exclusive ----
     //
-    // N-up, booklet and poster each REMAP the job rather than scale it,
-    // and no two of them compose. Before this guard existed the three
-    // branches ran in sequence and the last one to fire silently
-    // overwrote the others' work: `--poster --booklet` composed nine
-    // poster tiles, threw them away, and printed a booklet. The operator
-    // got a plausible job that was not the one they asked for, with no
-    // indication anything had been discarded.
-    //
-    // Refusing is right rather than picking a precedence. There is no
-    // reading of `--poster --booklet` that is obviously intended, so any
-    // precedence pdfcer chose would be a guess presented as a result.
+    // N-up, booklet and poster each REMAP the job and no two compose; any
+    // precedence would be a guess, so a combination is refused.
     {
         let modes = [
             (n_up.is_some(), "--n-up"),
@@ -899,6 +873,8 @@ untiled; {tiled_pages} page(s) were tiled."
     let mut setups: Vec<pdfcer_print::SheetSetup> = Vec::new();
     // Bitmap index -> the page's metafile, for pages printed as vectors.
     let mut vectors: std::collections::HashMap<usize, Vec<u8>> = std::collections::HashMap::new();
+    // Loaded fonts stay until the job is spooled, below.
+    let mut job_fonts = crate::print_vector::JobFonts::new(output.print_text);
     let vector_wanted = !output.print_as_image
         && output.color == crate::print_output::ColorArg::Color
         && output.printer_colour.is_none();
@@ -960,6 +936,7 @@ untiled; {tiled_pages} page(s) were tiled."
                     &print_options,
                     output.vector_transparency,
                     output.vector_shadings,
+                    &mut job_fonts,
                 );
                 crate::print_vector::report_route(
                     plan.index,

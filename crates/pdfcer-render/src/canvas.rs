@@ -2,30 +2,9 @@
 //!
 //! # Why this module exists
 //!
-//! Until `Pass 75.0` the interpreter threaded `&mut tiny_skia::Pixmap`
-//! through sixteen signatures and painted straight into it. That is
-//! perfectly correct and perfectly un-reusable: **every render re-walks the
-//! whole content stream**, because the only artefact a walk produces is
-//! pixels, and pixels cannot be replayed at a different viewport.
-//!
-//! Measured on the reference A3 CAD sheet
-//! (`ncored-benchmark-cad-drawing.pdf`, 148,517 paints · 24,128 clip ops —
-//! `docs/render-region-measurements.md` §4a):
-//!
-//! | fact | number |
-//! |---|---:|
-//! | a **1 × 1 point** region — 2 pixels | ~667 ms |
-//! | the whole page, scale 1 — 1,002,822 pixels | ~941 ms |
-//! | the same run with every `fill_path`/`stroke_path` ablated away | ~591 ms |
-//! | ⇒ time actually spent **painting** | **~11 %** |
-//! | ⇒ time spent **outside** `Interpreter::paint` | **~83 %** |
-//!
-//! A two-pixel render costing 667 ms is not a rasteriser problem. It is
-//! the cost of *interpretation* — tokenising, operator dispatch, graphics
-//! state, and `PathBuilder` pushes — paid in full for a viewport the size
-//! of a full stop. A shell that pans by re-rendering a region therefore
-//! pays ~0.7 s per frame on this document, which is the regression
-//! `Pass 75.0` exists to prevent.
+//! Interpretation, not painting, dominates a render (~83 % of a CAD
+//! sheet, `docs/render-region-measurements.md` §4a), so a walk must
+//! produce something replayable, not only pixels.
 //!
 //! `Canvas` is the seam that makes the walk's output *substitutable*. The
 //! interpreter no longer knows whether the thing it draws onto is a
@@ -43,11 +22,6 @@
 //! whole-page rasters. Every method here is therefore a *forward*, and the
 //! brush decomposition in [`BrushSpec::to_paint`] rebuilds exactly the
 //! `tiny_skia::Paint` the call site used to build inline.
-//!
-//! That is also why the indirection landed as its own commit, with the
-//! full suite and the parity harness green, **before** any recording code
-//! existed: a green run at that point proves the plumbing is transparent,
-//! so every later failure is in the recorder rather than in the seam.
 //!
 //! # What lives here and what deliberately does not
 //!
@@ -1642,21 +1616,8 @@ impl<'a> Canvas<'a> {
         // independent attributes"* — so knockout is dispatched first and
         // `isolated` is carried into it as the initial backdrop's identity
         // rather than as a second branch.
-        // A SUBTRACTIVE CANVAS TAKES ITS OWN KNOCKOUT PATH, and the
-        // history of this two-line dispatch is worth keeping.
-        //
-        // `Pass 97.1e` first sent `Cmyk` to the ordinary bridged arm below,
-        // which cost `PCS1_161` -- the suite's KNOCKOUT patch -- eleven of
-        // the thirteen traps `Pass 97.0c` had just removed, by silently
-        // substituting non-knockout semantics on exactly the pages that
-        // test them. Sending it to `KnockoutTarget` instead recovered most
-        // of that but not all: the accumulation ran in sRGB, so the group's
-        // interior blended additively inside a page that did not, and the
-        // patch sat at 4 traps against a pre-Pass baseline of 2.
-        //
-        // `Pass 97.1f` gives it a native subtractive accumulator, so
-        // §11.4.6's semantics and §11.3.4's space hold at the same time and
-        // neither is traded for the other.
+        // A subtractive canvas takes its own knockout path, with a native
+        // subtractive accumulator, so §11.4.6 and §11.3.4 both hold.
         if knockout && matches!(self, Self::Cmyk(_)) {
             return self.knockout_group_cmyk(paint, isolated, mask, f);
         }
@@ -1673,23 +1634,8 @@ impl<'a> Canvas<'a> {
             Self::Cmyk(b) => {
                 // THE SECOND CONTENT WALK, `Pass 97.1g`.
                 //
-                // This arm used to treat EVERY group here as isolated and
-                // say so: *"there is no way to hand one to the other
-                // without the very round trip the colorant buffer exists
-                // to delete."* That sentence was reasoning about the
-                // SRGB-interior era, when a group's child was a `Pixmap`
-                // and the parent was ink, so handing the backdrop down
-                // meant converting it. `Pass 97.1f` gave the child a
-                // native colorant buffer, and from that commit onwards the
-                // parent and the child hold the same four planes in the
-                // same space -- so the backdrop can simply be COPIED, and
-                // the obstacle the comment described had already stopped
-                // existing. It went on being quoted for three Passes.
-                //
-                // Worth keeping as a shape rather than an anecdote: a
-                // comment justifying an approximation is not re-read when
-                // the thing it blames is removed, because nothing links
-                // them. The approximation outlived its own reason.
+                // The backdrop is COPIED: parent and child hold the same planes in
+                // the same space.
                 //
                 // Structure below is a deliberate PORT of the `Paint` arm,
                 // line for line, so the two paths stay legibly the same
@@ -1823,31 +1769,8 @@ impl<'a> Canvas<'a> {
                 // EVALUATED LAZILY (`Pass 300.1`), and the honest size of
                 // that is 4%, not the order of magnitude it looks like.
                 //
-                // It used to be bound to a `let` above this `if`, so the scan
-                // ran on EVERY group. `||` short-circuits, so the value is
-                // only ever READ when the group is non-isolated AND its
-                // interior blends -- and the scan is over the WHOLE page
-                // pixmap, `width * height` pixels, per group. On the
-                // operator's Toronto street map at 1x that is 6,174 groups
-                // against a 1224 x 792 page, 6,173 of them isolated
-                // (`groups_special`), every one of which discarded the answer
-                // without reading it.
-                //
-                // MEASURED BEFORE IT WAS BELIEVED, and the number is the
-                // reason this comment is worth its length. A/B on that file,
-                // same binary, same machine:
-                //
-                //     scale 1.0   51.13 s  ->  49.23 s
-                //     scale 0.5   12.78 s  ->  12.78 s
-                //
-                // 4%. The scan is NOT the page's cost, because `any`
-                // short-circuits on the first marked pixel and a page being
-                // built up acquires one early. The prediction written here
-                // first said "~20x" and was wrong by two orders of magnitude;
-                // it is recorded rather than deleted because the same
-                // session had already been wrong once about where this
-                // file's time goes, in the same direction -- reasoning about
-                // an `O(page)` loop without timing it.
+                // `||` short-circuits: the page-wide scan runs only for a
+                // non-isolated group whose interior blends.
                 //
                 // WHERE THE TIME ACTUALLY IS, so the next reader does not
                 // re-derive it: time scales with page AREA (4x the pixels,

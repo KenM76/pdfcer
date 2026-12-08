@@ -155,6 +155,7 @@ pub mod compose;
 mod devmode;
 mod listing;
 mod metafile;
+pub mod private_fonts;
 mod probe;
 mod queue_port;
 

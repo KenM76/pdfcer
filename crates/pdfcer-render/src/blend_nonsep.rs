@@ -134,15 +134,7 @@ pub(crate) fn composite(
             // ONE formula, in `crate::compositor` — §11.4.4's element
             // composite, with the backdrop's own alpha carried explicitly.
             //
-            // This used to substitute a WHITE backdrop wherever the
-            // destination was transparent, and lerp from white by `t`. That
-            // is the specialisation of §11.4.4 to `α_b = 1`, and it is
-            // wrong in exactly the place the page group makes common:
-            // §11.4.7 starts the page buffer TRANSPARENT and composites the
-            // white medium in once at the end, so "transparent" means "no
-            // backdrop", not "paper". `Sat(white) = 0` and `Lum(white) = 1`
-            // make `Hue`/`Saturation`/`Color` of anything over white
-            // *white*, which is what suite `PCS1_162` rendered.
+            // A transparent destination is no backdrop, not paper (§11.4.7).
             let out = crate::compositor::composite_element(
                 crate::compositor::Pixel::from_premultiplied(px),
                 crate::compositor::Pixel { c: source, a: t },

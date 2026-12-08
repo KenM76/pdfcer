@@ -13,9 +13,7 @@
 //! and it writes **no `pHYs` chunk**. A PNG without one has no physical
 //! size, so Word, PowerPoint and LibreOffice place it at 96 DPI: a US
 //! Letter page rendered at 300 DPI arrives on the slide as 26 inches wide.
-//! The operator's request (2026-09-03) was for an export *to paste into
-//! other software*, and a paste that lands at four times the page's size is
-//! a paste the operator immediately has to fix by hand.
+//! Exports are pasted into other software, so the size must be right.
 //!
 //! The `png` crate is already in the dependency graph — it is what
 //! `tiny_skia`'s encoder calls — so writing the chunk costs no package and
