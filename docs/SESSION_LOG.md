@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1871st filing) — Pass 805.0 step l shipped (`7f4b3611`): vector object verbs on `objects()` / `objects_mut()` / `nodes_mut()`
+
+**Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 12, step l, `7f4b3611`** (128 files): 57 verbs. `objects()` 4 (`copy_objects`, `copy_selection`, `paste_preview`, `transform_preview`), `objects_mut()` 27, `nodes_mut()` 26 (no read handle). Forwarders 272 -> 329; `EditSession` inherent methods 927 -> 873; `edit.rs` baseline 39,925 -> 38,146; `cut_selection` re-keyed 98 -> 92; `copy_selection` and `vector_surgery_inner` left the baseline; crate-size core 258,453 -> 258,445, CLI 86,667 -> 86,644. Core lib 1,980, core integration 815, CLI 133 + 1,232 passed; all CI-equivalent gates green; 490 core-api verbs. Revision tag `pre-editsession-reshape-8` = `45606321` (local only). Step k filing `45606321` is pushed. GUI notice `note_X166_moved_objects.md`. Full detail in the *Shipped* entry.
+- **Owed:** fuzz crate still emits 23 deprecation warnings from earlier steps (form 8, page 5, ce dimensions 3, annotations 4, others).
+- **Unreconciled figure:** 927 -> 873 is 54, not 57; and the remaining-verb list sums to 131 (132 with `set_objects_layer`), not 135 (192 - 57). Filed as supplied.
+
+**Updated:** `Pass 824.0` (still IN PROGRESS, not merged): first commit `24d49bc3` on a side branch, gates green. Operator added that booklets can be single- or double-sided; a single-sided mode is in progress (his 4-page example: top (4,1), bottom (2,3)).
+
+**`FEATURES.md`:** no box changed; seven object-verb rows now cite `session.objects_mut().<verb>`, six gained the `xc: none` tag; the recolour row was left untouched (near the 1,200-char cap).
+
+**For next session:** remaining `X161` handles (layers, undo, save, the rest); finish `824.0` single-sided mode, merge, CLI, GUI notice. Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1870th filing) — Pass 805.0 step k shipped (`980c3a69`): link, outline and attachment verbs on feature handles; Pass 824.0 filed
 
 **Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
