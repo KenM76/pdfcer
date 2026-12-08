@@ -1108,6 +1108,7 @@ name = "pdfcer-attach"
 version = "0.193.0"
 dependencies = [
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-model",
  "thiserror",
 ]

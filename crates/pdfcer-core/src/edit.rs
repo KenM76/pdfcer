@@ -44552,3 +44552,6 @@ fn page_references_stream<G: ObjectGraph + ?Sized>(graph: &G, page: &Dict, id: O
     };
     xobjects.iter().any(|(_, o)| names(o))
 }
+
+#[cfg(test)]
+mod password_purge_tests;
