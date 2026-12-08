@@ -38,16 +38,10 @@
 //! and no half-rendered pages. Recorded as a deviation with its reason, as
 //! the spec's own preamble requires.
 //!
-//! ## THE BLOCKER ABOVE WAS SOLVED DIFFERENTLY — corrected 2026-08-18
+//! ## The blocker above is solved differently
 //!
-//! This section used to end *"The GUI's in-place Insert waits for the
-//! overlay-aware render path."* **That is no longer true, and the wait was
-//! never actually necessary.** `Pass 99.0` shipped
-//! [`crate::edit::PageOpsMut::insert_pages`], which sidesteps both
-//! prerequisites rather than building them: imported stream payloads are
-//! **re-staged into the session's own buffer** (R45), so they live in the
-//! coordinate system the writer and the renderer already read. No
-//! per-object source buffer, no overlay-aware renderer.
+//! [`crate::edit::PageOpsMut::insert_pages`] needs no overlay-aware renderer:
+//! imported stream payloads are re-staged into the session's own buffer (R45).
 //!
 //! Note the shape, because it is the reusable part: the paragraph above
 //! correctly identified *two things this Pass does not build* and then

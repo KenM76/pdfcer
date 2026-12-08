@@ -371,6 +371,7 @@ mod embed {
             .copy_annotations(1, &[at])
             .expect("copies");
         session
+            .objects_mut()
             .paste_objects(0, &clip, Matrix::IDENTITY)
             .expect("pastes");
         let found = list_3d(&session.view());

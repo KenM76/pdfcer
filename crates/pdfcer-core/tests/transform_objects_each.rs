@@ -58,7 +58,7 @@ fn session(content: &str) -> EditSession {
 }
 
 fn boxes(s: &mut EditSession) -> Vec<Bounds> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     model.objects.iter().map(|o| o.page_bbox()).collect()
 }
 
@@ -106,6 +106,7 @@ fn every_kind_gets_its_own_matrix_in_page_space() {
     let before = boxes(&mut s);
     assert_eq!(before.len(), 3, "precondition: path, text, image");
     let out = s
+        .objects_mut()
         .transform_objects_each(
             0,
             &[
@@ -135,9 +136,11 @@ fn one_object_matches_transform_objects() {
     for i in 0..3 {
         let mut a = session(MIXED);
         let mut b = session(MIXED);
-        a.transform_objects_each(0, &[(i, m)], TransformOptions::default())
+        a.objects_mut()
+            .transform_objects_each(0, &[(i, m)], TransformOptions::default())
             .unwrap();
-        b.transform_objects(0, &[i], m, TransformOptions::default())
+        b.objects_mut()
+            .transform_objects(0, &[i], m, TransformOptions::default())
             .unwrap();
         assert_eq!(boxes(&mut a), boxes(&mut b), "object {i}");
     }
@@ -147,15 +150,16 @@ fn one_object_matches_transform_objects() {
 fn one_gesture_is_one_undo_entry() {
     let mut s = session(MIXED);
     let before = boxes(&mut s);
-    s.transform_objects_each(
-        0,
-        &[
-            (0, turn_about_own_centre(before[0])),
-            (2, Matrix::translate(3.0, 3.0)),
-        ],
-        TransformOptions::default(),
-    )
-    .unwrap();
+    s.objects_mut()
+        .transform_objects_each(
+            0,
+            &[
+                (0, turn_about_own_centre(before[0])),
+                (2, Matrix::translate(3.0, 3.0)),
+            ],
+            TransformOptions::default(),
+        )
+        .unwrap();
     assert_eq!(s.undo_depth(), 1);
     s.undo().unwrap();
     assert_eq!(boxes(&mut s), before);
@@ -166,6 +170,7 @@ fn a_stale_index_refuses_the_whole_call() {
     let mut s = session(MIXED);
     let before = boxes(&mut s);
     let err = s
+        .objects_mut()
         .transform_objects_each(
             0,
             &[(0, Matrix::translate(5.0, 0.0)), (9, Matrix::IDENTITY)],
@@ -188,6 +193,7 @@ fn a_singular_matrix_on_a_later_object_refuses_the_whole_call() {
     let mut s = session(MIXED);
     let before = boxes(&mut s);
     let err = s
+        .objects_mut()
         .transform_objects_each(
             0,
             &[
@@ -213,6 +219,7 @@ fn an_object_named_twice_is_refused_by_its_page_index() {
     let mut s = session(MIXED);
     let before = boxes(&mut s);
     let err = s
+        .objects_mut()
         .transform_objects_each(
             0,
             &[
@@ -237,6 +244,7 @@ fn an_empty_list_changes_nothing() {
     let mut s = session(MIXED);
     let before = boxes(&mut s);
     let out = s
+        .objects_mut()
         .transform_objects_each(0, &[], TransformOptions::default())
         .unwrap();
     assert_eq!(out.objects_transformed, 0);
@@ -277,7 +285,7 @@ fn the_planner_refuses_one_object_twice_by_position() {
 }
 
 fn kinds(s: &mut EditSession) -> Vec<&'static str> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     model
         .objects
         .iter()
@@ -300,10 +308,12 @@ fn indices_are_stable_across_a_transform() {
         let (k0, b0) = (kinds(&mut s), boxes(&mut s));
         let m = Matrix::translate(0.0, 9.0);
         if each {
-            s.transform_objects_each(0, &[(1, m)], TransformOptions::default())
+            s.objects_mut()
+                .transform_objects_each(0, &[(1, m)], TransformOptions::default())
                 .unwrap();
         } else {
-            s.transform_objects(0, &[1], m, TransformOptions::default())
+            s.objects_mut()
+                .transform_objects(0, &[1], m, TransformOptions::default())
                 .unwrap();
         }
         let (k1, b1) = (kinds(&mut s), boxes(&mut s));

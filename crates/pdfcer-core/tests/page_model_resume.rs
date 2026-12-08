@@ -29,14 +29,19 @@ fn page_of(parts: &[&str]) -> EditSession {
 
 /// The session's model of page 0 equals a fresh decomposition of it.
 fn assert_fresh(s: &mut EditSession) {
-    let got = s.page_objects(0).expect("page_objects");
+    let got = s.objects_mut().page_objects(0).expect("page_objects");
     let pages = s.pages().expect("pages");
     let want = decompose_page(&s.view(), &pages[0], Matrix::IDENTITY).expect("decompose");
     assert_eq!(*got, want);
 }
 
 fn last(s: &mut EditSession) -> usize {
-    s.page_objects(0).expect("page_objects").objects.len() - 1
+    s.objects_mut()
+        .page_objects(0)
+        .expect("page_objects")
+        .objects
+        .len()
+        - 1
 }
 
 #[test]
@@ -49,14 +54,17 @@ fn moving_in_the_last_stream_matches_a_full_rebuild() {
     assert_fresh(&mut s);
     for dx in [10.0, -3.0] {
         let i = last(&mut s);
-        s.move_objects(0, &[i], dx, 1.0).expect("move");
+        s.objects_mut()
+            .move_objects(0, &[i], dx, 1.0)
+            .expect("move");
         assert_fresh(&mut s);
     }
     s.undo();
     assert_fresh(&mut s);
     s.redo();
     assert_fresh(&mut s);
-    s.move_objects(0, &[1], 4.0, 0.0)
+    s.objects_mut()
+        .move_objects(0, &[1], 4.0, 0.0)
         .expect("move in the middle stream");
     assert_fresh(&mut s);
 }
@@ -72,7 +80,9 @@ fn a_stream_boundary_inside_an_object_or_operation_still_matches() {
     ]);
     assert_fresh(&mut s);
     let i = last(&mut s);
-    s.move_objects(0, &[i], 2.0, 2.0).expect("move");
+    s.objects_mut()
+        .move_objects(0, &[i], 2.0, 2.0)
+        .expect("move");
     assert_fresh(&mut s);
 }
 
@@ -80,20 +90,25 @@ fn a_stream_boundary_inside_an_object_or_operation_still_matches() {
 fn an_edit_outside_the_page_contents_rebuilds() {
     let mut s = page_of(&["/Fm0 Do", "20 20 m 30 30 l S"]);
     assert_fresh(&mut s);
-    s.move_objects_in_form(0, &[0], 3.0, 0.0)
+    s.objects_mut()
+        .move_objects_in_form(0, &[0], 3.0, 0.0)
         .expect("move inside the form");
     let i = last(&mut s);
-    s.move_objects(0, &[i], 1.0, 0.0).expect("move");
+    s.objects_mut()
+        .move_objects(0, &[i], 1.0, 0.0)
+        .expect("move");
     assert_fresh(&mut s);
 }
 
 #[test]
 fn a_model_still_held_by_the_caller_is_left_intact() {
     let mut s = page_of(&["0 0 m 50 0 l S", "5 5 m 60 5 l S"]);
-    let held = s.page_objects(0).expect("page_objects");
+    let held = s.objects_mut().page_objects(0).expect("page_objects");
     let before = (*held).clone();
     let i = last(&mut s);
-    s.move_objects(0, &[i], 10.0, 0.0).expect("move");
+    s.objects_mut()
+        .move_objects(0, &[i], 10.0, 0.0)
+        .expect("move");
     assert_fresh(&mut s);
     assert_eq!(*held, before);
 }

@@ -209,7 +209,7 @@ fn a_border_array_dash_is_read_and_kept() {
     let want_pasted = pasted_key_set(&s, id);
 
     let clip = copy(&s, id).unwrap();
-    s.paste_objects(0, &clip, quarter).unwrap();
+    s.objects_mut().paste_objects(0, &clip, quarter).unwrap();
     let pasted = *annots(&s, 0).last().unwrap();
     assert!(
         appearance_has_dash(&s, pasted),
@@ -251,7 +251,10 @@ fn a_scaled_paste_of_a_borderless_mark_discloses_its_added_border_style() {
             want.sort();
         }
         let clip = copy(&s, id).unwrap();
-        let outcome = s.paste_objects(0, &clip, turn_and_grow).unwrap();
+        let outcome = s
+            .objects_mut()
+            .paste_objects(0, &clip, turn_and_grow)
+            .unwrap();
         let pasted = *annots(&s, 0).last().unwrap();
         let got = key_set(&s, pasted);
         if got != want {

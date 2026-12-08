@@ -58,14 +58,16 @@ fn session() -> EditSession {
 }
 
 fn runs(s: &mut EditSession, leaf: usize) -> usize {
-    match &s.page_objects(0).unwrap().leaves[leaf].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[leaf].object {
         VectorObject::Text(t) => t.runs.len(),
         other => panic!("leaf {leaf} is not text: {other:?}"),
     }
 }
 
 fn width(s: &mut EditSession, leaf: usize) -> f64 {
-    let b = s.page_objects(0).unwrap().leaves[leaf].object.page_bbox();
+    let b = s.objects_mut().page_objects(0).unwrap().leaves[leaf]
+        .object
+        .page_bbox();
     b.max.x - b.min.x
 }
 
@@ -106,16 +108,19 @@ fn runs_merge_inside_the_form() {
 #[test]
 fn an_object_splits_inside_the_form() {
     let mut s = session();
-    let before = s.page_objects(0).unwrap().leaves.len();
+    let before = s.objects_mut().page_objects(0).unwrap().leaves.len();
     let out = s.text_mut().split_text_object_in_form(0, 1, &[1]).unwrap();
     assert_eq!(out.invocations, 2);
     assert_eq!(
-        s.page_objects(0).unwrap().leaves.len(),
+        s.objects_mut().page_objects(0).unwrap().leaves.len(),
         before + 2,
         "one more object in each drawing"
     );
     assert_eq!(s.undo(), Some(CommandKind::SplitTextObject));
-    assert_eq!(s.page_objects(0).unwrap().leaves.len(), before);
+    assert_eq!(
+        s.objects_mut().page_objects(0).unwrap().leaves.len(),
+        before
+    );
 }
 
 #[test]
@@ -164,7 +169,7 @@ fn bad_leaves_are_refused_before_any_change() {
 fn an_in_form_split_plan_discloses_the_line_inference() {
     use pdfcer_core::vector::{SplitGranularity, text_object_split_points};
     let mut s = session();
-    let leaf_text = match &s.page_objects(0).unwrap().leaves[1].object {
+    let leaf_text = match &s.objects_mut().page_objects(0).unwrap().leaves[1].object {
         VectorObject::Text(t) => t.clone(),
         other => panic!("not text: {other:?}"),
     };

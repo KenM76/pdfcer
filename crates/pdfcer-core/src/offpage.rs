@@ -396,13 +396,8 @@ pub fn offpage_bands(scan: &PageScan, tolerance: f64) -> Vec<Rect> {
     // page box do NOT ignore it — so pdfcer would cut content the scan had
     // just reported as clean. Two answers to one question, from one feature.
     //
-    // Performance, which is how it was found: a full-bleed scanned drawing
-    // has an image reaching the page edge and a hair past it. Against exact
-    // bands that image INTERSECTS a region, so `redact_image` decodes a
-    // multi-megapixel scan, clears a sliver of cells and re-encodes it — per
-    // image, per page. On a 6.9 MB 40-page drawing whose off-page content is
-    // a handful of paths, that turned half a second into more than ten
-    // minutes, and the operator watched it happen.
+    // Exact bands would make a full-bleed scan reaching a hair past the edge
+    // intersect a region, decoding and re-encoding it per image per page.
     //
     // Inset by the tolerance and the sliver is inside the kept area, so the
     // image is never touched: the work matches the finding.

@@ -27,10 +27,12 @@ pub(crate) fn cmd_set_object_paint(args: &SetObjectPaintArgs) -> u8 {
     let page_index = (args.page.max(1) - 1) as usize;
     let result = if args.leaf {
         session
+            .objects_mut()
             .set_object_paint_in_form(page_index, args.objects, args.fill, args.stroke)
             .map(leaf_reach)
     } else {
         session
+            .objects_mut()
             .set_object_paint(page_index, args.objects, args.fill, args.stroke)
             .map(|paint| (paint, String::new()))
     };

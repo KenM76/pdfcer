@@ -290,7 +290,9 @@ fn main() {
                 let start = param % on_page.len();
                 let count = 1 + (param % MAX_CUT_TARGETS);
                 let indices: Vec<usize> = (start..on_page.len()).take(count).collect();
-                let result = session.cut_selection(page_index, &[], &indices);
+                let result = session
+                    .objects_mut()
+                    .cut_selection(page_index, &[], &indices);
                 println!(
                     "step {step}: op={op} param={param} cut_selection(page={page_index}, annots={indices:?}) -> {}",
                     match &result {

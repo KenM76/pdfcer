@@ -68,6 +68,7 @@ pub(super) fn paste(
     (dx, dy): (f64, f64),
 ) -> Result<Landed, String> {
     let outcome = s
+        .objects_mut()
         .paste_objects(page, clip, Matrix::translate(dx, dy))
         .map_err(|e| format!("paste: {e}"))?;
     let on_page = annots(s, page);
@@ -239,7 +240,10 @@ fn refused(op: Op, kind: ObjectKind) -> Vec<String> {
     }
     let mut dst = fixture::destination();
     let target = if op == Op::Copy { &mut dst } else { &mut s };
-    match target.paste_objects(0, &clip, Matrix::translate(1.0, 1.0)) {
+    match target
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::translate(1.0, 1.0))
+    {
         Ok(o) if o.annotations_pasted == 0 && !o.disclosures.is_empty() => Vec::new(),
         Ok(o) => vec![format!("paste was silent or pasted: {o:?}")],
         Err(e) => vec![format!("paste errored instead of disclosing: {e}")],

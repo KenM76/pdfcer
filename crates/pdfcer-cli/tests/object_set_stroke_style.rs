@@ -85,7 +85,7 @@ fn run(input: &Path, output: &Path, args: &[&str]) -> Output {
 
 fn path0(file: &Path) -> PathObject {
     let mut s = EditSession::new(Document::from_bytes(std::fs::read(file).unwrap()).unwrap());
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let VectorObject::Path(p) = &model.objects[0] else {
         panic!("object 0 is not a path");
     };
@@ -167,7 +167,7 @@ fn fill_alpha_fades_an_image_and_width_alone_refuses_it() {
     assert!(out.status.success(), "{stdout}");
     assert!(stdout.contains("changed=0 refused=0"), "{stdout}");
     let mut s = EditSession::new(Document::from_bytes(std::fs::read(&output).unwrap()).unwrap());
-    let VectorObject::Image(img) = &s.page_objects(0).unwrap().objects[0] else {
+    let VectorObject::Image(img) = &s.objects_mut().page_objects(0).unwrap().objects[0] else {
         panic!("object 0 is not an image");
     };
     assert!((img.fill_alpha - 0.4).abs() < 1e-6);

@@ -195,7 +195,7 @@ fn a_font_resource_change_mid_word_is_not_spanned() {
 fn the_pin_never_spans_and_single_operator_edits_report_one() {
     let mut s = session("composite-per-glyph.pdf");
     // Pin the middle operator (B) — its span is the `<0002> Tj` token.
-    let objs = s.page_objects(0).unwrap();
+    let objs = s.objects_mut().page_objects(0).unwrap();
     let text_obj = objs
         .objects
         .iter()

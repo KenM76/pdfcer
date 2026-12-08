@@ -136,7 +136,7 @@ fn expected(before: &[String], from: &[usize], to: &[usize]) -> Vec<String> {
 fn check(how: StackMove, from: &[usize], to: &[usize]) {
     let mut s = session();
     let before = reopened(&s);
-    let out = s.restack_objects(0, from, how).unwrap();
+    let out = s.objects_mut().restack_objects(0, from, how).unwrap();
     assert_eq!(out.indices, to, "{how:?} {out:?}");
     assert!(out.limited.is_empty(), "{out:?}");
     let after = reopened(&s);
@@ -163,7 +163,9 @@ fn to_front_past_a_gs_undoes_it_with_a_new_ext_gstate() {
     // 0 was painted before `/GS1 gs` set `/ca 0.5`; on top it must still be
     // opaque, and 8, painted after it, must keep its own state.
     let mut s = session();
-    s.restack_objects(0, &[0], StackMove::Front).unwrap();
+    s.objects_mut()
+        .restack_objects(0, &[0], StackMove::Front)
+        .unwrap();
     let content = page_content(&s);
     assert!(content.contains("/pdfcerRS1 gs"), "{content}");
     let after = reopened(&s);
@@ -182,7 +184,10 @@ fn to_front_restores_a_value_from_the_shared_gs_history() {
         before[0].contains("w=3") && before[1].contains("w=5"),
         "{before:?}"
     );
-    let out = s.restack_objects(0, &[0], StackMove::Front).unwrap();
+    let out = s
+        .objects_mut()
+        .restack_objects(0, &[0], StackMove::Front)
+        .unwrap();
     assert_eq!(out.indices, vec![1]);
     assert!(out.limited.is_empty(), "{out:?}");
     let content = page_content(&s);
@@ -216,10 +221,16 @@ fn nothing_to_do_commits_nothing() {
     let mut s = session();
     let before = page_content(&s);
     // 8 is already on top; nothing is below 0.
-    let out = s.restack_objects(0, &[8], StackMove::Front).unwrap();
+    let out = s
+        .objects_mut()
+        .restack_objects(0, &[8], StackMove::Front)
+        .unwrap();
     assert_eq!(out.indices, vec![8]);
     assert!(out.moved.is_empty() && out.limited.is_empty(), "{out:?}");
-    let out = s.restack_objects(0, &[0], StackMove::Backward).unwrap();
+    let out = s
+        .objects_mut()
+        .restack_objects(0, &[0], StackMove::Backward)
+        .unwrap();
     assert!(out.moved.is_empty() && out.limited.is_empty(), "{out:?}");
     assert_eq!(page_content(&s), before);
     assert!(!s.can_undo());
@@ -229,7 +240,10 @@ fn nothing_to_do_commits_nothing() {
 fn a_clipped_object_cannot_leave_its_clip() {
     let mut s = session();
     let before = page_content(&s);
-    let out = s.restack_objects(0, &[7], StackMove::Front).unwrap();
+    let out = s
+        .objects_mut()
+        .restack_objects(0, &[7], StackMove::Front)
+        .unwrap();
     assert!(out.moved.is_empty(), "{out:?}");
     assert_eq!(out.indices, vec![7]);
     assert_eq!(out.limited.len(), 1);
@@ -242,7 +256,9 @@ fn a_clipped_object_cannot_leave_its_clip() {
 fn one_undo_restores_the_page() {
     let mut s = session();
     let before = page_content(&s);
-    s.restack_objects(0, &[0, 4], StackMove::Front).unwrap();
+    s.objects_mut()
+        .restack_objects(0, &[0, 4], StackMove::Front)
+        .unwrap();
     assert_ne!(page_content(&s), before);
     s.undo().unwrap();
     assert_eq!(page_content(&s), before);
@@ -251,6 +267,7 @@ fn one_undo_restores_the_page() {
 #[test]
 fn a_bad_index_is_refused() {
     let err = session()
+        .objects_mut()
         .restack_objects(0, &[0, 99], StackMove::Back)
         .unwrap_err();
     assert!(

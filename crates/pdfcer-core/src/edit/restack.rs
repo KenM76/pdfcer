@@ -1,5 +1,6 @@
 //! Changing objects' place in paint order (pdfcer-gui request G157).
 
+use super::ObjectsMut;
 use std::collections::{BTreeMap, HashSet};
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingGraph, PermissionBit};
@@ -12,89 +13,6 @@ use crate::vector::{GsResources, RestackOutcome, StackMove, plan_restack};
 const RESET_PREFIX: &str = "pdfcerRS";
 
 impl EditSession {
-    /// Move page objects **to the front, to the back, or one step forward or
-    /// backward** in paint order — one command, one undo entry
-    /// ([`CommandKind::RestackObjects`]). Indices are into
-    /// [`Self::page_objects`]`(page_index).objects`.
-    ///
-    /// Each moved object's bytes are spliced to the new position wrapped in
-    /// `q … Q` that rebuilds the graphics state it was painted under (CTM,
-    /// colours, line and text parameters, `/ExtGState`s), and replaced at
-    /// the old position by the state changes they made, so neither it nor
-    /// anything else renders differently except for what now covers what.
-    /// Several objects keep their order relative to each other.
-    ///
-    /// [`StackMove::Forward`] and [`StackMove::Backward`] step past the
-    /// nearest unselected object whose bounding box overlaps the moved one —
-    /// the next one that changes what is visible; with none, the object
-    /// stays.
-    ///
-    /// An object cannot be moved out from under its own clip or marked-content
-    /// section (an `/OC` layer, a tagged-structure element), nor out of state
-    /// a wrapper cannot rebuild. A destination under `gs` operations the
-    /// object was not painted under gets a new `/ExtGState` restoring the
-    /// object's values (bound under a free `pdfcerRS<n>` name). It then goes to the nearest position that
-    /// can hold it, or stays, and [`RestackOutcome::limited`] names it by
-    /// index with the reason. [`RestackOutcome::indices`] gives each
-    /// requested object's new index, valid for the page's next
-    /// `page_objects`.
-    ///
-    /// Nothing moving (everything already in place, or every object limited
-    /// to staying) commits nothing and adds no undo entry.
-    ///
-    /// # Errors
-    ///
-    /// - [`crate::vector::VectorEditError::ObjectOutOfRange`] for a bad index.
-    /// - [`crate::vector::VectorEditError::OverlappingObjectSpans`] for a page
-    ///   whose objects' bytes overlap.
-    /// - [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
-    ///   and the encryption and certification guards.
-    pub fn restack_objects(
-        &mut self,
-        page_index: usize,
-        object_indices: &[usize],
-        how: StackMove,
-    ) -> Result<RestackOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(EditError::VectorEditNoContents { page_index })?;
-        let (stream, model) = self.page_content_and_objects(page)?;
-        let free_names = self.free_names(&page.resources, object_indices.len());
-        let graph = self.graph();
-        let lookup = |name: &[u8]| ext_gstate(&graph, &page.resources, name);
-        let res = GsResources {
-            ext_gstate: &lookup,
-            free_names: &free_names,
-        };
-        let planned = plan_restack(&stream, &model.objects, object_indices, how, &res)?;
-        if planned.outcome.moved.is_empty() {
-            return Ok(planned.outcome);
-        }
-        let prior = self.bind_resets(page, planned.bind)?;
-        let mut disclosures = Vec::new();
-        let (command, _) = self.text_edit_command(
-            CommandKind::RestackObjects,
-            content_id,
-            page,
-            planned.edit.content,
-            prior,
-            &mut disclosures,
-        )?;
-        self.commit(command);
-        Ok(planned.outcome)
-    }
-
     /// `n` distinct `/ExtGState` names unused on the page.
     pub(super) fn free_names(&self, resources: &Dict, n: usize) -> Vec<Vec<u8>> {
         let graph = self.graph();
@@ -164,4 +82,90 @@ pub(super) fn ext_gstate<G: ObjectGraph + ?Sized>(
         .as_dict()?
         .clone();
     graph.resolve(table.get(name)?).as_dict().cloned()
+}
+
+impl ObjectsMut<'_> {
+    /// Move page objects **to the front, to the back, or one step forward or
+    /// backward** in paint order — one command, one undo entry
+    /// ([`CommandKind::RestackObjects`]). Indices are into
+    /// [`Self::page_objects`]`(page_index).objects`.
+    ///
+    /// Each moved object's bytes are spliced to the new position wrapped in
+    /// `q … Q` that rebuilds the graphics state it was painted under (CTM,
+    /// colours, line and text parameters, `/ExtGState`s), and replaced at
+    /// the old position by the state changes they made, so neither it nor
+    /// anything else renders differently except for what now covers what.
+    /// Several objects keep their order relative to each other.
+    ///
+    /// [`StackMove::Forward`] and [`StackMove::Backward`] step past the
+    /// nearest unselected object whose bounding box overlaps the moved one —
+    /// the next one that changes what is visible; with none, the object
+    /// stays.
+    ///
+    /// An object cannot be moved out from under its own clip or marked-content
+    /// section (an `/OC` layer, a tagged-structure element), nor out of state
+    /// a wrapper cannot rebuild. A destination under `gs` operations the
+    /// object was not painted under gets a new `/ExtGState` restoring the
+    /// object's values (bound under a free `pdfcerRS<n>` name). It then goes to the nearest position that
+    /// can hold it, or stays, and [`RestackOutcome::limited`] names it by
+    /// index with the reason. [`RestackOutcome::indices`] gives each
+    /// requested object's new index, valid for the page's next
+    /// `page_objects`.
+    ///
+    /// Nothing moving (everything already in place, or every object limited
+    /// to staying) commits nothing and adds no undo entry.
+    ///
+    /// # Errors
+    ///
+    /// - [`crate::vector::VectorEditError::ObjectOutOfRange`] for a bad index.
+    /// - [`crate::vector::VectorEditError::OverlappingObjectSpans`] for a page
+    ///   whose objects' bytes overlap.
+    /// - [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
+    ///   and the encryption and certification guards.
+    pub fn restack_objects(
+        &mut self,
+        page_index: usize,
+        object_indices: &[usize],
+        how: StackMove,
+    ) -> Result<RestackOutcome, EditError> {
+        let this = &mut *self.session;
+        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(EditError::DocumentEncrypted);
+        }
+        this.check_certification()?;
+        let pages = this.pages()?;
+        let count = pages.len();
+        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
+            index: page_index,
+            count,
+        })?;
+        let content_id = *page
+            .contents
+            .first()
+            .ok_or(EditError::VectorEditNoContents { page_index })?;
+        let (stream, model) = this.page_content_and_objects(page)?;
+        let free_names = this.free_names(&page.resources, object_indices.len());
+        let graph = this.graph();
+        let lookup = |name: &[u8]| ext_gstate(&graph, &page.resources, name);
+        let res = GsResources {
+            ext_gstate: &lookup,
+            free_names: &free_names,
+        };
+        let planned = plan_restack(&stream, &model.objects, object_indices, how, &res)?;
+        if planned.outcome.moved.is_empty() {
+            return Ok(planned.outcome);
+        }
+        let prior = this.bind_resets(page, planned.bind)?;
+        let mut disclosures = Vec::new();
+        let (command, _) = this.text_edit_command(
+            CommandKind::RestackObjects,
+            content_id,
+            page,
+            planned.edit.content,
+            prior,
+            &mut disclosures,
+        )?;
+        this.commit(command);
+        Ok(planned.outcome)
+    }
 }

@@ -86,7 +86,7 @@ fn four_pages() -> EditSession {
 /// geometry verbs address, so asserting on it asserts on what a `delete` or a
 /// `move` would actually hit.
 fn page_text(s: &mut EditSession, page_index: usize) -> String {
-    let objects = s.page_objects(page_index).unwrap();
+    let objects = s.objects_mut().page_objects(page_index).unwrap();
     let mut out = String::new();
     for o in &objects.objects {
         if let VectorObject::Text(t) = o
@@ -123,9 +123,9 @@ fn place_image(s: &mut EditSession, page_index: usize) {
 #[test]
 fn an_image_added_this_session_is_in_the_model_immediately() {
     let mut s = plain();
-    let before = s.page_objects(0).unwrap().objects.len();
+    let before = s.objects_mut().page_objects(0).unwrap().objects.len();
     place_image(&mut s, 0);
-    let after = s.page_objects(0).unwrap().objects.len();
+    let after = s.objects_mut().page_objects(0).unwrap().objects.len();
     assert_eq!(
         after,
         before + 1,
@@ -145,9 +145,9 @@ fn an_image_added_this_session_is_in_the_model_immediately() {
 #[test]
 fn the_model_memo_notices_an_appended_content_stream() {
     let mut s = plain();
-    let primed = s.page_objects(0).unwrap().objects.len();
+    let primed = s.objects_mut().page_objects(0).unwrap().objects.len();
     place_image(&mut s, 0);
-    let after = s.page_objects(0).unwrap().objects.len();
+    let after = s.objects_mut().page_objects(0).unwrap().objects.len();
     assert!(
         after > primed,
         "a cache hit served a stale model: {primed} -> {after}"
@@ -161,14 +161,15 @@ fn the_model_memo_notices_an_appended_content_stream() {
 fn a_just_placed_image_can_be_transformed() {
     let mut s = plain();
     place_image(&mut s, 0);
-    let last = s.page_objects(0).unwrap().objects.len() - 1;
-    s.transform_objects(
-        0,
-        &[last],
-        Matrix::translate(10.0, 10.0),
-        TransformOptions::default(),
-    )
-    .expect("the image placed a moment ago must be transformable");
+    let last = s.objects_mut().page_objects(0).unwrap().objects.len() - 1;
+    s.objects_mut()
+        .transform_objects(
+            0,
+            &[last],
+            Matrix::translate(10.0, 10.0),
+            TransformOptions::default(),
+        )
+        .expect("the image placed a moment ago must be transformable");
 }
 
 /// The interaction the request named and asked to land in the same change.
@@ -186,9 +187,9 @@ fn a_text_edit_does_not_erase_an_image_added_this_session() {
     // is vacuous on a regression: if the image is invisible to the model, both
     // measurements are the base count and `after == with_image` holds happily
     // while the image is being erased. Confirmed by sabotage, not assumed.
-    let base_count = s.page_objects(0).unwrap().objects.len();
+    let base_count = s.objects_mut().page_objects(0).unwrap().objects.len();
     place_image(&mut s, 0);
-    let with_image = s.page_objects(0).unwrap().objects.len();
+    let with_image = s.objects_mut().page_objects(0).unwrap().objects.len();
     assert_eq!(
         with_image,
         base_count + 1,
@@ -200,7 +201,7 @@ fn a_text_edit_does_not_erase_an_image_added_this_session() {
         .edit_text(&req, &pdfcer_core::text_edit::EditOptions::default())
         .expect("the text being replaced is present on page 1");
 
-    let after = s.page_objects(0).unwrap().objects.len();
+    let after = s.objects_mut().page_objects(0).unwrap().objects.len();
     assert_eq!(
         after,
         base_count + 1,
@@ -224,7 +225,7 @@ fn a_page_index_past_the_end_of_the_edited_document_is_refused() {
     s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(s.pages().unwrap().len(), 3);
     assert!(
-        s.page_objects(3).is_err(),
+        s.objects_mut().page_objects(3).is_err(),
         "page 3 of a 3-page document resolved"
     );
 }
@@ -276,7 +277,10 @@ fn every_surviving_index_names_the_right_sheet_after_a_structural_edit() {
             "index {i} must name the sheet that says {expected}, got: {got}"
         );
     }
-    assert!(s.page_objects(3).is_err(), "index 3 must not resolve");
+    assert!(
+        s.objects_mut().page_objects(3).is_err(),
+        "index 3 must not resolve"
+    );
 }
 
 /// `reflow_block` plans against the SESSION VIEW since `Pass 257.0`, so an
@@ -323,14 +327,15 @@ fn the_page_generation_moves_only_when_the_page_model_does() {
         "an appended content stream must move the generation"
     );
 
-    let last = s.page_objects(0).unwrap().objects.len() - 1;
-    s.transform_objects(
-        0,
-        &[last],
-        Matrix::translate(5.0, 5.0),
-        TransformOptions::default(),
-    )
-    .unwrap();
+    let last = s.objects_mut().page_objects(0).unwrap().objects.len() - 1;
+    s.objects_mut()
+        .transform_objects(
+            0,
+            &[last],
+            Matrix::translate(5.0, 5.0),
+            TransformOptions::default(),
+        )
+        .unwrap();
     assert_ne!(
         g1,
         s.page_content_generation(0).unwrap(),

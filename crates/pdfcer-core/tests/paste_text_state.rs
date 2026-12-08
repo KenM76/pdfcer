@@ -77,14 +77,16 @@ fn destination() -> EditSession {
 /// text and the pasted text object as the reopened page reads it.
 fn pasted(clip: &pdfcer_core::vector::ObjectClip) -> (String, TextObject) {
     let mut dest = destination();
-    dest.paste_objects(0, clip, Matrix::IDENTITY).unwrap();
+    dest.objects_mut()
+        .paste_objects(0, clip, Matrix::IDENTITY)
+        .unwrap();
     let bytes = dest
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()
         .0;
     let text = String::from_utf8_lossy(&bytes).into_owned();
     let mut reopened = session(bytes);
-    let model = reopened.page_objects(0).unwrap();
+    let model = reopened.objects_mut().page_objects(0).unwrap();
     let found = model
         .objects
         .iter()
@@ -109,7 +111,7 @@ fn text_copied_from_a_page_keeps_its_inherited_colour_and_text_state() {
         "1 0 0 rg 0 0 1 RG 2 Tc 3 Tw 50 Tz 4 Ts 1 Tr\nBT /F1 12 Tf 20 20 Td (hi) Tj ET",
         "0 0 5 5 re f",
     ));
-    let clip = source.copy_objects(0, &[0]).unwrap();
+    let clip = source.objects().copy_objects(0, &[0]).unwrap();
     let (_, text) = pasted(&clip);
     assert_eq!(
         device(&text.inherited.fill),
@@ -130,7 +132,7 @@ fn text_copied_from_a_page_keeps_its_inherited_colour_and_text_state() {
 #[test]
 fn text_that_set_nothing_pastes_black_and_unspaced_not_as_its_destination() {
     let source = session(pdf("BT /F1 12 Tf 20 20 Td (hi) Tj ET", "0 0 5 5 re f"));
-    let clip = source.copy_objects(0, &[0]).unwrap();
+    let clip = source.objects().copy_objects(0, &[0]).unwrap();
     let (_, text) = pasted(&clip);
     assert_eq!(
         device(&text.inherited.fill),
@@ -148,7 +150,7 @@ fn a_cmyk_colour_arrives_as_cmyk() {
         "0 1 1 0 k\nBT /F1 12 Tf 20 20 Td (hi) Tj ET",
         "0 0 5 5 re f",
     ));
-    let clip = source.copy_objects(0, &[0]).unwrap();
+    let clip = source.objects().copy_objects(0, &[0]).unwrap();
     let (_, text) = pasted(&clip);
     assert_eq!(
         device(&text.inherited.fill),
@@ -162,7 +164,7 @@ fn a_spot_colour_travels_with_its_colour_space() {
         "/CS0 cs 0.5 scn\nBT /F1 12 Tf 20 20 Td (hi) Tj ET",
         "0 0 5 5 re f",
     ));
-    let clip = source.copy_objects(0, &[0]).unwrap();
+    let clip = source.objects().copy_objects(0, &[0]).unwrap();
     assert!(
         clip.items[0]
             .bindings
@@ -192,7 +194,7 @@ fn a_colour_set_part_way_through_does_not_hide_the_inherited_one() {
         "1 0 0 rg\nBT /F1 12 Tf 20 20 Td (a) Tj 0 1 0 rg (b) Tj ET",
         "0 0 5 5 re f",
     ));
-    let clip = source.copy_objects(0, &[0]).unwrap();
+    let clip = source.objects().copy_objects(0, &[0]).unwrap();
     let prelude = String::from_utf8_lossy(&clip.items[0].prelude).into_owned();
     assert!(prelude.contains("1 0 0 rg"), "{prelude:?}");
 }
@@ -204,13 +206,17 @@ fn text_copied_from_inside_a_form_keeps_its_inherited_state_too() {
         "0 0 1 rg 2 Tr 1.5 Tc\nBT /F1 6 Tf 0 14 Td (A) Tj ET",
     ));
     let leaf = source
+        .objects_mut()
         .page_objects(0)
         .unwrap()
         .leaves
         .iter()
         .position(|l| matches!(l.object, VectorObject::Text(_)))
         .expect("the form's text is a leaf");
-    let clip = source.copy_objects_in_form(0, &[leaf]).unwrap();
+    let clip = source
+        .objects_mut()
+        .copy_objects_in_form(0, &[leaf])
+        .unwrap();
     let (_, text) = pasted(&clip);
     assert_eq!(
         device(&text.inherited.fill),

@@ -360,6 +360,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
         .map(|s| pdfcer_core::annot::page_annotations(&destination.graph(), s.id).len())
         .unwrap_or(0);
     let outcome = destination
+        .objects_mut()
         .paste_objects(0, &wired, Matrix::IDENTITY)
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1);
@@ -392,7 +393,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
 fn a_clip_from_before_annotations_were_carried_still_reads() {
     use pdfcer_core::vector::ObjectClip;
     let source = session("hello.pdf");
-    let clip = source.copy_objects(0, &[1]).expect("copy a path");
+    let clip = source.objects().copy_objects(0, &[1]).expect("copy a path");
     let mut bytes = clip.to_bytes();
     // Rewrite the version word to 1 and truncate the annotation block, which
     // is what a v1 writer produced.
@@ -504,6 +505,7 @@ fn a_sticky_note_survives_a_copy_and_a_paste() {
 
     let mut destination = session("minimal.pdf");
     let outcome = destination
+        .objects_mut()
         .paste_objects(0, &wired, Matrix::translate(40.0, 0.0))
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1, "it was PLACED, not refused");
@@ -571,6 +573,7 @@ fn a_stamp_survives_a_copy_and_a_paste() {
     let mut destination = session("minimal.pdf");
     assert_eq!(
         destination
+            .objects_mut()
             .paste_objects(0, &wired, Matrix::IDENTITY)
             .expect("paste")
             .annotations_pasted,
@@ -617,6 +620,7 @@ fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
     let wired = ObjectClip::from_bytes(&clip.to_bytes()).expect("wire");
     let mut destination = session("minimal.pdf");
     destination
+        .objects_mut()
         .paste_objects(0, &wired, Matrix::IDENTITY)
         .expect("paste");
 
@@ -652,6 +656,7 @@ fn a_popup_is_refused_because_it_is_not_an_independent_annotation() {
         clip.annotations.first(),
     );
     let said = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect("paste reports")
         .disclosures
@@ -739,6 +744,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
     // And it lands in a group calibrated the same way, so the LABEL agrees.
     let mut destination = session("hello.pdf");
     destination
+        .objects_mut()
         .paste_objects(0, &wired, pdfcer_core::vector::Matrix::IDENTITY)
         .expect("paste");
     let model = destination.dimensions().dimension_model();
@@ -817,6 +823,7 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
     // The destination has a "Plan" group at a DIFFERENT scale.
     let (mut destination, _) = make(25.0);
     let outcome = destination
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect("paste");
     let said = outcome.disclosures.join(" ");

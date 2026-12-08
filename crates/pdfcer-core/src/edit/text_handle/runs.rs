@@ -178,7 +178,7 @@ impl TextEditsMut<'_> {
         granularity: crate::vector::SplitGranularity,
     ) -> Result<(Vec<usize>, Vec<String>), EditError> {
         let this = &mut *self.session;
-        let model = this.page_objects(page_index)?;
+        let model = this.objects_mut().page_objects(page_index)?;
         let count = model.objects.len();
         let obj = model.objects.get(object_index).ok_or(
             crate::vector::VectorEditError::ObjectOutOfRange {
@@ -306,6 +306,7 @@ impl TextEditsMut<'_> {
             return Err(FmtError::BadTargetWidth(width_pts));
         }
         let model = this
+            .objects_mut()
             .page_objects(page_index)
             .map_err(text_form_reshape::to_format_error)?;
         let count = model.objects.len();
@@ -374,6 +375,7 @@ impl TextEditsMut<'_> {
             return Err(FmtError::Encrypted);
         }
         let model = this
+            .objects_mut()
             .page_objects(page_index)
             .map_err(text_form_reshape::to_format_error)?;
         let count = model.objects.len();

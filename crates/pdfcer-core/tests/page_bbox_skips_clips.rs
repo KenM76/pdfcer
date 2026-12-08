@@ -40,7 +40,11 @@ fn page(content: &[u8]) -> Vec<u8> {
 
 fn drawn_extent(content: &[u8]) -> (f64, f64, f64, f64) {
     let mut s = EditSession::new(Document::from_bytes(page(content)).unwrap());
-    let b = s.page_objects(0).expect("decomposes").page_bbox();
+    let b = s
+        .objects_mut()
+        .page_objects(0)
+        .expect("decomposes")
+        .page_bbox();
     (b.min.x, b.min.y, b.max.x, b.max.y)
 }
 

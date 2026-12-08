@@ -164,36 +164,37 @@ impl NodeShapeOp {
         node: usize,
     ) -> Result<(Vec<String>, Option<FormSurgeryOutcome>), EditError> {
         let leaf = |o: FormSurgeryOutcome| (o.disclosures.clone(), Some(o));
+        let mut nodes = session.nodes_mut();
         match (self, target) {
             (Self::Insert(t), GeometryTarget::Page(o)) => {
-                session.insert_node(page, o, node, *t).map(|d| (d, None))
+                nodes.insert_node(page, o, node, *t).map(|d| (d, None))
             }
             (Self::Insert(t), GeometryTarget::Leaf(l)) => {
-                session.insert_node_in_form(page, l, node, *t).map(leaf)
+                nodes.insert_node_in_form(page, l, node, *t).map(leaf)
             }
-            (Self::Convert(k), GeometryTarget::Page(o)) => session
+            (Self::Convert(k), GeometryTarget::Page(o)) => nodes
                 .convert_node(page, o, node, k.core())
                 .map(|d| (d, None)),
-            (Self::Convert(k), GeometryTarget::Leaf(l)) => session
+            (Self::Convert(k), GeometryTarget::Leaf(l)) => nodes
                 .convert_node_in_form(page, l, node, k.core())
                 .map(leaf),
-            (Self::Segment(k), GeometryTarget::Page(o)) => session
+            (Self::Segment(k), GeometryTarget::Page(o)) => nodes
                 .convert_segment(page, o, node, k.core())
                 .map(|d| (d, None)),
-            (Self::Segment(k), GeometryTarget::Leaf(l)) => session
+            (Self::Segment(k), GeometryTarget::Leaf(l)) => nodes
                 .convert_segment_in_form(page, l, node, k.core())
                 .map(leaf),
             (Self::Extend(s), GeometryTarget::Page(o)) => {
-                session.extend_path(page, o, node, s).map(|d| (d, None))
+                nodes.extend_path(page, o, node, s).map(|d| (d, None))
             }
             (Self::Extend(s), GeometryTarget::Leaf(l)) => {
-                session.extend_path_in_form(page, l, node, s).map(leaf)
+                nodes.extend_path_in_form(page, l, node, s).map(leaf)
             }
             (Self::Open, GeometryTarget::Page(o)) => {
-                session.open_subpath(page, o, node).map(|d| (d, None))
+                nodes.open_subpath(page, o, node).map(|d| (d, None))
             }
             (Self::Open, GeometryTarget::Leaf(l)) => {
-                session.open_subpath_in_form(page, l, node).map(leaf)
+                nodes.open_subpath_in_form(page, l, node).map(leaf)
             }
         }
     }

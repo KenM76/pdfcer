@@ -57,7 +57,7 @@ fn save(s: &EditSession) -> Vec<u8> {
 }
 
 fn path(s: &mut EditSession, i: usize) -> PathObject {
-    match &s.page_objects(0).unwrap().objects[i] {
+    match &s.objects_mut().page_objects(0).unwrap().objects[i] {
         VectorObject::Path(p) => p.clone(),
         other => panic!("object {i} is not a path: {other:?}"),
     }
@@ -99,7 +99,10 @@ fn the_readers_see_the_dash_operator_and_the_ext_gstate() {
 #[test]
 fn width_dash_and_alpha_are_set_and_read_back_after_a_save() {
     let mut s = session(&fixture());
-    let out = s.set_object_stroke_style(0, &[0], &full_style()).unwrap();
+    let out = s
+        .objects_mut()
+        .set_object_stroke_style(0, &[0], &full_style())
+        .unwrap();
     assert_eq!(out.changed, vec![0]);
     assert!(out.refused.is_empty());
 
@@ -133,7 +136,9 @@ fn width_alone_binds_no_ext_gstate() {
         width: Some(0.0),
         ..StrokeStyle::default()
     };
-    s.set_object_stroke_style(0, &[3], &style).unwrap();
+    s.objects_mut()
+        .set_object_stroke_style(0, &[3], &style)
+        .unwrap();
     assert_eq!(path(&mut s, 3).line_width, 0.0);
     assert!(!String::from_utf8_lossy(&save(&s)).contains("/pdfcerGS"));
 }
@@ -142,7 +147,8 @@ fn width_alone_binds_no_ext_gstate() {
 fn one_undo_entry_restores_the_bytes() {
     let mut s = session(&fixture());
     let before = save(&s);
-    s.set_object_stroke_style(0, &[0, 2], &full_style())
+    s.objects_mut()
+        .set_object_stroke_style(0, &[0, 2], &full_style())
         .unwrap();
     assert_eq!(s.undo_depth(), 1);
     s.undo().unwrap();
@@ -153,6 +159,7 @@ fn one_undo_entry_restores_the_bytes() {
 fn text_is_refused_by_index_and_the_path_beside_it_still_changes() {
     let mut s = session(&fixture());
     let out = s
+        .objects_mut()
         .set_object_stroke_style(0, &[1, 0], &full_style())
         .unwrap();
     assert_eq!(out.changed, vec![0]);
@@ -182,7 +189,10 @@ fn invalid_values_change_nothing() {
             ..StrokeStyle::default()
         },
     ] {
-        let err = s.set_object_stroke_style(0, &[0], &bad).unwrap_err();
+        let err = s
+            .objects_mut()
+            .set_object_stroke_style(0, &[0], &bad)
+            .unwrap_err();
         assert!(
             matches!(
                 err,
@@ -191,6 +201,10 @@ fn invalid_values_change_nothing() {
             "{err:?}"
         );
     }
-    assert!(s.set_object_stroke_style(0, &[99], &full_style()).is_err());
+    assert!(
+        s.objects_mut()
+            .set_object_stroke_style(0, &[99], &full_style())
+            .is_err()
+    );
     assert_eq!(s.undo_depth(), 0);
 }

@@ -126,11 +126,15 @@ fn close(a: f64, b: f64) -> bool {
 fn a_pasted_font_is_the_clips_font_not_the_destinations() {
     let source = Document::from_bytes(pdf_with_font(MIXED, "Helvetica")).unwrap();
     let source_session = EditSession::new(source);
-    let clip = source_session.copy_objects(0, &[1]).expect("copy the text");
+    let clip = source_session
+        .objects()
+        .copy_objects(0, &[1])
+        .expect("copy the text");
 
     let destination = Document::from_bytes(pdf_with_font("0 0 5 5 re f", "Courier")).unwrap();
     let mut session = EditSession::new(destination);
     let outcome = session
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect("paste succeeds");
     assert_eq!(outcome.objects_pasted, 1);
@@ -185,11 +189,14 @@ fn a_pasted_font_is_the_clips_font_not_the_destinations() {
 fn the_rewritten_name_is_the_one_bound_in_the_pages_resources() {
     let source = Document::from_bytes(pdf(MIXED)).unwrap();
     let session_a = EditSession::new(source);
-    let clip = session_a.copy_objects(0, &[1]).unwrap();
+    let clip = session_a.objects().copy_objects(0, &[1]).unwrap();
 
     let destination = Document::from_bytes(pdf("0 0 5 5 re f")).unwrap();
     let mut session = EditSession::new(destination);
-    session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
 
     let text = saved(&session);
     // Find the name the pasted `Tf` uses, then assert the page binds it.
@@ -226,7 +233,10 @@ fn the_rewritten_name_is_the_one_bound_in_the_pages_resources() {
 fn an_image_invocation_is_rebound_as_well() {
     let source = Document::from_bytes(pdf(MIXED)).unwrap();
     let session_a = EditSession::new(source);
-    let clip = session_a.copy_objects(0, &[2]).expect("copy the image");
+    let clip = session_a
+        .objects()
+        .copy_objects(0, &[2])
+        .expect("copy the image");
     assert_eq!(clip.kinds(), vec!["image"]);
     assert_eq!(
         clip.resource_count(),
@@ -236,7 +246,10 @@ fn an_image_invocation_is_rebound_as_well() {
 
     let destination = Document::from_bytes(pdf("0 0 5 5 re f")).unwrap();
     let mut session = EditSession::new(destination);
-    let outcome = session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let outcome = session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     assert_eq!(outcome.resources_added, 1);
     let text = saved(&session);
     assert!(
@@ -260,7 +273,10 @@ fn an_image_invocation_is_rebound_as_well() {
 fn a_plain_path_carries_no_resources() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).expect("copy the path");
+    let clip = session
+        .objects()
+        .copy_objects(0, &[0])
+        .expect("copy the path");
     assert_eq!(clip.kinds(), vec!["path"]);
     assert_eq!(
         clip.resource_count(),
@@ -285,14 +301,17 @@ fn a_clip_outlives_the_document_it_came_from() {
     let clip = {
         let doc = Document::from_bytes(pdf_with_font(MIXED, "Times-BoldItalic")).unwrap();
         let session = EditSession::new(doc);
-        session.copy_objects(0, &[1, 2]).unwrap()
+        session.objects().copy_objects(0, &[1, 2]).unwrap()
         // `session` and its `Document` are dropped here.
     };
     assert_eq!(clip.len(), 2);
 
     let destination = Document::from_bytes(pdf("0 0 5 5 re f")).unwrap();
     let mut session = EditSession::new(destination);
-    let outcome = session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let outcome = session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     assert_eq!(outcome.objects_pasted, 2);
     let text = saved(&session);
     // `Times-BoldItalic`, not Helvetica. The first draft asserted the source
@@ -314,7 +333,7 @@ fn a_clip_outlives_the_document_it_came_from() {
 fn paint_order_is_preserved() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0, 1, 2]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0, 1, 2]).unwrap();
     let kinds: Vec<&str> = clip.items.iter().map(|i| i.kind).collect();
     assert_eq!(kinds, vec!["path", "text", "image"]);
 }
@@ -333,10 +352,13 @@ fn paint_order_is_preserved() {
 fn paste_in_place_and_with_offset_land_where_they_say() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let source_bbox = clip.bbox();
 
-    let in_place = session.paste_preview(0, &clip, Matrix::IDENTITY).unwrap();
+    let in_place = session
+        .objects()
+        .paste_preview(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     assert!(
         close(in_place.bbox.min.x, source_bbox.min.x)
             && close(in_place.bbox.max.y, source_bbox.max.y),
@@ -345,6 +367,7 @@ fn paste_in_place_and_with_offset_land_where_they_say() {
     );
 
     let offset = session
+        .objects()
         .paste_preview(0, &clip, Matrix::translate(100.0, 50.0))
         .unwrap();
     assert!(
@@ -364,10 +387,14 @@ fn paste_in_place_and_with_offset_land_where_they_say() {
 fn a_rotated_paste_reports_bounds_that_enclose_the_rotation() {
     let doc = Document::from_bytes(pdf("0 0 100 10 re S")).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let before = clip.bbox();
     let quarter = Matrix::rotate(std::f64::consts::FRAC_PI_2).about(Point::new(0.0, 0.0));
-    let rotated = session.paste_preview(0, &clip, quarter).unwrap().bbox;
+    let rotated = session
+        .objects()
+        .paste_preview(0, &clip, quarter)
+        .unwrap()
+        .bbox;
 
     let wide = before.max.x - before.min.x;
     let tall = rotated.max.y - rotated.min.y;
@@ -389,7 +416,7 @@ fn a_rotated_paste_reports_bounds_that_enclose_the_rotation() {
 fn the_preview_answers_exactly_what_the_paste_would() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let good = session.copy_objects(0, &[0, 1]).unwrap();
+    let good = session.objects().copy_objects(0, &[0, 1]).unwrap();
 
     let mut future = good.clone();
     future.version = 999;
@@ -402,9 +429,11 @@ fn the_preview_answers_exactly_what_the_paste_would() {
         ("from the future", &future),
         ("dangling", &dangling),
     ] {
-        let previewed = session.paste_preview(0, clip, Matrix::IDENTITY);
+        let previewed = session.objects().paste_preview(0, clip, Matrix::IDENTITY);
         assert_eq!(session.undo_depth(), 0, "preview committed for {label}");
-        let applied = session.paste_objects(0, clip, Matrix::IDENTITY);
+        let applied = session
+            .objects_mut()
+            .paste_objects(0, clip, Matrix::IDENTITY);
         assert_eq!(
             previewed.is_ok(),
             applied.is_ok(),
@@ -422,10 +451,11 @@ fn the_preview_answers_exactly_what_the_paste_would() {
 fn a_clip_from_a_newer_build_is_refused_by_name() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let mut clip = session.copy_objects(0, &[0]).unwrap();
+    let mut clip = session.objects().copy_objects(0, &[0]).unwrap();
     clip.version = pdfcer_core::vector::CLIP_VERSION + 1;
 
     let err = session
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect_err("a newer format is refused");
     let message = err.to_string();
@@ -450,7 +480,10 @@ fn a_clip_from_a_newer_build_is_refused_by_name() {
 fn cut_is_one_undo_entry_and_returns_the_clip() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let clip = session.cut_objects(0, &[1]).expect("cut the text run");
+    let clip = session
+        .objects_mut()
+        .cut_objects(0, &[1])
+        .expect("cut the text run");
     assert_eq!(clip.len(), 1);
     assert_eq!(
         session.undo_depth(),
@@ -479,6 +512,7 @@ fn a_cut_that_cannot_copy_deletes_nothing() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
     let err = session
+        .objects_mut()
         .cut_objects(0, &[0, 99])
         .expect_err("99 is not on this page");
     assert!(err.to_string().contains("99"), "{err}");
@@ -499,8 +533,11 @@ fn a_cut_that_cannot_copy_deletes_nothing() {
 fn paste_is_one_command_and_undoes_completely() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0, 1, 2]).unwrap();
-    let outcome = session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let clip = session.objects().copy_objects(0, &[0, 1, 2]).unwrap();
+    let outcome = session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     assert_eq!(outcome.objects_pasted, 3);
     assert_eq!(session.undo_depth(), 1, "three objects, one command");
 
@@ -519,7 +556,7 @@ fn paste_is_one_command_and_undoes_completely() {
 fn copying_commits_nothing() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let _clip = session.copy_objects(0, &[0, 1, 2]).unwrap();
+    let _clip = session.objects().copy_objects(0, &[0, 1, 2]).unwrap();
     assert_eq!(session.undo_depth(), 0);
     assert!(!session.is_modified());
 }
@@ -530,9 +567,12 @@ fn copying_commits_nothing() {
 fn an_empty_clip_pastes_as_a_no_op() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[]).unwrap();
+    let clip = session.objects().copy_objects(0, &[]).unwrap();
     assert!(clip.is_empty());
-    let outcome = session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let outcome = session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     assert_eq!(outcome.objects_pasted, 0);
     assert_eq!(session.undo_depth(), 0, "a no-op paste is not a command");
 }
@@ -543,9 +583,13 @@ fn an_empty_clip_pastes_as_a_no_op() {
 fn pasting_twice_binds_two_independent_sets() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[1]).unwrap();
-    let first = session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let clip = session.objects().copy_objects(0, &[1]).unwrap();
+    let first = session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     let second = session
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(10.0, 0.0))
         .unwrap();
     assert_eq!(first.resources_added, second.resources_added);
@@ -574,7 +618,7 @@ fn pasting_twice_binds_two_independent_sets() {
 fn a_serialised_clip_round_trips_and_still_pastes_correctly() {
     let source = Document::from_bytes(pdf_with_font(MIXED, "Times-BoldItalic")).unwrap();
     let session_a = EditSession::new(source);
-    let clip = session_a.copy_objects(0, &[1, 2]).unwrap();
+    let clip = session_a.objects().copy_objects(0, &[1, 2]).unwrap();
 
     let bytes = clip.to_bytes();
     let parsed = pdfcer_core::vector::ObjectClip::from_bytes(&bytes).expect("it parses back");
@@ -586,6 +630,7 @@ fn a_serialised_clip_round_trips_and_still_pastes_correctly() {
     let destination = Document::from_bytes(pdf_with_font("0 0 5 5 re f", "Courier")).unwrap();
     let mut session = EditSession::new(destination);
     let outcome = session
+        .objects_mut()
         .paste_objects(0, &parsed, Matrix::IDENTITY)
         .expect("the parsed clip pastes");
     assert_eq!(outcome.objects_pasted, 2);
@@ -607,7 +652,7 @@ fn a_matrix_survives_serialisation_bit_exactly() {
     let doc =
         Document::from_bytes(pdf("q 0.13333 0 0 0.13333 7.77 3.331 cm 0 0 10 10 re S Q")).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let parsed =
         pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_bytes()).expect("it parses back");
     let bits = |m: Matrix| [m.a, m.b, m.c, m.d, m.e, m.f].map(f64::to_bits);
@@ -639,7 +684,11 @@ fn a_foreign_payload_is_refused_by_name() {
 fn every_truncation_is_refused_rather_than_read_past() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let bytes = session.copy_objects(0, &[0, 1, 2]).unwrap().to_bytes();
+    let bytes = session
+        .objects()
+        .copy_objects(0, &[0, 1, 2])
+        .unwrap()
+        .to_bytes();
 
     for cut in 0..bytes.len() {
         let result = pdfcer_core::vector::ObjectClip::from_bytes(&bytes[..cut]);
@@ -660,7 +709,7 @@ fn every_truncation_is_refused_rather_than_read_past() {
 fn a_serialised_clip_from_a_newer_build_is_refused() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let mut clip = session.copy_objects(0, &[0]).unwrap();
+    let mut clip = session.objects().copy_objects(0, &[0]).unwrap();
     clip.version = pdfcer_core::vector::CLIP_VERSION + 1;
     let err = pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_bytes())
         .expect_err("a newer format is refused");
@@ -681,7 +730,7 @@ fn a_serialised_clip_from_a_newer_build_is_refused() {
 fn a_clip_exports_as_a_standalone_one_page_pdf() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0, 1, 2]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0, 1, 2]).unwrap();
     let exported = clip.to_pdf();
 
     assert_eq!(exported.objects, 3);
@@ -708,7 +757,7 @@ fn a_clip_exports_as_a_standalone_one_page_pdf() {
 fn an_exported_pdf_carries_the_clips_resources() {
     let doc = Document::from_bytes(pdf_with_font(MIXED, "Times-BoldItalic")).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[1]).unwrap();
+    let clip = session.objects().copy_objects(0, &[1]).unwrap();
     let exported = clip.to_pdf();
     let text = String::from_utf8_lossy(&exported.bytes);
     assert!(
@@ -723,7 +772,7 @@ fn an_exported_pdf_carries_the_clips_resources() {
 fn exported_text_is_still_text() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[1]).unwrap();
+    let clip = session.objects().copy_objects(0, &[1]).unwrap();
     let reopened = Document::from_bytes(clip.to_pdf().bytes).expect("it reopens");
     let text = pdfcer_core::text_extract::extract_document(
         &reopened,
@@ -753,7 +802,7 @@ fn a_degenerate_selection_gets_a_minimum_page_and_discloses_it() {
     // A horizontal rule: real width, zero height.
     let doc = Document::from_bytes(pdf("10 10 m 110 10 l S")).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let exported = clip.to_pdf();
     assert!(
         exported.size_substituted,
@@ -772,7 +821,7 @@ fn a_degenerate_selection_gets_a_minimum_page_and_discloses_it() {
 fn exporting_twice_is_byte_identical() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0, 1]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0, 1]).unwrap();
     assert_eq!(clip.to_pdf().bytes, clip.to_pdf().bytes);
 }
 
@@ -785,7 +834,7 @@ fn exporting_twice_is_byte_identical() {
 fn the_pdf_export_is_not_a_clip_payload_and_is_refused_as_one() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let err = pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_pdf().bytes)
         .expect_err("a PDF is not a clip payload");
     assert!(
@@ -820,7 +869,10 @@ fn a_text_object_that_inherits_its_font_still_carries_one() {
     ))
     .unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).expect("copy the text");
+    let clip = session
+        .objects()
+        .copy_objects(0, &[0])
+        .expect("copy the text");
 
     assert_eq!(
         clip.resource_count(),
@@ -866,11 +918,14 @@ fn an_inherited_font_survives_a_paste_too() {
     ))
     .unwrap();
     let session_a = EditSession::new(source);
-    let clip = session_a.copy_objects(0, &[0]).unwrap();
+    let clip = session_a.objects().copy_objects(0, &[0]).unwrap();
 
     let destination = Document::from_bytes(pdf_with_font("0 0 5 5 re f", "Courier")).unwrap();
     let mut session = EditSession::new(destination);
-    session.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    session
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     let text = saved(&session);
     assert!(
         text.contains("/Times-BoldItalic"),
@@ -892,7 +947,7 @@ fn an_inherited_font_survives_a_paste_too() {
 fn a_path_carries_the_colour_and_width_it_inherited() {
     let doc = Document::from_bytes(pdf("0.9 0.1 0.1 RG 4 w\n10 10 m 110 10 l S")).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let prelude = String::from_utf8_lossy(&clip.items[0].prelude).into_owned();
     assert!(
         prelude.contains("RG"),
@@ -913,7 +968,7 @@ fn a_path_carries_the_colour_and_width_it_inherited() {
 fn an_object_that_sets_its_own_state_gets_no_prelude_for_it() {
     let doc = Document::from_bytes(pdf("BT /F1 12 Tf 20 20 Td (hi) Tj ET")).unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let prelude = String::from_utf8_lossy(&clip.items[0].prelude).into_owned();
     assert!(
         !prelude.contains("Tf"),
@@ -931,7 +986,7 @@ fn the_prelude_round_trips_through_serialisation() {
     ))
     .unwrap();
     let session = EditSession::new(doc);
-    let clip = session.copy_objects(0, &[0]).unwrap();
+    let clip = session.objects().copy_objects(0, &[0]).unwrap();
     let parsed =
         pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_bytes()).expect("it parses back");
     assert_eq!(parsed.items[0].prelude, clip.items[0].prelude);
@@ -989,6 +1044,7 @@ fn a_markup_annotation_copies_and_pastes() {
     let destination = Document::from_bytes(pdf("0 0 5 5 re f")).unwrap();
     let mut session = EditSession::new(destination);
     let outcome = session
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(100.0, 0.0))
         .expect("paste it");
     assert_eq!(outcome.annotations_pasted, 1);
@@ -1062,6 +1118,7 @@ fn a_ce_dimension_carries_its_group_across_documents() {
     let destination = Document::from_bytes(pdf("0 0 5 5 re f")).unwrap();
     let mut session = EditSession::new(destination);
     let outcome = session
+        .objects_mut()
         .paste_objects(0, &copied, Matrix::IDENTITY)
         .expect("paste it");
     assert_eq!(outcome.annotations_pasted, 1);
@@ -1092,13 +1149,14 @@ fn an_unsupported_annotation_is_refused_by_name_and_not_counted() {
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let mut clip = session.copy_objects(0, &[]).unwrap();
+    let mut clip = session.objects().copy_objects(0, &[]).unwrap();
     clip.annotations.push(ClipAnnotation::Unsupported {
         subtype: "Widget".to_owned(),
     });
     assert_eq!(clip.annotation_count(), 1);
 
     let outcome = session
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect("the paste succeeds; the widget is skipped");
     assert_eq!(
@@ -1146,7 +1204,10 @@ fn a_rotated_square_annotation_encloses_and_discloses() {
     let clip = session.annotations().copy_annotations(0, &[0]).unwrap();
 
     let quarter = Matrix::rotate(std::f64::consts::FRAC_PI_2).about(Point::new(0.0, 0.0));
-    let outcome = session.paste_objects(0, &clip, quarter).expect("it pastes");
+    let outcome = session
+        .objects_mut()
+        .paste_objects(0, &clip, quarter)
+        .expect("it pastes");
     assert_eq!(outcome.annotations_pasted, 1, "it is placed, not refused");
     let disclosed = outcome.disclosures.join(" ");
     assert!(
@@ -1182,7 +1243,7 @@ fn a_clip_says_whether_serialisation_would_lose_anything() {
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
-    let content_only = session.copy_objects(0, &[0]).unwrap();
+    let content_only = session.objects().copy_objects(0, &[0]).unwrap();
     assert!(
         content_only.annotations_survive_serialisation(),
         "a content-only clip serialises completely"
@@ -1251,6 +1312,7 @@ fn copy_selection_takes_both_address_spaces_at_once() {
         .unwrap();
 
     let clip = session
+        .objects()
         .copy_selection(0, &[0, 1], &[0])
         .expect("both at once");
     assert_eq!(clip.len(), 2, "two content objects");

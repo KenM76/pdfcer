@@ -66,7 +66,7 @@ fn run(verb: &str, input: &Path, output: &Path, args: &[&str]) -> Output {
 
 fn leaf0(path: &Path) -> PathObject {
     let mut s = EditSession::new(Document::load(path).unwrap());
-    match &s.page_objects(0).unwrap().leaves[0].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[0].object {
         VectorObject::Path(p) => p.clone(),
         other => panic!("not a path: {other:?}"),
     }

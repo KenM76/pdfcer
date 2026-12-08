@@ -228,12 +228,12 @@ fn a_mark_whose_content_was_deleted_is_not_reported() {
     for verb in VERBS {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
-        let count = s.page_objects(0).unwrap().objects.len();
+        let count = s.objects_mut().page_objects(0).unwrap().objects.len();
         // Object 0 is the page's own path; the verb's output follows it.
-        s.delete_objects(0, &[0]).unwrap();
+        s.objects_mut().delete_objects(0, &[0]).unwrap();
         assert_one_mark(&s.hand_signatures(0).unwrap(), verb);
         let added: Vec<usize> = (0..count - 1).collect();
-        s.delete_objects(0, &added).unwrap();
+        s.objects_mut().delete_objects(0, &added).unwrap();
         assert!(s.hand_signatures(0).unwrap().is_empty(), "{verb:?}");
 
         let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
@@ -255,7 +255,7 @@ fn a_mark_names_its_objects_and_moves_with_them() {
     for verb in VERBS {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
-        let count = s.page_objects(0).unwrap().objects.len();
+        let count = s.objects_mut().page_objects(0).unwrap().objects.len();
         let mark = s.hand_signatures(0).unwrap().remove(0);
         // Object 0 is the page's own path; the verb's output follows it.
         assert_eq!(mark.objects, (1..count).collect::<Vec<_>>(), "{verb:?}");
@@ -265,11 +265,15 @@ fn a_mark_names_its_objects_and_moves_with_them() {
         let read = hand_signatures(&doc.view(), page).unwrap();
         assert_eq!(read[0].objects, mark.objects, "{verb:?}");
 
-        let own = s.page_objects(0).unwrap().objects[0].page_bbox();
+        let own = s.objects_mut().page_objects(0).unwrap().objects[0].page_bbox();
         let m = Matrix::translate(20.0, 30.0);
-        s.transform_objects(0, &mark.objects, m, TransformOptions::default())
+        s.objects_mut()
+            .transform_objects(0, &mark.objects, m, TransformOptions::default())
             .unwrap();
-        assert_eq!(s.page_objects(0).unwrap().objects[0].page_bbox(), own);
+        assert_eq!(
+            s.objects_mut().page_objects(0).unwrap().objects[0].page_bbox(),
+            own
+        );
         let moved = s.hand_signatures(0).unwrap();
         assert_eq!(moved.len(), 1, "{verb:?}: {moved:?}");
         assert_eq!(moved[0].field, FIELD, "{verb:?}");
@@ -371,6 +375,7 @@ fn a_layer_and_a_hand_signature_nest() {
     .unwrap();
     assert_eq!(s.undo_depth(), 3);
     let on_layer: Vec<Option<ObjId>> = s
+        .objects_mut()
         .page_objects(0)
         .unwrap()
         .objects

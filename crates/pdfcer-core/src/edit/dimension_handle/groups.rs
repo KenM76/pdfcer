@@ -209,14 +209,8 @@ impl DimensionsMut<'_> {
         }
         model.set_group_scale(group, scale, format);
 
-        // Regeneration goes through the ONE shared path (R92). This used to
-        // rewrite the annotation inline, and touched only `/Rect`,
-        // `/Contents` and `/Measure` — correct for a scale change, where the
-        // geometry does not move, and silently wrong for anything that DOES
-        // move it, because `/L` (the measured line, §12.5.6.7) would keep its
-        // old endpoints. Pass 25.5's move needs `/L` rewritten, and having two
-        // regenerators disagreeing about which keys authoring owns is exactly
-        // how that kind of staleness survives review.
+        // Regeneration goes through the ONE shared path (R92), which also rewrites
+        // `/L` (§12.5.6.7) when the geometry moves.
         let members: Vec<DimensionId> = model
             .members(group)
             .filter(|d| d.annot.is_some() && d.ap.is_some())

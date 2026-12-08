@@ -82,7 +82,7 @@ fn out_path(tag: &str) -> PathBuf {
 fn path_segments(path: &Path, leaf: bool) -> (Point, Vec<Segment>) {
     let doc = Document::from_bytes(std::fs::read(path).unwrap()).unwrap();
     let mut s = EditSession::new(doc);
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let obj = if leaf {
         &model.leaves[0].object
     } else {

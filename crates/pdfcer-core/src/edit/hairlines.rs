@@ -118,7 +118,7 @@ impl EditSession {
         min: f64,
         report: &mut HairlineFixReport,
     ) -> Result<usize, EditError> {
-        let objs = self.page_objects(page_index)?;
+        let objs = self.objects_mut().page_objects(page_index)?;
         let top: Vec<Hairline> = hairlines_in(&objs, min)
             .into_iter()
             .filter(|h| matches!(h.target, FindingTarget::PageObject(_)))
@@ -130,9 +130,9 @@ impl EditSession {
         }
         // Every pass widens one invocation, so it cannot be thin again; the
         // bound guards a planner that leaves a stroke unchanged.
-        let bound = invocation_count(&*self.page_objects(page_index)?) + 1;
+        let bound = invocation_count(&*self.objects_mut().page_objects(page_index)?) + 1;
         for _ in 0..bound {
-            let objs = self.page_objects(page_index)?;
+            let objs = self.objects_mut().page_objects(page_index)?;
             let group = first_thin_invocation(&objs, min);
             if group.is_empty() {
                 break;

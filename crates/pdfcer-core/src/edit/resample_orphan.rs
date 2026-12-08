@@ -21,7 +21,7 @@ impl EditSession {
         page_index: usize,
         old: ObjId,
     ) -> Result<bool, EditError> {
-        let model = self.page_objects(page_index)?;
+        let model = self.objects_mut().page_objects(page_index)?;
         let still_drawn = model.objects.iter().any(|o| match o {
             VectorObject::Image(img) => img.source == ImageSource::Form || img.xobject == Some(old),
             _ => false,

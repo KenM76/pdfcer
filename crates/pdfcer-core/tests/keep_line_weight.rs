@@ -137,12 +137,13 @@ fn a_rotation_or_move_keeps_the_cm_wrap_because_no_length_changes() {
 fn the_session_verb_keeps_the_weight_through_save_and_reports_nothing() {
     let mut s = EditSession::new(Document::from_bytes(pdf("4 w 10 10 20 20 re S")).unwrap());
     let out = s
+        .objects_mut()
         .transform_objects(0, &[0], Matrix::scale(2.0, 1.0), keep())
         .unwrap();
     assert!(out.stroke_width_changed.is_empty(), "{out:?}");
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let mut r = EditSession::new(Document::from_bytes(bytes).unwrap());
-    match &r.page_objects(0).unwrap().objects[0] {
+    match &r.objects_mut().page_objects(0).unwrap().objects[0] {
         VectorObject::Path(p) => {
             assert!(close(p.line_width, 4.0));
             assert_eq!(
@@ -162,6 +163,7 @@ fn a_form_xobject_cannot_keep_its_weight_and_is_reported() {
     let content = "1 w 0 0 5 5 re S\nq 1 0 0 1 100 100 cm /Fm1 Do Q";
     let mut s = EditSession::new(Document::from_bytes(pdf(content)).unwrap());
     let out = s
+        .objects_mut()
         .transform_objects(0, &[0, 1], Matrix::scale(2.0, 3.0), keep())
         .unwrap();
     assert_eq!(out.stroke_width_changed, vec![1], "{out:?}");
@@ -173,6 +175,7 @@ fn a_form_xobject_cannot_keep_its_weight_and_is_reported() {
     // The same call with stroke scaling reports nothing.
     s.undo().unwrap();
     let out = s
+        .objects_mut()
         .transform_objects(
             0,
             &[0, 1],
@@ -188,6 +191,7 @@ fn the_preview_reports_what_the_verb_would() {
     let content = "q 1 0 0 1 100 100 cm /Fm1 Do Q";
     let s = EditSession::new(Document::from_bytes(pdf(content)).unwrap());
     let out = s
+        .objects()
         .transform_preview(0, &[0], Matrix::scale(2.0, 2.0), keep())
         .unwrap();
     assert_eq!(out.stroke_width_changed, vec![0]);

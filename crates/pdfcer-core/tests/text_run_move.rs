@@ -493,12 +493,17 @@ fn moving_a_run_renumbers_neither_the_objects_nor_the_runs() {
     );
 
     let mut s = session("runs-tstar-leading.pdf");
-    let objects_before = s.page_objects(0).expect("decomposes").objects.len();
+    let objects_before = s
+        .objects_mut()
+        .page_objects(0)
+        .expect("decomposes")
+        .objects
+        .len();
     s.text_mut()
         .move_text_run(0, 0, 0, 5.0, 0.0)
         .expect("move run 0");
 
-    let model = s.page_objects(0).expect("re-decomposes");
+    let model = s.objects_mut().page_objects(0).expect("re-decomposes");
     assert_eq!(
         model.objects.len(),
         objects_before,

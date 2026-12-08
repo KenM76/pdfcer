@@ -77,6 +77,7 @@ fn paste_link(by_reference: bool, dx: f64, dy: f64) -> (EditSession, Vec<f64>, O
     let mut s = EditSession::new(doc_with_link(by_reference));
     let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let outcome = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(dx, dy))
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1);

@@ -801,7 +801,8 @@ fn dimension_preview_equals_saved() {
 #[test]
 fn object_move_preview_equals_saved() {
     let mut s = session("vector", "edit.pdf");
-    s.move_object(0, 0, 30.0, -20.0)
+    s.objects_mut()
+        .move_object(0, 0, 30.0, -20.0)
         .expect("move_object applies");
     check("object-move", &s, 0, Visible::Yes);
 }
@@ -815,7 +816,9 @@ fn object_move_preview_equals_saved() {
 #[test]
 fn object_delete_preview_equals_saved() {
     let mut s = session("vector", "edit.pdf");
-    s.delete_object(0, 0).expect("delete_object applies");
+    s.objects_mut()
+        .delete_object(0, 0)
+        .expect("delete_object applies");
     check("object-delete", &s, 0, Visible::Yes);
 }
 
@@ -824,7 +827,8 @@ fn object_delete_preview_equals_saved() {
 #[test]
 fn node_move_preview_equals_saved() {
     let mut s = session("vector", "edit.pdf");
-    s.move_node(0, 0, 1, Point::new(200.0, 100.0))
+    s.nodes_mut()
+        .move_node(0, 0, 1, Point::new(200.0, 100.0))
         .expect("move_node applies");
     check("node-move", &s, 0, Visible::Yes);
 }

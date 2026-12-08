@@ -53,7 +53,8 @@ fn emf() -> pdfcer_core::emf_import::ImportedEmf {
 
 /// The layer each page object sits on, in paint order.
 fn layers_of(s: &mut EditSession) -> Vec<Option<ObjId>> {
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .objects
         .iter()

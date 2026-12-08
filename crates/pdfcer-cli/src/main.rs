@@ -311,14 +311,7 @@
 //! | `mattes_undone` | `mattes_undone` | "how many `/Matte` preblends were inverted?" (§11.6.5.3 — census, but the inversion amplifies quantisation error by `1/α`, so a near-transparent fringe that disagrees with another engine is expected rather than a bug) |
 //! | `mattes_not_undone` | `mattes_not_undone` | "how many `/Matte` preblends were NOT inverted, leaving colours shifted toward the matte colour?" (alpha still applied; the reason is in the image divergences) |
 //!
-//! The rows below were absent until 2026-08-22. The table stopped
-//! at `mattes_not_undone` and documented 44 of the 87 keys the line
-//! emits, so 43 of them -- every annotation, colour-space, shading,
-//! blend-mode, soft-mask, transparency-group, overprint and CMYK
-//! counter -- had no explanation anywhere a consumer of this CLI would
-//! look. Their `Diagnostics` field docs were thorough throughout; the
-//! gap was entirely in the SHELL that publishes them, which is the
-//! `R212` shape again with a different pair of copies.
+//! The rows below document every remaining key the line emits.
 //!
 //! Each row says which of three kinds of number it is, because that is
 //! the thing an operator scanning ten thousand pages actually needs and

@@ -46,7 +46,7 @@ fn widens_each_hairline_to_exactly_the_minimum_in_one_undo() {
             .any(|d| d.contains("pdf dimensions"))
     );
 
-    let objs = s.page_objects(0).unwrap();
+    let objs = s.objects_mut().page_objects(0).unwrap();
     assert!(hairlines_in(&objs, 0.25).is_empty());
     assert!((path(&objs.objects[0]).line_width - 0.25).abs() < 1e-9);
     assert!((path(&objs.objects[1]).line_width - 0.5).abs() < 1e-9);
@@ -56,7 +56,10 @@ fn widens_each_hairline_to_exactly_the_minimum_in_one_undo() {
 
     assert_eq!(s.undo_depth(), depth + 1);
     assert_eq!(s.undo(), Some(CommandKind::FixHairlines));
-    assert_eq!(hairlines_in(&s.page_objects(0).unwrap(), 0.25).len(), 4);
+    assert_eq!(
+        hairlines_in(&s.objects_mut().page_objects(0).unwrap(), 0.25).len(),
+        4
+    );
 }
 
 #[test]

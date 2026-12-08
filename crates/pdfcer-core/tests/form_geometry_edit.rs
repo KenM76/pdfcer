@@ -74,7 +74,8 @@ fn session(rel: &str) -> EditSession {
 /// Page space is the point: the whole question is whether an edit expressed in
 /// the coordinates the operator clicked in lands where they clicked.
 fn leaf_boxes(s: &mut EditSession, page_index: usize) -> Vec<Bounds> {
-    s.page_objects(page_index)
+    s.objects_mut()
+        .page_objects(page_index)
         .unwrap()
         .leaves
         .iter()
@@ -103,7 +104,7 @@ fn box_is(b: Bounds, llx: f64, lly: f64, urx: f64, ury: f64) -> bool {
 #[test]
 fn a_leaf_records_its_placement_and_its_in_form_index() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     assert_eq!(model.leaves.len(), 1, "one path inside one form");
     let leaf = &model.leaves[0];
     assert_eq!(leaf.form_object_index, 0);
@@ -118,7 +119,7 @@ fn a_leaf_records_its_placement_and_its_in_form_index() {
 #[test]
 fn a_nested_leaf_carries_the_composed_placement() {
     let mut s = session("forms-xobject/nested-forms.pdf");
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let leaf = &model.leaves[0];
     assert_eq!(
         leaf.containment.len(),
@@ -136,7 +137,7 @@ fn a_nested_leaf_carries_the_composed_placement() {
 #[test]
 fn is_editable_now_answers_the_question_it_names() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     assert!(model.leaves[0].is_editable());
 }
 
@@ -183,6 +184,7 @@ fn moving_a_node_inside_a_scaled_form_lands_where_asked() {
     );
 
     let out = s
+        .nodes_mut()
         .move_node_in_form(0, 0, 0, Point { x: 40.0, y: 20.0 })
         .unwrap();
     assert_eq!(out.invocations, 1, "this form is drawn once");
@@ -197,7 +199,7 @@ fn moving_a_node_inside_a_scaled_form_lands_where_asked() {
 
     // And the same fact stated in the form's OWN space, independent of any
     // bounding box: page (40, 20) is form (0, -5).
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let VectorObject::Path(path) = &model.leaves[0].object else {
         panic!("a path");
     };
@@ -223,6 +225,7 @@ fn moving_a_node_inside_a_scaled_form_lands_where_asked() {
 fn a_planner_disclosure_survives_the_form_path() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
     let out = s
+        .nodes_mut()
         .move_node_in_form(0, 0, 0, Point { x: 40.0, y: 20.0 })
         .unwrap();
     assert!(
@@ -243,7 +246,9 @@ fn moving_one_subpath_inside_a_form_leaves_its_sibling_alone() {
     // Page-space delta of 20 pt right; the form is at 2x, so 10 pt in form
     // space. The FIRST subpath is page [60,50,100,90], the second is
     // [140,50,180,90] — together the object's box is [60,50,180,90].
-    s.move_subpath_in_form(0, 0, 0, 20.0, 0.0).unwrap();
+    s.nodes_mut()
+        .move_subpath_in_form(0, 0, 0, 20.0, 0.0)
+        .unwrap();
     let after = leaf_boxes(&mut s, 0);
     assert!(
         box_is(after[0], 80.0, 50.0, 180.0, 90.0),
@@ -271,7 +276,10 @@ fn an_edit_inside_a_shared_form_changes_every_invocation() {
         before[1]
     );
 
-    let out = s.move_subpath_in_form(0, 0, 0, 5.0, 0.0).unwrap();
+    let out = s
+        .nodes_mut()
+        .move_subpath_in_form(0, 0, 0, 5.0, 0.0)
+        .unwrap();
 
     assert_eq!(out.invocations, 2, "the form is drawn twice");
     assert_eq!(out.pages, 1, "both on one page");
@@ -310,7 +318,10 @@ fn an_edit_inside_a_shared_form_changes_every_invocation() {
 #[test]
 fn the_reach_counts_pages_separately_from_invocations() {
     let mut s = session("forms-xobject/shared-across-two-pages.pdf");
-    let out = s.move_subpath_in_form(0, 0, 0, 1.0, 0.0).unwrap();
+    let out = s
+        .nodes_mut()
+        .move_subpath_in_form(0, 0, 0, 1.0, 0.0)
+        .unwrap();
     assert_eq!(out.pages, 2, "one form, one Do per page, two pages");
     assert!(out.invocations >= 2);
 }
@@ -326,6 +337,7 @@ fn the_reach_counts_pages_separately_from_invocations() {
 fn a_leaf_index_out_of_range_is_refused_by_name() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     let err = s
+        .nodes_mut()
         .move_node_in_form(0, 99, 0, Point { x: 0.0, y: 0.0 })
         .expect_err("leaf 99 does not exist");
     assert!(
@@ -352,6 +364,7 @@ fn a_leaf_index_out_of_range_is_refused_by_name() {
 fn a_selection_spanning_two_invocations_is_refused() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     let err = s
+        .objects_mut()
         .move_objects_in_form(0, &[0, 1], 5.0, 0.0)
         .expect_err("leaves 0 and 1 are two invocations of one form");
     assert!(
@@ -366,8 +379,10 @@ fn a_selection_spanning_two_invocations_is_refused() {
 fn a_refused_form_edit_leaves_the_session_untouched() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     let before = leaf_boxes(&mut s, 0);
-    let _ = s.move_objects_in_form(0, &[0, 1], 5.0, 0.0);
-    let _ = s.move_node_in_form(0, 99, 0, Point { x: 0.0, y: 0.0 });
+    let _ = s.objects_mut().move_objects_in_form(0, &[0, 1], 5.0, 0.0);
+    let _ = s
+        .nodes_mut()
+        .move_node_in_form(0, 99, 0, Point { x: 0.0, y: 0.0 });
     assert_eq!(before, leaf_boxes(&mut s, 0));
     assert_eq!(s.undo_depth(), 0, "a refusal must record no command");
 }
@@ -382,7 +397,9 @@ fn a_refused_form_edit_leaves_the_session_untouched() {
 fn a_form_edit_is_one_undo_entry_and_undo_restores_both_invocations() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     let before = leaf_boxes(&mut s, 0);
-    s.move_subpath_in_form(0, 0, 0, 5.0, 0.0).unwrap();
+    s.nodes_mut()
+        .move_subpath_in_form(0, 0, 0, 5.0, 0.0)
+        .unwrap();
     assert_ne!(before, leaf_boxes(&mut s, 0));
     assert!(s.undo().is_some());
     assert_eq!(
@@ -398,8 +415,12 @@ fn a_form_edit_is_one_undo_entry_and_undo_restores_both_invocations() {
 #[test]
 fn two_edits_to_one_form_accumulate() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
-    s.move_subpath_in_form(0, 0, 0, 20.0, 0.0).unwrap();
-    s.move_subpath_in_form(0, 0, 0, 20.0, 0.0).unwrap();
+    s.nodes_mut()
+        .move_subpath_in_form(0, 0, 0, 20.0, 0.0)
+        .unwrap();
+    s.nodes_mut()
+        .move_subpath_in_form(0, 0, 0, 20.0, 0.0)
+        .unwrap();
     let after = leaf_boxes(&mut s, 0);
     assert!(
         box_is(after[0], 100.0, 50.0, 180.0, 90.0),
@@ -415,7 +436,7 @@ fn two_edits_to_one_form_accumulate() {
 fn deleting_inside_a_shared_form_empties_every_invocation() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     assert_eq!(leaf_boxes(&mut s, 0).len(), 2);
-    let out = s.delete_objects_in_form(0, &[0]).unwrap();
+    let out = s.objects_mut().delete_objects_in_form(0, &[0]).unwrap();
     assert_eq!(out.invocations, 2);
     assert!(
         leaf_boxes(&mut s, 0).is_empty(),
@@ -465,6 +486,7 @@ fn an_edit_inside_a_form_moves_the_page_generation() {
     );
 
     let out = s
+        .nodes_mut()
         .move_node_in_form(0, 0, 0, Point { x: 40.0, y: 20.0 })
         .unwrap();
     assert!(
@@ -490,7 +512,7 @@ fn an_edit_inside_a_form_moves_the_page_generation() {
 fn the_page_generation_still_holds_still_when_nothing_is_edited() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
     let a = s.page_content_generation(0).unwrap();
-    let _ = s.page_objects(0).unwrap();
+    let _ = s.objects_mut().page_objects(0).unwrap();
     let b = s.page_content_generation(0).unwrap();
     assert_eq!(
         a, b,
@@ -517,7 +539,8 @@ fn the_page_generation_still_holds_still_when_nothing_is_edited() {
 
 /// Each leaf's per-RUN page-space boxes, for the leaves that are text.
 fn text_run_boxes(s: &mut EditSession, page_index: usize) -> Vec<Vec<Bounds>> {
-    s.page_objects(page_index)
+    s.objects_mut()
+        .page_objects(page_index)
         .unwrap()
         .leaves
         .iter()
@@ -594,7 +617,8 @@ fn deleting_one_subpath_inside_a_form_leaves_the_other() {
     let before = leaf_boxes(&mut s, 0);
     assert_eq!(before.len(), 4, "two objects, two placements");
 
-    s.delete_subpath_in_form(0, 0, 0)
+    s.nodes_mut()
+        .delete_subpath_in_form(0, 0, 0)
         .expect("the Part rung must be able to delete inside a form");
 
     let after = leaf_boxes(&mut s, 0);
@@ -621,7 +645,7 @@ fn deleting_one_subpath_inside_a_form_leaves_the_other() {
 fn deleting_one_anchor_inside_a_form_shortens_its_subpath() {
     /// Anchors on leaf 0 (the rules), summed over its subpaths.
     fn anchors(s: &mut EditSession) -> usize {
-        match &s.page_objects(0).unwrap().leaves[0].object {
+        match &s.objects_mut().page_objects(0).unwrap().leaves[0].object {
             VectorObject::Path(p) => p
                 .page_subpaths()
                 .iter()
@@ -634,7 +658,8 @@ fn deleting_one_anchor_inside_a_form_shortens_its_subpath() {
     let mut s = session("forms-xobject/title-block-form.pdf");
     let before = anchors(&mut s);
 
-    s.delete_node_in_form(0, 0, 1)
+    s.nodes_mut()
+        .delete_node_in_form(0, 0, 1)
         .expect("the Node rung must be able to delete inside a form");
 
     let after = anchors(&mut s);

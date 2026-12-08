@@ -236,17 +236,17 @@ fn cutting_content_and_annotations_together_is_one_undo_entry() {
     // out of range once one has been cut -- which is how this test measures
     // that the content half happened at all without a decomposition API.
     assert!(
-        s.copy_objects(0, &[3]).is_ok(),
+        s.objects().copy_objects(0, &[3]).is_ok(),
         "precondition: the page has four content objects",
     );
     let depth_before = s.undo_depth();
 
-    let clip = s.cut_selection(0, &[0], &[0]).expect("cut");
+    let clip = s.objects_mut().cut_selection(0, &[0], &[0]).expect("cut");
     assert_eq!(clip.len(), 1, "one content object on the clipboard");
     assert_eq!(clip.annotation_count(), 1, "and one annotation");
     assert_eq!(annot_count(&s), 0);
     assert!(
-        s.copy_objects(0, &[3]).is_err(),
+        s.objects().copy_objects(0, &[3]).is_err(),
         "and the page is one content object shorter",
     );
     assert_eq!(
@@ -258,7 +258,7 @@ fn cutting_content_and_annotations_together_is_one_undo_entry() {
     s.undo().expect("one press");
     assert_eq!(annot_count(&s), 1, "the annotation is back");
     assert!(
-        s.copy_objects(0, &[3]).is_ok(),
+        s.objects().copy_objects(0, &[3]).is_ok(),
         "and so is the content object -- one press, both halves",
     );
 }
@@ -272,7 +272,8 @@ fn what_a_cut_carried_can_be_pasted_back() {
         .expect("markup");
     let clip = s.annotations_mut().cut_annotations(0, &[0]).expect("cut");
     assert_eq!(annot_count(&s), 0);
-    s.paste_objects(0, &clip, Matrix::translate(120.0, 0.0))
+    s.objects_mut()
+        .paste_objects(0, &clip, Matrix::translate(120.0, 0.0))
         .expect("paste");
     assert_eq!(
         annot_count(&s),
@@ -450,6 +451,7 @@ fn the_paste_refusal_explains_the_subtype_that_was_actually_copied() {
         .copy_annotations(0, &[3])
         .expect("copy the /Popup");
     let outcome = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .expect("paste places nothing but reports");
     let said = outcome.disclosures.join(" ");
@@ -462,6 +464,7 @@ fn the_paste_refusal_explains_the_subtype_that_was_actually_copied() {
     // The preview must say the same thing as the verb -- they are two sites
     // and used to hold two copies of one string.
     let preview = s
+        .objects()
         .paste_preview(0, &clip, Matrix::IDENTITY)
         .expect("preview");
     assert_eq!(
@@ -479,7 +482,10 @@ fn a_copied_widget_is_pointed_at_the_field_clipboard() {
         .annotations()
         .copy_annotations(0, &[0])
         .expect("copy the widget");
-    let outcome = s.paste_objects(0, &clip, Matrix::IDENTITY).expect("paste");
+    let outcome = s
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .expect("paste");
     let said = outcome.disclosures.join(" ");
     assert!(said.contains("/Widget"), "{said:?}");
     assert!(
@@ -506,7 +512,10 @@ fn an_out_of_range_index_refuses_the_cut() {
 fn an_empty_selection_cuts_nothing_and_commits_nothing() {
     let mut s = session("annot/demo-annotated.pdf");
     let before = annot_count(&s);
-    let clip = s.cut_selection(0, &[], &[]).expect("an empty cut is legal");
+    let clip = s
+        .objects_mut()
+        .cut_selection(0, &[], &[])
+        .expect("an empty cut is legal");
     assert_eq!(clip.len(), 0);
     assert_eq!(clip.annotation_count(), 0);
     assert_eq!(annot_count(&s), before);

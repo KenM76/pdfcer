@@ -16,15 +16,9 @@
 //! Pass that persists anything, precisely so it would never need
 //! retrofitting onto existing users' state.
 //!
-//! **The 2026-08-08 operator directive** is what finally made something
-//! need persisting: *"where standards are ambiguous those should become
-//! settings that the user can choose direction one, with the initial
-//! installed default as the best guess of what is usually followed."* The
-//! spec RAG's ambiguity register triages **18** such settings out of 155
-//! recorded findings, and **10 of the 18 are already hard-coded in shipped
-//! source** — pdfcer has silently picked a side ten times. A setting that
-//! forgets itself at restart is worse than no setting, so the store comes
-//! first.
+//! Where the standard leaves a choice, it becomes an operator setting whose
+//! default is the usual reading; a setting that forgets itself at restart is
+//! worse than none, so the store comes first.
 //!
 //! It is also the shared prerequisite for three *other* operator asks that
 //! have nothing to do with the spec: a fully customizable ribbon with
@@ -530,16 +524,9 @@ pub use crate::color::CmykIntent;
 /// ⇒ **[`Self::GreyAsKOnly`], the shipped default, is a deliberate
 /// divergence from ISO 32000-1**, and it must be *described* as a divergence.
 ///
-/// This sentence said "…divergence from ISO 32000-1 **toward Acrobat**, and
-/// it is the right default". Both halves are now qualified. It diverges toward
-/// Acrobat *over a spot backdrop* and **away** from Acrobat over process
-/// components, measured 2026-09-01 — so "toward Acrobat" is not a property of
-/// the setting, it is a property of the geometry you test it on. Neither value
-/// matches Acrobat everywhere, because the real difference is that Acrobat has
-/// a spot plane and pdfcer does not. See [`Self::GreyAsKOnly`] for the numbers.
-/// A divergence owes the operator a disclosure that an ambiguity does not,
-/// and calling it an ambiguity was quietly discharging that obligation by
-/// misnaming it.
+/// It diverges toward Acrobat over a spot backdrop and away from it over
+/// process components (see [`Self::GreyAsKOnly`]): Acrobat has a spot plane and
+/// pdfcer does not, so neither value matches it everywhere.
 ///
 /// # AND A TEST-DESIGN CONSEQUENCE THAT ALREADY COST A MEASUREMENT
 ///
@@ -567,13 +554,8 @@ pub use crate::color::CmykIntent;
 /// print-conformance suite, **over a SPOT backdrop**: 84,120,34 (Acrobat, and
 /// this setting's default) versus 127,127,127 (the literal reading).
 ///
-/// The qualifier "over a spot backdrop" was added 2026-09-01 and changes
-/// what this measurement supports. It is a real measurement and it still
-/// holds — but it was being read as "the default matches Acrobat", full stop,
-/// and over PROCESS components the opposite is true (Acrobat 255,255,255,
-/// this default 142,198,63). The agreement here is also for the wrong reason:
-/// pdfcer flattens the spot into C/M/Y for want of a plane, and this reading's
-/// mis-assignment then happens to preserve exactly those channels.
+/// Over PROCESS components the opposite holds (Acrobat 255,255,255, this
+/// default 142,198,63).
 ///
 /// **This example is about what PDFCER does, not about what the standard
 /// requires**, and the difference is the section above. Tables 148/149 put

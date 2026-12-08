@@ -16,7 +16,7 @@ fn scaled() -> EditSession {
 }
 
 fn bbox(s: &mut EditSession, i: usize) -> Bounds {
-    match &s.page_objects(0).unwrap().leaves[i].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[i].object {
         VectorObject::Path(p) => p.page_bbox,
         other => panic!("not a path: {other:?}"),
     }
@@ -36,6 +36,7 @@ fn scaling_a_leaf_about_its_centre_doubles_it_in_page_space() {
     let before = bbox(&mut s, 0);
     let c = centre(before);
     let out = s
+        .objects_mut()
         .transform_objects_in_form(
             0,
             &[0],
@@ -65,13 +66,14 @@ fn a_quarter_turn_swaps_width_and_height() {
     let mut s = scaled();
     let before = bbox(&mut s, 0);
     let c = centre(before);
-    s.transform_objects_in_form(
-        0,
-        &[0],
-        Matrix::rotate(std::f64::consts::FRAC_PI_2).about(c),
-        TransformOptions::default(),
-    )
-    .unwrap();
+    s.objects_mut()
+        .transform_objects_in_form(
+            0,
+            &[0],
+            Matrix::rotate(std::f64::consts::FRAC_PI_2).about(c),
+            TransformOptions::default(),
+        )
+        .unwrap();
     let after = bbox(&mut s, 0);
     assert!(close(
         after.max.x - after.min.x,
@@ -88,6 +90,7 @@ fn bad_selections_and_a_singular_matrix_change_nothing() {
     let mut s = scaled();
     let id = TransformOptions::default();
     let err = s
+        .objects_mut()
         .transform_objects_in_form(0, &[], Matrix::scale(2.0, 2.0), id)
         .unwrap_err();
     assert!(
@@ -95,6 +98,7 @@ fn bad_selections_and_a_singular_matrix_change_nothing() {
         "{err:?}"
     );
     let err = s
+        .objects_mut()
         .transform_objects_in_form(0, &[7], Matrix::scale(2.0, 2.0), id)
         .unwrap_err();
     assert!(
@@ -102,6 +106,7 @@ fn bad_selections_and_a_singular_matrix_change_nothing() {
         "{err:?}"
     );
     let err = s
+        .objects_mut()
         .transform_objects_in_form(0, &[0], Matrix::scale(0.0, 1.0), id)
         .unwrap_err();
     assert!(matches!(err, EditError::VectorEdit(_)), "{err:?}");

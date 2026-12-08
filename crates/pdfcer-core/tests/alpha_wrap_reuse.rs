@@ -119,7 +119,9 @@ fn fade(a: f64) -> StrokeStyle {
 }
 
 fn set(s: &mut EditSession, objs: &[usize], a: f64) -> pdfcer_core::edit::PaintOutcome {
-    s.set_object_stroke_style(0, objs, &fade(a)).unwrap()
+    s.objects_mut()
+        .set_object_stroke_style(0, objs, &fade(a))
+        .unwrap()
 }
 
 /// Acceptance 1: two fades leave one wrapper, naming the second state.
@@ -272,7 +274,9 @@ fn untouched_objects_and_paths_are_as_before() {
 }
 
 fn restyle(s: &mut EditSession, objs: &[usize], style: StrokeStyle) {
-    s.set_object_stroke_style(0, objs, &style).unwrap();
+    s.objects_mut()
+        .set_object_stroke_style(0, objs, &style)
+        .unwrap();
 }
 
 fn width(w: f64) -> StrokeStyle {
@@ -361,7 +365,8 @@ fn a_hairline_fix_replaces_the_wrappers_width() {
 fn a_restyled_path_in_a_form_keeps_one_wrapper() {
     let mut s = session("q 1 0 0 1 60 0 cm /Fm1 Do Q", "");
     let leaf = |s: &mut EditSession| {
-        s.page_objects(0)
+        s.objects_mut()
+            .page_objects(0)
             .unwrap()
             .leaves
             .iter()
@@ -369,10 +374,12 @@ fn a_restyled_path_in_a_form_keeps_one_wrapper() {
             .expect("the form's square is a leaf")
     };
     let l = leaf(&mut s);
-    s.set_object_stroke_style_in_form(0, &[l], &width(2.0))
+    s.objects_mut()
+        .set_object_stroke_style_in_form(0, &[l], &width(2.0))
         .unwrap();
     let l = leaf(&mut s);
-    s.set_object_stroke_style_in_form(0, &[l], &width(3.0))
+    s.objects_mut()
+        .set_object_stroke_style_in_form(0, &[l], &width(3.0))
         .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let text = String::from_utf8_lossy(&bytes);

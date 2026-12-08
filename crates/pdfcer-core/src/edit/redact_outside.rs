@@ -45,7 +45,7 @@ impl RedactionsMut<'_> {
             count,
         })?;
         let mut outer = page.media_box;
-        match this.page_objects(page_index) {
+        match this.objects_mut().page_objects(page_index) {
             Ok(model) => {
                 let b = model.page_bbox();
                 if !b.is_empty() {

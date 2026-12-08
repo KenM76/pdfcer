@@ -94,7 +94,7 @@ fn editing_the_layers_own_word_keeps_the_layer() {
 #[test]
 fn moving_an_object_keeps_the_layer() {
     let mut s = layered();
-    s.move_object(0, 0, 1.0, 0.0).unwrap();
+    s.objects_mut().move_object(0, 0, 1.0, 0.0).unwrap();
     assert_layer_survives(s, "INVOICE", "Original");
 }
 

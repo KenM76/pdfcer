@@ -75,7 +75,8 @@ fn run(args: &[&str], input: &Path, output: &Path) -> Output {
 fn leaves(path: &Path) -> Vec<VectorObject> {
     let doc = Document::from_bytes(std::fs::read(path).unwrap()).unwrap();
     let mut s = EditSession::new(doc);
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .leaves
         .iter()

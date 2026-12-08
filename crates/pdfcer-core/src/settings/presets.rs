@@ -500,17 +500,9 @@ impl RenderPreset {
     /// * an entry **left alone** gets its `why`, because "the standard does
     ///   not reach this axis" is itself a claim about the standard.
     ///
-    /// Until `Pass 241.0` the first bullet was missing: set entries had
-    /// their `why` discarded whatever their evidence, and it did not show
-    /// because until `Pass 237.0` every set entry was `BestEffort`. The
-    /// spot-colorant device model is `Implied`, and its `why` is the only
-    /// sentence anywhere telling an operator that a composite viewer will
-    /// show some areas knocked out where pdfcer keeps them — a visible
-    /// divergence that reads as somebody's bug without it. `pdfcer-gui` had to
-    /// read `entries()` around this function to show it (their note of
-    /// 2026-09-02), which is the boundary defect this rule closes. A consumer
-    /// that wants every `why` regardless still reads [`Self::entries`]; that
-    /// is a deliberate choice now, not a workaround.
+    /// The spot-colorant model's `Implied` `why` is the only notice that a composite
+    /// viewer shows some areas knocked out where pdfcer keeps them. A consumer
+    /// wanting every `why` regardless reads [`Self::entries`].
     #[must_use]
     pub fn disclosures(&self) -> Vec<String> {
         let mut out = vec![format!(

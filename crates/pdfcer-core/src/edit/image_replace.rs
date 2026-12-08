@@ -106,7 +106,7 @@ impl EditSession {
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
-        let model = self.page_objects(page_index)?;
+        let model = self.objects_mut().page_objects(page_index)?;
         placed_image(&model, object_index)
     }
 

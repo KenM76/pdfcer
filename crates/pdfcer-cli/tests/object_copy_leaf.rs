@@ -89,13 +89,14 @@ fn a_copied_leaf_pastes_where_and_as_large_as_it_was_drawn() {
     assert!(out.status.success(), "{out:?}");
 
     let drawn = EditSession::new(Document::load(&input).unwrap())
+        .objects_mut()
         .page_objects(0)
         .unwrap()
         .leaves[0]
         .object
         .page_bbox();
     let mut after = EditSession::new(Document::load(&output).unwrap());
-    let model = after.page_objects(0).unwrap();
+    let model = after.objects_mut().page_objects(0).unwrap();
     let pasted: Vec<Bounds> = model.objects.iter().map(|o| o.page_bbox()).collect();
     assert!(pasted.contains(&drawn), "{pasted:?} vs {drawn:?}");
     assert!((drawn.max.x - drawn.min.x - 20.0).abs() < 1e-6);

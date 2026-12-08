@@ -242,7 +242,8 @@ fn report_preview(
     matrix: Matrix,
 ) -> u8 {
     let page_index = (args.page.max(1) - 1) as usize;
-    match session.transform_preview(page_index, &plan.indices, matrix, plan.options) {
+    let ops = session.objects();
+    match ops.transform_preview(page_index, &plan.indices, matrix, plan.options) {
         Err(err) => report_edit_error(args.input, &err),
         Ok(outcome) => {
             report_disclosures(&outcome.disclosures);
@@ -270,6 +271,7 @@ fn apply(
     let page_index = (args.page.max(1) - 1) as usize;
     if args.leaf {
         let out = session
+            .objects_mut()
             .transform_objects_in_form(page_index, &plan.indices, matrix, plan.options)
             .map_err(|err| report_edit_error(args.input, &err))?;
         report_disclosures(&out.disclosures);
@@ -282,6 +284,7 @@ fn apply(
         });
     }
     let out = session
+        .objects_mut()
         .transform_objects(page_index, &plan.indices, matrix, plan.options)
         .map_err(|err| report_edit_error(args.input, &err))?;
     report_disclosures(&out.disclosures);
@@ -307,7 +310,7 @@ fn selection_centre(
     leaf: bool,
 ) -> Result<Point, u8> {
     use pdfcer_core::vector::Bounds;
-    let model = match session.page_objects(page_index) {
+    let model = match session.objects_mut().page_objects(page_index) {
         Ok(model) => model,
         Err(err) => {
             eprintln!("pdfcer: object-transform: {err}");

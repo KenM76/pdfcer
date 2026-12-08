@@ -936,30 +936,16 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         // approximation, and is still counted in
         // `cmyk_groups_approximated`.
         //
-        // `knockout_approx` CHANGED MEANING in `Pass 97.0`. It used to
-        // read "/K groups get their outer boundary right and their
-        // internal occlusion order wrong", because knockout was
-        // unimplemented. §11.4.6 is implemented now, so this counts only
-        // the ELEMENTS inside a knockout group that read the destination
-        // back and therefore could not be given knockout semantics — a
-        // group pdfcer renders exactly reports zero. What it has never
-        // counted is the implicit knockout population (§9.3.8 `/TK` text,
-        // §11.7.4.4 `B`/`b`, §11.6.7 shading patterns), none of which is
-        // treated as knockout at all.
+        // `knockout_approx` counts only the ELEMENTS inside a knockout group
+        // that read the destination back and so could not be given knockout
+        // semantics; a group rendered exactly reports zero. The implicit
+        // knockout population (§9.3.8 `/TK` text, §11.7.4.4 `B`/`b`, §11.6.7
+        // shading patterns) is never counted.
         d.transparency_groups_composited,
         d.transparency_groups_knockout_approximated,
         // §8.6.7 overprint. SIMULATED since `bf75351`, per-pixel, through
         // CompatibleOverprint (§11.7.4.3, Table 149) — see
         // `overprint_composited` below for what actually ran.
-        //
-        // This comment used to read "Tracked and reported, not
-        // simulated: pdfcer composites in additive RGB and there is no
-        // per-colorant state for overprint to preserve." That was true
-        // when written and false from `bf75351` onward, and it survived
-        // the fix to the stdout note it sits directly above (`e11b4f8`,
-        // which corrected the prose and missed the comment describing the
-        // same numbers four lines up). Third occurrence of the shape;
-        // recorded because a stale comment is the half nobody re-reads.
         //
         // What IS still approximate, and it is NARROWER since `Pass 228.0`,
         // `238.0` and `239.0`: the four PROCESS colorants are preserved, and
@@ -969,12 +955,6 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         // groups too. A spot painted by a MESH shading (types 4-7) still
         // goes through its tint transform and cannot be left standing the
         // way a press leaves it.
-        //
-        // FOURTH occurrence of the stale-comment shape this block already
-        // names three of: said "a SPOT colorant has no plane of its own"
-        // unconditionally until 2026-09-02, and survived that day's sweep of
-        // six sibling sites because the grep matched a phrasing this one
-        // does not use.
         d.overprint_requested,
         d.overprint_mode1_requested,
         // The subset that is a REAL difference: `overprint_requested` is

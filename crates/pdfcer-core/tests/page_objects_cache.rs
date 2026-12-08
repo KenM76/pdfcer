@@ -62,7 +62,7 @@ fn three_rects() -> Vec<u8> {
 
 /// The bounding box of object `i`, as a coarse identity for that object.
 fn bbox(session: &mut EditSession, i: usize) -> (f64, f64) {
-    let objs = session.page_objects(0).expect("decomposes");
+    let objs = session.objects_mut().page_objects(0).expect("decomposes");
     let b = objs.objects[i].page_bbox();
     (b.min.x, b.min.y)
 }
@@ -74,8 +74,8 @@ fn bbox(session: &mut EditSession, i: usize) -> (f64, f64) {
 #[test]
 fn an_unmodified_page_returns_the_very_same_model() {
     let mut s = EditSession::new(Document::from_bytes(three_rects()).unwrap());
-    let a = s.page_objects(0).expect("decomposes");
-    let b = s.page_objects(0).expect("decomposes");
+    let a = s.objects_mut().page_objects(0).expect("decomposes");
+    let b = s.objects_mut().page_objects(0).expect("decomposes");
     assert!(
         std::sync::Arc::ptr_eq(&a, &b),
         "a second call on unchanged content must return the cached model, \
@@ -89,12 +89,14 @@ fn an_unmodified_page_returns_the_very_same_model() {
 #[test]
 fn an_edit_invalidates_the_cached_model() {
     let mut s = EditSession::new(Document::from_bytes(three_rects()).unwrap());
-    let before = s.page_objects(0).expect("decomposes");
+    let before = s.objects_mut().page_objects(0).expect("decomposes");
     let moved_from = bbox(&mut s, 0);
 
-    s.move_objects(0, &[0], 40.0, 0.0).expect("moves");
+    s.objects_mut()
+        .move_objects(0, &[0], 40.0, 0.0)
+        .expect("moves");
 
-    let after = s.page_objects(0).expect("decomposes");
+    let after = s.objects_mut().page_objects(0).expect("decomposes");
     assert!(
         !std::sync::Arc::ptr_eq(&before, &after),
         "the model must be rebuilt after the content changed"
@@ -122,7 +124,9 @@ fn undo_and_redo_both_invalidate_the_cached_model() {
     let mut s = EditSession::new(Document::from_bytes(three_rects()).unwrap());
     let origin = bbox(&mut s, 0);
 
-    s.move_objects(0, &[0], 40.0, 0.0).expect("moves");
+    s.objects_mut()
+        .move_objects(0, &[0], 40.0, 0.0)
+        .expect("moves");
     let moved = bbox(&mut s, 0);
     assert!((moved.0 - origin.0 - 40.0).abs() < 0.01, "precondition");
 
@@ -151,7 +155,7 @@ fn undo_and_redo_both_invalidate_the_cached_model() {
 #[test]
 fn the_verb_edits_the_object_the_accessor_named() {
     let mut s = EditSession::new(Document::from_bytes(three_rects()).unwrap());
-    let objs = s.page_objects(0).expect("decomposes");
+    let objs = s.objects_mut().page_objects(0).expect("decomposes");
     assert_eq!(objs.objects.len(), 3, "the fixture has three rectangles");
 
     // Pick the MIDDLE one by its geometry, then move it by index and check
@@ -162,9 +166,11 @@ fn the_verb_edits_the_object_the_accessor_named() {
         .position(|o| (o.page_bbox().min.x - 50.0).abs() < 0.01)
         .expect("the middle rectangle is findable");
 
-    s.move_objects(0, &[target], 0.0, 25.0).expect("moves");
+    s.objects_mut()
+        .move_objects(0, &[target], 0.0, 25.0)
+        .expect("moves");
 
-    let after = s.page_objects(0).expect("decomposes");
+    let after = s.objects_mut().page_objects(0).expect("decomposes");
     let moved: Vec<_> = after
         .objects
         .iter()

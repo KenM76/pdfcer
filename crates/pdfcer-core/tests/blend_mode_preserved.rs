@@ -312,7 +312,8 @@ fn a_new_highlight_still_gets_multiply() {
 fn copy_paste_first(s: &mut EditSession) -> ObjId {
     let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let depth = s.undo_depth();
-    s.paste_objects(0, &clip, pdfcer_core::vector::Matrix::translate(50.0, 0.0))
+    s.objects_mut()
+        .paste_objects(0, &clip, pdfcer_core::vector::Matrix::translate(50.0, 0.0))
         .expect("paste");
     assert_eq!(
         s.undo_depth(),

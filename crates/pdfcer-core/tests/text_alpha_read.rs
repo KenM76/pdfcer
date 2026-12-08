@@ -86,7 +86,8 @@ fn page_with(
 }
 
 fn page_runs(s: &mut EditSession) -> Vec<TextRun> {
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .objects
         .iter()
@@ -99,7 +100,8 @@ fn page_runs(s: &mut EditSession) -> Vec<TextRun> {
 }
 
 fn leaf_runs(s: &mut EditSession) -> Vec<TextRun> {
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .leaves
         .iter()
@@ -238,7 +240,8 @@ fn a_transparency_group_form_starts_opaque() {
 }
 
 fn leaf_paths(s: &mut EditSession) -> Vec<pdfcer_core::vector::decompose::PathObject> {
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .leaves
         .iter()
@@ -267,7 +270,7 @@ fn a_path_leaf_inherits_both_alphas_and_their_readability() {
 #[test]
 fn a_page_path_after_a_non_numeric_ca_has_only_its_fill_alpha_unknown() {
     let mut s = page("/GSN gs 0 0 10 10 re B", GS, "", "");
-    let objs = s.page_objects(0).unwrap().objects.clone();
+    let objs = s.objects_mut().page_objects(0).unwrap().objects.clone();
     let Some(VectorObject::Path(p)) = objs.first() else {
         panic!("{objs:?}")
     };

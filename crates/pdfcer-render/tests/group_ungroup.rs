@@ -97,12 +97,12 @@ fn assert_same(a: &[u8], b: &[u8], what: &str) {
 fn grouping_then_ungrouping_changes_no_pixel() {
     let mut s = session(file(PAGE, "", &[]));
     let before = pixels(&s);
-    assert_eq!(s.page_objects(0).unwrap().objects.len(), 6);
+    assert_eq!(s.objects_mut().page_objects(0).unwrap().objects.len(), 6);
 
-    let made = s.group_objects(0, &[4, 0, 3, 1, 0]).unwrap();
+    let made = s.objects_mut().group_objects(0, &[4, 0, 3, 1, 0]).unwrap();
     assert_eq!((made.index, made.members), (1, 4));
     assert_eq!(s.undo_kind(), Some(CommandKind::GroupObjects));
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     assert_eq!(model.objects.len(), 3);
     let VectorObject::Image(group) = &model.objects[1] else {
         panic!("the group is not a form: {:?}", model.objects[1]);
@@ -112,20 +112,20 @@ fn grouping_then_ungrouping_changes_no_pixel() {
     assert!(is_group_form(&s.graph(), made.form));
     assert_same(&before, &pixels(&s), "grouped");
 
-    let out = s.ungroup_form(0, made.index).unwrap();
+    let out = s.objects_mut().ungroup_form(0, made.index).unwrap();
     assert_eq!(out.indices, 1..5);
     assert!(!out.clipped, "a pdfcer group ungroups without a clip");
     assert_eq!((out.form, out.renamed), (made.form, 0));
-    assert_eq!(s.page_objects(0).unwrap().objects.len(), 6);
+    assert_eq!(s.objects_mut().page_objects(0).unwrap().objects.len(), 6);
     assert_same(&before, &pixels(&s), "ungrouped");
 
     // The ungrouped objects are free to group again, and a group nests.
-    let again = s.group_objects(0, &[1, 2, 3, 4]).unwrap();
+    let again = s.objects_mut().group_objects(0, &[1, 2, 3, 4]).unwrap();
     assert_eq!((again.index, again.members), (1, 4));
-    let nested = s.group_objects(0, &[0, 1]).unwrap();
+    let nested = s.objects_mut().group_objects(0, &[0, 1]).unwrap();
     assert_eq!((nested.index, nested.members), (0, 2));
     assert_same(&before, &pixels(&s), "regrouped and nested");
-    let out = s.ungroup_form(0, 0).unwrap();
+    let out = s.objects_mut().ungroup_form(0, 0).unwrap();
     assert_eq!(out.indices, 0..2);
     assert_same(&before, &pixels(&s), "outer group ungrouped");
 
@@ -140,14 +140,14 @@ fn grouping_then_ungrouping_changes_no_pixel() {
 fn an_imported_form_ungroups_under_its_matrix_clip_and_resources() {
     let mut s = session(form_file(""));
     let before = pixels(&s);
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let VectorObject::Image(form) = &model.objects[1] else {
         panic!("object 1 is not the form");
     };
     let id = form.xobject.unwrap();
     assert!(!is_group_form(&s.graph(), id));
 
-    let out = s.ungroup_form(0, 1).unwrap();
+    let out = s.objects_mut().ungroup_form(0, 1).unwrap();
     assert!(out.clipped, "an imported form keeps its /BBox clip");
     assert_eq!(out.renamed, 1, "the form's /GS1 is not the page's");
     assert_eq!(out.indices.start, 1);
@@ -159,7 +159,7 @@ fn an_imported_form_ungroups_under_its_matrix_clip_and_resources() {
 fn forms_that_cannot_be_inlined_are_refused_by_name() {
     let refused = |extra: &str| {
         let mut s = session(form_file(extra));
-        let err = s.ungroup_form(0, 1).unwrap_err();
+        let err = s.objects_mut().ungroup_form(0, 1).unwrap_err();
         assert!(!s.can_undo());
         err
     };
@@ -173,7 +173,7 @@ fn forms_that_cannot_be_inlined_are_refused_by_name() {
     ));
     let mut s = session(form_file(""));
     assert!(matches!(
-        s.ungroup_form(0, 0),
+        s.objects_mut().ungroup_form(0, 0),
         Err(EditError::Group(GroupError::NotAForm { index: 0 }))
     ));
 }
@@ -184,14 +184,14 @@ fn a_member_under_another_clip_cannot_join() {
         q 0 0 100 100 re W n 1 0 0 rg 20 20 40 40 re f Q\n\
         0 1 0 rg 60 60 20 20 re f\n";
     let mut s = session(file(page, "", &[]));
-    let n = s.page_objects(0).unwrap().objects.len();
-    let err = s.group_objects(0, &[0, n - 2]).unwrap_err();
+    let n = s.objects_mut().page_objects(0).unwrap().objects.len();
+    let err = s.objects_mut().group_objects(0, &[0, n - 2]).unwrap_err();
     assert!(
         matches!(err, EditError::Group(GroupError::MemberCannotJoin { .. })),
         "{err:?}"
     );
     assert!(matches!(
-        s.group_objects(0, &[]),
+        s.objects_mut().group_objects(0, &[]),
         Err(EditError::Group(GroupError::NoObjects))
     ));
     assert!(!s.can_undo());
@@ -199,7 +199,7 @@ fn a_member_under_another_clip_cannot_join() {
 
 /// The leaves directly inside `form`, as page leaf indices.
 fn leaves_in(s: &mut EditSession, form: pdfcer_core::object::ObjId) -> Vec<usize> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     (0..model.leaves.len())
         .filter(|&i| model.leaves[i].parent() == Some(form))
         .collect()
@@ -209,11 +209,12 @@ fn leaves_in(s: &mut EditSession, form: pdfcer_core::object::ObjId) -> Vec<usize
 fn a_group_inside_a_group_changes_no_pixel_and_dissolves_level_by_level() {
     let mut s = session(file(PAGE, "", &[]));
     let before = pixels(&s);
-    let outer = s.group_objects(0, &[0, 1, 3, 4]).unwrap();
+    let outer = s.objects_mut().group_objects(0, &[0, 1, 3, 4]).unwrap();
     let inside = leaves_in(&mut s, outer.form);
     assert_eq!(inside.len(), 4);
 
     let made = s
+        .objects_mut()
         .group_objects_in_form(0, &[inside[2], inside[0], inside[1]])
         .unwrap();
     assert_eq!((made.container, made.members), (outer.form, 3));
@@ -223,7 +224,7 @@ fn a_group_inside_a_group_changes_no_pixel_and_dissolves_level_by_level() {
     assert!(is_group_form(&s.graph(), made.group));
     assert_same(&before, &pixels(&s), "grouped inside a group");
 
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     assert_eq!(
         model.objects.len(),
         3,
@@ -239,27 +240,30 @@ fn a_group_inside_a_group_changes_no_pixel_and_dissolves_level_by_level() {
     assert_eq!(leaves_in(&mut s, outer.form).len(), 1);
 
     // A third level, then back out one level at a time.
-    let deeper = s.group_objects_in_form(0, &nested[..2]).unwrap();
+    let deeper = s
+        .objects_mut()
+        .group_objects_in_form(0, &nested[..2])
+        .unwrap();
     assert_eq!(deeper.container, made.group);
     assert_same(&before, &pixels(&s), "three levels");
     let leaf = leaves_in(&mut s, deeper.group)[0];
-    let out = s.ungroup_form_in_form(0, leaf).unwrap();
+    let out = s.objects_mut().ungroup_form_in_form(0, leaf).unwrap();
     assert_eq!((out.form, out.container), (deeper.group, Some(made.group)));
     assert!(!out.clipped, "a pdfcer group ungroups without a clip");
     assert_eq!(s.undo_kind(), Some(CommandKind::UngroupForm));
     assert_same(&before, &pixels(&s), "inner level dissolved");
 
     let leaf = leaves_in(&mut s, made.group)[0];
-    let out = s.ungroup_form_in_form(0, leaf).unwrap();
+    let out = s.objects_mut().ungroup_form_in_form(0, leaf).unwrap();
     assert_eq!((out.form, out.container), (made.group, Some(outer.form)));
     assert_eq!(leaves_in(&mut s, outer.form).len(), 4);
     assert_same(&before, &pixels(&s), "middle level dissolved");
 
     // The last level is the page's own ungroup.
     let leaf = leaves_in(&mut s, outer.form)[0];
-    let out = s.ungroup_form_in_form(0, leaf).unwrap();
+    let out = s.objects_mut().ungroup_form_in_form(0, leaf).unwrap();
     assert_eq!((out.form, out.container), (outer.form, None));
-    assert_eq!(s.page_objects(0).unwrap().objects.len(), 6);
+    assert_eq!(s.objects_mut().page_objects(0).unwrap().objects.len(), 6);
     assert_same(&before, &pixels(&s), "outer level dissolved");
 
     for _ in 0..6 {
@@ -281,7 +285,7 @@ fn grouping_inside_an_imported_form_keeps_its_resources_and_says_its_reach() {
     );
     let mut s = session(file(&page, "/XObject << /Fm1 6 0 R >>", &[form]));
     let before = pixels(&s);
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let VectorObject::Image(placed) = &model.objects[1] else {
         panic!("object 1 is not the form");
     };
@@ -291,17 +295,17 @@ fn grouping_inside_an_imported_form_keeps_its_resources_and_says_its_reach() {
         .collect();
     assert_eq!(first.len(), 2);
 
-    let made = s.group_objects_in_form(0, &first).unwrap();
+    let made = s.objects_mut().group_objects_in_form(0, &first).unwrap();
     assert_eq!((made.container, made.members), (id, 2));
     assert_eq!((made.invocations, made.pages), (2, 1));
     assert_same(&before, &pixels(&s), "grouped inside an imported form");
 
     // Either invocation's leaf dissolves the one group both paint.
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let other = (0..model.leaves.len())
         .rfind(|&i| model.leaves[i].parent() == Some(made.group))
         .unwrap();
-    let out = s.ungroup_form_in_form(0, other).unwrap();
+    let out = s.objects_mut().ungroup_form_in_form(0, other).unwrap();
     assert_eq!((out.form, out.container), (made.group, Some(id)));
     assert_eq!((out.invocations, out.renamed), (2, 0));
     assert_same(&before, &pixels(&s), "ungrouped inside an imported form");
@@ -311,7 +315,7 @@ fn grouping_inside_an_imported_form_keeps_its_resources_and_says_its_reach() {
 fn nesting_stops_where_the_members_would_stop_being_editable() {
     let mut s = session(file(PAGE, "", &[]));
     let before = pixels(&s);
-    let mut form = s.group_objects(0, &[0, 1]).unwrap().form;
+    let mut form = s.objects_mut().group_objects(0, &[0, 1]).unwrap().form;
     let mut depth = 1;
     let err = loop {
         let inside = leaves_in(&mut s, form);
@@ -320,7 +324,7 @@ fn nesting_stops_where_the_members_would_stop_being_editable() {
             2,
             "both members are still leaves at depth {depth}"
         );
-        match s.group_objects_in_form(0, &inside) {
+        match s.objects_mut().group_objects_in_form(0, &inside) {
             Ok(made) => {
                 form = made.group;
                 depth += 1;
@@ -340,15 +344,15 @@ fn nesting_stops_where_the_members_would_stop_being_editable() {
 fn grouping_inside_a_form_refuses_before_anything_changes() {
     let mut s = session(form_file(""));
     assert!(matches!(
-        s.group_objects_in_form(0, &[]),
+        s.objects_mut().group_objects_in_form(0, &[]),
         Err(EditError::Group(GroupError::NoObjects))
     ));
     assert!(matches!(
-        s.group_objects_in_form(0, &[0, 99]),
+        s.objects_mut().group_objects_in_form(0, &[0, 99]),
         Err(EditError::FormLeafOutOfRange { index: 99, .. })
     ));
     assert!(matches!(
-        s.ungroup_form_in_form(0, 99),
+        s.objects_mut().ungroup_form_in_form(0, 99),
         Err(EditError::FormLeafOutOfRange { index: 99, .. })
     ));
     assert!(!s.can_undo());
@@ -361,7 +365,7 @@ fn grouping_inside_a_form_refuses_before_anything_changes() {
     );
     let mut s = session(file(FORM_PAGE, "/XObject << /Fm1 6 0 R >>", &[form]));
     assert!(matches!(
-        s.group_objects_in_form(0, &[0, 1]),
+        s.objects_mut().group_objects_in_form(0, &[0, 1]),
         Err(EditError::FormInheritsResources { .. })
     ));
     assert!(!s.can_undo());

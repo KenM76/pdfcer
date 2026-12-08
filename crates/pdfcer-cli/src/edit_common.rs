@@ -186,13 +186,8 @@ pub(crate) fn cmd_round_trip(
     // reference resolve to null rather than an error, so the model reads
     // clean while the file is broken.
     //
-    // That blindness shipped. On 2026-08-07 the veraPDF parse gate found
-    // pdfcer writing a catalog that said `/Pages 2 0 R` with object 2
-    // absent, and `round-trip --mode full` reported SUCCESS on it — the
-    // verb whose entire job is verifying the save invariant was the thing
-    // that missed it. Fixing only the dropped object would have left this
-    // check just as blind to the next one (R163: strengthen the gate, do
-    // not write a note asking future authors to look harder).
+    // Without it `round-trip --mode full` reported SUCCESS on a catalog
+    // naming an absent `/Pages` object (R163: strengthen the gate).
     //
     // The criterion is COMPARATIVE, and that is deliberate. Asking "does
     // the saved file have a page tree?" would fail every round-trip over

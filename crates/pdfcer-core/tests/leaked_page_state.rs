@@ -225,8 +225,9 @@ const ROUTES: &[Route] = &[
             .expect("stamp_bates");
     }),
     ("paste_objects", |s| {
-        let clip = s.copy_objects(0, &[0]).expect("copy the square");
-        s.paste_objects(0, &clip, Matrix::translate(40.0, 0.0))
+        let clip = s.objects().copy_objects(0, &[0]).expect("copy the square");
+        s.objects_mut()
+            .paste_objects(0, &clip, Matrix::translate(40.0, 0.0))
             .expect("paste");
     }),
 ];

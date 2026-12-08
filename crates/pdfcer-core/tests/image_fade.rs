@@ -95,7 +95,12 @@ fn fade(a: f64) -> StrokeStyle {
 
 #[test]
 fn the_fixture_decomposes_as_documented() {
-    let objs = session().page_objects(0).unwrap().objects.clone();
+    let objs = session()
+        .objects_mut()
+        .page_objects(0)
+        .unwrap()
+        .objects
+        .clone();
     assert_eq!(image(&objs, 0).source, ImageSource::XObject);
     assert_eq!(image(&objs, 1).source, ImageSource::Form);
     assert_eq!(image(&objs, 2).source, ImageSource::Inline);
@@ -107,6 +112,7 @@ fn the_fixture_decomposes_as_documented() {
 fn a_fill_alpha_fades_images_forms_and_paths_and_reads_back() {
     let mut s = session();
     let out = s
+        .objects_mut()
         .set_object_stroke_style(0, &[0, 1, 2, 3], &fade(0.4))
         .unwrap();
     assert_eq!(out.changed, vec![0, 1, 2, 3]);
@@ -133,7 +139,9 @@ fn width_and_dash_never_reach_an_image_or_form() {
         fill_alpha: Some(0.5),
         ..StrokeStyle::default()
     };
-    s.set_object_stroke_style(0, &[0, 1, 3], &style).unwrap();
+    s.objects_mut()
+        .set_object_stroke_style(0, &[0, 1, 3], &style)
+        .unwrap();
     let content = page_content(&s);
     assert_eq!(
         content.matches("3 w").count(),
@@ -150,7 +158,10 @@ fn a_style_an_image_cannot_read_is_refused_by_index() {
         width: Some(2.0),
         ..StrokeStyle::default()
     };
-    let out = s.set_object_stroke_style(0, &[0, 1, 3], &width).unwrap();
+    let out = s
+        .objects_mut()
+        .set_object_stroke_style(0, &[0, 1, 3], &width)
+        .unwrap();
     assert_eq!(out.changed, vec![3]);
     assert_eq!(out.refused.len(), 2);
     assert!(
@@ -165,7 +176,10 @@ fn a_style_an_image_cannot_read_is_refused_by_index() {
         stroke_alpha: Some(0.5),
         ..StrokeStyle::default()
     };
-    let out = s.set_object_stroke_style(0, &[0, 1, 2], &stroke).unwrap();
+    let out = s
+        .objects_mut()
+        .set_object_stroke_style(0, &[0, 1, 2], &stroke)
+        .unwrap();
     assert_eq!(out.changed, vec![1]);
     let refused: Vec<usize> = out.refused.iter().map(|r| r.object).collect();
     assert_eq!(refused, vec![0, 2]);
@@ -176,7 +190,9 @@ fn a_style_an_image_cannot_read_is_refused_by_index() {
 fn one_undo_restores_the_page() {
     let mut s = session();
     let before = page_content(&s);
-    s.set_object_stroke_style(0, &[0, 2], &fade(0.3)).unwrap();
+    s.objects_mut()
+        .set_object_stroke_style(0, &[0, 2], &fade(0.3))
+        .unwrap();
     assert_ne!(page_content(&s), before);
     s.undo().unwrap();
     assert_eq!(page_content(&s), before);
@@ -186,16 +202,17 @@ fn one_undo_restores_the_page() {
 fn an_image_inside_a_form_fades_through_the_in_form_twin() {
     let mut s = session();
     let im2 = ObjId::new(7, 0);
-    let leaves = s.page_objects(0).unwrap().leaves.clone();
+    let leaves = s.objects_mut().page_objects(0).unwrap().leaves.clone();
     let leaf = leaves
         .iter()
         .position(|l| matches!(&l.object, VectorObject::Image(i) if i.xobject == Some(im2)))
         .expect("the image inside the form is a leaf");
     let out = s
+        .objects_mut()
         .set_object_stroke_style_in_form(0, &[leaf], &fade(0.25))
         .unwrap();
     assert_eq!(out.paint.changed, vec![leaf]);
-    let after = s.page_objects(0).unwrap().leaves.clone();
+    let after = s.objects_mut().page_objects(0).unwrap().leaves.clone();
     let VectorObject::Image(img) = &after[leaf].object else {
         panic!("leaf {leaf} is no longer an image");
     };

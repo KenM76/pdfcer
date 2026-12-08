@@ -172,12 +172,14 @@ fn take_clip(
     indices: &[usize],
     annots: &[usize],
 ) -> Result<ObjectClip, u8> {
+    let mut ops = session.objects_mut();
     let taken = if args.leaf {
-        session.copy_objects_in_form(page_index, indices)
+        ops.copy_objects_in_form(page_index, indices)
     } else if args.cut.is_some() {
-        session.cut_selection(page_index, indices, annots)
+        ops.cut_selection(page_index, indices, annots)
     } else {
-        session.copy_selection(page_index, indices, annots)
+        let objects = session.objects();
+        objects.copy_selection(page_index, indices, annots)
     };
     taken.map_err(|err| report_edit_error(args.input, &err))
 }

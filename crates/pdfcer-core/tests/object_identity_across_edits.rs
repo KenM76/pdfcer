@@ -113,6 +113,7 @@ fn moving_an_object_does_not_renumber_the_page() {
     // Move the FIRST object. If anything renumbers, later indices shift and
     // the comparison below fails loudly.
     session
+        .objects_mut()
         .move_object(0, 0, 10.0, 7.5)
         .expect("move the first object");
 
@@ -158,7 +159,10 @@ fn deleting_an_object_renumbers_everything_after_it() {
     let before = object_fingerprints(&session);
     assert!(before.len() >= 2, "need at least two objects");
 
-    session.delete_objects(0, &[0]).expect("delete object 0");
+    session
+        .objects_mut()
+        .delete_objects(0, &[0])
+        .expect("delete object 0");
     let after = object_fingerprints(&session);
 
     assert_eq!(
@@ -199,6 +203,7 @@ fn the_remap_formula_predicts_the_real_renumbering() {
     // always-shift or never-shift bug pass.
     let victim = 1usize;
     session
+        .objects_mut()
         .delete_objects(0, &[victim])
         .expect("delete the middle object");
     let after = object_fingerprints(&session);

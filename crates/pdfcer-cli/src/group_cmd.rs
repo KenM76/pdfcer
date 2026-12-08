@@ -58,7 +58,8 @@ pub(crate) fn cmd_group_objects(io: &GroupIo, objects: &[usize], leaf: bool) -> 
         Err(code) => return code,
     };
     if leaf {
-        let out = match session.group_objects_in_form(io.page_index(), objects) {
+        let mut ops = session.objects_mut();
+        let out = match ops.group_objects_in_form(io.page_index(), objects) {
             Ok(out) => out,
             Err(err) => return report_edit_error(io.input, &err),
         };
@@ -75,7 +76,8 @@ pub(crate) fn cmd_group_objects(io: &GroupIo, objects: &[usize], leaf: bool) -> 
         );
         return io.save(&mut session, &source, &line);
     }
-    let out = match session.group_objects(io.page_index(), objects) {
+    let mut ops = session.objects_mut();
+    let out = match ops.group_objects(io.page_index(), objects) {
         Ok(out) => out,
         Err(err) => return report_edit_error(io.input, &err),
     };
@@ -97,7 +99,8 @@ pub(crate) fn cmd_ungroup_form(io: &GroupIo, object: usize, leaf: bool) -> u8 {
         Err(code) => return code,
     };
     if leaf {
-        let out = match session.ungroup_form_in_form(io.page_index(), object) {
+        let mut ops = session.objects_mut();
+        let out = match ops.ungroup_form_in_form(io.page_index(), object) {
             Ok(out) => out,
             Err(err) => return report_edit_error(io.input, &err),
         };
@@ -117,7 +120,7 @@ pub(crate) fn cmd_ungroup_form(io: &GroupIo, object: usize, leaf: bool) -> u8 {
         );
         return io.save(&mut session, &source, &line);
     }
-    let out = match session.ungroup_form(io.page_index(), object) {
+    let out = match session.objects_mut().ungroup_form(io.page_index(), object) {
         Ok(out) => out,
         Err(err) => return report_edit_error(io.input, &err),
     };

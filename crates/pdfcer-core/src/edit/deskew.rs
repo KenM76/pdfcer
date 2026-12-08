@@ -60,7 +60,9 @@ impl EditSession {
     ///
     /// As [`Self::page_objects`].
     pub fn page_scan_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
-        Ok(largest_image(&*self.page_objects(page_index)?))
+        Ok(largest_image(
+            &*self.objects_mut().page_objects(page_index)?,
+        ))
     }
 
     /// **Measure the skew** of the image `object_index` on `page_index`

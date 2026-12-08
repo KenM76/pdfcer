@@ -37,7 +37,7 @@ fn square() -> MarkupSpec {
 }
 
 fn object_count(s: &mut EditSession) -> usize {
-    s.page_objects(0).unwrap().objects.len()
+    s.objects_mut().page_objects(0).unwrap().objects.len()
 }
 
 /// The page's `/Annots`, resolved; empty when absent.
@@ -66,7 +66,7 @@ fn a_shape_drawn_as_content_is_a_page_object_not_an_annotation() {
     assert_eq!(drawn.objects.start, before);
     assert_eq!(drawn.objects.end, object_count(&mut s));
     assert!(!drawn.objects.is_empty());
-    let objects = s.page_objects(0).unwrap();
+    let objects = s.objects_mut().page_objects(0).unwrap();
     for i in drawn.objects.clone() {
         assert!(matches!(objects.objects[i], VectorObject::Path(_)));
     }
@@ -98,9 +98,15 @@ fn the_drawn_shape_can_be_moved() {
         .add_markup_as_content(0, &square(), &MarkupOptions::default())
         .unwrap();
     let i = drawn.objects.start;
-    let x0 = s.page_objects(0).unwrap().objects[i].page_bbox().min.x;
-    s.move_objects(0, &[i], 10.0, 0.0).unwrap();
-    let x1 = s.page_objects(0).unwrap().objects[i].page_bbox().min.x;
+    let x0 = s.objects_mut().page_objects(0).unwrap().objects[i]
+        .page_bbox()
+        .min
+        .x;
+    s.objects_mut().move_objects(0, &[i], 10.0, 0.0).unwrap();
+    let x1 = s.objects_mut().page_objects(0).unwrap().objects[i]
+        .page_bbox()
+        .min
+        .x;
     assert!((x1 - x0 - 10.0).abs() < 1e-6, "{x0} -> {x1}");
 }
 

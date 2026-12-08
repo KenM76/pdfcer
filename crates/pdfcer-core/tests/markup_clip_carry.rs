@@ -106,7 +106,8 @@ fn a_pasted_markup_keeps_its_dash_opacity_note_and_author() {
 
     let at = index_of(&s, src);
     let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
-    s.paste_objects(0, &clip, Matrix::translate(200.0, 0.0))
+    s.objects_mut()
+        .paste_objects(0, &clip, Matrix::translate(200.0, 0.0))
         .expect("paste onto the same page, offset");
 
     let after = annots(&s);
@@ -188,7 +189,8 @@ fn a_plain_markup_gains_nothing_it_did_not_have() {
 
     let at = index_of(&s, src);
     let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
-    s.paste_objects(0, &clip, Matrix::translate(150.0, 0.0))
+    s.objects_mut()
+        .paste_objects(0, &clip, Matrix::translate(150.0, 0.0))
         .expect("paste");
 
     let pasted = annots(&s).pop().expect("the pasted one");
@@ -225,7 +227,8 @@ fn a_translated_paste_keeps_the_appearance_stream_byte_for_byte() {
     let src = author_rich_square(&mut s);
     let at = index_of(&s, src);
     let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
-    s.paste_objects(0, &clip, Matrix::translate(200.0, 0.0))
+    s.objects_mut()
+        .paste_objects(0, &clip, Matrix::translate(200.0, 0.0))
         .expect("paste");
     let pid = annots(&s).pop().and_then(|a| a.id).expect("pasted");
     assert_eq!(
@@ -247,6 +250,7 @@ fn a_rotated_paste_redraws_the_appearance_and_keeps_every_other_key() {
     let before = annots(&s).len();
     // A quarter turn: (x, y) -> (400 - y, x).
     let report = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0))
         .expect("paste");
     let pasted = annots(&s).pop().expect("pasted");

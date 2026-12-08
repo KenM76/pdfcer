@@ -48,7 +48,8 @@ pub(crate) fn cmd_restack_objects(args: &RestackArgs) -> u8 {
         Err(code) => return code,
     };
     let page_index = (args.page.max(1) - 1) as usize;
-    let out = match session.restack_objects(page_index, args.objects, args.to.into()) {
+    let mut ops = session.objects_mut();
+    let out = match ops.restack_objects(page_index, args.objects, args.to.into()) {
         Ok(out) => out,
         Err(err) => return report_edit_error(input, &err),
     };

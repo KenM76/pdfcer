@@ -61,14 +61,14 @@ fn session() -> EditSession {
 }
 
 fn path(s: &mut EditSession, i: usize) -> PathObject {
-    match &s.page_objects(0).unwrap().objects[i] {
+    match &s.objects_mut().page_objects(0).unwrap().objects[i] {
         VectorObject::Path(p) => p.clone(),
         other => panic!("object {i} is not a path: {other:?}"),
     }
 }
 
 fn leaf(s: &mut EditSession, i: usize) -> PathObject {
-    match &s.page_objects(0).unwrap().leaves[i].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[i].object {
         VectorObject::Path(p) => p.clone(),
         other => panic!("leaf {i} is not a path: {other:?}"),
     }
@@ -120,6 +120,7 @@ fn one_width_in_points_strokes_every_scale_alike() {
     let mut s = session();
     let dash = Dash::new(vec![4.0, 2.0], 1.0);
     let out = s
+        .objects_mut()
         .set_object_stroke_style(0, &[0, 1, 2], &in_points(5.0, Some(dash.clone())))
         .unwrap();
     assert_eq!(out.changed, vec![0, 1, 2]);
@@ -145,6 +146,7 @@ fn one_width_in_points_strokes_every_scale_alike() {
 fn a_stretched_path_gets_the_mean_and_a_disclosure() {
     let mut s = session();
     let out = s
+        .objects_mut()
         .set_object_stroke_style(0, &[0, 3], &in_points(6.0, None))
         .unwrap();
     assert_eq!(out.disclosures.len(), 1, "{:?}", out.disclosures);
@@ -159,7 +161,9 @@ fn user_space_stays_the_default() {
         width: Some(5.0),
         ..StrokeStyle::default()
     };
-    s.set_object_stroke_style(0, &[1], &style).unwrap();
+    s.objects_mut()
+        .set_object_stroke_style(0, &[1], &style)
+        .unwrap();
     let p = path(&mut s, 1);
     assert!(close(p.line_width, 5.0) && close(p.line_width_pt(), 10.0));
 }
@@ -168,6 +172,7 @@ fn user_space_stays_the_default() {
 fn points_inside_a_form_use_the_placements_scale() {
     let mut s = session();
     let out = s
+        .objects_mut()
         .set_object_stroke_style_in_form(0, &[0], &in_points(2.0, None))
         .unwrap();
     assert_eq!(out.paint.changed, vec![0]);

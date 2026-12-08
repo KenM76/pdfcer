@@ -1200,13 +1200,9 @@ pub struct StyleLadder {
     /// family's bold face is invisible; taking another family's changes the
     /// look of a title block, and that is the one he wants to be told about.
     ///
-    /// The consuming shell used to know, because it walked the page itself.
-    /// Adopting the ladder deleted that walk — the right trade — and took the
-    /// sentence with it: the better verb carried LESS information than the two
-    /// it replaced. It could not recover the answer either, because deciding
-    /// whether two `/BaseFont` names share a family means re-deriving this
-    /// module's `family_stem` (subset tag, `-`/`,` cut, case folding) in
-    /// another crate, which `R74` forbids precisely so the two cannot drift.
+    /// The consuming shell cannot derive this itself: deciding whether two
+    /// `/BaseFont` names share a family re-derives `family_stem`, which `R74` keeps
+    /// in this crate.
     ///
     /// So the engine answers it. One comparison, in the place that already
     /// owns the rule.
@@ -3414,16 +3410,9 @@ struct AcceptedFont {
 ///
 /// # Why this is its own function (`R221`, and `Pass 144.0` is what it cost)
 ///
-/// This test used to be inline in [`plan_font`] and nowhere else, which meant
-/// every *other* place that needed to know whether a face was usable had to
-/// **restate its conditions**. [`gate_synthesis`] restated them as two string
-/// tests on `/BaseFont` (`family_stem` plus `name_claims_bold`), and the
-/// restatement drifted from the real thing exactly as `R221` predicts: on
-/// `fixtures/synthetic/textedit/format_family.pdf` the gate refused synthetic
-/// bold and named `/F3` (`Times-Bold`), which then refused the very edit the
-/// refusal recommended, while `/F2` — a bold face on the same page that
-/// **does** cover the run — was never mentioned. Bold was unreachable through
-/// either verb.
+/// Every caller that needs to know whether a face is usable asks this rather
+/// than restating its conditions: a restatement in [`gate_synthesis`] drifted
+/// and made synthetic bold unreachable (`R221`).
 ///
 /// So the rule this function exists to enforce is: **ask the accepting code,
 /// never pattern-match a parallel description of when it would succeed.**
@@ -4287,13 +4276,10 @@ pub enum StyleOutcome {
     ///
     /// # WHAT SUBMITTING WOULD DO IS NOW POSTURE-DEPENDENT
     ///
-    /// This doc used to say a `set_synthetic(…)` submitted now *"would be
-    /// **refused**"*, full stop. Since decision 106 that is true only under
-    /// [`crate::settings::StylePolicy::Refuse`]. Under `Auto` (the default)
-    /// and `Warn` the synthesis **is applied**, and the face named here is
-    /// reported as
-    /// [`FormatReport::real_face_passed_over`](crate::text_edit::FormatReport::real_face_passed_over)
-    /// instead.
+    /// Under [`crate::settings::StylePolicy::Refuse`] a `set_synthetic(…)` submitted
+    /// now is refused; under `Auto` (the default) and `Warn` it is applied and this
+    /// face is reported as
+    /// [`FormatReport::real_face_passed_over`](crate::text_edit::FormatReport::real_face_passed_over).
     ///
     /// **This type's own contract is why that mattered enough to fix.**
     /// The note below says *"inventing a third state here would let a preview
@@ -4709,13 +4695,8 @@ pub(crate) fn preview_style_resolution(
     // is strictly worse than the pre-flight's version of the same bug, where a
     // wrong entry is one row in a list the operator can look past.
     //
-    // Found by the librarian's rule-11 sweep asking "what ELSE decides from
-    // the caller's string?" — not by fixing `preview_font_resources`, four
-    // hours earlier, in the same file. Enumerating routes from the FUNCTION
-    // being fixed enumerates the instance, not the class. `find_anchor` has
-    // exactly four call sites and each one owes an `effective_find`
-    // immediately after; `route_enumeration.rs` asserts that so the next one
-    // cannot be added without it.
+    // `find_anchor` has exactly four call sites, each owing an `effective_find`
+    // immediately after; `route_enumeration.rs` asserts it.
     let find = effective_find(anchor, find, pinned_span);
     if find.is_empty() {
         // Same refusal as `preview_font_resources` and `match_run`, for the

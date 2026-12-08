@@ -53,7 +53,7 @@ fn session() -> EditSession {
 }
 
 fn bbox(s: &mut EditSession, i: usize) -> Bounds {
-    match &s.page_objects(0).unwrap().leaves[i].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[i].object {
         VectorObject::Path(p) => p.page_bbox,
         other => panic!("not a path: {other:?}"),
     }
@@ -77,6 +77,7 @@ fn each_leaf_turns_and_scales_about_its_own_centre_in_one_step() {
     let (b0, b1) = (bbox(&mut s, 0), bbox(&mut s, 1));
     let (c0, c1) = (centre(b0), centre(b1));
     let out = s
+        .objects_mut()
         .transform_objects_each_in_form(
             0,
             &[
@@ -115,6 +116,7 @@ fn a_refusal_on_one_leaf_changes_none() {
     let before = (bbox(&mut s, 0), bbox(&mut s, 1));
     let id = TransformOptions::default();
     let err = s
+        .objects_mut()
         .transform_objects_each_in_form(
             0,
             &[(0, Matrix::scale(2.0, 2.0)), (1, Matrix::scale(0.0, 1.0))],
@@ -123,6 +125,7 @@ fn a_refusal_on_one_leaf_changes_none() {
         .unwrap_err();
     assert!(matches!(err, EditError::VectorEdit(_)), "{err:?}");
     let twice = s
+        .objects_mut()
         .transform_objects_each_in_form(
             0,
             &[(0, Matrix::IDENTITY), (0, Matrix::scale(2.0, 2.0))],
@@ -130,7 +133,10 @@ fn a_refusal_on_one_leaf_changes_none() {
         )
         .unwrap_err();
     assert!(matches!(twice, EditError::VectorEdit(_)), "{twice:?}");
-    let empty = s.transform_objects_each_in_form(0, &[], id).unwrap_err();
+    let empty = s
+        .objects_mut()
+        .transform_objects_each_in_form(0, &[], id)
+        .unwrap_err();
     assert!(matches!(empty, EditError::FormLeafOutOfRange { .. }));
     assert_eq!((bbox(&mut s, 0), bbox(&mut s, 1)), before);
     assert!(s.undo_kind().is_none());

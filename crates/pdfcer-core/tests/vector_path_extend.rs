@@ -306,7 +306,7 @@ fn saved(s: &mut EditSession) -> Vec<u8> {
 }
 
 fn page_anchors(s: &mut EditSession, object: usize) -> Vec<Point> {
-    match &s.page_objects(0).unwrap().objects[object] {
+    match &s.objects_mut().page_objects(0).unwrap().objects[object] {
         VectorObject::Path(p) => p.subpaths.iter().flat_map(|sp| sp.anchors()).collect(),
         other => panic!("not a path: {other:?}"),
     }
@@ -318,8 +318,10 @@ fn the_page_verbs_edit_one_object_survive_a_save_and_undo_to_the_original_bytes(
     let untouched = saved(&mut session(bytes.clone()));
     let mut s = session(bytes);
 
-    s.extend_path(0, 0, 1, &[line(40.0, 5.0)]).unwrap();
-    s.open_subpath(0, 1, 1).unwrap();
+    s.nodes_mut()
+        .extend_path(0, 0, 1, &[line(40.0, 5.0)])
+        .unwrap();
+    s.nodes_mut().open_subpath(0, 1, 1).unwrap();
     let mut reopened = session(saved(&mut s));
     let first = page_anchors(&mut reopened, 0);
     assert_eq!(first.len(), 3);
@@ -336,7 +338,10 @@ fn the_page_verbs_edit_one_object_survive_a_save_and_undo_to_the_original_bytes(
 #[test]
 fn a_refused_page_verb_changes_nothing() {
     let mut s = session(page_bytes("0 0 m 40 0 l 40 40 l h S"));
-    let err = s.extend_path(0, 0, 0, &[line(1.0, 1.0)]).unwrap_err();
+    let err = s
+        .nodes_mut()
+        .extend_path(0, 0, 0, &[line(1.0, 1.0)])
+        .unwrap_err();
     assert!(
         matches!(
             err,
@@ -354,7 +359,7 @@ fn form_session() -> EditSession {
 }
 
 fn leaf_anchors(s: &mut EditSession, leaf: usize) -> Vec<Point> {
-    match &s.page_objects(0).unwrap().leaves[leaf].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[leaf].object {
         VectorObject::Path(p) => p
             .page_subpaths()
             .iter()
@@ -371,11 +376,12 @@ fn the_form_verbs_reach_the_form_and_take_page_space_points() {
     let mut s = form_session();
     let before = leaf_anchors(&mut s, 0);
     assert!(matches!(
-        s.extend_path_in_form(0, 0, 0, &[line(1.0, 1.0)])
+        s.nodes_mut()
+            .extend_path_in_form(0, 0, 0, &[line(1.0, 1.0)])
             .unwrap_err(),
         EditError::VectorEdit(VectorEditError::SubpathClosed { .. })
     ));
-    let outcome = s.open_subpath_in_form(0, 0, 0).unwrap();
+    let outcome = s.nodes_mut().open_subpath_in_form(0, 0, 0).unwrap();
     assert!(
         !outcome.disclosures.is_empty(),
         "the rectangle rewrite is disclosed"
@@ -384,7 +390,9 @@ fn the_form_verbs_reach_the_form_and_take_page_space_points() {
     assert_eq!(opened.len(), before.len() + 1);
     assert!(near(opened[4], before[0].x, before[0].y));
 
-    s.extend_path_in_form(0, 0, 4, &[line(50.0, 44.0)]).unwrap();
+    s.nodes_mut()
+        .extend_path_in_form(0, 0, 4, &[line(50.0, 44.0)])
+        .unwrap();
     let extended = leaf_anchors(&mut s, 0);
     assert_eq!(extended.len(), opened.len() + 1);
     assert!(near(extended[5], 50.0, 44.0), "{:?}", extended[5]);
@@ -393,7 +401,7 @@ fn the_form_verbs_reach_the_form_and_take_page_space_points() {
     assert_eq!(s.undo(), Some(CommandKind::OpenSubpath));
     assert_eq!(leaf_anchors(&mut s, 0), before);
     assert!(matches!(
-        s.open_subpath_in_form(0, 9, 0).unwrap_err(),
+        s.nodes_mut().open_subpath_in_form(0, 9, 0).unwrap_err(),
         EditError::FormLeafOutOfRange { .. }
     ));
 }
@@ -420,15 +428,19 @@ fn the_page_preflights_answer_as_the_verbs_do_and_stage_nothing() {
     for object in 0..4 {
         for node in 0..6 {
             let mut s = session(bytes.clone());
-            let can = s.can_extend_path(0, object, node);
+            let can = s.nodes_mut().can_extend_path(0, object, node);
             refusals += usize::from(can.is_err());
             agree(
                 can,
-                session(bytes.clone()).extend_path(0, object, node, &[line(1.0, 1.0)]),
+                session(bytes.clone())
+                    .nodes_mut()
+                    .extend_path(0, object, node, &[line(1.0, 1.0)]),
             );
             agree(
-                s.can_open_subpath(0, object, node),
-                session(bytes.clone()).open_subpath(0, object, node),
+                s.nodes_mut().can_open_subpath(0, object, node),
+                session(bytes.clone())
+                    .nodes_mut()
+                    .open_subpath(0, object, node),
             );
             assert_eq!(s.undo(), None);
             assert_eq!(saved(&mut s), untouched);
@@ -437,15 +449,15 @@ fn the_page_preflights_answer_as_the_verbs_do_and_stage_nothing() {
     assert!(refusals > 0 && refusals < 24, "{refusals}");
     let mut s = session(bytes);
     assert!(matches!(
-        s.can_extend_path(0, 0, 1).unwrap_err(),
+        s.nodes_mut().can_extend_path(0, 0, 1).unwrap_err(),
         EditError::VectorEdit(VectorEditError::NotAnEndNode { index: 1 })
     ));
     assert!(matches!(
-        s.can_extend_path(0, 1, 0).unwrap_err(),
+        s.nodes_mut().can_extend_path(0, 1, 0).unwrap_err(),
         EditError::VectorEdit(VectorEditError::SubpathClosed { index: 0 })
     ));
     assert!(matches!(
-        s.can_open_subpath(0, 0, 0).unwrap_err(),
+        s.nodes_mut().can_open_subpath(0, 0, 0).unwrap_err(),
         EditError::VectorEdit(VectorEditError::SubpathAlreadyOpen { index: 0 })
     ));
 }
@@ -455,19 +467,21 @@ fn the_form_preflights_answer_as_the_verbs_do_and_stage_nothing() {
     for node in 0..6 {
         let mut s = form_session();
         agree(
-            s.can_extend_path_in_form(0, 0, node),
-            form_session().extend_path_in_form(0, 0, node, &[line(1.0, 1.0)]),
+            s.nodes_mut().can_extend_path_in_form(0, 0, node),
+            form_session()
+                .nodes_mut()
+                .extend_path_in_form(0, 0, node, &[line(1.0, 1.0)]),
         );
         agree(
-            s.can_open_subpath_in_form(0, 0, node),
-            form_session().open_subpath_in_form(0, 0, node),
+            s.nodes_mut().can_open_subpath_in_form(0, 0, node),
+            form_session().nodes_mut().open_subpath_in_form(0, 0, node),
         );
         assert_eq!(s.undo(), None);
     }
     let mut s = form_session();
-    assert!(s.can_open_subpath_in_form(0, 0, 0).is_ok());
+    assert!(s.nodes_mut().can_open_subpath_in_form(0, 0, 0).is_ok());
     assert!(matches!(
-        s.can_extend_path_in_form(0, 9, 0).unwrap_err(),
+        s.nodes_mut().can_extend_path_in_form(0, 9, 0).unwrap_err(),
         EditError::FormLeafOutOfRange { .. }
     ));
 }

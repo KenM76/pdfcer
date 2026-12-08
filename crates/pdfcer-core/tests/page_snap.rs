@@ -89,7 +89,7 @@ fn build(objects: &[Vec<u8>]) -> Vec<u8> {
 
 /// Every candidate at `(x, y)`, tolerance 3, with `hidden` switched off.
 fn at_with(s: &mut EditSession, x: f64, y: f64, hidden: &BTreeSet<ObjId>) -> Vec<SnapCandidate> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let all = s.page_snap_geometry(0, Some(&model), hidden).unwrap();
     let cfg = SnapConfig::new(3.0).with_axes(false);
     snap_candidates_with_markups(Point::new(x, y), &cfg, Some(&model), &all)
@@ -157,7 +157,7 @@ fn a_rotated_image_snaps_to_its_real_corners_and_centre() {
 #[test]
 fn a_text_run_snaps_to_its_box_corner_baseline_ends_and_centre() {
     let mut s = fixture();
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let run = model
         .objects
         .iter()
@@ -358,7 +358,7 @@ fn a_circular_ce_dimension_snaps_to_its_centre() {
 #[test]
 fn a_path_on_a_hidden_layer_gives_no_end_and_no_crossing() {
     let mut s = fixture();
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let graph = s.view();
     let cfg = SnapConfig::new(3.0)
         .with_axes(false)

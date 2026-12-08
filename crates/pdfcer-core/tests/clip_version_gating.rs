@@ -239,9 +239,11 @@ fn a_copied_reply_is_counted_and_disclosed_on_paste() {
     assert_eq!(old_back.annotations.len(), clip.annotations.len());
 
     let preview = s
+        .objects()
         .paste_preview(0, &back, pdfcer_core::vector::Matrix::IDENTITY)
         .expect("preview");
     let pasted = s
+        .objects_mut()
         .paste_objects(0, &back, pdfcer_core::vector::Matrix::IDENTITY)
         .expect("paste");
     for outcome in [&preview, &pasted] {

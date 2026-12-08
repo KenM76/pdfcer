@@ -78,7 +78,9 @@ fn deleting_several_objects_removes_every_one_of_them() {
          mean something — has {before}"
     );
 
-    s.delete_objects(0, &[0, 1, 2]).expect("delete three");
+    s.objects_mut()
+        .delete_objects(0, &[0, 1, 2])
+        .expect("delete three");
     assert_eq!(
         object_count(&s),
         before - 3,
@@ -100,7 +102,9 @@ fn scattered_indices_delete_the_objects_that_were_named() {
     let n = before.len();
 
     // First and last — maximally far apart in the byte stream.
-    s.delete_objects(0, &[0, n - 1]).expect("delete ends");
+    s.objects_mut()
+        .delete_objects(0, &[0, n - 1])
+        .expect("delete ends");
 
     let after = page_objects(&s);
     assert_eq!(after.len(), n - 2);
@@ -124,7 +128,9 @@ fn a_multi_delete_is_a_single_undoable_command() {
         "precondition: a fresh session has nothing to undo"
     );
 
-    s.delete_objects(0, &[0, 1, 2]).expect("delete three");
+    s.objects_mut()
+        .delete_objects(0, &[0, 1, 2])
+        .expect("delete three");
     assert!(s.can_undo());
 
     s.undo().expect("one undo");
@@ -155,6 +161,7 @@ fn one_bad_index_refuses_the_whole_delete() {
     let n = before.len();
 
     let err = s
+        .objects_mut()
         .delete_objects(0, &[0, n + 99])
         .expect_err("an out-of-range index must refuse");
     assert!(
@@ -177,7 +184,8 @@ fn one_bad_index_refuses_the_whole_delete() {
 fn a_duplicated_index_deletes_that_object_once() {
     let mut s = session("vector/paths.pdf");
     let before = object_count(&s);
-    s.delete_objects(0, &[1, 1, 1])
+    s.objects_mut()
+        .delete_objects(0, &[1, 1, 1])
         .expect("duplicates are fine");
     assert_eq!(object_count(&s), before - 1);
 }
@@ -188,7 +196,9 @@ fn a_duplicated_index_deletes_that_object_once() {
 fn deleting_nothing_is_allowed_and_changes_nothing() {
     let mut s = session("vector/paths.pdf");
     let before = page_objects(&s);
-    s.delete_objects(0, &[]).expect("empty is not an error");
+    s.objects_mut()
+        .delete_objects(0, &[])
+        .expect("empty is not an error");
     assert_eq!(page_objects(&s), before);
 }
 
@@ -200,7 +210,9 @@ fn moving_several_objects_moves_all_of_them_by_the_same_delta() {
     assert!(before.len() >= 3);
 
     let (dx, dy) = (25.0, 40.0);
-    s.move_objects(0, &[0, 1, 2], dx, dy).expect("move three");
+    s.objects_mut()
+        .move_objects(0, &[0, 1, 2], dx, dy)
+        .expect("move three");
 
     let after = page_objects(&s);
     assert_eq!(after.len(), before.len(), "a move deletes nothing");
@@ -229,7 +241,9 @@ fn moving_several_objects_moves_all_of_them_by_the_same_delta() {
 fn a_multi_move_is_a_single_undoable_command() {
     let mut s = session("vector/paths.pdf");
     let before = page_objects(&s);
-    s.move_objects(0, &[0, 1, 2], 15.0, -10.0).expect("move");
+    s.objects_mut()
+        .move_objects(0, &[0, 1, 2], 15.0, -10.0)
+        .expect("move");
     assert_ne!(page_objects(&s), before, "precondition: something moved");
 
     s.undo().expect("one undo");
@@ -242,7 +256,8 @@ fn a_multi_move_is_a_single_undoable_command() {
 fn moving_nothing_is_allowed_and_changes_nothing() {
     let mut s = session("vector/paths.pdf");
     let before = page_objects(&s);
-    s.move_objects(0, &[], 10.0, 10.0)
+    s.objects_mut()
+        .move_objects(0, &[], 10.0, 10.0)
         .expect("empty is not an error");
     assert_eq!(page_objects(&s), before);
 }

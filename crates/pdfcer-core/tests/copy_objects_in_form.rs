@@ -59,7 +59,9 @@ fn session(bytes: Vec<u8>) -> EditSession {
 }
 
 fn leaf_bbox(s: &mut EditSession, i: usize) -> Bounds {
-    s.page_objects(0).unwrap().leaves[i].object.page_bbox()
+    s.objects_mut().page_objects(0).unwrap().leaves[i]
+        .object
+        .page_bbox()
 }
 
 fn close(a: Bounds, b: Bounds) -> bool {
@@ -71,15 +73,17 @@ fn close(a: Bounds, b: Bounds) -> bool {
 fn a_leaf_pastes_as_page_content_where_and_as_large_as_it_was_drawn() {
     let mut s = session(fixture());
     let drawn = leaf_bbox(&mut s, 0);
-    let clip = s.copy_objects_in_form(0, &[0, 1]).unwrap();
+    let clip = s.objects_mut().copy_objects_in_form(0, &[0, 1]).unwrap();
     assert_eq!(clip.items.len(), 2);
     assert!(s.undo_kind().is_none(), "copy commits nothing");
 
-    let before = s.page_objects(0).unwrap().objects.len();
-    s.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let before = s.objects_mut().page_objects(0).unwrap().objects.len();
+    s.objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let mut r = session(saved);
-    let model = r.page_objects(0).unwrap();
+    let model = r.objects_mut().page_objects(0).unwrap();
     assert_eq!(
         model.objects.len(),
         before + 2,
@@ -104,7 +108,7 @@ fn a_leaf_pastes_as_page_content_where_and_as_large_as_it_was_drawn() {
 #[test]
 fn text_carries_the_forms_font_and_a_resourceless_form_copies_too() {
     let mut s = session(fixture());
-    let clip = s.copy_objects_in_form(0, &[2]).unwrap();
+    let clip = s.objects_mut().copy_objects_in_form(0, &[2]).unwrap();
     assert_eq!(clip.items.len(), 1);
     assert!(
         clip.items[0].bindings.iter().any(|b| b.name == b"F1"),
@@ -112,9 +116,11 @@ fn text_carries_the_forms_font_and_a_resourceless_form_copies_too() {
         clip.items[0].bindings
     );
     assert!(!clip.objects.is_empty(), "the font travels with the clip");
-    s.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    s.objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
 
-    let clip = s.copy_objects_in_form(0, &[3]).unwrap();
+    let clip = s.objects_mut().copy_objects_in_form(0, &[3]).unwrap();
     assert_eq!(clip.items.len(), 1);
     assert!(close(clip.bbox, leaf_bbox(&mut s, 3)));
 }
@@ -122,17 +128,20 @@ fn text_carries_the_forms_font_and_a_resourceless_form_copies_too() {
 #[test]
 fn bad_selections_are_refused() {
     let mut s = session(fixture());
-    let err = s.copy_objects_in_form(0, &[]).unwrap_err();
+    let err = s.objects_mut().copy_objects_in_form(0, &[]).unwrap_err();
     assert!(
         matches!(err, EditError::FormLeafOutOfRange { .. }),
         "{err:?}"
     );
-    let err = s.copy_objects_in_form(0, &[9]).unwrap_err();
+    let err = s.objects_mut().copy_objects_in_form(0, &[9]).unwrap_err();
     assert!(
         matches!(err, EditError::FormLeafOutOfRange { .. }),
         "{err:?}"
     );
-    let err = s.copy_objects_in_form(0, &[0, 3]).unwrap_err();
+    let err = s
+        .objects_mut()
+        .copy_objects_in_form(0, &[0, 3])
+        .unwrap_err();
     assert!(
         matches!(err, EditError::FormLeafSelectionSpansForms { .. }),
         "{err:?}"

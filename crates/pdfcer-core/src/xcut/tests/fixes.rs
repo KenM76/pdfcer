@@ -116,7 +116,7 @@ fn a_rotated_markup_paste_rebakes_and_keeps_the_sentinel() {
     let clip = copy(&s, id).unwrap();
     let depth = s.undo_depth();
     let quarter = crate::vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
-    let outcome = s.paste_objects(0, &clip, quarter).unwrap();
+    let outcome = s.objects_mut().paste_objects(0, &clip, quarter).unwrap();
     let pasted = *annots(&s, 0).last().unwrap();
     let after = super::runner::dump(&s, pasted);
     for key in ["/XXpdfcerSentinel", "/XXpdfcerSentinelStream"] {
@@ -185,7 +185,7 @@ fn a_transformed_markup_paste_adds_no_key() {
             let mut want = key_set(&s, id);
             want.retain(|k| !dropped.contains(&k.as_str()));
             let clip = copy(&s, id).unwrap();
-            let outcome = s.paste_objects(0, &clip, at).unwrap();
+            let outcome = s.objects_mut().paste_objects(0, &clip, at).unwrap();
             let pasted = *annots(&s, 0).last().unwrap();
             if !outcome.disclosures.iter().any(|d| d.contains("REDREW")) {
                 faults.push(format!("{kind:?} {label}: not redrawn"));

@@ -429,7 +429,9 @@ fn a_multi_node_move_is_one_command_and_one_undo_restores_every_node() {
     let moves: Vec<(usize, Point)> = (0..3)
         .map(|n| (n, Point::new(before[n].x + 7.0, before[n].y + 11.0)))
         .collect();
-    s.move_nodes(0, index, &moves).expect("multi-node move");
+    s.nodes_mut()
+        .move_nodes(0, index, &moves)
+        .expect("multi-node move");
 
     let after = anchors_of(&s, index);
     for n in 0..3 {
@@ -467,18 +469,24 @@ fn a_refused_batch_leaves_the_session_untouched() {
     let mut s = edit_session();
     let dirty_before = s.dirty_set().len();
 
-    assert!(s.move_nodes(0, 0, &[]).is_err(), "empty batch must refuse");
     assert!(
-        s.move_nodes(
-            0,
-            0,
-            &[(0, Point::new(1.0, 1.0)), (0, Point::new(2.0, 2.0))]
-        )
-        .is_err(),
+        s.nodes_mut().move_nodes(0, 0, &[]).is_err(),
+        "empty batch must refuse"
+    );
+    assert!(
+        s.nodes_mut()
+            .move_nodes(
+                0,
+                0,
+                &[(0, Point::new(1.0, 1.0)), (0, Point::new(2.0, 2.0))]
+            )
+            .is_err(),
         "duplicate node must refuse",
     );
     assert!(
-        s.move_nodes(0, 0, &[(999, Point::new(1.0, 1.0))]).is_err(),
+        s.nodes_mut()
+            .move_nodes(0, 0, &[(999, Point::new(1.0, 1.0))])
+            .is_err(),
         "out-of-range node must refuse",
     );
 

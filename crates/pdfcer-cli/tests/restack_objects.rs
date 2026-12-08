@@ -65,7 +65,7 @@ fn run(input: &Path, output: &Path, args: &[&str]) -> Output {
 /// Each object's fill colour and fill alpha, in paint order.
 fn fills(file: &Path) -> Vec<String> {
     let mut s = EditSession::new(Document::from_bytes(std::fs::read(file).unwrap()).unwrap());
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     model
         .objects
         .iter()

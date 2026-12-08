@@ -4400,14 +4400,8 @@ fn annot_rect<G: ObjectGraph + ?Sized>(graph: &G, annot: &Dict) -> Option<[f64; 
 ///
 /// # Why this is generic over [`ObjectGraph`] (Pass 17.1)
 ///
-/// It used to take `&Document`, and the GUI's only caller passed
-/// `session.document()` — the BASE revision. The consequence was the
-/// precise failure this disclosure exists to prevent, wearing the
-/// disclosure's own face: **a `/Redact` mark the operator placed during
-/// this session was not counted**, so the very banner whose job is to say
-/// "this document has marks you have not applied yet" stayed silent about
-/// the marks most likely to be forgotten — the ones just made. Decision
-/// 018 §8 names this the confirmed bug of the Pass 17.1 audit.
+/// Generic so a caller can pass the edited view: given only the base revision,
+/// marks placed this session went uncounted (decision 018 §8).
 ///
 /// Generic rather than `&DocumentView` because the census reads **only**
 /// dictionaries (`/Annots` → `/Subtype`); it never touches stream bytes,

@@ -1801,16 +1801,8 @@ impl<'a> Walk<'a> {
         //
         // A composite font is NOT decoded here.
         //
-        // This comment used to say "edit is refused later, R-INV-4". That is
-        // FALSE, and the falsehood has an operator-facing cost. Because the
-        // run is never decoded, the text is never located; because it is
-        // never located, `classify_font` is never reached for it; so
-        // R-INV-4's carefully-worded composite refusal NEVER FIRES from
-        // `edit-text`. What the operator actually sees is "text to edit was
-        // not found in an editable run on the page" — which reads as "your
-        // text isn't there" when the truth is "it is there, in a font pdfcer
-        // declines to edit". Those two lead to completely different next
-        // actions, and only one of them is available.
+        // Consequence: such a run is never located, so `edit-text` reports "not found
+        // in an editable run" rather than R-INV-4's composite refusal.
         //
         // Found by trying to reach the R-INV-4 message through the CLI with
         // a composite fixture built for the purpose, and failing. Recorded
@@ -5039,17 +5031,8 @@ pub(crate) fn find_anchor(recs: &[OpRec], req: &EditRequest) -> Result<usize, Ed
 /// | [`op_span`] — this module's own walk, recorded into [`OpRec`] | `23..39` (first operand → operator end) |
 /// | [`GlyphProvenance::operator_span`](crate::text_extract::GlyphProvenance::operator_span) — the extraction walk (`page.rs`, `self.cur_op_span = op.operator.span`) | `37..39` (the `Tj` token alone) |
 ///
-/// The old test for equality against the FIRST form meant that every request
-/// pinned from provenance — which is every request the GUI's Edit Text tool
-/// builds, since it pins from `model.provenance(...).operator_span` — failed
-/// with [`EditError::NoMatch`] before it ever reached the surgery. Observed
-/// in the running application: the shipped property bar's "Apply size"
-/// refused with *"text to format (…) was not found in an editable run on the
-/// page"* on a perfectly ordinary one-`Tj` page. Two doc comments asserted
-/// the opposite — `EditRequest::pinned_span`'s "this surgery … matches the
-/// same span", and `page.rs`'s "the surgery locates the operator by exactly
-/// this span" — which is presumably why it went unnoticed: the claim was
-/// written down, so it was believed.
+/// Comparing against only the first form would refuse every request pinned
+/// from provenance (every GUI Edit Text request) with [`EditError::NoMatch`].
 ///
 /// # Why accept both rather than pick one
 ///

@@ -426,13 +426,8 @@ pub enum VectorEditError {
     /// internal inconsistency between the decomposition and the content it was
     /// derived from.
     ///
-    /// **This used to mean something else.** Before Pass 28.0, subpaths carried
-    /// no token range, so an edit re-walked the operators and raised this
-    /// whenever its walk disagreed in COUNT with the geometry — which happened
-    /// for any object containing an implicit `h`-reopen, and refused every
-    /// subpath in it. That case now has its own precise variant
-    /// ([`VectorEditError::DeleteWouldMoveNextSubpath`]) and the count can no
-    /// longer disagree, because one walk records both.
+    /// The implicit-`h` case has its own variant
+    /// ([`VectorEditError::DeleteWouldMoveNextSubpath`]).
     ///
     /// What remains is a should-never-happen path kept as an error rather than
     /// a panic: the crate's policy is that adversarial or corrupt input is
@@ -3700,15 +3695,10 @@ fn is_clipping_path(content: &ContentStream, start: usize, end: usize) -> bool {
 ///
 /// So: refuse the one with no good reading, disclose the one that has one.
 ///
-/// # Why this was easy to miss
+/// # Clip paths are reachable
 ///
-/// Until Pass 30.0 a clip rectangle's corners were unreachable — clips are
-/// overwhelmingly `re` rectangles (§8.5.4's canonical `re W n` idiom), and
-/// `re` corners were refused as un-draggable. Making them draggable removed
-/// that accidental cover, so the gap had to be closed in the same change.
-/// Found by running the new node drag against a real file rather than a
-/// fixture: the first closed 4-anchor object on its first page was a
-/// full-page clip.
+/// Clips are mostly `re` rectangles (§8.5.4), whose corners are draggable, so a
+/// node drag can reach a clip path.
 fn clip_disclosure(content: &ContentStream, obj: &PathObject) -> Vec<String> {
     if is_clipping_path(content, obj.tokens.start, obj.tokens.end) {
         vec![

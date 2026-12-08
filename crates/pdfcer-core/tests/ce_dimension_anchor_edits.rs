@@ -180,6 +180,7 @@ fn pasting_target_and_dependent_together_re_points_the_anchor() {
     assert_eq!(clip.version, CLIP_VERSION);
     let depth = s.undo_depth();
     let out = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(0.0, 100.0))
         .unwrap();
     assert_eq!(out.annotations_pasted, 2);
@@ -224,6 +225,7 @@ fn pasting_only_the_dependent_drops_the_anchor_and_discloses_it() {
         .unwrap();
     let depth = s.undo_depth();
     let out = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(0.0, 100.0))
         .unwrap();
     assert_eq!(s.undo_depth(), depth + 1);

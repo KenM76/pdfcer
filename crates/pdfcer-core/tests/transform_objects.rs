@@ -247,6 +247,7 @@ fn a_mixed_selection_of_all_three_kinds_transforms_whole() {
     let mut session = EditSession::new(doc);
 
     let outcome = session
+        .objects_mut()
         .transform_objects(
             0,
             &[0, 1, 2],
@@ -271,6 +272,7 @@ fn refuse_heterogeneous_is_available_and_names_both_kinds() {
     let mut session = EditSession::new(doc);
 
     let err = session
+        .objects_mut()
         .transform_objects(
             0,
             &[0, 1],
@@ -330,6 +332,7 @@ fn the_clamp_option_clamps_and_discloses() {
     let doc = Document::from_bytes(pdf("0 0 10 10 re S")).unwrap();
     let mut session = EditSession::new(doc);
     let outcome = session
+        .objects_mut()
         .transform_objects(
             0,
             &[0],
@@ -410,13 +413,17 @@ fn the_preview_answers_exactly_what_the_verb_would() {
     for (indices, matrix, options) in cases {
         let doc = Document::from_bytes(pdf(content)).unwrap();
         let mut session = EditSession::new(doc);
-        let previewed = session.transform_preview(0, indices, matrix, options);
+        let previewed = session
+            .objects()
+            .transform_preview(0, indices, matrix, options);
         assert_eq!(
             session.undo_depth(),
             0,
             "a preview must commit nothing, for {indices:?}"
         );
-        let applied = session.transform_objects(0, indices, matrix, options);
+        let applied = session
+            .objects_mut()
+            .transform_objects(0, indices, matrix, options);
         assert_eq!(
             previewed.is_ok(),
             applied.is_ok(),
@@ -444,6 +451,7 @@ fn duplicate_indices_are_wrapped_once() {
     let doc = Document::from_bytes(pdf("0 0 10 10 re S")).unwrap();
     let mut session = EditSession::new(doc);
     let outcome = session
+        .objects_mut()
         .transform_objects(
             0,
             &[0, 0, 0],
@@ -464,6 +472,7 @@ fn one_stale_index_refuses_the_whole_selection() {
     let doc = Document::from_bytes(pdf("0 0 10 10 re S")).unwrap();
     let mut session = EditSession::new(doc);
     let err = session
+        .objects_mut()
         .transform_objects(
             0,
             &[0, 42],
@@ -506,6 +515,7 @@ fn transform_then_undo_leaves_no_trace_in_the_save() {
     let doc = Document::from_bytes(pdf("0 0 10 10 re S")).unwrap();
     let mut session = EditSession::new(doc);
     session
+        .objects_mut()
         .transform_objects(
             0,
             &[0],

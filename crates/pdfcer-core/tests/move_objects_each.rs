@@ -63,12 +63,12 @@ fn session(content: &str, form: &str) -> EditSession {
 }
 
 fn boxes(s: &mut EditSession) -> Vec<Bounds> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     model.objects.iter().map(|o| o.page_bbox()).collect()
 }
 
 fn leaf_boxes(s: &mut EditSession) -> Vec<Bounds> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     model.leaves.iter().map(|l| l.object.page_bbox()).collect()
 }
 
@@ -92,6 +92,7 @@ fn every_kind_moves_by_its_own_delta_in_page_space() {
     let before = boxes(&mut s);
     assert_eq!(before.len(), 3, "precondition: path, text, image");
     let notes = s
+        .objects_mut()
         .move_objects_each(0, &[(0, 5.0, 0.0), (1, 0.0, 7.0), (2, -3.0, 4.0)])
         .expect("a mixed per-object move");
     assert!(notes.is_empty(), "nothing to disclose here: {notes:?}");
@@ -117,7 +118,8 @@ fn every_kind_moves_by_its_own_delta_in_page_space() {
 fn one_gesture_is_one_undo_entry() {
     let mut s = session(MIXED, "");
     let before = boxes(&mut s);
-    s.move_objects_each(0, &[(0, 5.0, 0.0), (2, -3.0, 4.0)])
+    s.objects_mut()
+        .move_objects_each(0, &[(0, 5.0, 0.0), (2, -3.0, 4.0)])
         .unwrap();
     assert_eq!(s.undo_depth(), 1);
     s.undo().unwrap();
@@ -129,6 +131,7 @@ fn a_stale_index_refuses_the_whole_move() {
     let mut s = session(MIXED, "");
     let before = boxes(&mut s);
     let err = s
+        .objects_mut()
         .move_objects_each(0, &[(0, 5.0, 0.0), (9, 1.0, 1.0)])
         .expect_err("object 9 does not exist");
     assert!(
@@ -147,6 +150,7 @@ fn an_object_named_twice_is_refused_by_its_page_index() {
     let mut s = session(MIXED, "");
     let before = boxes(&mut s);
     let err = s
+        .objects_mut()
         .move_objects_each(0, &[(2, 5.0, 0.0), (2, 0.0, 5.0)])
         .expect_err("two deltas for object 2");
     assert!(
@@ -163,6 +167,7 @@ fn an_object_named_twice_is_refused_by_its_page_index() {
 fn an_inserted_positioning_operator_is_disclosed() {
     let mut s = session("BT /F1 12 Tf (hi) Tj ET 0 0 10 10 re S", "");
     let notes = s
+        .objects_mut()
         .move_objects_each(0, &[(0, 3.0, 0.0), (1, 0.0, 3.0)])
         .unwrap();
     assert_eq!(notes.len(), 1, "{notes:?}");
@@ -195,6 +200,7 @@ fn form_leaves_move_by_their_own_page_space_deltas() {
     let before = leaf_boxes(&mut s);
     assert_eq!(before.len(), 2, "precondition: path and image leaves");
     let out = s
+        .objects_mut()
         .move_objects_each_in_form(0, &[(0, 6.0, 0.0), (1, 0.0, -8.0)])
         .expect("an in-form per-object move");
     assert_eq!(out.invocations, 1);

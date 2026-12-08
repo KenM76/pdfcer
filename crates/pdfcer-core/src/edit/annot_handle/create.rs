@@ -191,7 +191,7 @@ impl AnnotationsMut<'_> {
             },
         );
         let clip = markup_content_clip(&authored, options.opacity);
-        let before = match self.session.page_objects(page_index) {
+        let before = match self.session.objects_mut().page_objects(page_index) {
             Ok(objects) => objects.objects.len(),
             Err(EditError::VectorEditNoContents { .. }) => 0,
             Err(e) => return Err(e),
@@ -209,7 +209,12 @@ impl AnnotationsMut<'_> {
                 .disclosures
                 .push("the note was not written: page content carries no comment text".to_owned());
         }
-        let after = self.session.page_objects(page_index)?.objects.len();
+        let after = self
+            .session
+            .objects_mut()
+            .page_objects(page_index)?
+            .objects
+            .len();
         Ok(MarkupContentOutcome {
             objects: before..after,
             paste,

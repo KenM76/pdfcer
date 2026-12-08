@@ -97,7 +97,7 @@ fn hole(c: Point, drawn_r: f64, measured_r: f64) -> (EditSession, DimensionId) {
 
 /// What the shell calls for a pick: the linear tool's query, nothing skipped.
 fn pick(s: &mut EditSession, q: Point) -> Vec<SnapCandidate> {
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let geometry = s
         .page_snap_geometry(0, Some(&model), &BTreeSet::new())
         .unwrap();

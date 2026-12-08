@@ -510,7 +510,7 @@ fn the_clipboard_carries_the_override_through_a_byte_round_trip() {
         .set_dimension_label(id, Some("2X <DIM>"))
         .unwrap();
 
-    let clip = s.copy_selection(0, &[], &[0]).unwrap();
+    let clip = s.objects().copy_selection(0, &[], &[0]).unwrap();
     // Through the SERIALISED form, not the in-memory clip: the operator copies
     // in one build and pastes in the other, so the bytes are the real channel
     // and an in-memory-only assertion would not exercise the format at all.
@@ -519,6 +519,7 @@ fn the_clipboard_carries_the_override_through_a_byte_round_trip() {
 
     let mut dest = session();
     let outcome = dest
+        .objects_mut()
         .paste_objects(0, &round_tripped, pdfcer_core::vector::Matrix::IDENTITY)
         .unwrap();
     let disclosures = &outcome.disclosures;

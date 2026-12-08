@@ -68,10 +68,12 @@ pub(crate) fn cmd_set_object_stroke_style(args: &SetObjectStrokeStyleArgs) -> u8
     let page_index = (args.page.max(1) - 1) as usize;
     let result: PaintResult = if args.leaf {
         session
+            .objects_mut()
             .set_object_stroke_style_in_form(page_index, args.objects, &args.style)
             .map(leaf_reach)
     } else {
         session
+            .objects_mut()
             .set_object_stroke_style(page_index, args.objects, &args.style)
             .map(|styled| {
                 report_disclosures(&styled.disclosures);

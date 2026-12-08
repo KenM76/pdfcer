@@ -2,10 +2,11 @@
 //! requests G144, G180): the form-scoped twins of `transform_objects` and
 //! `transform_objects_each`.
 
+use super::ObjectsMut;
 use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome, positions_to_indices};
 use crate::vector::{Matrix, TransformOptions, VectorEditError};
 
-impl EditSession {
+impl ObjectsMut<'_> {
     /// **Transform objects inside a form XObject by one page-space matrix**
     /// — [`Self::transform_objects`] addressed by
     /// [`crate::vector::PageObjects::leaves`] index.
@@ -34,12 +35,13 @@ impl EditSession {
         matrix: Matrix,
         options: TransformOptions,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let siblings = self.leaf_siblings(page_index, leaf_indices)?;
+        let this = &mut *self.session;
+        let siblings = this.leaf_siblings(page_index, leaf_indices)?;
         let Some(&first) = leaf_indices.first() else {
             return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
         };
         let mut changed = Vec::new();
-        let mut outcome = self.form_surgery_inner(
+        let mut outcome = this.form_surgery_inner(
             CommandKind::TransformObjects,
             page_index,
             first,
@@ -85,18 +87,19 @@ impl EditSession {
         transforms: &[(usize, Matrix)],
         options: TransformOptions,
     ) -> Result<FormSurgeryOutcome, EditError> {
+        let this = &mut *self.session;
         let leaves: Vec<usize> = transforms.iter().map(|t| t.0).collect();
-        let siblings = self.leaf_siblings(page_index, &leaves)?;
+        let siblings = this.leaf_siblings(page_index, &leaves)?;
         let Some(&first) = leaves.first() else {
             return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
         };
         let mut changed = Vec::new();
-        let mut outcome = self.form_surgery_inner(
+        let mut outcome = this.form_surgery_inner(
             CommandKind::TransformObjects,
             page_index,
             first,
             |stream, model, _| {
-                let resolved = Self::resolve_moves(model, siblings.iter().copied())?;
+                let resolved = EditSession::resolve_moves(model, siblings.iter().copied())?;
                 let plan: Vec<_> = resolved
                     .into_iter()
                     .zip(transforms)

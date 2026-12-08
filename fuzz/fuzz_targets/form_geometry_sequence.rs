@@ -98,7 +98,7 @@ fuzz_target!(|data: &[u8]| {
             break;
         }
         let page_index = usize::from(*byte) % pages.len();
-        let Ok(model) = session.page_objects(page_index) else {
+        let Ok(model) = session.objects_mut().page_objects(page_index) else {
             continue;
         };
         let leaf_count = model.leaves.len();
@@ -116,9 +116,11 @@ fuzz_target!(|data: &[u8]| {
 
         let ok = match op {
             0 => session
+                .nodes_mut()
                 .move_node_in_form(page_index, leaf, param % 8, Point { x, y })
                 .is_ok(),
             1 => session
+                .nodes_mut()
                 .move_nodes_in_form(
                     page_index,
                     leaf,
@@ -132,6 +134,7 @@ fuzz_target!(|data: &[u8]| {
                 )
                 .is_ok(),
             2 => session
+                .nodes_mut()
                 .move_handle_in_form(
                     page_index,
                     leaf,
@@ -145,18 +148,25 @@ fuzz_target!(|data: &[u8]| {
                 )
                 .is_ok(),
             3 => session
+                .nodes_mut()
                 .move_subpath_in_form(page_index, leaf, param % 4, x, y)
                 .is_ok(),
             4 => session
+                .objects_mut()
                 .move_objects_in_form(page_index, &[leaf], x, y)
                 .is_ok(),
             // A multi-leaf selection, which reaches `leaf_siblings` — the
             // spans-two-invocations refusal and the collision it guards.
             5 => session
+                .objects_mut()
                 .move_objects_in_form(page_index, &[leaf, param % (leaf_count + 1)], x, y)
                 .is_ok(),
-            6 => session.delete_objects_in_form(page_index, &[leaf]).is_ok(),
+            6 => session
+                .objects_mut()
+                .delete_objects_in_form(page_index, &[leaf])
+                .is_ok(),
             _ => session
+                .objects_mut()
                 .delete_objects_in_form(page_index, &[leaf, (leaf + 1) % (leaf_count + 1)])
                 .is_ok(),
         };

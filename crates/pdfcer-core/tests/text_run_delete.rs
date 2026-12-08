@@ -399,7 +399,7 @@ stream\n{form}\nendstream",
 fn a_run_inside_a_form_is_hit_through_the_leaf() {
     use pdfcer_core::vector::hit_test_text_runs_of;
     let mut s = EditSession::new(Document::from_bytes(form_text_pdf()).unwrap());
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let text = model
         .leaves
         .iter()

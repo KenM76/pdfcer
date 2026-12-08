@@ -221,7 +221,10 @@ fn a_format_adding_a_font_keeps_both_page_changes() {
 fn a_vector_delete_leaves_the_other_page_drawing_the_object() {
     let doc = Document::from_bytes(two_pages("4 0 R", "4 0 R")).expect("fixture loads");
     let mut session = EditSession::new(doc);
-    let disclosures = session.delete_object(0, 0).expect("the delete succeeds");
+    let disclosures = session
+        .objects_mut()
+        .delete_object(0, 0)
+        .expect("the delete succeeds");
     assert!(
         disclosures.iter().any(|d| d.contains(SHARED)),
         "{disclosures:?}"
@@ -292,6 +295,7 @@ fn a_vector_move_leaves_the_other_page_unmoved() {
     let doc = Document::from_bytes(two_pages_sharing_a_path()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let disclosures = session
+        .objects_mut()
         .move_objects(0, &[0], 5.0, 0.0)
         .expect("the move succeeds");
     assert!(
@@ -310,6 +314,7 @@ fn a_vector_transform_leaves_the_other_page_untransformed() {
     let doc = Document::from_bytes(two_pages_sharing_a_path()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let outcome = session
+        .objects_mut()
         .transform_objects(
             0,
             &[0],
@@ -352,6 +357,7 @@ fn a_move_in_a_pages_own_stream_rewrites_only_that_stream() {
         .expect("fixture loads");
     let mut session = EditSession::new(doc);
     let disclosures = session
+        .objects_mut()
         .move_objects(0, &[1], 5.0, 0.0)
         .expect("the move succeeds");
     assert!(

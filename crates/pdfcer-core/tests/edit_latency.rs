@@ -127,7 +127,7 @@ fn one_edit_costs_a_whole_decomposition() {
         let d = Document::from_bytes(bytes.clone()).expect("parses");
         let mut s = EditSession::new(d);
         let t = Instant::now();
-        let _ = s.move_objects(0, &[0], 1.0, 0.0);
+        let _ = s.objects_mut().move_objects(0, &[0], 1.0, 0.0);
         mv.push(t.elapsed().as_secs_f64() * 1000.0);
     }
     let mv_ms = median(mv);
@@ -136,7 +136,7 @@ fn one_edit_costs_a_whole_decomposition() {
     // --- the shell's rebuild ---------------------------------------------
     let doc2 = Document::from_bytes(bytes).expect("parses");
     let mut s2 = EditSession::new(doc2);
-    let _ = s2.move_objects(0, &[0], 1.0, 0.0);
+    let _ = s2.objects_mut().move_objects(0, &[0], 1.0, 0.0);
     let t = Instant::now();
     let after = decompose(&s2);
     let post_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -162,7 +162,7 @@ fn one_edit_costs_a_whole_decomposition() {
     let mut s3 = EditSession::new(doc3);
 
     let t = Instant::now();
-    let pre = s3.page_objects(0).expect("decomposes");
+    let pre = s3.objects_mut().page_objects(0).expect("decomposes");
     let cached_pre_ms = t.elapsed().as_secs_f64() * 1000.0;
     assert_eq!(
         pre.objects.len(),
@@ -171,12 +171,12 @@ fn one_edit_costs_a_whole_decomposition() {
     );
 
     let t = Instant::now();
-    let _ = s3.move_objects(0, &[0], 1.0, 0.0);
+    let _ = s3.objects_mut().move_objects(0, &[0], 1.0, 0.0);
     let cached_mv_ms = t.elapsed().as_secs_f64() * 1000.0;
 
     // And a second lookup on UNCHANGED content, to show a hit is a hash.
     let t = Instant::now();
-    let _ = s3.page_objects(0).expect("decomposes");
+    let _ = s3.objects_mut().page_objects(0).expect("decomposes");
     let hit_ms = t.elapsed().as_secs_f64() * 1000.0;
 
     println!(

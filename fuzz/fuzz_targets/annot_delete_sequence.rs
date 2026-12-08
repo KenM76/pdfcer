@@ -478,7 +478,11 @@ fuzz_target!(|data: &[u8]| {
                 let start = param % on_page.len();
                 let count = 1 + (param % MAX_CUT_TARGETS);
                 let indices: Vec<usize> = (start..on_page.len()).take(count).collect();
-                if session.cut_selection(page_index, &[], &indices).is_ok() {
+                if session
+                    .objects_mut()
+                    .cut_selection(page_index, &[], &indices)
+                    .is_ok()
+                {
                     applied += 1;
                 }
             }

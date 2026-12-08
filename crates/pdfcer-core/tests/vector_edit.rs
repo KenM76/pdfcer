@@ -153,7 +153,7 @@ fn move_object_relocates_only_that_object_and_only_the_content_stream() {
     let (idx, line) = first_path(&before);
     assert_eq!(first_start(line), Point::new(50.0, 50.0));
 
-    s.move_object(0, idx, 30.0, -20.0).unwrap();
+    s.objects_mut().move_object(0, idx, 30.0, -20.0).unwrap();
     assert_eq!(s.undo_kind(), Some(CommandKind::MoveObject));
 
     let out = save(&s);
@@ -176,7 +176,7 @@ fn move_object_relocates_only_that_object_and_only_the_content_stream() {
 fn move_object_then_undo_then_save_is_byte_identical() {
     let base = edit_fixture();
     let mut s = session(&base);
-    s.move_object(0, 0, 12.5, 7.25).unwrap();
+    s.objects_mut().move_object(0, 0, 12.5, 7.25).unwrap();
     assert!(s.is_modified());
     s.undo();
     assert!(!s.is_modified());
@@ -203,7 +203,7 @@ fn moving_a_rectangle_shifts_its_origin_not_its_size() {
         let rect = paths.next().unwrap();
         (rect.0, rect.1)
     };
-    s.move_object(0, idx, 100.0, 0.0).unwrap();
+    s.objects_mut().move_object(0, idx, 100.0, 0.0).unwrap();
     let back = Document::from_bytes(save(&s)).unwrap();
     let model = decompose0(&back);
     // The rectangle's page bbox is the same width/height, shifted +100 in x.
@@ -233,7 +233,7 @@ fn delete_object_removes_it_and_leaves_the_rest_verbatim() {
 
     let mut s = session(&base);
     // Delete object 0 (the stroked line).
-    s.delete_object(0, 0).unwrap();
+    s.objects_mut().delete_object(0, 0).unwrap();
     assert_eq!(s.undo_kind(), Some(CommandKind::DeleteObject));
 
     let out = save(&s);
@@ -260,7 +260,7 @@ fn delete_object_removes_it_and_leaves_the_rest_verbatim() {
 fn delete_then_undo_is_byte_identical() {
     let base = edit_fixture();
     let mut s = session(&base);
-    s.delete_object(0, 1).unwrap(); // delete the rectangle
+    s.objects_mut().delete_object(0, 1).unwrap(); // delete the rectangle
     s.undo();
     assert_eq!(save(&s), base);
 }
@@ -278,7 +278,7 @@ fn deleting_a_text_object_is_allowed() {
         .expect("mixed.pdf has a text object");
 
     let mut s = session(&base);
-    s.delete_object(0, text_idx).unwrap();
+    s.objects_mut().delete_object(0, text_idx).unwrap();
     let back = Document::from_bytes(save(&s)).unwrap();
     let after = decompose0(&back);
     assert!(
@@ -301,7 +301,9 @@ fn move_node_relocates_one_anchor_only() {
     let mut s = session(&base);
 
     // Object 0 = the line; node 1 = its `l` endpoint (150,150).
-    s.move_node(0, 0, 1, Point::new(200.0, 100.0)).unwrap();
+    s.nodes_mut()
+        .move_node(0, 0, 1, Point::new(200.0, 100.0))
+        .unwrap();
     assert_eq!(s.undo_kind(), Some(CommandKind::MoveNode));
 
     let out = save(&s);
@@ -322,7 +324,9 @@ fn move_node_relocates_one_anchor_only() {
 fn move_node_then_undo_is_byte_identical() {
     let base = edit_fixture();
     let mut s = session(&base);
-    s.move_node(0, 0, 0, Point::new(10.0, 10.0)).unwrap();
+    s.nodes_mut()
+        .move_node(0, 0, 0, Point::new(10.0, 10.0))
+        .unwrap();
     s.undo();
     assert_eq!(save(&s), base);
 }
@@ -339,7 +343,8 @@ fn move_node_on_a_rectangle_corner_expands_it_and_undo_restores_the_re() {
     let base = edit_fixture();
     let mut s = session(&base);
     // Object 1 is the `re` rectangle; every corner is a rectangle node.
-    s.move_node(0, 1, 0, Point::new(0.0, 0.0))
+    s.nodes_mut()
+        .move_node(0, 1, 0, Point::new(0.0, 0.0))
         .expect("a rectangle corner is draggable");
     assert!(s.is_modified());
     s.undo();
@@ -371,7 +376,8 @@ fn moving_a_text_object_moves_its_page_bounds() {
         .unwrap();
 
     let mut s = session(&base);
-    s.move_object(0, text_idx, 5.0, 7.0)
+    s.objects_mut()
+        .move_object(0, text_idx, 5.0, 7.0)
         .expect("a whole text object moves");
     let out = save(&s);
     let after = match &decompose0(&Document::from_bytes(out).unwrap()).objects[text_idx] {
@@ -407,7 +413,8 @@ fn a_mixed_path_and_text_selection_moves_as_one_command() {
         .unwrap();
 
     let mut s = session(&base);
-    s.move_objects(0, &[path_idx, text_idx], 5.0, 5.0)
+    s.objects_mut()
+        .move_objects(0, &[path_idx, text_idx], 5.0, 5.0)
         .expect("paths and text move together");
     assert!(s.is_modified());
     s.undo();
@@ -437,6 +444,7 @@ fn a_mixed_selection_refusal_names_the_image() {
 
     let mut s = session(&base);
     let err = s
+        .objects_mut()
         .move_objects(0, &[path_idx, image_idx], 5.0, 5.0)
         .unwrap_err();
     assert!(
@@ -452,7 +460,10 @@ fn a_mixed_selection_refusal_names_the_image() {
         "the refusal must name WHICH object, got: {rendered}"
     );
     assert!(!s.is_modified(), "a refused move must change nothing");
-    let err = s.move_object(0, image_idx, 1.0, 1.0).unwrap_err();
+    let err = s
+        .objects_mut()
+        .move_object(0, image_idx, 1.0, 1.0)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::VectorEdit(VectorEditError::NotAPath { .. })),
         "got {err:?}"
@@ -478,9 +489,11 @@ fn a_mixed_selection_refusal_names_the_image() {
 fn vector_edits_accumulate_in_one_session() {
     let base = edit_fixture();
     let mut s = session(&base);
-    s.move_object(0, 0, 1.0, 1.0)
+    s.objects_mut()
+        .move_object(0, 0, 1.0, 1.0)
         .expect("the first edit succeeds");
-    s.move_object(0, 1, 1.0, 1.0)
+    s.objects_mut()
+        .move_object(0, 1, 1.0, 1.0)
         .expect("a second edit on the same page must compose on top of the first");
     assert_eq!(s.undo_depth(), 2, "each edit is its own undoable command");
 
@@ -528,8 +541,9 @@ fn two_subpath_deletes_in_one_session_remove_the_right_two_parts() {
     };
     assert_eq!(subpaths_before, 6, "fixture shape");
 
-    s.delete_subpath(0, 0, 0).expect("first delete");
-    s.delete_subpath(0, 0, 0)
+    s.nodes_mut().delete_subpath(0, 0, 0).expect("first delete");
+    s.nodes_mut()
+        .delete_subpath(0, 0, 0)
         .expect("a SECOND delete on the same page must plan against the first's result");
     assert_eq!(s.undo_depth(), 2);
 
@@ -562,7 +576,7 @@ fn two_subpath_deletes_in_one_session_remove_the_right_two_parts() {
 fn an_out_of_range_object_index_is_refused() {
     let base = edit_fixture();
     let mut s = session(&base);
-    let err = s.move_object(0, 999, 1.0, 1.0).unwrap_err();
+    let err = s.objects_mut().move_object(0, 999, 1.0, 1.0).unwrap_err();
     assert!(
         matches!(
             err,
@@ -655,7 +669,7 @@ fn an_edited_compressed_content_stream_is_saved_compressed() {
     }
     let base = flate_content_pdf(&raw);
     let mut s = session(&base);
-    s.move_object(0, 0, 10.0, 10.0).unwrap();
+    s.objects_mut().move_object(0, 0, 10.0, 10.0).unwrap();
 
     for full in [false, true] {
         let opts = SaveOptions::identity();
@@ -801,7 +815,7 @@ fn editing_a_file_level_content_stream_leaves_the_objstm_siblings_verbatim() {
     );
 
     let mut s = session(&base);
-    s.move_object(0, 0, 5.0, 5.0).unwrap();
+    s.objects_mut().move_object(0, 0, 5.0, 5.0).unwrap();
     let out = save(&s);
 
     let after = Document::from_bytes(out).unwrap();
@@ -886,6 +900,7 @@ fn two_paths_one_spot() -> Vec<u8> {
 fn a_spot_inked_path_is_refused_by_name_while_its_neighbour_is_recoloured() {
     let mut s = session(&two_paths_one_spot());
     let out = s
+        .objects_mut()
         .set_object_paint(
             0,
             &[0, 1],
@@ -935,6 +950,7 @@ fn a_spot_inked_path_is_refused_by_name_while_its_neighbour_is_recoloured() {
 fn a_channel_nobody_touched_does_not_cause_a_refusal() {
     let mut s = session(&two_paths_one_spot());
     let out = s
+        .objects_mut()
         .set_object_paint(
             0,
             &[1],
@@ -962,20 +978,21 @@ fn a_channel_nobody_touched_does_not_cause_a_refusal() {
 fn recolouring_is_one_command_and_undo_restores_the_content() {
     let mut s = session(&two_paths_one_spot());
     let before = save(&s);
-    s.set_object_paint(
-        0,
-        &[0],
-        Some(
-            Rgb {
-                r: 0.0,
-                g: 0.0,
-                b: 1.0,
-            }
-            .into(),
-        ),
-        None,
-    )
-    .expect("succeeds");
+    s.objects_mut()
+        .set_object_paint(
+            0,
+            &[0],
+            Some(
+                Rgb {
+                    r: 0.0,
+                    g: 0.0,
+                    b: 1.0,
+                }
+                .into(),
+            ),
+            None,
+        )
+        .expect("succeeds");
     assert_eq!(s.undo_depth(), 1, "exactly one undo entry for one gesture");
     s.undo().expect("undo");
     assert_eq!(save(&s), before, "undo restores the document byte for byte");
@@ -988,14 +1005,15 @@ fn a_grey_or_cmyk_recolour_stays_in_its_own_device_space() {
     use pdfcer_core::annot_author::Color;
     use pdfcer_core::vector::{DevicePaintSpace, PathPaint};
     let mut s = session(&two_paths_one_spot());
-    s.set_object_paint(
-        0,
-        &[0],
-        Some(Color::Cmyk(0.0, 1.0, 1.0, 0.0)),
-        Some(Color::Gray(0.25)),
-    )
-    .expect("succeeds");
-    let model = s.page_objects(0).unwrap();
+    s.objects_mut()
+        .set_object_paint(
+            0,
+            &[0],
+            Some(Color::Cmyk(0.0, 1.0, 1.0, 0.0)),
+            Some(Color::Gray(0.25)),
+        )
+        .expect("succeeds");
+    let model = s.objects_mut().page_objects(0).unwrap();
     let VectorObject::Path(p) = &model.objects[0] else {
         panic!("object 0 is not a path");
     };

@@ -65,7 +65,9 @@ fn run(input: &Path, args: &[&str]) -> Output {
 
 fn leaf0(path: &Path) -> Bounds {
     let mut s = EditSession::new(Document::load(path).unwrap());
-    s.page_objects(0).unwrap().leaves[0].object.page_bbox()
+    s.objects_mut().page_objects(0).unwrap().leaves[0]
+        .object
+        .page_bbox()
 }
 
 fn width(b: Bounds) -> f64 {

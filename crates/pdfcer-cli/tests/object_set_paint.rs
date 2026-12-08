@@ -63,7 +63,7 @@ fn run(input: &Path, output: &Path, args: &[&str]) -> Output {
 
 fn stroke(path: &Path, index: usize) -> Option<Rgb> {
     let mut s = EditSession::new(Document::from_bytes(std::fs::read(path).unwrap()).unwrap());
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let VectorObject::Path(p) = &model.objects[index] else {
         panic!("object {index} is not a path");
     };

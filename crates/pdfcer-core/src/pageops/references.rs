@@ -428,14 +428,8 @@ pub struct DanglingReport {
     ///
     /// # Why this is a separate field and not a widening of [`Self::links`]
     ///
-    /// Until `Pass 183.0` this census walked link annotations **only**, and
-    /// that was correct: a `/GoTo` could only reach a page from an outline
-    /// item, a named destination or a link, because those were the only
-    /// carriers anything authored. Then `set_button_action` learned to write
-    /// `/A << /S /GoTo … >>` **on a push button's widget**, and the census
-    /// went from complete to under-reporting in the same commit — silently,
-    /// because an under-reporting counter reads exactly like a clean bill of
-    /// health.
+    /// Push-button widgets can carry `/A << /S /GoTo >>` (`set_button_action`), so
+    /// link annotations alone would under-report.
     ///
     /// That is a defect class this project keeps meeting (the `/A`-versus-
     /// `/AA` network-hazard blindness of `Pass 133.0` is the same shape), so

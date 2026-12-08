@@ -1,6 +1,7 @@
 //! Insert a node, and convert a node's or a segment's kind, on the page and
 //! inside a form XObject (pdfcer-gui request G154).
 
+use super::NodesMut;
 use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome, vector_object_as_path};
 use crate::content::ContentStream;
 use crate::vector::{
@@ -87,7 +88,9 @@ impl EditSession {
             },
         )
     }
+}
 
+impl NodesMut<'_> {
     /// **Add a node** on the segment leaving node `node_index` of the path
     /// object at paint-order `object_index`, at Bézier parameter `t`
     /// (`0 < t < 1`), as one [`CommandKind::InsertNode`].
@@ -114,7 +117,8 @@ impl EditSession {
         node_index: usize,
         t: f64,
     ) -> Result<Vec<String>, EditError> {
-        self.node_shape_on_page(CommandKind::InsertNode, page_index, object_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_shape_on_page(CommandKind::InsertNode, page_index, object_index, |s, p| {
             plan_insert_node(s, p, node_index, t)
         })
     }
@@ -139,7 +143,8 @@ impl EditSession {
         node_index: usize,
         kind: NodeKind,
     ) -> Result<Vec<String>, EditError> {
-        self.node_shape_on_page(
+        let this = &mut *self.session;
+        this.node_shape_on_page(
             CommandKind::ConvertNode,
             page_index,
             object_index,
@@ -164,7 +169,8 @@ impl EditSession {
         node_index: usize,
         kind: SegmentKind,
     ) -> Result<Vec<String>, EditError> {
-        self.node_shape_on_page(
+        let this = &mut *self.session;
+        this.node_shape_on_page(
             CommandKind::ConvertSegment,
             page_index,
             object_index,
@@ -188,7 +194,8 @@ impl EditSession {
         node_index: usize,
         t: f64,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        self.node_shape_in_form(CommandKind::InsertNode, page_index, leaf_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_shape_in_form(CommandKind::InsertNode, page_index, leaf_index, |s, p| {
             plan_insert_node(s, p, node_index, t)
         })
     }
@@ -206,7 +213,8 @@ impl EditSession {
         node_index: usize,
         kind: NodeKind,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        self.node_shape_in_form(CommandKind::ConvertNode, page_index, leaf_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_shape_in_form(CommandKind::ConvertNode, page_index, leaf_index, |s, p| {
             plan_convert_node(s, p, node_index, kind)
         })
     }
@@ -224,7 +232,8 @@ impl EditSession {
         node_index: usize,
         kind: SegmentKind,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        self.node_shape_in_form(
+        let this = &mut *self.session;
+        this.node_shape_in_form(
             CommandKind::ConvertSegment,
             page_index,
             leaf_index,
@@ -260,7 +269,8 @@ impl EditSession {
         node_index: usize,
         segments: &[Segment],
     ) -> Result<Vec<String>, EditError> {
-        self.node_shape_on_page(CommandKind::ExtendPath, page_index, object_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_shape_on_page(CommandKind::ExtendPath, page_index, object_index, |s, p| {
             plan_extend_path(s, p, node_index, segments)
         })
     }
@@ -284,7 +294,8 @@ impl EditSession {
         object_index: usize,
         node_index: usize,
     ) -> Result<Vec<String>, EditError> {
-        self.node_shape_on_page(
+        let this = &mut *self.session;
+        this.node_shape_on_page(
             CommandKind::OpenSubpath,
             page_index,
             object_index,
@@ -305,7 +316,8 @@ impl EditSession {
         node_index: usize,
         segments: &[Segment],
     ) -> Result<FormSurgeryOutcome, EditError> {
-        self.node_shape_in_form(CommandKind::ExtendPath, page_index, leaf_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_shape_in_form(CommandKind::ExtendPath, page_index, leaf_index, |s, p| {
             plan_extend_path(s, p, node_index, segments)
         })
     }
@@ -322,7 +334,8 @@ impl EditSession {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        self.node_shape_in_form(CommandKind::OpenSubpath, page_index, leaf_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_shape_in_form(CommandKind::OpenSubpath, page_index, leaf_index, |s, p| {
             plan_open_subpath(s, p, node_index)
         })
     }
@@ -345,7 +358,8 @@ impl EditSession {
         object_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        self.node_check_on_page(page_index, object_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_check_on_page(page_index, object_index, |s, p| {
             plan_extend_path(s, p, node_index, &probe())
         })
     }
@@ -363,7 +377,8 @@ impl EditSession {
         object_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        self.node_check_on_page(page_index, object_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_check_on_page(page_index, object_index, |s, p| {
             plan_open_subpath(s, p, node_index)
         })
     }
@@ -379,7 +394,8 @@ impl EditSession {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        self.node_check_in_form(page_index, leaf_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_check_in_form(page_index, leaf_index, |s, p| {
             plan_extend_path(s, p, node_index, &probe())
         })
     }
@@ -395,7 +411,8 @@ impl EditSession {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        self.node_check_in_form(page_index, leaf_index, |s, p| {
+        let this = &mut *self.session;
+        this.node_check_in_form(page_index, leaf_index, |s, p| {
             plan_open_subpath(s, p, node_index)
         })
     }

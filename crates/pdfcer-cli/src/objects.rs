@@ -4,20 +4,10 @@ use super::*;
 // `object-list` — paint-order object inventory + headless hit-test
 // =====================================================================
 //
-// WHY this subcommand exists: `object-move`, `object-delete` and
-// `node-move` all address an object by its 0-based paint-order index, and
-// before this there was NO way — CLI or GUI — to discover that index. The
-// editing subcommands' own help text pointed at "`object-list`-style
-// tooling" that did not exist, so the three edits were effectively
-// unusable outside a debugger. This closes that gap.
-//
-// It is deliberately read-only and deliberately thin: every number it
-// prints comes from `pdfcer_core::vector::decompose_page` and
-// `pdfcer_core::vector::hit_test_point` — the SAME two functions the GUI's
-// `ObjectModelProvider` calls — so the listing cannot drift from what the
-// edits address or from what a click in the GUI selects. Re-deriving
-// either here would recreate exactly the "two decompositions quietly
-// diverge" failure decision 011 Z2 warns against.
+// `object-move`, `object-delete` and `node-move` address an object by its
+// paint-order index; this read-only listing is how to discover it. Every
+// number comes from `decompose_page` and `hit_test_point`, the functions
+// the edits and the GUI use, so the listing cannot drift (decision 011 Z2).
 
 /// Default `--tolerance` for `object-list --hit`, in page-space points.
 ///
@@ -333,7 +323,8 @@ pub(crate) fn cmd_object_move(args: &ObjectMoveArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.move_object(page_index, args.object, args.dx, args.dy) {
+    let mut ops = session.objects_mut();
+    match ops.move_object(page_index, args.object, args.dx, args.dy) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
     }
@@ -410,12 +401,13 @@ pub(crate) fn cmd_object_move_each(args: &ObjectMoveEachArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     let reach = if args.leaf {
-        match session.move_objects_each_in_form(page_index, &moves) {
+        let mut ops = session.objects_mut();
+        match ops.move_objects_each_in_form(page_index, &moves) {
             Err(err) => return report_edit_error(args.input, &err),
             Ok(out) => format!(" invocations={} pages={}", out.invocations, out.pages),
         }
     } else {
-        match session.move_objects_each(page_index, &moves) {
+        match session.objects_mut().move_objects_each(page_index, &moves) {
             Err(err) => return report_edit_error(args.input, &err),
             Ok(disclosures) => {
                 report_disclosures(&disclosures);
@@ -508,6 +500,7 @@ pub(crate) fn cmd_object_transform_each(args: &ObjectTransformEachArgs<'_>) -> u
     let options = pdfcer_core::vector::TransformOptions::default();
     let result = if args.leaf {
         session
+            .objects_mut()
             .transform_objects_each_in_form(page_index, &transforms, options)
             .map(|out| {
                 let reach = format!(" invocations={} pages={}", out.invocations, out.pages);
@@ -515,6 +508,7 @@ pub(crate) fn cmd_object_transform_each(args: &ObjectTransformEachArgs<'_>) -> u
             })
     } else {
         session
+            .objects_mut()
             .transform_objects_each(page_index, &transforms, options)
             .map(|out| (out.objects_transformed, String::new(), out.disclosures))
     };
@@ -684,7 +678,7 @@ pub(crate) fn cmd_object_paste(args: &ObjectPasteArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     if args.preview {
-        match session.paste_preview(page_index, &clip, at) {
+        match session.objects().paste_preview(page_index, &clip, at) {
             Err(err) => return report_edit_error(args.input, &err),
             Ok(outcome) => {
                 report_disclosures(&outcome.disclosures);
@@ -707,8 +701,8 @@ pub(crate) fn cmd_object_paste(args: &ObjectPasteArgs<'_>) -> u8 {
             }
         }
     }
-
-    let pasted = match session.paste_objects_on_layer(page_index, &clip, at, layer) {
+    let mut objects = session.objects_mut();
+    let pasted = match objects.paste_objects_on_layer(page_index, &clip, at, layer) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(outcome) => {
             report_disclosures(&outcome.disclosures);
@@ -840,7 +834,7 @@ pub(crate) fn cmd_object_delete(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    if let Err(err) = session.delete_object(page_index, object) {
+    if let Err(err) = session.objects_mut().delete_object(page_index, object) {
         return report_edit_error(input, &err);
     }
     let outcome = match save_edited(
@@ -895,7 +889,7 @@ pub(crate) fn cmd_object_delete_region(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let model = match session.page_objects(page_index) {
+    let model = match session.objects_mut().page_objects(page_index) {
         Ok(m) => m,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -906,7 +900,7 @@ pub(crate) fn cmd_object_delete_region(
         );
         return 1;
     }
-    if let Err(err) = session.delete_objects(page_index, &picked) {
+    if let Err(err) = session.objects_mut().delete_objects(page_index, &picked) {
         return report_edit_error(input, &err);
     }
     let outcome = match save_edited(
@@ -1086,9 +1080,11 @@ pub(crate) fn cmd_subpath_move(args: &SubpathMoveArgs<'_>) -> u8 {
     };
     let result = match target {
         GeometryTarget::Page(object) => session
+            .nodes_mut()
             .move_subpath(page_index, object, args.subpath, args.dx, args.dy)
             .map(|d| (d, None)),
         GeometryTarget::Leaf(leaf) => session
+            .nodes_mut()
             .move_subpath_in_form(page_index, leaf, args.subpath, args.dx, args.dy)
             .map(|o| (o.disclosures.clone(), Some(o))),
     };
@@ -1162,7 +1158,8 @@ pub(crate) fn cmd_subpath_delete(args: &SubpathDeleteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.delete_subpath(page_index, args.object, args.subpath) {
+    let mut ops = session.nodes_mut();
+    match ops.delete_subpath(page_index, args.object, args.subpath) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
     }
@@ -1229,7 +1226,8 @@ pub(crate) fn cmd_node_delete(args: &NodeDeleteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.delete_node(page_index, args.object, args.node) {
+    let mut ops = session.nodes_mut();
+    match ops.delete_node(page_index, args.object, args.node) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
     }
@@ -1363,7 +1361,7 @@ pub(crate) fn cmd_nodes_move(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.move_nodes(page_index, object, &parsed) {
+    match session.nodes_mut().move_nodes(page_index, object, &parsed) {
         Err(err) => return report_edit_error(input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
     }
@@ -1418,9 +1416,11 @@ pub(crate) fn cmd_node_move(args: &NodeMoveArgs<'_>) -> u8 {
     };
     let result = match target {
         GeometryTarget::Page(object) => session
+            .nodes_mut()
             .move_node(page_index, object, args.node, Point::new(args.x, args.y))
             .map(|d| (d, None)),
         GeometryTarget::Leaf(leaf) => session
+            .nodes_mut()
             .move_node_in_form(page_index, leaf, args.node, Point::new(args.x, args.y))
             .map(|o| (o.disclosures.clone(), Some(o))),
     };
@@ -1495,7 +1495,7 @@ pub(crate) fn cmd_handle_move(args: &HandleMoveArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.move_handle(
+    match session.nodes_mut().move_handle(
         page_index,
         args.object,
         args.node,

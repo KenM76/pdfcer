@@ -90,7 +90,7 @@ fn hairline_rule() -> ProfileRule {
 }
 
 fn hairlines_on(s: &mut EditSession, page: usize) -> usize {
-    hairlines_in(&s.page_objects(page).unwrap(), 0.25).len()
+    hairlines_in(&s.objects_mut().page_objects(page).unwrap(), 0.25).len()
 }
 
 #[test]

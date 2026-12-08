@@ -317,7 +317,12 @@ fn the_session_verb_splits_the_object_and_undoes_byte_identically() {
     let doc = Document::from_bytes(src.clone()).expect("fixture parses");
     let mut s = EditSession::new(doc);
 
-    let before = s.page_objects(0).expect("objects").objects.len();
+    let before = s
+        .objects_mut()
+        .page_objects(0)
+        .expect("objects")
+        .objects
+        .len();
     let idx = text_object_index(&mut s);
     let (points, disclosures) = s
         .text_mut()
@@ -335,7 +340,12 @@ fn the_session_verb_splits_the_object_and_undoes_byte_identically() {
         .expect("splits");
     assert!(d.is_empty(), "the surgery guesses nothing: {d:?}");
 
-    let after = s.page_objects(0).expect("objects").objects.len();
+    let after = s
+        .objects_mut()
+        .page_objects(0)
+        .expect("objects")
+        .objects
+        .len();
     assert_eq!(after, before + 2, "two cuts, two new objects");
 
     // The edit is one undo entry, and undoing it restores the base byte for
@@ -427,7 +437,7 @@ fn the_session_preflight_passes_a_split_the_press_performs() {
 
 /// The paint-order index of the page's first text object.
 fn text_object_index(s: &mut EditSession) -> usize {
-    let model = s.page_objects(0).expect("objects");
+    let model = s.objects_mut().page_objects(0).expect("objects");
     model
         .objects
         .iter()

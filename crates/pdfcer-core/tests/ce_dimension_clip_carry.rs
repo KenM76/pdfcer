@@ -110,6 +110,7 @@ fn a_same_group_duplicate_keeps_the_appearance_bytes_and_every_key() {
     let clip = copy(&s, d);
     let depth = s.undo_depth();
     let out = s
+        .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(10.0, -10.0))
         .unwrap();
     assert_eq!(s.undo_depth(), depth + 1, "the paste is one undo entry");
@@ -162,7 +163,10 @@ fn a_group_with_another_scale_redraws_and_discloses_and_keeps_the_keys() {
     let clip = copy(&s, d);
 
     let mut dest = hello();
-    let out = dest.paste_objects(0, &clip, Matrix::IDENTITY).unwrap();
+    let out = dest
+        .objects_mut()
+        .paste_objects(0, &clip, Matrix::IDENTITY)
+        .unwrap();
     let new = pasted(&dest, &[]);
     assert_eq!(
         key(&dest, new, b"F"),
@@ -184,7 +188,7 @@ fn a_rotated_paste_redraws_and_keeps_the_keys() {
     let (mut s, d) = source();
     let clip = copy(&s, d);
     let at = Matrix::rotate(std::f64::consts::FRAC_PI_2).about(Point::new(175.0, 300.0));
-    let out = s.paste_objects(0, &clip, at).unwrap();
+    let out = s.objects_mut().paste_objects(0, &clip, at).unwrap();
     let new = pasted(&s, &[d]);
     assert_eq!(key(&s, new, b"F"), Some(Object::Integer(i64::from(FLAGS))));
     assert_ne!(appearance(&s, new).1, appearance(&s, d).1);

@@ -23,20 +23,10 @@ impl<'a> EditableTextModel<'a> {
     /// after it, clicking a little above or below a line still lands on
     /// it — and makes a click on blank paper answer `None`.
     ///
-    /// **Until 2026-09-05 this fell back to the nearest line at ANY
-    /// distance**, so `None` was reachable only on a page with no text at
-    /// all; the doc comment said so and read as a description rather than
-    /// the defect it was. `pdfcer-gui` measured it: a point 100 000 pt to
-    /// the right of a 612 pt page, and one a billion points away, both
-    /// resolved to a run, which made its *click-in-space-to-add-text*
-    /// gesture dead code on every real document — it was asking a
-    /// placement-that-never-fails and reading the answer as a presence
-    /// test. The bound is derived from the line rather than taken as a
-    /// parameter (their shape (a)) so that every caller, including ones not
-    /// yet written, gets the presence semantics without a second opinion
-    /// about this crate's geometry. The bound is axis-aligned in page
-    /// space, which for a rotated line is its page-space box inflated the
-    /// same way — generous, never tighter than the line itself.
+    /// The bound is derived from the line, not a parameter, so every caller gets
+    /// presence semantics: a point far from any line answers `None`. It is
+    /// axis-aligned in page space; for a rotated line, its page-space box inflated
+    /// the same way, never tighter than the line.
     #[must_use]
     pub fn hit_test(&self, x: f64, y: f64) -> Option<TextPosition> {
         // Pick the line: a containing box wins outright; otherwise the
@@ -71,15 +61,8 @@ impl<'a> EditableTextModel<'a> {
     ///
     /// # `Pass 139.2`: projected onto the line, not onto the page x axis
     ///
-    /// Every comparison here used to be against `x` alone — `g.x` versus
-    /// `g.x + g.advance` — which is right for a horizontal line and
-    /// meaningless for any other. On a line stamped at 90° all of its
-    /// glyphs share one `x`, so the first glyph "contained" every click
-    /// and the caret never moved; on a 180° line the extents ran the wrong
-    /// way and both ends collapsed onto one slot. Driven by the consuming
-    /// shell before the fix: a sweep down a six-letter 90° string selected
-    /// **five** of them, and a sweep along an eight-letter 180° string
-    /// selected **nothing at all**.
+    /// Comparisons project onto the line's direction rather than the page x axis,
+    /// so lines at 90° and 180° hit-test and sweep correctly.
     ///
     /// The generalisation is one projection. `t` is the point's distance
     /// along the line's direction from the line's own origin, and each

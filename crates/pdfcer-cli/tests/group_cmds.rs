@@ -68,7 +68,8 @@ fn run(verb: &str, input: &Path, output: &Path, args: &[&str]) -> Output {
 /// `F` for a form, `P` for a path, in paint order.
 fn kinds(file: &Path) -> String {
     let mut s = EditSession::new(Document::from_bytes(std::fs::read(file).unwrap()).unwrap());
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .objects
         .iter()
@@ -116,7 +117,7 @@ fn objects_group_and_ungroup() {
 /// The index of the most deeply nested leaf, and how many forms deep it is.
 fn deepest_leaf(file: &Path) -> (usize, usize) {
     let mut s = EditSession::new(Document::from_bytes(std::fs::read(file).unwrap()).unwrap());
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     (0..model.leaves.len())
         .map(|i| (i, model.leaves[i].containment.len()))
         .max_by_key(|&(_, depth)| depth)

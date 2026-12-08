@@ -299,7 +299,7 @@ fn page_paths_and_markups_answer_one_query_in_one_order() {
         .annotations()
         .markup_snap_geometry(0, &BTreeSet::new())
         .unwrap();
-    let model = s.page_objects(0).unwrap();
+    let model = s.objects_mut().page_objects(0).unwrap();
     let cfg = SnapConfig::new(3.0);
     let q = Point::new(73.0, 501.0);
     let both = snap_candidates_with_markups(q, &cfg, Some(&model), &markups);

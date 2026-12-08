@@ -23,6 +23,7 @@ impl<'a> Annotations<'a> {
         annotation_indices: &[usize],
     ) -> Result<crate::vector::ObjectClip, EditError> {
         self.session
+            .objects()
             .copy_selection(page_index, &[], annotation_indices)
     }
 }
@@ -51,6 +52,7 @@ impl AnnotationsMut<'_> {
         annotation_indices: &[usize],
     ) -> Result<crate::vector::ObjectClip, EditError> {
         self.session
+            .objects_mut()
             .cut_selection(page_index, &[], annotation_indices)
     }
 

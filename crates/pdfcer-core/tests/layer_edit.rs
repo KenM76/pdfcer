@@ -932,7 +932,8 @@ fn content_session(content: &str) -> EditSession {
 const THREE_PATHS: &str = "/OC /L1 BDC 0 0 m 10 10 l S 20 20 m 30 30 l S EMC 40 40 m 50 50 l S";
 
 fn layers_of(s: &mut EditSession) -> Vec<Option<u32>> {
-    s.page_objects(0)
+    s.objects_mut()
+        .page_objects(0)
         .unwrap()
         .objects
         .iter()
@@ -1250,19 +1251,21 @@ fn add_markup_as_content_on_a_layer() {
 fn paste_objects_on_a_layer() {
     let mut s = content_session(THREE_PATHS);
     let original = saved_stream(&s, 5);
-    let clip = s.copy_objects(0, &[2]).unwrap();
-    s.paste_objects_on_layer(
-        0,
-        &clip,
-        pdfcer_core::vector::Matrix::IDENTITY,
-        Some(holes()),
-    )
-    .unwrap();
+    let clip = s.objects().copy_objects(0, &[2]).unwrap();
+    s.objects_mut()
+        .paste_objects_on_layer(
+            0,
+            &clip,
+            pdfcer_core::vector::Matrix::IDENTITY,
+            Some(holes()),
+        )
+        .unwrap();
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
     assert_eq!(s.undo_depth(), 1);
     // `None` is plain paste: the copy keeps no layer.
-    s.paste_objects_on_layer(0, &clip, pdfcer_core::vector::Matrix::IDENTITY, None)
+    s.objects_mut()
+        .paste_objects_on_layer(0, &clip, pdfcer_core::vector::Matrix::IDENTITY, None)
         .unwrap();
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None, Some(9), None]);
 }

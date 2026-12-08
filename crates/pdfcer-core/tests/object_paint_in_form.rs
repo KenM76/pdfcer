@@ -62,7 +62,7 @@ fn reopened(s: &EditSession) -> EditSession {
 }
 
 fn leaf(s: &mut EditSession, i: usize) -> PathObject {
-    match &s.page_objects(0).unwrap().leaves[i].object {
+    match &s.objects_mut().page_objects(0).unwrap().leaves[i].object {
         VectorObject::Path(p) => p.clone(),
         other => panic!("leaf {i} is not a path: {other:?}"),
     }
@@ -82,6 +82,7 @@ fn is_blue(p: &PathPaint) -> bool {
 fn paint_recolours_form_paths_and_refuses_the_text_by_leaf_index() {
     let mut s = session(&fixture());
     let out = s
+        .objects_mut()
         .set_object_paint_in_form(0, &[0, 1, 2], None, Some(BLUE.into()))
         .unwrap();
     assert_eq!(out.paint.changed, vec![0, 1]);
@@ -107,7 +108,10 @@ fn stroke_style_with_alpha_binds_in_the_forms_direct_resources() {
         stroke_alpha: Some(0.5),
         ..StrokeStyle::default()
     };
-    let out = s.set_object_stroke_style_in_form(0, &[1], &style).unwrap();
+    let out = s
+        .objects_mut()
+        .set_object_stroke_style_in_form(0, &[1], &style)
+        .unwrap();
     assert_eq!(out.paint.changed, vec![1]);
 
     // Survives a save: the /ExtGState must be reachable from the form, so
@@ -132,6 +136,7 @@ fn alpha_in_a_form_without_resources_is_refused_but_width_works() {
         ..StrokeStyle::default()
     };
     let err = s
+        .objects_mut()
         .set_object_stroke_style_in_form(0, &[3], &alpha)
         .unwrap_err();
     assert!(
@@ -144,7 +149,9 @@ fn alpha_in_a_form_without_resources_is_refused_but_width_works() {
         width: Some(2.0),
         ..StrokeStyle::default()
     };
-    s.set_object_stroke_style_in_form(0, &[3], &width).unwrap();
+    s.objects_mut()
+        .set_object_stroke_style_in_form(0, &[3], &width)
+        .unwrap();
     assert!((leaf(&mut s, 3).line_width - 2.0).abs() < 1e-9);
 }
 
@@ -152,6 +159,7 @@ fn alpha_in_a_form_without_resources_is_refused_but_width_works() {
 fn a_selection_across_two_forms_is_refused_whole() {
     let mut s = session(&fixture());
     let err = s
+        .objects_mut()
         .set_object_paint_in_form(0, &[0, 3], Some(BLUE.into()), None)
         .unwrap_err();
     assert!(
@@ -159,6 +167,7 @@ fn a_selection_across_two_forms_is_refused_whole() {
         "{err:?}"
     );
     let err = s
+        .objects_mut()
         .set_object_paint_in_form(0, &[9], Some(BLUE.into()), None)
         .unwrap_err();
     assert!(
@@ -171,9 +180,13 @@ fn a_selection_across_two_forms_is_refused_whole() {
 #[test]
 fn nothing_to_set_changes_nothing() {
     let mut s = session(&fixture());
-    let out = s.set_object_paint_in_form(0, &[0], None, None).unwrap();
+    let out = s
+        .objects_mut()
+        .set_object_paint_in_form(0, &[0], None, None)
+        .unwrap();
     assert!(out.paint.changed.is_empty() && out.reach.is_none());
     let out = s
+        .objects_mut()
         .set_object_stroke_style_in_form(0, &[2], &StrokeStyle::default())
         .unwrap();
     assert_eq!(out.paint.refused.len(), 1);
@@ -203,9 +216,10 @@ fn a_flattened_line_markup_can_be_recoloured_and_made_translucent() {
     s.annotations_mut()
         .flatten_annotations(0, Some(&[id]))
         .unwrap();
-    let last = s.page_objects(0).unwrap().leaves.len() - 1;
+    let last = s.objects_mut().page_objects(0).unwrap().leaves.len() - 1;
 
     let out = s
+        .objects_mut()
         .set_object_paint_in_form(0, &[last], None, Some(BLUE.into()))
         .unwrap();
     assert_eq!(out.paint.changed, vec![last], "{:?}", out.paint.refused);
@@ -213,7 +227,8 @@ fn a_flattened_line_markup_can_be_recoloured_and_made_translucent() {
         stroke_alpha: Some(0.5),
         ..StrokeStyle::default()
     };
-    s.set_object_stroke_style_in_form(0, &[last], &style)
+    s.objects_mut()
+        .set_object_stroke_style_in_form(0, &[last], &style)
         .unwrap();
     let p = leaf(&mut reopened(&s), last);
     assert!(is_blue(&p.stroke_paint));
