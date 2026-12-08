@@ -109,7 +109,7 @@ mod bridges;
 
 pub use bridges::ColorBridges;
 pub(crate) use bridges::ink_on_screen;
-use pdfcer_core::color::RenderingIntent;
+use pdfcer_color::color::RenderingIntent;
 
 /// A built, ready-to-use source→destination colour transform.
 ///

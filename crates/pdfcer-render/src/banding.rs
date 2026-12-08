@@ -14,7 +14,7 @@
 //! The cost is time, not memory: interpretation is repaid once per band.
 
 use crate::{RenderError, RenderOptions, RenderedPage, gstate, render_impl_rasterize};
-use pdfcer_core::page_tree::{Page, Rect};
+use pdfcer_model::page_tree::{Page, Rect};
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{Pixmap, Transform};
 

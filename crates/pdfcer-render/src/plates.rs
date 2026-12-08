@@ -6,7 +6,8 @@
 //! white, so 100% ink is black and a tint is its share of grey. That is an
 //! approximation of the plate's density; a shell printing plates says so.
 
-use pdfcer_core::page_tree::Page;
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::source::ObjectSource;
 use tiny_skia::{Pixmap, PixmapPaint, Transform};
 
 use crate::{DocumentView, RenderError, RenderOptions, SeparationPreview};
@@ -238,11 +239,8 @@ fn label_pixmap(ink: &str, scale: f32) -> Option<Pixmap> {
     let width = 4.0 + 6.0 * 0.62 * text.chars().count() as f64;
     let content = format!("BT /F 6 Tf 1 1.6 Td ({text}) Tj ET");
     let pdf = one_page_pdf(width, 8.0, &content);
-    let doc = pdfcer_core::document::Document::from_bytes(pdf).ok()?;
-    let page = pdfcer_core::page_tree::pages(&doc)
-        .ok()?
-        .into_iter()
-        .next()?;
+    let doc = pdfcer_model::document::Document::from_bytes(pdf).ok()?;
+    let page = doc.page_list().ok()?.into_iter().next()?;
     crate::render_page(&doc, &page, scale)
         .ok()
         .map(|r| r.pixmap)

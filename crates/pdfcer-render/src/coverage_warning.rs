@@ -5,7 +5,7 @@
 //!
 //! One definition, here, for the GUI's warning layer and the CLI alike.
 
-use pdfcer_core::page_tree::{Page, Rect};
+use pdfcer_model::page_tree::{Page, Rect};
 
 use crate::cmyk_buffer::CmykBuffer;
 use crate::{DocumentView, RenderError, RenderOptions};
@@ -23,14 +23,14 @@ pub use pdfcer_ink::coverage::{CoverageMask, CoverageWarning};
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_render::{CoverageWarning, RenderOptions, coverage_warning_mask};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
 ///     include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf").to_vec(),
 /// )?;
-/// let pages = pdfcer_core::page_tree::pages(&doc)?;
+/// let pages = pdfcer_model::page_tree::pages(&doc)?;
 /// let tac = CoverageWarning::TotalAreaCoverage { limit_percent: 300 };
 /// let mask = coverage_warning_mask(&doc.view(), &pages[0], 0.5, None, &RenderOptions::default(), tac)?;
 /// assert_eq!(mask.mask.len(), (mask.width * mask.height) as usize);
@@ -64,14 +64,14 @@ pub fn coverage_warning_mask(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_render::{CoverageWarning, RenderOptions, coverage_warning_masks};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
 ///     include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf").to_vec(),
 /// )?;
-/// let pages = pdfcer_core::page_tree::pages(&doc)?;
+/// let pages = pdfcer_model::page_tree::pages(&doc)?;
 /// let rules = [
 ///     CoverageWarning::TotalAreaCoverage { limit_percent: 300 },
 ///     CoverageWarning::RichBlack { black_start_percent: 95 },

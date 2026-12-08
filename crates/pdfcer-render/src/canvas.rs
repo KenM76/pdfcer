@@ -670,7 +670,7 @@ impl<'a> Canvas<'a> {
     pub(crate) fn text_font_unicode(
         &self,
         font: &Arc<crate::text::LoadedFont>,
-    ) -> Option<Option<Arc<pdfcer_core::text_extract::ExtractFont>>> {
+    ) -> Option<Option<Arc<pdfcer_text::text_extract::ExtractFont>>> {
         match self {
             Self::Record(r) => r.text_font_unicode(font),
             _ => None,
@@ -681,7 +681,7 @@ impl<'a> Canvas<'a> {
     pub(crate) fn register_text_font(
         &mut self,
         font: &Arc<crate::text::LoadedFont>,
-        unicode: Option<Arc<pdfcer_core::text_extract::ExtractFont>>,
+        unicode: Option<Arc<pdfcer_text::text_extract::ExtractFont>>,
     ) {
         if let Self::Record(r) = self {
             r.register_text_font(font, unicode);

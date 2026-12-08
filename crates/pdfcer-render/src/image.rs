@@ -26,7 +26,7 @@
 //!
 //! ```text
 //! raw stream bytes
-//!   → /Filter chain + terminal codec      pdfcer_core::image_codec
+//!   → /Filter chain + terminal codec      pdfcer_image_codec
 //!   → unpack to BitsPerComponent integers §8.9.3 (rows byte-padded)
 //!   → Decode transform                    §8.9.5.2 (linear, may invert)
 //!   → colour-space conversion             §8.6 / §8.6.6.3
@@ -40,7 +40,7 @@
 //!
 //! ## Where the samples come from (decision 005 R23/R26)
 //!
-//! The first stage is [`pdfcer_core::image_codec::decode_image`], not
+//! The first stage is [`pdfcer_image_codec::decode_image`], not
 //! `filters::decode_stream`. It runs the byte-stream *prefix* of the
 //! `/Filter` chain and then dispatches the single terminal image codec
 //! (`DCTDecode`, `CCITTFaxDecode`, `JBIG2Decode`, `JPXDecode`), handing
@@ -135,13 +135,15 @@
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::filters::{self, FilterError};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::image_codec::{
-    self, Codec, CodecColorModel, CodedImage, DecodeOptions, ImageCodecError, SizeLimit,
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::{
+    self as image_codec, Codec, CodecColorModel, CodedImage, DecodeOptions, ImageCodecError,
+    SizeLimit,
 };
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_model::filters::FilterError;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::source::{ObjectSource, SourceError};
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{Pixmap, PremultipliedColorU8};
 
@@ -749,7 +751,7 @@ pub struct CmykTexels {
 ///
 /// - `dict` is the image dictionary (Table 89) or the inline image's
 ///   already-normalized parameter dictionary (Table 93 abbreviations
-///   expanded by `pdfcer_core::content`, so exactly one key spelling
+///   expanded by `pdfcer_model::content`, so exactly one key spelling
 ///   reaches this function).
 /// - `raw` is the **still-encoded** sample data; the `/Filter` chain and
 ///   any terminal image codec are run here so that `/DecodeParms`
@@ -2521,13 +2523,13 @@ pub(crate) enum Space {
     /// # Why delegate rather than add four more arms here
     ///
     /// [`crate::color`] already parses every one of these, already
-    /// evaluates a `/tintTransform` through [`pdfcer_core::function`], and
+    /// evaluates a `/tintTransform` through [`pdfcer_function::function`], and
     /// already knows `/All` and `/None`. Re-implementing them here would
     /// put a **second** answer to "what colour is this tint?" in the
     /// binary — and the two would be reached by different content (a
     /// filled rectangle versus an image), so a divergence would show up
     /// as *the same spot colour printing two different ways on one page*.
-    /// That is the exact failure `pdfcer_core::function` was centralised to
+    /// That is the exact failure `pdfcer_function::function` was centralised to
     /// prevent, stated in [`crate::color`]'s own module docs.
     ///
     /// The cost is that conversion is no longer a closed-form arithmetic
@@ -2754,7 +2756,7 @@ impl Space {
             Self::Gray | Self::Indexed { .. } => Rgb::from_gray(c(0)),
             Self::Rgb => Rgb::from_rgb(c(0), c(1), c(2)),
             // The same calibrated conversion the `k`/`K` operators use —
-            // one function in `pdfcer_core::color`, reached through the
+            // one function in `pdfcer_color::color`, reached through the
             // same `Rgb` constructor — so an image and a filled rectangle
             // of the "same" CMYK agree on screen by construction rather
             // than by two formulas being kept in step (gstate.rs docs).
@@ -2949,7 +2951,7 @@ fn icc_rgb_bridges(
 /// whether the number of channels in the JPEG2000 data is 1, 3, or
 /// 4**."
 ///
-/// `pdfcer_core::image_codec::jpx` walks the upper rungs (enumerated
+/// `pdfcer_image_codec::jpx` walks the upper rungs (enumerated
 /// spaces, and an embedded ICC profile's own data-colour-space
 /// signature) and reports the result as a [`CodecColorModel`]. This
 /// function is the last step: turning that into one of the three device
@@ -3066,7 +3068,7 @@ impl<'a> IccContext<'a> {
         Self {
             cache: None,
             conv: crate::icc::Conversion::new(
-                pdfcer_core::color::RenderingIntent::RelativeColorimetric,
+                pdfcer_color::color::RenderingIntent::RelativeColorimetric,
                 false,
             ),
         }
@@ -3149,7 +3151,7 @@ fn resolve_space_array(
         // A one-element array is just the name (`[/DeviceRGB]`), which
         // real producers emit.
         _ if items.len() == 1 => {
-            let name = Object::Name(pdfcer_core::object::Name(family));
+            let name = Object::Name(pdfcer_model::object::Name(family));
             resolve_space(doc, &name, resources, depth + 1, intent, icc)
         }
         // `[/ICCBased stream]` — §8.6.5.5. pdfcer does not parse ICC
@@ -3175,8 +3177,7 @@ fn resolve_space_array(
                 && matches!(components, 1 | 4)
                 && let Some(stream) = items.get(1)
                 && let Object::Stream(st) = doc.resolve(stream)
-                && let Some(raw) = doc.slice(st.data_span)
-                && let Ok(profile) = pdfcer_core::filters::decode_stream(&st.dict, raw)
+                && let Ok(profile) = doc.decoded_stream(st)
                 && let Some(bridge) =
                     cache.get(&std::sync::Arc::from(profile), components, icc.conv)
             {
@@ -3209,8 +3210,7 @@ fn resolve_space_array(
                 && components == 3
                 && let Some(stream) = items.get(1)
                 && let Object::Stream(st) = doc.resolve(stream)
-                && let Some(raw) = doc.slice(st.data_span)
-                && let Ok(profile) = pdfcer_core::filters::decode_stream(&st.dict, raw)
+                && let Ok(profile) = doc.decoded_stream(st)
                 && let Some((display, ink)) = icc_rgb_bridges(cache, &profile, icc.conv)
             {
                 return Ok(Space::IccRgb { display, ink });
@@ -3398,17 +3398,13 @@ fn resolve_indexed(
             ))?;
     let lookup: Vec<u8> = match lookup_obj {
         Object::String(bytes) => bytes.clone(),
-        Object::Stream(stream) => {
-            // `doc.slice`, not `span.slice(doc.bytes())`: on a session
-            // view the payload may live in the R45 staging half and
-            // there is no single buffer to index (decision 018 §4).
-            let raw = doc
-                .slice(stream.data_span)
-                .ok_or(ImageError::UnsupportedColorSpace(
-                    "/Indexed lookup stream is out of bounds".into(),
-                ))?;
-            filters::decode_stream(&stream.dict, raw).map_err(map_filter_error)?
-        }
+        // Through the view: a session view's payload may be in the staging half.
+        Object::Stream(stream) => doc.decoded_stream(stream).map_err(|e| match e {
+            SourceError::Filter(e) => map_filter_error(e),
+            _ => {
+                ImageError::UnsupportedColorSpace("/Indexed lookup stream is out of bounds".into())
+            }
+        })?,
         _ => {
             return Err(ImageError::UnsupportedColorSpace(
                 "/Indexed lookup is neither a string nor a stream".into(),
@@ -3714,7 +3710,7 @@ mod tests {
         // rectangle — the named trap.
         let mut d = Dict::new();
         d.insert(
-            pdfcer_core::object::Name::from(b"Decode"),
+            pdfcer_model::object::Name::from(b"Decode"),
             Object::Array(vec![Object::Integer(1), Object::Integer(0)]),
         );
         assert_eq!(decode_pairs(&d), Some(vec![(1.0, 0.0)]));
@@ -3820,8 +3816,8 @@ mod tests {
         dict_extra: &str,
         data: &[u8],
     ) -> (
-        pdfcer_core::document::Document,
-        pdfcer_core::page_tree::Page,
+        pdfcer_model::document::Document,
+        pdfcer_model::page_tree::Page,
     ) {
         let mut stream = format!(
             "<< /Type /XObject /Subtype /Image {dict_extra} /Length {} >>\nstream\n",
@@ -3852,8 +3848,8 @@ mod tests {
         buf.extend_from_slice(
             format!("trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
         );
-        let doc = pdfcer_core::document::Document::from_bytes(buf).unwrap();
-        let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);
+        let doc = pdfcer_model::document::Document::from_bytes(buf).unwrap();
+        let page = pdfcer_model::page_tree::pages(&doc).unwrap().remove(0);
         (doc, page)
     }
 
@@ -4150,7 +4146,7 @@ mod tests {
         ));
     }
 
-    fn x1_entry(page: &pdfcer_core::page_tree::Page) -> &Object {
+    fn x1_entry(page: &pdfcer_model::page_tree::Page) -> &Object {
         let Some(Object::Dict(xobjects)) = page.resources.get(b"XObject") else {
             panic!("inline /XObject dict")
         };
@@ -4159,7 +4155,7 @@ mod tests {
 
     fn x1<'v>(
         view: &'v DocumentView<'_>,
-        page: &'v pdfcer_core::page_tree::Page,
+        page: &'v pdfcer_model::page_tree::Page,
     ) -> (&'v Dict, &'v [u8]) {
         let Object::Stream(stream) = view.resolve(x1_entry(page)) else {
             panic!("X1 is a stream")

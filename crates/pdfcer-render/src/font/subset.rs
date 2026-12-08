@@ -29,7 +29,7 @@
 //! that looks live. What is owed instead is a *fixture* proving the property
 //! holds, which can fail if upstream ever rewrites that walk recursively.
 
-use pdfcer_core::font_embed::{DescriptorMetrics, FontEmbedPlan, OutlineKind, SubsetGlyph};
+use pdfcer_fonts::font_embed::{DescriptorMetrics, FontEmbedPlan, OutlineKind, SubsetGlyph};
 use skrifa::raw::TableProvider as _;
 use skrifa::raw::types::GlyphId16;
 use skrifa::{FontRef, MetadataProvider};
@@ -686,7 +686,7 @@ mod tests {
         })
     }
 
-    fn plan_fstype(label: &str) -> Result<pdfcer_core::font_embed::FontEmbedPlan, SubsetError> {
+    fn plan_fstype(label: &str) -> Result<pdfcer_fonts::font_embed::FontEmbedPlan, SubsetError> {
         plan_subset(&fstype_donor(label), 0, &['A'], "pdfceFsTypeDemo", "ABCDEF")
     }
 

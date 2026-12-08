@@ -6,10 +6,10 @@
 //! stored. Anything the file does not state — a missing `/C`, a 2.0
 //! `/Path`-only shape, a pdf dimension — is declined and noted, not guessed.
 
-use pdfcer_core::annot::Annotation;
+use pdfcer_annot::annot::Annotation;
 use pdfcer_core::annot_author::{self, DERIVED_SUBTYPES, DerivedAppearance};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::Transform;
 
@@ -131,7 +131,7 @@ fn paint_baked(
     let [x0, y0, x1, y1] = bbox;
     let mut clipped = format!("{x0} {y0} {} {} re W n\n", x1 - x0, y1 - y0).into_bytes();
     clipped.extend_from_slice(&baked.ap_content);
-    let Ok(content) = pdfcer_core::content::ContentStream::parse(clipped) else {
+    let Ok(content) = pdfcer_model::content::ContentStream::parse(clipped) else {
         return false;
     };
     let resources = baked

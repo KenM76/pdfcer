@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::content::ContentChunks;
-use pdfcer_core::function::PdfFunction;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_function::function::PdfFunction;
+use pdfcer_model::content::ContentChunks;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 use tiny_skia::{FillRule, Mask, PathBuilder, Pixmap};
 
 use super::{Diagnostics, Interpreter, intersect_clip, matrix_entry64, rect_entry, run_nested};
@@ -87,7 +87,7 @@ impl Interpreter<'_> {
             return None;
         };
         let g_dict = stream.dict.clone();
-        let raw = doc.slice(stream.data_span)?;
+        let raw = doc.stream_raw(stream)?;
         let mut content = ContentChunks::from_stream(&g_dict, raw);
         content.prime().ok()?;
         let resources = self.mask_resources(&g_dict);
@@ -316,7 +316,7 @@ impl Interpreter<'_> {
             return None;
         }
         let conv = crate::icc::Conversion::new(
-            pdfcer_core::color::RenderingIntent::RelativeColorimetric,
+            pdfcer_color::color::RenderingIntent::RelativeColorimetric,
             self.policy.black_point_compensation,
         )
         .preserving_cmyk(self.policy.preserve_calibrated_cmyk);

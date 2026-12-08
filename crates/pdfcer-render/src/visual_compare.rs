@@ -6,8 +6,9 @@
 //! looked, which were taken as inserted, deleted or moved, and the
 //! resolution, threshold and grouping the regions came from.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Page, PageTreeError, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{Page, PageTreeError, Rect};
+use pdfcer_model::source::ObjectSource;
 use tiny_skia::Point;
 
 use crate::visual_match::{self, Pairing};
@@ -285,7 +286,8 @@ pub fn visual_compare(
 type Row = (Option<usize>, Option<usize>, PageMatch, Option<f64>);
 
 fn pages_of(doc: &Document, side: &'static str) -> Result<Vec<Page>, VisualCompareError> {
-    page_tree::pages(doc).map_err(|source| VisualCompareError::Pages { side, source })
+    doc.page_list()
+        .map_err(|source| VisualCompareError::Pages { side, source })
 }
 
 fn selection(

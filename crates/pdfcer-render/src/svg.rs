@@ -97,8 +97,8 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::Page;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{
     BlendMode, FillRule, LineCap, LineJoin, Mask, Path, PathSegment, Pixmap, Transform,
@@ -318,12 +318,12 @@ pub struct SvgExport {
 /// # Example
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_render::svg::{SvgOptions, export_svg};
 /// use pdfcer_render::RenderOptions;
 ///
 /// let doc = Document::from_bytes(std::fs::read("page.pdf")?)?;
-/// let page = pdfcer_core::page_tree::pages(&doc)?.remove(0);
+/// let page = pdfcer_model::page_tree::pages(&doc)?.remove(0);
 /// let out = export_svg(&doc, &page, &RenderOptions::default(), &SvgOptions::default())?;
 /// std::fs::write("page.svg", out.svg)?;
 /// println!("{} ops, exact: {}", out.outcome.ops, out.outcome.tally.is_exact());

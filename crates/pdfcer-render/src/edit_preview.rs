@@ -106,7 +106,7 @@ pub fn preview_outlines(
 /// A preview face, from `program` when the edit has not embedded it yet.
 fn load_face(
     doc: &DocumentView<'_>,
-    font: &pdfcer_core::object::Dict,
+    font: &pdfcer_model::object::Dict,
     (program, map): (Option<&Vec<u8>>, Option<&Vec<u8>>),
     env: &FontEnvironment,
 ) -> Result<text::LoadedFont, OutlineSkip> {
@@ -236,8 +236,8 @@ pub fn paint_text_annotation_preview(
 }
 
 /// The lower-left corner of a form's `/BBox`; the origin when it has none.
-fn bbox_origin(ap_dict: &pdfcer_core::object::Dict) -> (f64, f64) {
-    use pdfcer_core::object::Object;
+fn bbox_origin(ap_dict: &pdfcer_model::object::Dict) -> (f64, f64) {
+    use pdfcer_model::object::Object;
     let num = |o: Option<&Object>| match o {
         #[allow(clippy::cast_precision_loss)] // a coordinate, far below 2^53.
         Some(Object::Integer(i)) => *i as f64,
@@ -262,13 +262,13 @@ fn bbox_origin(ap_dict: &pdfcer_core::object::Dict) -> (f64, f64) {
 /// content the parser refuses.
 fn paint_appearance(
     doc: &DocumentView<'_>,
-    (ap_dict, ap_content): (&pdfcer_core::object::Dict, &[u8]),
+    (ap_dict, ap_content): (&pdfcer_model::object::Dict, &[u8]),
     what: &str,
     options: &crate::RenderOptions,
     transform: Transform,
     pixmap: &mut tiny_skia::Pixmap,
 ) -> crate::Diagnostics {
-    let Ok(content) = pdfcer_core::content::ContentStream::parse(ap_content.to_vec()) else {
+    let Ok(content) = pdfcer_model::content::ContentStream::parse(ap_content.to_vec()) else {
         let mut diag = crate::Diagnostics::default();
         diag.sample_ops
             .push(format!("{what}: appearance did not parse"));
@@ -276,7 +276,7 @@ fn paint_appearance(
     };
     let resources = ap_dict
         .get(b"Resources")
-        .and_then(pdfcer_core::object::Object::as_dict)
+        .and_then(pdfcer_model::object::Object::as_dict)
         .cloned()
         .unwrap_or_default();
     crate::interpret::run(

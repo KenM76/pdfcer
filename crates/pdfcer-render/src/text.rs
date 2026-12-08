@@ -88,8 +88,9 @@ use std::sync::Arc;
 
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::source::ObjectSource;
 use pdfcer_model::view::DocumentView;
 
 use crate::font::coredata::{self, BaseEncoding, Std14};
@@ -905,8 +906,7 @@ fn load_composite(
             // `doc.slice` (decision 018 §4) — a session view has two
             // buffers, so a span cannot be applied to one of them alone.
             Object::Stream(s) => doc
-                .slice(s.data_span)
-                .and_then(|raw| pdfcer_core::filters::decode_stream(&s.dict, raw).ok())
+                .decoded_stream(s)
                 .map_or(CidToGid::Identity, CidToGid::Stream),
             _ => CidToGid::Identity,
         }
@@ -1408,8 +1408,7 @@ fn embedded_program(doc: &DocumentView<'_>, descriptor: &Dict) -> Option<Vec<u8>
         if let Object::Stream(stream) = obj
             // `doc.slice` (decision 018 §4): an embedded font program a
             // future Pass stages this session must be readable too.
-            && let Some(raw) = doc.slice(stream.data_span)
-            && let Ok(bytes) = pdfcer_core::filters::decode_stream(&stream.dict, raw)
+            && let Ok(bytes) = doc.decoded_stream(stream)
             && !bytes.is_empty()
         {
             return Some(bytes);

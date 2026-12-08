@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
 
 use super::{ColorDiagnostics, ColorSpace, Colorant, resolve_object};

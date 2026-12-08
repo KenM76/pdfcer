@@ -143,9 +143,10 @@
 use std::sync::Arc;
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::function::PdfFunction;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_function::function::PdfFunction;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::source::ObjectSource;
 use pdfcer_model::view::DocumentView;
 
 use crate::color::{ColorDiagnostics, ColorSpace};
@@ -1113,10 +1114,7 @@ impl Shading {
         // Table 78, which governs all seven types identically.
         // ---------------------------------------------------------------
         let mesh = if let Geometry::Mesh { shading_type } = geometry {
-            let decoded = stream.and_then(|st| {
-                let raw = doc.slice(st.data_span)?;
-                pdfcer_core::filters::decode_stream(&st.dict, raw).ok()
-            });
+            let decoded = stream.and_then(|st| doc.decoded_stream(st).ok());
             let outcome = match (stream, decoded.as_deref()) {
                 (None, _) => Err(crate::mesh::MeshRefusal::NotAStream),
                 (Some(_), None) => Err(crate::mesh::MeshRefusal::Undecodable),

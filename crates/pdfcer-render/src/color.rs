@@ -38,12 +38,12 @@
 //!
 //! | Space | Treatment |
 //! |---|---|
-//! | `DeviceGray`/`DeviceRGB`/`DeviceCMYK` | Exact, via [`pdfcer_core::color`] — the one conversion site in the project (see [`crate::gstate`]'s module docs for why). |
+//! | `DeviceGray`/`DeviceRGB`/`DeviceCMYK` | Exact, via [`pdfcer_color::color`] — the one conversion site in the project (see [`crate::gstate`]'s module docs for why). |
 //! | `CalGray`, `CalRGB` | Full §8.6.5.2/.3 decode to CIE XYZ, then XYZ→sRGB (see "White points" below). |
 //! | `Lab` | Full §8.6.5.4 decode, including the piecewise `g(x)`. |
 //! | `ICCBased` | **The spec's own fallback**, not an approximation pdfcer invented — see [`ColorSpace::IccBased`]. |
 //! | `Indexed` | Full §8.6.6.3, string *and* stream lookups, normative index clamp. |
-//! | `Separation`, `DeviceN` | Parsed in full, **tint transform evaluated** via [`pdfcer_core::function`] — [`ColorDiagnostics::tint_transforms_applied`] counts the successes, [`ColorDiagnostics::tint_transform_not_applied`] the residue (a missing or unusable `/tintTransform`). |
+//! | `Separation`, `DeviceN` | Parsed in full, **tint transform evaluated** via [`pdfcer_function::function`] — [`ColorDiagnostics::tint_transforms_applied`] counts the successes, [`ColorDiagnostics::tint_transform_not_applied`] the residue (a missing or unusable `/tintTransform`). |
 //! | `Pattern` | `PatternType 2` (shading) and `PatternType 1` (tiling, `crate::tiling`) are **painted**; unresolvable names and refused patterns are counted in [`ColorDiagnostics::patterns_unpainted`]. |
 //!
 //! ### Why `Separation`/`DeviceN` stop short of the transform
@@ -54,7 +54,7 @@
 //! There is no colorant-matching step to implement at all. What is missing
 //! was only the second half — a §7.10 function evaluator (types 0/2/3/4).
 //! **That evaluator landed**: it lives in `pdfcer-core` as
-//! [`pdfcer_core::function`], deliberately in ONE place because images
+//! [`pdfcer_function::function`], deliberately in ONE place because images
 //! (`DeviceN` samples), shadings and tint transforms all need it, and two
 //! evaluators that disagree would paint the same colour two ways in one
 //! document. [`separation_to_rgb`] and [`device_n_to_rgb`] call it, so a
@@ -126,9 +126,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::filters;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::source::ObjectSource;
 use pdfcer_model::view::DocumentView;
 
 use crate::gstate::Rgb;
@@ -420,7 +420,7 @@ pub enum ColorSpace {
         /// malformed file (the element is Required), and the fallback is
         /// the neutral stand-in with the shortfall counted, rather than
         /// refusing a space whose colorant name is still useful.
-        tint: Option<Arc<pdfcer_core::function::PdfFunction>>,
+        tint: Option<Arc<pdfcer_function::function::PdfFunction>>,
         /// `alternateSpace` — "may be any device or CIE-based colour space
         /// but may not be another special colour space", so the recursion
         /// here is exactly one level deep.
@@ -447,7 +447,7 @@ pub enum ColorSpace {
         alternate: Arc<ColorSpace>,
         /// `tintTransform` (§7.10), loaded — one input per name, one
         /// output per component of `alternate`. See `Separation::tint`.
-        tint: Option<Arc<pdfcer_core::function::PdfFunction>>,
+        tint: Option<Arc<pdfcer_function::function::PdfFunction>>,
         /// Per component, the `Separation` space `/Colorants` gives for it
         /// ("the appearance of that colorant alone", Table 71), or `None`.
         /// Empty when no component has one. Process components never do.
@@ -994,7 +994,7 @@ pub struct ColorDiagnostics {
     /// the space's component count.
     ///
     /// This counts a property of the **file**, not a gap in pdfcer: the
-    /// §7.10 evaluator ([`pdfcer_core::function`]) is wired into both
+    /// §7.10 evaluator ([`pdfcer_function::function`]) is wired into both
     /// [`separation_to_rgb`] and [`device_n_to_rgb`], and a conformant
     /// space paints the document's own colour and increments
     /// [`Self::tint_transforms_applied`] instead. The field doc formerly
@@ -1714,10 +1714,7 @@ fn resolve_icc_based(
     // propagated: see the `profile` field's own documentation for why
     // refusing the colour space would be worse than the spec's own fallback.
     let profile: Option<Arc<[u8]>> = match stream_obj {
-        Some(Object::Stream(s)) => doc
-            .slice(s.data_span)
-            .and_then(|raw| pdfcer_core::filters::decode_stream(&s.dict, raw).ok())
-            .map(Arc::from),
+        Some(Object::Stream(s)) => doc.decoded_stream(s).ok().map(Arc::from),
         _ => None,
     };
 
@@ -1821,11 +1818,9 @@ fn resolve_indexed(
     let lookup: Vec<u8> = match lookup_obj {
         Object::String(bytes) => bytes.clone(),
         Object::Stream(stream) => {
-            // `doc.slice`, not `span.slice(doc.bytes())`: on a session view
-            // the payload may live in the staging half and there is no
-            // single buffer to index (decision 018 §4).
-            let raw = doc.slice(stream.data_span)?;
-            filters::decode_stream(&stream.dict, raw).ok()?
+            // Through the view, not `span.slice(doc.bytes())`: on a session
+            // view the payload may live in the staging half (decision 018 §4).
+            doc.decoded_stream(stream).ok()?
         }
         _ => {
             diag.note("Indexed lookup is neither a string nor a stream");
@@ -1930,8 +1925,8 @@ fn load_tint(
     doc: &DocumentView<'_>,
     obj: Option<&Object>,
     alternate_components: usize,
-) -> Option<Arc<pdfcer_core::function::PdfFunction>> {
-    let function = pdfcer_core::function::PdfFunction::load(doc, obj?).ok()?;
+) -> Option<Arc<pdfcer_function::function::PdfFunction>> {
+    let function = pdfcer_function::function::PdfFunction::load(doc, obj?).ok()?;
     (function.outputs() == alternate_components).then(|| Arc::new(function))
 }
 
@@ -1962,7 +1957,7 @@ fn load_tint(
 /// `/Alternate` handling (§8.6.5.5 / Table 66), so it needs no arm of its own
 /// — the same reasoning `BlendSpace::of` documents.
 fn tint_to_cmyk(
-    transform: Option<&pdfcer_core::function::PdfFunction>,
+    transform: Option<&pdfcer_function::function::PdfFunction>,
     alternate: &ColorSpace,
     comps: &[f32],
     diag: &mut ColorDiagnostics,
@@ -1986,7 +1981,7 @@ fn tint_to_cmyk(
 }
 
 fn tint_through(
-    function: &pdfcer_core::function::PdfFunction,
+    function: &pdfcer_function::function::PdfFunction,
     alternate: &ColorSpace,
     tints: &[f32],
     intent: CmykIntent,
@@ -2146,14 +2141,14 @@ fn indexed_to_rgb(
 ///   transform, per the clause; the screen appearance is pdfcer's choice
 ///   and is disclosed as one.
 /// - [`Colorant::Named`] evaluates the document's `/tintTransform` via
-///   [`pdfcer_core::function`] and hands the result to
+///   [`pdfcer_function::function`] and hands the result to
 ///   [`ColorSpace::to_rgb`]. Only a file whose transform is missing,
 ///   malformed or wrongly-shaped falls through to the neutral stand-in,
 ///   and that fall-through is counted.
 fn separation_to_rgb(
     colorant: &Colorant,
     alternate: &ColorSpace,
-    transform: Option<&pdfcer_core::function::PdfFunction>,
+    transform: Option<&pdfcer_function::function::PdfFunction>,
     tint: f32,
     intent: CmykIntent,
     diag: &mut ColorDiagnostics,
@@ -2229,7 +2224,7 @@ fn separation_to_rgb(
 fn device_n_to_rgb(
     names: &[Colorant],
     alternate: &ColorSpace,
-    transform: Option<&pdfcer_core::function::PdfFunction>,
+    transform: Option<&pdfcer_function::function::PdfFunction>,
     comps: &[f32],
     intent: CmykIntent,
     diag: &mut ColorDiagnostics,
@@ -2259,7 +2254,7 @@ fn device_n_to_rgb(
     }
     // The note names the FILE's shortfall, not pdfcer's. Its previous
     // wording — "NOT evaluated (no 7.10 function evaluator yet)" — was
-    // written before `pdfcer_core::function` existed and was left behind
+    // written before `pdfcer_function::function` existed and was left behind
     // when the evaluator was wired in directly above. It is the one stale
     // sentence in this file that a shell PRINTS, so an operator chasing a
     // grey spot colour was told to wait for a feature that had shipped
@@ -2487,8 +2482,8 @@ fn bradford_cone_inverse([l, m, s]: [f32; 3]) -> [f32; 3] {
 )]
 mod tests {
     use super::*;
-    use pdfcer_core::document::Document;
-    use pdfcer_core::page_tree;
+    use pdfcer_model::document::Document;
+    use pdfcer_model::page_tree;
 
     use crate::{RenderOptions, RenderedPage, render_page_with};
 
@@ -3169,7 +3164,7 @@ mod tests {
     /// own tint transform.**
     ///
     /// The fixture's transform is a Type 2 exponential onto
-    /// `[0.84 0 0.44 0.21]` CMYK — a green. Before `pdfcer_core::function`
+    /// `[0.84 0 0.44 0.21]` CMYK — a green. Before `pdfcer_function::function`
     /// existed this module could only render a NEUTRAL of the right
     /// lightness, because the mapping from tint to hue lives entirely
     /// inside that function and cannot be guessed. A spot-coloured
@@ -3179,7 +3174,7 @@ mod tests {
     ///
     /// It read `tint_transform_not_applied == 2` and carried a comment
     /// saying it was "the counter that must go to zero — without any other
-    /// change to this module's surface — when `pdfcer_core::function` is
+    /// change to this module's surface — when `pdfcer_function::function` is
     /// wired in".
     ///
     /// That is exactly what happened. The counter went to zero, this test

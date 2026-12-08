@@ -4,8 +4,9 @@
 use std::fmt::Write as _;
 
 use pdfcer_annot::region_mark::RegionMark;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::source::ObjectSource;
 
 use super::{PageMatch, PagePair, VisualCompareReport};
 
@@ -85,7 +86,8 @@ impl VisualCompareReport {
     /// index past `new`'s last page is skipped.
     #[must_use]
     pub fn region_marks(&self, new: &Document) -> Vec<RegionMark> {
-        let boxes: Vec<Rect> = page_tree::pages(new)
+        let boxes: Vec<Rect> = new
+            .page_list()
             .map(|p| p.iter().map(|p| p.crop_box).collect())
             .unwrap_or_default();
         let mut out = Vec::new();

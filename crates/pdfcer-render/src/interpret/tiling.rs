@@ -2,9 +2,9 @@
 //! §8.7.3): run the cell's content stream into a raster, then tile it
 //! through the path × clip mask. Geometry and ceilings: `crate::tiling`.
 
-use pdfcer_core::content::ContentChunks;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object, Stream};
+use pdfcer_model::content::ContentChunks;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object, Stream};
 use tiny_skia::{FillRule, Mask, Path, Pixmap, Transform};
 
 use super::{Interpreter, MAX_XOBJECT_DEPTH, clamp_region, run_nested};
@@ -111,7 +111,7 @@ impl Interpreter<'_> {
             return None;
         };
         let doc = self.doc;
-        let content = doc.slice(stream.data_span).and_then(|raw| {
+        let content = doc.stream_raw(stream).and_then(|raw| {
             let mut chunks = ContentChunks::from_stream(&stream.dict, raw);
             chunks.prime().ok().map(|()| chunks)
         });

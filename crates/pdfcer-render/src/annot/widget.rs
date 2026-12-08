@@ -4,12 +4,12 @@
 //! The appearance comes from [`pdfcer_core::widget_draw`], the same layout a
 //! redraw would write; here it is only painted, never stored.
 
-use pdfcer_core::annot::{Annotation, AppearanceKind};
+use pdfcer_annot::annot::{Annotation, AppearanceKind};
 use pdfcer_core::forms::{ButtonKind, FieldType};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::widget_draw::{SynthesizedAppearance, SynthesizedKind, WidgetAppearances};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{BlendMode, FillRule, PathBuilder, Stroke, Transform};
 
@@ -126,7 +126,7 @@ impl FormCache {
     fn need_appearances(&mut self, doc: &DocumentView<'_>) -> bool {
         *self
             .need_appearances
-            .get_or_insert_with(|| pdfcer_core::annot::need_appearances(doc))
+            .get_or_insert_with(|| pdfcer_annot::annot::need_appearances(doc))
     }
 }
 
@@ -168,7 +168,7 @@ pub(super) fn paint_synthesized_widget(
 }
 
 /// The diagnostic for a widget drawn without an `/AP`.
-fn synthesized_note(id: pdfcer_core::object::ObjId, drawn: &SynthesizedAppearance) -> String {
+fn synthesized_note(id: pdfcer_model::object::ObjId, drawn: &SynthesizedAppearance) -> String {
     let tail = "nothing was written to the file";
     match drawn.kind {
         SynthesizedKind::SignaturePlaceholder => format!(
@@ -267,7 +267,7 @@ fn paint_built(
         rect,
         policy.view_magnification,
     ));
-    let Ok(content) = pdfcer_core::content::ContentStream::parse(drawn.content) else {
+    let Ok(content) = pdfcer_model::content::ContentStream::parse(drawn.content) else {
         return false;
     };
     let resources = drawn

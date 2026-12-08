@@ -4,7 +4,7 @@
 //! reach before it paints. Once the ceiling is spent, everything left on
 //! the page is skipped and counted in `Diagnostics::content_truncated`.
 
-use pdfcer_core::content::Operation;
+use pdfcer_model::content::Operation;
 use tiny_skia::{FillRule, Path, PathSegment, Rect, Transform};
 
 use super::Interpreter;

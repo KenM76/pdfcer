@@ -127,11 +127,11 @@
 //! is named, never absorbed.
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::image_codec::{self, Codec, ImageCodecError};
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_image_codec::peak::DecodeLimits;
 use pdfcer_image_codec::sampling::MaskResample;
+use pdfcer_image_codec::{self as image_codec, Codec, ImageCodecError};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
 
 use crate::image::{decode_pairs, read_sample, resolve_space, row_stride};
@@ -1081,7 +1081,7 @@ fn mask_stream<'d>(
         return Err(MaskRefusal::NotAStream);
     };
     let raw = doc
-        .slice(stream.data_span)
+        .stream_raw(stream)
         .ok_or(MaskRefusal::Undecodable("stream bytes unavailable".into()))?;
     Ok((&stream.dict, raw))
 }

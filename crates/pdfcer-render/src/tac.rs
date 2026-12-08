@@ -10,8 +10,8 @@
 
 mod regions;
 
-use pdfcer_core::page_tree::Page;
 use pdfcer_core::preflight::{CoverageMeter, TacFailure, TacMeasurement, TacRequest};
+use pdfcer_model::page_tree::Page;
 
 use crate::cmyk_buffer::CmykBuffer;
 use crate::{Diagnostics, DocumentView, RenderError, RenderOptions, SeparationPreview};
@@ -54,14 +54,14 @@ impl TacRaster {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_render::{RenderOptions, total_area_coverage};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
 ///     include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf").to_vec(),
 /// )?;
-/// let pages = pdfcer_core::page_tree::pages(&doc)?;
+/// let pages = pdfcer_model::page_tree::pages(&doc)?;
 /// let tac = total_area_coverage(&doc.view(), &pages[0], 0.5, &RenderOptions::default())?;
 /// assert_eq!(tac.tenths.len(), (tac.width * tac.height) as usize);
 /// # Ok(())

@@ -42,7 +42,7 @@
 //! CMYK 0,0,0,1). Colours are stored converted to RGB at set time.
 //!
 //! **The conversion itself is not here.** All three device spaces
-//! delegate to [`pdfcer_core::color`], which is the single conversion
+//! delegate to [`pdfcer_color::color`], which is the single conversion
 //! site in the project — the `k`/`K` operators, `DeviceCMYK` image
 //! samples, and `pdfcer-core`'s decomposed-object colour record all pass
 //! through the same function. Two CMYK conversions that disagree would
@@ -53,7 +53,7 @@
 //! Note the consequence for `DeviceCMYK`'s initial colour: CMYK
 //! `(0,0,0,1)` is solid **black ink**, which the calibrated conversion
 //! renders as a warm near-black rather than `#000000`. That is the
-//! reference behaviour, not a defect — see `pdfcer_core::color`'s module
+//! reference behaviour, not a defect — see `pdfcer_color::color`'s module
 //! docs §1–§2 for why an untagged device colour has no "correct" RGB
 //! and pdfcer is therefore choosing rather than matching.
 
@@ -313,7 +313,7 @@ impl Rgb {
         b: 0.0,
     };
 
-    /// Build from a `[r, g, b]` triple as [`pdfcer_core::color`] returns one.
+    /// Build from a `[r, g, b]` triple as [`pdfcer_color::color`] returns one.
     const fn from_triple([r, g, b]: [f32; 3]) -> Self {
         Self { r, g, b }
     }
@@ -322,17 +322,17 @@ impl Rgb {
     /// (§8.6.4.2).
     #[must_use]
     pub fn from_gray(v: f32) -> Self {
-        Self::from_triple(pdfcer_core::color::gray_to_srgb(v))
+        Self::from_triple(pdfcer_color::color::gray_to_srgb(v))
     }
 
     /// From DeviceRGB components (`rg`/`RG`) — §8.6.4.3.
     #[must_use]
     pub fn from_rgb(r: f32, g: f32, b: f32) -> Self {
-        Self::from_triple(pdfcer_core::color::rgb_to_srgb(r, g, b))
+        Self::from_triple(pdfcer_color::color::rgb_to_srgb(r, g, b))
     }
 
     /// From DeviceCMYK components (`k`/`K`) — §8.6.4.4, via the operator's
-    /// chosen conversion in [`pdfcer_core::color::cmyk_to_srgb_with`].
+    /// chosen conversion in [`pdfcer_color::color::cmyk_to_srgb_with`].
     ///
     /// The intent is a **parameter rather than a global** because §8.6.4.4
     /// mandates no conversion at all: the answer is the operator's, so it
@@ -342,7 +342,7 @@ impl Rgb {
     /// exactly the property `tools/render-parity` depends on not having.
     #[must_use]
     pub fn from_cmyk(intent: CmykIntent, c: f32, m: f32, y: f32, k: f32) -> Self {
-        Self::from_triple(pdfcer_core::color::cmyk_to_srgb_with(intent, c, m, y, k))
+        Self::from_triple(pdfcer_color::color::cmyk_to_srgb_with(intent, c, m, y, k))
     }
 }
 
@@ -474,7 +474,7 @@ pub struct GraphicsState {
     /// with its own answer (`RelativeColorimetric` per ISO 32000-2 §11.4.7).
     /// Reusing this field for that conversion would apply a source-side choice
     /// to a destination-side one.
-    pub rendering_intent: pdfcer_core::color::RenderingIntent,
+    pub rendering_intent: pdfcer_color::color::RenderingIntent,
     /// `/UseBlackPtComp` (ISO 32000-2 Table 57, §8.6.5.9): `Some(true)` for
     /// `/ON`, `Some(false)` for `/OFF`, `None` for `/Default` or never set,
     /// which leaves the choice to the `black_point_compensation` setting.
@@ -658,7 +658,7 @@ impl GraphicsState {
             overprint_fill: false,
             overprint_mode: 0,
             // Table 52's *Initial value* for the rendering intent.
-            rendering_intent: pdfcer_core::color::RenderingIntent::RelativeColorimetric,
+            rendering_intent: pdfcer_color::color::RenderingIntent::RelativeColorimetric,
             // Table 57's initial value is `Default`.
             use_black_pt_comp: None,
             clip: None,

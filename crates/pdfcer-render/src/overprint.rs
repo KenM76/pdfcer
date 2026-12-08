@@ -878,7 +878,7 @@ impl InkPair {
     fn to_cmyk(self, r: f32, g: f32, b: f32) -> [f32; 4] {
         match self {
             Self::Naive => rgb_to_cmyk(r, g, b),
-            Self::Calibrated(intent) => pdfcer_core::color::srgb_to_cmyk_fast(intent, r, g, b),
+            Self::Calibrated(intent) => pdfcer_color::color::srgb_to_cmyk_fast(intent, r, g, b),
         }
     }
 
@@ -887,7 +887,7 @@ impl InkPair {
             Self::Naive => cmyk_to_rgb(cmyk),
             Self::Calibrated(intent) => {
                 let [c, m, y, k] = cmyk;
-                let [r, g, b] = pdfcer_core::color::cmyk_to_srgb_with(intent, c, m, y, k);
+                let [r, g, b] = pdfcer_color::color::cmyk_to_srgb_with(intent, c, m, y, k);
                 (r, g, b)
             }
         }

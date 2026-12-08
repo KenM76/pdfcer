@@ -5,7 +5,7 @@
 //! so, off-canvas, and should state the limits listed on
 //! [`white_margin_crop`].
 
-use pdfcer_core::page_tree::{Page, Rect};
+use pdfcer_model::page_tree::{Page, Rect};
 
 use crate::{DocumentView, RenderError, RenderOptions, render_page_with_view};
 
@@ -64,7 +64,7 @@ pub enum WhiteMarginError {
 /// # Example
 ///
 /// ```no_run
-/// # fn run(view: &pdfcer_render::DocumentView<'_>, page: &pdfcer_core::page_tree::Page)
+/// # fn run(view: &pdfcer_render::DocumentView<'_>, page: &pdfcer_model::page_tree::Page)
 /// # -> Result<(), pdfcer_render::WhiteMarginError> {
 /// match pdfcer_render::white_margin_crop(view, page, 6.0)? {
 ///     Some(found) => println!("crop to {:?}", found.crop),

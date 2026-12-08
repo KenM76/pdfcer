@@ -105,9 +105,9 @@ pub(crate) fn tile_plan(
 /// answers (tile 0 answers one outside the sheet, as out of range).
 pub(crate) fn render_tiled(
     doc: &pdfcer_model::view::DocumentView<'_>,
-    page: &pdfcer_core::page_tree::Page,
+    page: &pdfcer_model::page_tree::Page,
     scale: f32,
-    region: Option<pdfcer_core::page_tree::Rect>,
+    region: Option<pdfcer_model::page_tree::Rect>,
     fine: &crate::RenderOptions,
     plan: &TilePlan,
 ) -> Result<RenderedPage, RenderError> {

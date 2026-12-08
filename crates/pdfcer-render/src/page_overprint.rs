@@ -2,7 +2,7 @@
 //! Acrobat Output Preview's "Page has overprint", answered from the
 //! renderer's own reading of the graphics state rather than a second scan.
 
-use pdfcer_core::page_tree::Page;
+use pdfcer_model::page_tree::Page;
 
 use crate::{Diagnostics, DocumentView, RenderError, RenderOptions, SeparationPreview};
 
@@ -70,14 +70,14 @@ impl PageOverprint {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_render::{RenderOptions, page_overprint};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::from_bytes(
 ///     include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf").to_vec(),
 /// )?;
-/// let pages = pdfcer_core::page_tree::pages(&doc)?;
+/// let pages = pdfcer_model::page_tree::pages(&doc)?;
 /// let found = page_overprint(&doc.view(), &pages[0], &RenderOptions::default())?;
 /// assert!(found.set && found.takes_effect);
 /// # Ok(())

@@ -233,8 +233,8 @@ mod white_margins;
 pub mod writer_seam;
 pub mod xfa;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::Page;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Page;
 use tiny_skia::{Pixmap, Transform};
 
 // `DocumentView` is a parameter type of this crate's public entry points
@@ -305,7 +305,7 @@ pub use tiny_skia;
 // Re-export the core types the rendering surface is built around, so a
 // consumer can name them, `DocumentView` included, through this crate alone.
 #[doc(inline)]
-pub use pdfcer_core::{PdfError, PdfVersion};
+pub use pdfcer_model::{PdfError, PdfVersion};
 
 /// Maximum pixmap edge, in pixels (pdfcer policy, `ARCHITECTURE.md`
 /// §10.1): bounds the raster allocation. 16,384 px of RGBA is exactly
@@ -580,7 +580,7 @@ pub fn page_composites_in_ink(
 pub enum RenderError {
     /// The page's content streams failed to decode or tokenize.
     #[error(transparent)]
-    Content(#[from] pdfcer_core::content::ContentError),
+    Content(#[from] pdfcer_model::content::ContentError),
     /// The caller asked for this render to stop
     /// ([`cancel::RenderCancel`]).
     ///
@@ -865,7 +865,7 @@ pub fn render_page_region(
     doc: &DocumentView<'_>,
     page: &Page,
     scale: f32,
-    region: pdfcer_core::page_tree::Rect,
+    region: pdfcer_model::page_tree::Rect,
     options: &RenderOptions,
 ) -> Result<RenderedPage, RenderError> {
     render_impl(doc, page, scale, Some(region), options)
@@ -883,7 +883,7 @@ fn render_impl(
     doc: &DocumentView<'_>,
     page: &Page,
     scale: f32,
-    region: Option<pdfcer_core::page_tree::Rect>,
+    region: Option<pdfcer_model::page_tree::Rect>,
     options: &RenderOptions,
 ) -> Result<RenderedPage, RenderError> {
     // The rasteriser's arithmetic is caught here, and this is the ONLY
@@ -968,7 +968,7 @@ fn render_impl_rasterize(
     doc: &DocumentView<'_>,
     page: &Page,
     scale: f32,
-    region: Option<pdfcer_core::page_tree::Rect>,
+    region: Option<pdfcer_model::page_tree::Rect>,
     band: Option<banding::Band>,
     options: &RenderOptions,
 ) -> Result<RenderedPage, RenderError> {
@@ -1020,7 +1020,7 @@ fn render_impl_rasterize(
 pub(crate) fn raster_geometry(
     page: &Page,
     scale: f32,
-    region: Option<pdfcer_core::page_tree::Rect>,
+    region: Option<pdfcer_model::page_tree::Rect>,
 ) -> Result<(u32, u32, Transform, gstate::Mat64), RenderError> {
     let (page_w, page_h, page_ctm) = page_device_geometry(page, scale);
     // `base_ctm64` is the one the interpreter composes `cm` against;
@@ -1062,7 +1062,7 @@ fn paint_page_content(
     canvas: &mut canvas::Canvas<'_>,
 ) -> Result<Diagnostics, RenderError> {
     Ok(if scope.paints_page_content() {
-        let mut content = pdfcer_core::content::ContentChunks::from_page(doc, page)?;
+        let mut content = pdfcer_model::content::ContentChunks::from_page(doc, page)?;
         content.prime()?;
         let initial = gstate::GraphicsState::default_with_ctm64(base_ctm64);
         // §11.4.7 / §11.3.4 — THE PAGE'S BLENDING COLOUR SPACE, read
@@ -1447,7 +1447,7 @@ fn rasterize_at(
     doc: &DocumentView<'_>,
     page: &Page,
     scale: f32,
-    region: Option<pdfcer_core::page_tree::Rect>,
+    region: Option<pdfcer_model::page_tree::Rect>,
     band: Option<banding::Band>,
     options: &RenderOptions,
     (width, height, base_ctm, base_ctm64): (u32, u32, Transform, gstate::Mat64),
@@ -1675,7 +1675,7 @@ fn flatten_page_group_over_white(pixmap: &mut Pixmap) {
 #[must_use]
 pub fn region_device_geometry(
     page_ctm: Transform,
-    region: pdfcer_core::page_tree::Rect,
+    region: pdfcer_model::page_tree::Rect,
 ) -> Option<(u32, u32, f32, f32)> {
     #[allow(clippy::cast_possible_truncation)]
     let corners = [
@@ -1711,7 +1711,7 @@ pub fn region_device_geometry(
 /// Whole device pixels from the page raster's top-left to region `g`'s, for
 /// `device_clip::with_lattice_anchor`; zero when it is not a whole pixel.
 pub(crate) fn region_lattice_anchor(
-    crop: pdfcer_core::page_tree::Rect,
+    crop: pdfcer_model::page_tree::Rect,
     rotate: u16,
     scale: f32,
     g: &RegionGeometry,
@@ -1770,7 +1770,7 @@ pub(crate) fn region_lattice_anchor(
 pub fn region_base_geometry(
     page: &Page,
     scale: f32,
-    region: pdfcer_core::page_tree::Rect,
+    region: pdfcer_model::page_tree::Rect,
 ) -> Option<RegionGeometry> {
     region_base_geometry_of(
         page.crop_box,
@@ -1860,10 +1860,10 @@ pub struct RegionGeometry {
 /// implementation on the replay side.
 #[must_use]
 pub fn region_base_geometry_of(
-    crop: pdfcer_core::page_tree::Rect,
+    crop: pdfcer_model::page_tree::Rect,
     rotate: u16,
     scale: f32,
-    region: pdfcer_core::page_tree::Rect,
+    region: pdfcer_model::page_tree::Rect,
 ) -> Option<RegionGeometry> {
     // NARROW TO `f32` FIRST, EXACTLY AS `page_device_geometry` DOES, then
     // widen. This looks like a pointless round trip and is the difference
@@ -2079,7 +2079,7 @@ mod jxl_fixtures;
 )]
 mod tests {
     use super::*;
-    use pdfcer_core::object::ObjId;
+    use pdfcer_model::object::ObjId;
 
     /// Assemble a classic (§7.5.4 cross-reference *table*) PDF from
     /// numbered object bodies and return its first page.
@@ -2109,7 +2109,7 @@ mod tests {
                 .as_bytes(),
         );
         let doc = Document::from_bytes(buf).unwrap();
-        let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);
+        let page = pdfcer_model::page_tree::pages(&doc).unwrap().remove(0);
         (doc, page)
     }
 
@@ -2318,7 +2318,7 @@ mod tests {
         // the strongest single statement available, since it exercises the
         // corner mapping under rotation and compares against a known-good
         // raster rather than against itself.
-        let whole = pdfcer_core::page_tree::Rect::from_corners(0.0, 0.0, 100.0, 100.0);
+        let whole = pdfcer_model::page_tree::Rect::from_corners(0.0, 0.0, 100.0, 100.0);
         let got =
             render_page_region(&doc.view(), &page, 1.0, whole, &RenderOptions::default()).unwrap();
         assert_eq!(
@@ -2335,7 +2335,7 @@ mod tests {
 
         // Now a genuine sub-region: the top-left quarter of the DEVICE image,
         // which under 90° CW comes from the page-space rect x∈[0,50], y∈[50,100].
-        let quarter = pdfcer_core::page_tree::Rect::from_corners(0.0, 50.0, 50.0, 100.0);
+        let quarter = pdfcer_model::page_tree::Rect::from_corners(0.0, 50.0, 50.0, 100.0);
         let tile = render_page_region(&doc.view(), &page, 1.0, quarter, &RenderOptions::default())
             .unwrap();
         assert_eq!((tile.pixmap.width(), tile.pixmap.height()), (50, 50));
@@ -2412,7 +2412,7 @@ mod tests {
     fn std14_without_widths_uses_the_afm_metrics() {
         // §9.6.2.2: the standard 14 may omit `/Widths` entirely, in
         // which case the advances come from the AFM tables in
-        // `pdfcer_core::fontdata` — keyed by GLYPH NAME, so this
+        // `pdfcer_fonts::fontdata` — keyed by GLYPH NAME, so this
         // exercises the whole encoding → name → width chain, not just
         // an array index. Helvetica's `H` is 722 either way, so the two
         // font dictionaries must render identically.
@@ -3064,7 +3064,7 @@ mod tests {
         // With the scale as written: `90 * 19 999 993 = 1 799 999 370`,
         // which is not a multiple of 128, so `f32` must round it -- and
         // 128 device pixels is a third of this 400 px viewport.
-        let region = pdfcer_core::page_tree::Rect {
+        let region = pdfcer_model::page_tree::Rect {
             llx: 90.0,
             lly: 90.0,
             urx: 90.000_02,
@@ -3151,7 +3151,7 @@ mod tests {
         let (doc, page) =
             doc_with_content("0 0 0 rg 90.000002 90.000002 0.000008 0.000008 re f", "");
 
-        let region = pdfcer_core::page_tree::Rect {
+        let region = pdfcer_model::page_tree::Rect {
             llx: 90.0,
             lly: 90.0,
             urx: 90.000_02,
@@ -3800,7 +3800,7 @@ mod tests {
         // samples and the `k` operator are two entirely different code paths
         // — one goes through `image::Space::to_rgb` per sample, the other
         // through `interpret`'s operator dispatch — and both must land on the
-        // single conversion in `pdfcer_core::color`. Two conversions that
+        // single conversion in `pdfcer_color::color`. Two conversions that
         // disagree would paint an image and a filled rectangle of the same
         // CMYK in different colours inside one document, which is the exact
         // failure this crate's single-conversion-site rule exists to prevent.
@@ -4487,7 +4487,7 @@ mod tests {
         let q = jpx_probes(&out);
         // Sample 0 is pure cyan ink; sample 3 is pure black ink; sample
         // 7 is no ink at all. The bounds are the CALIBRATED conversion's
-        // (`pdfcer_core::color`): solid cyan is (0, 174, 239) — cyan-ish but
+        // (`pdfcer_color::color`): solid cyan is (0, 174, 239) — cyan-ish but
         // well short of the naive formula's (0, 255, 255) — and solid black
         // ink alone is the reference's warm near-black (35, 31, 32), NOT
         // #000000. Only "no ink" is still exactly paper white, which is

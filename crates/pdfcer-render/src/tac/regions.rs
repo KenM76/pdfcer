@@ -1,8 +1,8 @@
 //! Over-limit pixels grouped into regions: 8-connected components of
 //! eighth-inch cells, each bounded by its exact over-limit pixels.
 
-use pdfcer_core::page_tree::{Page, Rect};
 use pdfcer_core::preflight::{TacMeasurement, TacRegion, TacRequest};
+use pdfcer_model::page_tree::{Page, Rect};
 
 use super::TacRaster;
 

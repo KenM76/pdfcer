@@ -3,7 +3,7 @@
 //! low-precision pipeline's colour, and per tile the paints reaching it,
 //! in one integer texture.
 
-use pdfcer_core::page_tree::Rect as PageRect;
+use pdfcer_model::page_tree::Rect as PageRect;
 use tiny_skia::{Color, FillRule, Path, PathSegment, Transform};
 
 use super::bins::{TILE_H, TILE_W};

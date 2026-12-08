@@ -4,8 +4,9 @@
 //! the size reduction cost on screen?) and usable for any two revisions
 //! with the same page count.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, PageTreeError};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::PageTreeError;
+use pdfcer_model::source::ObjectSource;
 use pdfcer_optimize::ssim::structural_similarity;
 use tiny_skia::Pixmap;
 
@@ -130,7 +131,7 @@ pub fn visual_diff(
     after: &Document,
     options: &VisualDiffOptions,
 ) -> Result<Vec<Result<PageDiff, VisualDiffError>>, PageTreeError> {
-    let (a, b) = (page_tree::pages(before)?, page_tree::pages(after)?);
+    let (a, b) = (before.page_list()?, after.page_list()?);
     let render = |doc: &Document, page, side| {
         render_page_with(doc, page, options.scale, &options.render)
             .map_err(|source| VisualDiffError::Render { side, source })

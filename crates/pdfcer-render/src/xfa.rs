@@ -7,9 +7,9 @@
 //! [`LayoutPage`], not a branch inside [`crate::render_page`]: the caller
 //! chooses which page set it is showing. Nothing is written to the file.
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::object::Dict;
 use pdfcer_core::xfa::{LayoutPage, PaintNote, PaintOptions, Template, XfaImages, paint_page_with};
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::object::Dict;
 use tiny_skia::{Pixmap, Transform};
 
 use crate::{

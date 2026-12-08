@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use pdfcer_core::fontdata::{BaseEncoding, encoding_glyph_name, glyph_name_to_unicode};
+use pdfcer_fonts::fontdata::{BaseEncoding, encoding_glyph_name, glyph_name_to_unicode};
 
 use crate::font::sfnt::{format4, read_u16, read_u32};
 

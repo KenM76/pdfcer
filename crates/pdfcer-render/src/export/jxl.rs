@@ -153,7 +153,7 @@ fn verify(
     height: u32,
     has_alpha: bool,
 ) -> Result<u8, ExportError> {
-    let back = pdfcer_core::image_codec::jxl::decode_pixels(encoded)
+    let back = pdfcer_image_codec::jxl::decode_pixels(encoded)
         .map_err(|e| encoder_error(format!("the file does not decode back: {e}")))?;
     if back.width != width || back.height != height || back.colour_channels != 3 {
         return Err(encoder_error(format!(

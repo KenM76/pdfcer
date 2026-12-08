@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 
-use pdfcer_core::content::{ChunkTruncation, ContentChunks, ContentStream};
+use pdfcer_model::content::{ChunkTruncation, ContentChunks, ContentStream};
 
 use super::{Diagnostics, Interpreter};
 use crate::cancel::RenderCancel;

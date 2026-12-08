@@ -141,8 +141,8 @@ use crate::device_clip::{FitMask, FitPaint};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::{Page, Rect as PageRect};
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::{Page, Rect as PageRect};
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{FillRule, Mask, Path, Pixmap, Stroke, Transform};
 
@@ -150,7 +150,7 @@ use crate::canvas::{Brush, BrushSpec, Canvas, LayerPaint};
 use crate::font::RenderOptions;
 use crate::interpret::Diagnostics;
 use crate::{RenderError, RenderedPage};
-use pdfcer_core::image_codec::peak::DecodeLimits;
+use pdfcer_image_codec::peak::DecodeLimits;
 
 pub(crate) mod shading_op;
 pub use shading_op::{ShadingArea, ShadingOp};
@@ -591,7 +591,7 @@ pub struct DisplayList {
     /// at a scale of two million recovers it to the nearest ~128 device
     /// pixels. A recorded list outlives its `Page`, so the box has to be
     /// carried rather than re-read.
-    page_box: pdfcer_core::page_tree::Rect,
+    page_box: pdfcer_model::page_tree::Rect,
     /// See [`Self::page_box`].
     page_rotate: u16,
     /// The page's `/UserUnit`, carried for the same reason as
@@ -1178,7 +1178,7 @@ fn record_impl(
             canvas.refuse(PoisonReason::ColorantBuffer);
         }
         let mut diagnostics = if scope.paints_page_content() {
-            let mut content = pdfcer_core::content::ContentChunks::from_page(doc, page)?;
+            let mut content = pdfcer_model::content::ContentChunks::from_page(doc, page)?;
             content.prime()?;
             let initial = crate::gstate::GraphicsState::default_with_ctm(page_ctm);
             let mut diagnostics = crate::interpret::run_on(
@@ -1672,7 +1672,7 @@ pub(crate) struct ExportState {
     /// different font within the walk.
     pub text_fonts: Vec<(
         Arc<crate::text::LoadedFont>,
-        Option<Arc<pdfcer_core::text_extract::ExtractFont>>,
+        Option<Arc<pdfcer_text::text_extract::ExtractFont>>,
     )>,
     /// Where the tallied approximations were made (`Pass 700.12`).
     pub sites: crate::export_sites::SiteLog,
@@ -2113,7 +2113,7 @@ impl RecorderState {
     pub(crate) fn text_font_unicode(
         &self,
         font: &Arc<crate::text::LoadedFont>,
-    ) -> Option<Option<Arc<pdfcer_core::text_extract::ExtractFont>>> {
+    ) -> Option<Option<Arc<pdfcer_text::text_extract::ExtractFont>>> {
         let export = self.export.as_ref()?;
         export
             .text_fonts
@@ -2126,7 +2126,7 @@ impl RecorderState {
     pub(crate) fn register_text_font(
         &mut self,
         font: &Arc<crate::text::LoadedFont>,
-        unicode: Option<Arc<pdfcer_core::text_extract::ExtractFont>>,
+        unicode: Option<Arc<pdfcer_text::text_extract::ExtractFont>>,
     ) {
         if self.text_font_unicode(font).is_some() {
             return;

@@ -97,8 +97,8 @@
 //!   empty box, and a nonzero box that is wrong makes the result
 //!   "unpredictable" rather than clipped. See [`Type3Font::font_bbox`].
 
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, Object};
 use pdfcer_model::view::DocumentView;
 
 /// Codes in a simple font's encoding (§9.6): one byte.

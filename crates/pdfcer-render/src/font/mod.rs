@@ -51,8 +51,8 @@ pub(crate) mod webfont;
 use crate::annot::AnnotationScope;
 use pdfcer_annot::options::MissingAppearanceState;
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::image_codec::peak::DecodeLimits;
 use pdfcer_image_codec::CmykJpegPolarity;
+use pdfcer_image_codec::peak::DecodeLimits;
 use pdfcer_image_codec::sampling::{MagnifyFilter, MaskResample, MinifyFilter};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -574,9 +574,9 @@ pub struct RenderOptions {
     /// is: counted in `Diagnostics::annotations_out_of_scope`, and every
     /// other annotation counter still sees it. An id matching no annotation
     /// on the page is ignored. Identities come from
-    /// `pdfcer_core::annot::Annotation::id` or, for a ce dimension,
+    /// `pdfcer_annot::annot::Annotation::id` or, for a ce dimension,
     /// `DimensionRecord::annot`.
-    pub omit_annotations: Vec<pdfcer_core::object::ObjId>,
+    pub omit_annotations: Vec<pdfcer_model::object::ObjId>,
     /// **Which classes** of annotation to paint when [`Self::annotations`]
     /// permits any — the four-way Acrobat print scope (Document / Document
     /// and Markups / Document and Stamps / Form fields only) plus pdfcer's
@@ -593,7 +593,7 @@ pub struct RenderOptions {
     pub annotation_scope: AnnotationScope,
     /// Paint annotations as a print of the page does rather than as a screen
     /// shows it (ISO 32000-1 §12.5.3 Table 165): an annotation appears when
-    /// [`pdfcer_core::annot::Annotation::prints`] says so, so Print clear
+    /// [`pdfcer_annot::annot::Annotation::prints`] says so, so Print clear
     /// leaves it out and NoView does not. Default `false`. Which classes are
     /// painted is still [`Self::annotation_scope`].
     pub print_intent: bool,
@@ -638,7 +638,7 @@ pub struct RenderOptions {
     ///
     /// The value is a SCALE FACTOR where `1.0` is 100 %. §8.11.4.4 never
     /// defines the quantity; the unit is sourced from §12.3.2.2 and
-    /// Annex C.2 (see `pdfcer_core::annot::apply_view_usage`).
+    /// Annex C.2 (see `pdfcer_annot::annot::apply_view_usage`).
     ///
     /// A viewer must re-render when this changes — §8.11.4.5 requires the
     /// dictionaries to be reapplied "whenever there is a change to a
@@ -870,13 +870,13 @@ pub struct RenderOptions {
     /// push button with no `/AP` is built in the requested state. An entry
     /// in [`Self::appearance_states`] overrides this for its annotation.
     /// Never writes the document.
-    pub widget_state: pdfcer_core::annot::AppearanceKind,
+    pub widget_state: pdfcer_annot::annot::AppearanceKind,
     /// Per-annotation appearance choices, by annotation object id, applied
     /// to any annotation subtype as [`Self::widget_state`] is to widgets.
     /// Empty by default; the first entry for an id wins.
     pub appearance_states: Vec<(
-        pdfcer_core::object::ObjId,
-        pdfcer_core::annot::AppearanceKind,
+        pdfcer_model::object::ObjId,
+        pdfcer_annot::annot::AppearanceKind,
     )>,
     /// What to paint for a markup annotation with no `/AP`: drawn from its
     /// own geometry at view time (decision 203), or left blank. Default
@@ -1117,7 +1117,7 @@ pub struct RenderPolicy<'a> {
     /// See [`RenderOptions::print_intent`]. Read by the annotation walk.
     pub print_intent: bool,
     /// See [`RenderOptions::omit_annotations`]. Read by the annotation walk.
-    pub omit_annotations: &'a [pdfcer_core::object::ObjId],
+    pub omit_annotations: &'a [pdfcer_model::object::ObjId],
     /// See [`RenderOptions::invisible_text`].
     pub invisible_text: Option<crate::InvisibleTextPaint>,
     /// See [`RenderOptions::overprint_preview`].
@@ -1133,11 +1133,11 @@ pub struct RenderPolicy<'a> {
     /// See [`RenderOptions::field_highlight`].
     pub field_highlight: Option<crate::FieldHighlight>,
     /// See [`RenderOptions::widget_state`].
-    pub widget_state: pdfcer_core::annot::AppearanceKind,
+    pub widget_state: pdfcer_annot::annot::AppearanceKind,
     /// See [`RenderOptions::appearance_states`].
     pub appearance_states: &'a [(
-        pdfcer_core::object::ObjId,
-        pdfcer_core::annot::AppearanceKind,
+        pdfcer_model::object::ObjId,
+        pdfcer_annot::annot::AppearanceKind,
     )],
     /// See [`RenderOptions::markup_without_ap`].
     pub markup_without_ap: crate::MarkupWithoutAp,
@@ -1391,7 +1391,7 @@ impl Default for RenderOptions {
             widgets_without_ap: crate::WidgetsWithoutAp::Draw,
             need_appearances: crate::NeedAppearances::Honour,
             field_highlight: None,
-            widget_state: pdfcer_core::annot::AppearanceKind::Normal,
+            widget_state: pdfcer_annot::annot::AppearanceKind::Normal,
             appearance_states: Vec::new(),
             markup_without_ap: crate::MarkupWithoutAp::FromGeometry,
             free_text_c: crate::FreeTextC::Fill,
@@ -1514,7 +1514,7 @@ impl RenderOptions {
     /// ```no_run
     /// # use pdfcer_render::{RenderOptions, InkProbeSource};
     /// let options = RenderOptions::default().with_ink_probe(612, 440);
-    /// # let page: pdfcer_core::page_tree::Page = unimplemented!();
+    /// # let page: pdfcer_model::page_tree::Page = unimplemented!();
     /// # let doc: pdfcer_model::view::DocumentView<'_> = unimplemented!();
     /// let rendered = pdfcer_render::render_page_with_view(&doc, &page, 2.0, &options)?;
     /// if let Some(probe) = rendered.diagnostics.ink_probe {
@@ -1745,7 +1745,7 @@ impl RenderOptions {
     /// (§8.11), returning `self` for chaining.
     ///
     /// The set REPLACES the document's default configuration. Build it
-    /// from [`pdfcer_core::annot::optional_content_default_off`] and apply
+    /// from [`pdfcer_annot::annot::optional_content_default_off`] and apply
     /// the operator's toggles — passing only the groups the operator
     /// touched would show every layer the document had turned off. See
     /// [`crate::LayerVisibility`].
@@ -1758,7 +1758,7 @@ impl RenderOptions {
     /// [`Self::omit_annotations`]), returning `self` for chaining.
     ///
     /// ```
-    /// use pdfcer_core::object::ObjId;
+    /// use pdfcer_model::object::ObjId;
     /// let options = pdfcer_render::RenderOptions::default()
     ///     .with_omit_annotations([ObjId::new(12, 0)]);
     /// assert_eq!(options.omit_annotations, [ObjId::new(12, 0)]);
@@ -1766,7 +1766,7 @@ impl RenderOptions {
     #[must_use]
     pub fn with_omit_annotations(
         mut self,
-        ids: impl IntoIterator<Item = pdfcer_core::object::ObjId>,
+        ids: impl IntoIterator<Item = pdfcer_model::object::ObjId>,
     ) -> Self {
         self.omit_annotations = ids.into_iter().collect();
         self
@@ -1857,14 +1857,14 @@ impl RenderOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::annot::AppearanceKind;
+    /// use pdfcer_annot::annot::AppearanceKind;
     /// use pdfcer_render::RenderOptions;
     ///
     /// let options = RenderOptions::default().with_widget_state(AppearanceKind::Down);
     /// assert_eq!(options.widget_state, AppearanceKind::Down);
     /// ```
     #[must_use]
-    pub const fn with_widget_state(mut self, kind: pdfcer_core::annot::AppearanceKind) -> Self {
+    pub const fn with_widget_state(mut self, kind: pdfcer_annot::annot::AppearanceKind) -> Self {
         self.widget_state = kind;
         self
     }
@@ -1875,8 +1875,8 @@ impl RenderOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::annot::AppearanceKind;
-    /// use pdfcer_core::object::ObjId;
+    /// use pdfcer_annot::annot::AppearanceKind;
+    /// use pdfcer_model::object::ObjId;
     /// use pdfcer_render::RenderOptions;
     ///
     /// let one = ObjId::new(12, 0);
@@ -1889,8 +1889,8 @@ impl RenderOptions {
         mut self,
         states: impl IntoIterator<
             Item = (
-                pdfcer_core::object::ObjId,
-                pdfcer_core::annot::AppearanceKind,
+                pdfcer_model::object::ObjId,
+                pdfcer_annot::annot::AppearanceKind,
             ),
         >,
     ) -> Self {
@@ -2019,7 +2019,7 @@ mod render_policy_tests {
         // options, so it is set here too: a projection that dropped it
         // would render every layer the document turns off, which is
         // exactly the operator choice this gate exists to protect.
-        let hidden = crate::LayerVisibility::hiding([pdfcer_core::object::ObjId::new(10, 0)]);
+        let hidden = crate::LayerVisibility::hiding([pdfcer_model::object::ObjId::new(10, 0)]);
         let options = RenderOptions::default()
             .with_cmyk_intent(pdfcer_color::color::CmykIntent::NeutralBlack)
             .with_page_blend_space_source(pdfcer_color::policy::PageBlendSpaceSource::DeviceNative)
@@ -2044,10 +2044,10 @@ mod render_policy_tests {
             .with_widgets_without_ap(crate::WidgetsWithoutAp::Blank)
             .with_need_appearances(crate::NeedAppearances::AsStored)
             .with_field_highlight(Some(crate::FieldHighlight::new([1, 2, 3, 4], [5, 6, 7, 8])))
-            .with_widget_state(pdfcer_core::annot::AppearanceKind::Down)
+            .with_widget_state(pdfcer_annot::annot::AppearanceKind::Down)
             .with_appearance_states([(
-                pdfcer_core::object::ObjId::new(3, 0),
-                pdfcer_core::annot::AppearanceKind::Rollover,
+                pdfcer_model::object::ObjId::new(3, 0),
+                pdfcer_annot::annot::AppearanceKind::Rollover,
             )])
             .with_markup_without_ap(crate::MarkupWithoutAp::Blank)
             .with_free_text_c(crate::FreeTextC::Border)
@@ -2112,11 +2112,11 @@ mod render_policy_tests {
                 // NOT the default (`None`).
                 field_highlight: Some(crate::FieldHighlight::new([1, 2, 3, 4], [5, 6, 7, 8])),
                 // NOT the default (`Normal`).
-                widget_state: pdfcer_core::annot::AppearanceKind::Down,
+                widget_state: pdfcer_annot::annot::AppearanceKind::Down,
                 // NOT the default (empty).
                 appearance_states: &[(
-                    pdfcer_core::object::ObjId::new(3, 0),
-                    pdfcer_core::annot::AppearanceKind::Rollover,
+                    pdfcer_model::object::ObjId::new(3, 0),
+                    pdfcer_annot::annot::AppearanceKind::Rollover,
                 )],
                 // NOT the default (`FromGeometry`).
                 markup_without_ap: crate::MarkupWithoutAp::Blank,

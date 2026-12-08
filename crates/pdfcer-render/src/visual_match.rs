@@ -2,8 +2,8 @@
 //! and an order-preserving alignment of two signature lists, so inserted,
 //! deleted and reordered pages pair up with the page they came from.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::Page;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Page;
 
 use crate::{RenderError, RenderOptions, render_page_with};
 

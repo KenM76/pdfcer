@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::function::PdfFunction;
+use pdfcer_function::function::PdfFunction;
 
 use crate::display_list::Op;
 

@@ -1,6 +1,6 @@
 //! # Content-stream interpreter → tiny-skia rasterization (Pass 1 slice)
 //!
-//! Executes the semantic projection of `pdfcer_core::content` against a
+//! Executes the semantic projection of `pdfcer_model::content` against a
 //! [`tiny_skia::Pixmap`]. Spec sources: `iso32000__s__8.2.md` (operator
 //! categories/state machine), `iso32000__s__8.3.md` (CTM, row-vector
 //! convention), `iso32000__s__8.4.md`/`8.4.3.md` (graphics state,
@@ -133,14 +133,14 @@ use std::sync::Arc;
 pub(crate) use windows::Content;
 use windows::{held_bytes, run_windows};
 
-use pdfcer_core::content::{
+use pdfcer_model::content::{
     ContentChunks, ContentError, ContentStream, ContentTokenKind, Operation,
 };
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object, Stream};
-use pdfcer_core::span::ByteSpan;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object, Stream};
+use pdfcer_model::source::{ObjectSource, ResourceCategory};
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{
     FillRule, FilterQuality, LineCap as SkCap, LineJoin as SkJoin, Mask, Path, PathBuilder, Pixmap,
@@ -217,7 +217,7 @@ const MAX_SAMPLES: usize = 12;
 pub struct Diagnostics {
     /// `Contents` entries on this page that named an object the file does
     /// not contain, and so contributed no content stream to the raster
-    /// (mirrors [`pdfcer_core::page_tree::Page::contents_unresolved`]).
+    /// (mirrors [`pdfcer_model::page_tree::Page::contents_unresolved`]).
     ///
     /// This is the one diagnostic here that is decided **before**
     /// interpretation starts — it is a property of the page dictionary,
@@ -232,7 +232,7 @@ pub struct Diagnostics {
     /// `true` when this page's `/Resources` was on neither the page nor any
     /// ancestor, so the dictionary every name in the content stream was
     /// looked up in is the **empty** one pdfcer supplied
-    /// ([`pdfcer_core::page_tree::Page::resources_defaulted`]).
+    /// ([`pdfcer_model::page_tree::Page::resources_defaulted`]).
     ///
     /// Like [`Self::contents_streams_unresolved`] this is decided before
     /// interpretation and copied in by the render entry point — it is a
@@ -255,10 +255,10 @@ pub struct Diagnostics {
     pub page_resources_defaulted: bool,
     /// How the page's effective crop box — the rectangle this render is
     /// framed by — relates to the `/CropBox` the file wrote
-    /// ([`pdfcer_core::page_tree::Page::crop_box_resolution`]). `Clipped`:
+    /// ([`pdfcer_model::page_tree::Page::crop_box_resolution`]). `Clipped`:
     /// it overhung the media box and was intersected (ISO 32000-2
     /// §14.11.2.1). `Unusable`: no overlap, so the media box framed the page.
-    pub page_crop_box: pdfcer_core::page_tree::BoxResolution,
+    pub page_crop_box: pdfcer_model::page_tree::BoxResolution,
     /// Operators recognized but not yet implemented (XObjects,
     /// shading, marked content and Type 3 glyph procedures), with
     /// occurrence counts folded into one number.
@@ -1344,7 +1344,7 @@ pub struct Diagnostics {
     /// the operator pixel cap (decision 227).
     pub images_over_limit: usize,
     /// The largest refusal behind [`Diagnostics::images_over_limit`], at
-    /// most one per [`pdfcer_core::image_codec::SizeLimit`], so a shell can
+    /// most one per [`pdfcer_image_codec::SizeLimit`], so a shell can
     /// say what the budget would have to be raised to.
     pub largest_over_limit: Vec<crate::image::LimitRefusal>,
     /// Images refused because a codec **sub-feature** is unimplemented,
@@ -1646,7 +1646,7 @@ pub struct Diagnostics {
     ///
     /// A `BTreeMap` so a batch report's key order is deterministic.
     ///
-    /// [`Appearance::None`]: pdfcer_core::annot::Appearance::None
+    /// [`Appearance::None`]: pdfcer_annot::annot::Appearance::None
     pub annotations_without_ap: BTreeMap<String, usize>,
     /// Annotations suppressed from on-screen display by the Hidden or
     /// NoView flag (§12.5.3, Table 165). Honoured (not painted) AND
@@ -3342,7 +3342,7 @@ impl<'a> Interpreter<'a> {
             // The only non-operator "operation" the projection yields is
             // a complete inline image (§8.9.7) — one indivisible
             // graphics object, params already normalized out of the
-            // Table 93/94 abbreviations by `pdfcer_core::content`, so it
+            // Table 93/94 abbreviations by `pdfcer_model::content`, so it
             // takes exactly the same rendering path as an image
             // XObject.
             if let ContentTokenKind::InlineImage { params, data } = &op.operator.kind {
@@ -3497,7 +3497,7 @@ impl<'a> Interpreter<'a> {
             b"ri" => {
                 if let Some(n) = last_name(op) {
                     self.gs.current.rendering_intent =
-                        pdfcer_core::color::RenderingIntent::from_name(&n);
+                        pdfcer_color::color::RenderingIntent::from_name(&n);
                     self.diag.rendering_intents_set += 1;
                 }
             }
@@ -4165,14 +4165,10 @@ impl<'a> Interpreter<'a> {
             && canvas.text_font_unicode(&font).is_none()
         {
             let unicode = self
-                .resources
-                .get(b"Font")
-                .map(|o| self.doc.resolve(o))
+                .doc
+                .named_resource(self.resources, ResourceCategory::Font, &name[..])
                 .and_then(Object::as_dict)
-                .and_then(|fonts| fonts.get(&name[..]))
-                .map(|o| self.doc.resolve(o))
-                .and_then(Object::as_dict)
-                .map(|d| Arc::new(pdfcer_core::text_extract::ExtractFont::resolve(self.doc, d)));
+                .map(|d| Arc::new(pdfcer_text::text_extract::ExtractFont::resolve(self.doc, d)));
             canvas.register_text_font(&font, unicode);
         }
     }
@@ -4185,12 +4181,8 @@ impl<'a> Interpreter<'a> {
             return hit.clone();
         }
         let dict = self
-            .resources
-            .get(b"Font")
-            .map(|o| self.doc.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|fonts| fonts.get(name))
-            .map(|o| self.doc.resolve(o))
+            .doc
+            .named_resource(self.resources, ResourceCategory::Font, name)
             .and_then(Object::as_dict);
 
         let loaded = match dict {
@@ -4521,7 +4513,7 @@ impl<'a> Interpreter<'a> {
             self.diag.note(b"Type3(CharProcs entry is not a stream)");
             return;
         };
-        let Some(raw) = doc.slice(stream.data_span) else {
+        let Some(raw) = doc.stream_raw(stream) else {
             self.diag.type3_glyphs_missing += 1;
             return;
         };
@@ -4992,13 +4984,9 @@ impl<'a> Interpreter<'a> {
         // with a 4-unit stroke.
         let ext = name
             .and_then(|n| {
-                self.resources
-                    .get(b"ExtGState")
-                    .map(|o| self.doc.resolve(o))?
-                    .as_dict()?
-                    .get(n)
+                self.doc
+                    .named_resource(self.resources, ResourceCategory::ExtGState, n)
             })
-            .map(|o| self.doc.resolve(o))
             .and_then(Object::as_dict);
         let Some(ext) = ext else {
             self.diag.tolerated += 1;
@@ -5342,7 +5330,7 @@ impl<'a> Interpreter<'a> {
         // `gs`, and would be wrong on a document that sets it once at the top.
         if let Some(Object::Name(n)) = ext.get(b"RI").map(|o| self.doc.resolve(o)) {
             self.gs.current.rendering_intent =
-                pdfcer_core::color::RenderingIntent::from_name(n.as_bytes());
+                pdfcer_color::color::RenderingIntent::from_name(n.as_bytes());
             self.diag.rendering_intents_set += 1;
         }
         if let Some(Object::Name(n)) = ext.get(b"UseBlackPtComp").map(|o| self.doc.resolve(o)) {
@@ -5454,7 +5442,7 @@ impl<'a> Interpreter<'a> {
         let doc = self.doc;
         let magnification = self.policy.view_magnification;
         self.oc_off.get_or_insert_with(|| {
-            let mut off = pdfcer_core::annot::optional_content_default_off(doc);
+            let mut off = pdfcer_annot::annot::optional_content_default_off(doc);
             // §8.11.4.5: only a VIEWER examines `/AS`. `None` here is a
             // print or aggregate render, for which the `/D`-initial state
             // is not just adequate but required.
@@ -5462,7 +5450,7 @@ impl<'a> Interpreter<'a> {
                 // The notes are dropped HERE on purpose: this is the
                 // render path, and it has no channel to report them on.
                 // The shells surface them from their own call.
-                let _ = pdfcer_core::annot::apply_view_usage(doc, &mut off, magnification);
+                let _ = pdfcer_annot::annot::apply_view_usage(doc, &mut off, magnification);
             }
             off
         })
@@ -5526,7 +5514,7 @@ impl<'a> Interpreter<'a> {
         };
         let hidden = {
             let off = self.oc_off_set().clone();
-            pdfcer_core::annot::oc_is_hidden(doc, id, &off)
+            pdfcer_annot::annot::oc_is_hidden(doc, id, &off)
         };
         self.mc_stack.push(hidden);
         if hidden {
@@ -5605,11 +5593,7 @@ impl<'a> Interpreter<'a> {
             self.diag.note(b"sh(no shading name operand)");
             return;
         };
-        let entry = resources
-            .get(b"Shading")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|shadings| shadings.get(&name));
+        let entry = doc.resource_entry(resources, ResourceCategory::Shading, &name);
         let Some(entry) = entry else {
             self.diag.shading.refused += 1;
             self.diag.tolerated += 1;
@@ -6418,7 +6402,7 @@ impl<'a> Interpreter<'a> {
     /// `/UseBlackPtComp` when the file set `/ON` or `/OFF`, else the
     /// `black_point_compensation` setting (§8.6.5.9 leaves `/Default` to the
     /// processor).
-    fn conversion(&self, intent: pdfcer_core::color::RenderingIntent) -> crate::icc::Conversion {
+    fn conversion(&self, intent: pdfcer_color::color::RenderingIntent) -> crate::icc::Conversion {
         let bpc = self.gs.current.use_black_pt_comp;
         crate::icc::Conversion::new(intent, bpc.unwrap_or(self.policy.black_point_compensation))
             .preserving_cmyk(self.policy.preserve_calibrated_cmyk)
@@ -7475,11 +7459,7 @@ impl<'a> Interpreter<'a> {
         };
         let doc = self.doc;
         let resources = self.resources;
-        let entry = resources
-            .get(b"Pattern")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|patterns| patterns.get(&name));
+        let entry = doc.resource_entry(resources, ResourceCategory::Pattern, &name);
         let Some(entry) = entry else {
             // §8.6.6.2: an unresolvable pattern name has no defined
             // recovery. Counted as unpainted, not as a paint.
@@ -7802,11 +7782,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        let entry = resources
-            .get(b"XObject")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|xobjects| xobjects.get(&name));
+        let entry = doc.resource_entry(resources, ResourceCategory::XObject, &name);
         let Some(entry) = entry else {
             // §8.8: an unresolvable name in the XObject subdictionary is
             // spec-undefined. No-op + diagnostic.
@@ -7841,7 +7817,7 @@ impl<'a> Interpreter<'a> {
         let oc_hidden_here = match stream.dict.get(b"OC").and_then(|o| o.as_reference()) {
             Some(oc) => {
                 let off = self.oc_off_set().clone();
-                pdfcer_core::annot::oc_is_hidden(doc, oc, &off)
+                pdfcer_annot::annot::oc_is_hidden(doc, oc, &off)
             }
             None => false,
         };
@@ -7858,7 +7834,7 @@ impl<'a> Interpreter<'a> {
         match subtype {
             Some(b"Image") => {
                 if !oc_hidden_here {
-                    self.do_image(&stream.dict, stream.data_span, canvas);
+                    self.do_image(stream, canvas);
                 }
             }
             Some(b"Form") => self.do_form(id, stream, canvas, oc_hidden_here),
@@ -7873,7 +7849,7 @@ impl<'a> Interpreter<'a> {
                 self.diag.note(b"Do(XObject without /Subtype)");
                 if stream.dict.contains_key(b"Width") && stream.dict.contains_key(b"Height") {
                     if !oc_hidden_here {
-                        self.do_image(&stream.dict, stream.data_span, canvas);
+                        self.do_image(stream, canvas);
                     }
                 } else if stream.dict.contains_key(b"BBox") {
                     self.do_form(id, stream, canvas, oc_hidden_here);
@@ -8046,7 +8022,7 @@ impl<'a> Interpreter<'a> {
         // annotation appearance is one — has its content stream in the R45
         // staging half, which is precisely why authored annotations never
         // appeared on the canvas before Pass 17.0.
-        let Some(raw) = doc.slice(stream.data_span) else {
+        let Some(raw) = doc.stream_raw(stream) else {
             self.diag.tolerated += 1;
             return;
         };
@@ -8552,15 +8528,15 @@ impl<'a> Interpreter<'a> {
 
     /// `Do` on an image XObject: pull the still-encoded sample bytes out
     /// of the file and hand them to the shared image path.
-    fn do_image(&mut self, dict: &Dict, data: ByteSpan, canvas: &mut Canvas<'_>) {
+    fn do_image(&mut self, stream: &Stream, canvas: &mut Canvas<'_>) {
         // See `run_form`: resolved through the view, so an image XObject
         // staged this session resolves too (decision 018 §4).
         let doc = self.doc;
-        let Some(raw) = doc.slice(data) else {
+        let Some(raw) = doc.stream_raw(stream) else {
             self.diag.tolerated += 1;
             return;
         };
-        self.draw_image(dict, raw, canvas, ImageOrigin::XObject);
+        self.draw_image(&stream.dict, raw, canvas, ImageOrigin::XObject);
     }
 
     /// Decode and paint one sampled image — the single path shared by
@@ -8710,7 +8686,7 @@ impl<'a> Interpreter<'a> {
             Some(Object::Name(n)) => Some(n.as_bytes().to_vec()),
             _ => None,
         };
-        let image_intent = pdfcer_core::color::image_intent(
+        let image_intent = pdfcer_color::color::image_intent(
             self.gs.current.rendering_intent,
             image_intent_name.as_deref(),
             is_stencil,

@@ -67,6 +67,7 @@ mod need_appearances_and_field_highlight;
 mod nonisolated_group_sees_its_backdrop;
 mod nonseparable_blend_differential;
 mod nonstd14_widths;
+mod object_source_in_memory;
 mod oc_chain_matches_the_painter;
 mod ocr_layer_is_invisible;
 mod output_intent_choice;

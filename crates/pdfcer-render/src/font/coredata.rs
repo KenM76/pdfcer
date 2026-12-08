@@ -2,7 +2,7 @@
 //!
 //! `pdfcer-render` names every standard-14 metric, standard-14
 //! descriptor and Annex D encoding lookup through **this** module
-//! rather than through `pdfcer_core::fontdata` directly. The indirection
+//! rather than through `pdfcer_fonts::fontdata` directly. The indirection
 //! is one line of code and it buys a real property: the crate boundary
 //! between "font *data*" and "font *programs*" stays visible at every
 //! call site.
@@ -24,4 +24,4 @@
 //! resolved glyph names through different tables, a document could be
 //! searched for text that is not what was painted.
 
-pub use pdfcer_core::fontdata::*;
+pub use pdfcer_fonts::fontdata::*;

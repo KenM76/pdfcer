@@ -1,6 +1,6 @@
 //! # Annotation appearance placement + painting (ISO 32000-1 §12.5.5)
 //!
-//! The **paint half** of Pass 6.0 (docs/decisions/008). [`pdfcer_core::annot`]
+//! The **paint half** of Pass 6.0 (docs/decisions/008). [`pdfcer_annot::annot`]
 //! walks a page's `/Annots`, decodes flags, and *selects* each
 //! annotation's normal (`/AP` `/N`) appearance stream; this module
 //! computes the §12.5.5 placement and paints the selected stream over the
@@ -56,12 +56,12 @@
 //!   corner where the page puts it and turns or scales about it — see
 //!   [`fixed_placement_ctm`].
 
-use pdfcer_core::annot::{Annotation, Appearance};
+use pdfcer_annot::annot::{Annotation, Appearance};
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::{Page, Rect};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::{Page, Rect};
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{Point, Transform};
 
@@ -538,12 +538,12 @@ pub(crate) fn survey_page_annotations(
         // readjusted based on usage application dictionaries."
         Some(v) => v.hidden_set().clone(),
         None => {
-            let mut off = pdfcer_core::annot::optional_content_default_off(doc);
+            let mut off = pdfcer_annot::annot::optional_content_default_off(doc);
             if let Some(magnification) = policy.view_magnification {
                 // The notes are dropped HERE on purpose: this is the
                 // render path, and it has no channel to report them on.
                 // The shells surface them from their own call.
-                let _ = pdfcer_core::annot::apply_view_usage(doc, &mut off, magnification);
+                let _ = pdfcer_annot::annot::apply_view_usage(doc, &mut off, magnification);
             }
             off
         }
@@ -557,7 +557,7 @@ pub(crate) fn survey_page_annotations(
     // below. The default paints nothing and the annotation is counted as
     // state-unresolved either way.
     let mut form = widget::FormCache::default();
-    for annot in &pdfcer_core::annot::page_annotations_with(doc, page.id, policy.missing_as) {
+    for annot in &pdfcer_annot::annot::page_annotations_with(doc, page.id, policy.missing_as) {
         diag.annotations_total += 1;
         if annot.is_widget() {
             diag.annotations_widget += 1;
@@ -601,7 +601,7 @@ pub(crate) fn survey_page_annotations(
         // visible). An /OC pointing at an OFF group hides the annotation,
         // counted alongside the flag-hidden ones (Pass 12.M2).
         if let Some(oc) = annot.oc
-            && pdfcer_core::annot::oc_is_hidden(doc, oc, &oc_off)
+            && pdfcer_annot::annot::oc_is_hidden(doc, oc, &oc_off)
         {
             diag.annotations_hidden += 1;
             continue;
@@ -738,7 +738,7 @@ fn paint_named_icon(
         policy.view_magnification,
     ));
 
-    let Ok(content) = pdfcer_core::content::ContentStream::parse(authored.ap_content) else {
+    let Ok(content) = pdfcer_model::content::ContentStream::parse(authored.ap_content) else {
         return false;
     };
     let resources = authored
@@ -1010,7 +1010,7 @@ fn fixed_placement_ctm(
 ///
 /// `None`, and deliberately without distinguishing why, when the annotation
 /// has no `/Rect`, its selected normal appearance is not a reachable stream
-/// (see [`pdfcer_core::annot::Appearance`], which *does* distinguish the
+/// (see [`pdfcer_annot::annot::Appearance`], which *does* distinguish the
 /// reasons), the stream has no readable `/BBox`, or the transformed box is
 /// degenerate on either axis — the case where step (b) would divide by zero
 /// and §12.5.5 specifies no handling. The paint path refuses to place in
@@ -1171,7 +1171,7 @@ mod tests {
     // back-compat wrappers, which is exactly the coverage those wrappers
     // need.
     use crate::{AnnotationClass, AnnotationScope, RenderOptions, render_page, render_page_with};
-    use pdfcer_core::document::Document;
+    use pdfcer_model::document::Document;
 
     /// Assemble a classic-xref PDF from numbered object bodies (raw bytes,
     /// for stream objects). Non-contiguous numbering is tolerated (gaps
@@ -1202,7 +1202,7 @@ mod tests {
                 .as_bytes(),
         );
         let doc = Document::from_bytes(buf).unwrap();
-        let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);
+        let page = pdfcer_model::page_tree::pages(&doc).unwrap().remove(0);
         (doc, page)
     }
 

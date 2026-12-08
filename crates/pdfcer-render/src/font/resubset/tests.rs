@@ -7,9 +7,9 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
 use pdfcer_fonts::resubset::FontUse;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 
 use super::*;
 use crate::font::augment::glyf::{read_loca, record};

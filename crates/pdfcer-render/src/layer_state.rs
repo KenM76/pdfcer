@@ -4,7 +4,7 @@
 //!
 //! ISO 32000-1 §8.11.4.3's default configuration (`/OCProperties /D`)
 //! says which layers a document wants shown when it is opened. That is a
-//! property of the *file*, and [`pdfcer_core::annot::optional_content_default_off`]
+//! property of the *file*, and [`pdfcer_annot::annot::optional_content_default_off`]
 //! reads it. This module carries the other thing: which layers the
 //! **operator** currently wants hidden, which is a property of the
 //! *session* and exists nowhere in the file.
@@ -52,7 +52,7 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::object::ObjId;
+use pdfcer_model::object::ObjId;
 
 /// The set of optional-content groups hidden for one render.
 ///
@@ -63,7 +63,7 @@ use pdfcer_core::object::ObjId;
 ///
 /// ```
 /// use pdfcer_render::LayerVisibility;
-/// use pdfcer_core::object::ObjId;
+/// use pdfcer_model::object::ObjId;
 ///
 /// let id = ObjId::new(10, 0);
 /// let v = LayerVisibility::hiding([id]);

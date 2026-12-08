@@ -2,11 +2,11 @@
 //! `/R` or `/D` (ISO 32000-1 §12.5.5 Table 168), from its `/AP`, a standard
 //! icon, its field data or its own geometry.
 
-use pdfcer_core::annot::{Annotation, Appearance, AppearanceKind, select_appearance};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Page;
+use pdfcer_annot::annot::{Annotation, Appearance, AppearanceKind, select_appearance};
 use pdfcer_core::widget_draw::SynthesizedKind;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::Transform;
 
