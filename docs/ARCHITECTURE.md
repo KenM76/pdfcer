@@ -5103,8 +5103,8 @@ STALE, a GREW entry (a listed item larger than its recorded size) fails.
 raises one. A `type` kind fails any type with more than 50 inherent methods per
 crate (trait impls not counted); six god types are baselined, `EditSession`
 (1,177) first. A `git mv`'d file keeps its debt only by renaming its baseline line
-by hand. `tools/check-crate-size.py --write-baseline` likewise only lowers, and
-only for listed crates. The "640" above is the 2026-10-01 count, not the current one.
+by hand. Crate size is not ratcheted: `tools/check-crate-size.py` only reports
+(decision 235); `tools/check-crate-layering.py` gates tangling. The "640" above is the 2026-10-01 count, not the current one.
 
 **Why this exists.** `pdfcer-3d` (~4,700 production lines) was audited on
 Ken's question and found carrying four structural shortcuts — duplicated
@@ -14032,3 +14032,9 @@ Full record in `docs/decisions/233-accept-sha2-zeroize.md`. **Decides.** `rsa 0.
 Full record in `docs/decisions/234-structure-gates-are-ratchets-and-editsession-is-reshaped.md`. **Decides.** (1) `tools/check-code-structure.py` baselines carry sizes and fail a NEW, a GREW and a STALE entry; `--write-baseline` only lowers or drops; a new `type` kind fails a type with more than 50 inherent methods per crate (6 baselined god types, `EditSession` 1,177 the largest); `tools/check-crate-size.py` likewise only lowers. (2) Operator authorization, 2026-12-04, verbatim in the record: break up `EditSession`, make a revision before any big change, and do not stop work over a question best practice answers. (3) The plan: methods move by feature into borrowed handles (`session.dimensions().x()`), logic in the feature's crate where possible; each moved public method keeps a `#[deprecated]` forwarder recording `since` and whether its feature has a GUI (amended 2026-12-04, operator direction, record item 3a: a GUI feature's forwarder is deleted only when `pdfcer-gui` sends `reply_X166_migrated_<feature>.md`, never on a timer, and the engine pings the GUI channel if still unconfirmed two releases on; an engine-only or CLI-only feature's forwarder is deleted two releases after it ships, enforced by a check); order ce dimensions, forms, annotations, pages, text editing, redaction, signing, the rest; a revision is a local tag `pre-editsession-reshape-N` (not pushed); `docs/core-api/` updated in each move's commit. `pdfcer-gui` asked via `X166`. Extends 170 and 230.
 
 **Body-section effect.** §8.4 gains an amendment paragraph (sizes, GREW, the type gate); §4 and §3 get the handles as each slice ships (`Pass 805.0` first). **Decision ceiling.** Fills `234`; next free decision `235`. **New standing rule.** None.
+
+### 2026-12-08 (1881st filing, `Pass 827.0`, `af93fad7`) — decision 235: crate size is an advisory guide; tangling is gated
+
+Full record in `docs/decisions/235-crate-size-is-a-guide-tangling-is-gated.md`. **Decides.** Operator ruling, verbatim in the record: sizes are guides, tangling must not happen and is fixed on sight. (1) 40,000 production lines is reported, never failing; `tools/crate-size-baseline.txt` deleted. (2) `tools/check-crate-layering.py` + `tools/crate-layering.toml`: tiers `foundation < session < feature < render < core < adapters < cli`, dependencies point down, a feature -> feature edge needs a listed reason (six listed, machine-checked, a listed edge whose dependency is gone fails), `pdfcer-render` -> `pdfcer-core` marked debt (`X066`, `702.2`-`702.6`). (3) A tangle is fixed in the same session by moving the shared item down a tier; four removed by `Pass 827.0`. **Amends** decision 230 item 5 (and 234 item 1's crate-size clause); **realises** 230 item 3.
+
+**Body-section effect.** None to a body section; §8.4's crate-size paragraph is superseded by the record. **Decision ceiling.** Fills `235`; next free decision `236`. **New standing rule.** None (project `CLAUDE.md` rule 17 already states it).

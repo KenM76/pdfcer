@@ -192,3 +192,14 @@ part 1).
 
 Edges are checked by `cargo tree -p <crate> -e normal`; any further
 feature-to-feature edge is added here first.
+
+## Amendment 2026-12-08 (1881st filing): see decision 235
+
+Operator ruling: crate sizes are guides, not walls; tangling is what is gated.
+`docs/decisions/235-crate-size-is-a-guide-tangling-is-gated.md` **amends item 5**
+(the shrink-only crate-size ceiling is retired; `tools/crate-size-baseline.txt`
+deleted; the 40,000-line figure is reported, never failing) and **realises item 3**
+(feature-to-feature edges are now listed in `tools/crate-layering.toml` with
+reasons and machine-checked by `tools/check-crate-layering.py`; the listing table
+above is superseded by that file). Items 5's lint and panic-allow bullets are
+unchanged. The text above is left as written.
