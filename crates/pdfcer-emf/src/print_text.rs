@@ -39,6 +39,7 @@ pub struct EmfFace {
 struct Loaded {
     name: String,
     remap: BTreeMap<u16, u16>,
+    preview_print_only: bool,
 }
 
 /// The page's rebuilt fonts, by font identity.
@@ -121,6 +122,7 @@ impl PrintFonts {
         Ok(Loaded {
             name,
             remap: face.remap,
+            preview_print_only: face.preview_print_only,
         })
     }
 
@@ -161,6 +163,7 @@ impl PrintFonts {
         // simulate bold or italic on top of it.
         planned.weight = 0;
         planned.italic = false;
+        planned.preview_print_only = loaded.preview_print_only;
         Ok(planned)
     }
 }

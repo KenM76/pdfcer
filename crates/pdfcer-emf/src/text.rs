@@ -68,6 +68,10 @@ pub enum EmfText {
 pub struct EmfTextOutcome {
     /// Runs written as `EMR_EXTTEXTOUTW`.
     pub runs_as_text: usize,
+    /// [`EmfText::EmbeddedFonts`]: of [`Self::runs_as_text`], runs in a
+    /// font whose `OS/2.fsType` is Preview & Print only. A printer that
+    /// writes a document (a PDF or XPS printer) may draw them as outlines.
+    pub runs_preview_print_only: usize,
     /// Runs left as outlines: stroked, clipping, translucent, pattern,
     /// shading or blended text, or colour/clip changing within the run.
     pub fallback_paint: usize,
@@ -181,6 +185,8 @@ pub(crate) struct EmfTextRun {
     /// `LogFont.Weight`, 100..900.
     pub weight: i32,
     pub italic: bool,
+    /// The face is a loaded program licensed Preview & Print only.
+    pub preview_print_only: bool,
 }
 
 /// Decide one run.
@@ -260,6 +266,7 @@ pub(crate) fn placement(
         face,
         weight,
         italic,
+        preview_print_only: false,
     })
 }
 

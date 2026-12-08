@@ -8,6 +8,7 @@ use crate::font::webfont::{self, Naming, WebFontError};
 /// `OS/2.fsType` bits (OpenType `OS/2` table, `fsType` field).
 const FS_RESTRICTED_MASK: u16 = 0x000F;
 const FS_RESTRICTED: u16 = 0x0002;
+const FS_PREVIEW_PRINT: u16 = 0x0004;
 const FS_NO_SUBSETTING: u16 = 0x0100;
 const FS_BITMAP_ONLY: u16 = 0x0200;
 
@@ -19,6 +20,10 @@ pub struct PrintFace {
     pub data: Vec<u8>,
     /// Source glyph id → glyph id in `data`, for every requested id.
     pub remap: BTreeMap<u16, u16>,
+    /// `OS/2.fsType` is Preview & Print and nothing less restrictive.
+    /// Printing may use it, but a driver whose output is a document (a PDF
+    /// or XPS printer) may draw its text as outlines.
+    pub preview_print_only: bool,
 }
 
 /// Why a program cannot be printed as a font.
@@ -74,6 +79,7 @@ pub fn print_face(
         Ok(s) => Ok(PrintFace {
             data: s.font.data,
             remap: s.remap,
+            preview_print_only: fs & FS_RESTRICTED_MASK == FS_PREVIEW_PRINT,
         }),
         Err(WebFontError::Restricted) => Err(PrintFaceError::Restricted),
         Err(_) => Err(PrintFaceError::Unbuildable),
@@ -112,12 +118,13 @@ mod tests {
             build("subset-fstype-bitmaponly.ttf"),
             Err(PrintFaceError::BitmapOnly)
         );
-        for allowed in [
-            "subset-fstype-installable.ttf",
-            "subset-fstype-editable.ttf",
-            "subset-fstype-preview-print.ttf",
+        for (allowed, preview_print_only) in [
+            ("subset-fstype-installable.ttf", false),
+            ("subset-fstype-editable.ttf", false),
+            ("subset-fstype-preview-print.ttf", true),
         ] {
-            assert!(build(allowed).is_ok(), "{allowed}");
+            let face = build(allowed).expect(allowed);
+            assert_eq!(face.preview_print_only, preview_print_only, "{allowed}");
         }
     }
 

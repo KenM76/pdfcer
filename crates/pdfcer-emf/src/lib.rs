@@ -970,6 +970,9 @@ impl Writer<'_> {
                 {
                     Ok(text) => {
                         self.outcome.text.runs_as_text += 1;
+                        if text.preview_print_only {
+                            self.outcome.text.runs_preview_print_only += 1;
+                        }
                         self.ensure_clip(text.clip);
                         self.text_run(&text);
                     }
@@ -1381,6 +1384,7 @@ mod tests {
             face: "Arial".to_owned(),
             weight: 700,
             italic: true,
+            preview_print_only: false,
         };
         let body = logfont_record_body(&run, 1.0);
         assert_eq!(body.len() + 8, 368);

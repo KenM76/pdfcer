@@ -176,6 +176,18 @@ fn a_font_whose_licence_forbids_embedding_stays_outlines() {
 }
 
 #[test]
+fn a_preview_and_print_font_prints_as_text_and_is_counted() {
+    let doc = truetype_page(&fixture("text/subset-fstype-preview-print.ttf"), "ABC");
+    let out = export(&doc, EmfText::EmbeddedFonts, &[]);
+    assert_eq!(out.outcome.text.runs_as_text, 1, "{:?}", out.outcome.text);
+    assert_eq!(out.outcome.text.runs_preview_print_only, 1);
+    let editable = truetype_page(&fixture("text/subset-fstype-editable.ttf"), "ABC");
+    let out = export(&editable, EmfText::EmbeddedFonts, &[]);
+    assert_eq!(out.outcome.text.runs_as_text, 1);
+    assert_eq!(out.outcome.text.runs_preview_print_only, 0);
+}
+
+#[test]
 fn a_type3_font_stays_outlines() {
     let doc = page(
         "<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] \

@@ -116,6 +116,13 @@ fn report_text(index: usize, t: &EmfTextOutcome) {
             format!(" ({})", why.join(", "))
         }
     );
+    if t.runs_preview_print_only > 0 {
+        eprintln!(
+            "pdfcer: page {}: text: {} of the text run(s) use fonts licensed for preview & print only; a printer that writes a document (PDF, XPS) may turn them into outlines",
+            index + 1,
+            t.runs_preview_print_only
+        );
+    }
 }
 
 /// Say how page `index` (0-based) printed: `vector`, or `raster (why)`;
