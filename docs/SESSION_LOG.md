@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1869th filing) — Pass 805.0 step j shipped (`e0196dad`): 3D verbs on `three_d_mut()`
+
+**Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 805.0` part 10, step j, `e0196dad`:** 5 3D verbs (`add_3d_annotation`, `set_3d_poster`, `set_3d_views`, `set_3d_view_measurements`, `set_3d_opening_view`) moved to `ThreeDMut` (`session.three_d_mut()`, `crates/pdfcer-core/src/edit/three_d_handle/`). All mutate, so no read handle; `three_d()` stays free. 5 new deprecated `forwarder: gui` forwarders (248 -> 253); `EditSession` inherent methods 945 -> 940; baselines lowered only (crate-size core 258,461 -> 258,453, CLI 86,673 -> 86,667; `edit.rs` 41,925 -> 41,873, `reshape_spec` 118 -> 110, `cmd_bates_stamp` 108 -> 106). Core + CLI + session 7,346 passed, 0 failed; all listed gates green (481 core-api verbs, 278 clap subcommands). Revision tag `pre-editsession-reshape-6` = `ca8ee6ad` (local only). GUI notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_3d.md`. Full detail in the *Shipped* entry.
+- Step i filing commits `2fb30023` + `ff6127c6` (trimmed two signing `FEATURES.md` rows under the cap). CI run 47940860233 on `4beb877a` (step h) GREEN. Steps i + j to be pushed together after this filing.
+- **Deferred / carried:** font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; fuzz crate's calls to old annotation / ce dimension forwarders.
+
+**`FEATURES.md`:** no box changed; five 3D rows (embed, poster, named views, view measurements, opening view) now cite `session.three_d_mut().<verb>`, each tagged `xc: none "API reshape, no behaviour change"`; the embed row trimmed to stay under 1,200 chars.
+
+**For next session:** remaining `X161` handles (links, attachments, the rest); watch for `reply_X166_migrated_3d.md`. Release HELD until `805.0` / `X161` completes.
+
 ## 2026-12-07 (1868th filing) — Pass 805.0 step i shipped (`ca8ee6ad`): signing verbs on `signing()` / `signing_mut()`
 
 **Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**

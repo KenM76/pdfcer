@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 805.0 (part 10, step j) — the 5 3D verbs move onto `three_d_mut()` (`ThreeDMut`) (`X161`, decisions 230 + 234) — SHIPPED `e0196dad`, 2026-12-07 (1869th filing); on `x-filing`; unreleased; NOT COMPLETE
+
+Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): 3D verbs move onto feature handles (Pass 805.0 step j)"). Eighth feature handle, same recipe as steps c-i. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
+- **What moved:** 5 verbs off `EditSession` onto `session.three_d_mut()` (`ThreeDMut`, `crates/pdfcer-core/src/edit/three_d_handle/`): `add_3d_annotation`, `set_3d_poster`, `set_3d_views`, `set_3d_view_measurements`, `set_3d_opening_view`. All five mutate, so there is no read handle; the free function `three_d()` stays free. `edit/threed_{opening,poster,views,view_measures}.rs` moved into `three_d_handle/`.
+- **Forwarders:** 5 new deprecated `forwarder: gui` forwarders (248 -> 253). `EditSession` inherent methods 945 -> 940. Baselines lowered only: crate-size core 258,461 -> 258,453, CLI 86,673 -> 86,667; structure `edit.rs` 41,925 -> 41,873, `reshape_spec` 118 -> 110, `cmd_bates_stamp` 108 -> 106. Revision tag `pre-editsession-reshape-6` = `ca8ee6ad` (local only, not pushed).
+- **Verified (engineer-reported):** core + CLI + session 7,346 passed, 0 failed; 3D / print_ready filtered 73 core + 3 CLI; 5 3D doctests. Green: both clippy runs, rustdoc broken links denied, `check-clap-help` (278 subcommands), rustfmt, structure, crate-size, forwarders, `check-core-api-verbs` (481 verbs; handle documented in `docs/core-api` 02 §1.15).
+- **CI / push state (engineer-reported):** step i filing commits are `2fb30023` + `ff6127c6` (the latter trimmed two signing `FEATURES.md` rows under the 1,200-char cap). CI run 47940860233 on `4beb877a` (step h) went GREEN. Steps i and j are to be pushed together after this filing; not pushed at filing time.
+- **Delivered:** core `[x]`; cli n/a; gui pending (forwarders keep it building; notice `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_moved_3d.md`, reply requested as `reply_X166_migrated_3d.md`). `FEATURES.md`: no box change; five 3D rows (embed, poster replace, named views, view measurements, opening view) now cite `session.three_d_mut().<verb>` and gained `xc: none "API reshape, no behaviour change"`; the embed row was trimmed to stay under the cap.
+- **Remaining `X161` handles:** links, attachments, the rest. Earlier deferrals still open: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; the fuzz crate's calls to old annotation / ce dimension forwarders also still open.
+
 ### Pass 805.0 (part 9, step i) — the 6 signing verbs move onto `signing()` / `signing_mut()` handles (`X161`, decisions 230 + 234) — SHIPPED `ca8ee6ad`, 2026-12-07 (1868th filing); on `x-filing`; unreleased; NOT COMPLETE
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit message ("refactor(core): signing verbs move onto feature handles (Pass 805.0 step i)"). Seventh feature handle, same recipe as steps c-h. `805.0` stays IN PROGRESS. **No release until `805.0` completes.**
@@ -30656,7 +30666,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1866th filing; NEWEST): `Pass 805.0` step g (`370de9ab`, the 40 text-editing verbs on `text()` / `text_mut()`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next handles: redaction, signing, 3D, links, attachments, the rest (deferred from text: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`). Awaiting `reply_X166_migrated_text.md` from `pdfcer-gui`. Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
+> **Head (1869th filing; NEWEST): `Pass 805.0` step j (`e0196dad`, the 5 3D verbs on `three_d_mut()`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next handles: links, attachments, the rest (deferred: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`; fuzz crate's old forwarder calls). Steps i + j to be pushed together; awaiting `reply_X166_migrated_3d.md` (and `_signing`, `_redaction`, `_text`) from `pdfcer-gui`. Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
+>
+> **Superseded head (1866th filing): `Pass 805.0` step g (`370de9ab`, the 40 text-editing verbs on `text()` / `text_mut()`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next handles: redaction, signing, 3D, links, attachments, the rest (deferred from text: font embed / unembed, Bates and running text, `add_replace_text`, `unshare_form`). Awaiting `reply_X166_migrated_text.md` from `pdfcer-gui`. Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
 >
 > **Superseded head (1864th filing): `Pass 822.1` shipped (`51eab3f5`); `Pass 805.0` step f (`b3b3b741`) shipped; `Pass 805.0` remains the head of the `X161` reshape.** Next: push `b3b3b741` + `c7d7be32` + `51eab3f5` + filings, confirm CI green on GitHub, then the next `X161` handle (text editing). Next free Pass `824.0`; decision 235. Release HELD until `805.0` / `X161` completes. Engineer-reported; git and CI not checked from here.
 >
