@@ -21,7 +21,6 @@ pdfcer-model.workspace = true
 # Text-string decoding for /UF and /Desc (§7.9.2).
 pdfcer-fonts.workspace = true
 # Optional-content evaluation and annotation walking, for layers.
-pdfcer-annot.workspace = true
 # The AcroForm reader, for password_history's /Ff Password scan.
 pdfcer-forms.workspace = true
 thiserror = "2"

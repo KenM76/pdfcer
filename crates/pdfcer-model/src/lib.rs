@@ -43,6 +43,8 @@ pub mod limits;
 pub mod linearization;
 pub mod object;
 pub mod objstm;
+pub mod optional_content;
+pub mod page_annots;
 pub mod page_tree;
 pub mod parser;
 pub mod reach;

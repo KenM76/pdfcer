@@ -1180,13 +1180,13 @@ impl VectorObject {
 
     /// Whether the renderer leaves this object unpainted with the groups in
     /// `off` turned off (G211): hidden when ANY enclosing `/OC` is hidden,
-    /// by the same [`pdfcer_annot::annot::oc_is_hidden`] the renderer asks at each
+    /// by the same [`pdfcer_model::optional_content::oc_is_hidden`] the renderer asks at each
     /// `BDC` and `Do` (§8.11.3).
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// use pdfcer_annot::annot::optional_content_default_off;
+    /// use pdfcer_model::optional_content::optional_content_default_off;
     /// use pdfcer_model::document::Document;
     /// use pdfcer_model::page_tree::pages;
     /// use pdfcer_geom::geometry::Matrix;
@@ -1209,7 +1209,7 @@ impl VectorObject {
     ) -> bool {
         self.oc_chain()
             .iter()
-            .any(|&oc| pdfcer_annot::annot::oc_is_hidden(graph, oc, off))
+            .any(|&oc| pdfcer_model::optional_content::oc_is_hidden(graph, oc, off))
     }
 }
 

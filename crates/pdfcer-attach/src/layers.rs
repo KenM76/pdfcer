@@ -34,9 +34,9 @@
 //! ### 1. Visibility is delegated, never re-derived
 //!
 //! [`Layer::visible_by_default`] is computed by calling
-//! [`pdfcer_annot::annot::optional_content_default_off`] and testing membership.
+//! [`pdfcer_model::optional_content::optional_content_default_off`] and testing membership.
 //! That function is the **same** one
-//! [`pdfcer_annot::annot::oc_is_hidden`] uses to decide whether an annotation is
+//! [`pdfcer_model::optional_content::oc_is_hidden`] uses to decide whether an annotation is
 //! painted, and the same one `pdfcer-render`'s annotation pass calls.
 //!
 //! This is not code reuse for tidiness. A second resolver would drift —
@@ -242,7 +242,7 @@
 //! ### The `/BaseState /OFF` + unregistered-group caveat
 //!
 //! Table 101 says `/BaseState` initialises the states of **all** groups
-//! before `/ON`/`/OFF` override. [`pdfcer_annot::annot::optional_content_default_off`]
+//! before `/ON`/`/OFF` override. [`pdfcer_model::optional_content::optional_content_default_off`]
 //! implements "all groups" as "every group in `/OCProperties /OCGs`",
 //! because that array is the only enumeration of them the catalog offers.
 //!
@@ -266,7 +266,7 @@
 //! - **Evaluating an OCMD's visibility policy.** Table 99's `/P`
 //!   (`AllOn`/`AnyOn`/`AnyOff`/`AllOff`) and PDF 1.6's `/VE` visibility
 //!   expressions decide whether *content* is shown. That is
-//!   [`pdfcer_annot::annot::oc_is_hidden`]'s job. This module only *expands* an
+//!   [`pdfcer_model::optional_content::oc_is_hidden`]'s job. This module only *expands* an
 //!   OCMD to find which OCGs exist behind it; the policy is irrelevant to
 //!   the question "what layers does this document have?".
 //! - **`/VE` traversal for discovery.** A group named only inside a `/VE`
@@ -402,10 +402,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pdfcer_annot::annot::{optional_content_default_off, page_annotations};
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::optional_content::{oc_refs, optional_content_default_off};
+use pdfcer_model::page_annots::for_each_annot_dict;
 use pdfcer_model::page_tree::pages_in;
 
 mod values;
@@ -425,7 +426,7 @@ pub const MAX_LAYERS: usize = 4096;
 
 /// Maximum `/Order` nesting entered.
 ///
-/// Matches [`pdfcer_annot::outline::MAX_OUTLINE_DEPTH`] deliberately: the two are
+/// Matches `pdfcer_annot::outline::MAX_OUTLINE_DEPTH` deliberately: the two are
 /// the same kind of limit on the same kind of structure (an author-visible
 /// tree in a viewer's side panel), and a document one surface can display
 /// while the other silently flattens is a worse failure than either cap
@@ -548,7 +549,7 @@ pub struct Layer {
     /// `/OCProperties /D` (§8.11.4.3).
     ///
     /// Computed by delegating to
-    /// [`pdfcer_annot::annot::optional_content_default_off`] — the same
+    /// [`pdfcer_model::optional_content::optional_content_default_off`] — the same
     /// resolution the renderer uses, deliberately (see the module docs,
     /// decision 1). Note that this is the *initial* state only: §8.11.2.1
     /// puts the live state outside the document entirely.
@@ -645,7 +646,7 @@ pub struct Layer {
     /// Whether the object declared `/Type /OCG`.
     ///
     /// `false` for an untyped, group-shaped dictionary. Those are accepted
-    /// as groups — matching [`pdfcer_annot::annot::oc_is_hidden`], which treats
+    /// as groups — matching [`pdfcer_model::optional_content::oc_is_hidden`], which treats
     /// any non-`/OCMD` `/OC` target as the group itself — because
     /// diverging would give the panel and the renderer different opinions
     /// about the same object, which is decision 1's whole subject.
@@ -980,7 +981,7 @@ pub fn read_layers<G: ObjectGraph + ?Sized>(graph: &G) -> Layers {
 ///    empty result *is* ignoring it.
 /// 2. Resolve `/D` (Table 101) and read its scalar entries (`/Name`,
 ///    `/ListMode`, `/BaseState`), its `/RBGroups` and `/Locked` sets, and
-///    ask [`pdfcer_annot::annot::optional_content_default_off`] for the OFF set.
+///    ask [`pdfcer_model::optional_content::optional_content_default_off`] for the OFF set.
 /// 3. Walk `/Order` depth-first, building [`Layers::order`] and recording
 ///    each group's first appearance. Bounded by [`MAX_ORDER_DEPTH`] and
 ///    [`MAX_ORDER_NODES`], with a visited set over array objects so a
@@ -1060,15 +1061,13 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
         // so it counts what the FILE says rather than what pdfcer made of
         // it.
         let on_listed: std::collections::BTreeSet<ObjId> =
-            pdfcer_annot::annot::oc_refs(graph, d.get(b"ON"))
-                .into_iter()
-                .collect();
-        diag.contradictory_on_off_groups = pdfcer_annot::annot::oc_refs(graph, d.get(b"OFF"))
+            oc_refs(graph, d.get(b"ON")).into_iter().collect();
+        diag.contradictory_on_off_groups = oc_refs(graph, d.get(b"OFF"))
             .into_iter()
             .filter(|g| on_listed.contains(g))
             .count();
 
-        locked.extend(pdfcer_annot::annot::oc_refs(graph, d.get(b"Locked")));
+        locked.extend(oc_refs(graph, d.get(b"Locked")));
         out.radio_groups = radio_groups(graph, d.get(b"RBGroups"));
         // `entry().or_insert()`, not `insert()`: the documented rule is
         // that the FIRST array a group belongs to is the one
@@ -1131,7 +1130,7 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
 
     if let Some(d) = d {
         for key in [b"ON".as_slice(), b"OFF", b"Locked"] {
-            for id in pdfcer_annot::annot::oc_refs(graph, d.get(key)) {
+            for id in oc_refs(graph, d.get(key)) {
                 note(id, LayerSource::DefaultConfig, &mut found, &mut seen);
             }
         }
@@ -1162,7 +1161,7 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
                 continue;
             };
             for key in [b"ON".as_slice(), b"OFF", b"Locked"] {
-                for id in pdfcer_annot::annot::oc_refs(graph, cfg.get(key)) {
+                for id in oc_refs(graph, cfg.get(key)) {
                     note(id, LayerSource::AlternateConfig, &mut found, &mut seen);
                 }
             }
@@ -1321,7 +1320,7 @@ fn usage_application_groups<G: ObjectGraph + ?Sized>(
     entries
         .iter()
         .filter_map(|e| graph.resolve(e).as_dict())
-        .flat_map(|d| pdfcer_annot::annot::oc_refs(graph, d.get(b"OCGs")))
+        .flat_map(|d| oc_refs(graph, d.get(b"OCGs")))
         .collect()
 }
 
@@ -1574,11 +1573,11 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
     // Annotations first, then resources, so a group used by both reports
     // the more specific of the two routes.
     for page in &pages {
-        for annot in page_annotations(graph, page.id) {
-            if let Some(oc) = annot.oc {
+        for_each_annot_dict(graph, page.id, |_, dict| {
+            if let Some(oc) = dict.get(b"OC").and_then(Object::as_reference) {
                 expand_oc(graph, oc, LayerSource::Annotation, found, seen);
             }
-        }
+        });
     }
 
     // A worklist over resource dictionaries. Iterative rather than
@@ -1652,7 +1651,7 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
 /// Turn one `/OC` target into the groups behind it.
 ///
 /// §8.11.3.3 lets an `/OC` entry be **either** an OCG or an OCMD. The
-/// discrimination here mirrors [`pdfcer_annot::annot::oc_is_hidden`] exactly, and
+/// discrimination here mirrors [`pdfcer_model::optional_content::oc_is_hidden`] exactly, and
 /// that is the point: an untyped, group-shaped dictionary is treated as an
 /// OCG by both, so the panel lists precisely the objects the renderer
 /// resolves against. Only `/Type /OCMD` takes the membership branch.
@@ -1676,14 +1675,14 @@ fn expand_oc<G: ObjectGraph + ?Sized>(
         .and_then(Object::as_name)
         .is_some_and(|n| n.0 == b"OCMD");
     if is_ocmd {
-        for id in pdfcer_annot::annot::oc_refs(graph, dict.get(b"OCGs")) {
+        for id in oc_refs(graph, dict.get(b"OCGs")) {
             note(id, source, found, seen);
         }
         // `/VE` IS A DISCOVERY SITE TOO, AND IT WAS BEING MISSED.
         //
         // A visibility expression names groups that nothing else in the
         // document need mention. The renderer evaluates them correctly
-        // (`annot::eval_ve`), so their content genuinely appears and
+        // (`optional_content::eval_ve`), so their content genuinely appears and
         // disappears — while the panel, walking only `/OCGs`, had no row
         // for them. Content that changes with a layer nobody can see or
         // toggle is the worst shape this panel can take: the operator
@@ -1706,7 +1705,7 @@ fn expand_oc<G: ObjectGraph + ?Sized>(
 ///
 /// # Discovery, not evaluation — and the difference matters here
 ///
-/// [`pdfcer_annot::annot::eval_ve`] decides what an expression MEANS; this only
+/// `pdfcer_model::optional_content::eval_ve` decides what an expression MEANS; this only
 /// asks which groups appear in it, so that every group a document
 /// mentions can be listed. It is therefore deliberately more permissive:
 /// an expression this refuses to evaluate — an unknown operator, a `Not`
@@ -1758,7 +1757,7 @@ fn ve_groups<G: ObjectGraph + ?Sized>(
                     .as_name()
                     .is_some_and(|n| n.0 == b"OCMD");
                 if is_ocmd {
-                    for inner in pdfcer_annot::annot::oc_refs(graph, d.get(b"OCGs")) {
+                    for inner in oc_refs(graph, d.get(b"OCGs")) {
                         note(inner);
                     }
                 } else {
@@ -2352,7 +2351,7 @@ mod tests {
     /// **Catches:** a reader that lists the OCMD object as though it were
     /// a layer (it has no `/Name` and cannot be toggled), or one that
     /// refuses an untyped group and so disagrees with
-    /// [`pdfcer_annot::annot::oc_is_hidden`], which accepts it.
+    /// [`pdfcer_model::optional_content::oc_is_hidden`], which accepts it.
     #[test]
     fn ocmd_expands_to_members() {
         let mut found = Vec::new();
