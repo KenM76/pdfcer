@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1877th filing) — file the v0.194.0 bump 59f450f5, release in progress; CI-name and fuzz-lock chore d5a3d9ff
+
+**Filed (engineer-reported; no shell, no git, CI or backup state checked from here):**
+- Bump `59f450f5` (`chore: bump version to 0.194.0`): `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, version-only lock diff. Not yet tagged or published. Carries `824.0`, `825.0`, `702.0`/`702.1` first slice, `801.10` part 3 + `801.11`, `805.0` f-l, `820.0`-`822.1`. No crates.io.
+- `d5a3d9ff`: GUI-dep job name "(11 checks)" (was stale "(10 checks)"; `check-ci-job-names.py` caught it); `fuzz/Cargo.lock` gains `pdfcer-raster` and the OCR crates.
+- Channel fix: `reply_X176_SHIPPED.md` now names its request file so `check-requests-scoped.py` passes.
+- `run-gates.sh` on `7d0d7370` + `529c4b19`: green bar three gates: `ci-job-names` and `requests-scoped` fixed; `fmt-excluded` red only inside a git worktree (`vendor/ocrcer-core` resolves the parent checkout's workspace): a known false red, not a defect.
+
+**Decisions:** none. Next free Pass `827.0`; decision 235.
+
+**For next session:** finish the release (tag, package, smoke test, `verify-release.py`, OneDrive). Premise checked: `1877th` was absent from `docs/` before this filing.
+
 ## 2026-12-07 (1876th filing) — Pass 801.10 part 3 and Pass 801.11 remainder shipped: `pdfcer-forms` and `pdfcer-attach` (`36b18763`..`29917796`, `7d0d7370`)
 
 **Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**

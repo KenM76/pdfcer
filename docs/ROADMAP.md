@@ -116,6 +116,15 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.194.0` version bump `59f450f5`; release IN PROGRESS, 2026-12-08 (1877th filing)
+
+Engineer-reported; git, push and CI were not checked from here (no shell). `59f450f5` (`chore: bump version to 0.194.0`; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, version-only lock diff) moves the workspace from 0.193.0 to 0.194.0. Unreleased at filing. No crates.io (`publish = false` since `0876c2c2`).
+- **Carries since `v0.193.0`:** `Pass 824.0` (booklets per sheet), `Pass 825.0` (`--print-text fonts|outlines`), `Pass 702.0` + `702.1` first slice (`pdfcer-raster`), `Pass 801.10` part 3 + `801.11` (`pdfcer-forms`, `pdfcer-attach`), `805.0` steps f-l, `820.0`-`822.1`, and anything else unreleased per the Shipped entries below.
+- **`d5a3d9ff` (`chore(ci)`):** the GUI-dep job name now reads "(11 checks)" (was a stale "(10 checks)", the gap noted in the 1875th filing; `check-ci-job-names.py` caught it). `fuzz/Cargo.lock` gains `pdfcer-raster` and the OCR crates (lock catching up with workspace members, no version change).
+- **Gate fix, channel only (no pdfcer commit):** `reply_X176_SHIPPED.md` in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\` now names `request_X176_two_line_picks_projected_onto_their_lines.md`, so `check-requests-scoped.py` sees `X176` answered.
+- **`tools/run-gates.sh` on `7d0d7370` + filing `529c4b19`:** green except three gates: `ci-job-names` and `requests-scoped`, both fixed (above); `fmt-excluded` is not fixed and is a **known false red in a git worktree:** it fails only inside a worktree, because `vendor/ocrcer-core` resolves the parent checkout's workspace; a worktree artefact, not a code defect.
+- `FEATURES.md`: no release row, no change.
+
 ### Pass 801.10 (part 3) + Pass 801.11 (remainder) — `pdfcer-forms` and `pdfcer-attach` take the rest of their modules, except `formclip` (`X161`, decision 230; operator: "Let's get these done for pdfcraft and then do a release") — SHIPPED `36b18763`, `39ca26f9` (801.10 part 3), `46b0f982`, `19bb5ac2`, `29917796` (801.11), gate chore `7d0d7370`, 2026-12-07 (1876th filing); on `x-filing`, not pushed; unreleased; `801.10` COMPLETE bar `formclip`, `801.11` COMPLETE bar nothing of its own
 
 Engineer-reported; this role has no shell and checked no git state, CI or backups. Reasoning is in the commit messages. pdfcraft asked for "form fields and attachments" feature crates after the `pdfcer-session` base; this is that.
