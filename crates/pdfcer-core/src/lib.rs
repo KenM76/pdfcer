@@ -137,7 +137,7 @@ pub mod vector;
 pub use pdfcer_forms::widget_draw;
 pub mod wrapper;
 pub mod xcut;
-pub mod xfa;
+pub use pdfcer_xfa as xfa;
 
 // The facade: each lower crate's modules at their `pdfcer_core::` paths.
 // `tests/facade_paths.rs` fails if one stops resolving.

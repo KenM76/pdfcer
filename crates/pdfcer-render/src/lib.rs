@@ -12,7 +12,7 @@
 //!
 //! ## Quick start
 //!
-//! Everything below is reachable from this crate alone: `pdfcer_core` is
+//! Everything below is reachable from this crate alone: `pdfcer_model` is
 //! re-exported, and all three examples build with
 //! `default-features = false` (no OCR, signing or 3D code in the graph).
 //!
@@ -45,7 +45,7 @@
 //! #     );
 //! #     pdf
 //! # }
-//! use pdfcer_render::pdfcer_core::{document::Document, page_tree};
+//! use pdfcer_render::pdfcer_model::{document::Document, page_tree};
 //! use pdfcer_render::{RenderOptions, cancel::RenderCancel, render_page_with_view};
 //!
 //! let doc = Document::from_bytes(one_page_pdf())?;
@@ -88,7 +88,7 @@
 //! #     );
 //! #     pdf
 //! # }
-//! use pdfcer_render::pdfcer_core::{document::Document, page_tree};
+//! use pdfcer_render::pdfcer_model::{document::Document, page_tree};
 //! use pdfcer_render::RenderOptions;
 //! use pdfcer_render::svg::{SvgOptions, SvgText, export_svg};
 //!
@@ -246,9 +246,9 @@ use tiny_skia::{Pixmap, Transform};
 #[doc(inline)]
 pub use pdfcer_model::view::DocumentView;
 
-/// The engine this crate renders, re-exported so a consumer depending only
-/// on `pdfcer-render` can open documents, cut regions and read text.
-pub use pdfcer_core;
+/// The object model this crate renders, re-exported so a consumer depending
+/// only on `pdfcer-render` can open documents and walk their pages.
+pub use pdfcer_model;
 
 // The annotation scope and its Table 169 classification are named in
 // `RenderOptions`' public surface, so they are re-exported at the crate

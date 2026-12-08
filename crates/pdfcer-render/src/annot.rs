@@ -712,10 +712,10 @@ fn paint_named_icon(
     else {
         return false;
     };
-    let Ok(spec) = pdfcer_core::annot_author::text_spec_from_dict(doc, dict) else {
+    let Ok(spec) = pdfcer_forms::annot_author::text_spec_from_dict(doc, dict) else {
         return false;
     };
-    let Ok(authored) = pdfcer_core::annot_author::build_text_annotation(&spec) else {
+    let Ok(authored) = pdfcer_forms::annot_author::build_text_annotation(&spec) else {
         return false;
     };
 

@@ -10,8 +10,8 @@
 
 mod regions;
 
-use pdfcer_core::preflight::{CoverageMeter, TacFailure, TacMeasurement, TacRequest};
 use pdfcer_model::page_tree::Page;
+use pdfcer_preflight::{CoverageMeter, TacFailure, TacMeasurement, TacRequest};
 
 use crate::cmyk_buffer::CmykBuffer;
 use crate::{Diagnostics, DocumentView, RenderError, RenderOptions, SeparationPreview};

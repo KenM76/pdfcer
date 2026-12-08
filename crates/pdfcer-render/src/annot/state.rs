@@ -3,7 +3,7 @@
 //! icon, its field data or its own geometry.
 
 use pdfcer_annot::annot::{Annotation, Appearance, AppearanceKind, select_appearance};
-use pdfcer_core::widget_draw::SynthesizedKind;
+use pdfcer_forms::widget_draw::SynthesizedKind;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::page_tree::Page;

@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::xfa::{FontProgramKind, XfaFace, XfaFaceSource, XfaFontProgram, XfaFonts};
 use pdfcer_fonts::fontinfo::FsTypeBits;
+use pdfcer_xfa::{FontProgramKind, XfaFace, XfaFaceSource, XfaFontProgram, XfaFonts};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::raw::types::Tag;
 use skrifa::raw::{TableProvider, ps};

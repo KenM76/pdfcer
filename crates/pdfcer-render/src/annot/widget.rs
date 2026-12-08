@@ -1,12 +1,12 @@
 //! Painting form-field widgets from their field data (§12.7.3.3: the reader
 //! "shall construct an appearance stream dynamically at viewing time"), and
 //! the editor's fillable-field highlight.
-//! The appearance comes from [`pdfcer_core::widget_draw`], the same layout a
+//! The appearance comes from [`pdfcer_forms::widget_draw`], the same layout a
 //! redraw would write; here it is only painted, never stored.
 
 use pdfcer_annot::annot::{Annotation, AppearanceKind};
-use pdfcer_core::forms::{ButtonKind, FieldType};
-use pdfcer_core::widget_draw::{SynthesizedAppearance, SynthesizedKind, WidgetAppearances};
+use pdfcer_forms::forms::{ButtonKind, FieldType};
+use pdfcer_forms::widget_draw::{SynthesizedAppearance, SynthesizedKind, WidgetAppearances};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;

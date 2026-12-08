@@ -26,11 +26,11 @@ jxl = ["pdfcer-core/jxl", "pdfcer-render/jxl"]
 # by name.
 jxl-write = ["jxl", "pdfcer-render/jxl-write"]
 # The `ocrs` text-recognition engine (`Pass 71.0` slice 3).
-ocrs = ["pdfcer-core/ocrs", "pdfcer-render/ocrs", "pdfcer-ocr-host/ocrs"]
+ocrs = ["pdfcer-core/ocrs", "pdfcer-ocr-host/ocrs"]
 # The OCRcer engine (`Pass 327.0`), selected with `ocr --ocr-engine ocrcer`.
 # Without it that selection refuses by name; `ocrs` stays the default engine.
-ocrcer = ["pdfcer-core/ocrcer", "pdfcer-render/ocrcer", "pdfcer-ocr-host/ocrcer"]
-paddle = ["pdfcer-core/paddle", "pdfcer-render/paddle", "pdfcer-ocr-host/paddle"]
+ocrcer = ["pdfcer-core/ocrcer", "pdfcer-ocr-host/ocrcer"]
+paddle = ["pdfcer-core/paddle", "pdfcer-ocr-host/paddle"]
 # The PaddleOCR-VL engine (decision 183), selected by an add-on whose
 # manifest says `engine = paddle-vl`. Without it that add-on refuses by name.
 ocr-vl = ["pdfcer-core/ocr-vl", "pdfcer-ocr-host/ocr-vl"]

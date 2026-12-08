@@ -2406,11 +2406,11 @@ fn image_source_is_iccbased(doc: &DocumentView<'_>, dict: &Dict, resources: &Dic
 
 /// The output intent the renderer uses: its component count and its decoded
 /// destination profile. The choice among several intents is
-/// [`pdfcer_core::prepress::output_intent`]'s, shared with colour conversion,
+/// [`pdfcer_prepress::output_intent`]'s, shared with colour conversion,
 /// so the page's blending space, the profile paints convert toward and the
 /// engine's `ColourDestination::OutputIntent` all come from the same intent.
 fn chosen_output_intent(doc: &DocumentView<'_>) -> Option<(i64, std::sync::Arc<[u8]>)> {
-    pdfcer_core::prepress::output_intent(doc).map(|i| (i.components, i.profile))
+    pdfcer_prepress::output_intent(doc).map(|i| (i.components, i.profile))
 }
 
 /// The chosen output intent's decoded destination profile
@@ -2488,7 +2488,7 @@ pub(crate) fn run_on<'c, 'a>(
 /// `PathBuilder` built them, before any transform) plus the CTM captured at
 /// the path's first construction op (`path_ctm`).
 ///
-/// This exists solely so Pass 9a's `pdfcer_core::vector` object model can be
+/// This exists solely so Pass 9a's `pdfcer_vector` object model can be
 /// cross-checked against the renderer's ACTUAL construction walk — not a
 /// second copy of it — on the fixtures (decision 011's Z2 "agree by
 /// construction" acceptance gate). Transform each node's endpoint by
@@ -2530,7 +2530,7 @@ pub enum TracedNode {
 /// uses), recording each finished path's nodes and captured CTM instead of
 /// forking a second decomposition. Pass [`GraphicsState::default_with_ctm`]
 /// with `Transform::identity()` as `initial` to trace in PDF user space,
-/// matching `pdfcer_core::vector::decompose(_, Matrix::IDENTITY, _)`.
+/// matching `pdfcer_vector::decompose::decompose(_, Matrix::IDENTITY, _)`.
 ///
 /// Painting still happens (onto a throwaway pixmap) so the trace reflects
 /// exactly what the renderer would draw; only top-level paths are traced

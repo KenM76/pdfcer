@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used)] // a panic here is the test failing
 
-use pdfcer_core::xfa::FontProgramKind;
+use pdfcer_xfa::FontProgramKind;
 
 use super::*;
 

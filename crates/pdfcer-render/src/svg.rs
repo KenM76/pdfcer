@@ -9,7 +9,7 @@
 //! ## 1. The one design decision
 //!
 //! Two routes were available (`docs/export-and-copy-out-plan.md` §1):
-//! walk the editing model (`pdfcer_core::vector::PageObjects`, the way DXF
+//! walk the editing model (`pdfcer_vector::decompose::PageObjects`, the way DXF
 //! export does), or consume the display list ([`crate::display_list`]).
 //! The editing model carries no images, clips, transparency, blend modes,
 //! shadings or Type 3 glyphs, and writing an SVG from it would have been a

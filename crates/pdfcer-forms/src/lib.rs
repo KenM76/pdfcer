@@ -29,6 +29,7 @@ pub mod formcsv;
 pub mod forms;
 pub mod forms_author;
 pub mod richtext;
-#[cfg(test)]
-mod test_support;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)] // fixture builder for this crate's and pdfcer-xfa's tests
+pub mod test_support;
 pub mod widget_draw;

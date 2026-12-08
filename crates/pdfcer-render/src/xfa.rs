@@ -2,14 +2,14 @@
 //! decisions 203, 204, 207).
 //!
 //! A dynamic form's PDF pages are a placeholder; its real pages exist only
-//! as [`pdfcer_core::xfa::layout_template`] output, and their count need not
+//! as [`pdfcer_xfa::layout_template`] output, and their count need not
 //! match the file's. So this is a separate entry point keyed by a
 //! [`LayoutPage`], not a branch inside [`crate::render_page`]: the caller
 //! chooses which page set it is showing. Nothing is written to the file.
 
-use pdfcer_core::xfa::{LayoutPage, PaintNote, PaintOptions, Template, XfaImages, paint_page_with};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::object::Dict;
+use pdfcer_xfa::{LayoutPage, PaintNote, PaintOptions, Template, XfaImages, paint_page_with};
 use tiny_skia::{Pixmap, Transform};
 
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
 pub struct RenderedXfaPage {
     /// Pixels and render diagnostics, as for a PDF page.
     pub page: RenderedPage,
-    /// What [`pdfcer_core::xfa::paint_page`] did not draw or drew approximately (rule 4: the
+    /// What [`pdfcer_xfa::paint_page`] did not draw or drew approximately (rule 4: the
     /// shell discloses these off-canvas).
     pub notes: Vec<PaintNote>,
 }
@@ -36,7 +36,7 @@ pub struct RenderedXfaPage {
 /// white-backed unless `options` asks for [`PageBackdrop::Transparent`].
 /// Text is set in `options.fonts`'s registered faces as
 /// [`crate::font::xfa_fonts`] matches them; lay the page out with the same
-/// [`pdfcer_core::xfa::XfaFonts`] so it is drawn as it was laid.
+/// [`pdfcer_xfa::XfaFonts`] so it is drawn as it was laid.
 ///
 /// # Errors
 ///

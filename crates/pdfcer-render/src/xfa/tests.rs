@@ -1,11 +1,11 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)] // a panic here is the test failing
 
 use super::*;
-use pdfcer_core::xfa::{
+use pdfcer_model::document::Document;
+use pdfcer_xfa::{
     LayoutOptions, MissingFill, PaintNoteKind, XdpDocument, XfaImages, layout_template,
     read_template,
 };
-use pdfcer_model::document::Document;
 
 const PAGE: &str = r#"<pageSet><pageArea name="P"><contentArea x="0pt" y="0pt" w="100pt" h="100pt"/><medium short="100pt" long="100pt"/></pageArea></pageSet>"#;
 

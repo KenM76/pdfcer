@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
    "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-prepress", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector"],
+   "pdfcer-prepress", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -79,12 +79,16 @@ to = "pdfcer-vector"
 reason = "the image, stroke and hairline checks walk decomposed page objects"
 
 [[edge]]
-from = "pdfcer-render"
-to = "pdfcer-core"
-reason = "the renderer still reads documents through the facade"
-debt = "X066: Passes 702.2-702.6 remove it"
-
-[[edge]]
 from = "pdfcer-threed"
 to = "pdfcer-import"
 reason = "a 3D annotation's poster is an imported image (ImportedImage)"
+
+[[edge]]
+from = "pdfcer-xfa"
+to = "pdfcer-forms"
+reason = "XFA check buttons draw the same check marks as AcroForm check boxes (annot_author)"
+
+[[edge]]
+from = "pdfcer-xfa"
+to = "pdfcer-import"
+reason = "XFA image fields are placed through the image importer"

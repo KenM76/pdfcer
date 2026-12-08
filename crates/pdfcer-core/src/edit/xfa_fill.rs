@@ -69,12 +69,7 @@ impl EditSession {
         ];
         let edited = parse_xdp(edited.concat())?;
         let (data, shared_with) = read_back(&edited, field, opts)?;
-        let outcome = XfaFillOutcome {
-            stream: id,
-            data,
-            shared_with,
-            created: plan.created,
-        };
+        let outcome = XfaFillOutcome::new(id, data, shared_with, plan.created);
         Ok(Rewrite {
             id,
             dict: stream.dict.clone(),

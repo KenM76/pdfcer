@@ -14,6 +14,10 @@ readme = "README.md"
 keywords = ["pdf", "acroform", "forms", "fields"]
 categories = ["parser-implementations"]
 
+[features]
+# Exposes `test_support`, the classic-xref fixture builder, to pdfcer-xfa's tests.
+test-support = []
+
 # A feature crate of decision 230: model and leaf crates only, never
 # pdfcer-core or an edit session.
 [dependencies]

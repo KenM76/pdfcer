@@ -82,7 +82,7 @@ jpx = ["pdfcer-image-codec/jpx"]
 
 # JPEG XL image decoding (the non-standard `/JXLDecode`; no published PDF
 # document defines it). Without it such an image is refused by name.
-jxl = ["pdfcer-image-codec/jxl", "pdfcer-import/jxl"]
+jxl = ["pdfcer-image-codec/jxl", "pdfcer-import/jxl", "pdfcer-xfa/jxl"]
 
 # The `ocrs` text-recognition engine (`Pass 71.0` slice 3).
 #
@@ -255,6 +255,8 @@ pdfcer-prepress.workspace = true
 pdfcer-preflight.workspace = true
 # pdfcer-threed: embedded 3D artwork, its views and the default poster (threed).
 pdfcer-threed.workspace = true
+# pdfcer-xfa: XFA packets, template, merge, layout and painting (decision 204).
+pdfcer-xfa.workspace = true
 aes = { version = "0.9.2", default-features = false }
 cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------

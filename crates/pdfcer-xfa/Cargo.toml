@@ -1,0 +1,41 @@
+[package]
+name = "pdfcer-xfa"
+description = "pdfcer XFA forms: the XDP packets, template, data merge, layout and page painting behind dynamic XFA (decision 204). Re-exported by pdfcer-core as `xfa`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "xfa", "forms", "xdp"]
+categories = ["graphics"]
+
+[features]
+# JPEG XL images in an XFA form, forwarded to the image importer.
+jxl = ["pdfcer-import/jxl"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# Standard-14 metrics, WinAnsi encoding and line breaking for painted text.
+pdfcer-fonts.workspace = true
+# Check-mark drawing shared with AcroForm check boxes (annot_author).
+pdfcer-forms.workspace = true
+# Image import for XFA image fields.
+pdfcer-import.workspace = true
+# XFA packets (decision 204). MIT OR Apache-2.0, no dependencies of its own;
+# already in the graph via usvg. DTDs are refused (no entity expansion).
+roxmltree = "0.20"
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"
+
+[dev-dependencies]
+# The classic-xref fixture builder.
+pdfcer-forms = { workspace = true, features = ["test-support"] }
+# Encodes the Flate-compressed PNG samples the image tests feed in; already
+# in the graph through pdfcer-model. MIT OR Apache-2.0.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

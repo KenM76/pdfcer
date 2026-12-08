@@ -50,9 +50,7 @@ use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 
 pub use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
-pub(crate) use pdfcer_model::name_tree::{
-    collect_name_tree, name_tree_entries, name_tree_string_entries,
-};
+pub(crate) use pdfcer_model::name_tree::{collect_name_tree, name_tree_entries};
 
 pub use crate::outline::MAX_OUTLINE_ITEMS;
 

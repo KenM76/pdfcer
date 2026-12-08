@@ -25,7 +25,7 @@ use crate::font::{FontData, FontEnvironment};
 /// use pdfcer_render::font::InstalledFaceAugmenter;
 ///
 /// let faces = InstalledFaceAugmenter::from_environment(&FontEnvironment::bundled());
-/// // An editor installs it as `pdfcer_core::text_edit::SubsetAugment::new(..)`.
+/// // An editor installs it as `pdfcer_fonts::subset_augment::SubsetAugment::new(..)`.
 /// let augmenter: &dyn SubsetAugmenter = &faces;
 /// # let _ = augmenter;
 /// ```

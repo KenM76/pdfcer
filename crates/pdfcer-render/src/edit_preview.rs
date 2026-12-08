@@ -163,7 +163,7 @@ fn to_transform(m: [f64; 6]) -> Transform {
 }
 
 /// Paint a ce dimension drag preview
-/// ([`pdfcer_core::dimension::DimensionPreview`]) onto `pixmap`.
+/// ([`pdfcer_dimension::DimensionPreview`]) onto `pixmap`.
 ///
 /// `page_to_device` maps PDF page user space to `pixmap` pixels, as for
 /// the page render. The appearance is run through the same interpreter,
@@ -179,7 +179,7 @@ fn to_transform(m: [f64; 6]) -> Transform {
 #[must_use]
 pub fn paint_dimension_preview(
     doc: &DocumentView<'_>,
-    preview: &pdfcer_core::dimension::DimensionPreview,
+    preview: &pdfcer_dimension::DimensionPreview,
     options: &crate::RenderOptions,
     page_to_device: Transform,
     pixmap: &mut tiny_skia::Pixmap,
@@ -197,8 +197,8 @@ pub fn paint_dimension_preview(
 
 /// Paint a text annotation that is not in the document yet, or a text box
 /// being retyped, onto `pixmap`: the `authored` field of a
-/// [`pdfcer_core::annot_author::FreeTextPreview`], or any
-/// [`build_text_annotation`](pdfcer_core::annot_author::build_text_annotation)
+/// [`pdfcer_forms::annot_author::FreeTextPreview`], or any
+/// [`build_text_annotation`](pdfcer_forms::annot_author::build_text_annotation)
 /// result whose appearance box is the size of its rectangle.
 ///
 /// `page_to_device` maps PDF page user space to `pixmap` pixels, as for the
@@ -214,7 +214,7 @@ pub fn paint_dimension_preview(
 #[must_use]
 pub fn paint_text_annotation_preview(
     doc: &DocumentView<'_>,
-    authored: &pdfcer_core::annot_author::AuthoredTextAnnot,
+    authored: &pdfcer_forms::annot_author::AuthoredTextAnnot,
     options: &crate::RenderOptions,
     page_to_device: Transform,
     pixmap: &mut tiny_skia::Pixmap,

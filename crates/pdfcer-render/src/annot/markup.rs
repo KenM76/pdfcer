@@ -1,13 +1,13 @@
 //! Painting markup annotations that carry no `/AP` from their own geometry
 //! (decision 203: R43 narrowed to "derived, not invented").
 //!
-//! The look comes from [`pdfcer_core::annot_author::derive_appearance`], the
+//! The look comes from [`pdfcer_forms::annot_author::derive_appearance`], the
 //! same derivation the opt-in bake verb writes as `/AP`. It is painted, never
 //! stored. Anything the file does not state — a missing `/C`, a 2.0
 //! `/Path`-only shape, a pdf dimension — is declined and noted, not guessed.
 
 use pdfcer_annot::annot::Annotation;
-use pdfcer_core::annot_author::{self, DERIVED_SUBTYPES, DerivedAppearance};
+use pdfcer_forms::annot_author::{self, DERIVED_SUBTYPES, DerivedAppearance};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::view::DocumentView;
@@ -21,7 +21,7 @@ use crate::font::{FontEnvironment, RenderPolicy};
 use crate::gstate::GraphicsState;
 use crate::interpret::Diagnostics;
 
-pub use pdfcer_core::annot_author::FreeTextC;
+pub use pdfcer_forms::annot_author::FreeTextC;
 
 /// What the renderer does with a markup annotation (Ink, Highlight,
 /// Underline, StrikeOut, Squiggly, Square, Circle, Polygon, PolyLine, Line,

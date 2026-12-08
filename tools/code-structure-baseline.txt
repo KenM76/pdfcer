@@ -517,6 +517,6 @@ fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
 type pdfcer-core::EditSession | 873
 type pdfcer-core::EditableTextModel | 51
-type pdfcer-core::Painter | 76
+type pdfcer-xfa::Painter | 76
 type pdfcer-core::Walk | 71
 type pdfcer-render::Interpreter | 90

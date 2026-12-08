@@ -20,7 +20,7 @@ use icccer_cmm::transform::{Chain, Destination};
 use icccer_color::{D50, Lab, Xyz};
 use icccer_profile::Profile;
 use pdfcer_color::color::RenderingIntent;
-use pdfcer_core::prepress::{
+use pdfcer_prepress::{
     ColourConverter, ColourSource, ColourTransform, ConvertFailure, ConvertedColour,
 };
 

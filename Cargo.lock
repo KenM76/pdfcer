@@ -1176,6 +1176,7 @@ dependencies = [
  "pdfcer-text",
  "pdfcer-threed",
  "pdfcer-vector",
+ "pdfcer-xfa",
  "rand_core",
  "rc2",
  "roxmltree",
@@ -1457,14 +1458,19 @@ dependencies = [
  "pdfcer-annot",
  "pdfcer-color",
  "pdfcer-core",
+ "pdfcer-dimension",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-function",
  "pdfcer-image-codec",
  "pdfcer-ink",
  "pdfcer-model",
  "pdfcer-optimize",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
  "pdfcer-raster",
  "pdfcer-text",
+ "pdfcer-xfa",
  "png",
  "resvg",
  "skrifa",
@@ -1540,6 +1546,19 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",
+]
+
+[[package]]
+name = "pdfcer-xfa"
+version = "0.194.0"
+dependencies = [
+ "flate2",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-model",
+ "roxmltree",
+ "thiserror",
 ]
 
 [[package]]

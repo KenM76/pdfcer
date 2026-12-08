@@ -40,7 +40,9 @@ _PRE_ARITH = (
     "pdfcer-3d pdfcer-3d-nav pdfcer-color pdfcer-core pdfcer-emf pdfcer-flatten "
     "pdfcer-fonts pdfcer-function pdfcer-host pdfcer-image-codec pdfcer-ink "
     "pdfcer-jpeg-remux pdfcer-json pdfcer-model pdfcer-ocr-host pdfcer-pkix "
-    "pdfcer-print pdfcer-render pdfcer-text pdfcer-vec3"
+    "pdfcer-print pdfcer-render pdfcer-text pdfcer-vec3 "
+    # Moved whole from core, which never denied the lint (Pass 702.2).
+    "pdfcer-xfa"
 )
 WAIVED: dict[str, set[str]] = {n: {"arithmetic_side_effects"} for n in _PRE_ARITH.split()}
 
