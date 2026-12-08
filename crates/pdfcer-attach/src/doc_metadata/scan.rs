@@ -2,21 +2,23 @@
 //! trailer, plus the readers that already know attachments, layers and form
 //! fields.
 
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::{
     JsSlot, MetadataInventory, MetadataItem, MetadataItemId, MetadataKind, PREVIEW_CHARS, Target,
     escape,
 };
-use crate::attachments::{AttachmentKind, list_attachments};
-use crate::forms::{FieldValue, MAX_ACTION_CHAIN_DEPTH, parse_acroform};
-use crate::graph::ObjectGraph;
 use crate::layers::list_layers;
-use crate::object::{Dict, ObjId, Object};
-use crate::textstring::decode_text_string;
-use crate::view::DocumentView;
-use crate::writer::encoder::IdentityEncoder;
-use crate::writer::serialize::write_object;
+use crate::{AttachmentKind, list_attachments};
+use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_forms::forms::{FieldValue, MAX_ACTION_CHAIN_DEPTH, parse_acroform};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::encoder::IdentityEncoder;
+use pdfcer_model::writer::serialize::write_object;
 
 /// Annotation subtypes that are not comments: links, widgets, pop-ups
 /// (removed with their parent), and the media, 3D and print-production
@@ -46,15 +48,15 @@ struct Places {
 /// its `%%EOF` markers give the earlier revisions.
 ///
 /// Read-only. The object walk is bounded by
-/// [`MAX_REACHABLE_OBJECTS`](crate::edit::MAX_REACHABLE_OBJECTS) and a
+/// [`MAX_REACHABLE_OBJECTS`](pdfcer_model::limits::MAX_REACHABLE_OBJECTS) and a
 /// script's `/Next` chain by [`MAX_ACTION_CHAIN_DEPTH`].
 #[must_use]
 pub fn metadata_inventory(view: &DocumentView<'_>, file_bytes: &[u8]) -> MetadataInventory {
     let places = places(view);
     let mut roots: Vec<ObjId> = places.catalog.into_iter().collect();
     roots.extend(view.trailer_entry(b"Info").and_then(Object::as_reference));
-    let live = crate::edit::reachable(view, &roots, &HashSet::new());
-    let truncated = live.len() >= crate::edit::MAX_REACHABLE_OBJECTS;
+    let live = pdfcer_model::reach::reachable(view, &roots, &HashSet::new());
+    let truncated = live.len() >= pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
     let live: BTreeSet<ObjId> = live.into_iter().collect();
 
     let mut items = info_items(view);
@@ -78,7 +80,7 @@ pub fn metadata_inventory(view: &DocumentView<'_>, file_bytes: &[u8]) -> Metadat
 }
 
 fn places(view: &DocumentView<'_>) -> Places {
-    let pages = crate::page_tree::pages_in(view).unwrap_or_default();
+    let pages = pdfcer_model::page_tree::pages_in(view).unwrap_or_default();
     let mut annot_page = HashMap::new();
     for (index, page) in pages.iter().enumerate() {
         let annots = view
@@ -129,7 +131,8 @@ fn clip(text: &str) -> String {
 
 /// What `obj` occupies when written: a stream's dictionary plus its encoded
 /// data, else the serialised value.
-pub(crate) fn value_bytes(obj: &Object) -> u64 {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn value_bytes(obj: &Object) -> u64 {
     let mut out = Vec::new();
     match obj {
         Object::Stream(s) => {
@@ -155,7 +158,7 @@ fn stream_data(view: &DocumentView<'_>, obj: &Object) -> Option<Vec<u8>> {
         return None;
     };
     let raw = view.slice(stream.data_span)?;
-    crate::filters::decode_stream(&stream.dict, raw).ok()
+    pdfcer_model::filters::decode_stream(&stream.dict, raw).ok()
 }
 
 fn info_items(view: &DocumentView<'_>) -> Vec<MetadataItem> {

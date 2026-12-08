@@ -270,7 +270,7 @@ impl EditSession {
 fn record(out: &mut MetadataRemoval, id: MetadataItemId, result: Result<(), String>) {
     match result {
         Ok(()) => out.removed.push(id),
-        Err(reason) => out.not_removed.push(NotRemoved { id, reason }),
+        Err(reason) => out.not_removed.push(NotRemoved::new(id, reason)),
     }
 }
 

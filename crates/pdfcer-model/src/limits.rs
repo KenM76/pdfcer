@@ -25,3 +25,17 @@ pub const MAX_NAME_TREE_NODES: usize = 100_000;
 /// Maximum name-tree depth (pdfcer policy). §7.9.6 balances these trees;
 /// anything this deep is damage or hostility.
 pub const MAX_NAME_TREE_DEPTH: usize = 64;
+
+/// Maximum objects a reachability walk will visit (pdfcer policy,
+/// `ARCHITECTURE.md` §10). Bounds the delete-time garbage sweep on a
+/// hostile object graph.
+pub const MAX_REACHABLE_OBJECTS: usize = 5_000_000;
+
+/// Maximum nesting depth followed while transforming one object's value
+/// tree (pdfcer policy, `ARCHITECTURE.md` §10).
+///
+/// Deep enough for any real resource dictionary; shallow enough that the
+/// recursion cannot exhaust the stack on a hostile file. Exceeding it
+/// degrades that sub-value to `null` and counts it, rather than
+/// truncating the copy silently.
+pub const MAX_COPY_DEPTH: usize = 64;

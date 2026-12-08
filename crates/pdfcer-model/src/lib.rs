@@ -45,6 +45,7 @@ pub mod object;
 pub mod objstm;
 pub mod page_tree;
 pub mod parser;
+pub mod reach;
 pub mod recover;
 pub mod span;
 pub mod view;

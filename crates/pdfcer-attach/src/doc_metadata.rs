@@ -1,6 +1,6 @@
 //! Every place a document carries metadata or hidden information, listed
 //! item by item so each can be removed on its own
-//! ([`EditSession::remove_metadata`](crate::edit::EditSession::remove_metadata)).
+//! (`pdfcer_core::edit::EditSession::remove_metadata`).
 //!
 //! Carriers, by clause (ISO 32000-2):
 //! - the document information dictionary, one item per key (§14.3.3 Table 349);
@@ -13,11 +13,12 @@
 //! - earlier revisions kept by incremental update (§7.5.6) and the file
 //!   identifier (§14.4).
 
-pub(crate) mod scan;
+#[doc(hidden)] // workspace-internal: pdfcer-core reads `scan::value_bytes`, not API
+pub mod scan;
 
 use std::fmt;
 
-use crate::object::ObjId;
+use pdfcer_model::object::ObjId;
 
 pub use scan::metadata_inventory;
 
@@ -102,7 +103,7 @@ impl MetadataKind {
 /// `#xx` as in a PDF name (§7.3.5).
 ///
 /// ```
-/// use pdfcer_core::doc_metadata::MetadataItemId;
+/// use pdfcer_attach::doc_metadata::MetadataItemId;
 ///
 /// let id = MetadataItemId::new("info/Author");
 /// assert_eq!(id.as_str(), "info/Author");
@@ -130,7 +131,8 @@ impl MetadataItemId {
     }
 
     /// The carrier this id names, or `None` when it does not parse.
-    pub(crate) fn target(&self) -> Option<Target> {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn target(&self) -> Option<Target> {
         Target::parse(&self.0)
     }
 }
@@ -174,12 +176,12 @@ pub struct MetadataInventory {
     /// earlier revisions, the identifier.
     pub items: Vec<MetadataItem>,
     /// The object walk stopped at its budget
-    /// ([`MAX_REACHABLE_OBJECTS`](crate::edit::MAX_REACHABLE_OBJECTS)):
+    /// ([`MAX_REACHABLE_OBJECTS`](pdfcer_model::limits::MAX_REACHABLE_OBJECTS)):
     /// the list is partial.
     pub truncated: bool,
 }
 
-/// What [`remove_metadata`](crate::edit::EditSession::remove_metadata) does
+/// What `pdfcer_core::edit::EditSession::remove_metadata` does
 /// with the file identifier when it is asked to remove it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
@@ -193,7 +195,7 @@ pub enum DocumentIdAction {
     Remove,
 }
 
-/// Options for [`remove_metadata`](crate::edit::EditSession::remove_metadata).
+/// Options for `pdfcer_core::edit::EditSession::remove_metadata`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub struct MetadataRemoveOptions {
@@ -210,7 +212,7 @@ impl MetadataRemoveOptions {
     }
 }
 
-/// An item [`remove_metadata`](crate::edit::EditSession::remove_metadata)
+/// An item `pdfcer_core::edit::EditSession::remove_metadata`
 /// was asked to remove and did not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -221,7 +223,16 @@ pub struct NotRemoved {
     pub reason: String,
 }
 
-/// What [`remove_metadata`](crate::edit::EditSession::remove_metadata) did.
+impl NotRemoved {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    /// An item the removal left in place, and why.
+    #[must_use]
+    pub fn new(id: MetadataItemId, reason: String) -> Self {
+        Self { id, reason }
+    }
+}
+
+/// What `pdfcer_core::edit::EditSession::remove_metadata` did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct MetadataRemoval {
@@ -239,7 +250,7 @@ pub struct MetadataRemoval {
     pub disclosures: Vec<String>,
     /// Something was removed, so the data leaves the file only on a full
     /// rewrite that unpacks object streams
-    /// ([`EditSession::to_full_bytes_decomposing_containers`](crate::edit::EditSession::to_full_bytes_decomposing_containers)).
+    /// (`pdfcer_core::edit::EditSession::to_full_bytes_decomposing_containers`).
     /// A caller saving incrementally must tell the operator
     /// [`FULL_REWRITE_NOTE`]; one saving that way need not.
     pub needs_full_rewrite: bool,
@@ -251,7 +262,8 @@ pub const FULL_REWRITE_NOTE: &str = "removed data leaves the file only when it i
 
 /// Which `/AA`-or-action slot a script sits in.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) enum JsSlot {
+#[doc(hidden)] // workspace-internal: matched by pdfcer-core, not API
+pub enum JsSlot {
     OpenAction,
     Action,
     Additional(Vec<u8>),
@@ -259,7 +271,8 @@ pub(crate) enum JsSlot {
 
 /// The parsed form of a [`MetadataItemId`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) enum Target {
+#[doc(hidden)] // workspace-internal: matched by pdfcer-core, not API
+pub enum Target {
     Info(Vec<u8>),
     Xmp(ObjId),
     PieceInfo(ObjId),
@@ -357,7 +370,7 @@ fn unescape(text: &str) -> Option<Vec<u8>> {
         if b == b'#' {
             let hi = char::from(bytes.next()?).to_digit(16)?;
             let lo = char::from(bytes.next()?).to_digit(16)?;
-            out.push(u8::try_from(hi * 16 + lo).ok()?);
+            out.push(u8::try_from(hi.checked_mul(16)?.checked_add(lo)?).ok()?);
         } else {
             out.push(b);
         }

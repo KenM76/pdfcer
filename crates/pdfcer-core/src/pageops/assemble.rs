@@ -124,14 +124,7 @@ use crate::writer::encoder::IdentityEncoder;
 use crate::writer::{fileid, serialize, xref_out};
 use crate::{PdfVersion, pageops::PageOpError, pageops::dimension_carry, pageops::outline};
 
-/// Maximum nesting depth followed while transforming one object's value
-/// tree (pdfcer policy, `ARCHITECTURE.md` §10).
-///
-/// Deep enough for any real resource dictionary; shallow enough that the
-/// recursion cannot exhaust the stack on a hostile file. Exceeding it
-/// degrades that sub-value to `null` and counts it, rather than
-/// truncating the copy silently.
-pub const MAX_COPY_DEPTH: usize = 64;
+pub use pdfcer_model::limits::MAX_COPY_DEPTH;
 
 /// Maximum objects one assemble may copy (pdfcer policy).
 ///

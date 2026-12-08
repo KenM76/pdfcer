@@ -1,7 +1,7 @@
 [package]
 autotests = false
 name = "pdfcer-attach"
-description = "pdfcer embedded files: list, read and extract document-level attachments and file-attachment annotations, with safe extraction names, the optional-content (layer) reader, and the scan for password-field values earlier revisions still store. Re-exported by pdfcer-core as `attachments`."
+description = "pdfcer embedded files: list, read and extract document-level attachments and file-attachment annotations, with safe extraction names, the optional-content (layer) reader, the metadata inventory, and the scan for password-field values earlier revisions still store. Re-exported by pdfcer-core as `attachments`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

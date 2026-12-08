@@ -6,10 +6,10 @@ extracts their bytes, and turns an untrusted embedded name into a safe file
 name. Adding and removing attachments is `pdfcer-core`'s edit session, which
 re-exports this crate as `pdfcer_core::attachments`.
 
-It also holds `layers`, the optional-content (layer) reader re-exported as
-`pdfcer_core::layers`, and `password_history`, which finds password-field values that an
-earlier revision of an incrementally saved file still stores
-(`pdfcer_core::password_history`).
+It also holds three readers pdfcer-core re-exports at the same names:
+`doc_metadata` (the inventory of removable metadata carriers), `layers` (the
+optional-content reader) and `password_history` (password-field values an
+earlier revision of an incrementally saved file still stores).
 
 Part of [pdfcer](https://github.com/KenM76/pdfcer), an MIT-licensed PDF engine
 and command-line tool. The version follows the pdfcer workspace and the API is

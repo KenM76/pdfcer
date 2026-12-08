@@ -233,6 +233,7 @@
     clippy::unimplemented
 )]
 
+pub mod doc_metadata;
 pub mod layers;
 pub mod password_history;
 mod read;
