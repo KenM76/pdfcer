@@ -186,7 +186,8 @@ fn a_page_out_of_range_is_refused_by_name() {
 #[test]
 fn a_document_level_non_ascii_name_reads_back_as_written() {
     let mut s = session();
-    s.attach_file("résumé.txt", b"x", Some("Ø 12,5 mm"))
+    s.attachments_mut()
+        .attach_file("résumé.txt", b"x", Some("Ø 12,5 mm"))
         .unwrap();
     let found = list_attachments(&saved(&s));
     assert_eq!(found.len(), 1);
@@ -208,7 +209,8 @@ fn saved_bytes(s: &EditSession) -> (Vec<u8>, Document) {
 fn a_document_attachment_carries_its_media_type_and_date() {
     let mut s = session();
     let options = AttachFileOptions::default().with_modified(DATE);
-    s.attach_file_with("table.csv", b"a,b\n1,2\n", &options)
+    s.attachments_mut()
+        .attach_file_with("table.csv", b"a,b\n1,2\n", &options)
         .unwrap();
     let (bytes, doc) = saved_bytes(&s);
     assert!(
@@ -226,7 +228,9 @@ fn a_document_attachment_carries_its_media_type_and_date() {
 #[test]
 fn the_plain_verb_writes_the_type_and_no_date() {
     let mut s = session();
-    s.attach_file("table.csv", b"a,b\n", None).unwrap();
+    s.attachments_mut()
+        .attach_file("table.csv", b"a,b\n", None)
+        .unwrap();
     let found = list_attachments(&saved(&s));
     assert_eq!(found[0].mime.as_deref(), Some("text/csv"));
     assert_eq!(found[0].modified, None);
@@ -236,7 +240,9 @@ fn the_plain_verb_writes_the_type_and_no_date() {
 #[test]
 fn an_unknown_extension_writes_no_media_type() {
     let mut s = session();
-    s.attach_file("notes.unknownext", b"x", None).unwrap();
+    s.attachments_mut()
+        .attach_file("notes.unknownext", b"x", None)
+        .unwrap();
     let spec = FileAttachmentSpec::new(RECT, "notes.unknownext", b"y".to_vec());
     s.annotations_mut()
         .add_file_attachment_annotation(0, &spec, &MarkupOptions::default())
@@ -276,7 +282,10 @@ fn an_attachment_annotation_dates_its_file_with_the_notes_date() {
 fn a_malformed_attachment_date_is_refused() {
     let mut s = session();
     let options = AttachFileOptions::default().with_modified("yesterday");
-    let err = s.attach_file_with("t.csv", b"x", &options).unwrap_err();
+    let err = s
+        .attachments_mut()
+        .attach_file_with("t.csv", b"x", &options)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::MarkupDateMalformed { .. }),
         "{err:?}"

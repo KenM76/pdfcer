@@ -5,6 +5,7 @@ use super::{
     AnnotFlags, AnnotKind, Command, CommandKind, Dict, EditError, EditSession, MarkupSpec,
     ObjectWrite, PermissionBit, Stream, dest_array,
 };
+use super::{Links, LinksMut};
 use crate::annot_author::{self, BorderDash, Color, ColorEntry};
 use crate::graph::ObjectGraph;
 use crate::object::{Name, ObjId, Object};
@@ -227,181 +228,6 @@ pub struct LinkBorderChange {
 }
 
 impl EditSession {
-    /// Create a `/Link` over `rect` on page `page_index` that goes to
-    /// `target`, with `border` or no visible border. One undo entry,
-    /// [`CommandKind::AddAnnotation`] with [`AnnotKind::Link`].
-    ///
-    /// `rect` is in unrotated page space, y-up. A visible border is drawn
-    /// by a generated `/AP` (pdfcer's renderer never synthesises one, so
-    /// a border without it would show elsewhere and not here) and also
-    /// described by `/BS` and `/C`. No border is written as
-    /// `/Border [0 0 0]`, since Table 164's default is a 1-point border.
-    /// The link prints (`/F` Print).
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::EmptyGeometry`] — `rect` has no area or a
-    ///   non-finite edge.
-    /// - [`EditError::LinkUriInvalid`], [`EditError::NamedDestinationNotFound`],
-    ///   [`EditError::UnsupportedDestination`], [`EditError::PageOutOfRange`]
-    ///   — `target` cannot be written.
-    /// - [`EditError::LinkBorderWidthInvalid`].
-    /// - [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::AnnotsNotAnArray`]
-    ///   — as for [`EditSession::add_markup`].
-    pub fn add_link(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        target: &LinkTarget,
-        border: Option<&LinkBorder>,
-    ) -> Result<ObjId, EditError> {
-        self.link_gates()?;
-        let rect = normalised(rect).ok_or(EditError::EmptyGeometry)?;
-        let target_keys = self.link_target_keys(target)?;
-        let slots = self.page_slots()?;
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?
-            .id;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-
-        let annot_id = ObjId::new(self.alloc_number()?, 0);
-        let mut annot = Dict::new();
-        annot.insert(Name::from(b"Type"), Object::Name(Name::from(b"Annot")));
-        annot.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Link")));
-        annot.insert(Name::from(b"Rect"), rect_object(rect));
-        annot.insert(Name::from(b"P"), Object::Reference(page_id));
-        annot.insert(
-            Name::from(b"F"),
-            Object::Integer(i64::from(AnnotFlags::PRINT)),
-        );
-        let (key, value) = target_keys;
-        annot.insert(Name::from(key), value);
-        let mut objects = self.apply_link_border(&mut annot, border.map(|b| (rect, b)))?;
-        objects.push(ObjectWrite {
-            id: annot_id,
-            before: None,
-            after: Some(Object::Dict(annot)),
-        });
-        objects.append(&mut self.annots_writes(page_id, annot_id, &slots)?);
-        self.commit(Command {
-            kind: CommandKind::AddAnnotation {
-                kind: AnnotKind::Link,
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(annot_id)
-    }
-
-    /// Point the link `annot_id` at `target`, removing its old `/Dest` or
-    /// `/A`. Border, `/Rect`, `/H`, `/PA` and identity are kept. One undo
-    /// entry, [`CommandKind::SetLinkTarget`].
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::LinkVerbOnOther`] — not a `/Link`.
-    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
-    /// - `target` errors as for [`Self::add_link`].
-    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
-    ///   and the encryption and certification gates.
-    pub fn set_link_target(
-        &mut self,
-        annot_id: ObjId,
-        target: &LinkTarget,
-    ) -> Result<LinkTargetChange, EditError> {
-        self.link_gates()?;
-        let (mut annot, _) = self.editable_link(annot_id)?;
-        let (key, value) = self.link_target_keys(target)?;
-        annot.remove(b"Dest");
-        let replaced_action = annot.remove(b"A").map(|action| self.action_type(&action));
-        annot.insert(Name::from(key), value);
-        self.commit_link(annot_id, annot, Vec::new(), CommandKind::SetLinkTarget);
-        Ok(LinkTargetChange {
-            annot_id,
-            replaced_action,
-        })
-    }
-
-    /// Give the link `annot_id` the visible `border`, or none. One undo
-    /// entry, [`CommandKind::SetLinkBorder`]. The written keys are as for
-    /// [`Self::add_link`]; `/Border`, `/BS`, `/C` and `/AP` are replaced.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::LinkBorderWidthInvalid`], [`EditError::EmptyGeometry`]
-    /// (a link whose `/Rect` has no area cannot carry a visible border),
-    /// and the errors of [`Self::set_link_target`] other than its target
-    /// ones.
-    pub fn set_link_border(
-        &mut self,
-        annot_id: ObjId,
-        border: Option<&LinkBorder>,
-    ) -> Result<LinkBorderChange, EditError> {
-        self.link_gates()?;
-        let (mut annot, rect) = self.editable_link(annot_id)?;
-        let appearance_replaced = annot.contains_key(b"AP");
-        for key in [&b"Border"[..], b"BS", b"C", b"AP"] {
-            annot.remove(key);
-        }
-        let objects = match border {
-            None => self.apply_link_border(&mut annot, None)?,
-            Some(b) => {
-                let rect = rect.and_then(normalised).ok_or(EditError::EmptyGeometry)?;
-                self.apply_link_border(&mut annot, Some((rect, b)))?
-            }
-        };
-        self.commit_link(annot_id, annot, objects, CommandKind::SetLinkBorder);
-        Ok(LinkBorderChange {
-            annot_id,
-            appearance_replaced,
-        })
-    }
-
-    /// Read the `/Link` `annot_id`'s target and border in the form
-    /// [`Self::set_link_target`] and [`Self::set_link_border`] take.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationNotFound`], [`EditError::LinkVerbOnOther`] for
-    /// another subtype, [`EditError::NotADictionary`].
-    pub fn link(&self, annot_id: ObjId) -> Result<LinkReading, EditError> {
-        let (found, _all) = self.locate_annotation(annot_id)?;
-        if found.subtype != b"Link" {
-            return Err(EditError::LinkVerbOnOther {
-                id: annot_id,
-                subtype: String::from_utf8_lossy(&found.subtype).into_owned(),
-            });
-        }
-        let graph = self.graph();
-        let dict = graph
-            .resolved(annot_id)
-            .as_dict()
-            .ok_or(EditError::NotADictionary {
-                id: annot_id,
-                key: "Subtype",
-            })?;
-        let (target, action) = read_link_target(&graph, dict);
-        let (border, border_color) = read_link_border(&graph, dict);
-        Ok(LinkReading {
-            annot_id,
-            target,
-            action,
-            border,
-            border_color,
-        })
-    }
-
     fn link_gates(&self) -> Result<(), EditError> {
         if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
@@ -588,4 +414,187 @@ fn check_uri(uri: &str) -> Result<(), EditError> {
         return Ok(());
     };
     Err(EditError::LinkUriInvalid { reason })
+}
+
+impl<'a> Links<'a> {
+    /// Read the `/Link` `annot_id`'s target and border in the form
+    /// [`LinksMut::set_link_target`] and [`LinksMut::set_link_border`] take.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::AnnotationNotFound`], [`EditError::LinkVerbOnOther`] for
+    /// another subtype, [`EditError::NotADictionary`].
+    pub fn link(self, annot_id: ObjId) -> Result<LinkReading, EditError> {
+        let this = self.session;
+        let (found, _all) = this.locate_annotation(annot_id)?;
+        if found.subtype != b"Link" {
+            return Err(EditError::LinkVerbOnOther {
+                id: annot_id,
+                subtype: String::from_utf8_lossy(&found.subtype).into_owned(),
+            });
+        }
+        let graph = this.graph();
+        let dict = graph
+            .resolved(annot_id)
+            .as_dict()
+            .ok_or(EditError::NotADictionary {
+                id: annot_id,
+                key: "Subtype",
+            })?;
+        let (target, action) = read_link_target(&graph, dict);
+        let (border, border_color) = read_link_border(&graph, dict);
+        Ok(LinkReading {
+            annot_id,
+            target,
+            action,
+            border,
+            border_color,
+        })
+    }
+}
+
+impl LinksMut<'_> {
+    /// Create a `/Link` over `rect` on page `page_index` that goes to
+    /// `target`, with `border` or no visible border. One undo entry,
+    /// [`CommandKind::AddAnnotation`] with [`AnnotKind::Link`].
+    ///
+    /// `rect` is in unrotated page space, y-up. A visible border is drawn
+    /// by a generated `/AP` (pdfcer's renderer never synthesises one, so
+    /// a border without it would show elsewhere and not here) and also
+    /// described by `/BS` and `/C`. No border is written as
+    /// `/Border [0 0 0]`, since Table 164's default is a 1-point border.
+    /// The link prints (`/F` Print).
+    ///
+    /// # Errors
+    ///
+    /// - [`EditError::EmptyGeometry`] — `rect` has no area or a
+    ///   non-finite edge.
+    /// - [`EditError::LinkUriInvalid`], [`EditError::NamedDestinationNotFound`],
+    ///   [`EditError::UnsupportedDestination`], [`EditError::PageOutOfRange`]
+    ///   — `target` cannot be written.
+    /// - [`EditError::LinkBorderWidthInvalid`].
+    /// - [`EditError::DocumentEncrypted`],
+    ///   [`EditError::CertificationForbidsChange`],
+    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
+    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::AnnotsNotAnArray`]
+    ///   — as for [`EditSession::add_markup`].
+    pub fn add_link(
+        &mut self,
+        page_index: usize,
+        rect: Rect,
+        target: &LinkTarget,
+        border: Option<&LinkBorder>,
+    ) -> Result<ObjId, EditError> {
+        let this = &mut *self.session;
+        this.link_gates()?;
+        let rect = normalised(rect).ok_or(EditError::EmptyGeometry)?;
+        let target_keys = this.link_target_keys(target)?;
+        let slots = this.page_slots()?;
+        let page_id = slots
+            .get(page_index)
+            .ok_or(EditError::PageOutOfRange {
+                index: page_index,
+                count: slots.len(),
+            })?
+            .id;
+        let suppressed = this.core.base.suppressed_object_count();
+        if suppressed > 0 {
+            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
+        }
+
+        let annot_id = ObjId::new(this.alloc_number()?, 0);
+        let mut annot = Dict::new();
+        annot.insert(Name::from(b"Type"), Object::Name(Name::from(b"Annot")));
+        annot.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Link")));
+        annot.insert(Name::from(b"Rect"), rect_object(rect));
+        annot.insert(Name::from(b"P"), Object::Reference(page_id));
+        annot.insert(
+            Name::from(b"F"),
+            Object::Integer(i64::from(AnnotFlags::PRINT)),
+        );
+        let (key, value) = target_keys;
+        annot.insert(Name::from(key), value);
+        let mut objects = this.apply_link_border(&mut annot, border.map(|b| (rect, b)))?;
+        objects.push(ObjectWrite {
+            id: annot_id,
+            before: None,
+            after: Some(Object::Dict(annot)),
+        });
+        objects.append(&mut this.annots_writes(page_id, annot_id, &slots)?);
+        this.commit(Command {
+            kind: CommandKind::AddAnnotation {
+                kind: AnnotKind::Link,
+            },
+            objects,
+            removals: Vec::new(),
+            trailer: None,
+        });
+        Ok(annot_id)
+    }
+
+    /// Point the link `annot_id` at `target`, removing its old `/Dest` or
+    /// `/A`. Border, `/Rect`, `/H`, `/PA` and identity are kept. One undo
+    /// entry, [`CommandKind::SetLinkTarget`].
+    ///
+    /// # Errors
+    ///
+    /// - [`EditError::LinkVerbOnOther`] — not a `/Link`.
+    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
+    /// - `target` errors as for [`Self::add_link`].
+    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
+    ///   and the encryption and certification gates.
+    pub fn set_link_target(
+        &mut self,
+        annot_id: ObjId,
+        target: &LinkTarget,
+    ) -> Result<LinkTargetChange, EditError> {
+        let this = &mut *self.session;
+        this.link_gates()?;
+        let (mut annot, _) = this.editable_link(annot_id)?;
+        let (key, value) = this.link_target_keys(target)?;
+        annot.remove(b"Dest");
+        let replaced_action = annot.remove(b"A").map(|action| this.action_type(&action));
+        annot.insert(Name::from(key), value);
+        this.commit_link(annot_id, annot, Vec::new(), CommandKind::SetLinkTarget);
+        Ok(LinkTargetChange {
+            annot_id,
+            replaced_action,
+        })
+    }
+
+    /// Give the link `annot_id` the visible `border`, or none. One undo
+    /// entry, [`CommandKind::SetLinkBorder`]. The written keys are as for
+    /// [`Self::add_link`]; `/Border`, `/BS`, `/C` and `/AP` are replaced.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::LinkBorderWidthInvalid`], [`EditError::EmptyGeometry`]
+    /// (a link whose `/Rect` has no area cannot carry a visible border),
+    /// and the errors of [`Self::set_link_target`] other than its target
+    /// ones.
+    pub fn set_link_border(
+        &mut self,
+        annot_id: ObjId,
+        border: Option<&LinkBorder>,
+    ) -> Result<LinkBorderChange, EditError> {
+        let this = &mut *self.session;
+        this.link_gates()?;
+        let (mut annot, rect) = this.editable_link(annot_id)?;
+        let appearance_replaced = annot.contains_key(b"AP");
+        for key in [&b"Border"[..], b"BS", b"C", b"AP"] {
+            annot.remove(key);
+        }
+        let objects = match border {
+            None => this.apply_link_border(&mut annot, None)?,
+            Some(b) => {
+                let rect = rect.and_then(normalised).ok_or(EditError::EmptyGeometry)?;
+                this.apply_link_border(&mut annot, Some((rect, b)))?
+            }
+        };
+        this.commit_link(annot_id, annot, objects, CommandKind::SetLinkBorder);
+        Ok(LinkBorderChange {
+            annot_id,
+            appearance_replaced,
+        })
+    }
 }

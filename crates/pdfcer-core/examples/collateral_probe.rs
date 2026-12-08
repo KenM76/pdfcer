@@ -370,7 +370,7 @@ fn main() {
             "outline-first-names-pagetree.pdf",
             false,
             |s| {
-                show(s.delete_outline_item(ObjId::new(5, 0)), |n| {
+                show(s.outline_mut().delete_outline_item(ObjId::new(5, 0)), |n| {
                     format!("Ok({n})")
                 })
             },
@@ -380,13 +380,13 @@ fn main() {
             "outline-item-is-page.pdf",
             false,
             |s| {
-                show(s.delete_outline_item(ObjId::new(3, 0)), |n| {
+                show(s.outline_mut().delete_outline_item(ObjId::new(3, 0)), |n| {
                     format!("Ok({n})")
                 })
             },
         ),
         run("5  outline CONTROL", "outline-control.pdf", true, |s| {
-            show(s.delete_outline_item(ObjId::new(5, 0)), |n| {
+            show(s.outline_mut().delete_outline_item(ObjId::new(5, 0)), |n| {
                 format!("Ok({n})")
             })
         }),
@@ -418,16 +418,26 @@ fn main() {
             "7  detach_file name-tree value",
             "attach-namevalue-is-pagetree.pdf",
             false,
-            |s| show(s.detach_file(b"trap"), |()| "Ok".to_owned()),
+            |s| {
+                show(s.attachments_mut().detach_file(b"trap"), |()| {
+                    "Ok".to_owned()
+                })
+            },
         ),
         run(
             "7  detach_file /EF /F",
             "attach-ef-is-pagetree.pdf",
             false,
-            |s| show(s.detach_file(b"trap"), |()| "Ok".to_owned()),
+            |s| {
+                show(s.attachments_mut().detach_file(b"trap"), |()| {
+                    "Ok".to_owned()
+                })
+            },
         ),
         run("7  detach_file CONTROL", "attach-control.pdf", true, |s| {
-            show(s.detach_file(b"note.txt"), |()| "Ok".to_owned())
+            show(s.attachments_mut().detach_file(b"note.txt"), |()| {
+                "Ok".to_owned()
+            })
         }),
         // -- SITE 8: unembed_fonts's /CIDSet -------------------------------
         run(

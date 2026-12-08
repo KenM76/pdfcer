@@ -600,7 +600,7 @@ to perform this.",
         .iter()
         .any(|t| matches!(t.matched, FontMatch::Bundled));
     if used_bundled {
-        match session.attach_file(
+        match session.attachments_mut().attach_file(
             BUNDLED_FONT_NOTICE_NAME,
             bundled_font_notice().as_bytes(),
             Some("Licence notice for font programs embedded by pdfcer"),

@@ -123,7 +123,8 @@ pub(crate) fn cmd_add_link(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let id = match session.add_link(page_index, rect, &target, border.as_ref()) {
+    let mut links = session.links_mut();
+    let id = match links.add_link(page_index, rect, &target, border.as_ref()) {
         Ok(id) => id,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -168,7 +169,7 @@ pub(crate) fn cmd_set_link_target(
         Ok(id) => id,
         Err(code) => return code,
     };
-    let change = match session.set_link_target(annot_id, &target) {
+    let change = match session.links_mut().set_link_target(annot_id, &target) {
         Ok(c) => c,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -224,7 +225,8 @@ pub(crate) fn cmd_set_link_border(
         Ok(id) => id,
         Err(code) => return code,
     };
-    let change = match session.set_link_border(annot_id, border.as_ref()) {
+    let mut links = session.links_mut();
+    let change = match links.set_link_border(annot_id, border.as_ref()) {
         Ok(c) => c,
         Err(err) => return report_edit_error(input, &err),
     };

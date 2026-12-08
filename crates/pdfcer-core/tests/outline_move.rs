@@ -246,6 +246,7 @@ fn assert_chain_is_sound(doc: &Document) {
 fn a_bookmark_can_be_moved_behind_its_sibling() {
     let mut s = session();
     let report = s
+        .outline_mut()
         .move_outline_item(CH1, OutlinePlacement::After { sibling: CH2 })
         .expect("reorder");
     assert!(report.moved);
@@ -289,7 +290,8 @@ fn a_bookmark_can_be_moved_behind_its_sibling() {
 #[test]
 fn a_reorder_writes_no_count_bearing_object_that_did_not_change() {
     let mut s = session();
-    s.move_outline_item(CH1, OutlinePlacement::After { sibling: CH2 })
+    s.outline_mut()
+        .move_outline_item(CH1, OutlinePlacement::After { sibling: CH2 })
         .expect("reorder");
 
     let dirty = s.dirty_set();
@@ -346,6 +348,7 @@ fn a_reorder_writes_no_count_bearing_object_that_did_not_change() {
 fn an_ancestor_common_to_both_branches_is_not_rewritten() {
     let mut s = session();
     let report = s
+        .outline_mut()
         .move_outline_item(
             SEC11,
             OutlinePlacement::LastChild {
@@ -409,6 +412,7 @@ fn an_ancestor_common_to_both_branches_is_not_rewritten() {
 fn a_bookmark_can_be_nested_under_its_sibling() {
     let mut s = session();
     let report = s
+        .outline_mut()
         .move_outline_item(CH2, OutlinePlacement::LastChild { parent: Some(CH1) })
         .expect("nest Chapter 2 under Chapter 1");
     assert!(report.moved && report.reparented);
@@ -458,7 +462,8 @@ fn a_bookmark_can_be_nested_under_its_sibling() {
 #[test]
 fn moving_into_a_closed_parent_hides_the_item_and_the_root_says_so() {
     let mut s = session();
-    s.move_outline_item(SEC11, OutlinePlacement::LastChild { parent: Some(CH2) })
+    s.outline_mut()
+        .move_outline_item(SEC11, OutlinePlacement::LastChild { parent: Some(CH2) })
         .expect("move Section 1.1 under Chapter 2");
 
     let after = reload(&s);
@@ -498,13 +503,14 @@ fn a_leaf_that_gains_a_child_is_left_open() {
         "fixture precondition: Section 2.1 is a leaf and carries no /Count"
     );
 
-    s.move_outline_item(
-        SEC12,
-        OutlinePlacement::LastChild {
-            parent: Some(SEC21),
-        },
-    )
-    .expect("move Section 1.2 under Section 2.1");
+    s.outline_mut()
+        .move_outline_item(
+            SEC12,
+            OutlinePlacement::LastChild {
+                parent: Some(SEC21),
+            },
+        )
+        .expect("move Section 1.2 under Section 2.1");
 
     let after = reload(&s);
     assert_chain_is_sound(&after);
@@ -538,7 +544,8 @@ fn a_leaf_that_gains_a_child_is_left_open() {
 #[test]
 fn promoting_an_only_child_out_of_a_closed_parent_clears_its_count() {
     let mut s = session();
-    s.move_outline_item(SEC21, OutlinePlacement::FirstChild { parent: None })
+    s.outline_mut()
+        .move_outline_item(SEC21, OutlinePlacement::FirstChild { parent: None })
         .expect("promote Section 2.1 to the top level");
 
     let after = reload(&s);
@@ -574,6 +581,7 @@ fn promoting_an_only_child_out_of_a_closed_parent_clears_its_count() {
 fn the_subtree_travels_and_the_report_says_how_much() {
     let mut s = session();
     let report = s
+        .outline_mut()
         .move_outline_item(CH1, OutlinePlacement::LastChild { parent: Some(CH2) })
         .expect("nest Chapter 1 under Chapter 2");
     assert_eq!(
@@ -613,6 +621,7 @@ fn the_subtree_travels_and_the_report_says_how_much() {
 fn a_bookmark_cannot_be_moved_into_its_own_subtree() {
     let mut s = session();
     let err = s
+        .outline_mut()
         .move_outline_item(
             CH1,
             OutlinePlacement::LastChild {
@@ -638,7 +647,8 @@ fn a_bookmark_cannot_be_moved_into_its_own_subtree() {
 fn a_bookmark_cannot_be_made_its_own_child() {
     let mut s = session();
     assert!(matches!(
-        s.move_outline_item(CH1, OutlinePlacement::FirstChild { parent: Some(CH1) }),
+        s.outline_mut()
+            .move_outline_item(CH1, OutlinePlacement::FirstChild { parent: Some(CH1) }),
         Err(EditError::OutlineMoveIntoOwnSubtree { .. })
     ));
 }
@@ -649,7 +659,7 @@ fn a_bookmark_cannot_be_made_its_own_child() {
 fn the_outline_root_cannot_be_moved() {
     let mut s = session();
     assert!(matches!(
-        s.move_outline_item(ROOT, OutlinePlacement::FirstChild { parent: None }),
+        s.outline_mut().move_outline_item(ROOT, OutlinePlacement::FirstChild { parent: None }),
         Err(EditError::OutlineRootIsNotAnItem { id }) if id == ROOT
     ));
 }
@@ -667,7 +677,7 @@ fn a_destination_outside_the_outline_is_refused() {
         generation: 0,
     };
     assert!(matches!(
-        s.move_outline_item(
+        s.outline_mut().move_outline_item(
             CH1,
             OutlinePlacement::LastChild {
                 parent: Some(page_tree)
@@ -695,6 +705,7 @@ fn moving_a_bookmark_to_where_it_already_is_writes_nothing() {
     ] {
         let mut s = session();
         let report = s
+            .outline_mut()
             .move_outline_item(CH1, placement)
             .expect("a redundant move is not an error");
         assert!(!report.moved, "{placement:?} is where Chapter 1 already is");
@@ -724,7 +735,8 @@ fn moving_a_bookmark_to_where_it_already_is_writes_nothing() {
 fn undoing_a_move_restores_the_file_byte_for_byte() {
     let original = std::fs::read(fixture("outline/basic-tree.pdf")).expect("read fixture");
     let mut s = session();
-    s.move_outline_item(CH2, OutlinePlacement::FirstChild { parent: Some(CH1) })
+    s.outline_mut()
+        .move_outline_item(CH2, OutlinePlacement::FirstChild { parent: Some(CH1) })
         .expect("move");
     assert!(!s.dirty_set().is_empty(), "the move did something");
 
@@ -748,9 +760,11 @@ fn undoing_a_move_restores_the_file_byte_for_byte() {
 fn two_moves_undo_in_order() {
     let mut s = session();
     let before = shape(&reload(&s));
-    s.move_outline_item(CH1, OutlinePlacement::After { sibling: CH2 })
+    s.outline_mut()
+        .move_outline_item(CH1, OutlinePlacement::After { sibling: CH2 })
         .expect("reorder");
-    s.move_outline_item(SEC11, OutlinePlacement::LastChild { parent: Some(CH2) })
+    s.outline_mut()
+        .move_outline_item(SEC11, OutlinePlacement::LastChild { parent: Some(CH2) })
         .expect("re-parent");
     s.undo().expect("undo the re-parent");
     s.undo().expect("undo the reorder");
@@ -767,7 +781,11 @@ fn two_moves_undo_in_order() {
 #[test]
 fn expanding_a_bookmark_reveals_its_count_to_the_root() {
     let mut s = session();
-    assert!(s.set_outline_open(CH2, true).expect("expand Chapter 2"));
+    assert!(
+        s.outline_mut()
+            .set_outline_open(CH2, true)
+            .expect("expand Chapter 2")
+    );
 
     let after = reload(&s);
     assert_root_count_matches_reader(&after);
@@ -785,7 +803,11 @@ fn expanding_a_bookmark_reveals_its_count_to_the_root() {
 fn collapsing_then_expanding_restores_the_file() {
     let original = std::fs::read(fixture("outline/basic-tree.pdf")).expect("read fixture");
     let mut s = session();
-    assert!(s.set_outline_open(CH1, false).expect("collapse Chapter 1"));
+    assert!(
+        s.outline_mut()
+            .set_outline_open(CH1, false)
+            .expect("collapse Chapter 1")
+    );
     let mid = reload(&s);
     assert_eq!(count_of(&mid, CH1), Some(-2), "closed, magnitude preserved");
     assert_eq!(
@@ -795,7 +817,11 @@ fn collapsing_then_expanding_restores_the_file() {
     );
     assert_root_count_matches_reader(&mid);
 
-    assert!(s.set_outline_open(CH1, true).expect("expand it again"));
+    assert!(
+        s.outline_mut()
+            .set_outline_open(CH1, true)
+            .expect("expand it again")
+    );
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
@@ -812,12 +838,15 @@ fn collapsing_then_expanding_restores_the_file() {
 fn expanding_a_leaf_or_an_already_open_item_does_nothing() {
     let mut s = session();
     assert!(
-        !s.set_outline_open(SEC11, true)
+        !s.outline_mut()
+            .set_outline_open(SEC11, true)
             .expect("a leaf is not an error"),
         "a leaf carries no /Count and has nothing to expand"
     );
     assert!(
-        !s.set_outline_open(CH1, true).expect("already open"),
+        !s.outline_mut()
+            .set_outline_open(CH1, true)
+            .expect("already open"),
         "Chapter 1 is open already"
     );
     assert!(s.dirty_set().is_empty(), "neither call may write anything");
@@ -829,7 +858,7 @@ fn expanding_a_leaf_or_an_already_open_item_does_nothing() {
 fn the_root_has_no_expansion_state() {
     let mut s = session();
     assert!(matches!(
-        s.set_outline_open(ROOT, false),
+        s.outline_mut().set_outline_open(ROOT, false),
         Err(EditError::OutlineRootIsNotAnItem { .. })
     ));
 }
@@ -881,6 +910,7 @@ fn a_cycle_is_refused_at_the_full_depth_of_the_walk() {
     // Every descendant, from the shallowest to the deepest the reader can see.
     for (depth, &target) in chain.iter().enumerate().skip(1) {
         let err = s
+            .outline_mut()
             .move_outline_item(
                 top,
                 OutlinePlacement::LastChild {
@@ -918,6 +948,7 @@ fn a_legal_move_in_the_same_deep_chain_still_succeeds() {
     let deepest = *chain.last().expect("the chain is not empty");
 
     let report = s
+        .outline_mut()
         .move_outline_item(deepest, OutlinePlacement::FirstChild { parent: None })
         .expect("promoting the deepest item to the top level is legal");
     assert!(report.moved && report.reparented);

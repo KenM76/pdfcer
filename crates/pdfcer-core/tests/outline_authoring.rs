@@ -97,6 +97,7 @@ fn page0() -> Destination {
 fn a_new_top_level_item_lands_last_and_the_chain_links_both_ways() {
     let mut s = session("basic-tree.pdf");
     let id = s
+        .outline_mut()
         .add_outline_item(None, "Appendix", Some(page0()))
         .expect("adding a top-level bookmark must succeed");
     assert!(id.num > 0, "a real object number must be allocated");
@@ -138,19 +139,20 @@ fn a_new_top_level_item_lands_last_and_the_chain_links_both_ways() {
 #[test]
 fn an_explicit_destination_round_trips_to_the_page_the_caller_named() {
     let mut s = session("basic-tree.pdf");
-    s.add_outline_item(
-        None,
-        "Figure 3",
-        Some(Destination::Page {
-            page_index: 1,
-            view: DestView::Xyz {
-                left: Some(72.0),
-                top: Some(700.0),
-                zoom: None,
-            },
-        }),
-    )
-    .expect("adding must succeed");
+    s.outline_mut()
+        .add_outline_item(
+            None,
+            "Figure 3",
+            Some(Destination::Page {
+                page_index: 1,
+                view: DestView::Xyz {
+                    left: Some(72.0),
+                    top: Some(700.0),
+                    zoom: None,
+                },
+            }),
+        )
+        .expect("adding must succeed");
 
     let outline = saved_outline(&s);
     let added = outline.items.last().expect("the item must be there");
@@ -182,7 +184,8 @@ fn an_explicit_destination_round_trips_to_the_page_the_caller_named() {
 fn a_child_lands_under_its_parent_and_not_at_the_top() {
     let mut s = session("basic-tree.pdf");
     let chapter1 = first_item_id(&s);
-    s.add_outline_item(Some(chapter1), "Section 1.3", Some(page0()))
+    s.outline_mut()
+        .add_outline_item(Some(chapter1), "Section 1.3", Some(page0()))
         .expect("nesting must succeed");
 
     let outline = saved_outline(&s);
@@ -231,7 +234,8 @@ fn adding_under_a_closed_parent_grows_that_parent_and_stops_there() {
         "fixture premise: Chapter 2 is CLOSED"
     );
 
-    s.add_outline_item(Some(chapter2), "Section 2.2", Some(page0()))
+    s.outline_mut()
+        .add_outline_item(Some(chapter2), "Section 2.2", Some(page0()))
         .expect("adding must succeed");
 
     let after = saved_outline(&s);
@@ -264,7 +268,8 @@ fn adding_under_a_closed_parent_grows_that_parent_and_stops_there() {
 #[test]
 fn adding_at_the_top_level_grows_the_root_count_by_one() {
     let mut s = session("basic-tree.pdf");
-    s.add_outline_item(None, "Appendix", None)
+    s.outline_mut()
+        .add_outline_item(None, "Appendix", None)
         .expect("adding must succeed");
 
     let after = saved_outline(&s);
@@ -293,7 +298,8 @@ fn an_open_chain_grows_at_every_level_up_to_the_root() {
         "fixture premise: Section 1.1 is a leaf"
     );
 
-    s.add_outline_item(Some(section11), "Note", Some(page0()))
+    s.outline_mut()
+        .add_outline_item(Some(section11), "Note", Some(page0()))
         .expect("adding must succeed");
 
     let after = saved_outline(&s);
@@ -328,9 +334,11 @@ fn a_document_with_no_outline_gets_one() {
         "fixture premise: no outline"
     );
 
-    s.add_outline_item(None, "First bookmark", Some(page0()))
+    s.outline_mut()
+        .add_outline_item(None, "First bookmark", Some(page0()))
         .expect("creating the outline must succeed");
-    s.add_outline_item(None, "Second bookmark", None)
+    s.outline_mut()
+        .add_outline_item(None, "Second bookmark", None)
         .expect("the second must join the first");
 
     let after = saved_outline(&s);
@@ -392,7 +400,10 @@ fn destinations_pdfcer_cannot_author_are_refused_by_name() {
     for (destination, expected) in cases {
         let mut s = session("basic-tree.pdf");
         let before = saved_outline(&s).items.len();
-        match s.add_outline_item(None, "Nowhere", Some(destination.clone())) {
+        match s
+            .outline_mut()
+            .add_outline_item(None, "Nowhere", Some(destination.clone()))
+        {
             Err(EditError::UnsupportedDestination { kind }) => {
                 assert_eq!(kind, *expected, "the refusal must name which kind");
             }
@@ -415,14 +426,17 @@ fn destinations_pdfcer_cannot_author_are_refused_by_name() {
 fn an_unknown_parent_is_refused_rather_than_re_parented() {
     let mut s = session("basic-tree.pdf");
     let bogus = ObjId::new(9999, 0);
-    match s.add_outline_item(Some(bogus), "Orphan", None) {
+    match s
+        .outline_mut()
+        .add_outline_item(Some(bogus), "Orphan", None)
+    {
         Err(EditError::OutlineItemNotFound { id }) => assert_eq!(id, 9999),
         other => panic!("an unknown parent must be refused, got {other:?}"),
     }
     // A page object is a real object that is emphatically not an outline
     // item — the near-miss case a `contains_key` check could wave through.
     let page = s.page_slots().expect("pages must read")[0].id;
-    match s.add_outline_item(Some(page), "Orphan", None) {
+    match s.outline_mut().add_outline_item(Some(page), "Orphan", None) {
         Err(EditError::OutlineItemNotFound { .. }) => {}
         other => panic!("a page must not be accepted as a parent, got {other:?}"),
     }
@@ -447,7 +461,8 @@ fn undo_removes_the_item_and_restores_every_count() {
     let before = saved_outline(&s);
     let chapter1 = before.items[0].id;
 
-    s.add_outline_item(Some(chapter1), "Section 1.3", Some(page0()))
+    s.outline_mut()
+        .add_outline_item(Some(chapter1), "Section 1.3", Some(page0()))
         .expect("adding must succeed");
     assert_eq!(saved_outline(&s).items[0].children.len(), 3);
 
@@ -521,9 +536,11 @@ fn back_walk(doc: &Document, parent: ObjId) -> Vec<String> {
 #[test]
 fn the_sibling_chain_is_walkable_backward_from_last_to_first() {
     let mut s = session("basic-tree.pdf");
-    s.add_outline_item(None, "Appendix A", None)
+    s.outline_mut()
+        .add_outline_item(None, "Appendix A", None)
         .expect("adding must succeed");
-    s.add_outline_item(None, "Appendix B", None)
+    s.outline_mut()
+        .add_outline_item(None, "Appendix B", None)
         .expect("adding must succeed");
 
     let (bytes, _) = s
@@ -626,7 +643,7 @@ fn raw_last_bookmark_dest(session: &EditSession) -> Object {
 #[test]
 fn a_bookmark_naming_an_undefined_destination_is_refused() {
     let mut s = session("basic-tree.pdf");
-    match s.add_outline_item(
+    match s.outline_mut().add_outline_item(
         None,
         "Appendix",
         Some(Destination::Named {
@@ -658,22 +675,24 @@ fn a_bookmark_naming_an_undefined_destination_is_refused() {
 #[test]
 fn a_named_destination_stays_a_name_rather_than_being_resolved_and_baked() {
     let mut s = session("basic-tree.pdf");
-    s.add_named_destination(
-        b"appendix-a",
-        Destination::Page {
-            page_index: 2,
-            view: DestView::Fit,
-        },
-    )
-    .expect("defining the name must succeed");
-    s.add_outline_item(
-        None,
-        "Appendix A",
-        Some(Destination::Named {
-            name: b"appendix-a".to_vec(),
-        }),
-    )
-    .expect("a defined name must be accepted");
+    s.links_mut()
+        .add_named_destination(
+            b"appendix-a",
+            Destination::Page {
+                page_index: 2,
+                view: DestView::Fit,
+            },
+        )
+        .expect("defining the name must succeed");
+    s.outline_mut()
+        .add_outline_item(
+            None,
+            "Appendix A",
+            Some(Destination::Named {
+                name: b"appendix-a".to_vec(),
+            }),
+        )
+        .expect("a defined name must be accepted");
 
     // The SHAPE, read raw — see `raw_last_bookmark_dest` for why the reader
     // cannot answer this question at all.
@@ -723,14 +742,15 @@ array; it must stay a name so a later page reorder does not break it"
 fn name_tree_keys_are_written_in_the_order_7_9_6_requires() {
     let mut s = session("basic-tree.pdf");
     for key in [&b"zulu"[..], b"chapter", b"ch", b"alpha"] {
-        s.add_named_destination(
-            key,
-            Destination::Page {
-                page_index: 0,
-                view: DestView::Fit,
-            },
-        )
-        .expect("each name must be definable");
+        s.links_mut()
+            .add_named_destination(
+                key,
+                Destination::Page {
+                    page_index: 0,
+                    view: DestView::Fit,
+                },
+            )
+            .expect("each name must be definable");
     }
 
     let (bytes, _) = s
@@ -794,9 +814,10 @@ fn defining_the_same_name_twice_is_refused() {
         page_index: 0,
         view: DestView::Fit,
     };
-    s.add_named_destination(b"intro", dest())
+    s.links_mut()
+        .add_named_destination(b"intro", dest())
         .expect("first definition must succeed");
-    match s.add_named_destination(b"intro", dest()) {
+    match s.links_mut().add_named_destination(b"intro", dest()) {
         Err(EditError::NamedDestinationTaken { name }) => assert_eq!(name, "intro"),
         other => panic!("a duplicate key must be refused, got {other:?}"),
     }
@@ -824,20 +845,22 @@ fn a_non_utf8_key_survives_byte_for_byte() {
         std::str::from_utf8(key).is_err(),
         "the test premise: this key is not valid UTF-8"
     );
-    s.add_named_destination(
-        key,
-        Destination::Page {
-            page_index: 1,
-            view: DestView::Fit,
-        },
-    )
-    .expect("an opaque key must be definable");
-    s.add_outline_item(
-        None,
-        "Chapitre",
-        Some(Destination::Named { name: key.to_vec() }),
-    )
-    .expect("and referable");
+    s.links_mut()
+        .add_named_destination(
+            key,
+            Destination::Page {
+                page_index: 1,
+                view: DestView::Fit,
+            },
+        )
+        .expect("an opaque key must be definable");
+    s.outline_mut()
+        .add_outline_item(
+            None,
+            "Chapitre",
+            Some(Destination::Named { name: key.to_vec() }),
+        )
+        .expect("and referable");
 
     match raw_last_bookmark_dest(&s) {
         Object::String(written) => assert_eq!(
@@ -865,9 +888,12 @@ fn undo_removes_a_named_destination() {
         page_index: 0,
         view: DestView::Fit,
     };
-    s.add_named_destination(b"intro", dest()).expect("defines");
+    s.links_mut()
+        .add_named_destination(b"intro", dest())
+        .expect("defines");
     assert!(s.undo().is_some(), "one undo entry must exist");
-    s.add_named_destination(b"intro", dest())
+    s.links_mut()
+        .add_named_destination(b"intro", dest())
         .expect("after undo the name must be free again");
 }
 
@@ -928,7 +954,7 @@ fn a_defined_but_dangling_name_still_collides() {
         "and it must reach NO page — that gap is the whole point"
     );
 
-    match s.add_named_destination(
+    match s.links_mut().add_named_destination(
         b"ghost",
         Destination::Page {
             page_index: 0,

@@ -239,7 +239,9 @@ fn a_failed_deletion_undoes_the_whole_apply() {
     let plan = s
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
-    s.delete_outline_item(ObjId::new(13, 0)).unwrap();
+    s.outline_mut()
+        .delete_outline_item(ObjId::new(13, 0))
+        .unwrap();
     let err = s.apply_optimize(&plan).unwrap_err();
     assert!(matches!(err, OptimizeError::CleanupFailed { id, .. } if id.num == 13));
     assert_eq!(annots(&s), [5, 6, 7, 8]);

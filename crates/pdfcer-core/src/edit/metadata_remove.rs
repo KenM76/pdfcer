@@ -32,7 +32,7 @@ impl EditSession {
                 .delete_annotation(*id)
                 .map(drop)
                 .map_err(text),
-            Target::Attachment(key) => self.detach_file(key).map_err(text),
+            Target::Attachment(key) => self.attachments_mut().detach_file(key).map_err(text),
             Target::Layer(id) => self
                 .delete_layer(*id, LayerContentPolicy::RemoveContent)
                 .map(drop)

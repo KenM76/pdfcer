@@ -768,12 +768,8 @@ pub(crate) fn cmd_add_bookmark(
         Err(code) => return code,
     };
 
-    // The destination. `--page` alone means /Fit — fit the whole page —
-    // rather than /XYZ with null parameters. Both are legal and the
-    // difference is real: /XYZ null null null means "keep whatever the
-    // viewer is showing", which for a bookmark authored from a script with
-    // no view to capture would make the jump depend on where the reader
-    // happened to be. /Fit always shows the page the operator named.
+    // `--page` alone means /Fit, not /XYZ null null null: a scripted bookmark
+    // has no view to keep, so /Fit always shows the page the operator named.
     let destination = match page {
         // clap enforces the mutual exclusion, so reaching here with both is
         // impossible; a named destination therefore only competes with the
@@ -827,7 +823,8 @@ run list-outline to see their n= numbers",
     };
 
     let before_root = before.diagnostics.declared_root_count.unwrap_or(0);
-    if let Err(err) = session.add_outline_item(parent, title, destination) {
+    let mut outline = session.outline_mut();
+    if let Err(err) = outline.add_outline_item(parent, title, destination) {
         return report_edit_error(input, &err);
     }
     let after = pdfcer_core::outline::read_outline(&session.graph());
@@ -920,12 +917,12 @@ pub(crate) fn cmd_edit_bookmark(
 
     let removed = match title {
         Some(t) => {
-            if let Err(err) = session.set_outline_title(item_id, t) {
+            if let Err(err) = session.outline_mut().set_outline_title(item_id, t) {
                 return report_edit_error(input, &err);
             }
             None
         }
-        None => match session.delete_outline_item(item_id) {
+        None => match session.outline_mut().delete_outline_item(item_id) {
             Ok(count) => Some(count),
             Err(err) => return report_edit_error(input, &err),
         },
@@ -1146,7 +1143,7 @@ pub(crate) fn cmd_move_bookmark(
         _ => unreachable!("a destination was verified present"),
     };
 
-    let report = match session.move_outline_item(item_id, placement) {
+    let report = match session.outline_mut().move_outline_item(item_id, placement) {
         Ok(r) => r,
         // The cycle refusal is re-phrased rather than passed through.
         //
@@ -1249,7 +1246,7 @@ pub(crate) fn cmd_set_bookmark_open(
         (item.id, item.title.clone())
     };
 
-    let changed = match session.set_outline_open(item_id, !collapse) {
+    let changed = match session.outline_mut().set_outline_open(item_id, !collapse) {
         Ok(c) => c,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1494,7 +1491,7 @@ pub(crate) fn cmd_add_named_dest(
         },
         None => pdfcer_core::outline::DestView::Fit,
     };
-    if let Err(err) = session.add_named_destination(
+    if let Err(err) = session.links_mut().add_named_destination(
         name.as_bytes(),
         pdfcer_core::outline::Destination::Page {
             page_index: index,
@@ -1932,12 +1929,12 @@ pub(crate) fn cmd_bookmark_copy(args: &BookmarkCopyArgs<'_>) -> u8 {
     };
     let id = pdfcer_core::object::ObjId::new(args.item, 0);
     let clip = if args.cut.is_some() {
-        match session.cut_outline_item(id) {
+        match session.outline_mut().cut_outline_item(id) {
             Ok(clip) => clip,
             Err(err) => return report_edit_error(args.input, &err),
         }
     } else {
-        match session.copy_outline_item(id) {
+        match session.outline().copy_outline_item(id) {
             Ok(clip) => clip,
             Err(err) => return report_edit_error(args.input, &err),
         }
@@ -2022,7 +2019,7 @@ pub(crate) fn cmd_bookmark_paste(args: &BookmarkPasteArgs<'_>) -> u8 {
     let placement = pdfcer_core::edit::OutlinePlacement::LastChild {
         parent: args.under.map(|n| pdfcer_core::object::ObjId::new(n, 0)),
     };
-    let pasted = match session.paste_outline_item(&clip, placement) {
+    let pasted = match session.outline_mut().paste_outline_item(&clip, placement) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };

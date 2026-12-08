@@ -316,12 +316,7 @@ pub(crate) fn cmd_list_signatures(input: &Path) -> u8 {
         );
     }
 
-    // TWO warnings, and they must not be conflated. The first draft
-    // emitted the "this is permitted, the document is not malformed"
-    // reassurance for a document whose ranges OVERLAP — so one run
-    // printed `MALFORMED_RANGE` on the row and a line saying nothing was
-    // malformed underneath it. Found by reading the output across all
-    // three fixtures rather than by any test (R174).
+    // Two warnings, never conflated: overlapping ranges are malformed.
     let malformed = coverage.iter().any(|c| !c.ranges_well_formed);
     if malformed {
         eprintln!(
@@ -1143,7 +1138,7 @@ pub(crate) fn cmd_extract_attachment(
                 Ok(pair) => pair,
                 Err(code) => return code,
             };
-            if let Err(err) = session.cut_attachment(&found.name_bytes) {
+            if let Err(err) = session.attachments_mut().cut_attachment(&found.name_bytes) {
                 return report_edit_error(input, &err);
             }
             let outcome = match save_edited(
@@ -1214,7 +1209,8 @@ pub(crate) fn cmd_attach_file(
         }
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    if let Err(err) = session.attach_file_with(&stored, &bytes, meta) {
+    let mut attachments = session.attachments_mut();
+    if let Err(err) = attachments.attach_file_with(&stored, &bytes, meta) {
         eprintln!("pdfcer: {}: {err}", input.display());
         return exit::EDIT_REFUSED;
     }
@@ -1413,7 +1409,7 @@ pub(crate) fn cmd_detach_file(
         }
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    if let Err(err) = session.detach_file(&key) {
+    if let Err(err) = session.attachments_mut().detach_file(&key) {
         eprintln!("pdfcer: {}: {err}", input.display());
         return exit::EDIT_REFUSED;
     }

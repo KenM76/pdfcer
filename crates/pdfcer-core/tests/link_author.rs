@@ -72,7 +72,10 @@ fn to_page_1() -> LinkTarget {
 fn a_page_link_without_border_reads_back_and_is_one_undo() {
     let mut s = session();
     let depth = s.undo_kinds().len();
-    let id = s.add_link(0, area(), &to_page_1(), None).expect("link");
+    let id = s
+        .links_mut()
+        .add_link(0, area(), &to_page_1(), None)
+        .expect("link");
     assert_eq!(s.undo_kinds().len(), depth + 1);
     assert_eq!(
         key(&s, id, b"Border"),
@@ -110,6 +113,7 @@ fn a_bordered_uri_link_gets_an_appearance_and_border_keys() {
     let border = LinkBorder::new(2.0, Color::Rgb(0.0, 0.0, 1.0))
         .with_dash(BorderDash::new(vec![3.0, 2.0]).expect("dash"));
     let id = s
+        .links_mut()
         .add_link(
             0,
             area(),
@@ -139,6 +143,7 @@ fn a_named_target_is_written_in_its_own_namespace() {
     let mut s = session();
     // `old` lives in the legacy catalog `/Dests`: a name object.
     let id = s
+        .links_mut()
         .add_link(0, area(), &LinkTarget::Named(b"old".to_vec()), None)
         .expect("legacy name");
     assert!(
@@ -154,20 +159,23 @@ fn a_named_target_is_written_in_its_own_namespace() {
     );
     // A tree entry: a string.
     let mut s = session();
-    s.add_named_destination(
-        b"new",
-        Destination::Page {
-            page_index: 1,
-            view: DestView::Fit,
-        },
-    )
-    .expect("define");
+    s.links_mut()
+        .add_named_destination(
+            b"new",
+            Destination::Page {
+                page_index: 1,
+                view: DestView::Fit,
+            },
+        )
+        .expect("define");
     let id = s
+        .links_mut()
         .add_link(0, area(), &LinkTarget::Named(b"new".to_vec()), None)
         .expect("tree name");
     assert_eq!(key(&s, id, b"Dest"), Some(Object::String(b"new".to_vec())));
 
     let err = s
+        .links_mut()
         .add_link(0, area(), &LinkTarget::Named(b"nope".to_vec()), None)
         .unwrap_err();
     assert!(
@@ -186,6 +194,7 @@ fn bad_input_is_refused_and_nothing_changes() {
         ("a\nb", "control"),
     ] {
         let err = s
+            .links_mut()
             .add_link(0, area(), &LinkTarget::Uri(uri.into()), None)
             .unwrap_err();
         assert!(
@@ -200,26 +209,30 @@ fn bad_input_is_refused_and_nothing_changes() {
         ury: 50.0,
     };
     assert!(matches!(
-        s.add_link(0, flat, &to_page_1(), None).unwrap_err(),
+        s.links_mut()
+            .add_link(0, flat, &to_page_1(), None)
+            .unwrap_err(),
         EditError::EmptyGeometry
     ));
     let thin = LinkBorder::new(0.0, Color::Gray(0.0));
     assert!(matches!(
-        s.add_link(0, area(), &to_page_1(), Some(&thin))
+        s.links_mut()
+            .add_link(0, area(), &to_page_1(), Some(&thin))
             .unwrap_err(),
         EditError::LinkBorderWidthInvalid { .. }
     ));
     assert!(matches!(
-        s.add_link(
-            0,
-            area(),
-            &LinkTarget::Page {
-                page_index: 9,
-                view: DestView::Fit
-            },
-            None
-        )
-        .unwrap_err(),
+        s.links_mut()
+            .add_link(
+                0,
+                area(),
+                &LinkTarget::Page {
+                    page_index: 9,
+                    view: DestView::Fit
+                },
+                None
+            )
+            .unwrap_err(),
         EditError::PageOutOfRange { .. }
     ));
     assert_eq!(s.undo_kinds().len(), depth);
@@ -228,7 +241,10 @@ fn bad_input_is_refused_and_nothing_changes() {
 #[test]
 fn retargeting_replaces_a_script_and_reports_it() {
     let mut s = session();
-    let change = s.set_link_target(OLD_LINK, &to_page_1()).expect("retarget");
+    let change = s
+        .links_mut()
+        .set_link_target(OLD_LINK, &to_page_1())
+        .expect("retarget");
     assert_eq!(change.replaced_action.as_deref(), Some("JavaScript"));
     assert!(key(&s, OLD_LINK, b"A").is_none());
     assert!(matches!(key(&s, OLD_LINK, b"Dest"), Some(Object::Array(_))));
@@ -242,6 +258,7 @@ fn retargeting_replaces_a_script_and_reports_it() {
 
     // A /Dest replaced by a URI: no action was replaced.
     let change = s
+        .links_mut()
         .set_link_target(OLD_LINK, &LinkTarget::Uri("https://example.com".into()))
         .expect("to uri");
     assert_eq!(change.replaced_action, None);
@@ -256,13 +273,14 @@ fn retargeting_replaces_a_script_and_reports_it() {
 fn a_border_is_added_then_removed() {
     let mut s = session();
     let change = s
+        .links_mut()
         .set_link_border(OLD_LINK, Some(&LinkBorder::new(1.5, Color::Gray(0.2))))
         .expect("border");
     assert!(!change.appearance_replaced);
     assert!(key(&s, OLD_LINK, b"AP").is_some());
     assert!(key(&s, OLD_LINK, b"A").is_some(), "target kept");
 
-    let change = s.set_link_border(OLD_LINK, None).expect("none");
+    let change = s.links_mut().set_link_border(OLD_LINK, None).expect("none");
     assert!(change.appearance_replaced);
     assert!(key(&s, OLD_LINK, b"AP").is_none());
     assert!(key(&s, OLD_LINK, b"BS").is_none());
@@ -288,18 +306,22 @@ fn other_subtypes_and_locked_links_are_refused() {
         )
         .expect("square");
     assert!(matches!(
-        s.set_link_target(square, &to_page_1()).unwrap_err(),
+        s.links_mut()
+            .set_link_target(square, &to_page_1())
+            .unwrap_err(),
         EditError::LinkVerbOnOther { .. }
     ));
     assert!(matches!(
-        s.set_link_border(square, None).unwrap_err(),
+        s.links_mut().set_link_border(square, None).unwrap_err(),
         EditError::LinkVerbOnOther { .. }
     ));
     s.annotations_mut()
         .set_annotation_flags(OLD_LINK, AnnotFlags(AnnotFlags::LOCKED))
         .expect("lock");
     assert!(matches!(
-        s.set_link_target(OLD_LINK, &to_page_1()).unwrap_err(),
+        s.links_mut()
+            .set_link_target(OLD_LINK, &to_page_1())
+            .unwrap_err(),
         EditError::AnnotationLocked { .. }
     ));
 }

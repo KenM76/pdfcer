@@ -436,6 +436,7 @@ fn an_attached_file_survives_a_save_and_reads_back() {
     let mut session = EditSession::new(doc);
     const BODY: &[u8] = b"NOTICE\nThis file was attached by a test.\n";
     session
+        .attachments_mut()
         .attach_file("notice.txt", BODY, Some("A test attachment"))
         .expect("attach must succeed on a document with no existing tree");
 
@@ -493,6 +494,7 @@ fn attaching_preserves_the_attachments_already_present() {
 
     let mut session = EditSession::new(doc);
     session
+        .attachments_mut()
         .attach_file("zzz-added.txt", b"x", None)
         .expect("attach");
     let (bytes, _) = save_full(
@@ -539,6 +541,7 @@ fn a_multi_node_name_tree_is_refused_rather_than_damaged() {
 
     let mut session = EditSession::new(doc);
     let err = session
+        .attachments_mut()
         .attach_file("new.txt", b"x", None)
         .expect_err("a /Kids tree must be refused");
     assert!(
@@ -576,7 +579,10 @@ fn detaching_frees_the_stream_and_not_only_the_name_tree_entry() {
     let objects_before = doc.object_count();
 
     let mut session = EditSession::new(doc);
-    session.detach_file(&key).expect("detach must succeed");
+    session
+        .attachments_mut()
+        .detach_file(&key)
+        .expect("detach must succeed");
     let (bytes, _) = save_full(
         session.document(),
         &session.dirty_set(),
@@ -609,6 +615,7 @@ fn detaching_an_unknown_name_is_refused() {
     let doc = load("doc-level-simple.pdf");
     let mut session = EditSession::new(doc);
     let err = session
+        .attachments_mut()
         .detach_file(b"no-such-attachment.bin")
         .expect_err("an unknown key must be refused");
     assert!(
@@ -641,7 +648,10 @@ fn attachments_inserted_out_of_order_are_written_in_sorted_key_order() {
     .expect("parse minimal.pdf");
     let mut session = EditSession::new(doc);
     for name in ["b.txt", "ab.txt", "B.txt", "a", "a.txt"] {
-        session.attach_file(name, b"x", None).expect("attach");
+        session
+            .attachments_mut()
+            .attach_file(name, b"x", None)
+            .expect("attach");
     }
     let (bytes, _) = save_full(
         session.document(),

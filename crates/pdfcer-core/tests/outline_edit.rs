@@ -100,7 +100,8 @@ fn a_bookmark_can_be_renamed() {
     let id = first_item(&s);
     let before = titles(&reload(&s));
 
-    s.set_outline_title(id, "Renamed chapter")
+    s.outline_mut()
+        .set_outline_title(id, "Renamed chapter")
         .expect("rename must work");
 
     let after = titles(&reload(&s));
@@ -124,7 +125,8 @@ fn a_bookmark_can_be_renamed() {
 fn a_renamed_bookmark_round_trips_non_ascii() {
     let mut s = session("outline/basic-tree.pdf");
     let id = first_item(&s);
-    s.set_outline_title(id, "Prüfung — Kapitel ‘eins’")
+    s.outline_mut()
+        .set_outline_title(id, "Prüfung — Kapitel ‘eins’")
         .expect("rename");
     assert_eq!(titles(&reload(&s))[0], "Prüfung — Kapitel ‘eins’");
 }
@@ -134,7 +136,9 @@ fn undo_restores_the_previous_title() {
     let mut s = session("outline/basic-tree.pdf");
     let id = first_item(&s);
     let before = titles(&reload(&s))[0].clone();
-    s.set_outline_title(id, "Temporary").expect("rename");
+    s.outline_mut()
+        .set_outline_title(id, "Temporary")
+        .expect("rename");
     assert!(s.undo().is_some());
     assert_eq!(titles(&reload(&s))[0], before);
 }
@@ -154,7 +158,10 @@ fn deleting_the_first_item_relinks_the_chain() {
     let id = first_item(&s);
     let doomed = before[0].clone();
 
-    let removed = s.delete_outline_item(id).expect("delete must work");
+    let removed = s
+        .outline_mut()
+        .delete_outline_item(id)
+        .expect("delete must work");
     assert!(removed >= 1, "at least the item itself was removed");
 
     // EXACTLY this list, not merely a shorter one.
@@ -184,7 +191,7 @@ fn deleting_the_first_item_relinks_the_chain() {
 fn the_root_count_stays_consistent_with_what_a_reader_sees() {
     let mut s = session("outline/basic-tree.pdf");
     let id = first_item(&s);
-    s.delete_outline_item(id).expect("delete");
+    s.outline_mut().delete_outline_item(id).expect("delete");
 
     let doc = reload(&s);
     let root_id = match doc
@@ -217,7 +224,7 @@ fn deleting_a_parent_deletes_its_children() {
     let child_titles: Vec<String> = parent.children.iter().map(|c| c.title.clone()).collect();
     let id = parent.id;
 
-    s.delete_outline_item(id).expect("delete");
+    s.outline_mut().delete_outline_item(id).expect("delete");
 
     let after = titles(&reload(&s));
     for child in &child_titles {
@@ -247,7 +254,7 @@ fn the_outline_root_is_refused_by_name() {
         Some(Object::Reference(r)) => r,
         other => panic!("expected an /Outlines reference, got {other:?}"),
     };
-    match s.delete_outline_item(root) {
+    match s.outline_mut().delete_outline_item(root) {
         Err(EditError::OutlineRootIsNotAnItem { id }) => assert_eq!(id, root),
         other => panic!("the root must be refused, got {other:?}"),
     }
@@ -301,7 +308,9 @@ fn deleting_an_open_subtree_subtracts_its_visible_items_and_no_more() {
     );
 
     let id = first_item(&s);
-    s.delete_outline_item(id).expect("delete Chapter 1");
+    s.outline_mut()
+        .delete_outline_item(id)
+        .expect("delete Chapter 1");
 
     let after = reload(&s);
     assert_eq!(
@@ -365,7 +374,9 @@ fn deleting_a_closed_subtree_subtracts_one_not_its_size() {
         other => panic!("expected /Outlines, got {other:?}"),
     };
 
-    s.delete_outline_item(closed).expect("delete Chapter 2");
+    s.outline_mut()
+        .delete_outline_item(closed)
+        .expect("delete Chapter 2");
 
     let after = reload(&s);
     assert_eq!(

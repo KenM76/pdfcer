@@ -37,12 +37,13 @@ fn session(rel: &str) -> EditSession {
 
 /// A session with one attachment, and the key it was filed under.
 fn with_attachment(s: &mut EditSession) -> Vec<u8> {
-    s.attach_file(
-        "spec-rev-C.txt",
-        b"the revision C notes",
-        Some("Revision C notes"),
-    )
-    .expect("attach");
+    s.attachments_mut()
+        .attach_file(
+            "spec-rev-C.txt",
+            b"the revision C notes",
+            Some("Revision C notes"),
+        )
+        .expect("attach");
     list_attachments(&s.graph())
         .first()
         .map(|a| a.name_bytes.clone())
@@ -54,7 +55,7 @@ fn copying_an_attachment_carries_the_file_and_leaves_the_source_alone() {
     let mut s = session("hello.pdf");
     let key = with_attachment(&mut s);
 
-    let clip = s.copy_attachment(&key).expect("copy");
+    let clip = s.attachments().copy_attachment(&key).expect("copy");
     assert_eq!(clip.name, "spec-rev-C.txt");
     assert_eq!(clip.bytes, b"the revision C notes");
     assert_eq!(clip.description.as_deref(), Some("Revision C notes"));
@@ -71,7 +72,7 @@ fn copying_an_attachment_carries_the_file_and_leaves_the_source_alone() {
 fn an_attachment_that_is_not_there_is_refused_by_name() {
     let s = session("hello.pdf");
     assert!(matches!(
-        s.copy_attachment(b"nothing.txt"),
+        s.attachments().copy_attachment(b"nothing.txt"),
         Err(EditError::AttachmentNotFound)
     ));
 }
@@ -81,11 +82,14 @@ fn an_attachment_that_is_not_there_is_refused_by_name() {
 fn a_copied_attachment_pastes_into_another_document() {
     let mut source = session("hello.pdf");
     let key = with_attachment(&mut source);
-    let clip = source.copy_attachment(&key).expect("copy");
+    let clip = source.attachments().copy_attachment(&key).expect("copy");
 
     let mut destination = session("minimal.pdf");
     assert!(list_attachments(&destination.graph()).is_empty());
-    destination.paste_attachment(&clip).expect("paste");
+    destination
+        .attachments_mut()
+        .paste_attachment(&clip)
+        .expect("paste");
 
     let landed = list_attachments(&destination.graph());
     assert_eq!(landed.len(), 1);
@@ -109,7 +113,7 @@ fn cutting_an_attachment_is_one_undo_entry_and_undo_restores_the_bytes() {
     let key = with_attachment(&mut s);
     let depth_before = s.undo_depth();
 
-    let clip = s.cut_attachment(&key).expect("cut");
+    let clip = s.attachments_mut().cut_attachment(&key).expect("cut");
     assert_eq!(clip.bytes, b"the revision C notes");
     assert!(
         list_attachments(&s.graph()).is_empty(),
@@ -143,7 +147,8 @@ fn a_cut_whose_copy_refuses_detaches_nothing() {
     let before = list_attachments(&s.graph()).len();
 
     assert!(matches!(
-        s.cut_attachment(b"a key that is not there"),
+        s.attachments_mut()
+            .cut_attachment(b"a key that is not there"),
         Err(EditError::AttachmentNotFound)
     ));
     assert_eq!(
@@ -163,7 +168,7 @@ fn a_shell_can_build_a_clip_from_a_file_it_already_has() {
         Some("dragged onto the window".to_owned()),
     );
     let mut s = session("hello.pdf");
-    s.paste_attachment(&clip).expect("paste");
+    s.attachments_mut().paste_attachment(&clip).expect("paste");
     assert_eq!(
         list_attachments(&s.graph()).first().map(|a| a.name.clone()),
         Some("dropped.bin".to_owned()),
@@ -176,6 +181,8 @@ fn an_empty_attachment_is_a_question_not_a_refusal() {
     let clip = AttachmentClip::new("marker", Vec::new(), None);
     assert!(clip.is_empty());
     let mut s = session("hello.pdf");
-    s.paste_attachment(&clip).expect("an empty file is legal");
+    s.attachments_mut()
+        .paste_attachment(&clip)
+        .expect("an empty file is legal");
     assert_eq!(list_attachments(&s.graph()).len(), 1);
 }

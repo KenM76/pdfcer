@@ -289,7 +289,7 @@ fn flattening_an_ordinary_form_still_works() {
 #[test]
 fn an_outline_first_that_names_a_page_tree_node_is_refused() {
     let mut s = session("outline-first-names-pagetree.pdf");
-    let _ = s.delete_outline_item(ObjId::new(5, 0));
+    let _ = s.outline_mut().delete_outline_item(ObjId::new(5, 0));
     assert_document_survived(&s, "outline /First->/Pages");
 }
 
@@ -300,7 +300,7 @@ fn an_outline_first_that_names_a_page_tree_node_is_refused() {
 #[test]
 fn deleting_an_outline_item_that_is_a_page_is_refused() {
     let mut s = session("outline-item-is-page.pdf");
-    let _ = s.delete_outline_item(ObjId::new(3, 0));
+    let _ = s.outline_mut().delete_outline_item(ObjId::new(3, 0));
     assert_document_survived(&s, "delete_outline_item(page)");
 }
 
@@ -308,7 +308,8 @@ fn deleting_an_outline_item_that_is_a_page_is_refused() {
 #[test]
 fn deleting_an_ordinary_outline_item_still_works() {
     let mut s = session("outline-control.pdf");
-    s.delete_outline_item(ObjId::new(5, 0))
+    s.outline_mut()
+        .delete_outline_item(ObjId::new(5, 0))
         .expect("an ordinary outline item");
     assert_document_survived(&s, "outline CONTROL");
 }
@@ -353,7 +354,7 @@ fn an_ordinary_popup_is_still_removed_with_its_parent() {
 #[test]
 fn detaching_a_name_tree_value_that_is_structural_is_refused() {
     let mut s = session("attach-namevalue-is-pagetree.pdf");
-    let _ = s.detach_file(b"trap");
+    let _ = s.attachments_mut().detach_file(b"trap");
     assert_document_survived(&s, "detach_file name-tree value");
 }
 
@@ -362,7 +363,7 @@ fn detaching_a_name_tree_value_that_is_structural_is_refused() {
 #[test]
 fn detaching_does_not_free_an_ef_entry_that_is_not_a_stream() {
     let mut s = session("attach-ef-is-pagetree.pdf");
-    let _ = s.detach_file(b"trap");
+    let _ = s.attachments_mut().detach_file(b"trap");
     assert_document_survived(&s, "detach_file /EF /F");
 }
 
@@ -370,7 +371,9 @@ fn detaching_does_not_free_an_ef_entry_that_is_not_a_stream() {
 #[test]
 fn detaching_an_ordinary_attachment_still_works() {
     let mut s = session("attach-control.pdf");
-    s.detach_file(b"note.txt").expect("an ordinary attachment");
+    s.attachments_mut()
+        .detach_file(b"note.txt")
+        .expect("an ordinary attachment");
     assert_document_survived(&s, "detach_file CONTROL");
 }
 

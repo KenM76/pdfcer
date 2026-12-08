@@ -46,15 +46,20 @@ fn what_the_link_verbs_write_reads_back_unchanged() {
         page_index: 1,
         view: DestView::Fit,
     };
-    let link = s.add_link(0, area(), &page, None).expect("link");
-    let read = s.link(link).expect("read");
+    let link = s
+        .links_mut()
+        .add_link(0, area(), &page, None)
+        .expect("link");
+    let read = s.links().link(link).expect("read");
     assert_eq!(read.target, Some(page));
     assert_eq!((read.border, read.action), (None, None));
 
     let border = LinkBorder::new(2.0, Color::Rgb(0.0, 0.0, 1.0))
         .with_dash(BorderDash::new(vec![3.0, 1.0]).expect("dash"));
-    s.set_link_border(link, Some(&border)).expect("border");
-    let read = s.link(link).expect("read");
+    s.links_mut()
+        .set_link_border(link, Some(&border))
+        .expect("border");
+    let read = s.links().link(link).expect("read");
     assert_eq!(read.border, Some(border));
     assert_eq!(
         read.border_color,
@@ -65,14 +70,16 @@ fn what_the_link_verbs_write_reads_back_unchanged() {
         LinkTarget::Named(b"old".to_vec()),
         LinkTarget::Uri("https://example.test/b".to_owned()),
     ] {
-        s.set_link_target(link, &target).expect("retarget");
-        assert_eq!(s.link(link).expect("read").target, Some(target));
+        s.links_mut()
+            .set_link_target(link, &target)
+            .expect("retarget");
+        assert_eq!(s.links().link(link).expect("read").target, Some(target));
     }
 }
 
 #[test]
 fn a_named_destination_stays_a_name_and_border_array_is_read() {
-    let read = session().link(id(6)).expect("read");
+    let read = session().links().link(id(6)).expect("read");
     assert_eq!(read.target, Some(LinkTarget::Named(b"old".to_vec())));
     assert_eq!(
         read.border,
@@ -85,7 +92,7 @@ fn a_named_destination_stays_a_name_and_border_array_is_read() {
 
 #[test]
 fn an_empty_colour_draws_no_border_and_a_uri_keeps_its_address() {
-    let read = session().link(id(7)).expect("read");
+    let read = session().links().link(id(7)).expect("read");
     assert_eq!(
         read.target,
         Some(LinkTarget::Uri("https://example.test/a".to_owned()))
@@ -96,7 +103,7 @@ fn an_empty_colour_draws_no_border_and_a_uri_keeps_its_address() {
 
 #[test]
 fn another_action_is_named_and_an_unstated_border_is_the_default() {
-    let read = session().link(id(5)).expect("read");
+    let read = session().links().link(id(5)).expect("read");
     assert_eq!(read.target, None);
     assert_eq!(read.action.as_deref(), Some("JavaScript"));
     assert_eq!(read.border, Some(LinkBorder::new(1.0, Color::Gray(0.0))));
@@ -105,7 +112,7 @@ fn another_action_is_named_and_an_unstated_border_is_the_default() {
 
 #[test]
 fn an_explicit_destination_reads_as_a_page_and_a_bad_colour_is_stated() {
-    let read = session().link(id(9)).expect("read");
+    let read = session().links().link(id(9)).expect("read");
     assert!(matches!(
         read.target,
         Some(LinkTarget::Page { page_index: 1, .. })
@@ -117,11 +124,11 @@ fn an_explicit_destination_reads_as_a_page_and_a_bad_colour_is_stated() {
 #[test]
 fn a_non_link_is_refused() {
     assert!(matches!(
-        session().link(id(8)),
+        session().links().link(id(8)),
         Err(EditError::LinkVerbOnOther { .. })
     ));
     assert!(matches!(
-        session().link(id(77)),
+        session().links().link(id(77)),
         Err(EditError::AnnotationNotFound { .. })
     ));
 }

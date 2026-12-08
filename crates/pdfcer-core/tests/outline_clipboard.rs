@@ -43,24 +43,29 @@ fn session(rel: &str) -> EditSession {
 /// child pointing at page 0 at 400% zoom.
 fn with_outline(s: &mut EditSession) -> pdfcer_core::object::ObjId {
     let parent = s
+        .outline_mut()
         .add_outline_item(None, "Sheet 1", None)
         .expect("parent bookmark");
-    s.add_outline_item(
-        Some(parent),
-        "Detail B",
-        Some(Destination::Page {
-            page_index: 0,
-            view: DestView::Xyz {
-                left: Some(120.0),
-                top: Some(480.0),
-                zoom: Some(4.0),
-            },
-        }),
-    )
-    .expect("child one");
-    s.add_outline_item(Some(parent), "Notes", None)
+    s.outline_mut()
+        .add_outline_item(
+            Some(parent),
+            "Detail B",
+            Some(Destination::Page {
+                page_index: 0,
+                view: DestView::Xyz {
+                    left: Some(120.0),
+                    top: Some(480.0),
+                    zoom: Some(4.0),
+                },
+            }),
+        )
+        .expect("child one");
+    s.outline_mut()
+        .add_outline_item(Some(parent), "Notes", None)
         .expect("child two");
-    s.set_outline_open(parent, true).expect("open it");
+    s.outline_mut()
+        .set_outline_open(parent, true)
+        .expect("open it");
     parent
 }
 
@@ -81,7 +86,7 @@ fn copying_a_bookmark_carries_its_whole_subtree() {
     let mut s = session("hello.pdf");
     let parent = with_outline(&mut s);
 
-    let clip = s.copy_outline_item(parent).expect("copy");
+    let clip = s.outline().copy_outline_item(parent).expect("copy");
     assert_eq!(clip.len(), 3, "the parent and both children");
     let root = clip.items.first().expect("a root");
     assert_eq!(root.title, "Sheet 1");
@@ -104,7 +109,7 @@ fn copying_a_bookmark_carries_its_whole_subtree() {
 fn a_bookmarks_zoom_and_scroll_position_survive_the_clipboard() {
     let mut s = session("hello.pdf");
     let parent = with_outline(&mut s);
-    let clip = s.copy_outline_item(parent).expect("copy");
+    let clip = s.outline().copy_outline_item(parent).expect("copy");
     let wired = OutlineClip::from_bytes(&clip.to_bytes()).expect("through the wire");
     assert_eq!(wired, clip, "nothing is lost on the wire");
 
@@ -131,12 +136,13 @@ fn a_bookmarks_zoom_and_scroll_position_survive_the_clipboard() {
 fn a_pasted_subtree_arrives_whole_in_another_document() {
     let mut source = session("hello.pdf");
     let parent = with_outline(&mut source);
-    let clip = source.copy_outline_item(parent).expect("copy");
+    let clip = source.outline().copy_outline_item(parent).expect("copy");
     let wired = OutlineClip::from_bytes(&clip.to_bytes()).expect("wire");
 
     let mut destination = session("hello.pdf");
     assert!(titles(&destination).is_empty(), "precondition: no outline");
     let outcome = destination
+        .outline_mut()
         .paste_outline_item(&wired, OutlinePlacement::LastChild { parent: None })
         .expect("paste");
     assert_eq!(outcome.items_pasted, 3);
@@ -168,6 +174,7 @@ fn a_destination_past_the_end_is_dropped_and_counted_not_clamped() {
             .expect("grow the source");
     }
     let parent = source
+        .outline_mut()
         .add_outline_item(
             None,
             "Sheet 9",
@@ -177,7 +184,7 @@ fn a_destination_past_the_end_is_dropped_and_counted_not_clamped() {
             }),
         )
         .expect("a bookmark to the ninth page, which is legitimate HERE");
-    let clip = source.copy_outline_item(parent).expect("copy");
+    let clip = source.outline().copy_outline_item(parent).expect("copy");
     assert_eq!(
         clip.deepest_page(),
         Some(8),
@@ -186,6 +193,7 @@ fn a_destination_past_the_end_is_dropped_and_counted_not_clamped() {
 
     let mut destination = session("hello.pdf");
     let outcome = destination
+        .outline_mut()
         .paste_outline_item(&clip, OutlinePlacement::LastChild { parent: None })
         .expect("paste");
     assert_eq!(outcome.items_pasted, 1);
@@ -211,7 +219,7 @@ fn cutting_a_bookmark_subtree_is_one_undo_entry() {
     let parent = with_outline(&mut s);
     let depth_before = s.undo_depth();
 
-    let clip = s.cut_outline_item(parent).expect("cut");
+    let clip = s.outline_mut().cut_outline_item(parent).expect("cut");
     assert_eq!(clip.len(), 3, "all three are on the clipboard");
     assert!(titles(&s).is_empty(), "and off the outline");
     assert_eq!(s.undo_depth(), depth_before + 1, "ONE undo entry");
@@ -226,11 +234,12 @@ fn cutting_a_bookmark_subtree_is_one_undo_entry() {
 fn pasting_a_subtree_is_one_undo_entry() {
     let mut source = session("hello.pdf");
     let parent = with_outline(&mut source);
-    let clip = source.copy_outline_item(parent).expect("copy");
+    let clip = source.outline().copy_outline_item(parent).expect("copy");
 
     let mut destination = session("hello.pdf");
     let depth_before = destination.undo_depth();
     destination
+        .outline_mut()
         .paste_outline_item(&clip, OutlinePlacement::LastChild { parent: None })
         .expect("paste");
     assert_eq!(
@@ -260,6 +269,7 @@ fn an_empty_clip_pastes_nothing_and_commits_nothing() {
     let empty =
         OutlineClip::from_bytes(&OutlineClip::empty().to_bytes()).expect("an empty clip is legal");
     let outcome = s
+        .outline_mut()
         .paste_outline_item(&empty, OutlinePlacement::LastChild { parent: None })
         .expect("paste");
     assert_eq!(outcome.items_pasted, 0);

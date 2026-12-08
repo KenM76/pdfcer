@@ -124,7 +124,7 @@ impl EditSession {
             count += fold.after(self, link.id, done)?;
         }
         for bookmark in &plan.bookmarks {
-            let done = self.delete_outline_item(bookmark.id);
+            let done = self.outline_mut().delete_outline_item(bookmark.id);
             count += fold.after(self, bookmark.id, done)?;
         }
         if !plan.destinations.is_empty() {
