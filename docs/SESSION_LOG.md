@@ -4,7 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
-## 2026-12-08 (1882nd filing) — `101dc30d` drops the arithmetic exemption the `Color` move left behind (CI audit fix)
+## 2026-12-08 (1883rd filing) — `Pass 825.1` shipped re-scoped (`6eba4253`): Microsoft Print to PDF outlines Preview & Print-only fonts
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub or backup state):**
+- `6eba4253` "fix(print): say when text is in a preview & print-only font", on `x-filing`, not pushed. Cause proven by an A/B changing only `OS/2.fsType` on `subset-simple-embedded`, printed through real Microsoft Print to PDF then `extract-text`: `0x4` / `0x104` give paths; `0x0`, `0x1`, `0x8`, `0xc`, `0xe` give text. Composite `cid-shaped-subset`: `0x4` paths, `0x0` text; tiny `fallback-font` (`0x0`) text. Size, glyph count, tables and memory loading are not the cause. 23 of 26 fonts in `fixtures/synthetic/text` carry `0x4`; Calibri carries `0x8`; 3 of about 540 installed fonts are preview-and-print-only. Physical printers untested.
+- Shipped: `PrintFace::preview_print_only`, `EmfTextOutcome::runs_preview_print_only`, and a per-page stderr line from `pdfcer print`. Tests: `print_face` 4, `pdfcer-emf` 116 + `print_fonts` 8, clippy clean, `check-core-api-verbs` PASS (engineer-reported).
+- **Decisions:** `FR_PRIVATE` temp-file idea CLOSED; never rewrite `fsType` to force embedding (licence laundering, a legal question); fixture-generator `fsType` change deferred to Backlog (no Pass ID).
+- Corrected: `825.0` entry (cause bullet appended), `FEATURES.md` row 738, `825.1` Planned row moved to Implemented (core `[x]`, cli `[x]`, gui `[ ]`), `NEXT_SESSION.md` 1881st paragraph, Next up head and both `825.1` bullets removed. Source grep for the stale claim: no survivors in the print / emf / render / cli files named in the ROADMAP entry.
+- RAG: new `C:\personal_rag\pdf\` lesson (least-restrictive-bit-wins); the 2026-12-07 lesson on the same driver gained a dated correction footer.
+
+**For next session:** push `6eba4253` + this filing and read CI from GitHub; run the full audit set first. Next free Pass `828.0`; decision 236.
+
+ drops the arithmetic exemption the `Color` move left behind (CI audit fix)
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub or backup state):**
 - `101dc30d` "fix(annot): drop the arithmetic exemption the Color move left behind", on `x-filing`, not pushed. CI on pushed head `ae82dde1` (run `48022655292`) failed the "repository audits" job at `check-panic-allows`: the module-level `arithmetic_side_effects` allow in `crates/pdfcer-annot/src/style.rs` was keyed to `enum Color`, which `2decb9c7` (`Pass 827.0`) moved to `pdfcer-model`. Clippy `-D warnings` is clean without the allow, so the allow and its baseline line were deleted; 95 exemptions remain. `pdfcer-annot` tests: 0 failures. The same commit renames the audits job to "(38 checks)" for the new crate-layering step.
