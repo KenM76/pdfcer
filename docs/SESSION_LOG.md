@@ -4,6 +4,30 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-07 (1873rd filing) — Pass 825.0 shipped (`81f4267c`): text prints as text with the document's own fonts on the Windows route
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 825.0`, `81f4267c`** (cherry-picked from worker `94bd2a4c`): the GDI print route used `EmfOptions::default()` = outlines, so glyphs reached the driver as paths. Embedded fonts are now loaded privately for the job (`AddFontMemResourceEx`, removed at job end, nothing installed) and text is emitted as `EMR_EXTTEXTOUTW`; `fsType` respected; per-run outline fallback disclosed per page on stderr. New flag `--print-text fonts|outlines` (default `fonts`). cli / print / emf / render 3,125 passed, 0 failed; builds for Linux. Full detail in the *Shipped* entry.
+- **Measured limit:** Microsoft Print to PDF keeps an INSTALLED font (Arial) as text but still outlines an EMBEDDED one. Outlook uses only installed fonts, which explains the operator's observation. Physical printers untested.
+
+**Filed:** `Pass 825.1` (job-private temporary file with `AddFontResourceEx` / `FR_PRIVATE`), *Next up*, plus a *Planned* `FEATURES.md` row.
+
+**`FEATURES.md`:** new Implemented row, core `[x]` / cli `[x]` / gui `[ ]` (the GUI does not call `--print-text`).
+
+**RAG:** `C:\personal_rag\pdf\` lesson `lesson_20261207_microsoft_print_to_pdf_keeps_installed_fonts_as_text_but_outlines_embedded_ones_even_when_handed_as_a_font.md` written and indexed in both `pdf/index.md` and the master `index.md`.
+
+**In flight / for next session (also in `NEXT_SESSION.md`):** forms / attach crate split (`801.10` part 3, `801.11` remainder, worker branch `p801-forms`); renderer arc `702.0` / `702.1` (`p702-render`, `702.0` = `1c18d0c2`, unmerged); then the release the operator asked for; afterwards tighten `check-crate-size` to count code only (comments currently count, so trimming comments can pay for new code). Next free Pass `826.0`; decision 235.
+
+## 2026-12-07 (1872nd filing) — Pass 824.0 shipped (`24dc637b`..`b647a0c5`): booklets per printed sheet, single- or double-sided, optional assembly instructions
+
+**Shipped (engineer-reported; on `x-filing`, not pushed; this role has no shell and checked no git state, CI or backups):**
+- **`Pass 824.0`**, four commits: `24dc637b` (several booklet faces per sheet, cut-and-stack), `4a275b34` (single-sided pasted; the clap `requires` hole for `--poster-cut-marks` / `--poster-labels` / `--n-up-border` fixed on `print` and `impose`), `76ca79a5` (history dropped from the render-page metrics contract; CLI crate-size baseline lowered), `b647a0c5` (folded single-sided leaves, optional printed instructions, duplicate CLI WinAnsi encoder replaced by `pdfcer_fonts::vartext::encode_winansi`, which encodes no-break space and bullet correctly).
+- **Surface:** `BookletBands { per_sheet 1..=16, order, cut_marks, sides, instructions }`; five CLI flags on both `print` and `impose`; `ImpositionError::BookletSubsetWithSingleSided`. CLI + print 1,613 passed, 0 failed on the merged tree; no manifest changes. Full detail in the *Shipped* entry.
+
+**`FEATURES.md`:** the *Planned* row moved to *Implemented*: core `[x]` / cli `[x]` / **gui `[ ]`**, not rounded up. **Owed:** a notice to `pdfcer-gui` asking for the Tools entry (not written by this role).
+
+**Supersedes** the 1870th and 1871st filings' "IN PROGRESS" status for `824.0`.
+
 ## 2026-12-07 (1871st filing) — Pass 805.0 step l shipped (`7f4b3611`): vector object verbs on `objects()` / `objects_mut()` / `nodes_mut()`
 
 **Shipped (engineer-reported; on `x-filing`; this role has no shell and checked no git state, CI or backups):**
