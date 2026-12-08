@@ -60,6 +60,8 @@ paddle = ["pdfcer-core/paddle"]
 pdfcer-core.workspace = true
 # pdfcer-ink: in-ink compositing and coverage rules (one definition, shared).
 pdfcer-ink.workspace = true
+# pdfcer-raster: the compositor algebra and the CMYK + spot buffer.
+pdfcer-raster.workspace = true
 # In-workspace MIT leaves (also under pdfcer-core): render names the seam and
 # policy types at their defining crate rather than through core.
 pdfcer-annot.workspace = true

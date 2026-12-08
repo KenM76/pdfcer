@@ -1402,6 +1402,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-raster"
+version = "0.193.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-ink",
+ "tiny-skia",
+]
+
+[[package]]
 name = "pdfcer-render"
 version = "0.193.0"
 dependencies = [
@@ -1420,6 +1429,7 @@ dependencies = [
  "pdfcer-ink",
  "pdfcer-model",
  "pdfcer-optimize",
+ "pdfcer-raster",
  "pdfcer-text",
  "png",
  "resvg",

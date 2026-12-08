@@ -2,9 +2,7 @@
 //! off (ISO 32000-2 §10.8.3, "Separation simulation"). A display aid; the
 //! document is untouched, and a render without it is byte-identical.
 
-/// The four process colorant names, in the colorant buffer's plane order —
-/// the spellings ISO 32000-1 §8.6.6.4 and §8.6.6.5 give them.
-pub const PROCESS_INKS: [&str; 4] = ["Cyan", "Magenta", "Yellow", "Black"];
+pub use pdfcer_raster::process::PROCESS_INKS;
 
 /// A separation-preview request: composite the page in ink and leave the
 /// [`Self::hidden`] plates off.

@@ -29,7 +29,6 @@ crates/pdfcer-core/src/pageops/mod.rs::extract
 crates/pdfcer-core/src/text_edit/edit.rs::new
 crates/pdfcer-core/src/vector/clip.rs::to_bytes
 crates/pdfcer-render/src/clip_cache.rs::new
-crates/pdfcer-render/src/cmyk_buffer.rs::composite_overprint
 crates/pdfcer-render/src/color.rs::to_rgb
 crates/pdfcer-render/src/display_list.rs::new
 crates/pdfcer-render/src/font/mod.rs::with_missing_as

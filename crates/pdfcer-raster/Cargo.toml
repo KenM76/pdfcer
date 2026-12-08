@@ -1,0 +1,30 @@
+[package]
+name = "pdfcer-raster"
+description = "pdfcer rasterizer core: the transparency compositor's pixel algebra (ISO 32000-1 clause 11) and the CMYK + spot colorant buffer with overprint, knockout and group compositing over a caller-sized device region. Pure Rust; no PDF parsing, GUI, platform or network dependencies, builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "rasterizer", "compositing", "cmyk", "overprint"]
+categories = ["graphics", "rendering"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+[dependencies]
+# tiny-skia: the 8-bit premultiplied pixmap and mask the buffer reads and
+# writes. BSD-3-Clause.
+tiny-skia = "0.11"
+# pdfcer-color: the CMYK intent and the calibrated sRGB/CMYK conversions.
+pdfcer-color.workspace = true
+# pdfcer-ink: the per-pixel blend, overprint and backdrop-removal formulas.
+pdfcer-ink.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

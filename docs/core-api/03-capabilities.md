@@ -4830,6 +4830,9 @@ composites the page in ink with every overprint and blend resolved, then
 zeroes the hidden plates **just before** the sRGB conversion, so overprinted
 ink under a hidden plate shows through as on press. `hides(name)` is the
 membership test; `PROCESS_INKS` is `["Cyan", "Magenta", "Yellow", "Black"]`.
+`PROCESS_INKS`, `compositor` and the colorant buffer are defined in the
+PDF-free `pdfcer-raster` crate; `pdfcer_render` re-exports them at the same
+paths, so callers are unaffected.
 Names match exactly as the file spells them after `#xx` decoding; a
 `/Separation /Cyan` paints the Cyan plate. `RenderOptions::ink_probe` is read
 before any plate is hidden. Diagnostics, all zero/empty without a preview:

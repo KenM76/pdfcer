@@ -1326,7 +1326,9 @@ fn collapse_ink(
         .and_then(|p| p.soft_proof.as_ref())
         .and_then(soft_proof::SoftProof::transform);
     let collapsed = match (options.effective_backdrop(), proof) {
-        (PageBackdrop::White, Some(proof)) => buffer.to_proofed_srgb(proof),
+        (PageBackdrop::White, Some(proof)) => {
+            buffer.to_proofed_srgb(|c| crate::SoftProof::to_srgb(proof, c))
+        }
         (PageBackdrop::White, None) => buffer.to_srgb_over_white(),
         (PageBackdrop::Transparent, _) => buffer.to_srgb_transparent(),
     };
