@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1890th filing) — `Pass 830.0` shipped: threed into `pdfcer-threed` (`X161`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `b3d5a4a6` "refactor(threed): move threed into the pdfcer-threed feature crate (Pass 830.0)" (worker `571a667a`, cherry-picked onto `x-filing`, not pushed). Behaviour-neutral. Core production lines 222,383 -> 219,090 (-3,293). `pdfcer-threed` 46 tests (+40 `--no-default-features`), core and cli (1,230 + 138) green; clippy, wasm32, `cargo doc`, rustfmt clean; 38 of 39 gates (`fmt-excluded` the known worktree false red); `cargo tree` shows no core, GUI or network crate.
+- New tier-2 crate, not `pdfcer-3d-annot`: poster type is `ImportedImage` from `pdfcer-import`; same-tier edge recorded in crate-layering. `ThreeDMut` verbs stay in core. `lib.rs` split to `embed.rs` (802 of 800 lines).
+- `ROADMAP.md`: Shipped entry (Pass minted here), head with the remaining ranked `X161` candidates, `801.14` phase-table row annotated. `FEATURES.md`: new Implemented row. `NEXT_SESSION.md` head. `xc: none`. Sweep: the old `pdfcer-core/src/threed` path survives only in two dated Shipped entries (history).
+- Also recorded: the 1889th filing (`829.0`, `9910e658`) is pushed to main; CI run `48173499203` success (engineer-reported).
+
+**In flight:** `Pass 831.0` (reserved): move core's `sign` module out.
+
+**For next session:** push `b3d5a4a6` + this filing, read CI from GitHub. Next candidates: `xfa` (after `702.2` remainder), `font_embed_missing` + `font_unembed`, `settings` (push three policy types down first). Next free Pass `832.0`; decision 236.
+
 ## 2026-12-08 (1889th filing) — `Pass 829.0` shipped: preflight into `pdfcer-preflight` (`X161`)
 
 **Filed (engineer-reported; this role checked no git or CI):**
