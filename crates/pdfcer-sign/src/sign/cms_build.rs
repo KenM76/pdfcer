@@ -37,7 +37,7 @@
 //! - **The `0x31` retag (`CB-4`).** The signature is over the DER of the
 //!   attributes with a universal `SET OF` tag (`0x31`); the wire
 //!   `SignerInfo` carries the same content under `[0] IMPLICIT` (`0xA0`).
-//!   [`build`] encodes the attribute set once with [`der_out::set_of`]
+//!   [`build`] encodes the attribute set once with `der_out::set_of`
 //!   (sorted, `0x31`), signs those bytes, then re-tags the same content
 //!   octets as `0xA0` for the wire — two tags, one content, by construction.
 //! - `crls` omitted (`CB-1` note): revocation material belongs in the PDF

@@ -239,8 +239,8 @@ impl From<SignError> for IdError {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::sign::digital_id::{create_self_signed_id, DigitalIdSpec, IdKeyAlgorithm};
-/// use pdfcer_core::sign::pkcs12::Pkcs12Signer;
+/// use pdfcer_sign::sign::digital_id::{create_self_signed_id, DigitalIdSpec, IdKeyAlgorithm};
+/// use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
 ///
 /// let mut spec = DigitalIdSpec::new("Jane Example", 1_790_000_000);
 /// spec.key = IdKeyAlgorithm::EcdsaP256;
@@ -248,7 +248,7 @@ impl From<SignError> for IdError {
 /// let id = create_self_signed_id(&spec, "correct horse")?;
 /// let signer = Pkcs12Signer::from_der(&id.pfx, "correct horse").unwrap();
 /// assert_eq!(signer.report().key, "EC P-256");
-/// # Ok::<(), pdfcer_core::sign::digital_id::IdError>(())
+/// # Ok::<(), pdfcer_sign::sign::digital_id::IdError>(())
 /// ```
 pub fn create_self_signed_id(spec: &DigitalIdSpec, password: &str) -> Result<DigitalId, IdError> {
     let checked = validate(spec, password)?;

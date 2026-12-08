@@ -161,7 +161,7 @@ pdfcer-pagemarks = { path = "crates/pdfcer-pagemarks", version = "0.194.0" }
 pdfcer-annot = { path = "crates/pdfcer-annot", version = "0.194.0" }
 pdfcer-geom = { path = "crates/pdfcer-geom", version = "0.194.0" }
 pdfcer-forms = { path = "crates/pdfcer-forms", version = "0.194.0" }
-pdfcer-sign = { path = "crates/pdfcer-sign", version = "0.194.0" }
+pdfcer-sign = { path = "crates/pdfcer-sign", version = "0.194.0", default-features = false }
 pdfcer-structure = { path = "crates/pdfcer-structure", version = "0.194.0" }
 pdfcer-3d-annot = { path = "crates/pdfcer-3d-annot", version = "0.194.0" }
 pdfcer-optimize = { path = "crates/pdfcer-optimize", version = "0.194.0" }

@@ -145,7 +145,7 @@ impl SigningMut<'_> {
                 return Err(SignApplyError::FieldNameTaken { name: n.clone() });
             }
             Some(n) => {
-                reject_dotted_partial(n).map_err(SignApplyError::Edit)?;
+                reject_dotted_partial(n).map_err(SignApplyError::from)?;
                 n.clone()
             }
             None => (1usize..)
@@ -288,7 +288,7 @@ impl SigningMut<'_> {
         });
         Ok((
             bytes,
-            ts::DocTimestampReport {
+            ts::DocTimestampReport::from(ts::DocTimestampReportParts {
                 field_name,
                 signature_id: sig_id,
                 byte_range,
@@ -300,7 +300,7 @@ impl SigningMut<'_> {
                 self_verified: true,
                 notes,
                 rc4_keystream_reused: save.rc4_keystream_reused,
-            },
+            }),
         ))
     }
 }

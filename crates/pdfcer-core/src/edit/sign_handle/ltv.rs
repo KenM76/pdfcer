@@ -141,16 +141,7 @@ impl SigningMut<'_> {
             if let Some((_, _, items)) = arrays.iter_mut().find(|(k, _, _)| *k == kind) {
                 items.push(Object::Reference(id));
             }
-            match kind {
-                MaterialKind::Certificate => {
-                    report.certs_added += 1;
-                    if from_signature {
-                        report.signature_certificates_added += 1;
-                    }
-                }
-                MaterialKind::Crl => report.crls_added += 1,
-                MaterialKind::Ocsp => report.ocsps_added += 1,
-            }
+            report.record_added(kind, from_signature);
             staged.push((id, bytes));
         }
         if report.is_empty() {

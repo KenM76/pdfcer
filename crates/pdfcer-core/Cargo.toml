@@ -59,18 +59,8 @@ default = ["jpx", "jxl", "ocrs", "ocrcer", "paddle", "ocr-vl", "signing", "3d", 
 #
 # Default ON for rule 1. Off is a legitimate lite build with no RSA/ECDSA
 # crates in the tree.
-signing = [
-    "dep:rsa",
-    "dep:p256",
-    "dep:p384",
-    "dep:signature",
-    "dep:rand_core",
-    "dep:sha1",
-    "dep:hmac",
-    "dep:pbkdf2",
-    "dep:des",
-    "dep:rc2",
-]
+# The key-holding crates now live in pdfcer-sign behind its own `signing`.
+signing = ["pdfcer-sign/signing"]
 
 # JPEG 2000 image decoding (`JPXDecode`, ISO 32000-1 §7.4.9 / ITU-T T.800).
 #
@@ -236,7 +226,8 @@ pdfcer-annot.workspace = true
 pdfcer-geom.workspace = true
 # pdfcer-forms: the AcroForm reader (forms).
 pdfcer-forms.workspace = true
-# pdfcer-sign: the signature reader (signature, signature_verify).
+# pdfcer-sign: the signature reader (signature, signature_verify) and, behind
+# `signing`, the signing side (sign).
 pdfcer-sign.workspace = true
 # pdfcer-structure: the structure inspector and struct_page.
 pdfcer-structure.workspace = true
@@ -257,8 +248,6 @@ pdfcer-preflight.workspace = true
 pdfcer-threed.workspace = true
 # pdfcer-xfa: XFA packets, template, merge, layout and painting (decision 204).
 pdfcer-xfa.workspace = true
-aes = { version = "0.9.2", default-features = false }
-cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block-padding"] }
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe
@@ -307,46 +296,6 @@ cbc = { version = "0.2.1", default-features = false, features = ["alloc", "block
 # guard caught `oid` arriving on 8a18e53; decision 138 admitted it).
 sha2 = { version = "0.11.0", default-features = false }
 
-# ---------------------------------------------------------------------------
-# SIGNING — the private-key side (feature `signing`, default ON).
-#
-# Decision 129 barred the in-crate verify-only arithmetic (crypto/bignum.rs,
-# crypto/ecdsa.rs — correct, slow, NOT constant-time) from ever touching a
-# private key. Signing holds one, so the key operations come from vetted
-# constant-time crates. Chosen 2026-09-05 from docs/signing-crate-survey.md
-# (the "LEAN" stack: 48 crates resolved, 32 new to the lock, wasm32-clean, one
-# pre-release pin). Every crate below is MIT OR Apache-2.0 / Apache-2.0 OR MIT
-# (permissive — rule 13, no operator flag); THIRD_PARTY_LICENSES.md regenerated.
-#
-# rsa: RustCrypto 0.10 — the ONLY constant-time pure-Rust RSA (crypto-bigint
-#   0.7 Montgomery modexp; the 0.9 line is the NON-constant-time
-#   num-bigint-dig one and is not acceptable here). 0.10.0 is the first
-#   version RUSTSEC-2023-0071 ("Marvin") lists as patched. pdfcer still signs
-#   ONLY through the `Randomized*` (blinded) paths — the plain `Signer` impls
-#   skip blinding. sha2 is a mandatory dependency of 0.10.0, not a feature;
-#   `pkcs1v15` (no dependencies) gates the PKCS#1 v1.5 signing key.
-#   `getrandom` feature deliberately OFF (it drags getrandom 0.4 which breaks
-#   wasm32; pdfcer feeds its own crypto::rng through a rand_core adapter, and
-#   RSA signing refuses on wasm32 exactly as encryption authoring does).
-# p256/p384 + signature: stable (Jul 2026), RFC 6979 deterministic ECDSA — no
-#   RNG, so ECDSA signing works on wasm32 too. `pkcs8` feature = PrivateKeyInfo
-#   import from the .pfx key bag.
-# sha1/hmac/pbkdf2/des/rc2: the PKCS#12 (RFC 7292) import plumbing — the
-#   Appendix B KDF and MAC are SHA-1 by construction in every legacy .pfx, and
-#   the legacy bag ciphers are 3-key-3DES and 40-bit RC2. Read-only (import);
-#   pdfcer never WRITES a .pfx and never authors a SHA-1 signature.
-# cbc gains `alloc` + `block-padding` for PKCS#7 unpadding of those bags.
-# ---------------------------------------------------------------------------
-rsa = { version = "0.10.0", default-features = false, features = ["encoding", "pkcs1v15"], optional = true }
-p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8"], optional = true }
-p384 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8"], optional = true }
-signature = { version = "3.0", default-features = false, optional = true }
-rand_core = { version = "0.10", default-features = false, optional = true }
-sha1 = { version = "0.11", default-features = false, optional = true }
-hmac = { version = "0.13", default-features = false, optional = true }
-pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"], optional = true }
-des = { version = "0.9", default-features = false, optional = true }
-rc2 = { version = "0.9", default-features = false, optional = true }
 # ocrs: the pure-Rust OCR engine (`Pass 71.0` slice 3, gated by the `ocrs`
 # feature above, which carries the full rationale).
 #

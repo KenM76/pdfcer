@@ -4,8 +4,8 @@
 //! back-patch that changes no byte outside the hole, and the self-check
 //! afterwards. Read `iso32000__ref__signature_creation.md` (`SC-1`…`SC-8`).
 //!
-//! The session-side verb ([`crate::edit::EditSession::sign`]) lives in
-//! `edit.rs`, because it needs the session's private object plumbing; this
+//! The session-side verb (`pdfcer_core::edit::EditSession::sign`) lives in
+//! pdfcer-core's `edit.rs`, because it needs the session's private object plumbing; this
 //! module holds the request/report types and the **pure byte-level
 //! functions** it orchestrates, each testable on its own.
 //!
@@ -203,11 +203,12 @@ impl SignRequest {
     }
 }
 
+report_with_parts! {
 /// What a signing wrote — the rule-4 disclosure the CLI prints and a GUI
 /// shows off-canvas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct SignReport {
+pub struct SignReport / SignReportParts {
     /// The signature field's `/T`.
     pub field_name: String,
     /// The signature dictionary's object id.
@@ -275,6 +276,7 @@ pub struct SignReport {
     /// (decision 190).
     pub rc4_keystream_reused: Option<usize>,
 }
+}
 
 /// Why a document could not be signed. Every variant is a refusal by name.
 #[derive(Debug, thiserror::Error)]
@@ -290,8 +292,8 @@ pub enum SignApplyError {
         given: String,
     },
     /// The document is encrypted and signing is not permitted: see
-    /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
-    #[error("{}", crate::edit::ENCRYPTED_EDIT_REFUSED)]
+    /// `pdfcer_core::edit::EditError::DocumentEncrypted`.
+    #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// A certification signature's `/DocMDP` `/P` forbids adding a
     /// signature (`P = 1`, no changes) — or the certifying tier does not
@@ -373,9 +375,11 @@ pub enum SignApplyError {
         /// The verifier's integrity verdict, rendered.
         reason: String,
     },
-    /// The session could not stage or serialize (an edit-layer error).
+    /// The session could not stage or serialize (an edit-layer error). The
+    /// source is a `pdfcer_core::edit::EditError` (`downcast_ref` reaches
+    /// it); boxed because the edit session lives above this crate.
     #[error(transparent)]
-    Edit(#[from] crate::edit::EditError),
+    Edit(Box<dyn std::error::Error + Send + Sync + 'static>),
     /// `field_name` names an existing field that is not an `/FT /Sig`
     /// field (`Pass 10.13`). Nothing written.
     #[error(
@@ -486,21 +490,10 @@ pub enum SignApplyError {
     Write(#[from] crate::writer::WriteError),
 }
 
-/// The `/ByteRange` sentinel: ten digits, so a zero-padded real value is
-/// the same width. Larger than any file pdfcer will sign (≈ 953 MiB).
-pub(crate) const BYTE_RANGE_SENTINEL: i64 = 1_000_000_000;
-
-/// Where the placeholder tokens sit in a serialized revision.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Hole {
-    /// Offset of `<`.
-    pub start: usize,
-    /// One past `>`.
-    pub end: usize,
-    /// Offset of the first sentinel digit inside `/ByteRange [0 ` — the
-    /// three sentinels follow, each `1000000000` separated by one space.
-    pub byte_range_digits: usize,
-}
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call these
+pub use super::byte_range::{
+    BYTE_RANGE_SENTINEL, Hole, back_patch, digest_spans, locate_hole, patch_byte_range,
+};
 
 /// What a signature field's `/Lock` (Table 233) asks for, copied verbatim
 /// into the `/FieldMDP` transform parameters at signing time (§12.8.2.4,
@@ -771,102 +764,6 @@ pub fn check_seed_value(
     Ok(notes)
 }
 
-/// Find the signature object's `/Contents` hole and `/ByteRange` sentinels
-/// in `bytes`, searching from `revision_start` (the base file's length —
-/// the appended revision begins there, and the base is never scanned so a
-/// prior signature's identical tokens cannot be mistaken for ours).
-///
-/// `reserve` is the request's reservation in bytes; the hole must be
-/// exactly `2 × reserve` zeros between the delimiters.
-pub(crate) fn locate_hole(
-    bytes: &[u8],
-    revision_start: usize,
-    sig_id: crate::object::ObjId,
-    reserve: usize,
-) -> Result<Hole, SignApplyError> {
-    let tail = bytes.get(revision_start..).unwrap_or(&[]);
-    let header = format!("{} {} obj", sig_id.num, sig_id.generation).into_bytes();
-    let obj_at = find(tail, &header, 0).ok_or(SignApplyError::PlaceholderNotFound {
-        what: "object header",
-    })?;
-    let contents_at = find(tail, b"/Contents <", obj_at)
-        .ok_or(SignApplyError::PlaceholderNotFound { what: "/Contents" })?
-        + "/Contents ".len();
-    let expected_zeros = reserve * 2;
-    let close = contents_at + 1 + expected_zeros;
-    let hole_ok = tail
-        .get(contents_at + 1..close)
-        .is_some_and(|z| z.iter().all(|&b| b == b'0'))
-        && tail.get(close) == Some(&b'>');
-    if !hole_ok {
-        return Err(SignApplyError::PlaceholderNotFound {
-            what: "/Contents zero hole",
-        });
-    }
-    let br_at = find(tail, b"/ByteRange [0 ", obj_at)
-        .ok_or(SignApplyError::PlaceholderNotFound { what: "/ByteRange" })?
-        + "/ByteRange [0 ".len();
-    let sentinel = BYTE_RANGE_SENTINEL.to_string();
-    let expected = format!("{sentinel} {sentinel} {sentinel}]");
-    if tail.get(br_at..br_at + expected.len()) != Some(expected.as_bytes()) {
-        return Err(SignApplyError::PlaceholderNotFound {
-            what: "/ByteRange sentinels",
-        });
-    }
-    Ok(Hole {
-        start: revision_start + contents_at,
-        end: revision_start + close + 1,
-        byte_range_digits: revision_start + br_at,
-    })
-}
-
-fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from);
-    }
-    hay.get(from..)?
-        .windows(needle.len())
-        .position(|w| w == needle)
-        .map(|p| p + from)
-}
-
-/// Overwrite the three `/ByteRange` sentinels with the real values as
-/// zero-padded ten-digit integers, in place. Returns the `[0 a b c]` written.
-pub(crate) fn patch_byte_range(bytes: &mut [u8], hole: Hole) -> [u64; 4] {
-    let a = hole.start as u64;
-    let b = hole.end as u64;
-    let c = bytes.len() as u64 - b;
-    let text = format!("{a:010} {b:010} {c:010}");
-    if let Some(slot) = bytes.get_mut(hole.byte_range_digits..hole.byte_range_digits + text.len()) {
-        slot.copy_from_slice(text.as_bytes());
-    }
-    [0, a, b, c]
-}
-
-/// The digest over the two spans — everything except `[hole.start, hole.end)`.
-pub(crate) fn digest_spans(bytes: &[u8], hole: Hole, algorithm: SignatureAlgorithm) -> Vec<u8> {
-    let span1 = bytes.get(..hole.start).unwrap_or(&[]);
-    let span2 = bytes.get(hole.end..).unwrap_or(&[]);
-    algorithm.digest(&[span1, span2].concat())
-}
-
-/// Write `der` into the hole as upper-case hex, zero-padded to the hole's
-/// width. Refuses (without touching `bytes`) when it does not fit.
-pub(crate) fn back_patch(bytes: &mut [u8], hole: Hole, der: &[u8]) -> Result<(), SignApplyError> {
-    let capacity = (hole.end - hole.start).saturating_sub(2); // minus < >
-    let hex: String = der.iter().map(|b| format!("{b:02X}")).collect();
-    if hex.len() > capacity {
-        return Err(SignApplyError::ReservationTooSmall {
-            needed: der.len(),
-            reserved: capacity / 2,
-        });
-    }
-    if let Some(slot) = bytes.get_mut(hole.start + 1..hole.start + 1 + hex.len()) {
-        slot.copy_from_slice(hex.as_bytes());
-    }
-    Ok(())
-}
-
 /// The lines a visible signature's appearance shows (`Pass 10.14`) — the
 /// same independently-present fields Acrobat composes (name, date, reason,
 /// location; `Acrobat_Features\signatures__signing_operation_options.md`):
@@ -922,7 +819,8 @@ pub use crate::widget_draw::{APPEARANCE_MAX_SIZE, APPEARANCE_MIN_SIZE};
 
 /// The name a visible signature shows for `signer_subject`: its `CN`, the
 /// whole subject when there is none.
-pub(crate) fn signer_display_name(signer_subject: &str) -> &str {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn signer_display_name(signer_subject: &str) -> &str {
     common_name(signer_subject).unwrap_or(signer_subject)
 }
 
@@ -930,7 +828,8 @@ pub(crate) fn signer_display_name(signer_subject: &str) -> &str {
 /// nothing but digits, `+`, `-`, `Z`, `'` after. Not a calendar — §7.9.4's
 /// grammar is what a verifier reads, and rule 4 is served by refusing an
 /// obviously-not-a-date rather than by validating February.
-pub(crate) fn looks_like_pdf_date(s: &str) -> bool {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn looks_like_pdf_date(s: &str) -> bool {
     let Some(rest) = s.strip_prefix("D:") else {
         return false;
     };

@@ -5631,7 +5631,8 @@ stay where they are.
 > `RectRefusedForExistingField`, `SeedValueViolated`, `SeedValueUnevaluable`;
 > since `Pass 10.11` `Timestamp(TimestampError)` (`sign_with_timestamp` only) —
 > `FieldNameTaken` is now only the internal fallback (name listed, field
-> unresolvable).
+> unresolvable). An edit-layer failure is `Edit(Box<dyn Error + Send + Sync>)`;
+> `downcast_ref::<pdfcer_core::edit::EditError>()` reaches the cause.
 >
 > A visible signature (`SignRequest::visible = Some((page, rect))`) gets a
 > widget whose appearance is a thin frame plus composed text — signer CN,

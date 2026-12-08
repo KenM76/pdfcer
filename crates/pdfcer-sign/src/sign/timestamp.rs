@@ -136,7 +136,8 @@ pub enum DocTimestampDigest {
 
 impl DocTimestampDigest {
     /// The digest implementation this choice names.
-    pub(crate) const fn hash(self) -> Hash {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+    pub const fn hash(self) -> Hash {
         match self {
             Self::Sha256 => Hash::Sha256,
             Self::Sha384 => Hash::Sha384,
@@ -145,7 +146,7 @@ impl DocTimestampDigest {
     }
 }
 
-/// What [`EditSession::add_document_timestamp`](crate::edit::EditSession::add_document_timestamp)
+/// What `pdfcer_core::edit::EditSession::add_document_timestamp`
 /// writes: an invisible signature field whose value is a `/Type
 /// /DocTimeStamp` dictionary (ISO 32000-2 §12.8.5, Table 255).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,10 +172,11 @@ impl Default for DocTimestampRequest {
     }
 }
 
+report_with_parts! {
 /// What a document time-stamp wrote — the rule-4 disclosure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct DocTimestampReport {
+pub struct DocTimestampReport / DocTimestampReportParts {
     /// The field's `/T`.
     pub field_name: String,
     /// The `/DocTimeStamp` dictionary's object id.
@@ -205,9 +207,11 @@ pub struct DocTimestampReport {
     /// (decision 190).
     pub rc4_keystream_reused: Option<usize>,
 }
+}
 
 /// A built request plus what its answer must echo.
-pub(crate) struct Request {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub struct Request {
     pub der: Vec<u8>,
     hash: Hash,
     imprint: Vec<u8>,
@@ -217,7 +221,8 @@ pub(crate) struct Request {
 /// `TimeStampReq` (RFC 3161 §2.4.1) over `datum` hashed with `hash`:
 /// version 1, a random 64-bit nonce (`TS-2`), `certReq` TRUE (`TS-3`), no
 /// policy, no extensions.
-pub(crate) fn build_request(hash: Hash, datum: &[u8]) -> Result<Request, TimestampError> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn build_request(hash: Hash, datum: &[u8]) -> Result<Request, TimestampError> {
     let mut nonce = [0u8; 8];
     crate::crypto::rng::fill(&mut nonce)
         .map_err(|e| TimestampError::RandomUnavailable(e.to_string()))?;
@@ -288,7 +293,8 @@ fn message_imprint(hash: Hash, imprint: &[u8]) -> Vec<u8> {
 
 /// Check a `TimeStampResp` against `request` and return the token's DER
 /// and what it asserts (`TS-4`, `TS-10`).
-pub(crate) fn accept_response(
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn accept_response(
     response: &[u8],
     request: &Request,
 ) -> Result<(Vec<u8>, TimestampInfo), TimestampError> {
@@ -482,7 +488,8 @@ fn has_critical_time_stamping_eku(tbs: &[u8]) -> bool {
 
 /// The `SignerInfo.signature` value of `cms` (a DER `ContentInfo`) — the
 /// datum a signature time-stamp hashes (`TS-6`).
-pub(crate) fn signature_value(cms_der: &[u8]) -> Option<Vec<u8>> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn signature_value(cms_der: &[u8]) -> Option<Vec<u8>> {
     let sd = cms::parse_signed_data(cms_der)?;
     Some(sd.signer?.signature.to_vec())
 }
@@ -491,7 +498,8 @@ pub(crate) fn signature_value(cms_der: &[u8]) -> Option<Vec<u8>> {
 /// attribute `id-aa-timeStampToken` (`TS-6`). Every other byte of the
 /// `SignerInfo` — the signed attributes and the signature — is copied
 /// verbatim; only the enclosing lengths change.
-pub(crate) fn embed_token(cms_der: &[u8], token: &[u8]) -> Option<Vec<u8>> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn embed_token(cms_der: &[u8], token: &[u8]) -> Option<Vec<u8>> {
     let (ci, _) = asn1::expect(cms_der, asn1::SEQUENCE)?;
     let ci_kids = asn1::children(ci)?;
     let ct = ci_kids.first()?;

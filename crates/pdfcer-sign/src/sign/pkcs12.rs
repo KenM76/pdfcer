@@ -25,7 +25,7 @@
 //! 3. `AuthenticatedSafe = SEQUENCE OF ContentInfo`; each `data` (plain) or
 //!    `encryptedData` (decrypted under `P12-9`'s two eras, see below).
 //! 4. Every `SafeBag`: `pkcs8ShroudedKeyBag` → decrypt → `PrivateKeyInfo`
-//!    → [`super::KeyMaterial`]; `keyBag` (plain PKCS#8, rare) likewise;
+//!    → `super::KeyMaterial`; `keyBag` (plain PKCS#8, rare) likewise;
 //!    `certBag` / `x509Certificate` → DER certificate; bag attributes
 //!    `localKeyId` and `friendlyName` recorded.
 //! 5. **Pair** the key with its leaf: by equal `localKeyId` first (`P12-6`);

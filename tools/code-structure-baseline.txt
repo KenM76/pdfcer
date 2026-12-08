@@ -31,9 +31,6 @@ file pdfcer-core/src/redact_image.rs | 1706
 file pdfcer-core/src/redact_vector.rs | 1112
 file pdfcer-core/src/settings/mod.rs | 2462
 file pdfcer-core/src/settings/presets.rs | 947
-file pdfcer-core/src/sign/apply.rs | 943
-file pdfcer-core/src/sign/digital_id.rs | 829
-file pdfcer-core/src/sign/pkcs12.rs | 1126
 file pdfcer-core/src/text_edit/addtext.rs | 2523
 file pdfcer-core/src/text_edit/edit.rs | 5967
 file pdfcer-core/src/text_edit/encoding.rs | 891
@@ -90,6 +87,9 @@ file pdfcer-render/src/shading.rs | 2348
 file pdfcer-render/src/svg.rs | 1223
 file pdfcer-render/src/text.rs | 1430
 file pdfcer-session/src/kind/command.rs | 1139
+file pdfcer-sign/src/sign/apply.rs | 842
+file pdfcer-sign/src/sign/digital_id.rs | 829
+file pdfcer-sign/src/sign/pkcs12.rs | 1126
 file pdfcer-sign/src/signature_verify.rs | 1341
 file pdfcer-structure/src/structure.rs | 830
 file pdfcer-structure/src/table_detect.rs | 1608
@@ -298,7 +298,7 @@ fn pdfcer-core/src/edit/page_handle/read.rs::page_tab_sequence | 239
 fn pdfcer-core/src/edit/page_handle/read.rs::set_page_tabs | 92
 fn pdfcer-core/src/edit/page_handle/scale.rs::scale_pages | 346
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
-fn pdfcer-core/src/edit/sign_handle/ltv.rs::add_validation_material | 210
+fn pdfcer-core/src/edit/sign_handle/ltv.rs::add_validation_material | 201
 fn pdfcer-core/src/edit/sign_handle/sign.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
@@ -332,11 +332,6 @@ fn pdfcer-core/src/settings/mod.rs::apply | 381
 fn pdfcer-core/src/settings/mod.rs::write_to_string | 566
 fn pdfcer-core/src/settings/presets.rs::disclosures | 98
 fn pdfcer-core/src/settings/presets.rs::entries_for | 231
-fn pdfcer-core/src/sign/apply.rs::check_seed_value | 221
-fn pdfcer-core/src/sign/cms_build.rs::build_with | 125
-fn pdfcer-core/src/sign/pkcs12.rs::collect_bags | 98
-fn pdfcer-core/src/sign/pkcs12.rs::from_der | 184
-fn pdfcer-core/src/sign/pkcs12.rs::parse | 140
 fn pdfcer-core/src/text_edit/addtext.rs::add_text | 95
 fn pdfcer-core/src/text_edit/addtext.rs::layout_boxed | 203
 fn pdfcer-core/src/text_edit/addtext.rs::plan_add_text | 222
@@ -484,6 +479,11 @@ fn pdfcer-render/src/shading.rs::load | 278
 fn pdfcer-render/src/svg.rs::write_fill | 184
 fn pdfcer-render/src/text.rs::load_composite | 87
 fn pdfcer-render/src/text.rs::load_simple | 85
+fn pdfcer-sign/src/sign/apply.rs::check_seed_value | 221
+fn pdfcer-sign/src/sign/cms_build.rs::build_with | 125
+fn pdfcer-sign/src/sign/pkcs12.rs::collect_bags | 98
+fn pdfcer-sign/src/sign/pkcs12.rs::from_der | 184
+fn pdfcer-sign/src/sign/pkcs12.rs::parse | 140
 fn pdfcer-sign/src/signature_verify.rs::check_signature | 110
 fn pdfcer-sign/src/signature_verify.rs::verify_dict | 443
 fn pdfcer-structure/src/export/docx.rs::table_xml | 95

@@ -5004,7 +5004,7 @@ pub enum EncryptError {
 /// The message every encrypted-document edit refusal carries. It names no
 /// shell control; a shell finds which cause applies with
 /// [`EditSession::encryption_refusal_cause`] and words the remedy itself.
-pub const ENCRYPTED_EDIT_REFUSED: &str = "the document is encrypted, and either the password that opened it does not permit this edit (open it with the owner password) or it uses RC4, which is kept only when edits under RC4 are allowed";
+pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 
 /// Why an edit could not be performed.
 ///
@@ -36440,7 +36440,7 @@ impl EditSession {
                     // Create path only: an existing name is a fully-qualified name
                     // (`Approvals.Engineer` is signable), but a new top-level `/T`
                     // containing a period would be unaddressable.
-                    reject_dotted_partial(n).map_err(SignApplyError::Edit)?;
+                    reject_dotted_partial(n).map_err(SignApplyError::from)?;
                 }
                 n.clone()
             }
@@ -36810,7 +36810,7 @@ impl EditSession {
 
         Ok((
             bytes,
-            crate::sign::apply::SignReport {
+            apply::SignReport::from(apply::SignReportParts {
                 field_name,
                 signature_id: sig_id,
                 sub_filter: request.sub_filter,
@@ -36836,7 +36836,7 @@ impl EditSession {
                     .map(apply::FieldLock::describe),
                 notes: reuse.map(|r| r.notes).unwrap_or_default(),
                 rc4_keystream_reused: save.rc4_keystream_reused,
-            },
+            }),
         ))
     }
 }

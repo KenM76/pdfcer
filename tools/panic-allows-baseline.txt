@@ -118,6 +118,7 @@ crates/pdfcer-prepress/src/spot_process/samples.rs | arithmetic_side_effects | f
 crates/pdfcer-prepress/src/walk.rs | arithmetic_side_effects | const MAX_DEPTH
 crates/pdfcer-raster/src/compositor.rs | indexing_slicing | fn composite_element_knockout
 crates/pdfcer-render/src/svg.rs | indexing_slicing | fn base64
+crates/pdfcer-sign/src/sign/mod.rs | arithmetic_side_effects | mod apply;
 crates/pdfcer-sign/src/signature.rs | arithmetic_side_effects | struct ByteRangeCoverage
 crates/pdfcer-sign/src/signature_verify.rs | arithmetic_side_effects | enum Integrity
 crates/pdfcer-sign/src/tst_info.rs | arithmetic_side_effects | const TST_INFO_OID

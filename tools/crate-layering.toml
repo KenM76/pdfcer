@@ -39,6 +39,11 @@ to = "pdfcer-forms"
 reason = "signature fields are AcroForm fields"
 
 [[edge]]
+from = "pdfcer-sign"
+to = "pdfcer-import"
+reason = "a visible signature draws an imported appearance image (signing feature)"
+
+[[edge]]
 from = "pdfcer-attach"
 to = "pdfcer-forms"
 reason = "the document-metadata scan and password history read field values"

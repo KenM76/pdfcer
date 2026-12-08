@@ -14,6 +14,11 @@ use pdfcer_model::view::StreamSource;
 
 use crate::history::{self, Entry};
 
+/// The message every encrypted-document edit refusal carries (re-exported
+/// as `pdfcer_core::edit::ENCRYPTED_EDIT_REFUSED`). It names no shell
+/// control; a shell words the remedy itself.
+pub const ENCRYPTED_EDIT_REFUSED: &str = "the document is encrypted, and either the password that opened it does not permit this edit (open it with the owner password) or it uses RC4, which is kept only when edits under RC4 are allowed";
+
 #[derive(Debug)]
 pub struct SessionCore {
     /// The opened document. Never mutated; every edit lands in `state`.

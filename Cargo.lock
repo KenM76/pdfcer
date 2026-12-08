@@ -1139,16 +1139,9 @@ version = "0.194.0"
 name = "pdfcer-core"
 version = "0.194.0"
 dependencies = [
- "aes",
- "cbc",
- "des",
  "flate2",
- "hmac",
  "ocrcer-core",
  "ocrs",
- "p256",
- "p384",
- "pbkdf2",
  "pdfcer-3d",
  "pdfcer-3d-annot",
  "pdfcer-annot",
@@ -1177,15 +1170,10 @@ dependencies = [
  "pdfcer-threed",
  "pdfcer-vector",
  "pdfcer-xfa",
- "rand_core",
- "rc2",
  "roxmltree",
- "rsa",
  "rten",
  "rten-tensor",
- "sha1",
  "sha2",
- "signature",
  "thiserror",
 ]
 
@@ -1494,11 +1482,26 @@ dependencies = [
 name = "pdfcer-sign"
 version = "0.194.0"
 dependencies = [
+ "aes",
+ "cbc",
+ "des",
+ "hmac",
+ "p256",
+ "p384",
+ "pbkdf2",
  "pdfcer-fonts",
  "pdfcer-forms",
+ "pdfcer-import",
  "pdfcer-model",
  "pdfcer-pkix",
  "pdfcer-session",
+ "rand_core",
+ "rc2",
+ "rsa",
+ "sha1",
+ "sha2",
+ "signature",
+ "thiserror",
 ]
 
 [[package]]

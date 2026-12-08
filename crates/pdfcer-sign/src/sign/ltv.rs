@@ -1,5 +1,5 @@
 //! PAdES B-LT validation material: the certificates, CRLs and OCSP responses
-//! [`crate::edit::EditSession::add_validation_material`] writes into the
+//! `pdfcer_core::edit::EditSession::add_validation_material` writes into the
 //! catalog's `/DSS` (ETSI EN 319 142-1 §5.4.2.2; ISO 32000-2 §12.8.4.3).
 //!
 //! pdfcer-core fetches nothing: the caller supplies DER bytes, and every blob
@@ -14,7 +14,7 @@ use super::der_out;
 /// Caller-supplied validation material for a document's `/DSS`.
 ///
 /// ```
-/// use pdfcer_core::sign::ltv::ValidationMaterial;
+/// use pdfcer_sign::sign::ltv::ValidationMaterial;
 /// # let (crl_der, ocsp_der) = (Vec::new(), Vec::new());
 /// let material = ValidationMaterial::new()
 ///     .with_crl(crl_der)
@@ -104,7 +104,8 @@ impl ValidationMaterial {
     }
 
     /// The supplied blobs, by kind, in the order given.
-    pub(crate) fn supplied(&self) -> [(MaterialKind, &[Vec<u8>]); 3] {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+    pub fn supplied(&self) -> [(MaterialKind, &[Vec<u8>]); 3] {
         [
             (MaterialKind::Certificate, &self.certs),
             (MaterialKind::Crl, &self.crls),
@@ -147,7 +148,7 @@ impl MaterialKind {
     }
 }
 
-/// What [`crate::edit::EditSession::add_validation_material`] wrote.
+/// What `pdfcer_core::edit::EditSession::add_validation_material` wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DssReport {
@@ -173,6 +174,21 @@ impl DssReport {
     pub fn is_empty(&self) -> bool {
         self.certs_added + self.crls_added + self.ocsps_added == 0
     }
+
+    /// Count one blob of `kind` written to `/DSS`.
+    #[doc(hidden)] // workspace-internal: pdfcer-core's add_validation_material calls it
+    pub fn record_added(&mut self, kind: MaterialKind, from_signature: bool) {
+        match kind {
+            MaterialKind::Certificate => {
+                self.certs_added += 1;
+                if from_signature {
+                    self.signature_certificates_added += 1;
+                }
+            }
+            MaterialKind::Crl => self.crls_added += 1,
+            MaterialKind::Ocsp => self.ocsps_added += 1,
+        }
+    }
 }
 
 /// `id-pkix-ocsp-basic` (RFC 6960 §4.2.1).
@@ -180,7 +196,8 @@ const OCSP_BASIC: &str = "1.3.6.1.5.5.7.48.1.1";
 
 /// Check one supplied blob; return the bytes to store and whether it was
 /// wrapped. `Err` carries the reason it cannot be stored.
-pub(crate) fn check_blob(kind: MaterialKind, der: &[u8]) -> Result<(Vec<u8>, bool), String> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's sign verbs call it
+pub fn check_blob(kind: MaterialKind, der: &[u8]) -> Result<(Vec<u8>, bool), String> {
     let whole = match asn1::expect(der, asn1::SEQUENCE) {
         Some((_, [])) => true,
         Some(_) => false,
