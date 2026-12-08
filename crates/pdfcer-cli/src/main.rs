@@ -216,32 +216,10 @@
 //! zero) cannot be confused. The metrics line always comes FIRST, so a
 //! script that reads one line off this command is unaffected.
 //!
-//! **Every key is listed, and the placeholders are uniform.** Two
-//! things were wrong with the previous version of that block, and only the
-//! second was cosmetic.
-//!
-//! **It stopped at `img_uncalibrated`, omitting the last 28 keys** — the
-//! whole blend-mode, soft-mask, transparency-group, overprint and CMYK
-//! families, 32 % of the line. The template's last extension was
-//! `1e7a0be` (2026-08-17, the colour slice); the very next slice,
-//! `bd244d9`, the SAME DAY, added counters and did not touch it, and
-//! sixteen commits then edited the key list in `tests/render_page.rs`
-//! without one of them updating this block. That is standing rule `R212`
-//! in one sentence: **a contract written down in two places, one of which
-//! is under test, drifts in the other — and always in the same direction,
-//! because the test forces its copy and nothing forces this one.** The
-//! remedy is not vigilance, it is `tools/check-metrics-line-contract.py`,
-//! which now compares this block against the `println!` and fails if they
-//! disagree.
-//!
-//! **The placeholders used to be `<K>`, `<L>`, `<J>` … `<ai>`**, a
-//! distinct letter per counter to signal "these are all different
-//! integers". At the time that scheme had exhausted the alphabet and gone
-//! two-letter, which stopped conveying anything and made the block
-//! painful to extend correctly — which is a small part of why nobody did.
-//! Every counter is now `<n>`, meaning *a non-negative integer*, with
-//! `need_appearances=<0|1>` kept distinct because it genuinely is a flag.
-//! `annots=…` was also an elision hiding six real keys; it is expanded.
+//! **Every key is listed.** Each counter placeholder is `<n>`, a
+//! non-negative integer; `need_appearances=<0|1>` is a flag.
+//! `tools/check-metrics-line-contract.py` checks this block against the
+//! `println!`.
 //!
 //! `render-page`'s line is deliberately split by the first `"; "` into a
 //! **narrative half** and a **metrics half**:
@@ -259,22 +237,8 @@
 //!   keeps working. That is the guarantee that actually matters, and the
 //!   one this project makes.
 //!
-//!   **What is NOT promised, corrected here: that a key never moves.**
-//!   This paragraph used to say existing keys "never move", and `Pass
-//!   74.4` broke it by inserting `forms_culled` directly after `forms`
-//!   instead of at the end of the line. That was deliberate — "342 forms
-//!   executed, 0 culled" only reads as a pair when the two are adjacent,
-//!   and this line's second audience is a human scanning it. The promise
-//!   worth keeping is name-stability, not ordinal stability. The five
-//!   keys before `images` are the only ones whose POSITION is fixed, and
-//!   `tests/render_page.rs` is what enforces that any addition is a
-//!   decision somebody made on purpose rather than a drift.
-//!
-//!   Note the shape rather than only the correction: the narrower,
-//!   correct version of this rule was written into
-//!   `tests/render_page.rs` at the moment the key was added, and THIS
-//!   copy — the published one, the one a consumer reads — did not get
-//!   it. A contract restated in two places gets changed in one.
+//!   Key POSITION is not promised: only the five keys before `images`
+//!   are fixed, and `tests/render_page.rs` enforces that.
 //!
 //! The counters are `pdfcer_render::Diagnostics`'s honesty report
 //! (decision 004 §6.4, rule R20) and their presence on stdout is
