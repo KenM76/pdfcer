@@ -60,11 +60,6 @@ to = "pdfcer-forms"
 reason = "the document-metadata scan and password history read field values"
 
 [[edge]]
-from = "pdfcer-dimension"
-to = "pdfcer-vector"
-reason = "ce dimensions snap to vector geometry (axis constraints, hit targets)"
-
-[[edge]]
 from = "pdfcer-structure"
 to = "pdfcer-vector"
 reason = "tagging works on decomposed path objects"

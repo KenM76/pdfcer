@@ -17,7 +17,7 @@ use super::dash::DimDash;
 use super::fit::FitCircle;
 use super::group::{DimensionKind, DimensionRecord, Group};
 use pdfcer_geom::geometry::Point;
-use pdfcer_vector::lines::{
+use pdfcer_geom::lines::{
     ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees,
 };
 
@@ -186,7 +186,7 @@ pub struct CentreLineAuthoring {
 /// ```
 /// use pdfcer_dimension::{DimensionKind, author_centre_line};
 /// use pdfcer_geom::geometry::Point;
-/// use pdfcer_vector::lines::{HitTarget, ParallelPolicy, PickedLine};
+/// use pdfcer_geom::lines::{HitTarget, ParallelPolicy, PickedLine};
 ///
 /// let mk = |sx, sy, ex, ey| PickedLine {
 ///     target: HitTarget::Object(0),
@@ -524,7 +524,7 @@ impl DimensionRecord {
 mod picked_angle_tests {
     use super::*;
     use crate::group::DimensionKind;
-    use pdfcer_vector::lines::HitTarget;
+    use pdfcer_geom::lines::HitTarget;
 
     fn pl(start: Point, end: Point, pick: Option<Point>) -> PickedLine {
         let mid = Point::new(f64::midpoint(start.x, end.x), f64::midpoint(start.y, end.y));

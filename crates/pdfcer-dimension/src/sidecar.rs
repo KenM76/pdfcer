@@ -30,8 +30,8 @@
 
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_geom::geometry::Point;
+use pdfcer_geom::lines::AxisConstraint;
 use pdfcer_model::object::{Dict, Name, Object};
-use pdfcer_vector::lines::AxisConstraint;
 
 use super::centre::{CentreMarkSize, CentreMarkSpec};
 use super::centre_style::CentreStyle;
@@ -551,7 +551,7 @@ pub fn serialize_overrides(style: &StyleOverrides) -> Object {
         kind: DimensionKind::Linear {
             a: Point::new(0.0, 0.0),
             b: Point::new(1.0, 0.0),
-            constraint: pdfcer_vector::lines::AxisConstraint::Aligned,
+            constraint: pdfcer_geom::lines::AxisConstraint::Aligned,
             offset: 0.0,
             text_along: 0.5,
             extension_gap: [None; 2],
@@ -1702,7 +1702,7 @@ mod style_sidecar_tests {
             DimensionKind::Linear {
                 a: Point::new(1.0, 2.0),
                 b: Point::new(3.0, 4.0),
-                constraint: pdfcer_vector::lines::AxisConstraint::Horizontal,
+                constraint: pdfcer_geom::lines::AxisConstraint::Horizontal,
                 offset: 0.0,
                 text_along: 0.0,
                 extension_gap: [None; 2],

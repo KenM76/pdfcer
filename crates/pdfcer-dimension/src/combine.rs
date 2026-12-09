@@ -219,7 +219,7 @@ mod tests {
     use super::*;
     use crate::{DimensionKind, ScaleState};
     use pdfcer_geom::geometry::Point;
-    use pdfcer_vector::lines::AxisConstraint;
+    use pdfcer_geom::lines::AxisConstraint;
 
     fn linear() -> DimensionKind {
         DimensionKind::Linear {

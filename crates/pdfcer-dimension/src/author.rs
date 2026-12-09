@@ -441,7 +441,7 @@ impl DimensionPreview {
 ///     author_dimension, DimStandard, DimensionKind, DimensionStyle, NumberFormat, ScaleState, Unit,
 /// };
 /// use pdfcer_geom::geometry::Point;
-/// use pdfcer_vector::lines::AxisConstraint;
+/// use pdfcer_geom::lines::AxisConstraint;
 ///
 /// let kind = DimensionKind::Linear {
 ///     a: Point::new(100.0, 100.0),
@@ -1562,8 +1562,8 @@ mod tests {
     use super::*;
     use crate::fit::FitCircle;
     use crate::units::Unit;
+    use pdfcer_geom::lines::AxisConstraint;
     use pdfcer_model::content::ContentStream;
-    use pdfcer_vector::lines::AxisConstraint;
 
     /// `text_along` moves an angular value along its arc, and the label
     /// clears the arc on its outside.

@@ -4,7 +4,7 @@
 //! Page-space arithmetic only; picking a line off a page is
 //! `pdfcer_core::vector::linepick`, which re-exports these items.
 
-use pdfcer_geom::geometry::Point;
+use crate::geometry::Point;
 
 /// What a deep hit test found.
 ///
@@ -135,7 +135,7 @@ impl PickedLine {
     }
 }
 
-pub use pdfcer_geom::parallel::ParallelPolicy;
+pub use crate::parallel::ParallelPolicy;
 
 /// The raw angle between two lines, in degrees, folded into `[0, 90]`.
 ///
@@ -339,7 +339,7 @@ pub enum AxisConstraint {
 ///
 /// ```
 /// use pdfcer_geom::geometry::Point;
-/// use pdfcer_vector::lines::{AxisConstraint, constrained_second_point};
+/// use pdfcer_geom::lines::{AxisConstraint, constrained_second_point};
 /// let a = Point::new(10.0, 20.0);
 /// let b = Point::new(50.0, 80.0);
 /// // Horizontal: share A's y, so the segment is purely along page X.
@@ -415,7 +415,7 @@ pub fn measured_length(first: Point, second: Point, constraint: AxisConstraint) 
 ///
 /// ```
 /// use pdfcer_geom::geometry::Point;
-/// use pdfcer_vector::lines::polyline_length;
+/// use pdfcer_geom::lines::polyline_length;
 ///
 /// let square = [
 ///     Point::new(0.0, 0.0),
@@ -467,7 +467,7 @@ pub fn polyline_length(points: &[Point], closed: bool) -> f64 {
 ///
 /// ```
 /// use pdfcer_geom::geometry::Point;
-/// use pdfcer_vector::lines::polygon_area;
+/// use pdfcer_geom::lines::polygon_area;
 /// let square = [
 ///     Point::new(0.0, 0.0),
 ///     Point::new(72.0, 0.0),

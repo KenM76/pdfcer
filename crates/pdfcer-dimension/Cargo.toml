@@ -19,7 +19,6 @@ categories = ["graphics"]
 pdfcer-model.workspace = true
 pdfcer-geom.workspace = true
 pdfcer-fonts.workspace = true
-pdfcer-vector.workspace = true
 pdfcer-session.workspace = true
 # thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
 thiserror = "2"

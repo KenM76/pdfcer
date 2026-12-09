@@ -957,7 +957,6 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-session",
- "pdfcer-vector",
  "thiserror",
 ]
 

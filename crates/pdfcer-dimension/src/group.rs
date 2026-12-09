@@ -26,8 +26,8 @@
 #![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
 
 use pdfcer_geom::geometry::Point;
+use pdfcer_geom::lines::{AxisConstraint, measured_length, polygon_area, polyline_length};
 use pdfcer_model::object::ObjId;
-use pdfcer_vector::lines::{AxisConstraint, measured_length, polygon_area, polyline_length};
 
 use super::area::format_area_measurement;
 use super::fit::FitCircle;
@@ -386,7 +386,7 @@ pub enum DimensionKind {
         /// Meaningful only with `closed: true` and **at least three** vertices;
         /// `EditSession::dimensions_mut().add_dimension` and
         /// `EditSession::dimensions_mut().set_dimension_area` refuse anything
-        /// else by name. The value is [`pdfcer_vector::lines::polygon_area`] in
+        /// else by name. The value is [`pdfcer_geom::lines::polygon_area`] in
         /// square points, scaled by the group's scale squared.
         area: bool,
         /// The label's displacement from the vertex centroid, ALONG PAGE +y.

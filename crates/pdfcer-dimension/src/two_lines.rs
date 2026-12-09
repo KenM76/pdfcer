@@ -54,8 +54,8 @@
 
 use super::group::DimensionKind;
 use pdfcer_geom::geometry::Point;
-use pdfcer_vector::lines::AxisConstraint;
-use pdfcer_vector::lines::{
+use pdfcer_geom::lines::AxisConstraint;
+use pdfcer_geom::lines::{
     ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees,
 };
 
@@ -232,8 +232,8 @@ const MIN_ARC_RADIUS: f64 = 20.0;
 /// ```
 /// use pdfcer_dimension::{author_from_two_lines, TwoLinePlacement};
 /// use pdfcer_geom::geometry::Point;
-/// use pdfcer_vector::lines::{ParallelPolicy, PickedLine};
-/// use pdfcer_vector::lines::HitTarget;
+/// use pdfcer_geom::lines::{ParallelPolicy, PickedLine};
+/// use pdfcer_geom::lines::HitTarget;
 ///
 /// let mk = |sx, sy, ex, ey| PickedLine {
 ///     target: HitTarget::Object(0),
@@ -333,7 +333,7 @@ mod tests {
     /// disambiguation.
     fn line(sx: f64, sy: f64, ex: f64, ey: f64) -> PickedLine {
         PickedLine {
-            target: pdfcer_vector::lines::HitTarget::Object(0),
+            target: pdfcer_geom::lines::HitTarget::Object(0),
             subpath: 0,
             segment: 0,
             start: Point::new(sx, sy),

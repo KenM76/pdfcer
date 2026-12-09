@@ -233,7 +233,7 @@ mod tests {
     use crate::sidecar::{deserialize_model, serialize_model};
     use crate::units::Unit;
     use pdfcer_geom::geometry::Point;
-    use pdfcer_vector::lines::AxisConstraint;
+    use pdfcer_geom::lines::AxisConstraint;
 
     fn linear() -> DimensionKind {
         DimensionKind::Linear {

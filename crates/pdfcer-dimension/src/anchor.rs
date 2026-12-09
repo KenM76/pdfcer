@@ -20,8 +20,8 @@ use std::fmt;
 
 use super::group::{DimensionEnd, DimensionId, DimensionKind, DimensionModel, DimensionRecord};
 use pdfcer_geom::geometry::Point;
+use pdfcer_geom::lines::AxisConstraint;
 use pdfcer_model::object::{Dict, Name, Object};
-use pdfcer_vector::lines::AxisConstraint;
 
 /// Which rim point a [`AnchorRole::Rim`] anchor takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
