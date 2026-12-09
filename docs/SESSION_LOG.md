@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1899th filing) — `Pass 838.0` shipped: DXF export and paper presets leave `pdfcer-core` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**
+- `34826817` "refactor(structure): move DXF export out of pdfcer-core (Pass 838.0, X161)" (cherry-picked to `main` from worker `6b63574e`). `export/dxf.rs` -> `pdfcer-structure`; `paper.rs` -> `pdfcer-model`; core re-exports both at the old paths, so the CLI and core's tests are unchanged.
+- **New edge `pdfcer-structure` -> `pdfcer-dimension`** (the planning pass claimed none was needed; wrong): `suggest_scale`, `suggest_scale_for_groups` and `DxfUnits::for_unit` read ce dimension groups. No cycle. Reason in `tools/crate-layering.toml`. Baseline dxf entries renamed, sizes unchanged.
+- Verified (engineer-reported): structure 35 unit + 6 others; model paper 12; core unit 1,342 (2 ignored); core integration dxf 30, paper 1; CLI dxf 11; doctest 1. Clippy (workspace, all targets, all features, `-D warnings`), `cargo doc` (broken links denied), rustfmt, both shell gates and the python gates clean; no GUI or network crate in `cargo tree` for core or structure. A/B: `export-dxf` byte-identical before and after on 4 files (`text/runs-inherited`, `dimension/linear-dim`, `feet-inches-dim`, `short-arc-radius`).
+- `ROADMAP.md`: Shipped `838.0`, Next up head. `ARCHITECTURE.md` §3: new `pdfcer-structure` block and a pointer on core's `export/dxf.rs` paragraph. `NEXT_SESSION.md`: newest paragraph. `FEATURES.md`: no change (no DXF or paper row cites a source path). **Decisions:** none (decision 235 governs; next free 236). `xc: none`.
+- **Sweep (hard rule 11), by `Grep`:** no `pdfcer-core/src/export/dxf` or `pdfcer-core/src/paper` citation survives in `crates/`, `tools/` or `docs/core-api`; §12 and `docs/history/*` keep dated citations, correct as history.
+
+**Still in flight:** `Pass 837.0` (ocr -> new `pdfcer-ocr` crate; worker running; not filed).
+
+**For next session:** file `837.0` when it lands; then `optimize` / `pageops` / `vector` design step; then `702.3`-`702.6`. Next free Pass `839.0` (`837.0` reserved); decision 236.
+
 ## 2026-12-08 (1898th filing) — `v0.195.0` PUBLISHED (tag on `36fb9379`)
 
 **Filed (engineer-reported, from the engineer's shell; this role checked no git, CI, GitHub, OneDrive or backup state):**

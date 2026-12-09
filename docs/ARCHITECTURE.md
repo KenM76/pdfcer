@@ -643,6 +643,22 @@ D:\Dev\pdfcer\
                                    `pdfcer-image-codec` is filed in Backlog. No
                                    GUI, network or `pdfcer-core` dependency
                                    (`cargo tree -p pdfcer-redact -e normal`).
+    pdfcer-structure\           <- document-structure readers (COS/layout
+                                   inspector, structure destinations, table
+                                   detection) and the docx/ods/xlsx exporters;
+                                   `Pass 838.0` (`34826817`, `X161`) moved
+                                   `export/dxf.rs` out of core: ASCII DXF
+                                   write path (`export::dxf`), re-exported as
+                                   `pdfcer_core::export::dxf`. Edges: structure
+                                   -> vector (tagging works on decomposed path
+                                   objects) and structure -> dimension (DXF
+                                   scale and units come from ce dimension
+                                   groups: `suggest_scale`,
+                                   `suggest_scale_for_groups`,
+                                   `DxfUnits::for_unit`); no cycle. Paper-size
+                                   presets are `pdfcer-model::paper`, re-exported
+                                   as `pdfcer_core::paper`. Reasons in
+                                   `tools/crate-layering.toml`.
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
@@ -807,6 +823,10 @@ D:\Dev\pdfcer\
                                    with no new dependency, zero
                                    GUI-symbol imports. See §12 for the
                                    three data-model forks it decided.
+                                   **Moved (`Pass 838.0`, `34826817`):** the
+                                   file now lives at
+                                   `crates/pdfcer-structure/src/export/dxf.rs`;
+                                   core re-exports it, so the paths here stand.
                                    **`Pass 52.2` (`d2d03a5`→`0466281`,
                                    2026-08-09) adds `suggest_scale_for_groups`/
                                    `dimension_groups_on_page` — the
