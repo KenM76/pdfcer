@@ -2,8 +2,11 @@
 //! measure every glyph where it is painted, or it removes the wrong text
 //! and leaves the marked text in place.
 
-use super::*;
+#![allow(clippy::unwrap_used)] // test fixtures: a failed setup is a failed test
+
+use crate::document::Document;
 use crate::edit::EditSession;
+use crate::redact::*;
 use crate::text_extract::{self, ExtractOptions};
 use crate::writer::SaveOptions;
 
@@ -134,7 +137,7 @@ fn a_surplus_text_state_operand_is_ignored_as_the_renderer_ignores_it() {
     for (op, show, glyphs) in cases {
         let content = format!("BT /F1 12 Tf {op} 100 100 Td {show} ET");
         let (_, text) =
-            crate::redact_proof::tests::apply_over(page_pdf(&content), [98.0, 80.0, 126.0, 115.0]);
+            super::redact_proof_tests::apply_over(page_pdf(&content), [98.0, 80.0, 126.0, 115.0]);
         let removed = text.concat().matches('A').count();
         assert_eq!(removed, glyphs, "{content}: {text:?}");
     }

@@ -1164,6 +1164,7 @@ dependencies = [
  "pdfcer-pkix",
  "pdfcer-preflight",
  "pdfcer-prepress",
+ "pdfcer-redact",
  "pdfcer-session",
  "pdfcer-settings",
  "pdfcer-sign",
@@ -1444,6 +1445,18 @@ dependencies = [
  "pdfcer-color",
  "pdfcer-ink",
  "tiny-skia",
+]
+
+[[package]]
+name = "pdfcer-redact"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "pdfcer-text",
+ "thiserror",
 ]
 
 [[package]]

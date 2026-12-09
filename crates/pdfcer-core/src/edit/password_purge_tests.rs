@@ -11,6 +11,7 @@
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::password_history::scan_stored_password_values;
+use crate::test_pdf::{be, contains};
 use crate::writer::SaveOptions;
 
 /// A one-page form with a Password text field whose `/V` is `value`
@@ -77,10 +78,6 @@ fn full(s: &EditSession) -> Vec<u8> {
         .0
 }
 
-fn contains(hay: &[u8], needle: &[u8]) -> bool {
-    hay.windows(needle.len()).any(|w| w == needle)
-}
-
 /// `base`, with the widget's `/AP /N` (obj 5) drawing the value.
 fn base_with_value_appearance() -> Vec<u8> {
     let ap = "<< /Type /XObject /Subtype /Form /BBox [0 0 90 20] /Length 25 >>\n\
@@ -103,10 +100,6 @@ fn base_with_value_appearance() -> Vec<u8> {
         format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
     );
     out
-}
-
-fn be(v: u64, width: usize) -> Vec<u8> {
-    v.to_be_bytes().get(8 - width..).unwrap_or(&[]).to_vec()
 }
 
 /// The field dict (obj 4) compressed in object stream 5, reached by an

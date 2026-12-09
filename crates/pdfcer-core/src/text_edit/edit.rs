@@ -1485,7 +1485,7 @@ impl<'a> Walk<'a> {
 
     /// Process one operation, updating text state and recording it.
     pub(crate) fn operation(&mut self, op: &Operation<'_>, buf: &[u8]) {
-        let (start, end) = op_span(op);
+        let (start, end) = op.byte_range();
         let Some(name) = op.operator_name(buf) else {
             self.recs.push(OpRec {
                 start,
@@ -2141,7 +2141,7 @@ impl FontWrites {
         let (base_len, mut staging) = (doc.bytes().len(), Vec::new());
         let mut objects = self.objects.clone();
         for (id, dict, bytes) in &self.streams {
-            let span = stage(&mut staging, base_len, bytes);
+            let span = ByteSpan::staged(&mut staging, base_len, bytes);
             let dict = dict.clone();
             objects.push((
                 *id,
@@ -4931,7 +4931,7 @@ pub(crate) fn find_anchor(recs: &[OpRec], req: &EditRequest) -> Result<usize, Ed
 ///
 /// | Producer | Span of `(hello) Tj` at offset 23 |
 /// |---|---|
-/// | [`op_span`] — this module's own walk, recorded into [`OpRec`] | `23..39` (first operand → operator end) |
+/// | [`Operation::byte_range`] — this module's own walk, recorded into [`OpRec`] | `23..39` (first operand → operator end) |
 /// | [`GlyphProvenance::operator_span`](crate::text_extract::GlyphProvenance::operator_span) — the extraction walk (`page.rs`, `self.cur_op_span = op.operator.span`) | `37..39` (the `Tj` token alone) |
 ///
 /// Comparing against only the first form would refuse every request pinned
@@ -5671,7 +5671,7 @@ pub(crate) fn write_incremental_with(
     } else {
         first
     };
-    let span = stage(&mut staging, base_len, new_content);
+    let span = ByteSpan::staged(&mut staging, base_len, new_content);
     dirty.replace(content_id, make_raw_stream(span, new_content.len()));
 
     let mut extra = 0u64;
@@ -5679,7 +5679,7 @@ pub(crate) fn write_incremental_with(
         if *id == content_id || shared.contains(id) {
             continue;
         }
-        let empty = stage(&mut staging, base_len, &[]);
+        let empty = ByteSpan::staged(&mut staging, base_len, &[]);
         dirty.replace(*id, make_raw_stream(empty, 0));
         extra += 1;
     }
@@ -5760,7 +5760,7 @@ pub(crate) fn write_incremental_form_with(
     let mut dirty = DirtySet::empty();
     let base_len = doc.bytes().len();
     let mut staging: Vec<u8> = staged;
-    let span = stage(&mut staging, base_len, new_content);
+    let span = ByteSpan::staged(&mut staging, base_len, new_content);
     dirty.replace(
         form_id,
         make_form_stream(form_dict, span, new_content.len()),
@@ -5865,13 +5865,6 @@ fn wall_clock_pdf_date() -> Option<String> {
     }
 }
 
-/// Append `bytes` to staging and return their combined-space span.
-fn stage(staging: &mut Vec<u8>, base_len: usize, bytes: &[u8]) -> ByteSpan {
-    let start = base_len + staging.len();
-    staging.extend_from_slice(bytes);
-    ByteSpan::new(start, bytes.len())
-}
-
 /// A raw (unfiltered) content stream object with the given data span and
 /// length — the edited content is emitted verbatim, no `/Filter`.
 ///
@@ -5894,15 +5887,6 @@ pub(crate) fn make_raw_stream(span: ByteSpan, len: usize) -> Object {
 // ===================================================================
 // Small helpers
 // ===================================================================
-
-/// The byte span (operands + operator) of a whole operation.
-fn op_span(op: &Operation<'_>) -> (usize, usize) {
-    let start = op
-        .operands
-        .first()
-        .map_or(op.operator.span.start, |t| t.span.start);
-    (start, op.operator.span.end())
-}
 
 /// The `/MCID` integer of a `BDC`/`BMC` operator, if its property operand is
 /// an inline dict carrying one (§14.7.4.2). A named property resource is not

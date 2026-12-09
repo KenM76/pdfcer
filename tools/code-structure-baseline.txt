@@ -1,5 +1,3 @@
-dup pdfcer-core::op_span in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
-dup pdfcer-core::stage in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
 file pdfcer-annot/src/annot.rs | 2583
 file pdfcer-attach/src/layers.rs | 1886
@@ -24,9 +22,9 @@ file pdfcer-core/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
 file pdfcer-core/src/pageops/assemble.rs | 1517
-file pdfcer-core/src/redact.rs | 4427
-file pdfcer-core/src/redact_image.rs | 1706
-file pdfcer-core/src/redact_vector.rs | 1112
+file pdfcer-redact/src/lib.rs | 4355
+file pdfcer-redact/src/image.rs | 1706
+file pdfcer-redact/src/vector.rs | 1112
 file pdfcer-settings/src/lib.rs | 2462
 file pdfcer-settings/src/presets.rs | 947
 file pdfcer-core/src/text_edit/addtext.rs | 2523
@@ -57,7 +55,6 @@ file pdfcer-function/src/function.rs | 3393
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1748
 file pdfcer-import/src/image_import/tiff.rs | 1435
-file pdfcer-model/src/content.rs | 881
 file pdfcer-model/src/crypto/standard.rs | 1439
 file pdfcer-model/src/document.rs | 2152
 file pdfcer-model/src/page_tree.rs | 1383
@@ -313,19 +310,19 @@ fn pdfcer-core/src/pageops/assemble.rs::build_acroform | 125
 fn pdfcer-core/src/pageops/assemble.rs::finish | 95
 fn pdfcer-core/src/pageops/outline.rs::build | 132
 fn pdfcer-core/src/pageops/separation.rs::plan_repair | 83
-fn pdfcer-core/src/redact.rs::apply_redactions_with | 572
-fn pdfcer-core/src/redact.rs::build_overlay | 95
-fn pdfcer-core/src/redact.rs::carrier_detect_disclose | 135
-fn pdfcer-core/src/redact.rs::carrier_residual_sweep | 307
-fn pdfcer-core/src/redact.rs::operation | 275
-fn pdfcer-core/src/redact.rs::redact_string | 81
-fn pdfcer-core/src/redact.rs::rewrite_page_dict | 96
-fn pdfcer-core/src/redact_image.rs::decode | 85
-fn pdfcer-core/src/redact_image.rs::image_use_census | 99
-fn pdfcer-core/src/redact_image.rs::plan_page | 195
-fn pdfcer-core/src/redact_image.rs::rewrite_dict | 100
-fn pdfcer-core/src/redact_vector.rs::cut_path | 118
-fn pdfcer-core/src/redact_vector.rs::cut_stroke | 83
+fn pdfcer-redact/src/lib.rs::apply_redactions_with | 571
+fn pdfcer-redact/src/lib.rs::build_overlay | 95
+fn pdfcer-redact/src/lib.rs::carrier_detect_disclose | 135
+fn pdfcer-redact/src/lib.rs::carrier_residual_sweep | 307
+fn pdfcer-redact/src/lib.rs::operation | 275
+fn pdfcer-redact/src/lib.rs::redact_string | 81
+fn pdfcer-redact/src/lib.rs::rewrite_page_dict | 96
+fn pdfcer-redact/src/image.rs::decode | 85
+fn pdfcer-redact/src/image.rs::image_use_census | 99
+fn pdfcer-redact/src/image.rs::plan_page | 195
+fn pdfcer-redact/src/image.rs::rewrite_dict | 100
+fn pdfcer-redact/src/vector.rs::cut_path | 118
+fn pdfcer-redact/src/vector.rs::cut_stroke | 83
 fn pdfcer-settings/src/lib.rs::apply | 381
 fn pdfcer-settings/src/lib.rs::write_to_string | 566
 fn pdfcer-settings/src/presets.rs::disclosures | 98
@@ -407,7 +404,7 @@ fn pdfcer-import/src/image_import/png.rs::walk | 82
 fn pdfcer-import/src/image_import/tiff.rs::assemble | 156
 fn pdfcer-import/src/image_import/tiff.rs::read | 184
 fn pdfcer-import/src/image_import/xobject.rs::xobject_dict | 88
-fn pdfcer-model/src/content.rs::parse_inline_image | 92
+fn pdfcer-model/src/content/inline_image.rs::parse_inline_image | 92
 fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
 fn pdfcer-model/src/crypto/standard.rs::parse | 270
 fn pdfcer-model/src/document.rs::assemble | 197

@@ -78,6 +78,15 @@ pub struct ByteSpan {
 }
 
 impl ByteSpan {
+    /// Append `bytes` to a staging buffer that follows `base_len` bytes of
+    /// base data, returning their span in the combined space (base, then
+    /// staging). A created stream's data is addressed this way.
+    pub fn staged(staging: &mut Vec<u8>, base_len: usize, bytes: &[u8]) -> Self {
+        let start = base_len + staging.len();
+        staging.extend_from_slice(bytes);
+        Self::new(start, bytes.len())
+    }
+
     /// Construct a span from a start offset and length.
     #[must_use]
     pub const fn new(start: usize, len: usize) -> Self {

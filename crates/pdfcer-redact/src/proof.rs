@@ -1,7 +1,7 @@
 //! The redaction **absence proof**: does a removed string still occur in the
 //! bytes about to be written?
 //!
-//! [`apply_redactions`](crate::redact::apply_redactions) removes content and
+//! [`apply_redactions`](crate::apply_redactions) removes content and
 //! reports the text it removed ([`RedactionReport::redacted_text`]). This
 //! module checks that text against the **output bytes** — the operator's own
 //! file, not a fixture — and is the only thing entitled to the word
@@ -31,7 +31,7 @@
 //! *refuse unless the operator says otherwise*: a shell refuses by default
 //! and may offer an explicit override naming each string.
 //!
-//! [`RedactionReport::redacted_text`]: crate::redact::RedactionReport::redacted_text
+//! [`RedactionReport::redacted_text`]: crate::RedactionReport::redacted_text
 
 use crate::document::Document;
 use crate::filters::{self, FilterError};
@@ -194,9 +194,9 @@ impl AbsenceVerification {
 /// Run the absence proof over `output` for each string in `redacted`.
 ///
 /// `output` is the bytes about to be written — normally the first element of
-/// [`apply_redactions`](crate::redact::apply_redactions)'s result — and
+/// [`apply_redactions`](crate::apply_redactions)'s result — and
 /// `redacted` its report's
-/// [`redacted_text`](crate::redact::RedactionReport::redacted_text). Matching
+/// [`redacted_text`](crate::RedactionReport::redacted_text). Matching
 /// on the strings' UTF-8 bytes in every stream and in the raw file, and on
 /// each page's extracted text with whitespace ignored, which also sees text
 /// drawn in kerned pieces or through a non-ASCII encoding.
@@ -207,7 +207,7 @@ impl AbsenceVerification {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::redact::{AbsenceVerdict, verify_absence};
+/// use pdfcer_redact::{AbsenceVerdict, verify_absence};
 ///
 /// let proof = verify_absence(b"not a pdf", &["SECRET".to_owned()]);
 /// assert!(proof.output_unparsed);
@@ -375,7 +375,3 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
         && needle.len() <= hay.len()
         && hay.windows(needle.len()).any(|w| w == needle)
 }
-
-#[cfg(test)]
-#[path = "redact_proof_tests.rs"]
-pub(crate) mod tests;

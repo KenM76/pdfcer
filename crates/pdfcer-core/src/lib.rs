@@ -15,6 +15,7 @@
 //! | `text_extract`, `text_state` | `pdfcer-text` |
 //! | `function` | `pdfcer-function` |
 //! | `settings` | `pdfcer-settings` |
+//! | `redact` | `pdfcer-redact` |
 //! | everything else | this crate |
 //!
 //! Items marked `#[doc(hidden)]` with a "workspace-internal" comment are
@@ -98,20 +99,16 @@ pub mod paper;
 pub use pdfcer_attach::password_history;
 pub mod preflight;
 pub mod prepress;
+pub use pdfcer_3d_annot::sound;
+pub use pdfcer_forms::richtext;
+pub use pdfcer_optimize::space_audit;
 /// The print presets a document carries (ISO 32000-1 §12.2 Table 150).
 pub use pdfcer_pagemarks::print_presets;
 /// Header and footer lines (ISO 32000-1 §14.8.2.2).
 pub use pdfcer_pagemarks::printer_marks;
-pub mod redact;
-mod redact_image;
-mod redact_overlay_trim;
-mod redact_proof;
-mod redact_quad_inset;
-mod redact_vector;
-pub use pdfcer_3d_annot::sound;
-pub use pdfcer_forms::richtext;
-pub use pdfcer_optimize::space_audit;
 pub use pdfcer_pagemarks::running_text;
+pub use pdfcer_redact as redact;
+use pdfcer_redact::{image as redact_image, quad_inset as redact_quad_inset};
 pub use pdfcer_settings as settings;
 #[cfg(feature = "signing")]
 pub use pdfcer_sign::sign;

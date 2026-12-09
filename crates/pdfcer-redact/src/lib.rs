@@ -46,9 +46,9 @@
 //! | Overlapping annotations (& their /AP/Contents/RC) | **removed** (the stricter Acrobat-parity reading) |
 //! | `/Info` and XMP strings duplicating redacted text | **scrubbed** (the redacted characters are known — the interpreter decodes them while removing them) |
 //! | Prior incremental revisions | **dropped** — apply forces a FULL REWRITE (R35), never incremental |
-//! | Images intersecting a region | **samples DESTROYED** — decoded, the covered cells overwritten, re-encoded losslessly; a wholly covered placement is removed outright; a shared image is copied-on-write; a placement pdfcer cannot decode RETAINS its mark and is disclosed by name (`redact_image`) |
+//! | Images intersecting a region | **samples DESTROYED** — decoded, the covered cells overwritten, re-encoded losslessly; a wholly covered placement is removed outright; a shared image is copied-on-write; a placement pdfcer cannot decode RETAINS its mark and is disclosed by name (`image`) |
 //! | Form-XObject content in-region | text, vectors, shadings and image samples **REMOVED** inside the form, in its own space (BBox x Matrix x CTM, §8.10.1); the placement gets its own copy so other uses keep theirs, and an original no use still paints is emptied (`redact_form`). Forms nested past 64 levels, painting themselves or unreadable are **disclosed** |
-//! | Vector paths in-region | **CUT** — strokes are cut against the region expanded by the stroke width, fills are clipped to the region's complement, and a path wholly inside is deleted (`redact_vector`); a malformed path object pdfcer cannot rewrite as a unit is counted and disclosed as a residual |
+//! | Vector paths in-region | **CUT** — strokes are cut against the region expanded by the stroke width, fills are clipped to the region's complement, and a path wholly inside is deleted (`vector`); a malformed path object pdfcer cannot rewrite as a unit is counted and disclosed as a residual |
 //! | `sh` shading paints whose clip meets a region | types 2–3 (axial, radial): **cut** — wrapped in an even-odd clip with each region as a hole (§8.5.4); types 1 and 4–7: **disclosed, by count** — their sampled or vertex data would survive a clip |
 //! | Overlay marking (Table 192 ladder) | `/OverlayText` **burnt in** (via §12.7.3.3 variable text, `/DA`-formatted, `/Q`-justified); `/IC` filled under it; **absent `/IC` ⇒ TRANSPARENT**, per Table 192; `/RO` **not drawn** — disclosed, falls back to a plain box; `/Repeat` **ignored** — disclosed |
 //! | XFA / file attachments / structure-tree ActualText / thumbnails | **detected + disclosed** (not asserted-absent) |
@@ -84,26 +84,55 @@
 //! - `iso32000__s__9.4.md` — the §9.4.4 advance formula this module's
 //!   surgery is built on.
 
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
+
+mod decompose;
+mod geom;
+#[doc(hidden)]
+pub mod image;
+mod overlay_trim;
+mod proof;
+#[doc(hidden)]
+pub mod quad_inset;
+mod vector;
+
+pub use decompose::{ContainerDecomposition, decompose_object_stream_containers};
+#[doc(hidden)] // workspace-internal: core's offpage and image callers
+pub use geom::{Mat, RegionBox};
+
+use pdfcer_fonts::{fontdata, textstring, vartext};
+use pdfcer_image_codec as image_codec;
+use pdfcer_model::{content, document, filters, graph, object, page_tree, span, view, writer};
+use pdfcer_text::text_extract;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use crate::annot_author::Color;
 use crate::content::{ContentStream, ContentTokenKind};
 use crate::document::Document;
 use crate::graph::ObjectGraph;
+use crate::image::{ImageHit, ImageSource};
 use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::page_tree::{self, PageTreeError, Rect};
-use crate::redact_image::{self, ImageHit, ImageSource};
-use crate::redact_overlay_trim;
-use crate::redact_vector::{self, Paint as PathPaint, PathRecord};
-use crate::settings::UnmappableCode;
+use crate::page_tree::{PageTreeError, Rect};
 use crate::span::ByteSpan;
 use crate::text_extract::font::ExtractFont;
 use crate::vartext::Quadding;
+use crate::vector::{Paint as PathPaint, PathRecord};
 use crate::writer::content::{ContentBuilder, Paint, emit_literal_string, emit_number};
 use crate::writer::{SaveOptions, WriteError, save_full};
+use pdfcer_model::device_color::Color;
+use pdfcer_text::text_extract::UnmappableCode;
 
-pub use crate::redact_proof::{
+pub use crate::proof::{
     AbsenceVerdict, AbsenceVerification, MIN_VERIFIABLE_LEN, Residual, ResidualSite, verify_absence,
 };
 
@@ -118,94 +147,6 @@ pub use crate::redact_proof::{
 /// enlarged box.
 const GLYPH_BOX_DESCENT: f64 = 0.25;
 const GLYPH_BOX_ASCENT: f64 = 1.0;
-
-/// A 2-D affine transform in PDF's row-vector convention
-/// `[a b 0 / c d 0 / e f 1]` (§8.3.3), in `f64` for interpreter
-/// precision.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Mat {
-    pub(crate) a: f64,
-    pub(crate) b: f64,
-    pub(crate) c: f64,
-    pub(crate) d: f64,
-    pub(crate) e: f64,
-    pub(crate) f: f64,
-}
-
-impl Default for Mat {
-    fn default() -> Self {
-        Self::IDENTITY
-    }
-}
-
-impl Mat {
-    pub(crate) const IDENTITY: Self = Self {
-        a: 1.0,
-        b: 0.0,
-        c: 0.0,
-        d: 1.0,
-        e: 0.0,
-        f: 0.0,
-    };
-
-    /// `self × other`, PDF order — `self` applies first.
-    fn mul(self, o: Self) -> Self {
-        Self {
-            a: self.a * o.a + self.b * o.c,
-            b: self.a * o.b + self.b * o.d,
-            c: self.c * o.a + self.d * o.c,
-            d: self.c * o.b + self.d * o.d,
-            e: self.e * o.a + self.f * o.c + o.e,
-            f: self.e * o.b + self.f * o.d + o.f,
-        }
-    }
-
-    const fn translate(tx: f64, ty: f64) -> Self {
-        Self {
-            a: 1.0,
-            b: 0.0,
-            c: 0.0,
-            d: 1.0,
-            e: tx,
-            f: ty,
-        }
-    }
-
-    /// Transform a point (row-vector convention).
-    pub(crate) fn apply(self, x: f64, y: f64) -> (f64, f64) {
-        (
-            self.a * x + self.c * y + self.e,
-            self.b * x + self.d * y + self.f,
-        )
-    }
-}
-
-/// A rectangular redaction region in default user space (the AABB of one
-/// /Redact quad or /Rect — orientation is irrelevant for a removal mask,
-/// so quads are reduced to bounds per the RAG's guidance).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct RegionBox {
-    pub(crate) min_x: f64,
-    pub(crate) min_y: f64,
-    pub(crate) max_x: f64,
-    pub(crate) max_y: f64,
-}
-
-impl RegionBox {
-    fn from_rect(r: Rect) -> Self {
-        Self {
-            min_x: r.llx,
-            min_y: r.lly,
-            max_x: r.urx,
-            max_y: r.ury,
-        }
-    }
-
-    /// AABB overlap (touch counts — the over-redaction bias).
-    fn intersects(self, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> bool {
-        self.min_x <= max_x && min_x <= self.max_x && self.min_y <= max_y && min_y <= self.max_y
-    }
-}
 
 /// Why a redaction apply could not be performed. Every variant names a
 /// condition an operator can act on — there is no catch-all.
@@ -573,7 +514,7 @@ pub struct RedactionReport {
     /// well-formed page since `Pass 246.0`.
     pub vector_paths_intersecting: u64,
     /// Path objects rewritten so no painted segment or filled area lies in
-    /// a region (`Pass 246.0`, `redact_vector`): strokes cut against the
+    /// a region (`Pass 246.0`, `vector`): strokes cut against the
     /// region expanded by the stroke width, fills clipped to the region's
     /// complement.
     pub vector_paths_cut: u64,
@@ -730,7 +671,7 @@ struct Surgeon<'a> {
     /// with the CTM captured at its first operator.
     path: PathRecord,
     /// The current line width (`w`), user units — the stroke-expansion
-    /// input for `redact_vector`. Saved/restored with `q`/`Q`.
+    /// input for `vector`. Saved/restored with `q`/`Q`.
     line_width: f64,
     lw_stack: Vec<f64>,
     /// The current clipping path's bounding box in page space (`None` =
@@ -749,12 +690,12 @@ struct Surgeon<'a> {
     /// inside it, which cannot be replaced as a unit. Each is an
     /// un-redacted residual and is disclosed.
     vector_paths_intersecting: u64,
-    /// Path objects rewritten by `redact_vector`.
+    /// Path objects rewritten by `vector`.
     vector_paths_cut: u64,
     /// Path objects deleted because they lay wholly inside a region.
     vector_paths_dropped: u64,
     /// Clip-marked path objects whose ORIGINAL geometry was kept as the
-    /// clip (`W n`) after the cut paint — see `redact_vector`'s module doc.
+    /// clip (`W n`) after the cut paint — see `vector`'s module doc.
     vector_clips_kept: u64,
     estimated_fonts: BTreeSet<String>,
     /// Open marked-content sequences, innermost last (`redact_marked`).
@@ -1125,7 +1066,7 @@ impl<'a> Surgeon<'a> {
                     ContentTokenKind::Operand(Object::Name(nm)) => Some(nm.as_bytes().to_vec()),
                     _ => None,
                 }) {
-                    self.check_xobject(&xname, op_span(op));
+                    self.check_xobject(&xname, op.byte_range());
                 }
             }
             b"Tj" => self.show_simple(op, ShowKind::Tj),
@@ -1145,47 +1086,47 @@ impl<'a> Surgeon<'a> {
             // Path construction (§8.5.2), recorded for the cut.
             b"m" => {
                 if let [x, y] = n.as_slice() {
-                    self.path.begin(op_span(op).0, self.ctm);
+                    self.path.begin(op.byte_range().0, self.ctm);
                     self.path.move_to(*x, *y);
                 }
             }
             b"l" => {
                 if let [x, y] = n.as_slice() {
-                    self.path.begin(op_span(op).0, self.ctm);
+                    self.path.begin(op.byte_range().0, self.ctm);
                     self.path.line_to(*x, *y);
                 }
             }
             b"c" => {
                 if let [x1, y1, x2, y2, x3, y3] = n.as_slice() {
-                    self.path.begin(op_span(op).0, self.ctm);
+                    self.path.begin(op.byte_range().0, self.ctm);
                     self.path.curve_to(*x1, *y1, *x2, *y2, *x3, *y3);
                 }
             }
             b"v" => {
                 if let [x2, y2, x3, y3] = n.as_slice() {
-                    self.path.begin(op_span(op).0, self.ctm);
+                    self.path.begin(op.byte_range().0, self.ctm);
                     self.path.curve_v(*x2, *y2, *x3, *y3);
                 }
             }
             b"y" => {
                 if let [x1, y1, x3, y3] = n.as_slice() {
-                    self.path.begin(op_span(op).0, self.ctm);
+                    self.path.begin(op.byte_range().0, self.ctm);
                     self.path.curve_y(*x1, *y1, *x3, *y3);
                 }
             }
             b"h" => {
-                self.path.begin(op_span(op).0, self.ctm);
+                self.path.begin(op.byte_range().0, self.ctm);
                 self.path.close();
             }
             b"re" => {
                 if let [x, y, w, h] = n.as_slice() {
-                    self.path.begin(op_span(op).0, self.ctm);
+                    self.path.begin(op.byte_range().0, self.ctm);
                     self.path.rect(*x, *y, *w, *h);
                 }
             }
             b"W" | b"W*" => {
                 if self.path.clip.is_none() {
-                    self.path.clip_start = Some(op_span(op).0);
+                    self.path.clip_start = Some(op.byte_range().0);
                 }
                 self.path.clip = Some(if name == b"W" { b"W" } else { b"W*" });
             }
@@ -1227,7 +1168,7 @@ impl<'a> Surgeon<'a> {
                 }
                 match self.cut_shading(op, buf, &hit) {
                     Some(bytes) => {
-                        let (start, end) = op_span(op);
+                        let (start, end) = op.byte_range();
                         self.edits.push(Edit { start, end, bytes });
                         self.shadings_cut += 1;
                     }
@@ -1269,8 +1210,8 @@ impl<'a> Surgeon<'a> {
         if !matches!(kind, 2 | 3) {
             return None;
         }
-        let inv = redact_vector::invert(self.ctm)?;
-        let (start, end) = op_span(op);
+        let inv = vector::invert(self.ctm)?;
+        let (start, end) = op.byte_range();
         let original = buf.get(start..end)?;
         let (x0, y0, x1, y1) = self.clip_bbox.unwrap_or((-1.0e6, -1.0e6, 1.0e6, 1.0e6));
         let mut out = b"q\n".to_vec();
@@ -1338,7 +1279,7 @@ impl<'a> Surgeon<'a> {
     }
 
     /// A painting operator ended the current path object: cut it against
-    /// the regions (`redact_vector`) and record the replacement edit, or —
+    /// the regions (`vector`) and record the replacement edit, or —
     /// for a malformed object that cannot be replaced as a unit — count it
     /// as a residual.
     fn path_painted(&mut self, op: &crate::content::Operation<'_>, buf: &[u8], paint: PathPaint) {
@@ -1363,7 +1304,7 @@ impl<'a> Surgeon<'a> {
         let construction_end = self.path.clip_start.unwrap_or(op.operator.span.start);
         let original = buf.get(start..construction_end).unwrap_or(&[]);
         let Some(cut) =
-            redact_vector::cut_path(&self.path, paint, self.line_width, self.regions, original)
+            vector::cut_path(&self.path, paint, self.line_width, self.regions, original)
         else {
             return;
         };
@@ -1459,7 +1400,7 @@ impl<'a> Surgeon<'a> {
             }
         }
         emit_tj_array(&mut out, &elem);
-        let (start, end) = op_span(op);
+        let (start, end) = op.byte_range();
         self.record_edit(start, end, out);
     }
 
@@ -1499,7 +1440,7 @@ impl<'a> Surgeon<'a> {
         }
         let mut out = Vec::new();
         emit_tj_array(&mut out, &new_elems);
-        let (start, end) = op_span(op);
+        let (start, end) = op.byte_range();
         self.record_edit(start, end, out);
     }
 
@@ -1637,16 +1578,6 @@ pub(crate) fn aabb(pts: &[(f64, f64)]) -> (f64, f64, f64, f64) {
         max_y = max_y.max(y);
     }
     (min_x, min_y, max_x, max_y)
-}
-
-/// The byte span of a whole operation (operands + operator) in the
-/// decoded buffer, for replacement.
-fn op_span(op: &crate::content::Operation<'_>) -> (usize, usize) {
-    let start = op
-        .operands
-        .first()
-        .map_or(op.operator.span.start, |t| t.span.start);
-    (start, op.operator.span.end())
 }
 
 /// Emit the page-space box `(x0, y0, x1, y1)` as a closed four-point
@@ -2081,7 +2012,7 @@ struct PageRedaction {
 ///
 /// A raster image a region touches has the covered samples destroyed and
 /// is re-encoded (or removed outright when wholly covered) — see
-/// `redact_image`. When an image's samples cannot be decoded, the
+/// `image`. When an image's samples cannot be decoded, the
 /// marks touching it are **retained**: left in the output as unapplied
 /// `/Redact` annotations, with nothing removed under them and no box drawn
 /// over them, and counted in [`RedactionReport::marks_retained`] with a
@@ -2160,8 +2091,8 @@ pub fn apply_redactions_with(
     // what lets the copy-on-write decision see every marked placement of a
     // shared image, on every page, before the first clone is made.
     let view = doc.view();
-    let mut cache = redact_image::DecodeCache::default();
-    let uses = redact_image::image_use_census(doc, &pages);
+    let mut cache = image::DecodeCache::default();
+    let uses = image::image_use_census(doc, &pages);
     let mut covered: std::collections::BTreeMap<ObjId, usize> = std::collections::BTreeMap::new();
     let mut prepared: Vec<PreparedPage> = Vec::new();
     let mut first_blocker: Option<(usize, String)> = None;
@@ -2211,11 +2142,10 @@ pub fn apply_redactions_with(
             // that covers no cell is not in the way of anything. `blocker`'s
             // purpose is to retain a mark whose content SURVIVES, and no
             // content survives here because none was going to be removed.
-            if !redact_image::placement_covers_cells(&view, hit, &red.boxes) {
+            if !image::placement_covers_cells(&view, hit, &red.boxes) {
                 continue;
             }
-            let Some(why) = redact_image::blocker(doc, &view, hit_res, hit_buf, hit, &mut cache)
-            else {
+            let Some(why) = image::blocker(doc, &view, hit_res, hit_buf, hit, &mut cache) else {
                 continue;
             };
             let (bx0, by0, bx1, by1) = hit.bbox();
@@ -2257,7 +2187,7 @@ pub fn apply_redactions_with(
         // Count this page's marked placements per image, for copy-on-write.
         for &(_, _, hit) in &all {
             if let ImageSource::XObject { id: Some(id), .. } = &hit.source
-                && (redact_image::wholly_covered(hit.ctm, &red.boxes)
+                && (image::wholly_covered(hit.ctm, &red.boxes)
                     || red.boxes.iter().any(|r| hit_covers(hit, *r)))
             {
                 *covered.entry(*id).or_insert(0) += 1;
@@ -2279,7 +2209,7 @@ pub fn apply_redactions_with(
     // --- pass 2: the surgery, page by page ---
     let mut tombstoned: std::collections::BTreeMap<ObjId, ()> = std::collections::BTreeMap::new();
     let mut struct_items = structure::RedactedItems::new();
-    let mut report_trim = redact_overlay_trim::TrimCounts::default();
+    let mut report_trim = overlay_trim::TrimCounts::default();
     for PreparedPage {
         index,
         red,
@@ -2292,7 +2222,7 @@ pub fn apply_redactions_with(
         let ov = if redact.overlay_off_page {
             build_overlay(doc, &page.resources, &red.overlay)
         } else {
-            let (on_page, trim) = redact_overlay_trim::trim_to_page(&red.overlay, page.crop_box);
+            let (on_page, trim) = overlay_trim::trim_to_page(&red.overlay, page.crop_box);
             report_trim.trimmed += trim.trimmed;
             report_trim.dropped += trim.dropped;
             build_overlay(doc, &page.resources, &on_page)
@@ -2300,14 +2230,14 @@ pub fn apply_redactions_with(
         overlay_totals.absorb(&ov);
 
         // Image surgery for this page (§12.5.6.23's destroy clause).
-        let mut images = redact_image::ImageOutcome::default();
+        let mut images = image::ImageOutcome::default();
         {
-            let mut alloc = redact_image::Allocator {
+            let mut alloc = image::Allocator {
                 staging: &mut staging,
                 base_len,
                 next_num: &mut next_num,
             };
-            redact_image::plan_page(
+            image::plan_page(
                 doc,
                 &view,
                 index + 1,
@@ -2349,7 +2279,7 @@ pub fn apply_redactions_with(
 
         form_tally.absorb(result.forms);
         if !result.form_rewrites.is_empty() {
-            let mut alloc_ = redact_image::Allocator {
+            let mut alloc_ = image::Allocator {
                 staging: &mut staging,
                 base_len,
                 next_num: &mut next_num,
@@ -2362,7 +2292,7 @@ pub fn apply_redactions_with(
                 covered: &covered,
                 tombstoned: &mut tombstoned,
                 cache: &mut cache,
-                out: redact_image::ImageOutcome::default(),
+                out: image::ImageOutcome::default(),
             };
             let bound = form::materialise(
                 doc,
@@ -2439,7 +2369,7 @@ pub fn apply_redactions_with(
             Some(id) if exclusive(id) => *id,
             Some(_) => {
                 let id = ObjId::new(alloc(&mut next_num), 0);
-                let span = stage(&mut staging, base_len, &result.content);
+                let span = ByteSpan::staged(&mut staging, base_len, &result.content);
                 dirty.replace(id, make_raw_stream(span, result.content.len()));
                 report.content_streams_rewritten += 1;
                 report.content_streams_decoupled += 1;
@@ -2448,7 +2378,7 @@ pub fn apply_redactions_with(
             None => {
                 // No content: create a stream just for the overlay.
                 let id = ObjId::new(alloc(&mut next_num), 0);
-                let span = stage(&mut staging, base_len, &result.content);
+                let span = ByteSpan::staged(&mut staging, base_len, &result.content);
                 dirty.replace(id, make_raw_stream(span, result.content.len()));
                 // Wire it into the page /Contents below via the page write.
                 report.content_streams_rewritten += 1;
@@ -2456,14 +2386,14 @@ pub fn apply_redactions_with(
             }
         };
         if contents.first().is_some_and(exclusive) {
-            let span = stage(&mut staging, base_len, &result.content);
+            let span = ByteSpan::staged(&mut staging, base_len, &result.content);
             dirty.replace(content_id, make_raw_stream(span, result.content.len()));
             report.content_streams_rewritten += 1;
         }
         // The page now draws only `content_id`. A shared stream it drew is
         // left for its other pages (emptied below if they are all redacted).
         for extra in contents.iter().skip(1).filter(|id| exclusive(id)) {
-            let empty = stage(&mut staging, base_len, &[]);
+            let empty = ByteSpan::staged(&mut staging, base_len, &[]);
             dirty.replace(*extra, make_raw_stream(empty, 0));
         }
         for id in contents.iter().filter(|id| !exclusive(id)) {
@@ -2526,7 +2456,7 @@ pub fn apply_redactions_with(
     report.overlay_ro_not_drawn = overlay_totals.ro_regions;
     report.overlay_transparent = overlay_totals.transparent_regions;
     report.overlay_fill_not_rgb = overlay_totals.fill_not_rgb;
-    redact_overlay_trim::disclose(&mut report, report_trim);
+    overlay_trim::disclose(&mut report, report_trim);
     if report.images_overcovered > 0 {
         report.note(format!(
             "redaction: {} image placement(s) are rotated or skewed, so the destroyed cells \
@@ -2611,7 +2541,7 @@ pub fn apply_redactions_with(
     // bytes; empty it so a full rewrite does not carry them.
     for (id, n) in &dropped {
         if draws.get(id) == Some(n) {
-            let empty = stage(&mut staging, base_len, &[]);
+            let empty = ByteSpan::staged(&mut staging, base_len, &[]);
             dirty.replace(*id, make_raw_stream(empty, 0));
         }
     }
@@ -2637,7 +2567,7 @@ pub fn apply_redactions_with(
         &mut report,
     );
     {
-        let mut alloc_ = redact_image::Allocator {
+        let mut alloc_ = image::Allocator {
             staging: &mut staging,
             base_len,
             next_num: &mut next_num,
@@ -2698,14 +2628,6 @@ fn alloc(next: &mut u32) -> u32 {
     let n = *next;
     *next = next.saturating_add(1);
     n
-}
-
-/// Append `bytes` to the staging buffer and return their combined-space
-/// span (base ++ staging), so a created stream keeps the span model.
-fn stage(staging: &mut Vec<u8>, base_len: usize, bytes: &[u8]) -> ByteSpan {
-    let start = base_len + staging.len();
-    staging.extend_from_slice(bytes);
-    ByteSpan::new(start, bytes.len())
 }
 
 /// A raw (unfiltered) content stream object with the given data span and
@@ -3422,7 +3344,7 @@ fn carrier_xmp(
         Name::from(b"Length"),
         Object::Integer(i64::try_from(scrubbed.len()).unwrap_or(i64::MAX)),
     );
-    let span = stage(staging, base_len, &scrubbed);
+    let span = ByteSpan::staged(staging, base_len, &scrubbed);
     dirty.replace(
         meta_id,
         Object::Stream(Stream {
@@ -3702,7 +3624,7 @@ fn carrier_residual_sweep(
                         Name::from(b"Length"),
                         Object::Integer(i64::try_from(scrubbed.len()).unwrap_or(i64::MAX)),
                     );
-                    let span = stage(staging, base_len, &scrubbed);
+                    let span = ByteSpan::staged(staging, base_len, &scrubbed);
                     dirty.replace(
                         id,
                         Object::Stream(Stream {
@@ -3728,7 +3650,7 @@ fn carrier_residual_sweep(
                             Name::from(b"Length"),
                             Object::Integer(i64::try_from(blanked.len()).unwrap_or(i64::MAX)),
                         );
-                        let new_span = stage(staging, base_len, &blanked);
+                        let new_span = ByteSpan::staged(staging, base_len, &blanked);
                         dirty.replace(
                             id,
                             Object::Stream(Stream {
@@ -4089,7 +4011,7 @@ fn carrier_detect_disclose(doc: &Document, images_seen: bool, report: &mut Redac
     }
 
     // Vector paths (§8.5) crossing a region. Cut by the surgery
-    // interpreter (`redact_vector`); the residual is the malformed object
+    // interpreter (`vector`); the residual is the malformed object
     // that could not be rewritten as a unit. On a CAD sheet this is the
     // carrier that matters most, and it must never read as "redacted"
     // when anything was left.
@@ -4167,7 +4089,7 @@ fn decompose_containers(
     dirty: &mut crate::writer::DirtySet,
     report: &mut RedactionReport,
 ) {
-    let d = crate::edit::decompose_object_stream_containers(doc, dirty);
+    let d = crate::decompose::decompose_object_stream_containers(doc, dirty);
     if d.containers == 0 {
         report.add_carrier("object_streams", false, CarrierAction::Absent);
         return;
@@ -4425,1765 +4347,17 @@ pub fn count_redaction_marks<G: ObjectGraph + ?Sized>(graph: &G) -> usize {
     redaction_marks(graph).len()
 }
 
-#[cfg(test)]
-#[allow(clippy::unwrap_used)] // test fixtures: a failed setup is a failed test
-#[path = "redact_glyph_tests.rs"]
-mod glyph_tests;
-
-#[path = "redact_form.rs"]
 mod form;
 
-#[path = "redact_marked.rs"]
 mod marked;
 
-#[path = "redact_struct.rs"]
 mod structure;
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)] // test fixtures: a failed setup is a failed test
-#[path = "redact_form_tests.rs"]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+// test fixtures: a failed setup is a failed test
 mod form_tests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)] // test fixtures: a failed setup is a failed test
-#[path = "redact_struct_tests.rs"]
 mod struct_tests;
-
-#[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    clippy::float_cmp
-)]
-mod tests {
-    use super::*;
-    use crate::edit::EditSession;
-    use crate::text_extract::{self, ExtractOptions};
-    use crate::writer::SaveOptions;
-
-    /// Assemble a classic single-page PDF from body strings (objects
-    /// `1..=n`), computing a correct xref table. Object 1 must be the
-    /// catalog.
-    fn assemble(bodies: &[&str], extra_trailer: &str) -> Vec<u8> {
-        let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
-        let mut offsets = Vec::new();
-        for (i, body) in bodies.iter().enumerate() {
-            offsets.push(buf.len());
-            buf.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
-        }
-        let xref_at = buf.len();
-        let n = bodies.len() + 1;
-        buf.extend_from_slice(format!("xref\n0 {n}\n0000000000 65535 f \n").as_bytes());
-        for off in &offsets {
-            buf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
-        }
-        buf.extend_from_slice(
-            format!(
-                "trailer\n<< /Size {n} /Root 1 0 R {extra_trailer} >>\nstartxref\n{xref_at}\n%%EOF\n"
-            )
-            .as_bytes(),
-        );
-        buf
-    }
-
-    /// A page whose content shows "SECRET PUBLIC" in one `Tj`, in
-    /// standard-14 Helvetica (accurate AFM widths, so advance preservation
-    /// is exact). `SECRET ` is what we redact; ` PUBLIC` must survive in
-    /// place.
-    fn redactable_pdf() -> Vec<u8> {
-        let content = b"BT /F1 24 Tf 20 100 Td (SECRET PUBLIC) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-            ],
-            "",
-        )
-    }
-
-    /// Decode every content stream of a document into one blob (for the
-    /// absence assertion over decoded bytes).
-    fn all_decoded_content(doc: &Document) -> Vec<u8> {
-        let mut out = Vec::new();
-        let pages = page_tree::pages(doc).unwrap();
-        for page in &pages {
-            if let Ok(cs) = ContentStream::from_page(&doc.view(), page) {
-                out.extend_from_slice(&cs.buf);
-            }
-        }
-        out
-    }
-
-    fn contains(hay: &[u8], needle: &[u8]) -> bool {
-        hay.windows(needle.len()).any(|w| w == needle)
-    }
-
-    /// Mark "SECRET" by search, save, reload — the state apply operates on.
-    fn mark_and_save(input: &[u8]) -> Vec<u8> {
-        mark_and_save_text(input, "SECRET")
-    }
-
-    /// [`mark_and_save`] for a fixture whose page says something else
-    /// (`Pass 282.0`).
-    ///
-    /// Split out rather than parameterising the original because "SECRET" is
-    /// load-bearing in a dozen existing assertions and threading a literal
-    /// through every call site would have been a bigger diff than the Pass.
-    fn mark_and_save_text(input: &[u8], needle: &str) -> Vec<u8> {
-        let doc = Document::from_bytes(input.to_vec()).unwrap();
-        let mut session = EditSession::new(doc);
-        let ids = session
-            .redaction_mut()
-            .mark_redactions_by_search(needle, false)
-            .unwrap();
-        assert!(!ids.is_empty(), "search should have found {needle}");
-        let (bytes, _) = session
-            .to_incremental_bytes(&SaveOptions::identity())
-            .unwrap();
-        bytes
-    }
-
-    /// Pass 17.1 regression gate: a mark added THIS SESSION is counted.
-    ///
-    /// This is the confirmed bug of decision 018 §8's `session.document()`
-    /// audit, and it is the nastiest shape a bug can take — the disclosure
-    /// whose entire job is to say *"this document has redaction marks you
-    /// have not applied yet"* was blind to exactly the marks most likely to
-    /// be forgotten: the ones just made. `count_redaction_marks` took a
-    /// `&Document`, and the GUI's only caller handed it
-    /// `session.document()`, the base revision, which by construction cannot
-    /// carry an unsaved mark.
-    ///
-    /// The test pins all three states, because only the contrast makes the
-    /// fix meaningful:
-    ///
-    /// 1. the BASE still counts 0 (the file on disk really has no mark);
-    /// 2. the SESSION graph counts 1 (what the operator must be told);
-    /// 3. after undo the session counts 0 again — proving the census walks
-    ///    object VALUES rather than a counter that edits increment, which is
-    ///    the property that lets it survive save/reload and refuse to lie.
-    #[test]
-    fn a_mark_added_this_session_is_counted_over_the_session_graph() {
-        use crate::annot_author::{Quad, RedactSpec};
-        use crate::vartext::Quadding;
-
-        let doc = Document::from_bytes(redactable_pdf()).unwrap();
-        let mut session = EditSession::new(doc);
-        assert_eq!(
-            count_redaction_marks(session.document()),
-            0,
-            "the fixture starts with no marks"
-        );
-
-        session
-            .redaction_mut()
-            .add_redaction(
-                0,
-                &RedactSpec {
-                    quads: vec![Quad::from_rect(Rect::from_corners(
-                        20.0, 90.0, 120.0, 130.0,
-                    ))],
-                    fill: None,
-                    overlay_text: None,
-                    quadding: Quadding::Left,
-                },
-            )
-            .unwrap();
-
-        assert_eq!(
-            count_redaction_marks(&session.graph()),
-            1,
-            "a /Redact mark added this session MUST be disclosed — this is the Pass 17.1 bug"
-        );
-        assert_eq!(
-            count_redaction_marks(session.document()),
-            0,
-            "the base revision is unchanged until the document is saved"
-        );
-
-        session.undo().expect("the mark is one undoable command");
-        assert_eq!(
-            count_redaction_marks(&session.graph()),
-            0,
-            "an undone mark is not a pending mark — the census walks values, not a counter"
-        );
-    }
-
-    // -- the mark census and per-mark removal (Pass 8.1) -----------------
-
-    /// [`redaction_marks`] must locate a mark on the right page and report a
-    /// usable rect, because the GUI's review list addresses marks by object
-    /// id and navigates by the page index this reports. A wrong page index
-    /// would send an operator to review a mark that is somewhere else.
-    #[test]
-    fn the_census_locates_each_mark_with_its_page_and_rect() {
-        let marked = mark_and_save(&redactable_pdf());
-        let doc = Document::from_bytes(marked).unwrap();
-        let marks = redaction_marks(&doc);
-        assert_eq!(marks.len(), 1);
-        let mark = marks[0];
-        assert_eq!(mark.page_index, 0);
-        let [llx, lly, urx, ury] = mark.rect.expect("a search mark carries a /Rect");
-        assert!(
-            urx > llx && ury > lly,
-            "the rect must be normalised to a positive-size box: {:?}",
-            mark.rect
-        );
-        assert_eq!(marks.len(), count_redaction_marks(&doc));
-    }
-
-    /// A mark can be taken off BEFORE apply, as one undoable command — the
-    /// per-mark reject that makes a bulk search-and-mark genuinely
-    /// reviewable (rule 4). Three properties, all of which matter:
-    ///
-    /// 1. the mark disappears from the census;
-    /// 2. undo puts it back (so an accidental reject costs nothing);
-    /// 3. the page's CONTENT is unchanged in both directions — removing a
-    ///    mark is the reverse of marking, never a reverse of redacting, and
-    ///    a build that quietly touched content here would be doing something
-    ///    nobody asked for on the most sensitive path in the app.
-    #[test]
-    fn a_mark_can_be_rejected_before_apply_and_the_content_is_untouched() {
-        let marked = mark_and_save(&redactable_pdf());
-        let doc = Document::from_bytes(marked).unwrap();
-        let content_before = all_decoded_content(&doc);
-        let mut session = EditSession::new(doc);
-
-        let id = redaction_marks(&session.graph())[0].annot_id;
-        session
-            .redaction_mut()
-            .delete_redaction_mark(id)
-            .expect("the mark exists");
-        assert_eq!(
-            count_redaction_marks(&session.graph()),
-            0,
-            "a rejected mark must leave the census"
-        );
-
-        // The page content is byte-identical: no redaction happened.
-        let after = {
-            let view = session.view();
-            let pages = page_tree::pages_in(view.graph()).unwrap();
-            let mut out = Vec::new();
-            for page in &pages {
-                if let Ok(cs) = ContentStream::from_page(&view, page) {
-                    out.extend_from_slice(&cs.buf);
-                }
-            }
-            out
-        };
-        assert_eq!(
-            content_before, after,
-            "removing a MARK must not change page content — nothing was ever applied"
-        );
-        assert!(
-            contains(&after, b"SECRET"),
-            "the covered text was always there and must still be"
-        );
-
-        session.undo().expect("one undoable command");
-        assert_eq!(
-            count_redaction_marks(&session.graph()),
-            1,
-            "undo must put a rejected mark back"
-        );
-    }
-
-    /// A stale or wrong object id is refused **by name**, never treated as
-    /// "delete whatever that is". The review list addresses marks by id, and
-    /// an id can go stale (a mark already removed, an id from an undone
-    /// command) — silently deleting some unrelated annotation that inherited
-    /// the number is the failure this refusal exists to prevent.
-    #[test]
-    fn deleting_a_non_mark_is_refused_by_name() {
-        let doc = Document::from_bytes(redactable_pdf()).unwrap();
-        let mut session = EditSession::new(doc);
-        // Object 3 is the page dictionary — a real object, not a mark.
-        let err = session
-            .redaction_mut()
-            .delete_redaction_mark(ObjId::new(3, 0))
-            .expect_err("a page is not a redaction mark");
-        assert!(
-            matches!(err, crate::edit::EditError::NotARedactionMark { .. }),
-            "expected a named refusal, got {err:?}"
-        );
-        // And nothing was mutated by the attempt.
-        assert!(!session.is_modified());
-    }
-
-    // -- THE HEADLINE GATE: absence proof --------------------------------
-
-    #[test]
-    fn apply_removes_redacted_text_from_the_whole_saved_file() {
-        let marked = mark_and_save(&redactable_pdf());
-        let doc = Document::from_bytes(marked).unwrap();
-        assert_eq!(count_redaction_marks(&doc), 1);
-
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        // ABSENCE PROOF: "SECRET" appears nowhere in the raw saved bytes...
-        assert!(
-            !contains(&out, b"SECRET"),
-            "redacted text 'SECRET' survived in the raw saved bytes"
-        );
-        // ...and nowhere in any decoded content stream.
-        let back = Document::from_bytes(out.clone()).unwrap();
-        let decoded = all_decoded_content(&back);
-        assert!(
-            !contains(&decoded, b"SECRET"),
-            "redacted text 'SECRET' survived in a decoded content stream"
-        );
-        // The mark itself is gone, and the surviving text remains.
-        assert_eq!(
-            count_redaction_marks(&back),
-            0,
-            "the /Redact mark must be removed"
-        );
-        assert!(
-            contains(&decoded, b"PUBLIC"),
-            "un-redacted text 'PUBLIC' must survive"
-        );
-        assert!(report.glyphs_removed >= 6, "SECRET is 6 glyphs");
-        assert!(report.marks_applied >= 1);
-    }
-
-    #[test]
-    fn apply_forces_full_rewrite_dropping_prior_revisions() {
-        // `marked` is an incremental save (base revision holds the
-        // un-redacted content). Apply full-rewrites from it: the output
-        // must carry NO /Prev (single revision) and NOT contain the text.
-        let marked = mark_and_save(&redactable_pdf());
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, _) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        let back = Document::from_bytes(out.clone()).unwrap();
-        assert!(
-            back.trailer().get(b"Prev").is_none(),
-            "a redaction full rewrite must have no /Prev (no prior revision)"
-        );
-        assert!(!contains(&out, b"SECRET"));
-    }
-
-    // -- advance preservation --------------------------------------------
-
-    #[test]
-    fn surviving_text_stays_positioned_after_a_mid_string_redaction() {
-        // Extract the original 'P' of PUBLIC, then the redacted 'P', and
-        // assert it did not shift (the advance-preserving TJ compensates
-        // for the removed SECRET run).
-        let original = Document::from_bytes(redactable_pdf()).unwrap();
-        let orig_x = first_glyph_x(&original, 'P').expect("original P");
-
-        let marked = mark_and_save(&redactable_pdf());
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, _) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        let back = Document::from_bytes(out).unwrap();
-        let new_x = first_glyph_x(&back, 'P').expect("redacted P");
-
-        assert!(
-            (orig_x - new_x).abs() < 1.0,
-            "PUBLIC's 'P' shifted from {orig_x} to {new_x} after redaction (advance not preserved)"
-        );
-    }
-
-    /// The device-space x of the first glyph whose character is `ch`.
-    fn first_glyph_x(doc: &Document, ch: char) -> Option<f32> {
-        let text = text_extract::extract_document(doc, &ExtractOptions::default()).ok()?;
-        for page in &text.pages {
-            for run in &page.runs {
-                for g in &run.glyphs {
-                    let start = g.text_start as usize;
-                    let seg = run.text.get(start..start + g.text_len as usize)?;
-                    if seg.starts_with(ch) {
-                        return Some(g.x);
-                    }
-                }
-            }
-        }
-        None
-    }
-
-    // -- image destroy (§12.5.6.23) ----------------------------------------
-
-    /// Assemble a classic PDF from BINARY bodies (an image stream cannot be
-    /// a `&str`). Same shape as [`assemble`] otherwise.
-    fn assemble_bytes(bodies: &[Vec<u8>]) -> Vec<u8> {
-        let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
-        let mut offsets = Vec::new();
-        for (i, body) in bodies.iter().enumerate() {
-            offsets.push(buf.len());
-            buf.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
-            buf.extend_from_slice(body);
-            buf.extend_from_slice(b"\nendobj\n");
-        }
-        let xref_at = buf.len();
-        let n = bodies.len() + 1;
-        buf.extend_from_slice(format!("xref\n0 {n}\n0000000000 65535 f \n").as_bytes());
-        for off in &offsets {
-            buf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
-        }
-        buf.extend_from_slice(
-            format!("trailer\n<< /Size {n} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n")
-                .as_bytes(),
-        );
-        buf
-    }
-
-    fn stream_body(dict_entries: &str, data: &[u8]) -> Vec<u8> {
-        let mut b = format!("<< {dict_entries} /Length {} >>\nstream\n", data.len()).into_bytes();
-        b.extend_from_slice(data);
-        b.extend_from_slice(b"\nendstream");
-        b
-    }
-
-    /// A one-page document: `content` painted with `/Im1` bound to object 5
-    /// (`image`) plus, optionally, a Helvetica `/F1` (object 6) and object 7.
-    fn image_pdf(content: &[u8], image: Vec<u8>, extra: Vec<Vec<u8>>) -> Vec<u8> {
-        let mut bodies = vec![
-            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] \
-               /Resources << /XObject << /Im1 5 0 R >> /Font << /F1 6 0 R >> >> \
-               /Contents 4 0 R >>"
-                .to_vec(),
-            stream_body("", content),
-            image,
-            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
-        ];
-        bodies.extend(extra);
-        assemble_bytes(&bodies)
-    }
-
-    /// A 4×4 8-bit DeviceGray image, every sample 0x20 (dark, so a clear to paper 0xFF shows), no filter.
-    fn gray_4x4() -> Vec<u8> {
-        stream_body(
-            "/Type /XObject /Subtype /Image /Width 4 /Height 4 /BitsPerComponent 8 \
-             /ColorSpace /DeviceGray",
-            &[0x20; 16],
-        )
-    }
-
-    /// Mark the given rectangles on page 0 and save incrementally.
-    fn mark_rects(pdf: Vec<u8>, rects: &[[f64; 4]]) -> Vec<u8> {
-        let doc = Document::from_bytes(pdf).unwrap();
-        let mut session = EditSession::new(doc);
-        for r in rects {
-            let spec = crate::annot_author::RedactSpec {
-                quads: vec![crate::annot_author::Quad::from_rect(Rect::from_corners(
-                    r[0], r[1], r[2], r[3],
-                ))],
-                fill: None,
-                overlay_text: None,
-                quadding: crate::vartext::Quadding::Left,
-            };
-            session.redaction_mut().add_redaction(0, &spec).unwrap();
-        }
-        let (marked, _) = session
-            .to_incremental_bytes(&SaveOptions::identity())
-            .unwrap();
-        marked
-    }
-
-    /// The page's `/XObject` resources of the saved output, resolved, plus
-    /// the page content bytes.
-    fn output_page(bytes: &[u8]) -> (Document, Dict, Vec<u8>) {
-        let doc = Document::from_bytes(bytes.to_vec()).unwrap();
-        let pages = page_tree::pages(&doc).unwrap();
-        let page = &pages[0];
-        let xobjects = page
-            .resources
-            .get(b"XObject")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .cloned()
-            .unwrap_or_default();
-        let content = ContentStream::from_page(&doc.view(), page).unwrap().buf;
-        (doc, xobjects, content)
-    }
-
-    /// Decode the image object `id` of `doc` to its raw samples and size.
-    fn decode_object(doc: &Document, id: ObjId) -> (Vec<u8>, u32, u32, Dict) {
-        let Some(Object::Stream(s)) = doc.get(id).map(|io| &io.value) else {
-            panic!("{id:?} is not a stream");
-        };
-        let view = doc.view();
-        let raw = view.slice(s.data_span).unwrap();
-        let coded = crate::image_codec::decode_image_view(&view, &s.dict, raw, false).unwrap();
-        let w = s.dict.get(b"Width").and_then(Object::as_int).unwrap() as u32;
-        let h = s.dict.get(b"Height").and_then(Object::as_int).unwrap() as u32;
-        (coded.samples, w, h, s.dict.clone())
-    }
-
-    fn carrier_action(report: &RedactionReport, name: &str) -> CarrierAction {
-        report
-            .carriers
-            .iter()
-            .find(|c| c.carrier == name)
-            .map(|c| c.action)
-            .unwrap()
-    }
-
-    #[test]
-    fn a_partially_covered_image_has_its_covered_cells_destroyed() {
-        // Placement (50,100)-(150,150); region (60,110)-(120,140) covers
-        // u 0.1..0.7 → cols 0..3 and v 0.2..0.8 → rows 0..4 of a 4×4 grid.
-        let pdf = image_pdf(b"q 100 0 0 50 50 100 cm /Im1 Do Q", gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        assert_eq!(report.images_cleared, 1);
-        assert_eq!(report.images_removed, 0);
-        assert_eq!(report.images_cloned_shared, 0);
-        assert_eq!(report.marks_retained, 0);
-        assert_eq!(carrier_action(&report, "images"), CarrierAction::Scrubbed);
-        assert!(!report.has_disclosed_residuals());
-
-        let (out_doc, xobjects, content) = output_page(&out);
-        // The Do now names the clone; the old name is no longer painted.
-        assert!(
-            !contains(&content, b"/Im1 Do"),
-            "{}",
-            String::from_utf8_lossy(&content)
-        );
-        assert!(contains(&content, b"/pdfceRd5_1 Do"));
-        let clone_id = xobjects
-            .get(b"pdfceRd5_1")
-            .and_then(Object::as_reference)
-            .unwrap();
-        let (samples, w, h, dict) = decode_object(&out_doc, clone_id);
-        assert_eq!((w, h), (4, 4));
-        assert_eq!(
-            dict.get(b"Filter")
-                .and_then(Object::as_name)
-                .map(|n| n.as_bytes()),
-            Some(&b"FlateDecode"[..])
-        );
-        for row in 0..4 {
-            assert_eq!(
-                &samples[row * 4..row * 4 + 4],
-                &[0xFF, 0xFF, 0xFF, 0x20],
-                "row {row}"
-            );
-        }
-        // The original (its only use was this placement) is a 1×1 blank.
-        let (orig, w, h, _) = decode_object(&out_doc, ObjId::new(5, 0));
-        assert_eq!((w, h), (1, 1));
-        assert_eq!(orig, vec![0xFF]);
-        // And no byte of the original's 0xFF grid survives in the file: the
-        // absence proof, over the OUTPUT bytes.
-        assert!(!contains(&out, &[0x20; 16]));
-    }
-
-    #[test]
-    fn a_wholly_covered_image_is_removed_from_the_page_outright() {
-        let pdf = image_pdf(b"q 100 0 0 50 50 100 cm /Im1 Do Q", gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[0.0, 0.0, 300.0, 200.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        assert_eq!(report.images_removed, 1);
-        assert_eq!(report.images_cleared, 0);
-        assert!(
-            report.notes.iter().any(|n| n.contains("REMOVED ENTIRELY")),
-            "{:?}",
-            report.notes
-        );
-
-        let (out_doc, _xobjects, content) = output_page(&out);
-        assert!(
-            !contains(&content, b"Do"),
-            "{}",
-            String::from_utf8_lossy(&content)
-        );
-        let (orig, w, h, _) = decode_object(&out_doc, ObjId::new(5, 0));
-        assert_eq!((w, h), (1, 1));
-        assert_eq!(orig, vec![0xFF]);
-        assert!(!contains(&out, &[0x20; 16]));
-    }
-
-    #[test]
-    fn a_shared_image_is_cloned_and_the_original_survives_for_its_other_placement() {
-        // Two placements of /Im1; only the first is marked.
-        let content = b"q 100 0 0 50 50 100 cm /Im1 Do Q q 100 0 0 50 150 20 cm /Im1 Do Q";
-        let pdf = image_pdf(content, gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        assert_eq!(report.images_cleared, 1);
-        assert_eq!(report.images_cloned_shared, 1);
-        assert!(
-            report.notes.iter().any(|n| n.contains("SHARED")),
-            "{:?}",
-            report.notes
-        );
-
-        let (out_doc, _x, content) = output_page(&out);
-        assert!(contains(&content, b"/pdfceRd5_1 Do"));
-        assert!(
-            contains(&content, b"/Im1 Do"),
-            "the unmarked placement keeps the original"
-        );
-        let (orig, w, _h, _) = decode_object(&out_doc, ObjId::new(5, 0));
-        assert_eq!(w, 4);
-        assert_eq!(orig, vec![0x20; 16], "the original is untouched");
-    }
-
-    /// An image whose samples pdfcer cannot decode: JBIG2 with garbage.
-    fn undecodable_image() -> Vec<u8> {
-        stream_body(
-            "/Type /XObject /Subtype /Image /Width 4 /Height 4 /BitsPerComponent 1 \
-             /ColorSpace /DeviceGray /Filter /JBIG2Decode",
-            b"not a jbig2 stream at all",
-        )
-    }
-
-    #[test]
-    fn an_undestroyable_image_retains_its_mark_and_the_other_marks_apply() {
-        let content =
-            b"q 100 0 0 50 50 100 cm /Im1 Do Q BT /F1 24 Tf 20 20 Td (SECRET PUBLIC) Tj ET";
-        let pdf = image_pdf(content, undecodable_image(), vec![]);
-        // One mark over the image, one over "SECRET" (by search).
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let marked = mark_and_save(&marked);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        assert_eq!(report.marks_retained, 1);
-        assert_eq!(report.marks_applied, 1);
-        assert!(report.glyphs_removed >= 6, "{report:?}");
-        assert_eq!(
-            carrier_action(&report, "images"),
-            CarrierAction::DisclosedNotScrubbed
-        );
-        assert!(report.has_disclosed_residuals());
-        assert!(
-            report
-                .notes
-                .iter()
-                .any(|n| n.contains("RETAINED") && n.contains("JBIG2")),
-            "{:?}",
-            report.notes
-        );
-
-        let out_doc = Document::from_bytes(out.clone()).unwrap();
-        // The retained mark is still IN the output as an unapplied /Redact.
-        assert_eq!(count_redaction_marks(&out_doc.view()), 1);
-        // The image is still painted (nothing was masked over it).
-        let (_d, _x, content) = output_page(&out);
-        assert!(contains(&content, b"/Im1 Do"));
-        assert!(!contains(&all_decoded_content(&out_doc), b"SECRET"));
-    }
-
-    #[test]
-    fn every_mark_undestroyable_is_refused_by_name() {
-        let pdf = image_pdf(
-            b"q 100 0 0 50 50 100 cm /Im1 Do Q",
-            undecodable_image(),
-            vec![],
-        );
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let err = apply_redactions(&doc, &SaveOptions::identity()).unwrap_err();
-        assert!(
-            matches!(&err, RedactError::ImageUndestroyable { page: 1, reason } if reason.contains("decoded")),
-            "expected a named refusal, got {err:?}"
-        );
-    }
-
-    #[test]
-    fn a_touch_of_the_bounding_box_destroys_nothing() {
-        // Region abuts the placement's right edge at x = 150 exactly.
-        let pdf = image_pdf(b"q 100 0 0 50 50 100 cm /Im1 Do Q", gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[150.0, 100.0, 200.0, 150.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.images_cleared, 0);
-        assert_eq!(report.images_removed, 0);
-        let (out_doc, _x, content) = output_page(&out);
-        assert!(contains(&content, b"/Im1 Do"));
-        let (orig, _, _, _) = decode_object(&out_doc, ObjId::new(5, 0));
-        assert_eq!(orig, vec![0x20; 16]);
-    }
-
-    #[test]
-    fn an_inline_image_is_re_encoded_with_its_covered_cells_destroyed() {
-        // 2×2 gray inline image, all 0xFF, placed (50,100)-(150,150).
-        let mut content = b"q 100 0 0 50 50 100 cm BI /W 2 /H 2 /CS /G /BPC 8 ID ".to_vec();
-        content.extend_from_slice(&[0x20; 4]);
-        content.extend_from_slice(b" EI Q");
-        let pdf = image_pdf(&content, gray_4x4(), vec![]);
-        // Left half of the placement → column 0 of both rows.
-        let marked = mark_rects(pdf, &[[50.0, 100.0, 100.0, 150.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.images_cleared, 1);
-
-        let (out_doc, _x, content) = output_page(&out);
-        let cs = ContentStream::parse(content).unwrap();
-        let inline = cs
-            .operations()
-            .find_map(|op| match &op.operator.kind {
-                ContentTokenKind::InlineImage { params, data } => Some((params.clone(), *data)),
-                _ => None,
-            })
-            .expect("the inline image survives, re-encoded");
-        let raw = inline.1.slice(&cs.buf).unwrap();
-        assert_eq!(
-            inline
-                .0
-                .get(b"Filter")
-                .and_then(Object::as_name)
-                .map(|n| n.as_bytes()),
-            Some(&b"FlateDecode"[..])
-        );
-        let coded =
-            crate::image_codec::decode_image_view(&out_doc.view(), &inline.0, raw, true).unwrap();
-        assert_eq!(coded.samples, vec![0xFF, 0x20, 0xFF, 0x20]);
-    }
-
-    #[test]
-    fn a_wholly_covered_inline_image_is_removed() {
-        let mut content = b"q 100 0 0 50 50 100 cm BI /W 2 /H 2 /CS /G /BPC 8 ID ".to_vec();
-        content.extend_from_slice(&[0xFF; 4]);
-        content.extend_from_slice(b" EI Q");
-        let pdf = image_pdf(&content, gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[0.0, 0.0, 300.0, 200.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.images_removed, 1);
-        let (_d, _x, content) = output_page(&out);
-        assert!(
-            !contains(&content, b"BI"),
-            "{}",
-            String::from_utf8_lossy(&content)
-        );
-        assert!(!contains(&content, b"EI"));
-    }
-
-    #[test]
-    fn a_jpeg_is_decoded_cleared_and_re_encoded_losslessly() {
-        // pdfcer-image-codec's GRAY_2X2 fixture: 2x2 gray, pixels 0,85,170,255.
-        let jpeg: &[u8] = &[
-            0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00,
-            0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43, 0x00, 0x03, 0x02, 0x02,
-            0x03, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x04, 0x03, 0x03, 0x04, 0x05, 0x08, 0x05,
-            0x05, 0x04, 0x04, 0x05, 0x0A, 0x07, 0x07, 0x06, 0x08, 0x0C, 0x0A, 0x0C, 0x0C, 0x0B,
-            0x0A, 0x0B, 0x0B, 0x0D, 0x0E, 0x12, 0x10, 0x0D, 0x0E, 0x11, 0x0E, 0x0B, 0x0B, 0x10,
-            0x16, 0x10, 0x11, 0x13, 0x14, 0x15, 0x15, 0x15, 0x0C, 0x0F, 0x17, 0x18, 0x16, 0x14,
-            0x18, 0x12, 0x14, 0x15, 0x14, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x02, 0x00, 0x02,
-            0x01, 0x01, 0x11, 0x00, 0xFF, 0xC4, 0x00, 0x14, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0xFF, 0xC4,
-            0x00, 0x1E, 0x10, 0x00, 0x00, 0x04, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x06, 0x07, 0x02, 0x16, 0x27, 0x35, 0x45,
-            0x53, 0x62, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x7F, 0x21,
-            0x18, 0x96, 0xD6, 0x47, 0x4F, 0x53, 0xC4, 0xA5, 0xB8, 0xBE, 0x10, 0xB6, 0xA8, 0x78,
-            0x1F, 0xFF, 0xD9,
-        ];
-        let image = stream_body(
-            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 \
-             /ColorSpace /DeviceGray /Filter /DCTDecode",
-            jpeg,
-        );
-        // What the codec yields for the untouched right column.
-        let probe = Document::from_bytes(image_pdf(b"", image.clone(), vec![])).unwrap();
-        let (before, _, _, _) = decode_object(&probe, ObjId::new(5, 0));
-
-        let pdf = image_pdf(b"q 100 0 0 50 50 100 cm /Im1 Do Q", image, vec![]);
-        let marked = mark_rects(pdf, &[[50.0, 100.0, 100.0, 150.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.images_cleared, 1);
-
-        let (out_doc, xobjects, _c) = output_page(&out);
-        let clone_id = xobjects
-            .get(b"pdfceRd5_1")
-            .and_then(Object::as_reference)
-            .unwrap();
-        let (samples, w, h, dict) = decode_object(&out_doc, clone_id);
-        assert_eq!((w, h), (2, 2));
-        assert_eq!(
-            dict.get(b"Filter")
-                .and_then(Object::as_name)
-                .map(|n| n.as_bytes()),
-            Some(&b"FlateDecode"[..])
-        );
-        assert_eq!(samples, vec![0xFF, before[1], 0xFF, before[3]]);
-        // The JPEG codestream itself is gone from the file.
-        assert!(!contains(&out, jpeg));
-    }
-
-    #[test]
-    fn a_soft_mask_is_destroyed_with_its_image() {
-        // /Im1 (object 5) carries /SMask 7 0 R, a 4×4 gray alpha of 0x80.
-        let image = stream_body(
-            "/Type /XObject /Subtype /Image /Width 4 /Height 4 /BitsPerComponent 8 \
-             /ColorSpace /DeviceGray /SMask 7 0 R",
-            &[0x20; 16],
-        );
-        let smask = stream_body(
-            "/Type /XObject /Subtype /Image /Width 4 /Height 4 /BitsPerComponent 8 \
-             /ColorSpace /DeviceGray",
-            &[0x80; 16],
-        );
-        let pdf = image_pdf(b"q 100 0 0 50 50 100 cm /Im1 Do Q", image, vec![smask]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, _report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        let (out_doc, xobjects, _c) = output_page(&out);
-        let clone_id = xobjects
-            .get(b"pdfceRd5_1")
-            .and_then(Object::as_reference)
-            .unwrap();
-        let (_s, _w, _h, dict) = decode_object(&out_doc, clone_id);
-        let sm_id = dict.get(b"SMask").and_then(Object::as_reference).unwrap();
-        assert_ne!(sm_id, ObjId::new(7, 0), "the clone has its own mask");
-        let (alpha, w, h, _) = decode_object(&out_doc, sm_id);
-        assert_eq!((w, h), (4, 4));
-        for row in 0..4 {
-            assert_eq!(
-                &alpha[row * 4..row * 4 + 4],
-                &[0x00, 0x00, 0x00, 0x80],
-                "row {row}"
-            );
-        }
-        // The original mask is tombstoned with the original image.
-        let (om, w, h, _) = decode_object(&out_doc, ObjId::new(7, 0));
-        assert_eq!((w, h), (1, 1));
-        assert_eq!(om, vec![0]);
-        assert!(!contains(&out, &[0x80; 16]));
-    }
-
-    // -- vector paths: cut at the region boundary (Pass 246.0) ---------------
-
-    #[test]
-    fn a_vector_path_crossing_a_region_is_cut_and_one_inside_is_deleted() {
-        // A line through the region, a filled square wholly inside it, a
-        // rectangle far away, and a clip-only path (`W n`) inside it that
-        // must be left alone.
-        let content =
-            b"0 100 m 300 150 l S 70 120 10 10 re f 200 10 20 20 re f 65 115 20 20 re W n";
-        let pdf = image_pdf(content, gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.vector_paths_cut, 2, "{report:?}");
-        assert_eq!(report.vector_paths_dropped, 1);
-        assert_eq!(report.vector_paths_intersecting, 0);
-        assert_eq!(
-            carrier_action(&report, "vector_paths"),
-            CarrierAction::Scrubbed
-        );
-        assert!(!report.has_disclosed_residuals());
-        assert!(
-            report.notes.iter().any(|n| n.contains("were CUT")),
-            "{:?}",
-            report.notes
-        );
-
-        let (_d, _x, content) = output_page(&out);
-        let text = String::from_utf8_lossy(&content);
-        assert!(
-            !text.contains("70 120 10 10 re"),
-            "the inside square is gone: {text}"
-        );
-        assert!(
-            text.contains("200 10 20 20 re"),
-            "the far rectangle is untouched: {text}"
-        );
-        assert!(
-            text.contains("65 115 20 20 re W n"),
-            "the clip is untouched: {text}"
-        );
-        assert!(
-            !text.contains("0 100 m 300 150 l S"),
-            "the line was rewritten: {text}"
-        );
-        // Two stroke pieces: the line enters the (expanded) region and leaves it.
-        assert_eq!(text.matches(" l\n").count(), 2, "{text}");
-    }
-
-    /// A one-page 300x200 PDF whose resources name `/Sh1` = `shading`.
-    fn shading_page(content: &[u8], shading: Vec<u8>) -> Vec<u8> {
-        let bodies = vec![
-            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] \
-               /Resources << /Shading << /Sh1 5 0 R >> >> /Contents 4 0 R >>"
-                .to_vec(),
-            stream_body("", content),
-            shading,
-            b"<< >>".to_vec(),
-        ];
-        assemble_bytes(&bodies)
-    }
-
-    #[test]
-    fn an_axial_shading_whose_clip_meets_the_region_is_cut_and_one_clipped_away_is_not() {
-        let content = b"q 50 100 100 50 re W n /Sh1 sh Q q 200 10 20 20 re W n /Sh1 sh Q";
-        let shading = b"<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 300 0] \
-                        /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> >>"
-            .to_vec();
-        let marked = mark_rects(
-            shading_page(content, shading),
-            &[[60.0, 110.0, 120.0, 140.0]],
-        );
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.shadings_cut, 1, "{report:?}");
-        assert_eq!(report.shadings_intersecting, 0, "{report:?}");
-        assert_eq!(carrier_action(&report, "shadings"), CarrierAction::Scrubbed);
-        assert!(!report.has_disclosed_residuals(), "{:?}", report.carriers);
-        let (_d, _x, out_content) = output_page(&out);
-        let text = String::from_utf8_lossy(&out_content);
-        // The crossing `sh` is wrapped in a region-excluding clip; the far
-        // one is left as authored.
-        assert!(
-            text.contains("60 110 m\n120 110 l\n120 140 l\n60 140 l\nh\nW* n\n/Sh1 sh\nQ"),
-            "{text}"
-        );
-        assert!(text.contains("q 200 10 20 20 re W n /Sh1 sh Q"), "{text}");
-    }
-
-    #[test]
-    fn a_mesh_shading_under_the_region_is_disclosed_not_cut() {
-        // A type 4 (free-form Gouraud) mesh: its vertex data would survive a
-        // clip, so it is a residual.
-        let content = b"/Sh1 sh";
-        let shading = stream_body(
-            "/ShadingType 4 /ColorSpace /DeviceGray /BitsPerCoordinate 8 \
-             /BitsPerComponent 8 /BitsPerFlag 8 /Decode [0 300 0 200 0 1]",
-            &[0, 0, 0, 0, 0, 255, 0, 128, 0, 0, 255, 255],
-        );
-        let marked = mark_rects(
-            shading_page(content, shading),
-            &[[60.0, 110.0, 120.0, 140.0]],
-        );
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.shadings_cut, 0, "{report:?}");
-        assert_eq!(report.shadings_intersecting, 1, "{report:?}");
-        assert_eq!(
-            carrier_action(&report, "shadings"),
-            CarrierAction::DisclosedNotScrubbed
-        );
-        assert!(report.has_disclosed_residuals());
-        let (_d, _x, out_content) = output_page(&out);
-        assert!(contains(&out_content, content));
-    }
-
-    #[test]
-    fn a_vector_path_outside_every_region_is_left_byte_identical() {
-        let content = b"200 10 m 250 30 l S";
-        let pdf = image_pdf(content, gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.vector_paths_cut, 0);
-        assert_eq!(report.vector_paths_intersecting, 0);
-        assert_eq!(
-            carrier_action(&report, "vector_paths"),
-            CarrierAction::Absent
-        );
-        let (_d, _x, out_content) = output_page(&out);
-        assert!(contains(&out_content, content));
-    }
-
-    #[test]
-    fn a_malformed_path_object_is_a_disclosed_residual_not_a_cut() {
-        // A `cm` between construction and paint: §8.2 forbids it, and the
-        // bytes cannot be replaced as a unit.
-        let content = b"0 100 m 300 150 l 1 0 0 1 0 0 cm S";
-        let pdf = image_pdf(content, gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (_out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.vector_paths_cut, 0);
-        assert_eq!(report.vector_paths_intersecting, 1);
-        assert_eq!(
-            carrier_action(&report, "vector_paths"),
-            CarrierAction::DisclosedNotScrubbed
-        );
-        assert!(report.has_disclosed_residuals());
-    }
-
-    #[test]
-    fn a_clip_marked_painted_path_keeps_its_clip_and_cuts_its_paint() {
-        // `re W f`: the fill is cut, the clip survives as the ORIGINAL rect.
-        let content = b"50 100 100 50 re W f 0 0 m 10 10 l S";
-        let pdf = image_pdf(content, gray_4x4(), vec![]);
-        let marked = mark_rects(pdf, &[[60.0, 110.0, 120.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.vector_paths_cut, 1);
-        assert_eq!(report.vector_clips_kept, 1);
-        let (_d, _x, content) = output_page(&out);
-        let text = String::from_utf8_lossy(&content);
-        assert!(text.contains("50 100 100 50 re W n"), "{text}");
-        // The paint comes first, as four strips, then the clip.
-        let paint_at = text.find(" f\n").or_else(|| text.find("\nf\n")).unwrap();
-        let clip_at = text.find("re W n").unwrap();
-        assert!(paint_at < clip_at, "{text}");
-        assert!(
-            text.contains("0 0 m 10 10 l S"),
-            "the later stroke is untouched: {text}"
-        );
-    }
-
-    // -- carrier scrub (/Info) -------------------------------------------
-
-    #[test]
-    fn info_dictionary_strings_are_scrubbed_and_disclosed() {
-        let content = b"BT /F1 24 Tf 20 100 Td (SECRET PUBLIC) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        let pdf = assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                "<< /Title (SECRET dossier) /Author (Nobody) >>",
-            ],
-            "/Info 6 0 R",
-        );
-        let marked = mark_and_save(&pdf);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert!(!contains(&out, b"SECRET"), "SECRET survived in /Info");
-        assert!(report.info_strings_scrubbed >= 1);
-        // The non-matching /Author entry survives.
-        assert!(contains(&out, b"Nobody"));
-        // The carrier is reported as scrubbed.
-        assert!(
-            report
-                .carriers
-                .iter()
-                .any(|c| c.carrier == "info" && c.action == CarrierAction::Scrubbed)
-        );
-    }
-
-    /// A METADATA STRING SHORTER THAN THE REDACTED RUN. The old rule could
-    /// not see this, and reported `scrubbed` anyway (`Pass 282.0`).
-    ///
-    /// The page run is `PROJECT ORION BUDGET`; `/Keywords` is just `ORION`.
-    /// The pre-282 test was *"does the entry contain a redacted run?"* — and
-    /// `ORION` does not contain `PROJECT ORION BUDGET`, so the entry survived
-    /// while the carrier line said the carrier was clean.
-    ///
-    /// Direction is the whole bug: containment only ever finds metadata that
-    /// quotes the run **whole or longer**, and metadata is almost always
-    /// shorter than the sentence it summarises.
-    #[test]
-    fn an_info_entry_shorter_than_the_redacted_run_is_scrubbed() {
-        let content = b"BT /F1 24 Tf 20 100 Td (PROJECT ORION BUDGET) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        let pdf = assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                "<< /Keywords (ORION) /Author (Nobody) >>",
-            ],
-            "/Info 6 0 R",
-        );
-        // MARKED BY RECTANGLE, NOT BY SEARCH, AND THAT IS THE WHOLE TEST.
-        //
-        // The first version searched for "ORION", so the removed run WAS
-        // "ORION" — which `/Keywords (ORION)` contains, so the old containment
-        // rule matched and a sabotage of the token split stayed GREEN. A
-        // fixture that cannot exhibit the defect its test names is this
-        // project's most-recorded way to ship one.
-        //
-        // A rectangle over the whole line removes "PROJECT ORION BUDGET", which
-        // `/Keywords (ORION)` does NOT contain. Only the token rule can see it.
-        let marked = mark_rects(pdf, &[[10.0, 90.0, 390.0, 140.0]]);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert!(
-            report
-                .redacted_text
-                .iter()
-                .any(|t| t.contains("PROJECT") && t.contains("BUDGET")),
-            "the fixture must remove a run LONGER than the metadata string, or it measures containment rather than tokens: {:?}",
-            report.redacted_text
-        );
-        assert!(
-            !contains(&out, b"ORION"),
-            "the /Keywords entry shares a word with the redacted run and must go"
-        );
-        assert!(report.info_strings_scrubbed >= 1, "{report:?}");
-        // The unrelated entry still survives — the scrub is over-eager by
-        // design, not indiscriminate.
-        assert!(contains(&out, b"Nobody"));
-    }
-
-    /// A ONE-CHARACTER REDACTION SCRUBS NOTHING, AND SAYS SO.
-    ///
-    /// With no floor, *"does `/Keywords` contain `X`?"* is true of almost every
-    /// document, and the scrub empties the dictionary on a coincidence. That is
-    /// not hypothetical: a producer that draws one glyph per show operator
-    /// makes **every** redacted piece one character long, and the consuming
-    /// project's independent absence proof hit the same wall — *"not finding
-    /// leaked text; it is finding the alphabet"*.
-    ///
-    /// The honest outcome is `DISCLOSED_NOT_SCRUBBED`: the dictionary is
-    /// present, it was not scrubbed, and the operator is the one who has to
-    /// look. Reporting `scrubbed` (or, as the code did before, `absent`) claims
-    /// a clean carrier nobody checked.
-    #[test]
-    fn a_redaction_too_short_to_be_evidence_discloses_instead_of_guessing() {
-        let content = b"BT /F1 24 Tf 20 100 Td (X) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        let pdf = assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                "<< /Title (Annual Report) /Author (Nobody) >>",
-            ],
-            "/Info 6 0 R",
-        );
-        let marked = mark_and_save_text(&pdf, "X");
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        assert_eq!(
-            report.info_strings_scrubbed, 0,
-            "one character is not evidence: {report:?}"
-        );
-        assert!(
-            contains(&out, b"Annual Report"),
-            "the title shares no word with the redacted text and must survive"
-        );
-        assert!(
-            report.carriers.iter().any(|c| c.carrier == "info"
-                && c.present
-                && c.action == CarrierAction::DisclosedNotScrubbed),
-            "an unverifiable carrier is disclosed, never reported clean: {:?}",
-            report.carriers
-        );
-        assert!(
-            report
-                .notes
-                .iter()
-                .any(|n| n.contains("/Info present and NOT scrubbed")),
-            "the operator is told what to review by hand: {:?}",
-            report.notes
-        );
-    }
-
-    /// A present, checked, genuinely clean `/Info` is `checked_clean` — not
-    /// `absent`, which is what this branch reported before `Pass 282.0`.
-    ///
-    /// Three different facts, and the old code collapsed two of them: *there
-    /// is no such dictionary*, *there is one and it carries nothing redacted*,
-    /// and *there is one and pdfcer removed something from it*. A shell that
-    /// tells an operator "nothing to do" when the truth is "checked, clean"
-    /// has erased the difference between a diligence sweep and a no-op.
-    #[test]
-    fn a_clean_info_is_reported_checked_not_absent() {
-        let content = b"BT /F1 24 Tf 20 100 Td (PROJECT ORION BUDGET) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        let pdf = assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                "<< /Author (Nobody) /Creator (Something Else Entirely) >>",
-            ],
-            "/Info 6 0 R",
-        );
-        let marked = mark_and_save_text(&pdf, "ORION");
-        let doc = Document::from_bytes(marked).unwrap();
-        let (_out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.info_strings_scrubbed, 0);
-        assert!(
-            report.carriers.iter().any(|c| c.carrier == "info"
-                && c.present
-                && c.action == CarrierAction::CheckedClean),
-            "present and clean is its own answer: {:?}",
-            report.carriers
-        );
-    }
-
-    #[test]
-    fn a_structure_tree_with_nothing_over_redacted_content_is_checked_clean() {
-        // The tree is walked (`redact_struct`); an element enclosing no
-        // redacted content keeps its text and is not a residual.
-        let content = b"BT /F1 24 Tf 20 100 Td (SECRET PUBLIC) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        let pdf = assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                "<< /Type /StructTreeRoot /K [] >>",
-            ],
-            "",
-        );
-        let marked = mark_and_save(&pdf);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        // The visible content is still removed...
-        assert!(!contains(&out, b"SECRET"));
-        assert!(!report.has_disclosed_residuals(), "{report:?}");
-        assert!(report.carriers.iter().any(|c| {
-            c.carrier == "struct_tree" && c.present && c.action == CarrierAction::CheckedClean
-        }));
-    }
-
-    #[test]
-    fn nothing_to_apply_is_a_named_error() {
-        let doc = Document::from_bytes(redactable_pdf()).unwrap();
-        let err = apply_redactions(&doc, &SaveOptions::identity()).unwrap_err();
-        assert!(matches!(err, RedactError::NothingToApply));
-    }
-
-    // -- container decomposition (§7.5.7 Strategy B) ---------------------
-
-    /// A big-endian byte slice of `v` in `width` bytes (xref-stream field).
-    fn be(v: u64, width: usize) -> Vec<u8> {
-        v.to_be_bytes().get(8 - width..).unwrap_or(&[]).to_vec()
-    }
-
-    /// The body of an object stream holding `objects` (§7.5.7 layout: the
-    /// `N` pairs, then the values at `/First`).
-    fn objstm_body_local(objects: &[(u32, &str)]) -> String {
-        let mut header = String::new();
-        let mut body = String::new();
-        for (num, text) in objects {
-            header.push_str(&format!("{num} {} ", body.len()));
-            body.push_str(text);
-            body.push(' ');
-        }
-        let first = header.len();
-        let data = format!("{header}{body}");
-        format!(
-            "<< /Type /ObjStm /N {} /First {first} /Length {} >>\nstream\n{data}\nendstream",
-            objects.len(),
-            data.len(),
-        )
-    }
-
-    /// A PDF whose page tree, page dict and `/Info` dict live **compressed
-    /// inside an object stream** (obj 6), reached via a cross-reference
-    /// stream (obj 7). The `/Info` carries "SECRET" — the vector that would
-    /// survive verbatim inside the untouched container if decomposition
-    /// were not performed.
-    fn build_objstm_pdf() -> Vec<u8> {
-        let content = b"BT /F1 24 Tf 20 100 Td (SECRET PUBLIC) Tj ET";
-        let cstream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        let objstm = objstm_body_local(&[
-            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
-            (
-                3,
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-            ),
-            (8, "<< /Title (SECRET dossier) /Author (Nobody) >>"),
-        ]);
-        let file_objs: Vec<(u32, String)> = vec![
-            (1, "<< /Type /Catalog /Pages 2 0 R >>".to_string()),
-            (4, cstream),
-            (
-                5,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
-            ),
-            (6, objstm),
-        ];
-        let mut buf = b"%PDF-1.5\n".to_vec();
-        let mut offsets: Vec<(u32, usize)> = Vec::new();
-        for (num, body) in &file_objs {
-            offsets.push((*num, buf.len()));
-            buf.extend_from_slice(format!("{num} 0 obj\n{body}\nendobj\n").as_bytes());
-        }
-        let xref_num = 7u32;
-        let xref_at = buf.len();
-        offsets.push((xref_num, xref_at));
-        let size = 9u32;
-        let mut data = Vec::new();
-        for num in 0..size {
-            let (t, f2, f3): (u64, u64, u64) = if num == 0 {
-                (0, 0, 65535)
-            } else if let Some((_, off)) = offsets.iter().find(|(n, _)| *n == num) {
-                (1, *off as u64, 0)
-            } else {
-                match num {
-                    2 => (2, 6, 0),
-                    3 => (2, 6, 1),
-                    8 => (2, 6, 2),
-                    _ => (0, 0, 0),
-                }
-            };
-            data.extend(be(t, 1));
-            data.extend(be(f2, 4));
-            data.extend(be(f3, 2));
-        }
-        let dict = format!(
-            "<< /Type /XRef /Size {size} /W [1 4 2] /Root 1 0 R /Info 8 0 R /Length {} >>",
-            data.len()
-        );
-        buf.extend_from_slice(format!("{xref_num} 0 obj\n{dict}\nstream\n").as_bytes());
-        buf.extend_from_slice(&data);
-        buf.extend_from_slice(b"\nendstream\nendobj\n");
-        buf.extend_from_slice(format!("startxref\n{xref_at}\n%%EOF\n").as_bytes());
-        buf
-    }
-
-    #[test]
-    fn redacting_content_with_an_objstm_info_decomposes_the_container() {
-        // Sanity: the fixture loads and /Info came from the object stream.
-        let pdf = build_objstm_pdf();
-        let d0 = Document::from_bytes(pdf.clone()).unwrap();
-        let info_id = d0
-            .trailer()
-            .get(b"Info")
-            .and_then(Object::as_reference)
-            .unwrap();
-        assert_eq!(
-            d0.get(info_id).unwrap().provenance.container(),
-            Some(ObjId::new(6, 0)),
-            "the /Info dict must start life compressed in object stream 6"
-        );
-
-        let marked = mark_and_save(&pdf);
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-
-        // If the container were re-emitted verbatim, the compressed /Info's
-        // "SECRET dossier" would survive. It must not.
-        assert!(
-            !contains(&out, b"SECRET"),
-            "SECRET survived — the object stream was not decomposed"
-        );
-        let back = Document::from_bytes(out.clone()).unwrap();
-        assert!(!contains(&all_decoded_content(&back), b"SECRET"));
-        assert!(
-            report.containers_decomposed >= 1,
-            "the /Info's object stream must be decomposed"
-        );
-        assert!(report.info_strings_scrubbed >= 1);
-        // The unrelated /Author survives the scrub + decomposition.
-        assert!(contains(&out, b"Nobody"));
-    }
-
-    // -- the Table 192 overlay-marking ladder (§12.5.6.23) --------------
-
-    /// A one-page document carrying a hand-built `/Redact` mark over the
-    /// text, with `extra` spliced into the annotation dictionary.
-    ///
-    /// Hand-built rather than authored through `build_redact_mark` on
-    /// purpose: these tests are about what APPLY does with the entries it
-    /// finds in a file, including combinations pdfcer's own authoring
-    /// cannot currently produce (`/RO`, `/Repeat`, `/OverlayText` with no
-    /// `/DA`). Driving the reader from the writer would make the pair
-    /// agree with each other while both disagreed with Table 192.
-    fn pdf_with_redact_mark(extra: &str) -> Vec<u8> {
-        let content = b"BT /F1 24 Tf 20 100 Td (SECRET PUBLIC) Tj ET";
-        let stream = format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        );
-        assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R \
-                 /Annots [6 0 R] >>",
-                &stream,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                &format!(
-                    "<< /Type /Annot /Subtype /Redact /Rect [20 95 200 125] \
-                     /QuadPoints [20 125 200 125 20 95 200 95] {extra} >>"
-                ),
-            ],
-            "",
-        )
-    }
-
-    fn apply_marked(extra: &str) -> (Vec<u8>, RedactionReport) {
-        let doc = Document::from_bytes(pdf_with_redact_mark(extra)).unwrap();
-        apply_redactions(&doc, &SaveOptions::identity()).unwrap()
-    }
-
-    /// THE REPORTED DEFECT. `/OverlayText` reached the file and nothing
-    /// ever drew it: the text was authored into the annotation, the
-    /// annotation was deleted by apply, and the operator's words were gone
-    /// with no runtime word about it.
-    ///
-    /// Asserts BOTH halves, because either alone can pass while the
-    /// feature is broken — the glyphs can be drawn with no disclosure
-    /// (rule 4), or the disclosure can be emitted with nothing drawn.
-    #[test]
-    fn overlay_text_is_burnt_into_the_page_and_disclosed() {
-        let (out, report) =
-            apply_marked("/IC [1 0 0] /OverlayText (CLASSIFIED) /Q 1 /DA (/Helv 10 Tf 0 g)");
-        let doc = Document::from_bytes(out).unwrap();
-        let content = all_decoded_content(&doc);
-        assert!(
-            contains(&content, b"CLASSIFIED"),
-            "overlay text must be drawn into the page content"
-        );
-        assert_eq!(report.overlay_text_burned, 1);
-        assert!(
-            report
-                .notes
-                .iter()
-                .any(|n| n.contains("overlay text burnt")),
-            "the burn-in must be disclosed; notes were {:?}",
-            report.notes
-        );
-        // The redaction itself still happened.
-        assert!(!contains(&content, b"SECRET"));
-    }
-
-    /// Table 192's `/IC` row: "if this entry is absent, the interior of
-    /// the redaction region is left transparent". pdfcer painted BLACK.
-    ///
-    /// The same shape of defect as painting a `/Separation /None` image
-    /// (§8.6.6.4): a box that looks like what everyone expects, that the
-    /// standard says not to paint.
-    #[test]
-    fn absent_ic_leaves_the_region_transparent() {
-        let (out, report) = apply_marked("");
-        let doc = Document::from_bytes(out).unwrap();
-        let content = all_decoded_content(&doc);
-        assert_eq!(report.overlay_transparent, 1);
-        assert_eq!(report.overlay_text_burned, 0);
-        assert!(
-            !contains(&content, b" re\n"),
-            "no /IC means no filled box: content was {:?}",
-            String::from_utf8_lossy(&content)
-        );
-        assert!(
-            report.notes.iter().any(|n| n.contains("TRANSPARENT")),
-            "leaving the region unmarked must be disclosed; notes were {:?}",
-            report.notes
-        );
-    }
-
-    /// The rung that already worked, pinned so the transparency fix above
-    /// cannot be over-applied into "never fill anything".
-    #[test]
-    fn present_ic_still_fills_the_region() {
-        let (out, report) = apply_marked("/IC [0 0 1]");
-        let doc = Document::from_bytes(out).unwrap();
-        let content = all_decoded_content(&doc);
-        assert_eq!(report.overlay_transparent, 0);
-        assert!(contains(&content, b"0 0 1 rg"), "the /IC colour is used");
-        assert!(contains(&content, b" re\n"), "a box is filled");
-    }
-
-    /// A grey or CMYK `/IC` from another producer is painted in the space
-    /// its length names and disclosed, not read as transparent (G218).
-    #[test]
-    fn grey_and_cmyk_ic_fill_the_region_and_say_so() {
-        for (ic, op) in [("/IC [0]", &b"0 g"[..]), ("/IC [0 0 0 1]", b"0 0 0 1 k")] {
-            let (out, report) = apply_marked(ic);
-            let content = all_decoded_content(&Document::from_bytes(out).unwrap());
-            assert_eq!(report.overlay_transparent, 0, "{ic}");
-            assert_eq!(report.overlay_fill_not_rgb, 1, "{ic}");
-            assert!(contains(&content, op), "{ic}: the colour is painted");
-            assert!(contains(&content, b" re\n"), "{ic}: a box is filled");
-            assert!(
-                report.notes.iter().any(|n| n.contains("grey or CMYK /IC")),
-                "{ic}: {:?}",
-                report.notes
-            );
-        }
-        let (_, report) = apply_marked("/IC [0 0 1]");
-        assert_eq!(report.overlay_fill_not_rgb, 0);
-    }
-
-    /// `/RO` takes precedence over everything and pdfcer cannot draw it.
-    /// The requirement is that this is DISCLOSED and that the region is
-    /// still visibly marked — an undrawn overlay on a region whose content
-    /// is already destroyed is the one outcome this feature must not have.
-    #[test]
-    fn ro_is_disclosed_and_falls_back_to_a_visible_box() {
-        let (out, report) = apply_marked("/RO 7 0 R /IC [0 1 0]");
-        let doc = Document::from_bytes(out).unwrap();
-        let content = all_decoded_content(&doc);
-        assert_eq!(report.overlay_ro_not_drawn, 1);
-        assert!(contains(&content, b"0 1 0 rg"), "falls back to the /IC box");
-        assert!(
-            report.notes.iter().any(|n| n.contains("/RO")),
-            "an undrawn /RO must be disclosed; notes were {:?}",
-            report.notes
-        );
-    }
-
-    /// `/OverlayText` present with no `/DA` is malformed — Table 192 makes
-    /// `/DA` required whenever `/OverlayText` is. Refusing is not an option
-    /// (the content is already destroyed by the time the overlay is
-    /// built), so pdfcer substitutes and says so.
-    #[test]
-    fn overlay_text_without_da_substitutes_and_discloses() {
-        let (out, report) = apply_marked("/OverlayText (REDACTED)");
-        let doc = Document::from_bytes(out).unwrap();
-        assert!(contains(&all_decoded_content(&doc), b"REDACTED"));
-        assert_eq!(report.overlay_text_burned, 1);
-        assert!(
-            report.notes.iter().any(|n| n.contains("no /DA")),
-            "the substituted /DA must be disclosed; notes were {:?}",
-            report.notes
-        );
-    }
-
-    /// `/Repeat true` is not implemented. Silence here would be a claim
-    /// that the region was tiled when it was not.
-    #[test]
-    fn repeat_is_ignored_and_disclosed() {
-        let (_, report) = apply_marked("/OverlayText (X) /Repeat true /DA (/Helv 8 Tf 0 g)");
-        assert!(
-            report.notes.iter().any(|n| n.contains("/Repeat")),
-            "an ignored /Repeat must be disclosed; notes were {:?}",
-            report.notes
-        );
-    }
-
-    /// The burnt-in text names a font resource, so that name must resolve
-    /// from the page AFTER the annotation carrying the `/DA` is deleted.
-    /// Without the merge the overlay draws with an unresolvable font and a
-    /// viewer shows nothing — the exact "looks like it worked" failure.
-    #[test]
-    fn overlay_font_is_merged_into_the_page_resources() {
-        let (out, _) = apply_marked("/OverlayText (HI) /DA (/Helv 9 Tf 0 g)");
-        let doc = Document::from_bytes(out).unwrap();
-        let pages = page_tree::pages(&doc).unwrap();
-        let fonts = pages[0]
-            .resources
-            .get(b"Font")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .expect("page must still have a /Font dict");
-        assert!(fonts.get(b"Helv").is_some(), "the /DA font must resolve");
-        // The page's pre-existing font is untouched.
-        assert!(fonts.get(b"F1").is_some(), "existing resources survive");
-    }
-
-    /// THE SECOND REPORTED DEFECT: the find-and-mark path built its
-    /// `RedactSpec` internally with `fill: None, overlay_text: None`, so
-    /// every appearance choice an operator made was discarded before it
-    /// reached a file — silently, because a mark with no `/IC` is a
-    /// perfectly valid mark.
-    ///
-    /// Asserted END TO END (search → mark → save → reload → apply → the
-    /// bytes) rather than by inspecting the authored annotation, because
-    /// the annotation is DELETED by apply. A test that stopped at the mark
-    /// would prove the appearance was written to an object that does not
-    /// survive, which is exactly the gap that let this ship.
-    #[test]
-    fn marks_from_search_carry_the_operators_chosen_appearance() {
-        use crate::annot_author::{Color, RedactAppearance};
-
-        let doc = Document::from_bytes(redactable_pdf()).unwrap();
-        let mut session = EditSession::new(doc);
-        let appearance = RedactAppearance {
-            fill: Some(Color::Rgb(0.0, 0.5, 1.0)),
-            overlay_text: Some("GONE".to_string()),
-            quadding: Quadding::Center,
-        };
-        let ids = session
-            .redaction_mut()
-            .mark_redactions_by_search_styled(
-                "SECRET",
-                &crate::edit::TextSearchOptions::default(),
-                &appearance,
-            )
-            .unwrap();
-        assert!(!ids.is_empty(), "search should have found SECRET");
-        let (marked, _) = session
-            .to_incremental_bytes(&SaveOptions::identity())
-            .unwrap();
-
-        let doc = Document::from_bytes(marked).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        let content = all_decoded_content(&Document::from_bytes(out).unwrap());
-        assert_eq!(report.overlay_text_burned, 1, "the caption must be drawn");
-        assert_eq!(report.overlay_transparent, 0, "a fill WAS chosen");
-        assert!(contains(&content, b"GONE"), "the operator's caption");
-        assert!(
-            contains(&content, b"0 0.5 1 rg"),
-            "the operator's fill colour; content was {:?}",
-            String::from_utf8_lossy(&content)
-        );
-    }
-
-    /// The unstyled verb keeps its historical meaning, so adding the
-    /// styled sibling cannot have quietly changed every existing caller.
-    #[test]
-    fn unstyled_search_marks_still_default_to_no_appearance() {
-        let doc = Document::from_bytes(mark_and_save(&redactable_pdf())).unwrap();
-        let (_, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        assert_eq!(report.overlay_text_burned, 0);
-        assert_eq!(report.overlay_transparent, 1);
-    }
-
-    /// `/OverlayText` is a PDF text string (§7.9.2.2), so a UTF-16BE one
-    /// must decode rather than being burnt in as mojibake — permanently,
-    /// on the one operation with no undo.
-    #[test]
-    fn utf16be_overlay_text_decodes_before_layout() {
-        // FEFF "NO" in UTF-16BE, as a hex string.
-        let (out, report) = apply_marked("/OverlayText <FEFF004E004F> /DA (/Helv 9 Tf 0 g)");
-        let doc = Document::from_bytes(out).unwrap();
-        let content = all_decoded_content(&doc);
-        assert_eq!(report.overlay_text_burned, 1);
-        assert!(contains(&content, b"NO"), "UTF-16BE must be decoded");
-        assert!(
-            !contains(&content, b"\x00N"),
-            "the raw UTF-16 code units must not reach the page"
-        );
-    }
-
-    // -- content streams shared between pages ------------------------------
-
-    fn text_stream(content: &str) -> String {
-        format!(
-            "<< /Length {} >>\nstream\n{content}\nendstream",
-            content.len()
-        )
-    }
-
-    /// Two pages over shared content streams, a `/Redact` mark over
-    /// "SECRET" on the pages listed in `marked` (1-based).
-    fn shared_contents_pdf(page1: &str, page2: &str, marked: &[usize]) -> Vec<u8> {
-        let annots = |n: usize| {
-            if marked.contains(&n) {
-                format!("/Annots [{} 0 R]", 7 + n)
-            } else {
-                String::new()
-            }
-        };
-        let page = |n: usize, contents: &str| {
-            format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
-                 /Resources << /Font << /F1 5 0 R >> >> /Contents {contents} {} >>",
-                annots(n)
-            )
-        };
-        let mark = "<< /Type /Annot /Subtype /Redact /Rect [15 90 115 125] >>";
-        assemble(
-            &[
-                "<< /Type /Catalog /Pages 2 0 R >>",
-                "<< /Type /Pages /Kids [3 0 R 7 0 R] /Count 2 >>",
-                &page(1, page1),
-                &text_stream("BT /F1 24 Tf 20 100 Td (SECRET PUBLIC) Tj ET"),
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-                &text_stream("BT /F1 12 Tf 20 20 Td (HEADER) Tj ET"),
-                &page(2, page2),
-                mark,
-                mark,
-            ],
-            "",
-        )
-    }
-
-    fn page_content(doc: &Document, index: usize) -> Vec<u8> {
-        let pages = page_tree::pages(doc).unwrap();
-        ContentStream::from_page(&doc.view(), &pages[index])
-            .unwrap()
-            .buf
-    }
-
-    #[test]
-    fn redacting_one_page_leaves_a_page_sharing_its_content_stream_alone() {
-        let pdf = shared_contents_pdf("4 0 R", "4 0 R", &[1]);
-        let doc = Document::from_bytes(pdf).unwrap();
-        let (out, report) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        let out = Document::from_bytes(out).unwrap();
-        let p1 = page_content(&out, 0);
-        let p2 = page_content(&out, 1);
-        assert!(
-            !contains(&p1, b"SECRET"),
-            "{}",
-            String::from_utf8_lossy(&p1)
-        );
-        assert!(
-            contains(&p2, b"(SECRET PUBLIC)"),
-            "{}",
-            String::from_utf8_lossy(&p2)
-        );
-        assert_eq!(report.content_streams_decoupled, 1);
-    }
-
-    #[test]
-    fn a_shared_trailing_stream_is_not_emptied_under_the_other_page() {
-        let pdf = shared_contents_pdf("[4 0 R 6 0 R]", "6 0 R", &[1]);
-        let doc = Document::from_bytes(pdf).unwrap();
-        let (out, _) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        let out = Document::from_bytes(out).unwrap();
-        let p1 = page_content(&out, 0);
-        assert!(!contains(&p1, b"SECRET") && contains(&p1, b"HEADER"));
-        assert!(contains(&page_content(&out, 1), b"(HEADER)"));
-    }
-
-    #[test]
-    fn a_stream_shared_only_by_redacted_pages_leaves_no_copy_of_the_text() {
-        let pdf = shared_contents_pdf("4 0 R", "4 0 R", &[1, 2]);
-        let doc = Document::from_bytes(pdf).unwrap();
-        let (bytes, _) = apply_redactions(&doc, &SaveOptions::identity()).unwrap();
-        let out = Document::from_bytes(bytes.clone()).unwrap();
-        for i in 0..2 {
-            let c = page_content(&out, i);
-            assert!(!contains(&c, b"SECRET") && contains(&c, b"PUBLIC"));
-        }
-        assert!(
-            !contains(&bytes, b"SECRET"),
-            "no orphaned original survives"
-        );
-    }
-}

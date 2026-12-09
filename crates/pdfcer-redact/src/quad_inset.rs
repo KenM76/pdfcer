@@ -4,12 +4,12 @@
 //! redaction apply counts a touching box as a hit (its over-redaction bias),
 //! so an exact quad also removed the character on each side of the match.
 
-use crate::annot_author::Quad;
+use pdfcer_annot::style::Quad;
 
 /// `quad` with both ends pulled in along its writing direction by 1% of its
 /// height, capped at a quarter of its length. The matched glyphs still
 /// overlap it; their neighbours no longer touch it.
-pub(crate) fn inset_ends(quad: Quad) -> Quad {
+pub fn inset_ends(quad: Quad) -> Quad {
     let (ax, ay) = (quad.ur.0 - quad.ul.0, quad.ur.1 - quad.ul.1);
     let len = ax.hypot(ay);
     let height = (quad.ul.0 - quad.ll.0).hypot(quad.ul.1 - quad.ll.1);

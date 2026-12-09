@@ -1,6 +1,6 @@
 //! # Redaction of vector paths — cut the geometry out, never clip it (ISO 32000-1 §12.5.6.23)
 //!
-//! The third kind of surgery under [`crate::redact`]: glyphs are removed from
+//! The third kind of surgery under [`crate`]: glyphs are removed from
 //! show strings, image samples are overwritten in a grid, and **path geometry
 //! is cut** so that no painted segment or filled area lies inside a
 //! redaction region. §12.5.6.23's *"remove all traces of the specified
@@ -78,8 +78,8 @@
 //! - `iso32000__ref__redaction_removal.md` §3 — surgery-and-re-emit rather
 //!   than normalising the stream.
 
-use crate::redact::{Mat, RegionBox};
 use crate::writer::content::emit_number;
+use crate::{Mat, RegionBox};
 
 /// Flattening tolerance, page units: the largest distance a flattened chord
 /// may sit from its cubic. A twentieth of a point is below any print or

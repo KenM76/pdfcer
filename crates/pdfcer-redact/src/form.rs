@@ -10,7 +10,7 @@
 //! removed content.
 //!
 //! Image placements inside a form go through the same sample surgery as
-//! the page's (`redact_image::plan_page`) against the form's own content
+//! the page's (`image::plan_page`) against the form's own content
 //! and resources; their clones are bound in the copy's `/XObject`
 //! dictionary. The pre-surgery census descends too ([`NestedImages`]), so
 //! an undestroyable image in a form retains its mark and a shared image's
@@ -24,15 +24,15 @@ use super::{
     Dict, Document, Edit, Mat, Name, ObjId, Object, RedactionReport, RegionBox, Stream, Surgeon,
     aabb, alloc, splice,
 };
+use crate::CarrierAction;
 use crate::content::ContentStream;
-use crate::redact::CarrierAction;
-use crate::redact_image::{self, Allocator, DecodeCache, ImageHit, ImageOutcome};
+use crate::image::{self, Allocator, DecodeCache, ImageHit, ImageOutcome};
 use crate::view::DocumentView;
 use crate::writer::DirtySet;
 use std::collections::BTreeMap;
 
 /// Deepest form nesting the surgery descends into.
-pub(super) const MAX_FORM_DEPTH: usize = crate::text_edit::forms::MAX_FORM_DEPTH;
+pub(super) const MAX_FORM_DEPTH: usize = crate::content::MAX_FORM_DEPTH;
 
 /// A redacted form placement: the copy to create and bind under `name`.
 pub(super) struct FormRewrite {
@@ -212,7 +212,7 @@ impl<'a> Surgeon<'a> {
         let image_hits: Vec<ImageHit> = child
             .image_hits
             .iter()
-            .filter(|h| redact_image::placement_covers_cells(&view, h, self.regions))
+            .filter(|h| image::placement_covers_cells(&view, h, self.regions))
             .cloned()
             .collect();
         let (edits, children) = self.absorb_child(child, &resources, &stream.buf);
@@ -348,7 +348,7 @@ pub(super) fn materialise(
         };
         let mut found = ImageOutcome::default();
         if !rw.image_hits.is_empty() {
-            redact_image::plan_page(
+            image::plan_page(
                 doc,
                 img.view,
                 img.page_number,
@@ -424,7 +424,7 @@ fn stripped(dict: &Dict) -> Dict {
 }
 
 /// Empty every original form whose counted uses (`uses`, from
-/// `redact_image::image_use_census`) were all replaced by copies. The
+/// `image::image_use_census`) were all replaced by copies. The
 /// census over-counts toward "shared", so a miss keeps an original that an
 /// unmarked placement may still paint.
 pub(super) fn retire_originals(

@@ -1678,12 +1678,7 @@ pub(crate) fn check_dimensions(
     Ok(())
 }
 
-/// The byte-padded row stride for a sample grid (§8.9.3: *"each row … padded
-/// to a whole number of bytes"*; §7.4.4.4 says the same for predicted rows).
-pub fn row_bytes(width: u32, components: u32, bits: u32) -> usize {
-    let bits = u64::from(width) * u64::from(components) * u64::from(bits);
-    usize::try_from(bits.div_ceil(8)).unwrap_or(usize::MAX)
-}
+pub use pdfcer_image_codec::row_bytes;
 
 /// zlib-compress `data` (§7.4.4.1 delegates FlateDecode to RFC 1950).
 ///

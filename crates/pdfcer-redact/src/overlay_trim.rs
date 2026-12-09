@@ -2,16 +2,16 @@
 //!
 //! Table 192's overlay is drawn over the region it marks, and nothing stops
 //! a region from reaching past the page box: an off-page clean-up
-//! ([`crate::offpage::offpage_bands`]) is made only of such regions. A box
+//! (`pdfcer_core::offpage::offpage_bands`) is made only of such regions. A box
 //! painted there is new content drawn outside the page, which is the very
 //! thing the clean-up removed, and the next off-page scan reports it. So by
 //! default the overlay is trimmed to the page box (`/CropBox`, §7.7.3.3
 //! Table 30), and a region wholly outside it draws nothing.
-//! [`crate::redact::RedactOptions::overlay_off_page`] keeps the old behaviour.
+//! [`crate::RedactOptions::overlay_off_page`] keeps the old behaviour.
 //! The content removal is not affected either way.
 
 use crate::page_tree::Rect;
-use crate::redact::{RedactionReport, RegionBox};
+use crate::{RedactionReport, RegionBox};
 
 /// How many overlay regions were trimmed to the page box, and how many
 /// were dropped because they lay wholly outside it.

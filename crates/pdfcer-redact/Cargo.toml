@@ -1,0 +1,30 @@
+[package]
+name = "pdfcer-redact"
+description = "pdfcer redaction: true content removal under /Redact marks (ISO 32000-1 §12.5.6.23) — text, image, vector and form-XObject surgery, object-stream container decomposition, the carrier sweep and the absence proof, with every residual disclosed. Re-exported by pdfcer-core as `redact`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "redaction", "security"]
+categories = ["graphics"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+# The COS model, content tokenizer, page tree and the full-rewrite writer.
+pdfcer-model.workspace = true
+# Standard-14 metrics, text strings and variable text for overlay text.
+pdfcer-fonts.workspace = true
+# Glyph geometry for the text hit test, and the unmappable-code policy.
+pdfcer-text.workspace = true
+# Image decode and re-encode for in-region destruction.
+pdfcer-image-codec.workspace = true
+# Redaction marks are /Redact annotations: their quads (annot::style::Quad).
+pdfcer-annot.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"

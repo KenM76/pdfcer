@@ -3461,7 +3461,7 @@ image-only redaction leaves no text residual.
 
 ⚠️ **What still declines and discloses:** a stream that does not parse as a content stream, and text drawn through a subset font whose operand bytes are glyph codes rather than characters. That is the same floor the rest of the sweep has; closing it means the glyph machinery the *live* content path already uses.
 
-**Images (`Pass 245.0`, `redact_image.rs`).** A raster image a region
+**Images (`Pass 245.0`, `pdfcer-redact/src/image.rs`).** A raster image a region
 touches — image XObject or inline, any codec pdfcer decodes (raw, DCT, CCITT,
 JBIG2, JPX) — has the covered sample cells **destroyed** (overwritten, then
 re-encoded losslessly as `FlateDecode`; its `/SMask` and stencil `/Mask` are
@@ -3494,7 +3494,7 @@ before presenting the output as redacted**: a non-zero value means the
 document still carries marks. Only when *no* mark at all can be applied does
 apply refuse, with `ImageUndestroyable`.
 
-**Vector paths are CUT (`Pass 246.0`, `redact_vector.rs`).** A painted
+**Vector paths are CUT (`Pass 246.0`, `pdfcer-redact/src/vector.rs`).** A painted
 path object (`S`/`s`/`f`/`F`/`f*`/`B`/`B*`/`b`/`b*`; never `n`) whose
 geometry — not merely its box — meets a region is rewritten in its own
 coordinates so nothing it paints lies inside: strokes are cut against the
@@ -3523,7 +3523,7 @@ which is gone as of `Pass 245.0`), `Content { page, source }`, `Encrypted`,
 
 ### 4.3 Minimal worked sequence
 
-Mark-then-apply, from `crates/pdfcer-core/src/redact.rs` and
+Mark-then-apply, from `crates/pdfcer-redact/src/lib.rs` and
 .
 
 ```rust

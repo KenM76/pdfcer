@@ -1,11 +1,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use super::*;
 use crate::annot_author::{Quad, RedactSpec};
+use crate::document::Document;
 use crate::edit::EditSession;
 use crate::optimize::tests::build;
 use crate::page_tree::Rect;
 use crate::redact::apply_redactions;
+use crate::redact::*;
 use crate::test_pdf::stream;
 use crate::vartext::Quadding;
 use crate::writer::SaveOptions;
@@ -204,7 +205,7 @@ fn a_flate_stream_is_searched_decoded() {
         )],
     );
     assert!(
-        !super::contains(&bytes, b"MARGARETHALE"),
+        !bytes.windows(12).any(|w| w == b"MARGARETHALE"),
         "fixture must hide it"
     );
     assert_eq!(

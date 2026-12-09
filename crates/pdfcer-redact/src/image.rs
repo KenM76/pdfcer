@@ -1,6 +1,6 @@
 //! # Redaction of raster images — destroy the covered samples (ISO 32000-1 §12.5.6.23)
 //!
-//! The image half of [`crate::redact`], split out because it is a different
+//! The image half of [`crate`], split out because it is a different
 //! kind of surgery from the glyph removal that module performs: glyphs are
 //! removed from a content stream, image samples are removed from a sample
 //! grid, and the two share nothing but the region geometry.
@@ -16,7 +16,7 @@
 //! 1. **Detect** — an image XObject painted by `Do`, or an inline image
 //!    (`BI … ID … EI`), whose placement (the unit square × CTM, §8.9.4)
 //!    intersects a region. The content interpreter in `redact` records every
-//!    such placement as an [`ImageHit`].
+//!    such placement as an `ImageHit`.
 //! 2. **Decode** — through [`crate::image_codec`], so every codec pdfcer can
 //!    read (Flate/LZW/RunLength raw samples, DCT, CCITT, JBIG2, JPX) is an
 //!    image pdfcer can redact. A codec pdfcer cannot decode is a placement it
@@ -129,12 +129,12 @@ use std::collections::BTreeMap;
 use crate::content::{ContentStream, ContentTokenKind};
 use crate::document::Document;
 use crate::image_codec::{self, Codec, CodecColorModel, CodedImage};
-use crate::image_import::row_bytes;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::page_tree::Page;
-use crate::redact::{Mat, RegionBox, aabb};
 use crate::span::ByteSpan;
 use crate::view::DocumentView;
+use crate::{Mat, RegionBox, aabb};
+use pdfcer_image_codec::row_bytes;
 
 /// Form-recursion ceiling for the use census (ARCHITECTURE.md §10). Deeper
 /// nesting is counted as unresolved, which biases the census toward
@@ -459,10 +459,10 @@ fn cells_hold(
 /// state a redaction leaves a partially covered placement in, so a scan can
 /// tell "cleared, still drawn across the edge" from "still carries content".
 ///
-/// Cells are chosen exactly as [`covered_cells`] chooses them for clearing
+/// Cells are chosen exactly as `covered_cells` chooses them for clearing
 /// (snapped outward). `None` when the samples cannot be decoded: the caller
 /// cannot claim the region is empty.
-pub(crate) fn region_is_inkless(
+pub fn region_is_inkless(
     view: &DocumentView<'_>,
     id: ObjId,
     ctm: Mat,
@@ -515,34 +515,34 @@ pub(crate) fn region_is_inkless(
 /// plus the geometry that describes them, already reconciled between the
 /// dictionary and the codestream.
 #[derive(Debug, Clone)]
-pub(crate) struct Decoded {
-    pub(crate) samples: Vec<u8>,
-    pub(crate) width: u32,
-    pub(crate) height: u32,
-    pub(crate) components: u32,
-    pub(crate) bpc: u32,
+pub struct Decoded {
+    pub samples: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub components: u32,
+    pub bpc: u32,
     /// Which codec produced the samples (drives the dictionary rewrite).
-    pub(crate) codec: Option<Codec>,
-    pub(crate) color_model: CodecColorModel,
-    pub(crate) icc_profile: Option<Vec<u8>>,
-    pub(crate) embedded_alpha: Option<Vec<u8>>,
+    pub codec: Option<Codec>,
+    pub color_model: CodecColorModel,
+    pub icc_profile: Option<Vec<u8>>,
+    pub embedded_alpha: Option<Vec<u8>>,
     /// The dictionary's colour space disagreed with the codestream's
     /// component count; the rewrite substitutes a device space.
-    pub(crate) colorspace_substituted: bool,
+    pub colorspace_substituted: bool,
     /// JPX `/SMaskInData 2`: samples are preblended; the alpha is not
     /// recoverable, so the rewrite drops the transparency.
-    pub(crate) preblended_alpha_dropped: bool,
+    pub preblended_alpha_dropped: bool,
     /// The bit value a destroyed cell takes: `true` = all ones. The colour
     /// space's no-ink ("paper") sample, `/Decode`-aware (module docs).
-    pub(crate) paper: bool,
+    pub paper: bool,
 }
 
 /// Why a placement cannot be destroyed. A plain string because every
 /// reason ends up in one report note and nothing branches on it.
-pub(crate) type Blocker = String;
+pub type Blocker = String;
 
 /// Decode an image stream into [`Decoded`], or say why it cannot be.
-pub(crate) fn decode(
+pub fn decode(
     view: &DocumentView<'_>,
     dict: &Dict,
     raw: &[u8],
@@ -709,7 +709,7 @@ fn space_is_subtractive(
 
 /// The component count implied by an image dictionary's `/ColorSpace`,
 /// resolved through the page's `/ColorSpace` resources for a named space.
-pub(crate) fn colorspace_components(
+pub fn colorspace_components(
     view: &DocumentView<'_>,
     dict: &Dict,
     resources: &Dict,
@@ -785,7 +785,7 @@ fn device_space_for(model: CodecColorModel, components: u32) -> Option<&'static 
 /// Mirrors `redact`'s own allocation: a created stream's bytes go into the
 /// staging buffer past the base file and its span is expressed in the
 /// combined coordinate system the writer resolves (R45).
-pub(crate) struct Allocator<'a> {
+pub struct Allocator<'a> {
     pub staging: &'a mut Vec<u8>,
     pub base_len: usize,
     pub next_num: &'a mut u32,
@@ -812,7 +812,7 @@ impl Allocator<'_> {
 
     /// A stream object over already-encoded `data` with `dict`'s entries,
     /// `/Filter filter` and, when given, `/DecodeParms parms`.
-    pub(crate) fn encoded_stream(
+    pub fn encoded_stream(
         &mut self,
         mut dict: Dict,
         data: &[u8],
@@ -837,7 +837,7 @@ impl Allocator<'_> {
 
 /// What the image surgery produced for one page, to be merged by `redact`.
 #[derive(Debug, Default)]
-pub(crate) struct ImageOutcome {
+pub struct ImageOutcome {
     /// Content edits: `(start, end, replacement)` in the decoded buffer.
     pub edits: Vec<(usize, usize, Vec<u8>)>,
     /// Objects to write: fresh clones, tombstones, masks, ICC streams.
@@ -863,12 +863,12 @@ pub(crate) struct ImageOutcome {
 ///
 /// The count is what decides copy-on-write versus tombstone (module docs,
 /// rule 5). A use the census cannot see (an undecodable form, nesting past
-/// [`MAX_FORM_DEPTH`]) is recorded as an extra use of *every* image that
+/// [`MAX_FORM_DEPTH`](pdfcer_model::content::MAX_FORM_DEPTH)) is recorded as an extra use of *every* image that
 /// form's resources name, and every tiling pattern a page's resources name
 /// is walked as if painted, so the misses bias toward "shared", which is
 /// the safe direction: a needless clone costs bytes, a needless tombstone
 /// blanks an unmarked placement.
-pub(crate) fn image_use_census(doc: &Document, pages: &[Page]) -> BTreeMap<ObjId, usize> {
+pub fn image_use_census(doc: &Document, pages: &[Page]) -> BTreeMap<ObjId, usize> {
     let view = doc.view();
     let mut uses: BTreeMap<ObjId, usize> = BTreeMap::new();
     for page in pages {
@@ -1385,7 +1385,7 @@ pub(crate) fn plan_page(
 /// Whether this placement covers at least one sample cell of any region —
 /// the pre-decode question, asked from outside (`Pass 294.2`).
 ///
-/// The public face of [`covers_any_cell`] for [`crate::redact`]'s blocker
+/// The public face of [`covers_any_cell`] for [`crate`]'s blocker
 /// pass, which has an [`ImageHit`] rather than a ctm and a dictionary. See
 /// that function for why the question is worth asking before a decode.
 ///
@@ -1551,7 +1551,7 @@ fn tombstone(
 /// chain and its parameters gone (the caller adds `/FlateDecode`), geometry
 /// from the decoded samples, and the codec-specific reconciliations the
 /// module docs describe.
-pub(crate) fn rewrite_dict(
+pub fn rewrite_dict(
     original: &Dict,
     decoded: &Decoded,
     resources: &Dict,

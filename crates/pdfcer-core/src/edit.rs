@@ -351,6 +351,8 @@ use crate::vector::Point;
 use crate::view::{DocumentView, StreamSource};
 use crate::writer::content::ContentBuilder;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
+pub use pdfcer_redact::ContainerDecomposition;
+use pdfcer_redact::decompose_object_stream_containers;
 use pdfcer_session::save::flate_encode_for_save;
 
 /// How many commands the undo stack keeps before the oldest is dropped
@@ -14232,17 +14234,6 @@ impl PasswordPurgeOutcome {
     pub fn changed(&self) -> bool {
         !self.fields_purged.is_empty()
     }
-}
-
-/// What [`EditSession::to_full_bytes_decomposing_containers`] did to the
-/// §7.5.7 object streams beyond an ordinary full rewrite.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub struct ContainerDecomposition {
-    /// Object streams dropped because they held an edited or removed object.
-    pub containers: usize,
-    /// Untouched objects promoted out of those streams to file level.
-    pub objects_promoted: usize,
 }
 
 /// The `/DV` a field inherits from its nearest ancestor that sets one
@@ -30701,35 +30692,6 @@ fn preserve_inherited(
     out
 }
 
-/// Drop every object stream (§7.5.7) holding an object `dirty` names,
-/// promoting that stream's other objects to file level so none is lost.
-/// `save_full` copies a container verbatim, so without this the previous
-/// value of an edited compressed object survives in the output.
-pub(crate) fn decompose_object_stream_containers(
-    doc: &Document,
-    dirty: &mut crate::writer::DirtySet,
-) -> ContainerDecomposition {
-    let touched: BTreeSet<ObjId> = dirty.iter().collect();
-    let containers: BTreeSet<ObjId> = touched
-        .iter()
-        .filter_map(|id| doc.get(*id).and_then(|io| io.provenance.container()))
-        .collect();
-    let mut objects_promoted = 0;
-    for container in &containers {
-        for io in doc.objects() {
-            if io.provenance.container() == Some(*container) && !touched.contains(&io.id) {
-                dirty.replace(io.id, io.value.clone());
-                objects_promoted += 1;
-            }
-        }
-        dirty.delete(*container);
-    }
-    ContainerDecomposition {
-        containers: containers.len(),
-        objects_promoted,
-    }
-}
-
 pub(crate) use pdfcer_model::reach::{collect_references, reachable};
 
 /// The fixed `/LastModified` date pdfcer writes on the `/PieceInfo` data
@@ -44407,3 +44369,12 @@ mod font_embed_missing_tests;
 
 #[cfg(test)]
 mod font_unembed_tests;
+
+#[cfg(test)]
+mod redact_tests;
+
+#[cfg(test)]
+mod redact_glyph_tests;
+
+#[cfg(test)]
+mod redact_proof_tests;

@@ -253,6 +253,9 @@ pdfcer-xfa.workspace = true
 pdfcer-fontsub.workspace = true
 # pdfcer-settings: the persisted operator settings store (settings).
 pdfcer-settings.workspace = true
+# pdfcer-redact: redaction removal, container decomposition and the absence
+# proof (redact).
+pdfcer-redact.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe
