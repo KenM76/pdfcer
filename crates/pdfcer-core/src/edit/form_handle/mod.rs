@@ -10,6 +10,7 @@ mod author_button;
 mod author_text;
 mod choice;
 mod delete;
+mod error;
 mod field_edit;
 mod fill;
 mod read;

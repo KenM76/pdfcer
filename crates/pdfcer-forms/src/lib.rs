@@ -22,6 +22,7 @@ pub mod annot_author;
 #[doc(hidden)]
 pub mod dr_fonts;
 pub mod fdf;
+pub mod field_action;
 pub mod field_display;
 pub mod form_script;
 pub mod formclip;
@@ -32,4 +33,7 @@ pub mod richtext;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)] // fixture builder for this crate's and pdfcer-xfa's tests
 pub mod test_support;
+/// Workspace-internal form verb bodies; the public surface is `pdfcer_core::edit::FormsMut`.
+#[doc(hidden)]
+pub mod verbs;
 pub mod widget_draw;

@@ -42,17 +42,11 @@ impl FormsMut<'_> {
         fqn: &str,
         helper: Option<crate::form_script::FormatHelper>,
     ) -> Result<FieldScriptChange, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.set_field_script(
+        Ok(pdfcer_forms::verbs::set_field_format(
+            self.session,
             fqn,
-            crate::form_script::Trigger::Format,
-            helper.map(crate::form_script::ScriptClass::Format),
-        )
+            helper,
+        )?)
     }
 
     /// Set or clear a field's **validate** script — `/AA` `/V` (`Pass 308.6`).
@@ -82,17 +76,11 @@ impl FormsMut<'_> {
         fqn: &str,
         helper: Option<crate::form_script::AdvisoryHelper>,
     ) -> Result<FieldScriptChange, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.set_field_script(
+        Ok(pdfcer_forms::verbs::set_field_validation(
+            self.session,
             fqn,
-            crate::form_script::Trigger::Validate,
-            helper.map(crate::form_script::ScriptClass::Advisory),
-        )
+            helper,
+        )?)
     }
 
     /// Set or clear a field's **calculate** script — `/AA` `/C`, **and its
@@ -120,17 +108,11 @@ impl FormsMut<'_> {
         fqn: &str,
         helper: Option<crate::form_script::CalcHelper>,
     ) -> Result<FieldScriptChange, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.set_field_script(
+        Ok(pdfcer_forms::verbs::set_field_calculation(
+            self.session,
             fqn,
-            crate::form_script::Trigger::Calculate,
-            helper.map(crate::form_script::ScriptClass::Calculate),
-        )
+            helper,
+        )?)
     }
 
     /// **Give a push button an action, or take one away** — as one undoable
@@ -209,332 +191,10 @@ impl FormsMut<'_> {
         fqn: &str,
         action: Option<ButtonAction>,
     ) -> Result<ButtonActionChange, EditError> {
-        set_button_action(self.session, fqn, action)
+        Ok(pdfcer_forms::verbs::set_button_action(
+            self.session,
+            fqn,
+            action,
+        )?)
     }
-}
-
-fn set_button_action(
-    this: &mut EditSession,
-    fqn: &str,
-    action: Option<ButtonAction>,
-) -> Result<ButtonActionChange, EditError> {
-    if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-        return Err(EditError::DocumentEncrypted);
-    }
-    this.check_certification()?;
-
-    let form = forms::parse_acroform(&this.graph()).ok_or_else(|| EditError::FieldNotFound {
-        name: fqn.to_owned(),
-    })?;
-    let field = form
-        .fields
-        .iter()
-        .find(|f| f.fully_qualified_name == fqn)
-        .ok_or_else(|| EditError::FieldNotFound {
-            name: fqn.to_owned(),
-        })?
-        .clone();
-
-    // A push button and nothing else. An action on a text field is legal
-    // PDF and is not what this verb is for; refusing by name beats writing
-    // something an operator cannot see and did not mean.
-    if field.field_type != Some(forms::FieldType::Button)
-        || !field.flags.has(forms::FieldFlags::PUSHBUTTON)
-    {
-        return Err(EditError::ButtonActionWrongFieldType {
-            name: fqn.to_owned(),
-        });
-    }
-
-    // Every named reset target must exist, checked BEFORE any write.
-    if let Some(ButtonAction::ResetForm { scope }) = &action {
-        let named: &[String] = match scope {
-            ResetScope::All => &[],
-            ResetScope::Only(v) | ResetScope::Except(v) => v,
-        };
-        for name in named {
-            if !form.fields.iter().any(|f| &f.fully_qualified_name == name) {
-                return Err(EditError::FieldNotFound { name: name.clone() });
-            }
-        }
-    }
-
-    // Submit: the destination, the flag gates and the named targets, all
-    // before any write. Same discipline, three more ways to be wrong.
-    if let Some(ButtonAction::SubmitForm(spec)) = &action {
-        EditSession::check_destination(&spec.url)?;
-        if let SubmitFormat::Fdf(opts) = &spec.format
-            && opts.only_current_user_annotations
-            && !opts.include_annotations
-        {
-            return Err(EditError::ButtonActionSubmitFlags {
-                why: "ExclNonUserAnnots (bit 11) narrows IncludeAnnotations (bit 8) and \
-                      `shall be used only when` that flag is set; set include_annotations \
-                      too, or clear only_current_user_annotations",
-            });
-        }
-        let named: &[String] = match &spec.scope {
-            SubmitScope::All => &[],
-            SubmitScope::Only(v) | SubmitScope::Except(v) => v,
-        };
-        for name in named {
-            if !form.fields.iter().any(|f| &f.fully_qualified_name == name) {
-                return Err(EditError::FieldNotFound { name: name.clone() });
-            }
-        }
-    }
-
-    // A `/URI` pdfcer cannot state the target of is refused for exactly the
-    // same reason a submit destination is -- see `ButtonActionDestination`.
-    if let Some(ButtonAction::Uri { uri }) = &action {
-        EditSession::check_destination(uri)?;
-    }
-
-    // Hide: `/T` is Required, every name must exist, and every name must
-    // be TERMINAL -- Table 210 states no descendant rule, so a grouping
-    // node has no defined meaning here. All three before any write.
-    if let Some(ButtonAction::SetHidden { targets, .. }) = &action {
-        if targets.is_empty() {
-            return Err(EditError::ButtonActionHideNoTargets);
-        }
-        for name in targets {
-            match forms_author::resolve_field_path(&this.graph(), name)? {
-                forms_author::FieldPath::Terminal { .. } => {}
-                forms_author::FieldPath::Grouping { .. } => {
-                    return Err(EditError::ButtonActionHideTargetNotTerminal {
-                        name: name.clone(),
-                    });
-                }
-                forms_author::FieldPath::Vacant { .. } => {
-                    return Err(EditError::FieldNotFound { name: name.clone() });
-                }
-            }
-        }
-    }
-
-    let widget = field
-        .widgets
-        .first()
-        .ok_or_else(|| EditError::FieldNotFound {
-            name: fqn.to_owned(),
-        })?
-        .clone();
-
-    let Some(Object::Dict(dict)) = this.value(widget.id) else {
-        return Err(EditError::NotADictionary {
-            id: widget.id,
-            key: "A",
-        });
-    };
-    let mut updated = dict.clone();
-
-    // What was there, named rather than modelled -- see
-    // `ButtonActionChange::replaced`.
-    let replaced = {
-        let g = this.graph();
-        updated
-            .get(b"A")
-            .map(|a| g.resolve(a))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"S").and_then(Object::as_name))
-            .map(|n| String::from_utf8_lossy(n.as_bytes()).into_owned())
-    };
-
-    match &action {
-        None => {
-            updated.remove(b"A");
-        }
-        Some(ButtonAction::ResetForm { scope }) => {
-            let mut a = Dict::new();
-            a.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            a.insert(Name::from(b"S"), Object::Name(Name::from(b"ResetForm")));
-            match scope {
-                // `/Fields` OMITTED, not an empty array. §12.7.5.3: "If
-                // this entry is omitted, the Include/Exclude flag shall be
-                // ignored; all fields ... are reset." An empty array would
-                // mean "reset exactly these zero fields" -- a different
-                // document, and the opposite of what was asked for.
-                ResetScope::All => {}
-                ResetScope::Only(names) => {
-                    a.insert(Name::from(b"Fields"), EditSession::fqn_array(names));
-                }
-                ResetScope::Except(names) => {
-                    a.insert(Name::from(b"Fields"), EditSession::fqn_array(names));
-                    // Table 239 bit 1 = Include/Exclude. Set = exclude.
-                    a.insert(Name::from(b"Flags"), Object::Integer(1));
-                }
-            }
-            updated.insert(Name::from(b"A"), Object::Dict(a));
-        }
-        Some(ButtonAction::SubmitForm(spec)) => {
-            let mut a = Dict::new();
-            a.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            a.insert(Name::from(b"S"), Object::Name(Name::from(b"SubmitForm")));
-            // §13.3's minimum conformant object: the Filespec DICTIONARY
-            // with `/FS /URL`, never a bare string. A bare string is a
-            // FILE-SYSTEM PATH by §7.11.2 and the standard states no reader
-            // rule for one here (`SF-A1`).
-            let mut f = Dict::new();
-            f.insert(Name::from(b"Type"), Object::Name(Name::from(b"Filespec")));
-            f.insert(Name::from(b"FS"), Object::Name(Name::from(b"URL")));
-            f.insert(
-                Name::from(b"F"),
-                Object::String(spec.url.clone().into_bytes()),
-            );
-            a.insert(Name::from(b"F"), Object::Dict(f));
-            match &spec.scope {
-                SubmitScope::All => {}
-                SubmitScope::Only(names) | SubmitScope::Except(names) => {
-                    a.insert(Name::from(b"Fields"), EditSession::fqn_array(names));
-                }
-            }
-            // `/Flags` is written EXPLICITLY even when it is 0. Table 236
-            // defaults it to 0, and 0 means FDF-by-POST -- a decision the
-            // standard makes, not an absence of one. Writing it says which
-            // payload was chosen instead of leaving a reader to infer it.
-            a.insert(
-                Name::from(b"Flags"),
-                Object::Integer(i64::from(EditSession::submit_flag_word(spec))),
-            );
-            updated.insert(Name::from(b"A"), Object::Dict(a));
-        }
-        Some(ButtonAction::GoToPage { page_index, view }) => {
-            // Resolved here rather than earlier so the failure path is a
-            // plain `?`. Nothing has been written yet -- the single
-            // `commit` is below the match -- so returning from inside it
-            // still leaves the document untouched.
-            let pages = this.pages()?;
-            let count = pages.len();
-            let page = pages.get(*page_index).ok_or(EditError::PageOutOfRange {
-                index: *page_index,
-                count,
-            })?;
-            let (page_id, crop, view) = (page.id, page.crop_box, *view);
-            let mut a = Dict::new();
-            a.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            a.insert(Name::from(b"S"), Object::Name(Name::from(b"GoTo")));
-            // Table 151: `page` is an INDIRECT REFERENCE to a page object.
-            // That is what makes the destination survive a reorder without
-            // anything having to rewrite it.
-            let mut d = vec![Object::Reference(page_id)];
-            match view {
-                PageView::WholePage => d.push(Object::Name(Name::from(b"Fit"))),
-                PageView::FullWidth => {
-                    d.push(Object::Name(Name::from(b"FitH")));
-                    d.push(Object::Real(crop.ury));
-                }
-                PageView::TopLeft => {
-                    d.push(Object::Name(Name::from(b"XYZ")));
-                    d.push(Object::Real(crop.llx));
-                    d.push(Object::Real(crop.ury));
-                    // `null` zoom = "retain unchanged" (Table 151). Note
-                    // the 0-means-null equivalence is stated ONLY for zoom,
-                    // never for left/top, so the two coordinates above are
-                    // literal even when they are 0.
-                    d.push(Object::Null);
-                }
-            }
-            a.insert(Name::from(b"D"), Object::Array(d));
-            updated.insert(Name::from(b"A"), Object::Dict(a));
-        }
-        Some(ButtonAction::SetHidden { targets, hidden }) => {
-            let mut a = Dict::new();
-            a.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            a.insert(Name::from(b"S"), Object::Name(Name::from(b"Hide")));
-            // Table 210 permits a single reference, a single name string,
-            // or an array of either. One target is written as a bare
-            // string -- the form the clause states first and the form real
-            // producers emit -- and several as an array. A one-element
-            // array would be equally legal and needlessly unlike every
-            // other file.
-            let t = match targets.as_slice() {
-                [one] => Object::String(encode_text_string(one)),
-                many => EditSession::fqn_array(many),
-            };
-            a.insert(Name::from(b"T"), t);
-            // `/H` WRITTEN IN BOTH CASES. Its default is TRUE (hide),
-            // so omitting it for the `false` case -- the "absent means
-            // off" reflex -- would author a button that does the OPPOSITE
-            // of its caption.
-            a.insert(Name::from(b"H"), Object::Boolean(*hidden));
-            updated.insert(Name::from(b"A"), Object::Dict(a));
-        }
-        Some(ButtonAction::Named(named)) => {
-            let mut a = Dict::new();
-            a.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            a.insert(Name::from(b"S"), Object::Name(Name::from(b"Named")));
-            a.insert(
-                Name::from(b"N"),
-                Object::Name(Name::from(named.as_pdf_name())),
-            );
-            updated.insert(Name::from(b"A"), Object::Dict(a));
-        }
-        Some(ButtonAction::Uri { uri }) => {
-            let mut a = Dict::new();
-            a.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-            a.insert(Name::from(b"S"), Object::Name(Name::from(b"URI")));
-            // Table 206's `/URI` is a plain string, NOT a file
-            // specification -- unlike a submit's `/F`, which is. Two
-            // destinations, two encodings, in adjacent clauses.
-            a.insert(Name::from(b"URI"), Object::String(uri.clone().into_bytes()));
-            updated.insert(Name::from(b"A"), Object::Dict(a));
-        }
-    }
-
-    // Computed BEFORE the commit, from the form as parsed above, so the
-    // disclosure describes the same document the action was written into.
-    let submit = match &action {
-        Some(ButtonAction::SubmitForm(spec)) => Some(EditSession::disclose_submit(&form, spec)),
-        _ => None,
-    };
-    let hide = match &action {
-        Some(ButtonAction::SetHidden { targets, hidden }) => {
-            // Counted off the same parsed form the refusals used, so the
-            // disclosure describes the document the action was written
-            // into rather than a re-parse of it.
-            let mut widgets_affected = 0;
-            let mut targets_without_widgets = Vec::new();
-            for name in targets {
-                let count = form
-                    .fields
-                    .iter()
-                    .filter(|f| &f.fully_qualified_name == name)
-                    .map(|f| f.widgets.len())
-                    .sum::<usize>();
-                if count == 0 {
-                    targets_without_widgets.push(name.clone());
-                }
-                widgets_affected += count;
-            }
-            Some(HideDisclosure {
-                targets: targets.clone(),
-                shows: !*hidden,
-                widgets_affected,
-                targets_without_widgets,
-            })
-        }
-        _ => None,
-    };
-
-    let objects = vec![ObjectWrite {
-        id: widget.id,
-        before: this.core.state.get(&widget.id).cloned(),
-        after: Some(Object::Dict(updated)),
-    }];
-    this.commit(Command {
-        kind: CommandKind::SetButtonAction {
-            removed: action.is_none(),
-        },
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
-
-    Ok(ButtonActionChange {
-        name: fqn.to_owned(),
-        replaced,
-        applied: action,
-        submit,
-        hide,
-    })
 }

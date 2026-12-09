@@ -208,13 +208,13 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # means -- hidden field values, a password field, a local file carried off
     # the machine, the document's own path. A field dropped on the floor here
     # is not an unstated number, it is an undisclosed exfiltration.
-    ("crates/pdfcer-core/src/edit.rs", "SubmitDisclosure"),
+    ("crates/pdfcer-forms/src/field_action/button.rs", "SubmitDisclosure"),
     # `Pass 183.1`. Smaller than its sibling and on the list for the same
     # reason: every field is the gap between what the operator NAMED and what
     # will actually move -- widgets on pages they were not looking at, and
     # named fields that own no widget at all, for which the button they just
     # made does nothing.
-    ("crates/pdfcer-core/src/edit.rs", "HideDisclosure"),
+    ("crates/pdfcer-forms/src/field_action/button.rs", "HideDisclosure"),
     # `Pass 184.0` criterion A. `FieldRename` has carried a rule-4 disclosure
     # since it was written -- `descendants_renamed`, the count that tells an
     # operator a one-field request renamed six -- and was never on this list,

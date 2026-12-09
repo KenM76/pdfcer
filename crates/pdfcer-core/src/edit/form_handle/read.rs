@@ -174,49 +174,7 @@ impl<'a> Forms<'a> {
     ///   is refused on the same footing as writing, so a shell cannot discover
     ///   through this verb a field it would be refused permission to change.
     pub fn button_action(self, fqn: &str) -> Result<ButtonActionState, EditError> {
-        let form = forms::parse_acroform(&self.session.graph()).ok_or_else(|| {
-            EditError::FieldNotFound {
-                name: fqn.to_owned(),
-            }
-        })?;
-        let field = form
-            .fields
-            .iter()
-            .find(|f| f.fully_qualified_name == fqn)
-            .ok_or_else(|| EditError::FieldNotFound {
-                name: fqn.to_owned(),
-            })?;
-        if field.field_type != Some(forms::FieldType::Button)
-            || !field.flags.has(forms::FieldFlags::PUSHBUTTON)
-        {
-            return Err(EditError::ButtonActionWrongFieldType {
-                name: fqn.to_owned(),
-            });
-        }
-        let Some(widget) = field.widgets.first() else {
-            return Ok(ButtonActionState::None);
-        };
-        let g = self.session.graph();
-        let Some(Object::Dict(dict)) = self.session.value(widget.id) else {
-            return Ok(ButtonActionState::None);
-        };
-        let Some(Object::Dict(action)) = dict.get(b"A").map(|a| g.resolve(a)) else {
-            return Ok(ButtonActionState::None);
-        };
-        let Some(subtype) = action.get(b"S").and_then(Object::as_name) else {
-            // An `/A` with no `/S` is malformed. Reported as `Unmodelled` with
-            // an empty name rather than `None`: there IS something there, and
-            // saying "does nothing" would be the sneaky answer.
-            return Ok(ButtonActionState::Unmodelled(String::new()));
-        };
-        let name = String::from_utf8_lossy(subtype.as_bytes()).into_owned();
-        let pages: Vec<_> = self
-            .session
-            .pages()?
-            .into_iter()
-            .map(|p| (p.id, p.crop_box))
-            .collect();
-        Ok(read_button_action(&g, action, &name, &pages))
+        Ok(pdfcer_forms::verbs::button_action(&self.session.core, fqn)?)
     }
 
     /// Export the document's filled form-field data (Pass 7.1, §12.7.7).

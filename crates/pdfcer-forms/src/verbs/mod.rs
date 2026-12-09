@@ -1,0 +1,115 @@
+//! Form-field verb bodies over the session base (decision 230).
+//!
+//! Workspace-internal: `pdfcer_core::edit::FormsMut` is the public surface,
+//! and each of its methods here is a one-line delegator mapping
+//! `FormEditError` onto `pdfcer_core::edit::EditError` variant for variant.
+//! A verb takes any [`SessionHost`](pdfcer_session::apply::SessionHost), so
+//! the wrapper's commit hooks (decoration refresh, undo-group fold, page-model
+//! cache) run exactly as when the body lived in core.
+
+mod acroform;
+mod button;
+mod script;
+
+pub use acroform::{acroform_write, acroform_write_parts};
+pub use button::set_button_action;
+pub use script::{set_field_calculation, set_field_format, set_field_validation};
+
+pub use crate::field_action::readback::button_action;
+
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::PageTreeError;
+use pdfcer_session::session::{SessionCore, encryption_forbids};
+use pdfcer_session::signature_status::{SignatureCensus, census};
+
+use crate::forms_author::FormAuthorError;
+
+/// A refusal from a verb in this module, one variant per
+/// `pdfcer_core::edit::EditError` variant of the same name and shape; the
+/// meaning and the operator-facing message live on that type.
+///
+/// Workspace-internal. Exhaustive on purpose, so core's `From` impl fails to
+/// compile when a variant is added here without its counterpart.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)] // each variant is documented on its EditError twin
+pub enum FormEditError {
+    PageOutOfRange {
+        index: usize,
+        count: usize,
+    },
+    PageTree(PageTreeError),
+    NotADictionary {
+        id: ObjId,
+        key: &'static str,
+    },
+    ButtonActionWrongFieldType {
+        name: String,
+    },
+    FieldScriptWrongFieldType {
+        name: String,
+        article: &'static str,
+        kind: &'static str,
+        trigger: &'static str,
+    },
+    FieldScriptOperandUnusable {
+        name: String,
+        operand: String,
+        why: &'static str,
+    },
+    FieldScriptNotEmittable {
+        name: String,
+        why: &'static str,
+    },
+    ButtonActionDestination {
+        url: String,
+        why: &'static str,
+    },
+    ButtonActionSubmitFlags {
+        why: &'static str,
+    },
+    ButtonActionHideTargetNotTerminal {
+        name: String,
+    },
+    ButtonActionHideNoTargets,
+    FieldAuthoring(FormAuthorError),
+    CertificationForbidsChange {
+        permission: u8,
+    },
+    DocumentEncrypted,
+    FieldNotFound {
+        name: String,
+    },
+}
+
+impl From<PageTreeError> for FormEditError {
+    fn from(e: PageTreeError) -> Self {
+        Self::PageTree(e)
+    }
+}
+
+impl From<FormAuthorError> for FormEditError {
+    fn from(e: FormAuthorError) -> Self {
+        Self::FieldAuthoring(e)
+    }
+}
+
+/// Refuse when the document's encryption withholds `ModifyContents`.
+fn refuse_if_encrypted(core: &SessionCore) -> Result<(), FormEditError> {
+    if encryption_forbids(&core.base, &[PermissionBit::ModifyContents]) {
+        return Err(FormEditError::DocumentEncrypted);
+    }
+    Ok(())
+}
+
+/// Refuse when a certification signature's `/P` forbids a structural change
+/// (ISO 32000-1 §12.8.2.2); the twin of core's `check_certification`.
+fn check_certification(core: &SessionCore) -> Result<SignatureCensus, FormEditError> {
+    let found = census(core);
+    if found.forbids_structural_change() {
+        return Err(FormEditError::CertificationForbidsChange {
+            permission: found.certification_permission.unwrap_or(2),
+        });
+    }
+    Ok(found)
+}

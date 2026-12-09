@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 38146
+file pdfcer-core/src/edit.rs | 34957
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -197,7 +197,7 @@ fn pdfcer-cli/src/sign.rs::report_assemble | 99
 fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack | 91
 fn pdfcer-cli/src/structure.rs::cmd_list_objects | 90
 fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
-fn pdfcer-core/src/edit.rs::acroform_write_parts | 82
+fn pdfcer-forms/src/verbs/acroform.rs::acroform_write_parts | 82
 fn pdfcer-core/src/edit.rs::add_image | 113
 fn pdfcer-core/src/edit.rs::add_markup_inner | 156
 fn pdfcer-core/src/edit.rs::add_replace_text | 90
@@ -210,7 +210,7 @@ fn pdfcer-core/src/edit.rs::apply_ink_edit | 122
 fn pdfcer-core/src/edit.rs::build_button_states | 137
 fn pdfcer-core/src/edit.rs::button_ap_plan | 112
 fn pdfcer-core/src/edit.rs::delete_layer | 134
-fn pdfcer-core/src/edit.rs::disclose_submit | 109
+fn pdfcer-forms/src/verbs/button.rs::disclose_submit | 109
 fn pdfcer-core/src/edit.rs::dropped_properties | 83
 fn pdfcer-core/src/edit.rs::edit_default_config | 95
 fn pdfcer-core/src/edit.rs::embed_fonts | 121
@@ -242,7 +242,7 @@ fn pdfcer-core/src/edit.rs::reshape_spec | 110
 fn pdfcer-core/src/edit.rs::reusable_sig_field | 153
 fn pdfcer-core/src/edit.rs::rewrite_oc_sections | 144
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
-fn pdfcer-core/src/edit.rs::set_field_script | 181
+fn pdfcer-forms/src/verbs/script.rs::set_field_script | 161
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
 fn pdfcer-core/src/edit.rs::sign_impl | 473
 fn pdfcer-core/src/edit.rs::stage_layer_edit | 100
@@ -265,7 +265,7 @@ fn pdfcer-core/src/edit/dimension_handle/author.rs::delete_dimension | 83
 fn pdfcer-core/src/edit/dimension_handle/author.rs::place_dimension | 122
 fn pdfcer-core/src/edit/dimension_handle/groups.rs::delete_dimension_group_with | 91
 fn pdfcer-core/src/edit/dimension_handle/props.rs::set_dimension_label | 120
-fn pdfcer-core/src/edit/form_handle/actions.rs::set_button_action | 325
+fn pdfcer-forms/src/verbs/button.rs::set_button_action | 307
 fn pdfcer-core/src/edit/form_handle/author_button.rs::add_push_button | 185
 fn pdfcer-core/src/edit/form_handle/author_button.rs::add_radio_button | 222
 fn pdfcer-core/src/edit/form_handle/author_text.rs::add_check_box | 197
@@ -509,7 +509,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 873
+type pdfcer-core::EditSession | 851
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
 type pdfcer-render::Interpreter | 90
