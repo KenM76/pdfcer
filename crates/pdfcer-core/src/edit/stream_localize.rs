@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 
 use super::{Command, CommandKind, DecoupledContent, EditSession, ObjectWrite};
 use crate::object::ObjId;
-use crate::text_edit::edit::make_raw_stream;
 use crate::view::DocumentView;
+use pdfcer_model::authoring::make_raw_stream;
 
 impl EditSession {
     /// The command writing `new_content` into the single stream it changed,

@@ -3914,7 +3914,7 @@ fn plan_font(
                     .and_then(Object::as_dict)
                     .cloned()
                     .unwrap_or_default();
-                let key = crate::text_edit::addtext::pick_font_name(&existing_fonts);
+                let key = pdfcer_model::authoring::pick_font_name(&existing_fonts);
                 let created = CreatedFont {
                     key: key.clone(),
                     face: CreatedFace::Simple(dict.clone()),
@@ -4024,7 +4024,7 @@ fn plan_embedded_font(
         .and_then(Object::as_dict)
         .cloned()
         .unwrap_or_default();
-    let key = crate::text_edit::addtext::pick_font_name(&existing_fonts);
+    let key = pdfcer_model::authoring::pick_font_name(&existing_fonts);
     let disclosures = vec![format!(
         "font: '{}' was not in this document, so pdfcer EMBEDDED a subset of it as /{}: {} \
          glyph(s), {} byte(s) of font program, as a Type0 font with Identity-H encoding (ISO \

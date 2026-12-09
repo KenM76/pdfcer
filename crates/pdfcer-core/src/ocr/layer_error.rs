@@ -13,7 +13,7 @@ pub enum OcrLayerError {
     PageIndex(usize),
     /// The document is encrypted and this edit is not permitted: see
     /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
-    #[error("{}", crate::edit::ENCRYPTED_EDIT_REFUSED)]
+    #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// The recognised page contained no word that could be written.
     ///

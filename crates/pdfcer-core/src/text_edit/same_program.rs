@@ -284,7 +284,7 @@ pub(crate) fn shared_objects(
 ) -> Result<(Dict, Vec<(ObjId, Object)>), String> {
     use crate::object::Name;
     let cmap = plan.to_unicode_cmap();
-    let to_unicode = crate::text_edit::edit::make_raw_stream(stage(&cmap), cmap.len());
+    let to_unicode = pdfcer_model::authoring::make_raw_stream(stage(&cmap), cmap.len());
     let built = crate::font_embed::build_objects(plan, font_id.num, Object::Null, Object::Null)
         .map_err(|e| e.to_string())?;
     let unicode_id = ObjId::new(

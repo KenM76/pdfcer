@@ -179,11 +179,12 @@ use crate::linebreak::greedy_pack;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::{self, Page, PageTreeError, Rect};
 use crate::span::ByteSpan;
-use crate::text_edit::edit::make_raw_stream;
 use crate::text_edit::encoding::{InverseEncoding, Refusal};
 use crate::text_edit::reflow::{BlockAlignment, align_origin_x, line_natural_width};
 use crate::writer::content::{emit_literal_string, emit_number};
 use crate::writer::{DirtySet, SaveOptions, WriteError, save_incremental};
+use pdfcer_model::authoring::make_raw_stream;
+use pdfcer_model::authoring::pick_font_name;
 
 /// Ascent as a fraction of the effective size — the SAME 0.75·size the 14.0
 /// block model and the 15.x reflow engine use for their line boxes, so a
@@ -881,15 +882,10 @@ pub fn add_text(doc: &Document, req: &AddTextRequest) -> Result<AddTextOutcome, 
 
     // An embedded face uses `font_num..font_num + 5`.
     let first_free = font_num.checked_add(if prep.embed.is_some() { 5 } else { 1 });
-    let contents = one_shot_contents(
-        &prep.append,
-        content_id,
-        first_free,
-        base_len,
-        &mut staging,
-        &mut dirty,
-    )
-    .ok_or(AddTextError::ObjectNumbersExhausted)?;
+    let contents = prep
+        .append
+        .finish_staged(content_id, first_free, base_len, &mut staging, &mut dirty)
+        .ok_or(AddTextError::ObjectNumbersExhausted)?;
     let new_page = prep.build_page_dict(contents, font_id);
     dirty.replace(prep.page_id, Object::Dict(new_page));
     dirty.set_staging(staging);
@@ -1318,35 +1314,6 @@ pub(crate) fn unique_subset_tag(tag: &str, taken: &BTreeSet<String>) -> String {
         }
     }
     candidate
-}
-
-/// For the one-shot writers: the `/Contents` value `plan` yields with
-/// `content_id` appended, staging a wrapper pair at `first_free` and the number
-/// after it when the plan needs one. `None` when the numbers run out.
-pub(crate) fn one_shot_contents(
-    plan: &page_tree::OverlayAppend,
-    content_id: ObjId,
-    first_free: Option<u32>,
-    base_len: usize,
-    staging: &mut Vec<u8>,
-    dirty: &mut DirtySet,
-) -> Option<Object> {
-    let pair = if plan.needs_wrap() {
-        let save = ObjId::new(first_free?, 0);
-        let restore = ObjId::new(save.num.checked_add(1)?, 0);
-        for (id, bytes) in [
-            (save, page_tree::WRAP_SAVE),
-            (restore, page_tree::WRAP_RESTORE),
-        ] {
-            let span = ByteSpan::new(base_len + staging.len(), bytes.len());
-            staging.extend_from_slice(bytes);
-            dirty.replace(id, make_raw_stream(span, bytes.len()));
-        }
-        Some(page_tree::WrapStreams { save, restore })
-    } else {
-        None
-    };
-    plan.finish(content_id, pair)
 }
 
 /// The five objects of an embedded subset (`/Type0` first, at `font_id`),
@@ -2302,21 +2269,6 @@ pub(crate) fn build_font_dict(
 pub(crate) fn std14_resource_dict(font: Std14) -> Object {
     let (_inverse, enc, symbolic) = face_encoding(font);
     build_font_dict(fontdata::std14_base_font_name(font), symbolic, enc, font)
-}
-
-/// Pick a `/Font` resource name not already present in `existing`.
-///
-/// `pdfceF1`, then `pdfceF2`, … — the first unused, so the new name can never
-/// shadow a font the original content stream depends on (§7.8.3: resource names
-/// are local to the stream, but the page and the appended stream SHARE one
-/// effective resource dict). The `pdfcer` prefix keeps it clear of the common
-/// `/F{n}` producer convention.
-pub(crate) fn pick_font_name(existing: &Dict) -> Vec<u8> {
-    (1u32..=u32::MAX)
-        .map(|n| format!("pdfceF{n}"))
-        .find(|cand| existing.get(cand.as_bytes()).is_none())
-        .unwrap_or_else(|| "pdfceFx".to_owned())
-        .into_bytes()
 }
 
 /// Bind a new `/Font` resource under `key` into `owner_id`'s effective

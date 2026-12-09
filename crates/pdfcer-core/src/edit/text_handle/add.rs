@@ -150,7 +150,7 @@ fn add_text(
 ) -> Result<crate::text_edit::AddTextReport, crate::text_edit::AddTextError> {
     use crate::text_edit::AddTextError as AtError;
     use crate::text_edit::addtext::plan_add_text;
-    use crate::text_edit::edit::make_raw_stream;
+    use pdfcer_model::authoring::make_raw_stream;
 
     // Guards mirror the free function and `add_markup`, in the SAME order
     // (encryption → certification → /Size-hides-objects): each is a named

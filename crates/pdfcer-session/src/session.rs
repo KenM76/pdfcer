@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
+use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, IndirectObject, ObjId, Object, Stream};
@@ -18,6 +19,19 @@ use crate::history::{self, Entry};
 /// as `pdfcer_core::edit::ENCRYPTED_EDIT_REFUSED`). It names no shell
 /// control; a shell words the remedy itself.
 pub const ENCRYPTED_EDIT_REFUSED: &str = "the document is encrypted, and either the password that opened it does not permit this edit (open it with the owner password) or it uses RC4, which is kept only when edits under RC4 are allowed";
+
+/// Whether an edit governed by any of `bits` is refused on `doc` — the one
+/// test every editing verb applies to an encrypted document.
+///
+/// A plain document is never refused. An encrypted one is refused when its
+/// save could not be appended (RC4, which pdfcer never writes) or when the
+/// password that opened it grants none of `bits` (ISO 32000-2 Table 22; the
+/// owner password grants every bit).
+#[must_use]
+pub fn encryption_forbids(doc: &Document, bits: &[PermissionBit]) -> bool {
+    doc.encryption()
+        .is_some_and(|e| e.edit_refusal(bits).is_some())
+}
 
 #[derive(Debug)]
 pub struct SessionCore {

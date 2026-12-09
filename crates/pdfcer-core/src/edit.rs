@@ -13349,7 +13349,7 @@ impl EditSession {
         mut prior: Vec<ObjectWrite>,
         disclosures: &mut Vec<String>,
     ) -> Result<(Command, Option<DecoupledContent>), EditError> {
-        use crate::text_edit::edit::make_raw_stream;
+        use pdfcer_model::authoring::make_raw_stream;
         let is_page_stream = page.contents.first() == Some(&content_id);
         let shared = if is_page_stream {
             self.content_streams_shared_with_other_pages(page)?
@@ -13415,7 +13415,7 @@ impl EditSession {
     /// surgery because `add_text`/`add_image`/`paste_objects` append a fresh
     /// extra after the first rewrite.
     fn empty_folded_extras(&mut self, page: &Page, content_id: ObjId) -> Vec<ObjectWrite> {
-        use crate::text_edit::edit::make_raw_stream;
+        use pdfcer_model::authoring::make_raw_stream;
         let mut extras = Vec::new();
         for id in page.contents.iter().skip(1) {
             if *id == content_id {
@@ -13468,7 +13468,7 @@ impl EditSession {
         shared: &BTreeSet<ObjId>,
         mut prior: Vec<ObjectWrite>,
     ) -> Result<(Command, Option<DecoupledContent>), EditError> {
-        use crate::text_edit::edit::make_raw_stream;
+        use pdfcer_model::authoring::make_raw_stream;
         let target = if shared.contains(&content_id) {
             ObjId::new(self.alloc_number()?, 0)
         } else {

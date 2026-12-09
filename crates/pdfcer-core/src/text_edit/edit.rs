@@ -128,6 +128,7 @@ use crate::text_state::{AmbientTextState, TextStateParam};
 use crate::view::DocumentView;
 use crate::writer::content::{emit_literal_string, emit_number};
 use crate::writer::{DirtySet, SaveOptions, WriteError, save_incremental};
+use pdfcer_model::authoring::make_raw_stream;
 
 pub use pdfcer_text::edit_preview::{PreviewColour, PreviewGlyph, TextEditPreview};
 
@@ -5863,25 +5864,6 @@ fn wall_clock_pdf_date() -> Option<String> {
         let digits: String = iso.chars().filter(char::is_ascii_digit).collect();
         Some(format!("D:{digits}Z"))
     }
-}
-
-/// A raw (unfiltered) content stream object with the given data span and
-/// length — the edited content is emitted verbatim, no `/Filter`.
-///
-/// `pub(crate)` so the session-integrated
-/// [`EditSession::edit_text`](crate::edit::EditSession::edit_text) (Pass 14.3
-/// §0.2) builds the identical replacement Stream object the free-function
-/// `write_incremental` path builds — one definition, no drift.
-pub(crate) fn make_raw_stream(span: ByteSpan, len: usize) -> Object {
-    let mut dict = Dict::new();
-    dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(len).unwrap_or(i64::MAX)),
-    );
-    Object::Stream(Stream {
-        dict,
-        data_span: span,
-    })
 }
 
 // ===================================================================

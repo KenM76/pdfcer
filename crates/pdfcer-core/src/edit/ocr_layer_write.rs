@@ -12,7 +12,7 @@ use crate::ocr::layer::{
 };
 use crate::ocr::marker::LayerStrip;
 use crate::page_tree::WrapStreams;
-use crate::text_edit::edit::make_raw_stream;
+use pdfcer_model::authoring::make_raw_stream;
 
 impl EditSession {
     /// The refusals every OCR write makes before any work, in the order

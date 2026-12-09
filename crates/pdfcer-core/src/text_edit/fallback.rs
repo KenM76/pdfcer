@@ -459,7 +459,7 @@ fn resolve_face(at: &RunAt<'_>, face: &FallbackFace) -> Result<ResolvedFace, Str
             let Object::Dict(dict) = addtext::std14_resource_dict(std14) else {
                 return Err("the standard-14 font dictionary did not build".to_owned());
             };
-            let key = addtext::pick_font_name(&fonts);
+            let key = pdfcer_model::authoring::pick_font_name(&fonts);
             Ok(ResolvedFace {
                 font: ExtractFont::resolve(at.doc, &dict),
                 created: Some(CreatedFont {
@@ -478,7 +478,7 @@ fn resolve_face(at: &RunAt<'_>, face: &FallbackFace) -> Result<ResolvedFace, Str
         FallbackFace::Embedded(plan) => {
             let plan = addtext::with_file_unique_plan_tag(plan, at.doc);
             let (dict, font) = embedded_probe(at.doc, &plan)?;
-            let key = addtext::pick_font_name(&fonts);
+            let key = pdfcer_model::authoring::pick_font_name(&fonts);
             let cids = plan.glyphs.iter().map(|g| (g.unicode, g.cid)).collect();
             Ok(ResolvedFace {
                 key: key.clone(),
@@ -514,7 +514,7 @@ fn resolve_same_program(
         .and_then(Object::as_dict)
         .cloned()
         .unwrap_or_default();
-    let key = addtext::pick_font_name(&fonts);
+    let key = pdfcer_model::authoring::pick_font_name(&fonts);
     let cids = built
         .plan
         .glyphs

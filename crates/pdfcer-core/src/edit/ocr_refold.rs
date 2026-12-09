@@ -4,7 +4,7 @@
 use super::{Command, CommandKind, DecoupledContent, EditSession, ObjectWrite};
 use crate::object::ObjId;
 use crate::ocr::refold::{Refold, restate};
-use crate::text_edit::edit::make_raw_stream;
+use pdfcer_model::authoring::make_raw_stream;
 
 impl EditSession {
     /// One command writing `r` across the page: `/Contents[0]` gets the edited

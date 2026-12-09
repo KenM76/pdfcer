@@ -33,6 +33,7 @@
     clippy::unimplemented
 )]
 
+pub mod authoring;
 pub mod civil;
 pub mod content;
 pub mod crypto;

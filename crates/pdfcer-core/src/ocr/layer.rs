@@ -130,10 +130,9 @@ use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree;
 use crate::span::ByteSpan;
-use crate::text_edit::addtext::pick_font_name;
-use crate::text_edit::edit::make_raw_stream;
 use crate::vartext::standard14_font_dict;
 use crate::writer::{DirtySet, SaveOptions, save_incremental};
+use pdfcer_model::authoring::{make_raw_stream, pick_font_name};
 
 use super::OcrPage;
 use super::editable::{ImageTarget, ImageWrite, OcrOutput};
@@ -681,15 +680,10 @@ pub fn add_ocr_layer(
         dirty.replace(id, image.staged(start + staging.len()));
         staging.extend_from_slice(&image.data);
     }
-    let contents = crate::text_edit::addtext::one_shot_contents(
-        &prep.append,
-        content_id,
-        next,
-        start,
-        &mut staging,
-        &mut dirty,
-    )
-    .ok_or_else(exhausted)?;
+    let contents = prep
+        .append
+        .finish_staged(content_id, next, start, &mut staging, &mut dirty)
+        .ok_or_else(exhausted)?;
     dirty.replace(
         prep.page_id,
         Object::Dict(prep.build_page_dict(contents, font_id, &clones)),
@@ -707,10 +701,10 @@ pub fn add_ocr_layer(
 /// certification (§12.8.4 Table 258, `/P` absent means 2 per Table 254),
 /// by the same machinery as `add_text`.
 fn one_shot_guards(doc: &Document) -> Result<(), OcrLayerError> {
-    if crate::encryption_gate::forbids(doc, &[PermissionBit::ModifyContents]) {
+    if pdfcer_session::session::encryption_forbids(doc, &[PermissionBit::ModifyContents]) {
         return Err(OcrLayerError::Encrypted);
     }
-    let census = crate::signature::census(doc);
+    let census = pdfcer_session::signature_status::census(doc);
     if census.forbids_structural_change() {
         return Err(OcrLayerError::CertificationForbidsChange {
             permission: census.certification_permission.unwrap_or(2),

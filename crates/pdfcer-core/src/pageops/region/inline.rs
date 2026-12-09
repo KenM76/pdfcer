@@ -534,7 +534,7 @@ fn write(
     let mut dirty = DirtySet::empty();
     dirty.replace(
         content_id,
-        crate::text_edit::edit::make_raw_stream(span, len),
+        pdfcer_model::authoring::make_raw_stream(span, len),
     );
     dirty.replace(page.id, Object::Dict(page_dict));
     // bypass-exempt: as above, the staged bytes are the new content stream.

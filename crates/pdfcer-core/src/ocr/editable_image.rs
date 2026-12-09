@@ -13,8 +13,8 @@ use crate::image_codec::Codec;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::{Page, Rect};
 use crate::redact_image::Decoded;
-use crate::vector::geometry::{Matrix, Point};
 use crate::view::DocumentView;
+use pdfcer_geom::geometry::{Matrix, Point};
 
 use super::editable::{EditableImageCodec, SuspectReason};
 

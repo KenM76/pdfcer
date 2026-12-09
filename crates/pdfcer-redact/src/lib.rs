@@ -129,6 +129,7 @@ use crate::vartext::Quadding;
 use crate::vector::{Paint as PathPaint, PathRecord};
 use crate::writer::content::{ContentBuilder, Paint, emit_literal_string, emit_number};
 use crate::writer::{SaveOptions, WriteError, save_full};
+use pdfcer_model::authoring::make_raw_stream;
 use pdfcer_model::device_color::Color;
 use pdfcer_text::text_extract::UnmappableCode;
 
@@ -2628,20 +2629,6 @@ fn alloc(next: &mut u32) -> u32 {
     let n = *next;
     *next = next.saturating_add(1);
     n
-}
-
-/// A raw (unfiltered) content stream object with the given data span and
-/// length. No `/Filter`: the redacted content is emitted verbatim.
-fn make_raw_stream(span: ByteSpan, len: usize) -> Object {
-    let mut dict = Dict::new();
-    dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(len).unwrap_or(i64::MAX)),
-    );
-    Object::Stream(Stream {
-        dict,
-        data_span: span,
-    })
 }
 
 /// Resolve one page's `/Redact` annotations into geometry, or `None` if
