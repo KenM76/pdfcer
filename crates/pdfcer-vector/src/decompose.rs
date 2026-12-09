@@ -806,7 +806,7 @@ pub struct TextObject {
     /// **A page-space transform needs it for every kind.** `cm` composes into
     /// the CTM in force at that point in the stream, so expressing a
     /// page-space matrix as a local one requires the object's own CTM
-    /// (`pdfcer_core::vector::plan_transform_many` derives `CTM x M x CTM-inverse`
+    /// (`pdfcer_vector::plan_transform_many` derives `CTM x M x CTM-inverse`
     /// from it). Without this field a text object would have had to be
     /// transformed as if its CTM were the identity — correct on a page a
     /// producer never scaled, and silently wrong at a slant everywhere else.
@@ -939,7 +939,7 @@ pub struct TextRun {
     /// # Why a run needs this and a subpath does not
     ///
     /// A path operator's operands are in USER space, so
-    /// `plan_move_subpath` (`pdfcer_core::vector::edit::plan_move_subpath`) converts
+    /// `plan_move_subpath` (`pdfcer_vector::edit::plan_move_subpath`) converts
     /// a page-space drag with one matrix — the object's
     /// [`ctm`](TextObject::ctm) — and rewrites the numbers in place.
     ///
@@ -1381,7 +1381,7 @@ pub struct FormLeaf {
     /// Without this field the only orderings available are "all leaves first"
     /// or "all leaves last", and both are wrong for any page that draws
     /// anything outside its forms. With it, a caller — or
-    /// `pdfcer_core::vector::hit_test_point_deep` — can interleave the two lists into the
+    /// `pdfcer_vector::hit_test_point_deep` — can interleave the two lists into the
     /// order the renderer actually painted them.
     pub paint_order: usize,
     /// **The matrix that placed this leaf's directly-enclosing form on the

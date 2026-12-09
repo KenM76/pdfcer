@@ -13,11 +13,11 @@ use super::decompose::{
 use super::geometry::{Bounds, Point};
 use super::snap_annot::{OutlineKind, SnapGeometry};
 use super::snap_source::SnapSource;
-use crate::annot::{Annotation, oc_is_hidden, page_annotations};
-use crate::annot_author::{Quad, read_numbers};
-use crate::graph::ObjectGraph;
-use crate::object::ObjId;
-use crate::page_tree::Rect;
+use pdfcer_annot::annot::{Annotation, oc_is_hidden, page_annotations};
+use pdfcer_forms::annot_author::{Quad, read_numbers};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 /// Subtypes [`markup_snap_geometry`](super::markup_snap_geometry) reads.
 const SHAPE_MARKUPS: [&[u8]; 7] = [
@@ -80,7 +80,8 @@ pub fn annotation_snap_geometry<G: ObjectGraph + ?Sized>(
 }
 
 /// Whether `a` is not shown on screen with `hidden_layers` switched off.
-pub(crate) fn is_hidden<G: ObjectGraph + ?Sized>(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn is_hidden<G: ObjectGraph + ?Sized>(
     graph: &G,
     a: &Annotation,
     hidden_layers: &BTreeSet<ObjId>,

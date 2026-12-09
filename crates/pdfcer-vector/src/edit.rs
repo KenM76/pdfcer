@@ -20,19 +20,19 @@
 //! ([`mod@super::decompose`]), the numeric operands are rewritten (or the whole
 //! run removed), and ONLY the edited content stream is re-emitted; every
 //! other object in the file stays **byte-verbatim**. This module is the
-//! geometric mirror of [`crate::redact`]'s operator removal.
+//! geometric mirror of `pdfcer_core::redact`'s operator removal.
 //!
 //! ## What this module does and does not do (crate placement)
 //!
 //! It is a set of **pure planners**: each takes a tokenized
 //! [`ContentStream`] plus the target object (from the SAME decomposition)
 //! and returns the **new decoded content buffer** ([`PlannedEdit::content`])
-//! — it never touches a [`Document`](crate::document::Document), a writer,
+//! — it never touches a [`Document`](pdfcer_model::document::Document), a writer,
 //! or the undo stack. The session-integrated, one-undoable-command wrappers
 //! that stage the new bytes and re-emit exactly the edited stream live in
-//! [`crate::edit::EditSession`] (`move_object`/`delete_object`/`move_node`),
-//! mirroring how `crate::text_edit::edit::plan_edit` feeds
-//! [`crate::edit::EditSession::edit_text`]. The whole module is GUI-free
+//! `pdfcer_core::edit::EditSession` (`move_object`/`delete_object`/`move_node`),
+//! mirroring how `pdfcer_core::text_edit::edit::plan_edit` feeds
+//! `pdfcer_core::edit::EditSession::edit_text`. The whole module is GUI-free
 //! (`pdfcer-core`, no egui/eframe/winit/wgpu — the load-bearing invariant),
 //! so the eventual WASM fork inherits the surgery unchanged; the GUI owns
 //! only the drag gesture that produces the `(dx, dy)` / node index.
@@ -100,12 +100,13 @@
 //! half-applied). Degenerate coordinates (`NaN`, `±∞`, huge magnitudes) are
 //! re-emitted through [`emit_number`], which is total. The fuzz target
 //! `fuzz/fuzz_targets/vector_edit.rs` drives exactly these shapes.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::annot_author::Color;
-use crate::content::{ContentStream, ContentToken, ContentTokenKind};
-use crate::writer::content::emit_number;
+use pdfcer_forms::annot_author::Color;
+use pdfcer_model::content::{ContentStream, ContentToken, ContentTokenKind};
+use pdfcer_model::writer::content::emit_number;
 
 use super::decompose::{
     PathObject, RunPositioning, TextBoundsBasis, TextObject, TextRun, VectorObject,
@@ -113,7 +114,9 @@ use super::decompose::{
 use super::geometry::{Matrix, Point, rect_corners};
 
 mod keep_stroke;
+mod layer;
 mod node_shape;
+pub use layer::plan_set_layer;
 pub use node_shape::{
     NodeKind, SegmentKind, plan_convert_node, plan_convert_segment, plan_extend_path,
     plan_insert_node, plan_open_subpath,
@@ -123,7 +126,7 @@ pub use node_shape::{
 ///
 /// Every variant names a condition the operator (or the calling front end)
 /// can act on; there is deliberately no catch-all "edit failed" (mirrors
-/// [`crate::edit::EditError`]'s discipline). Surgery that cannot be
+/// `pdfcer_core::edit::EditError`'s discipline). Surgery that cannot be
 /// performed cleanly is refused **before** any byte is produced — the
 /// caller's session is never left half-edited (rule 4).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -531,7 +534,7 @@ pub enum VectorEditError {
     },
     /// The run asked to MOVE has no position of its own: it starts wherever
     /// the run before it left the pen (§9.4.2,
-    /// [`RunPositioning::Inherited`](crate::vector::RunPositioning::Inherited)).
+    /// [`RunPositioning::Inherited`](crate::RunPositioning::Inherited)).
     ///
     /// # Why this cannot be repaired the way an implicit subpath start was
     ///
@@ -559,7 +562,7 @@ pub enum VectorEditError {
         index: usize,
     },
     /// Moving this run would drag the run AFTER it along, because that one's
-    /// origin is [`Inherited`](crate::vector::RunPositioning::Inherited).
+    /// origin is [`Inherited`](crate::RunPositioning::Inherited).
     ///
     /// The exact twin of [`Self::DeleteWouldMoveNextRun`], raised for the
     /// exact same §9.4.2 fact, and deliberately a separate variant: the two
@@ -658,7 +661,7 @@ pub enum VectorEditError {
     #[error("a split before the object's first run divides nothing")]
     SplitAtObjectStart,
     /// A split was requested before a run whose origin is
-    /// [`Inherited`](crate::vector::RunPositioning::Inherited).
+    /// [`Inherited`](crate::RunPositioning::Inherited).
     ///
     /// §9.4.2: such a run starts wherever the previous show operator's advance
     /// left the pen, so it has no coordinates anywhere in the file. A split
@@ -765,9 +768,9 @@ pub struct PlannedEdit {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_move;
 ///
 /// let cs = ContentStream::parse(b"10 20 m 100 200 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -950,9 +953,9 @@ fn finish_many(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix};
-/// use pdfcer_core::vector::edit::object_move_refusal;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix};
+/// use pdfcer_vector::edit::object_move_refusal;
 ///
 /// let cs = ContentStream::parse(b"BT 10 700 Td (A) Tj ET 0 0 m 5 5 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -1071,9 +1074,9 @@ fn text_move_edits(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move_text_object;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_move_text_object;
 ///
 /// let src = b"BT /F1 10 Tf 10 700 Td (A) Tj 0 -12 Td (B) Tj ET".to_vec();
 /// let cs = ContentStream::parse(src).unwrap();
@@ -1187,9 +1190,9 @@ fn push_operand_move(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix};
-/// use pdfcer_core::vector::edit::plan_move_objects_each;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix};
+/// use pdfcer_vector::edit::plan_move_objects_each;
 ///
 /// let cs = ContentStream::parse(b"0 0 m 5 5 l S 10 10 m 20 20 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -1332,206 +1335,6 @@ pub fn plan_delete_many(
     let touched = kept.len();
     let mut edits: Vec<(usize, usize, Vec<u8>)> =
         kept.into_iter().map(|(s, e)| (s, e, Vec::new())).collect();
-    Ok(PlannedEdit {
-        content: splice(&content.buf, &mut edits),
-        operators_touched: touched,
-        disclosures: Vec::new(),
-    })
-}
-
-/// A marked-content section open at some point of a content stream, as
-/// [`plan_set_layer`] tracks it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct OpenSection {
-    /// Byte range of the whole opening operation (`tag props BDC` / `tag BMC`).
-    start: usize,
-    end: usize,
-    /// The `/Properties` name when this is an `/OC` section.
-    oc_name: Option<Vec<u8>>,
-    /// `q` depth and text-object state when the section opened.
-    q_depth: usize,
-    in_bt: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct LayerState {
-    stack: Vec<OpenSection>,
-    q_depth: usize,
-    in_bt: bool,
-}
-
-/// **Put objects on a layer, or take them off every layer** (`Pass 358.4`).
-///
-/// `target` is the `/Properties` resource name already bound to the
-/// destination optional-content group; `None` leaves the objects on no layer.
-/// Each object's byte span gets `/OC /target BDC … EMC` around it (§8.11.3.2).
-/// When the object already sits inside `/OC` sections, those sections are
-/// closed just before the object and reopened, byte-verbatim, just after —
-/// every other object keeps the membership it had.
-///
-/// §14.6: marked-content sections shall nest with `BT`/`ET`, and (ISO 32000-2
-/// erratum #302) with `q`/`Q` and `BX`/`EX`. So an enclosing `/OC` section is
-/// only split where it opened at the object's own `q` depth and text-object
-/// state, and never where a non-`/OC` section (a structure tag carrying
-/// `/MCID`) lies between — splitting that would break the logical structure.
-///
-/// An object already on exactly `target` and nothing else is left alone and
-/// not counted in `operators_touched`.
-///
-/// # Errors
-///
-/// - [`VectorEditError::OverlappingObjectSpans`] — a torn selection, as in
-///   [`plan_delete_many`].
-/// - [`VectorEditError::LayerSectionHoldsTaggedContent`] — a non-`/OC`
-///   marked-content section sits inside the `/OC` section to be split.
-/// - [`VectorEditError::LayerSectionCrossesNesting`] — the `/OC` section
-///   opened at a different `q` depth or text-object state than the object.
-/// - [`VectorEditError::LayerSpanUnbalanced`] — the object's own span opens
-///   or closes marked content, `q` or `BT` without closing it.
-pub fn plan_set_layer(
-    content: &ContentStream,
-    objs: &[&VectorObject],
-    target: Option<&crate::object::Name>,
-) -> Result<PlannedEdit, VectorEditError> {
-    let mut spans: Vec<(usize, usize)> = objs
-        .iter()
-        .map(|o| {
-            let s = o.bytes();
-            (s.start, s.end())
-        })
-        .collect();
-    spans.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-    let mut kept: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
-    for (start, end) in spans {
-        match kept.last() {
-            Some(&(_, prev_end)) if end <= prev_end => continue,
-            Some(&(_, prev_end)) if start < prev_end => {
-                return Err(VectorEditError::OverlappingObjectSpans { start, end });
-            }
-            _ => kept.push((start, end)),
-        }
-    }
-
-    // Every span boundary, in order, with the state in force there.
-    let mut points: Vec<usize> = kept.iter().flat_map(|&(s, e)| [s, e]).collect();
-    points.sort_unstable();
-    points.dedup();
-    let mut states: BTreeMap<usize, LayerState> = BTreeMap::new();
-    let mut state = LayerState {
-        stack: Vec::new(),
-        q_depth: 0,
-        in_bt: false,
-    };
-    let mut next = 0usize;
-    for op in content.operations() {
-        let op_start = op
-            .operands
-            .first()
-            .map_or(op.operator.span.start, |t| t.span.start);
-        while let Some(&p) = points.get(next)
-            && p <= op_start
-        {
-            states.insert(p, state.clone());
-            next += 1;
-        }
-        let op_end = op.operator.span.end();
-        match op.operator_name(&content.buf) {
-            Some(b"q") => state.q_depth += 1,
-            Some(b"Q") => state.q_depth = state.q_depth.saturating_sub(1),
-            Some(b"BT") => state.in_bt = true,
-            Some(b"ET") => state.in_bt = false,
-            Some(b"BDC" | b"BMC") => {
-                let is_oc = op.operands.first().is_some_and(|t| {
-                    matches!(&t.kind, ContentTokenKind::Operand(crate::object::Object::Name(n)) if n.as_bytes() == b"OC")
-                });
-                let oc_name = match op.operands.get(1).map(|t| &t.kind) {
-                    Some(ContentTokenKind::Operand(crate::object::Object::Name(n))) if is_oc => {
-                        Some(n.as_bytes().to_vec())
-                    }
-                    _ => None,
-                };
-                state.stack.push(OpenSection {
-                    start: op_start,
-                    end: op_end,
-                    oc_name,
-                    q_depth: state.q_depth,
-                    in_bt: state.in_bt,
-                });
-            }
-            Some(b"EMC") => {
-                state.stack.pop();
-            }
-            _ => {}
-        }
-    }
-    for &p in points.get(next..).unwrap_or_default() {
-        states.insert(p, state.clone());
-    }
-
-    let target_bytes = target.map(|n| {
-        let mut out = b"/OC ".to_vec();
-        crate::writer::serialize::write_object(
-            &mut out,
-            &crate::object::Object::Name(n.clone()),
-            crate::object::ObjId::new(0, 0),
-            &[],
-            &crate::writer::IdentityEncoder,
-        );
-        out
-    });
-
-    let mut edits: Vec<(usize, usize, Vec<u8>)> = Vec::new();
-    let mut touched = 0usize;
-    for (start, end) in kept {
-        let (Some(at_start), Some(at_end)) = (states.get(&start), states.get(&end)) else {
-            continue;
-        };
-        if at_start != at_end {
-            return Err(VectorEditError::LayerSpanUnbalanced { start });
-        }
-        let first_oc = at_start.stack.iter().position(|s| s.oc_name.is_some());
-        let split: &[OpenSection] = match first_oc {
-            Some(k) => at_start.stack.get(k..).unwrap_or_default(),
-            None => &[],
-        };
-        if split.iter().any(|s| s.oc_name.is_none()) {
-            return Err(VectorEditError::LayerSectionHoldsTaggedContent { start });
-        }
-        if split
-            .iter()
-            .any(|s| s.q_depth != at_start.q_depth || s.in_bt != at_start.in_bt)
-        {
-            return Err(VectorEditError::LayerSectionCrossesNesting { start });
-        }
-        let already = match (split, target) {
-            ([], None) => true,
-            ([only], Some(t)) => only.oc_name.as_deref() == Some(t.as_bytes()),
-            _ => false,
-        };
-        if already {
-            continue;
-        }
-        touched += 1;
-        let mut before = Vec::new();
-        let mut after = Vec::new();
-        for _ in split {
-            before.extend_from_slice(b" EMC");
-        }
-        if let Some(t) = &target_bytes {
-            before.push(b' ');
-            before.extend_from_slice(t);
-            before.extend_from_slice(b" BDC");
-            after.extend_from_slice(b" EMC");
-        }
-        for s in split {
-            after.push(b' ');
-            after.extend_from_slice(content.buf.get(s.start..s.end).unwrap_or_default());
-        }
-        before.push(b' ');
-        after.push(b' ');
-        edits.push((start, start, before));
-        edits.push((end, end, after));
-    }
     Ok(PlannedEdit {
         content: splice(&content.buf, &mut edits),
         operators_touched: touched,
@@ -1729,7 +1532,8 @@ pub fn plan_transform_many(
 /// [`plan_transform_many`], plus the positions in `objs` of the objects
 /// whose line weight could not be kept under
 /// [`TransformOptions::scale_stroke_width`] `false`.
-pub(crate) fn plan_transform_many_reporting(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn plan_transform_many_reporting(
     content: &ContentStream,
     objs: &[&VectorObject],
     page_matrix: Matrix,
@@ -1848,9 +1652,9 @@ fn finish_transform(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, TransformOptions};
-/// use pdfcer_core::vector::edit::plan_transform_each;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, TransformOptions};
+/// use pdfcer_vector::edit::plan_transform_each;
 ///
 /// let cs = ContentStream::parse(b"0 0 m 5 5 l S 10 10 m 20 20 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -1872,7 +1676,8 @@ pub fn plan_transform_each(
 
 /// [`plan_transform_each`], plus the positions in `transforms` of the
 /// objects whose line weight could not be kept.
-pub(crate) fn plan_transform_each_reporting(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn plan_transform_each_reporting(
     content: &ContentStream,
     transforms: &[(&VectorObject, Matrix)],
     options: TransformOptions,
@@ -2015,7 +1820,7 @@ fn resolve_singular(
 ///
 /// It does not decide whether an object MAY be recoloured — refusing a spot
 /// ink is the session's job, because the session is what holds the
-/// [`crate::vector::PathPaint`] and what must report the refusal by name. A
+/// [`crate::PathPaint`] and what must report the refusal by name. A
 /// planner that silently skipped objects would make "nine of twelve changed"
 /// unreportable.
 pub fn plan_recolour(
@@ -2046,7 +1851,8 @@ pub fn plan_recolour(
 /// with `q`: the shape [`plan_recolour`] explains, shared by every verb that
 /// changes graphics state for chosen objects only. A span nested in another
 /// is wrapped once, with its container; partly overlapping spans refuse.
-pub(crate) fn plan_wrap(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn plan_wrap(
     content: &ContentStream,
     objs: &[&VectorObject],
     prefix: &[u8],
@@ -2057,7 +1863,8 @@ pub(crate) fn plan_wrap(
 
 /// [`plan_wrap`] with a prefix per object; a nested span takes its
 /// container's.
-pub(crate) fn plan_wrap_each(
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn plan_wrap_each(
     content: &ContentStream,
     objs: &[(&VectorObject, &[u8])],
 ) -> Result<PlannedEdit, VectorEditError> {
@@ -2211,9 +2018,9 @@ const fn object_ctm(o: &VectorObject) -> Matrix {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_delete_subpath;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_delete_subpath;
 ///
 /// // Three separate lines painted by ONE `S` — one object, three subpaths.
 /// let cs = ContentStream::parse(b"0 0 m 10 0 l 0 5 m 10 5 l 0 9 m 10 9 l S".to_vec()).unwrap();
@@ -2361,9 +2168,9 @@ pub fn plan_delete_subpath(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_delete_text_run;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_delete_text_run;
 ///
 /// // Two runs, each placed by its own `Tm`, so neither inherits.
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj 1 0 0 1 10 680 Tm (B) Tj ET".to_vec();
@@ -2648,9 +2455,9 @@ pub fn text_object_line_split_points(obj: &TextObject, options: LineSplitOptions
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::{SplitGranularity, text_object_split_points};
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::{SplitGranularity, text_object_split_points};
 ///
 /// // Two runs on two baselines: one line break, therefore one cut.
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj 1 0 0 1 10 680 Tm (B) Tj ET".to_vec();
@@ -2681,10 +2488,10 @@ pub fn text_object_split_points(obj: &TextObject, granularity: SplitGranularity)
 /// 1. [`VectorEditError::SplitAtObjectStart`] — run 0. Cutting before the
 ///    first run divides nothing and leaves an empty `BT`…`ET`.
 /// 2. [`VectorEditError::SplitRunInheritsPosition`] — the run's origin is
-///    [`Inherited`](crate::vector::RunPositioning::Inherited), i.e. it is
+///    [`Inherited`](crate::RunPositioning::Inherited), i.e. it is
 ///    wherever the previous show operator's advance left the pen (§9.4.2).
 ///    The mechanism's whole premise is that the run's own
-///    [`text_matrix`](crate::vector::TextRun::text_matrix) can be re-stated as
+///    [`text_matrix`](crate::TextRun::text_matrix) can be re-stated as
 ///    an absolute `Tm` after a `BT` reset. That is true when the run stands on
 ///    its own coordinates and **false here**: `Tm` and the line matrix are
 ///    equal only when a positioning operator set them (Table 108), and an
@@ -2791,7 +2598,7 @@ pub fn text_split_refusal(
 /// ```
 ///
 /// immediately before the run's show operator, with the six coefficients taken
-/// from the run's own [`text_matrix`](crate::vector::TextRun::text_matrix).
+/// from the run's own [`text_matrix`](crate::TextRun::text_matrix).
 /// **Nothing else is moved and nothing else is rewritten.**
 ///
 /// It works because of a division in §9.3/§9.4.1 that is easy to miss:
@@ -2799,7 +2606,7 @@ pub fn text_split_refusal(
 /// * `BT` resets **only** the text matrix and the line matrix to the identity
 ///   (§9.4.1 Table 107). The injected `Tm` restores the first exactly, and the
 ///   second to the same value — which is the *right* value, because a run whose
-///   position is [`Explicit`](crate::vector::RunPositioning::Explicit) was
+///   position is [`Explicit`](crate::RunPositioning::Explicit) was
 ///   placed by an operator (`Tm`, `Td`, `TD`, `T*`) that sets `Tm` and `Tlm`
 ///   **equal** (Table 108). Every relative step later in the piece therefore
 ///   derives from the same line matrix it derived from before, and keeps its
@@ -2860,9 +2667,9 @@ pub fn text_split_refusal(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_split_text_object;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_split_text_object;
 ///
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj 1 0 0 1 10 680 Tm (B) Tj ET".to_vec();
 /// let cs = ContentStream::parse(src).unwrap();
@@ -3063,9 +2870,9 @@ fn inserted_td_disclosure() -> String {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::text_run_move_refusal;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::text_run_move_refusal;
 ///
 /// // Two runs, each placed by its own `Tm`, so neither inherits.
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj 1 0 0 1 10 680 Tm (B) Tj ET".to_vec();
@@ -3101,18 +2908,16 @@ pub fn text_run_move_refusal(obj: &TextObject, run_index: usize) -> Option<Vecto
 }
 
 /// Page points per text-space unit along run `run_index`'s baseline — the
-/// factor [`EditSession::set_text_run_width`](crate::edit::EditSession::set_text_run_width)
+/// factor `EditSession::set_text_run_width`
 /// divides a page-point width by (`G038`).
 ///
 /// A text-space advance `(tx, 0)` reaches page space through the run's
-/// [`text_matrix`](crate::vector::TextRun::text_matrix) and then the object's
+/// [`text_matrix`](crate::TextRun::text_matrix) and then the object's
 /// [`ctm`](TextObject::ctm) (§9.4.4); both are applied as linear maps, since a
 /// width has no origin. The length of the image of `(1, 0)` is the factor, so
 /// a rotated or sheared run is measured along its own baseline.
-pub(crate) fn text_run_width_scale(
-    obj: &TextObject,
-    run_index: usize,
-) -> Result<f64, VectorEditError> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn text_run_width_scale(obj: &TextObject, run_index: usize) -> Result<f64, VectorEditError> {
     let count = obj.runs.len();
     let run = obj
         .runs
@@ -3134,7 +2939,7 @@ pub(crate) fn text_run_width_scale(
 
 /// Whether setting run `run_index`'s width would be refused by its structure
 /// — **the guard
-/// [`EditSession::set_text_run_width`](crate::edit::EditSession::set_text_run_width)
+/// `EditSession::set_text_run_width`
 /// runs first**, exported so a shell can grey a resize handle before the
 /// gesture (`R221`: one function, so the two cannot disagree).
 ///
@@ -3150,9 +2955,9 @@ pub(crate) fn text_run_width_scale(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::text_run_width_refusal;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::text_run_width_refusal;
 ///
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj ET".to_vec();
 /// let cs = ContentStream::parse(src).unwrap();
@@ -3173,7 +2978,7 @@ pub fn text_run_width_refusal(obj: &TextObject, run_index: usize) -> Option<Vect
 
 /// Whether merging `runs` of a text object into one show operator would be
 /// refused by its structure — **the guard
-/// [`EditSession::merge_text_runs`](crate::edit::EditSession::merge_text_runs)
+/// `EditSession::merge_text_runs`
 /// runs first**, exported so a shell can grey the command before the gesture
 /// (`G035`).
 ///
@@ -3188,9 +2993,9 @@ pub fn text_run_width_refusal(obj: &TextObject, run_index: usize) -> Option<Vect
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::text_merge_refusal;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::text_merge_refusal;
 ///
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj ET".to_vec();
 /// let cs = ContentStream::parse(src).unwrap();
@@ -3243,7 +3048,7 @@ pub fn text_merge_refusal(obj: &TextObject, runs: &[usize]) -> Option<VectorEdit
 /// grouped together … such as in my title blocks, I would like a way to move
 /// the individual text blocks within it around."* One `BT`…`ET` on a
 /// SolidWorks title block holds every string in it, and
-/// [`hit_test_text_runs`](crate::vector::hit_test_text_runs) measures the
+/// [`hit_test_text_runs`](crate::hit_test_text_runs) measures the
 /// sibling case at 237 labels in one text object — so on a drawing set the
 /// title block was the text he most wanted to nudge and the one thing on the
 /// page that could not be nudged.
@@ -3264,7 +3069,7 @@ pub fn text_merge_refusal(obj: &TextObject, runs: &[usize]) -> Option<VectorEdit
 /// 1. **The drag crosses two transforms, not one** (§9.4.4: `Trm = params ×
 ///    Tm × CTM`). The page-space delta becomes a user-space delta through the
 ///    object's [`ctm`](TextObject::ctm), and then a text-space delta through
-///    the run's own [`text_matrix`](crate::vector::TextRun::text_matrix).
+///    the run's own [`text_matrix`](crate::TextRun::text_matrix).
 ///    Both are linear inverses — a displacement has no origin.
 /// 2. **The run's own placement is adjusted.** A `Tm` has its `e`/`f`
 ///    rewritten (user space, added directly); a `Td` has its two operands
@@ -3305,9 +3110,9 @@ pub fn text_merge_refusal(obj: &TextObject, runs: &[usize]) -> Option<VectorEdit
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move_text_run;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_move_text_run;
 ///
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj 1 0 0 1 10 680 Tm (B) Tj ET".to_vec();
 /// let cs = ContentStream::parse(src).unwrap();
@@ -3449,9 +3254,9 @@ pub fn plan_move_text_run(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::text_run_move_refusal_of_set;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::text_run_move_refusal_of_set;
 ///
 /// let src = b"BT /F1 10 Tf 1 0 0 1 10 700 Tm (A) Tj 1 0 0 1 10 680 Tm (B) Tj ET".to_vec();
 /// let cs = ContentStream::parse(src).unwrap();
@@ -3746,9 +3551,9 @@ fn clip_disclosure(content: &ContentStream, obj: &PathObject) -> Vec<String> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move_subpath;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_move_subpath;
 ///
 /// let cs = ContentStream::parse(b"0 0 m 10 0 l 0 5 m 10 5 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -3926,9 +3731,9 @@ pub fn plan_move_subpath(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_delete_node;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_delete_node;
 ///
 /// // A three-point polyline; remove the middle point.
 /// let cs = ContentStream::parse(b"0 0 m 10 0 l 20 0 l S".to_vec()).unwrap();
@@ -4160,9 +3965,9 @@ const IMPLICIT_START_DISCLOSURE_PLURAL: &str = "More than one of these points ha
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move_node;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
+/// use pdfcer_vector::edit::plan_move_node;
 ///
 /// let cs = ContentStream::parse(b"10 20 m 100 200 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -4367,9 +4172,9 @@ pub fn plan_move_node(
 /// Two ordinary anchors, two operators rewritten, everything else verbatim:
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move_nodes;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
+/// use pdfcer_vector::edit::plan_move_nodes;
 ///
 /// let cs = ContentStream::parse(b"10 20 m 100 200 l 50 60 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -4388,9 +4193,9 @@ pub fn plan_move_node(
 /// because both are the same four operands of the same operator:
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
-/// use pdfcer_core::vector::edit::plan_move_nodes;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
+/// use pdfcer_vector::edit::plan_move_nodes;
 ///
 /// let cs = ContentStream::parse(b"0 0 10 10 re S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -4677,9 +4482,9 @@ pub enum Handle {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
-/// use pdfcer_core::vector::edit::{plan_move_handle, Handle};
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, Point, VectorObject};
+/// use pdfcer_vector::edit::{plan_move_handle, Handle};
 ///
 /// let cs = ContentStream::parse(b"0 0 m 10 40 60 40 70 0 c S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -5230,7 +5035,7 @@ impl AnchorWalk {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::vector::remap_index_after_delete;
+/// use pdfcer_vector::remap_index_after_delete;
 ///
 /// // Deleting object 1 from a page of five.
 /// assert_eq!(remap_index_after_delete(0, &[1]), Some(0)); // before the hole
@@ -5255,7 +5060,8 @@ pub fn remap_index_after_delete(index: usize, deleted: &[usize]) -> Option<usize
 }
 
 /// Splice sorted, non-overlapping `(start, end, bytes)` edits into `buf`.
-pub(crate) fn splice(buf: &[u8], edits: &mut [(usize, usize, Vec<u8>)]) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn splice(buf: &[u8], edits: &mut [(usize, usize, Vec<u8>)]) -> Vec<u8> {
     edits.sort_by_key(|e| e.0);
     let mut out = Vec::with_capacity(buf.len());
     let mut cursor = 0usize;
@@ -5284,7 +5090,7 @@ pub(crate) fn splice(buf: &[u8], edits: &mut [(usize, usize, Vec<u8>)]) -> Vec<u
 )]
 mod tests {
     use super::*;
-    use crate::vector::{Matrix, NoXObjects, decompose};
+    use crate::{Matrix, NoXObjects, decompose};
 
     /// Decompose a source content stream and return `(stream, first path)`.
     fn path_of(src: &[u8]) -> (ContentStream, PathObject) {

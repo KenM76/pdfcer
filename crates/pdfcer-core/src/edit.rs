@@ -11372,15 +11372,15 @@ impl EditSession {
         closure.pin_self(id)?;
         let carried = crate::xcut::carry::clone_then_patch(dict, &mut closure, strip, Vec::new())?;
         Ok(crate::vector::ClipAnnotation::Raw(Box::new(
-            crate::vector::clip::RawAnnotation {
+            crate::vector::clip::RawAnnotation::from_parts(
                 subtype,
-                dict: carried,
-                objects: closure.objects,
-                rect: annot.rect.map(|r| crate::vector::Bounds {
+                carried,
+                closure.objects,
+                annot.rect.map(|r| crate::vector::Bounds {
                     min: crate::vector::Point::new(r.llx, r.lly),
                     max: crate::vector::Point::new(r.urx, r.ury),
                 }),
-            },
+            ),
         )))
     }
 
@@ -11782,6 +11782,9 @@ impl EditSession {
                 ClipAnnotation::Unsupported { subtype } => {
                     disclosures.push(unsupported_paste_reason(subtype));
                 }
+                // `#[non_exhaustive]` across the crate boundary: a kind newer
+                // than this match is not pasted, and says so.
+                _ => disclosures.push(unsupported_paste_reason("an unrecognised kind")),
             }
         }
         let report = self.attach_pasted_anchors(&pasted_ids, &anchored, &mut disclosures)?;
@@ -44287,11 +44290,7 @@ fn markup_content_clip(
     let mut bind = |category: &[u8], name: &[u8], value: Object| {
         let object = u32::try_from(objects.len() + 1).unwrap_or(u32::MAX);
         objects.insert(object, ClipObject::new(value, None));
-        bindings.push(ClipBinding {
-            category: category.to_vec(),
-            name: name.to_vec(),
-            object,
-        });
+        bindings.push(ClipBinding::new(category.to_vec(), name.to_vec(), object));
     };
     let mut bytes = Vec::new();
     if let Some(alpha) = opacity {
@@ -44318,21 +44317,21 @@ fn markup_content_clip(
         min: Point { x: r.llx, y: r.lly },
         max: Point { x: r.urx, y: r.ury },
     };
-    ObjectClip {
-        version: crate::vector::CLIP_VERSION_PRE_ANCHORS,
-        items: vec![ClipItem {
+    ObjectClip::from_parts(
+        crate::vector::CLIP_VERSION_PRE_ANCHORS,
+        vec![ClipItem::from_parts(
             bytes,
-            ctm: crate::vector::Matrix::IDENTITY,
-            kind: "path",
+            crate::vector::Matrix::IDENTITY,
+            "path",
             bbox,
             bindings,
-            prelude: Vec::new(),
-        }],
+            Vec::new(),
+        )],
         objects,
         bbox,
-        annotations: Vec::new(),
-        replies_unthreaded: 0,
-    }
+        Vec::new(),
+        0,
+    )
 }
 
 /// Whether `page`'s `/Contents` (a reference or an array of them) or its own

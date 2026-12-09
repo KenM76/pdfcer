@@ -13,7 +13,7 @@
 use std::collections::HashSet;
 
 use super::restack_state::{Frame, KEYS, Key, OpRef, Walk};
-use crate::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// The parameters one `gs` node's dictionary sets, by normalised key; `None`
 /// when its name did not resolve.

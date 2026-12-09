@@ -5,9 +5,10 @@
 //!
 //! [`super::restack`] reads it to move an object's bytes elsewhere in paint
 //! order without changing how the object, or anything else, renders.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use super::geometry::Matrix;
-use crate::content::{ContentStream, ContentTokenKind, Operation};
+use pdfcer_model::content::{ContentStream, ContentTokenKind, Operation};
 
 /// One operation's verbatim bytes (operands through operator) and its
 /// position in the stream, used to order replays.

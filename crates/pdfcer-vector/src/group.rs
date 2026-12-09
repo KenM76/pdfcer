@@ -7,6 +7,7 @@
 //! composites exactly as the loose objects did (§11.6.6 applies only to
 //! transparency group XObjects). Ungrouping is the §8.10.1 `Do` procedure
 //! written out: `q <Matrix> cm <BBox> re W n <content> Q`.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::BTreeSet;
 
@@ -15,14 +16,14 @@ use super::edit::VectorEditError;
 use super::geometry::{Bounds, Matrix, Point};
 use super::rename::{ResourceUse, rewrite_with};
 use super::restack::{GsResources, RestackLimitReason, gather};
-use crate::content::ContentStream;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::writer::content::emit_number;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::writer::content::emit_number;
 
 /// The `/PieceInfo` key a group's marker is written under (§14.5: the
 /// application's name).
-pub(crate) const MARKER_KEY: &[u8] = b"pdfcer";
+pub const MARKER_KEY: &[u8] = b"pdfcer";
 /// The §14.5 Table 319 `/LastModified` a marker carries: fixed, so the same
 /// group always serialises to the same bytes.
 const MARKER_DATE: &[u8] = b"D:20260801000000Z";
@@ -68,7 +69,7 @@ pub enum GroupError {
     /// level would paint them but leave them unreachable for editing.
     #[error("the objects are already {limit} forms deep, the deepest nesting pdfcer edits")]
     TooDeep {
-        /// [`crate::content::MAX_FORM_DEPTH`].
+        /// [`pdfcer_model::content::MAX_FORM_DEPTH`].
         limit: usize,
     },
     /// The content cannot stand in another stream.
@@ -95,10 +96,10 @@ const fn reason_text(reason: RestackLimitReason) -> &'static str {
 }
 
 /// A resource's category (`ExtGState`, `Font`, …) and its name in it.
-pub(crate) type ResourceKey = (&'static [u8], Vec<u8>);
+pub type ResourceKey = (&'static [u8], Vec<u8>);
 
 /// A planned group.
-pub(crate) struct GroupPlan {
+pub struct GroupPlan {
     /// The stream's content with the members replaced by one `Do`.
     pub content: Vec<u8>,
     /// The new form's content.
@@ -121,7 +122,7 @@ pub(crate) struct GroupPlan {
 /// # Errors
 ///
 /// [`GroupError`]; nothing is planned unless every member can join.
-pub(crate) fn plan_group(
+pub fn plan_group(
     content: &ContentStream,
     objects: &[VectorObject],
     initial: Matrix,
@@ -178,7 +179,7 @@ pub(crate) fn plan_group(
 /// How far an object's paint can reach past its `page_bbox`: a stroke's
 /// half width times the default miter limit of 10 (§8.4.3.5), and half a
 /// text object's height for glyphs overhanging their advance box.
-pub(crate) fn paint_outset(o: &VectorObject) -> f64 {
+pub fn paint_outset(o: &VectorObject) -> f64 {
     match o {
         VectorObject::Path(p) if p.style.stroke => {
             let scale = p
@@ -206,7 +207,7 @@ pub(crate) fn paint_outset(o: &VectorObject) -> f64 {
 
 /// `extent` mapped by `to_form`, as `[llx lly urx ury]`; `None` when it is
 /// empty or not finite.
-pub(crate) fn form_box(extent: Bounds, to_form: Matrix) -> Option<[f64; 4]> {
+pub fn form_box(extent: Bounds, to_form: Matrix) -> Option<[f64; 4]> {
     if extent.is_empty() {
         return None;
     }
@@ -229,7 +230,7 @@ pub(crate) fn form_box(extent: Bounds, to_form: Matrix) -> Option<[f64; 4]> {
 ///
 /// [`GroupError::Unportable`] when `content` does not parse or is not
 /// balanced.
-pub(crate) fn used_resources(content: &[u8]) -> Result<Vec<ResourceKey>, GroupError> {
+pub fn used_resources(content: &[u8]) -> Result<Vec<ResourceKey>, GroupError> {
     let stream = ContentStream::parse(content.to_vec()).map_err(|_| GroupError::Unportable {
         reason: "it does not parse",
     })?;
@@ -252,7 +253,7 @@ pub(crate) fn used_resources(content: &[u8]) -> Result<Vec<ResourceKey>, GroupEr
 /// # Errors
 ///
 /// [`GroupError::Unportable`] with [`rewrite_with`]'s reason.
-pub(crate) fn inlined(
+pub fn inlined(
     content: &ContentStream,
     matrix: [f64; 6],
     clip: Option<[f64; 4]>,
@@ -281,7 +282,7 @@ pub(crate) fn inlined(
 }
 
 /// The `/PieceInfo` entry marking a form as a group pdfcer made.
-pub(crate) fn marker() -> Dict {
+pub fn marker() -> Dict {
     let mut private = Dict::new();
     private.insert(Name::from(b"Group"), Object::Boolean(true));
     let mut data = Dict::new();
@@ -295,21 +296,25 @@ pub(crate) fn marker() -> Dict {
 
 /// The date [`marker`] carries, which the form's own `/LastModified` must
 /// match (§8.10.2 Table 95: required when `/PieceInfo` is present).
-pub(crate) const fn marker_date() -> &'static [u8] {
+pub const fn marker_date() -> &'static [u8] {
     MARKER_DATE
 }
 
 /// Whether `piece_data` (a form's `/PieceInfo /pdfcer` dictionary,
 /// resolved) is a group marker.
 #[must_use]
-pub(crate) fn is_marker(piece_data: &Dict) -> bool {
+pub fn is_marker(piece_data: &Dict) -> bool {
     piece_data
         .get(b"Private")
         .and_then(Object::as_dict)
         .is_some_and(|p| matches!(p.get(b"Group"), Some(Object::Boolean(true))))
 }
 
-pub(crate) fn is_group_dict<G: ObjectGraph + ?Sized>(graph: &G, form: &Dict) -> bool {
+/// Whether a form XObject's dictionary carries pdfcer's group marker in its
+/// `/PieceInfo` (references resolved through `graph`). The dictionary-level
+/// half of [`is_group_form`], for callers already holding the form's dict.
+#[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs
+pub fn is_group_dict<G: ObjectGraph + ?Sized>(graph: &G, form: &Dict) -> bool {
     form.get(b"PieceInfo")
         .and_then(|o| graph.resolve(o).as_dict())
         .and_then(|p| p.get(MARKER_KEY))

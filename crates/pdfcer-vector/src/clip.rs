@@ -57,12 +57,13 @@
 //! `Matrix::translate(dx, dy)` is paste-with-offset; `Matrix::about` gives
 //! paste-scaled and paste-rotated. One verb, four gestures — the requester's
 //! own argument, and the same one that made `transform_objects` take a matrix.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::content::{ContentStream, ContentTokenKind};
-use crate::object::{Dict, Name, Object};
-use crate::span::ByteSpan;
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::span::ByteSpan;
 
 use super::decompose::VectorObject;
 use super::geometry::{Bounds, Matrix};
@@ -212,6 +213,29 @@ pub struct ClipItem {
     pub prelude: Vec<u8>,
 }
 
+impl ClipItem {
+    /// A clip item from its parts.
+    #[doc(hidden)] // workspace-internal: pdfcer-core builds clips, not API
+    #[must_use]
+    pub const fn from_parts(
+        bytes: Vec<u8>,
+        ctm: Matrix,
+        kind: &'static str,
+        bbox: Bounds,
+        bindings: Vec<ClipBinding>,
+        prelude: Vec<u8>,
+    ) -> Self {
+        Self {
+            bytes,
+            ctm,
+            kind,
+            bbox,
+            bindings,
+            prelude,
+        }
+    }
+}
+
 /// One resource-name reference inside a [`ClipItem`]'s bytes.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[non_exhaustive]
@@ -222,6 +246,19 @@ pub struct ClipBinding {
     pub name: Vec<u8>,
     /// The clip-local object number the name resolved to at copy time.
     pub object: u32,
+}
+
+impl ClipBinding {
+    /// A binding of resource `name` in `category` to clip object `object`.
+    #[doc(hidden)] // workspace-internal: pdfcer-core builds clips, not API
+    #[must_use]
+    pub const fn new(category: Vec<u8>, name: Vec<u8>, object: u32) -> Self {
+        Self {
+            category,
+            name,
+            object,
+        }
+    }
 }
 
 /// An annotation carried as **its own dictionary plus the closure it
@@ -244,7 +281,7 @@ pub struct ClipBinding {
 ///
 /// # What is stripped, and why each
 ///
-/// The same list [`FieldClip`](crate::formclip::FieldClip) strips, for the
+/// The same list `FieldClip` strips, for the
 /// same reasons — these name things that exist only in the source document:
 ///
 /// - **`/P`** — the source page.
@@ -278,6 +315,23 @@ pub struct RawAnnotation {
 }
 
 impl RawAnnotation {
+    /// A raw annotation from its parts.
+    #[doc(hidden)] // workspace-internal: pdfcer-core builds clips, not API
+    #[must_use]
+    pub const fn from_parts(
+        subtype: String,
+        dict: Dict,
+        objects: BTreeMap<u32, ClipObject>,
+        rect: Option<Bounds>,
+    ) -> Self {
+        Self {
+            subtype,
+            dict,
+            objects,
+            rect,
+        }
+    }
+
     /// Whether this annotation carries a destination or an action — a `/Link`
     /// or a `/Screen`, typically.
     ///
@@ -313,7 +367,7 @@ impl RawAnnotation {
 ///
 /// Every annotation not refused travels as its own dictionary plus closure
 /// ([`RawAnnotation`]). A ce dimension also carries its
-/// [`DimensionKind`](crate::dimension::DimensionKind) and group settings, so
+/// [`DimensionKind`](pdfcer_dimension::DimensionKind) and group settings, so
 /// the destination re-registers the sidecar itself and then plants the
 /// carried dictionary over what it authored.
 #[derive(Debug, Clone, PartialEq)]
@@ -347,7 +401,7 @@ pub enum ClipAnnotation {
         /// one that shows `12.50"` differ only here, and a ce dimension
         /// landing in the wrong one reads differently for the same reason a
         /// wrong scale does.
-        format: crate::dimension::NumberFormat,
+        format: pdfcer_dimension::NumberFormat,
         /// The source group's **scale** (`Pass 173.1`).
         ///
         /// This is the field whose absence made a pasted ce dimension
@@ -361,19 +415,19 @@ pub enum ClipAnnotation {
         /// disclosed: the operator's existing group is authoritative about
         /// its own drawing, and silently re-scaling it to match an incoming
         /// clip would change every ce dimension already in it.
-        scale: crate::dimension::ScaleState,
+        scale: pdfcer_dimension::ScaleState,
         /// The source group's drafting standard, applied on the same terms as
         /// [`Self::Dimension::scale`].
-        standard: crate::dimension::DimStandard,
+        standard: pdfcer_dimension::DimStandard,
         /// The source group's appearance defaults, applied on the same terms
         /// as [`Self::Dimension::scale`] (`Pass 781.4`).
-        group_style: crate::dimension::GroupStyle,
+        group_style: pdfcer_dimension::GroupStyle,
         /// The ce dimension's **own** style overrides — the bottom tier of
         /// the cascade, which are its alone and are therefore applied
         /// unconditionally rather than only when a group is created.
-        style: crate::dimension::StyleOverrides,
+        style: pdfcer_dimension::StyleOverrides,
         /// The measured geometry.
-        kind: Box<crate::dimension::DimensionKind>,
+        kind: Box<pdfcer_dimension::DimensionKind>,
         /// The ce dimension's **operator text override**, or `None` when it
         /// prints its measurement (`Pass 175.0`, decision 097).
         ///
@@ -396,11 +450,11 @@ pub enum ClipAnnotation {
         /// The ce dimension's id in the copied document, so an anchor in the
         /// same clip can be re-pointed at the pasted copy. `None` from a clip
         /// below format `6`.
-        source: Option<crate::dimension::DimensionId>,
+        source: Option<pdfcer_dimension::DimensionId>,
         /// Its associative anchors, targets named by **source** id. On paste
         /// an anchor whose target is in the clip follows the pasted target;
         /// one whose target is not is dropped and disclosed.
-        anchors: Vec<(usize, crate::dimension::Anchor)>,
+        anchors: Vec<(usize, pdfcer_dimension::Anchor)>,
         /// The annotation's own dictionary and closure, stripped exactly as
         /// [`Self::Raw`] is, plus `/OC` when it names the source group's
         /// layer (the paste supplies the destination group's). Every other
@@ -444,7 +498,7 @@ impl ClipAnnotation {
 /// A copied selection of page objects — the clipboard payload (`Pass 120.0`).
 ///
 /// Opaque by intent: the shell moves one of these around, hands it back to
-/// [`paste_objects`](crate::edit::EditSession::paste_objects), and asks it only
+/// `paste_objects`, and asks it only
 /// the questions a paste UI needs ([`Self::len`], [`Self::bbox`],
 /// [`Self::kinds`]). Its internals are public for the crate's own planner and
 /// for `Pass 120.1`'s serialiser, not as a supported poke-at-it surface.
@@ -500,6 +554,27 @@ pub struct ObjectClip {
 }
 
 impl ObjectClip {
+    /// A clip from its parts.
+    #[doc(hidden)] // workspace-internal: pdfcer-core builds clips, not API
+    #[must_use]
+    pub const fn from_parts(
+        version: u32,
+        items: Vec<ClipItem>,
+        objects: BTreeMap<u32, ClipObject>,
+        bbox: Bounds,
+        annotations: Vec<ClipAnnotation>,
+        replies_unthreaded: u64,
+    ) -> Self {
+        Self {
+            version,
+            items,
+            objects,
+            bbox,
+            annotations,
+            replies_unthreaded,
+        }
+    }
+
     /// How many objects the clip holds.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -588,9 +663,9 @@ pub const MAX_CLIP_ANNOTATIONS: usize = 4096;
 /// exactly one implementation on each side rather than a second one living
 /// here.
 fn put_cos(out: &mut Vec<u8>, value: &Object) {
-    use crate::object::ObjId;
-    use crate::writer::encoder::IdentityEncoder;
-    use crate::writer::serialize::write_object;
+    use pdfcer_model::object::ObjId;
+    use pdfcer_model::writer::encoder::IdentityEncoder;
+    use pdfcer_model::writer::serialize::write_object;
     let mut encoded = Vec::new();
     write_object(&mut encoded, value, ObjId::new(0, 0), &[], &IdentityEncoder);
     put_bytes(out, &encoded);
@@ -646,7 +721,7 @@ impl<'a> Reader<'a> {
     /// Parse a length-prefixed COS payload written by [`put_cos`].
     fn cos(&mut self) -> Result<Object, ClipError> {
         let encoded = self.bytes()?;
-        crate::parser::Parser::at(&encoded, 0)
+        pdfcer_model::parser::Parser::at(&encoded, 0)
             .parse_object()
             .map_err(|e| ClipError::Content(e.to_string()))
     }
@@ -711,8 +786,8 @@ impl ObjectClip {
     /// Numbers are little-endian and **bit-exact** — a matrix that changed in
     /// the last place on every copy/paste cycle would drift a shape visibly
     /// after enough of them. Object *values* are written as PDF syntax by the
-    /// crate's own [`write_object`](crate::writer::serialize::write_object) and
-    /// read back by its own [`Parser`](crate::parser::Parser), so the COS
+    /// crate's own [`write_object`](pdfcer_model::writer::serialize::write_object) and
+    /// read back by its own [`Parser`](pdfcer_model::parser::Parser), so the COS
     /// grammar has exactly one implementation on each side rather than a
     /// second one living here.
     /// The lowest clip-format version that fully represents this clip's
@@ -737,9 +812,9 @@ impl ObjectClip {
 
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
-        use crate::object::ObjId;
-        use crate::writer::encoder::IdentityEncoder;
-        use crate::writer::serialize::write_object;
+        use pdfcer_model::object::ObjId;
+        use pdfcer_model::writer::encoder::IdentityEncoder;
+        use pdfcer_model::writer::serialize::write_object;
 
         let mut out = Vec::new();
         out.extend_from_slice(CLIP_MAGIC);
@@ -882,7 +957,7 @@ impl ObjectClip {
         for _ in 0..object_count {
             let id = r.u32()?;
             let encoded = r.bytes()?;
-            let value = crate::parser::Parser::at(&encoded, 0)
+            let value = pdfcer_model::parser::Parser::at(&encoded, 0)
                 .parse_object()
                 .map_err(|e| ClipError::Content(e.to_string()))?;
             let payload = if r.take(1)?.first().copied().unwrap_or(0) == 1 {
@@ -996,13 +1071,13 @@ impl ObjectClip {
     /// and this is that content on a page of its own.
     #[must_use]
     pub fn to_pdf(&self) -> ClipPdf {
-        use crate::object::{ObjId, Stream};
-        use crate::settings::{TrailingEol, XrefEntryEol};
-        use crate::writer::encoder::IdentityEncoder;
-        use crate::writer::fileid;
-        use crate::writer::serialize;
-        use crate::writer::xref_out;
-        use crate::xref::XrefEntry;
+        use pdfcer_model::object::{ObjId, Stream};
+        use pdfcer_model::writer::encoder::IdentityEncoder;
+        use pdfcer_model::writer::fileid;
+        use pdfcer_model::writer::serialize;
+        use pdfcer_model::writer::xref_out;
+        use pdfcer_model::writer::{TrailingEol, XrefEntryEol};
+        use pdfcer_model::xref::XrefEntry;
 
         // ---- geometry -------------------------------------------------
         let degenerate = self.bbox.min.x > self.bbox.max.x
@@ -1082,7 +1157,7 @@ impl ObjectClip {
                 placement.e,
                 placement.f,
             ] {
-                crate::writer::content::emit_number(&mut content, v);
+                pdfcer_model::writer::content::emit_number(&mut content, v);
                 content.push(b' ');
             }
             content.extend_from_slice(b"cm\n");
@@ -1257,12 +1332,12 @@ impl ObjectClip {
 /// numbering (clip `n` becomes `n + first - 1`).
 ///
 /// Saturating rather than wrapping: a clip id near `u32::MAX` cannot arise
-/// from [`crate::edit::EditSession::copy_objects`], which allocates densely
+/// from `pdfcer_core::edit::EditSession::copy_objects`, which allocates densely
 /// from 1, but a hand-built payload could carry one, and a wrapped reference
 /// would point at the catalog.
 fn shift_refs(value: &Object, first: u32) -> Object {
     match value {
-        Object::Reference(id) => Object::Reference(crate::object::ObjId::new(
+        Object::Reference(id) => Object::Reference(pdfcer_model::object::ObjId::new(
             id.num.saturating_add(first - 1),
             0,
         )),
@@ -1312,13 +1387,14 @@ const BUILTIN_COLOUR_SPACES: [&[u8]; 4] = [b"DeviceGray", b"DeviceRGB", b"Device
 
 /// One resource name found in an item's bytes, with the span to rewrite.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NameSite {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub struct NameSite {
     /// The `/Resources` category the name resolves in.
-    pub(crate) category: Vec<u8>,
+    pub category: Vec<u8>,
     /// The name, without its leading solidus.
-    pub(crate) name: Vec<u8>,
+    pub name: Vec<u8>,
     /// The name token's span in the item's own bytes, including the solidus.
-    pub(crate) span: ByteSpan,
+    pub span: ByteSpan,
 }
 
 /// Find every resource-name reference in a content-byte range, with the span
@@ -1331,7 +1407,8 @@ pub(crate) struct NameSite {
 /// # Errors
 ///
 /// [`ClipError::Content`] when the bytes do not parse as a content stream.
-pub(crate) fn name_sites(bytes: &[u8]) -> Result<Vec<NameSite>, ClipError> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn name_sites(bytes: &[u8]) -> Result<Vec<NameSite>, ClipError> {
     let stream =
         ContentStream::parse(bytes.to_vec()).map_err(|e| ClipError::Content(e.to_string()))?;
     let mut sites = Vec::new();
@@ -1504,7 +1581,7 @@ pub fn plan_paste(clip: &ObjectClip, existing: &Dict, at: Matrix) -> Result<Past
             placement.e,
             placement.f,
         ] {
-            crate::writer::content::emit_number(&mut content, v);
+            pdfcer_model::writer::content::emit_number(&mut content, v);
             content.push(b' ');
         }
         content.extend_from_slice(b"cm\n");
@@ -1531,7 +1608,7 @@ pub fn plan_paste(clip: &ObjectClip, existing: &Dict, at: Matrix) -> Result<Past
 /// A free resource name in `category`, avoiding both the destination page's
 /// existing names and the ones this paste has already claimed.
 ///
-/// The `pdfcer` prefix matches [`free_xobject_name`](crate::edit::EditSession)'s
+/// The `pdfcer` prefix matches `free_xobject_name`'s
 /// convention: a name an operator sees in an object dump is immediately
 /// attributable, and a producer is vanishingly unlikely to have used it.
 fn free_name(existing: &Dict, category: &[u8], taken: &BTreeSet<Vec<u8>>) -> Vec<u8> {
@@ -1564,10 +1641,11 @@ fn free_name(existing: &Dict, category: &[u8], taken: &BTreeSet<Vec<u8>>) -> Vec
 /// because a rotation makes the naive two-corner version wrong.
 /// Map bounds through a page-space matrix, mapping all four corners.
 ///
-/// `pub(crate)` as of `Pass 169.0` so `plan_paste_at` can compute the bbox of
+/// Shared with `pdfcer-core` so `plan_paste_at` can compute the bbox of
 /// an annotation-only paste, whose items are empty and whose bounds therefore
 /// have to come from the clip rather than from the plan.
-pub(crate) fn transformed_bounds(b: Bounds, m: Matrix) -> Bounds {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn transformed_bounds(b: Bounds, m: Matrix) -> Bounds {
     if b.min.x > b.max.x {
         return b;
     }
@@ -1607,7 +1685,8 @@ pub(crate) fn transformed_bounds(b: Bounds, m: Matrix) -> Bounds {
 /// A caller who needs them has a copy that renders solid where the source
 /// rendered dashed, which is visible; the alternative is a copy that renders
 /// wrong in a way that looks right.
-pub(crate) fn item_prelude(o: &VectorObject, own_bytes: &[u8]) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub fn item_prelude(o: &VectorObject, own_bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let sets = |keyword: &[u8]| -> bool {
         // (borrow-free by construction: `own_bytes` outlives the closure)
@@ -1628,7 +1707,7 @@ pub(crate) fn item_prelude(o: &VectorObject, own_bytes: &[u8]) -> Vec<u8> {
                 out.push(b'/');
                 out.extend_from_slice(font.resource.as_bytes());
                 out.push(b' ');
-                crate::writer::content::emit_number(&mut out, font.size);
+                pdfcer_model::writer::content::emit_number(&mut out, font.size);
                 out.extend_from_slice(b" Tf");
             }
             // Colour and text state are written whatever the object's own
@@ -1638,7 +1717,7 @@ pub(crate) fn item_prelude(o: &VectorObject, own_bytes: &[u8]) -> Vec<u8> {
         }
         VectorObject::Path(p) => {
             if !sets(b" w") && !out_starts_with_w(own_bytes) && p.line_width > 0.0 {
-                crate::writer::content::emit_number(&mut out, p.line_width);
+                pdfcer_model::writer::content::emit_number(&mut out, p.line_width);
                 out.extend_from_slice(b" w ");
             }
             // Colours are emitted as DeviceRGB, which is what the model
@@ -1684,7 +1763,7 @@ fn out_starts_with_w(bytes: &[u8]) -> bool {
 /// `r g b rg` / `r g b RG` appended to `out`.
 fn emit_rgb(out: &mut Vec<u8>, colour: super::geometry::Rgb, stroking: bool) {
     for v in [colour.r, colour.g, colour.b] {
-        crate::writer::content::emit_number(out, f64::from(v));
+        pdfcer_model::writer::content::emit_number(out, f64::from(v));
         out.push(b' ');
     }
     out.extend_from_slice(if stroking { b"RG " } else { b"rg " });
@@ -1692,7 +1771,8 @@ fn emit_rgb(out: &mut Vec<u8>, colour: super::geometry::Rgb, stroking: bool) {
 
 /// The category label and CTM of a decomposed object — the two things a clip
 /// item needs that are not its bytes.
-pub(crate) const fn item_kind(o: &VectorObject) -> &'static str {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub const fn item_kind(o: &VectorObject) -> &'static str {
     match o {
         VectorObject::Path(_) => "path",
         VectorObject::Text(_) => "text",
@@ -1701,7 +1781,8 @@ pub(crate) const fn item_kind(o: &VectorObject) -> &'static str {
 }
 
 /// The object's captured CTM, whatever its kind.
-pub(crate) const fn item_ctm(o: &VectorObject) -> Matrix {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub const fn item_ctm(o: &VectorObject) -> Matrix {
     match o {
         VectorObject::Path(p) => p.ctm,
         VectorObject::Text(t) => t.ctm,
@@ -1718,7 +1799,7 @@ pub(crate) const fn item_ctm(o: &VectorObject) -> Matrix {
 pub fn paste_resource_dict(
     existing: &Dict,
     plan: &PastePlan,
-    imported: &BTreeMap<u32, crate::object::ObjId>,
+    imported: &BTreeMap<u32, pdfcer_model::object::ObjId>,
     resolve: &dyn Fn(&Object) -> Object,
 ) -> Dict {
     let mut out = existing.clone();

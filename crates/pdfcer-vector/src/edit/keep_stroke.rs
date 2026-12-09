@@ -11,8 +11,8 @@
 use super::super::decompose::{ImageSource, PathObject, VectorObject};
 use super::super::geometry::{Matrix, Point};
 use super::{Splice, emit_op, emit_q_cm, local_matrix, object_ctm, ops_in_range};
-use crate::content::ContentStream;
-use crate::vector::VectorEditError;
+use crate::VectorEditError;
+use pdfcer_model::content::ContentStream;
 
 /// One selected object's transform: its byte span, captured CTM, the
 /// page-space matrix, and its position in the caller's selection.

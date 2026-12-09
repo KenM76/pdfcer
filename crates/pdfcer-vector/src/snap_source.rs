@@ -48,8 +48,8 @@ pub enum SnapSource {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::dimension::DimensionId;
-/// use pdfcer_core::vector::CeDimensionTarget;
+/// use pdfcer_dimension::group::DimensionId;
+/// use pdfcer_vector::CeDimensionTarget;
 ///
 /// let t = CeDimensionTarget::new(DimensionId(3), false);
 /// assert_eq!((t.id, t.drawn), (DimensionId(3), false));
@@ -58,22 +58,22 @@ pub enum SnapSource {
 #[non_exhaustive]
 pub struct CeDimensionTarget {
     /// The ce dimension.
-    pub id: crate::dimension::DimensionId,
+    pub id: pdfcer_dimension::DimensionId,
     /// Whether the geometry the target lies on is drawn.
     pub drawn: bool,
     /// The anchor a ce dimension placed on this target should carry to
-    /// follow it ([`crate::edit::DimensionsMut::add_dimension_anchored`]):
+    /// follow it (`pdfcer_core::edit::DimensionsMut::add_dimension_anchored`):
     /// a centre, a centre-line end, midpoint or axis, or a rim point (as
     /// `Rim(Min)`; a shell offers `Rim(Max)` or `Rim(Centre)` itself).
     /// `None` on geometry that moves with the style (arm and extension
     /// ends) and on a tangent.
-    pub anchor: Option<crate::dimension::Anchor>,
+    pub anchor: Option<pdfcer_dimension::Anchor>,
 }
 
 impl CeDimensionTarget {
     /// A target on ce dimension `id`; `drawn` as the field says; no anchor.
     #[must_use]
-    pub const fn new(id: crate::dimension::DimensionId, drawn: bool) -> Self {
+    pub const fn new(id: pdfcer_dimension::DimensionId, drawn: bool) -> Self {
         Self {
             id,
             drawn,
@@ -83,8 +83,8 @@ impl CeDimensionTarget {
 
     /// This target with an anchor to `role` of its own ce dimension.
     #[must_use]
-    pub const fn with_anchor(mut self, role: crate::dimension::AnchorRole) -> Self {
-        self.anchor = Some(crate::dimension::Anchor::new(self.id, role));
+    pub const fn with_anchor(mut self, role: pdfcer_dimension::AnchorRole) -> Self {
+        self.anchor = Some(pdfcer_dimension::Anchor::new(self.id, role));
         self
     }
 }

@@ -18,6 +18,7 @@
 //! goes to the nearest position that can hold it, or stays, and the outcome
 //! says so by index ([`RestackLimit`]). It is never moved to a place where
 //! it would render differently.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{HashMap, HashSet};
 
@@ -26,11 +27,11 @@ use super::edit::{PlannedEdit, VectorEditError};
 use super::geometry::Matrix;
 use super::restack_reset::{GsParams, Restore, params};
 use super::restack_state::{Fingerprint, KEYS, Key, OpRef, Paint, State, Walk, walk};
-use crate::content::ContentStream;
-use crate::object::Dict;
-use crate::writer::content::emit_number;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::object::Dict;
+use pdfcer_model::writer::content::emit_number;
 
-/// Where [`crate::edit::EditSession::restack_objects`] moves each selected object in paint order.
+/// Where `pdfcer_core::edit::EditSession::restack_objects` moves each selected object in paint order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum StackMove {
@@ -70,7 +71,7 @@ pub struct RestackLimit {
     pub reason: RestackLimitReason,
 }
 
-/// What [`crate::edit::EditSession::restack_objects`] did.
+/// What `pdfcer_core::edit::EditSession::restack_objects` did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RestackOutcome {
@@ -106,7 +107,7 @@ fn kind_of(o: &VectorObject) -> Kind {
 }
 
 /// The page's `/ExtGState` lookup and the free names new ones may take.
-pub(crate) struct GsResources<'a> {
+pub struct GsResources<'a> {
     /// The dictionary a `gs` operand names, resolved.
     pub ext_gstate: &'a dyn Fn(&[u8]) -> Option<Dict>,
     /// Unused `/ExtGState` names, at least one per selected object.
@@ -114,7 +115,7 @@ pub(crate) struct GsResources<'a> {
 }
 
 /// A planned restack: the edit, its outcome, and the `/ExtGState`s to bind.
-pub(crate) struct Restack {
+pub struct Restack {
     pub edit: PlannedEdit,
     pub outcome: RestackOutcome,
     pub bind: Vec<(Vec<u8>, Dict)>,
@@ -128,7 +129,7 @@ pub(crate) struct Restack {
 /// [`VectorEditError::ObjectOutOfRange`] for an index past `objects`, and
 /// [`VectorEditError::OverlappingObjectSpans`] when two objects' bytes
 /// overlap, which a decomposition of `content` never produces.
-pub(crate) fn plan_restack(
+pub fn plan_restack(
     content: &ContentStream,
     objects: &[VectorObject],
     selected: &[usize],

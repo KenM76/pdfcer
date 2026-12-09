@@ -179,3 +179,18 @@ reason = "ce dimensions travel with copied pages: sidecar, measure dictionaries,
 from = "pdfcer-pageops"
 to = "pdfcer-settings"
 reason = "the separation policy and the writer's EOL settings ride in the assemble options"
+
+[[edge]]
+from = "pdfcer-vector"
+to = "pdfcer-dimension"
+reason = "the object clipboard carries ce dimensions (anchors, style, sidecar) and snapping targets their geometry"
+
+[[edge]]
+from = "pdfcer-vector"
+to = "pdfcer-annot"
+reason = "markup snapping and hidden-object tests read the page's annotations and their optional-content state"
+
+[[edge]]
+from = "pdfcer-vector"
+to = "pdfcer-forms"
+reason = "recolour and markup snapping use the annotation authoring colour, quad and number readers"

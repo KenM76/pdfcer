@@ -116,25 +116,26 @@ impl<'a> Objects<'a> {
         }
         dimension_anchor_paste::drop_unused_sources(&mut annotations);
 
-        Ok(crate::vector::ObjectClip {
-            // CONTENT-DEPENDENT (`Pass 175.0`): a clip carrying no ce-dimension
-            // text override is still written at version 2, so it still pastes
-            // into the build the operator has open in the other folder. See
-            // `ObjectClip::needed_version`.
-            // The reply count needs version 5 only when it is non-zero.
-            version: crate::vector::ObjectClip::needed_version(&annotations).max(
-                if replies_unthreaded > 0 {
-                    crate::vector::CLIP_VERSION_PRE_ANCHORS
-                } else {
-                    0
-                },
-            ),
-            items: content.items,
-            objects: content.objects,
+        // CONTENT-DEPENDENT (`Pass 175.0`): a clip carrying no ce-dimension
+        // text override is still written at version 2, so it still pastes
+        // into the build the operator has open in the other folder. See
+        // `ObjectClip::needed_version`.
+        // The reply count needs version 5 only when it is non-zero.
+        let version = crate::vector::ObjectClip::needed_version(&annotations).max(
+            if replies_unthreaded > 0 {
+                crate::vector::CLIP_VERSION_PRE_ANCHORS
+            } else {
+                0
+            },
+        );
+        Ok(crate::vector::ObjectClip::from_parts(
+            version,
+            content.items,
+            content.objects,
             bbox,
             annotations,
             replies_unthreaded,
-        })
+        ))
     }
 
     /// Ask what [`ObjectsMut::paste_objects`] **would** do, without doing it

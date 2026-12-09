@@ -1,12 +1,13 @@
 //! Page-space path geometry for point hit-testing: fill containment
 //! (§8.5.3 winding rules), outline proximity and cubic flattening.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use super::clip::transformed_bounds;
 use super::decompose::{FillRule, PathObject, Segment, Subpath};
 use super::geometry::{Bounds, Point};
 use super::hit::FLATTEN_STEPS;
-pub(crate) use pdfcer_geom::geometry::{cubic_at, dist_sq_point_segment};
-use pdfcer_vector::stroke::ctm_scale;
+use crate::stroke::ctm_scale;
+pub use pdfcer_geom::geometry::{cubic_at, dist_sq_point_segment};
 
 /// Whether `point` hits a path object: inside its fill (if filled) or
 /// within the stroke/clip proximity threshold of its outline.
@@ -240,9 +241,9 @@ pub(super) fn accumulate_crossings(
 #[allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)] // Tests fail loudly.
 mod tests {
     use super::*;
-    use crate::content::ContentStream;
-    use crate::vector::decompose::{NoXObjects, VectorObject, decompose};
-    use crate::vector::geometry::Matrix;
+    use crate::decompose::{NoXObjects, VectorObject, decompose};
+    use crate::geometry::Matrix;
+    use pdfcer_model::content::ContentStream;
 
     fn paths(src: &str) -> Vec<PathObject> {
         let cs = ContentStream::parse(src.as_bytes().to_vec()).unwrap();

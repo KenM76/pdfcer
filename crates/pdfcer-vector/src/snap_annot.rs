@@ -11,6 +11,7 @@
 //! border width; `/Line` is `/L` (§12.5.6.7), `/Polygon` and `/PolyLine` are
 //! `/Vertices` (§12.5.6.9), `/Ink` is `/InkList` (§12.5.6.13), a callout is
 //! `/CL`. A cloudy border snaps to the polygon under the scallops.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::BTreeSet;
 
@@ -19,14 +20,14 @@ use super::geometry::{Bounds, Point};
 use super::snap::{self, SnapCandidate, SnapConfig, SnapKind};
 use super::snap_coincide;
 use super::snap_source::{CeDimensionTarget, SnapSource};
-use crate::annot::{Annotation, oc_is_hidden, page_annotations};
-use crate::annot_author::{
+use pdfcer_annot::annot::{Annotation, oc_is_hidden, page_annotations};
+use pdfcer_dimension::{AnchorRole, ArcCondition, DimensionEnd, DimensionId};
+use pdfcer_forms::annot_author::{
     inset_by_rect_differences, read_border_effect, read_border_width, read_numbers,
 };
-use crate::dimension::{AnchorRole, ArcCondition, DimensionEnd, DimensionId};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
-use crate::page_tree::Rect;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 /// Most points one annotation contributes; an `/InkList` past it is cut short
 /// (`docs/ARCHITECTURE.md` §10).
@@ -37,7 +38,8 @@ const ELLIPSE_CHORDS: usize = 64;
 
 /// How an outline's points become candidates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum OutlineKind {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+pub enum OutlineKind {
     /// Every point a node (a free end of an open outline an endpoint), every
     /// edge a midpoint and an on-edge projection.
     Polygonal,
@@ -69,7 +71,7 @@ struct Outline {
 ///
 /// Built by [`markup_snap_geometry`], [`annotation_snap_geometry`](super::annotation_snap_geometry),
 /// [`content_snap_geometry`](super::content_snap_geometry) and
-/// [`EditSession::page_snap_geometry`](crate::edit::EditSession::page_snap_geometry);
+/// `EditSession::page_snap_geometry`;
 /// answered by [`snap_candidates_with_markups`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SnapGeometry {
@@ -124,11 +126,8 @@ impl SnapGeometry {
     }
 
     /// An empty geometry from `source`, naming its annotation or object.
-    pub(crate) fn new(
-        source: SnapSource,
-        annotation: Option<ObjId>,
-        object: Option<usize>,
-    ) -> Self {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn new(source: SnapSource, annotation: Option<ObjId>, object: Option<usize>) -> Self {
         Self {
             source,
             annotation,
@@ -145,13 +144,15 @@ impl SnapGeometry {
     }
 
     /// Name the ce dimension these targets belong to.
-    pub(crate) fn set_dimension(&mut self, id: DimensionId) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn set_dimension(&mut self, id: DimensionId) {
         self.dimension = Some(id);
     }
 
     /// Which targets carry an anchor role: the ends, midpoint and axis of
     /// centre line `line`, or the centre and rim when `circle`.
-    pub(crate) const fn set_anchor_targets(&mut self, line: Option<(Point, Point)>, circle: bool) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub const fn set_anchor_targets(&mut self, line: Option<(Point, Point)>, circle: bool) {
         self.anchor_line = line;
         self.anchor_circle = circle;
     }
@@ -183,7 +184,8 @@ impl SnapGeometry {
     /// A circle whose rim gives exact nearest, quadrant and tangent targets;
     /// `drawn` is `false` for a circle the object does not stroke. A
     /// non-finite centre or a radius that is not positive gives nothing.
-    pub(crate) fn push_circle(&mut self, center: Point, radius: f64, drawn: bool) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_circle(&mut self, center: Point, radius: f64, drawn: bool) {
         if !center.is_finite() || !(radius.is_finite() && radius > 0.0) {
             return;
         }
@@ -204,7 +206,8 @@ impl SnapGeometry {
     }
 
     /// Add an outline, dropping non-finite points and honouring the cap.
-    pub(crate) fn push_outline(&mut self, points: &[(f64, f64)], closed: bool, kind: OutlineKind) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_outline(&mut self, points: &[(f64, f64)], closed: bool, kind: OutlineKind) {
         let room = MAX_MARKUP_SNAP_POINTS.saturating_sub(self.point_count());
         let points: Vec<Point> = points
             .iter()
@@ -226,7 +229,8 @@ impl SnapGeometry {
     }
 
     /// `r` as a closed outline: corners, edge middles, nearest edge point.
-    pub(crate) fn push_rect(&mut self, r: Rect) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_rect(&mut self, r: Rect) {
         let corners = [
             (r.llx, r.lly),
             (r.urx, r.lly),
@@ -237,12 +241,14 @@ impl SnapGeometry {
     }
 
     /// The centre of `r` as a [`SnapKind::Center`] target.
-    pub(crate) fn push_center(&mut self, r: Rect) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_center(&mut self, r: Rect) {
         self.push_center_point(Point::new((r.llx + r.urx) / 2.0, (r.lly + r.ury) / 2.0));
     }
 
     /// Add a [`SnapKind::Center`] target.
-    pub(crate) fn push_center_point(&mut self, c: Point) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_center_point(&mut self, c: Point) {
         if c.is_finite() {
             self.centers.push(c);
             self.bounds = self.bounds.union_point(c);
@@ -266,7 +272,8 @@ impl SnapGeometry {
     }
 
     /// Add a [`SnapKind::Node`] target.
-    pub(crate) fn push_node(&mut self, p: Point) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_node(&mut self, p: Point) {
         if p.is_finite() {
             self.nodes.push(p);
             self.bounds = self.bounds.union_point(p);
@@ -274,13 +281,15 @@ impl SnapGeometry {
     }
 
     /// [`Self::push_outline`] over points.
-    pub(crate) fn push_points(&mut self, points: &[Point], closed: bool, kind: OutlineKind) {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn push_points(&mut self, points: &[Point], closed: bool, kind: OutlineKind) {
         let pairs: Vec<(f64, f64)> = points.iter().map(|p| (p.x, p.y)).collect();
         self.push_outline(&pairs, closed, kind);
     }
 
     /// Whether no target was pushed, so the geometry can be dropped.
-    pub(crate) fn is_empty(&self) -> bool {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn is_empty(&self) -> bool {
         self.outlines.is_empty()
             && self.nodes.is_empty()
             && self.centers.is_empty()
@@ -421,7 +430,7 @@ fn pairs(nums: &[f64]) -> Vec<(f64, f64)> {
 
 /// [`snap_candidates`](super::snap_candidates) over the page objects and any
 /// [`SnapGeometry`] together: the page's markups, or every source
-/// [`EditSession::page_snap_geometry`](crate::edit::EditSession::page_snap_geometry)
+/// `EditSession::page_snap_geometry`
 /// reads.
 ///
 /// A candidate carries its geometry's [`SnapGeometry::source`] in
@@ -458,7 +467,7 @@ fn pairs(nums: &[f64]) -> Vec<(f64, f64)> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::vector::{snap_candidates_with_markups, Point, SnapConfig};
+/// use pdfcer_vector::{snap_candidates_with_markups, Point, SnapConfig};
 /// let cfg = SnapConfig::new(0.5);
 /// let found = snap_candidates_with_markups(Point::new(3.0, 4.0), &cfg, None, &[]);
 /// assert!(found.iter().all(|c| c.source_annotation.is_none()));
@@ -476,17 +485,16 @@ pub fn snap_candidates_with_markups(
 /// [`snap_candidates_with_markups`] with the page objects at `skip`'s
 /// indices giving no target: no node, centre, centreline or intersection.
 /// Pass [`hidden_objects`](super::hidden_objects) so a path on a layer
-/// switched off is not snapped to, as [`page_snap_geometry`] already leaves
+/// switched off is not snapped to, as
+/// `pdfcer_core::edit::EditSession::page_snap_geometry` already leaves
 /// out hidden images, text and annotations.
-///
-/// [`page_snap_geometry`]: crate::edit::EditSession::page_snap_geometry
 ///
 /// # Examples
 ///
 /// ```
 /// use std::collections::BTreeSet;
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{
 ///     decompose, snap_candidates_skipping, Matrix, NoXObjects, Point, SnapConfig,
 /// };
 /// let cs = ContentStream::parse(b"10 20 m 100 20 l S".to_vec()).unwrap();

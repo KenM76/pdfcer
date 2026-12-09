@@ -1,35 +1,35 @@
 //! Line width, dash pattern and constant alpha: the model's [`Dash`], the
-//! [`StrokeStyle`] request [`crate::edit::EditSession::set_object_stroke_style`]
+//! [`StrokeStyle`] request `pdfcer_core::edit::EditSession::set_object_stroke_style`
 //! takes, and the prefix it wraps each object in.
 //!
 //! ISO 32000-2 §8.4.3.2 (`w`), §8.4.3.6 (`d`, the dash array and phase, both
 //! in user space), §8.4.5 Table 58 (`/D`, `/CA`, `/ca`) and §11.6.4.4 (the
 //! alpha constants).
 
-use crate::object::Object;
-use pdfcer_vector::stroke::Dash;
+use crate::stroke::Dash;
+use pdfcer_model::object::Object;
 
 use super::ImageSource;
 
 use super::VectorEditError;
-use crate::writer::content::emit_number;
+use pdfcer_model::writer::content::emit_number;
 
 /// The unit a [`StrokeStyle`]'s `width` and `dash` lengths are in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum StrokeUnits {
-    /// Each path's own user space, as [`PathObject::line_width`](pdfcer_vector::decompose::PathObject::line_width) and
-    /// [`PathObject::dash`](pdfcer_vector::decompose::PathObject::dash) report them. One value means different page
+    /// Each path's own user space, as [`PathObject::line_width`](crate::decompose::PathObject::line_width) and
+    /// [`PathObject::dash`](crate::decompose::PathObject::dash) report them. One value means different page
     /// lengths on paths under different CTM scales.
     #[default]
     UserSpace,
     /// Points of default user space. Each path's value is divided by its
-    /// [`PathObject::stroke_scale`](pdfcer_vector::decompose::PathObject::stroke_scale) before it is written, so "5 pt" strokes
+    /// [`PathObject::stroke_scale`](crate::decompose::PathObject::stroke_scale) before it is written, so "5 pt" strokes
     /// 5 pt on every path of a selection, and reads back through
-    /// [`PathObject::line_width_pt`](pdfcer_vector::decompose::PathObject::line_width_pt) and [`PathObject::dash_pt`](pdfcer_vector::decompose::PathObject::dash_pt).
+    /// [`PathObject::line_width_pt`](crate::decompose::PathObject::line_width_pt) and [`PathObject::dash_pt`](crate::decompose::PathObject::dash_pt).
     Page,
 }
 
-/// What [`crate::edit::EditSession::set_object_stroke_style`] sets. `None`
+/// What `pdfcer_core::edit::EditSession::set_object_stroke_style` sets. `None`
 /// leaves that parameter as the object already paints it.
 ///
 /// `width` and `dash` are in [`Self::units`]. The alphas are constant
@@ -87,7 +87,8 @@ impl StrokeStyle {
     /// This style with `width` and `dash` in the user space of a path whose
     /// [`PathObject::stroke_scale`] is `scale`. Unchanged for
     /// [`StrokeUnits::UserSpace`].
-    pub(crate) fn in_user_space(&self, scale: f64) -> Self {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn in_user_space(&self, scale: f64) -> Self {
         if self.units == StrokeUnits::UserSpace {
             return self.clone();
         }
@@ -112,8 +113,9 @@ impl StrokeStyle {
     }
 
     /// The `/ExtGState` dictionary for the alphas (§8.4.5 Table 58).
-    pub(crate) fn ext_gstate(&self) -> crate::object::Dict {
-        use crate::object::{Dict, Name};
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn ext_gstate(&self) -> pdfcer_model::object::Dict {
+        use pdfcer_model::object::{Dict, Name};
         let mut d = Dict::new();
         d.insert(Name::from(b"Type"), Object::Name(Name::from(b"ExtGState")));
         if let Some(a) = self.stroke_alpha {
@@ -127,13 +129,15 @@ impl StrokeStyle {
 
     /// The prefix for an image or form object: only the alphas' `gs`, so a
     /// form's own content never inherits the width or dash.
-    pub(crate) fn alpha_prefix(gs_name: Option<&[u8]>) -> Vec<u8> {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn alpha_prefix(gs_name: Option<&[u8]>) -> Vec<u8> {
         Self::default().prefix(gs_name)
     }
 
     /// The operators to put inside the object's `q`, with `gs_name` the
     /// resource name the alphas were bound under.
-    pub(crate) fn prefix(&self, gs_name: Option<&[u8]>) -> Vec<u8> {
+    #[doc(hidden)] // workspace-internal: pdfcer-core's edit verbs
+    pub fn prefix(&self, gs_name: Option<&[u8]>) -> Vec<u8> {
         let mut out = b"q ".to_vec();
         if let Some(w) = self.width {
             emit_number(&mut out, w);

@@ -151,9 +151,9 @@ fn mean(a: f64, b: f64) -> f64 {
 )]
 mod tests {
     use super::*;
-    use crate::content::ContentStream;
-    use crate::vector::decompose::{NoXObjects, decompose};
-    use crate::vector::geometry::Matrix;
+    use crate::decompose::{NoXObjects, decompose};
+    use crate::geometry::Matrix;
+    use pdfcer_model::content::ContentStream;
 
     fn model(src: &[u8]) -> PageObjects {
         let cs = ContentStream::parse(src.to_vec()).unwrap();

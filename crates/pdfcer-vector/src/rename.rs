@@ -1,12 +1,13 @@
 //! Renaming the resources a content stream uses, so the stream can be drawn
 //! under another resource dictionary (grouping, ungrouping, inlining a form).
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
-use crate::content::{ContentStream, ContentTokenKind};
-use crate::object::{Dict, Name, Object};
-use crate::span::ByteSpan;
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::span::ByteSpan;
 
 /// One resource name a content stream uses, as [`rewrite_with`] reports it.
-pub(crate) struct ResourceUse<'a> {
+pub struct ResourceUse<'a> {
     /// The resource category (`Font`, `XObject`, …).
     pub category: &'static [u8],
     /// The name, decoded.
@@ -26,7 +27,7 @@ pub(crate) struct ResourceUse<'a> {
 /// Why the content cannot stand in another stream: unbalanced `Q`, `ET` or
 /// `EMC`, an unterminated text object, or an inline image whose colour
 /// space `rename` wants replaced.
-pub(crate) fn rewrite_with(
+pub fn rewrite_with(
     content: &ContentStream,
     rename: &mut dyn FnMut(ResourceUse<'_>) -> Option<Vec<u8>>,
 ) -> Result<Vec<u8>, &'static str> {
@@ -161,7 +162,7 @@ fn resource_operand(
 }
 
 /// `buf` with each span replaced. Spans must not overlap.
-pub(crate) fn splice_spans(buf: &[u8], edits: &mut [(ByteSpan, Vec<u8>)]) -> Vec<u8> {
+pub fn splice_spans(buf: &[u8], edits: &mut [(ByteSpan, Vec<u8>)]) -> Vec<u8> {
     edits.sort_by_key(|(span, _)| span.start);
     let mut out = Vec::with_capacity(buf.len());
     let mut at = 0usize;

@@ -166,14 +166,14 @@ mod tests {
     fn an_object_clip_is_refused_by_the_field_clip_magic() {
         // An OBJECT clip is the near miss that matters: same project, same
         // shell, same clipboard.
-        let object_clip = crate::vector::ObjectClip {
-            version: 1,
-            items: Vec::new(),
-            objects: BTreeMap::new(),
-            bbox: crate::vector::Bounds::EMPTY,
-            annotations: Vec::new(),
-            replies_unthreaded: 0,
-        }
+        let object_clip = crate::vector::ObjectClip::from_parts(
+            1,
+            Vec::new(),
+            BTreeMap::new(),
+            crate::vector::Bounds::EMPTY,
+            Vec::new(),
+            0,
+        )
         .to_bytes();
         assert_eq!(
             FieldClip::from_bytes(&object_clip),

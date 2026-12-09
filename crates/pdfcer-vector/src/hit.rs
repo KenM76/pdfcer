@@ -70,6 +70,7 @@
 //! inside/proximity tests — a fixed subdivision (bounded work for the
 //! fuzz target) that is well within a screen pixel at any realistic zoom
 //! for the tolerances selection uses.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use super::decompose::{ImageSource, PageObjects, PathObject, Subpath, TextObject, VectorObject};
 use super::geometry::{Bounds, Point};
@@ -174,8 +175,8 @@ pub fn hit_test_point_with(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{Matrix, NoXObjects, Point, decompose, hit_test_point,
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{Matrix, NoXObjects, Point, decompose, hit_test_point,
 ///                          hit_test_point_all};
 ///
 /// // Two overlapping filled rectangles; the second painted is on top.
@@ -187,7 +188,7 @@ pub fn hit_test_point_with(
 /// assert_eq!(all, vec![1, 0]); // topmost first
 /// // …and the topmost query is exactly the head of that list.
 /// assert_eq!(hit_test_point(&model, at, 0.5), all.first().copied());
-/// # Ok::<(), pdfcer_core::content::ContentError>(())
+/// # Ok::<(), pdfcer_model::content::ContentError>(())
 /// ```
 #[must_use]
 pub fn hit_test_point_all(model: &PageObjects, point: Point, tolerance: f64) -> Vec<usize> {
@@ -205,7 +206,7 @@ pub fn hit_test_point_all_with(
     hits_front_to_back(model, point, tolerance, alpha).collect()
 }
 
-pub use pdfcer_vector::lines::HitTarget;
+pub use crate::lines::HitTarget;
 
 /// Every target a page-space `point` hits, **topmost first**, descending into
 /// form XObjects and **excluding the forms themselves**.
@@ -252,9 +253,9 @@ pub use pdfcer_vector::lines::HitTarget;
 /// # Examples
 ///
 /// ```
-/// # use pdfcer_core::document::Document;
-/// # use pdfcer_core::page_tree;
-/// # use pdfcer_core::vector::{decompose_page, hit_test_point_deep, HitTarget, Matrix, Point};
+/// # use pdfcer_model::document::Document;
+/// # use pdfcer_model::page_tree;
+/// # use pdfcer_vector::{decompose_page, hit_test_point_deep, HitTarget, Matrix, Point};
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let page = &page_tree::pages(doc)?[0];
 /// let model = decompose_page(&doc.view(), page, Matrix::IDENTITY)?;
@@ -421,9 +422,9 @@ pub enum FormMarquee {
 /// # Examples
 ///
 /// ```
-/// # use pdfcer_core::document::Document;
-/// # use pdfcer_core::page_tree;
-/// # use pdfcer_core::vector::{decompose_page, hit_test_rect_deep, Bounds, FormMarquee, Matrix, MarqueeMode, Point};
+/// # use pdfcer_model::document::Document;
+/// # use pdfcer_model::page_tree;
+/// # use pdfcer_vector::{decompose_page, hit_test_rect_deep, Bounds, FormMarquee, Matrix, MarqueeMode, Point};
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let page = &page_tree::pages(doc)?[0];
 /// let model = decompose_page(&doc.view(), page, Matrix::IDENTITY)?;
@@ -756,9 +757,9 @@ fn object_hit(obj: &VectorObject, point: Point, tolerance: f64, alpha: &dyn Imag
 )]
 mod tests {
     use super::*;
-    use crate::content::ContentStream;
-    use crate::vector::decompose::{NoXObjects, decompose};
-    use crate::vector::geometry::Matrix;
+    use crate::decompose::{NoXObjects, decompose};
+    use crate::geometry::Matrix;
+    use pdfcer_model::content::ContentStream;
 
     fn model(src: &[u8]) -> PageObjects {
         let cs = ContentStream::parse(src.to_vec()).unwrap();

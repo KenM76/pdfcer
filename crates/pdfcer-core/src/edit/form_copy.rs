@@ -80,23 +80,19 @@ impl EditSession {
                 };
                 let object =
                     self.clip_import(entry, &mut out.objects, &mut out.mapping, &mut out.next)?;
-                bindings.push(ClipBinding {
-                    category: site.category,
-                    name: site.name,
-                    object,
-                });
+                bindings.push(ClipBinding::new(site.category, site.name, object));
             }
             bindings.sort();
             bindings.dedup();
             out.bbox = out.bbox.union(obj.page_bbox());
-            out.items.push(ClipItem {
+            out.items.push(ClipItem::from_parts(
                 bytes,
-                ctm: clip::item_ctm(obj),
-                kind: clip::item_kind(obj),
-                bbox: obj.page_bbox(),
+                clip::item_ctm(obj),
+                clip::item_kind(obj),
+                obj.page_bbox(),
                 bindings,
                 prelude,
-            });
+            ));
         }
         Ok(())
     }
@@ -149,13 +145,13 @@ impl ObjectsMut<'_> {
         let resources = this.form_resources(page_index, &form_dict);
         let mut content = ClipContent::default();
         this.clip_content(&stream, &resources, &objs, &mut content)?;
-        Ok(ObjectClip {
-            version: ObjectClip::needed_version(&[]),
-            items: content.items,
-            objects: content.objects,
-            bbox: content.bbox,
-            annotations: Vec::new(),
-            replies_unthreaded: 0,
-        })
+        Ok(ObjectClip::from_parts(
+            ObjectClip::needed_version(&[]),
+            content.items,
+            content.objects,
+            content.bbox,
+            Vec::new(),
+            0,
+        ))
     }
 }

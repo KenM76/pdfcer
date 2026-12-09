@@ -5,16 +5,17 @@
 //!
 //! A form XObject keeps its bounding-box test: a form has no samples, and its
 //! `/BBox` is not stored on [`ImageObject`].
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::decompose::{ImageObject, ImageSource};
 use super::geometry::Point;
-use crate::image_codec::{self, CodedImage};
-use crate::image_import::row_bytes;
-use crate::object::{Dict, ObjId, Object};
-use crate::view::DocumentView;
+use pdfcer_image_codec::row_bytes;
+use pdfcer_image_codec::{self as image_codec, CodedImage};
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 /// Answers whether a placed image is transparent at a point.
 ///
@@ -120,8 +121,8 @@ impl ImageAlphaCache {
     /// A resolver over `view` that reads and fills this cache.
     ///
     /// ```
-    /// use pdfcer_core::document::Document;
-    /// use pdfcer_core::vector::{ImageAlpha, ImageAlphaCache};
+    /// use pdfcer_model::document::Document;
+    /// use pdfcer_vector::{ImageAlpha, ImageAlphaCache};
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let pdf = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
     /// # 2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\ntrailer\n\

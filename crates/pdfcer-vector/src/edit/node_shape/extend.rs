@@ -5,8 +5,9 @@
 //! (`h` draws a line to the subpath's start and leaves the current point
 //! there), §8.5.3.1 Table 60 (`s`, `b` and `b*` close the last subpath before
 //! painting).
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
-use crate::content::ContentStream;
+use pdfcer_model::content::ContentStream;
 
 use super::super::super::decompose::{PathObject, Segment};
 use super::super::super::geometry::Point;
@@ -169,9 +170,9 @@ impl Work {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, Point, Segment, VectorObject};
-/// use pdfcer_core::vector::edit::plan_extend_path;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, Point, Segment, VectorObject};
+/// use pdfcer_vector::edit::plan_extend_path;
 ///
 /// let cs = ContentStream::parse(b"0 0 m 10 0 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -257,9 +258,9 @@ fn unclosing_paint(content: &ContentStream, obj: &PathObject) -> Option<Edit> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_open_subpath;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_open_subpath;
 ///
 /// let cs = ContentStream::parse(b"0 0 m 10 0 l 10 10 l h S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);

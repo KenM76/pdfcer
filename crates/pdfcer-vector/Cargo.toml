@@ -1,6 +1,6 @@
 [package]
 name = "pdfcer-vector"
-description = "pdfcer content decomposition: a page or form's content stream as path, image and text objects with their paint state. Re-exported by pdfcer-core."
+description = "pdfcer vector objects: a page or form's content stream as path, image and text objects, hit testing, snapping, the object clipboard and pure edit planners. Re-exported by pdfcer-core."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,12 +13,23 @@ readme = "README.md"
 keywords = ["pdf", "vector", "content-stream"]
 categories = ["parser-implementations", "graphics"]
 
-# A foundation crate of decision 230: model and foundation crates only,
+# A feature crate of decision 230: model, foundation and feature crates only,
 # never pdfcer-core or an edit session.
 [dependencies]
 pdfcer-model.workspace = true
 pdfcer-geom.workspace = true
 pdfcer-text.workspace = true
 pdfcer-fonts.workspace = true
+# The object clipboard's byte codec and stream rebuild.
+pdfcer-session.workspace = true
+# The object clipboard carries ce dimensions and their anchors; snapping
+# targets ce dimension geometry.
+pdfcer-dimension.workspace = true
+# Markup annotations snap and copy: page annotations and their hidden state.
+pdfcer-annot.workspace = true
+# Markup geometry and colours read through the annotation author (Quad, Color).
+pdfcer-forms.workspace = true
+# Image hit testing decodes samples to test their alpha.
+pdfcer-image-codec.workspace = true
 # thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
 thiserror = "2"

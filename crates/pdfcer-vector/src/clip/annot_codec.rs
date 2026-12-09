@@ -11,11 +11,11 @@ use super::{
     ClipAnnotation, ClipError, ClipObject, MAX_CLIP_ANNOTATIONS, RawAnnotation, Reader, put_bounds,
     put_bytes, put_cos, put_u32, rebuild_stream,
 };
-use crate::dimension::sidecar::{
+use pdfcer_dimension::sidecar::{
     deserialize_group_settings, deserialize_kind, deserialize_overrides, serialize_group_settings,
     serialize_kind, serialize_overrides,
 };
-use crate::object::Object;
+use pdfcer_model::object::Object;
 
 /// The modelled-markup form; markups travel raw now.
 const TAG_RETIRED_MARKUP: u8 = 0;
@@ -63,7 +63,7 @@ pub(super) fn put_annotation(out: &mut Vec<u8>, annotation: &ClipAnnotation) {
             }
             put_cos(
                 out,
-                &crate::dimension::encode_clip_anchors(*source, anchors),
+                &pdfcer_dimension::encode_clip_anchors(*source, anchors),
             );
             put_raw(out, raw);
         }
@@ -112,7 +112,7 @@ fn read_dimension(r: &mut Reader<'_>) -> Result<ClipAnnotation, ClipError> {
     } else {
         None
     };
-    let (source, anchors) = crate::dimension::decode_clip_anchors(&r.cos()?);
+    let (source, anchors) = pdfcer_dimension::decode_clip_anchors(&r.cos()?);
     let raw = Box::new(read_raw(r)?);
     Ok(ClipAnnotation::Dimension {
         group_name,

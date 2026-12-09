@@ -1638,9 +1638,14 @@ version = "0.196.0"
 name = "pdfcer-vector"
 version = "0.196.0"
 dependencies = [
+ "pdfcer-annot",
+ "pdfcer-dimension",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-geom",
+ "pdfcer-image-codec",
  "pdfcer-model",
+ "pdfcer-session",
  "pdfcer-text",
  "thiserror",
 ]

@@ -1,6 +1,6 @@
 //! Map an extracted glyph to the surgery run an edit verb acts on.
 //!
-//! Text is described twice: [`crate::text_extract`] (caret, selection,
+//! Text is described twice: [`pdfcer_text::text_extract`] (caret, selection,
 //! search) and [`mod@super::decompose`] (every verb that rewrites bytes). They
 //! share no index space. This module is the join, owned by the crate so a
 //! change to either side fails a test here rather than editing the wrong run
@@ -24,22 +24,22 @@
 //!
 //! # Preconditions
 //!
-//! The extraction must set [`crate::text_extract::ExtractOptions::capture_provenance`]
+//! The extraction must set [`pdfcer_text::text_extract::ExtractOptions::capture_provenance`]
 //! (off by default); without it glyphs carry no provenance to join on.
 //!
 //! `model` and the glyph must come from the **same revision** of the page —
-//! both from one `crate::document::DocumentView`, e.g. an
-//! [`crate::edit::EditSession`]'s view. Spans from different revisions are
+//! both from one `pdfcer_model::document::DocumentView`, e.g. an
+//! `pdfcer_core::edit::EditSession`'s view. Spans from different revisions are
 //! offsets into different buffers; nothing here can detect the mix.
 
 use super::decompose::{FormLeaf, PageObjects, TextObject, VectorObject};
 use super::geometry::Matrix;
-use crate::text_extract::{ContentStreamRef, GlyphProvenance, TextRun as ExtractedRun};
+use pdfcer_text::text_extract::{ContentStreamRef, GlyphProvenance, TextRun as ExtractedRun};
 
 /// Where an extracted glyph lives in the surgery model.
 ///
 /// `Page` indexes [`PageObjects::objects`] and is what
-/// [`crate::edit::EditSession::move_text_run`] and its siblings take; `Form`
+/// `pdfcer_core::edit::EditSession::move_text_run` and its siblings take; `Form`
 /// indexes [`PageObjects::leaves`] and is what the `*_in_form` verbs take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TextRunRef {
@@ -73,10 +73,10 @@ const CTM_EPSILON: f64 = 1e-3;
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::page_tree::pages;
-/// use pdfcer_core::text_extract::{extract_page, ExtractOptions};
-/// use pdfcer_core::vector::{decompose_page, locate_text_run, Matrix};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_model::page_tree::pages;
+/// use pdfcer_text::text_extract::{extract_page, ExtractOptions};
+/// use pdfcer_vector::{decompose_page, locate_text_run, Matrix};
 ///
 /// # fn demo(doc: &Document) -> Result<(), Box<dyn std::error::Error>> {
 /// let page = &pages(doc)?[0];
@@ -157,7 +157,7 @@ pub fn locate_text_runs(model: &PageObjects, run: &ExtractedRun) -> Vec<TextRunR
 
 /// The run of `t` whose span ends where `op` ends. Show operators never
 /// share a keyword, so the end byte alone identifies the run.
-fn run_ending_at(t: &TextObject, op: crate::span::ByteSpan) -> Option<usize> {
+fn run_ending_at(t: &TextObject, op: pdfcer_model::span::ByteSpan) -> Option<usize> {
     if op.len == 0 {
         return None;
     }

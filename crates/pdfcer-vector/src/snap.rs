@@ -310,7 +310,7 @@ pub struct SnapCandidate {
     /// off the page's own content. Only
     /// [`snap_candidates_with_markups`](super::snap_candidates_with_markups)
     /// sets it.
-    pub source_annotation: Option<crate::object::ObjId>,
+    pub source_annotation: Option<pdfcer_model::object::ObjId>,
     /// What kind of object the candidate came from, for the shell to name
     /// ("an image", "a form field", "a ce dimension").
     pub source: super::SnapSource,
@@ -400,7 +400,7 @@ impl SnapConfig {
     }
 }
 
-pub use pdfcer_vector::lines::{
+pub use crate::lines::{
     AxisConstraint, constrained_second_point, measured_length, polygon_area, polyline_length,
 };
 
@@ -427,8 +427,8 @@ pub use pdfcer_vector::lines::{
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{
 ///     decompose, snap_candidates, Matrix, NoXObjects, Point, SnapConfig, SnapKind,
 /// };
 /// // A horizontal stroked line from (10,20) to (100,20).
@@ -569,7 +569,7 @@ fn collect_subpath_targets(
     // other anchor (interior, or any anchor of a closed subpath) is a NODE
     // (module docs on the two kinds).
     for (idx, &a) in anchors.iter().enumerate() {
-        let is_terminus = idx == 0 || idx + 1 == n;
+        let is_terminus = idx == 0 || idx.checked_add(1) == Some(n);
         let kind = if !sp.closed && is_terminus {
             SnapKind::Endpoint
         } else {
@@ -950,9 +950,9 @@ pub(super) fn quantize(p: Point) -> (i64, i64) {
 )]
 mod tests {
     use super::*;
-    use crate::content::ContentStream;
-    use crate::vector::decompose::{NoXObjects, decompose};
-    use crate::vector::geometry::Matrix;
+    use crate::decompose::{NoXObjects, decompose};
+    use crate::geometry::Matrix;
+    use pdfcer_model::content::ContentStream;
 
     fn model(src: &[u8]) -> PageObjects {
         let cs = ContentStream::parse(src.to_vec()).unwrap();

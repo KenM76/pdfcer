@@ -26,7 +26,7 @@ crates/pdfcer-attach/src/read.rs::list_attachments
 crates/pdfcer-dimension/src/group.rs::delete_group
 crates/pdfcer-pageops/src/lib.rs::extract
 crates/pdfcer-core/src/text_edit/edit.rs::new
-crates/pdfcer-core/src/vector/clip.rs::to_bytes
+crates/pdfcer-vector/src/clip.rs::to_bytes
 crates/pdfcer-render/src/clip_cache.rs::new
 crates/pdfcer-render/src/color.rs::to_rgb
 crates/pdfcer-render/src/display_list.rs::new

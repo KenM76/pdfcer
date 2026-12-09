@@ -3,7 +3,7 @@
 //! # Why this module exists
 //!
 //! Every ce-dimension pick model in pdfcer up to now has been *point*-based:
-//! [`crate::vector::snap`] answers "what point is near the cursor" and the
+//! [`crate::snap`] answers "what point is near the cursor" and the
 //! linear measure tool asks that question three times. That is the right
 //! model for dimensioning between two arbitrary locations, and the wrong one
 //! for the workflow a CAD operator expects, which is:
@@ -14,8 +14,8 @@
 //! To do that at all, something has to be able to answer "which LINE did the
 //! operator click", as a pair of endpoints, rather than "which point". Before
 //! this module nothing could: `snap_candidates` returns single points,
-//! [`crate::vector::hit::hit_test_subpaths`] returns subpath *indices*, and
-//! [`crate::vector::centerline`] returns two endpoints but only for a filled
+//! [`crate::hit::hit_test_subpaths`] returns subpath *indices*, and
+//! [`crate::centerline`] returns two endpoints but only for a filled
 //! thin quad (a line drawn as a bar), never an ordinary stroked line.
 //!
 //! # The pick point is part of the answer, not just a way of finding it
@@ -43,8 +43,8 @@ use super::decompose::{PageObjects, PathObject, Segment, VectorObject};
 use super::geometry::Point;
 use super::hit::{HitTarget, hit_test_subpaths_of};
 
-use pdfcer_vector::lines::distance_to_segment;
-pub use pdfcer_vector::lines::{
+use crate::lines::distance_to_segment;
+pub use crate::lines::{
     ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees,
 };
 
@@ -434,9 +434,9 @@ mod tests {
 )]
 mod page_pick_tests {
     use super::*;
-    use crate::content::ContentStream;
-    use crate::vector::decompose::{NoXObjects, decompose};
-    use crate::vector::geometry::Matrix;
+    use crate::decompose::{NoXObjects, decompose};
+    use crate::geometry::Matrix;
+    use pdfcer_model::content::ContentStream;
 
     fn model(src: &[u8]) -> PageObjects {
         let cs = ContentStream::parse(src.to_vec()).unwrap();

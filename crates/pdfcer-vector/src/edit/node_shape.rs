@@ -10,8 +10,9 @@
 //! Path construction operators and their implicit points: ISO 32000-1 §8.5.2.1
 //! Table 59 (`v` repeats the current point as its first control point, `y`
 //! repeats the end point as its second; `re` is `x y m`, three `l`, `h`).
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
-use crate::content::ContentStream;
+use pdfcer_model::content::ContentStream;
 
 mod extend;
 pub use extend::{plan_extend_path, plan_open_subpath};
@@ -644,9 +645,9 @@ impl Seg {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::plan_insert_node;
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::plan_insert_node;
 ///
 /// let cs = ContentStream::parse(b"0 0 m 20 0 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -683,9 +684,9 @@ pub fn plan_insert_node(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::{plan_convert_segment, SegmentKind};
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::{plan_convert_segment, SegmentKind};
 ///
 /// let cs = ContentStream::parse(b"0 0 m 30 0 l S".to_vec()).unwrap();
 /// let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
@@ -723,9 +724,9 @@ pub fn plan_convert_segment(
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::content::ContentStream;
-/// use pdfcer_core::vector::{decompose, NoXObjects, Matrix, VectorObject};
-/// use pdfcer_core::vector::edit::{plan_convert_node, NodeKind};
+/// use pdfcer_model::content::ContentStream;
+/// use pdfcer_vector::{decompose, NoXObjects, Matrix, VectorObject};
+/// use pdfcer_vector::edit::{plan_convert_node, NodeKind};
 ///
 /// // Two curves meeting at node 1. As a corner, each handle at node 1 sits on
 /// // the node, so the curves are written with the shorter `y` and `v`.
