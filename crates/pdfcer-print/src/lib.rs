@@ -141,7 +141,6 @@ pub mod finishing;
 /// Why a job goes through the driver instead of to the printer as a PDF.
 pub mod pdf_direct;
 
-/// The device for a PDF handed to an OS print service. Pure, not gated.
 pub mod service;
 
 /// Compose a job's sheets into a new PDF for a printer that reads PDF.
