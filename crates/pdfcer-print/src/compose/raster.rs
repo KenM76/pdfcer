@@ -2,9 +2,10 @@
 //! print route whose only device takes a PDF (request G352).
 //!
 //! Each page is a `/MediaBox` of the sheet's physical size (ISO 32000-1
-//! §7.7.3.3 Table 30, §14.11.2), a content stream `q w 0 0 h 0 0 cm /Im0 Do Q`
-//! that maps the image's unit square onto the whole sheet (§8.3.4, §8.8
-//! Table 87, §8.9.4), and one 8-bit image XObject (§8.9.5 Table 89).
+//! §7.7.3.3 Table 30, §14.11.2), a content stream `q w 0 0 h x y cm /Im0 Do Q`
+//! that maps the image's unit square onto the whole sheet or its placed
+//! rectangle (§8.3.4, §8.8 Table 87, §8.9.4; request G353), and one 8-bit
+//! image XObject (§8.9.5 Table 89).
 
 use std::collections::BTreeMap;
 
@@ -15,6 +16,8 @@ use pdfcer_core::writer::xref_out::{write_classic_table, write_classic_tail};
 use pdfcer_core::writer::{IdentityEncoder, TrailingEol, XrefEntryEol, fileid};
 use pdfcer_core::xref::XrefEntry;
 
+use crate::imposition::Rect;
+
 /// One rendered sheet: premultiplied RGBA8, row-major from the top-left
 /// (the layout `pdfcer_render` and `tiny_skia` produce), and the physical
 /// size it prints at.
@@ -23,6 +26,9 @@ use pdfcer_core::xref::XrefEntry;
 /// `/DeviceRGB` image, [`Self::plate`] a `/DeviceGray` one (§8.6.4.2). A
 /// plate is marked rather than detected, so a sheet that happens to be
 /// neutral grey stays RGB and a plate stays grey whatever its pixels.
+///
+/// The image fills the sheet unless [`Self::placed`] puts it in a smaller
+/// rectangle, leaving the rest of the sheet white.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RasterSheet<'a> {
     rgba: &'a [u8],
@@ -30,6 +36,7 @@ pub struct RasterSheet<'a> {
     height_px: u32,
     size_pt: (f64, f64),
     plate: bool,
+    placement: Option<Rect>,
 }
 
 impl<'a> RasterSheet<'a> {
@@ -44,6 +51,7 @@ impl<'a> RasterSheet<'a> {
             height_px,
             size_pt,
             plate: false,
+            placement: None,
         }
     }
 
@@ -55,6 +63,46 @@ impl<'a> RasterSheet<'a> {
         Self {
             plate: true,
             ..Self::rgb(rgba, width_px, height_px, size_pt)
+        }
+    }
+
+    /// The same sheet with its image drawn into `image_rect_pt` instead of
+    /// filling the sheet; the rest of the sheet is left white. The
+    /// rectangle is in points from the sheet's top-left corner, `y`
+    /// increasing downwards — a spooler's printable-area offset plus the
+    /// page's placement within it. Any part outside the sheet is clipped
+    /// by the page's `/MediaBox` (§14.11.2).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pdfcer_print::compose::{RasterOptions, RasterSheet, raster_sheets};
+    /// use pdfcer_print::imposition::Rect;
+    ///
+    /// // A 2x2 page bitmap printed 1 inch square, 18 pt in from the
+    /// // top-left of a Letter sheet.
+    /// let page = vec![0u8; 2 * 2 * 4];
+    /// let sheet =
+    ///     RasterSheet::rgb(&page, 2, 2, (612.0, 792.0)).placed(Rect::new(18.0, 18.0, 72.0, 72.0));
+    /// let pdf = raster_sheets(&[sheet], &RasterOptions::default())?;
+    /// assert!(pdf.starts_with(b"%PDF-1.4"));
+    /// # Ok::<(), pdfcer_print::compose::RasterSheetsError>(())
+    /// ```
+    #[must_use]
+    pub const fn placed(self, image_rect_pt: Rect) -> Self {
+        Self {
+            placement: Some(image_rect_pt),
+            ..self
+        }
+    }
+
+    /// Where the image is drawn, in points from the sheet's top-left
+    /// corner, `y` down: the whole sheet unless [`Self::placed`] set it.
+    #[must_use]
+    pub const fn image_rect_pt(&self) -> Rect {
+        match self.placement {
+            Some(rect) => rect,
+            None => Rect::new(0.0, 0.0, self.size_pt.0, self.size_pt.1),
         }
     }
 
@@ -175,6 +223,23 @@ pub enum RasterSheetsError {
         /// Its height in points.
         height_pt: f64,
     },
+    /// The rectangle given to [`RasterSheet::placed`] is not finite or has
+    /// no area.
+    #[error(
+        "sheet {sheet} places its image at {x}, {y} sized {width} x {height} pt; the size must be positive"
+    )]
+    BadPlacement {
+        /// The sheet.
+        sheet: usize,
+        /// Left edge, points from the sheet's left.
+        x: f64,
+        /// Top edge, points from the sheet's top.
+        y: f64,
+        /// Width in points.
+        width: f64,
+        /// Height in points.
+        height: f64,
+    },
     /// A sheet has more pixels than the operator's cap.
     #[error("sheet {sheet} has {pixels} pixels, over the cap of {cap}")]
     TooManyPixels {
@@ -224,16 +289,18 @@ pub enum RasterSheetsError {
 }
 
 /// Write `sheets` as a PDF, one page per sheet in order, each page exactly
-/// the sheet's physical size with the sheet's image filling it.
+/// the sheet's physical size with the sheet's image filling it, or filling
+/// its [`RasterSheet::placed`] rectangle on an otherwise white page.
 ///
 /// - **Alpha is composited onto white** (premultiplied: `c + 255 − a`)
 ///   rather than written as an `/SMask`: paper is white, and an image with
 ///   no soft mask prints the same on every reader and printer.
 /// - A [`RasterSheet::plate`] is a one-component `/DeviceGray` image; any
 ///   other sheet is `/DeviceRGB`. Both are 8 bits per component.
-/// - The pixel grid is stretched to the page: a sheet rendered at different
-///   horizontal and vertical resolutions still fills its page (§8.9.4: the
-///   unit square maps onto the `cm` rectangle with no aspect preservation).
+/// - The pixel grid is stretched to its rectangle: a sheet rendered at
+///   different horizontal and vertical resolutions still fills it (§8.9.4:
+///   the unit square maps onto the `cm` rectangle with no aspect
+///   preservation).
 ///
 /// The file is a fresh, unencrypted PDF 1.4 with a classic cross-reference
 /// table (§7.5.4) and a content-derived `/ID` (§14.4), so the same sheets
@@ -355,6 +422,22 @@ fn check_sheet(
             height_pt,
         });
     }
+    if let Some(r) = s.placement
+        && !(r.x.is_finite()
+            && r.y.is_finite()
+            && r.width.is_finite()
+            && r.height.is_finite()
+            && r.width > 0.0
+            && r.height > 0.0)
+    {
+        return Err(RasterSheetsError::BadPlacement {
+            sheet,
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        });
+    }
     if let Some(cap) = options.limits.max_pixels
         && pixels > cap
     {
@@ -404,13 +487,13 @@ fn write_sheet(
             ("Contents", reference(page + 1)),
         ])),
     );
-    let mut content = Vec::new();
-    content.extend_from_slice(b"q ");
-    pdfcer_core::writer::content::emit_number(&mut content, w);
-    content.extend_from_slice(b" 0 0 ");
-    pdfcer_core::writer::content::emit_number(&mut content, h);
-    content.extend_from_slice(b" 0 0 cm /Im0 Do Q\n");
-    put_stream(out, offsets, page + 1, Dict::new(), &content);
+    put_stream(
+        out,
+        offsets,
+        page + 1,
+        Dict::new(),
+        &placement_content(sheet),
+    );
     let space = if sheet.plate {
         "DeviceGray"
     } else {
@@ -427,6 +510,25 @@ fn write_sheet(
     ]);
     put_stream(out, offsets, page + 2, image, &data);
     Ok(())
+}
+
+/// `q a 0 0 d e f cm /Im0 Do Q`: the image's unit square onto its rectangle,
+/// converted from top-left/y-down to PDF user space (§8.3.2.3).
+fn placement_content(sheet: &RasterSheet<'_>) -> Vec<u8> {
+    use pdfcer_core::writer::content::emit_number;
+    let r = sheet.image_rect_pt();
+    let bottom = sheet.size_pt.1 - r.y - r.height;
+    let mut content = Vec::new();
+    content.extend_from_slice(b"q ");
+    emit_number(&mut content, r.width);
+    content.extend_from_slice(b" 0 0 ");
+    emit_number(&mut content, r.height);
+    content.push(b' ');
+    emit_number(&mut content, r.x);
+    content.push(b' ');
+    emit_number(&mut content, bottom);
+    content.extend_from_slice(b" cm /Im0 Do Q\n");
+    content
 }
 
 /// The sheet over white: three bytes a pixel, or one for a plate.

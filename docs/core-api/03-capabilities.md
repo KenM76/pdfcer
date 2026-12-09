@@ -4276,6 +4276,11 @@ sends when the job needs it, and a shell calls the same function.
   `/DeviceGray`, grey = each pixel's darkest channel over white (plates are
   marked, never detected from R == G == B). `rgba` is premultiplied RGBA8 as
   `pdfcer_render` produces; alpha is composited onto white, no `/SMask`.
+  `.placed(image_rect_pt: imposition::Rect)` (request G353) draws the image
+  into that rectangle instead — points from the sheet's top-left, `y` down,
+  e.g. the spooler's printable offset plus the page's placement — leaving the
+  rest of the sheet white, so a page-sized bitmap needs no sheet-sized
+  composite; `image_rect_pt()` returns it (the whole sheet when unplaced).
   `RasterOptions { compression, limits }` (`#[non_exhaustive]`, `Default`,
   `with_compression`, `with_limits`): `RasterCompression::Flate` (default,
   lossless) or `Jpeg { quality: 1..=100 }`; `limits: DecodeLimits` bounds the
@@ -4283,7 +4288,8 @@ sends when the job needs it, and a shell calls the same function.
   (`max_pixels`) before anything is encoded. `RasterSheetsError`
   (`#[non_exhaustive]`, each names the 0-based `sheet`): `NoSheets`,
   `EmptySheet`, `BufferLength` (not `w × h × 4`), `BadSize` (not positive
-  and finite), `TooManyPixels`, `OverBudget`, `JpegQuality`, `JpegTooLarge`
+  and finite), `BadPlacement` (a placed rectangle not finite or with no
+  area), `TooManyPixels`, `OverBudget`, `JpegQuality`, `JpegTooLarge`
   (a side over 65 535), `FileTooLarge`, `Encode`. Same sheets, same bytes.
 - `pdfcer_print::pdf_direct::FallbackReason::{DriverOnlyOption,
   NoNetworkAddress, NoPdf, Unreachable, CannotCompose}`

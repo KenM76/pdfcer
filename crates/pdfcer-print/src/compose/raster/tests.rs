@@ -269,3 +269,48 @@ fn jpeg_refuses_a_side_over_its_limit_before_reading_pixels() {
         }
     );
 }
+
+#[test]
+fn a_placed_image_lands_in_its_rectangle_on_a_white_sheet() {
+    let red: Vec<u8> = [255, 0, 0, 255].repeat(16);
+    let rect = Rect::new(18.0, 9.0, 36.0, 27.0);
+    let sheet = RasterSheet::rgb(&red, 4, 4, (72.0, 72.0)).placed(rect);
+    assert_eq!(sheet.image_rect_pt(), rect);
+    let pdf = raster_sheets(&[sheet], &RasterOptions::default()).unwrap();
+    let (doc, pages) = open(pdf);
+    let page = pdfcer_render::render_page(&doc, &pages[0], 1.0).unwrap();
+    let data = page.pixmap.data();
+    let at = |x: usize, y: usize| &data[(y * 72 + x) * 4..(y * 72 + x) * 4 + 3];
+    assert_eq!(at(30, 20), &[255, 0, 0], "inside the rectangle");
+    assert_eq!(at(5, 20), &[255, 255, 255], "left of it");
+    assert_eq!(at(60, 20), &[255, 255, 255], "right of it");
+    assert_eq!(at(30, 4), &[255, 255, 255], "above it: y runs down");
+    assert_eq!(at(30, 50), &[255, 255, 255], "below it");
+}
+
+#[test]
+fn an_unplaced_sheet_fills_itself() {
+    let px = sheet_pixels(2, 2);
+    let sheet = RasterSheet::plate(&px, 2, 2, (100.0, 50.0));
+    assert_eq!(sheet.image_rect_pt(), Rect::new(0.0, 0.0, 100.0, 50.0));
+}
+
+#[test]
+fn a_placement_without_area_is_refused() {
+    let px = sheet_pixels(2, 2);
+    for rect in [
+        Rect::new(0.0, 0.0, 0.0, 10.0),
+        Rect::new(0.0, 0.0, 10.0, -1.0),
+        Rect::new(f64::NAN, 0.0, 10.0, 10.0),
+    ] {
+        let sheets = [
+            RasterSheet::rgb(&px, 2, 2, (72.0, 72.0)),
+            RasterSheet::rgb(&px, 2, 2, (72.0, 72.0)).placed(rect),
+        ];
+        let err = raster_sheets(&sheets, &RasterOptions::default()).unwrap_err();
+        assert!(
+            matches!(err, RasterSheetsError::BadPlacement { sheet: 1, .. }),
+            "{err:?}"
+        );
+    }
+}
