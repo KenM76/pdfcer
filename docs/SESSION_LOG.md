@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1912th filing) — `Pass 850.0` shipped: page edit verbs move from core into `pdfcer-pageops` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state; the two `x-filing` hashes were read from the worktree's `logs/HEAD`):**
+- `Pass 850.0` (decisions 230, 234, 235; minted and shipped here): `140620f8` (worker original `9a5c9f78`, the move) and `14b86f40` (worker original `06bc171c`, one missing doc comment on `PageBoxChange::from_crop`). Rotate, page size, five page boxes, delete, reorder, content scaling, page labels, named pages, `/Tabs` and tab order move to `pdfcer_pageops::verbs` (`#[doc(hidden)]`, generic over `SessionHost`, commit via `apply::commit`); outcome types in `page_change`, `page_box`, `tab_order`, re-exported from `pdfcer_core::edit`; `PageEditError` (20 variants) mapped to `EditError`. Core-only facts pass in as closures (ce-dimension annotation ids, PDF/UA claim, signature impact of saving). New `pageops` -> `session` dependency is to a lower tier (no layering edge, 42 edges). No public signature change.
+- Helpers to `pdfcer-session` (`PendingGraph`; `SessionCore::{staged_dict, deref, deref_dict, object_write(s), live_object_ids, new_stream}`); twins collapsed (annot `deref_once`, two label-restaging functions, `page_has_annotations`).
+- Stayed in core: `merge_document(_guarded)`, `insert_pages*`, copy / cut / paste pages, `InsertOutcome`, `MergeOutcome` (need form / outline / optional-content / named-destination merges, ce-dimension carry, `coalesce_last`: `EditSession`-only).
+- Debt: structure gate 515 -> 509; `edit.rs` 34,353 -> 32,818; `EditSession` methods 849 -> 828.
+- Tests `--all-features` (pageops, core, cli, session, annot): 6,076 passed, 0 failed, 4 ignored. A/B vs `d6ab34a5`: run 1, 467 fixtures, 31,756 cases = 18,677 identical + 22 differing (all encrypted; same 22 BEFORE-vs-BEFORE, `Pass 844.0`) + 13,057 no PDF; run 2, 85 multi-page fixtures, 6,375 cases = 4,378 identical + 0 differing + 1,997 no PDF (run 1's script misread page counts as 1; run 2 corrects it); 0 stdout / stderr / exit diffs. `merge-document` not exercised (every case refused both sides, cause not investigated). Core production lines (worker counter) 99,587 -> 96,514 (-3,073); pageops +3,468; session +117; annot -13.
+- Edited: `ROADMAP.md` (Shipped `850.0`, Next up head), `NEXT_SESSION.md` (1911th paragraph marked superseded; operator preference recorded). `FEATURES.md` unchanged. **Decisions:** none (next free 236); next free Pass `851.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0`-`850.0` are on `x-filing`, unreleased.
+
+**For next session:** remaining page work (merge / insert / copy-cut-paste), annotation and form-handle remainders; what of `edit` is a feature versus the session itself; scope `702.3`-`702.6`; `Pass 844.0` stays Backlog; find out why `merge-document` refused every A/B case. **Standing operator preference (Ken, 2026-12-09):** after each part moves to a crate, the chat report says how many lines remain in the core.
+
 ## 2026-12-09 (1911th filing) — `Pass 849.0` shipped: annotation edit verbs move from core into `pdfcer-annot` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
