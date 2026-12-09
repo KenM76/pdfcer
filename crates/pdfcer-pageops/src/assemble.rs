@@ -72,14 +72,14 @@
 //!
 //! Every copied page therefore has its **raw** inherited values written
 //! onto it, for the four attributes it does not already carry
-//! ([`InheritedRaw::materialize_for`](crate::page_tree::InheritedRaw::materialize_for)).
+//! ([`InheritedRaw::materialize_for`](pdfcer_model::page_tree::InheritedRaw::materialize_for)).
 //! Raw, not resolved: the value is usually a single indirect reference,
 //! so the copy stays small and the shared resource dictionary stays
 //! shared. Resolving would inline an entire resource tree per page.
 //!
 //! ## Stream data and the staging buffer
 //!
-//! [`Stream`](crate::object::Stream) stores a [`ByteSpan`] into a
+//! [`Stream`] stores a [`ByteSpan`] into a
 //! retained source buffer rather than owning its bytes — the mechanism
 //! §5's verbatim re-emission is built on. A cross-document copy has no
 //! such buffer, so this module builds one: every copied stream's **raw,
@@ -94,7 +94,7 @@
 //!
 //! ## `/ID` on a genuinely new document (§14.4)
 //!
-//! `crate::writer`'s R39 discipline says pdfcer never *synthesises* an
+//! `pdfcer_model::writer`'s R39 discipline says pdfcer never *synthesises* an
 //! `/ID` for a file that lacks one, and explicitly defers the exception:
 //! *"Revisit when a genuine from-scratch / 'Save As new document' path
 //! exists — that is the context in which `ID[0]` legitimately changes
@@ -111,18 +111,21 @@ mod separation_copy;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-// NOTE: `crate::graph::ObjectGraph` is deliberately NOT imported here.
+// NOTE: `pdfcer_model::graph::ObjectGraph` is deliberately NOT imported here.
 // Since decision 018 this module reaches the graph through
 // `DocumentView::graph()`, which yields a `&dyn ObjectGraph` — and trait
 // methods on a trait object resolve without the trait being in scope.
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::page_tree::{self, PageSlot};
-use crate::pageops::separation::{self, SeparationImpact, SeparationPolicy};
-use crate::settings::{TrailingEol, XrefEntryEol};
-use crate::span::ByteSpan;
-use crate::writer::encoder::IdentityEncoder;
-use crate::writer::{fileid, serialize, xref_out};
-use crate::{PdfVersion, pageops::PageOpError, pageops::dimension_carry, pageops::outline};
+use crate::separation::{self, SeparationImpact, SeparationPolicy};
+use crate::{PageOpError, dimension_carry, outline};
+use pdfcer_fonts::textstring;
+use pdfcer_model::PdfVersion;
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::page_tree::{self, PageSlot};
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::writer::encoder::IdentityEncoder;
+use pdfcer_model::writer::{fileid, serialize, xref_out};
+use pdfcer_pagemarks::page_labels;
+use pdfcer_settings::{TrailingEol, XrefEntryEol};
 
 pub use pdfcer_model::limits::MAX_COPY_DEPTH;
 
@@ -134,7 +137,7 @@ pub use pdfcer_model::limits::MAX_COPY_DEPTH;
 pub const MAX_COPIED_OBJECTS: usize = 5_000_000;
 
 // `DocumentView` used to be DEFINED here. Decision 018 promoted it to the
-// top-level [`crate::view`] module, because `pdfcer-render`, the vector
+// top-level [`pdfcer_model::view`] module, because `pdfcer-render`, the vector
 // object model and the GUI's hit-test provider all need the same
 // abstraction and none of them should have to reach into `pageops` for it.
 //
@@ -145,9 +148,9 @@ pub const MAX_COPIED_OBJECTS: usize = 5_000_000;
 // doc comment — "the caller building a view over an editing session must
 // pass `session.authored_source()` as `bytes`" — is now DISCHARGED
 // STRUCTURALLY rather than by instruction: `EditSession::view()` builds a
-// [`crate::view::StreamSource::Split`], which serves an authored
+// [`pdfcer_model::view::StreamSource::Split`], which serves an authored
 // appearance's span from the staging half without materializing anything.
-pub use crate::view::DocumentView;
+pub use pdfcer_model::view::DocumentView;
 
 /// What outline (bookmark) entries the assembled document gets.
 ///
@@ -235,7 +238,7 @@ pub struct AssembleOptions {
     /// A label tree built for the output (§12.4.2), written into its
     /// catalog in place of any carried one. Set by [`super::merge`] and
     /// [`super::insert_with`], which know where every source page lands.
-    pub(crate) page_labels: Option<Vec<crate::page_labels::Range>>,
+    pub(crate) page_labels: Option<Vec<pdfcer_pagemarks::page_labels::Range>>,
     /// Whether to auto-rename AcroForm fields whose fully-qualified names
     /// collide across sources.
     ///
@@ -249,7 +252,7 @@ pub struct AssembleOptions {
     ///
     /// Defaults to [`SeparationPolicy::Repair`], which keeps the surviving
     /// members' `/Pages` arrays truthful. See
-    /// [`crate::pageops::separation`] for the full reasoning, including
+    /// [`crate::separation`] for the full reasoning, including
     /// why refusing is not the default and why this is a product policy
     /// rather than a spec ambiguity.
     pub separations: SeparationPolicy,
@@ -298,7 +301,7 @@ impl AssembleOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::pageops::{AssembleOptions, SeparationPolicy};
+    /// use pdfcer_pageops::{AssembleOptions, SeparationPolicy};
     ///
     /// let options = AssembleOptions::default().with_separations(SeparationPolicy::Refuse);
     /// assert_eq!(options.separations, SeparationPolicy::Refuse);
@@ -315,7 +318,7 @@ impl AssembleOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::pageops::AssembleOptions;
+    /// use pdfcer_pageops::AssembleOptions;
     ///
     /// let options = AssembleOptions::default().with_dimension_sidecar(false);
     /// assert!(!options.carry_dimension_sidecar);
@@ -686,7 +689,7 @@ pub fn assemble(
     if let Some(ranges) = options.page_labels.as_deref()
         && !ranges.is_empty()
     {
-        catalog.insert(Name::from(b"PageLabels"), crate::page_labels::tree(ranges));
+        catalog.insert(Name::from(b"PageLabels"), page_labels::tree(ranges));
         report.page_label_ranges = ranges.len();
     }
     // Named destinations are never carried; count what was dropped so the
@@ -694,7 +697,7 @@ pub fn assemble(
     for (index, view) in sources.iter().enumerate() {
         let _ = index;
         report.named_destinations_dropped +=
-            crate::pageops::references::DestinationResolver::new(view.graph()).named_count();
+            crate::references::DestinationResolver::new(view.graph()).named_count();
     }
 
     // AcroForm (§12.7.2), then outlines (§12.3.3).
@@ -1068,7 +1071,7 @@ fn rename_colliding_fields(copier: &mut Copier, top_level: &[(usize, u32)]) -> u
     for &(source_index, number) in top_level {
         let name = match copier.objects.get(&number).and_then(Object::as_dict) {
             Some(dict) => match dict.get(b"T") {
-                Some(Object::String(bytes)) => crate::textstring::decode_text_string(bytes).text,
+                Some(Object::String(bytes)) => textstring::decode_text_string(bytes).text,
                 _ => continue,
             },
             None => continue,
@@ -1328,7 +1331,7 @@ impl Copier {
         let mut out = Dict::new();
         // The structure tree never travels, so a GoTo `/SD` (§12.6.4.2)
         // goes; it becomes the `/D` when there is none.
-        let goto = crate::struct_page::goto_like(dict);
+        let goto = pdfcer_structure::struct_page::goto_like(dict);
         for (key, value) in dict.iter() {
             let key = match key.as_bytes() {
                 b"SD" if goto && dict.get(b"D").is_none() => Name::from(b"D"),
@@ -1343,14 +1346,14 @@ impl Copier {
     }
 
     /// A structure destination re-pointed at the page its element resolves
-    /// to (`crate::struct_page`), operands kept; `None` for any other array.
+    /// to (`pdfcer_structure::struct_page`), operands kept; `None` for any other array.
     fn redirect_struct_dest(
         &mut self,
         view: &DocumentView<'_>,
         source_index: usize,
         items: &[Object],
     ) -> Option<Vec<Object>> {
-        let elem = crate::struct_page::struct_target(view, items)?;
+        let elem = pdfcer_structure::struct_page::struct_target(view, items)?;
         let mut page = self.struct_page(view, source_index, Some(elem));
         self.struct_links.0 += 1;
         if page.is_none() {
@@ -1372,8 +1375,8 @@ impl Copier {
             .struct_pages
             .entry((source_index, elem))
             .or_insert_with(|| match elem {
-                Some(e) => crate::struct_page::element_page(view, e),
-                None => crate::page_tree::pages_in(view)
+                Some(e) => pdfcer_structure::struct_page::element_page(view, e),
+                None => pdfcer_model::page_tree::pages_in(view)
                     .ok()
                     .and_then(|p| p.first().map(|p| p.id)),
             })
@@ -1386,15 +1389,15 @@ impl Copier {
     /// stored it, filters and all, so the copy is byte-identical rather
     /// than merely equivalent. A stream whose span does not lie in its
     /// own source buffer (a provenance bug) stages as empty, matching
-    /// `crate::writer::serialize`'s documented degradation rule instead
+    /// `pdfcer_model::writer::serialize`'s documented degradation rule instead
     /// of introducing a second one.
     fn stage(&mut self, view: &DocumentView<'_>, stream: &Stream) -> ByteSpan {
         // `view.slice` rather than a raw `span.slice(view.bytes)`: the view
         // may be over an editing session, where the payload of an authored
         // appearance lives in the staging half of a
-        // [`crate::view::StreamSource::Split`] and there is no single buffer
+        // [`pdfcer_model::view::StreamSource::Split`] and there is no single buffer
         // to index (decision 018 §4). Same degradation as before for an
-        // unresolvable span — stage empty, per `crate::writer::serialize`'s
+        // unresolvable span — stage empty, per `pdfcer_model::writer::serialize`'s
         // documented rule.
         let data = view.slice(stream.data_span).unwrap_or(&[]);
         let start = self.staging.len();
@@ -1419,10 +1422,10 @@ impl Copier {
         out.extend_from_slice(b"%\xE2\xE3\xCF\xD3\n");
 
         let body_start = out.len();
-        let mut entries: BTreeMap<u32, crate::xref::XrefEntry> = BTreeMap::new();
+        let mut entries: BTreeMap<u32, pdfcer_model::xref::XrefEntry> = BTreeMap::new();
         entries.insert(
             0,
-            crate::xref::XrefEntry::Free {
+            pdfcer_model::xref::XrefEntry::Free {
                 next_free: 0,
                 generation: 65_535,
             },
@@ -1432,7 +1435,7 @@ impl Copier {
             let id = ObjId::new(*number, 0);
             entries.insert(
                 *number,
-                crate::xref::XrefEntry::InUse {
+                pdfcer_model::xref::XrefEntry::InUse {
                     offset: out.len() as u64,
                     generation: 0,
                 },
@@ -1447,7 +1450,7 @@ impl Copier {
         for number in 0..=highest {
             entries
                 .entry(number)
-                .or_insert(crate::xref::XrefEntry::Free {
+                .or_insert(pdfcer_model::xref::XrefEntry::Free {
                     next_free: 0,
                     generation: 65_535,
                 });
@@ -1511,7 +1514,7 @@ impl Copier {
 #[cfg(test)]
 mod prefix_tests {
     use super::prefix_text_string;
-    use crate::textstring::decode_text_string;
+    use pdfcer_fonts::textstring::decode_text_string;
 
     #[test]
     fn a_prefix_is_written_in_the_names_own_encoding() {

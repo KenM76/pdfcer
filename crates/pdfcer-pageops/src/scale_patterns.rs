@@ -8,7 +8,7 @@
 //! the old one followed by the placement. Patterns inside form XObjects map
 //! to the form's space, which the wrapper already scales, and need nothing.
 
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 use super::scale::PagePlacement;
 
@@ -66,7 +66,8 @@ pub(crate) fn placed_pattern(
 
 /// A scaled page's patterns, planned before any object is allocated.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct PagePatterns {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub struct PagePatterns {
     /// The page's resources (own or inherited), resolved, to be written
     /// onto the page with `/Pattern` naming the copies.
     pub resources: Dict,
@@ -81,7 +82,8 @@ pub(crate) struct PagePatterns {
 
 /// Plan the placed copies for one page whose resources are `resources`.
 /// `None` when the page names no pattern.
-pub(crate) fn plan(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn plan(
     resolve: &dyn Fn(&Object) -> Object,
     resources: &Object,
     p: &PagePlacement,
@@ -108,7 +110,7 @@ pub(crate) fn plan(
 #[allow(clippy::unwrap_used, clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::page_tree::Rect;
+    use pdfcer_model::page_tree::Rect;
 
     fn place() -> PagePlacement {
         PagePlacement {

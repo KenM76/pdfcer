@@ -124,11 +124,11 @@ impl<'a> PageOps<'a> {
         }
         let view = this.view();
         let (bytes, report) = crate::pageops::extract(&view, indices).map_err(EditError::PageOp)?;
-        Ok(crate::pageops::PageClip {
+        Ok(crate::pageops::PageClip::new(
             bytes,
-            pages: indices.len(),
-            fields_dropped: report.form_fields_dropped,
-        })
+            indices.len(),
+            report.form_fields_dropped,
+        ))
     }
 }
 

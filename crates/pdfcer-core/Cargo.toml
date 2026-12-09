@@ -238,6 +238,8 @@ pdfcer-structure.workspace = true
 pdfcer-3d-annot.workspace = true
 # pdfcer-optimize: the space audit.
 pdfcer-optimize.workspace = true
+# pdfcer-pageops: extract, merge, insert, split and the page copier (pageops).
+pdfcer-pageops.workspace = true
 # pdfcer-vector: content decomposition (vector::decompose).
 pdfcer-vector.workspace = true
 # pdfcer-dimension: ce dimensions (dimension).

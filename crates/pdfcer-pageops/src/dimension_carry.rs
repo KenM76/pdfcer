@@ -4,26 +4,27 @@
 //!
 //! From one source, every group is carried and a record is carried when
 //! its annotation was copied, ids unchanged. From several, the sidecars are
-//! combined ([`crate::dimension::combine`]). Object references are
+//! combined ([`pdfcer_dimension::combine`]). Object references are
 //! re-pointed at the copies either way.
 
-use crate::dimension::combine::combine;
-use crate::dimension::measure_dict::{mentions, rebuild_ocproperties};
-use crate::dimension::reconcile::reconcile_model;
-use crate::dimension::sidecar::PIECE_KEYS;
-use crate::dimension::{
+use crate::PageOpError;
+use crate::assemble::{AssembleOptions, AssembleReport, Copier, DocumentView};
+use pdfcer_dimension::combine::combine;
+use pdfcer_dimension::measure_dict::{mentions, rebuild_ocproperties};
+use pdfcer_dimension::reconcile::reconcile_model;
+use pdfcer_dimension::sidecar::PIECE_KEYS;
+use pdfcer_dimension::{
     DimensionModel, SIDECAR_VERSION, deserialize_model, serialize_model, sidecar_version,
 };
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::pageops::PageOpError;
-use crate::pageops::assemble::{AssembleOptions, AssembleReport, Copier, DocumentView};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// `view`'s sidecar: the `/PieceInfo` dictionary it was found under (see
 /// [`PIECE_KEYS`]) and its `/Private`. One under another writer's key comes
 /// back with its geometry reconciled against the annotations
-/// ([`crate::dimension::reconcile`]), so a carried copy is right under
+/// ([`pdfcer_dimension::reconcile`]), so a carried copy is right under
 /// pdfcer's key.
-pub(crate) fn sidecar(view: &DocumentView<'_>) -> Option<(Dict, Object)> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn sidecar(view: &DocumentView<'_>) -> Option<(Dict, Object)> {
     let graph = view.graph();
     let entry = |dict: &Dict, key: &[u8]| dict.get(key).map(|v| graph.resolve(v).clone());
     let piece = entry(graph.catalog_dict()?, b"PieceInfo")?;
@@ -48,7 +49,8 @@ pub(crate) fn sidecar(view: &DocumentView<'_>) -> Option<(Dict, Object)> {
 
 /// The annotation of every ce-dimension record in `view`'s sidecar. One
 /// copied without its record arrives as a plain line annotation.
-pub(crate) fn record_annots(view: &DocumentView<'_>) -> Vec<ObjId> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn record_annots(view: &DocumentView<'_>) -> Vec<ObjId> {
     sidecar(view)
         .and_then(|(_, private)| deserialize_model(&private))
         .map(|model| model.dimensions().iter().filter_map(|r| r.annot).collect())

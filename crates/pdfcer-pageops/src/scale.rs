@@ -1,7 +1,7 @@
 //! Scale page contents to a target sheet size (`Pass 364.0`).
 //!
 //! The geometry and the dictionary rewrites behind
-//! [`crate::edit::PageOpsMut::scale_pages`](crate::edit::EditSession::scale_pages). Every
+//! `pdfcer_core::edit::PageOpsMut::scale_pages`. Every
 //! function here is pure: it takes values and returns changed copies, and the
 //! verb decides which objects to write.
 //!
@@ -19,8 +19,8 @@
 
 use std::collections::HashMap;
 
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::page_tree::Rect;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 /// How content meets a target whose aspect ratio differs from the page's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -46,7 +46,7 @@ pub enum OrientationPolicy {
     Exact,
 }
 
-/// What [`crate::edit::PageOpsMut::scale_pages`](crate::edit::EditSession::scale_pages)
+/// What `pdfcer_core::edit::PageOpsMut::scale_pages`
 /// is asked to do. `width` × `height` is the target sheet as the page is
 /// **displayed** (after `/Rotate`), in points (1/72 inch).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,7 +144,32 @@ pub struct PageScaled {
     pub patterns: usize,
 }
 
-/// What [`crate::edit::PageOpsMut::scale_pages`](crate::edit::EditSession::scale_pages)
+impl PageScaled {
+    /// One scaled page's report row; core builds it as it scales a session's pages.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn new(
+        page_index: usize,
+        source: Rect,
+        placement: PagePlacement,
+        mode: ScaleMode,
+        annotations: usize,
+        measures: usize,
+        patterns: usize,
+    ) -> Self {
+        Self {
+            page_index,
+            source,
+            placement,
+            mode,
+            annotations,
+            measures,
+            patterns,
+        }
+    }
+}
+
+/// What `pdfcer_core::edit::PageOpsMut::scale_pages`
 /// did.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
@@ -233,7 +258,8 @@ fn num(v: f64) -> String {
 /// The stream placed before the page's own content: save state, apply the
 /// placement (§8.4.4 `cm`), clip to the old visible region (§8.5.4).
 #[must_use]
-pub(crate) fn content_prefix(source: Rect, p: &PagePlacement) -> Vec<u8> {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn content_prefix(source: Rect, p: &PagePlacement) -> Vec<u8> {
     format!(
         "q\n{} 0 0 {} {} {} cm\n{} {} {} {} re W n\n",
         num(p.scale),
@@ -250,7 +276,8 @@ pub(crate) fn content_prefix(source: Rect, p: &PagePlacement) -> Vec<u8> {
 
 /// The stream placed after the page's own content. The leading newline
 /// keeps a final token of the previous stream from fusing with `Q`.
-pub(crate) const CONTENT_SUFFIX: &[u8] = b"\nQ\n";
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub const CONTENT_SUFFIX: &[u8] = b"\nQ\n";
 
 fn number_of(resolve: &dyn Fn(&Object) -> Object, o: &Object) -> Option<f64> {
     resolve(o).as_number()
@@ -317,7 +344,8 @@ fn no_zoom(resolve: &dyn Fn(&Object) -> Object, annot: &Dict) -> bool {
 /// of point arrays), `/RD` (margins, × scale) and the line leader lengths
 /// `/LL`, `/LLE`, `/LLO` (× scale). `/Measure` is the caller's, because it
 /// may be a shared indirect object.
-pub(crate) fn transform_annotation(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn transform_annotation(
     resolve: &dyn Fn(&Object) -> Object,
     annot: &Dict,
     p: &PagePlacement,
@@ -405,7 +433,8 @@ pub(crate) fn transform_annotation(
 /// Returns `Err(())` for `/Subtype /GEO`, which this does not rescale, and
 /// `Ok(None)` when nothing changed.
 #[allow(clippy::result_unit_err)] // crate-internal; the unit error IS the GEO answer
-pub(crate) fn scale_measure(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn scale_measure(
     resolve: &dyn Fn(&Object) -> Object,
     measure: &Dict,
     scale: f64,
@@ -450,7 +479,8 @@ pub(crate) fn scale_measure(
 
 /// Transform a viewport (§12.9.1 Table 265): its `/BBox`. Its `/Measure` is
 /// the caller's.
-pub(crate) fn transform_viewport(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn transform_viewport(
     resolve: &dyn Fn(&Object) -> Object,
     vp: &Dict,
     p: &PagePlacement,
@@ -465,7 +495,8 @@ pub(crate) fn transform_viewport(
 }
 
 /// Transform an article bead (§12.4.3 Table 162): its `/R`.
-pub(crate) fn transform_bead(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn transform_bead(
     resolve: &dyn Fn(&Object) -> Object,
     bead: &Dict,
     p: &PagePlacement,
@@ -518,7 +549,8 @@ const MAX_DEST_DEPTH: usize = 32;
 /// scaled page, element 1 a destination-kind name — wherever it sits
 /// (outline item, `/Dest`, `/GoTo` `/D`, `/OpenAction`, name-tree leaf,
 /// catalog `/Dests`). Streams are not entered.
-pub(crate) fn rewrite_destinations(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn rewrite_destinations(
     obj: &Object,
     pages: &HashMap<ObjId, PagePlacement>,
 ) -> Option<(Object, usize)> {

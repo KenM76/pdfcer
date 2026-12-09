@@ -21,7 +21,7 @@ file pdfcer-core/src/edit.rs | 38146
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
-file pdfcer-core/src/pageops/assemble.rs | 1517
+file pdfcer-pageops/src/assemble.rs | 1513
 file pdfcer-redact/src/lib.rs | 4355
 file pdfcer-redact/src/image.rs | 1706
 file pdfcer-redact/src/vector.rs | 1112
@@ -304,11 +304,11 @@ fn pdfcer-fontsub/src/font_embed_missing.rs::plan | 162
 fn pdfcer-fontsub/src/font_embed_missing.rs::reason | 86
 fn pdfcer-fontsub/src/font_embed_missing.rs::target_edits | 138
 fn pdfcer-fontsub/src/font_unembed.rs::plan | 226
-fn pdfcer-core/src/pageops/assemble.rs::assemble | 244
-fn pdfcer-core/src/pageops/assemble.rs::build_acroform | 125
-fn pdfcer-core/src/pageops/assemble.rs::finish | 95
-fn pdfcer-core/src/pageops/outline.rs::build | 132
-fn pdfcer-core/src/pageops/separation.rs::plan_repair | 83
+fn pdfcer-pageops/src/assemble.rs::assemble | 244
+fn pdfcer-pageops/src/assemble.rs::build_acroform | 125
+fn pdfcer-pageops/src/assemble.rs::finish | 95
+fn pdfcer-pageops/src/outline.rs::build | 132
+fn pdfcer-pageops/src/separation.rs::plan_repair | 83
 fn pdfcer-redact/src/lib.rs::apply_redactions_with | 571
 fn pdfcer-redact/src/lib.rs::build_overlay | 95
 fn pdfcer-redact/src/lib.rs::carrier_detect_disclose | 135

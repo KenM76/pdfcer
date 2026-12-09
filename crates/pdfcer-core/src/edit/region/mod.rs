@@ -308,10 +308,9 @@ fn checked(rect: Rect) -> Result<Rect, RegionError> {
 }
 
 fn copy_options() -> AssembleOptions {
-    AssembleOptions {
-        outline: OutlinePolicy::Drop,
-        ..AssembleOptions::default()
-    }
+    let mut options = AssembleOptions::default();
+    options.outline = OutlinePolicy::Drop;
+    options
 }
 
 /// Steps 2 and 3: layers, then fields and annotations, in a session over the

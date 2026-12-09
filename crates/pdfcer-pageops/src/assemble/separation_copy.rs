@@ -2,11 +2,11 @@
 //! a copied plate's set names only the plates copied in the same call.
 
 use super::{Copier, DocumentView};
-use crate::object::{Dict, ObjId, Object};
-use crate::pageops::PageOpError;
-use crate::pageops::separation::{
+use crate::PageOpError;
+use crate::separation::{
     self, CopiedSeparation, SeparationImpact, SeparationPolicy, rebuilt_info, source_info,
 };
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 impl Copier {
     /// The value `page`'s `/SeparationInfo` takes in the output, `None` to

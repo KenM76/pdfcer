@@ -1,0 +1,35 @@
+[package]
+name = "pdfcer-pageops"
+description = "pdfcer page operations that build a new document: extract, merge, insert and split, the cross-document page copier, page scaling plans, separation-dictionary repair and destination resolution. Re-exported by pdfcer-core as pageops."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "pages", "merge", "split", "extract"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: never pdfcer-core or an edit session.
+# The session verbs (delete, reorder, rotate, insert_pages, scale_pages) and
+# the page-region export stay in pdfcer-core.
+[dependencies]
+pdfcer-model.workspace = true
+# Text-string decoding for copied outline titles and label prefixes.
+pdfcer-fonts.workspace = true
+# Page labels: extract, splice and renumber the /PageLabels number tree.
+pdfcer-pagemarks.workspace = true
+# The outline item limit and launch-file specs a copied outline carries.
+pdfcer-annot.workspace = true
+# Structure-destination targets resolve their element's page.
+pdfcer-structure.workspace = true
+# ce dimensions travel with copied pages (sidecar, measure dictionaries).
+pdfcer-dimension.workspace = true
+# Annotation /Rect arrays rewritten when a page is scaled.
+pdfcer-forms.workspace = true
+# The separation policy and the writer's EOL settings.
+pdfcer-settings.workspace = true
+thiserror = "2"

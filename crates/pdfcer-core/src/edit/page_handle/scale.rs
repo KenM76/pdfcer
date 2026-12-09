@@ -369,15 +369,15 @@ fn scale_pages(
 
         pending.insert(id, Object::Dict(dict));
         placements.insert(id, placement);
-        report.pages.push(scale::PageScaled {
-            page_index: index,
+        report.pages.push(scale::PageScaled::new(
+            index,
             source,
             placement,
-            mode: request.mode,
+            request.mode,
             annotations,
             measures,
             patterns,
-        });
+        ));
     }
 
     // Destinations naming a scaled page, in any live object. The

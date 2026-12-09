@@ -46,13 +46,15 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 pub use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
-pub(crate) use pdfcer_model::name_tree::{collect_name_tree, name_tree_entries};
+pub(crate) use pdfcer_model::name_tree::collect_name_tree;
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub use pdfcer_model::name_tree::name_tree_entries;
 
-pub use crate::outline::MAX_OUTLINE_ITEMS;
+pub use pdfcer_annot::outline::MAX_OUTLINE_ITEMS;
 
 /// Resolves destinations to page object ids for one document.
 ///
@@ -119,7 +121,8 @@ impl DestinationResolver {
     /// tree entry, a name object for a legacy catalog `/Dests` entry
     /// (§12.3.2.3), `None` when neither defines it.
     #[must_use]
-    pub(crate) fn reference_to(&self, key: &[u8]) -> Option<Object> {
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    pub fn reference_to(&self, key: &[u8]) -> Option<Object> {
         if self.in_tree.contains(key) {
             Some(Object::String(key.to_vec()))
         } else {
@@ -211,12 +214,14 @@ impl DestinationResolver {
                 // structure element standing for its page (ISO 32000-2
                 // §12.3.2.3), the first page when it names none.
                 Object::Array(ref items) => {
-                    if let Some(elem) = crate::struct_page::struct_target(graph, items) {
-                        return crate::struct_page::element_page(graph, elem).or_else(|| {
-                            crate::page_tree::pages_in(graph)
-                                .ok()
-                                .and_then(|p| p.first().map(|p| p.id))
-                        });
+                    if let Some(elem) = pdfcer_structure::struct_page::struct_target(graph, items) {
+                        return pdfcer_structure::struct_page::element_page(graph, elem).or_else(
+                            || {
+                                pdfcer_model::page_tree::pages_in(graph)
+                                    .ok()
+                                    .and_then(|p| p.first().map(|p| p.id))
+                            },
+                        );
                     }
                     return items.first().and_then(Object::as_reference);
                 }
@@ -511,8 +516,8 @@ pub fn walk_outline<G: ObjectGraph + ?Sized>(
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
-    use crate::pageops::tests_support::build_pdf;
+    use crate::tests_support::build_pdf;
+    use pdfcer_model::document::Document;
 
     /// Two pages, one outline item per page, one named destination, and
     /// a link on page 1 pointing at page 2.

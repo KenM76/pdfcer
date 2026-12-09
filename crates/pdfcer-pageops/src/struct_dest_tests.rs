@@ -7,9 +7,9 @@
 
 use super::tests_support::build_pdf;
 use super::*;
-use crate::document::Document;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 /// Three pages (3, 4, 5). Element 6 marks content on page 4 by MCID;
 /// element 7 has no `/Pg` and reaches page 3 through a marked-content
@@ -75,7 +75,7 @@ fn open(bytes: Vec<u8>) -> (Document, Vec<ObjId>, Vec<Dict>) {
     );
     assert!(!text.contains("/SD"), "a structure destination was copied");
     let out = Document::from_bytes(bytes).unwrap();
-    let pages: Vec<ObjId> = crate::page_tree::pages(&out)
+    let pages: Vec<ObjId> = pdfcer_model::page_tree::pages(&out)
         .unwrap()
         .iter()
         .map(|p| p.id)

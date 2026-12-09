@@ -16,7 +16,7 @@ tiers = [
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
-   "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
+   "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
@@ -154,3 +154,33 @@ reason = "structure destinations resolve their structure element's page (struct_
 from = "pdfcer-optimize"
 to = "pdfcer-prepress"
 reason = "the object census recognises image XObjects the way the overprint walk does (is_image)"
+
+[[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-pagemarks"
+reason = "page labels are extracted, spliced and renumbered with the copied pages (page_labels)"
+
+[[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-annot"
+reason = "a copied outline obeys the outline item limit and carries launch-file specs (outline)"
+
+[[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-forms"
+reason = "scaling a page rewrites its annotations' /Rect arrays (annot_author::rect_array)"
+
+[[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-structure"
+reason = "structure destinations resolve their structure element's page (struct_page)"
+
+[[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-dimension"
+reason = "ce dimensions travel with copied pages: sidecar, measure dictionaries, reconciliation"
+
+[[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-settings"
+reason = "the separation policy and the writer's EOL settings ride in the assemble options"

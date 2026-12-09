@@ -46,6 +46,7 @@ members = [
     "crates/pdfcer-structure",
     "crates/pdfcer-3d-annot",
     "crates/pdfcer-optimize",
+    "crates/pdfcer-pageops",
     "crates/pdfcer-vector",
     "crates/pdfcer-dimension",
     "crates/pdfcer-prepress",
@@ -170,6 +171,7 @@ pdfcer-sign = { path = "crates/pdfcer-sign", version = "0.196.0", default-featur
 pdfcer-structure = { path = "crates/pdfcer-structure", version = "0.196.0" }
 pdfcer-3d-annot = { path = "crates/pdfcer-3d-annot", version = "0.196.0" }
 pdfcer-optimize = { path = "crates/pdfcer-optimize", version = "0.196.0" }
+pdfcer-pageops = { path = "crates/pdfcer-pageops", version = "0.196.0" }
 pdfcer-vector = { path = "crates/pdfcer-vector", version = "0.196.0" }
 pdfcer-dimension = { path = "crates/pdfcer-dimension", version = "0.196.0" }
 pdfcer-prepress = { path = "crates/pdfcer-prepress", version = "0.196.0" }

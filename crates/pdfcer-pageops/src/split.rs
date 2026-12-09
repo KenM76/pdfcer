@@ -46,10 +46,10 @@
 
 use std::collections::HashSet;
 
-use crate::object::{ObjId, Object};
-use crate::pageops::PageOpError;
-use crate::pageops::assemble::{AssembleReport, DocumentView};
-use crate::pageops::references::{DestinationResolver, MAX_OUTLINE_ITEMS};
+use crate::PageOpError;
+use crate::assemble::{AssembleReport, DocumentView};
+use crate::references::{DestinationResolver, MAX_OUTLINE_ITEMS};
+use pdfcer_model::object::{ObjId, Object};
 
 /// How a document is divided into parts.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,7 +137,7 @@ pub fn plan_split(
     template: &str,
     stem: &str,
 ) -> Result<Vec<SplitPart>, PageOpError> {
-    let slots = crate::page_tree::page_slots(source.graph())?;
+    let slots = pdfcer_model::page_tree::page_slots(source.graph())?;
     let page_count = slots.len();
     if page_count == 0 {
         return Err(PageOpError::NoPages);
@@ -203,7 +203,7 @@ pub fn plan_split(
 fn break_points(
     source: &DocumentView<'_>,
     criterion: &SplitCriterion,
-    slots: &[crate::page_tree::PageSlot],
+    slots: &[pdfcer_model::page_tree::PageSlot],
     page_count: usize,
 ) -> Vec<usize> {
     let mut breaks: Vec<usize> = match criterion {
@@ -238,7 +238,7 @@ fn break_points(
 /// split boundary — only depth-1 entries do."*
 fn bookmark_start_pages(
     source: &DocumentView<'_>,
-    slots: &[crate::page_tree::PageSlot],
+    slots: &[pdfcer_model::page_tree::PageSlot],
 ) -> Vec<usize> {
     let graph = source.graph();
     let Some(root) = graph
@@ -326,7 +326,7 @@ pub const DEFAULT_NAME_TEMPLATE: &str = "{stem}_{n}.pdf";
 /// # Errors
 ///
 /// [`PageOpError`] — from [`plan_split`], or from the per-part
-/// [`extract`](crate::pageops::extract).
+/// [`extract`](crate::extract).
 pub fn split(
     source: &DocumentView<'_>,
     criterion: &SplitCriterion,
@@ -338,7 +338,7 @@ pub fn split(
         criterion,
         template,
         stem,
-        crate::pageops::SeparationPolicy::default(),
+        crate::SeparationPolicy::default(),
     )
 }
 
@@ -348,21 +348,21 @@ pub fn split(
 /// Split is the harshest case for a preseparated file: every part takes
 /// one page, so a four-plate set is shattered into four separate
 /// documents and *every* set loses members. `split` delegates here with
-/// [`SeparationPolicy::Repair`](crate::pageops::SeparationPolicy::Repair),
+/// [`SeparationPolicy::Repair`](crate::SeparationPolicy::Repair),
 /// which leaves each part holding a conforming one-member set that still
 /// records which plate it was.
 ///
 /// # Errors
 ///
 /// As [`split`], plus [`PageOpError::SeparationSplit`] under
-/// [`SeparationPolicy::Refuse`](crate::pageops::SeparationPolicy::Refuse)
+/// [`SeparationPolicy::Refuse`](crate::SeparationPolicy::Refuse)
 /// — which, for this operation, refuses any preseparated input at all.
 pub fn split_with(
     source: &DocumentView<'_>,
     criterion: &SplitCriterion,
     template: &str,
     stem: &str,
-    separations: crate::pageops::SeparationPolicy,
+    separations: crate::SeparationPolicy,
 ) -> Result<Vec<(SplitPart, Vec<u8>, AssembleReport)>, PageOpError> {
     split_with_labels(
         source,
@@ -370,12 +370,12 @@ pub fn split_with(
         template,
         stem,
         separations,
-        crate::pageops::ExtractedPageLabels::default(),
+        crate::ExtractedPageLabels::default(),
     )
 }
 
 /// [`split_with`], with an explicit page-label policy for every part; see
-/// [`crate::pageops::extract_with_labels`].
+/// [`crate::extract_with_labels`].
 ///
 /// # Errors
 ///
@@ -385,15 +385,14 @@ pub fn split_with_labels(
     criterion: &SplitCriterion,
     template: &str,
     stem: &str,
-    separations: crate::pageops::SeparationPolicy,
-    labels: crate::pageops::ExtractedPageLabels,
+    separations: crate::SeparationPolicy,
+    labels: crate::ExtractedPageLabels,
 ) -> Result<Vec<(SplitPart, Vec<u8>, AssembleReport)>, PageOpError> {
     let parts = plan_split(source, criterion, template, stem)?;
     let mut out = Vec::with_capacity(parts.len());
     for part in parts {
         let pages: Vec<usize> = part.pages().collect();
-        let (bytes, report) =
-            crate::pageops::extract_with_labels(source, &pages, separations, labels)?;
+        let (bytes, report) = crate::extract_with_labels(source, &pages, separations, labels)?;
         out.push((part, bytes, report));
     }
     Ok(out)
@@ -408,8 +407,8 @@ pub fn split_with_labels(
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
-    use crate::pageops::tests_support::build_pdf;
+    use crate::tests_support::build_pdf;
+    use pdfcer_model::document::Document;
 
     /// `n` pages, plus optional extra objects appended after them.
     fn doc_with_pages(n: u32, extra: &[(u32, &str)]) -> Document {
@@ -627,7 +626,7 @@ mod tests {
         let mut total = 0usize;
         for (part, bytes, report) in outputs {
             let out = Document::from_bytes(bytes).unwrap();
-            let pages = crate::page_tree::pages(&out).unwrap().len();
+            let pages = pdfcer_model::page_tree::pages(&out).unwrap().len();
             assert_eq!(pages, part.page_count());
             assert_eq!(pages, report.pages);
             total += pages;

@@ -64,12 +64,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::pageops::PageOpError;
-use crate::pageops::assemble::{
-    AssembleOptions, AssembleReport, Copier, DocumentView, OutlinePolicy,
-};
-use crate::pageops::references::{DestinationResolver, MAX_OUTLINE_ITEMS};
+use crate::PageOpError;
+use crate::assemble::{AssembleOptions, AssembleReport, Copier, DocumentView, OutlinePolicy};
+use crate::references::{DestinationResolver, MAX_OUTLINE_ITEMS};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// Maximum outline nesting rebuilt (pdfcer policy, `ARCHITECTURE.md` §10).
 const MAX_OUTLINE_DEPTH: usize = 32;
@@ -391,12 +389,12 @@ fn read_siblings(
 /// names nothing this merge can re-point, and is left alone.
 ///
 /// The file specification is resolved through
-/// [`crate::outline::file_spec_bytes`], which prefers `/UF` over `/F`: the
+/// [`pdfcer_annot::outline::file_spec_bytes`], which prefers `/UF` over `/F`: the
 /// same resolver `list-outline` uses, so the name matched here is exactly
 /// the name an operator was shown. `/Launch`'s deprecated `/Win` `/F`
 /// bare-path form is honoured too, for the old files a long-lived table of
 /// contents is actually made of.
-fn read_external_link<G: crate::graph::ObjectGraph + ?Sized>(
+fn read_external_link<G: pdfcer_model::graph::ObjectGraph + ?Sized>(
     graph: &G,
     item: &Dict,
 ) -> Option<ExternalLink> {
@@ -408,13 +406,13 @@ fn read_external_link<G: crate::graph::ObjectGraph + ?Sized>(
         .to_vec();
     match subtype.as_slice() {
         b"Launch" => Some(ExternalLink {
-            file: crate::outline::read_launch_file(graph, action)?,
+            file: pdfcer_annot::outline::read_launch_file(graph, action)?,
             // §12.6.4.5 launches an application on a file; it names no
             // page, so the merge lands on the file's first one.
             page: None,
         }),
         b"GoToR" => Some(ExternalLink {
-            file: crate::outline::file_spec_bytes(graph, action.get(b"F")?)?,
+            file: pdfcer_annot::outline::file_spec_bytes(graph, action.get(b"F")?)?,
             // Table 199's remote destination is an array whose FIRST
             // element is a 0-based page NUMBER (not a reference — the
             // reference form cannot name a page of another file). Any

@@ -48,7 +48,7 @@
 //!
 //! ## The assemble path (extract / split / merge) — a Required key vanished
 //!
-//! [`fn@crate::pageops::assemble`] deep-copies each selected page behind a
+//! [`fn@crate::assemble`] deep-copies each selected page behind a
 //! **barrier**: the set of pages that are *not* being copied. Its
 //! documented propagation rule is that an **array containing a barrier hit
 //! refuses as a whole**, and a **dictionary entry whose value hit the
@@ -66,9 +66,9 @@
 //!
 //! ## The delete path — dangling references nobody counted
 //!
-//! [`crate::edit::PageOpsMut::delete_pages`] splices the page tree and
+//! `pdfcer_core::edit::PageOpsMut::delete_pages` splices the page tree and
 //! censuses what the removal breaks via
-//! [`crate::pageops::census_dangling`]. That census covers outline items,
+//! [`crate::census_dangling`]. That census covers outline items,
 //! link annotations, named destinations and page labels. It does **not**
 //! walk `/SeparationInfo`. Deleting one plate therefore left the other
 //! three with an indirect reference to a freed object — the classic
@@ -139,8 +139,8 @@
 
 use std::collections::HashSet;
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 pub use pdfcer_settings::SeparationPolicy;
 
@@ -178,7 +178,7 @@ impl SeparationDict {
 
 /// What a page operation did to the document's preseparated page sets.
 ///
-/// # Why the colorants are **named** when [`crate::pageops::DanglingReport`] only counts
+/// # Why the colorants are **named** when [`crate::DanglingReport`] only counts
 ///
 /// That type states its convention plainly: *"a delete that orphans 300
 /// bookmarks should say 300, not list them."* The convention is right
@@ -546,7 +546,8 @@ where
 
 /// What a page copy writes for the copied page's `/SeparationInfo`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum CopiedSeparation {
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub enum CopiedSeparation {
     /// Nothing to plan: no separation dictionary, or a malformed one
     /// (counted), which the generic copy carries as it is.
     Untouched,
@@ -571,7 +572,8 @@ pub(crate) enum CopiedSeparation {
 ///
 /// [`SeparationSplitRefused`] under [`SeparationPolicy::Refuse`] when the
 /// set loses a member.
-pub(crate) fn plan_copied<G, F>(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn plan_copied<G, F>(
     graph: &G,
     original: &Dict,
     map: F,
@@ -631,7 +633,8 @@ where
 
 /// A page's `/SeparationInfo` dictionary, with its object id when it is an
 /// indirect object (one dictionary several plates can share).
-pub(crate) fn source_info<'g, G: ObjectGraph + ?Sized>(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn source_info<'g, G: ObjectGraph + ?Sized>(
     graph: &'g G,
     page: &'g Dict,
 ) -> Option<(&'g Dict, Option<ObjId>)> {
@@ -647,7 +650,8 @@ pub(crate) fn source_info<'g, G: ObjectGraph + ?Sized>(
 /// # Errors
 ///
 /// Whatever `copy` raises.
-pub(crate) fn rebuilt_info<E>(
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub fn rebuilt_info<E>(
     source: &Dict,
     members: &[ObjId],
     mut copy: impl FnMut(&Object) -> Result<Option<Object>, E>,

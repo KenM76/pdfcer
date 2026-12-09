@@ -351,7 +351,7 @@ fn reorder_pages_with_labels(
         ReorderedPageLabels::FollowPages => {
             this.reorder_page_labels(count, new_order, &mut scratch)
         }
-        ReorderedPageLabels::Positional => 0,
+        _ => 0, // Positional, or a later policy: labels stay by position.
     };
     let objects: Vec<ObjectWrite> = scratch
         .into_iter()

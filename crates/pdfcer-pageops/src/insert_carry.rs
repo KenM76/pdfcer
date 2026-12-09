@@ -31,7 +31,7 @@ pub enum InsertedOutline {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::pageops::{InsertOptions, InsertedOutline};
+/// use pdfcer_pageops::{InsertOptions, InsertedOutline};
 ///
 /// let opts = InsertOptions::default()
 ///     .with_outline(InsertedOutline::Append)

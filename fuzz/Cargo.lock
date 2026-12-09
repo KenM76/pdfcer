@@ -930,6 +930,7 @@ dependencies = [
  "pdfcer-ocr-pins",
  "pdfcer-optimize",
  "pdfcer-pagemarks",
+ "pdfcer-pageops",
  "pdfcer-pkix",
  "pdfcer-preflight",
  "pdfcer-prepress",
@@ -1162,6 +1163,21 @@ version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-pageops"
+version = "0.196.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
+ "pdfcer-settings",
+ "pdfcer-structure",
  "thiserror",
 ]
 
