@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1910th filing) — `Pass 848.0` shipped: form action verbs move from core into `pdfcer-forms` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 848.0` (decisions 230, 234, 235; minted and shipped here): `4a250375` (worker original `4117b021`). Format / validation / calculation / script verbs, button action + read-back, and `acroform_write(_parts)` move to `pdfcer_forms::verbs` (`#[doc(hidden)]`, generic over `SessionHost`); 14 types to `pdfcer_forms::field_action`, re-exported from `pdfcer_core::edit`. New `FormEditError` (15 variants) mapped to `EditError`. No public signature change, no layering edge, no dependency change.
+- Stayed in core: XFA verbs (cycle via `pdfcer-xfa`), widget / structure verbs (cycle via `pdfcer-vector`), `widget_edit` (would need a forms -> import edge); `authoring`, `choice`, `field_edit`, `delete`, `fill`, `reset` not attempted. Recorded as remaining form-handle work under `X161`.
+- Debt: baseline hand-edited (4 entries renamed; `set_field_script` 181 -> 161, `set_button_action` 325 -> 307; `edit.rs` 38,146 -> 34,957; `EditSession` methods 873 -> 851).
+- Tests `--all-features`: forms 239, core 4,526 (2 ignored), cli 1,369 (2 ignored), 0 failed. A/B 623 + 1,047 runs: 0 stdout / stderr / exit diffs; differing PDFs are encrypted fixtures and reproduce BEFORE-vs-BEFORE (`Pass 844.0`). Core production lines (worker counter) 103,263 -> 101,074 (-2,189); forms +2,526.
+- Edited: `ROADMAP.md` (Shipped `848.0`, Next up head), `NEXT_SESSION.md` (1909th paragraph marked superseded). `FEATURES.md` unchanged (no capability changed). **Decisions:** none (next free 236); next free Pass `849.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0`-`848.0` are on `x-filing`, unreleased.
+
+**For next session:** remaining form-handle work (see above); decide what of `edit` is a feature versus the session itself; scope `702.3`-`702.6`; `Pass 844.0` stays Backlog.
+
 ## 2026-12-09 (1909th filing) — `Pass 847.0` shipped: document compare moves into the new crate `pdfcer-compare` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
