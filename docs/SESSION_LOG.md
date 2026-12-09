@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1906th filing) — `Pass 843.0` shipped: core's `pageops` becomes `pdfcer-pageops` (`X161`); `842.0` CI-red correction
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 843.0` (decision 235; minted and shipped here): `ea90a120` (prep: `extract_region` to core `edit/`, removing the pageops <-> vector cycle), `3bee1eb5` (the move; core re-exports `pdfcer_core::pageops`). New edges: pagemarks, annot, forms, structure, dimension, settings, no debt. Cross-boundary items made `pub` + `#[doc(hidden)]`. Known risk: a `_ => 0` arm in core's `labels.rs` for `#[non_exhaustive]` `ReorderedPageLabels`. Lint debt: `arithmetic_side_effects` waiver (about 75 sites).
+- Tests: `pdfcer-pageops` 51 unit + 4 doc; core `--all-features` 4,893 passed, 0 failed, 2 ignored; optimize + pageops 194 passed after `02918b48`. A/B 11 verbs x 107 fixtures: 1,104 of 1,105 byte-identical; the one diff is pre-existing encrypted re-save nondeterminism (`Pass 844.0`). Core production lines (`843.0` counter) 163,901 -> 158,308; new crate 5,677.
+- **`Pass 842.0` correction:** CI was RED on `b5e7aa8c` (repository-audits: `panic-allows`; two more audits the move missed: `public-fns-documented`, `engine-lint-policy`). Fixed in `02918b48`. The worker's gate list omitted the CI audit job; the orchestrator now sweeps every check named in `.github/workflows` before push. The 1905th's "173,050 -> 159,529" and `843.0`'s 163,901 are different counters; not comparable.
+- Edited: `ROADMAP.md` (Shipped `843.0`, amendment on `842.0`, Next up head, Backlog `844.0`), `FEATURES.md` (one structural `X161` row), `NEXT_SESSION.md`. **Decisions:** none new (next free 236); next free Pass `845.0`.
+
+**Still in flight:** nothing released; `842.0` and `843.0` are on `x-filing`, unreleased.
+
+**For next session:** the vector remnant (tangled with `edit/text_edit`), then `702.3`-`702.6`; `Pass 844.0`; one rustdoc warning in `pdfcer-pageops`; docs still name `src/pageops` paths.
+
 ## 2026-12-09 (1905th filing) — `Pass 842.0` shipped: core's `optimize` becomes `pdfcer-optimize` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
