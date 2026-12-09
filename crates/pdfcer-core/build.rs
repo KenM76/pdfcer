@@ -124,7 +124,7 @@ fn main() {
         }
     }
     println!("cargo::rerun-if-env-changed=SOURCE_DATE_EPOCH");
-    println!("cargo::rerun-if-changed=src/civil_time.rs");
+    println!("cargo::rerun-if-changed=../pdfcer-model/src/civil_time.rs");
 
     println!("cargo::rustc-env=PDFCER_BUILD_TIMESTAMP={}", build_time());
     println!(
@@ -193,12 +193,12 @@ fn build_time() -> String {
 }
 
 // The calendar arithmetic is SHARED with the crate rather than copied into
-// this script, and lives in `src/civil_time.rs` -- read that file for why,
+// this script, and lives in `pdfcer-model/src/civil_time.rs` -- read that file for why,
 // and for the tests that pin it. A build script cannot depend on the crate
 // it builds, and a build script's own `#[cfg(test)]` module is never run by
 // `cargo test`, so arithmetic that lived only here would be arithmetic
 // nobody could assert.
-include!("src/civil_time.rs");
+include!("../pdfcer-model/src/civil_time.rs");
 
 /// The committer date of `HEAD`, as RFC 3339 **UTC**.
 ///

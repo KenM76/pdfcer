@@ -302,7 +302,7 @@ pub enum ReflowApplyError {
     PageEditedThisSession,
     /// The document is encrypted and this edit is not permitted: see
     /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
-    #[error("{}", crate::edit::ENCRYPTED_EDIT_REFUSED)]
+    #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// Extracting the page failed.
     #[error("page extraction failed: {0}")]
@@ -466,7 +466,10 @@ pub fn apply_reflow(
     block_index: usize,
     req: &ReflowRequest,
 ) -> Result<ReflowOutcome, ReflowApplyError> {
-    if crate::encryption_gate::forbids(doc, &[crate::crypto::PermissionBit::ModifyContents]) {
+    if pdfcer_session::session::encryption_forbids(
+        doc,
+        &[crate::crypto::PermissionBit::ModifyContents],
+    ) {
         return Err(ReflowApplyError::Encrypted);
     }
     let mut plan = plan_reflow_from_doc(&doc.view(), page_index, block_index, req)?;

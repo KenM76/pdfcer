@@ -1128,7 +1128,7 @@ fn add_text_refuses_an_unregistered_layer() {
     assert!(matches!(
         err,
         pdfcer_core::text_edit::AddTextError::Layer(ref inner)
-            if matches!(**inner, EditError::LayerNotFound { .. })
+            if matches!(inner.downcast_ref::<EditError>(), Some(EditError::LayerNotFound { .. }))
     ));
     assert_eq!(s.undo_depth(), 0);
     assert!(s.dirty_set().is_empty());

@@ -161,6 +161,46 @@ pub fn restate(disclosures: &mut Vec<String>, r: &Refold) {
     disclosures.push(line);
 }
 
+/// Where `folded` differs from `parts` joined as
+/// `ContentStream::from_page` joins them (a `\n` before every non-empty part
+/// after the first): `Some((i, payload))` when every differing byte lies
+/// inside non-empty part `i` and its new payload is non-empty, else `None`
+/// (including when nothing differs).
+#[must_use]
+pub fn single_part_change(parts: &[Vec<u8>], folded: &[u8]) -> Option<(usize, Vec<u8>)> {
+    let mut old = Vec::with_capacity(folded.len());
+    let mut ranges = Vec::with_capacity(parts.len());
+    for (i, p) in parts.iter().enumerate() {
+        if i > 0 && !p.is_empty() {
+            old.push(b'\n');
+        }
+        ranges.push((old.len(), old.len() + p.len()));
+        old.extend_from_slice(p);
+    }
+    if old == folded {
+        return None;
+    }
+    let prefix = old.iter().zip(folded).take_while(|(a, b)| a == b).count();
+    let room = old.len().min(folded.len()) - prefix;
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(folded.iter().rev())
+        .take(room)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let changed_end = old.len() - suffix;
+    let index = ranges
+        .iter()
+        .position(|&(s, e)| s < e && s <= prefix && changed_end <= e)?;
+    let (start, end) = *ranges.get(index)?;
+    let new_end = (end + folded.len()).checked_sub(old.len())?;
+    let payload = folded.get(start..new_end)?;
+    (!payload.is_empty())
+        .then(|| payload.to_vec())
+        .map(|p| (index, p))
+}
+
 #[cfg(test)]
 // A test panicking on a bad index is the failure it reports.
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
@@ -182,5 +222,58 @@ mod tests {
     fn unbalanced_marked_content_is_not_split() {
         assert!(layer_sections(b"EMC /pdfc_OCR <</Producer (pdfcer)>> BDC EMC").is_none());
         assert!(layer_sections(b"/pdfc_OCR <</Producer (pdfcer)>> BDC").is_none());
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)] // Tests fail loudly.
+mod single_part_tests {
+    use super::single_part_change;
+
+    fn parts(p: &[&str]) -> Vec<Vec<u8>> {
+        p.iter().map(|s| s.as_bytes().to_vec()).collect()
+    }
+
+    #[test]
+    fn a_change_inside_one_part_rewrites_only_that_part() {
+        let p = parts(&["0 0 m 9 9 l S", "1 1 m 5 5 l S", "2 2 m 7 7 l S"]);
+        let got = single_part_change(&p, b"0 0 m 9 9 l S\n61 1 m 65 5 l S\n2 2 m 7 7 l S");
+        assert_eq!(got, Some((1, b"61 1 m 65 5 l S".to_vec())));
+    }
+
+    #[test]
+    fn a_change_spanning_a_separator_is_not_local() {
+        let p = parts(&["0 0 m", "9 9 l S"]);
+        assert_eq!(single_part_change(&p, b"0 0 m 9 9 l S"), None);
+        assert_eq!(single_part_change(&p, b"0 1 m\n8 9 l S"), None);
+    }
+
+    #[test]
+    fn empty_parts_carry_no_separator() {
+        let p = parts(&["a b c", "", "d e f"]);
+        assert_eq!(
+            single_part_change(&p, b"a b c\nd x f"),
+            Some((2, b"d x f".to_vec()))
+        );
+    }
+
+    #[test]
+    fn growth_and_shrink_at_either_end_of_a_part() {
+        let p = parts(&["q Q", "1 2 m"]);
+        assert_eq!(
+            single_part_change(&p, b"q Q\n1 2 m 3 4 l S"),
+            Some((1, b"1 2 m 3 4 l S".to_vec()))
+        );
+        assert_eq!(
+            single_part_change(&p, b"q\nQ\n1 2 m"),
+            Some((0, b"q\nQ".to_vec()))
+        );
+    }
+
+    #[test]
+    fn no_change_or_an_emptied_part_falls_back() {
+        let p = parts(&["a", "b"]);
+        assert_eq!(single_part_change(&p, b"a\nb"), None);
+        assert_eq!(single_part_change(&p, b"a\n"), None);
     }
 }

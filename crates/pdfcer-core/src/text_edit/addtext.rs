@@ -626,7 +626,7 @@ pub enum AddTextError {
     /// registered ([`EditError::LayerNotFound`](crate::edit::EditError::LayerNotFound)),
     /// or the added stream could not be wrapped. Nothing was added.
     #[error("the new text could not be placed on the layer: {0}")]
-    Layer(#[source] Box<crate::edit::EditError>),
+    Layer(#[source] super::SessionError),
     /// [`AddTextRequest::hand_signature`] was set on the free [`add_text`],
     /// which writes no undoable session state; use
     /// [`EditSession::add_text`](crate::edit::EditSession::add_text).
@@ -638,7 +638,7 @@ pub enum AddTextError {
     /// ([`EditError::HandSignature`](crate::edit::EditError::HandSignature)).
     /// Nothing was added.
     #[error("the new text could not be marked as a hand signature: {0}")]
-    HandSignature(#[source] Box<crate::edit::EditError>),
+    HandSignature(#[source] super::SessionError),
     /// [`AddTextRequest::ocr_layer`] was set on the free [`add_text`], which
     /// writes no undoable session state; use
     /// [`EditSession::add_text`](crate::edit::EditSession::add_text).
@@ -707,7 +707,7 @@ pub enum AddTextError {
     NoWordsToWrap,
     /// The document is encrypted and this edit is not permitted: see
     /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
-    #[error("{}", crate::edit::ENCRYPTED_EDIT_REFUSED)]
+    #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// A **certification signature** with an enforced permissions entry
     /// forbids adding page content (§12.8.4 Table 258) — the add-text mirror
@@ -760,19 +760,6 @@ pub enum AddTextError {
     Write(#[from] WriteError),
 }
 
-impl AddTextError {
-    /// The add-text error for a failure to mark the new text: a
-    /// hand-signature refusal as [`Self::HandSignature`], anything else as
-    /// [`Self::Layer`].
-    pub(crate) fn from_marking(e: crate::edit::EditError) -> Self {
-        if matches!(e, crate::edit::EditError::HandSignature(_)) {
-            Self::HandSignature(Box::new(e))
-        } else {
-            Self::Layer(Box::new(e))
-        }
-    }
-}
-
 /// Add a new single-line text run to `doc` and return the incrementally-saved
 /// bytes plus the disclosure report — the free-function engine used by the CLI
 /// and the round-trip tests.
@@ -820,7 +807,7 @@ pub fn add_text(doc: &Document, req: &AddTextRequest) -> Result<AddTextOutcome, 
     // Guards mirror `EditSession::add_markup`, in the SAME order (encryption →
     // certification → suppressed-objects): each is a named refusal made BEFORE
     // any allocation.
-    if crate::encryption_gate::forbids(doc, &[PermissionBit::ModifyContents]) {
+    if pdfcer_session::session::encryption_forbids(doc, &[PermissionBit::ModifyContents]) {
         return Err(AddTextError::Encrypted);
     }
     // An enforced-DocMDP certification forbids adding page content (§12.8.4).

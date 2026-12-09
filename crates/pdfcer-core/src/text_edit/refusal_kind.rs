@@ -129,10 +129,7 @@ impl RefusalClass for AddTextError {
             | AddTextError::HiddenObjects { .. } => RefusalKind::StructureFrozen,
             // The edit named an absent page or layer.
             AddTextError::PageIndex(_) => RefusalKind::NotFound,
-            AddTextError::Layer(inner) => match **inner {
-                crate::edit::EditError::LayerNotFound { .. } => RefusalKind::NotFound,
-                _ => RefusalKind::Other,
-            },
+            AddTextError::Layer(inner) => inner.refusal_kind(),
             // Invalid parameters, an unbuilt combination, exhaustion, parse /
             // save failures.
             AddTextError::EmbeddedBoxedUnsupported

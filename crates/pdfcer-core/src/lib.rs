@@ -55,15 +55,8 @@ pub use pdfcer_pagemarks::bates;
 /// Build provenance — what this binary is and when it was made
 /// (`Pass 101.0`; see the module's own docs for the `icccer` question).
 pub mod build;
-/// Unix timestamp to RFC 3339 UTC, shared with this crate's BUILD SCRIPT via
-/// `include!` so the calendar arithmetic exists once and stays testable.
-///
-/// Private: it serves the build stamp and, since `Pass 119.0`, the
-/// `/LastModified` bump a form-XObject content edit owes a `/PieceInfo`
-/// holder (ISO 32000-1 14.5). Still private — a general-purpose date formatter
-/// is not something `pdfcer-core` should be offering. The file's own header
-/// comments carry the reasoning and the leap-year cases.
-mod civil_time;
+// The timestamp formatter this crate's build script `include!`s; not API.
+use pdfcer_model::civil_time;
 pub mod compare;
 pub mod deskew;
 pub use pdfcer_attach::doc_metadata;

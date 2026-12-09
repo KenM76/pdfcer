@@ -1096,7 +1096,7 @@ impl FormatRequest {
     /// Whether any formatting operation was requested.
     ///
     /// `pub(crate)` rather than private because **two** entry points must
-    /// make this check — the free [`set_format`] and
+    /// make this check — the free `set_format` and
     /// [`EditSession::format_text`](crate::edit::EditSession::format_text) —
     /// and until Pass 19.1 the session had its own hand-listed copy of the
     /// condition. That copy did exactly what a duplicated predicate always
@@ -1733,7 +1733,7 @@ pub enum FormatError {
     Unsupported(String),
     /// The document is encrypted and this edit is not permitted: see
     /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
-    #[error("{}", crate::edit::ENCRYPTED_EDIT_REFUSED)]
+    #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// A target width that is zero, negative or not a number (`G038`).
     #[error("a text run's width must be a finite number of points greater than 0 (got {0})")]
@@ -1837,21 +1837,14 @@ impl FormatError {
     }
 }
 
-/// Format the page's own text in place: change the run's size, fill colour,
-/// and/or font family — reusing Pass 14.1's advance-preserving surgery — and
-/// save incrementally.
-///
-/// Returns the appended PDF bytes plus a [`FormatReport`] carrying every
-/// disclosure. A family change whose target cannot cover the run yields
-/// [`FormatError::CoverageFailure`] BEFORE any save (nothing partially
-/// applied, rule 4).
+/// `pdfcer_core::text_edit::set_format` for a request without a decoration,
+/// which needs no edit session. Workspace-internal: callers use that.
 ///
 /// # Errors
 ///
-/// See [`FormatError`]: a no-op, an invalid colour, a missing target font, a
-/// named coverage/classification refusal, no match, an unsupported run, an
-/// encrypted document, a parse/page-tree failure, or a save failure.
-pub fn set_format(
+/// As `set_format`; a decoration request is [`FormatError::Unsupported`].
+#[doc(hidden)]
+pub fn set_format_undecorated(
     doc: &Document,
     req: &FormatRequest,
     opts: &FormatOptions,
@@ -1859,11 +1852,13 @@ pub fn set_format(
     if req.is_empty() {
         return Err(FormatError::NoOp);
     }
-    if crate::encryption_gate::forbids(doc, &[PermissionBit::ModifyContents]) {
+    if pdfcer_session::session::encryption_forbids(doc, &[PermissionBit::ModifyContents]) {
         return Err(FormatError::Encrypted);
     }
     if req.set_decoration.is_some() {
-        return set_format_in_session(doc, req, opts);
+        return Err(FormatError::Unsupported(
+            "a decoration is drawn through an edit session".to_owned(),
+        ));
     }
     let pages = page_tree::pages(doc)?;
     let page = pages
@@ -2101,7 +2096,7 @@ pub(crate) struct FormatPlan {
 /// Plan a FORMAT edit over an already-decoded content `stream`: locate the
 /// anchor, apply the size/colour/family state-wrap, relayout, and splice —
 /// returning the new content buffer and the full report, but performing NO
-/// save. Factored out of [`set_format`] so the interactive
+/// save. Factored out of `set_format` so the interactive
 /// [`EditSession::format_text`](crate::edit::EditSession::format_text) reuses
 /// the identical surgery (Pass 14.3 §0.2). Callers must pre-check
 /// [`FormatRequest::is_empty`] (→ [`FormatError::NoOp`]) and encryption; this
@@ -2122,24 +2117,6 @@ pub(crate) fn plan_format(
 ) -> Result<FormatPlan, FormatError> {
     let target = EditPlanTarget::page(page).map_err(FormatError::from_edit)?;
     plan_format_on(doc, &target, stream, req, opts)
-}
-
-/// [`set_format`] for a decoration request: the rules are drawn by the edit
-/// session's post-command refresh, so the one-shot path runs one.
-fn set_format_in_session(
-    doc: &Document,
-    req: &FormatRequest,
-    opts: &FormatOptions,
-) -> Result<FormatOutcome, FormatError> {
-    let copy = Document::from_bytes(doc.bytes().to_vec()).map_err(|e| {
-        FormatError::Unsupported(format!(
-            "the document could not be reopened for the edit: {e}"
-        ))
-    })?;
-    let mut session = crate::edit::EditSession::new(copy);
-    let report = session.text_mut().format_text(req, opts)?;
-    let (bytes, _) = session.to_incremental_bytes(&crate::writer::SaveOptions::identity())?;
-    Ok(FormatOutcome { bytes, report })
 }
 
 /// A decoration on glyphs no one sees is refused rather than drawn: the
@@ -6755,6 +6732,7 @@ fn disclosure_tagged(mcid: i64) -> String {
     clippy::indexing_slicing
 )]
 mod tests {
+    use super::set_format_undecorated as set_format;
     use super::*;
     use crate::text_edit::synth::OBLIQUE_TAN;
 

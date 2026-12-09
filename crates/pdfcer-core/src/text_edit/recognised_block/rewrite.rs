@@ -383,7 +383,7 @@ fn one_stream(ctx: &Ctx<'_, '_>, content: &[u8]) -> Result<(), BlockEditError> {
         .map(|&id| crate::ocr::refold::decoded(ctx.doc, id))
         .collect();
     let parts = parts.ok_or_else(|| failed("a /Contents stream could not be decoded"))?;
-    if crate::edit::stream_localize::single_part_change(&parts, content).is_none() {
+    if crate::ocr::refold::single_part_change(&parts, content).is_none() {
         return Err(BlockEditError::unsupported(
             UnsupportedCause::EditSpansStreams,
         ));

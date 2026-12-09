@@ -167,6 +167,8 @@ use pdfcer_forms::annot_author::spec_kind::{
 use pdfcer_forms::dr_fonts;
 use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::forms::match_option;
+#[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
+pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
 mod dimension_merge;
 mod dimension_unit;

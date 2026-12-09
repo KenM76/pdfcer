@@ -1,5 +1,5 @@
-// Unix timestamp -> RFC 3339 UTC, shared by the crate and by its BUILD
-// SCRIPT (`Pass 101.0`).
+// Unix timestamp -> RFC 3339 UTC, shared by the workspace crates and by
+// pdfcer-core's BUILD SCRIPT (`Pass 101.0`).
 //
 // # Why this is its own file, and `include!`d rather than imported
 //
@@ -66,7 +66,7 @@
 #[allow(dead_code)]
 #[allow(clippy::many_single_char_names)]
 #[must_use]
-pub(crate) fn format_rfc3339_utc(secs: i64) -> String {
+pub fn format_rfc3339_utc(secs: i64) -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
     let (hh, mm, ss) = (rem / 3600, (rem % 3600) / 60, rem % 60);

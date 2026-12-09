@@ -195,7 +195,7 @@ fn add_text(
     } else {
         Some(
             this.added_content_snapshot(req.page_index, marks)
-                .map_err(AtError::from_marking)?,
+                .map_err(marking_error)?,
         )
     };
     let content_num = this
@@ -254,7 +254,7 @@ fn add_text(
     });
     if let Some(snapshot) = &marked {
         this.mark_added_content(req.page_index, snapshot, marks)
-            .map_err(AtError::from_marking)?;
+            .map_err(marking_error)?;
     }
 
     let mut report = prep.report;
@@ -279,7 +279,7 @@ fn place_text(
 
     let existing = this
         .pages()
-        .map_err(|err| PlaceTextError::Insert(EditError::PageTree(err)))?
+        .map_err(|err| PlaceTextError::from(EditError::PageTree(err)))?
         .len();
     if existing == 0 {
         return Err(PlaceTextError::NoPageToInsertBeside);
@@ -389,4 +389,33 @@ fn place_text(
     }
     report.disclosures.extend(extra);
     Ok(report)
+}
+
+/// The add-text error for a failure to mark the new text: a hand-signature
+/// refusal as `HandSignature`, anything else as `Layer`.
+fn marking_error(e: EditError) -> crate::text_edit::AddTextError {
+    use crate::text_edit::AddTextError;
+    if matches!(e, EditError::HandSignature(_)) {
+        AddTextError::HandSignature(session_error(e))
+    } else {
+        AddTextError::Layer(session_error(e))
+    }
+}
+
+/// `e` carried into a text-editing error, classified `NotFound` when it names
+/// an unregistered layer and `Other` otherwise.
+fn session_error(e: EditError) -> crate::text_edit::SessionError {
+    use crate::text_edit::RefusalKind;
+    let kind = if matches!(e, EditError::LayerNotFound { .. }) {
+        RefusalKind::NotFound
+    } else {
+        RefusalKind::Other
+    };
+    crate::text_edit::SessionError::new(e, kind)
+}
+
+impl From<EditError> for crate::text_edit::PlaceTextError {
+    fn from(e: EditError) -> Self {
+        Self::Insert(session_error(e))
+    }
 }

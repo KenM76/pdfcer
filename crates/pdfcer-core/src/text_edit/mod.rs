@@ -98,6 +98,7 @@ pub mod refusal_kind;
 pub(crate) mod repertoire;
 pub(crate) mod retype;
 pub mod same_program;
+mod session_error;
 pub(crate) mod sibling;
 pub(crate) mod size_span;
 pub use pdfcer_fonts::subset_augment;
@@ -123,6 +124,7 @@ pub use fallback::{FallbackFace, FallbackSource, FallbackUse, PreviewFallback};
 pub use program_glyphs::{EmbeddedGlyphs, ProgramGlyph};
 pub use refusal_kind::{RefusalClass, RefusalKind};
 pub use same_program::{CidFontProgram, CidProgramUse};
+pub use session_error::SessionError;
 pub use subset_augment::{
     AugmentRefusal, AugmentRequest, AugmentedProgram, HintingMismatch, OutlineCheck,
     ProgramAddressing, SubsetAugment, SubsetAugmenter,
@@ -135,6 +137,7 @@ pub use workaround::{Workaround, WorkaroundPolicy, WorkaroundUse};
 // editable but left its types out of this list, so the simple-font half was
 // public API and the composite half was reachable only by module path — an
 // asymmetry with no reason behind it.
+pub use crate::edit::set_format;
 pub use block_text::{
     BlockEditError, BlockEditLine, BlockEditOptions, BlockEditPreview, BlockEditReport, BlockHit,
 };
@@ -147,7 +150,7 @@ pub use format::{
     FormatError, FormatOptions, FormatOutcome, FormatReport, FormatRequest, MetricSpec, NewFill,
     PassedOver, RunRepertoire, SUBSCRIPT, SUPERSCRIPT, ScriptMetrics, ScriptPosition, Std14Entry,
     Std14Presence, StyleLadder, StyleOutcome, StyleResolution, StyleRung, StyleTarget,
-    TextRenderMode, set_format,
+    TextRenderMode, set_format_undecorated,
 };
 pub use format_plan::{FormatBatch, FormatBatchError};
 pub use forms::{

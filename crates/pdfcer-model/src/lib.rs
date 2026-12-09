@@ -35,6 +35,8 @@
 
 pub mod authoring;
 pub mod civil;
+#[doc(hidden)] // workspace-internal: the timestamp formatter core's build script shares
+pub mod civil_time;
 pub mod content;
 pub mod crypto;
 pub mod device_color;

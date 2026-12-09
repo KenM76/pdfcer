@@ -575,7 +575,7 @@ pub enum PlaceTextError {
     Scaffold(crate::document::DocError),
     /// A page could not be created (certification, page tree, object numbers).
     #[error("the pages could not be created: {0}")]
-    Insert(#[from] crate::edit::EditError),
+    Insert(#[source] super::SessionError),
     /// A page's text could not be written.
     #[error("the text could not be written: {0}")]
     Add(#[from] AddTextError),

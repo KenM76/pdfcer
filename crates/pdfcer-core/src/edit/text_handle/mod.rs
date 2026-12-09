@@ -17,6 +17,8 @@ mod preview;
 mod replace;
 mod runs;
 
+pub use format::set_format;
+
 use crate::edit::*;
 
 /// Read-only text queries and previews on an [`EditSession`].

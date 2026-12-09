@@ -321,7 +321,7 @@ fn an_empty_field_name_is_refused() {
     assert!(matches!(
         err,
         AddTextError::HandSignature(ref inner)
-            if matches!(**inner, EditError::HandSignature(HandSignatureError::EmptyFieldName))
+            if matches!(inner.downcast_ref::<EditError>(), Some(EditError::HandSignature(HandSignatureError::EmptyFieldName)))
     ));
     let img = image();
     assert!(matches!(

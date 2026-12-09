@@ -1016,7 +1016,7 @@ pub enum EditError {
     },
     /// The document is encrypted and this edit is not permitted: see
     /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
-    #[error("{}", crate::edit::ENCRYPTED_EDIT_REFUSED)]
+    #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// The page's content stream could not be parsed.
     #[error("content stream parse failed: {0}")]
@@ -1954,7 +1954,7 @@ pub fn edit_text(
     req: &EditRequest,
     opts: &EditOptions,
 ) -> Result<EditOutcome, EditError> {
-    if crate::encryption_gate::forbids(doc, &[PermissionBit::ModifyContents]) {
+    if pdfcer_session::session::encryption_forbids(doc, &[PermissionBit::ModifyContents]) {
         return Err(EditError::Encrypted);
     }
     let pages = page_tree::pages(doc)?;
@@ -5841,7 +5841,7 @@ fn wall_clock_pdf_date() -> Option<String> {
         // fields with no separators behind a `D:` prefix. Reusing the crate's
         // one calendar implementation rather than writing a second one is the
         // point — see `civil_time`'s own header on why that file exists.
-        let iso = crate::civil_time::format_rfc3339_utc(secs);
+        let iso = pdfcer_model::civil_time::format_rfc3339_utc(secs);
         let digits: String = iso.chars().filter(char::is_ascii_digit).collect();
         Some(format!("D:{digits}Z"))
     }
