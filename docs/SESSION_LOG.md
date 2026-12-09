@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1895th filing) — `Pass 836.0` shipped: redaction into `pdfcer-redact` (`X161`); CI fix for `834.0`
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `b7c69df9` "fix(print): service module docs resolve their links": follow-up to `Pass 834.0` (`cde4af87`), not a new Pass. The 1894th filing's push (`cf449526`) failed CI run `48208781164` in one job, "cargo doc, broken intra-doc links denied". Cause: the outer `///` on `pub mod service;` in `crates/pdfcer-print/src/lib.rs` made rustdoc resolve the module's inner `//!` links in the crate root, where `ServiceOptions` and `DEFAULT_DPI` are not in scope. Removed the outer line. Verified: workspace `cargo doc --no-deps` with `RUSTDOCFLAGS=-D rustdoc::broken_intra_doc_links` clean. RAG finding written to `D:\dev\rag\rust\`.
+- `286af87f` "refactor(redact): move the redaction machinery into the pdfcer-redact feature crate (Pass 836.0)" (cherry-pick of worker `3f20a3f0`). Surgery interpreter, image and vector surgery, form / marked-content / structure carriers, overlay trim, quad inset, absence proof, container decomposition (out of `edit.rs`), `Mat`, `RegionBox` -> new tier-2 `pdfcer-redact`. Session-state half (`edit/redact_handle/*`, `edit/redact_outside.rs`) stays in core; core re-exports `pdfcer_core::redact`; `edit::ContainerDecomposition` pinned in `tests/facade_paths.rs`. One same-tier edge redact -> annot (`annot::style::Quad`). Tangles: `row_bytes` -> `pdfcer_image_codec::row_bytes`; `Operation::byte_range` and `ByteSpan::staged` in `pdfcer-model`; inline-image parsing (§8.9.7) -> `content/inline_image.rs`, `content.rs` under 800 lines, baseline entry deleted. Doc-hidden pub helpers listed in the ROADMAP entry; Backlog item filed to move the image ones to `pdfcer-image-codec`.
+- Numbers: core production lines 200,016 -> 192,661 = -7,355 (excl. `*_tests.rs`); `pdfcer-redact` 8,678; baseline entries 520 -> 517. Worker tests 8,912 passed, 8 ignored, 0 failed. Engineer's A/B: `redact-mark` + `redact-apply` on 80 synthetic PDFs, before vs after: 78 byte-identical, 2 refused identically (`certified-locked`, `certified-p2-annot`). Gates: clippy all-features and core no-default-features clean, wasm32 check, `cargo doc` redact clean, no core/GUI/network in `cargo tree -p pdfcer-redact -e normal`, 37 of 38 python gates (`check-commits-filed` owed by this filing).
+- Files: `ROADMAP.md` (Shipped `836.0`, follow-up line on `834.0`, Next up head, Backlog item), `NEXT_SESSION.md`, `ARCHITECTURE.md` §3 (new `pdfcer-redact` block; no stale core-redaction claim found in §3). `FEATURES.md` untouched (no capability change). `xc: none`.
+
+**Still in flight:** nothing filed. A release follows this filing.
+
+**For next session:** push `b7c69df9`, `286af87f` + this filing (run `check-commits-filed.py` first); read CI colour (the doc job should now pass); release. Then the `ocr` / `optimize` / `pageops` / `vector` design step; arc `702.3`-`702.6`. Next free Pass `837.0`; decision 236.
+
 ## 2026-12-08 (1894th filing) — `Pass 833.0`, `834.0`, `835.0` shipped: settings crate, print-service device, raster sheets as a PDF (`X161`, `G351`, `G352`)
 
 **Filed (engineer-reported; this role checked no git or CI):**

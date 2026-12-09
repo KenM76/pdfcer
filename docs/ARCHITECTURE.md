@@ -618,6 +618,31 @@ D:\Dev\pdfcer\
                                    tree; the redact family is now unblocked for
                                    a split. No GUI, network or `pdfcer-core`
                                    dependency.
+    pdfcer-redact\              <- (`Pass 836.0`, `286af87f`, `X161`) the
+                                   redaction machinery moved out of core (tier
+                                   2, publish = false, MIT): the content-stream
+                                   surgery interpreter (`lib.rs`, formerly
+                                   `redact.rs`), image and vector surgery, the
+                                   form, marked-content and structure carriers,
+                                   overlay trim, quad inset, the absence proof,
+                                   object-stream container decomposition
+                                   (`decompose.rs`, formerly in `edit.rs`) and
+                                   `Mat` / `RegionBox` (`geom.rs`). Core
+                                   re-exports it as `pdfcer_core::redact`, and
+                                   `edit::ContainerDecomposition` still resolves
+                                   (pinned by `tests/facade_paths.rs`). Stays in
+                                   core because it needs session state:
+                                   `edit/redact_handle/*` and
+                                   `edit/redact_outside.rs`. One same-tier edge,
+                                   redact -> annot (regions arrive as
+                                   `annot::style::Quad`). Helpers core's `ocr`,
+                                   `deskew`, `optimize`, `offpage` and `pageops`
+                                   still call are `#[doc(hidden)] pub`
+                                   (`redact::image::*`, `quad_inset::inset_ends`,
+                                   `Mat`, `RegionBox`); moving them down to
+                                   `pdfcer-image-codec` is filed in Backlog. No
+                                   GUI, network or `pdfcer-core` dependency
+                                   (`cargo tree -p pdfcer-redact -e normal`).
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
