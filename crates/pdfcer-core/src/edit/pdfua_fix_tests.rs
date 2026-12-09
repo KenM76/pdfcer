@@ -169,7 +169,7 @@ fn without_a_language_or_title_those_fixups_refuse_and_the_claim_is_withheld() {
     );
     assert!(!report.identified());
     assert!(report.validation.fails());
-    let xmp = crate::font_unembed::catalog_xmp(&s.view());
+    let xmp = pdfcer_preflight::claim::catalog_xmp(&s.view());
     assert!(xmp.is_none_or(|p| !String::from_utf8_lossy(&p).contains("pdfuaid")));
 }
 
@@ -236,7 +236,7 @@ fn a_supplied_title_creates_the_packet_and_the_info_title() {
     let outcome = s.set_display_doc_title(Some("Quarterly")).unwrap();
     assert_eq!(outcome.source, DocTitleSource::Supplied);
     assert!(outcome.packet_created);
-    let packet = crate::font_unembed::catalog_xmp(&s.view()).unwrap();
+    let packet = pdfcer_preflight::claim::catalog_xmp(&s.view()).unwrap();
     assert!(String::from_utf8_lossy(&packet).contains("Quarterly"));
     assert_eq!(
         s.info_text(crate::edit::InfoField::Title).unwrap().text,
@@ -275,7 +275,7 @@ fn identification_is_withheld_while_content_is_untagged() {
     }
     assert!(s.write_pdfua_identification(PdfuaPart::Ua1).unwrap());
     assert!(!s.write_pdfua_identification(PdfuaPart::Ua1).unwrap());
-    let packet = crate::font_unembed::catalog_xmp(&s.view()).unwrap();
+    let packet = pdfcer_preflight::claim::catalog_xmp(&s.view()).unwrap();
     let text = String::from_utf8_lossy(&packet).into_owned();
     assert!(text.contains(">1</pdfuaid:part>"), "{text}");
     assert!(!text.contains("pdfuaid:rev"));
@@ -287,7 +287,7 @@ fn ua2_identification_carries_rev_2024() {
     s.set_document_language("en").unwrap();
     s.set_display_doc_title(Some("A square")).unwrap();
     assert!(s.write_pdfua_identification(PdfuaPart::Ua2).unwrap());
-    let packet = crate::font_unembed::catalog_xmp(&s.view()).unwrap();
+    let packet = pdfcer_preflight::claim::catalog_xmp(&s.view()).unwrap();
     let text = String::from_utf8_lossy(&packet).into_owned();
     assert!(text.contains(">2</pdfuaid:part>"), "{text}");
     assert!(text.contains(">2024</pdfuaid:rev>"), "{text}");

@@ -1,0 +1,26 @@
+[package]
+name = "pdfcer-fontsub"
+description = "pdfcer font embedding and unembedding plans: which referenced-but-missing fonts can be embedded from a supplied program, which embedded programs can be removed, and every inference and refusal stated before anything changes. Re-exported by pdfcer-core as `font_embed_missing` and `font_unembed`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "font", "embedding", "pdfa"]
+categories = ["graphics"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# The font inventory and its removability verdicts, Standard-14 metrics,
+# sfnt table reads.
+pdfcer-fonts.workspace = true
+# A font's code-to-glyph resolution, for the coverage a donor must meet.
+pdfcer-text.workspace = true
+# The document's PDF/A claim, disclosed by both plans.
+pdfcer-preflight.workspace = true

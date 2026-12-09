@@ -16,7 +16,7 @@ tiers = [
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
-   "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
+   "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-prepress", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
@@ -97,3 +97,8 @@ reason = "XFA check buttons draw the same check marks as AcroForm check boxes (a
 from = "pdfcer-xfa"
 to = "pdfcer-import"
 reason = "XFA image fields are placed through the image importer"
+
+[[edge]]
+from = "pdfcer-fontsub"
+to = "pdfcer-preflight"
+reason = "both plans disclose the document's PDF/A claim (preflight::claim)"

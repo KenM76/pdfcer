@@ -462,7 +462,7 @@ fn set_page_tabs(
         }
     }
 
-    if let Some(part) = crate::font_unembed::declared_pdfua_part(&this.view()) {
+    if let Some(part) = pdfcer_preflight::claim::declared_pdfua_part(&this.view()) {
         let (permitted, allowed): (&'static str, &[&str]) = match part.as_deref() {
             Some("2") => ("/A, /W or /S", &["A", "W", "S"]),
             _ => ("/S", &["S"]),

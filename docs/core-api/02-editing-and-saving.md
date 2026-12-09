@@ -6535,7 +6535,7 @@ with the verb they preview.
 |---|---|---|
 | `reset_preview(&self, only)` | `reset_form` | `edit.rs` — `preview.iter().filter(\|r\| r.would_change).count() == out.fields_reset` |
 | `annotation_deletion_preview(&self, id)` | `delete_annotation` | `tests/annot_deletion.rs` — *"preview said yes but the delete said {e}"*; plus `previewing_changes_nothing` and `the_preview_refuses_exactly_what_the_deletion_refuses` |
-| `unembed_preview(&self, req)` / `embed_preview` | `unembed_fonts` / `embed_fonts` | `font_unembed.rs`, `font_embed_missing.rs` |
+| `unembed_preview(&self, req)` / `embed_preview` | `unembed_fonts` / `embed_fonts` | `edit/font_unembed_tests.rs`, `edit/font_embed_missing_tests.rs` |
 | `field_group_deletion_preview(&mut self, fqn)` | `delete_field_group` | `tests/form_field_hierarchy.rs` — `done.terminals == preview.terminals` |
 
 Two of these previews are **called internally by the verb**, so the external

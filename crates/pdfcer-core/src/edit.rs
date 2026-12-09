@@ -44401,3 +44401,9 @@ fn page_references_stream<G: ObjectGraph + ?Sized>(graph: &G, page: &Dict, id: O
 
 #[cfg(test)]
 mod password_purge_tests;
+
+#[cfg(test)]
+mod font_embed_missing_tests;
+
+#[cfg(test)]
+mod font_unembed_tests;

@@ -93,7 +93,7 @@ impl EditSession {
     ) -> Result<DocTitleOutcome, EditError> {
         self.check_metadata_edit()?;
         let title = title.map(str::trim).filter(|t| !t.is_empty());
-        let packet = crate::font_unembed::catalog_xmp(&self.view());
+        let packet = pdfcer_preflight::claim::catalog_xmp(&self.view());
         let has_dc = packet.as_deref().is_some_and(xmp_has_title);
         let info = self
             .info_text(InfoField::Title)

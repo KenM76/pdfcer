@@ -1,5 +1,3 @@
-dup pdfcer-core::descendant_dict in pdfcer-core/src/font_embed_missing.rs, pdfcer-core/src/font_unembed.rs
-dup pdfcer-core::matches_name in pdfcer-core/src/font_embed_missing.rs, pdfcer-core/src/font_unembed.rs
 dup pdfcer-core::op_span in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-core::stage in pdfcer-core/src/redact.rs, pdfcer-core/src/text_edit/edit.rs
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
@@ -23,8 +21,8 @@ file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/edit.rs | 38146
 file pdfcer-core/src/export/dxf.rs | 1508
-file pdfcer-core/src/font_embed_missing.rs | 1977
-file pdfcer-core/src/font_unembed.rs | 1362
+file pdfcer-fontsub/src/font_embed_missing.rs | 1977
+file pdfcer-fontsub/src/font_unembed.rs | 1362
 file pdfcer-core/src/pageops/assemble.rs | 1517
 file pdfcer-core/src/redact.rs | 4427
 file pdfcer-core/src/redact_image.rs | 1706
@@ -304,11 +302,11 @@ fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
 fn pdfcer-core/src/edit/text_handle/format.rs::format_text | 127
 fn pdfcer-core/src/export/dxf.rs::tables | 116
-fn pdfcer-core/src/font_embed_missing.rs::classify | 186
-fn pdfcer-core/src/font_embed_missing.rs::plan | 162
-fn pdfcer-core/src/font_embed_missing.rs::reason | 86
-fn pdfcer-core/src/font_embed_missing.rs::target_edits | 138
-fn pdfcer-core/src/font_unembed.rs::plan | 226
+fn pdfcer-fontsub/src/font_embed_missing.rs::classify | 186
+fn pdfcer-fontsub/src/font_embed_missing.rs::plan | 162
+fn pdfcer-fontsub/src/font_embed_missing.rs::reason | 86
+fn pdfcer-fontsub/src/font_embed_missing.rs::target_edits | 138
+fn pdfcer-fontsub/src/font_unembed.rs::plan | 226
 fn pdfcer-core/src/ocr/layer.rs::add_ocr_layer | 83
 fn pdfcer-core/src/pageops/assemble.rs::assemble | 244
 fn pdfcer-core/src/pageops/assemble.rs::build_acroform | 125

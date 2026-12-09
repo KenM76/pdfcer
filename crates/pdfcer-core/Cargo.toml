@@ -248,6 +248,9 @@ pdfcer-preflight.workspace = true
 pdfcer-threed.workspace = true
 # pdfcer-xfa: XFA packets, template, merge, layout and painting (decision 204).
 pdfcer-xfa.workspace = true
+# pdfcer-fontsub: font embedding and unembedding plans (font_embed_missing,
+# font_unembed).
+pdfcer-fontsub.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe

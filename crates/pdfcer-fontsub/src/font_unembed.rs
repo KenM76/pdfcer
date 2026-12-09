@@ -1,9 +1,9 @@
 //! Font **unembedding** — planning the removal of an embedded font program,
 //! and stating everything the removal changes before it changes anything.
 //!
-//! This is the *action* half of the font-cleanup story. [`crate::fontinfo`]
+//! This is the *action* half of the font-cleanup story. [`pdfcer_fonts::fontinfo`]
 //! is the *report* half, and this module **consumes its
-//! [`Removability`](crate::fontinfo::Removability) verdict rather than
+//! [`Removability`] verdict rather than
 //! deriving one of its own**. There is exactly one classifier in pdfcer, so
 //! the panel that says "this font can go" and the command that makes it go
 //! cannot disagree. Nothing here re-reads an `/Encoding`, re-checks a
@@ -12,7 +12,7 @@
 //!
 //! Nothing in this module mutates a document. It produces an
 //! [`UnembedPlan`] — a description of what *would* happen — and
-//! [`EditSession::unembed_fonts`](crate::edit::EditSession::unembed_fonts)
+//! `EditSession::unembed_fonts`
 //! executes it through the command log. The split exists because rule 4
 //! (fuzzy, never sneaky) requires the operator to see the consequences
 //! before they become document state, and a preview that ran different code
@@ -41,7 +41,7 @@
 //! # The rule that decides everything else
 //!
 //! **Only a font whose verdict is
-//! [`Removability::Removable`](crate::fontinfo::Removability::Removable) may
+//! [`Removability::Removable`] may
 //! be unembedded.** Every other verdict refuses **by name, with its reason
 //! shown** — never silently, never merely absent from a list.
 //!
@@ -242,13 +242,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::fontinfo::{FontInventory, FontRecord, ProgramKey, Removability, split_subset_tag};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::view::DocumentView;
+use pdfcer_fonts::fontinfo::{
+    FontInventory, FontRecord, ProgramKey, Removability, split_subset_tag,
+};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::view::DocumentView;
 
 pub use pdfcer_preflight::claim::{MAX_METADATA_SCAN_BYTES, PdfaClaim, detect_pdfa};
-pub(crate) use pdfcer_preflight::claim::{catalog_xmp, declared_pdfua_part};
 
 // ---------------------------------------------------------------------------
 // The request
@@ -545,9 +546,9 @@ pub struct UnembedPlan {
     /// Whether the document identifies itself as PDF/A.
     pub pdfa: PdfaClaim,
     /// Which font-bearing surfaces the inventory searched, and which it did
-    /// not — carried through unchanged from [`crate::fontinfo::inventory`]
+    /// not — carried through unchanged from [`pdfcer_fonts::fontinfo::inventory`]
     /// so a plan states the shape of its own evidence.
-    pub coverage: crate::fontinfo::SurfaceCoverage,
+    pub coverage: pdfcer_fonts::fontinfo::SurfaceCoverage,
 }
 
 impl UnembedPlan {
@@ -568,7 +569,7 @@ impl UnembedPlan {
     /// cross-reference entries in the new section, and their bytes remain
     /// in the prior revision, which is still in the file. An incremental
     /// save after an unembed therefore produces a **larger** file. Only
-    /// [`EditSession::to_full_bytes`](crate::edit::EditSession::to_full_bytes)
+    /// `EditSession::to_full_bytes`
     /// drops the bytes.
     ///
     /// This number is what the operator is trying to recover, so it is
@@ -588,7 +589,8 @@ impl UnembedPlan {
     pub fn blocker_counts(&self) -> BTreeMap<&'static str, usize> {
         let mut out = BTreeMap::new();
         for b in &self.blocked {
-            *out.entry(b.blocker.token()).or_insert(0) += 1;
+            let n: &mut usize = out.entry(b.blocker.token()).or_insert(0);
+            *n = n.saturating_add(1);
         }
         out
     }
@@ -608,7 +610,7 @@ impl UnembedPlan {
 /// identities against `graph`.
 ///
 /// Pure: reads the graph, allocates a plan, changes nothing. The committing
-/// side ([`EditSession::unembed_fonts`](crate::edit::EditSession::unembed_fonts))
+/// side (`EditSession::unembed_fonts`)
 /// calls exactly this function and then executes what it returns, so the
 /// preview and the commit cannot diverge.
 ///
@@ -630,7 +632,7 @@ impl UnembedPlan {
 ///
 /// Every fault is data in the plan. A malformed descriptor becomes an
 /// [`UnembedBlocker`], not an error, for the same reason
-/// [`crate::fontinfo::inventory`] is infallible: refusing the whole
+/// [`pdfcer_fonts::fontinfo::inventory`] is infallible: refusing the whole
 /// operation over one damaged font would cost the operator every undamaged
 /// one.
 #[must_use]
@@ -809,7 +811,7 @@ pub fn plan(
             })
             .unwrap_or_default();
         if outsiders.is_empty() {
-            i += 1;
+            i = i.saturating_add(1);
             continue;
         }
         let t = targets.remove(i);
@@ -862,31 +864,32 @@ pub fn plan(
 }
 
 /// One font's resolved object identities.
-pub(crate) struct Located<'a> {
-    pub(crate) record: &'a FontRecord,
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session and optimizer
+pub struct Located<'a> {
+    pub record: &'a FontRecord,
     /// The `/FontDescriptor` object, when it is reached by reference.
-    pub(crate) descriptor_id: Option<ObjId>,
+    pub descriptor_id: Option<ObjId>,
     /// Which `/FontFile*` key carries the program, when one is present and
     /// the descriptor could be read.
-    pub(crate) program_key: Option<ProgramKey>,
+    pub program_key: Option<ProgramKey>,
     /// The program stream's object, when reached by reference.
-    pub(crate) program_id: Option<ObjId>,
+    pub program_id: Option<ObjId>,
     /// Whether the descriptor carries `/CIDSet`, and its object if it is a
     /// reference.
-    pub(crate) cid_set: bool,
-    pub(crate) cid_set_id: Option<ObjId>,
+    pub cid_set: bool,
+    pub cid_set_id: Option<ObjId>,
     /// Whether the descriptor carries `/CharSet`.
-    pub(crate) char_set: bool,
+    pub char_set: bool,
     /// True when the descriptor is a **direct** dictionary sitting in the
     /// font dictionary itself, so writing the font dictionary writes it.
     /// Meaningful only when `descriptor_id` is `None`.
-    pub(crate) descriptor_on_font_dict: bool,
+    pub descriptor_on_font_dict: bool,
 }
 
 /// Resolve one font record's descriptor and program object identities.
 ///
 /// **Locates, never classifies.** The verdict on the record was decided by
-/// [`crate::fontinfo`] and is used as given; this function only answers
+/// [`pdfcer_fonts::fontinfo`] and is used as given; this function only answers
 /// *which objects would have to be written*. Keeping the two apart is what
 /// makes "the report and the action cannot disagree" true rather than
 /// aspirational.
@@ -896,7 +899,8 @@ pub(crate) struct Located<'a> {
 /// though no composite font is currently ever classified `Removable` — the
 /// lookup is correct rather than convenient, so a future classifier change
 /// does not silently start editing the wrong dictionary.
-pub(crate) fn locate<'a>(graph: &DocumentView<'_>, record: &'a FontRecord) -> Located<'a> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session and optimizer
+pub fn locate<'a>(graph: &DocumentView<'_>, record: &'a FontRecord) -> Located<'a> {
     let mut out = Located {
         record,
         descriptor_id: None,
@@ -959,9 +963,9 @@ pub(crate) fn locate<'a>(graph: &DocumentView<'_>, record: &'a FontRecord) -> Lo
 ///
 /// Accepts both the conforming one-element array and the bare dictionary
 /// some producers write, for the same reason
-/// [`crate::fontinfo`]'s equivalent does: refusing the unwrapped form would
+/// [`pdfcer_fonts::fontinfo`]'s equivalent does: refusing the unwrapped form would
 /// misreport a font over a wrapper that carries no information.
-fn descendant_dict(graph: &DocumentView<'_>, font_dict: &Dict) -> Option<Dict> {
+pub(crate) fn descendant_dict(graph: &DocumentView<'_>, font_dict: &Dict) -> Option<Dict> {
     let entry = font_dict.get(b"DescendantFonts")?;
     match graph.resolve(entry) {
         Object::Array(items) => graph.resolve(items.first()?).as_dict().cloned(),
@@ -977,7 +981,7 @@ fn descendant_dict(graph: &DocumentView<'_>, font_dict: &Dict) -> Option<Dict> {
 /// case-**sensitive**: a PostScript font name is case-significant, and
 /// case-folding `Arial` onto `ARIAL` would be pdfcer deciding two different
 /// names are one.
-fn matches_name(record: &FontRecord, name: &str) -> bool {
+pub(crate) fn matches_name(record: &FontRecord, name: &str) -> bool {
     let Some(base) = record.base_font.as_deref() else {
         return false;
     };
@@ -1029,7 +1033,8 @@ fn rename_for(record: &FontRecord, policy: SubsetTagPolicy) -> Option<String> {
 /// must not be written, because §7.5.6 restricts an update section to
 /// objects that *"have been changed, replaced, or deleted"* and a no-op
 /// write would put an unchanged object in it.
-pub(crate) fn strip_descriptor(descriptor: &mut Dict, target: &UnembedTarget) -> bool {
+#[doc(hidden)] // workspace-internal: pdfcer-core's edit session and optimizer
+pub fn strip_descriptor(descriptor: &mut Dict, target: &UnembedTarget) -> bool {
     let mut changed = false;
     if descriptor
         .remove(target.program_key.label().as_bytes())
@@ -1079,514 +1084,5 @@ mod tests {
                 .subset_tag,
             SubsetTagPolicy::Keep
         );
-    }
-
-    // -- planning, over real fixtures -------------------------------------
-
-    use crate::document::Document;
-    use crate::edit::EditSession;
-    use crate::fontinfo::RemovabilityUnknown;
-
-    fn session(bytes: &[u8]) -> EditSession {
-        EditSession::new(Document::from_bytes(bytes.to_vec()).expect("fixture parses"))
-    }
-
-    /// A plain removable subset: one target, the tag stripped, the program
-    /// freed. The baseline every other test is a deviation from.
-    #[test]
-    fn a_removable_subset_is_a_target_and_is_renamed() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/text/subset-simple-embedded.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(plan.targets.len(), 1);
-        let t = &plan.targets[0];
-        assert_eq!(t.base_font.as_deref(), Some("SUBSET+pdfceSubsetDemo"));
-        assert_eq!(t.rename.as_deref(), Some("pdfceSubsetDemo"));
-        assert_eq!(t.program_key, ProgramKey::FontFile2);
-        assert!(t.program_freed);
-        assert!(t.program_shared_with.is_empty());
-        assert!(plan.bytes_reclaimable() > 0);
-        assert_eq!(plan.pdfa, PdfaClaim::None);
-    }
-
-    /// The core half of `--keep-subset-tag`: the same plan with the name
-    /// left exactly as the file spells it.
-    #[test]
-    fn keeping_the_subset_tag_leaves_the_name_alone() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/text/subset-simple-embedded.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable().keeping_subset_tag());
-        assert_eq!(plan.targets.len(), 1);
-        assert_eq!(plan.targets[0].rename, None);
-        assert!(!plan.renames_any());
-    }
-
-    /// The whole reason this Pass diverges from Acrobat. A blocked font is
-    /// NAMED, with the same reason sentence the report shows — never merely
-    /// absent from the list.
-    #[test]
-    fn a_blocked_font_is_named_with_its_reason() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/text/cidfonttype2-nocmap-embedded.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert!(plan.targets.is_empty());
-        let identity = plan
-            .blocked
-            .iter()
-            .find(|b| b.blocker.token() == "blocked-identity")
-            .expect("the Identity-H font is refused BY NAME");
-        assert!(identity.base_font.is_some());
-        assert_eq!(
-            identity.blocker.reason(),
-            Removability::BlockedIdentityEncoded { to_unicode: false }.reason(),
-            "the refusal must quote the classifier, not restate it"
-        );
-    }
-
-    /// An embedded simple font with no `/Widths` is refused by name: after
-    /// removal its text would take a substitute's advances (§9.6.2.1).
-    #[test]
-    fn a_simple_font_without_widths_is_refused() {
-        let doc = crate::pageops::tests_support::build_pdf(&[
-            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
-            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
-            (
-                3,
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] \
-                 /Resources << /Font << /F1 4 0 R >> >> >>",
-            ),
-            (
-                4,
-                "<< /Type /Font /Subtype /TrueType /BaseFont /pdfceNoWidths \
-                 /Encoding /WinAnsiEncoding /FontDescriptor 5 0 R >>",
-            ),
-            (
-                5,
-                "<< /Type /FontDescriptor /FontName /pdfceNoWidths /Flags 32 \
-                 /FontFile2 6 0 R >>",
-            ),
-            (6, "<< /Length 4 >>\nstream\nabcd\nendstream"),
-        ]);
-        let s = EditSession::new(doc);
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert!(plan.targets.is_empty());
-        let refused = plan
-            .blocked
-            .iter()
-            .find(|b| b.blocker.token() == "unknown-no-widths")
-            .expect("the font is refused by name");
-        assert_eq!(refused.base_font.as_deref(), Some("pdfceNoWidths"));
-    }
-
-    /// Every verdict token gates correctly: exactly
-    /// one proceeds, and the rest each carry a distinct reason sentence.
-    ///
-    /// A table rather than one fixture per verdict because the gate under test is
-    /// `Removability::is_removable`, a pure function of the verdict — a
-    /// document per verdict would be testing the classifier again, which
-    /// `fontinfo`'s own tests already do.
-    #[test]
-    fn exactly_one_verdict_proceeds() {
-        let all = [
-            Removability::NotEmbedded,
-            Removability::Removable,
-            Removability::BlockedIdentityEncoded { to_unicode: true },
-            Removability::BlockedIdentityEncoded { to_unicode: false },
-            Removability::BlockedType3,
-            Removability::Unknown(RemovabilityUnknown::SymbolicBuiltinEncoding),
-            Removability::Unknown(RemovabilityUnknown::PredefinedCMap),
-            Removability::Unknown(RemovabilityUnknown::EmbeddedCMap),
-            Removability::Unknown(RemovabilityUnknown::ProgramUnreadable),
-            Removability::Unknown(RemovabilityUnknown::NoDescendant),
-            Removability::Unknown(RemovabilityUnknown::UnknownSubtype),
-            Removability::Unknown(RemovabilityUnknown::NoWidths),
-            Removability::Unknown(RemovabilityUnknown::NonstandardGlyphNames),
-        ];
-        let proceeds: Vec<_> = all.iter().filter(|v| v.is_removable()).collect();
-        assert_eq!(proceeds.len(), 1);
-        assert_eq!(*proceeds[0], Removability::Removable);
-        for v in &all {
-            if v.is_removable() {
-                continue;
-            }
-            let blocker = UnembedBlocker::NotRemovable(v.clone());
-            assert_eq!(blocker.token(), v.token());
-            assert_eq!(blocker.reason(), v.reason());
-            assert!(!blocker.reason().is_empty());
-        }
-    }
-
-    /// Two descriptors, one program stream. The removable font unembeds and
-    /// the stream SURVIVES, because a blocked font still reaches it —
-    /// freeing it would blank the font pdfcer refused to touch.
-    #[test]
-    fn a_shared_program_is_not_freed() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-shared-program.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(plan.targets.len(), 1);
-        let t = &plan.targets[0];
-        assert_eq!(t.base_font.as_deref(), Some("AAAAAA+pdfceShared"));
-        assert!(!t.program_freed, "the other font still needs the program");
-        assert_eq!(t.program_shared_with.len(), 1);
-        // The font IS unembedded; only the bytes stay. Claiming a saving
-        // here would be claiming bytes that do not go away.
-        assert_eq!(plan.bytes_reclaimable(), 0);
-    }
-
-    /// Two font dictionaries, one descriptor. The removable font is blocked
-    /// outright, because editing that descriptor would unembed a font whose
-    /// verdict said no.
-    #[test]
-    fn a_shared_descriptor_blocks_the_removable_font() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-shared-descriptor.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert!(plan.targets.is_empty());
-        let shared = plan
-            .blocked
-            .iter()
-            .find(|b| b.blocker.token() == "descriptor-shared")
-            .expect("the removable font is blocked by its shared descriptor");
-        assert!(matches!(
-            shared.blocker,
-            UnembedBlocker::DescriptorShared { ref with } if with.len() == 1
-        ));
-    }
-
-    /// One font object on five pages is ONE target listing five pages — not
-    /// five targets, and not five times the byte saving.
-    #[test]
-    fn a_font_on_many_pages_is_one_target() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-many-pages.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(plan.targets.len(), 1);
-        assert_eq!(plan.targets[0].pages, vec![1, 2, 3, 4, 5]);
-        assert_eq!(
-            plan.bytes_reclaimable(),
-            plan.targets[0].stored_bytes as u64
-        );
-    }
-
-    /// A font reachable only from the AcroForm `/DR` has no page at all, and
-    /// must still be reachable by the operation.
-    #[test]
-    fn a_form_default_resource_font_unembeds() {
-        let mut s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-acroform-dr.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(plan.targets.len(), 1);
-        assert!(plan.targets[0].pages.is_empty(), "no page names it");
-        let done = s
-            .unembed_fonts(&UnembedRequest::all_removable())
-            .expect("unembeds");
-        assert_eq!(done.targets.len(), 1);
-        assert!(s.is_modified());
-    }
-
-    /// `/CharSet` and `/CIDSet` describe the program's glyph coverage, so
-    /// both go with it — and the `/CIDSet` STREAM is freed. Everything
-    /// §9.8.1 names as substitution input stays.
-    #[test]
-    fn charset_and_cidset_go_with_the_program() {
-        let mut s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-charset-cidset.pdf"
-        ));
-        let plan = s
-            .unembed_fonts(&UnembedRequest::all_removable())
-            .expect("unembeds");
-        let t = &plan.targets[0];
-        assert!(t.char_set_removed);
-        assert!(t.cid_set_removed);
-        assert!(t.cid_set_id.is_some());
-        let descriptor_id = t.descriptor_id.expect("indirect descriptor");
-        let d = s
-            .value(descriptor_id)
-            .and_then(Object::as_dict)
-            .expect("descriptor is a dict");
-        assert!(!d.contains_key(b"FontFile2"));
-        assert!(!d.contains_key(b"CharSet"));
-        assert!(!d.contains_key(b"CIDSet"));
-        for kept in [
-            b"Flags".as_slice(),
-            b"FontBBox",
-            b"ItalicAngle",
-            b"Ascent",
-            b"Descent",
-            b"CapHeight",
-            b"StemV",
-        ] {
-            assert!(d.contains_key(kept), "the descriptor keeps its metrics");
-        }
-        // Table 122: /FontName tracks /BaseFont, and both lose the tag.
-        assert_eq!(
-            d.get(b"FontName")
-                .and_then(Object::as_name)
-                .map(Name::as_bytes),
-            Some(b"pdfceCoverage".as_slice())
-        );
-        let font = s
-            .value(t.id)
-            .and_then(Object::as_dict)
-            .expect("font dict is a dict");
-        assert_eq!(
-            font.get(b"BaseFont")
-                .and_then(Object::as_name)
-                .map(Name::as_bytes),
-            Some(b"pdfceCoverage".as_slice())
-        );
-        // The reader positions text from /Widths, so they must not move.
-        assert!(font.contains_key(b"Widths"));
-        assert!(font.contains_key(b"FirstChar"));
-        assert!(font.contains_key(b"LastChar"));
-    }
-
-    /// A direct font dictionary has no identity for the overlay to write, so
-    /// it is blocked BY NAME rather than silently missing from both lists.
-    #[test]
-    fn a_direct_font_dictionary_is_blocked_by_name() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-direct-fontdict.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert!(plan.targets.is_empty());
-        assert!(
-            plan.blocked
-                .iter()
-                .any(|b| b.blocker == UnembedBlocker::FontNotIndirect)
-        );
-    }
-
-    /// A direct DESCRIPTOR inside an indirect font dictionary is addressable
-    /// — writing the font dictionary writes it — so it unembeds. The pair
-    /// with the test above proves the two "direct" cases are not confused.
-    #[test]
-    fn an_inline_descriptor_unembeds_through_the_font_dictionary() {
-        let mut s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-inline-descriptor.pdf"
-        ));
-        let plan = s
-            .unembed_fonts(&UnembedRequest::all_removable())
-            .expect("unembeds");
-        assert_eq!(plan.targets.len(), 1);
-        assert_eq!(plan.targets[0].descriptor_id, None);
-        let font = s
-            .value(plan.targets[0].id)
-            .and_then(Object::as_dict)
-            .expect("font dict");
-        let inline = font
-            .get(b"FontDescriptor")
-            .and_then(Object::as_dict)
-            .expect("descriptor stayed inline");
-        assert!(!inline.contains_key(b"FontFile2"));
-    }
-
-    /// PDF/A conformance is detected and reported BEFORE anything happens —
-    /// and disclosed rather than refused. The core reports; the shells gate.
-    #[test]
-    fn a_pdfa_document_is_disclosed_not_refused() {
-        let mut s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-pdfa.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(
-            plan.pdfa,
-            PdfaClaim::Identified {
-                part: Some("2".to_owned()),
-                conformance: Some("B".to_owned()),
-            }
-        );
-        assert!(plan.pdfa.breaks_conformance());
-        assert!(s.unembed_refusal().is_none());
-        assert!(s.unembed_fonts(&UnembedRequest::all_removable()).is_ok());
-    }
-
-    /// The shortest name §9.6.4 can tag still renames, to one character.
-    #[test]
-    fn the_shortest_tagged_name_still_renames() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-shortest-subset-tag.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(plan.targets[0].rename.as_deref(), Some("X"));
-    }
-
-    /// Selection by name accepts BOTH spellings, and a name that matched
-    /// nothing is reported rather than silently doing nothing.
-    #[test]
-    fn selection_by_name_takes_either_spelling_and_reports_a_miss() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/text/subset-simple-embedded.pdf"
-        ));
-        for spelling in ["SUBSET+pdfceSubsetDemo", "pdfceSubsetDemo"] {
-            let plan = s.unembed_preview(&UnembedRequest::named([spelling]));
-            assert_eq!(plan.targets.len(), 1, "{spelling} selects the font");
-            assert!(plan.unmatched.is_empty());
-        }
-        let miss = s.unembed_preview(&UnembedRequest::named(["Arial"]));
-        assert!(miss.targets.is_empty());
-        assert_eq!(miss.unmatched, vec!["Arial".to_owned()]);
-    }
-
-    /// An explicit selection does NOT list every other font as refused —
-    /// only "everything removable" does. A font the operator did not name is
-    /// not a refusal, and listing it as one buries the ones that are.
-    #[test]
-    fn an_explicit_selection_does_not_report_unrelated_fonts() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-shared-program.pdf"
-        ));
-        let named = s.unembed_preview(&UnembedRequest::named(["AAAAAA+pdfceShared"]));
-        assert!(named.blocked.is_empty());
-        let all = s.unembed_preview(&UnembedRequest::all_removable());
-        assert_eq!(all.blocked.len(), 1, "AllRemovable names the other font");
-    }
-
-    /// Selecting a font that cannot go refuses it BY NAME through the
-    /// explicit path too — the caller asked, so the caller is answered.
-    #[test]
-    fn naming_a_blocked_font_refuses_it_by_name() {
-        let s = session(include_bytes!(
-            "../../../fixtures/synthetic/unembed/unembed-shared-program.pdf"
-        ));
-        let plan = s.unembed_preview(&UnembedRequest::named(["BBBBBB+pdfceShared"]));
-        assert!(plan.targets.is_empty());
-        assert_eq!(plan.blocked.len(), 1);
-        assert_eq!(plan.blocked[0].blocker.token(), "unknown-symbolic-builtin");
-    }
-
-    /// "Nothing happened" and "it worked" must not share an exit path.
-    #[test]
-    fn a_plan_with_no_target_is_an_error_not_a_silent_success() {
-        let mut s = session(include_bytes!(
-            "../../../fixtures/synthetic/text/cidfonttype2-nocmap-embedded.pdf"
-        ));
-        let err = s
-            .unembed_fonts(&UnembedRequest::all_removable())
-            .expect_err("nothing could go");
-        assert!(matches!(
-            err,
-            crate::edit::EditError::NoFontsToUnembed { blocked } if blocked > 0
-        ));
-        assert!(!s.is_modified(), "a refusal changes nothing");
-    }
-
-    /// Undo restores the document exactly, and an unembed-then-undo saves
-    /// byte-identically — §11.1's diff-not-replay contract applied to the
-    /// first destructive font operation.
-    #[test]
-    fn undo_restores_the_document_byte_for_byte() {
-        let source = include_bytes!("../../../fixtures/synthetic/text/subset-simple-embedded.pdf");
-        let mut s = session(source);
-        s.unembed_fonts(&UnembedRequest::all_removable())
-            .expect("unembeds");
-        assert!(s.is_modified());
-        assert!(s.undo().is_some());
-        assert!(!s.is_modified(), "undo puts the document back");
-        let (bytes, _) = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
-            .expect("saves");
-        assert_eq!(bytes, source, "edit -> undo -> save is byte-identical");
-    }
-
-    /// Round-trip / minimal diff (rule 3): the update section carries the
-    /// descriptor and the font dictionary and NOTHING else, and the base
-    /// revision's bytes are untouched.
-    #[test]
-    fn only_the_touched_objects_are_written() {
-        let source = include_bytes!("../../../fixtures/synthetic/text/subset-simple-embedded.pdf");
-        let mut s = session(source);
-        let plan = s
-            .unembed_fonts(&UnembedRequest::all_removable())
-            .expect("unembeds");
-        // Two rewrites (font dict for /BaseFont, descriptor for the rest)
-        // and one free entry (the program).
-        assert_eq!(
-            s.dirty_set().len(),
-            3,
-            "font dict + descriptor + freed program"
-        );
-        let (bytes, report) = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
-            .expect("saves");
-        assert!(
-            bytes.starts_with(source),
-            "an incremental update APPENDS; the base revision is untouched"
-        );
-        assert_eq!(report.objects_written, 2);
-        // And the bytes are NOT recovered by this save — they are still in
-        // the prior revision. The plan's figure is a full-rewrite figure.
-        assert!(bytes.len() > source.len());
-        assert!(plan.bytes_reclaimable() > 0);
-    }
-
-    /// A full rewrite is where the bytes actually go.
-    #[test]
-    fn a_full_rewrite_is_smaller_by_roughly_the_program() {
-        let source = include_bytes!("../../../fixtures/synthetic/text/subset-simple-embedded.pdf");
-        let mut s = session(source);
-        let plan = s
-            .unembed_fonts(&UnembedRequest::all_removable())
-            .expect("unembeds");
-        let (bytes, _) = s
-            .to_full_bytes(&crate::writer::SaveOptions::default())
-            .expect("saves");
-        assert!(
-            bytes.len() < source.len(),
-            "a full rewrite drops the freed program"
-        );
-        let saved = source.len() - bytes.len();
-        let claimed = plan.bytes_reclaimable() as usize;
-        // Not exact: the cross-reference table loses an entry too, and the
-        // producer string may differ. Within a few hundred bytes is the
-        // honest assertion.
-        assert!(
-            saved + 400 >= claimed && claimed + 400 >= saved,
-            "claimed {claimed}, actually saved {saved}"
-        );
-    }
-
-    /// The encryption refusal fires BEFORE any mutation (rule 4) when the
-    /// opening password does not grant modification. Reading is not the
-    /// refused act, so the report still works.
-    #[test]
-    fn an_encrypted_document_is_refused_before_anything_changes() {
-        let source =
-            include_bytes!("../../../fixtures/synthetic/fontinfo/enc-aes-128-embedded-font.pdf");
-        let owner = Document::from_bytes_with_password(source.to_vec(), Some(b"ownerpw"))
-            .expect("fixture opens with the corpus owner password");
-        let (plain, _) = EditSession::new(owner)
-            .remove_encryption(&crate::writer::SaveOptions::default())
-            .expect("decrypts");
-        let mut settings =
-            crate::edit::EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec());
-        settings.permissions = vec![crate::crypto::PermissionBit::Print];
-        let (restricted, _) = EditSession::new(Document::from_bytes(plain).expect("plain"))
-            .set_encryption(&settings, &crate::writer::SaveOptions::default())
-            .expect("re-encrypts print-only");
-        let doc = Document::from_bytes_with_password(restricted, Some(b"userpw")).expect("opens");
-        let mut s = EditSession::new(doc);
-        assert!(
-            !s.unembed_preview(&UnembedRequest::all_removable())
-                .targets
-                .is_empty()
-        );
-        assert!(matches!(
-            s.unembed_refusal(),
-            Some(crate::edit::EditError::DocumentEncrypted)
-        ));
-        assert!(matches!(
-            s.unembed_fonts(&UnembedRequest::all_removable()),
-            Err(crate::edit::EditError::DocumentEncrypted)
-        ));
-        assert!(!s.is_modified(), "nothing was mutated before the refusal");
     }
 }

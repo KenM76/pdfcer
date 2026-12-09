@@ -917,6 +917,7 @@ dependencies = [
  "pdfcer-color",
  "pdfcer-dimension",
  "pdfcer-fonts",
+ "pdfcer-fontsub",
  "pdfcer-forms",
  "pdfcer-function",
  "pdfcer-geom",
@@ -981,6 +982,16 @@ version = "0.194.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-fontsub"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-text",
 ]
 
 [[package]]
