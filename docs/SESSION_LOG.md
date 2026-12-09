@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1900th filing) — `Pass 837.0` shipped: OCR leaves `pdfcer-core` for the new `pdfcer-ocr` crate (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**
+- `e5a47022` (prep, no behaviour change): `make_raw_stream`, `pick_font_name`, `one_shot_contents` -> `pdfcer-model::authoring`; `forbids` -> `pdfcer-session` (core's `encryption_gate` re-exports it). 5,852 passed, 0 failed (model + session + redact + core, all features).
+- `6bfa51fa` (the move): `pdfcer-core/src/ocr/*` -> `pdfcer-ocr/src/*`; `pdfcer_core::ocr` = `pub use pdfcer_ocr as ocr`; core's `ocrs`/`ocrcer`/`paddle`/`ocr-vl` forward. Edges `ocr -> redact` (marked debt: image decoder and image-use census belong lower) and `ocr -> import`. About 20 items widened to `#[doc(hidden)] pub`; hidden `new` on the two `#[non_exhaustive]` removal types. `engine_ocrcer.rs` still a byte copy at `b3ac67c4`. Models stay in core. `add_ocr_layer` baseline entry retired.
+- `ad727913` (attrs fix): `.gitattributes` `-text` rule repointed to `crates/pdfcer-ocr/src/engine_ocrcer.rs`; `git check-attr` confirms text is unset there. Discharges the survivor owed below.
+- Core production 193,935 -> 183,071 lines (-10,864); `pdfcer-ocr` 10,834. Tests `pdfcer-ocr` + core, all features: 5,249 passed, 0 failed. A/B `pdfcer ocr` (paddle) on 3 synthetic scans: byte-identical PDFs and stderr. Clippy, rustdoc-links, no-OCR and each-feature CLI builds, 7 gates and `cargo tree` clean.
+- Edited: `ROADMAP.md` (Shipped `837.0`, Next up head), `ARCHITECTURE.md` §3 (new `pdfcer-ocr` block), `NEXT_SESSION.md` (split state), `docs/decisions/183` (dated path note). `FEATURES.md`: **not touched**, no row cites an OCR source path. **Decisions:** none (235 governs; next free 236). `xc: none`.
+- **Sweep (hard rule 11), by `Grep`:** `docs/core-api` and `tools/` hold no `pdfcer-core/src/ocr` citation. **Survivor owed to the engineer:** `.gitattributes:73` still names the old `engine_ocrcer.rs` path, so its `-text` (byte-copy) attribute no longer reaches the file.
+
+**Still in flight:** nothing filed open. Remaining `X161` tangles: `optimize`, `pageops`, vector remnant.
+
+**For next session:** repoint `.gitattributes:73`; then the `optimize` / `pageops` / vector design step (`image_resample` and `deskew::Raster` can follow `pdfcer_ocr::upscale` out); then `702.3`-`702.6`. Next free Pass `839.0`; decision 236.
+
 ## 2026-12-09 (1899th filing) — `Pass 838.0` shipped: DXF export and paper presets leave `pdfcer-core` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**

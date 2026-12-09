@@ -659,6 +659,25 @@ D:\Dev\pdfcer\
                                    presets are `pdfcer-model::paper`, re-exported
                                    as `pdfcer_core::paper`. Reasons in
                                    `tools/crate-layering.toml`.
+    pdfcer-ocr\                 <- (`Pass 837.0`, `6bfa51fa`, `X161`) the OCR
+                                   text layer and recognisers moved out of core
+                                   (tier 2, publish = false, MIT; formerly
+                                   `pdfcer-core/src/ocr/*`): layer writer and
+                                   removal, the `ocrs`, `ocrcer`, `paddle` and
+                                   `ocr-vl` engines, tesseract TSV parsing,
+                                   upscale, model pinning. Core re-exports it
+                                   as `pdfcer_core::ocr` and its four OCR
+                                   features forward here. Edges: ocr -> redact
+                                   (DEBT: the general image decoder and
+                                   image-use census belong in a lower crate)
+                                   and ocr -> import (JPEG/Flate encoders);
+                                   reasons in `tools/crate-layering.toml`.
+                                   `engine_ocrcer.rs` stays a byte copy of
+                                   OCRcer's adapter (`tools/sync-ocrcer.py`,
+                                   `check-ocrcer-vendored.py`). Model assets
+                                   stay in core. About 20 items core's edit
+                                   session uses are `#[doc(hidden)] pub`. No
+                                   GUI or network dependency.
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital

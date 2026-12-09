@@ -5,6 +5,10 @@
 - **Builds on:** decision 182 (add-on folders), `docs/paddleocr-vl-feasibility.md`
   (licence, spike measurements, the three graph rewrites).
 
+> **Amended 2026-12-09 (`Pass 837.0`, `6bfa51fa`):** the `ocr/` sources below
+> now live at `crates/pdfcer-ocr/src/` (`pdfcer_core::ocr` re-exports the crate).
+> The paths in the table are as of this decision's date.
+
 ## 1. What ships
 
 | Piece | Where | Feature |
