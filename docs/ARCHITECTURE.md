@@ -315,9 +315,9 @@ D:\Dev\pdfcer\
                                    `git mv`'d out of `pdfcer-core`. Depends on
                                    `pdfcer-model` ONLY (plus `thiserror`);
                                    `pdfcer-core` depends on it, never the
-                                   reverse. `font_unembed.rs` stays in core —
-                                   it calls into `EditSession`, which this
-                                   crate does not depend on. Same zero-GUI/
+                                   reverse. `font_unembed.rs` was in core
+                                   until `Pass 832.0` (now in `pdfcer-fontsub`;
+                                   the `EditSession` verbs stay in core). Same zero-GUI/
                                    network invariant as `pdfcer-model`/
                                    `pdfcer-image-codec` (rule 2), its own
                                    `cargo tree -p pdfcer-fonts` CI step,
@@ -570,6 +570,24 @@ D:\Dev\pdfcer\
                                    `add_validation_material`). Lint exception:
                                    one module-level `arithmetic_side_effects`
                                    baseline entry (Backlog audit owed).
+    pdfcer-fontsub\             <- (`Pass 832.0`, `8e9222e0`, `X161`) the font
+                                   embedding and unembedding plans moved out
+                                   of core: `font_embed_missing` and
+                                   `font_unembed` (tier 2, publish = false,
+                                   MIT). Depends on `pdfcer-model`,
+                                   `pdfcer-fonts`, `pdfcer-text` and
+                                   `pdfcer-preflight`; the same-tier edge to
+                                   preflight exists because both plans
+                                   disclose the document's PDF/A claim through
+                                   `preflight::claim`. Not hosted in
+                                   `pdfcer-fonts`: the plans need text and
+                                   preflight, which sit above it. Core
+                                   re-exports both modules at their old
+                                   `pdfcer_core::` paths and keeps the
+                                   `EditSession` verbs (`embed_*`,
+                                   `unembed_*`); helpers core calls are
+                                   `#[doc(hidden)] pub`. No GUI, network or
+                                   `pdfcer-core` dependency.
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
@@ -648,6 +666,10 @@ D:\Dev\pdfcer\
                                    `Removability` verdict (nine variants: one
                                    `Removable`, eight named refusals). Nothing here
                                    mutates a document.
+                                   **(Since `Pass 832.0` both `font_unembed.rs`
+                                   and `font_embed_missing.rs` below live in
+                                   `pdfcer-fontsub`, re-exported here; the
+                                   `EditSession` verbs stay in core.)**
                                    **`font_unembed.rs` (`Pass 67.0` phase B,
                                    2026-08-12; §12 decisions 046/047):** the font-
                                    REMOVAL half — consumes `fontinfo::Removability`

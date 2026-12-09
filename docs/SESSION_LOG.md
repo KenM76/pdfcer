@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1893rd filing) — `Pass 832.0` shipped: font plans into `pdfcer-fontsub` (`X161`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `8e9222e0` "refactor(fontsub): move font_embed_missing and font_unembed into the pdfcer-fontsub feature crate (Pass 832.0)" on `x-filing`, after `15f8574c` (1892nd filing), not pushed; cherry-pick of worker `0adb1ec7`. Behaviour-neutral (CLI output and saved bytes identical). New tier-2 crate `pdfcer-fontsub` (deps: model, fonts, text, preflight); old `pdfcer_core::font_embed_missing` / `font_unembed` paths are `pub use` re-exports. Not hosted in `pdfcer-fonts`: the plans need text and preflight above it.
+- New same-tier layering edge fontsub -> preflight (both plans disclose the PDF/A claim via `preflight::claim`). Core dropped its `catalog_xmp` / `declared_pdfua_part` re-exports; three callers use `pdfcer_preflight::claim`. Session-needing tests moved into core (`edit/font_embed_missing_tests.rs`, `edit/font_unembed_tests.rs`); `docs/core-api/02-editing-and-saving.md` test pins repointed. `#[doc(hidden)] pub` seams: `sfnt_has_cmap`, `TargetEdits`, `target_edits`, `Located`, `locate`, `strip_descriptor`. `descendant_dict` / `matches_name` de-duplicated; two code-structure baseline entries gone.
+- Core production lines 223,462 -> 220,425 (-3,037, worker-measured at its base). Worker: fontsub 9 + 1 doc, core 1,721 + 3,702 + 205 doc, cli 138 + 1,230, preflight 96 + 9. Merged tree: workspace clippy all-targets all-features clean; fontsub/preflight/sign/core/cli/render 8,154 passed, 0 failed. wasm32 OK (fontsub, core `--no-default-features`); `cargo tree -p pdfcer-fontsub -e normal` shows no core, GUI or network crate. CI python gates green except `check-fmt-excluded` (known worktree false red).
+- **Push state (engineer-reported, not checked here):** `15f8574c` plus `830.0`, `702.2`, the render fix and `831.0` are pushed to main; CI run `48199335683` in progress, colour unknown.
+- Filed Next up: `Pass 834.0` (G351, print-service device model in `pdfcer-print`, off `cfg(windows)`) and `Pass 835.0` (G352, rendered RGBA sheets as an image PDF, grey plates `DeviceGray`); both not started, no `FEATURES.md` row (instruction: leave FEATURES alone this filing; rows owed at ship).
+- Files: `ROADMAP.md` (Shipped entry, Next up head + 834.0/835.0), `NEXT_SESSION.md` paragraph, `ARCHITECTURE.md` §3 (new `pdfcer-fontsub` block; two stale "font_unembed stays in core" claims fixed). `FEATURES.md` untouched. `xc: none`.
+
+**Still in flight:** `Pass 833.0` (settings crate), `834.0`, `835.0`.
+
+**For next session:** read CI run `48199335683`; push `8e9222e0` + this filing. Then `833.0` (frees redact), then `ocr` / `optimize` / `pageops` / `vector`; arc `702.3`. Next free Pass `836.0`; decision 236.
+
 ## 2026-12-08 (1892nd filing) — `Pass 831.0` shipped: signing into `pdfcer-sign` (`X161`)
 
 **Filed (engineer-reported; this role checked no git or CI):**
