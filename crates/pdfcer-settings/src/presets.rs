@@ -83,11 +83,11 @@
 //! toward conformance in any respect. `to-pdfa` and `validate-pdfa` remain
 //! unimplemented (`ROADMAP.md`), and nothing here is a step toward them.
 
+use super::SeparationPolicy;
 use super::{
     CmykIntent, MaskResample, MeshPatchPadding, MinifyFilter, PageBlendSpaceSource, Settings,
     SpotColorantDeviceModel,
 };
-use crate::pageops::separation::SeparationPolicy;
 
 /// A PDF subset standard a render preset can be built for.
 ///

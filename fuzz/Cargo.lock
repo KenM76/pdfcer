@@ -933,6 +933,7 @@ dependencies = [
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-session",
+ "pdfcer-settings",
  "pdfcer-sign",
  "pdfcer-structure",
  "pdfcer-text",
@@ -1223,6 +1224,20 @@ version = "0.194.0"
 dependencies = [
  "flate2",
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-settings"
+version = "0.194.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-color",
+ "pdfcer-function",
+ "pdfcer-geom",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "pdfcer-text",
  "thiserror",
 ]
 

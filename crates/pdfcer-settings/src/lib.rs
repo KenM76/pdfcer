@@ -1,33 +1,17 @@
-//! Persisted operator settings — the R15 user-state partition.
+//! Persisted operator settings — the R15 user-state partition. `pdfcer-core`
+//! re-exports this crate as `pdfcer_core::settings`.
 //!
-//! # Why this module exists, and why it exists *now*
+//! # Why it exists
 //!
-//! Two standing obligations converge here, one old and one new.
-//!
-//! **R15 (decision 003 §5.6, §6.1)** says the distribution folder is
-//! partitioned from the start: *"Replaceable payload and user state are
-//! separate; user state never sits loose among the binaries; the
-//! documented update procedure names exactly which files to keep. Binding
-//! from the first Pass that persists anything."* pdfcer's update story is
-//! **manual replace-the-folder**, and replacing a folder destroys
-//! everything in it — so the moment pdfcer writes a settings file into the
-//! program directory, a routine update silently wipes the operator's
-//! configuration. Decision 003 required this decided *before* the first
-//! Pass that persists anything, precisely so it would never need
-//! retrofitting onto existing users' state.
+//! **R15 (decision 003 §5.6, §6.1)**: user state never sits loose among the
+//! binaries. pdfcer updates by replacing its folder, so a settings file in
+//! the program directory would be wiped by every update; the store keeps it
+//! in its own partition.
 //!
 //! Where the standard leaves a choice, it becomes an operator setting whose
 //! default is the usual reading; a setting that forgets itself at restart is
-//! worse than none, so the store comes first.
-//!
-//! It is also the shared prerequisite for three *other* operator asks that
-//! have nothing to do with the spec: a fully customizable ribbon with
-//! saveable layout configurations, mouse/keyboard bindings with saveable
-//! configurations, and dock-layout persistence (`crate::` has no view of
-//! that last one — see `pdfce-gui`'s `dock.rs`, which states outright that
-//! nothing is written to disk and that serializing the dock tree is the
-//! natural mechanism *"when R15 lands"*). Four asks, one missing
-//! component.
+//! worse than none. The same store backs shell-side state (ribbon layout,
+//! key bindings, dock layout) that the engine itself never reads.
 //!
 //! # Where the file lives
 //!
@@ -131,11 +115,23 @@
 //!   state, and an operator's hand-edited file is never rewritten behind
 //!   their back with pdfcer's own formatting.
 
-/// Named render-setting bundles for the PDF subset standards
-/// (PDF/X, PDF/A, PDF/UA) - each value carrying its own evidence tier.
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
+
 pub use pdfcer_annot::options::{MissingAppearanceState, QuadPointOrder};
 mod host_dir;
 mod image_limits;
+/// Named render-setting bundles for the PDF subset standards
+/// (PDF/X, PDF/A, PDF/UA) - each value carrying its own evidence tier.
 pub mod presets;
 
 pub use host_dir::{StoreDirError, set_store_dir};
@@ -148,7 +144,8 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::pageops::separation::SeparationPolicy;
+mod separation;
+pub use separation::SeparationPolicy;
 
 /// File name of the settings file inside the user-state directory.
 pub const SETTINGS_FILE: &str = "settings.txt";
@@ -427,7 +424,7 @@ pub enum StylePolicy {
     Refuse,
 }
 
-pub use crate::color::CmykIntent;
+pub use pdfcer_color::color::CmykIntent;
 
 pub use pdfcer_color::policy::{
     OverprintZeroTintScope, PageBlendSpaceSource, SpotColorantDeviceModel,
@@ -436,9 +433,9 @@ pub use pdfcer_image_codec::sampling::{
     MagnifyFilter, MaskResample, MinifyFilter, UnknownMagnifyFilter,
 };
 
-pub use crate::image_codec::CmykJpegPolarity;
+pub use pdfcer_image_codec::CmykJpegPolarity;
 
-pub use crate::text_extract::{ActualTextPrecedence, UnmappableCode};
+pub use pdfcer_text::text_extract::{ActualTextPrecedence, UnmappableCode};
 
 /// What a `/Tabs /W` page's **second** pass visits — spec ambiguity
 /// **`TAB-A1`**, and the standard contradicts itself in body text.
@@ -475,7 +472,7 @@ pub use crate::text_extract::{ActualTextPrecedence, UnmappableCode};
 /// answer.
 ///
 /// **The choice is disclosed either way.** Whatever this is set to,
-/// [`crate::edit::TabSequence::notes`] names the reading that was applied
+/// `pdfcer_core::edit::TabSequence::notes` names the reading that was applied
 /// and says the standard contradicts itself — a `/W` page is never reported
 /// as though its tail were settled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -494,7 +491,7 @@ pub enum WidgetTabTail {
     #[default]
     ArrayOrder,
     /// §12.5.1's reading: the non-widget tail follows in **row order**,
-    /// computed the same way [`crate::edit::TabOrderBasis::ComputedRowOrder`]
+    /// computed the same way `pdfcer_core::edit::TabOrderBasis::ComputedRowOrder`
     /// computes it.
     ///
     /// For a consumer that implements §12.5.1's bullet literally, or an
@@ -503,11 +500,11 @@ pub enum WidgetTabTail {
     RowOrder,
 }
 
-pub use crate::writer::{EditedStreamCompression, TrailingEol, XrefEntryEol};
+pub use pdfcer_model::writer::{EditedStreamCompression, TrailingEol, XrefEntryEol};
 
-pub use crate::annot_author::FreeTextC;
+pub use pdfcer_annot::options::FreeTextC;
 
-pub use crate::richtext::RichStylePrecedence;
+pub use pdfcer_annot::options::RichStylePrecedence;
 
 /// The operator's persisted choices.
 ///
@@ -518,7 +515,7 @@ pub use crate::richtext::RichStylePrecedence;
 /// # Adding a setting
 ///
 /// Four edits, all in this file, and the compiler finds three of them:
-/// a field here, a line in [`Settings::apply`], a line in
+/// a field here, a line in `Settings::apply`, a line in
 /// [`Settings::write_to_string`], and a row in the round-trip test. The
 /// default belongs on the *type*, not here.
 /// Whether pdfcer may read an installed Acrobat/Reader's downloaded trust store
@@ -787,13 +784,13 @@ impl Default for Settings {
             // `the_core_default_theme_token_is_one_the_shell_knows` in
             // `pdfce-gui` is what checks that it does.
             theme: "quiet".to_owned(),
-            word_gap_ratio: crate::text_extract::ExtractOptions::default().word_gap_ratio,
-            word_gap_auto: crate::text_extract::ExtractOptions::default().word_gap_auto,
+            word_gap_ratio: pdfcer_text::text_extract::ExtractOptions::default().word_gap_ratio,
+            word_gap_auto: pdfcer_text::text_extract::ExtractOptions::default().word_gap_auto,
             // Taken from the geometry module's own policy default rather than
             // restated, so the settings file and the classifier cannot come to
             // disagree about the same number — the failure this module's
             // `word_gap_ratio` default already demonstrated once.
-            parallel_epsilon_degrees: crate::vector::linepick::ParallelPolicy::default()
+            parallel_epsilon_degrees: pdfcer_geom::parallel::ParallelPolicy::default()
                 .epsilon_degrees,
             // The ambiguity-register enums declare their own default on
             // the variant, the same way `CmykIntent` does, because the
@@ -813,15 +810,15 @@ impl Default for Settings {
             mask_resample: MaskResample::default(),
             image_minify: MinifyFilter::default(),
             cmyk_jpeg_polarity: CmykJpegPolarity::default(),
-            unmappable_code: crate::text_extract::ExtractOptions::default().unmappable_code,
-            actual_text: crate::text_extract::ExtractOptions::default().actual_text,
+            unmappable_code: pdfcer_text::text_extract::ExtractOptions::default().unmappable_code,
+            actual_text: pdfcer_text::text_extract::ExtractOptions::default().actual_text,
             missing_as: MissingAppearanceState::default(),
             quad_point_order: QuadPointOrder::default(),
             widget_tab_tail: WidgetTabTail::default(),
             tab_row_tolerance: DEFAULT_TAB_ROW_TOLERANCE,
-            xref_entry_eol: crate::writer::SaveOptions::default().xref_entry_eol,
-            trailing_eol: crate::writer::SaveOptions::default().trailing_eol,
-            edited_stream_compression: crate::writer::SaveOptions::default()
+            xref_entry_eol: pdfcer_model::writer::SaveOptions::default().xref_entry_eol,
+            trailing_eol: pdfcer_model::writer::SaveOptions::default().trailing_eol,
+            edited_stream_compression: pdfcer_model::writer::SaveOptions::default()
                 .edited_stream_compression,
             free_text_c: FreeTextC::default(),
             rich_style_precedence: RichStylePrecedence::default(),
@@ -863,7 +860,7 @@ pub struct ByteSizeError {
 /// absurdly large value, or an unknown suffix.
 ///
 /// ```
-/// # use pdfcer_core::settings::parse_byte_size;
+/// # use pdfcer_settings::parse_byte_size;
 /// assert_eq!(parse_byte_size("default"), Ok(None));
 /// assert_eq!(parse_byte_size("256mib"), Ok(Some(268_435_456)));
 /// assert_eq!(parse_byte_size("0.25gb"), Ok(Some(268_435_456)));
@@ -1233,7 +1230,7 @@ impl Settings {
         let mut seen: Vec<String> = Vec::new();
 
         for (index, raw) in text.lines().enumerate() {
-            let line = index + 1;
+            let line = index.saturating_add(1);
             let trimmed = raw.trim();
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
@@ -2591,7 +2588,7 @@ mod tests {
         // come from the type that owns the behaviour, or "the default"
         // starts meaning two things depending on whether a settings file
         // happens to exist.
-        let engine = crate::text_extract::ExtractOptions::default();
+        let engine = pdfcer_text::text_extract::ExtractOptions::default();
         assert!((Settings::default().word_gap_ratio - engine.word_gap_ratio).abs() < f32::EPSILON);
         assert_eq!(Settings::default().separations, SeparationPolicy::default());
         assert_eq!(Settings::default().cmyk_intent, CmykIntent::default());
@@ -2609,7 +2606,7 @@ mod tests {
             engine.actual_text,
             "the extraction engine owns the /ActualText precedence default"
         );
-        let writer = crate::writer::SaveOptions::default();
+        let writer = pdfcer_model::writer::SaveOptions::default();
         assert_eq!(Settings::default().xref_entry_eol, writer.xref_entry_eol);
         assert_eq!(Settings::default().trailing_eol, writer.trailing_eol);
         assert_eq!(

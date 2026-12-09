@@ -2785,7 +2785,7 @@ pub(crate) fn plan_format_target(
             Ok(()) => None,
             Err(e) => match opts.style_policy {
                 StylePolicy::Refuse => return Err(e),
-                StylePolicy::Warn | StylePolicy::Auto => Some(e.to_string()),
+                _ => Some(e.to_string()), // Warn, Auto
             },
         };
         synthesis_offer = Some(SynthesisOffer {

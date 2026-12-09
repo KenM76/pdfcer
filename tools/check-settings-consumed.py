@@ -25,7 +25,7 @@ WHAT IT CHECKS
 ==============
 
 For every ``pub`` field of ``Settings`` in
-``crates/pdfcer-core/src/settings/mod.rs``:
+``crates/pdfcer-settings/src/lib.rs``:
 
 1. The field must be **parsed** — its key must appear in an ``apply`` arm,
    or it can never be set from the file.
@@ -45,7 +45,7 @@ the GUI**, and read by nothing. Exactly R83's failure: the operator ticks a
 box and nothing happens.
 
 This gate did not catch it, and could not have. It was hard-scoped to the
-``Settings`` struct in ``pdfcer-core/src/settings/mod.rs`` — one struct, in
+``Settings`` struct in ``pdfcer-settings/src/lib.rs`` — one struct, in
 one file, in one crate — while the defect class it was written for is
 "a `pub` option field that no code reads", which is not confined to that
 struct. **A gate scoped to one instance of a class reports clean on the
@@ -136,7 +136,7 @@ CONSUMED_BY_OUT_OF_TREE_GUI: dict[str, str] = {
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SETTINGS = ROOT / "crates" / "pdfcer-core" / "src" / "settings" / "mod.rs"
+SETTINGS = ROOT / "crates" / "pdfcer-settings" / "src" / "lib.rs"
 
 # Where a setting may legitimately be consumed. The settings module itself
 # is excluded on purpose (see the module docstring).

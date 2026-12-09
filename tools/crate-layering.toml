@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-prepress", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-prepress", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -102,3 +102,8 @@ reason = "XFA image fields are placed through the image importer"
 from = "pdfcer-fontsub"
 to = "pdfcer-preflight"
 reason = "both plans disclose the document's PDF/A claim (preflight::claim)"
+
+[[edge]]
+from = "pdfcer-settings"
+to = "pdfcer-annot"
+reason = "the store persists the annotation reader policies (annot::options)"

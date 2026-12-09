@@ -14,6 +14,7 @@
 //! | `color` | `pdfcer-color` |
 //! | `text_extract`, `text_state` | `pdfcer-text` |
 //! | `function` | `pdfcer-function` |
+//! | `settings` | `pdfcer-settings` |
 //! | everything else | this crate |
 //!
 //! Items marked `#[doc(hidden)]` with a "workspace-internal" comment are
@@ -107,11 +108,11 @@ mod redact_overlay_trim;
 mod redact_proof;
 mod redact_quad_inset;
 mod redact_vector;
-pub use pdfcer_forms::richtext;
-pub use pdfcer_pagemarks::running_text;
-pub mod settings;
 pub use pdfcer_3d_annot::sound;
+pub use pdfcer_forms::richtext;
 pub use pdfcer_optimize::space_audit;
+pub use pdfcer_pagemarks::running_text;
+pub use pdfcer_settings as settings;
 #[cfg(feature = "signing")]
 pub use pdfcer_sign::sign;
 pub use pdfcer_sign::signature;

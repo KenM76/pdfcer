@@ -27,8 +27,8 @@ file pdfcer-core/src/pageops/assemble.rs | 1517
 file pdfcer-core/src/redact.rs | 4427
 file pdfcer-core/src/redact_image.rs | 1706
 file pdfcer-core/src/redact_vector.rs | 1112
-file pdfcer-core/src/settings/mod.rs | 2462
-file pdfcer-core/src/settings/presets.rs | 947
+file pdfcer-settings/src/lib.rs | 2462
+file pdfcer-settings/src/presets.rs | 947
 file pdfcer-core/src/text_edit/addtext.rs | 2523
 file pdfcer-core/src/text_edit/edit.rs | 5967
 file pdfcer-core/src/text_edit/encoding.rs | 891
@@ -326,10 +326,10 @@ fn pdfcer-core/src/redact_image.rs::plan_page | 195
 fn pdfcer-core/src/redact_image.rs::rewrite_dict | 100
 fn pdfcer-core/src/redact_vector.rs::cut_path | 118
 fn pdfcer-core/src/redact_vector.rs::cut_stroke | 83
-fn pdfcer-core/src/settings/mod.rs::apply | 381
-fn pdfcer-core/src/settings/mod.rs::write_to_string | 566
-fn pdfcer-core/src/settings/presets.rs::disclosures | 98
-fn pdfcer-core/src/settings/presets.rs::entries_for | 231
+fn pdfcer-settings/src/lib.rs::apply | 381
+fn pdfcer-settings/src/lib.rs::write_to_string | 566
+fn pdfcer-settings/src/presets.rs::disclosures | 98
+fn pdfcer-settings/src/presets.rs::entries_for | 231
 fn pdfcer-core/src/text_edit/addtext.rs::add_text | 95
 fn pdfcer-core/src/text_edit/addtext.rs::layout_boxed | 203
 fn pdfcer-core/src/text_edit/addtext.rs::plan_add_text | 222

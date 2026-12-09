@@ -1,0 +1,34 @@
+[package]
+name = "pdfcer-settings"
+description = "pdfcer's persisted operator settings: the user-state store beside the executable, the settings file's parse and write, and the named presets for the PDF subset standards. Re-exported by pdfcer-core as `settings`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "settings", "configuration"]
+categories = ["config"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session. Each dependency supplies policy enums
+# and option defaults the store persists.
+[dependencies]
+# SaveOptions defaults and the writer's EOL and compression policies.
+pdfcer-model.workspace = true
+# CMYK intent and the colour-policy enums.
+pdfcer-color.workspace = true
+# CMYK JPEG polarity and the sampling policies.
+pdfcer-image-codec.workspace = true
+# Mesh patch padding.
+pdfcer-function.workspace = true
+# ExtractOptions defaults, ActualText precedence and unmappable codes.
+pdfcer-text.workspace = true
+# The near-parallel tolerance default.
+pdfcer-geom.workspace = true
+# Annotation reader policies (annot::options).
+pdfcer-annot.workspace = true
+thiserror = "2"

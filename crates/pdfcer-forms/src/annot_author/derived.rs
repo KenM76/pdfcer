@@ -23,29 +23,7 @@ use pdfcer_fonts::vartext;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 
-/// Which colour a `/FreeText`'s `/C` is when its look is derived and it has
-/// no `/IC` (ISO 32000 defines no FreeText fill key).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum FreeTextC {
-    /// `/C` fills the box, as Acrobat reads it. The default.
-    #[default]
-    Fill,
-    /// `/C` strokes the border, as pdfcer's own FreeText writes it.
-    Border,
-}
-
-impl FreeTextC {
-    /// The settings-file token for this policy.
-    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
-    #[must_use]
-    pub const fn settings_token(self) -> &'static str {
-        match self {
-            Self::Fill => "fill",
-            Self::Border => "border",
-        }
-    }
-}
+pub use pdfcer_annot::options::FreeTextC;
 
 /// The `/Subtype`s whose look [`derive_appearance`] can derive.
 pub const DERIVED_SUBTYPES: [&str; 11] = [

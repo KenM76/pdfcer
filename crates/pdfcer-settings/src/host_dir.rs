@@ -47,10 +47,10 @@ pub enum StoreDirError {
 ///
 /// ```
 /// let dir = std::env::temp_dir().join("pdfcer-doc-host-dir");
-/// pdfcer_core::settings::set_store_dir(&dir)?;
-/// let store = pdfcer_core::settings::resolve_store();
+/// pdfcer_settings::set_store_dir(&dir)?;
+/// let store = pdfcer_settings::resolve_store();
 /// assert_eq!(store.directory(), Some(dir.as_path()));
-/// # Ok::<(), pdfcer_core::settings::StoreDirError>(())
+/// # Ok::<(), pdfcer_settings::StoreDirError>(())
 /// ```
 pub fn set_store_dir(dir: &Path) -> Result<(), StoreDirError> {
     if let Some(resolved) = RESOLVED.get() {

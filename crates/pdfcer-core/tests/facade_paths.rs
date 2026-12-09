@@ -7,8 +7,15 @@
 use pdfcer_core::{
     HEADER_SCAN_WINDOW, PdfError, PdfVersion, color, content, crypto, document, filters,
     font_embed, fontdata, fontinfo, function, graph, image_codec, lexer, linearization, linebreak,
-    object, objstm, page_tree, parser, probe_cos_header, probe_file, probe_header, recover, span,
-    text_extract, text_state, textstring, trust_chain, trust_store, vartext, view, writer, xref,
+    object, objstm, page_tree, parser, probe_cos_header, probe_file, probe_header, recover,
+    settings, span, text_extract, text_state, textstring, trust_chain, trust_store, vartext, view,
+    writer, xref,
+};
+// Policy types that moved below their old modules keep their old paths.
+#[allow(unused_imports)]
+use pdfcer_core::{
+    annot_author::FreeTextC, pageops::separation::SeparationPolicy, richtext::RichStylePrecedence,
+    vector::linepick::ParallelPolicy,
 };
 
 #[test]

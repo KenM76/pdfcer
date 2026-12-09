@@ -21,34 +21,7 @@ use pdfcer_fonts::vartext::{
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 
-/// Which of `/DS` and `/DA` supplies the font, size or colour of a
-/// rich-text run that does not set it itself, when both could (RT-A6:
-/// ISO 32000-1 states no rule). Weight, slant, decoration and alignment
-/// have no `/DA` form and always come from `/DS`.
-///
-/// Settings key `rich_style_precedence`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum RichStylePrecedence {
-    /// `/DS` first; `/DA` fills only what `/DS` leaves unset.
-    #[default]
-    RichStyleFirst,
-    /// `/DA` first; `/DS` fills only what `/DA` leaves unset. A `/DA` size
-    /// of 0 (auto-size) counts as unset.
-    DefaultAppearanceFirst,
-}
-
-impl RichStylePrecedence {
-    /// The settings-file token for this policy.
-    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
-    #[must_use]
-    pub const fn settings_token(self) -> &'static str {
-        match self {
-            Self::DefaultAppearanceFirst => "default_appearance_first",
-            Self::RichStyleFirst => "rich_style_first",
-        }
-    }
-}
+pub use pdfcer_annot::options::RichStylePrecedence;
 
 /// What [`pdfcer_fonts::vartext::build_rich_text`] needs for one field.
 #[derive(Debug, Clone)]

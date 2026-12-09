@@ -16,7 +16,7 @@ use super::{ByteSizeError, parse_byte_size};
 /// [`ByteSizeError`] for anything [`parse_byte_size`] rejects.
 ///
 /// ```
-/// # use pdfcer_core::settings::parse_image_memory;
+/// # use pdfcer_settings::parse_image_memory;
 /// assert_eq!(parse_image_memory("auto"), Ok(None));
 /// assert_eq!(parse_image_memory("2gib"), Ok(Some(2 << 30)));
 /// assert!(parse_image_memory("lots").is_err());
@@ -56,7 +56,7 @@ pub struct PixelCapError {
 /// [`PixelCapError`] for anything else.
 ///
 /// ```
-/// # use pdfcer_core::settings::parse_pixel_cap;
+/// # use pdfcer_settings::parse_pixel_cap;
 /// assert_eq!(parse_pixel_cap("off"), Ok(None));
 /// assert_eq!(parse_pixel_cap("100_000_000"), Ok(Some(100_000_000)));
 /// assert!(parse_pixel_cap("-5").is_err());

@@ -53,6 +53,7 @@ members = [
     "crates/pdfcer-threed",
     "crates/pdfcer-xfa",
     "crates/pdfcer-fontsub",
+    "crates/pdfcer-settings",
     "crates/pdfcer-ocr-pins",
     "crates/pdfcer-ocr-addons",
     "crates/pdfcer-json",
@@ -171,6 +172,7 @@ pdfcer-dimension = { path = "crates/pdfcer-dimension", version = "0.194.0" }
 pdfcer-prepress = { path = "crates/pdfcer-prepress", version = "0.194.0" }
 pdfcer-preflight = { path = "crates/pdfcer-preflight", version = "0.194.0" }
 pdfcer-fontsub = { path = "crates/pdfcer-fontsub", version = "0.194.0" }
+pdfcer-settings = { path = "crates/pdfcer-settings", version = "0.194.0" }
 pdfcer-threed = { path = "crates/pdfcer-threed", version = "0.194.0", default-features = false }
 pdfcer-xfa = { path = "crates/pdfcer-xfa", version = "0.194.0" }
 pdfcer-ocr-pins = { path = "crates/pdfcer-ocr-pins", version = "0.194.0" }

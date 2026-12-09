@@ -187,7 +187,7 @@ builds `--no-default-features`, so both configurations compile.
 | Census digital signatures, their byte coverage, and (`Pass 10.1`) their integrity | `signature::census(&graph)` — `signature.rs`; `signature::byte_range_coverage` — `signature.rs`; `signature::verify_all(&graph, bytes)` / `verify(&graph, bytes, index)` — `signature_verify.rs` | §12.5 |
 | Read `/Info` title / author / subject / keywords | `EditSession::info_text(InfoField)` — `edit.rs` **(needs a session; only those 4 fields)** | §12.6 |
 | Read `/Producer`, `/CreationDate`, XMP, or page labels | **No public reader** — read the raw `/Info` dict via `ObjectGraph` | §12.6 |
-| Load / persist user settings | `settings::resolve_store()` — `settings/mod.rs`; `Settings` — `settings/mod.rs` | §13 |
+| Load / persist user settings | `settings::resolve_store()` — `pdfcer-settings/src/lib.rs`; `Settings` — `pdfcer-settings/src/lib.rs` | §13 |
 
 ---
 
@@ -5867,24 +5867,24 @@ group blanked a `View` render), and the `/AS` usage work. Treat the
 optional-content visibility semantics as the **least stable part of the
 read surface**, and re-verify against `ARCHITECTURE.md`'s dated entries
 before building a feature that depends on a specific visibility edge case.
-`pageops/references.rs` is moderately active. `settings/mod.rs` has only its
+`pageops/references.rs` is moderately active. `pdfcer-settings/src/lib.rs` has only its
 initial commit.
 
 ---
 
 ## 13. Settings
 
-`settings/mod.rs` is **application settings persisted to disk**, not
+`pdfcer-settings/src/lib.rs` is **application settings persisted to disk**, not
 document settings. A GUI shell owns the store and should reuse this rather
 than inventing its own.
 
 ```rust
 use pdfcer_core::settings::{self, Settings, StoreKind};
 
-let store = settings::resolve_store();              // settings/mod.rs
-let (cfg, report) = Settings::load(store.clone());   // settings/mod.rs
+let store = settings::resolve_store();              // pdfcer-settings/src/lib.rs
+let (cfg, report) = Settings::load(store.clone());   // pdfcer-settings/src/lib.rs
 // … mutate cfg …
-cfg.save(&store)?;                                   // settings/mod.rs
+cfg.save(&store)?;                                   // pdfcer-settings/src/lib.rs
 ```
 
 `resolve_store() -> StoreLocation` · `store_in(&Path)` ·
@@ -5904,7 +5904,7 @@ resolution falls through to the order below. The same directory twice is
 resolved first (one answer per process), `AlreadySet(dir)` if a different
 directory was supplied.
 
-**Store location** (`settings/mod.rs`, verified): portable first —
+**Store location** (`pdfcer-settings/src/lib.rs`, verified): portable first —
 `<directory of the running executable>/userdata/settings.txt`, used when
 that directory is writable (`StoreKind::Portable`); otherwise the platform
 config dir (`StoreKind::PlatformFallback`); otherwise
@@ -5914,7 +5914,7 @@ single-folder portable packaging (`ARCHITECTURE.md` §6) actually portable —
 do not reverse it.
 
 The format is a deliberately non-`serde` flat `key = value` grammar, and
-parsing is **fail-soft per key, not per document** (`settings/mod.rs`):
+parsing is **fail-soft per key, not per document** (`pdfcer-settings/src/lib.rs`):
 an unrecognised or malformed line becomes a `SettingNote` in the
 `LoadReport` and the rest of the file still loads. Surface the notes; do not
 discard them.
@@ -5976,7 +5976,7 @@ operator configuration — theme, ambiguity-resolution defaults — and has
 nothing to do with a PDF's `/Info` dict or XMP. For those, see §12.6.
 
 **UNVERIFIED — the exact `Settings` field list** (the struct spans
-`settings/mod.rs`). Read it before wiring a preferences dialog; the
+`pdfcer-settings/src/lib.rs`). Read it before wiring a preferences dialog; the
 enums above are the interesting part, but there are plain scalar fields too.
 
 ---

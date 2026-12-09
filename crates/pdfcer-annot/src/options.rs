@@ -1,6 +1,7 @@
-//! Reader policy enums for spec ambiguities in annotation appearance and
-//! `/QuadPoints` order. Persisted and parsed by `pdfcer-core`'s settings,
-//! which re-exports both at their old paths.
+//! Reader policy enums for spec ambiguities in annotation appearance,
+//! `/QuadPoints` order, rich-text style precedence and the derived FreeText
+//! `/C`. Persisted and parsed by `pdfcer-settings`, which re-exports them;
+//! `pdfcer-forms` re-exports the last two at their old paths.
 
 /// What to paint for an annotation whose `/AP` `/N` is a subdictionary of
 /// two or more entries and which carries **no `/AS`**
@@ -116,6 +117,59 @@ impl QuadPointOrder {
         match self {
             Self::ReadingOrder => "reading_order",
             Self::Counterclockwise => "counterclockwise",
+        }
+    }
+}
+
+/// Which of `/DS` and `/DA` supplies the font, size or colour of a
+/// rich-text run that does not set it itself, when both could (RT-A6:
+/// ISO 32000-1 states no rule). Weight, slant, decoration and alignment
+/// have no `/DA` form and always come from `/DS`.
+///
+/// Settings key `rich_style_precedence`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum RichStylePrecedence {
+    /// `/DS` first; `/DA` fills only what `/DS` leaves unset.
+    #[default]
+    RichStyleFirst,
+    /// `/DA` first; `/DS` fills only what `/DA` leaves unset. A `/DA` size
+    /// of 0 (auto-size) counts as unset.
+    DefaultAppearanceFirst,
+}
+
+impl RichStylePrecedence {
+    /// The settings-file token for this policy.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::DefaultAppearanceFirst => "default_appearance_first",
+            Self::RichStyleFirst => "rich_style_first",
+        }
+    }
+}
+
+/// Which colour a `/FreeText`'s `/C` is when its look is derived and it has
+/// no `/IC` (ISO 32000 defines no FreeText fill key).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum FreeTextC {
+    /// `/C` fills the box, as Acrobat reads it. The default.
+    #[default]
+    Fill,
+    /// `/C` strokes the border, as pdfcer's own FreeText writes it.
+    Border,
+}
+
+impl FreeTextC {
+    /// The settings-file token for this policy.
+    #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+    #[must_use]
+    pub const fn settings_token(self) -> &'static str {
+        match self {
+            Self::Fill => "fill",
+            Self::Border => "border",
         }
     }
 }
