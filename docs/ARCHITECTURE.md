@@ -545,6 +545,16 @@ D:\Dev\pdfcer\
                                    re-exported at its old `pdfcer_core` path.
                                    Feature crates (`Pass 801.2`-`801.16`) build
                                    on it.
+    pdfcer-xfa\                 <- (`Pass 702.2` remainder, `180f9eb3`, `X161`)
+                                   the XFA module moved out of core (tier 2,
+                                   publish = false, MIT). Layering edges to
+                                   `pdfcer-forms` (check-mark drawing) and
+                                   `pdfcer-import` (image fields). Core
+                                   re-exports it as `pdfcer_core::xfa`; the
+                                   fill verb stays in core. Lint exception:
+                                   on the not-yet-denying
+                                   `arithmetic_side_effects` list. Render no
+                                   longer depends on `pdfcer-core`.
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
@@ -917,7 +927,9 @@ D:\Dev\pdfcer\
                                    in-memory pixel buffer via `tiny-skia` (CPU-only,
                                    pure Rust, no GPU/windowing context — see
                                    docs/PRIOR_ART.md, resolved 2026-07-23).
-                                   Depends on pdfcer-core. Still GUI-framework-agnostic
+                                   Depends on pdfcer-core (no longer, since `Pass 702.2`
+                                   remainder `180f9eb3`: it reads through
+                                   `pdfcer_model::source::ObjectSource`). Still GUI-framework-agnostic
                                    (no egui/eframe dependency) — a headless render
                                    (e.g. "render page 3 to PNG") must work with zero
                                    windowing system present, which is also what makes

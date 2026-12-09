@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1891st filing) — `Pass 702.2` remainder shipped: render off `pdfcer-core`, XFA into `pdfcer-xfa` (`X066`, `X161`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `180f9eb3` "refactor(render): drop the pdfcer-core dependency; XFA becomes pdfcer-xfa (Pass 702.2)" on `x-filing`, after `fe78a799` (1890th filing), not pushed. Behaviour-neutral. `cargo tree -p pdfcer-render -e normal` finds no `pdfcer-core`; render -> core debt edge removed from `tools/crate-layering.toml`. New tier-2 `pdfcer-xfa` (core re-exports it as `pdfcer_core::xfa`); layering edges xfa -> forms and xfa -> import; `pdfcer-forms` `test-support` feature.
+- Render A/B vs `9910e658`, page 1 of 1,154 files: 1,144 rendered, 0 differ. Worker tests 8,609 passed, 0 failed. Clippy, wasm32 x2, `cargo doc`, ci.yml gates clean. Merged tree (xfa, threed, forms, render, core, cli, preflight, prepress): 8,732 tests passed, 0 failed.
+- `43470b7b` "fix(render): the ocr_smoke example gets ocrs through the core dev-dependency (Pass 702.2)": `180f9eb3` dropped render's `ocrs` pass-through feature, so `examples/ocr_smoke.rs` no longer got core's OCR engine and `cargo test -p pdfcer-render` failed to build; render's dev-dependency on `pdfcer-core` now asks for `ocrs`. **Lesson:** a per-crate `cargo test -p` catches feature gaps that `--all-features` workspace clippy hides (unified features turned `ocrs` on).
+- Public surface: `pdfcer_render::pdfcer_core` re-export became `pdfcer_render::pdfcer_model`; render's `ocrs` / `ocrcer` / `paddle` pass-through features removed (CLI enables them on core).
+- **Policy exception for review:** `pdfcer-xfa` sits on the engine lint policy's not-yet-denying `arithmetic_side_effects` list (inherited from core) instead of new panic-allow baseline entries; `Painter` baseline entry (76 methods) re-keyed core -> xfa.
+- Files: `ROADMAP.md` (Shipped entry, head, arc status), `FEATURES.md` (`702.x` row partial note; no box change; XFA rows untouched), `NEXT_SESSION.md` head, `ARCHITECTURE.md` §3 (`pdfcer-xfa` block, render dependency note). `xc: none`.
+
+**Still in flight:** `Pass 831.0` (sign out of core), `Pass 832.0` (font substitution).
+
+**For next session:** `702.3` (interpreter crate; `DocumentView` foreign-graph buffer gap; interpreter fuzz target); then `X161`: settings push-down (frees redact), then `ocr` / `optimize` / `pageops` / `vector`. Push `180f9eb3` + this filing, read CI from GitHub. Next free Pass `833.0` (derived, not grep-confirmed); decision 236.
+
 ## 2026-12-08 (1890th filing) — `Pass 830.0` shipped: threed into `pdfcer-threed` (`X161`)
 
 **Filed (engineer-reported; this role checked no git or CI):**
