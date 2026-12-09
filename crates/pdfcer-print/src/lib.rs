@@ -141,6 +141,9 @@ pub mod finishing;
 /// Why a job goes through the driver instead of to the printer as a PDF.
 pub mod pdf_direct;
 
+/// The device for a PDF handed to an OS print service. Pure, not gated.
+pub mod service;
+
 /// Compose a job's sheets into a new PDF for a printer that reads PDF.
 #[cfg(feature = "compose")]
 pub mod compose;
@@ -158,6 +161,7 @@ mod metafile;
 pub mod private_fonts;
 mod probe;
 mod queue_port;
+mod sheets;
 
 pub use listing::{PrinterName, list_printer_names, list_printers, printer_detail};
 pub use probe::{PrinterProbe, PrinterReport, ReportReader};
@@ -433,7 +437,8 @@ pub struct PrinterCaps {
     pub physical_pt: (f64, f64),
     /// The area the hardware can actually mark, in points.
     ///
-    /// Always smaller than [`Self::physical_pt`]. Fitting a page to the
+    /// Never larger than [`Self::physical_pt`]; equal only for a device
+    /// that fits the sheet itself ([`crate::service`]). Fitting a page to the
     /// PHYSICAL size instead of this one produces a page whose edges the
     /// hardware crops — which looks exactly like a pdfcer bug and is not
     /// one.

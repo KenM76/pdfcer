@@ -4307,8 +4307,34 @@ any GUI.
 `pdfcer-print` *"does device setup, placement and blitting, and knows nothing
 about PDF — which is why it does not depend on `pdfcer-render`"*
 (`lib.rs`). **The caller rasterises.**
-Every entry point returns `Err(PrintError::Unsupported)` on non-Windows
-(`lib.rs`).
+Every spooler entry point returns `Err(PrintError::Unsupported)` on
+non-Windows (`lib.rs`); plan against `service` there instead.
+
+**A PDF handed to an OS print service** (`pdfcer_print::service`, G351;
+not platform-gated, no `compose` feature needed). The device on Android:
+the operator picks printer, paper and copies in the service's dialog.
+
+- `service::PRINTER_NAME` (`"Print service"`): list it as the one device.
+- `service::forms() -> Vec<PaperForm>`: Letter, Legal, Tabloid, ANSI C–E,
+  ISO A0–A6 and B0–B6, ARCH A–E1, portrait, points. `id` is Windows'
+  `DMPAPER_*` where Windows defines that sheet (Letter 1, Legal 5,
+  Tabloid 3, ANSI C/D/E 24/25/26, A2 66, A3 8, A4 9, A5 11, A6 70, B4 42),
+  otherwise `0x8000` and up; stable across releases. The same names are
+  what `compose::parse_sheet_size` (`pdfcer impose --paper`) accepts.
+- `service::caps(PaperSelection) -> Result<PrinterCaps, ServiceError>`:
+  defaults are the **whole sheet printable** (the service fits the PDF to
+  its printer; a margin here would be applied twice), **300 dpi** for a
+  raster sheet, and **Letter** for `DeviceDefault`. A custom sheet keeps
+  its size and orientation.
+- `ServiceOptions { margin_pt, dpi, default_form }` (`Default` = the
+  above), `.caps(PaperSelection)`: the same with other choices.
+- `ServiceError` (`#[non_exhaustive]`, `thiserror`): `UnknownForm(u16)`,
+  `EmptySheet`, `MarginTooLarge { margin_pt, width_pt, height_pt }`,
+  `ZeroDpi`.
+- Plan with `Paper::portrait(caps.physical_pt, caps.printable_pt,
+  caps.offset_pt)` and `compose`, then hand `Composed::pdf` to the
+  service. `PrinterCaps::printable_pt` equals `physical_pt` here, which a
+  spooler's printer never reports.
 
 ### 6.1 Entry points
 

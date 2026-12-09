@@ -35,8 +35,10 @@ pub enum SheetError {
     },
 }
 
-/// A portrait sheet size in points from a paper name (`letter`, `legal`,
-/// `tabloid`, `a3`, `a4`, `a5`, any case) or `WIDTHxHEIGHT` points.
+/// A portrait sheet size in points from a standard paper name or
+/// `WIDTHxHEIGHT` points. The names are those [`crate::service::forms`]
+/// lists (Letter, Legal, Tabloid, ANSI C–E, A0–A6, B0–B6, ARCH A–E1), in
+/// any case, with spaces, `-` and `_` ignored (`arch-d`).
 ///
 /// # Errors
 ///
@@ -48,21 +50,13 @@ pub enum SheetError {
 /// use pdfcer_print::compose::parse_sheet_size;
 ///
 /// assert_eq!(parse_sheet_size("A4")?, (595.28, 841.89));
+/// assert_eq!(parse_sheet_size("arch-d")?, (1728.0, 2592.0));
 /// assert_eq!(parse_sheet_size("300x400")?, (300.0, 400.0));
 /// # Ok::<(), pdfcer_print::compose::SheetError>(())
 /// ```
 pub fn parse_sheet_size(s: &str) -> Result<(f64, f64), SheetError> {
-    let named = match s.to_ascii_lowercase().as_str() {
-        "letter" => Some(LETTER_PT),
-        "legal" => Some((612.0, 1008.0)),
-        "tabloid" => Some((792.0, 1224.0)),
-        "a3" => Some((841.89, 1190.55)),
-        "a4" => Some((595.28, 841.89)),
-        "a5" => Some((419.53, 595.28)),
-        _ => None,
-    };
-    if let Some(size) = named {
-        return Ok(size);
+    if let Some(sheet) = crate::sheets::by_name(s) {
+        return Ok(sheet.size_pt());
     }
     let (w, h) = s
         .split_once(['x', 'X'])

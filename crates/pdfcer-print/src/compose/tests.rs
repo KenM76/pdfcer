@@ -266,3 +266,38 @@ fn margin_instructions_print_on_fronts_only() {
     );
     assert!(!content(&out, 1).contains("Assembly"));
 }
+
+/// A print service's sheet (`crate::service`) plans like a spooler's: a
+/// booklet with two booklets per sheet and a 4-up both compose on A4.
+#[test]
+fn a_print_service_sheet_composes_booklets_and_n_up() {
+    let a4 = crate::service::caps(crate::PaperSelection::Form(9)).unwrap();
+    let paper = Paper::portrait(a4.physical_pt, a4.printable_pt, a4.offset_pt);
+    let bands = BookletBands {
+        per_sheet: 2,
+        ..BookletBands::default()
+    };
+    let shapes = [
+        Shape::for_job(None, Some((Binding::Left, BookletSubset::BothSides)), None)
+            .with_booklet_bands(bands),
+        Shape::for_job(Some((4, false)), None, None),
+    ];
+    for shape in shapes {
+        let mut src = source(8);
+        let req = Request {
+            paper,
+            shape,
+            mode: ScaleMode::Fit,
+            orientation: Orientation::Auto,
+            label: "a.pdf",
+        };
+        let composed = compose(&mut src, &(0..8).collect::<Vec<_>>(), &req).unwrap();
+        assert_eq!(composed.pages, 2, "{shape:?}");
+        let out = EditSession::new(Document::from_bytes(composed.pdf).unwrap());
+        for p in out.pages().unwrap() {
+            let size = (p.media_box.width(), p.media_box.height());
+            let turned = (a4.physical_pt.1, a4.physical_pt.0);
+            assert!(size == a4.physical_pt || size == turned, "{size:?}");
+        }
+    }
+}

@@ -61,8 +61,9 @@ pub(crate) struct ImposeArgs {
     /// A label on each poster sheet naming the file, row and column.
     #[arg(long, requires = "poster", conflicts_with_all = ["n_up", "booklet"])]
     pub poster_labels: bool,
-    /// Sheet size: letter, legal, tabloid, a3, a4, a5, or `WIDTHxHEIGHT`
-    /// in points. Default: the first imposed page's size.
+    /// Sheet size: a standard name (letter, legal, tabloid, ansi-c to
+    /// ansi-e, a0 to a6, b0 to b6, arch-a to arch-e1) or WIDTHxHEIGHT in
+    /// points. Default: the first imposed page's size.
     #[arg(long, value_name = "SIZE", value_parser = pdfcer_print::compose::parse_sheet_size)]
     pub paper: Option<(f64, f64)>,
     /// Blank margin on every edge of the sheet, in points.
