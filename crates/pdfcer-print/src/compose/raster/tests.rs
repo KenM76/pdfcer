@@ -293,6 +293,9 @@ fn an_unplaced_sheet_fills_itself() {
     let px = sheet_pixels(2, 2);
     let sheet = RasterSheet::plate(&px, 2, 2, (100.0, 50.0));
     assert_eq!(sheet.image_rect_pt(), Rect::new(0.0, 0.0, 100.0, 50.0));
+    let pdf = raster_sheets(&[sheet], &RasterOptions::default()).unwrap();
+    let needle = b"q 100 0 0 50 0 0 cm /Im0 Do Q";
+    assert!(pdf.windows(needle.len()).any(|w| w == needle));
 }
 
 #[test]
