@@ -48,7 +48,7 @@
 #
 # 2. `writer/` — the surface itself. A definition is not a use.
 #
-# 3. `redact.rs` — the ONE sanctioned traveller, and the reason is
+# 3. `pdfcer-redact/src/lib.rs` — the ONE sanctioned traveller, and the reason is
 #    substantive rather than historical. Redaction is R46's named exception
 #    (ARCHITECTURE.md §5): it must FORCE a full rewrite, because an
 #    incremental save would leave the redacted content recoverable in the
@@ -117,7 +117,7 @@ while IFS= read -r file; do
     */pdfcer-core/src/edit.rs) continue ;;
     */pdfcer-session/src/save.rs) continue ;;
     */pdfcer-model/src/writer/*) continue ;;
-    */pdfcer-core/src/redact.rs) continue ;;
+    */pdfcer-redact/src/lib.rs) continue ;;
     */pdfcer-model/src/document.rs) continue ;;
     */tests/*) continue ;;
     */pdfcer-core/src/text_edit/addtext.rs) continue ;;
