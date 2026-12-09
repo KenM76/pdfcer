@@ -5,12 +5,10 @@ use std::fmt;
 
 use super::colour::{self, Family, SourceColour, gray_formula};
 use super::{ImageSkip, reduce};
-use crate::deskew::Raster;
-use crate::image_resample::resample_with;
 use crate::object::{Dict, Name, Object};
-use crate::ocr::upscale::Kernel;
 use crate::space_audit::{ImageClass, ImageSpace};
 use crate::view::DocumentView;
+use pdfcer_samples::{Kernel, Raster, resample_with};
 
 /// The colour form an image is converted to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

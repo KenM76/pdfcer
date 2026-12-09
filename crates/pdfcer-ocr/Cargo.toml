@@ -40,6 +40,8 @@ pdfcer-model.workspace = true
 # The encrypted-edit refusal and the signature census.
 pdfcer-session.workspace = true
 pdfcer-geom.workspace = true
+# The resampling kernels behind the page upscaler.
+pdfcer-samples.workspace = true
 # Standard-14 metrics and WinAnsi encoding for the layer's text.
 pdfcer-fonts.workspace = true
 # Text extraction and block layout, for refold and the editable conversion.

@@ -1,0 +1,18 @@
+[package]
+name = "pdfcer-samples"
+description = "pdfcer packed PDF image samples (ISO 32000-2 §8.9.3): the sample-layout accessor, projection-profile skew detection and rotation, and PIL-compatible separable-convolution resampling. No dependencies; shared by pdfcer-core and pdfcer-ocr."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "image", "resample", "deskew"]
+categories = ["graphics", "multimedia::images"]
+
+# No dependencies, deliberately: pdfcer-core and pdfcer-ocr reach this
+# unconditionally, so anything added here is added to every engine build.
+[dependencies]

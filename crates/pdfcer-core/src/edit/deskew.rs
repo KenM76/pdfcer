@@ -3,12 +3,12 @@
 
 use super::resample_encode::{self, DeskewEncoding};
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
-use crate::deskew::{MAX_SKEW_DEGREES, Raster, SkewEstimate};
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::page_tree::{self, Page};
 use crate::redact_image::{Allocator, Decoded, ImageOutcome};
 use crate::vector::{ImageObject, ImageSource, Matrix, PageObjects, VectorObject, decompose_page};
 use crate::view::DocumentView;
+use pdfcer_samples::{MAX_SKEW_DEGREES, Raster, SkewEstimate};
 
 /// The smallest correction [`EditSession::deskew_image`] performs; a smaller
 /// one would resample every pixel for no visible change.
@@ -82,7 +82,7 @@ impl EditSession {
         object_index: usize,
     ) -> Result<Option<SkewEstimate>, EditError> {
         let t = self.deskew_target(page_index, object_index)?;
-        Ok(crate::deskew::detect_in_samples(
+        Ok(pdfcer_samples::detect_in_samples(
             &t.raster,
             &t.decoded.samples,
         ))
@@ -147,10 +147,8 @@ impl EditSession {
     ) -> Result<ImageDeskew, EditError> {
         check_angle(angle_degrees)?;
         let t = self.deskew_target(page_index, object_index)?;
-        let rotated = crate::deskew::rotate_samples(&t.raster, &t.decoded.samples, angle_degrees)
-            .ok_or_else(|| {
-            unsupported("its samples are shorter than its dimensions require")
-        })?;
+        let rotated = pdfcer_samples::rotate_samples(&t.raster, &t.decoded.samples, angle_degrees)
+            .ok_or_else(|| unsupported("its samples are shorter than its dimensions require"))?;
         let mut prior = Vec::new();
         let size = (t.raster.width, t.raster.height);
         let (image_id, new_stream_bytes, mut notes) =
@@ -341,7 +339,7 @@ pub fn detect_image_skew(
     let (page, model) = view_page_objects(view, page_index)?;
     let placed = super::image_replace::placed_image(&model, object_index)?;
     let t = decode_target(view, placed, page.resources)?;
-    Ok(crate::deskew::detect_in_samples(
+    Ok(pdfcer_samples::detect_in_samples(
         &t.raster,
         &t.decoded.samples,
     ))

@@ -9,11 +9,11 @@ use super::{
 };
 use crate::jpeg_write::JpegOptions;
 use crate::object::{Dict, ObjId, Object};
-use crate::ocr::upscale::Kernel;
 use crate::optimize::SkipReason;
 use crate::optimize::streams::{GENERIC, chain};
 use crate::space_audit::{ImageClass, ImagePlacement, ImageSpace};
 use crate::view::DocumentView;
+use pdfcer_samples::Kernel;
 
 /// What one image's rewrite did, for the report.
 #[derive(Debug, Clone, PartialEq)]

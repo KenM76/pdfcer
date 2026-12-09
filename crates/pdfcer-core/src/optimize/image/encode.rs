@@ -6,14 +6,13 @@ use super::convert;
 use super::pipeline::{Job, Source, Target, encoded};
 use super::predict::{self, Codec};
 use super::{Conversion, ImageEncode, ImageSkip, Predictor};
-use crate::deskew::Raster;
 use crate::filters;
 use crate::image_codec::{self, CodecColorModel, decode_image_view};
-use crate::image_resample::resample_with;
 use crate::jpeg_write::{self, unpack_to_bytes};
 use crate::object::{Dict, Name, Object};
 use crate::optimize::SkipReason;
 use crate::view::DocumentView;
+use pdfcer_samples::{Raster, resample_with};
 
 /// A performed job.
 pub(crate) struct Written {

@@ -1,6 +1,6 @@
 //! Enlarge a placed image's samples in place (pdfcer-gui request G198), the
 //! twin of [`EditSession::deskew_image`]. The resampler is
-//! [`crate::image_resample`].
+//! `pdfcer_samples::resample_with`.
 
 use super::deskew::{Target, do_operator};
 use super::{CommandKind, EditError, EditSession};
@@ -79,12 +79,12 @@ impl EditSession {
             .map_err(as_upscale_error)?;
         let old_size = (t.raster.width, t.raster.height);
         let new_size = checked_size(&t, upscale)?;
-        let samples = crate::image_resample::resample_samples(
+        let samples = pdfcer_samples::resample_with(
             &t.raster,
             &t.decoded.samples,
             new_size.0,
             new_size.1,
-            upscale.filter(),
+            Some(upscale.filter().into()),
         );
         let mut prior = Vec::new();
         let (image_id, new_stream_bytes, mut notes) = self.stage_resampled(

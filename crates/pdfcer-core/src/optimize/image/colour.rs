@@ -3,11 +3,11 @@
 //! §8.9.5.2), palette entries looked up (§8.6.6.3), and grey computed by
 //! the device formulas of §10.4.2.2 and §10.4.2.3.
 
-use crate::deskew::Raster;
 use crate::filters;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Object};
 use crate::view::DocumentView;
+use pdfcer_samples::Raster;
 
 /// How colour values relate to grey.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

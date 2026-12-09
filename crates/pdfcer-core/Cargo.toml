@@ -224,6 +224,9 @@ pdfcer-pagemarks.workspace = true
 pdfcer-annot.workspace = true
 # pdfcer-geom: 2-D affine geometry (vector::geometry).
 pdfcer-geom.workspace = true
+# pdfcer-samples: packed image samples, skew and resampling (deskew,
+# upscale_image, optimize::image).
+pdfcer-samples.workspace = true
 # pdfcer-forms: the AcroForm reader (forms).
 pdfcer-forms.workspace = true
 # pdfcer-sign: the signature reader (signature, signature_verify) and, behind

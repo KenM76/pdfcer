@@ -7,7 +7,7 @@
 
 tiers = [
   # 0: building blocks with no notion of an edit session.
-  ["pdfcer-model", "pdfcer-color", "pdfcer-geom", "pdfcer-vec3", "pdfcer-json",
+  ["pdfcer-model", "pdfcer-color", "pdfcer-geom", "pdfcer-vec3", "pdfcer-samples", "pdfcer-json",
    "pdfcer-jpeg-remux", "pdfcer-ink", "pdfcer-flatten", "pdfcer-function",
    "pdfcer-fonts", "pdfcer-text", "pdfcer-image-codec", "pdfcer-pkix",
    "pdfcer-3d", "pdfcer-3d-nav", "pdfcer-3d-annot", "pdfcer-ocr-addons", "pdfcer-ocr-pins",

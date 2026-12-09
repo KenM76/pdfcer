@@ -17,6 +17,7 @@
 //! | `settings` | `pdfcer-settings` |
 //! | `redact` | `pdfcer-redact` |
 //! | `hand_sig` | `pdfcer-vector` |
+//! | `deskew` (all but the document-level verbs); the image resampler | `pdfcer-samples` |
 //! | everything else | this crate |
 //!
 //! Items marked `#[doc(hidden)]` with a "workspace-internal" comment are
@@ -82,7 +83,6 @@ pub use pdfcer_forms::forms;
 pub use pdfcer_forms::forms_author;
 pub use pdfcer_import::image_import;
 pub use pdfcer_vector::hand_sig;
-mod image_resample;
 use pdfcer_import::jpeg_write;
 pub mod layers;
 pub use pdfcer_ocr as ocr;

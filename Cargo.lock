@@ -1164,6 +1164,7 @@ dependencies = [
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-redact",
+ "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-settings",
  "pdfcer-sign",
@@ -1362,6 +1363,7 @@ dependencies = [
  "pdfcer-ocr-addons",
  "pdfcer-ocr-pins",
  "pdfcer-redact",
+ "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-text",
  "rten",
@@ -1513,6 +1515,10 @@ dependencies = [
  "usvg",
  "zune-jpeg",
 ]
+
+[[package]]
+name = "pdfcer-samples"
+version = "0.195.0"
 
 [[package]]
 name = "pdfcer-session"
