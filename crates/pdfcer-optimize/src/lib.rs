@@ -47,6 +47,7 @@
 pub mod space_audit;
 pub mod ssim;
 #[cfg(test)]
+#[path = "test_pdf_tests.rs"]
 pub(crate) mod test_pdf;
 
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
@@ -601,6 +602,7 @@ pub struct Skipped {
 }
 
 impl Skipped {
+    /// Workspace-internal constructor: pdfcer-core builds these; not public API.
     #[doc(hidden)] // workspace-internal: pdfcer-core builds these, not API
     #[must_use]
     pub const fn new(id: ObjId, action: StreamAction, reason: SkipReason) -> Self {

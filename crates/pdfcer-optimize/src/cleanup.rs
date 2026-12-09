@@ -98,6 +98,7 @@ pub struct BrokenLink {
 }
 
 impl BrokenLink {
+    /// Workspace-internal constructor: pdfcer-core builds these; not public API.
     #[doc(hidden)] // workspace-internal: pdfcer-core builds these, not API
     #[must_use]
     pub const fn new(page_index: usize, id: ObjId, target: BrokenTarget) -> Self {
@@ -125,6 +126,7 @@ pub struct BrokenBookmark {
 }
 
 impl BrokenBookmark {
+    /// Workspace-internal constructor: pdfcer-core builds these; not public API.
     #[doc(hidden)] // workspace-internal: pdfcer-core builds these, not API
     #[must_use]
     pub const fn new(

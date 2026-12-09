@@ -52,6 +52,7 @@ pub struct BudgetAttempt {
 }
 
 impl BudgetAttempt {
+    /// Workspace-internal constructor: pdfcer-core builds these; not public API.
     #[doc(hidden)] // workspace-internal: pdfcer-core builds these, not API
     #[must_use]
     pub const fn new(step: usize, quality: Option<u8>, ppi: Option<u16>, bytes: u64) -> Self {
@@ -88,6 +89,7 @@ pub struct BudgetFit {
 }
 
 impl BudgetFit {
+    /// Workspace-internal constructor: pdfcer-core builds these; not public API.
     #[doc(hidden)] // workspace-internal: pdfcer-core builds these, not API
     #[must_use]
     pub const fn new(

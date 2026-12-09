@@ -197,6 +197,7 @@ pub struct ResubsetRefused {
 }
 
 impl ResubsetRefused {
+    /// Workspace-internal constructor: pdfcer-core builds these; not public API.
     #[doc(hidden)] // workspace-internal: pdfcer-core builds these, not API
     #[must_use]
     pub const fn new(font: Option<ObjId>, name: String, why: ResubsetRefusal) -> Self {
