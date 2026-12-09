@@ -17,3 +17,4 @@ categories = ["parser-implementations"]
 # pdfcer-core or an edit session.
 [dependencies]
 pdfcer-model.workspace = true
+pdfcer-samples.workspace = true

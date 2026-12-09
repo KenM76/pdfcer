@@ -16,8 +16,7 @@
     clippy::unimplemented
 )]
 
-mod resample;
 pub mod space_audit;
 pub mod ssim;
 
-pub use resample::ResampleMethod;
+pub use pdfcer_samples::ResampleMethod;

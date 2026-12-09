@@ -1,5 +1,6 @@
-//! How an image is resampled when it is downsampled. Re-exported by
-//! `pdfcer-core` as `optimize::ResampleMethod`.
+//! How an image is resampled when it is downsampled, and the resolution it
+//! is drawn at. Re-exported by `pdfcer-optimize` and by `pdfcer-core` as
+//! `optimize::ResampleMethod`.
 
 use std::fmt;
 
@@ -47,6 +48,14 @@ impl ResampleMethod {
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.as_str() == name)
     }
+}
+
+/// Pixels per inch along one axis: `samples` drawn across `points`, or `None`
+/// when the axis has no extent. Shared by the space audit and preflight, so
+/// both report one number.
+#[must_use]
+pub fn axis_ppi(samples: u32, points: f64) -> Option<f64> {
+    (points >= 1e-9).then(|| f64::from(samples) * 72.0 / points)
 }
 
 impl fmt::Display for ResampleMethod {

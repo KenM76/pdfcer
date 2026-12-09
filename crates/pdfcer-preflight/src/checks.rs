@@ -8,7 +8,7 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::page_tree::{BoxResolution, Page, Rect};
 use pdfcer_model::view::DocumentView;
-use pdfcer_optimize::space_audit::axis_ppi;
+use pdfcer_samples::axis_ppi;
 
 use super::walk::{self, ColourUse, Event, Origin};
 use super::{

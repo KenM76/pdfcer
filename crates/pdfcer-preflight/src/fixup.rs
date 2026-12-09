@@ -12,8 +12,8 @@ use super::{Check, ColourFamily, Finding, FindingKind, PdfuaPart, PdfxLevel};
 use crate::pdfua_fixup::{FixPdfuaOptions, PdfuaFixup};
 use crate::pdfx_conversion::PdfxConversion;
 use crate::transparency::{FlattenOptions, TransparencyFlattener};
-use pdfcer_optimize::ResampleMethod;
 use pdfcer_prepress::{ColourConversion, ColourConverter, ColourDestination, PdfxOutputIntent};
+use pdfcer_samples::ResampleMethod;
 
 /// One named edit a preflight rule can call for. Each wraps an existing
 /// `pdfcer_core::edit::EditSession` verb.

@@ -91,11 +91,6 @@ reason = "the transparency scan and the PDF/A and PDF/UA annotation rows read pa
 
 [[edge]]
 from = "pdfcer-preflight"
-to = "pdfcer-optimize"
-reason = "the image-resolution checks use the space audit's PPI, and fixups name a resample method"
-
-[[edge]]
-from = "pdfcer-preflight"
 to = "pdfcer-vector"
 reason = "the image, stroke and hairline checks walk decomposed page objects"
 

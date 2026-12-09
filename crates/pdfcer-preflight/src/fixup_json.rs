@@ -17,10 +17,10 @@ use crate::pdfua_fixup::{FixPdfuaOptions, PdfuaFixup};
 use crate::pdfx_conversion::PdfxConversion;
 use crate::transparency::FlattenOptions;
 use pdfcer_color::color::RenderingIntent;
-use pdfcer_optimize::ResampleMethod;
 use pdfcer_prepress::{
     ColourConversion, ColourDestination, InkSelection, IntentChoice, PdfxOutputIntent,
 };
+use pdfcer_samples::ResampleMethod;
 
 const INTENTS: [RenderingIntent; 4] = [
     RenderingIntent::AbsoluteColorimetric,

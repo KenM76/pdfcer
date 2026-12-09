@@ -26,7 +26,7 @@ pdfcer-geom.workspace = true
 # Content decomposition the ink, stroke and image checks walk.
 pdfcer-vector.workspace = true
 # Image resolution and the resample method fixups name.
-pdfcer-optimize.workspace = true
+pdfcer-samples.workspace = true
 # Inks, PDF/X claims, colour families and the colour-conversion requests.
 pdfcer-prepress.workspace = true
 # Page annotations, for the transparency scan and PDF/A annotation rows.

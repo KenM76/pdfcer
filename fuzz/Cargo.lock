@@ -1143,6 +1143,7 @@ name = "pdfcer-optimize"
 version = "0.196.0"
 dependencies = [
  "pdfcer-model",
+ "pdfcer-samples",
 ]
 
 [[package]]
@@ -1172,8 +1173,8 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-json",
  "pdfcer-model",
- "pdfcer-optimize",
  "pdfcer-prepress",
+ "pdfcer-samples",
  "pdfcer-vector",
  "thiserror",
 ]

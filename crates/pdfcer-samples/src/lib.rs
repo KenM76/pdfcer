@@ -26,11 +26,13 @@
 )]
 
 mod kernel;
+mod method;
 mod raster;
 mod resample;
 mod skew;
 
 pub use kernel::{Kernel, coeffs};
+pub use method::{ResampleMethod, axis_ppi};
 pub use raster::Raster;
 pub use resample::resample_with;
 pub use skew::{MAX_SKEW_DEGREES, SkewEstimate, detect_in_samples, detect_skew, rotate_samples};
