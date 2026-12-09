@@ -116,6 +116,21 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 845.0 — the rest of core's `vector` module moves into the existing crate `pdfcer-vector` (`X161`, decision 235) — SHIPPED `a9713224` + `27732438` + `8bd00832`, 2026-12-09 (1907th filing); unreleased
+
+Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. `pdfcer_core::vector::*` still resolves through core's re-export.
+- **`a9713224`:** vector stops reaching up into `text_edit` and `edit` (breaks the vector <-> `text_edit` / vector -> `edit` tangle). Alone it fails code-structure (core `vector/edit.rs` 5277 > 5257 baseline); the pushed tree is clean and CI checks HEAD only. Not squashed.
+- **`27732438`:** line measurements move from `pdfcer-vector` to `pdfcer-geom`, removing the vector -> dimension code dependency `a9713224` had needed.
+- **`8bd00832` (the move):** 22 files join `pdfcer-vector` (which already held decompose, `hand_sig`, stroke, `text_inherited`); a new `edit/layer.rs` is split out of `edit.rs`.
+- **Edges:** same-tier layering edges vector -> dimension, -> annot, -> forms, each with a reason in `crate-layering.toml` (as the worker reported them; `27732438` removed the code dependency `a9713224` introduced).
+- **Debt:** 12 moved files carry the decision-230 `arithmetic_side_effects` allow, recorded in `panic-allows-baseline.txt`; `snap.rs` got a real `checked_add` fix. Structure and public-fns baselines renamed to the new paths, sizes only down (`edit.rs` 5257 -> 5083, `clip.rs` 1870 -> 1820); one stale entry deleted. Four `#[doc(hidden)]` constructors added (`ObjectClip` / `ClipItem` / `RawAnnotation` `from_parts`, `ClipBinding::new`); several helper modules are `#[doc(hidden)] pub`, workspace-internal.
+- **Known risk (future kinds only):** the `#[non_exhaustive]` clipboard annotation kind enum now crosses a crate boundary, so a wildcard arm is required; a kind added later gets the "not pasted" disclosure like other unsupported kinds. Same class as `843.0`'s `labels.rs` `_ => 0` arm.
+- **A/B (engineer-reported):** 442 vector-verb invocations before/after: 227 output PDFs byte-identical; all stdout/stderr identical after output-path normalisation; exit codes identical.
+- **Tests (engineer-reported):** `pdfcer-core --all-features` 4,766 passed, 0 failed, 2 ignored; vector + geom + dimension 357 passed, 0 failed (the first run had 35 doctests still importing via `pdfcer_core`, repointed; 3 broken doc links fixed); `pdfcer-cli --all-features` 1,232 + 137 passed, 0 failed, 2 ignored (orchestrator, merged tree). Clippy `-D warnings`, rustfmt, wasm32 (core + vector), `cargo doc` deny-broken-links, and every CI audit script green (orchestrator re-ran on the merged tree; only `check-fmt-excluded` (spurious in a nested worktree) and the pre-filing `check-commits-filed` failed).
+- **Invariant:** `cargo tree -p pdfcer-core`: no GUI crate. Core production lines (`843.0` counter) 158,308 -> 139,281 (-19,027).
+- **Delivered:** architecture only. `FEATURES.md`: one structural `X161` row for `pdfcer-vector` (`[x]` core, cli and gui `—`). `xc: none "structural crate move"`.
+- **Crate-split state:** done = ...plus `optimize`, `pageops`, `vector`. Remaining: measure `offpage.rs` and `wrapper.rs`, then `702.3`-`702.6`.
+
 ### Pass 842.0 — core's `optimize` module moves into the new crate `pdfcer-optimize` (`X161`, decision 235) — SHIPPED `ad042fc0` + `4aa4d4f1` + `5ecbe21b`, 2026-12-09 (1905th filing); unreleased
 
 Engineer-reported; this role checked no git state, CI or backups. The Pass was never filed before this entry (it was not under *Next up*); filed and shipped together. Reasoning is in the commit messages. Behaviour-neutral.
@@ -31087,7 +31102,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1906th filing; NEWEST): `Pass 843.0` (`ea90a120`, `3bee1eb5`; `X161`) SHIPPED, unreleased (see *Shipped*), and the `842.0` CI-red correction `02918b48` (red on `b5e7aa8c`; see the amendment in `842.0`'s entry).** Core's `pageops` is now `pdfcer-pageops`. **Next work:** the vector remnant (tangled with `edit/text_edit`), then `702.3`-`702.6`. **Owed:** `Pass 844.0` (*Backlog*): investigate the encrypted re-save nondeterminism. Next free Pass `845.0`; decision `236`. Engineer-reported; git, CI and gates not checked from here.
+> **Head (1907th filing; NEWEST): `Pass 845.0` (`a9713224`, `27732438`, `8bd00832`; `X161`, decision 235) SHIPPED, unreleased (see *Shipped*).** The rest of core's `vector` module is now in the existing `pdfcer-vector`; core production lines (`843.0` counter) 158,308 -> 139,281. **Crate-split state:** `optimize`, `pageops`, `vector` done. **Next work:** measure the remaining core modules (`offpage.rs`, `wrapper.rs`), then `702.3`-`702.6`. **Owed:** `Pass 844.0` (*Backlog*): encrypted re-save nondeterminism. Next free Pass `846.0`; decision `236`. Engineer-reported; git, CI and gates not checked from here.
+>
+> **Superseded head (1906th filing): `Pass 843.0` (`ea90a120`, `3bee1eb5`; `X161`) SHIPPED, unreleased (see *Shipped*), and the `842.0` CI-red correction `02918b48` (red on `b5e7aa8c`; see the amendment in `842.0`'s entry).** Core's `pageops` is now `pdfcer-pageops`. **Next work:** the vector remnant (tangled with `edit/text_edit`), then `702.3`-`702.6`. **Owed:** `Pass 844.0` (*Backlog*): investigate the encrypted re-save nondeterminism. Next free Pass `845.0`; decision `236`. Engineer-reported; git, CI and gates not checked from here.
 >
 > **Superseded head (1905th filing): `Pass 842.0` (`ad042fc0`, `4aa4d4f1`, `5ecbe21b`; `X161`) SHIPPED, unreleased (see *Shipped*).** Core's `optimize` is now `pdfcer-optimize`; core production lines 173,050 -> 159,529. **Next work:** the follow-up fixing the two pre-existing doc defects (unclosed `<version>` at `arg_types.rs:768`; intra-doc links to private items in core's `annot` / `form` / `page` handles); then `pageops` and the vector remnant (tangled with each other and with `edit/text_edit`), then `702.3`-`702.6`. Next free Pass `843.0`; decision `236`. Engineer-reported; git, CI and gates not checked from here.
 >

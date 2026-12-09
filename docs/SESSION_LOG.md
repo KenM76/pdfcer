@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1907th filing) — `Pass 845.0` shipped: the rest of core's `vector` moves into `pdfcer-vector` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 845.0` (decision 235; minted and shipped here): `a9713224` (vector stops reaching up into `text_edit` / `edit`), `27732438` (line measurements to `pdfcer-geom`), `8bd00832` (the move: 22 files, new `edit/layer.rs`; core re-exports). Same-tier layering edges vector -> dimension, -> annot, -> forms, reasons in `crate-layering.toml`. Debt: 12 files under the decision-230 arithmetic allow; baselines sizes only down. Risk: `#[non_exhaustive]` clipboard annotation kind now needs a wildcard arm.
+- Tests: core `--all-features` 4,766 passed, 0 failed, 2 ignored; vector + geom + dimension 357 passed; cli 1,232 + 137 passed. A/B 442 invocations, 227 PDFs byte-identical. Core production lines (843.0 counter) 158,308 -> 139,281 (-19,027). `a9713224` alone fails code-structure; HEAD clean; not squashed.
+- Edited: `ROADMAP.md` (Shipped `845.0`, Next up head), `FEATURES.md` (one structural `X161` row), `NEXT_SESSION.md` (1906th paragraph marked superseded). **Decisions:** none (next free 236); next free Pass `846.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0` are on `x-filing`, unreleased.
+
+**For next session:** measure `offpage.rs` and `wrapper.rs`; then `702.3`-`702.6`; `Pass 844.0` stays Backlog.
+
 ## 2026-12-09 (1906th filing) — `Pass 843.0` shipped: core's `pageops` becomes `pdfcer-pageops` (`X161`); `842.0` CI-red correction
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
