@@ -862,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-3d"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "flate2",
  "pdfcer-jpeg-remux",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-3d-annot"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-annot"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-color",
  "pdfcer-fonts",
@@ -894,7 +894,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-attach"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-forms",
@@ -904,11 +904,11 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-color"
-version = "0.195.0"
+version = "0.196.0"
 
 [[package]]
 name = "pdfcer-core"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "flate2",
  "pdfcer-3d-annot",
@@ -934,6 +934,7 @@ dependencies = [
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-redact",
+ "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-settings",
  "pdfcer-sign",
@@ -949,7 +950,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-dimension"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-geom",
@@ -961,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-emf"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-core",
  "pdfcer-flatten",
@@ -973,7 +974,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-flatten"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "i_overlay",
  "thiserror",
@@ -981,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-fonts"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
@@ -989,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-fontsub"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
@@ -999,7 +1000,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-forms"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-3d-annot",
  "pdfcer-annot",
@@ -1013,7 +1014,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-function"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "flate2",
  "pdfcer-model",
@@ -1036,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-geom"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-color",
  "pdfcer-model",
@@ -1044,7 +1045,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-image-codec"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "hayro-ccitt",
  "hayro-jbig2",
@@ -1058,7 +1059,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-import"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "flate2",
  "jpeg-encoder",
@@ -1072,28 +1073,28 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-ink"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-jpeg-remux"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-json"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-model"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "aes",
  "brotli",
@@ -1108,7 +1109,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-ocr"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-geom",
@@ -1119,6 +1120,7 @@ dependencies = [
  "pdfcer-ocr-addons",
  "pdfcer-ocr-pins",
  "pdfcer-redact",
+ "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-text",
  "thiserror",
@@ -1126,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-ocr-addons"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "sha2",
  "thiserror",
@@ -1134,18 +1136,18 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-ocr-pins"
-version = "0.195.0"
+version = "0.196.0"
 
 [[package]]
 name = "pdfcer-optimize"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-model",
 ]
 
 [[package]]
 name = "pdfcer-pagemarks"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
@@ -1154,7 +1156,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-pkix"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
@@ -1162,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-preflight"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-annot",
  "pdfcer-color",
@@ -1178,7 +1180,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-prepress"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-color",
  "pdfcer-fonts",
@@ -1190,7 +1192,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-print"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "icccer-cmm",
  "icccer-profile",
@@ -1201,7 +1203,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-raster"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-color",
  "pdfcer-ink",
@@ -1210,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-redact"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-annot",
  "pdfcer-fonts",
@@ -1222,7 +1224,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-render"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "icccer-cmm",
  "icccer-color",
@@ -1251,8 +1253,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-samples"
+version = "0.196.0"
+
+[[package]]
 name = "pdfcer-session"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "flate2",
  "pdfcer-model",
@@ -1261,7 +1267,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-settings"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-annot",
  "pdfcer-color",
@@ -1275,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-sign"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "aes",
  "cbc",
@@ -1301,9 +1307,10 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-structure"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "flate2",
+ "pdfcer-dimension",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",
@@ -1313,7 +1320,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-text"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
@@ -1322,7 +1329,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-threed"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-import",
@@ -1333,20 +1340,22 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-vec3"
-version = "0.195.0"
+version = "0.196.0"
 
 [[package]]
 name = "pdfcer-vector"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
+ "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",
+ "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-xfa"
-version = "0.195.0"
+version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-forms",
