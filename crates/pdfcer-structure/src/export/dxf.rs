@@ -1,6 +1,6 @@
 //! # DXF export — pdfcer's vector model written as CAD geometry
 //!
-//! Turns a decomposed page ([`crate::vector::PageObjects`]) into an ASCII
+//! Turns a decomposed page ([`pdfcer_vector::decompose::PageObjects`]) into an ASCII
 //! DXF file that SOLIDWORKS, AutoCAD LT and plasma-table controllers open
 //! natively.
 //!
@@ -98,9 +98,9 @@
 //! never a parametric model. It is the right tool for tracing a legacy
 //! drawing or a supplier's PDF, and it is not a route back to a model.
 
-use crate::vector::geometry::sub;
-use crate::vector::{
-    Bounds, PageObjects, PathObject, Point, Segment, Subpath, TextObject, VectorObject,
+use pdfcer_geom::geometry::{Bounds, Point, sub};
+use pdfcer_vector::decompose::{
+    PageObjects, PathObject, Segment, Subpath, TextObject, VectorObject,
 };
 
 /// The layer every geometric entity is written to.
@@ -762,7 +762,7 @@ fn objects(out: &mut String) {
 /// - The box is what the operator SEES. Text placed to match it overlays
 ///   the drawing the way the PDF did, which is the whole job of a
 ///   reference layer.
-/// - Deriving height from [`crate::vector::TextFont::size`] would need the
+/// - Deriving height from [`pdfcer_vector::decompose::TextFont::size`] would need the
 ///   text-rendering matrix (§9.4.4's `Tfs × Th × Tm × CTM` product) resolved
 ///   per run, and would still be wrong for the case that matters — a
 ///   `Tz`-condensed or matrix-scaled label, which CAD title blocks use
@@ -1351,8 +1351,8 @@ impl DxfUnits {
     /// this choice affects only what the header declares, never the
     /// geometry.
     #[must_use]
-    pub const fn for_unit(unit: crate::dimension::Unit) -> Self {
-        use crate::dimension::Unit;
+    pub const fn for_unit(unit: pdfcer_dimension::Unit) -> Self {
+        use pdfcer_dimension::Unit;
         match unit {
             // `G013`: kilometre joins the metric arm and yard/mile the
             // imperial one. The mapping is by measurement SYSTEM, not by
@@ -1379,7 +1379,7 @@ const SCALE_AGREEMENT_TOLERANCE: f64 = 1e-9;
 ///
 /// # The conversion, and why it is unit-independent
 ///
-/// [`ScaleState::effective_scale`](crate::dimension::ScaleState::effective_scale)
+/// [`ScaleState::effective_scale`](pdfcer_dimension::ScaleState::effective_scale)
 /// answers *"how many of the group's display units is one PDF point?"* —
 /// which is a different question for a millimetre group than for an inch
 /// group even when both describe the same 1:2 drawing.
@@ -1408,10 +1408,10 @@ const SCALE_AGREEMENT_TOLERANCE: f64 = 1e-9;
 /// set whose page 3 is a 1:5 detail will either refuse a perfectly
 /// unambiguous page-1 export or — worse, when page 1 has no calibration of
 /// its own — silently export it at page 3's scale. See
-/// [`crate::edit::Dimensions::dimension_groups_on_page`] for the
+/// `Dimensions::dimension_groups_on_page` (in `pdfcer-core`) for the
 /// page-ownership resolution that produces the id list.
 #[must_use]
-pub fn suggest_scale(model: &crate::dimension::DimensionModel) -> DxfScaleSuggestion {
+pub fn suggest_scale(model: &pdfcer_dimension::DimensionModel) -> DxfScaleSuggestion {
     suggest_scale_from(model.groups().iter())
 }
 
@@ -1420,7 +1420,7 @@ pub fn suggest_scale(model: &crate::dimension::DimensionModel) -> DxfScaleSugges
 /// The page-scoped sibling of [`suggest_scale`], and the one a shell
 /// exporting a specific page (or a specific selection of pages) should
 /// call. `groups` is normally
-/// [`crate::edit::Dimensions::dimension_groups_on_page`](crate::edit::Dimensions::dimension_groups_on_page)
+/// `Dimensions::dimension_groups_on_page` (in `pdfcer-core`)
 /// for the page being exported — the union of that call over several pages
 /// when several are being exported at once, in which case a
 /// [`DxfScaleSuggestion::Conflicting`] result is exactly the statement
@@ -1438,8 +1438,8 @@ pub fn suggest_scale(model: &crate::dimension::DimensionModel) -> DxfScaleSugges
 /// pdfcer does not know, and both must be disclosed the same way.
 #[must_use]
 pub fn suggest_scale_for_groups(
-    model: &crate::dimension::DimensionModel,
-    groups: &[crate::dimension::GroupId],
+    model: &pdfcer_dimension::DimensionModel,
+    groups: &[pdfcer_dimension::GroupId],
 ) -> DxfScaleSuggestion {
     suggest_scale_from(model.groups().iter().filter(|g| groups.contains(&g.id)))
 }
@@ -1453,7 +1453,7 @@ pub fn suggest_scale_for_groups(
 /// would be two chances for a document-wide and a page-scoped export of
 /// the same single-page document to disagree about its scale.
 fn suggest_scale_from<'a>(
-    groups: impl Iterator<Item = &'a crate::dimension::Group>,
+    groups: impl Iterator<Item = &'a pdfcer_dimension::Group>,
 ) -> DxfScaleSuggestion {
     let mut candidates: Vec<DxfScaleCandidate> = Vec::new();
     let mut agreeing = 0usize;

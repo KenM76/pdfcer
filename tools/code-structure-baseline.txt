@@ -18,7 +18,7 @@ file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-core/src/edit.rs | 38146
-file pdfcer-core/src/export/dxf.rs | 1508
+file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
 file pdfcer-core/src/pageops/assemble.rs | 1517
@@ -298,7 +298,7 @@ fn pdfcer-core/src/edit/sign_handle/sign.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
 fn pdfcer-core/src/edit/text_handle/format.rs::format_text | 127
-fn pdfcer-core/src/export/dxf.rs::tables | 116
+fn pdfcer-structure/src/export/dxf.rs::tables | 116
 fn pdfcer-fontsub/src/font_embed_missing.rs::classify | 186
 fn pdfcer-fontsub/src/font_embed_missing.rs::plan | 162
 fn pdfcer-fontsub/src/font_embed_missing.rs::reason | 86

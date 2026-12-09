@@ -16,6 +16,7 @@ categories = ["parser-implementations"]
 # A feature crate of decision 230: model and leaf crates only, never
 # pdfcer-core or an edit session.
 [dependencies]
+pdfcer-dimension.workspace = true
 pdfcer-geom.workspace = true
 pdfcer-model.workspace = true
 pdfcer-text.workspace = true

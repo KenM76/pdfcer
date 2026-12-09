@@ -7,7 +7,7 @@
 //!
 //! | modules | crate |
 //! |---|---|
-//! | `content`, `crypto`, `document`, `filters`, `graph`, `lexer`, `linearization`, `object`, `objstm`, `page_tree`, `parser`, `recover`, `span`, `view`, `writer`, `xref`, header probing | `pdfcer-model` |
+//! | `content`, `crypto`, `document`, `filters`, `graph`, `lexer`, `linearization`, `object`, `objstm`, `page_tree`, `paper`, `parser`, `recover`, `span`, `view`, `writer`, `xref`, header probing | `pdfcer-model` |
 //! | `image_codec` (`ccitt`, `dct`, `jbig2`, `jpx`) | `pdfcer-image-codec` |
 //! | `font_embed`, `fontdata`, `fontinfo`, `linebreak`, `textstring`, `vartext` | `pdfcer-fonts` |
 //! | `trust_chain`, `trust_store` (and the private `asn1`, `cms`) | `pdfcer-pkix` |
@@ -93,7 +93,7 @@ pub mod optimize;
 pub use pdfcer_annot::outline;
 pub use pdfcer_pagemarks::page_labels;
 pub mod pageops;
-pub mod paper;
+pub use pdfcer_model::paper;
 /// Password-field values stored in any of a file's revisions (ISO 32000-1
 /// §12.7.4.3 Table 228 bit 14, §7.5.6).
 pub use pdfcer_attach::password_history;

@@ -11,6 +11,4 @@
 //! dependency ever reaches here, so the shells and the eventual WASM fork
 //! all consume these through the same API.
 
-pub mod dxf;
-
-pub use pdfcer_structure::export::{PackageError, docx, ods, xlsx};
+pub use pdfcer_structure::export::{PackageError, docx, dxf, ods, xlsx};

@@ -1549,6 +1549,7 @@ name = "pdfcer-structure"
 version = "0.195.0"
 dependencies = [
  "flate2",
+ "pdfcer-dimension",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",

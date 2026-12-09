@@ -59,6 +59,11 @@ to = "pdfcer-vector"
 reason = "tagging works on decomposed path objects"
 
 [[edge]]
+from = "pdfcer-structure"
+to = "pdfcer-dimension"
+reason = "DXF export infers its drawing scale and units from ce dimension groups"
+
+[[edge]]
 from = "pdfcer-prepress"
 to = "pdfcer-pagemarks"
 reason = "rewritten colour operands use the shared content-stream number format (bates::number)"

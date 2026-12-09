@@ -49,6 +49,7 @@ pub mod objstm;
 pub mod optional_content;
 pub mod page_annots;
 pub mod page_tree;
+pub mod paper;
 pub mod parser;
 pub mod private_keys;
 pub mod reach;
