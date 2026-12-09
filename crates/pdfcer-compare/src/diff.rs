@@ -38,7 +38,11 @@ fn sub(s: &[u32], r: Range<usize>) -> &[u32] {
 
 /// Diff `a` against `b`, spending at most `budget` inner-loop steps.
 pub(crate) fn diff(a: &[u32], b: &[u32], budget: u64) -> Script {
-    let d_max = (a.len() + b.len()).div_ceil(2) + 1;
+    let d_max = a
+        .len()
+        .saturating_add(b.len())
+        .div_ceil(2)
+        .saturating_add(1);
     let mut v = Frontier::new(d_max);
     let mut steps = budget;
     let mut script = Script::default();
@@ -62,9 +66,9 @@ pub(crate) fn diff(a: &[u32], b: &[u32], budget: u64) -> Script {
                 },
             );
         }
-        let (o0, n0) = (old.start + pre, new.start + pre);
+        let (o0, n0) = (old.start.saturating_add(pre), new.start.saturating_add(pre));
         let suf = common_suffix(sub(a, o0..old.end), sub(b, n0..new.end));
-        let (o1, n1) = (old.end - suf, new.end - suf);
+        let (o1, n1) = (old.end.saturating_sub(suf), new.end.saturating_sub(suf));
         if suf > 0 {
             stack.push(Task::Emit(Op::Equal {
                 old: o1,
@@ -109,8 +113,8 @@ fn push_op(ops: &mut Vec<Op>, op: Op) {
             Op::Equal {
                 old: o2, len: l2, ..
             },
-        ) if *old + *len == *o2 => {
-            *len += l2;
+        ) if old.saturating_add(*len) == *o2 => {
+            *len = len.saturating_add(*l2);
         }
         (Some(Op::Delete { old }), Op::Delete { old: o2 }) if old.end == o2.start => {
             old.end = o2.end;
@@ -151,16 +155,16 @@ enum Dir {
 
 impl Frontier {
     fn new(d_max: usize) -> Self {
-        let len = 2 * d_max + 3;
+        let len = d_max.saturating_mul(2).saturating_add(3);
         Self {
             vf: vec![0; len],
             vb: vec![0; len],
-            offset: d_max as isize + 1,
+            offset: (d_max as isize).saturating_add(1),
         }
     }
 
     fn slot(&self, k: isize) -> usize {
-        usize::try_from(k + self.offset).unwrap_or(usize::MAX)
+        usize::try_from(k.saturating_add(self.offset)).unwrap_or(usize::MAX)
     }
 
     fn get(&self, dir: Dir, k: isize) -> usize {
@@ -184,11 +188,11 @@ impl Frontier {
 
     /// The furthest x reachable on diagonal `k` at cost `d`, before the snake.
     fn step_x(&self, dir: Dir, k: isize, d: isize) -> usize {
-        let up = self.get(dir, k + 1);
-        if k == -d || (k != d && self.get(dir, k - 1) < up) {
+        let up = self.get(dir, k.saturating_add(1));
+        if k == d.saturating_neg() || (k != d && self.get(dir, k.saturating_sub(1)) < up) {
             up
         } else {
-            self.get(dir, k - 1) + 1
+            self.get(dir, k.saturating_sub(1)).saturating_add(1)
         }
     }
 
@@ -204,14 +208,14 @@ impl Frontier {
         steps: &mut u64,
     ) -> Option<(usize, usize)> {
         let (n, m) = (old.len(), new.len());
-        let delta = n as isize - m as isize;
+        let delta = (n as isize).saturating_sub(m as isize);
         let odd = delta & 1 == 1;
         self.set(Dir::Forward, 1, 0);
         self.set(Dir::Backward, 1, 0);
-        let d_max = (n + m).div_ceil(2) as isize;
+        let d_max = n.saturating_add(m).div_ceil(2) as isize;
         let ranges = Ranges { a, old, b, new };
         for d in 0..=d_max {
-            *steps = steps.checked_sub(2 * d as u64 + 2)?;
+            *steps = steps.checked_sub((d as u64).saturating_mul(2).saturating_add(2))?;
             if let Some(p) = self.forward(&ranges, d, delta, odd) {
                 return Some(p);
             }
@@ -231,21 +235,27 @@ impl Frontier {
     ) -> Option<(usize, usize)> {
         let (n, m) = (r.old.len(), r.new.len());
         let mut k = d;
-        while k >= -d {
+        while k >= d.saturating_neg() {
             let mut x = self.step_x(Dir::Forward, k, d);
-            let y0 = usize::try_from(x as isize - k).unwrap_or(usize::MAX);
+            let y0 = usize::try_from((x as isize).saturating_sub(k)).unwrap_or(usize::MAX);
             let x0 = x;
             if x < n && y0 < m {
-                x += common_prefix(
-                    sub(r.a, r.old.start + x..r.old.end),
-                    sub(r.b, r.new.start + y0..r.new.end),
-                );
+                x = x.saturating_add(common_prefix(
+                    sub(r.a, r.old.start.saturating_add(x)..r.old.end),
+                    sub(r.b, r.new.start.saturating_add(y0)..r.new.end),
+                ));
             }
             self.set(Dir::Forward, k, x);
-            if odd && (k - delta).abs() < d && x + self.get(Dir::Backward, delta - k) >= n {
-                return Some((r.old.start + x0, r.new.start + y0));
+            if odd
+                && k.saturating_sub(delta).saturating_abs() < d
+                && x.saturating_add(self.get(Dir::Backward, delta.saturating_sub(k))) >= n
+            {
+                return Some((
+                    r.old.start.saturating_add(x0),
+                    r.new.start.saturating_add(y0),
+                ));
             }
-            k -= 2;
+            k = k.saturating_sub(2);
         }
         None
     }
@@ -259,25 +269,28 @@ impl Frontier {
     ) -> Option<(usize, usize)> {
         let (n, m) = (r.old.len(), r.new.len());
         let mut k = d;
-        while k >= -d {
+        while k >= d.saturating_neg() {
             let mut x = self.step_x(Dir::Backward, k, d);
-            let mut y = usize::try_from(x as isize - k).unwrap_or(usize::MAX);
+            let mut y = usize::try_from((x as isize).saturating_sub(k)).unwrap_or(usize::MAX);
             if x < n && y < m {
                 let s = common_suffix(
-                    sub(r.a, r.old.start..r.old.end - x),
-                    sub(r.b, r.new.start..r.new.end - y),
+                    sub(r.a, r.old.start..r.old.end.saturating_sub(x)),
+                    sub(r.b, r.new.start..r.new.end.saturating_sub(y)),
                 );
-                x += s;
-                y += s;
+                x = x.saturating_add(s);
+                y = y.saturating_add(s);
             }
             self.set(Dir::Backward, k, x);
-            if !odd && (k - delta).abs() <= d && x + self.get(Dir::Forward, delta - k) >= n {
+            if !odd
+                && k.saturating_sub(delta).saturating_abs() <= d
+                && x.saturating_add(self.get(Dir::Forward, delta.saturating_sub(k))) >= n
+            {
                 return Some((
-                    r.old.start + n.saturating_sub(x),
-                    r.new.start + m.saturating_sub(y),
+                    r.old.start.saturating_add(n.saturating_sub(x)),
+                    r.new.start.saturating_add(m.saturating_sub(y)),
                 ));
             }
-            k -= 2;
+            k = k.saturating_sub(2);
         }
         None
     }
@@ -292,7 +305,8 @@ struct Ranges<'a> {
 }
 
 #[cfg(test)]
-#[allow(clippy::indexing_slicing)] // tests index sequences they just built
+// Tests index and offset sequences they just built.
+#[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 mod tests {
     use super::*;
 

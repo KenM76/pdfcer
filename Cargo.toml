@@ -49,6 +49,7 @@ members = [
     "crates/pdfcer-pageops",
     "crates/pdfcer-vector",
     "crates/pdfcer-text-edit",
+    "crates/pdfcer-compare",
     "crates/pdfcer-dimension",
     "crates/pdfcer-prepress",
     "crates/pdfcer-preflight",
@@ -175,6 +176,7 @@ pdfcer-optimize = { path = "crates/pdfcer-optimize", version = "0.196.0" }
 pdfcer-pageops = { path = "crates/pdfcer-pageops", version = "0.196.0" }
 pdfcer-vector = { path = "crates/pdfcer-vector", version = "0.196.0" }
 pdfcer-text-edit = { path = "crates/pdfcer-text-edit", version = "0.196.0" }
+pdfcer-compare = { path = "crates/pdfcer-compare", version = "0.196.0" }
 pdfcer-dimension = { path = "crates/pdfcer-dimension", version = "0.196.0" }
 pdfcer-prepress = { path = "crates/pdfcer-prepress", version = "0.196.0" }
 pdfcer-preflight = { path = "crates/pdfcer-preflight", version = "0.196.0" }

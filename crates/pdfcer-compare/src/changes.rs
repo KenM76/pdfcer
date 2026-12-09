@@ -43,7 +43,7 @@ pub(super) fn build(ops: &[Op], a: &[Word], b: &[Word], formatting: bool) -> Vec
                 if formatting {
                     formatting_changes(a, b, *old, *new, *len, &mut out);
                 }
-                (oi, ni) = (old + len, new + len);
+                (oi, ni) = (old.saturating_add(*len), new.saturating_add(*len));
             }
             Op::Delete { old } => {
                 hunk.get_or_insert((oi..oi, ni..ni)).0.end = old.end;
@@ -116,19 +116,25 @@ fn formatting_changes(
 ) {
     let delta_at = |i: usize| {
         let style = |w: &[Word], at: usize| w.get(at).and_then(|w| w.style);
-        style_delta(style(a, old + i), style(b, new + i))
+        style_delta(
+            style(a, old.saturating_add(i)),
+            style(b, new.saturating_add(i)),
+        )
     };
     let mut i = 0;
     while i < len {
         let Some(delta) = delta_at(i) else {
-            i += 1;
+            i = i.saturating_add(1);
             continue;
         };
         let start = i;
         while i < len && delta_at(i) == Some(delta) {
-            i += 1;
+            i = i.saturating_add(1);
         }
-        let (ro, rn) = (old + start..old + i, new + start..new + i);
+        let (ro, rn) = (
+            old.saturating_add(start)..old.saturating_add(i),
+            new.saturating_add(start)..new.saturating_add(i),
+        );
         out.push(change(
             ChangeKind::Formatting,
             a,

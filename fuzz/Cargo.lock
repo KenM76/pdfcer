@@ -907,6 +907,15 @@ name = "pdfcer-color"
 version = "0.196.0"
 
 [[package]]
+name = "pdfcer-compare"
+version = "0.196.0"
+dependencies = [
+ "pdfcer-model",
+ "pdfcer-text",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-core"
 version = "0.196.0"
 dependencies = [
@@ -915,6 +924,7 @@ dependencies = [
  "pdfcer-annot",
  "pdfcer-attach",
  "pdfcer-color",
+ "pdfcer-compare",
  "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-fontsub",

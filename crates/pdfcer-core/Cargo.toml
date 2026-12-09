@@ -244,6 +244,8 @@ pdfcer-pageops.workspace = true
 pdfcer-vector.workspace = true
 # pdfcer-text-edit: the editable text model and text planners (text_edit).
 pdfcer-text-edit.workspace = true
+# pdfcer-compare: the document text diff (compare).
+pdfcer-compare.workspace = true
 # pdfcer-dimension: ce dimensions (dimension).
 pdfcer-dimension.workspace = true
 # pdfcer-prepress: inks, PDF/X claims and colour-rewrite plans (prepress).

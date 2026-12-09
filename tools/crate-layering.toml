@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.

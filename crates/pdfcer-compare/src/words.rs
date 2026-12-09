@@ -91,7 +91,10 @@ pub(crate) fn page_words(page: &PageText, include_artifacts: bool, out: &mut Vec
 fn glyph_run(b: &mut Builder<'_>, run: &TextRun) {
     for g in &run.glyphs {
         let start = g.text_start as usize;
-        let Some(text) = run.text.get(start..start + g.text_len as usize) else {
+        let Some(text) = run
+            .text
+            .get(start..start.saturating_add(g.text_len as usize))
+        else {
             continue;
         };
         let style = Style {

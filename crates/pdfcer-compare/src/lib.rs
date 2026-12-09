@@ -13,16 +13,26 @@
 //! compared like any other text. Artifacts (running heads, folios) are
 //! skipped by default. Images, vector art and annotations are not
 //! compared here.
+//!
+//! `pdfcer-core` re-exports this crate at `pdfcer_core::compare`, beside the
+//! verbs that mark a [`CompareReport`] onto an edit session as annotations.
+//! No GUI or network dependency.
+
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 mod changes;
 mod diff;
 mod words;
-
-pub use crate::edit::compare_marks::{
-    ComparisonMarks, DELETED_COLOR, FORMATTING_COLOR, INSERTED_COLOR, MarkComparisonError,
-    REPLACED_COLOR, RegionKind, RegionMark, RegionReport, ResultError, ResultOptions, ResultReport,
-    Unmarked, mark_changes, mark_comparison, mark_regions,
-};
 
 use std::ops::Range;
 
@@ -226,7 +236,7 @@ pub enum CompareError {
         side: Side,
     },
     /// A requested page does not exist.
-    #[error("page {} of the {side:?} document does not exist ({count} pages)", index + 1)]
+    #[error("page {} of the {side:?} document does not exist ({count} pages)", index.saturating_add(1))]
     NoSuchPage {
         /// Which document.
         side: Side,
@@ -257,8 +267,8 @@ pub enum CompareError {
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::compare::{compare_documents, ChangeKind, CompareOptions};
-/// use pdfcer_core::document::Document;
+/// use pdfcer_compare::{compare_documents, ChangeKind, CompareOptions};
+/// use pdfcer_model::document::Document;
 ///
 /// let old = Document::load(std::path::Path::new("v1.pdf"))?;
 /// let new = Document::load(std::path::Path::new("v2.pdf"))?;

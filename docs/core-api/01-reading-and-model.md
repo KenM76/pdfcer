@@ -116,7 +116,7 @@ builds `--no-default-features`, so both configurations compile.
 | Get per-glyph positions for a selection highlight | `PageText::runs[].glyphs[]` → `ExtractedGlyph{x,y,advance,size}` — `mod.rs` | §8.4 |
 | Get the byte-exact origin of a glyph (for editing) | `ExtractOptions::default().with_provenance(true)` then `ExtractedGlyph::provenance` — `mod.rs`, `mod.rs` | §8.4 |
 | Separate OCR-layer text from the page's own | `ExtractOptions::default().with_ocr_layer(OcrLayerFilter::OnlyOcrLayer)`, or read `TextRun::in_ocr_layer` — `ocr_layer.rs` | §8.2 |
-| Compare two documents' text, with page places | `compare::compare_documents(&Document, &Document, &CompareOptions)` — `compare/mod.rs` | §8.10 |
+| Compare two documents' text, with page places | `compare::compare_documents(&Document, &Document, &CompareOptions)` — `pdfcer-compare/src/lib.rs` | §8.10 |
 | Mark a comparison's changes on the new document | `compare::mark_changes(&mut EditSession, &CompareReport, &ResultOptions)` — `edit/compare_marks/result.rs` | §8.10 |
 | Mark a visual comparison's changed regions on the new document | `compare::mark_regions(&mut EditSession, &[RegionMark], &ResultOptions)` — `edit/compare_marks/region_marks.rs` | §8.10 |
 | Mark both kinds as one undo entry | `compare::mark_comparison(&mut EditSession, Option<&[RegionMark]>, &CompareReport, &ResultOptions)` — `edit/compare_marks/mark_all.rs` | §8.10 |
@@ -2082,7 +2082,7 @@ likewise. `mod.rs`, `font.rs`, `page.rs` and `fontinfo.rs` are the
 not break callers. `text_state.rs` is young (introduced Pass 19.0, two
 commits).
 
-### 8.10 Comparing two documents' text (`Pass 645.0`) — `compare/mod.rs`
+### 8.10 Comparing two documents' text (`Pass 645.0`) — `pdfcer-compare/src/lib.rs`
 
 `compare::compare_documents(&old, &new, &CompareOptions) -> Result<CompareReport, CompareError>`
 diffs the **words** of two documents (shortest edit script, Myers) and
