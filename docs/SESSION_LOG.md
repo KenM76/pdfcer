@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1902nd filing) — `Pass 841.0` shipped: a raster print sheet can place its bitmap in a rectangle (`G353`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**
+- `4c32c257` (feature, tests, `docs/core-api/03-capabilities.md` entry) and `4149c883` (unplaced-bytes pin test, `core-api/index.md` line count): `RasterSheet::placed(image_rect_pt)` on `rgb` and `plate`, `image_rect_pt()`, and `raster_sheets` drawing the image into the rectangle with the rest of the sheet white. Points from top-left, y down; `q w 0 0 h x y' cm /Im0 Do Q` with y' = sheet height - top - height; clipped to `/MediaBox`. New `RasterSheetsError::BadPlacement` (non-finite or zero-area). Unplaced bytes unchanged (pinned). Reason: the GUI's sheet-sized pixmap composite doubled peak memory; its `O480` Android print workaround can go.
+- Tests: pdfcer-print `--all-features` 247 unit + 23 doc, 0 failed; the placement test fails under an un-flipped-y sabotage. Clippy, fmt and three gates clean; no manifest touched.
+- Edited: `ROADMAP.md` (Shipped `841.0`; Next up head), `FEATURES.md` (row "Write rendered print sheets as an image PDF": placement text added, boxes and xc tag unchanged), `NEXT_SESSION.md`. **Decisions:** none (next free 236). Channel reply written and request moved to `answered\` by the engineer.
+
+**Still in flight:** nothing filed open. Release owed when the `G353` round completes.
+
+**For next session:** `optimize` split plan from the 1901st entry, then `pageops` and the vector remnant, then `702.3`-`702.6`. Next free Pass `842.0` (confirmed by `Grep` over the four docs).
+
 ## 2026-12-09 (1901st filing) — `Pass 839.0` and `Pass 840.0` shipped: `pdfcer-samples` crate, `hand_sig` and Bezier helpers move (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**
