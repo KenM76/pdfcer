@@ -1171,6 +1171,7 @@ dependencies = [
  "pdfcer-sign",
  "pdfcer-structure",
  "pdfcer-text",
+ "pdfcer-text-edit",
  "pdfcer-threed",
  "pdfcer-vector",
  "pdfcer-xfa",
@@ -1614,6 +1615,26 @@ version = "0.196.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-text-edit"
+version = "0.196.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-session",
+ "pdfcer-settings",
+ "pdfcer-sign",
+ "pdfcer-structure",
+ "pdfcer-text",
+ "pdfcer-vector",
  "thiserror",
 ]
 

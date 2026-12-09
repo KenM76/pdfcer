@@ -45,8 +45,10 @@ _PRE_ARITH = (
     # pdfcer-redact Pass 836.0: ~950 sites, rewriting them risks the
     # byte-identical redaction output; pdfcer-ocr Pass 837.0; pdfcer-pageops
     # Pass 843.0: ~75 sites in the page copier and scaling maths;
-    # pdfcer-optimize Pass 842.0).
-    "pdfcer-ocr pdfcer-optimize pdfcer-pageops pdfcer-redact pdfcer-xfa"
+    # pdfcer-optimize Pass 842.0; pdfcer-text-edit Pass 846.0: the run,
+    # advance and layout maths across ~38k lines).
+    "pdfcer-ocr pdfcer-optimize pdfcer-pageops pdfcer-redact pdfcer-text-edit "
+    "pdfcer-xfa"
 )
 WAIVED: dict[str, set[str]] = {n: {"arithmetic_side_effects"} for n in _PRE_ARITH.split()}
 

@@ -3,7 +3,7 @@
 
 use super::{CommandKind, PermissionBit};
 use super::{TextEdits, TextEditsMut};
-use crate::text_edit::block_text::{block_looks, plan_block_text};
+use crate::text_edit::block_text::plan_block_text;
 use crate::text_edit::{
     BlockEditError, BlockEditOptions, BlockEditPreview, BlockEditReport, BlockHit,
     EditableTextModel, LineMarks, ReflowApplyError, UnsupportedCause, detect_cell_regions,
@@ -73,15 +73,10 @@ impl<'a> TextEdits<'a> {
         let Some(block_index) = model.hit_test(x, y).and_then(|p| model.block_at(p)) else {
             return Ok(None);
         };
-        Ok(model.blocks().get(block_index).map(|b| BlockHit {
-            block_index,
-            text: model.block_text_with_breaks(b),
-            line_ends: model.line_ends(b),
-            line_end_source: model.line_end_source(b),
-            line_gaps: model.line_gaps(b),
-            bbox: b.bbox,
-            looks: block_looks(&view, page, &model, b),
-        }))
+        Ok(model
+            .blocks()
+            .get(block_index)
+            .map(|b| BlockHit::new(&view, page, &model, block_index, b)))
     }
 }
 

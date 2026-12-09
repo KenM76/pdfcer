@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -194,3 +194,48 @@ reason = "markup snapping and hidden-object tests read the page's annotations an
 from = "pdfcer-vector"
 to = "pdfcer-forms"
 reason = "recolour and markup snapping use the annotation authoring colour, quad and number readers"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-fontsub"
+reason = "the glyph ladder borrows a donor face's cmap check and refuses to augment a PDF/A-claimed document's fonts"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-settings"
+reason = "the style policy and the unmappable-code setting govern how an edit encodes its text"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-structure"
+reason = "reflow recognises table cells so a cell block wraps at the cell's inner width"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-sign"
+reason = "an edit that would change a signed revision's structure is refused by the signature census"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-ocr"
+reason = "edits of OCR text keep the invisible-text marker and refold one changed part"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-import"
+reason = "rewritten content and embedded font programs are Flate-encoded by the import encoder"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-annot"
+reason = "the walk over form XObjects shares the outline depth ceiling"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-vector"
+reason = "run merges and content splices reuse the vector editor's splice and its merge refusals"
+
+[[edge]]
+from = "pdfcer-text-edit"
+to = "pdfcer-forms"
+reason = "decoration colours use the annotation authoring colour type"

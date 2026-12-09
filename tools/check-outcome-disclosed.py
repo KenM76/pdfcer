@@ -173,8 +173,8 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # fields that day -- including `form_invocations`, whose whole purpose is to
     # stop a shell changing six drawing sheets while showing one -- and the gate
     # would have stayed green if all three had been dropped on the floor.
-    ("crates/pdfcer-core/src/text_edit/edit.rs", "EditReport"),
-    ("crates/pdfcer-core/src/text_edit/format.rs", "FormatReport"),
+    ("crates/pdfcer-text-edit/src/edit.rs", "EditReport"),
+    ("crates/pdfcer-text-edit/src/format.rs", "FormatReport"),
     # `Pass 280.0`, registered in the SAME commit that added the struct. It is a
     # QUERY result rather than an edit outcome, and it earns the list for the
     # same reason the edit outcomes do: `reason` is the only thing that
@@ -182,7 +182,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # at all", and a shell that dropped it would grey every key with no
     # explanation. `text` is here because the query RESOLVES an empty find and
     # a caller that never reads it back is guessing which run was answered.
-    ("crates/pdfcer-core/src/text_edit/format.rs", "RunRepertoire"),
+    ("crates/pdfcer-text-edit/src/format.rs", "RunRepertoire"),
     # The plain-text import. Registered in the SAME commit that added the
     # struct, because this gate is opt-in by construction and "clean" otherwise
     # means "clean about the structs I was told about".
@@ -195,7 +195,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # visible at all. A shell that ignored `dropped_unmappable_chars` would
     # tell an operator an import succeeded while their file quietly lost its
     # Greek.
-    ("crates/pdfcer-core/src/text_edit/placetext.rs", "PlaceTextReport"),
+    ("crates/pdfcer-text-edit/src/placetext.rs", "PlaceTextReport"),
     # `Pass 113.0` / `Pass 120.0`. Added when each landed rather than
     # afterwards -- the `EditReport` lesson was that a struct outside this list
     # is a struct whose fields can be dropped on the floor while the gate

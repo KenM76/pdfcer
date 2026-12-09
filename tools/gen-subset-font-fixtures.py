@@ -36,7 +36,7 @@ than a flag on the existing generator.
 
 WHAT MAKES IT A SUBSET, MECHANICALLY
 ====================================
-`pdfcer-core`'s `is_subset_tag` (`text_edit/edit.rs`) decides subset-ness
+`pdfcer-text-edit`'s `is_subset_tag` (`edit.rs`) decides subset-ness
 purely from the `/BaseFont` name: exactly six ASCII **uppercase** letters
 followed by `+`. That is ISO 32000-1 §9.6.4's subset prefix. The font is
 *also* genuinely reduced — it carries outlines for only the characters shown

@@ -16,6 +16,8 @@ mod in_form;
 mod preview;
 mod replace;
 mod runs;
+#[cfg(test)]
+mod span_tests;
 
 pub use format::set_format;
 

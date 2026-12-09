@@ -120,8 +120,8 @@ while IFS= read -r file; do
     */pdfcer-redact/src/lib.rs) continue ;;
     */pdfcer-model/src/document.rs) continue ;;
     */tests/*) continue ;;
-    */pdfcer-core/src/text_edit/addtext.rs) continue ;;
-    */pdfcer-core/src/text_edit/edit.rs) continue ;;
+    */pdfcer-text-edit/src/addtext.rs) continue ;;
+    */pdfcer-text-edit/src/edit.rs) continue ;;
     ./tools/*) continue ;;
   esac
 

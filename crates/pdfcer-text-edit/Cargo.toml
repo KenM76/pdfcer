@@ -1,0 +1,48 @@
+[package]
+name = "pdfcer-text-edit"
+description = "pdfcer text editing: the editable text model, find-and-replace, add and place text, restyling, reflow, recognised blocks and font extension, as pure planners and one-shot saves. Re-exported by pdfcer-core as text_edit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "text", "editing", "reflow"]
+categories = ["parser-implementations", "text-processing"]
+
+# A feature crate of decision 230: never pdfcer-core or an edit session.
+# EditSession's text verbs and the decorated one-shot set_format stay in
+# pdfcer-core.
+[dependencies]
+pdfcer-model.workspace = true
+pdfcer-fonts.workspace = true
+pdfcer-text.workspace = true
+# The encryption gate and its shared refusal text.
+pdfcer-session.workspace = true
+# Donor-program limits, cmap probing and the PDF/A claim a font change reads.
+pdfcer-fontsub.workspace = true
+# The operator's style and unmappable-code policies.
+pdfcer-settings.workspace = true
+# Table cells bound the block model.
+pdfcer-structure.workspace = true
+# The certification census that refuses an edit a DocMDP signature forbids.
+pdfcer-sign.workspace = true
+# The OCR layer marker added text joins, and the refold that keeps one stream.
+pdfcer-ocr.workspace = true
+# Flate encoding of an extended font program.
+pdfcer-import.workspace = true
+# The outline depth cap bounds the /Parent walk for inherited resources.
+pdfcer-annot.workspace = true
+# Text runs as vector objects: the content splice and merge refusals.
+pdfcer-vector.workspace = true
+# A text fill converts to the annotation author's colour.
+pdfcer-forms.workspace = true
+# thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
+thiserror = "2"
+
+[dev-dependencies]
+# The shared classic-xref fixture builder.
+pdfcer-forms = { workspace = true, features = ["test-support"] }

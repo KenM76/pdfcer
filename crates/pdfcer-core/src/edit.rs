@@ -11968,10 +11968,8 @@ impl EditSession {
         let mut req =
             crate::text_edit::FormatRequest::whole_operator(page_index, span).target(target);
         req.fit_width = Some(width_pts / scale);
-        let opts = crate::text_edit::FormatOptions {
-            disposition: crate::text_edit::FollowerDisposition::Pin,
-            ..crate::text_edit::FormatOptions::default()
-        };
+        let mut opts = crate::text_edit::FormatOptions::default();
+        opts.disposition = crate::text_edit::FollowerDisposition::Pin;
         let mut report = self.text_mut().format_text(&req, &opts)?;
         if let Some((_, pct)) = report.h_scale_change {
             report.disclosures.push(format!(

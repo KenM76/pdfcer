@@ -242,6 +242,8 @@ pdfcer-optimize.workspace = true
 pdfcer-pageops.workspace = true
 # pdfcer-vector: content decomposition (vector::decompose).
 pdfcer-vector.workspace = true
+# pdfcer-text-edit: the editable text model and text planners (text_edit).
+pdfcer-text-edit.workspace = true
 # pdfcer-dimension: ce dimensions (dimension).
 pdfcer-dimension.workspace = true
 # pdfcer-prepress: inks, PDF/X claims and colour-rewrite plans (prepress).
@@ -319,6 +321,8 @@ roxmltree = "0.20"
 [dev-dependencies]
 # The opening-view test recomputes the camera pdfcer-threed derives.
 pdfcer-3d.workspace = true
+# The classic-xref fixture builder the span-edit tests share.
+pdfcer-forms = { workspace = true, features = ["test-support"] }
 
 [[test]]
 name = "all"

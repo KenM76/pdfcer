@@ -79,11 +79,11 @@ impl EditSession {
                 *slot = Some(report);
             }
         }
-        Ok(Some(FormatBatch {
-            reports: reports.into_iter().flatten().collect(),
+        Ok(Some(FormatBatch::new(
+            reports.into_iter().flatten().collect(),
             disclosures,
-            planned_once: true,
-        }))
+            true,
+        )))
     }
 
     /// Plan every request, in `order`, against one walk of `stream`:
@@ -151,11 +151,11 @@ impl EditSession {
         }
         let pushed = self.pushed_since(&before);
         let _ = self.coalesce_last(pushed, CommandKind::FormatText);
-        Ok(FormatBatch {
-            reports: reports.into_iter().flatten().collect(),
-            disclosures: Vec::new(),
-            planned_once: false,
-        })
+        Ok(FormatBatch::new(
+            reports.into_iter().flatten().collect(),
+            Vec::new(),
+            false,
+        ))
     }
 }
 
@@ -245,11 +245,7 @@ impl TextEditsMut<'_> {
             return Err(at(i, FormatError::NoOp));
         }
         if reqs.is_empty() {
-            return Ok(FormatBatch {
-                reports: Vec::new(),
-                disclosures: Vec::new(),
-                planned_once: true,
-            });
+            return Ok(FormatBatch::new(Vec::new(), Vec::new(), true));
         }
         if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
             return Err(at(0, FormatError::Encrypted));

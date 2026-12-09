@@ -236,7 +236,7 @@ fn every_function_that_locates_an_anchor_resolves_the_find() {
     /// Empty today. An entry here is a claim and owes a reason beside it.
     const EXEMPT: &[&str] = &[];
 
-    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/text_edit");
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../pdfcer-text-edit/src");
     let mut callers: Vec<String> = Vec::new();
     let mut unresolved: Vec<String> = Vec::new();
 
