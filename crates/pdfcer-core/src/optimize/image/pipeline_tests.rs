@@ -5,11 +5,11 @@
     clippy::indexing_slicing
 )]
 
-use super::{ImageSkip, ImageStep};
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::filters::flate;
 use crate::object::{ObjId, Object};
+use crate::optimize::image::{ImageSkip, ImageStep};
 use crate::optimize::tests::build;
 use crate::optimize::{
     OptimizePlan, OptimizeSettings, OptimizedFile, SettingSource, SkipReason, StreamAction,

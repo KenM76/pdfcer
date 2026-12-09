@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::*;
 use crate::optimize::OptimizeSettings;
+use crate::optimize::content::*;
 use crate::optimize::tests::{build, id, session};
 use crate::test_pdf::stream;
 

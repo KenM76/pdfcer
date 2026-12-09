@@ -54,12 +54,7 @@ impl EditSession {
             };
             let bytes = budget::written_len(&trial.1);
             done.push(trial.clone());
-            attempts.push(BudgetAttempt {
-                step,
-                quality,
-                ppi,
-                bytes,
-            });
+            attempts.push(BudgetAttempt::new(step, quality, ppi, bytes));
             Ok((trial, bytes <= max_bytes))
         };
         let (mut best, mut step, mut met) = (run(self, 0)?, 0, true);
@@ -80,14 +75,7 @@ impl EditSession {
         }
         let ((plan, file, structure), _) = best;
         self.apply_optimize(&plan)?;
-        Ok(BudgetFit {
-            plan,
-            file,
-            structure,
-            step,
-            attempts,
-            met,
-        })
+        Ok(BudgetFit::new(plan, file, structure, step, attempts, met))
     }
 
     /// Plan, apply and save ladder step `step`, then revert the apply.

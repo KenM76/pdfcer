@@ -5,9 +5,9 @@
     clippy::indexing_slicing
 )]
 
-use super::pipeline_tests::{AT_100, doc, grey, plan, skip};
 use crate::edit::EditSession;
 use crate::object::{ObjId, Object};
+use crate::optimize::image_pipeline_tests::{AT_100, doc, grey, plan, skip};
 use crate::optimize::{ImageChange, ImageSkip, OptimizePlan, SkipReason};
 use crate::test_pdf::stream;
 

@@ -1,6 +1,6 @@
 [package]
 name = "pdfcer-samples"
-description = "pdfcer packed PDF image samples (ISO 32000-2 §8.9.3): the sample-layout accessor, projection-profile skew detection and rotation, and PIL-compatible separable-convolution resampling. the resample-method enum and per-axis resolution. No dependencies; shared by pdfcer-core, pdfcer-ocr, pdfcer-optimize and pdfcer-preflight."
+description = "pdfcer packed PDF image samples (ISO 32000-2 §8.9.3): the sample-layout accessor, projection-profile skew detection and rotation, and PIL-compatible separable-convolution resampling, the resample-method enum and per-axis resolution. No dependencies; shared by pdfcer-core, pdfcer-ocr, pdfcer-optimize and pdfcer-preflight."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

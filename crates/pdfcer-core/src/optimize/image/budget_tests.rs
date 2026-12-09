@@ -5,11 +5,11 @@
     clippy::indexing_slicing
 )]
 
-use super::pipeline_tests::{AT_100, N, doc};
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::filters::flate;
 use crate::optimize::budget::{self, BudgetFit, LAST_STEP, step_settings};
+use crate::optimize::image_pipeline_tests::{AT_100, N, doc};
 use crate::optimize::{ImagePatch, OptimizeSettings};
 use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
@@ -111,7 +111,7 @@ fn a_lower_operator_ceiling_survives_the_ladder() {
         panic!()
     };
     let mut want = ImagePatch::new();
-    want.encode = Some(super::ImageEncode::Jpeg);
+    want.encode = Some(crate::optimize::image::ImageEncode::Jpeg);
     want.quality = Some(20);
     want.ppi = Some(50);
     want.above = Some(50);

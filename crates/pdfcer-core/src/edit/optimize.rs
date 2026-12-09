@@ -60,22 +60,11 @@ impl EditSession {
             .copied()
             .filter(|id| !self.core.deleted.contains(id))
             .collect();
-        let mut plan = OptimizePlan {
-            file_bytes: self.core.base.bytes().len() as u64,
-            changes: Vec::new(),
-            skipped: Vec::new(),
-            notes: Vec::new(),
-            cleanup: crate::optimize::CleanupPlan::default(),
-            discard: Vec::new(),
-            discard_objects: Vec::new(),
-            unembed: None,
-            unembed_request: None,
-            resubset: None,
-            resubset_request: None,
-            writes: Vec::new(),
-            smooth_tolerance: settings.smooth_tolerance,
-            compatibility: settings.compatibility,
-        };
+        let mut plan = OptimizePlan::new(
+            self.core.base.bytes().len() as u64,
+            settings.smooth_tolerance,
+            settings.compatibility,
+        );
         self.plan_streams(&mut plan, settings, &ids, &rows);
         if plan.changes.iter().any(|c| c.lossy) {
             notes.push("some changes are lossy; each is listed".to_owned());
@@ -472,7 +461,7 @@ pub(super) fn plan_stream(
     else {
         return;
     };
-    let skip = |reason| Skipped { id, action, reason };
+    let skip = |reason| Skipped::new(id, action, reason);
     if let Some(reason) = refusal(&stream.dict, action, ctx) {
         plan.skipped.push(skip(reason));
         return;
@@ -487,17 +476,18 @@ pub(super) fn plan_stream(
         Ok(None) => {}
         Ok(Some((dict, data))) => {
             let (job, change) = job.map_or((None, None), |(j, c)| (Some(j), Some(*c)));
-            plan.changes.push(PlannedChange {
+            let mut planned = PlannedChange::new(
                 id,
-                category: row.map_or(SpaceCategory::OtherReferenced, |r| r.category),
+                row.map_or(SpaceCategory::OtherReferenced, |r| r.category),
                 action,
-                filters_before: filters,
-                before_bytes: raw.len() as u64,
-                after_bytes: data.len() as u64,
-                lossy: change.as_ref().is_some_and(ImageChange::is_lossy),
-                image: change,
-                content: None,
-            });
+                filters,
+                raw.len() as u64,
+                data.len() as u64,
+            );
+            planned.lossy = change.as_ref().is_some_and(ImageChange::is_lossy);
+            planned.image = change;
+            planned.content = None;
+            plan.changes.push(planned);
             plan.writes.push(Rewrite {
                 id,
                 before: Object::Stream(stream.clone()),
@@ -533,7 +523,7 @@ fn stream_action(
                 Ok(decided) => decided?,
                 Err(reason) => {
                     let action = StreamAction::Image(img.to_patch());
-                    plan.skipped.push(Skipped { id, action, reason });
+                    plan.skipped.push(Skipped::new(id, action, reason));
                     return None;
                 }
             }
@@ -600,21 +590,22 @@ fn plan_content(
     let (dict, data, change) = match result {
         Ok(done) => done,
         Err(reason) => {
-            plan.skipped.push(Skipped { id, action, reason });
+            plan.skipped.push(Skipped::new(id, action, reason));
             return false;
         }
     };
-    plan.changes.push(PlannedChange {
+    let mut planned = PlannedChange::new(
         id,
-        category: row.map_or(SpaceCategory::OtherReferenced, |r| r.category),
+        row.map_or(SpaceCategory::OtherReferenced, |r| r.category),
         action,
-        filters_before: filters.to_vec(),
-        before_bytes: raw.len() as u64,
-        after_bytes: data.len() as u64,
-        lossy: change.numbers_rounded > 0,
-        image: None,
-        content: Some(change),
-    });
+        filters.to_vec(),
+        raw.len() as u64,
+        data.len() as u64,
+    );
+    planned.lossy = change.numbers_rounded > 0;
+    planned.image = None;
+    planned.content = Some(change);
+    plan.changes.push(planned);
     plan.writes.push(Rewrite {
         id,
         before: Object::Stream(stream.clone()),

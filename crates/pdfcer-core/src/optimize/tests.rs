@@ -9,7 +9,9 @@ use super::*;
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::graph::ObjectGraph;
+use crate::object::ObjId;
 use crate::object::{Dict, Object};
+use crate::optimize::space_audit::SpaceCategory;
 use crate::test_pdf::stream;
 use crate::writer::SaveOptions;
 
@@ -212,9 +214,10 @@ fn the_plan_is_one_undo_entry() {
 fn an_override_beats_a_rule_and_a_rule_beats_the_default() {
     let mut settings = Preset::Standard.settings();
     settings.rules.push(Rule {
-        select: Selector {
-            ids: vec![id(4), id(5)],
-            ..Selector::new()
+        select: {
+            let mut s = Selector::new();
+            s.ids = vec![id(4), id(5)];
+            s
         },
         action: StreamAction::Leave,
     });
@@ -243,27 +246,31 @@ fn selectors_match_category_pages_size_and_filter() {
             .map(|c| c.id.num)
             .collect::<Vec<_>>()
     };
-    let cat = |c| Selector {
-        categories: vec![c],
-        ..Selector::new()
+    let cat = |c| {
+        let mut s = Selector::new();
+        s.categories = vec![c];
+        s
     };
     assert_eq!(facts_plan(cat(SpaceCategory::FormXObjects)), [5]);
     assert_eq!(facts_plan(cat(SpaceCategory::ContentStreams)), [4]);
-    let pages = |p: &str| Selector {
-        pages: Some(PageRanges::parse(p).unwrap()),
-        ..Selector::new()
+    let pages = |p: &str| {
+        let mut s = Selector::new();
+        s.pages = Some(PageRanges::parse(p).unwrap());
+        s
     };
     assert_eq!(facts_plan(pages("1")), [4, 5]);
     assert!(facts_plan(pages("2-")).is_empty());
-    let filter = |f: &str| Selector {
-        filters: vec![f.to_owned()],
-        ..Selector::new()
+    let filter = |f: &str| {
+        let mut s = Selector::new();
+        s.filters = vec![f.to_owned()];
+        s
     };
     assert_eq!(facts_plan(filter("none")), [4]);
     assert_eq!(facts_plan(filter("ASCIIHexDecode")), [5]);
-    let big = Selector {
-        min_bytes: Some(content().len() as u64 + 1),
-        ..Selector::new()
+    let big = {
+        let mut s = Selector::new();
+        s.min_bytes = Some(content().len() as u64 + 1);
+        s
     };
     assert_eq!(facts_plan(big), [5]);
 }

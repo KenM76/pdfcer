@@ -7,6 +7,7 @@
 
 use super::tests::{build, only, session};
 use super::*;
+use crate::doc_metadata::MetadataKind;
 use crate::writer::SaveOptions;
 
 /// One page (3) with a thumbnail (5); private application data (6) on the

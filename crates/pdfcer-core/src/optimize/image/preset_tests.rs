@@ -1,10 +1,10 @@
 //! The built-in presets' image settings, end to end.
 #![allow(clippy::unwrap_used)]
 
-use super::pipeline_tests::{doc, grey};
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::filters::flate;
+use crate::optimize::image_pipeline_tests::{doc, grey};
 use crate::optimize::{ImageEncode, OptimizePlan, Preset};
 use crate::test_pdf::stream;
 

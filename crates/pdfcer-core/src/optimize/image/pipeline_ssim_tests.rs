@@ -5,12 +5,12 @@
     clippy::indexing_slicing
 )]
 
-use super::pipeline_tests::{AT_100, N, doc, plan};
-use super::ssim::structural_similarity as ssim;
 use crate::filters::flate;
 use crate::image_codec::decode_image_view;
 use crate::jpeg_write::{Chroma, JpegOptions, encode};
 use crate::object::{ObjId, Object};
+use crate::optimize::image::ssim::structural_similarity as ssim;
+use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan};
 use crate::optimize::{ImagePatch, JpegQuality, OptimizePlan, SsimScore, StreamAction};
 use crate::test_pdf::stream;
 

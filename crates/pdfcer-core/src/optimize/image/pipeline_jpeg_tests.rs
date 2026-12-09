@@ -5,12 +5,12 @@
     clippy::indexing_slicing
 )]
 
-use super::pipeline_tests::{AT_100, N, doc, grey, plan, skip};
 use crate::edit::EditSession;
 use crate::filters::flate;
 use crate::image_codec::decode_image_view;
 use crate::jpeg_write::{Chroma, JpegOptions, encode};
 use crate::object::{Dict, ObjId, Object};
+use crate::optimize::image_pipeline_tests::{AT_100, N, doc, grey, plan, skip};
 use crate::optimize::{
     ImageEncode, ImageSkip, ImageStep, JpegQuality, OptimizePlan, SkipReason, estimate_jpeg_quality,
 };

@@ -8,6 +8,7 @@
 use super::tests::{build, session};
 use super::*;
 use crate::edit::EditSession;
+use crate::object::ObjId;
 use crate::object::Object;
 use crate::outline::read_outline;
 use crate::pageops::references::DestinationResolver;

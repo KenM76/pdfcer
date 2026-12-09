@@ -123,3 +123,34 @@ reason = "the store persists the annotation reader policies (annot::options)"
 from = "pdfcer-redact"
 to = "pdfcer-annot"
 reason = "redaction marks are /Redact annotations; regions arrive as annot::style::Quad"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-attach"
+reason = "the discard options remove document-metadata items and the layer list (doc_metadata, layers)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-fontsub"
+reason = "font unembedding is an optimize action; its request and plan ride in the settings and plan (font_unembed)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-import"
+reason = "re-encoded images use the image importer's JPEG encoder and row stride (jpeg_write, image_import)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-redact"
+reason = "image fragments count colour-space components with the redaction image decoder"
+debt = "the general image decoder belongs below the feature tier, not in redaction (as pdfcer-ocr -> pdfcer-redact)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-structure"
+reason = "structure destinations resolve their structure element's page (struct_page)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-prepress"
+reason = "the object census recognises image XObjects the way the overprint walk does (is_image)"

@@ -1,11 +1,11 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::pipeline_tests::{AT_100, N, doc, plan, skip};
-use super::{ImageEncode, ImageSkip};
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::filters::{self, FilterNotes, lzw};
 use crate::object::{ObjId, Object};
+use crate::optimize::image::{ImageEncode, ImageSkip};
+use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan, skip};
 use crate::optimize::tests::build;
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason};
 use crate::test_pdf::stream;

@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::pipeline_ccitt_tests::{GREY_1, dashes, one_bit, saved};
-use super::pipeline_tests::{AT_100, doc, grey, plan, skip};
-use super::{ImageEncode, ImageSkip};
 use crate::object::Object;
 use crate::optimize::SkipReason;
+use crate::optimize::image::{ImageEncode, ImageSkip};
+use crate::optimize::image_pipeline_ccitt_tests::{GREY_1, dashes, one_bit, saved};
+use crate::optimize::image_pipeline_tests::{AT_100, doc, grey, plan, skip};
 
 #[test]
 fn encode_jbig2_parses_and_prints() {

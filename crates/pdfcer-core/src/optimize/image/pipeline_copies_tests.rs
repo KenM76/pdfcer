@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::pipeline_tests::{doc, grey};
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::object::{ObjId, Object};
+use crate::optimize::image_pipeline_tests::{doc, grey};
 use crate::optimize::{
     OptimizePlan, OptimizeSettings, OptimizedFile, RebuildOptions, StreamAction,
 };

@@ -79,9 +79,10 @@ fn a_freed_program_is_not_also_recompressed() {
     let s = open("text/subset-simple-embedded.pdf");
     let mut settings = unembed(UnembedRequest::all_removable());
     settings.rules.push(Rule {
-        select: Selector {
-            categories: vec![SpaceCategory::Fonts],
-            ..Selector::default()
+        select: {
+            let mut s = Selector::new();
+            s.categories = vec![SpaceCategory::Fonts];
+            s
         },
         action: StreamAction::Recompress { level: 9 },
     });

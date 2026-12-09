@@ -256,13 +256,15 @@ fn exclude_unembedded(cut: &mut ResubsetPlan, unembedded: &BTreeSet<ObjId>) {
         .partition(|t| t.fonts.iter().any(|f| unembedded.contains(f)));
     cut.targets = kept;
     for t in gone {
-        cut.refused.extend(t.fonts.iter().map(|&f| ResubsetRefused {
-            font: Some(f),
-            name: t.name_before.clone(),
-            why: ResubsetRefusal::new(
-                "unembedded-this-run",
-                "the run removes the font program instead",
-            ),
+        cut.refused.extend(t.fonts.iter().map(|&f| {
+            ResubsetRefused::new(
+                Some(f),
+                t.name_before.clone(),
+                ResubsetRefusal::new(
+                    "unembedded-this-run",
+                    "the run removes the font program instead",
+                ),
+            )
         }));
     }
 }

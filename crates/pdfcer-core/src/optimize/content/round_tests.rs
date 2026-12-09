@@ -5,9 +5,10 @@
     clippy::indexing_slicing
 )]
 
-use super::rewrite::{Compacted, compact};
-use super::*;
 use crate::content::ContentStream;
+use crate::optimize::StreamAction;
+use crate::optimize::content::rewrite::{Compacted, compact};
+use crate::optimize::content::*;
 use crate::optimize::tests::{build, id, session};
 use crate::optimize::{OptimizeSettings, SkipReason};
 use crate::test_pdf::stream;
@@ -84,9 +85,17 @@ fn the_check_compares_a_rounded_operand_with_its_rounded_value() {
     let keep = vec![true; original.tokens.len()];
     let mut text = vec![None; original.tokens.len()];
     text[0] = Some(b"1.23".to_vec());
-    assert!(super::check::same(&original, (&keep, &text), b"1.23 2 m"));
-    assert!(!super::check::same(&original, (&keep, &text), b"1.24 2 m"));
-    assert!(!super::check::same(
+    assert!(crate::optimize::content::check::same(
+        &original,
+        (&keep, &text),
+        b"1.23 2 m"
+    ));
+    assert!(!crate::optimize::content::check::same(
+        &original,
+        (&keep, &text),
+        b"1.24 2 m"
+    ));
+    assert!(!crate::optimize::content::check::same(
         &original,
         (&keep, &text),
         b"1.23456 2 m"

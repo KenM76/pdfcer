@@ -6,10 +6,10 @@
     clippy::cast_possible_truncation
 )]
 
-use super::pipeline_tests::{AT_100, N, doc, plan};
 use crate::edit::EditSession;
 use crate::filters::{self, flate};
 use crate::object::{Dict, ObjId, Object};
+use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan};
 use crate::optimize::{ImagePatch, OptimizePlan, Predictor, StreamAction};
 use crate::test_pdf::stream;
 

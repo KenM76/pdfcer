@@ -1,6 +1,6 @@
 [package]
 name = "pdfcer-optimize"
-description = "pdfcer file-size tooling: the space audit that attributes a file's bytes to content categories. Re-exported by pdfcer-core."
+description = "pdfcer file-size tooling: optimize settings, presets and profiles, the per-stream plan (image resampling and re-encoding, content compaction, font re-subsetting, discards, clean-up), the version floor, and the space audit. Re-exported by pdfcer-core as optimize."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,27 @@ readme = "README.md"
 keywords = ["pdf", "optimize", "audit", "size"]
 categories = ["parser-implementations"]
 
-# A feature crate of decision 230: model and leaf crates only, never
-# pdfcer-core or an edit session.
+# A feature crate of decision 230: never pdfcer-core or an edit session.
+# The session verbs (plan, apply, save, lower_version) stay in pdfcer-core.
 [dependencies]
 pdfcer-model.workspace = true
 pdfcer-samples.workspace = true
+# Font inventory and subset tags, for re-subsetting and unembedding.
+pdfcer-fonts.workspace = true
+# Image decoding (§8.9.5 filters) before resampling and re-encoding.
+pdfcer-image-codec.workspace = true
+# Points, matrices and Bezier evaluation for path smoothing.
+pdfcer-geom.workspace = true
+# Metadata items the discard options remove, and the layer list.
+pdfcer-attach.workspace = true
+# The unembed request and plan, and the PDF/A claim a re-subset honours.
+pdfcer-fontsub.workspace = true
+# The JPEG encoder and image row stride.
+pdfcer-import.workspace = true
+# Image colour-space component counts.
+pdfcer-redact.workspace = true
+# Structure-element page lookup for structure destinations.
+pdfcer-structure.workspace = true
+# Image XObject recognition shared with the overprint walk.
+pdfcer-prepress.workspace = true
+thiserror = "2"

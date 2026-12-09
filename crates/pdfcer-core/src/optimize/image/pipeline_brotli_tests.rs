@@ -1,13 +1,13 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::pipeline_lzw_tests::ramp;
-use super::pipeline_tests::{AT_100, doc, plan, skip};
-use super::{ImageEncode, ImageSkip};
 use crate::PdfVersion;
 use crate::document::Document;
 use crate::edit::EditSession;
 use crate::filters;
 use crate::object::{Name, ObjId, Object};
+use crate::optimize::image::{ImageEncode, ImageSkip};
+use crate::optimize::image_pipeline_lzw_tests::ramp;
+use crate::optimize::image_pipeline_tests::{AT_100, doc, plan, skip};
 use crate::optimize::tests::build;
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason, StreamAction};
 use crate::test_pdf::stream;

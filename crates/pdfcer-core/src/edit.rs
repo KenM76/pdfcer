@@ -231,6 +231,7 @@ pub use pdfua_fix::{
 pub use pdfua_title::{DocTitleOutcome, DocTitleSource};
 pub use print_decoration::{PrintDecoration, PrintDecorationReport};
 mod info_entries;
+pub(crate) mod lower_version;
 mod markup_respan;
 mod metadata_remove;
 mod optimize;
@@ -246,7 +247,6 @@ mod optimize_objects;
 mod optimize_resubset;
 mod optimize_smooth;
 mod optimize_starts;
-pub(crate) mod lower_version;
 mod optimize_version;
 pub use markup_respan::TextMarkupRespan;
 mod link;

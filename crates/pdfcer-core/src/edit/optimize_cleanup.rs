@@ -420,11 +420,7 @@ fn broken_links<G: ObjectGraph + ?Sized>(graph: &G, reader: &DestinationReader) 
                 && seen.insert(id)
                 && let Some(target) = broken(reader.destination(graph, dict).as_ref())
             {
-                out.push(BrokenLink {
-                    page_index,
-                    id,
-                    target,
-                });
+                out.push(BrokenLink::new(page_index, id, target));
             }
         }
     }
@@ -472,12 +468,12 @@ fn verdict(item: &OutlineItem) -> Verdict {
     let target = broken(item.destination.as_ref());
     let grouping = item.destination.is_none() && !item.children.is_empty();
     if all_whole && (target.is_some() || grouping) {
-        Verdict::Whole(BrokenBookmark {
-            id: item.id,
-            title: item.title.clone(),
+        Verdict::Whole(BrokenBookmark::new(
+            item.id,
+            item.title.clone(),
             target,
             descendants,
-        })
+        ))
     } else {
         Verdict::Partial(under)
     }

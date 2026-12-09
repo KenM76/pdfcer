@@ -5,9 +5,10 @@
     clippy::indexing_slicing
 )]
 
-use super::rewrite::compact;
-use super::*;
 use crate::content::ContentStream;
+use crate::optimize::StreamAction;
+use crate::optimize::content::rewrite::compact;
+use crate::optimize::content::*;
 use crate::optimize::tests::{build, id, session};
 use crate::optimize::{OptimizePlan, OptimizeSettings, OptimizedFile, RebuildOptions};
 use crate::test_pdf::stream;
@@ -190,13 +191,33 @@ fn the_check_refuses_output_that_reads_differently() {
     let keep = vec![true; original.tokens.len()];
     let none = vec![None; original.tokens.len()];
     let all = (&keep[..], &none[..]);
-    assert!(super::check::same(&original, all, b"0 g 1 w"));
-    assert!(super::check::same(&original, all, b"0.0 g 1.0 w"));
-    assert!(!super::check::same(&original, all, b"0 G 1 w"));
-    assert!(!super::check::same(&original, all, b"0 g 1 w n"));
-    assert!(!super::check::same(&original, all, b"0 g"));
-    assert!(!super::check::same(&original, all, b"0 g 2 w"));
-    assert!(!super::check::same(&original, all, b"0 g (1) w"));
+    assert!(crate::optimize::content::check::same(
+        &original, all, b"0 g 1 w"
+    ));
+    assert!(crate::optimize::content::check::same(
+        &original,
+        all,
+        b"0.0 g 1.0 w"
+    ));
+    assert!(!crate::optimize::content::check::same(
+        &original, all, b"0 G 1 w"
+    ));
+    assert!(!crate::optimize::content::check::same(
+        &original,
+        all,
+        b"0 g 1 w n"
+    ));
+    assert!(!crate::optimize::content::check::same(
+        &original, all, b"0 g"
+    ));
+    assert!(!crate::optimize::content::check::same(
+        &original, all, b"0 g 2 w"
+    ));
+    assert!(!crate::optimize::content::check::same(
+        &original,
+        all,
+        b"0 g (1) w"
+    ));
 }
 
 fn page_doc(page_content: &[u8]) -> Vec<u8> {
@@ -317,11 +338,20 @@ fn a_td_forgets_only_the_leading() {
 
 #[test]
 fn a_whole_real_beyond_the_integer_range_stays_a_real() {
-    assert_eq!(super::rewrite::real(4e9).as_deref(), Some("4000000000."));
-    assert_eq!(super::rewrite::real(-3e9).as_deref(), Some("-3000000000."));
-    assert_eq!(super::rewrite::real(612.0).as_deref(), Some("612"));
     assert_eq!(
-        super::rewrite::real(2147483647.0).as_deref(),
+        crate::optimize::content::rewrite::real(4e9).as_deref(),
+        Some("4000000000.")
+    );
+    assert_eq!(
+        crate::optimize::content::rewrite::real(-3e9).as_deref(),
+        Some("-3000000000.")
+    );
+    assert_eq!(
+        crate::optimize::content::rewrite::real(612.0).as_deref(),
+        Some("612")
+    );
+    assert_eq!(
+        crate::optimize::content::rewrite::real(2147483647.0).as_deref(),
         Some("2147483647")
     );
 }

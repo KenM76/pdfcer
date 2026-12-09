@@ -146,9 +146,9 @@ fn withdraw(plan: &mut OptimizePlan, parent: ObjId, mask: ObjId) {
         .map_or(StreamAction::Leave, |c| c.action);
     plan.changes.retain(|c| c.id != parent);
     plan.writes.retain(|w| w.id != parent);
-    plan.skipped.push(Skipped {
-        id: parent,
+    plan.skipped.push(Skipped::new(
+        parent,
         action,
-        reason: SkipReason::ImageUnsupported(ImageSkip::MatteMaskFailed { mask }),
-    });
+        SkipReason::ImageUnsupported(ImageSkip::MatteMaskFailed { mask }),
+    ));
 }

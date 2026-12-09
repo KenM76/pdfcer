@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::pipeline::capped;
-use super::pipeline_tests::{AT_100, doc, grey, plan, skip};
+use crate::optimize::image::pipeline::capped;
+use crate::optimize::image_pipeline_tests::{AT_100, doc, grey, plan, skip};
 use crate::optimize::{ImagePatch, SettingSource, SkipReason};
 
 fn size_after(actions: &str, content: &str) -> Option<(u32, u32)> {

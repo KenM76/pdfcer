@@ -12,6 +12,8 @@
 //!
 //! `pdfcer-core` re-exports [`structural_similarity`] under `optimize`.
 
+#![deny(clippy::arithmetic_side_effects)]
+
 /// SSIM of `b` against the reference `a` (module docs: the window and
 /// constants): 8-bit interleaved samples, `width` x `height` x
 /// `components`. One component is scored directly, three as BT.601 luma,

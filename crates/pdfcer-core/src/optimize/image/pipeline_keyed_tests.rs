@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use super::pipeline_tests::{AT_100, N, doc, plan, skip};
 use crate::filters::{decode_stream, flate};
 use crate::object::{ObjId, Object};
+use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan, skip};
 use crate::optimize::{
     ImagePatch, ImageSkip, ImageStep, KeyedResample, ResampleMethod, SettingSource, SkipReason,
 };
