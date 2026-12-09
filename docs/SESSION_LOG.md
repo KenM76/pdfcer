@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1905th filing) — `Pass 842.0` shipped: core's `optimize` becomes `pdfcer-optimize` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 842.0` (decision 235), never filed before this entry: `ad042fc0` (`ResampleMethod`, `axis_ppi` to `pdfcer-samples`; preflight drops its optimize edge, breaking fontsub -> preflight -> optimize), `4aa4d4f1` (`lower_version` to core `edit/`), `5ecbe21b` (the move; core re-exports, CLI unchanged). New edges: attach, fontsub, import, structure, prepress, and redact recorded as layering debt (image decoder belongs in `pdfcer-image-codec`).
+- Tests 6,567 passed, 0 failed, 4 ignored; clippy, rustfmt, wasm32 core check, `cargo doc` and six gates clean; A/B on 40 fixtures: 142 PDFs byte-identical, 160 text reports match. Core production lines 173,050 -> 159,529. `cargo tree -p pdfcer-core`: no GUI crate.
+- Edited: `ROADMAP.md` (new Shipped entry; Next up head), `FEATURES.md` (one structural `X161` row), `NEXT_SESSION.md`. **Decisions:** none (next free 236); next free Pass `843.0`.
+
+**Still in flight:** nothing released; `842.0` is on `x-filing`, unreleased.
+
+**For next session:** fix the two pre-existing doc defects the engineer found (unclosed `<version>` tag, `arg_types.rs:768`; intra-doc links to private items in core's `annot` / `form` / `page` handles); then `pageops` and the vector remnant, then `702.3`-`702.6`.
+
 ## 2026-12-09 (1904th filing) — `v0.196.0` PUBLISHED
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state):**

@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 842.0 — core's `optimize` module moves into the new crate `pdfcer-optimize` (`X161`, decision 235) — SHIPPED `ad042fc0` + `4aa4d4f1` + `5ecbe21b`, 2026-12-09 (1905th filing); unreleased
+
+Engineer-reported; this role checked no git state, CI or backups. The Pass was never filed before this entry (it was not under *Next up*); filed and shipped together. Reasoning is in the commit messages. Behaviour-neutral.
+- **`ad042fc0`:** `ResampleMethod` and `axis_ppi` move down to `pdfcer-samples`; `pdfcer-preflight` no longer depends on optimize (breaks the fontsub -> preflight -> optimize cycle).
+- **`4aa4d4f1`:** `lower_version` moves to core `edit/` (the only optimize code that opens an `EditSession`).
+- **`5ecbe21b`:** the move. Core re-exports `pdfcer_core::optimize`; every old path resolves; the CLI compiles unchanged. New edges from `pdfcer-optimize`: attach, fontsub, import, structure, prepress; plus `pdfcer-redact` **recorded as layering debt** (optimize only borrows redaction's image decoder, which belongs lower; same debt as the existing ocr -> redact Backlog item about moving image helpers to `pdfcer-image-codec`).
+- **Tests (engineer-reported):** 6,567 passed, 0 failed, 4 ignored (cli, core, optimize, preflight, samples; `--all-features` incl. doctests). Workspace clippy `-D warnings`, rustfmt check, wasm32 core check, workspace `cargo doc` with CI flags, and the crate-layering, code-structure, cross-cutting, core-api-verbs, bypass-paths and string-gaps gates all clean.
+- **A/B (engineer-reported):** 40 fixtures through the optimize presets: 142 output PDFs byte-identical; 160 text reports match after normalising the output-folder name.
+- **Invariant:** `cargo tree -p pdfcer-core`: no GUI crate. Core production lines 173,050 -> 159,529 (-13,521).
+- **Owed (pre-existing, found not caused; engineer will fix next in a follow-up):** an unclosed `<version>` HTML tag in a doc comment at `crates/pdfcer-cli/src/arg_types.rs:768` (kept as is: it is clap `--help` text, where `<version>` reads correctly to the operator); intra-doc links to private items in core's `annot` / `form` / `page` handles (CI's doc flags do not catch them).
+- **Delivered:** architecture only. `FEATURES.md`: no capability change; one structural row added beside the other `X161` crate rows (`[x]` core, cli and gui `—`). `xc: none "structural crate move"`.
+- **Crate-split state:** done = ...plus `optimize`. Remaining: `pageops` and the vector remnant (tangled with each other and with `edit/text_edit`), then `702.3`-`702.6`.
+
 ### `v0.196.0` PUBLISHED, 2026-12-09 (1904th filing); the latest release
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.196.0` is on `26c43906` (the 1903rd filing; bump `757ea0fe`). **CI:** green, every job, on `26c43906`; also green on `56e69d0f` (the earlier fmt red on `2a4631b7` / `242cf815` was fixed by `989d6bf1`). **Carries** (`v0.195.0..v0.196.0`): Passes `837.0`-`841.0` (`X161` splits; `G353`) and `989d6bf1`; their five Shipped headings now read "released in `v0.196.0`".
@@ -31057,7 +31070,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1904th filing; NEWEST): `v0.196.0` PUBLISHED (see *Shipped*); no release in flight.** Annotated tag on `26c43906` (the 1903rd filing; bump `757ea0fe`); CI green on `26c43906` and on `56e69d0f`. GitHub release 8 assets; OneDrive `pdfcer1` = 0.196.0, `pdfcer2` = 0.195.0 (next release writes `pdfcer2`); channel notice written. **Next work:** continue `X161` splits (`optimize` planning pass per the 1901st head below; then `pageops`, the vector remnant), then `702.3`-`702.6`. Next free Pass `842.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
+> **Head (1905th filing; NEWEST): `Pass 842.0` (`ad042fc0`, `4aa4d4f1`, `5ecbe21b`; `X161`) SHIPPED, unreleased (see *Shipped*).** Core's `optimize` is now `pdfcer-optimize`; core production lines 173,050 -> 159,529. **Next work:** the follow-up fixing the two pre-existing doc defects (unclosed `<version>` at `arg_types.rs:768`; intra-doc links to private items in core's `annot` / `form` / `page` handles); then `pageops` and the vector remnant (tangled with each other and with `edit/text_edit`), then `702.3`-`702.6`. Next free Pass `843.0`; decision `236`. Engineer-reported; git, CI and gates not checked from here.
+>
+> **Superseded head (1904th filing): `v0.196.0` PUBLISHED (see *Shipped*); no release in flight.** Annotated tag on `26c43906` (the 1903rd filing; bump `757ea0fe`); CI green on `26c43906` and on `56e69d0f`. GitHub release 8 assets; OneDrive `pdfcer1` = 0.196.0, `pdfcer2` = 0.195.0 (next release writes `pdfcer2`); channel notice written. **Next work:** continue `X161` splits (`optimize` planning pass per the 1901st head below; then `pageops`, the vector remnant), then `702.3`-`702.6`. Next free Pass `842.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
 >
 > **Superseded head (1903rd filing): `v0.196.0` release IN PROGRESS; version bump `757ea0fe` (see *Shipped*).** The bump moves the workspace version and internal crate pins in `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`, 0.195.0 -> 0.196.0 (engineer-reported); `fuzz/Cargo.lock` also picked up `pdfcer-samples` and the dependency edges of `838.0`-`840.0` (it had been stale). Carries everything since `v0.195.0` (tag on `36fb9379`): `837.0`, `838.0`, `839.0`, `840.0`, `841.0` (`G353`) and the CI fmt fix `989d6bf1`; those five Shipped headings now read "releasing in `v0.196.0`". The `G353` round is complete (`G352` and `G353` both answered). **Remaining:** push, read CI from GitHub, tag `v0.196.0` on the commit filing this bump once CI is green, package, fresh-folder smoke, publish; OneDrive slot `pdfcer1` (`pdfcer2` holds `0.195.0`). Next free Pass `842.0` (carried from the 1902nd head; not re-grepped from here); decision `236`. Engineer-reported; git, CI and the python gates not checked from here.
 >
