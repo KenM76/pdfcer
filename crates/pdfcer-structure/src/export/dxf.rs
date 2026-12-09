@@ -98,7 +98,7 @@
 //! never a parametric model. It is the right tool for tracing a legacy
 //! drawing or a supplier's PDF, and it is not a route back to a model.
 
-use pdfcer_geom::geometry::{Bounds, Point, sub};
+use pdfcer_geom::geometry::{Bounds, Point, cubic_at, sub};
 use pdfcer_vector::decompose::{
     PageObjects, PathObject, Segment, Subpath, TextObject, VectorObject,
 };
@@ -1198,15 +1198,6 @@ fn cross(a: Point, b: Point) -> f64 {
 
 fn dist(a: Point, b: Point) -> f64 {
     (a.x - b.x).hypot(a.y - b.y)
-}
-
-fn cubic_at(p0: Point, c1: Point, c2: Point, p3: Point, t: f64) -> Point {
-    let u = 1.0 - t;
-    let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
-    Point::new(
-        a * p0.x + b * c1.x + c * c2.x + d * p3.x,
-        a * p0.y + b * c1.y + c * c2.y + d * p3.y,
-    )
 }
 
 /// Where the NORMALS at the two endpoints meet — the centre a circular
