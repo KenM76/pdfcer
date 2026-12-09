@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1909th filing) — `Pass 847.0` shipped: document compare moves into the new crate `pdfcer-compare` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 847.0` (decision 235; minted and shipped here): `689ade2f` (prep: session-marking half to core `edit/compare_marks/`; worker original `48c5f5dd`), `04229c39` (the move; new crate 0.196.0, tier 2, depends only on `pdfcer-model`, `pdfcer-text`, `thiserror`; core `compare.rs` re-exports; worker original `620a5278`). First split crate under the full lint block incl. `arithmetic_side_effects`: 48 sites fixed with saturating ops. No `#[doc(hidden)]`, no new layering edges, no debt added or retired.
+- Tests: `pdfcer-compare` 3 + 1 doctest; core lib 726, tests/all 3,701 (2 ignored), doctests 99; cli 137 + 1,232 (2 ignored) + 1. A/B 72 pairs x 8 modes = 576 runs match; 213 PDFs byte-identical; before-vs-before also 576/576. Core production lines: worker counter 104,219 -> 103,263 (-956); `846.0` counter ~104,447 -> ~103,491 (counter-specific).
+- Edited: `ROADMAP.md` (Shipped `847.0`, Next up head), `FEATURES.md` (one structural `X161` row), `NEXT_SESSION.md` (1908th paragraph marked superseded). **Decisions:** none (next free 236); next free Pass `848.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0`, `846.0`, `847.0` are on `x-filing`, unreleased.
+
+**For next session:** decide what of `edit` is a feature versus the session itself; scope `702.3`-`702.6`; remaining in core is `edit`, `xcut`, small files; `Pass 844.0` stays Backlog.
+
 ## 2026-12-09 (1908th filing) — `Pass 846.0` shipped: core's `text_edit` moves into the new crate `pdfcer-text-edit` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
