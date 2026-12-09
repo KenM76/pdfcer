@@ -103,13 +103,11 @@ fn refuse_if_encrypted(core: &SessionCore) -> Result<(), FormEditError> {
 }
 
 /// Refuse when a certification signature's `/P` forbids a structural change
-/// (ISO 32000-1 §12.8.2.2); the twin of core's `check_certification`.
+/// (ISO 32000-1 §12.8.2.2).
 fn check_certification(core: &SessionCore) -> Result<SignatureCensus, FormEditError> {
     let found = census(core);
-    if found.forbids_structural_change() {
-        return Err(FormEditError::CertificationForbidsChange {
-            permission: found.certification_permission.unwrap_or(2),
-        });
+    if let Some(permission) = found.structural_refusal() {
+        return Err(FormEditError::CertificationForbidsChange { permission });
     }
     Ok(found)
 }

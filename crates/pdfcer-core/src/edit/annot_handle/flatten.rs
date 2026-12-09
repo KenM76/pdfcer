@@ -207,7 +207,7 @@ fn flatten_annotations(
             objects.push(shared);
         }
         if written.insert(slot.id) {
-            objects.push(this.page_write(slot.id, updated));
+            objects.push(this.core.dict_write(slot.id, updated));
         }
     }
     for id in &replies {

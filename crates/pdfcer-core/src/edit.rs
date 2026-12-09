@@ -10823,10 +10823,8 @@ impl EditSession {
             return Err(OlError::Encrypted);
         }
         let census = crate::signature::census(&*self.core.base);
-        if census.forbids_structural_change() {
-            return Err(OlError::CertificationForbidsChange {
-                permission: census.certification_permission.unwrap_or(2),
-            });
+        if let Some(permission) = census.structural_refusal() {
+            return Err(OlError::CertificationForbidsChange { permission });
         }
         let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
@@ -18756,12 +18754,10 @@ impl EditSession {
     /// rather than made in passing.
     fn check_certification(&self) -> Result<SignatureCensus, EditError> {
         let found = census(&self.graph());
-        if found.forbids_structural_change() {
-            return Err(EditError::CertificationForbidsChange {
-                permission: found.certification_permission.unwrap_or(2),
-            });
+        match found.structural_refusal() {
+            Some(permission) => Err(EditError::CertificationForbidsChange { permission }),
+            None => Ok(found),
         }
-        Ok(found)
     }
 
     /// Whether the unsaved edits include a **structural** change — a page
@@ -23240,14 +23236,10 @@ impl EditSession {
     /// that never states a permission lands here as `P = 2` and is refused —
     /// absence is permissive relative to `P = 1`, not relative to `P = 3`.
     fn check_certification_for_annotation(&self) -> Result<(), EditError> {
-        let found = census(&self.graph());
-        if found.forbids_structural_change() {
-            let permission = found.certification_permission.unwrap_or(2);
-            if permission < 3 {
-                return Err(EditError::CertificationForbidsChange { permission });
-            }
+        match census(&self.graph()).annotation_refusal() {
+            Some(permission) => Err(EditError::CertificationForbidsChange { permission }),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// Shared engine for search/pattern redaction: extract the document's
@@ -26961,13 +26953,13 @@ impl EditSession {
             None => {
                 let mut updated = page.clone();
                 updated.insert(Name::from(b"Annots"), Object::Array(new_refs().collect()));
-                Ok(vec![self.page_write(page_id, updated)])
+                Ok(vec![self.core.dict_write(page_id, updated)])
             }
             Some(Object::Array(mut arr)) => {
                 arr.extend(new_refs());
                 let mut updated = page.clone();
                 updated.insert(Name::from(b"Annots"), Object::Array(arr));
-                Ok(vec![self.page_write(page_id, updated)])
+                Ok(vec![self.core.dict_write(page_id, updated)])
             }
             Some(Object::Reference(array_id)) => {
                 let mut entries = self
@@ -26987,7 +26979,7 @@ impl EditSession {
                             before: None,
                             after: Some(Object::Array(entries)),
                         },
-                        self.page_write(page_id, updated),
+                        self.core.dict_write(page_id, updated),
                     ])
                 } else {
                     // Sole owner: edit the array object in place; the page
@@ -27001,17 +26993,6 @@ impl EditSession {
                 }
             }
             Some(_) => Err(EditError::AnnotsNotAnArray { page: page_id }),
-        }
-    }
-
-    /// An [`ObjectWrite`] replacing `page_id`'s dictionary with `updated`,
-    /// carrying the correct `before` (the session overlay's value, so undo
-    /// restores exactly what was there — possibly nothing).
-    fn page_write(&self, page_id: ObjId, updated: Dict) -> ObjectWrite {
-        ObjectWrite {
-            id: page_id,
-            before: self.core.state.get(&page_id).cloned(),
-            after: Some(Object::Dict(updated)),
         }
     }
 

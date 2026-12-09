@@ -354,7 +354,7 @@ fn delete_annotation(
         let mut updated = page_dict.clone();
         match this.remove_from_annots(&mut updated, &removing)? {
             Some(shared) => objects.push(shared),
-            None => objects.push(this.page_write(pid, updated)),
+            None => objects.push(this.core.dict_write(pid, updated)),
         }
     }
 

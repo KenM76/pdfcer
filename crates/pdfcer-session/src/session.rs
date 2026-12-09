@@ -13,7 +13,7 @@ use pdfcer_model::object::{Dict, IndirectObject, ObjId, Object, Stream};
 use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::StreamSource;
 
-use crate::history::{self, Entry};
+use crate::history::{self, Entry, ObjectWrite};
 
 /// The message every encrypted-document edit refusal carries (re-exported
 /// as `pdfcer_core::edit::ENCRYPTED_EDIT_REFUSED`). It names no shell
@@ -107,6 +107,18 @@ impl SessionCore {
         self.state
             .get(&id)
             .or_else(|| self.base.get(id).map(|io: &IndirectObject| &io.value))
+    }
+
+    /// An [`ObjectWrite`] replacing `id` with the dictionary `updated`, with
+    /// the overlay's value as `before` so undo restores exactly what was
+    /// there (possibly nothing).
+    #[must_use]
+    pub fn dict_write(&self, id: ObjId, updated: Dict) -> ObjectWrite {
+        ObjectWrite {
+            id,
+            before: self.state.get(&id).cloned(),
+            after: Some(Object::Dict(updated)),
+        }
     }
 
     /// Allocate the next object number for a created object, or `None`

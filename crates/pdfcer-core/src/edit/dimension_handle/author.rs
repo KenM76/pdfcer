@@ -344,7 +344,7 @@ fn delete_dimension(this: &mut EditSession, dimension: DimensionId) -> Result<()
     // no-op write that inflates the dirty set.
     match this.remove_from_annots(&mut updated, &[annot_id])? {
         Some(shared) => objects.push(shared),
-        None => objects.push(this.page_write(page_id, updated)),
+        None => objects.push(this.core.dict_write(page_id, updated)),
     }
 
     let detached = this.detach_for_delete(&mut model, dimension);

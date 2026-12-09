@@ -334,6 +334,23 @@ impl SignatureCensus {
     pub const fn forbids_structural_change(&self) -> bool {
         self.perms_enforced && self.signatures > 0
     }
+
+    /// The certification `/P` that refuses a structural change, or `None`
+    /// when the change is allowed. `/P` defaults to 2 (§12.8.2.2 Table 254).
+    #[must_use]
+    pub fn structural_refusal(&self) -> Option<u8> {
+        self.forbids_structural_change()
+            .then(|| self.certification_permission.unwrap_or(2))
+    }
+
+    /// The certification `/P` that refuses an annotation change, or `None`
+    /// when it is allowed: `/P 3` permits annotation creation, deletion and
+    /// modification (§12.8.2.2 Table 254).
+    #[must_use]
+    pub fn annotation_refusal(&self) -> Option<u8> {
+        self.structural_refusal()
+            .filter(|&permission| permission < 3)
+    }
 }
 
 /// Take a signature census over `graph`.

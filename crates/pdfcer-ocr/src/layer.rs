@@ -703,10 +703,8 @@ fn one_shot_guards(doc: &Document) -> Result<(), OcrLayerError> {
         return Err(OcrLayerError::Encrypted);
     }
     let census = pdfcer_session::signature_status::census(doc);
-    if census.forbids_structural_change() {
-        return Err(OcrLayerError::CertificationForbidsChange {
-            permission: census.certification_permission.unwrap_or(2),
-        });
+    if let Some(permission) = census.structural_refusal() {
+        return Err(OcrLayerError::CertificationForbidsChange { permission });
     }
     Ok(())
 }

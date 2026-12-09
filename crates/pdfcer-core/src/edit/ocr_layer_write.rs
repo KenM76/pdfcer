@@ -23,10 +23,8 @@ impl EditSession {
             return Err(OcrLayerError::Encrypted);
         }
         let census = crate::signature::census(&*self.core.base);
-        if census.forbids_structural_change() {
-            return Err(OcrLayerError::CertificationForbidsChange {
-                permission: census.certification_permission.unwrap_or(2),
-            });
+        if let Some(permission) = census.structural_refusal() {
+            return Err(OcrLayerError::CertificationForbidsChange { permission });
         }
         let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {

@@ -211,7 +211,7 @@ pub fn reorder_annotations<H: SessionHost + ?Sized>(
         Holder::Inline => {
             let mut updated = page.clone();
             updated.insert(Name::from(b"Annots"), Object::Array(reordered));
-            vec![page_write(host.core(), page_id, updated)]
+            vec![host.core().dict_write(page_id, updated)]
         }
         Holder::Indirect(array_id) => {
             if annots_array_is_shared(host.core(), array_id, &slots) {
@@ -225,7 +225,7 @@ pub fn reorder_annotations<H: SessionHost + ?Sized>(
                         before: None,
                         after: Some(Object::Array(reordered)),
                     },
-                    page_write(host.core(), page_id, updated),
+                    host.core().dict_write(page_id, updated),
                 ]
             } else {
                 vec![ObjectWrite {
@@ -486,16 +486,6 @@ pub fn annots_array_is_shared(core: &SessionCore, array_id: ObjId, slots: &[Page
         }
     }
     false
-}
-
-/// An [`ObjectWrite`] replacing `page_id`'s dictionary with `updated`, with
-/// the overlay's value as `before` so undo restores exactly what was there.
-fn page_write(core: &SessionCore, page_id: ObjId, updated: Dict) -> ObjectWrite {
-    ObjectWrite {
-        id: page_id,
-        before: core.state.get(&page_id).cloned(),
-        after: Some(Object::Dict(updated)),
-    }
 }
 
 /// `from[p]` is the old index of the entry now at `p`; the result maps each

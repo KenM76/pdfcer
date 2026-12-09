@@ -140,30 +140,21 @@ pub fn existing_appearance_id(annot: &Dict) -> Option<ObjId> {
 }
 
 /// Refuse when a certification signature's `/P` forbids a structural change
-/// (ISO 32000-1 §12.8.2.2); the twin of core's `check_certification`.
+/// (ISO 32000-1 §12.8.2.2).
 fn check_certification(core: &SessionCore) -> Result<(), AnnotEditError> {
-    let found = census(core);
-    if found.forbids_structural_change() {
-        return Err(AnnotEditError::CertificationForbidsChange {
-            permission: found.certification_permission.unwrap_or(2),
-        });
+    match census(core).structural_refusal() {
+        Some(permission) => Err(AnnotEditError::CertificationForbidsChange { permission }),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// The certification gate for annotation changes: permissive at `/P 3`
-/// (§12.8.2.2 Table 254, "annotation creation, deletion, and
-/// modification"), with `/P` defaulting to 2. The twin of core's
-/// `check_certification_for_annotation`.
+/// (§12.8.2.2 Table 254).
 fn check_certification_for_annotation(core: &SessionCore) -> Result<(), AnnotEditError> {
-    let found = census(core);
-    if found.forbids_structural_change() {
-        let permission = found.certification_permission.unwrap_or(2);
-        if permission < 3 {
-            return Err(AnnotEditError::CertificationForbidsChange { permission });
-        }
+    match census(core).annotation_refusal() {
+        Some(permission) => Err(AnnotEditError::CertificationForbidsChange { permission }),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// Whether `layer` is a dictionary listed in `/OCProperties /OCGs`

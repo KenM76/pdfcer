@@ -219,7 +219,7 @@ impl EditSession {
         if !xobjects.is_empty() {
             self.add_page_xobjects(&mut updated, page_id, &xobjects, slots);
         }
-        objects.push(self.page_write(page_id, updated));
+        objects.push(self.core.dict_write(page_id, updated));
         Ok(())
     }
 

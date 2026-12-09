@@ -208,7 +208,7 @@ fn delete_redaction_mark(this: &mut EditSession, annot_id: ObjId) -> Result<(), 
     // case would be a no-op write that inflates the dirty set.
     match this.remove_from_annots(&mut updated, &[annot_id])? {
         Some(shared) => objects.push(shared),
-        None => objects.push(this.page_write(page_id, updated)),
+        None => objects.push(this.core.dict_write(page_id, updated)),
     }
 
     // Collateral filter: a mark is recognised by attacker-writable facts

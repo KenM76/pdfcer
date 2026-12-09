@@ -395,7 +395,7 @@ impl EditSession {
             self.append_page_content(&mut updated, overlay, &mut wrap, &mut objects)?;
             self.add_page_xobjects(&mut updated, page_id, &xobjects, slots);
         }
-        objects.push(self.page_write(page_id, updated));
+        objects.push(self.core.dict_write(page_id, updated));
         self.commit_print_step(objects, Vec::new());
         Ok(())
     }

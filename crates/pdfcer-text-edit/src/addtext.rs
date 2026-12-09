@@ -916,10 +916,8 @@ pub fn refuse_if_certification_forbids<G: ObjectGraph + ?Sized>(
     graph: &G,
 ) -> Result<(), AddTextError> {
     let census = pdfcer_sign::signature::census(graph);
-    if census.forbids_structural_change() {
-        return Err(AddTextError::CertificationForbidsChange {
-            permission: census.certification_permission.unwrap_or(2),
-        });
+    if let Some(permission) = census.structural_refusal() {
+        return Err(AddTextError::CertificationForbidsChange { permission });
     }
     Ok(())
 }
