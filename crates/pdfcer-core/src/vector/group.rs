@@ -15,8 +15,8 @@ use super::edit::VectorEditError;
 use super::geometry::{Bounds, Matrix, Point};
 use super::restack::{GsResources, RestackLimitReason, gather};
 use crate::content::ContentStream;
+use crate::edit::region::{ResourceUse, rewrite_with};
 use crate::object::{Dict, Name, Object};
-use crate::pageops::region::{ResourceUse, rewrite_with};
 use crate::writer::content::emit_number;
 
 /// The `/PieceInfo` key a group's marker is written under (§14.5: the

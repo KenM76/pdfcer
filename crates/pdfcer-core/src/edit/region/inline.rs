@@ -18,7 +18,8 @@ use crate::vector::{Bounds, ImageSource, Matrix, VectorObject, decompose_page};
 use crate::view::DocumentView;
 use crate::writer::{DirtySet, SaveOptions, save_full};
 
-use super::{PageOpError, RegionError, RegionReport};
+use super::{RegionError, RegionReport};
+use crate::pageops::PageOpError;
 
 /// Form nesting depth inlined before the rest is left as it is.
 const MAX_PASSES: usize = 32;

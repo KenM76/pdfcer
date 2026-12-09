@@ -49,7 +49,7 @@ use crate::redact::{
 use crate::view::DocumentView;
 use crate::writer::{SaveOptions, WriteError};
 
-use super::{AssembleOptions, OutlinePolicy, PageOpError, assemble};
+use crate::pageops::{AssembleOptions, OutlinePolicy, PageOpError, assemble};
 
 /// How the exported region should look: the viewer state to reproduce.
 ///

@@ -15,7 +15,8 @@ use crate::page_tree::{self, Rect};
 use crate::vartext::Quadding;
 use crate::writer::{DirtySet, SaveOptions, save_full};
 
-use super::{PageOpError, RegionError, RegionReport};
+use super::{RegionError, RegionReport};
+use crate::pageops::PageOpError;
 
 /// Page entries that describe the page outside the region or act on it:
 /// `/Annots` (everything left after flattening), `/Thumb` (a picture of the

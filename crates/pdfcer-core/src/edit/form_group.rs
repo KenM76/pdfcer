@@ -7,9 +7,9 @@ use super::group::{GROUP_PREFIX, Merge, group_form_dict, leaves_fit};
 use super::restack::ext_gstate;
 use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingGraph, PermissionBit};
 use crate::content::ContentStream;
+use crate::edit::region::ResourceUse;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, ObjId, Object};
-use crate::pageops::region::ResourceUse;
 use crate::span::ByteSpan;
 use crate::vector::{
     Bounds, FormLeaf, GroupError, GsResources, ImageSource, Matrix, Point, ResourceKey,

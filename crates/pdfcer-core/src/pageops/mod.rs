@@ -105,7 +105,11 @@ pub(crate) mod dimension_carry;
 mod insert_carry;
 pub mod outline;
 pub mod references;
-pub mod region;
+/// Export a rectangle of one page as a one-page PDF. It drives an edit
+/// session, so it lives in [`crate::edit`]; this path re-exports it.
+pub mod region {
+    pub use crate::edit::region::{RegionError, RegionExport, RegionReport, extract_region};
+}
 pub mod scale;
 pub(crate) mod scale_patterns;
 pub mod separation;

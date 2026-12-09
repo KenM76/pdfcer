@@ -248,6 +248,7 @@ mod optimize_resubset;
 mod optimize_smooth;
 mod optimize_starts;
 mod optimize_version;
+pub(crate) mod region;
 pub use markup_respan::TextMarkupRespan;
 mod link;
 mod opacity_writes;

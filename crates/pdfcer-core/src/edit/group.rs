@@ -8,10 +8,10 @@ use std::ops::Range;
 use super::restack::ext_gstate;
 use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingGraph, PermissionBit};
 use crate::content::ContentStream;
+use crate::edit::region::ResourceUse;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::Page;
-use crate::pageops::region::ResourceUse;
 use crate::vector::{
     Bounds, FormLeaf, GroupError, GsResources, ImageSource, MARKER_KEY, Matrix, PageObjects,
     ResourceKey, VectorObject, form_box, inlined, is_marker, marker, marker_date, paint_outset,
