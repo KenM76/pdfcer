@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1898th filing) — `v0.195.0` PUBLISHED (tag on `36fb9379`)
+
+**Filed (engineer-reported, from the engineer's shell; this role checked no git, CI, GitHub, OneDrive or backup state):**
+- Annotated tag `v0.195.0` on `36fb9379` (the 1897th filing). Bump `d1d40859`, filed in `0cef452d`. CI run `48223206812` on `36fb9379`: success, every job. Earlier run `48218387754` on `0cef452d` failed only "repository audits"; fixed by `dc8b02bf`.
+- Portable `D:\builds\pdfcer-20261208-2244-36fb937`, revision `v0.194.0-44-g36fb9379`, not dirty. Fresh-folder smoke `D:\builds\rel195-smoke2` passed: `--version` 0.195.0, `rotate`, `render-page`, `redact-mark` (the earlier `0cef452d` smoke also ran `validate-pdfa`).
+- GitHub release: 8 assets, `gh-release.py` PASS on sizes: main zip (top folder `pdfcer-v0.195.0/`), add-ons `ocrs` and `tesseract` (fresh), `ocrcer` (carried from `v0.194.0`), four `.sha256`. No crates.io. OneDrive: `pdfcer2` = 0.195.0, `pdfcer1` = 0.194.0; next release writes `pdfcer1`.
+- `verify-release.py`: all ok bar "working tree clean" (8 agent-memory and scratch paths; the standing exception).
+- Channel: `notice_2026-12-08_release_v0.195.0.md` (`G351` / `G352` shipped; `X161` / `X066` progress for pdfcraft); the `G351` / `G352` replies date from the 1895th filing.
+- **Release-notes correction checked:** old `pdfcer_core::` paths re-export the moved crates except `pdfcer_prepress`. By `Grep`: core's `lib.rs` has `pub use pdfcer_{redact,settings,sign,threed,xfa}` but `pub mod prepress;`, whose `mod.rs` `pub use`s the moved items by name (core keeps the editing verbs, PDF/X conversion, overprint use). Per `828.0` that is intent; no Backlog item.
+- `ROADMAP.md`: `v0.195.0` PUBLISHED entry; 1897th head marked superseded; **16** Shipped headings (by `Grep` count) now read "released in `v0.195.0`"; `v0.194.0` heading marked superseded as latest; *Next up* head replaced. `FEATURES.md`: no change. **Decisions:** none.
+
+**For next session:** no release in flight. Continue `X161` splits: `ocr`, `optimize`, `pageops`, `vector` are two-way with `edit` / `text_edit` and need a design step; then `702.3`-`702.6`. Next free Pass `837.0`; decision 236.
+
 ## 2026-12-08 (1897th filing) — gate fix `dc8b02bf`; v0.195.0 tag moves
 
 **Filed (engineer-reported; git, push, CI not checked from here):**
