@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1911th filing) — `Pass 849.0` shipped: annotation edit verbs move from core into `pdfcer-annot` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 849.0` (decisions 230, 234, 235; minted and shipped here): `16bfa5fb` (worker original `ab231c2b`) plus a dedup follow-up (cited by title only: "refactor: one certification gate and one page-dict write in the session base (Pass 849.0, X161)" (`eec7b703`)). Flags / open / layer / reorder / move / rotate / set-rotation verbs move to `pdfcer_annot::verbs` (`#[doc(hidden)]`, generic over `SessionHost`); nine outcome types to `pdfcer_annot::annot_change`, re-exported from `pdfcer_core::edit`. `AnnotEditError` (19 variants) mapped back to core. No public signature change; only new dependency `pdfcer-annot` -> `pdfcer-session`.
+- Dedup follow-up: `structural_refusal` / `annotation_refusal` / `dict_write` in `pdfcer-session`; six copies of the structural gate collapsed across core, annot, forms, ocr, text-edit.
+- Stayed in core: create / geometry / media / resize / style (need `annot_author` in forms; cycle); delete / flatten / notes / read / forwarders / copy-cut (depend on dimension, redact, vector, forms).
+- Debt: five entries renamed; `edit.rs` 34,957 -> 34,353; `EditSession` methods 851 -> 849; structure gate 515 entries, clean.
+- Tests `--all-features`: worker 5,988 passed; post-dedup rerun green, 0 failed. A/B 1,082 runs: 525 identical PDFs, 0 differing, 0 stdout / stderr / exit diffs. Core production lines (worker counter) 101,074 -> 99,608 (-1,466); annot +2,105.
+- Edited: `ROADMAP.md` (Shipped `849.0`, Next up head), `NEXT_SESSION.md` (1910th paragraph marked superseded). `FEATURES.md` unchanged. **Decisions:** none (next free 236); next free Pass `850.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0`-`849.0` are on `x-filing`, unreleased.
+
+**For next session:** remaining annotation and form-handle work in core (both blocked by cycles or tier order); what of `edit` is a feature versus the session itself; scope `702.3`-`702.6`; `Pass 844.0` stays Backlog.
+
 ## 2026-12-09 (1910th filing) — `Pass 848.0` shipped: form action verbs move from core into `pdfcer-forms` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
