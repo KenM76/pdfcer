@@ -3,9 +3,9 @@
 
 use crate::edit::{CommandKind, EditSession};
 
-use super::CompareReport;
 use super::region_marks::{RegionMark, RegionReport, mark_regions};
 use super::result::{ResultError, ResultOptions, ResultReport, mark_changes};
+use crate::compare::CompareReport;
 
 /// What [`mark_comparison`] did.
 #[derive(Debug, Clone)]
@@ -104,7 +104,7 @@ mod tests {
     use crate::text_edit::placetext::PlaceTextError;
 
     fn session() -> EditSession {
-        let bytes = include_bytes!("../../../../fixtures/synthetic/hello.pdf");
+        let bytes = include_bytes!("../../../../../fixtures/synthetic/hello.pdf");
         EditSession::new(Document::from_bytes(bytes.to_vec()).expect("fixture parses"))
     }
 

@@ -8,7 +8,7 @@ use pdfcer_model::page_tree::Rect;
 use super::diff::Op;
 use super::words::{Style, Word, union};
 use super::{Change, ChangeKind, FormattingDelta, Place, Side};
-use crate::text_extract::TextColor;
+use pdfcer_text::text_extract::TextColor;
 
 /// Size differences up to this many points are not formatting changes.
 const SIZE_TOLERANCE: f32 = 0.05;

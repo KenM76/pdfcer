@@ -117,9 +117,9 @@ builds `--no-default-features`, so both configurations compile.
 | Get the byte-exact origin of a glyph (for editing) | `ExtractOptions::default().with_provenance(true)` then `ExtractedGlyph::provenance` — `mod.rs`, `mod.rs` | §8.4 |
 | Separate OCR-layer text from the page's own | `ExtractOptions::default().with_ocr_layer(OcrLayerFilter::OnlyOcrLayer)`, or read `TextRun::in_ocr_layer` — `ocr_layer.rs` | §8.2 |
 | Compare two documents' text, with page places | `compare::compare_documents(&Document, &Document, &CompareOptions)` — `compare/mod.rs` | §8.10 |
-| Mark a comparison's changes on the new document | `compare::mark_changes(&mut EditSession, &CompareReport, &ResultOptions)` — `compare/result.rs` | §8.10 |
-| Mark a visual comparison's changed regions on the new document | `compare::mark_regions(&mut EditSession, &[RegionMark], &ResultOptions)` — `compare/region_marks.rs` | §8.10 |
-| Mark both kinds as one undo entry | `compare::mark_comparison(&mut EditSession, Option<&[RegionMark]>, &CompareReport, &ResultOptions)` — `compare/mark_all.rs` | §8.10 |
+| Mark a comparison's changes on the new document | `compare::mark_changes(&mut EditSession, &CompareReport, &ResultOptions)` — `edit/compare_marks/result.rs` | §8.10 |
+| Mark a visual comparison's changed regions on the new document | `compare::mark_regions(&mut EditSession, &[RegionMark], &ResultOptions)` — `edit/compare_marks/region_marks.rs` | §8.10 |
+| Mark both kinds as one undo entry | `compare::mark_comparison(&mut EditSession, Option<&[RegionMark]>, &CompareReport, &ResultOptions)` — `edit/compare_marks/mark_all.rs` | §8.10 |
 | Search for text across the document | `EditSession::find_text_with(&needle, &TextSearchOptions)` — `edit.rs` **(read-only in effect, but needs a session)** | §8.5 |
 | Search for text **and learn what was unreadable** | `EditSession::search_text(&needle, &TextSearchOptions)` — `edit.rs` → `TextSearch { matches, diagnostics }` | §8.5 |
 | Render-setting preset for a subset standard (PDF/X, PDF/A, PDF/UA) | `pdfcer_core::settings::presets::RenderPreset::for_standard(RenderStandard)` | §8.5a |
@@ -2124,7 +2124,7 @@ new), `formatting: Option<FormattingDelta>` (`size`, `weight`, `color`, each
 permission — the same rule as text extraction), `NoSuchPage { side, index,
 count }`, `Extract { side, source }`.
 
-**Annotated result (`Pass 645.1`)** — `compare/result.rs`.
+**Annotated result (`Pass 645.1`)** — `edit/compare_marks/result.rs`.
 `compare::mark_changes(&mut EditSession, &CompareReport, &ResultOptions) ->
 Result<ResultReport, ResultError>` marks the report's changes on a session
 holding the **NEW** document it was computed against (page indices are used
@@ -2153,7 +2153,7 @@ evicts one old entry, not one per mark. Do not `coalesce_last` after it.
   page (`pdfcer_render::VisualCompareReport::summary_note()` is the visual
   comparison's).
 
-**Region marks (`Pass 645.2`)** — `compare/region_marks.rs`. Core cannot
+**Region marks (`Pass 645.2`)** — `edit/compare_marks/region_marks.rs`. Core cannot
 render, so a visual comparison's regions arrive already in each page's
 default user space (`pdfcer_render::visual_compare`, `03-capabilities.md`
 §7). `compare::mark_regions(&mut EditSession, &[RegionMark], &ResultOptions)
@@ -2172,7 +2172,7 @@ default user space (`pdfcer_render::visual_compare`, `03-capabilities.md`
   page, which shifts every page index by one.
 - ONE undo entry, `CommandKind::MarkComparison`, as `mark_changes`.
 
-**Both at once (`Pass 646.4`)** — `compare/mark_all.rs`.
+**Both at once (`Pass 646.4`)** — `edit/compare_marks/mark_all.rs`.
 `compare::mark_comparison(&mut EditSession, Option<&[RegionMark]>,
 &CompareReport, &ResultOptions) -> Result<ComparisonMarks, Box<MarkComparisonError>>`
 runs `mark_regions` (when given) then `mark_changes`, in that order, as

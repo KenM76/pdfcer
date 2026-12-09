@@ -16,25 +16,21 @@
 
 mod changes;
 mod diff;
-mod mark_all;
-mod region_marks;
-mod result;
 mod words;
 
-pub use mark_all::{ComparisonMarks, MarkComparisonError, mark_comparison};
-pub use region_marks::{RegionKind, RegionMark, RegionReport, mark_regions};
-pub use result::{
-    DELETED_COLOR, FORMATTING_COLOR, INSERTED_COLOR, REPLACED_COLOR, ResultError, ResultOptions,
-    ResultReport, Unmarked, mark_changes,
+pub use crate::edit::compare_marks::{
+    ComparisonMarks, DELETED_COLOR, FORMATTING_COLOR, INSERTED_COLOR, MarkComparisonError,
+    REPLACED_COLOR, RegionKind, RegionMark, RegionReport, ResultError, ResultOptions, ResultReport,
+    Unmarked, mark_changes, mark_comparison, mark_regions,
 };
 
 use std::ops::Range;
 
 use pdfcer_model::page_tree::{self, Rect};
 
-use crate::crypto::PermissionBit;
-use crate::document::Document;
-use crate::text_extract::{self, ExtractError, ExtractOptions, TextColor};
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::document::Document;
+use pdfcer_text::text_extract::{self, ExtractError, ExtractOptions, TextColor};
 use words::Word;
 
 /// Default for [`CompareOptions::step_budget`].

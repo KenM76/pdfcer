@@ -13,7 +13,7 @@ use crate::pageops::InsertPosition;
 use crate::text_edit::{PageTemplate, PlaceTextError, PlaceTextReport};
 use pdfcer_model::page_tree::Rect;
 
-use super::{Change, ChangeKind, CompareReport, Place, Side};
+use crate::compare::{Change, ChangeKind, CompareReport, Place, Side};
 
 /// Highlight colour of an inserted stretch.
 pub const INSERTED_COLOR: Color = Color::Rgb(0.25, 0.55, 1.0);

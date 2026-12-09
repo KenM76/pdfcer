@@ -7,7 +7,7 @@
 
 use pdfcer_model::page_tree::Rect;
 
-use crate::text_extract::{PageText, TextColor, TextOrigin, TextRun};
+use pdfcer_text::text_extract::{PageText, TextColor, TextOrigin, TextRun};
 
 /// One word, with where it was drawn and how it looked.
 #[derive(Debug, Clone)]

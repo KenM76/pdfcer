@@ -92,6 +92,7 @@ pub use batch_transform::AnnotationBatchOutcome;
 mod block_text;
 mod button_icon;
 mod checkpoint;
+pub(crate) mod compare_marks;
 mod convert_colours;
 mod history_transfer;
 mod ink_manager;
