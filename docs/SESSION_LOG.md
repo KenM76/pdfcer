@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1908th filing) — `Pass 846.0` shipped: core's `text_edit` moves into the new crate `pdfcer-text-edit` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 846.0` (decision 235; minted and shipped here): `4d3afb37` (`text_edit` stops reaching up into `edit`; prep), `fc037748` (the move; new crate 0.196.0, tier 2; core keeps a facade that adds `set_format`). 9 new same-tier layering edges with reasons; layering gate clean. Debt: none added, one retired (`set_format` baseline 144 -> 141 lines as `set_format_undecorated`; `Walk::new` documented). ~60 items `#[doc(hidden)] pub`; four session-dependent tests moved to core.
+- Tests: core `--all-features` 3,701 + 729 + 100 doctests + 1, 0 failed, 2 ignored; text-edit 194 + 34 doctests; cli 137 + 1,232. A/B 3,020 CLI cases over 426 fixtures, 3,014 byte-identical; the other 6 are encrypted-fixture runs that differ on the BEFORE binary too (random IV; same class as `Pass 844.0`, observation added there). Core production lines (843.0 counter) 143,302 -> 104,447 (-38,855); new crate 38,649.
+- Edited: `ROADMAP.md` (Shipped `846.0`, Next up head, `844.0` observation), `FEATURES.md` (one structural `X161` row), `NEXT_SESSION.md` (1907th paragraph marked superseded). **Decisions:** none (next free 236); next free Pass `847.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0`, `846.0` are on `x-filing`, unreleased.
+
+**For next session:** measure whether `compare` moves; scope `702.3`-`702.6`; remaining in core is `edit` (the EditSession), `compare`, `xcut`, small files; `Pass 844.0` stays Backlog.
+
 ## 2026-12-09 (1907th filing) — `Pass 845.0` shipped: the rest of core's `vector` moves into `pdfcer-vector` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
