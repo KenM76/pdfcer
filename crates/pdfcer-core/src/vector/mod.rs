@@ -62,6 +62,7 @@ mod image_hit;
 /// CAD-style "dimension between these two edges" workflow needs.
 pub mod linepick;
 pub(crate) mod path_geom;
+pub(crate) mod rename;
 mod restack;
 mod restack_reset;
 mod restack_state;
@@ -76,7 +77,6 @@ pub mod text_locate;
 
 // Re-export the primary surface at `crate::vector::…` so callers do not
 // reach through the submodule paths for the everyday types.
-pub use crate::edit::is_group_form;
 pub use centerline::{
     CENTERLINE_ASPECT_THRESHOLD, CenterlineCandidate, derive_from_path, page_candidates,
 };
@@ -110,8 +110,9 @@ pub use edit::{
 };
 pub use geometry::{Bounds, Matrix, Point, Rgb, cubic_from_v, cubic_from_y, rect_corners};
 pub use group::GroupError;
+pub use group::is_group_form;
 pub(crate) use group::{
-    MARKER_KEY, ResourceKey, form_box, inlined, is_marker, marker, marker_date, paint_outset,
+    MARKER_KEY, ResourceKey, form_box, inlined, is_group_dict, marker, marker_date, paint_outset,
     plan_group, used_resources,
 };
 pub use hit::{

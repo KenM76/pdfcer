@@ -8,13 +8,13 @@ use std::ops::Range;
 use super::restack::ext_gstate;
 use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingGraph, PermissionBit};
 use crate::content::ContentStream;
-use crate::edit::region::ResourceUse;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::Page;
+use crate::vector::rename::ResourceUse;
 use crate::vector::{
     Bounds, FormLeaf, GroupError, GsResources, ImageSource, MARKER_KEY, Matrix, PageObjects,
-    ResourceKey, VectorObject, form_box, inlined, is_marker, marker, marker_date, paint_outset,
+    ResourceKey, VectorObject, form_box, inlined, is_group_dict, marker, marker_date, paint_outset,
     plan_group, used_resources,
 };
 
@@ -262,26 +262,6 @@ pub(super) struct FormShape {
     pub(super) resources: Option<Dict>,
     /// Whether pdfcer made it as a group.
     pub(super) group: bool,
-}
-
-fn is_group_dict<G: ObjectGraph + ?Sized>(graph: &G, form: &Dict) -> bool {
-    form.get(b"PieceInfo")
-        .and_then(|o| graph.resolve(o).as_dict())
-        .and_then(|p| p.get(MARKER_KEY))
-        .and_then(|o| graph.resolve(o).as_dict())
-        .is_some_and(is_marker)
-}
-
-/// Whether `form` is a group [`EditSession::group_objects`] made, rather
-/// than a form XObject that came with the document.
-///
-/// Read from the form's `/PieceInfo` `/pdfcer` entry (ISO 32000-1 §14.5),
-/// so it survives save and reopen; a group inside a group answers for
-/// itself. `form` is [`crate::vector::ImageObject::xobject`] of an object
-/// whose source is [`ImageSource::Form`].
-#[must_use]
-pub fn is_group_form<G: ObjectGraph + ?Sized>(graph: &G, form: ObjId) -> bool {
-    matches!(graph.value(form), Some(Object::Stream(s)) if is_group_dict(graph, &s.dict))
 }
 
 /// The form drawn at `object_index`: its object, the matrix in force at

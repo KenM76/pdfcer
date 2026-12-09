@@ -5574,26 +5574,7 @@ pub(crate) fn emit_tm(m: [f64; 6]) -> Vec<u8> {
     out
 }
 
-/// Splice sorted, non-overlapping `(start, end, bytes)` edits into `buf`.
-pub(crate) fn splice(buf: &[u8], edits: &mut [(usize, usize, Vec<u8>)]) -> Vec<u8> {
-    edits.sort_by_key(|e| e.0);
-    let mut out = Vec::with_capacity(buf.len());
-    let mut cursor = 0usize;
-    for (start, end, bytes) in edits.iter() {
-        if *start < cursor {
-            continue; // defensive: skip an overlapping edit
-        }
-        if let Some(gap) = buf.get(cursor..*start) {
-            out.extend_from_slice(gap);
-        }
-        out.extend_from_slice(bytes);
-        cursor = *end;
-    }
-    if let Some(tail) = buf.get(cursor..) {
-        out.extend_from_slice(tail);
-    }
-    out
-}
+pub(crate) use crate::vector::edit::splice;
 
 // ===================================================================
 // Save (incremental, R34/R70)

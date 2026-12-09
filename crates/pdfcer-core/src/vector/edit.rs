@@ -105,7 +105,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::annot_author::Color;
 use crate::content::{ContentStream, ContentToken, ContentTokenKind};
-use crate::text_edit::edit::splice;
 use crate::writer::content::emit_number;
 
 use super::decompose::{
@@ -5253,6 +5252,27 @@ pub fn remap_index_after_delete(index: usize, deleted: &[usize]) -> Option<usize
     below.sort_unstable();
     below.dedup();
     Some(index - below.len())
+}
+
+/// Splice sorted, non-overlapping `(start, end, bytes)` edits into `buf`.
+pub(crate) fn splice(buf: &[u8], edits: &mut [(usize, usize, Vec<u8>)]) -> Vec<u8> {
+    edits.sort_by_key(|e| e.0);
+    let mut out = Vec::with_capacity(buf.len());
+    let mut cursor = 0usize;
+    for (start, end, bytes) in edits.iter() {
+        if *start < cursor {
+            continue; // defensive: skip an overlapping edit
+        }
+        if let Some(gap) = buf.get(cursor..*start) {
+            out.extend_from_slice(gap);
+        }
+        out.extend_from_slice(bytes);
+        cursor = *end;
+    }
+    if let Some(tail) = buf.get(cursor..) {
+        out.extend_from_slice(tail);
+    }
+    out
 }
 
 #[cfg(test)]

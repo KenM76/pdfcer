@@ -13,10 +13,11 @@ use std::collections::BTreeSet;
 use super::decompose::VectorObject;
 use super::edit::VectorEditError;
 use super::geometry::{Bounds, Matrix, Point};
+use super::rename::{ResourceUse, rewrite_with};
 use super::restack::{GsResources, RestackLimitReason, gather};
 use crate::content::ContentStream;
-use crate::edit::region::{ResourceUse, rewrite_with};
-use crate::object::{Dict, Name, Object};
+use crate::graph::ObjectGraph;
+use crate::object::{Dict, Name, ObjId, Object};
 use crate::writer::content::emit_number;
 
 /// The `/PieceInfo` key a group's marker is written under (§14.5: the
@@ -306,4 +307,24 @@ pub(crate) fn is_marker(piece_data: &Dict) -> bool {
         .get(b"Private")
         .and_then(Object::as_dict)
         .is_some_and(|p| matches!(p.get(b"Group"), Some(Object::Boolean(true))))
+}
+
+pub(crate) fn is_group_dict<G: ObjectGraph + ?Sized>(graph: &G, form: &Dict) -> bool {
+    form.get(b"PieceInfo")
+        .and_then(|o| graph.resolve(o).as_dict())
+        .and_then(|p| p.get(MARKER_KEY))
+        .and_then(|o| graph.resolve(o).as_dict())
+        .is_some_and(is_marker)
+}
+
+/// Whether `form` is a group `EditSession::group_objects` made, rather
+/// than a form XObject that came with the document.
+///
+/// Read from the form's `/PieceInfo` `/pdfcer` entry (ISO 32000-1 §14.5),
+/// so it survives save and reopen; a group inside a group answers for
+/// itself. `form` is [`ImageObject::xobject`](super::ImageObject::xobject) of an object
+/// whose source is [`ImageSource::Form`](super::ImageSource::Form).
+#[must_use]
+pub fn is_group_form<G: ObjectGraph + ?Sized>(graph: &G, form: ObjId) -> bool {
+    matches!(graph.value(form), Some(Object::Stream(s)) if is_group_dict(graph, &s.dict))
 }
