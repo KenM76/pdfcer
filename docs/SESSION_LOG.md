@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1897th filing) — gate fix `dc8b02bf`; v0.195.0 tag moves
+
+**Filed (engineer-reported; git, push, CI not checked from here):**
+- `dc8b02bf` (`fix(gates): bypass-paths allowlists redaction at its new crate`): `tools/check-bypass-paths.sh` allowlisted `*/pdfcer-core/src/redact.rs`; `Pass 836.0` moved that code to `crates/pdfcer-redact/src/lib.rs`, so 3 lines (`DirtySet::empty`, `set_staging`, `save_full`) were flagged. CI run `48218387754` on `0cef452d` failed only "repository audits". Case arm and header item 3 repointed; gate reports "clean", `check-string-gaps.sh` passes.
+- **Lesson:** the local python gate loop skips the two shell gates CI runs (`check-bypass-paths.sh`, `check-string-gaps.sh`); a crate move must re-run both.
+- **Release:** the `v0.195.0` tag goes on the commit filing THIS fix, not `0cef452d`, once CI is green. Fresh-folder smoke of `D:\builds\pdfcer-20261208-2207-0cef452` passed (version, rotate, render-page, validate-pdfa, redact-mark). Binary unaffected (`tools/` only); package rebuilt at the tag.
+- `ROADMAP.md`: short Shipped entry, Next up head, 1896th entry amended. `NEXT_SESSION.md`: newest paragraph. `FEATURES.md`: no change. **Decisions:** none.
+
+**Next:** `check-commits-filed.py`, push, CI, tag, package, smoke, publish (slot `pdfcer2`). Next free Pass `837.0`; decision 236.
+
 ## 2026-12-08 (1896th filing) — v0.195.0 release in progress
 
 **Filed (engineer-reported; git, push, CI not checked from here):**
