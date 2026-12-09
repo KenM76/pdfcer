@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1904th filing) — `v0.196.0` PUBLISHED
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state):**
+- Annotated tag `v0.196.0` on `26c43906` (1903rd filing; bump `757ea0fe`). CI green on `26c43906` and `56e69d0f`. Pre-release: 7,583 tests passed, 0 failed (10 changed crates + `pdfcer-cli`, `--all-features`); clippy and rustfmt clean.
+- Portable `D:\builds\pdfcer-20261209-0138-26c4390` (`pdfcer.exe` 57,335,296 B; total 73,279,798 B); fresh-folder smoke passed. GitHub release: 8 assets, `gh-release.py` PASS; zip 34,382,476 B; first `.sha256` upload wrote "-" as filename, re-uploaded with `--clobber`. OneDrive `pdfcer1` = 0.196.0 (89,112,560 B), `pdfcer2` = 0.195.0. `verify-release.py` ok bar the standing "working tree clean" exception. Channel notice written.
+- Edited: `ROADMAP.md` (new PUBLISHED Shipped entry; five headings `837.0`-`841.0` re-marked "released in `v0.196.0`"; Next up head). `NEXT_SESSION.md`. `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** nothing; no release in flight.
+
+**For next session:** continue `X161` splits (`optimize` planning pass per the 1901st entry, then `pageops`, the vector remnant), then `702.3`-`702.6`. Next free Pass `842.0`; next release writes `pdfcer2`.
+
 ## 2026-12-09 (1903rd filing) — `v0.196.0` release in progress: version bump `757ea0fe`
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and had no shell):**
