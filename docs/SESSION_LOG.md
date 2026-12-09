@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1913th filing) — `Pass 851.0` shipped: ce dimension edit verbs move from core into `pdfcer-dimension` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 851.0` (decisions 230, 234, 235; minted and shipped here): `b075575d` (worker original `d433d635`, the move) and `9a4570bc` (worker original `6de48645`, doc-link fix). ce dimension edit verbs (author / place / delete, move / rotate, vertex edits, offset / display, area, circle, extension gap, label, style, anchors, centre marks, group verbs, previews, reads) move to `pdfcer_dimension::verbs` (`#[doc(hidden)]`, generic over `SessionHost`); outcome types re-exported from `pdfcer_core::edit`; `DimensionEditError` mapped to `EditError` variant for variant. Public paths unchanged.
+- Stayed in core: `dimension_merge`, `dimension_anchor_paste`, `dimension_paste_carry` (would cycle with vector / pageops), `flatten_dimensions`, batch deletes, `is_ce_dimension` routing, `coalesce_last` and the anchor report (session state, passed as closure / tuple), handle types, deprecated forwarders.
+- Twins collapsed: `/PieceInfo` sidecar to `pdfcer_dimension::piece_info`; `/Annots` add / remove to `pdfcer_annot::verbs::annots`; `first_in_page_tree`, `resolves_to_stream` to `SessionCore`. New layering edge `pdfcer-dimension` -> `pdfcer-annot`.
+- Debt: six structure-baseline function entries removed; `edit.rs` 32,818 -> 31,987; `EditSession` methods 828 -> 807. Core production lines (worker counter) 96,514 -> 93,908 (-2,606); dimension crate 12,640 -> 15,210 (+2,570).
+- Tests: 6,063 passed, 0 failed, 4 ignored; clippy, wasm32, `cargo doc`, `cargo tree` clean. A/B vs `14b86f40`: 17,680 command pairs over 100 fixtures, 0 stdout / stderr / exit diffs; 7,699 PDFs identical, 172 differing, all on two AES fixtures and reproduced before-vs-before (random IV); second run of 2,015 pairs (corrected anchor ids) all matched. `move_dimension` not A/B'd (no CLI command).
+- Edited: `ROADMAP.md` (Shipped `851.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged. **Decisions:** none (next free 236); next free Pass `852.0`.
+
+**Still in flight:** nothing released; `842.0`, `843.0`, `845.0`-`851.0` are on `x-filing`, unreleased. Prior filing `1a7904eb` (1912th) is pushed and CI passed (engineer-reported).
+
+**For next session:** `Pass 852.0` = `outline_handle` (~1,280 lines). Remaining in core `edit/`: `text_handle` ~2,800, `object_handle` ~1,700, `redact_handle` ~1,100, `node_handle` ~1,020, `three_d_handle` ~970, `sign_handle` ~700, `attach_handle` ~520, `link_handle` ~300, region, form / annot / page remainders. `Pass 844.0` stays Backlog; find out why every `merge-document` A/B case was refused on both sides. Standing preference: report remaining core lines after each move (core is now 93,908).
+
 ## 2026-12-09 (1912th filing) — `Pass 850.0` shipped: page edit verbs move from core into `pdfcer-pageops` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state; the two `x-filing` hashes were read from the worktree's `logs/HEAD`):**
