@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1896th filing) — v0.195.0 release in progress
+
+**Filed (engineer-reported; git, push, CI not checked from here):**
+- Bump `d1d40859` (`chore: bump version to 0.195.0`; parent `786fc24f`, the 1895th filing): 0.194.0 -> 0.195.0 in `Cargo.toml` (workspace version plus 41 internal crate dependency pins), `Cargo.lock`, `fuzz/Cargo.lock`.
+- Carries since `v0.194.0` (`a9c6a833`): Passes `825.1`, `826.0`, `827.0`-`836.0`, `702.2`; the `X161` crate splits (prepress, preflight, threed, xfa, sign, fontsub, settings, redact) and `pdfcer-render` without `pdfcer-core`; `G351` (`834.0`), `G352` (`835.0`); doc-link fix `b7c69df9`; the `package-portable.py` tooling fix `0a7e1276`.
+- `ROADMAP.md`: release entry; **15** Shipped headings re-marked from "unreleased" to "releasing in `v0.195.0`"; Next up head (1895th marked superseded). `NEXT_SESSION.md`: newest paragraph (1895th marked superseded). `FEATURES.md`: no change. **Decisions:** none.
+- OneDrive: `v0.194.0` wrote `pdfcer1`, so this release writes `pdfcer2`. The tag goes on the commit that files this bump, once CI is green.
+
+**Next:** `check-commits-filed.py`, push, CI, tag, package, smoke, publish. Next free Pass `837.0`; decision 236.
+
 ## 2026-12-08 (1895th filing) — `Pass 836.0` shipped: redaction into `pdfcer-redact` (`X161`); CI fix for `834.0`
 
 **Filed (engineer-reported; this role checked no git or CI):**
