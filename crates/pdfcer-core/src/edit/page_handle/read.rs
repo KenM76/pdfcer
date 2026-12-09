@@ -350,13 +350,13 @@ fn page_tab_sequence(this: &EditSession, page_index: usize) -> Result<TabSequenc
             );
             (array, TabOrderBasis::ArrayOrderByConvention, 0, false)
         }
-
         PageTabs::Other(name) => {
             notes.push(format!(
                 "This page's /Tabs entry is /{name}, which is not one of the values the standard permits (R, C and S, plus A and W from PDF 2.0). That is a defect in whatever produced the file. The order reported for it is the order /Annots lists the annotations in, which is what readers tend to use when they cannot act on a /Tabs value."
             ));
             (array, TabOrderBasis::ArrayOrderByConvention, 0, false)
         }
+        _ => (array, TabOrderBasis::ArrayOrderByConvention, 0, false), // non-exhaustive
     };
 
     Ok(TabSequence {
@@ -370,6 +370,16 @@ fn page_tab_sequence(this: &EditSession, page_index: usize) -> Result<TabSequenc
         excluded,
         notes,
     })
+}
+
+/// The refusal for a `/Tabs` value `set_page_tabs` cannot write: `Other`,
+/// or a variant added later (`PageTabs` is non-exhaustive across crates).
+fn tabs_value_undefined(tabs: &PageTabs) -> EditError {
+    let value = match tabs {
+        PageTabs::Other(v) => v.clone(),
+        other => format!("{other:?}"),
+    };
+    EditError::TabsValueUndefined { value }
 }
 
 impl PageOpsMut<'_> {
@@ -446,9 +456,7 @@ fn set_page_tabs(
         PageTabs::Structure => Some("S"),
         PageTabs::ArrayOrder => Some("A"),
         PageTabs::WidgetOrder => Some("W"),
-        PageTabs::Other(v) => {
-            return Err(EditError::TabsValueUndefined { value: v.clone() });
-        }
+        other => return Err(tabs_value_undefined(other)),
     };
 
     if let Some(value @ ("A" | "W")) = name {

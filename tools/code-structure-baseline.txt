@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 34957
+file pdfcer-core/src/edit.rs | 34353
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -99,6 +99,11 @@ file pdfcer-text/src/text_state.rs | 839
 file pdfcer-vector/src/decompose.rs | 4325
 fn pdfcer-3d-annot/src/sound.rs::from_wav | 154
 fn pdfcer-annot/src/annot.rs::model_annotation | 232
+fn pdfcer-annot/src/verbs/flags.rs::set_annotation_open | 96
+fn pdfcer-annot/src/verbs/reorder.rs::reindex_goto_e_targets | 117
+fn pdfcer-annot/src/verbs/reorder.rs::reorder_annotations | 303
+fn pdfcer-annot/src/verbs/transform.rs::move_annotation | 103
+fn pdfcer-annot/src/verbs/transform.rs::rotate_annotation | 284
 fn pdfcer-attach/src/layers.rs::build_layer | 86
 fn pdfcer-attach/src/layers.rs::read_layers_with | 230
 fn pdfcer-attach/src/layers.rs::sweep_pages | 88
@@ -235,7 +240,6 @@ fn pdfcer-core/src/edit.rs::regen_field_appearance | 236
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
 fn pdfcer-core/src/edit.rs::regenerate_dimension_writes | 82
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
-fn pdfcer-core/src/edit.rs::reindex_goto_e_targets | 121
 fn pdfcer-core/src/edit.rs::remove_bates | 102
 fn pdfcer-core/src/edit.rs::remove_fields_from_form | 293
 fn pdfcer-core/src/edit.rs::reshape_spec | 110
@@ -250,13 +254,9 @@ fn pdfcer-core/src/edit.rs::unembed_fonts | 135
 fn pdfcer-core/src/edit.rs::unshare_form | 129
 fn pdfcer-core/src/edit.rs::write_markup_note | 217
 fn pdfcer-core/src/edit/annot_handle/delete.rs::delete_annotation | 232
-fn pdfcer-core/src/edit/annot_handle/flags.rs::set_annotation_open | 96
 fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
 fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 97
-fn pdfcer-core/src/edit/annot_handle/moving.rs::move_annotation | 111
-fn pdfcer-core/src/edit/annot_handle/reorder.rs::reorder_annotations | 303
 fn pdfcer-core/src/edit/annot_handle/resize.rs::resize_annotation | 515
-fn pdfcer-core/src/edit/annot_handle/rotate.rs::rotate_annotation | 288
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_markup_style | 214
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_text_annot_style | 127
 fn pdfcer-core/src/edit/attach_handle/attach.rs::detach_file | 126
@@ -509,7 +509,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 851
+type pdfcer-core::EditSession | 849
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
 type pdfcer-render::Interpreter | 90

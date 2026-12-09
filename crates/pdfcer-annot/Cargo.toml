@@ -14,8 +14,8 @@ readme = "README.md"
 keywords = ["pdf", "annotations", "outline", "bookmarks"]
 categories = ["parser-implementations"]
 
-# A feature crate of decision 230: model and leaf crates only, never
-# pdfcer-core or an edit session.
+# A feature crate of decision 230: model and leaf crates plus the
+# pdfcer-session base its verb bodies commit through; never pdfcer-core.
 [dependencies]
 pdfcer-model.workspace = true
 # §7.9.2 text strings.
@@ -24,6 +24,8 @@ pdfcer-fonts.workspace = true
 pdfcer-color.workspace = true
 # Rgb, for From<Rgb> for Color.
 pdfcer-geom.workspace = true
+# SessionHost and apply::commit for the verb bodies in verbs/.
+pdfcer-session.workspace = true
 thiserror = "2"
 
 [[test]]

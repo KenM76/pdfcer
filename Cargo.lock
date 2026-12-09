@@ -1100,6 +1100,7 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
+ "pdfcer-session",
  "thiserror",
 ]
 

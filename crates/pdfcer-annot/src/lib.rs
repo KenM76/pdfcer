@@ -7,9 +7,12 @@
 //! - [`style`] — [`style::Color`], [`style::BorderDash`], [`style::Quad`] and
 //!   the `/BS`, `/DA` and number-array readers.
 //! - [`options`] — reader policies for two spec ambiguities.
+//! - [`annot_change`] — what the flag, layer, order, move and rotate verbs
+//!   report.
 //!
-//! Depends only on `pdfcer-model`, `pdfcer-fonts` and `pdfcer-color`; an edit
-//! session is never needed to read. `pdfcer-core` re-exports [`annot`] and
+//! Reading never needs an edit session. The verb bodies in `verbs` are
+//! generic over `pdfcer_session::apply::SessionHost` and are reached through
+//! `pdfcer_core::edit::AnnotationsMut`. `pdfcer-core` re-exports [`annot`] and
 //! [`outline`] at their old paths, and [`style`] and [`options`] items at
 //! `annot_author` and `settings`.
 
@@ -26,9 +29,12 @@
 )]
 
 pub mod annot;
+pub mod annot_change;
 pub mod options;
 pub mod outline;
 pub mod region_mark;
 pub mod style;
+#[doc(hidden)]
+pub mod verbs;
 #[doc(hidden)]
 pub mod widget_frame;

@@ -134,7 +134,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # have meant "clean about the structs I was told about". The field that
     # most needs the coverage is `popup_written`: a shell that ignored it
     # would tell an operator a window opened when there was no window.
-    ("crates/pdfcer-core/src/edit.rs", "AnnotationOpenChange"),
+    ("crates/pdfcer-annot/src/annot_change.rs", "AnnotationOpenChange"),
     # `Pass 259.1`, registered in the same commit as the structs -- the gate
     # is opt-in, so "clean" means "clean about what it was told about".
     # `ReviewStateAdded::attached_to` is the one that most needs a reader:
@@ -147,7 +147,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # three compose. A shell that dropped it would offer a rotate grip that
     # silently enlarges the object on every use -- which is the exact defect
     # this Pass fixed, re-introduced one level up.
-    ("crates/pdfcer-core/src/edit.rs", "AnnotationRotate"),
+    ("crates/pdfcer-annot/src/annot_change.rs", "AnnotationRotate"),
     # `Pass 291.0`, registered in the SAME commit that added the struct -- the
     # gate is opt-in, so an unregistered report type is one it prints "clean"
     # about. `stamp_label_fit` is the field that most needs a reader: it is the

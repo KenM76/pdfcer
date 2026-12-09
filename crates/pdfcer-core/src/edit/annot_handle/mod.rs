@@ -8,6 +8,7 @@
 
 mod create;
 mod delete;
+mod error;
 mod flags;
 mod flatten;
 mod forwarders;
@@ -78,4 +79,13 @@ impl EditSession {
     pub fn annotation_shapes_mut(&mut self) -> AnnotationShapesMut<'_> {
         AnnotationShapesMut { session: self }
     }
+}
+
+/// Whether `id` is a ce dimension, which the move and rotate verbs refuse by
+/// name; the dimension reader lives in core, so their bodies take this in.
+fn is_ce_dimension(session: &EditSession, id: ObjId, target: &crate::annot::Annotation) -> bool {
+    matches!(
+        session.delegated_route_for(id, target),
+        Some(AnnotationDeletionRoute::Dimension)
+    )
 }
