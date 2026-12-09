@@ -46,7 +46,7 @@ impl EditSession {
         else {
             return Ok(());
         };
-        let model = self.read_dimension_model();
+        let model = pdfcer_dimension::verbs::read_model(&self.core);
         let Some(record) = model.dimension(id) else {
             return Ok(());
         };

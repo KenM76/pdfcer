@@ -35,60 +35,12 @@ impl DimensionsMut<'_> {
         end: crate::dimension::DimensionEnd,
         gap: Option<f64>,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-
-        let mut model = self.session.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let mut kind = record.kind.clone();
-        let DimensionKind::Linear { extension_gap, .. } = &mut kind else {
-            return Err(EditError::NoExtensionLines { id: dimension.0 });
-        };
-        if let Some(g) = gap {
-            let group = model
-                .group(record.group)
-                .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-            let style = crate::dimension::resolve_style(group, &record.style);
-            let reach = record.kind.extension_reach(end, style).unwrap_or(0.0);
-            if !g.is_finite() || g < 0.0 || g >= reach {
-                return Err(EditError::ExtensionGapOutOfRange {
-                    id: dimension.0,
-                    gap: g,
-                    reach,
-                });
-            }
-        }
-        let [gap_a, gap_b] = *extension_gap;
-        *extension_gap = match end {
-            crate::dimension::DimensionEnd::A => [gap, gap_b],
-            crate::dimension::DimensionEnd::B => [gap_a, gap],
-        };
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = kind;
-        }
-
-        let mut objects = self
-            .session
-            .regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::SetDimensionExtensionGap {
-                end,
-                cleared: gap.is_none(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        Ok(pdfcer_dimension::verbs::set_dimension_extension_gap(
+            self.session,
+            dimension,
+            end,
+            gap,
+        )?)
     }
 
     /// **Set a placed ce dimension's radius-versus-diameter display** — as one
@@ -121,7 +73,7 @@ impl DimensionsMut<'_> {
     ///
     /// Unlike [`crate::edit::DimensionsMut::set_group_scale`] and [`crate::edit::DimensionsMut::set_group_standard`],
     /// which are group-wide and regenerate every member, this is a
-    /// per-ce-dimension property, so `regenerate_dimension_writes` is handed a
+    /// per-ce-dimension property, so the regeneration is handed a
     /// single-element slice. It goes through that one shared regeneration path
     /// rather than a second appearance builder (R92) — a second one is how the
     /// baked `/AP` and the `/Contents` string start disagreeing about what the
@@ -149,58 +101,11 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         show_diameter: bool,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-
-        let mut model = self.session.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        // Read the fit out BEFORE taking the mutable borrow, and refuse a
-        // linear target here rather than inside the mutation — so a refusal
-        // never leaves a half-written model behind.
-        let DimensionKind::Circular {
-            fit,
-            show_circle,
-            leader_angle,
-            text_distance,
-            centre_mark,
-            ..
-        } = record.kind
-        else {
-            return Err(EditError::NotACircularDimension { id: dimension.0 });
-        };
-        // The placement survives the switch: a diameter's leader crosses the
-        // centre along the same angle, and the text stays where it was
-        // (clamped at draw time when it no longer fits a radius).
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = DimensionKind::Circular {
-                fit,
-                show_diameter,
-                show_circle,
-                leader_angle,
-                text_distance,
-                centre_mark,
-            };
-        }
-
-        let mut objects = self
-            .session
-            .regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::SetDimensionDisplay { show_diameter },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        Ok(pdfcer_dimension::verbs::set_dimension_display(
+            self.session,
+            dimension,
+            show_diameter,
+        )?)
     }
 
     /// **Switch a closed perimeter ce dimension between reporting its
@@ -225,52 +130,11 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         area: bool,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-
-        let mut model = self.session.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let DimensionKind::Perimeter {
-            points,
-            closed,
-            offset,
-            text_along,
-            ..
-        } = record.kind.clone()
-        else {
-            return Err(EditError::DimensionHasNoVertices { id: dimension.0 });
-        };
-        let kind = DimensionKind::Perimeter {
-            points,
-            closed,
+        Ok(pdfcer_dimension::verbs::set_dimension_area(
+            self.session,
+            dimension,
             area,
-            offset,
-            text_along,
-        };
-        check_area_kind(&kind)?;
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = kind;
-        }
-
-        let mut objects = self
-            .session
-            .regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::SetDimensionArea { area },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        )?)
     }
 
     /// **Set ONE ce dimension's style overrides** and regenerate just it, as
@@ -303,51 +167,11 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         style: crate::dimension::StyleOverrides,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-
-        if let Some(t) = style.tolerance {
-            t.validate().map_err(|e| EditError::InvalidTolerance {
-                reason: e.to_string(),
-            })?;
-        }
-        if let Some(a) = style
-            .opacity
-            .filter(|a| !crate::dimension::opacity_in_range(*a))
-        {
-            return Err(EditError::MarkupOpacityOutOfRange { value: a });
-        }
-        check_line_type_scale(style.line_type_scale)?;
-        check_storable(style.fraction)?;
-        let mut model = self.session.read_dimension_model();
-        // Refuse an unknown id BEFORE mutating anything (rule 4: a refusal
-        // never leaves a half-written model behind).
-        if model.dimension(dimension).is_none() {
-            return Err(EditError::DimensionNotFound { id: dimension.0 });
-        }
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.style = style;
-        }
-
-        let mut objects = self
-            .session
-            .regenerate_dimension_writes(&model, &[dimension])?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::SetDimensionStyle {
-                overrides: style.count(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(style.count())
+        Ok(pdfcer_dimension::verbs::set_dimension_style(
+            self.session,
+            dimension,
+            style,
+        )?)
     }
 
     /// **Set or clear ONE ce dimension's text override**, as one undoable
@@ -442,127 +266,10 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         label: Option<&str>,
     ) -> Result<DimensionLabelChange, EditError> {
-        set_dimension_label(self.session, dimension, label)
+        Ok(pdfcer_dimension::verbs::set_dimension_label(
+            self.session,
+            dimension,
+            label,
+        )?)
     }
-}
-
-fn set_dimension_label(
-    this: &mut EditSession,
-    dimension: DimensionId,
-    label: Option<&str>,
-) -> Result<DimensionLabelChange, EditError> {
-    if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-        return Err(EditError::DocumentEncrypted);
-    }
-    this.check_certification()?;
-    this.check_dimension_sidecar()?;
-
-    // Validate the STRING before touching the model, so a rejected
-    // override leaves the document exactly as it was (rule 4).
-    if let Some(text) = label {
-        if text.trim().is_empty() {
-            return Err(EditError::DimensionLabelEmpty);
-        }
-        let count = text.chars().count();
-        if count > EditSession::MAX_DIMENSION_LABEL {
-            return Err(EditError::DimensionLabelTooLong {
-                found: count,
-                max: EditSession::MAX_DIMENSION_LABEL,
-            });
-        }
-        // Printability, checked HERE and nowhere else.
-        //
-        // The caption is baked with the Base-14 Helvetica declared
-        // `/WinAnsiEncoding`, and `encode_winansi` substitutes a question
-        // mark for anything it has no code for. Every caption before this
-        // Pass was machine-generated from a closed repertoire (digits, the
-        // unit words, the decimal marker, the foot and inch marks, the
-        // degree sign), which is why the baker could ignore its own
-        // substitution count and says so in a comment. An operator-typed
-        // override is the first caption that can contain anything at all,
-        // so that count becomes load-bearing and the refusal belongs where
-        // an operator is present to read it.
-        //
-        // Per character rather than on the total, so the message can NAME
-        // what is wrong. "3 characters cannot be drawn" sends an operator
-        // hunting through what they typed; naming them does not.
-        let mut offenders: Vec<char> = Vec::new();
-        // A line break is layout, not a printed character (`Pass 797.0`):
-        // the baker starts a new line at LF and drops a CR before it.
-        // Drafting symbols outside WinAnsi are drawn as paths (`Pass 798.0`).
-        for ch in text.chars().filter(|c| !matches!(c, '\n' | '\r')) {
-            if !crate::dimension::caption_symbols::can_draw(ch) && !offenders.contains(&ch) {
-                // Deduplicated in first-appearance order: a caption that
-                // pastes the same unsupported glyph forty times should say
-                // so once.
-                offenders.push(ch);
-            }
-        }
-        if !offenders.is_empty() {
-            let chars = offenders
-                .iter()
-                .map(|c| format!("{c:?}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Err(EditError::DimensionLabelUnprintable { chars });
-        }
-    }
-
-    let mut model = this.read_dimension_model();
-    let record = model
-        .dimension(dimension)
-        .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-    if record.kind.is_centre_geometry() {
-        return Err(EditError::CentreGeometryHasNoLabel { id: dimension.0 });
-    }
-    let group = model
-        .group(record.group)
-        .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-
-    // Both captions, from ONE producer — the baker — rather than formatted
-    // here. `Pass 68.0`'s defect was two independent derivations of a
-    // display value, and a disclosure that disagreed with the page would
-    // be that same defect wearing a different hat.
-    let style = crate::dimension::resolve_style(group, &record.style)
-        .on_user_unit(this.dimension_user_unit(record));
-    let measured = crate::dimension::author_dimension(&record.kind, style).label;
-    let baked = crate::dimension::author_dimension_with_label(&record.kind, style, label);
-    let (printed, undrawable) = (baked.label, baked.undrawable);
-
-    let previous = record.label_override.clone();
-    let applied = label.map(str::to_owned);
-    if previous == applied {
-        // Nothing to commit. See this method's own note: an empty undo
-        // entry is a Ctrl+Z that looks broken.
-        return Ok(DimensionLabelChange {
-            measured,
-            printed,
-            previous,
-            applied,
-            changed: false,
-            undrawable,
-        });
-    }
-    if let Some(d) = model.dimension_mut(dimension) {
-        d.label_override.clone_from(&applied);
-    }
-
-    let mut objects = this.regenerate_dimension_writes(&model, &[dimension])?;
-    objects.push(this.catalog_dimension_write(&model)?);
-    this.commit(Command {
-        kind: CommandKind::SetDimensionLabel {
-            overridden: applied.is_some(),
-        },
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
-    Ok(DimensionLabelChange {
-        measured,
-        printed,
-        previous,
-        applied,
-        changed: true,
-        undrawable,
-    })
 }

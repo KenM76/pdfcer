@@ -9,7 +9,7 @@ impl<'a> Dimensions<'a> {
     /// neither exists. Overlay-aware — reflects edits made in this session.
     #[must_use]
     pub fn dimension_model(self) -> DimensionModel {
-        self.session.read_dimension_model()
+        pdfcer_dimension::verbs::read_model(&self.session.core)
     }
 
     /// The appearance ce dimension `id` would get if its geometry were
@@ -36,21 +36,11 @@ impl<'a> Dimensions<'a> {
         id: DimensionId,
         moved: &DimensionKind,
     ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        let model = self.session.read_dimension_model();
-        let record = model
-            .dimension(id)
-            .ok_or(EditError::DimensionNotFound { id: id.0 })?;
-        let group = model
-            .group(record.group)
-            .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-        let style = crate::dimension::resolve_style(group, &record.style)
-            .on_user_unit(self.session.dimension_user_unit(record));
-        let appearance = crate::dimension::author_dimension_with_label(
+        Ok(pdfcer_dimension::verbs::dimension_preview(
+            &self.session.core,
+            id,
             moved,
-            style,
-            record.label_override.as_deref(),
-        );
-        Ok(crate::dimension::DimensionPreview::new(appearance))
+        )?)
     }
 
     /// The appearance [`crate::edit::DimensionsMut::add_dimension`] would bake for `kind`
@@ -71,12 +61,11 @@ impl<'a> Dimensions<'a> {
         group: GroupId,
         kind: &DimensionKind,
     ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        let model = self.session.read_dimension_model();
-        let group = model
-            .group(group)
-            .ok_or(EditError::DimensionGroupNotFound { id: group.0 })?;
-        let appearance = author_dimension(kind, DimensionStyle::from(group));
-        Ok(crate::dimension::DimensionPreview::new(appearance))
+        Ok(pdfcer_dimension::verbs::new_dimension_preview(
+            &self.session.core,
+            group,
+            kind,
+        )?)
     }
 
     /// Every ce dimension wired onto `page_index`, with its page-space
@@ -103,40 +92,7 @@ impl<'a> Dimensions<'a> {
     /// annotations).
     #[must_use]
     pub fn dimension_rects(self, page_index: usize) -> Vec<(DimensionId, [f64; 4])> {
-        let Ok(slots) = self.session.page_slots() else {
-            return Vec::new();
-        };
-        let Some(page_id) = slots.get(page_index).map(|s| s.id) else {
-            return Vec::new();
-        };
-        let model = self.session.read_dimension_model();
-        model
-            .dimensions()
-            .iter()
-            .filter_map(|record| {
-                let annot_id = record.annot?;
-                let dict = self.session.value(annot_id)?.as_dict()?;
-                // `/P` names the page the annotation lives on (§12.5.2). A
-                // dimension authored onto another page must not be clickable
-                // here, and comparing ids is the only honest test — the
-                // sidecar deliberately does not duplicate the page.
-                if dict.get(b"P").and_then(Object::as_reference) != Some(page_id) {
-                    return None;
-                }
-                let rect = dict.get(b"Rect")?.as_array()?;
-                let v: Vec<f64> = rect.iter().filter_map(Object::as_number).collect();
-                let [llx, lly, urx, ury] = v[..] else {
-                    return None;
-                };
-                // Normalised: §7.9.5 allows either corner order, and a shell
-                // that assumed min/max would silently fail to hit a rect
-                // written the other way round.
-                Some((
-                    record.id,
-                    [llx.min(urx), lly.min(ury), llx.max(urx), lly.max(ury)],
-                ))
-            })
-            .collect()
+        pdfcer_dimension::verbs::dimension_rects(&self.session.core, page_index)
     }
 
     /// Every distinct ce dimension **group** with at least one dimension on
@@ -183,42 +139,7 @@ impl<'a> Dimensions<'a> {
     ///   uncalibrated and say so.
     #[must_use]
     pub fn dimension_groups_on_page(self, page_index: usize) -> Vec<GroupId> {
-        let Ok(slots) = self.session.page_slots() else {
-            return Vec::new();
-        };
-        let Some(page_id) = slots.get(page_index).map(|s| s.id) else {
-            return Vec::new();
-        };
-        let model = self.session.read_dimension_model();
-        // Collected as a set of ids first, then emitted in group order. The
-        // other way round — pushing group ids as dimensions are walked and
-        // deduping afterwards — would order the result by AUTHORING order of
-        // the first member, which reshuffles when a dimension is deleted.
-        let mut present: Vec<GroupId> = Vec::new();
-        for record in model.dimensions() {
-            if present.contains(&record.group) {
-                continue;
-            }
-            let Some(annot_id) = record.annot else {
-                continue; // not wired into any page yet
-            };
-            let Some(dict) = self.session.value(annot_id).and_then(Object::as_dict) else {
-                continue;
-            };
-            // `/P` names the page the annotation lives on (§12.5.2) — the
-            // same test `dimension_rects` applies, and the only honest one:
-            // the sidecar deliberately does not duplicate the page.
-            if dict.get(b"P").and_then(Object::as_reference) != Some(page_id) {
-                continue;
-            }
-            present.push(record.group);
-        }
-        model
-            .groups()
-            .iter()
-            .map(|g| g.id)
-            .filter(|id| present.contains(id))
-            .collect()
+        pdfcer_dimension::verbs::dimension_groups_on_page(&self.session.core, page_index)
     }
 
     /// What a vertex edit WOULD do, evaluated without mutating anything
@@ -235,7 +156,7 @@ impl<'a> Dimensions<'a> {
     ///
     /// # It cannot disagree with the verb
     ///
-    /// Preview and mutation share ONE body ([`EditSession::vertex_edit_plan`]),
+    /// Preview and mutation share ONE body in `pdfcer_dimension`,
     /// `&self` and side-effect-free. The alternative — a second
     /// implementation of the same guards — is two things that must agree and
     /// eventually will not, and the way that fails is a greyed-out control for
@@ -250,8 +171,10 @@ impl<'a> Dimensions<'a> {
         dimension: DimensionId,
         edit: VertexEdit,
     ) -> Result<VertexOutcome, EditError> {
-        self.session
-            .vertex_edit_plan(dimension, edit)
-            .map(|(o, _)| o)
+        Ok(pdfcer_dimension::verbs::vertex_edit_preview(
+            &self.session.core,
+            dimension,
+            edit,
+        )?)
     }
 }

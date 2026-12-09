@@ -239,3 +239,8 @@ reason = "run merges and content splices reuse the vector editor's splice and it
 from = "pdfcer-text-edit"
 to = "pdfcer-forms"
 reason = "decoration colours use the annotation authoring colour type"
+
+[[edge]]
+from = "pdfcer-dimension"
+to = "pdfcer-annot"
+reason = "ce dimensions are annotations: the model is read from page annotations, and adding or deleting one edits /Annots"

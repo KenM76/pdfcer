@@ -16,7 +16,7 @@ impl EditSession {
         objects: &mut Vec<ObjectWrite>,
         outcome: &mut AnnotFlattenOutcome,
     ) -> Result<(), EditError> {
-        let mut model = self.read_dimension_model();
+        let mut model = pdfcer_dimension::verbs::read_model(&self.core);
         let gone: Vec<DimensionId> = model
             .dimensions()
             .iter()
@@ -26,10 +26,10 @@ impl EditSession {
         if gone.is_empty() {
             return Ok(());
         }
-        self.check_dimension_sidecar()?;
+        pdfcer_dimension::verbs::check_sidecar(&self.core)?;
         let mut detached: Vec<DimensionId> = Vec::new();
         for &id in &gone {
-            for r in self.detach_for_delete(&mut model, id) {
+            for r in pdfcer_dimension::verbs::detach_for_delete(&self.core, &mut model, id) {
                 if !gone.contains(&r.id) && !detached.contains(&r.id) {
                     detached.push(r.id);
                 }
@@ -38,7 +38,7 @@ impl EditSession {
         for &id in &gone {
             model.remove_dimension(id);
         }
-        objects.push(self.catalog_dimension_write(&model)?);
+        objects.push(pdfcer_dimension::verbs::catalog_write(&self.core, &model)?);
         outcome.ce_dimensions_flattened = gone.len();
         outcome.ce_dimension_anchors_detached = detached.len();
         outcome.disclosures.push(format!(

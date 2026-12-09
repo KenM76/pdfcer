@@ -200,8 +200,7 @@ fn delete_annotation(
             // the route says WHICH verb, the model says which object,
             // and a `DimensionId` smuggled through a routing enum would
             // make the enum about two things.
-            let dim = this
-                .read_dimension_model()
+            let dim = pdfcer_dimension::verbs::read_model(&this.core)
                 .dimensions()
                 .iter()
                 .find(|d| d.annot == Some(annot_id))

@@ -4,7 +4,6 @@
 
 use std::collections::BTreeMap;
 
-use super::dimension_anchor::solve_record;
 use super::{Command, CommandKind, EditError, EditSession};
 use crate::dimension::{Anchor, DimensionId, Resolved};
 use crate::vector::{ClipAnnotation, ObjectClip};
@@ -150,10 +149,10 @@ impl EditSession {
         if anchored.is_empty() {
             return Ok(Vec::new());
         }
-        let mut model = self.read_dimension_model();
+        let mut model = pdfcer_dimension::verbs::read_model(&self.core);
         let mut report = Vec::new();
         for (id, anchors) in anchored {
-            let before_label = self.measured_label(&model, *id);
+            let before_label = pdfcer_dimension::verbs::measured_label(&self.core, &model, *id);
             let mut kept = Vec::new();
             for &(point, anchor) in anchors {
                 let Some(&target) = pasted.get(&anchor.target) else {
@@ -163,10 +162,14 @@ impl EditSession {
                 let Some(record) = model.dimension(*id) else {
                     continue;
                 };
-                let page = self.dimension_page(record);
-                if self
-                    .check_anchor(&model, (*id, &record.kind, page), remapped)
-                    .is_ok()
+                let page = pdfcer_dimension::verbs::dimension_page(&self.core, record);
+                if pdfcer_dimension::verbs::check_anchor(
+                    &self.core,
+                    &model,
+                    (*id, &record.kind, page),
+                    remapped,
+                )
+                .is_ok()
                 {
                     kept.push((point, remapped));
                 }
@@ -175,8 +178,8 @@ impl EditSession {
             if let Some(record) = model.dimension_mut(*id) {
                 record.anchors = kept;
             }
-            solve_record(&mut model, *id);
-            let after_label = self.measured_label(&model, *id);
+            pdfcer_dimension::verbs::solve_record(&mut model, *id);
+            let after_label = pdfcer_dimension::verbs::measured_label(&self.core, &model, *id);
             if dropped == 0 {
                 report.push(Resolved::new(*id, before_label, after_label));
                 continue;
@@ -189,8 +192,8 @@ impl EditSession {
             report.push(Resolved::detached(*id, after_label));
         }
         let ids: Vec<DimensionId> = anchored.iter().map(|(id, _)| *id).collect();
-        let mut objects = self.regenerate_dimension_writes(&model, &ids)?;
-        objects.push(self.catalog_dimension_write(&model)?);
+        let mut objects = pdfcer_dimension::verbs::regenerate_writes(&mut self.core, &model, &ids)?;
+        objects.push(pdfcer_dimension::verbs::catalog_write(&self.core, &model)?);
         self.commit(Command {
             kind: CommandKind::PasteObjects,
             objects,

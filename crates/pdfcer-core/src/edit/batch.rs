@@ -15,9 +15,8 @@ use super::{
     AnnotationDeletion, AnnotationMove, CommandKind, Dimensions, EditError, EditSession,
     FieldDeletion, MAX_UNDO_DEPTH, WidgetMove,
 };
-use crate::annot::AnnotFlags;
 use crate::dimension::DimensionId;
-use crate::object::{ObjId, Object};
+use crate::object::ObjId;
 use crate::vector::Point;
 
 /// What [`EditSession::move_annotations_each`] did to one target.
@@ -70,41 +69,13 @@ impl EditSession {
         let _ = self.coalesce_last(pushed, kind);
         Ok(done)
     }
-
-    /// Refuse to move or re-place a ce dimension whose annotation is locked
-    /// (Table 165 bit 8 names position among what it forbids changing).
-    pub(super) fn refuse_locked_dimension(&self, annot: Option<ObjId>) -> Result<(), EditError> {
-        let Some(id) = annot else {
-            return Ok(());
-        };
-        let Some(Object::Dict(d)) = self.value(id) else {
-            return Ok(());
-        };
-        let flags = match d.get(b"F") {
-            Some(Object::Integer(f)) => u32::try_from(*f).unwrap_or(0),
-            _ => 0,
-        };
-        if !AnnotFlags(flags).locked() {
-            return Ok(());
-        }
-        let subtype = match d.get(b"Subtype") {
-            Some(Object::Name(n)) => String::from_utf8_lossy(n.as_bytes()).into_owned(),
-            _ => String::new(),
-        };
-        Err(EditError::AnnotationLocked { id, subtype })
-    }
 }
 
 impl<'a> Dimensions<'a> {
     /// The ce dimension annotation `annot` draws, if it draws one.
     #[must_use]
     pub fn dimension_for_annotation(self, annot: ObjId) -> Option<DimensionId> {
-        self.session
-            .read_dimension_model()
-            .dimensions()
-            .iter()
-            .find(|r| r.annot == Some(annot))
-            .map(|r| r.id)
+        pdfcer_dimension::verbs::dimension_for_annotation(&self.session.core, annot)
     }
 }
 
@@ -231,7 +202,7 @@ impl AnnotationsMut<'_> {
                         .move_annotation(id, dx, dy)
                         .map(|m| Some(AnnotationBatchMove::Annotation(m)));
                 };
-                let model = s.read_dimension_model();
+                let model = pdfcer_dimension::verbs::read_model(&s.core);
                 let placement = model
                     .dimension(dimension)
                     .and_then(|r| {

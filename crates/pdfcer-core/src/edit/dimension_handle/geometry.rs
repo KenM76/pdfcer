@@ -44,38 +44,8 @@ impl DimensionsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-
-        self.session.check_dimension_sidecar()?;
-        let mut model = self.session.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        self.session.refuse_locked_dimension(record.annot)?;
-        // `.clone()` — `translated` consumes its receiver and `record` is a
-        // borrow of the model (`DimensionKind` is not `Copy` since
-        // `Pass 107.0`).
-        let moved = record.kind.clone().translated(dx, dy);
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = moved;
-        }
-
-        let (ids, followed) = self.session.follow_anchors(&mut model, dimension);
-        let mut objects = self.session.regenerate_dimension_writes(&model, &ids)?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::MoveDimension,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        self.session.anchor_report = followed;
+        self.session.anchor_report =
+            pdfcer_dimension::verbs::move_dimension(self.session, dimension, dx, dy)?;
         Ok(())
     }
 
@@ -128,65 +98,9 @@ impl DimensionsMut<'_> {
         pivot: (f64, f64),
         degrees: f64,
     ) -> Result<DimensionRotate, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        if !degrees.is_finite() {
-            return Err(EditError::ResizeFactorInvalid {
-                axis: "degrees",
-                value: degrees,
-            });
-        }
-        self.session.check_dimension_sidecar()?;
-        let mut model = self.session.read_dimension_model();
-
-        let radians = degrees.to_radians();
-        let pivot_pt = crate::vector::geometry::Point::new(pivot.0, pivot.1);
-
-        // A whole number of turns changes nothing, so it must not relax a
-        // constraint either -- the relaxation exists to keep the constraint
-        // honest about the geometry, and here the geometry is where it was.
-        let is_full_turn = (degrees % 360.0).abs() < 1e-9;
-
-        // `.clone()` for the same reason `move_dimension` gives: `rotated`
-        // consumes its receiver and `record` is a borrow of the model.
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let mut rotated = record.kind.clone().rotated(pivot_pt, radians);
-
-        let mut constraint_relaxed = false;
-        if !is_full_turn
-            && let crate::dimension::DimensionKind::Linear { constraint, .. } = &mut rotated
-            && !matches!(constraint, crate::vector::snap::AxisConstraint::Aligned)
-        {
-            *constraint = crate::vector::snap::AxisConstraint::Aligned;
-            constraint_relaxed = true;
-        }
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = rotated;
-        }
-
-        let (ids, followed) = self.session.follow_anchors(&mut model, dimension);
-        let mut objects = self.session.regenerate_dimension_writes(&model, &ids)?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::RotateDimension,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        self.session.anchor_report = followed;
-
-        Ok(DimensionRotate {
-            dimension,
-            degrees,
-            constraint_relaxed,
-        })
+        let done =
+            pdfcer_dimension::verbs::rotate_dimension(self.session, dimension, pivot, degrees)?;
+        Ok(self.reported(done))
     }
 
     /// **Move one vertex** of a ce dimension by a page-space `(dx, dy)`, as
@@ -277,8 +191,9 @@ impl DimensionsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<VertexOutcome, EditError> {
-        self.session
-            .apply_vertex_edit(dimension, VertexEdit::Move { index, dx, dy })
+        let edit = VertexEdit::Move { index, dx, dy };
+        let done = pdfcer_dimension::verbs::apply_vertex_edit(self.session, dimension, edit)?;
+        Ok(self.reported(done))
     }
 
     /// **Insert a vertex** into a perimeter ce dimension, immediately after
@@ -313,8 +228,9 @@ impl DimensionsMut<'_> {
         after: usize,
         at: Point,
     ) -> Result<VertexOutcome, EditError> {
-        self.session
-            .apply_vertex_edit(dimension, VertexEdit::Insert { after, at })
+        let edit = VertexEdit::Insert { after, at };
+        let done = pdfcer_dimension::verbs::apply_vertex_edit(self.session, dimension, edit)?;
+        Ok(self.reported(done))
     }
 
     /// **Remove a vertex** from a perimeter ce dimension, as one undoable
@@ -341,7 +257,8 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         index: usize,
     ) -> Result<VertexOutcome, EditError> {
-        self.session
-            .apply_vertex_edit(dimension, VertexEdit::Remove { index })
+        let edit = VertexEdit::Remove { index };
+        let done = pdfcer_dimension::verbs::apply_vertex_edit(self.session, dimension, edit)?;
+        Ok(self.reported(done))
     }
 }

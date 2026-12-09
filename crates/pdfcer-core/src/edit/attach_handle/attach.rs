@@ -267,7 +267,7 @@ impl AttachmentsMut<'_> {
                         // rather than refused: the attachment is what the
                         // operator asked to remove, and a malformed `/EF` must
                         // not make it permanently undetachable.
-                        && this.resolves_to_stream(*id)
+                        && this.core.resolves_to_stream(*id)
                     {
                         doomed.push(*id);
                     }

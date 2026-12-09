@@ -107,6 +107,9 @@ pub(crate) mod own_measure;
 /// The stroke of one drawn part of a ce dimension (a circle), cascaded per
 /// field.
 pub mod part_stroke;
+/// Where the sidecar sits in a document.
+#[doc(hidden)] // workspace-internal: used by pdfcer-core and pdfcer-pageops
+pub mod piece_info;
 #[doc(hidden)] // workspace-internal: used by pdfcer-core's edit session, not API
 pub mod reconcile;
 pub mod sidecar;
@@ -122,6 +125,9 @@ pub mod tolerance;
 /// implementation shared by the CLI's `--kind two-lines` and the GUI gesture.
 pub mod two_lines;
 pub mod units;
+/// ce dimension verb bodies, called by `pdfcer_core::edit`.
+#[doc(hidden)] // workspace-internal
+pub mod verbs;
 
 // Re-export the everyday surface at `crate::…`.
 pub use anchor::{

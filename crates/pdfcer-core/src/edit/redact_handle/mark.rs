@@ -215,7 +215,7 @@ fn delete_redaction_mark(this: &mut EditSession, annot_id: ObjId) -> Result<(), 
     // (listed in `/Annots`, `/Subtype /Redact`), so its `/AP` `/N` may point
     // anywhere. Filtered rather than refused, so a malformed `/AP` cannot
     // make the mark undeletable.
-    let ap_id = ap_id.filter(|id| this.resolves_to_stream(*id));
+    let ap_id = ap_id.filter(|id| this.core.resolves_to_stream(*id));
 
     let mut removals: Vec<Removal> = Vec::new();
     for id in std::iter::once(annot_id).chain(ap_id) {

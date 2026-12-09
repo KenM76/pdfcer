@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 32818
+file pdfcer-core/src/edit.rs | 31987
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -237,7 +237,6 @@ fn pdfcer-core/src/edit.rs::purge_password_values | 125
 fn pdfcer-core/src/edit.rs::regen_after_property_change | 134
 fn pdfcer-core/src/edit.rs::regen_field_appearance | 236
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
-fn pdfcer-core/src/edit.rs::regenerate_dimension_writes | 82
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::remove_bates | 102
 fn pdfcer-core/src/edit.rs::remove_fields_from_form | 293
@@ -259,11 +258,6 @@ fn pdfcer-core/src/edit/annot_handle/resize.rs::resize_annotation | 515
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_markup_style | 214
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_text_annot_style | 127
 fn pdfcer-core/src/edit/attach_handle/attach.rs::detach_file | 126
-fn pdfcer-core/src/edit/dimension_handle/author.rs::add_dimension | 172
-fn pdfcer-core/src/edit/dimension_handle/author.rs::delete_dimension | 83
-fn pdfcer-core/src/edit/dimension_handle/author.rs::place_dimension | 122
-fn pdfcer-core/src/edit/dimension_handle/groups.rs::delete_dimension_group_with | 91
-fn pdfcer-core/src/edit/dimension_handle/props.rs::set_dimension_label | 120
 fn pdfcer-forms/src/verbs/button.rs::set_button_action | 307
 fn pdfcer-core/src/edit/form_handle/author_button.rs::add_push_button | 185
 fn pdfcer-core/src/edit/form_handle/author_button.rs::add_radio_button | 222
@@ -503,7 +497,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 828
+type pdfcer-core::EditSession | 807
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
 type pdfcer-render::Interpreter | 90

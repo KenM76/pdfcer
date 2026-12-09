@@ -118,23 +118,21 @@ mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor;
 mod dimension_anchor_paste;
-mod dimension_annot_form;
 mod dimension_centre_mark;
 mod dimension_circle;
 mod dimension_paste_carry;
-mod dimension_regen;
-use dimension_regen::{check_storable, reauthored_annot, refuse_locked_dimensions};
-mod dimension_vertex_kind;
 mod flatten_dimensions;
 mod free_text_rebake;
 mod markup_rebake_keys;
-pub use dimension_centre_mark::{CentreMarkHost, CentreMarkOutcome};
+pub use pdfcer_dimension::verbs::{
+    CentreMarkHost, CentreMarkOutcome, DimensionLabelChange, DimensionRotate, GroupDeletion,
+    MIN_DIMENSION_ARC_RADIUS, VertexEdit, VertexOutcome,
+};
 mod annot_handle;
 pub use annot_handle::{AnnotationShapes, AnnotationShapesMut, Annotations, AnnotationsMut};
 mod dimension_handle;
 pub use dimension_handle::{Dimensions, DimensionsMut};
 mod form_handle;
-use dimension_vertex_kind::vertex_edited_kind;
 pub use form_handle::{Forms, FormsMut};
 pub use pdfcer_forms::field_action::{
     ButtonAction, ButtonActionChange, ButtonActionState, CalcOrderChange, FdfOptions,
@@ -330,9 +328,8 @@ use crate::outline::dest_array;
 // a caller meets them.
 pub use crate::annot::{StampLabelParameters, StampSizeSource};
 use crate::dimension::{
-    DEFAULT_GROUP_ID, DimStandard, DimensionId, DimensionKind, DimensionModel, DimensionStyle,
-    GroupId, NumberFormat, ScaleState, Unit, author_dimension, build_ocg, deserialize_model,
-    serialize_model,
+    DimStandard, DimensionId, DimensionKind, DimensionModel, GroupId, NumberFormat, ScaleState,
+    Unit,
 };
 use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
@@ -378,17 +375,6 @@ use pdfcer_session::save::flate_encode_for_save;
 /// How many commands the undo stack keeps before the oldest is dropped
 /// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
 pub use pdfcer_session::apply::MAX_UNDO_DEPTH;
-
-/// The smallest arc radius a placement drag may leave an angular ce dimension
-/// with, in points (`Pass 68.0`).
-///
-/// A drag is a delta, so an operator can pull an arc inward past its own
-/// vertex. Zero or negative is not a smaller dimension, it is an unreadable
-/// and un-grabbable one — the mark stays in the document, collapsed onto the
-/// apex, and the operator has no handle left to drag it back out with. Clamped
-/// rather than refused: overshooting a drag is a slip of the hand, not a
-/// request that deserves an error.
-pub const MIN_DIMENSION_ARC_RADIUS: f64 = 4.0;
 
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
@@ -655,14 +641,6 @@ fn choice_opt_array(options: &[ChoiceOption]) -> Object {
             })
             .collect(),
     )
-}
-
-/// Refuse a set line-type scale that is not finite and positive.
-fn check_line_type_scale(scale: Option<f64>) -> Result<(), EditError> {
-    match scale.filter(|v| !crate::dimension::line_type_scale_in_range(*v)) {
-        Some(value) => Err(EditError::LineTypeScaleOutOfRange { value }),
-        None => Ok(()),
-    }
 }
 
 /// Build a `/BS` border-style dictionary (§12.5.4 Table 166), for every
@@ -2860,75 +2838,6 @@ fn unique_field_name(base: &str, taken: &BTreeSet<String>) -> String {
     }
     format!("{base}_{}", taken.len())
 }
-/// Which vertex edit one of the three `*_dimension_vertex` verbs performs
-/// (`Pass 107.0`).
-///
-/// # Why an enum exists at all when three named verbs are the public surface
-///
-/// The three verbs are what a shell and a CLI want to call — `insert` reads as
-/// insert. But all three share one set of guards, one label recomputation and
-/// one undo entry, and they are all previewable by the same question. Routing
-/// them through one value lets [`crate::edit::Dimensions::vertex_edit_preview`] be a
-/// single method rather than three that must stay in step, and lets
-/// [`CommandKind::EditDimensionVertex`] say precisely which edit an undo entry
-/// would revert instead of collapsing all three into one label.
-///
-/// `Copy`, and cheap: the largest variant is two `f64`s and a `usize`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum VertexEdit {
-    /// Move the vertex at `index` by a page-space `(dx, dy)`. Re-measures.
-    Move {
-        /// Which vertex.
-        index: usize,
-        /// Page-space x displacement, points.
-        dx: f64,
-        /// Page-space y displacement, points.
-        dy: f64,
-    },
-    /// Insert a new vertex immediately after `after`, at page-space `at`.
-    ///
-    /// `after == len - 1` appends — which is a point on the CLOSING segment of
-    /// a closed perimeter, and an extension of an open path.
-    Insert {
-        /// The index of the first vertex of the segment being split.
-        after: usize,
-        /// Where the new vertex goes, page space, points.
-        at: Point,
-    },
-    /// Remove the vertex at `index`. Refuses below the minimum for the shape.
-    Remove {
-        /// Which vertex.
-        index: usize,
-    },
-}
-
-impl VertexEdit {
-    /// Which of the three this is, without its payload — what rides in the
-    /// undo log.
-    #[must_use]
-    pub const fn kind(self) -> VertexEditKind {
-        match self {
-            Self::Move { .. } => VertexEditKind::Moved,
-            Self::Insert { .. } => VertexEditKind::Inserted,
-            Self::Remove { .. } => VertexEditKind::Removed,
-        }
-    }
-}
-
-impl VertexEdit {
-    /// The vertex index this edit names.
-    ///
-    /// For [`Self::Insert`] that is the `after` index — the first vertex of
-    /// the segment being split — because that is the index the operator's
-    /// right-click identified, and it is what an undo entry should name.
-    #[must_use]
-    pub const fn index(self) -> usize {
-        match self {
-            Self::Move { index, .. } | Self::Remove { index } => index,
-            Self::Insert { after, .. } => after,
-        }
-    }
-}
 
 /// An edit to one `/Ink` annotation's `/InkList` (`Pass 278.0`).
 ///
@@ -3218,76 +3127,6 @@ pub(crate) fn positions_to_indices(positions: &[usize], indices: &[usize]) -> Ve
     out
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct VertexOutcome {
-    /// How many vertices the ce dimension has AFTER the edit.
-    ///
-    /// Always 2 for a linear ce dimension or a centre line, whose count is
-    /// structural.
-    pub vertices: usize,
-    /// Whether the shape closes. Always `false` for a linear ce dimension.
-    pub closed: bool,
-    /// The displayed value after the edit, formatted through the group's
-    /// scale, unit and number format — the same single producer the baked
-    /// `/AP` uses, so this string and the one in the file are the same string.
-    ///
-    /// **Empty for a centre line**, which measures nothing and draws no label.
-    pub label: String,
-    /// The displayed value before the edit, for the same reason; empty for a
-    /// centre line.
-    pub previous_label: String,
-}
-
-/// Refuse an area ce dimension that encloses nothing: an open path, or fewer
-/// than three vertices. Every other kind passes.
-fn check_area_kind(kind: &DimensionKind) -> Result<(), EditError> {
-    if let DimensionKind::Perimeter {
-        points,
-        closed,
-        area: true,
-        ..
-    } = kind
-    {
-        if !closed {
-            return Err(EditError::AreaNeedsClosedOutline);
-        }
-        if points.len() < 3 {
-            return Err(EditError::AreaNeedsThreeVertices {
-                vertices: points.len(),
-            });
-        }
-    }
-    Ok(())
-}
-
-/// Refuse a degenerate centre line or centre mark before anything is written.
-fn check_centre_kind(kind: &DimensionKind) -> Result<(), EditError> {
-    let reason = match *kind {
-        DimensionKind::CentreLine { a, b } if !(a.is_finite() && b.is_finite()) => {
-            "an end is not a finite point"
-        }
-        DimensionKind::CentreLine { a, b } if (b.x - a.x).hypot(b.y - a.y) <= f64::EPSILON => {
-            "its two ends coincide"
-        }
-        DimensionKind::CentreMark { fit, .. }
-        | DimensionKind::Circular {
-            fit,
-            centre_mark: Some(_),
-            ..
-        } if !(fit.center.is_finite() && fit.radius.is_finite() && fit.radius > 0.0) => {
-            "the circle needs a finite centre and a positive radius"
-        }
-        DimensionKind::CentreMark { mark, .. }
-        | DimensionKind::Circular {
-            centre_mark: Some(mark),
-            ..
-        } if !mark.angle.is_finite() => "the centre mark's angle is not finite",
-        _ => return Ok(()),
-    };
-    Err(EditError::CentreGeometryDegenerate { reason })
-}
-
 /// What [`EditSession::adopt_widget`] did — returned rather than inferred,
 /// because two of these facts are invisible from the widget afterwards.
 ///
@@ -3326,59 +3165,6 @@ pub struct AdoptOutcome {
     /// `/DA`, and becomes a form document in a way a shell may want to
     /// mention — it changes what other tools will offer to do with the file.
     pub acroform_created: bool,
-}
-
-/// What becomes of a dimension group's members when the group is deleted.
-///
-/// # Why this is a parameter and not a default
-///
-/// Because it is the **orphan question**, and pdfcer has now met it twice: it
-/// is the same shape as `insert_pages` leaving widgets whose fields did not
-/// come with them. The answer in both places is the same — **report and
-/// refuse to guess**, rather than silently picking a fate for the dependents.
-///
-/// A ce dimension without a group has no scale, no number format and no
-/// unit; it cannot be measured or drawn. So "just unparent them" is not
-/// available as a quiet default, and an operator who deletes a group holding
-/// forty dimensions should be told that before it happens, not after.
-///
-/// [`crate::edit::DimensionsMut::delete_dimension_group`] takes [`Self::Refuse`]; the
-/// `_with` variant takes whichever the operator chose, which is the same
-/// pairing `delete_pages` / `delete_pages_with` already uses for the
-/// separation question.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub enum GroupDeletion {
-    /// Refuse if the group still has members, naming how many
-    /// ([`EditError::DimensionGroupNotEmpty`]). **The default.**
-    #[default]
-    Refuse,
-    /// Move the members to another group first.
-    ///
-    /// The members are re-measured and their appearances regenerated against
-    /// the destination's scale and format, exactly as
-    /// [`crate::edit::DimensionsMut::set_dimension_group`] does — a dimension that changed
-    /// group without changing what it reads would be showing a measurement
-    /// its own group does not agree with.
-    Reassign(crate::dimension::GroupId),
-    // `DeleteMembers` IS DELIBERATELY ABSENT, and its absence is a scoping
-    // decision rather than an oversight.
-    //
-    // Deleting a dimension is not "drop the record": `delete_dimension` also
-    // removes the annotation from its page's `/Annots` array, which it finds
-    // through the annotation's own `/P` (§12.5.2). Doing that here would
-    // mean a SECOND implementation of that removal, and two paths for one
-    // operation is the defect class this project keeps writing down.
-    //
-    // Calling `delete_dimension` in a loop is the other tempting shape and
-    // is also wrong: it produces one undo entry per member, so undoing a
-    // group deletion would take forty presses and could stop halfway with
-    // the group already gone.
-    //
-    // The honest version needs `delete_dimension`'s core factored into a
-    // helper that returns writes and removals without committing. That is a
-    // real refactor of a shipped verb, not a clause in this one, and
-    // `Reassign` covers the case an operator actually reaches for.
 }
 
 /// Everything the original annotation expressed that the regenerated
@@ -3968,7 +3754,7 @@ impl MarkupStyleSupport {
 ///   acceptance criterion across this project; a wall-clock `/M` would make
 ///   every authored annotation unreproducible and every byte-comparison test
 ///   impossible to write. The `/PieceInfo` sidecar already took this position
-///   with a fixed `SIDECAR_DATE` constant rather than a clock.
+///   with a fixed constant rather than a clock.
 /// - **Rule 4.** A timestamp pdfcer chose is a value pdfcer *inferred* and then
 ///   wrote silently into the operator's document. A shell that wants "now"
 ///   knows what "now" is and passes it; the same shape as `R61`'s
@@ -10636,7 +10422,7 @@ impl EditSession {
         id: ObjId,
         dict: &Dict,
     ) -> Result<Option<crate::vector::ClipAnnotation>, EditError> {
-        let model = self.read_dimension_model();
+        let model = pdfcer_dimension::verbs::read_model(&self.core);
         let Some(record) = model.dimensions().iter().find(|d| d.annot == Some(id)) else {
             return Ok(None);
         };
@@ -11180,7 +10966,7 @@ impl EditSession {
         standard: crate::dimension::DimStandard,
         style: crate::dimension::GroupStyle,
     ) -> Result<(crate::dimension::GroupId, bool), EditError> {
-        let model = self.read_dimension_model();
+        let model = pdfcer_dimension::verbs::read_model(&self.core);
         if let Some(existing) = model.groups().iter().find(|g| g.name == name) {
             return Ok((existing.id, false));
         }
@@ -11209,7 +10995,7 @@ impl EditSession {
 
     /// A group's current scale, or `NeverSet` when it is not in the model.
     fn group_scale(&self, group: crate::dimension::GroupId) -> crate::dimension::ScaleState {
-        self.read_dimension_model()
+        pdfcer_dimension::verbs::read_model(&self.core)
             .group(group)
             .map_or(crate::dimension::ScaleState::NeverSet, |g| g.scale)
     }
@@ -14117,30 +13903,6 @@ pub struct AnnotationResize {
     pub rect_differences_scaled: Option<bool>,
 }
 
-/// What a [`rotate_dimension`](crate::edit::DimensionsMut::rotate_dimension) call did
-/// (`Pass 159.0`).
-///
-/// Deliberately carries **no before/after value pair**, unlike
-/// [`VertexOutcome`]. A rotation is an isometry, so the measured number is
-/// identical either side of it — reporting "5.000 m → 5.000 m" would invite
-/// a reader to look for a change that cannot exist. What CAN change is the
-/// axis constraint, and that is the field.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct DimensionRotate {
-    /// The ce dimension that turned.
-    pub dimension: DimensionId,
-    /// Degrees anticlockwise, echoed back.
-    pub degrees: f64,
-    /// `true` if a `Linear` dimension's `Horizontal`/`Vertical` constraint was
-    /// relaxed to `Aligned` because the rotation invalidated it.
-    ///
-    /// Not a failure and not a silent repair — see
-    /// [`crate::edit::DimensionsMut::rotate_dimension`] for the three options and why this is
-    /// the honest one.
-    pub constraint_relaxed: bool,
-}
-
 /// A review status a state annotation can carry (§12.5.6.3, Table 171;
 /// ISO 32000-2 Table 174 — renumbered, word-identical).
 ///
@@ -14997,60 +14759,6 @@ pub fn duplicate_choice_export(options: &[ChoiceOption]) -> Option<&str> {
 /// caller gave them.
 pub fn sort_choice_options(options: &mut [ChoiceOption]) {
     options.sort_by(choice_option_order);
-}
-
-/// What [`crate::edit::DimensionsMut::set_dimension_label`] did, and the two captions a
-/// shell needs to disclose it (`Pass 175.0`, decision 097).
-///
-/// # Why both captions are returned rather than just the new one
-///
-/// `CLAUDE.md` rule 4 requires that a ce dimension whose caption diverges from
-/// its measurement say so — off-canvas, never as a mark drawn on the page.
-/// Disclosing a divergence means naming the two things that diverge, so both
-/// are here. A shell that recomputed [`Self::measured`] from the group's scale
-/// and format would be a SECOND derivation of a display value, which is
-/// precisely the defect `Pass 68.0` shipped (the panel read `77.5 degrees`
-/// while the caption baked into the file read `77.47 pt`).
-///
-/// Both strings come from the one baker,
-/// [`crate::dimension::author_dimension_with_label`], so they cannot disagree
-/// with what the page draws.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct DimensionLabelChange {
-    /// The caption this ce dimension WOULD print with no override — its
-    /// measurement, with the kind's prefix and the resolved tolerance.
-    ///
-    /// Computed on every call, including a call that clears the override, so a
-    /// shell always has the honest number to show beside the printed one.
-    pub measured: String,
-    /// The caption this ce dimension prints AFTER the call.
-    ///
-    /// Equal to [`Self::measured`] when no override is in force — and also
-    /// when the override is exactly `<DIM>`, which is a real override that
-    /// happens to print the measurement. Use [`Self::applied`] to tell those
-    /// apart; do not infer the override's existence from a string comparison.
-    pub printed: String,
-    /// The override in force BEFORE the call, or `None` if the ce dimension
-    /// was printing its measurement.
-    ///
-    /// The disclosure half of a clear: an operator who has just removed an
-    /// override may want to know what it said, and this is the only copy left
-    /// once the sidecar key is gone.
-    pub previous: Option<String>,
-    /// The override in force AFTER the call — `None` when this call cleared
-    /// one, or when there was none and none was set.
-    pub applied: Option<String>,
-    /// Whether anything was committed.
-    ///
-    /// `false` when the requested state already held, in which case no undo
-    /// entry was pushed. See [`crate::edit::DimensionsMut::set_dimension_label`] for why an
-    /// empty command is worse than no command.
-    pub changed: bool,
-    /// How many characters of [`Self::printed`] the caption could not draw
-    /// and printed as `?` (`Pass 798.0`). Zero for any override this verb
-    /// admits; a shell discloses it when it is not.
-    pub undrawable: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21600,10 +21308,10 @@ impl EditSession {
         {
             return true;
         }
-        if dimension_annot_form::is_measure_kind_form(self, current) {
+        if pdfcer_dimension::verbs::is_measure_kind_form(&self.core, current) {
             return true;
         }
-        self.read_dimension_model()
+        pdfcer_dimension::verbs::read_model(&self.core)
             .dimensions()
             .iter()
             .any(|d| d.annot == Some(annot_id))
@@ -21625,8 +21333,7 @@ impl EditSession {
         {
             return Some(AnnotationDeletionRoute::RedactionMark);
         }
-        if self
-            .read_dimension_model()
+        if pdfcer_dimension::verbs::read_model(&self.core)
             .dimensions()
             .iter()
             .any(|d| d.annot == Some(annot_id))
@@ -23044,27 +22751,6 @@ impl EditSession {
         (matched, writes)
     }
 
-    /// Every object id whose removal would cost the document its page tree —
-    /// the leaves, the nodes above them (`Pass 185.1`), **and the catalog**
-    /// (`Pass 185.2`, because `185.1`'s set did not contain it).
-    ///
-    /// The page half comes from `page_slots`, which already returns each
-    /// page's `ancestors`, so it is the reachable tree exactly as the reader
-    /// walks it rather than a second traversal that could disagree with it.
-    fn page_tree_object_ids(&self) -> Result<std::collections::HashSet<ObjId>, EditError> {
-        let mut ids = std::collections::HashSet::new();
-        for slot in self.page_slots()? {
-            ids.insert(slot.id);
-            ids.extend(slot.ancestors.iter().copied());
-        }
-        // The document catalog: not part of the page tree, and the only object
-        // whose loss produces `NoPageTreeRoot` rather than an empty document.
-        if let Some(catalog) = self.graph().catalog_id() {
-            ids.insert(catalog);
-        }
-        Ok(ids)
-    }
-
     /// **Refuse to delete a form object that is also a page-tree node**
     /// (`Pass 185.1`).
     ///
@@ -23085,135 +22771,13 @@ impl EditSession {
     /// walked at all, in which case there is nothing to protect and the
     /// caller's own error surfaces first.
     fn refuse_if_in_page_tree(&self, name: &str, ids: &[ObjId]) -> Result<(), EditError> {
-        let tree = self.page_tree_object_ids()?;
-        if let Some(id) = ids.iter().find(|id| tree.contains(id)) {
-            return Err(EditError::FieldObjectIsInPageTree {
+        match self.core.first_in_page_tree(ids)? {
+            Some(id) => Err(EditError::FieldObjectIsInPageTree {
                 name: name.to_owned(),
                 object: id.num,
-            });
+            }),
+            None => Ok(()),
         }
-        Ok(())
-    }
-
-    /// **Refuse when a key the standard defines as holding a stream names
-    /// something else, and a verb is about to delete or overwrite it**
-    /// (`Pass 191.1`).
-    ///
-    /// # Why this is the categorical guard and `refuse_if_in_page_tree` is
-    /// # the narrow one
-    ///
-    /// Its sibling above refuses an enumerated set — pages, page-tree nodes,
-    /// the catalog — and that set has already had to grow once (the catalog
-    /// was added after a first cut closed the reproducer and the fuzzer walked
-    /// straight past it). An enumeration is a maintenance obligation: every
-    /// object worth protecting has to be *thought of*.
-    ///
-    /// This guard inverts that. The standard says what the key holds, so
-    /// anything else is wrong **by definition** — a font dictionary, an
-    /// `/AcroForm`, a `/Names` tree, a `/StructTreeRoot`, an unrelated
-    /// annotation and the catalog are all equally not-a-stream, and none of
-    /// them needs naming. Where a carrier key is defined as a stream, prefer
-    /// this; `refuse_if_in_page_tree` remains correct for keys defined to hold
-    /// *dictionaries*, where the type alone does not distinguish a legitimate
-    /// pointee from a structural one.
-    ///
-    /// # The measurement behind it
-    ///
-    /// `Pass 191.0` measured the cost of one such key being unguarded: an
-    /// `/AP` `/N` naming a `/Widget` let `delete_annotation` follow that
-    /// widget's `/P` to the page, delete the page, return `Ok`, and write a
-    /// file with no walkable page tree — invisible in a release build, because
-    /// the only thing that noticed was a `#[cfg(debug_assertions)]`
-    /// postcondition. `Pass 191.1` then found the same shape at seven more
-    /// stream-typed carriers and routed every one of them through here.
-    ///
-    /// A `None` value — a dangling reference — is refused too. §7.3.10 makes a
-    /// dangling reference resolve to null rather than being an error, which is
-    /// right for a *reader*; for a verb about to remove the object it names,
-    /// "there is nothing there" and "there is a stream there" are different
-    /// enough to be worth saying out loud.
-    ///
-    /// # SKIP FOR COLLATERAL, REFUSE FOR A TARGET — the rule this guard and
-    /// # [`Self::resolves_to_stream`] divide between them
-    ///
-    /// Both answer the same question and they are used in opposite ways, so
-    /// the choice is stated once, here, rather than re-argued per call site:
-    ///
-    /// - **Collateral** — an object a verb removes *in addition to* what the
-    ///   operator named: an appearance stream, an embedded-file stream, a
-    ///   `/CIDSet`. Use [`Self::resolves_to_stream`] as a **filter** and simply
-    ///   do not delete a pointee of the wrong kind. The operator's actual
-    ///   command still succeeds, which is the better outcome: refusing here
-    ///   would make a malformed `/AP` render a redaction mark permanently
-    ///   undeletable, and the mark is what they asked to remove.
-    /// - **A target, or a destructive overwrite** — the object the verb exists
-    ///   to act on, or one it is about to replace wholesale. Use **this**
-    ///   function and refuse. Proceeding would either act on the wrong object
-    ///   or overwrite an arbitrary one, and neither has a silent form that is
-    ///   honest.
-    ///
-    /// This is not a rule 4 ("fuzzy, never sneaky") exception. Declining to
-    /// delete an object that is not the kind the standard says it is is a
-    /// **correctness constraint**, not an inference about the operator's
-    /// intent — and the counts a verb discloses report what it actually did,
-    /// so nothing is hidden.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::CarrierIsNotAStream`], naming the key, the object, what it
-    /// actually is, and the verb that was refused.
-    fn refuse_if_occupied_by_non_stream(
-        &self,
-        key: &'static str,
-        verb: &'static str,
-        id: ObjId,
-    ) -> Result<(), EditError> {
-        let what = match self.value(id) {
-            // ABSENCE IS NOT A VIOLATION, and getting this backwards would
-            // have broken ce-dimension authoring. An id whose object does not
-            // exist yet is exactly what an appearance the verb is ABOUT TO
-            // WRITE looks like, and §7.3.10 makes a dangling reference resolve
-            // to null rather than to an error. What this guard is for is an id
-            // that is ALREADY OCCUPIED by something of the wrong kind -- there
-            // is a real object there, it is not a stream, and overwriting or
-            // freeing it destroys whatever it actually was.
-            None | Some(Object::Null) | Some(Object::Stream(_)) => return Ok(()),
-            Some(Object::Dict(d)) => match d.get(b"Type").and_then(Object::as_name) {
-                Some(t) if t.0 == b"Catalog" => "the document catalog",
-                Some(t) if t.0 == b"Pages" => "a page-tree node",
-                Some(t) if t.0 == b"Page" => "a page",
-                Some(t) if t.0 == b"Annot" => "an annotation",
-                _ => "a dictionary",
-            },
-            Some(Object::Array(_)) => "an array",
-            Some(Object::Name(_)) => "a name",
-            Some(Object::String(_)) => "a string",
-            Some(Object::Integer(_) | Object::Real(_)) => "a number",
-            Some(Object::Boolean(_)) => "a boolean",
-            Some(_) => "not a stream",
-        };
-        Err(EditError::CarrierIsNotAStream {
-            key,
-            id,
-            what,
-            verb,
-        })
-    }
-
-    /// Does `id` resolve to a stream in the SESSION's view?
-    ///
-    /// The filter half of the pair documented on
-    /// [`Self::refuse_if_occupied_by_non_stream`] -- used where the object is
-    /// **collateral** (an appearance stream, an embedded-file stream, a
-    /// `/CIDSet`) and the right answer is to leave a wrong-kinded pointee
-    /// alone rather than to refuse the operator's actual command.
-    ///
-    /// Reads through [`Self::value`], not the base document, so an object
-    /// authored or replaced this session is judged as it currently is. A
-    /// dangling reference is `false` -- §7.3.10 resolves it to null, and null
-    /// is not a stream.
-    fn resolves_to_stream(&self, id: ObjId) -> bool {
-        matches!(self.value(id), Some(Object::Stream(_)))
     }
 
     /// Remove every stored Password-field value from the document
@@ -24996,33 +24560,9 @@ impl EditSession {
         updated: &mut Dict,
         remove: &[ObjId],
     ) -> Result<Option<ObjectWrite>, EditError> {
-        match updated.get(b"Annots").cloned() {
-            Some(Object::Array(arr)) => {
-                let kept: Vec<Object> = arr
-                    .into_iter()
-                    .filter(|o| o.as_reference().is_none_or(|id| !remove.contains(&id)))
-                    .collect();
-                updated.insert(Name::from(b"Annots"), Object::Array(kept));
-                Ok(None)
-            }
-            Some(Object::Reference(array_id)) => {
-                let entries = self
-                    .value(array_id)
-                    .and_then(Object::as_array)
-                    .map(<[Object]>::to_vec)
-                    .unwrap_or_default();
-                let kept: Vec<Object> = entries
-                    .into_iter()
-                    .filter(|o| o.as_reference().is_none_or(|id| !remove.contains(&id)))
-                    .collect();
-                Ok(Some(ObjectWrite {
-                    id: array_id,
-                    before: self.core.state.get(&array_id).cloned(),
-                    after: Some(Object::Array(kept)),
-                }))
-            }
-            _ => Ok(None),
-        }
+        Ok(pdfcer_annot::verbs::remove_from_annots(
+            &self.core, updated, remove,
+        ))
     }
 
     /// Remove flattened fields from the `/AcroForm` `/Fields` array and from
@@ -25578,59 +25118,12 @@ impl EditSession {
         new_ids: &[ObjId],
         slots: &[PageSlot],
     ) -> Result<Vec<ObjectWrite>, EditError> {
-        let new_refs = || new_ids.iter().map(|id| Object::Reference(*id));
-        let Some(Object::Dict(page)) = self.value(page_id) else {
-            return Err(EditError::NotADictionary {
-                id: page_id,
-                key: "Annots",
-            });
-        };
-        let page = page.clone();
-        match page.get(b"Annots").cloned() {
-            None => {
-                let mut updated = page.clone();
-                updated.insert(Name::from(b"Annots"), Object::Array(new_refs().collect()));
-                Ok(vec![self.core.dict_write(page_id, updated)])
-            }
-            Some(Object::Array(mut arr)) => {
-                arr.extend(new_refs());
-                let mut updated = page.clone();
-                updated.insert(Name::from(b"Annots"), Object::Array(arr));
-                Ok(vec![self.core.dict_write(page_id, updated)])
-            }
-            Some(Object::Reference(array_id)) => {
-                let mut entries = self
-                    .value(array_id)
-                    .and_then(Object::as_array)
-                    .map(<[Object]>::to_vec)
-                    .unwrap_or_default();
-                entries.extend(new_refs());
-                if pdfcer_annot::verbs::annots_array_is_shared(&self.core, array_id, slots) {
-                    // Copy-on-write: a new array, this page repointed.
-                    let new_id = ObjId::new(self.alloc_number()?, 0);
-                    let mut updated = page.clone();
-                    updated.insert(Name::from(b"Annots"), Object::Reference(new_id));
-                    Ok(vec![
-                        ObjectWrite {
-                            id: new_id,
-                            before: None,
-                            after: Some(Object::Array(entries)),
-                        },
-                        self.core.dict_write(page_id, updated),
-                    ])
-                } else {
-                    // Sole owner: edit the array object in place; the page
-                    // dictionary is unchanged (no write for it).
-                    let before = self.core.state.get(&array_id).cloned();
-                    Ok(vec![ObjectWrite {
-                        id: array_id,
-                        before,
-                        after: Some(Object::Array(entries)),
-                    }])
-                }
-            }
-            Some(_) => Err(EditError::AnnotsNotAnArray { page: page_id }),
-        }
+        Ok(pdfcer_annot::verbs::annots_append(
+            &mut self.core,
+            page_id,
+            new_ids,
+            slots,
+        )?)
     }
 
     /// [`Self::merge_document`]'s body; the caller ends the page import.
@@ -26876,19 +26369,6 @@ fn validate_geometry(spec: &MarkupSpec) -> Result<(), EditError> {
 }
 
 pub(crate) use pdfcer_model::reach::{collect_references, reachable};
-
-/// The fixed `/LastModified` date pdfcer writes on the `/PieceInfo` data
-/// dictionary (§14.5 Table 319 requires the key in valid §7.9.4 form). A
-/// stable placeholder rather than a wall-clock read keeps a re-saved but
-/// logically-unchanged sidecar byte-stable; a real authoring clock is a
-/// trivial follow-up that does not change the storage contract.
-const SIDECAR_DATE: &str = "D:20260801000000Z";
-/// The `/PieceInfo` key the ce-dimension sidecar is written under: the
-/// product name, per ISO 32000-1 §14.5 ("the name of the application").
-///
-/// Only this key is written; reads fall back to another writer's key
-/// ([`crate::dimension::sidecar::PIECE_KEYS`]).
-const SIDECAR_KEY: &[u8] = b"pdfcer";
 
 // Dimensioning: each method reads the model, mutates it, re-authors the
 // affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
@@ -29138,7 +28618,7 @@ impl EditSession {
     /// Nothing in that shape comes near this, which is the property a limit
     /// like this needs: it must be unreachable by correct use and reachable by
     /// a paste of the wrong buffer.
-    pub const MAX_DIMENSION_LABEL: usize = 128;
+    pub const MAX_DIMENSION_LABEL: usize = pdfcer_dimension::verbs::MAX_DIMENSION_LABEL;
 
     // -- font unembedding (Pass 67.0 phase B) -------------------------
 
@@ -29356,24 +28836,19 @@ impl EditSession {
             // key comes out of this descriptor either way, but the bytes
             // stay, because freeing them would blank that font.
             //
-            // `/CIDSet` GETS THE TYPE TEST ITS SIBLING ALREADY HAD
-            // (`Pass 191.1`). §9.7.4.2 Table 117 defines `/CIDSet` as a
-            // STREAM, and this path took it as a bare reference. The
-            // `/FontFile*` half ten lines upstream has always been guarded --
-            // `fontinfo.rs` refuses a non-stream program with `NotAStream`,
-            // which makes it `Removability::Unknown` and blocks the free --
-            // so this was one carrier of a class where the fix already
-            // existed and the second caller did not. That is `R219`'s trigger
-            // verbatim, and it is the third time this project has paid for it.
+            // `/CIDSet` is a stream (ISO 32000-1 §9.7.4.2 Table 117); one that
+            // is not is left alone, as `fontinfo.rs` does for `/FontFile*`.
             //
             // COLLATERAL, so filtered: unembedding is what the operator asked
             // for, and a descriptor with a malformed `/CIDSet` must not make
             // the font permanently un-unembeddable.
+            let cid_set = target.cid_set_id;
+            let cid_set = cid_set.filter(|id| self.core.resolves_to_stream(*id));
             let freed = target
                 .program_id
                 .filter(|_| target.program_freed)
                 .into_iter()
-                .chain(target.cid_set_id.filter(|id| self.resolves_to_stream(*id)));
+                .chain(cid_set);
             for id in freed {
                 if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
                     removals.push(Removal {
@@ -29657,257 +29132,7 @@ impl EditSession {
         Ok(plan)
     }
 
-    /// The shared mutation half of the three vertex verbs: plan, apply,
-    /// regenerate the annotation + baked `/AP`, commit as ONE undo entry.
-    ///
-    /// One undo entry is a requirement rather than a tidiness: a corner drag
-    /// that took two entries would need two Ctrl+Z presses, and an operator
-    /// who pressed once would be left holding a shape that is half-way
-    /// between two he chose.
-    fn apply_vertex_edit(
-        &mut self,
-        dimension: DimensionId,
-        edit: VertexEdit,
-    ) -> Result<VertexOutcome, EditError> {
-        let (outcome, kind) = self.vertex_edit_plan(dimension, edit)?;
-        let mut model = self.read_dimension_model();
-        if let Some(d) = model.dimension_mut(dimension) {
-            d.kind = kind;
-            dimension_anchor::reindex_anchors(&mut d.anchors, edit);
-        }
-        let (ids, followed) = self.follow_anchors(&mut model, dimension);
-        let mut objects = self.regenerate_dimension_writes(&model, &ids)?;
-        objects.push(self.catalog_dimension_write(&model)?);
-        self.commit(Command {
-            kind: CommandKind::EditDimensionVertex {
-                edit: edit.kind(),
-                index: edit.index(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        self.anchor_report = followed;
-        Ok(outcome)
-    }
-
-    /// Every guard, the resulting geometry, and the before/after labels for a
-    /// vertex edit — `&self` and side-effect-free.
-    ///
-    /// Returns the [`VertexOutcome`] a caller discloses and the new
-    /// [`DimensionKind`](crate::dimension::DimensionKind) the mutating half
-    /// installs. Splitting it out is what makes
-    /// [`crate::edit::Dimensions::vertex_edit_preview`] honest; see that method for why a second
-    /// copy of these guards would be a defect generator rather than a
-    /// duplication.
-    fn vertex_edit_plan(
-        &self,
-        dimension: DimensionId,
-        edit: VertexEdit,
-    ) -> Result<(VertexOutcome, DimensionKind), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        self.check_dimension_sidecar()?;
-
-        let model = self.read_dimension_model();
-        let record = model
-            .dimension(dimension)
-            .ok_or(EditError::DimensionNotFound { id: dimension.0 })?;
-        let group = model
-            .group(record.group)
-            .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-        // The label BEFORE, taken through the same single producer the baked
-        // `/AP` will use (`display_with`), so the disclosure and the file
-        // cannot disagree about what the ce dimension used to say.
-        let style = crate::dimension::resolve_style(group, &record.style)
-            .on_user_unit(self.dimension_user_unit(record));
-        // Centre geometry measures nothing; `display_on` would still format
-        // its length, which no shell should show as a before/after.
-        let label_of = |kind: &DimensionKind| {
-            if kind.is_centre_geometry() {
-                String::new()
-            } else {
-                kind.display_on(style.user_unit, style.scale, style.format)
-                    .text
-            }
-        };
-        let previous_label = label_of(&record.kind);
-
-        let after = vertex_edited_kind(dimension, &record.kind, edit)?;
-        let (vertices, closed) = after
-            .polyline()
-            // A linear ce dimension is two picked points, always, and never
-            // closed. Reported rather than refused so a shell can drive one
-            // handle model over both kinds.
-            .map_or((2, false), |(p, c)| (p.len(), c));
-        let label = label_of(&after);
-        Ok((
-            VertexOutcome {
-                vertices,
-                closed,
-                label,
-                previous_label,
-            },
-            after,
-        ))
-    }
-
     // ---- private helpers ----
-
-    /// Re-author the annotation + `/AP` of each named dimension from the
-    /// model's CURRENT geometry, scale and format.
-    ///
-    /// The one regeneration path, shared by every operation that changes what
-    /// a ce dimension should look like. A second copy of this would be a
-    /// second place for "which keys does authoring own" to be answered, and
-    /// the two answers would drift (R92).
-    ///
-    /// Dimensions not yet wired into a document (no `annot`/`ap` handle) are
-    /// skipped rather than refused: they have no appearance to regenerate, and
-    /// failing the whole operation because one member is unwired would make a
-    /// group-wide format change fragile for no benefit.
-    fn regenerate_dimension_writes(
-        &mut self,
-        model: &DimensionModel,
-        ids: &[DimensionId],
-    ) -> Result<Vec<ObjectWrite>, EditError> {
-        refuse_locked_dimensions(self, model, ids)?;
-        let mut objects = Vec::new();
-        for &id in ids {
-            let Some(record) = model.dimension(id) else {
-                return Err(EditError::DimensionNotFound { id: id.0 });
-            };
-            let (Some(annot_id), Some(ap_id)) = (record.annot, record.ap) else {
-                continue; // never wired into a document; nothing to regenerate
-            };
-            let group = model
-                .group(record.group)
-                .ok_or(EditError::DimensionGroupNotFound { id: record.group.0 })?;
-            // The FULL cascade, not `From<&Group>` (Pass 69.0). This is the
-            // only place a ce dimension's appearance is rebuilt after
-            // authoring, so it is the only place a per-ce-dimension override
-            // can be honoured — and the only place one can be silently
-            // dropped. A `From<&Group>` here would make every override work in
-            // the panel and vanish in the saved file.
-            let style = crate::dimension::resolve_style(group, &record.style)
-                .on_user_unit(self.dimension_user_unit(record));
-            // The text override rides through the SAME single regeneration
-            // path, for the identical reason the style cascade does: this is
-            // the only place a ce dimension's appearance is rebuilt after
-            // authoring, so it is the only place an override can be honoured
-            // and the only place one can be silently dropped. Calling the
-            // un-overridden `author_dimension` here would make the verb write
-            // a sidecar key that never reached a single pixel — a feature that
-            // stores what the operator typed, reports it back, passes its own
-            // unit tests, and prints the measured number anyway.
-            let authored = crate::dimension::author_dimension_with_label(
-                &record.kind,
-                style,
-                record.label_override.as_deref(),
-            );
-
-            let mut ap_dict = authored.ap_dict;
-            ap_dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-            );
-            // THIS WRITE IS A WHOLESALE OVERWRITE OF `ap_id` (`Pass 191.1`),
-            // and `ap_id` came out of the `/PieceInfo` sidecar, which is
-            // ordinary attacker-writable PDF content -- `check_dimension_sidecar`
-            // compares a version integer and nothing else.
-            //
-            // Without this guard a sidecar naming the page-tree root turned
-            // `set_dimension_label` -- A LABEL EDIT -- into page-tree
-            // destruction. That is why this site is REFUSED rather than
-            // filtered: skipping would silently not regenerate the appearance,
-            // and the operator would see a label change that did not happen.
-            //
-            // An ABSENT id passes; that is what an appearance this verb is
-            // about to author for the first time looks like.
-            self.refuse_if_occupied_by_non_stream(
-                "the ce-dimension sidecar's /Ap",
-                "regenerating a ce dimension's appearance",
-                ap_id,
-            )?;
-            let ap_span = self.stage_bytes(&authored.ap_content);
-            objects.push(ObjectWrite {
-                id: ap_id,
-                before: self.core.state.get(&ap_id).cloned(),
-                after: Some(Object::Stream(Stream {
-                    dict: ap_dict,
-                    data_span: ap_span,
-                })),
-            });
-
-            let annot = reauthored_annot(self, annot_id, &authored.annot);
-            objects.push(ObjectWrite {
-                id: annot_id,
-                before: self.core.state.get(&annot_id).cloned(),
-                after: Some(Object::Dict(annot)),
-            });
-        }
-        Ok(objects)
-    }
-
-    /// [`Self::try_read_dimension_model`], or a fresh model; never panics.
-    fn read_dimension_model(&self) -> DimensionModel {
-        self.try_read_dimension_model().unwrap_or_default()
-    }
-
-    /// Refuse a ce-dimension write, before any object is touched, when the
-    /// sidecar declares a newer version than this build supports. No sidecar
-    /// is not refused: that document has simply never been dimensioned.
-    fn check_dimension_sidecar(&self) -> Result<(), EditError> {
-        let Some(cid) = self.graph().catalog_id() else {
-            return Ok(());
-        };
-        let found = self
-            .sidecar_private(cid)
-            .and_then(|(private, _)| crate::dimension::sidecar_version(&private));
-        match found {
-            Some(v) if v > crate::dimension::SIDECAR_VERSION => {
-                Err(EditError::SidecarWrittenByNewerBuild {
-                    found: v,
-                    supported: crate::dimension::SIDECAR_VERSION,
-                })
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// The model from the first sidecar [`crate::dimension::sidecar::PIECE_KEYS`]
-    /// finds, plus any unrecorded angle, radius or diameter form on the pages. One read
-    /// from another writer's key has its geometry checked against each
-    /// annotation ([`crate::dimension::reconcile`]); pdfcer's own is taken as
-    /// stored.
-    fn try_read_dimension_model(&self) -> Option<DimensionModel> {
-        let read = self.graph().catalog_id().and_then(|cid| {
-            let (private, own) = self.sidecar_private(cid)?;
-            let mut model = deserialize_model(&private)?;
-            if !own {
-                crate::dimension::reconcile::reconcile_model(&mut model, |id| {
-                    self.value(id)?.as_dict().cloned()
-                });
-            }
-            Some(model)
-        });
-        dimension_annot_form::with_sidecarless_forms(self, read)
-    }
-
-    /// The sidecar's `/Private` under the first `/PieceInfo` key present,
-    /// and whether that key is pdfcer's own.
-    fn sidecar_private(&self, cid: ObjId) -> Option<(Object, bool)> {
-        let catalog = self.value(cid)?.as_dict()?.clone();
-        let piece = self.deref_dict(catalog.get(b"PieceInfo"))?;
-        let keys = crate::dimension::sidecar::PIECE_KEYS;
-        let (i, data) = keys
-            .iter()
-            .enumerate()
-            .find_map(|(i, k)| Some((i, self.deref_dict(piece.get(k))?)))?;
-        Some((self.deref_value(data.get(b"Private"))?, i == 0))
-    }
 
     /// Resolve an optional object (following one indirect reference) to an
     /// owned clone, overlay-aware.
@@ -29919,62 +29144,6 @@ impl EditSession {
     /// dict counts), overlay-aware.
     fn deref_dict(&self, obj: Option<&Object>) -> Option<Dict> {
         self.core.deref_dict(obj)
-    }
-
-    /// Build the single catalog [`ObjectWrite`] that carries the updated
-    /// `/PieceInfo` sidecar (§14.5) and the rebuilt `/OCProperties` (§8.11),
-    /// preserving any foreign product `/PieceInfo` keys and foreign OCGs.
-    fn catalog_dimension_write(&self, model: &DimensionModel) -> Result<ObjectWrite, EditError> {
-        let catalog_id = self.graph().catalog_id().ok_or(EditError::NotADictionary {
-            id: ObjId::new(0, 0),
-            key: "Root",
-        })?;
-        let catalog = match self.value(catalog_id) {
-            Some(Object::Dict(d)) => d.clone(),
-            _ => {
-                return Err(EditError::NotADictionary {
-                    id: catalog_id,
-                    key: "Root",
-                });
-            }
-        };
-
-        // /PieceInfo — preserve foreign product keys, replace /pdfcer.
-        let sidecar = serialize_model(model);
-        let mut data_dict = Dict::new();
-        data_dict.insert(
-            Name::from(b"LastModified"),
-            Object::String(SIDECAR_DATE.as_bytes().to_vec()),
-        );
-        data_dict.insert(Name::from(b"Private"), sidecar);
-        let mut piece = self
-            .deref_dict(catalog.get(b"PieceInfo"))
-            .unwrap_or_default();
-        piece.insert(Name::from(SIDECAR_KEY), Object::Dict(data_dict));
-
-        // /OCProperties — rebuild from pdfcer's group OCGs, preserving foreign.
-        let mine: Vec<(ObjId, bool)> = model
-            .groups()
-            .iter()
-            .filter_map(|g| g.ocg.map(|o| (o, g.visible)))
-            .collect();
-        let ocp = crate::dimension::measure_dict::rebuild_ocproperties(
-            catalog.get(b"OCProperties"),
-            &mine,
-            &[],
-            &|id| self.value(id).cloned(),
-        );
-
-        let mut cat2 = catalog.clone();
-        cat2.insert(Name::from(b"PieceInfo"), Object::Dict(piece));
-        if let Some(ocp) = ocp {
-            cat2.insert(Name::from(b"OCProperties"), ocp);
-        }
-        Ok(ObjectWrite {
-            id: catalog_id,
-            before: self.core.state.get(&catalog_id).cloned(),
-            after: Some(Object::Dict(cat2)),
-        })
     }
 }
 

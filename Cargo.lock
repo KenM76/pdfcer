@@ -1195,6 +1195,7 @@ dependencies = [
 name = "pdfcer-dimension"
 version = "0.196.0"
 dependencies = [
+ "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",

@@ -86,7 +86,7 @@ impl PageOpsMut<'_> {
             indices,
             request,
             |s| {
-                s.read_dimension_model()
+                pdfcer_dimension::verbs::read_model(&s.core)
                     .dimensions()
                     .iter()
                     .filter_map(|d| d.annot)

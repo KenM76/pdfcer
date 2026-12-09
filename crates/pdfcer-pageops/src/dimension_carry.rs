@@ -11,33 +11,23 @@ use crate::PageOpError;
 use crate::assemble::{AssembleOptions, AssembleReport, Copier, DocumentView};
 use pdfcer_dimension::combine::combine;
 use pdfcer_dimension::measure_dict::{mentions, rebuild_ocproperties};
+use pdfcer_dimension::piece_info::{self, Located};
 use pdfcer_dimension::reconcile::reconcile_model;
-use pdfcer_dimension::sidecar::PIECE_KEYS;
 use pdfcer_dimension::{
     DimensionModel, SIDECAR_VERSION, deserialize_model, serialize_model, sidecar_version,
 };
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// `view`'s sidecar: the `/PieceInfo` dictionary it was found under (see
-/// [`PIECE_KEYS`]) and its `/Private`. One under another writer's key comes
+/// [`pdfcer_dimension::sidecar::PIECE_KEYS`]) and its `/Private`. One under another writer's key comes
 /// back with its geometry reconciled against the annotations
 /// ([`pdfcer_dimension::reconcile`]), so a carried copy is right under
 /// pdfcer's key.
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub fn sidecar(view: &DocumentView<'_>) -> Option<(Dict, Object)> {
     let graph = view.graph();
-    let entry = |dict: &Dict, key: &[u8]| dict.get(key).map(|v| graph.resolve(v).clone());
-    let piece = entry(graph.catalog_dict()?, b"PieceInfo")?;
-    let piece = piece.as_dict()?;
-    let (i, found) = PIECE_KEYS
-        .iter()
-        .enumerate()
-        .find_map(|(i, k)| Some((i, entry(piece, k)?)))?;
-    let Object::Dict(data) = found else {
-        return None;
-    };
-    let private = entry(&data, b"Private")?;
-    if i == 0 || sidecar_version(&private).is_some_and(|v| v > SIDECAR_VERSION) {
+    let Located { data, private, own } = piece_info::locate(graph)?;
+    if own || sidecar_version(&private).is_some_and(|v| v > SIDECAR_VERSION) {
         return Some((data, private));
     }
     let mut model = deserialize_model(&private)?;
@@ -107,15 +97,12 @@ pub(super) fn carry(
     }
     report.ce_dimension_anchors_detached += subset.detach_missing_targets();
 
-    let mut out = Dict::new();
-    if let Some(stamp) = data.get(b"LastModified")
-        && let Some(stamp) = copier.copy_value(view, source_index, stamp, 0)?
-    {
-        out.insert(Name::from(b"LastModified"), stamp);
-    }
-    out.insert(Name::from(b"Private"), serialize_model(&subset));
+    let stamp = match data.get(b"LastModified") {
+        Some(stamp) => copier.copy_value(view, source_index, stamp, 0)?,
+        None => None,
+    };
     let mut piece = Dict::new();
-    piece.insert(Name::from(b"pdfcer"), Object::Dict(out));
+    piece_info::store(&mut piece, stamp, &subset);
     catalog.insert(Name::from(b"PieceInfo"), Object::Dict(piece));
     Ok(())
 }
@@ -210,13 +197,8 @@ fn carry_all(
         return Ok(());
     }
 
-    let mut out = Dict::new();
-    if let Some(stamp) = stamp {
-        out.insert(Name::from(b"LastModified"), stamp);
-    }
-    out.insert(Name::from(b"Private"), serialize_model(&model));
     let mut piece = Dict::new();
-    piece.insert(Name::from(b"pdfcer"), Object::Dict(out));
+    piece_info::store(&mut piece, stamp, &model);
     catalog.insert(Name::from(b"PieceInfo"), Object::Dict(piece));
     register_layers(copier, &model, &retired, catalog);
     Ok(())

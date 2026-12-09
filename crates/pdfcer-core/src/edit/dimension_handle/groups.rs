@@ -34,27 +34,11 @@ impl DimensionsMut<'_> {
         group: crate::dimension::GroupId,
         name: &str,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-        let mut model = self.session.read_dimension_model();
-        let Some(g) = model.group_mut(group) else {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        };
-        g.name = name.to_owned();
-        let catalog_write = self.session.catalog_dimension_write(&model)?;
-        self.session.commit(Command {
-            kind: CommandKind::RenameDimensionGroup,
-            objects: vec![catalog_write],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        Ok(pdfcer_dimension::verbs::rename_dimension_group(
+            self.session,
+            group,
+            name,
+        )?)
     }
 
     /// Delete a dimension group, refusing if it still has members.
@@ -102,7 +86,11 @@ impl DimensionsMut<'_> {
         group: crate::dimension::GroupId,
         policy: GroupDeletion,
     ) -> Result<usize, EditError> {
-        delete_dimension_group_with(self.session, group, policy)
+        Ok(pdfcer_dimension::verbs::delete_dimension_group_with(
+            self.session,
+            group,
+            policy,
+        )?)
     }
 
     /// Move a placed ce dimension into another group, **re-measuring it**.
@@ -132,39 +120,11 @@ impl DimensionsMut<'_> {
         dimension: crate::dimension::DimensionId,
         group: crate::dimension::GroupId,
     ) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-        let mut model = self.session.read_dimension_model();
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-        let Some(d) = model.dimension_mut(dimension) else {
-            return Err(EditError::DimensionNotFound { id: dimension.0 });
-        };
-        d.group = group;
-
-        let wired: Vec<crate::dimension::DimensionId> = model
-            .dimension(dimension)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .into_iter()
-            .collect::<Vec<_>>();
-        let mut objects = self.session.regenerate_dimension_writes(&model, &wired)?;
-        let catalog_write = self.session.catalog_dimension_write(&model)?;
-        objects.push(catalog_write);
-        self.session.commit(Command {
-            kind: CommandKind::SetDimensionGroup,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        Ok(pdfcer_dimension::verbs::set_dimension_group(
+            self.session,
+            dimension,
+            group,
+        )?)
     }
 
     /// Set a dimension group's scale + number format and **regenerate every
@@ -181,54 +141,12 @@ impl DimensionsMut<'_> {
         scale: ScaleState,
         format: NumberFormat,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-
-        self.session.check_dimension_sidecar()?;
-        check_storable(Some(format.fraction))?;
-        let mut model = self.session.read_dimension_model();
-
-        // R235 instance 4 (`Pass 178.2`). `DimensionModel::set_group_scale`
-        // is documented "No-op for an unknown group" -- a pure-model setter
-        // returning `()`, so it cannot refuse -- and this verb called it
-        // without checking. Measured: `group-set-scale --group 99` printed a
-        // success line naming group 99 and changed nothing.
-        //
-        // Every sibling already refused (`set_group_style`,
-        // `set_group_standard`, `rename_dimension_group`,
-        // `delete_dimension_group_with`, `toggle_dimension_layer` since
-        // `Pass 178.0`); this one alone did not, which is the same
-        // inconsistency the layer toggle had.
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-        model.set_group_scale(group, scale, format);
-
-        // Regeneration goes through the ONE shared path (R92), which also rewrites
-        // `/L` (§12.5.6.7) when the geometry moves.
-        let members: Vec<DimensionId> = model
-            .members(group)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .collect();
-        let mut objects = self.session.regenerate_dimension_writes(&model, &members)?;
-
-        let catalog_write = self.session.catalog_dimension_write(&model)?;
-        objects.push(catalog_write);
-        self.session.commit(Command {
-            kind: CommandKind::SetGroupScale {
-                members: members.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(members.len())
+        Ok(pdfcer_dimension::verbs::set_group_scale(
+            self.session,
+            group,
+            scale,
+            format,
+        )?)
     }
 
     /// Toggle a dimension group's optional-content layer default visibility
@@ -268,49 +186,11 @@ impl DimensionsMut<'_> {
         group: GroupId,
         visible: bool,
     ) -> Result<bool, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-        let mut model = self.session.read_dimension_model();
-
-        // TWO REFUSALS THIS VERB DID NOT HAVE (`Pass 178.0`), both before
-        // anything is written (rule 4).
-        //
-        // `DimensionModel::set_group_visible` answers `true` for BOTH of these
-        // cases -- an un-hideable default group and an id that resolves to no
-        // group at all -- because it is a pure-model setter with no way to
-        // report anything but the resulting visibility. This verb passed that
-        // `true` back as `Ok(true)`, committed a command, and wrote an
-        // incremental revision, so an operator got a success, a larger file
-        // and no change.
-        //
-        // The unknown-group half was also an INCONSISTENCY: every sibling
-        // group verb -- `rename_dimension_group`, `set_group_scale`,
-        // `set_group_standard`, `set_group_style`,
-        // `delete_dimension_group_with` -- refuses an unknown id by name. A
-        // script that mistyped a group id got a green exit code from this one
-        // alone.
-        if model.group(group).is_none() {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        }
-        if group == crate::dimension::DEFAULT_GROUP_ID && !visible {
-            return Err(EditError::DimensionGroupNotHideable { id: group.0 });
-        }
-
-        let result = model.set_group_visible(group, visible);
-        let catalog_write = self.session.catalog_dimension_write(&model)?;
-        self.session.commit(Command {
-            kind: CommandKind::ToggleDimensionLayer { visible: result },
-            objects: vec![catalog_write],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(result)
+        Ok(pdfcer_dimension::verbs::toggle_dimension_layer(
+            self.session,
+            group,
+            visible,
+        )?)
     }
 
     /// **Set a ce dimension group's drafting standard** and regenerate every
@@ -344,41 +224,11 @@ impl DimensionsMut<'_> {
         group: GroupId,
         standard: DimStandard,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-
-        let mut model = self.session.read_dimension_model();
-        let Some(g) = model.group_mut(group) else {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        };
-        g.standard = standard;
-        g.format.decimal_marker = match standard {
-            DimStandard::Ansi => crate::dimension::DecimalMarker::Point,
-            DimStandard::Iso => crate::dimension::DecimalMarker::Comma,
-        };
-
-        let members: Vec<DimensionId> = model
-            .members(group)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .collect();
-        let mut objects = self.session.regenerate_dimension_writes(&model, &members)?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::SetGroupStandard {
-                members: members.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(members.len())
+        Ok(pdfcer_dimension::verbs::set_group_standard(
+            self.session,
+            group,
+            standard,
+        )?)
     }
 
     /// **Set a ce dimension GROUP's style defaults** and regenerate every wired
@@ -420,142 +270,10 @@ impl DimensionsMut<'_> {
         group: GroupId,
         style: crate::dimension::GroupStyle,
     ) -> Result<usize, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.session.check_certification()?;
-        self.session.check_dimension_sidecar()?;
-
-        // Validate BEFORE touching the model (rule 4: a refusal never leaves
-        // a half-written model behind).
-        if let Some(t) = style.tolerance {
-            t.validate().map_err(|e| EditError::InvalidTolerance {
-                reason: e.to_string(),
-            })?;
-        }
-        if let Some(a) = style
-            .opacity
-            .filter(|a| !crate::dimension::opacity_in_range(*a))
-        {
-            return Err(EditError::MarkupOpacityOutOfRange { value: a });
-        }
-        check_line_type_scale(style.line_type_scale)?;
-        let mut model = self.session.read_dimension_model();
-        let Some(g) = model.group_mut(group) else {
-            return Err(EditError::DimensionGroupNotFound { id: group.0 });
-        };
-        g.style = style;
-
-        let members: Vec<DimensionId> = model
-            .members(group)
-            .filter(|d| d.annot.is_some() && d.ap.is_some())
-            .map(|d| d.id)
-            .collect();
-        let mut objects = self.session.regenerate_dimension_writes(&model, &members)?;
-        objects.push(self.session.catalog_dimension_write(&model)?);
-        self.session.commit(Command {
-            kind: CommandKind::SetGroupStyle {
-                members: members.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(members.len())
+        Ok(pdfcer_dimension::verbs::set_group_style(
+            self.session,
+            group,
+            style,
+        )?)
     }
-}
-
-fn delete_dimension_group_with(
-    this: &mut EditSession,
-    group: crate::dimension::GroupId,
-    policy: GroupDeletion,
-) -> Result<usize, EditError> {
-    if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-        return Err(EditError::DocumentEncrypted);
-    }
-    this.check_certification()?;
-    this.check_dimension_sidecar()?;
-    // The default group is undeletable, refused BEFORE anything is
-    // touched (rule 4). See `EditError::DimensionGroupIsDefault` for what
-    // deleting it costs -- the sidecar it produces is well-formed and the
-    // READER rejects it as incoherent, so the whole measurement model is
-    // gone on the next open, silently.
-    //
-    // Checked here rather than inside `DimensionModel::remove_group`, and
-    // the distinction is deliberate: `remove_group`'s own docs say it
-    // "does not touch its members" and leave member fate to callers, so it
-    // is a primitive with no policy. This verb is the policy boundary. The
-    // sibling `DimensionModel::delete_group` guards the same rule for the
-    // reassign-to-default path it implements -- which is exactly the split
-    // that let this through.
-    if group == crate::dimension::DEFAULT_GROUP_ID {
-        return Err(EditError::DimensionGroupIsDefault { id: group.0 });
-    }
-    let mut model = this.read_dimension_model();
-    if model.group(group).is_none() {
-        return Err(EditError::DimensionGroupNotFound { id: group.0 });
-    }
-
-    let members: Vec<crate::dimension::DimensionId> = model.members(group).map(|d| d.id).collect();
-
-    // Validate BEFORE mutating anything, so a refusal leaves the model
-    // exactly as it was rather than half-applied.
-    match policy {
-        GroupDeletion::Refuse if !members.is_empty() => {
-            return Err(EditError::DimensionGroupNotEmpty {
-                id: group.0,
-                members: members.len(),
-            });
-        }
-        GroupDeletion::Reassign(dest) => {
-            if dest == group {
-                return Err(EditError::DimensionGroupSelfReassign { id: group.0 });
-            }
-            if model.group(dest).is_none() {
-                return Err(EditError::DimensionGroupNotFound { id: dest.0 });
-            }
-        }
-        GroupDeletion::Refuse => {}
-    }
-
-    let mut objects = Vec::new();
-    let moved = members.len();
-
-    match policy {
-        GroupDeletion::Reassign(dest) => {
-            for id in &members {
-                if let Some(d) = model.dimension_mut(*id) {
-                    d.group = dest;
-                }
-            }
-            // Re-measured against the destination's scale and format --
-            // the same shared regenerate path `set_group_scale` uses
-            // (R92), never a second one.
-            let wired: Vec<crate::dimension::DimensionId> = members
-                .iter()
-                .copied()
-                .filter(|id| {
-                    model
-                        .dimension(*id)
-                        .is_some_and(|d| d.annot.is_some() && d.ap.is_some())
-                })
-                .collect();
-            objects = this.regenerate_dimension_writes(&model, &wired)?;
-        }
-        GroupDeletion::Refuse => {}
-    }
-
-    model.remove_group(group);
-    let catalog_write = this.catalog_dimension_write(&model)?;
-    objects.push(catalog_write);
-    this.commit(Command {
-        kind: CommandKind::DeleteDimensionGroup { members: moved },
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
-    Ok(moved)
 }

@@ -10,6 +10,7 @@ use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, IndirectObject, Name, ObjId, Object, Stream};
+use pdfcer_model::page_tree::{self, PageTreeError};
 use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::StreamSource;
 
@@ -164,6 +165,29 @@ impl SessionCore {
             Object::Stream(stream) => Some(stream.dict.clone()),
             _ => None,
         }
+    }
+
+    /// Whether `id` reads as a stream now: the test before freeing an object
+    /// found under a key the standard defines as holding a stream.
+    #[must_use]
+    pub fn resolves_to_stream(&self, id: ObjId) -> bool {
+        matches!(self.value(id), Some(Object::Stream(_)))
+    }
+
+    /// The first of `ids` the page tree needs: a page, a node above one, or
+    /// the catalog. Removing it would cost the document its pages.
+    ///
+    /// # Errors
+    ///
+    /// [`PageTreeError`] when the page tree cannot be walked.
+    pub fn first_in_page_tree(&self, ids: &[ObjId]) -> Result<Option<ObjId>, PageTreeError> {
+        let mut tree: BTreeSet<ObjId> = BTreeSet::new();
+        for slot in page_tree::page_slots(self)? {
+            tree.insert(slot.id);
+            tree.extend(slot.ancestors.iter().copied());
+        }
+        tree.extend(self.catalog_id());
+        Ok(ids.iter().copied().find(|id| tree.contains(id)))
     }
 
     /// Every object id readable now, ascending. Not a reachability walk: an

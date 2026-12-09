@@ -4,16 +4,15 @@
 
 use std::collections::BTreeMap;
 
-use super::{EditSession, ObjectWrite, SIDECAR_DATE, SIDECAR_KEY, ce_dimensions_copied};
+use super::{EditSession, ObjectWrite, ce_dimensions_copied};
 use crate::dimension::combine::{Combined, combine};
 use crate::dimension::measure_dict::{mentions, rebuild_ocproperties};
-use crate::dimension::{
-    DimensionModel, SIDECAR_VERSION, deserialize_model, serialize_model, sidecar_version,
-};
+use crate::dimension::{DimensionModel, SIDECAR_VERSION, deserialize_model, sidecar_version};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::pageops::dimension_carry::sidecar;
 use crate::view::DocumentView;
+use pdfcer_dimension::piece_info;
 
 /// What [`EditSession::carry_ce_dimensions`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -60,7 +59,7 @@ impl EditSession {
             return out;
         };
         let source_newer = sidecar_version(&private).is_some_and(|v| v > SIDECAR_VERSION);
-        if source_newer || self.check_dimension_sidecar().is_err() {
+        if source_newer || pdfcer_dimension::verbs::check_sidecar(&self.core).is_err() {
             out.sidecar_newer = true;
             return out;
         }
@@ -73,8 +72,7 @@ impl EditSession {
             return out;
         };
 
-        let mut model = self
-            .try_read_dimension_model()
+        let mut model = pdfcer_dimension::verbs::try_read_model(&self.core)
             .unwrap_or_else(DimensionModel::empty);
         let combined = combine(&mut model, &incoming, &|id| mapping.get(&id).copied());
         out.carried = combined.carried;
@@ -131,16 +129,10 @@ impl EditSession {
             catalog.insert(Name::from(b"OCProperties"), rebuilt);
         }
 
-        let mut data = Dict::new();
-        data.insert(
-            Name::from(b"LastModified"),
-            Object::String(SIDECAR_DATE.as_bytes().to_vec()),
-        );
-        data.insert(Name::from(b"Private"), serialize_model(model));
         let mut piece = self
             .deref_dict(catalog.get(b"PieceInfo"))
             .unwrap_or_default();
-        piece.insert(Name::from(SIDECAR_KEY), Object::Dict(data));
+        piece_info::store(&mut piece, Some(piece_info::stamp()), model);
         catalog.insert(Name::from(b"PieceInfo"), Object::Dict(piece));
         scratch.insert(catalog_id, Object::Dict(catalog));
     }

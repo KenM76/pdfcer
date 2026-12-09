@@ -73,7 +73,8 @@ impl EditSession {
                 .filter(|d| group_shown(&graph, &dims, d, hidden_layers))
                 .map(|d| {
                     let style = dims.group(d.group).map(|group| {
-                        resolve_style(group, &d.style).on_user_unit(self.dimension_user_unit(d))
+                        resolve_style(group, &d.style)
+                            .on_user_unit(pdfcer_dimension::verbs::user_unit(&self.core, d))
                     });
                     ce_dimension_geometry(d, style)
                 })

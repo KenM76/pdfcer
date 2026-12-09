@@ -6,11 +6,13 @@
 //! A verb takes any [`SessionHost`](pdfcer_session::apply::SessionHost), so
 //! the wrapper's commit hooks run exactly as when the body lived in core.
 
+mod annots;
 mod flags;
 pub mod geometry;
 mod reorder;
 mod transform;
 
+pub use annots::{annots_append, remove_from_annots};
 pub use flags::{set_annotation_flags, set_annotation_layer, set_annotation_open};
 pub use reorder::{annots_array_is_shared, reorder_annotations};
 pub use transform::{move_annotation, rotate_annotation, set_annotation_rotation};

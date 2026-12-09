@@ -7,6 +7,7 @@
 //! an `engine` one two releases after `since` (decision 234 item 3a).
 
 mod author;
+mod error;
 mod geometry;
 mod groups;
 mod props;
@@ -44,6 +45,15 @@ impl EditSession {
     /// The ce dimension edits of this session.
     pub fn dimensions_mut(&mut self) -> DimensionsMut<'_> {
         DimensionsMut { session: self }
+    }
+}
+
+impl DimensionsMut<'_> {
+    /// Keep the anchor report a verb returned beside its own outcome, for
+    /// [`Dimensions::last_anchor_resolutions`].
+    pub(in crate::edit) fn reported<T>(&mut self, (outcome, report): (T, Vec<Resolved>)) -> T {
+        self.session.anchor_report = report;
+        outcome
     }
 }
 

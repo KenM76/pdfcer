@@ -17,6 +17,8 @@ categories = ["graphics"]
 # never pdfcer-core or an edit session.
 [dependencies]
 pdfcer-model.workspace = true
+# Page annotations and /Annots edits: a ce dimension is an annotation.
+pdfcer-annot.workspace = true
 pdfcer-geom.workspace = true
 pdfcer-fonts.workspace = true
 pdfcer-session.workspace = true
