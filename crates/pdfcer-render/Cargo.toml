@@ -237,5 +237,5 @@ zune-jpeg = { version = "0.5.15", default-features = false, features = ["std"] }
 resvg = { version = "=0.45.1", default-features = false }
 usvg = { version = "=0.45.1", default-features = false }
 # `tests/svg_import.rs` places SVGs through core's importer and compares
-# the page raster against resvg's; a test-only feature request.
-pdfcer-core = { workspace = true, features = ["svg-import"] }
+# the page raster against resvg's; a test-only feature request. `examples/ocr_smoke.rs` needs `ocrs`.
+pdfcer-core = { workspace = true, features = ["ocrs", "svg-import"] }
