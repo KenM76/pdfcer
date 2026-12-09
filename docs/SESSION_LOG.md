@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1892nd filing) — `Pass 831.0` shipped: signing into `pdfcer-sign` (`X161`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `fe13236a` "refactor(sign): move signing into the pdfcer-sign feature crate (Pass 831.0)" on `x-filing`, after `318d3824` (1891st filing), not pushed; cherry-pick of worker `b060bd16`. Behaviour-neutral. Core `sign` module (apply, cms_build, der_out, digital_id, ltv, pkcs12, timestamp, mod) -> `crates/pdfcer-sign/src/sign/` behind the default-on `signing` feature; core's `signing` feature forwards to it; `pdfcer_core::sign::*` kept by `pub use`. Byte-range helpers split into `byte_range.rs` (`apply.rs` 943 -> 842). Crypto dependencies moved (rsa, p256, p384, signature, rand_core, sha1, hmac, pbkdf2, des, rc2, aes, cbc); `sha2` stays. `ENCRYPTED_EDIT_REFUSED` pushed down to `pdfcer-session`, same re-export path and text.
+- Public shape: `SignApplyError::Edit(EditError)` -> `Edit(Box<dyn Error + Send + Sync>)` (message and Debug unchanged; downcast recovers; no workspace or `pdfcer-gui` match on it). New `#[doc(hidden)]`: `SignReportParts`, `DocTimestampReportParts`, `DssReport::record_added`. Layering edge sign -> import recorded.
+- Core production lines 222,383 -> 217,773 (-4,610). Worker: 7,054 tests (sign, core, cli) passed, 0 failed, 6 ignored. Clippy all-features and no-default-features clean, wasm32 clean, `cargo tree -e features` nothing widened (render narrower). Merged tree: clippy `-D warnings` clean, 8,406 tests passed, 0 failed.
+- **Policy exception for review:** ONE module-level `arithmetic_side_effects` panic-allows baseline entry for the moved crypto (inherited; precedent `829.0`'s 18 entries). Audit filed in ROADMAP *Backlog*, beside `pdfcer-xfa`'s exception.
+- Files: `ROADMAP.md` (Shipped entry, Next up head, Backlog item), `NEXT_SESSION.md` head, `ARCHITECTURE.md` §3 (new `pdfcer-sign` block; no §12 entry, covered by 230/235). `FEATURES.md` untouched (no capability change). `xc: none`.
+
+**Still in flight:** `Pass 832.0` (font substitution).
+
+**For next session:** push `fe13236a` + this filing, read CI from GitHub. Then the `settings` push-down (`SeparationPolicy`, `RichStylePrecedence`, `ParallelPolicy`; frees redact), then `ocr` / `optimize` / `pageops` / `vector`; arc `702.3`. Next free Pass `833.0` (derived, not grep-confirmed); decision 236.
+
 ## 2026-12-08 (1891st filing) — `Pass 702.2` remainder shipped: render off `pdfcer-core`, XFA into `pdfcer-xfa` (`X066`, `X161`)
 
 **Filed (engineer-reported; this role checked no git or CI):**

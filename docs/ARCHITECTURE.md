@@ -555,6 +555,21 @@ D:\Dev\pdfcer\
                                    on the not-yet-denying
                                    `arithmetic_side_effects` list. Render no
                                    longer depends on `pdfcer-core`.
+    pdfcer-sign\                <- (`Pass 831.0`, `fe13236a`, `X161`) signing
+                                   moved out of core: `sign/` (apply, CMS
+                                   build, DER out, digital id, LTV, PKCS#12,
+                                   timestamp) behind the default-on `signing`
+                                   feature, plus `byte_range.rs`. Holds the
+                                   key-handling dependencies (rsa, p256, p384,
+                                   sha1, hmac, pbkdf2, des, rc2, aes, cbc).
+                                   Edge to `pdfcer-import` (visible-signature
+                                   image). Core re-exports `pdfcer_core::sign`
+                                   and keeps the `EditSession` verbs (`sign`,
+                                   `sign_with_timestamp`,
+                                   `add_document_timestamp`,
+                                   `add_validation_material`). Lint exception:
+                                   one module-level `arithmetic_side_effects`
+                                   baseline entry (Backlog audit owed).
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
