@@ -13,11 +13,12 @@ readme = "README.md"
 keywords = ["pdf", "pages", "merge", "split", "extract"]
 categories = ["parser-implementations"]
 
-# A feature crate of decision 230: never pdfcer-core or an edit session.
-# The session verbs (delete, reorder, rotate, insert_pages, scale_pages) and
-# the page-region export stay in pdfcer-core.
+# A feature crate of decision 230: never pdfcer-core. The verbs that insert
+# another document's pages, and the page-region export, stay in pdfcer-core.
 [dependencies]
 pdfcer-model.workspace = true
+# The session host the page verbs edit through.
+pdfcer-session.workspace = true
 # Text-string decoding for copied outline titles and label prefixes.
 pdfcer-fonts.workspace = true
 # Page labels: extract, splice and renumber the /PageLabels number tree.

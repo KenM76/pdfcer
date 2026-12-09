@@ -1440,6 +1440,7 @@ dependencies = [
  "pdfcer-forms",
  "pdfcer-model",
  "pdfcer-pagemarks",
+ "pdfcer-session",
  "pdfcer-settings",
  "pdfcer-structure",
  "thiserror",

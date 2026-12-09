@@ -160,27 +160,14 @@ fn check_certification_for_annotation(core: &SessionCore) -> Result<(), AnnotEdi
 /// Whether `layer` is a dictionary listed in `/OCProperties /OCGs`
 /// (ISO 32000-1 §8.11.4.2).
 pub fn is_registered_layer(core: &SessionCore, layer: ObjId) -> bool {
-    let ocgs = core
+    let properties = core
         .catalog_id()
         .and_then(|c| core.value(c))
         .and_then(Object::as_dict)
-        .and_then(|c| deref_once(core, c.get(b"OCProperties")))
-        .and_then(|o| match o {
-            Object::Dict(d) => Some(d),
-            Object::Stream(s) => Some(&s.dict),
-            _ => None,
-        })
-        .and_then(|o| deref_once(core, o.get(b"OCGs")));
+        .and_then(|c| core.deref_dict(c.get(b"OCProperties")));
+    let ocgs = properties.as_ref().and_then(|o| core.deref(o.get(b"OCGs")));
     let registered = ocgs
         .and_then(Object::as_array)
         .is_some_and(|a| a.iter().any(|o| o.as_reference() == Some(layer)));
     registered && matches!(core.value(layer), Some(Object::Dict(_)))
-}
-
-/// Follow at most one reference, as core's `deref_value` does.
-fn deref_once<'a>(core: &'a SessionCore, obj: Option<&'a Object>) -> Option<&'a Object> {
-    match obj? {
-        Object::Reference(r) => core.value(*r),
-        other => Some(other),
-    }
 }

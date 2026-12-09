@@ -209,7 +209,12 @@ mod page_boxes;
 mod printer_marks;
 mod redact_outside;
 pub use attach_meta::{AttachFileOptions, media_type_for_name};
-pub use page_boxes::{PageBox, PageBoxChange, PageBoxEdit};
+pub use pdfcer_pageops::page_box::{PageBox, PageBoxChange, PageBoxEdit};
+pub use pdfcer_pageops::page_change::{
+    CropBoxChange, CropBoxEdit, CropBoxEntry, CropFollow, DeleteOutcome, MediaBoxChange,
+    MediaBoxEntry, PageResize, PageSizeAdvisory,
+};
+pub use pdfcer_pageops::tab_order::{TabExclusion, TabOrderBasis, TabSequence};
 mod annot_group;
 pub use annot_group::{AnnotationGroupChange, AnnotationGroupError, GroupNesting};
 mod form_group;
@@ -312,7 +317,7 @@ pub use xfa_materialize::{XfaMaterializeOutcome, XfaSignatures};
 use xfa_sync::XfaValue;
 pub use xfa_sync::{ButtonOutcome, XfaSync};
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::annot::AnnotFlags;
 use crate::annot_author::{
@@ -339,9 +344,8 @@ use crate::image_import::ImportedImage;
 use crate::layers::OrderNode;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::page_tree::{self, Page, PageSlot, PageTreeError};
-use crate::pageops::references::{DanglingReport, census_dangling};
 use crate::pageops::separation::{SeparationImpact, SeparationPolicy, SeparationSplitRefused};
-use crate::pageops::{self, DeletedPageLabels, ReorderedPageLabels};
+use crate::pageops::{DeletedPageLabels, ReorderedPageLabels};
 use crate::settings::{
     MAX_TAB_ROW_TOLERANCE, MIN_TAB_ROW_TOLERANCE, QuadPointOrder, RichStylePrecedence,
     WidgetTabTail,
@@ -389,6 +393,7 @@ pub const MIN_DIMENSION_ARC_RADIUS: f64 = 4.0;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
+use pdfcer_session::pending::PendingGraph;
 use pdfcer_session::session::SessionCore;
 
 /// Standard-14 faces to add to `/AcroForm /DR /Font`, each with its new
@@ -2370,256 +2375,6 @@ impl NewPushButton {
     }
 }
 
-/// How a page's own `/MediaBox` entry ended up expressed in the file
-/// after [`PageOpsMut::set_media_box`].
-///
-/// Structured rather than a message, per decision 002 R4: a front end
-/// maps this to its own text. It is worth surfacing at all because the
-/// three cases have visibly different consequences for a later edit —
-/// only [`Self::ExplicitWritten`] leaves the page's size independent of
-/// its ancestors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum MediaBoxEntry {
-    /// The page keeps the **base file's own** `/MediaBox` bytes, because
-    /// they already denote the requested rectangle. Nothing was written;
-    /// a save is byte-identical for this object.
-    ///
-    /// This is the branch that makes resize-and-resize-back a no-op, and
-    /// the branch that preserves a legal-but-unusual spelling (reversed
-    /// corners, §7.9.5) instead of normalizing it.
-    BaseSpellingKept,
-    /// The page's own `/MediaBox` entry was **removed**, because an
-    /// ancestor `Pages` node already supplies exactly the requested
-    /// rectangle (§7.7.3.4). The page now inherits its size.
-    ///
-    /// A front end that offers "make this page independent of the
-    /// document default" is looking at this case.
-    InheritedSoOwnEntryRemoved,
-    /// An explicit `/MediaBox [llx lly urx ury]` was written **on the
-    /// page object**, overriding whatever it inherited. Siblings are
-    /// untouched.
-    ExplicitWritten,
-}
-
-/// Annex C.2's recommended page-size range, when a rectangle falls
-/// outside it.
-///
-/// ISO 32000-1 Annex C.2 says the minimum page size **"should"** be
-/// 3 × 3 default user space units and the maximum **"should"** be
-/// 14 400 × 14 400. `should`, in both directions, under a governing
-/// sentence that is itself `should` — there is no `shall` anywhere in
-/// ISO 32000 constraining page dimensions. So pdfcer **writes the size and
-/// discloses the advisory** rather than refusing. (At the default 1/72
-/// inch unit that is roughly 0.04″ to 200″; PDF 1.6's per-page
-/// `/UserUnit` can rescale the physical result, which is why the advisory
-/// is stated in units and not in inches.)
-///
-/// ⚠️ **ISO 32000-2 deleted this range outright** — `3 by 3`,
-/// `200 by 200` and `14 400` all score zero across its 1023 pages, and
-/// its Annex C is informative *"Advice on maximising portability"*. So
-/// under PDF 2.0 this check has **no normative basis at all**. It is kept
-/// because the ecosystem was built against the 1.7 numbers and a reader
-/// that chokes on a 40 000-unit page is a real thing an operator would
-/// rather hear about first — but it is **advice**, and a front end should
-/// word it as advice, never as "this file is invalid".
-///
-/// Both flags can be set at once by a long thin sheet — e.g. 2 × 20 000
-/// — which is why this is a pair of facts rather than one enum.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PageSizeAdvisory {
-    /// Width or height is below Annex C.2's recommended 3-unit minimum.
-    pub below_minimum: bool,
-    /// Width or height is above Annex C.2's recommended 14 400-unit
-    /// maximum.
-    pub above_maximum: bool,
-}
-
-impl PageSizeAdvisory {
-    /// Annex C.2's recommended minimum page dimension, in default user
-    /// space units.
-    pub const RECOMMENDED_MIN: f64 = 3.0;
-    /// Annex C.2's recommended maximum page dimension, in default user
-    /// space units.
-    pub const RECOMMENDED_MAX: f64 = 14_400.0;
-
-    /// The advisory for `rect`, or `None` when it is inside the
-    /// recommended range and there is nothing to say.
-    ///
-    /// Returning `Option` rather than an always-present pair of `false`s
-    /// keeps "nothing to disclose" from having to be spelled out by every
-    /// caller — a report field that is always populated stops being read.
-    #[must_use]
-    pub fn for_rect(rect: page_tree::Rect) -> Option<Self> {
-        let (w, h) = (rect.width(), rect.height());
-        let advisory = Self {
-            below_minimum: w < Self::RECOMMENDED_MIN || h < Self::RECOMMENDED_MIN,
-            above_maximum: w > Self::RECOMMENDED_MAX || h > Self::RECOMMENDED_MAX,
-        };
-        (advisory.below_minimum || advisory.above_maximum).then_some(advisory)
-    }
-}
-
-/// How [`PageOpsMut::set_crop_boxes`] changes each page's `/CropBox`
-/// (ISO 32000-2 §14.11.2, Table 30).
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub enum CropBoxEdit {
-    /// Show exactly this rectangle, in default user space. Corners are
-    /// normalized (§7.9.5). A rectangle overhanging the media box is
-    /// written as asked and reported: readers intersect it (§14.11.2.1).
-    Set(page_tree::Rect),
-    /// Show the whole media box — the "reset crop" verb. The page's own
-    /// entry is removed; if an ancestor `Pages` node supplies a crop box
-    /// that would then show instead, the media box is written explicitly
-    /// on the page. An ancestor is never edited: siblings share it.
-    Reset,
-}
-
-/// How a page's own `/CropBox` entry ended up expressed after
-/// [`PageOpsMut::set_crop_boxes`]. Mirrors [`MediaBoxEntry`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum CropBoxEntry {
-    /// The base file's own `/CropBox` bytes already denote the result and
-    /// were kept, spelling included.
-    BaseSpellingKept,
-    /// The own entry was removed because an ancestor supplies exactly the
-    /// result (`/CropBox` is inheritable, §7.7.3.4).
-    InheritedSoOwnEntryRemoved,
-    /// An explicit `/CropBox` was written on the page object.
-    ExplicitWritten,
-    /// The page has no `/CropBox`, own or inherited, so it shows its media
-    /// box (Table 30's default).
-    Absent,
-}
-
-/// What [`PageOpsMut::set_crop_boxes`] did to one page. Returned for
-/// every requested page, including those that needed no write.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub struct CropBoxChange {
-    /// The 0-based page index.
-    pub page_index: usize,
-    /// The **effective** crop box before the call: the written (own or
-    /// inherited) `/CropBox` ∩ the media box, or the media box.
-    pub before: page_tree::Rect,
-    /// The effective crop box after the call — what every conforming
-    /// reader now shows (§14.11.2.1).
-    pub after: page_tree::Rect,
-    /// How the page's own entry ended up expressed.
-    pub entry: CropBoxEntry,
-    /// The requested rectangle overhangs the media box, so
-    /// [`Self::after`] is its intersection with the sheet. Written as
-    /// asked (the spec does not make this invalid); disclose it.
-    pub overhangs_media_box: bool,
-}
-
-/// Whether [`PageOpsMut::resize_pages`] moves a page's `/CropBox` with
-/// its new `/MediaBox`.
-///
-/// Only pages that **carry** a crop box (own or inherited) are affected:
-/// a page without one already shows its whole sheet (Table 30).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum CropFollow {
-    /// Leave `/CropBox` alone — [`PageOpsMut::set_media_boxes`]'s
-    /// behaviour. Growing a sheet then shows nothing new.
-    Keep,
-    /// Set the crop box to the new sheet when it showed the whole old
-    /// sheet (effective crop box == old media box): the Word/Acrobat/CAD
-    /// shape where the operator never distinguished the two. A page
-    /// cropped to a smaller region keeps its crop.
-    #[default]
-    WhenItMatched,
-    /// Set every carried crop box to the new sheet.
-    Always,
-}
-
-/// What [`PageOpsMut::resize_pages`] did to one page.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub struct PageResize {
-    /// The media-box change. Its [`MediaBoxChange::crop_box_outside`]
-    /// describes the crop box **after** any follow.
-    pub media: MediaBoxChange,
-    /// The crop-box change, when [`CropFollow`] moved it; `None` when the
-    /// crop box was kept or the page carries none.
-    pub crop: Option<CropBoxChange>,
-}
-
-/// What [`PageOpsMut::set_media_box`] did, and what the operator should
-/// know about the result.
-///
-/// Returned on success **including the no-op case** (a page asked for the
-/// size it already has): the caller's question is "what is the page's size
-/// now, and is anything wrong with it", and that has the same answer
-/// either way.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub struct MediaBoxChange {
-    /// The 0-based page index that was resized.
-    pub page_index: usize,
-    /// The page's resolved media box **before** the call — own entry if
-    /// it had one, else the inherited value.
-    ///
-    /// `None` only for a structurally damaged page that resolved neither,
-    /// which §7.7.3.4 forbids but real files contain. Such a page is one
-    /// this verb *repairs*, so it is not an error here.
-    pub before: Option<page_tree::Rect>,
-    /// The page's resolved media box **after** the call, §7.9.5-normalized.
-    pub after: page_tree::Rect,
-    /// What the page would resolve to with no entry of its own — i.e.
-    /// what its ancestor `Pages` chain supplies (§7.7.3.4), or `None` if
-    /// no ancestor sets one.
-    pub inherited: Option<page_tree::Rect>,
-    /// How the page's own entry ended up expressed.
-    pub entry: MediaBoxEntry,
-    /// The page's resolved `/CropBox`, **when the new media box does not
-    /// contain it**; `None` when it is contained or absent (Table 30
-    /// defaults an absent crop box to the media box, so it follows).
-    ///
-    /// Disclosed, not repaired — and §14.11.2.1 is why repairing it would
-    /// be pure cost: a conforming processor *"**shall** treat the box as
-    /// its intersection with the media box"*, so clamping changes no
-    /// reader's output while rewriting an entry the operator did not name
-    /// (§5). See [`PageOpsMut::set_media_box`] for the full argument.
-    ///
-    /// A front end that surfaces this is telling the operator *"your
-    /// visible region is now the smaller of the two"*, which is a real
-    /// and invisible consequence of the resize — not that the file is
-    /// malformed. It is not: the containment sentence is hedged
-    /// (*"shall not **ordinarily**"* in 32000-1, plain *"should"* in
-    /// 32000-2) and no clause makes an overhanging crop box invalid.
-    pub crop_box_outside: Option<page_tree::Rect>,
-    /// The page's own `/BleedBox`, when the new media box does not contain
-    /// it; `None` when contained or absent. Not inheritable, and absent it
-    /// defaults to the crop box (Table 30), already covered by
-    /// [`Self::crop_box_outside`]. Disclosed, not repaired, for the same
-    /// §14.11.2.1 reason: readers intersect it with the media box.
-    pub bleed_box_outside: Option<page_tree::Rect>,
-    /// As [`Self::bleed_box_outside`], for `/TrimBox`.
-    pub trim_box_outside: Option<page_tree::Rect>,
-    /// As [`Self::bleed_box_outside`], for `/ArtBox`.
-    pub art_box_outside: Option<page_tree::Rect>,
-    /// The sheet **lost area**: the previous media box is not contained
-    /// in the new one, so anything drawn in the difference is now
-    /// off-sheet. pdfcer deletes nothing — but §14.11.2.1 licenses *other*
-    /// tools to discard content outside the media box *"without affecting
-    /// the meaning of the PDF file"*, so the loss becomes permanent on
-    /// the first round trip through one of them. Reversible in pdfcer, not
-    /// in the ecosystem.
-    ///
-    /// ⚠️ This reports that the *sheet* shrank, not that any *content* was
-    /// in the region it lost. pdfcer cannot yet compute a page's content
-    /// bounding box; see [`PageOpsMut::set_media_box`]'s named residual
-    /// for why no cheaper proxy is reported in its place.
-    pub lost_area: bool,
-    /// Annex C.2's recommended-range advisory, or `None` when the size is
-    /// inside it.
-    pub size_advisory: Option<PageSizeAdvisory>,
-}
-
 /// Where [`EditSession::set_markup_style`] may put a regenerated
 /// appearance stream. See [`EditSession::appearance_slot`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -4076,33 +3831,6 @@ fn dropped_properties<G: ObjectGraph + ?Sized>(
         out.push(DroppedProperty::ForeignAppearance);
     }
     out
-}
-
-/// Normalize a caller-supplied media box and refuse a degenerate one.
-///
-/// Shared by [`PageOpsMut::set_media_box`] and
-/// [`PageOpsMut::set_media_boxes`] so that the refusal happens **once,
-/// before any page is touched**. A batch that validated per page could
-/// resize forty sheets and then refuse the forty-first, leaving the
-/// document in a state the operator never asked for and would have to
-/// undo.
-///
-/// §7.9.5 lets a caller hand over either diagonal pair, exactly as a
-/// file may, so the corners are normalized to (min, min)–(max, max)
-/// before anything compares against them.
-///
-/// # Errors
-///
-/// [`EditError::MediaBoxDegenerate`] — see that variant for why zero
-/// area and non-finite coordinates are both refusals here rather than
-/// left to the writer.
-fn normalize_media_box(rect: page_tree::Rect) -> Result<page_tree::Rect, EditError> {
-    let target = page_tree::Rect::from_corners(rect.llx, rect.lly, rect.urx, rect.ury);
-    let (w, h) = (target.width(), target.height());
-    if !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0 {
-        return Err(EditError::MediaBoxDegenerate { w, h });
-    }
-    Ok(target)
 }
 
 /// Which [`MarkupStyle`] properties a given `/Subtype` can actually take.
@@ -8782,17 +8510,6 @@ type FormatFormHit = (
     Vec<crate::text_edit::opacity::CreatedAlpha>,
 );
 
-/// Whether a page's own `/CropBox` moves with a resize under `follow`.
-fn crop_follows_resize(page: &Page, follow: CropFollow) -> bool {
-    page.crop_box_resolution != page_tree::BoxResolution::Defaulted
-        && match follow {
-            CropFollow::Keep => false,
-            CropFollow::Always => true,
-            // `WhenItMatched` and any future default.
-            _ => page.crop_box == page.media_box,
-        }
-}
-
 impl EditSession {
     /// Open an editing session over `doc`.
     ///
@@ -9225,377 +8942,6 @@ impl EditSession {
     #[must_use]
     pub fn info_text(&self, field: InfoField) -> Option<InfoText> {
         self.info_bytes(field).as_deref().map(decode_text_string)
-    }
-
-    /// Work out the single object write that setting `page_index`'s
-    /// rotation to `degrees` requires, or `None` when it requires none.
-    ///
-    /// Extracted from [`PageOpsMut::set_page_rotation`] so that
-    /// [`PageOpsMut::rotate_pages`] can build **one** command holding N
-    /// writes rather than pushing N commands — §11.3's rule that one
-    /// operator gesture is one undo entry.
-    ///
-    /// ## The three-way choice, and why the order matters
-    ///
-    /// 1. **The base file's own spelling wins if it means the same
-    ///    thing.** A base `/Rotate 450` asked for 90° keeps its `450`:
-    ///    Table 30 constrains only *"a multiple of 90"*, the two mean the
-    ///    same, and rewriting one to the other is exactly the silent
-    ///    normalization R33 forbids. Looked up **physically** rather than
-    ///    through [`Dict::get`], which collapses a `null` value to absent
-    ///    (§7.3.7) — a base `/Rotate null` must be restored as `null`, or
-    ///    "restore" is still a byte change.
-    /// 2. **Otherwise, if the target equals what the page would
-    ///    *inherit*, the page's own entry is removed** rather than an
-    ///    explicit one written. Writing a redundant `/Rotate 90` onto a
-    ///    page whose ancestor already says 90 would be modifying an
-    ///    object pdfcer was not asked to modify (§5). The inherited value
-    ///    is read from the **current** slot walk, not the base one, so
-    ///    this stays correct after a reorder has moved the page under a
-    ///    different ancestor.
-    /// 3. **Otherwise** an explicit normalized entry is written.
-    ///
-    /// Rule 1 before rule 2 is what makes four quarter-turns net to
-    /// nothing on a page that had an explicit entry, *and* leaves an
-    /// unusual-but-legal spelling alone.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::RotationNotMultipleOf90`], [`EditError::PageOutOfRange`],
-    /// [`EditError::PageTree`], or [`EditError::NotADictionary`].
-    fn rotation_write(
-        &self,
-        page_index: usize,
-        degrees: i32,
-    ) -> Result<Option<(ObjectWrite, u16)>, EditError> {
-        if degrees % 90 != 0 {
-            return Err(EditError::RotationNotMultipleOf90 { degrees });
-        }
-        let normalized = normalize_rotation(i64::from(degrees));
-
-        let slots = self.page_slots()?;
-        let count = slots.len();
-        let slot = slots.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let id = slot.id;
-        // What this page would show with no entry of its own — from the
-        // CURRENT tree, so a page moved under a different ancestor by a
-        // reorder is judged against its new ancestry.
-        let inherited = slot
-            .inherited
-            .rotate
-            .as_ref()
-            .map(|value| self.graph().resolve(value).clone())
-            .and_then(|value| value.as_int())
-            .map_or(0, normalize_rotation);
-
-        let Some(Object::Dict(current)) = self.value(id) else {
-            return Err(EditError::NotADictionary { id, key: "Rotate" });
-        };
-        let mut updated = current.clone();
-
-        // Rule 1: the base file's physical entry, if it means the target.
-        let base_own = self
-            .core
-            .base
-            .get(id)
-            .and_then(|io| io.value.as_dict())
-            .and_then(|d| d.0.iter().find(|(k, _)| k.as_bytes() == b"Rotate"))
-            .map(|(_, value)| value.clone());
-        let base_own_means_target = base_own
-            .as_ref()
-            .and_then(Object::as_int)
-            .is_some_and(|v| normalize_rotation(v) == normalized);
-
-        if let (true, Some(original)) = (base_own_means_target, base_own.as_ref()) {
-            updated.insert(Name::from(b"Rotate"), original.clone());
-        } else if normalized == inherited {
-            updated.remove(b"Rotate");
-        } else {
-            updated.insert(
-                Name::from(b"Rotate"),
-                Object::Integer(i64::from(normalized)),
-            );
-        }
-
-        if updated == *current {
-            return Ok(None); // no-op — nothing reaches the undo stack
-        }
-        Ok(Some((
-            ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Dict(updated)),
-            },
-            normalized,
-        )))
-    }
-
-    /// Write each scaled page's placed pattern copies and give the page its
-    /// own `/Resources` naming them, so the originals — possibly shared with
-    /// pages not scaled, or scaled differently — keep their `/Matrix`. Pages
-    /// with the same placement share one copy of a shared pattern.
-    fn place_scaled_patterns(
-        &mut self,
-        pages: Vec<(
-            ObjId,
-            crate::pageops::scale::PagePlacement,
-            crate::pageops::scale_patterns::PagePatterns,
-        )>,
-        pending: &mut BTreeMap<ObjId, Object>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<(), EditError> {
-        let mut made: HashMap<(ObjId, [u64; 3]), ObjId> = HashMap::new();
-        for (page, p, mut planned) in pages {
-            let key = [p.scale, p.offset_x, p.offset_y].map(f64::to_bits);
-            for (name, from, copy) in planned.copies {
-                let held = match from {
-                    None => copy,
-                    Some(orig) => {
-                        let new = match made.get(&(orig, key)) {
-                            Some(new) => *new,
-                            None => {
-                                let new = ObjId::new(self.alloc_number()?, 0);
-                                objects.push(ObjectWrite {
-                                    id: new,
-                                    before: None,
-                                    after: Some(copy),
-                                });
-                                made.insert((orig, key), new);
-                                new
-                            }
-                        };
-                        Object::Reference(new)
-                    }
-                };
-                planned.patterns.insert(name, held);
-            }
-            planned
-                .resources
-                .insert(Name::from(b"Pattern"), Object::Dict(planned.patterns));
-            if let Some(Object::Dict(d)) = pending.get_mut(&page) {
-                d.insert(Name::from(b"Resources"), Object::Dict(planned.resources));
-            }
-        }
-        Ok(())
-    }
-
-    /// Work out the single object write setting `page_index`'s media box
-    /// to `target` requires — or `None` when it requires none — together
-    /// with the [`MediaBoxChange`] describing the outcome either way.
-    ///
-    /// Extracted from [`PageOpsMut::set_media_box`] so that
-    /// [`PageOpsMut::set_media_boxes`] can build **one** command holding
-    /// N writes rather than pushing N commands (§11.3). The same split,
-    /// for the same reason, as [`EditSession::rotation_write`].
-    ///
-    /// `target` must already be §7.9.5-normalized and non-degenerate —
-    /// see [`normalize_media_box`], which both public callers run first so
-    /// that a bad rectangle is refused **once**, before any page is
-    /// touched, rather than part-way through a batch.
-    ///
-    /// `slots` is passed in rather than re-walked per page: for a
-    /// hundred-page set the walk would otherwise dominate, and the
-    /// snapshot cannot go stale here because these writes never change
-    /// the tree's shape.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`], [`EditError::NotADictionary`].
-    fn media_box_write(
-        &self,
-        page_index: usize,
-        target: page_tree::Rect,
-        slots: &[PageSlot],
-    ) -> Result<(MediaBoxChange, Option<ObjectWrite>), EditError> {
-        let count = slots.len();
-        let slot = slots.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let id = slot.id;
-
-        // What this page would show with no entry of its own — from the
-        // CURRENT tree, so a page moved under a different ancestor by a
-        // reorder is judged against its new ancestry.
-        let inherited = slot
-            .inherited
-            .media_box
-            .as_ref()
-            .and_then(|value| page_tree::parse_rect(&self.graph(), value, "MediaBox").ok());
-
-        let Some(Object::Dict(current)) = self.value(id) else {
-            return Err(EditError::NotADictionary {
-                id,
-                key: "MediaBox",
-            });
-        };
-        let current = current.clone();
-
-        // The resolved media box BEFORE this call: own entry wins, else
-        // inherited. `None` only on a structurally damaged page that has
-        // neither — which §7.7.3.4 forbids but files do anyway, and which
-        // this verb is a repair for rather than a victim of.
-        let before = current
-            .get(b"MediaBox")
-            .and_then(|value| page_tree::parse_rect(&self.graph(), value, "MediaBox").ok())
-            .or(inherited);
-
-        // The resolved crop box, read the same way (own -> inherited);
-        // Table 30 defaults it to the media box when absent, in which case
-        // it follows the new size and there is nothing to disclose.
-        let crop_box = current
-            .get(b"CropBox")
-            .cloned()
-            .or_else(|| slot.inherited.crop_box.clone())
-            .and_then(|value| page_tree::parse_rect(&self.graph(), &value, "CropBox").ok());
-        // Bleed, trim and art boxes are not inheritable (Table 30).
-        let own_box_outside = |key: &'static str| {
-            current
-                .get(key.as_bytes())
-                .and_then(|value| page_tree::parse_rect(&self.graph(), value, key).ok())
-                .filter(|r| !target.contains(r))
-        };
-
-        let mut updated = current.clone();
-
-        // Rule 1: the base file's physical entry, if it denotes the target.
-        let base_own = self
-            .core
-            .base
-            .get(id)
-            .and_then(|io| io.value.as_dict())
-            .and_then(|d| d.0.iter().find(|(k, _)| k.as_bytes() == b"MediaBox"))
-            .map(|(_, value)| value.clone());
-        let base_own_means_target = base_own
-            .as_ref()
-            .and_then(|value| page_tree::parse_rect(&self.graph(), value, "MediaBox").ok())
-            .is_some_and(|r| r == target);
-
-        let entry = if let (true, Some(original)) = (base_own_means_target, base_own.as_ref()) {
-            updated.insert(Name::from(b"MediaBox"), original.clone());
-            MediaBoxEntry::BaseSpellingKept
-        } else if inherited == Some(target) {
-            updated.remove(b"MediaBox");
-            MediaBoxEntry::InheritedSoOwnEntryRemoved
-        } else {
-            updated.insert(Name::from(b"MediaBox"), rect_array(target));
-            MediaBoxEntry::ExplicitWritten
-        };
-
-        let change = MediaBoxChange {
-            page_index,
-            before,
-            after: target,
-            inherited,
-            entry,
-            crop_box_outside: crop_box.filter(|c| !target.contains(c)),
-            bleed_box_outside: own_box_outside("BleedBox"),
-            trim_box_outside: own_box_outside("TrimBox"),
-            art_box_outside: own_box_outside("ArtBox"),
-            lost_area: before.is_some_and(|b| !target.contains(&b)),
-            size_advisory: PageSizeAdvisory::for_rect(target),
-        };
-
-        if updated == current {
-            return Ok((change, None)); // no-op — nothing reaches the undo stack
-        }
-        Ok((
-            change,
-            Some(ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Dict(updated)),
-            }),
-        ))
-    }
-
-    /// Apply `edit` to `updated` (a copy of page `index`'s dictionary,
-    /// possibly already carrying a new `/MediaBox`) and report the change.
-    ///
-    /// `current` is the page's dictionary before the operation and
-    /// `media_before` its media box then; `media_after` is the media box
-    /// the result is judged against.
-    #[allow(clippy::too_many_arguments)] // one call site per verb; a struct would only rename them
-    fn crop_box_update(
-        &self,
-        index: usize,
-        slot: &PageSlot,
-        current: &Dict,
-        updated: &mut Dict,
-        media_before: page_tree::Rect,
-        media_after: page_tree::Rect,
-        edit: CropBoxEdit,
-    ) -> Result<CropBoxChange, EditError> {
-        let parse = |value: &Object| page_tree::parse_rect(&self.graph(), value, "CropBox").ok();
-        let inherited = slot.inherited.crop_box.as_ref().and_then(parse);
-        let written_before = current.get(b"CropBox").and_then(parse).or(inherited);
-        let before = written_before
-            .and_then(|c| media_before.intersection(&c))
-            .unwrap_or(media_before);
-
-        // The rectangle the page should show, as written, and whether an
-        // ancestor's crop box may stand for it.
-        let (wanted, overhangs) = match edit {
-            CropBoxEdit::Reset => (media_after, false),
-            CropBoxEdit::Set(rect) => {
-                let rect = page_tree::Rect::from_corners(rect.llx, rect.lly, rect.urx, rect.ury);
-                let finite = [rect.llx, rect.lly, rect.urx, rect.ury]
-                    .iter()
-                    .all(|v| v.is_finite());
-                if !finite || media_after.intersection(&rect).is_none() {
-                    return Err(EditError::CropBoxEmpty { page_index: index });
-                }
-                (rect, !media_after.contains(&rect))
-            }
-        };
-
-        let base_own = self
-            .core
-            .base
-            .get(slot.id)
-            .and_then(|io| io.value.as_dict())
-            .and_then(|d| d.0.iter().find(|(k, _)| k.as_bytes() == b"CropBox"))
-            .map(|(_, value)| value.clone());
-        let base_means_wanted = base_own.as_ref().and_then(parse) == Some(wanted);
-        // What the page shows with no own entry: the inherited crop box
-        // clipped to the sheet, or the sheet itself.
-        let shown_without_own = inherited
-            .and_then(|c| media_after.intersection(&c))
-            .unwrap_or(media_after);
-
-        let entry = match (edit, base_own) {
-            (_, Some(original)) if base_means_wanted => {
-                updated.insert(Name::from(b"CropBox"), original);
-                CropBoxEntry::BaseSpellingKept
-            }
-            (CropBoxEdit::Reset, _) if shown_without_own == media_after => {
-                updated.remove(b"CropBox");
-                if inherited.is_some() {
-                    CropBoxEntry::InheritedSoOwnEntryRemoved
-                } else {
-                    CropBoxEntry::Absent
-                }
-            }
-            _ if inherited == Some(wanted) => {
-                updated.remove(b"CropBox");
-                CropBoxEntry::InheritedSoOwnEntryRemoved
-            }
-            _ => {
-                updated.insert(Name::from(b"CropBox"), rect_array(wanted));
-                CropBoxEntry::ExplicitWritten
-            }
-        };
-        let after = media_after.intersection(&wanted).unwrap_or(media_after);
-        Ok(CropBoxChange {
-            page_index: index,
-            before,
-            after,
-            entry,
-            overhangs_media_box: overhangs,
-        })
     }
 
     /// The document's pages in document order, **as the operator
@@ -13873,26 +13219,6 @@ pub(crate) const fn field_key_str(field: InfoField) -> &'static str {
     field.as_str()
 }
 
-/// Normalize a `/Rotate` value to {0, 90, 180, 270}.
-///
-/// Table 30 requires a multiple of 90 and gives 0 as the default, but
-/// says nothing about range — so `-90` and `450` are both conforming and
-/// both mean 270 and 90 respectively. A **positive** modulo is required:
-/// Rust's `%` keeps the sign of the dividend, so `-90 % 360` is `-90`,
-/// and using it directly would produce a rotation no renderer expects.
-///
-/// A value that is not a multiple of 90 cannot reach here through
-/// [`PageOpsMut::set_page_rotation`] (which refuses it), but can arrive
-/// from a malformed file through [`EditSession::pages`]; rounding it down
-/// to the enclosing quarter turn matches what
-/// [`crate::page_tree`] already does on load.
-const fn normalize_rotation(degrees: i64) -> u16 {
-    let wrapped = degrees.rem_euclid(360);
-    // `rem_euclid` on a positive modulus yields 0..=359, so the cast is
-    // exact; the quarter-turn floor handles a malformed non-multiple.
-    ((wrapped / 90) * 90) as u16
-}
-
 /// §7.9.2 text-string encoder; one implementation, owned by `pdfcer-fonts`.
 pub use crate::textstring::encode_text_string;
 
@@ -14038,98 +13364,7 @@ impl ObjectGraph for SessionGraph<'_> {
     }
 }
 
-/// A read view of a session **plus pending, uncommitted writes**.
-///
-/// Used for exactly one thing: computing what is still reachable *after*
-/// a structural splice, before that splice is committed. A delete has to
-/// know which objects the removed pages owned exclusively, and that is a
-/// question about the document as it will be, not as it is.
-///
-/// Private, because a half-applied document is not a thing any caller
-/// outside this module should be able to hold.
-struct PendingGraph<'a> {
-    session: &'a EditSession,
-    scratch: &'a BTreeMap<ObjId, Object>,
-    removed: &'a HashSet<ObjId>,
-}
-
-impl ObjectGraph for PendingGraph<'_> {
-    fn value(&self, id: ObjId) -> Option<&Object> {
-        if self.removed.contains(&id) {
-            return None;
-        }
-        self.scratch.get(&id).or_else(|| self.session.value(id))
-    }
-
-    fn trailer_entry(&self, key: &[u8]) -> Option<&Object> {
-        self.session.core.trailer.get(key)
-    }
-
-    fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
-        ObjectGraph::stream_raw(self.session, stream)
-    }
-}
-
 pub use pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
-
-/// What a delete actually did.
-///
-/// Everything here is something the operator cannot see by looking at the
-/// result, which is the test for whether a counter earns its place.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct DeleteOutcome {
-    /// Pages removed.
-    pub pages_removed: usize,
-    /// Objects that left the document graph entirely and will be written
-    /// as §7.5.4 free entries — the removed pages, any page-tree node
-    /// left empty by their removal, and everything the removed pages
-    /// owned exclusively (their content streams, their annotations).
-    pub objects_freed: usize,
-    /// What the removal broke elsewhere in the document.
-    ///
-    /// pdfcer **exceeds** Acrobat here on purpose.
-    /// `core_ops__delete_pages.md` records that Acrobat *"does not
-    /// auto-delete, auto-repoint, or warn by default"* and recommends
-    /// pdfcer *"surface (don't silently leave) dangling
-    /// bookmarks/links/destinations as a reviewable post-delete
-    /// report … rather than silently leaving them broken the way Acrobat
-    /// does. … Acrobat's native behavior here is a low bar, not a target
-    /// to literally copy."*
-    ///
-    /// pdfcer reports and does **not** repair. Repointing a bookmark at
-    /// "whatever page now occupies that index" would be pdfcer deciding
-    /// what the author meant — the fuzzy-never-sneaky rule cuts against
-    /// silent repair exactly as hard as it cuts against silent breakage.
-    pub dangling: DanglingReport,
-    /// What the removal did to preseparated page sets (§14.11.4), and the
-    /// one thing on this type that pdfcer **does** repair.
-    ///
-    /// That is not a reversal of the no-repair posture stated on
-    /// [`DeleteOutcome::dangling`] — it is the same principle reaching the
-    /// opposite answer on a different kind of reference, and the
-    /// difference is whether pdfcer has to guess.
-    ///
-    /// A bookmark whose target page left poses a **semantic** question:
-    /// which page did the author mean instead? Nothing in the file
-    /// answers it, so repointing would be pdfcer inventing an intention.
-    /// A separation dictionary's `/Pages` array poses a **structural**
-    /// one: Table 364 says the array lists the members of this set, and
-    /// after the removal pdfcer knows exactly which members there are.
-    /// There is no authorial intent to guess at — leaving the array
-    /// naming a freed object is not "preserving the author's choice", it
-    /// is emitting a reference to nothing.
-    ///
-    /// So: bookmarks are reported and left, separations are repaired and
-    /// reported. Both follow from fuzzy-never-sneaky; only one of them
-    /// involves a fuzzy value.
-    pub separations: SeparationImpact,
-    /// What saving this edit will do to the document's signatures.
-    pub signature: SignatureImpact,
-    /// Ranges in the `/PageLabels` tree (§12.4.2) the delete rewrote; `0`
-    /// when the document has none.
-    pub page_label_ranges: usize,
-}
 
 /// What a text/choice form fill actually did (Pass 7).
 ///
@@ -15903,259 +15138,6 @@ pub struct MarkupNoteChange {
     /// removing one elsewhere would assert a key the standard does not define
     /// for that subtype.
     pub rich_text_dropped: Vec<String>,
-}
-
-/// Why an annotation on the page is not in its [`TabSequence::order`].
-///
-/// Tab navigation reaches things an operator can act on. Four kinds of
-/// annotation cannot be acted on, and the standard's authority for saying so
-/// differs sharply between them — which is why this is an enum and not a
-/// count. A shell writing an operator message can cite the first two; it
-/// must present the last two as pdfcer's reading.
-///
-/// **`ReadOnly` is deliberately absent.** §12.5.3 Table 165 bit 7 says
-/// `ReadOnly` *"shall be ignored for widget annotations; its function is
-/// subsumed by the ReadOnly flag of the associated form field"*, so whether
-/// a read-only **field** is tabbable is a `/Ff` question about the field,
-/// not an `/F` question about the annotation. pdfcer does not answer it
-/// here, and a caller that wants to skip read-only fields does it on the
-/// field.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum TabExclusion {
-    /// `/F` bit 2, **Hidden** — §12.5.3 Table 165 (1.7) / Table 167 (2.0):
-    /// *"do not display or print the annotation **or allow it to interact
-    /// with the user**, regardless of its annotation type"*.
-    ///
-    /// **Sourced, not chosen.** The clause is an unqualified imperative
-    /// addressed to the processor, and keyboard tab navigation is user
-    /// interaction. §12.5.1 says nothing about this; cite §12.5.3.
-    Hidden,
-    /// `/F` bit 6, **NoView**, with `ToggleNoView` (bit 9) clear —
-    /// §12.5.3: *"do not display the annotation on the screen **or allow it
-    /// to interact with the user**"*.
-    ///
-    /// **Sourced, with one carve-out that is also sourced.** ISO 32000-2
-    /// Table 167 defines `ToggleNoView` as inverting `NoView` *"for
-    /// annotation selection and mouse hovering"*, and tabbing to an
-    /// annotation **selects** it — so a `NoView + ToggleNoView` annotation
-    /// is designed to appear at exactly the moment a tab reaches it, and
-    /// stays in the sequence. (ISO 32000-1 says only *"for certain
-    /// events"*, which would not support the carve-out on its own; the
-    /// carve-out rests on 2.0's explicit list.)
-    NoView,
-    /// `/Subtype /TrapNet` — a two-clause derivation, and pdfcer's reading.
-    ///
-    /// §14.11.6.2 requires a trap network's `/F` to be *"present, with the
-    /// Print and ReadOnly flags set and all others clear"* — a `shall`. And
-    /// `ReadOnly`'s head sentence in §12.5.3 is *"do not allow the
-    /// annotation to interact with the user"*. So a conforming trap network
-    /// is always read-only, and a read-only annotation is not interacted
-    /// with.
-    ///
-    /// **Weaker than [`Self::Hidden`], and the difference is worth keeping:**
-    /// `ReadOnly`'s next sentence narrows its illustration to the mouse and
-    /// drops to `should`, so excluding *keyboard* interaction is an
-    /// inference from the head sentence rather than a stated rule. A trap
-    /// network is prepress output for a RIP; nothing about it is for a
-    /// person to tab to.
-    TrapNet,
-    /// `/Subtype /Popup` — **pdfcer's choice**, and nothing in the standard
-    /// excludes it by name.
-    ///
-    /// The argument, from §12.5.6.14's own `shall`s: a popup *"shall have no
-    /// appearance stream or associated actions of its own"*, so tabbing to
-    /// one can trigger nothing and there is nothing to focus; it *"shall not
-    /// appear alone"* but belongs to a parent markup annotation that is
-    /// itself in the sequence, so giving it a position visits one logical
-    /// object twice; and `/Open` defaults to `false`, so the common case is
-    /// a popup that is not on screen at all. An off-screen thing that is
-    /// nonetheless tabbed to is the invisible-inference failure rule 4
-    /// exists to prevent.
-    Popup,
-}
-
-/// Which rule produced a [`TabSequence`] — the honest answer to *"where did
-/// this order come from?"*, and the field a disclosure should be written
-/// from.
-///
-/// [`TabSequence::derived`] is a convenience over this and cannot say as
-/// much: `false` is the right answer both for a sequence pdfcer **read out
-/// of the file** and for one it **could not produce at all**, and a
-/// disclosure that conflates those two tells the operator nothing. This is
-/// the same reason [`PageTabs::array_order_governs`] returns
-/// [`ArrayOrderGoverns`] rather than a `bool`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum TabOrderBasis {
-    /// `/Tabs /A`: the `/Annots` array order **is** the tab order, and the
-    /// file says so (ISO 32000-2 §12.5.1, `A` bullet). Nothing is inferred.
-    StatedArrayOrder,
-    /// `/Tabs /W`: widgets in `/Annots` order, then everything else.
-    ///
-    /// The first pass is stated. **What the second pass visits is
-    /// contested inside ISO 32000-2 itself** — Table 31 says the same array
-    /// ordering, §12.5.1 says row order (spec corpus `TAB-A1`) — so the
-    /// tail is governed by [`crate::settings::WidgetTabTail`] and disclosed
-    /// in [`TabSequence::notes`], never silently chosen.
-    StatedWidgetOrder,
-    /// `/Tabs /R`: rows, computed from `/Rect` geometry.
-    ComputedRowOrder,
-    /// `/Tabs /C`: columns, computed from `/Rect` geometry.
-    ComputedColumnOrder,
-    /// `/Tabs` absent, or a name outside Table 30/31's closed set.
-    ///
-    /// The `/Annots` array order, used as a **reader convention** rather
-    /// than as anything the file states. Neither edition names a fallback
-    /// — neither even acknowledges that a tab order exists in this case
-    /// (spec corpus `TAB-N1`) — so this basis is pdfcer choosing, and
-    /// [`TabSequence::notes`] says so in words.
-    ArrayOrderByConvention,
-    /// `/Tabs /S`: structure order, which pdfcer cannot compute.
-    ///
-    /// [`TabSequence::order`] is **empty**, and that emptiness is the
-    /// point: a silent fall back to `/Annots` order would hand the caller a
-    /// sequence indistinguishable from a real one. §12.5.1 puts the visit
-    /// order in the structure tree (§14.7); pdfcer has no structure-tree
-    /// walker, and inventing one branch of it would be worse than saying so.
-    NotDerivedStructure,
-}
-
-impl TabOrderBasis {
-    /// Whether pdfcer **computed** this sequence rather than reading it out
-    /// of the file — the value behind [`TabSequence::derived`].
-    ///
-    /// [`Self::NotDerivedStructure`] answers `false` because nothing was
-    /// computed; [`Self::StatedArrayOrder`] answers `false` because nothing
-    /// needed to be. Use the variant itself to tell those apart.
-    #[must_use]
-    pub const fn is_computed(self) -> bool {
-        matches!(
-            self,
-            Self::ComputedRowOrder | Self::ComputedColumnOrder | Self::ArrayOrderByConvention
-        )
-    }
-}
-
-/// The order in which a reader visits one page's annotations, and
-/// everything pdfcer had to infer to say so (ISO 32000-1 §12.5.1;
-/// ISO 32000-2 §12.5.1 adds `/A` and `/W`).
-///
-/// # What this type is for
-///
-/// [`PageTabs`] answers *"what does the file say?"* and
-/// [`PageTabs::array_order_governs`] answers *"how much of the order does
-/// `/Annots` govern?"* — both honestly, and neither is a sequence. A shell
-/// that wants to move focus from one field to the next needs the sequence,
-/// and deriving it from geometry in the shell would let `pdfcer` the CLI
-/// and a GUI disagree about which field is second on the same page. The
-/// rules are the standard's; the answer belongs in one place.
-///
-/// # Every annotation a reader visits, not only the widgets
-///
-/// [`Self::order`] covers every annotation the page's `/Annots` reaches
-/// **that a reader tabs to**. §12.5.1 defines the order over the page's
-/// annotations and excludes no *subtype*, so a `/Link` and a `/Text` note
-/// take their places among the form fields. A caller that tabs only through
-/// form fields filters afterwards; filtering first and ordering second is a
-/// different — and wrong — answer under `/R` and `/C`, because removing a
-/// non-widget from the input changes which annotations fall into which row,
-/// and under [`crate::settings::WidgetTabTail::RowOrder`] it changes the
-/// tail outright.
-///
-/// What a reader does **not** tab to is in [`Self::excluded`] with its
-/// reason, so the two together are still the whole array.
-///
-/// # Nothing here is written to the file
-///
-/// This is a read-only derivation. It never writes `/Tabs`, never permutes
-/// `/Annots`, and records no command — see
-/// [`reorder_annotations`](EditSession::reorder_annotations) for the
-/// permuting verb, and the reasoning in its docs for why pdfcer declines to
-/// write `/Tabs` as a side effect of anything.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct TabSequence {
-    /// Every annotation on the page, in visit order.
-    ///
-    /// **Empty when [`Self::basis`] is
-    /// [`TabOrderBasis::NotDerivedStructure`]** — see that variant. Empty
-    /// also, and unremarkably, for a page with no annotations.
-    ///
-    /// Entries are the objects `/Annots` reaches by **indirect reference**.
-    /// A dictionary written directly into the array (Table 164 permits it)
-    /// has no identity to be named by and is counted in [`Self::pinned`]
-    /// instead — it is still tabbed to by a reader, and pdfcer cannot say
-    /// where in this list it belongs, which is exactly the kind of gap
-    /// rule 4 requires be stated rather than rounded off.
-    pub order: Vec<ObjId>,
-    /// What the page's own `/Tabs` entry says, verbatim.
-    ///
-    /// Read from the **page dictionary only**. `/Tabs` is **not
-    /// inheritable** — §7.7.3.3's *"attributes that are not explicitly
-    /// identified in the table as inheritable shall not be inherited"*, and
-    /// the four inheritable page attributes are `/Resources`, `/MediaBox`,
-    /// `/CropBox` and `/Rotate` — so an ancestor `/Pages` node carrying
-    /// `/Tabs` states nothing about this page.
-    pub stated: PageTabs,
-    /// Which rule produced [`Self::order`]. The precise answer; prefer it
-    /// to [`Self::derived`] for anything the operator will read.
-    pub basis: TabOrderBasis,
-    /// `true` when pdfcer **computed** the order rather than reading it out
-    /// of the file — [`TabOrderBasis::is_computed`].
-    ///
-    /// Provided because it is the coarse question a caller usually has
-    /// (*"is this an inference I owe the operator a disclosure about?"*).
-    /// It cannot distinguish *read from the file* from *not derived at
-    /// all*; [`Self::basis`] can.
-    pub derived: bool,
-    /// The page rotation applied before any geometry was compared, in
-    /// degrees clockwise (`0`, `90`, `180`, `270`).
-    ///
-    /// §12.5.1 closes its `/R` / `/C` / `/S` descriptions with *"these
-    /// descriptions assume the page is being viewed in the orientation
-    /// specified by the `Rotate` entry"*, so a row on a `/Rotate 90` page
-    /// runs down the unrotated page. `0` under every basis that compares no
-    /// geometry.
-    pub rotate: u16,
-    /// `true` when the document's `/ViewerPreferences` `/Direction` is
-    /// `/R2L`, so rows were walked right-to-left and columns ordered
-    /// right-to-left (§12.5.1 makes the direction a `shall`, determined by
-    /// §12.2's entry).
-    ///
-    /// `false` under every basis that compares no geometry, and for the far
-    /// more common `/L2R`.
-    pub right_to_left: bool,
-    /// `/Annots` entries that are not indirect references, and so cannot
-    /// appear in [`Self::order`].
-    ///
-    /// Non-zero means the sequence is **incomplete**, not merely shorter:
-    /// a reader tabs to these annotations and pdfcer cannot say where.
-    pub pinned: usize,
-    /// Annotations on the page that a reader does not tab to, and why.
-    ///
-    /// Not a subset of [`Self::order`] — these are the annotations left
-    /// **out** of it, so `order.len() + excluded.len() + pinned` is the
-    /// page's whole `/Annots` array. A caller that needs the full set (to
-    /// draw every annotation, say) has it here rather than having to re-read
-    /// the array and re-derive which ones were dropped.
-    ///
-    /// They take no part in forming rows or columns either: an annotation a
-    /// reader never visits cannot be *in* a row of ones it does, and letting
-    /// an invisible rectangle decide where two visible rows divide would be
-    /// an inference with nothing on screen to check it against.
-    ///
-    /// Order follows `/Annots`, not the visit order — there is no visit
-    /// order for these.
-    pub excluded: Vec<(ObjId, TabExclusion)>,
-    /// The rule-4 disclosure, as operator-readable sentences.
-    ///
-    /// One per inference or gap, in the order they were made, ready to be
-    /// printed verbatim off-canvas. Empty only when nothing was inferred —
-    /// which happens for exactly one basis,
-    /// [`TabOrderBasis::StatedArrayOrder`] on a page whose every entry is a
-    /// reference.
-    pub notes: Vec<String>,
 }
 
 /// What a [`delete_annotation`](EditSession::delete_annotation) call
@@ -21359,324 +20341,6 @@ impl EditSession {
         })
     }
 
-    /// The rotation a page is displayed at, in degrees clockwise, normalised
-    /// to `0`/`90`/`180`/`270`.
-    ///
-    /// `/Rotate` is one of §7.7.3.3's four inheritable page attributes, so
-    /// the page's own entry wins and an ancestor's is used when it has none.
-    /// *"A multiple of 90"* is **not** the set `{0, 90, 180, 270}`:
-    /// `-90` and `450` are conforming values, and a reader that matches on
-    /// the four literals silently treats them as unrotated. Hence the
-    /// `% 90` test and the `rem_euclid`, in that order.
-    ///
-    /// A value that is not a multiple of 90 is malformed and the standard
-    /// states no recovery; treating it as `0` keeps a tab order available on
-    /// a broken file rather than refusing one, which is the same
-    /// tolerate-and-model policy [`page_tree`] applies to every other
-    /// malformed page attribute.
-    fn effective_rotate(&self, page: &Dict, slot: &PageSlot) -> u16 {
-        let graph = self.graph();
-        let raw = page
-            .get(b"Rotate")
-            .or(slot.inherited.rotate.as_ref())
-            .map(|o| graph.resolve(o));
-        match raw {
-            Some(Object::Integer(v)) if v % 90 == 0 => {
-                u16::try_from(v.rem_euclid(360)).unwrap_or(0)
-            }
-            _ => 0,
-        }
-    }
-
-    /// `"1 thing"` / `"2 things"` — for the disclosure sentences, which an
-    /// operator reads rather than parses.
-    ///
-    /// Trivial, and it exists as a function because these notes are the
-    /// whole of rule 4's discharge here: a sentence that says *"1 rows"* is
-    /// read as machine output and skimmed past, which is the one thing a
-    /// disclosure cannot afford to be.
-    fn plural(n: usize, one: &str, many: &str) -> String {
-        if n == 1 {
-            format!("{n} {one}")
-        } else {
-            format!("{n} {many}")
-        }
-    }
-
-    /// Whether the document's viewer preferences ask for right-to-left
-    /// reading (§12.2, `/ViewerPreferences` `/Direction` `/R2L`).
-    ///
-    /// §12.5.1 makes this a `shall`: the direction within a `/R` row and the
-    /// sequence of `/C` columns *"shall be determined by the `Direction`
-    /// entry in the viewer preferences dictionary"*. Absent or anything
-    /// other than `/R2L` is left-to-right, which is `/Direction`'s own
-    /// default.
-    ///
-    /// **Content is never inspected.** A page of Hebrew or Arabic text with
-    /// no `/Direction` reads left-to-right here, deliberately: the standard
-    /// names one lever and it is a document-level declaration, not a guess
-    /// from the glyphs. Acrobat behaves the same way as far as any source
-    /// records.
-    fn reads_right_to_left(&self) -> bool {
-        let graph = self.graph();
-        graph
-            .catalog_dict()
-            .and_then(|c| c.get(b"ViewerPreferences"))
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"Direction"))
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_name)
-            .is_some_and(|n| n.as_bytes() == b"R2L")
-    }
-
-    /// Whether `id` is a `/Watermark` carrying a `/FixedPrint` dictionary
-    /// — §12.5.6.22, the one annotation whose displayed rectangle is **not**
-    /// its `/Rect`.
-    ///
-    /// The clause is a `shall`: the rectangle is translated to the origin,
-    /// transformed by `/FixedPrint`'s `/Matrix`, and the smallest upright
-    /// rectangle around the result *"shall be used in place of the
-    /// annotation rectangle"*. pdfcer does not apply that here — a watermark
-    /// is decoration and is a vanishingly rare thing to tab to — so the fact
-    /// is **disclosed** instead, which is the same posture rule 4 takes
-    /// everywhere else: do the simple thing and say that you did.
-    fn is_fixed_print_watermark(&self, id: ObjId) -> bool {
-        let graph = self.graph();
-        let Some(dict) = graph
-            .value(id)
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)
-        else {
-            return false;
-        };
-        dict.get(b"Subtype")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_name)
-            .is_some_and(|n| n.as_bytes() == b"Watermark")
-            && dict.contains_key(b"FixedPrint")
-    }
-
-    /// Why a reader would not tab to `id`, or `None` if it would.
-    ///
-    /// See [`TabExclusion`] for each rule's source and its strength. The
-    /// order of the tests is not significant — no annotation can be two of
-    /// these at once in a conforming file, and on a malformed one the first
-    /// match is as good an answer as any.
-    fn tab_exclusion(&self, id: ObjId) -> Option<TabExclusion> {
-        let graph = self.graph();
-        let dict = graph
-            .value(id)
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)?;
-        let subtype = dict
-            .get(b"Subtype")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_name)
-            .map(|n| n.as_bytes().to_vec())
-            .unwrap_or_default();
-        if subtype == b"TrapNet" {
-            return Some(TabExclusion::TrapNet);
-        }
-        if subtype == b"Popup" {
-            return Some(TabExclusion::Popup);
-        }
-        let flags = AnnotFlags(
-            dict.get(b"F")
-                .map(|o| graph.resolve(o))
-                .and_then(Object::as_int)
-                .and_then(|v| u32::try_from(v).ok())
-                .unwrap_or(0),
-        );
-        if flags.hidden() {
-            return Some(TabExclusion::Hidden);
-        }
-        // ToggleNoView inverts NoView "for annotation selection and mouse
-        // hovering" (2.0 Table 167), and tabbing to an annotation selects
-        // it — so this pattern is one that appears BECAUSE it was tabbed to.
-        if flags.no_view() && !flags.toggle_no_view() {
-            return Some(TabExclusion::NoView);
-        }
-        None
-    }
-
-    /// Whether `id` is a `/Subtype /Widget` annotation — the first pass of
-    /// `/Tabs /W`.
-    fn is_widget_annotation(&self, id: ObjId) -> bool {
-        let graph = self.graph();
-        graph
-            .value(id)
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"Subtype"))
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_name)
-            .is_some_and(|n| n.as_bytes() == b"Widget")
-    }
-
-    /// Each annotation's sort keys in the **displayed** orientation:
-    /// `(down, across)`, both increasing in the direction a reader moves.
-    ///
-    /// `None` for an annotation with no readable `/Rect`. Table 164 makes
-    /// `/Rect` Required, so that is a malformed annotation rather than a
-    /// case the standard describes; [`PageOps::page_tab_sequence`] sorts
-    /// those last and discloses them instead of inventing a position.
-    ///
-    /// # The transform
-    ///
-    /// `/Rotate` is a clockwise **display** rotation (§7.7.3.3), so a point
-    /// `(x, y)` in user space lands at `(across, down)`:
-    ///
-    /// | `/Rotate` | across | down |
-    /// |---|---|---|
-    /// | 0 | `x` | `-y` |
-    /// | 90 | `y` | `x` |
-    /// | 180 | `-x` | `y` |
-    /// | 270 | `-y` | `-x` |
-    ///
-    /// At 0 the page's y-UP user space is flipped to a y-DOWN screen axis,
-    /// which is the whole of why `down` is `-y` there. At 90 the user-space
-    /// `+y` axis has been turned to point right and `+x` to point down, and
-    /// so on round.
-    ///
-    /// The returned `across` is the rectangle's **leading** edge — its left
-    /// edge under `/L2R`, its right edge under `/R2L` — and `down` is its
-    /// top edge, both after the transform. That is the upper-left corner in
-    /// the ordinary case, which is what Adobe's own description of row and
-    /// column order anchors on (*"tabs from the upper left field"*).
-    fn display_keys(&self, ids: &[ObjId], rotate: u16, r2l: bool) -> Vec<Option<(f64, f64)>> {
-        let graph = self.graph();
-        ids.iter()
-            .map(|&id| {
-                let rect = graph
-                    .value(id)
-                    .map(|o| graph.resolve(o))
-                    .and_then(Object::as_dict)
-                    .and_then(|d| d.get(b"Rect"))
-                    .map(|o| graph.resolve(o))
-                    .and_then(Object::as_array)
-                    .and_then(|arr| {
-                        let n: Vec<f64> = arr
-                            .iter()
-                            .map(|o| graph.resolve(o))
-                            .filter_map(Object::as_number)
-                            .collect();
-                        // Exactly four numbers, or no geometry at all. A
-                        // /Rect of three entries is not a rectangle with a
-                        // missing side; it is a malformed annotation, and
-                        // inventing the fourth coordinate would place it
-                        // somewhere the file never said.
-                        let [x1, y1, x2, y2] = <[f64; 4]>::try_from(n).ok()?;
-                        // §7.9.5 permits either corner order.
-                        Some(page_tree::Rect::from_corners(x1, y1, x2, y2))
-                    })?;
-                // The displayed across-interval and the displayed top edge.
-                let (a0, a1, down) = match rotate {
-                    90 => (rect.lly, rect.ury, rect.llx),
-                    180 => (-rect.urx, -rect.llx, rect.lly),
-                    270 => (-rect.ury, -rect.lly, -rect.urx),
-                    _ => (rect.llx, rect.urx, -rect.ury),
-                };
-                Some((down, if r2l { -a1 } else { a0 }))
-            })
-            .collect()
-    }
-
-    /// Group annotations into rows (or columns) and lay them out in visit
-    /// order, returning positions into `keyed`.
-    ///
-    /// `row` selects which axis groups: rows group on `down` and scan by
-    /// `across`; columns group on `across` and scan by `down`. Everything
-    /// else about the two is identical, which is why they share one
-    /// function — §12.5.1's `/C` bullet is its `/R` bullet with the axes
-    /// exchanged.
-    ///
-    /// # The grouping rule is pdfcer's, and it is anchored, not chained
-    ///
-    /// §12.5.1 says *"rows running horizontally across the page"* and stops.
-    /// It names no test for whether two annotations are in the same row, and
-    /// no source found for Acrobat names one either — practitioners are told
-    /// to align the tops of a row exactly before relying on row order, which
-    /// is evidence that the tolerance in the reference implementation is
-    /// small, not evidence of what it is.
-    ///
-    /// So: an annotation joins the current row while its top edge is within
-    /// `tolerance` of the top edge of that row's **first** member. Comparing
-    /// against each neighbour instead would chain — twenty fields each two
-    /// points below the last would become one row on a one-point tolerance —
-    /// and a row's depth would be unbounded. Anchoring bounds it at the
-    /// tolerance, which is the property that makes the rule explainable to
-    /// an operator in one sentence.
-    ///
-    /// Ties break on the other axis and then on position in `/Annots`, so
-    /// the result is total and stable: two annotations with identical
-    /// rectangles come out in the order the file lists them.
-    ///
-    /// Annotations with no key (`None` — no readable `/Rect`) are appended
-    /// last, in array order. They have no geometry to be placed by, and
-    /// putting them first would push malformed input in front of the
-    /// operator's actual form.
-    fn group_and_order(keyed: &[Option<(f64, f64)>], row: bool, tolerance: f64) -> Vec<usize> {
-        // `(group_axis, scan_axis, array_index)` — the two axes swapped for
-        // column order, so the sort and the grouping below read identically
-        // for both modes.
-        let mut placed: Vec<(f64, f64, usize)> = keyed
-            .iter()
-            .enumerate()
-            .filter_map(|(i, k)| {
-                k.map(|(down, across)| {
-                    if row {
-                        (down, across, i)
-                    } else {
-                        (across, down, i)
-                    }
-                })
-            })
-            .collect();
-        placed.sort_by(|a, b| {
-            a.0.total_cmp(&b.0)
-                .then_with(|| a.1.total_cmp(&b.1))
-                .then_with(|| a.2.cmp(&b.2))
-        });
-
-        let mut out: Vec<usize> = Vec::with_capacity(keyed.len());
-        let mut group: Vec<(f64, f64, usize)> = Vec::new();
-        let mut anchor = f64::NAN;
-        let flush = |group: &mut Vec<(f64, f64, usize)>, out: &mut Vec<usize>| {
-            group.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.2.cmp(&b.2)));
-            out.extend(group.drain(..).map(|(_, _, i)| i));
-        };
-        for item in placed {
-            if group.is_empty() {
-                anchor = item.0;
-            } else if item.0 - anchor > tolerance {
-                flush(&mut group, &mut out);
-                anchor = item.0;
-            }
-            group.push(item);
-        }
-        flush(&mut group, &mut out);
-
-        out.extend(
-            keyed
-                .iter()
-                .enumerate()
-                .filter_map(|(i, k)| k.is_none().then_some(i)),
-        );
-        out
-    }
-
-    /// Whether a page dictionary's `/Annots` holds at least one entry.
-    fn page_has_annotations(&self, page: &Dict) -> bool {
-        match page.get(b"Annots") {
-            Some(Object::Array(a)) => !a.is_empty(),
-            Some(Object::Reference(id)) => {
-                matches!(self.value(*id), Some(Object::Array(a)) if !a.is_empty())
-            }
-            _ => false,
-        }
-    }
-
     /// The annotation a new state by `author` must reply to, and how many
     /// of that author's states already hang off `target`.
     ///
@@ -24290,21 +22954,6 @@ impl EditSession {
             .collect()
     }
 
-    /// Every object id the session can currently read (`Pass 184.0`).
-    ///
-    /// The base revision's objects plus everything an edit has staged, minus
-    /// everything an edit has deleted. Deliberately **not** a reachability
-    /// walk: an object no carrier reaches can still contain a stale field
-    /// name, and rewriting it is harmless and right.
-    fn live_object_ids(&self) -> Vec<ObjId> {
-        let mut ids: Vec<ObjId> = self.core.base.objects().map(|io| io.id).collect();
-        ids.extend(self.core.state.keys().copied());
-        ids.sort_unstable();
-        ids.dedup();
-        ids.retain(|id| !self.core.deleted.contains(id));
-        ids
-    }
-
     /// **Find — and optionally repair — every action that names a field by
     /// fully-qualified name** (`Pass 184.0`).
     ///
@@ -24341,7 +22990,7 @@ impl EditSession {
         let mut deferred_ids: Vec<ObjId> = Vec::new();
 
         // Pass 1 — every live object, looking for action dictionaries.
-        for id in self.live_object_ids() {
+        for id in self.core.live_object_ids() {
             let Some(value) = self.value(id).cloned() else {
                 continue;
             };
@@ -24677,7 +23326,7 @@ impl EditSession {
         let none_removed = HashSet::new();
         let live_after = {
             let pending = PendingGraph {
-                session: self,
+                core: &self.core,
                 scratch: &scratch,
                 removed: &none_removed,
             };
@@ -26139,25 +24788,13 @@ impl EditSession {
     /// Create a stream object from `dict` and `content`, pushing its write.
     fn new_stream(
         &mut self,
-        mut dict: Dict,
+        dict: Dict,
         content: &[u8],
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<ObjId, EditError> {
-        let id = ObjId::new(self.alloc_number()?, 0);
-        dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(content.len()).unwrap_or(i64::MAX)),
-        );
-        let span = self.stage_bytes(content);
-        objects.push(ObjectWrite {
-            id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict,
-                data_span: span,
-            })),
-        });
-        Ok(id)
+        self.core
+            .new_stream(dict, content, objects)
+            .ok_or(EditError::ObjectNumbersExhausted)
     }
 
     /// Resolve a widget's burn target: the object id of the `/AP` `/N`
@@ -26996,59 +25633,6 @@ impl EditSession {
         }
     }
 
-    /// Write the `/PageLabels` tree a delete of `deleted` (sorted,
-    /// distinct) from `total` pages leaves ([`crate::page_labels::removed`])
-    /// into the staged catalog, returning its range count; `0`, writing
-    /// nothing, when the document has no tree.
-    fn delete_page_labels(
-        &self,
-        total: usize,
-        deleted: &[usize],
-        labels: DeletedPageLabels,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> usize {
-        let Some(catalog_id) = self.graph().catalog_id() else {
-            return 0;
-        };
-        let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
-            return 0;
-        };
-        let Some(tree) = catalog.get(b"PageLabels") else {
-            return 0;
-        };
-        let target = crate::page_labels::ranges(&self.graph(), tree);
-        let ranges = crate::page_labels::removed(&target, total, deleted, labels);
-        catalog.insert(Name::from(b"PageLabels"), crate::page_labels::tree(&ranges));
-        scratch.insert(catalog_id, Object::Dict(catalog));
-        ranges.len()
-    }
-
-    /// Write the `/PageLabels` tree under which each page of a
-    /// `count`-page reorder to `new_order` keeps the label it showed
-    /// ([`crate::page_labels::subset`]) into the staged catalog, returning
-    /// its range count; `0`, writing nothing, when there is no tree.
-    fn reorder_page_labels(
-        &self,
-        count: usize,
-        new_order: &[usize],
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> usize {
-        let Some(catalog_id) = self.graph().catalog_id() else {
-            return 0;
-        };
-        let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
-            return 0;
-        };
-        let Some(tree) = catalog.get(b"PageLabels") else {
-            return 0;
-        };
-        let current = crate::page_labels::ranges(&self.graph(), tree);
-        let ranges = crate::page_labels::subset(&current, count, new_order);
-        catalog.insert(Name::from(b"PageLabels"), crate::page_labels::tree(&ranges));
-        scratch.insert(catalog_id, Object::Dict(catalog));
-        ranges.len()
-    }
-
     /// [`Self::merge_document`]'s body; the caller ends the page import.
     fn merge_document_guarded(
         &mut self,
@@ -27141,7 +25725,7 @@ impl EditSession {
         let Some(catalog_id) = self.graph().catalog_id() else {
             return 0;
         };
-        let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
+        let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
             return 0;
         };
         let target = catalog
@@ -27223,12 +25807,11 @@ impl EditSession {
         let src_groups = refs(src_ocp.get(b"OCGs"));
         let configs = items(src_ocp.get(b"Configs")).len();
 
-        let target_has_ocp = self
-            .staged_catalog(catalog_id, scratch)
-            .is_some_and(|c| c.contains_key(b"OCProperties"));
+        let target = self.core.staged_dict(catalog_id, scratch);
+        let target_has_ocp = target.is_some_and(|c| c.contains_key(b"OCProperties"));
         if !target_has_ocp {
             let whole = self.import_value(source, &Object::Dict(src_ocp), mapping, scratch)?;
-            let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
+            let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
                 return Ok(OcMerge::default());
             };
             catalog.insert(Name::from(b"OCProperties"), whole);
@@ -27325,15 +25908,6 @@ impl EditSession {
         })
     }
 
-    /// The catalog as this operation has it — **preferring `scratch`** over
-    /// the committed session.
-    fn staged_catalog(&self, catalog_id: ObjId, scratch: &BTreeMap<ObjId, Object>) -> Option<Dict> {
-        scratch
-            .get(&catalog_id)
-            .or_else(|| self.value(catalog_id))
-            .and_then(Object::as_dict)
-            .cloned()
-    }
     /// Carry the source's named destinations (§12.3.2.3) into this document's
     /// `/Names` → `/Dests` tree, renaming collisions.
     ///
@@ -27418,7 +25992,7 @@ impl EditSession {
             id: ObjId::new(0, 0),
             key: "Root",
         })?;
-        let Some(catalog) = self.staged_catalog(catalog_id, scratch) else {
+        let Some(catalog) = self.core.staged_dict(catalog_id, scratch) else {
             return Err(EditError::NotADictionary {
                 id: catalog_id,
                 key: "Root",
@@ -27583,7 +26157,7 @@ impl EditSession {
         let (root_id, mut root) = match self.outline_root() {
             Some(pair) => pair,
             None => {
-                let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
+                let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
                     return Err(EditError::NotADictionary {
                         id: catalog_id,
                         key: "Root",
@@ -27861,7 +26435,9 @@ impl EditSession {
                 // does not supply is written onto the page itself, as
                 // `reorder_pages` does when a page changes parent.
                 let landing = crate::page_tree::InheritedRaw::default();
-                for (key, replacement) in preserve_inherited(&page, &slot.inherited, &landing) {
+                for (key, replacement) in
+                    pdfcer_pageops::verbs::preserve_inherited(&page, &slot.inherited, &landing)
+                {
                     page.insert(Name::from(key), replacement);
                 }
                 scratch.insert(new_id, Object::Dict(page));
@@ -27978,7 +26554,7 @@ impl EditSession {
         let Some(catalog_id) = self.graph().catalog_id() else {
             return 0;
         };
-        let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
+        let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
             return 0;
         };
         let target = catalog
@@ -28240,57 +26816,8 @@ impl EditSession {
         }
         NULL
     }
-
-    /// A dictionary as it stands with `scratch` layered over the session
-    /// and `freed` removed — the mid-splice view.
-    fn pending_dict(
-        &self,
-        scratch: &BTreeMap<ObjId, Object>,
-        freed: &HashSet<ObjId>,
-        id: ObjId,
-    ) -> Option<Dict> {
-        if freed.contains(&id) {
-            return None;
-        }
-        scratch
-            .get(&id)
-            .or_else(|| self.value(id))
-            .and_then(Object::as_dict)
-            .cloned()
-    }
 }
 
-/// The entries a page must gain to keep resolving the §7.7.3.4
-/// inheritable attributes it had, now that it sits under `after` instead
-/// of `before`.
-///
-/// ## The asymmetry that makes this more than a diff
-///
-/// Two directions, and only the first is obvious:
-///
-/// 1. **The old chain supplied a value and the new one does not (or
-///    supplies a different one).** Write the old raw value onto the page.
-///    Raw, not resolved — it is usually a single indirect reference, so
-///    the shared resource dictionary stays shared.
-/// 2. **The old chain supplied *nothing* and the new one supplies
-///    something.** This is the case a naive implementation misses
-///    entirely, because there is no old value to copy — and it is the one
-///    that silently *changes* the page. A page that inherited no
-///    `/Rotate` was displaying at 0°; moved under a node that says
-///    `/Rotate 90`, it silently turns. The fix is to write §7.7.3.4's
-///    **default** explicitly: `/Rotate 0`, and `/CropBox` = the
-///    resolved `/MediaBox` (Table 30's documented default for it).
-///
-/// `Resources` and `MediaBox` have no "absent" default — §7.7.3.4 says a
-/// value *"shall be supplied in an ancestor node"* — so direction 2
-/// cannot arise for them in a conforming file, and in a malformed one
-/// there is nothing to write that would not be invented. They are left
-/// alone in that case, and the page keeps whatever the new chain gives
-/// it, which is strictly better than a fabricated box.
-///
-/// An attribute the page already carries itself is never touched: its own
-/// entry wins (§7.7.3.4) and restating it would modify an object pdfcer
-/// was not asked to modify (§5).
 /// Refuse a markup spec whose geometry cannot draw the shape it claims
 /// ([`EditError::EmptyGeometry`] / [`EditError::TooFewVertices`], Pass 6.1
 /// guard 4).
@@ -28346,42 +26873,6 @@ fn validate_geometry(spec: &MarkupSpec) -> Result<(), EditError> {
             given,
         }),
     }
-}
-
-fn preserve_inherited(
-    page: &Dict,
-    before: &page_tree::InheritedRaw,
-    after: &page_tree::InheritedRaw,
-) -> Vec<(&'static [u8], Object)> {
-    let mut out: Vec<(&'static [u8], Object)> = Vec::new();
-    let attributes: [(&'static [u8], &Option<Object>, &Option<Object>); 4] = [
-        (b"Resources", &before.resources, &after.resources),
-        (b"MediaBox", &before.media_box, &after.media_box),
-        (b"CropBox", &before.crop_box, &after.crop_box),
-        (b"Rotate", &before.rotate, &after.rotate),
-    ];
-    for (key, old, new) in attributes {
-        // `contains_key` collapses a null-valued entry to absent
-        // (§7.3.7), which is the right test: `/Rotate null` inherits.
-        if page.contains_key(key) || old == new {
-            continue;
-        }
-        match old {
-            // Direction 1.
-            Some(value) => out.push((key, value.clone())),
-            // Direction 2 — write the spec default, where there is one.
-            None => match key {
-                b"Rotate" => out.push((key, Object::Integer(0))),
-                b"CropBox" => {
-                    if let Some(media) = before.media_box.clone() {
-                        out.push((key, media));
-                    }
-                }
-                _ => {}
-            },
-        }
-    }
-    out
 }
 
 pub(crate) use pdfcer_model::reach::{collect_references, reachable};
@@ -30085,7 +28576,7 @@ impl EditSession {
     fn pending_order(&self, staged: &BTreeMap<ObjId, Object>) -> Vec<OrderNode> {
         let removed = HashSet::new();
         let pending = PendingGraph {
-            session: self,
+            core: &self.core,
             scratch: staged,
             removed: &removed,
         };
@@ -31421,20 +29912,13 @@ impl EditSession {
     /// Resolve an optional object (following one indirect reference) to an
     /// owned clone, overlay-aware.
     fn deref_value(&self, obj: Option<&Object>) -> Option<Object> {
-        match obj? {
-            Object::Reference(r) => self.value(*r).cloned(),
-            other => Some(other.clone()),
-        }
+        self.core.deref(obj).cloned()
     }
 
     /// Resolve an optional object to an owned dictionary clone (a `/Stream`'s
     /// dict counts), overlay-aware.
     fn deref_dict(&self, obj: Option<&Object>) -> Option<Dict> {
-        match self.deref_value(obj)? {
-            Object::Dict(d) => Some(d),
-            Object::Stream(s) => Some(s.dict),
-            _ => None,
-        }
+        self.core.deref_dict(obj)
     }
 
     /// Build the single catalog [`ObjectWrite`] that carries the updated
@@ -36587,12 +35071,12 @@ mod tests {
         // Rust's `%` keeps the dividend's sign, so a naive
         // implementation yields -90 here and every renderer downstream
         // sees a rotation it does not expect.
-        assert_eq!(normalize_rotation(-90), 270);
-        assert_eq!(normalize_rotation(-450), 270);
-        assert_eq!(normalize_rotation(360), 0);
-        assert_eq!(normalize_rotation(0), 0);
+        assert_eq!(pdfcer_pageops::verbs::normalize_rotation(-90), 270);
+        assert_eq!(pdfcer_pageops::verbs::normalize_rotation(-450), 270);
+        assert_eq!(pdfcer_pageops::verbs::normalize_rotation(360), 0);
+        assert_eq!(pdfcer_pageops::verbs::normalize_rotation(0), 0);
         // A malformed non-multiple floors to the enclosing quarter turn.
-        assert_eq!(normalize_rotation(100), 90);
+        assert_eq!(pdfcer_pageops::verbs::normalize_rotation(100), 90);
     }
 
     #[test]

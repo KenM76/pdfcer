@@ -7,7 +7,7 @@
 //!
 //! | Kind | Operations | Where they live | Undo |
 //! |---|---|---|---|
-//! | **In-place edits** — mutate the open document's page tree | delete, reorder, rotate, | `pdfcer_core::edit::EditSession` | one command each |
+//! | **In-place edits** — mutate the open document's page tree | delete, reorder, rotate, insert, resize, scale, label | `pdfcer_core::edit::PageOpsMut`; the bodies are in `verbs` | one command each |
 //! | **Document producers** — read documents, write a *new* file | extract, merge, split, insert | this module | none — nothing changed |
 //!
 //! The second row has no undo story and must not be given one. The Pass
@@ -116,12 +116,17 @@ pub mod assemble;
 pub mod dimension_carry;
 mod insert_carry;
 pub mod outline;
+pub mod page_box;
+pub mod page_change;
 pub mod references;
 pub mod scale;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod scale_patterns;
 pub mod separation;
 pub mod split;
+pub mod tab_order;
+#[doc(hidden)]
+pub mod verbs;
 
 pub use assemble::{
     AssembleOptions, AssembleReport, DocumentView, OutlinePolicy, PageRef, assemble,

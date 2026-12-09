@@ -121,7 +121,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-core/src/edit.rs", "MergeOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "VertexOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "AdoptOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "DeleteOutcome"),
+    ("crates/pdfcer-pageops/src/page_change.rs", "DeleteOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "ResetOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "FillOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "RegenOutcome"),

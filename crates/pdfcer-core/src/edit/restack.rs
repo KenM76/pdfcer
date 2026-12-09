@@ -42,7 +42,7 @@ impl EditSession {
             scratch.insert(id, Object::Dict(dict));
             let removed = HashSet::new();
             let pending = PendingGraph {
-                session: self,
+                core: &self.core,
                 scratch: &scratch,
                 removed: &removed,
             };

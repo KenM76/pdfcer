@@ -9,7 +9,7 @@ use std::sync::Arc;
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
-use pdfcer_model::object::{Dict, IndirectObject, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, IndirectObject, Name, ObjId, Object, Stream};
 use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::StreamSource;
 
@@ -114,11 +114,90 @@ impl SessionCore {
     /// there (possibly nothing).
     #[must_use]
     pub fn dict_write(&self, id: ObjId, updated: Dict) -> ObjectWrite {
+        self.object_write(id, Object::Dict(updated))
+    }
+
+    /// As [`Self::dict_write`], for a value of any type.
+    #[must_use]
+    pub fn object_write(&self, id: ObjId, updated: Object) -> ObjectWrite {
         ObjectWrite {
             id,
             before: self.state.get(&id).cloned(),
-            after: Some(Object::Dict(updated)),
+            after: Some(updated),
         }
+    }
+
+    /// An [`Self::object_write`] per entry of `values`, in id order.
+    #[must_use]
+    pub fn object_writes(&self, values: BTreeMap<ObjId, Object>) -> Vec<ObjectWrite> {
+        values
+            .into_iter()
+            .map(|(id, value)| self.object_write(id, value))
+            .collect()
+    }
+
+    /// The dictionary `id` holds with the pending `scratch` values layered
+    /// over the session.
+    #[must_use]
+    pub fn staged_dict(&self, id: ObjId, scratch: &BTreeMap<ObjId, Object>) -> Option<Dict> {
+        scratch
+            .get(&id)
+            .or_else(|| self.value(id))
+            .and_then(Object::as_dict)
+            .cloned()
+    }
+
+    /// `obj`, following one indirect reference.
+    #[must_use]
+    pub fn deref<'a>(&'a self, obj: Option<&'a Object>) -> Option<&'a Object> {
+        match obj? {
+            Object::Reference(id) => self.value(*id),
+            direct => Some(direct),
+        }
+    }
+
+    /// The dictionary `obj` is or refers to; a stream's dictionary counts.
+    #[must_use]
+    pub fn deref_dict(&self, obj: Option<&Object>) -> Option<Dict> {
+        match self.deref(obj)? {
+            Object::Dict(dict) => Some(dict.clone()),
+            Object::Stream(stream) => Some(stream.dict.clone()),
+            _ => None,
+        }
+    }
+
+    /// Every object id readable now, ascending. Not a reachability walk: an
+    /// object no carrier reaches is listed too.
+    #[must_use]
+    pub fn live_object_ids(&self) -> Vec<ObjId> {
+        let mut ids: Vec<ObjId> = self.base.objects().map(|io| io.id).collect();
+        ids.extend(self.state.keys().copied());
+        ids.sort_unstable();
+        ids.dedup();
+        ids.retain(|id| !self.deleted.contains(id));
+        ids
+    }
+
+    /// Create a stream object from `dict` and `content`, pushing its write.
+    /// `None` when object numbers are exhausted.
+    pub fn new_stream(
+        &mut self,
+        mut dict: Dict,
+        content: &[u8],
+        objects: &mut Vec<ObjectWrite>,
+    ) -> Option<ObjId> {
+        let id = ObjId::new(self.alloc_number()?, 0);
+        dict.insert(
+            Name::from(b"Length"),
+            Object::Integer(i64::try_from(content.len()).unwrap_or(i64::MAX)),
+        );
+        let data_span = self.stage_bytes(content);
+        objects.push(ObjectWrite {
+            id,
+            before: None,
+            after: Some(Object::Stream(Stream { dict, data_span })),
+        });
+        Some(id)
     }
 
     /// Allocate the next object number for a created object, or `None`

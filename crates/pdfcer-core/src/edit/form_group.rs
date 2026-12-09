@@ -113,7 +113,7 @@ impl EditSession {
         let mut any_shared = false;
         for ((category, name), value) in binds {
             let pending = PendingGraph {
-                session: self,
+                core: &self.core,
                 scratch: &scratch,
                 removed: &removed,
             };

@@ -77,7 +77,7 @@ impl EditSession {
         }
         let mut named = HashSet::new();
         let mut javascript = false;
-        for id in self.live_object_ids() {
+        for id in self.core.live_object_ids() {
             if let Some(value) = self.value(id) {
                 scan_names(value, &mut named, &mut javascript);
             }

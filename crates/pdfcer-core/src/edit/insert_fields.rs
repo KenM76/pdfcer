@@ -413,7 +413,7 @@ impl EditSession {
             id: ObjId::new(0, 0),
             key: "Root",
         })?;
-        let Some(mut catalog) = self.staged_catalog(catalog_id, scratch) else {
+        let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
             return Err(EditError::NotADictionary {
                 id: catalog_id,
                 key: "Root",

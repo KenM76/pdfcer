@@ -253,7 +253,7 @@ impl EditSession {
             .collect();
         let none = HashSet::new();
         let pending = PendingGraph {
-            session: self,
+            core: &self.core,
             scratch: &st.scratch,
             removed: &none,
         };

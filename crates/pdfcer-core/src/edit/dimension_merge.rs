@@ -69,7 +69,7 @@ impl EditSession {
         else {
             return out;
         };
-        let Some(catalog) = self.staged_catalog(catalog_id, scratch) else {
+        let Some(catalog) = self.core.staged_dict(catalog_id, scratch) else {
             return out;
         };
 

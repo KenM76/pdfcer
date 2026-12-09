@@ -155,25 +155,11 @@ impl PageOpsMut<'_> {
         page_index: usize,
         rect: page_tree::Rect,
     ) -> Result<MediaBoxChange, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // A page-attribute change is a document modification, so it takes
-        // the same certification gate `rotate_pages` takes.
-        this.check_certification()?;
-        let target = normalize_media_box(rect)?;
-        let slots = this.page_slots()?;
-        let (change, write) = this.media_box_write(page_index, target, &slots)?;
-        if let Some(write) = write {
-            this.commit(Command {
-                kind: CommandKind::SetMediaBox { page_index },
-                objects: vec![write],
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(change)
+        Ok(pdfcer_pageops::verbs::set_media_box(
+            self.session,
+            page_index,
+            rect,
+        )?)
     }
 
     /// Set the **same** `/MediaBox` on several pages as **one** undoable
@@ -207,43 +193,11 @@ impl PageOpsMut<'_> {
         indices: &[usize],
         rect: page_tree::Rect,
     ) -> Result<Vec<MediaBoxChange>, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        let target = normalize_media_box(rect)?;
-
-        let mut targets: Vec<usize> = indices.to_vec();
-        targets.sort_unstable();
-        targets.dedup();
-
-        let slots = this.page_slots()?;
-        let mut changes = Vec::with_capacity(targets.len());
-        let mut writes: Vec<ObjectWrite> = Vec::new();
-        for index in &targets {
-            // Every page is computed against the SAME `slots` snapshot,
-            // which is correct precisely because none of these writes can
-            // change the page tree's shape: `set_media_box` only ever
-            // rewrites a leaf page's own dictionary. A verb that could
-            // move a page would have to re-walk between writes.
-            let (change, write) = this.media_box_write(*index, target, &slots)?;
-            changes.push(change);
-            if let Some(write) = write {
-                writes.push(write);
-            }
-        }
-        if !writes.is_empty() {
-            this.commit(Command {
-                kind: CommandKind::SetMediaBoxes {
-                    count: writes.len(),
-                },
-                objects: writes,
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(changes)
+        Ok(pdfcer_pageops::verbs::set_media_boxes(
+            self.session,
+            indices,
+            rect,
+        )?)
     }
 
     /// Set or reset `/CropBox` on several pages as **one** undoable
@@ -292,64 +246,11 @@ impl PageOpsMut<'_> {
         indices: &[usize],
         edit: CropBoxEdit,
     ) -> Result<Vec<CropBoxChange>, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        let mut targets: Vec<usize> = indices.to_vec();
-        targets.sort_unstable();
-        targets.dedup();
-
-        let slots = this.page_slots()?;
-        let pages = this.pages()?;
-        let mut changes = Vec::with_capacity(targets.len());
-        let mut writes: Vec<ObjectWrite> = Vec::new();
-        for &index in &targets {
-            let (slot, page) = match (slots.get(index), pages.get(index)) {
-                (Some(slot), Some(page)) => (slot, page),
-                _ => {
-                    return Err(EditError::PageOutOfRange {
-                        index,
-                        count: slots.len(),
-                    });
-                }
-            };
-            let id = slot.id;
-            let Some(Object::Dict(current)) = this.value(id) else {
-                return Err(EditError::NotADictionary { id, key: "CropBox" });
-            };
-            let current = current.clone();
-            let mut updated = current.clone();
-            let change = this.crop_box_update(
-                index,
-                slot,
-                &current,
-                &mut updated,
-                page.media_box,
-                page.media_box,
-                edit,
-            )?;
-            changes.push(change);
-            if updated != current {
-                writes.push(ObjectWrite {
-                    id,
-                    before: this.core.state.get(&id).cloned(),
-                    after: Some(Object::Dict(updated)),
-                });
-            }
-        }
-        if !writes.is_empty() {
-            this.commit(Command {
-                kind: CommandKind::SetCropBoxes {
-                    count: writes.len(),
-                },
-                objects: writes,
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(changes)
+        Ok(pdfcer_pageops::verbs::set_crop_boxes(
+            self.session,
+            indices,
+            edit,
+        )?)
     }
 
     /// Set the same `/MediaBox` on several pages **and** move their
@@ -370,73 +271,12 @@ impl PageOpsMut<'_> {
         rect: page_tree::Rect,
         follow: CropFollow,
     ) -> Result<Vec<PageResize>, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        let target = normalize_media_box(rect)?;
-        let mut targets: Vec<usize> = indices.to_vec();
-        targets.sort_unstable();
-        targets.dedup();
-
-        let slots = this.page_slots()?;
-        let pages = this.pages()?;
-        let mut results = Vec::with_capacity(targets.len());
-        let mut writes: Vec<ObjectWrite> = Vec::new();
-        for &index in &targets {
-            let (mut media, write) = this.media_box_write(index, target, &slots)?;
-            // `media_box_write` has already range-checked `index`.
-            let (Some(slot), Some(page)) = (slots.get(index), pages.get(index)) else {
-                return Err(EditError::PageOutOfRange {
-                    index,
-                    count: slots.len(),
-                });
-            };
-            let id = slot.id;
-            let Some(Object::Dict(current)) = this.value(id) else {
-                return Err(EditError::NotADictionary { id, key: "CropBox" });
-            };
-            let current = current.clone();
-            let mut updated = match write.and_then(|w| w.after) {
-                Some(Object::Dict(d)) => d,
-                _ => current.clone(),
-            };
-            let crop = if crop_follows_resize(page, follow) {
-                let change = this.crop_box_update(
-                    index,
-                    slot,
-                    &current,
-                    &mut updated,
-                    page.media_box,
-                    target,
-                    CropBoxEdit::Set(target),
-                )?;
-                media.crop_box_outside = None;
-                Some(change)
-            } else {
-                None
-            };
-            results.push(PageResize { media, crop });
-            if updated != current {
-                writes.push(ObjectWrite {
-                    id,
-                    before: this.core.state.get(&id).cloned(),
-                    after: Some(Object::Dict(updated)),
-                });
-            }
-        }
-        if !writes.is_empty() {
-            this.commit(Command {
-                kind: CommandKind::ResizePages {
-                    count: writes.len(),
-                },
-                objects: writes,
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(results)
+        Ok(pdfcer_pageops::verbs::resize_pages(
+            self.session,
+            indices,
+            rect,
+            follow,
+        )?)
     }
 
     /// Set one page's `/Rotate` to an absolute value (Table 30).
@@ -477,24 +317,11 @@ impl PageOpsMut<'_> {
     /// [`EditError::RotationNotMultipleOf90`], [`EditError::PageOutOfRange`],
     /// [`EditError::PageTree`], or [`EditError::NotADictionary`].
     pub fn set_page_rotation(&mut self, page_index: usize, degrees: i32) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let write = this.rotation_write(page_index, degrees)?;
-        let Some((write, normalized)) = write else {
-            return Ok(()); // no-op
-        };
-        this.commit(Command {
-            kind: CommandKind::SetPageRotation {
-                page_index,
-                degrees: normalized,
-            },
-            objects: vec![write],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        Ok(pdfcer_pageops::verbs::set_page_rotation(
+            self.session,
+            page_index,
+            degrees,
+        )?)
     }
 
     /// Rotate one page **relative to its current effective rotation**.
@@ -509,25 +336,11 @@ impl PageOpsMut<'_> {
     ///
     /// As [`EditSession::set_page_rotation`].
     pub fn rotate_page_by(&mut self, page_index: usize, delta: i32) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        if delta % 90 != 0 {
-            return Err(EditError::RotationNotMultipleOf90 { degrees: delta });
-        }
-        let pages = this.pages()?;
-        let count = pages.len();
-        let current = pages
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?
-            .rotate;
-        let target = i64::from(current) + i64::from(delta);
-        this.page_ops_mut()
-            .set_page_rotation(page_index, i32::from(normalize_rotation(target)))
+        Ok(pdfcer_pageops::verbs::rotate_page_by(
+            self.session,
+            page_index,
+            delta,
+        )?)
     }
 
     /// Turn several pages by the same amount, as **one** undoable
@@ -552,49 +365,10 @@ impl PageOpsMut<'_> {
     /// - [`EditError::RotationNotMultipleOf90`] (Table 30),
     ///   [`EditError::PageOutOfRange`], [`EditError::PageTree`].
     pub fn rotate_pages(&mut self, indices: &[usize], delta: i32) -> Result<usize, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        if delta % 90 != 0 {
-            return Err(EditError::RotationNotMultipleOf90 { degrees: delta });
-        }
-        let mut targets: Vec<usize> = indices.to_vec();
-        targets.sort_unstable();
-        targets.dedup();
-
-        let pages = this.pages()?;
-        let count = pages.len();
-        let mut writes: Vec<ObjectWrite> = Vec::new();
-        for index in &targets {
-            let current = pages
-                .get(*index)
-                .ok_or(EditError::PageOutOfRange {
-                    index: *index,
-                    count,
-                })?
-                .rotate;
-            let target = i64::from(current) + i64::from(delta);
-            if let Some((write, _)) =
-                this.rotation_write(*index, i32::from(normalize_rotation(target)))?
-            {
-                writes.push(write);
-            }
-        }
-        let changed = writes.len();
-        if changed == 0 {
-            return Ok(0);
-        }
-        this.commit(Command {
-            kind: CommandKind::RotatePages {
-                count: changed,
-                delta,
-            },
-            objects: writes,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(changed)
+        Ok(pdfcer_pageops::verbs::rotate_pages(
+            self.session,
+            indices,
+            delta,
+        )?)
     }
 }

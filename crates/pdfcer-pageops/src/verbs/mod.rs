@@ -1,0 +1,180 @@
+//! Page edits over any session host: the bodies of the page verbs on
+//! `pdfcer_core::edit::EditSession`. Each commits one undoable command, or
+//! commits nothing and returns a [`PageEditError`].
+//!
+//! Workspace-internal: call the `EditSession` verbs instead.
+
+mod boxes;
+mod delete;
+mod labels;
+mod page_boxes;
+mod reorder;
+mod rotate;
+mod scale;
+mod tab_order;
+mod tabs;
+
+pub use boxes::{resize_pages, set_crop_boxes, set_media_box, set_media_boxes};
+pub use delete::delete_pages_with_labels;
+pub use labels::{clear_page_labels, set_named_pages, set_page_labels};
+pub use page_boxes::set_page_boxes;
+pub use reorder::{preserve_inherited, reorder_pages_with_labels};
+pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
+pub use scale::scale_pages;
+pub use tab_order::page_tab_sequence;
+pub use tabs::{page_has_annotations, set_page_tabs};
+
+use pdfcer_model::PdfVersion;
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::PageTreeError;
+use pdfcer_session::apply::{self, SessionHost};
+use pdfcer_session::history::{Command, ObjectWrite};
+use pdfcer_session::kind::CommandKind;
+use pdfcer_session::session::{SessionCore, encryption_forbids};
+use pdfcer_session::signature_status::census;
+
+use crate::page_box::PageBox;
+use crate::separation::SeparationSplitRefused;
+
+/// A refusal from a verb in this module, one variant per
+/// `pdfcer_core::edit::EditError` variant of the same name and shape; the
+/// meaning and the operator-facing message live on that type.
+///
+/// Workspace-internal. Exhaustive on purpose, so core's `From` impl fails to
+/// compile when a variant is added here without its counterpart.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)] // each variant is documented on its EditError twin
+pub enum PageEditError {
+    DocumentEncrypted,
+    ObjectNumbersExhausted,
+    PageTree(PageTreeError),
+    PageOutOfRange {
+        index: usize,
+        count: usize,
+    },
+    NotADictionary {
+        id: ObjId,
+        key: &'static str,
+    },
+    CertificationForbidsChange {
+        permission: u8,
+    },
+    RotationNotMultipleOf90 {
+        degrees: i32,
+    },
+    MediaBoxDegenerate {
+        w: f64,
+        h: f64,
+    },
+    CropBoxEmpty {
+        page_index: usize,
+    },
+    PageBoxEmpty {
+        page_index: usize,
+        target: PageBox,
+    },
+    PageBoxRepeated {
+        page_index: usize,
+        target: PageBox,
+    },
+    InvertedPageRange {
+        first: usize,
+        last: usize,
+    },
+    NotAPermutation {
+        expected: usize,
+        got: usize,
+    },
+    WouldRemoveEveryPage {
+        removing: usize,
+        total: usize,
+    },
+    SeparationSplit(SeparationSplitRefused),
+    AnnotsNotAnArray {
+        page: ObjId,
+    },
+    TabsValueUndefined {
+        value: String,
+    },
+    TabsNeedPdf20 {
+        page: ObjId,
+        value: &'static str,
+        version: PdfVersion,
+    },
+    TabsBreakPdfUa {
+        page: ObjId,
+        value: String,
+        part: String,
+        permitted: &'static str,
+    },
+    ScaleRefusedCeDimensions {
+        page_index: usize,
+        count: usize,
+    },
+}
+
+impl From<PageTreeError> for PageEditError {
+    fn from(e: PageTreeError) -> Self {
+        Self::PageTree(e)
+    }
+}
+
+impl From<SeparationSplitRefused> for PageEditError {
+    fn from(e: SeparationSplitRefused) -> Self {
+        Self::SeparationSplit(e)
+    }
+}
+
+/// Refuse an encrypted document whose password does not grant `bit`.
+fn check_permission(core: &SessionCore, bit: PermissionBit) -> Result<(), PageEditError> {
+    if encryption_forbids(&core.base, &[bit]) {
+        return Err(PageEditError::DocumentEncrypted);
+    }
+    Ok(())
+}
+
+/// Refuse a page edit on a certified document: no `/P` value of Table 254
+/// permits one.
+fn check_certification(core: &SessionCore) -> Result<(), PageEditError> {
+    match census(core).structural_refusal() {
+        Some(permission) => Err(PageEditError::CertificationForbidsChange { permission }),
+        None => Ok(()),
+    }
+}
+
+/// `indices` ascending, each once.
+fn distinct_sorted(indices: &[usize]) -> Vec<usize> {
+    let mut out = indices.to_vec();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// The base file's own entry for `key`, looked up physically: a `null`
+/// value is an entry (unlike `Dict::get`, §7.3.7), so restoring the base's
+/// spelling restores its bytes.
+fn base_own_entry<'a>(core: &'a SessionCore, id: ObjId, key: &[u8]) -> Option<&'a Object> {
+    let dict = core.base.get(id)?.value.as_dict()?;
+    dict.0
+        .iter()
+        .find(|(k, _)| k.as_bytes() == key)
+        .map(|(_, value)| value)
+}
+
+/// Commit `objects` as one command of `kind`.
+fn commit_writes<H: SessionHost + ?Sized>(
+    host: &mut H,
+    kind: CommandKind,
+    objects: Vec<ObjectWrite>,
+) {
+    apply::commit(
+        host,
+        Command {
+            kind,
+            objects,
+            removals: Vec::new(),
+            trailer: None,
+        },
+    );
+}

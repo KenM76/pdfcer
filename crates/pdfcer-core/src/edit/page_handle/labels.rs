@@ -29,56 +29,7 @@ impl PageOpsMut<'_> {
     /// dictionary wholesale would silently delete the document-level
     /// JavaScript that makes its dynamic stamps work.
     pub fn set_named_pages(&mut self, names: Vec<Object>) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-
-        let catalog_id = this.graph().catalog_id().ok_or(EditError::NotADictionary {
-            id: ObjId::new(0, 0),
-            key: "Root",
-        })?;
-        let Some(Object::Dict(catalog)) = this.value(catalog_id) else {
-            return Err(EditError::NotADictionary {
-                id: catalog_id,
-                key: "Root",
-            });
-        };
-        let catalog = catalog.clone();
-
-        // The name-tree node: one flat `/Names` array. Acrobat's own files use
-        // a single node for a dozen stamps, and §7.9.6's `/Kids` split exists
-        // for trees far larger than any stamp collection will be.
-        let mut tree = Dict::new();
-        tree.insert(Name::from(b"Names"), Object::Array(names));
-        let tree_num = this.alloc_number()?;
-        let tree_id = ObjId::new(tree_num, 0);
-
-        let mut names_dict = this.deref_dict(catalog.get(b"Names")).unwrap_or_default();
-        names_dict.insert(Name::from(b"Pages"), Object::Reference(tree_id));
-
-        let mut updated = catalog.clone();
-        updated.insert(Name::from(b"Names"), Object::Dict(names_dict));
-
-        let before_catalog = this.core.state.get(&catalog_id).cloned();
-        this.commit(Command {
-            kind: CommandKind::SetNamedPages,
-            objects: vec![
-                ObjectWrite {
-                    id: tree_id,
-                    before: None,
-                    after: Some(Object::Dict(tree)),
-                },
-                ObjectWrite {
-                    id: catalog_id,
-                    before: before_catalog,
-                    after: Some(Object::Dict(updated)),
-                },
-            ],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(())
+        Ok(pdfcer_pageops::verbs::set_named_pages(self.session, names)?)
     }
 
     /// Give pages `first..=last` (0-based) the labels `format` numbers
@@ -116,44 +67,12 @@ impl PageOpsMut<'_> {
         last: usize,
         format: &crate::page_labels::LabelFormat,
     ) -> Result<usize, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        if first > last {
-            return Err(EditError::InvertedPageRange { first, last });
-        }
-        let count = this.page_slots()?.len();
-        if last >= count {
-            return Err(EditError::PageOutOfRange { index: last, count });
-        }
-        let Some(catalog_id) = this.graph().catalog_id() else {
-            return Err(EditError::PageTree(PageTreeError::NoPageTreeRoot));
-        };
-        let scratch = BTreeMap::new();
-        let Some(mut catalog) = this.staged_catalog(catalog_id, &scratch) else {
-            return Err(EditError::PageTree(PageTreeError::NoPageTreeRoot));
-        };
-        let target = catalog
-            .get(b"PageLabels")
-            .map(|t| crate::page_labels::ranges(&this.graph(), t))
-            .unwrap_or_default();
-        let ranges = crate::page_labels::relabelled(&target, count, first, last, format.to_dict());
-        catalog.insert(Name::from(b"PageLabels"), crate::page_labels::tree(&ranges));
-        this.commit(Command {
-            kind: CommandKind::SetPageLabels {
-                ranges: ranges.len(),
-            },
-            objects: vec![ObjectWrite {
-                id: catalog_id,
-                before: this.core.state.get(&catalog_id).cloned(),
-                after: Some(Object::Dict(catalog)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(ranges.len())
+        Ok(pdfcer_pageops::verbs::set_page_labels(
+            self.session,
+            first,
+            last,
+            format,
+        )?)
     }
 
     /// Remove the document's page labels, so every page is numbered
@@ -164,31 +83,7 @@ impl PageOpsMut<'_> {
     ///
     /// [`EditError::CertificationForbidsChange`].
     pub fn clear_page_labels(&mut self) -> Result<bool, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        let Some(catalog_id) = this.graph().catalog_id() else {
-            return Ok(false);
-        };
-        let Some(mut catalog) = this.staged_catalog(catalog_id, &BTreeMap::new()) else {
-            return Ok(false);
-        };
-        if catalog.remove(b"PageLabels").is_none() {
-            return Ok(false);
-        }
-        this.commit(Command {
-            kind: CommandKind::ClearPageLabels,
-            objects: vec![ObjectWrite {
-                id: catalog_id,
-                before: this.core.state.get(&catalog_id).cloned(),
-                after: Some(Object::Dict(catalog)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(true)
+        Ok(pdfcer_pageops::verbs::clear_page_labels(self.session)?)
     }
 
     /// Put the document's pages in a new order.
@@ -230,13 +125,8 @@ impl PageOpsMut<'_> {
     /// - [`EditError::NotAPermutation`] — `new_order` is not one.
     /// - [`EditError::PageTree`].
     pub fn reorder_pages(&mut self, new_order: &[usize]) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.page_ops_mut()
-            .reorder_pages_with_labels(new_order, ReorderedPageLabels::default())
-            .map(|_| ())
+        self.reorder_pages_with_labels(new_order, ReorderedPageLabels::default())?;
+        Ok(())
     }
 
     /// [`EditSession::reorder_pages`], with an explicit answer for the
@@ -255,122 +145,13 @@ impl PageOpsMut<'_> {
         new_order: &[usize],
         labels: ReorderedPageLabels,
     ) -> Result<usize, EditError> {
-        reorder_pages_with_labels(self.session, new_order, labels)
-    }
-}
-
-fn reorder_pages_with_labels(
-    this: &mut EditSession,
-    new_order: &[usize],
-    labels: ReorderedPageLabels,
-) -> Result<usize, EditError> {
-    if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-        return Err(EditError::DocumentEncrypted);
-    }
-    this.check_certification()?;
-
-    let slots = this.page_slots()?;
-    let count = slots.len();
-    let distinct: BTreeSet<usize> = new_order.iter().copied().filter(|i| *i < count).collect();
-    if new_order.len() != count || distinct.len() != count {
-        return Err(EditError::NotAPermutation {
-            expected: count,
-            got: distinct.len(),
-        });
-    }
-    if new_order.iter().copied().eq(0..count) {
-        return Ok(0); // identity — nothing to record
+        Ok(pdfcer_pageops::verbs::reorder_pages_with_labels(
+            self.session,
+            new_order,
+            labels,
+        )?)
     }
 
-    let mut scratch: BTreeMap<ObjId, Object> = BTreeMap::new();
-    let mut moved = 0usize;
-
-    // Each leaf slot keeps its position in the tree; the page that
-    // occupies it changes.
-    for (position, source) in new_order.iter().copied().enumerate() {
-        let (Some(target_slot), Some(source_slot)) = (slots.get(position), slots.get(source))
-        else {
-            continue;
-        };
-        if target_slot.id == source_slot.id {
-            continue;
-        }
-        moved += 1;
-
-        // Rewrite the destination slot's parent /Kids entry.
-        if let Some(parent_id) = target_slot.parent {
-            let current_parent = scratch
-                .get(&parent_id)
-                .and_then(Object::as_dict)
-                .cloned()
-                .or_else(|| this.value(parent_id).and_then(Object::as_dict).cloned());
-            if let Some(mut parent) = current_parent {
-                let kids = parent
-                    .get(b"Kids")
-                    .map(|o| this.resolve_value(o))
-                    .and_then(Object::as_array)
-                    .map(<[Object]>::to_vec);
-                if let Some(mut kids) = kids {
-                    if let Some(entry) = kids.get_mut(target_slot.index_in_parent) {
-                        *entry = Object::Reference(source_slot.id);
-                    }
-                    parent.insert(Name::from(b"Kids"), Object::Array(kids));
-                    scratch.insert(parent_id, Object::Dict(parent));
-                }
-            }
-        }
-
-        // The moved page's own /Parent, and any attributes it is
-        // about to stop inheriting.
-        if source_slot.parent == target_slot.parent {
-            continue;
-        }
-        let Some(page) = this
-            .value(source_slot.id)
-            .and_then(Object::as_dict)
-            .cloned()
-        else {
-            continue;
-        };
-        let mut updated = page.clone();
-        if let Some(new_parent) = target_slot.parent {
-            updated.insert(Name::from(b"Parent"), Object::Reference(new_parent));
-        }
-        for (key, replacement) in
-            preserve_inherited(&page, &source_slot.inherited, &target_slot.inherited)
-        {
-            updated.insert(Name::from(key), replacement);
-        }
-        scratch.insert(source_slot.id, Object::Dict(updated));
-    }
-
-    if scratch.is_empty() {
-        return Ok(0);
-    }
-    let ranges = match labels {
-        ReorderedPageLabels::FollowPages => {
-            this.reorder_page_labels(count, new_order, &mut scratch)
-        }
-        _ => 0, // Positional, or a later policy: labels stay by position.
-    };
-    let objects: Vec<ObjectWrite> = scratch
-        .into_iter()
-        .map(|(id, value)| ObjectWrite {
-            id,
-            before: this.core.state.get(&id).cloned(),
-            after: Some(value),
-        })
-        .collect();
-    this.commit(Command {
-        kind: CommandKind::ReorderPages { count: moved },
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
-    Ok(ranges)
-}
-
-impl PageOpsMut<'_> {
     /// **Cut whole pages** — copy them to the clipboard and remove them, as
     /// ONE undo entry (`Pass 171.0`).
     ///

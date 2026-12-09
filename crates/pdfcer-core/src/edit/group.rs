@@ -168,7 +168,7 @@ impl EditSession {
         let removed = HashSet::new();
         for ((category, name), value) in binds {
             let pending = PendingGraph {
-                session: self,
+                core: &self.core,
                 scratch: &scratch,
                 removed: &removed,
             };

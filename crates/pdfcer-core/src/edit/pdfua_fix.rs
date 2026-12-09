@@ -84,7 +84,9 @@ impl EditSession {
                 continue;
             };
             let tabs = PageTabs::from_entry(page.get(b"Tabs"));
-            if self.page_has_annotations(page) && !permitted.contains(&tabs) {
+            if pdfcer_pageops::verbs::page_has_annotations(&self.core, page)
+                && !permitted.contains(&tabs)
+            {
                 wrong.push(index);
             }
         }
