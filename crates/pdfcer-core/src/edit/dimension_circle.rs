@@ -24,7 +24,7 @@ impl DimensionsMut<'_> {
     ///
     /// [`EditError::DimensionNotFound`] for an unknown id;
     /// [`EditError::NotACircularDimension`] for any kind but
-    /// [`DimensionKind::Circular`]; plus the encryption,
+    /// `DimensionKind::Circular`; plus the encryption,
     /// enforced-certification and newer-sidecar guards.
     pub fn set_circular_circle_shown(
         &mut self,

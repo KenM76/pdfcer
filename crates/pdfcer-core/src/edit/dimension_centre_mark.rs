@@ -23,8 +23,8 @@ impl DimensionsMut<'_> {
     ///
     /// | target | `Some(spec)` | `None` |
     /// |---|---|---|
-    /// | [`DimensionKind::Circular`] | sets `centre_mark` | clears it |
-    /// | [`DimensionKind::CentreMark`] | replaces `mark` | [`EditError::CentreMarkRequired`] |
+    /// | `DimensionKind::Circular` | sets `centre_mark` | clears it |
+    /// | `DimensionKind::CentreMark` | replaces `mark` | [`EditError::CentreMarkRequired`] |
     /// | any other kind | [`EditError::NotACentreMarkHost`] | same |
     ///
     /// The id, group, fit, style and placement are kept. The mark's size is

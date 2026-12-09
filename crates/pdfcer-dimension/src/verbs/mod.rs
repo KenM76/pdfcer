@@ -2,7 +2,7 @@
 //!
 //! Workspace-internal: `pdfcer_core::edit::Dimensions` and `DimensionsMut`
 //! are the public surface, and each of their methods is a delegator mapping
-//! [`DimensionEditError`] onto `pdfcer_core::edit::EditError` variant for
+//! `DimensionEditError` onto `pdfcer_core::edit::EditError` variant for
 //! variant. An edit takes any
 //! [`SessionHost`](pdfcer_session::apply::SessionHost), so the wrapper's
 //! commit hooks run exactly as they do for any other command.
