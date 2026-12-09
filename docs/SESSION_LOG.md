@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-08 (1894th filing) — `Pass 833.0`, `834.0`, `835.0` shipped: settings crate, print-service device, raster sheets as a PDF (`X161`, `G351`, `G352`)
+
+**Filed (engineer-reported; this role checked no git or CI):**
+- `a2826633` "refactor(settings): move the settings store into the pdfcer-settings feature crate (Pass 833.0)" (cherry-pick of worker `66da2ca7`). Core's `settings` module -> new tier-2 `pdfcer-settings`; core re-exports it (`pub use pdfcer_settings as settings`). Deps: model, color, image-codec, function, text, geom, annot, `thiserror`; one same-tier edge settings -> annot. Pushed down: `ParallelPolicy` -> `pdfcer-geom::parallel`, `RichStylePrecedence` and `FreeTextC` -> `pdfcer-annot::options`, `SeparationPolicy` -> settings (new path `pdfcer_core::settings::SeparationPolicy`); old paths pinned by `tests/facade_paths.rs`. Two core matches gained a `_` arm (`#[non_exhaustive]` across the crate boundary); one `index + 1` became `saturating_add`. Baselines re-keyed, `check-settings-consumed.py` repointed, 10 `docs/core-api` citations repointed. Core production lines 204,868 -> 201,290 (-3,578; excludes `*_tests.rs`; **counting method may differ from `832.0`'s figure**). Redact family unblocked.
+- `cde4af87` "feat(print): a print-service device, planable off Windows (Pass 834.0, G351)" (worker `9667e575`). New `pdfcer_print::service` (not platform-gated; checks on wasm32 and aarch64-linux-android): 26 portrait sheets, `caps`, `ServiceOptions`, `PRINTER_NAME`, `DEFAULT_DPI` 300, `DEFAULT_FORM` Letter; printable area = whole sheet by default. One shared `sheets.rs` paper table: **`pdfcer impose --paper` now accepts all 26 names** (A3/A4/A5 unchanged).
+- `0d919458` "feat(print): compose::raster_sheets writes rendered sheets as a PDF (Pass 835.0)" (worker `7da076f4`). `compose::raster_sheets(&[RasterSheet], &RasterOptions)`: one page per sheet at physical size, `DeviceRGB` or plate `DeviceGray`, Flate or JPEG, alpha onto white, deterministic, size ceiling; no new dependency; 8 new tests.
+- **Verified (engineer-reported):** merged tree: workspace clippy (all targets, all features) clean; 8,665 tests passed, 0 failed (settings, geom, annot, forms, vector, print, render, core, cli); render and settings have no `pdfcer-core` in their normal-dependency tree. CI python gates green except `check-commits-filed` (this filing) and requests-scoped (G351/G352 replies, after this filing).
+- **Push state (engineer-reported, not checked here):** the 1893rd filing (`2f4dda12`) is pushed; CI run `48203665507` in progress, colour unknown.
+- Files: `ROADMAP.md` (three Shipped entries; `834.0`/`835.0` removed from Next up; new head, 1893rd head marked superseded), `FEATURES.md` (two new Print rows, `impose` row's `--paper` clause), `NEXT_SESSION.md`, `ARCHITECTURE.md` §3 (new `pdfcer-settings` block, core-block pointer, print-block note) and the §7 settings bullet's stale path. `xc: none` throughout.
+
+**Still in flight:** nothing filed; a release follows this filing (G351/G352 round complete).
+
+**For next session:** read CI run `48203665507`; push `a2826633`, `cde4af87`, `0d919458` + this filing; write the `G351`/`G352` replies; release. Then `redact`, then `ocr` / `optimize` / `pageops` / `vector` (design step); arc `702.3`. Next free Pass `836.0`; decision 236.
+
 ## 2026-12-08 (1893rd filing) — `Pass 832.0` shipped: font plans into `pdfcer-fontsub` (`X161`)
 
 **Filed (engineer-reported; this role checked no git or CI):**

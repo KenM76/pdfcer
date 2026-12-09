@@ -588,6 +588,36 @@ D:\Dev\pdfcer\
                                    `unembed_*`); helpers core calls are
                                    `#[doc(hidden)] pub`. No GUI, network or
                                    `pdfcer-core` dependency.
+    pdfcer-settings\            <- (`Pass 833.0`, `a2826633`, `X161`) the
+                                   settings store moved out of core: `Settings`,
+                                   the presets, the host-directory and image-
+                                   limit modules (`lib.rs`, `presets.rs`,
+                                   `host_dir.rs`, `image_limits.rs`; tier 2,
+                                   publish = false, MIT). Core re-exports it as
+                                   `pub use pdfcer_settings as settings`, so
+                                   `pdfcer_core::settings::*` paths are
+                                   unchanged. Normal dependencies: model,
+                                   color, image-codec, function, text, geom,
+                                   annot, `thiserror`. One same-tier edge,
+                                   settings -> annot, so settings can persist
+                                   the annotation reader policies. Upward types
+                                   were pushed down and are re-exported at their
+                                   old paths (pinned by `tests/facade_paths.rs`):
+                                   `ParallelPolicy` -> `pdfcer-geom::parallel`
+                                   (tier 0, a geometry tolerance);
+                                   `RichStylePrecedence` and `FreeTextC` ->
+                                   `pdfcer-annot::options`; `SeparationPolicy`
+                                   lives in settings itself, adding the path
+                                   `pdfcer_core::settings::SeparationPolicy`.
+                                   Those enums are now `#[non_exhaustive]`
+                                   across a crate boundary, so two core matches
+                                   (`pageops/separation.rs`,
+                                   `text_edit/format.rs`) gained a `_` arm.
+                                   `pdfcer-render` and `pdfcer-settings` have no
+                                   `pdfcer-core` in their normal-dependency
+                                   tree; the redact family is now unblocked for
+                                   a split. No GUI, network or `pdfcer-core`
+                                   dependency.
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
@@ -636,7 +666,13 @@ D:\Dev\pdfcer\
                                    (`sign::apply`), the content-stream
                                    interpreter, and everything `edit`/
                                    `settings` and the remaining feature
-                                   modules below.**
+                                   modules below.** **(Since `Pass 833.0`
+                                   `settings` is no longer a core module: it
+                                   lives in `pdfcer-settings` and core
+                                   re-exports it; read the `settings` mentions
+                                   in this block, and decision 162's
+                                   "dependence on core's `settings`" above, as
+                                   history.)**
                                    **`font_embed.rs`/`fontinfo.rs`/
                                    `fontdata/`/`textstring.rs`/`vartext.rs`/
                                    `linebreak.rs` now live in `pdfcer-fonts`
@@ -2452,6 +2488,14 @@ D:\Dev\pdfcer\
                                    commit un-gated the plain data and added the two
                                    `list_printers`/`printer_caps` non-Windows stubs its
                                    siblings already had. See §12's decision 043 entry.**
+                                   **(`Pass 834.0` / `835.0`, 1894th filing: the
+                                   un-gated `service` module is a device model
+                                   for "a PDF handed to an OS print service"
+                                   (26 portrait sheets, one shared `sheets.rs`
+                                   table that `compose` also uses), and
+                                   `compose::raster_sheets` writes rendered
+                                   RGBA sheets as an image PDF; neither is
+                                   Windows-only.)**
                                    **Shared by
                                    BOTH pdfcer and pdfce-gui**, deliberately — the
                                    alternative (each shell
@@ -4724,8 +4768,8 @@ forward" discipline Pass 455.0's own rule-rectangle refresh established.
   line number; a missing file is silently every default) —
   deliberately not `serde`+`toml`, because `ARCHITECTURE.md` §7's
   fail-soft contract is per-key while derived deserialization fails
-  per-document. `pdfcer_core::settings` (`crates/pdfcer-core/src/
-  settings/mod.rs`) has zero GUI/windowing dependencies (rule 2 holds);
+  per-document. `pdfcer_core::settings` (since `Pass 833.0` a re-export of
+  `crates/pdfcer-settings/src/lib.rs`) has zero GUI/windowing dependencies (rule 2 holds);
   both `pdfcer` and `pdfce-gui` load it once at startup. User state
   never sits loose among the binaries; the update instructions name
   exactly which files to keep. ~~The packaging smoke test verifies the
