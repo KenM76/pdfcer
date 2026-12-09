@@ -4,8 +4,7 @@
 //! only when the two-way deviation between the polyline and the curve is
 //! within the tolerance.
 
-use crate::vector::geometry::{Point, sub};
-use crate::vector::path_geom::{cubic_at, dist_sq_point_segment};
+use pdfcer_geom::geometry::{Point, cubic_at, dist_sq_point_segment, sub};
 
 /// Recursion depth past which a range stays as its original lines.
 const MAX_DEPTH: u32 = 24;

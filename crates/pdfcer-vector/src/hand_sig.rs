@@ -3,8 +3,8 @@
 //!
 //! # The tag
 //!
-//! The content-authoring verbs ([`EditSession::add_markup_as_content`],
-//! [`EditSession::add_text`], [`EditSession::add_image`]) wrap what they write
+//! The content-authoring verbs (`EditSession::add_markup_as_content`,
+//! `EditSession::add_text`, `EditSession::add_image` in `pdfcer-core`) wrap what they write
 //! in one marked-content sequence (ISO 32000-1 §14.6, Table 320) when asked:
 //!
 //! ```text
@@ -15,7 +15,7 @@
 //!
 //! The property list is inline: every value is direct (§14.6.2). The tag is a
 //! second-class name in the `pdfc_` family the OCR layer marker already uses
-//! (Annex E; `crate::ocr::marker`). `/Field` is a text string (§7.9.2.2). A
+//! (Annex E; `pdfcer_core::ocr::marker`). `/Field` is a text string (§7.9.2.2). A
 //! reader that does not know the tag ignores it, so the mark renders and
 //! prints as ordinary content.
 //!
@@ -30,16 +30,13 @@
 //! survives a later edit that folds the page's streams together. A sequence
 //! is reported only while it still **paints** something: deleting the mark's
 //! objects leaves an empty `BDC … EMC` behind, and that box is unsigned again.
-//!
-//! [`EditSession::add_markup_as_content`]: crate::edit::EditSession::add_markup_as_content
-//! [`EditSession::add_text`]: crate::edit::EditSession::add_text
-//! [`EditSession::add_image`]: crate::edit::EditSession::add_image
 
-use crate::content::{ContentError, ContentStream, ContentTokenKind};
-use crate::object::Object;
-use crate::page_tree::{Page, Rect};
-use crate::vector::{Bounds, Matrix, PageObjects};
-use crate::view::DocumentView;
+use crate::decompose::PageObjects;
+use pdfcer_geom::geometry::{Bounds, Matrix};
+use pdfcer_model::content::{ContentError, ContentStream, ContentTokenKind};
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::{Page, Rect};
+use pdfcer_model::view::DocumentView;
 
 /// The marked-content tag around a hand signature.
 pub const HAND_SIGNATURE_TAG: &[u8] = b"pdfc_HandSig";
@@ -56,11 +53,11 @@ pub struct HandSignatureMark {
     /// The field name the mark was written for, decoded from `/Field`.
     pub field: String,
     /// The page-space extent of what the sequence paints (a conservative
-    /// superset, as [`crate::vector::VectorObject::page_bbox`]).
+    /// superset, as [`crate::decompose::VectorObject::page_bbox`]).
     pub bounds: Rect,
     /// The indices of the objects the sequence encloses, ascending: into
     /// `EditSession::page_objects(page)` when found by
-    /// [`crate::edit::EditSession::hand_signatures`], or into
+    /// `EditSession::hand_signatures`, or into
     /// `decompose_page(view, page, Matrix::IDENTITY).objects` when found by
     /// [`hand_signatures`]. Pass them to `transform_objects` or
     /// `delete_objects` to act on exactly the mark. Never empty.
@@ -97,21 +94,22 @@ pub fn validate_field_name(field: &str) -> Result<(), HandSignatureError> {
 }
 
 /// The `BDC` line that opens a hand-signature sequence for `field`.
-pub(crate) fn open_sequence(field: &str) -> Vec<u8> {
-    let mut props = crate::object::Dict::new();
+#[doc(hidden)] // workspace-internal: pdfcer-core's content-mark verbs
+pub fn open_sequence(field: &str) -> Vec<u8> {
+    let mut props = pdfcer_model::object::Dict::new();
     props.insert(
-        crate::object::Name(HAND_SIGNATURE_FIELD_KEY.to_vec()),
-        Object::String(crate::textstring::encode_text_string(field)),
+        pdfcer_model::object::Name(HAND_SIGNATURE_FIELD_KEY.to_vec()),
+        Object::String(pdfcer_fonts::textstring::encode_text_string(field)),
     );
     let mut out = b"/".to_vec();
     out.extend_from_slice(HAND_SIGNATURE_TAG);
     out.push(b' ');
-    crate::writer::serialize::write_object(
+    pdfcer_model::writer::serialize::write_object(
         &mut out,
         &Object::Dict(props),
-        crate::object::ObjId::new(0, 0),
+        pdfcer_model::object::ObjId::new(0, 0),
         &[],
-        &crate::writer::IdentityEncoder,
+        &pdfcer_model::writer::IdentityEncoder,
     );
     out.extend_from_slice(b" BDC\n");
     out
@@ -121,8 +119,7 @@ pub(crate) fn open_sequence(field: &str) -> Vec<u8> {
 ///
 /// `view` carries its usual meaning: `&doc.view()` reads the file as loaded,
 /// `&session.view()` the edited state. In a session prefer
-/// [`EditSession::hand_signatures`](crate::edit::EditSession::hand_signatures),
-/// which reuses the session's page model.
+/// `EditSession::hand_signatures` (`pdfcer-core`), which reuses the session's page model.
 ///
 /// # Errors
 ///
@@ -131,9 +128,9 @@ pub(crate) fn open_sequence(field: &str) -> Vec<u8> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::hand_sig::hand_signatures;
-/// use pdfcer_core::page_tree::pages;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_model::page_tree::pages;
+/// use pdfcer_vector::hand_sig::hand_signatures;
 ///
 /// let bytes = std::fs::read(concat!(
 ///     env!("CARGO_MANIFEST_DIR"),
@@ -152,13 +149,14 @@ pub fn hand_signatures(
     if sequences(&cs).is_empty() {
         return Ok(Vec::new());
     }
-    let objects = crate::vector::decompose_page(view, page, Matrix::IDENTITY)?;
+    let objects = crate::decompose::decompose_page(view, page, Matrix::IDENTITY)?;
     Ok(marks_in(&cs, &objects))
 }
 
 /// The marks in `cs`, bounded by the objects of `objects` (decomposed from
 /// the same buffer) that each sequence encloses.
-pub(crate) fn marks_in(cs: &ContentStream, objects: &PageObjects) -> Vec<HandSignatureMark> {
+#[doc(hidden)] // workspace-internal: pdfcer-core's content-mark verbs
+pub fn marks_in(cs: &ContentStream, objects: &PageObjects) -> Vec<HandSignatureMark> {
     sequences(cs)
         .into_iter()
         .filter_map(|(field, start, end)| {
@@ -168,7 +166,7 @@ pub(crate) fn marks_in(cs: &ContentStream, objects: &PageObjects) -> Vec<HandSig
                 .enumerate()
                 .filter(|(_, o)| {
                     let span = o.bytes();
-                    span.start >= start && span.start + span.len <= end
+                    span.start >= start && span.end() <= end
                 })
                 .map(|(i, _)| i)
                 .collect();
@@ -209,7 +207,7 @@ fn sequences(cs: &ContentStream) -> Vec<(String, usize, usize)> {
             Some(b"BMC") => open.push(None),
             Some(b"EMC") => {
                 if let Some(Some((field, start))) = open.pop() {
-                    let end = op.operator.span.start + op.operator.span.len;
+                    let end = op.operator.span.end();
                     found.push((field, start, end));
                 }
             }
@@ -222,7 +220,7 @@ fn sequences(cs: &ContentStream) -> Vec<(String, usize, usize)> {
 
 /// The `/Field` of a `BDC`'s operands when its tag is the hand-signature tag
 /// and its property list is inline.
-fn field_of(operands: &[crate::content::ContentToken]) -> Option<String> {
+fn field_of(operands: &[pdfcer_model::content::ContentToken]) -> Option<String> {
     let operand = |i: usize| match operands.get(i).map(|t| &t.kind) {
         Some(ContentTokenKind::Operand(o)) => Some(o),
         _ => None,
@@ -231,7 +229,7 @@ fn field_of(operands: &[crate::content::ContentToken]) -> Option<String> {
         return None;
     }
     match operand(1)?.as_dict()?.get(HAND_SIGNATURE_FIELD_KEY) {
-        Some(Object::String(s)) => Some(crate::textstring::decode_text_string(s).text),
+        Some(Object::String(s)) => Some(pdfcer_fonts::textstring::decode_text_string(s).text),
         _ => None,
     }
 }
@@ -240,7 +238,7 @@ fn field_of(operands: &[crate::content::ContentToken]) -> Option<String> {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)] // test assertions
 mod tests {
     use super::*;
-    use crate::vector::{NoFonts, NoXObjects, decompose_with_fonts};
+    use crate::decompose::{NoFonts, NoXObjects, decompose_with_fonts};
 
     fn marks(content: impl AsRef<[u8]>) -> Vec<HandSignatureMark> {
         let cs = ContentStream::parse(content.as_ref().to_vec()).expect("parses");

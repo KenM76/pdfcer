@@ -332,7 +332,7 @@ pub(crate) fn referrers(view: &DocumentView<'_>, live: &BTreeSet<ObjId>) -> Refe
     for &id in live {
         let mut refs = Vec::new();
         if let Some(value) = view.value(id) {
-            crate::edit::collect_references(value, false, 0, &mut refs);
+            pdfcer_model::reach::collect_references(value, false, 0, &mut refs);
         }
         for r in refs {
             out.entry(r).or_default().push(id);

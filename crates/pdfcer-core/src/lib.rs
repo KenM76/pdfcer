@@ -16,6 +16,7 @@
 //! | `function` | `pdfcer-function` |
 //! | `settings` | `pdfcer-settings` |
 //! | `redact` | `pdfcer-redact` |
+//! | `hand_sig` | `pdfcer-vector` |
 //! | everything else | this crate |
 //!
 //! Items marked `#[doc(hidden)]` with a "workspace-internal" comment are
@@ -79,8 +80,8 @@ pub mod formclip;
 pub use pdfcer_forms::formcsv;
 pub use pdfcer_forms::forms;
 pub use pdfcer_forms::forms_author;
-pub mod hand_sig;
 pub use pdfcer_import::image_import;
+pub use pdfcer_vector::hand_sig;
 mod image_resample;
 use pdfcer_import::jpeg_write;
 pub mod layers;
@@ -90,10 +91,10 @@ pub mod optimize;
 pub use pdfcer_annot::outline;
 pub use pdfcer_pagemarks::page_labels;
 pub mod pageops;
-pub use pdfcer_model::paper;
 /// Password-field values stored in any of a file's revisions (ISO 32000-1
 /// §12.7.4.3 Table 228 bit 14, §7.5.6).
 pub use pdfcer_attach::password_history;
+pub use pdfcer_model::paper;
 pub mod preflight;
 pub mod prepress;
 pub use pdfcer_3d_annot::sound;

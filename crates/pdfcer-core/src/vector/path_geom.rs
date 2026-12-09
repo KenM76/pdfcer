@@ -5,6 +5,7 @@ use super::clip::transformed_bounds;
 use super::decompose::{FillRule, PathObject, Segment, Subpath};
 use super::geometry::{Bounds, Point};
 use super::hit::FLATTEN_STEPS;
+pub(crate) use pdfcer_geom::geometry::{cubic_at, dist_sq_point_segment};
 use pdfcer_vector::stroke::ctm_scale;
 
 /// Whether `point` hits a path object: inside its fill (if filled) or
@@ -186,19 +187,6 @@ pub(super) fn flatten(sp: &Subpath) -> Vec<Point> {
     out
 }
 
-/// A cubic Bézier point at parameter `t` (de Casteljau, closed form).
-pub(crate) fn cubic_at(p0: Point, c1: Point, c2: Point, p3: Point, t: f64) -> Point {
-    let u = 1.0 - t;
-    let w0 = u * u * u;
-    let w1 = 3.0 * u * u * t;
-    let w2 = 3.0 * u * t * t;
-    let w3 = t * t * t;
-    Point::new(
-        w0 * p0.x + w1 * c1.x + w2 * c2.x + w3 * p3.x,
-        w0 * p0.y + w1 * c1.y + w2 * c2.y + w3 * p3.y,
-    )
-}
-
 /// Fold one closed polygon's edge crossings of the ray `y = point.y,
 /// x ≥ point.x` into the running winding number (signed, for nonzero) and
 /// crossing count (unsigned, for even-odd). Standard robust half-open
@@ -246,24 +234,6 @@ pub(super) fn accumulate_crossings(
             }
         }
     }
-}
-
-/// Squared distance from `p` to the segment `a`–`b` (avoids a `sqrt` in
-/// the proximity loop). A degenerate segment (`a == b`) reduces to the
-/// point distance.
-pub(crate) fn dist_sq_point_segment(p: Point, a: Point, b: Point) -> f64 {
-    let vx = b.x - a.x;
-    let vy = b.y - a.y;
-    let wx = p.x - a.x;
-    let wy = p.y - a.y;
-    let len2 = vx * vx + vy * vy;
-    if len2 <= 0.0 {
-        return wx * wx + wy * wy;
-    }
-    let t = ((wx * vx + wy * vy) / len2).clamp(0.0, 1.0);
-    let dx = wx - t * vx;
-    let dy = wy - t * vy;
-    dx * dx + dy * dy
 }
 
 #[cfg(test)]

@@ -1606,9 +1606,11 @@ version = "0.195.0"
 name = "pdfcer-vector"
 version = "0.195.0"
 dependencies = [
+ "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-text",
+ "thiserror",
 ]
 
 [[package]]

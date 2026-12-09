@@ -2,8 +2,10 @@
 //!
 //! [`decompose`] reads a content stream into path, image and text objects;
 //! [`stroke`] holds the dash pattern and stroke-scale measures those objects
-//! carry. Depends on `pdfcer-model` and the foundation crates only;
-//! `pdfcer-core` re-exports both under `pdfcer_core::vector`.
+//! carry; [`hand_sig`] finds the hand-signature marks a page paints.
+//! Depends on `pdfcer-model` and the foundation crates only;
+//! `pdfcer-core` re-exports `decompose` and `stroke` under
+//! `pdfcer_core::vector`, and `hand_sig` as `pdfcer_core::hand_sig`.
 
 #![forbid(unsafe_code)]
 #![deny(
@@ -18,6 +20,7 @@
 )]
 
 pub mod decompose;
+pub mod hand_sig;
 pub mod lines;
 pub mod stroke;
 #[doc(hidden)] // workspace-internal: used by pdfcer-core's vector module, not API

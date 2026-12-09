@@ -648,6 +648,39 @@ pub fn rect_corners(x: f64, y: f64, w: f64, h: f64) -> [Point; 4] {
     ]
 }
 
+/// A cubic Bézier point at parameter `t` (de Casteljau, closed form).
+#[must_use]
+pub fn cubic_at(p0: Point, c1: Point, c2: Point, p3: Point, t: f64) -> Point {
+    let u = 1.0 - t;
+    let w0 = u * u * u;
+    let w1 = 3.0 * u * u * t;
+    let w2 = 3.0 * u * t * t;
+    let w3 = t * t * t;
+    Point::new(
+        w0 * p0.x + w1 * c1.x + w2 * c2.x + w3 * p3.x,
+        w0 * p0.y + w1 * c1.y + w2 * c2.y + w3 * p3.y,
+    )
+}
+
+/// Squared distance from `p` to the segment `a`–`b` (no `sqrt`, for
+/// proximity loops). A degenerate segment (`a == b`) reduces to the point
+/// distance.
+#[must_use]
+pub fn dist_sq_point_segment(p: Point, a: Point, b: Point) -> f64 {
+    let vx = b.x - a.x;
+    let vy = b.y - a.y;
+    let wx = p.x - a.x;
+    let wy = p.y - a.y;
+    let len2 = vx * vx + vy * vy;
+    if len2 <= 0.0 {
+        return wx * wx + wy * wy;
+    }
+    let t = ((wx * vx + wy * vy) / len2).clamp(0.0, 1.0);
+    let dx = wx - t * vx;
+    let dy = wy - t * vy;
+    dx * dx + dy * dy
+}
+
 /// A vector [`Rgb`] as DeviceRGB, so an RGB swatch passes straight to any
 /// verb taking a [`Color`](pdfcer_model::device_color::Color). Each `f32`
 /// component keeps its shortest spelling (`0.3`, not `0.30000001192092896`).
