@@ -8,7 +8,7 @@ an old recogniser silently.
 
 Checks, byte for byte against OCRcer ``HEAD``: every file under
 ``vendor/ocrcer-core`` (manifest as rewritten by the sync), no extra files,
-and ``crates/pdfcer-core/src/ocr/engine_ocrcer.rs`` against OCRcer's adapter.
+and ``crates/pdfcer-ocr/src/engine_ocrcer.rs`` against OCRcer's adapter.
 
 With no OCRcer checkout beside the repository (GitHub CI, any other clone)
 there is nothing newer to compare against; it reports that and passes.
@@ -51,7 +51,7 @@ def main() -> int:
             problems.append(f"differs  vendor/ocrcer-core/{rel}")
     adapter = sync.show(source, rev, sync.ADAPTER_SRC)
     if not sync.ADAPTER_DEST.is_file() or sync.ADAPTER_DEST.read_bytes() != adapter:
-        problems.append("differs  crates/pdfcer-core/src/ocr/engine_ocrcer.rs")
+        problems.append("differs  crates/pdfcer-ocr/src/engine_ocrcer.rs")
     if problems:
         print(f"check-ocrcer-vendored: FAILED -- vendored OCRcer is not OCRcer HEAD {rev[:12]}:")
         for p in problems:

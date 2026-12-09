@@ -10833,17 +10833,14 @@ impl EditSession {
         });
         let view = self.view();
         let emptied = |g: ObjId| !crate::ocr::group::group_in_use(&view, g);
-        Ok(crate::ocr::layer::OcrLayerRemoval {
-            optional_content: found_group,
-            group_emptied: found_group.is_some_and(emptied),
-            region_groups: region_groups
+        Ok(crate::ocr::layer::OcrLayerRemoval::new(
+            found_group,
+            found_group.is_some_and(emptied),
+            region_groups
                 .into_iter()
-                .map(|group| crate::ocr::layer::RegionLayerRemoval {
-                    group,
-                    emptied: emptied(group),
-                })
+                .map(|group| crate::ocr::layer::RegionLayerRemoval::new(group, emptied(group)))
                 .collect(),
-        })
+        ))
     }
 
     /// The page dictionary with `layer` stripped, the strip, and the groups

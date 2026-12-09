@@ -20,7 +20,7 @@
 //! RapidOCR drops them.
 //!
 //! Models are never compiled in and never downloaded; they load from disk
-//! through paths [`crate::ocr::models`] resolved. The portable package ships
+//! through paths [`crate::models`] resolved. The portable package ships
 //! PP-OCRv4 Chinese/English (Apache-2.0) in `models/paddle`, from
 //! `assets/models/paddle`.
 

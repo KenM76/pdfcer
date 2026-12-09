@@ -55,6 +55,7 @@ members = [
     "crates/pdfcer-fontsub",
     "crates/pdfcer-settings",
     "crates/pdfcer-redact",
+    "crates/pdfcer-ocr",
     "crates/pdfcer-ocr-pins",
     "crates/pdfcer-ocr-addons",
     "crates/pdfcer-json",
@@ -175,6 +176,7 @@ pdfcer-preflight = { path = "crates/pdfcer-preflight", version = "0.195.0" }
 pdfcer-fontsub = { path = "crates/pdfcer-fontsub", version = "0.195.0" }
 pdfcer-settings = { path = "crates/pdfcer-settings", version = "0.195.0" }
 pdfcer-redact = { path = "crates/pdfcer-redact", version = "0.195.0" }
+pdfcer-ocr = { path = "crates/pdfcer-ocr", version = "0.195.0", default-features = false }
 pdfcer-threed = { path = "crates/pdfcer-threed", version = "0.195.0", default-features = false }
 pdfcer-xfa = { path = "crates/pdfcer-xfa", version = "0.195.0" }
 pdfcer-ocr-pins = { path = "crates/pdfcer-ocr-pins", version = "0.195.0" }

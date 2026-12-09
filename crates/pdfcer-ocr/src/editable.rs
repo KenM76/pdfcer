@@ -198,8 +198,9 @@ impl OcrLayerOptions {
 }
 
 /// Where a rewritten image goes.
+#[doc(hidden)] // workspace-internal: pdfcer-core
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ImageTarget {
+pub enum ImageTarget {
     /// Replace the object (it is drawn only here).
     InPlace(ObjId),
     /// Write a new object and bind the page's name to it.
@@ -208,19 +209,20 @@ pub(crate) enum ImageTarget {
 
 /// A rewritten image, ready for a writer: the dictionary carries the new
 /// `/Filter` and no `/Length`.
+#[doc(hidden)] // workspace-internal: pdfcer-core
 #[derive(Debug, Clone)]
-pub(crate) struct ImageWrite {
-    pub(crate) target: ImageTarget,
+pub struct ImageWrite {
+    pub target: ImageTarget,
     /// The page's `/XObject` name for it.
-    pub(crate) name: Vec<u8>,
-    pub(crate) dict: Dict,
-    pub(crate) data: Vec<u8>,
-    pub(crate) report: ImageRewrite,
+    pub name: Vec<u8>,
+    pub dict: Dict,
+    pub data: Vec<u8>,
+    pub report: ImageRewrite,
 }
 
 impl ImageWrite {
     /// The stream object, its data staged at combined offset `start`.
-    pub(crate) fn staged(&self, start: usize) -> Object {
+    pub fn staged(&self, start: usize) -> Object {
         let mut dict = self.dict.clone();
         let len = i64::try_from(self.data.len()).unwrap_or(i64::MAX);
         dict.insert(crate::object::Name::from(b"Length"), Object::Integer(len));

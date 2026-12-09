@@ -56,8 +56,9 @@ impl UpscaleFilter {
 /// [`UpscaleFilter`]s plus the area average PIL calls `BOX` (support one
 /// half, weight 1), which shrinking widens into a mean over each output
 /// pixel's footprint.
+#[doc(hidden)] // workspace-internal: pdfcer-core
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Kernel {
+pub enum Kernel {
     /// PIL `BOX`.
     Average,
     /// PIL `BICUBIC`.
@@ -235,13 +236,13 @@ impl Upscaled {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::ocr::upscale::{Upscale, UpscaleFilter, upscale_grey};
+/// use pdfcer_ocr::upscale::{Upscale, UpscaleFilter, upscale_grey};
 ///
 /// let up = Upscale::new(2.0, UpscaleFilter::Bicubic)?;
 /// let out = upscale_grey(3, 2, &[0, 128, 255, 255, 128, 0], up)?;
 /// assert_eq!((out.width, out.height), (6, 4));
 /// assert_eq!(out.pixels.len(), 24);
-/// # Ok::<(), pdfcer_core::ocr::upscale::UpscaleError>(())
+/// # Ok::<(), pdfcer_ocr::upscale::UpscaleError>(())
 /// ```
 pub fn upscale_grey(
     width: u32,
@@ -331,7 +332,8 @@ fn lanczos3(x: f64) -> f64 {
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-pub(crate) fn coeffs(in_len: usize, out_len: usize, filter: Kernel) -> Vec<(usize, Vec<f64>)> {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn coeffs(in_len: usize, out_len: usize, filter: Kernel) -> Vec<(usize, Vec<f64>)> {
     let scale = in_len as f64 / out_len as f64;
     let fscale = scale.max(1.0);
     let support = filter.support() * fscale;

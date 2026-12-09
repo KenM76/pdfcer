@@ -3,7 +3,7 @@
 //!
 //! # What this module is
 //!
-//! [`super`] defines the engine-independent *types* — [`RecognizedWord`],
+//! [The crate root](crate) defines the engine-independent *types* — [`RecognizedWord`],
 //! [`OcrPage`], the `OcrEngine` trait, and the y-flip.
 //! **This module is what those types were for**: it takes an [`OcrPage`] whose
 //! words are already in PDF user space and writes them into a document.
@@ -47,7 +47,7 @@
 //! left set. `Tf`, `Tr` and `Tz` are graphics-state parameters (only `Tm` and
 //! `Tlm` are reset by `BT`), which means an OCR layer that set `3 Tr` without
 //! wrapping would leave **every subsequent stream's text invisible**. The
-//! wrapper is the same convention [`crate::text_edit::add_text`] already
+//! wrapper is the same convention `pdfcer_core::text_edit::add_text` already
 //! documents at its §8.4.2 note; this module follows it deliberately rather
 //! than by imitation.
 //!
@@ -82,7 +82,7 @@
 //! "Vertical" and "horizontal" are the DISPLAYED axes: on a page with
 //! `/Rotate` the `Tm` turns with the page, so on a quarter turn the size
 //! fits the box's user-space width and `Tz` its height
-//! ([`build_layer_content_on`](crate::ocr::layer::build_layer_content_on)).
+//! ([`build_layer_content_on`](crate::layer::build_layer_content_on)).
 //!
 //! Horizontal: the word's natural width at that size is measured through the
 //! same Standard-14 metric tables the rest of the crate uses, and
@@ -102,7 +102,7 @@
 //! - **The page looks normal the instant the command completes**: mode 3
 //!   adds nothing visible, and low-confidence words are never marked on the
 //!   page (a second rendering path for the same content).
-//! - **The disclosure is [`OcrLayerReport`](crate::ocr::layer::OcrLayerReport), off-canvas**: mean confidence,
+//! - **The disclosure is [`OcrLayerReport`](crate::layer::OcrLayerReport), off-canvas**: mean confidence,
 //!   words needing review, substituted and skipped words. A shell shows it;
 //!   the CLI prints it.
 //! - **`confidence_available == false` is its own disclosed fact**, never
@@ -110,7 +110,7 @@
 //!
 //! # Where this differs from `add_text`
 //!
-//! [`crate::text_edit::add_text`] refuses (`R71`) a character its face cannot
+//! `pdfcer_core::text_edit::add_text` refuses (`R71`) a character its face cannot
 //! encode, because the operator typed that string. OCR output is bulk machine
 //! text nobody typed: refusing a page's layer over one non-WinAnsi word would
 //! fail exactly the documents that need it, so the word is substituted and
@@ -208,7 +208,7 @@ pub struct OcrLayerOptions {
     /// because its widths are the closest of the fourteen to the proportional
     /// sans faces most scanned business documents are set in.
     pub font: Std14,
-    /// The `/Engine` recorded in the layer's marker ([`super::marker`]), so a
+    /// The `/Engine` recorded in the layer's marker ([`marker`](crate::marker)), so a
     /// later [`super::marker::OcrLayerRef`] can say what wrote it.
     pub engine: Option<String>,
     /// What to do when the page already carries a pdfcer OCR layer.
@@ -227,7 +227,7 @@ pub struct OcrLayerOptions {
 pub use super::layer_removal::{OcrLayerRemoval, RegionLayerRemoval};
 
 /// What an OCR write does when the page already carries a layer pdfcer wrote
-/// (found by its marker, [`super::marker`]).
+/// (found by its marker, [`marker`](crate::marker)).
 ///
 /// Layers written by other software carry no marker and are never found, so
 /// no policy here touches them.
@@ -337,7 +337,7 @@ pub struct OcrLayerOutcome {
 /// - [`add_ocr_layer`] is a one-shot on an immutable [`Document`]: it takes
 ///   object numbers from `next_object_number()` and stages content bytes at
 ///   `doc.bytes().len()`.
-/// - [`crate::edit::EditSession::add_ocr_layer`] is a session command: it
+/// - `pdfcer_core::edit::EditSession::add_ocr_layer` is a session command: it
 ///   takes numbers from the session's allocator and stages bytes through the
 ///   session's own R45 buffer, and it does this for **several pages under one
 ///   undo entry**.
@@ -353,13 +353,14 @@ pub struct OcrLayerOutcome {
 /// that had already allocated could not be reused by a caller with a different
 /// allocator, and a plan that allocated *per page* could not be collected into
 /// one command.
-pub(crate) struct OcrLayerPrep {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub struct OcrLayerPrep {
     /// The page object being modified.
-    pub(crate) page_id: ObjId,
+    pub page_id: ObjId,
     /// The page dict as it currently stands — base, or the session overlay.
     page_dict: Dict,
     /// How the layer is appended to the page's current `/Contents`.
-    pub(crate) append: page_tree::OverlayAppend,
+    pub append: page_tree::OverlayAppend,
     /// The page's **effective** `/Resources` minus `/Font`, references intact.
     resources_base: Dict,
     /// The existing `/Font` entries the new font merges into.
@@ -372,29 +373,24 @@ pub(crate) struct OcrLayerPrep {
     /// The page's resolved `/Properties`, which a new binding merges into.
     properties_base: Dict,
     /// The `BT … ET` content-stream bytes for the invisible layer.
-    pub(crate) content_data: Vec<u8>,
+    pub content_data: Vec<u8>,
     /// The Standard-14 font dictionary object.
-    pub(crate) font_dict: Object,
+    pub font_dict: Object,
     /// What was written and what was inferred, minus the two object numbers
     /// the caller fills in once it has allocated them.
-    pub(crate) report: OcrLayerReport,
+    pub report: OcrLayerReport,
     /// The page's resolved `/XObject`, which a cloned image's binding
     /// merges into.
     xobject_base: Dict,
     /// Editable output: the images to rewrite.
-    pub(crate) images: Vec<ImageWrite>,
+    pub images: Vec<ImageWrite>,
 }
 
 impl OcrLayerPrep {
     /// The rewritten page dictionary, given the new `/Contents` value
     /// (from [`Self::append`]), the font number the caller allocated and
     /// the object each cloned image was given, in [`Self::images`] order.
-    pub(crate) fn build_page_dict(
-        &self,
-        contents: Object,
-        font_id: ObjId,
-        clones: &[ObjId],
-    ) -> Dict {
+    pub fn build_page_dict(&self, contents: Object, font_id: ObjId, clones: &[ObjId]) -> Dict {
         let mut new_page = self.page_dict.clone();
         new_page.insert(Name::from(b"Contents"), contents);
         let mut font_subdict = self.font_subdict_base.clone();
@@ -432,7 +428,8 @@ impl OcrLayerPrep {
 ///
 /// [`OcrLayerError::LayerPresent`] under [`ExistingLayers::Refuse`] when the
 /// page carries a pdfcer layer.
-pub(crate) fn existing_layer_strip(
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn existing_layer_strip(
     view: &crate::view::DocumentView<'_>,
     page: &crate::page_tree::Page,
     page_index: usize,
@@ -503,7 +500,8 @@ fn section_names(
 /// [`OcrLayerError::Unsupported`] if the page object is not a dictionary, and
 /// [`OcrLayerError::NothingToWrite`] if every word proved unplaceable. Both
 /// happen before the caller allocates anything.
-pub(crate) fn plan_ocr_layer(
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn plan_ocr_layer(
     page: &crate::page_tree::Page,
     ocr_page: &OcrPage,
     opts: &OcrLayerOptions,
@@ -605,8 +603,8 @@ pub(crate) fn plan_ocr_layer(
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::ocr::{OcrPage, layer};
+/// use pdfcer_model::document::Document;
+/// use pdfcer_ocr::{OcrPage, layer};
 ///
 /// let doc = Document::load(std::path::Path::new("scan.pdf"))?;
 /// let recognised = OcrPage::default(); // ...from an engine, in page space

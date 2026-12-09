@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -27,6 +27,17 @@ tiers = [
   # 6: shells.
   ["pdfcer-cli"],
 ]
+
+[[edge]]
+from = "pdfcer-ocr"
+to = "pdfcer-redact"
+reason = "the editable-image conversion decodes page images and counts their uses"
+debt = "the general image decoder and image census belong below the feature tier, not in redaction"
+
+[[edge]]
+from = "pdfcer-ocr"
+to = "pdfcer-import"
+reason = "the upscaled page image is re-encoded with the JPEG and Flate encoders"
 
 [[edge]]
 from = "pdfcer-forms"

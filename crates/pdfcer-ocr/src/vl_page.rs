@@ -1,24 +1,24 @@
 //! Layout-aware page reading with PaddleOCR-VL, the way its own pipeline
-//! reads a page: PP-DocLayoutV3 ([`LayoutEngine`](crate::ocr::engine_layout::LayoutEngine)) finds the regions, each
-//! is read with its class's task prompt ([`LayoutClass::task`](crate::ocr::layout::LayoutClass::task)) and the page
+//! reads a page: PP-DocLayoutV3 ([`LayoutEngine`](crate::engine_layout::LayoutEngine)) finds the regions, each
+//! is read with its class's task prompt ([`LayoutClass::task`](crate::layout::LayoutClass::task)) and the page
 //! comes back as an [`OcrPage`] whose blocks are tagged with their region
 //! ([`OcrBlock::with_region`]), so a layer can route them to per-region
 //! optional-content groups.
 //!
-//! Inferred, and disclosed by [`LayoutReading`](crate::ocr::vl_page::LayoutReading)'s fields (rule 4):
+//! Inferred, and disclosed by [`LayoutReading`](crate::vl_page::LayoutReading)'s fields (rule 4):
 //!
 //! - **Table cell boxes.** The model returns a table's structure (OTSL) but
 //!   not where each cell sits. Each axis is measured from the table's drawn
 //!   ruling lines, else from the blank gutters between its cells, when they
 //!   give exactly one boundary per cell edge
-//!   ([`RegionRead::column_edges`](crate::ocr::vl_page::RegionRead::column_edges),
-//!   [`RegionRead::row_edges`](crate::ocr::vl_page::RegionRead::row_edges));
+//!   ([`RegionRead::column_edges`](crate::vl_page::RegionRead::column_edges),
+//!   [`RegionRead::row_edges`](crate::vl_page::RegionRead::row_edges));
 //!   otherwise that axis divides the table's box evenly
-//!   ([`RegionRead::grid_placed`](crate::ocr::vl_page::RegionRead::grid_placed)).
+//!   ([`RegionRead::grid_placed`](crate::vl_page::RegionRead::grid_placed)).
 //! - **The whole page as one region**, when the layout model finds none
-//!   ([`LayoutReading::whole_page`](crate::ocr::vl_page::LayoutReading::whole_page)).
+//!   ([`LayoutReading::whole_page`](crate::vl_page::LayoutReading::whole_page)).
 //!
-//! Pictures ([`LayoutClass::task`](crate::ocr::layout::LayoutClass::task) `None`) are listed but not read. Words are
+//! Pictures ([`LayoutClass::task`](crate::layout::LayoutClass::task) `None`) are listed but not read. Words are
 //! image pixels, y-down, like every engine's; the caller maps them onto the
 //! page (`words_to_page_space_on`).
 
@@ -494,7 +494,7 @@ impl PageBuilder {
 #[allow(clippy::indexing_slicing)]
 mod tests {
     use super::*;
-    use crate::ocr::vl_pre::LinePlacement;
+    use crate::vl_pre::LinePlacement;
 
     fn word(text: &str, x0: f64, y0: f64, x1: f64, y1: f64) -> RecognizedWord {
         RecognizedWord {

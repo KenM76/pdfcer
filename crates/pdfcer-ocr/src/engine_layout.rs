@@ -1,6 +1,6 @@
 //! The PP-DocLayoutV3 or PP-DocLayoutV4 layout model, behind the `ocr-vl`
-//! feature: a page image in, [`LayoutRegion`](crate::ocr::layout::LayoutRegion)s
-//! out ([`layout`](crate::ocr::layout)).
+//! feature: a page image in, [`LayoutRegion`](crate::layout::LayoutRegion)s
+//! out ([`layout`](crate::layout)).
 //!
 //! Models: PaddlePaddle/PP-DocLayoutV3 and PP-DocLayoutV4 (Apache-2.0, stated
 //! in their model cards), the official ONNX exports
@@ -9,7 +9,7 @@
 //! be retargeted to f32, which `tools/build-paddle-vl-addon.py` does, since
 //! rten has no f64). Nothing ships and nothing is fetched: the file arrives
 //! in the PaddleOCR-VL add-on folder as
-//! [`LAYOUT_MODEL`](crate::ocr::engine_layout::LAYOUT_MODEL).
+//! [`LAYOUT_MODEL`](crate::engine_layout::LAYOUT_MODEL).
 //!
 //! Interface (measured against onnxruntime): inputs `im_shape` f32 `[1,2]` =
 //! `[800,800]`, `image` f32 `[1,3,800,800]` RGB 0..=1 after a bicubic resize
@@ -203,7 +203,7 @@ type Inputs<'a> = Vec<(NodeId, rten::ValueOrView<'a>)>;
 )]
 mod tests {
     use super::*;
-    use crate::ocr::layout::LayoutClass;
+    use crate::layout::LayoutClass;
 
     #[test]
     fn a_missing_model_is_named() {

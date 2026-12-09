@@ -1,0 +1,76 @@
+[package]
+name = "pdfcer-ocr"
+description = "pdfcer OCR: the engine-agnostic recognised-word model, the invisible text layer over a scan (ISO 32000-1 §9.3.6 mode 3) and its markers, removal and refold, the editable-image conversion, and the ocrs, OCRcer, PaddleOCR and PaddleOCR-VL recognisers behind Cargo features. Re-exported by pdfcer-core as `ocr`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "ocr", "text-recognition"]
+categories = ["graphics", "text-processing"]
+
+# Every engine is a capability, so each is ON by default (the strippable-
+# capability convention, rule 1); off, the CLI refuses that engine by name
+# (rule 2). pdfcer-core forwards its features of the same names here, and the
+# workspace dependency sets `default-features = false` so those forwards are
+# what decide. Licences and the no-network argument: the dependency comments
+# below and `docs/ocr-engine-survey.md`.
+[features]
+default = ["ocrs", "ocrcer", "paddle", "ocr-vl"]
+# `engine_ocrs` only; the word types, the y-flip and the layer writer are
+# ungated, so a build without it can still write a layer from another
+# source's words.
+ocrs = ["dep:ocrs", "dep:rten"]
+# `engine_ocrcer` only.
+ocrcer = ["dep:ocrcer-core"]
+# `engine_paddle`; pre/post-processing stays ungated for the fuzz crate.
+paddle = ["dep:rten", "dep:rten-tensor"]
+# `engine_paddle_vl`, `engine_layout`, `layout_v4`, `table_rules`, `vl_page`.
+ocr-vl = ["dep:rten", "dep:rten-tensor"]
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session's command layer.
+[dependencies]
+# The COS model, content tokenizer, page tree and incremental writer.
+pdfcer-model.workspace = true
+# The encrypted-edit refusal and the signature census.
+pdfcer-session.workspace = true
+pdfcer-geom.workspace = true
+# Standard-14 metrics and WinAnsi encoding for the layer's text.
+pdfcer-fonts.workspace = true
+# Text extraction and block layout, for refold and the editable conversion.
+pdfcer-text.workspace = true
+pdfcer-image-codec.workspace = true
+pdfcer-json.workspace = true
+pdfcer-ocr-pins.workspace = true
+pdfcer-ocr-addons.workspace = true
+# The general image decoder and image census. Debt: they belong below the
+# feature tier (tools/crate-layering.toml).
+pdfcer-redact.workspace = true
+# JPEG and Flate encoders for the upscaled page image.
+pdfcer-import.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"
+
+# ocrs: the pure-Rust OCR engine, the only surveyed engine that passes the
+# wasm32 gate (`docs/ocr-engine-survey.md`). MIT OR Apache-2.0; the 11-crate
+# rten runtime beneath it likewise, with Apache-2.0-only `flatbuffers` at the
+# bottom. The model WEIGHTS are CC-BY-SA-4.0, not a Cargo dependency, and are
+# covered by `tools/check-shipped-assets.py`. No network: the downloader is in
+# the separate `ocrs-cli` crate. Surya was rejected for its revenue-capped
+# weights licence and must not be re-evaluated.
+ocrs = { version = "0.12.2", optional = true }
+# rten: a direct dependency because `ocrs` does not re-export it and
+# `OcrEngineParams` is typed `rten::Model`. Also the runtime for the Paddle
+# engines. MIT OR Apache-2.0.
+rten = { version = "0.24", optional = true }
+rten-tensor = { version = "0.24", optional = true }
+# ocrcer-core: the OCRcer recogniser. MIT, zero dependencies. VENDORED at
+# `vendor/ocrcer-core` by `tools/sync-ocrcer.py` (always the newest local
+# OCRcer, decision 160); a stale copy fails `tools/check-ocrcer-vendored.py`.
+# Never a path into `../OCRcer`: CI has no such clone.
+ocrcer-core = { path = "../../vendor/ocrcer-core", version = "=0.2.0", optional = true }

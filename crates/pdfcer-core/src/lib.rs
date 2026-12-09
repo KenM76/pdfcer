@@ -84,10 +84,7 @@ pub use pdfcer_import::image_import;
 mod image_resample;
 use pdfcer_import::jpeg_write;
 pub mod layers;
-/// OCR text layers — turning recognised words into an invisible, selectable
-/// layer over an untouched scan (ISO 32000-1 §9.3.6 mode 3). Engine-agnostic:
-/// the recogniser is a trait, so the engine choice stays a separate decision.
-pub mod ocr;
+pub use pdfcer_ocr as ocr;
 pub mod offpage;
 pub mod optimize;
 pub use pdfcer_annot::outline;

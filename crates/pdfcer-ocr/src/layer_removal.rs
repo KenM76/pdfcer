@@ -30,3 +30,30 @@ pub struct RegionLayerRemoval {
     /// Whether it now has no content anywhere in the document.
     pub emptied: bool,
 }
+
+impl OcrLayerRemoval {
+    /// The removal report, from the group the layer was bound to, whether
+    /// that group is now unused, and the per-region groups.
+    #[doc(hidden)] // workspace-internal: built by pdfcer-core's edit session
+    #[must_use]
+    pub fn new(
+        optional_content: Option<ObjId>,
+        group_emptied: bool,
+        region_groups: Vec<RegionLayerRemoval>,
+    ) -> Self {
+        Self {
+            optional_content,
+            group_emptied,
+            region_groups,
+        }
+    }
+}
+
+impl RegionLayerRemoval {
+    /// One region group and whether the removal left it unused.
+    #[doc(hidden)] // workspace-internal: built by pdfcer-core's edit session
+    #[must_use]
+    pub fn new(group: ObjId, emptied: bool) -> Self {
+        Self { group, emptied }
+    }
+}

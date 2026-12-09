@@ -3768,62 +3768,62 @@ an API gap.
 
 ### 5.2 Public surface
 
-**Piece 1 — types and coordinates** (`crates/pdfcer-core/src/ocr/mod.rs`)
+**Piece 1 — types and coordinates** (`crates/pdfcer-ocr/src/lib.rs`)
 
 | item | `file:line` |
 |---|---|
-| `RecognizedWord { text, rect, confidence: Option<f32> }` | `ocr/mod.rs` |
-| `OcrPage { words, lines, blocks, confidence_available: bool }` — build with `..OcrPage::default()`; `lines`/`blocks` are optional (`Pass 500.6`, G121) | `ocr/mod.rs` |
-| `OcrLine { words: Vec<usize> }` / `OcrLine::new(words)` — indices into `OcrPage::words`, left to right | `ocr/structure.rs` |
-| `OcrBlock { kind: OcrBlockKind, lines: Vec<usize>, region: Option<LayoutClass>, cell: Option<CellPosition> }` / `OcrBlock::new(kind, lines)`, `.with_region(class)`, `.with_cell(pos)` — indices into `OcrPage::lines`; **the `blocks` Vec order is the reading order**; `region` is set only by a layout reading (Piece 3f), `cell` only on a `TableCell` | `ocr/structure.rs` |
-| `CellPosition { row, col, row_span, col_span }` / `CellPosition::new(..)` (spans clamped to ≥ 1), `#[non_exhaustive]` | `ocr/structure.rs` |
-| `OcrBlockKind` (`Paragraph` default, `Heading`, `ListItem`, `TableCell`, `Caption`, `Other`) | `ocr/structure.rs` |
-| `OcrStructureSource` (`Reported`, `BlocksInferred`, `Inferred` default) — on `OcrLayerReport::structure` | `ocr/structure.rs` |
-| `OcrPage::mean_confidence() -> Option<f32>` | `ocr/mod.rs` |
-| `OcrPage::words_needing_review(threshold) -> Vec<&RecognizedWord>` | `ocr/mod.rs` |
-| `trait OcrEngine { recognize(w, h, pixels); reports_confidence() }` | `ocr/mod.rs` |
-| `words_to_page_space(words, img_w, img_h, page_rect)` — the y-flip, **`/Rotate 0` ONLY** | `ocr/mod.rs` |
-| ★ `words_to_page_space_on(words, img_w, img_h, PagePlacement)` — **use this one** | `ocr/mod.rs` |
-| `PagePlacement::new(rect, rotate)` / `PagePlacement::upright(rect)` | `ocr/mod.rs` |
+| `RecognizedWord { text, rect, confidence: Option<f32> }` | `pdfcer-ocr/src/lib.rs` |
+| `OcrPage { words, lines, blocks, confidence_available: bool }` — build with `..OcrPage::default()`; `lines`/`blocks` are optional (`Pass 500.6`, G121) | `pdfcer-ocr/src/lib.rs` |
+| `OcrLine { words: Vec<usize> }` / `OcrLine::new(words)` — indices into `OcrPage::words`, left to right | `pdfcer-ocr/src/structure.rs` |
+| `OcrBlock { kind: OcrBlockKind, lines: Vec<usize>, region: Option<LayoutClass>, cell: Option<CellPosition> }` / `OcrBlock::new(kind, lines)`, `.with_region(class)`, `.with_cell(pos)` — indices into `OcrPage::lines`; **the `blocks` Vec order is the reading order**; `region` is set only by a layout reading (Piece 3f), `cell` only on a `TableCell` | `pdfcer-ocr/src/structure.rs` |
+| `CellPosition { row, col, row_span, col_span }` / `CellPosition::new(..)` (spans clamped to ≥ 1), `#[non_exhaustive]` | `pdfcer-ocr/src/structure.rs` |
+| `OcrBlockKind` (`Paragraph` default, `Heading`, `ListItem`, `TableCell`, `Caption`, `Other`) | `pdfcer-ocr/src/structure.rs` |
+| `OcrStructureSource` (`Reported`, `BlocksInferred`, `Inferred` default) — on `OcrLayerReport::structure` | `pdfcer-ocr/src/structure.rs` |
+| `OcrPage::mean_confidence() -> Option<f32>` | `pdfcer-ocr/src/lib.rs` |
+| `OcrPage::words_needing_review(threshold) -> Vec<&RecognizedWord>` | `pdfcer-ocr/src/lib.rs` |
+| `trait OcrEngine { recognize(w, h, pixels); reports_confidence() }` | `pdfcer-ocr/src/lib.rs` |
+| `words_to_page_space(words, img_w, img_h, page_rect)` — the y-flip, **`/Rotate 0` ONLY** | `pdfcer-ocr/src/lib.rs` |
+| ★ `words_to_page_space_on(words, img_w, img_h, PagePlacement)` — **use this one** | `pdfcer-ocr/src/lib.rs` |
+| `PagePlacement::new(rect, rotate)` / `PagePlacement::upright(rect)` | `pdfcer-ocr/src/lib.rs` |
 
-**Piece 2 — the writer** (`crates/pdfcer-core/src/ocr/layer.rs`)
+**Piece 2 — the writer** (`crates/pdfcer-ocr/src/layer.rs`)
 
 | item | `file:line` |
 |---|---|
-| `add_ocr_layer(&doc, page_index, &OcrPage, &opts) -> Result<OcrLayerOutcome, OcrLayerError>` | `ocr/layer.rs` |
-| `build_layer_content(&OcrPage, font_name, &opts) -> (Vec<u8>, OcrLayerReport)` — **pure**, no `Document`, no I/O. Writes `q 3 Tr`, then **one `BT … ET` per block**, blocks in reading order, then **one show operator per line** (G201: one `Tf`/`Tz`/`Tm` per line, words joined by the space glyph, `TJ` numbers landing each word's start and end on its box), so the text model reads each recognised line as one run and block layout groups lines into paragraphs; then `Q`. Structure: the engine's when `blocks` and `lines` are both non-empty; blocks inferred over the reported lines when only `lines` is; lines and blocks inferred from the word boxes (`block_layout`, so columns read column by column) when neither is. When inferring, the recogniser's ink-tight boxes are first re-sized to font boxes, one em per row (the page's median row ink height over 0.93, unless a row is outside 0.7-1.2x of it), so a paragraph on ordinary leading is one block, not one per line. Bad or repeated indices are ignored; words no line names are appended as a final `Other` block, so no word is lost | `ocr/layer_content.rs` |
-| `build_layer_content_on(&OcrPage, font_name, &opts, rotate: u16)` (G197) — the same for a page with `/Rotate` (a multiple of 90, normalised): each word's `Tm` turns to the displayed reading direction (`/Rotate 90` writes `0 1 -1 0 x y`, `180` `-1 0 0 -1`, `270` `0 -1 1 0`), the size is fitted to the box's displayed height and `Tz` to its displayed width, and inferred lines and blocks read in displayed order. `add_ocr_layer` and `EditSession::add_ocr_layer` pass the page's own `/Rotate`; `build_layer_content` is this with `0`. A layer an earlier build wrote sideways is repaired by re-running with `ExistingLayers::Replace` | `ocr/layer_content.rs` |
-| `OcrLayerOptions::new()` / `.with_font(Std14)` / `.with_engine(name)` / `.with_existing(ExistingLayers)` / `.on_layer(group: ObjId)` (`Pass 500.3`, G122: the text goes in an `/OC` section for a group registered in `/OCProperties /OCGs`, nested inside the OCR marker; the page's `/Properties` gains a binding when it has none; an unregistered object is refused with `NotALayerGroup { id }`; the pure `build_layer_content` ignores it) / `.on_region_layer(RegionGroup, group: ObjId)` (G167: each block whose `region` falls in that group gets its own `/OC` section for `group`, nested inside `on_layer`'s when both are set, so it shows only when both are on (§8.11.3.2); a second call for the same group replaces the first; untagged blocks are written as before) | `ocr/layer.rs` |
-| `OcrLayerRemoval { optional_content: Option<ObjId>, group_emptied: bool, region_groups: Vec<RegionLayerRemoval> }` — what `EditSession::remove_ocr_layer` returns (not `Copy`). `optional_content` is the `on_layer` group only: its `/OC` section opens before the layer's `q`, region sections after it. `region_groups` (G173): each `on_region_layer` group the removed layer used, stream order, `RegionLayerRemoval { group: ObjId, emptied: bool }`, the whole layer's group excluded. Every "emptied" flag is `!layers::group_in_use(view, group)`: true only when nothing left in the document draws on the group (undecodable content counts as drawing on it) | `ocr/layer_removal.rs` |
+| `add_ocr_layer(&doc, page_index, &OcrPage, &opts) -> Result<OcrLayerOutcome, OcrLayerError>` | `pdfcer-ocr/src/layer.rs` |
+| `build_layer_content(&OcrPage, font_name, &opts) -> (Vec<u8>, OcrLayerReport)` — **pure**, no `Document`, no I/O. Writes `q 3 Tr`, then **one `BT … ET` per block**, blocks in reading order, then **one show operator per line** (G201: one `Tf`/`Tz`/`Tm` per line, words joined by the space glyph, `TJ` numbers landing each word's start and end on its box), so the text model reads each recognised line as one run and block layout groups lines into paragraphs; then `Q`. Structure: the engine's when `blocks` and `lines` are both non-empty; blocks inferred over the reported lines when only `lines` is; lines and blocks inferred from the word boxes (`block_layout`, so columns read column by column) when neither is. When inferring, the recogniser's ink-tight boxes are first re-sized to font boxes, one em per row (the page's median row ink height over 0.93, unless a row is outside 0.7-1.2x of it), so a paragraph on ordinary leading is one block, not one per line. Bad or repeated indices are ignored; words no line names are appended as a final `Other` block, so no word is lost | `pdfcer-ocr/src/layer_content.rs` |
+| `build_layer_content_on(&OcrPage, font_name, &opts, rotate: u16)` (G197) — the same for a page with `/Rotate` (a multiple of 90, normalised): each word's `Tm` turns to the displayed reading direction (`/Rotate 90` writes `0 1 -1 0 x y`, `180` `-1 0 0 -1`, `270` `0 -1 1 0`), the size is fitted to the box's displayed height and `Tz` to its displayed width, and inferred lines and blocks read in displayed order. `add_ocr_layer` and `EditSession::add_ocr_layer` pass the page's own `/Rotate`; `build_layer_content` is this with `0`. A layer an earlier build wrote sideways is repaired by re-running with `ExistingLayers::Replace` | `pdfcer-ocr/src/layer_content.rs` |
+| `OcrLayerOptions::new()` / `.with_font(Std14)` / `.with_engine(name)` / `.with_existing(ExistingLayers)` / `.on_layer(group: ObjId)` (`Pass 500.3`, G122: the text goes in an `/OC` section for a group registered in `/OCProperties /OCGs`, nested inside the OCR marker; the page's `/Properties` gains a binding when it has none; an unregistered object is refused with `NotALayerGroup { id }`; the pure `build_layer_content` ignores it) / `.on_region_layer(RegionGroup, group: ObjId)` (G167: each block whose `region` falls in that group gets its own `/OC` section for `group`, nested inside `on_layer`'s when both are set, so it shows only when both are on (§8.11.3.2); a second call for the same group replaces the first; untagged blocks are written as before) | `pdfcer-ocr/src/layer.rs` |
+| `OcrLayerRemoval { optional_content: Option<ObjId>, group_emptied: bool, region_groups: Vec<RegionLayerRemoval> }` — what `EditSession::remove_ocr_layer` returns (not `Copy`). `optional_content` is the `on_layer` group only: its `/OC` section opens before the layer's `q`, region sections after it. `region_groups` (G173): each `on_region_layer` group the removed layer used, stream order, `RegionLayerRemoval { group: ObjId, emptied: bool }`, the whole layer's group excluded. Every "emptied" flag is `!layers::group_in_use(view, group)`: true only when nothing left in the document draws on the group (undecodable content counts as drawing on it) | `pdfcer-ocr/src/layer_removal.rs` |
 | `AddTextRequest::into_ocr_layer()` / `.with_ocr_layer(engine)` (`Pass 500.4`, G123) — text added through `EditSession::add_text` joins the page's OCR layer (`/Engine (manual)` by default, invisible); listed, removed and replaced with it. Session-only: the free `add_text` refuses with `AddTextError::OcrLayerNeedsSession` | `text_edit/addtext.rs` |
-| `ExistingLayers` (`Replace` default, `Refuse`, `Stack`) — what to do with a layer pdfcer already wrote on the page | `ocr/layer.rs` |
-| `OcrLayerReport` — see §5.4, every field is a disclosure | `ocr/layer.rs` |
-| `OcrLayerReport::disclosures() -> Vec<String>` — **ready-to-show lines** | `ocr/layer.rs` |
-| `OcrLayerError` (`PageIndex`, `Encrypted`, `NothingToWrite`, `Unsupported`, `PageTree`, `ObjectNumbersExhausted`, `Write`, `LayerPresent { page_index, count }`, `LayerNotFound { page_index, content }`, `NotALayerGroup { id }`, …) | `ocr/layer.rs` |
-| `OcrLayerReport::layers_replaced` — earlier pdfcer layers taken off this page | `ocr/layer.rs` |
-| `OcrLayerOptions::with_output(OcrOutput)` (G234) — `OcrOutput::SearchableImage` (default: invisible text over the untouched scan) or `OcrOutput::EditableText(EditableTextOptions)`: Acrobat Pro's "Editable Text and Images" (Acrobat RAG `ocr__editable_text_and_images_mode.md`). Each converted word's glyph pixels are painted with the surrounding background (whole connected glyphs, so a clipped one goes too; a suspect's box is never painted) and the word is written visible (`0 Tr`) in Helvetica (substitution disclosed), coloured with the median ink in the image's own device components (`g`/`rg`/`k`, uncalibrated, disclosed), sized and placed from the measured ink (one baseline and size per line, rotate 0) rather than the engine's padded box. Suspects stay in the image under `3 Tr` text. Same `/pdfc_OCR` marker with `/Output /EditableText`. One undo entry; the image is rewritten in place, or copied when other pages also draw it. | `ocr/editable.rs` |
-| `EditableTextOptions::new()` / `.with_min_confidence_percent(u8)` (default 50) / `.with_unscored_visible(bool)` (default `true`) / `.with_image_codec(EditableImageCodec)` (`MatchSource` default: JPEG stays JPEG, else Flate; or `Flate`) | `ocr/editable.rs` |
-| `SuspectReason` (`LowConfidence`, `Unscored`, `NoGlyph`, `NotOverImage`, `OverlappingImages`, `ImageUnsupported`, `ImageDrawnTwice`, `NoInk`, `BusyBackground`) and `.describe()` — why a word stayed in the image | `ocr/editable.rs` |
-| `OcrLayerReport` editable fields: `editable`, `words_visible`, `words_suspect`, `suspects: Vec<(SuspectReason, usize)>`, `words_unscored_visible`, `images_rewritten: Vec<ImageRewrite { image, source, cloned, filter_before, filter_after, bytes_before, bytes_after, words_erased }>`; all in `disclosures()` | `ocr/layer_report.rs` |
-| `OcrLayerError::EditableLayerPresent { page_index }` — a re-run (any `ExistingLayers`) or `remove_ocr_layer` on a page with editable OCR text is refused, its words are no longer in the scan; `ImageEncodeFailed` — nothing written | `ocr/layer_error.rs` |
-| `OcrLayerOutcome { bytes, report }` | `ocr/layer.rs` |
-| `HELVETICA_ASCENT_FRAC` 0.718 · `HELVETICA_DESCENT_FRAC` 0.207 · `MIN_TZ` 1.0 · `MAX_TZ` 10 000.0 | `ocr/layer.rs` |
+| `ExistingLayers` (`Replace` default, `Refuse`, `Stack`) — what to do with a layer pdfcer already wrote on the page | `pdfcer-ocr/src/layer.rs` |
+| `OcrLayerReport` — see §5.4, every field is a disclosure | `pdfcer-ocr/src/layer.rs` |
+| `OcrLayerReport::disclosures() -> Vec<String>` — **ready-to-show lines** | `pdfcer-ocr/src/layer.rs` |
+| `OcrLayerError` (`PageIndex`, `Encrypted`, `NothingToWrite`, `Unsupported`, `PageTree`, `ObjectNumbersExhausted`, `Write`, `LayerPresent { page_index, count }`, `LayerNotFound { page_index, content }`, `NotALayerGroup { id }`, …) | `pdfcer-ocr/src/layer.rs` |
+| `OcrLayerReport::layers_replaced` — earlier pdfcer layers taken off this page | `pdfcer-ocr/src/layer.rs` |
+| `OcrLayerOptions::with_output(OcrOutput)` (G234) — `OcrOutput::SearchableImage` (default: invisible text over the untouched scan) or `OcrOutput::EditableText(EditableTextOptions)`: Acrobat Pro's "Editable Text and Images" (Acrobat RAG `ocr__editable_text_and_images_mode.md`). Each converted word's glyph pixels are painted with the surrounding background (whole connected glyphs, so a clipped one goes too; a suspect's box is never painted) and the word is written visible (`0 Tr`) in Helvetica (substitution disclosed), coloured with the median ink in the image's own device components (`g`/`rg`/`k`, uncalibrated, disclosed), sized and placed from the measured ink (one baseline and size per line, rotate 0) rather than the engine's padded box. Suspects stay in the image under `3 Tr` text. Same `/pdfc_OCR` marker with `/Output /EditableText`. One undo entry; the image is rewritten in place, or copied when other pages also draw it. | `pdfcer-ocr/src/editable.rs` |
+| `EditableTextOptions::new()` / `.with_min_confidence_percent(u8)` (default 50) / `.with_unscored_visible(bool)` (default `true`) / `.with_image_codec(EditableImageCodec)` (`MatchSource` default: JPEG stays JPEG, else Flate; or `Flate`) | `pdfcer-ocr/src/editable.rs` |
+| `SuspectReason` (`LowConfidence`, `Unscored`, `NoGlyph`, `NotOverImage`, `OverlappingImages`, `ImageUnsupported`, `ImageDrawnTwice`, `NoInk`, `BusyBackground`) and `.describe()` — why a word stayed in the image | `pdfcer-ocr/src/editable.rs` |
+| `OcrLayerReport` editable fields: `editable`, `words_visible`, `words_suspect`, `suspects: Vec<(SuspectReason, usize)>`, `words_unscored_visible`, `images_rewritten: Vec<ImageRewrite { image, source, cloned, filter_before, filter_after, bytes_before, bytes_after, words_erased }>`; all in `disclosures()` | `pdfcer-ocr/src/layer_report.rs` |
+| `OcrLayerError::EditableLayerPresent { page_index }` — a re-run (any `ExistingLayers`) or `remove_ocr_layer` on a page with editable OCR text is refused, its words are no longer in the scan; `ImageEncodeFailed` — nothing written | `pdfcer-ocr/src/layer_error.rs` |
+| `OcrLayerOutcome { bytes, report }` | `pdfcer-ocr/src/layer.rs` |
+| `HELVETICA_ASCENT_FRAC` 0.718 · `HELVETICA_DESCENT_FRAC` 0.207 · `MIN_TZ` 1.0 · `MAX_TZ` 10 000.0 | `pdfcer-ocr/src/layer.rs` |
 
-**Piece 2b — finding layers** (`crates/pdfcer-core/src/ocr/marker.rs`, `Pass 318.0`)
+**Piece 2b — finding layers** (`crates/pdfcer-ocr/src/marker.rs`, `Pass 318.0`)
 
 | item | `file:line` |
 |---|---|
-| `LAYER_TAG` `b"pdfc_OCR"` · `LAYER_PRODUCER` `b"pdfcer"` · `LAYER_VERSION` 1 | `ocr/marker.rs` |
-| `find_ocr_layers(&DocumentView) -> Result<Vec<OcrLayerRef>, PageTreeError>` | `ocr/marker.rs` |
-| `OcrLayerRef::editable` — the layer is editable-text output (G234) | `ocr/marker.rs` |
-| `page_ocr_layers(&DocumentView, &Page, page_index) -> Vec<OcrLayerRef>` | `ocr/marker.rs` |
-| `OcrLayerRef { page_index, content: ObjId, engine, version, font_names, optional_content: Option<ObjId> }` — `optional_content` is the group the layer's text is on (`Pass 500.3`) | `ocr/marker.rs` |
+| `LAYER_TAG` `b"pdfc_OCR"` · `LAYER_PRODUCER` `b"pdfcer"` · `LAYER_VERSION` 1 | `pdfcer-ocr/src/marker.rs` |
+| `find_ocr_layers(&DocumentView) -> Result<Vec<OcrLayerRef>, PageTreeError>` | `pdfcer-ocr/src/marker.rs` |
+| `OcrLayerRef::editable` — the layer is editable-text output (G234) | `pdfcer-ocr/src/marker.rs` |
+| `page_ocr_layers(&DocumentView, &Page, page_index) -> Vec<OcrLayerRef>` | `pdfcer-ocr/src/marker.rs` |
+| `OcrLayerRef { page_index, content: ObjId, engine, version, font_names, optional_content: Option<ObjId> }` — `optional_content` is the group the layer's text is on (`Pass 500.3`) | `pdfcer-ocr/src/marker.rs` |
 
 The tag uses the ISO 32000-1 Annex E second-class name form; the `pdfc`
 prefix is not registered (open operator question `(ce)`). CLI: `pdfcer ocr
 --existing replace|refuse|stack`.
 
-**Piece 3 — the engine** (`crates/pdfcer-core/src/ocr/engine_ocrs.rs`, feature `ocrs`, **on by default**)
+**Piece 3 — the engine** (`crates/pdfcer-ocr/src/engine_ocrs.rs`, feature `ocrs`, **on by default**)
 
 | item |
 |---|
@@ -3832,7 +3832,7 @@ prefix is not registered (open operator question `(ce)`). CLI: `pdfcer ocr
 | `MODEL_DIR` `"ocrs"` · `DETECTION_MODEL` · `RECOGNITION_MODEL` |
 | `OcrsEngineError` (`ModelMissing`, `ModelLoad`, `ImageSize`, `Image`, `Recognition`) |
 
-**Piece 3b — the second engine, OCRcer** (`crates/pdfcer-core/src/ocr/engine_ocrcer.rs`, feature `ocrcer`, **on by default**; the CLI's default engine is `paddle`, the only model the portable folder bundles)
+**Piece 3b — the second engine, OCRcer** (`crates/pdfcer-ocr/src/engine_ocrcer.rs`, feature `ocrcer`, **on by default**; the CLI's default engine is `paddle`, the only model the portable folder bundles)
 
 Same `OcrEngine` trait, so pieces 1, 2 and 4 are shared. Differences a caller
 sees: it **reports per-word confidence** (`reports_confidence() == true`), and
@@ -3845,7 +3845,7 @@ OCRcer by `tools/sync-ocrcer.py`; do not edit it here.
 | `OcrcerEngine::from_bytes(&[u8]) -> Result<Self, ocrcer_core::Error>` — a malformed or non-`.ocrw` file is an `Err` |
 | `MODEL_DIR` `"ocrcer"` · `MODEL_FILE` `"ocrcer.ocrw"` — resolve the folder with piece 4, then read `MODEL_FILE` inside it |
 
-**Piece 3d — PaddleOCR (PP-OCR)** (`crates/pdfcer-core/src/ocr/engine_paddle.rs`, feature `paddle`, **on by default**)
+**Piece 3d — PaddleOCR (PP-OCR)** (`crates/pdfcer-ocr/src/engine_paddle.rs`, feature `paddle`, **on by default**)
 
 Runs PP-OCR ONNX exports through `rten` (the runtime `ocrs` uses;
 wasm32-clean). The portable package ships PP-OCRv4 (Chinese and English,
@@ -3884,7 +3884,7 @@ fails, and the `ModelLoad` reason then names the model's opset and says to
 convert it to 13. The rewriter (`ocr::onnx_upgrade`) is `#[doc(hidden)]`,
 public only for the fuzz crate.
 
-**Piece 3e — PaddleOCR-VL** (`crates/pdfcer-core/src/ocr/engine_paddle_vl.rs`, feature `ocr-vl`, **on by default**; decision 183)
+**Piece 3e — PaddleOCR-VL** (`crates/pdfcer-ocr/src/engine_paddle_vl.rs`, feature `ocr-vl`, **on by default**; decision 183)
 
 A vision-language model on `rten`; wasm32-clean, no threads, no new crates.
 **Nothing ships.** The operator builds the add-on folder with
@@ -3913,7 +3913,7 @@ preprocessing, prompt assembly, line placement, and greedy decoding over a
 step closure. `ocr::vl_tokenizer` and `ocr::json_lite` are `#[doc(hidden)]`
 and public only for the fuzz crate.
 
-**Piece 3f — layout regions for PaddleOCR-VL** (`ocr/layout.rs`, `ocr/engine_layout.rs`, `ocr/otsl.rs`, `ocr/vl_page.rs`; feature `ocr-vl`; G167)
+**Piece 3f — layout regions for PaddleOCR-VL** (`pdfcer-ocr/src/layout.rs`, `pdfcer-ocr/src/engine_layout.rs`, `pdfcer-ocr/src/otsl.rs`, `pdfcer-ocr/src/vl_page.rs`; feature `ocr-vl`; G167)
 
 PP-DocLayoutV3 or PP-DocLayoutV4 (Apache-2.0) finds a page's regions; each is then read with
 the task its class calls for, so tables, formulas and charts are not read as
@@ -3945,7 +3945,7 @@ stopped by `TokenLimit`/`Repetition`.
 text. Expect one vision encoding per region, so a dense page costs several
 times a whole-page read.
 
-**Piece 3c — Tesseract, parse only** (`crates/pdfcer-core/src/ocr/tesseract_tsv.rs`, always compiled)
+**Piece 3c — Tesseract, parse only** (`crates/pdfcer-ocr/src/tesseract_tsv.rs`, always compiled)
 
 Tesseract is a separate program, and core never spawns processes (wasm32), so
 core only **parses its output**. The shell runs `tesseract <img> stdout -l
@@ -3970,7 +3970,7 @@ To offer an engine choice: pass `"ocrs"`, `"ocrcer"`, `"paddle"`, `"paddle-vl"` 
 it (the CLI does this). The CLI's `pdfcer ocr --ocr-engine ocrcer` is the
 reference caller.
 
-**Piece 4 — finding the weights on disk** (`crates/pdfcer-core/src/ocr/models.rs`)
+**Piece 4 — finding the weights on disk** (`crates/pdfcer-ocr/src/models.rs`)
 
 | item | `file:line` |
 |---|---|

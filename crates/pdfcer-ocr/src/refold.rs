@@ -5,7 +5,7 @@
 //! `/Contents[0]`. The array's streams are one content stream divided at token
 //! boundaries (ISO 32000-1 §7.8.2), so cutting the folded buffer back apart at
 //! operator boundaries draws the same page. Cutting each whole layer section
-//! back into the stream it came from keeps it a layer for [`super::marker`],
+//! back into the stream it came from keeps it a layer for [`marker`](crate::marker),
 //! whose identity rule (a whole stream) is unchanged.
 
 use super::marker::{is_layer_stream, layer_props};
@@ -14,17 +14,18 @@ use crate::object::{ObjId, Object};
 use crate::view::DocumentView;
 
 /// How a folded buffer is written back across the page's `/Contents`.
+#[doc(hidden)] // workspace-internal: pdfcer-core
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Refold {
+pub struct Refold {
     /// The new payload of `/Contents[0]`.
-    pub(crate) first: Vec<u8>,
+    pub first: Vec<u8>,
     /// Every other entry whose payload changes, with its new payload (empty
     /// when emptied). An untouched layer stream is absent: it is not rewritten.
-    pub(crate) others: Vec<(ObjId, Vec<u8>)>,
+    pub others: Vec<(ObjId, Vec<u8>)>,
     /// Non-layer streams this refold empties.
-    pub(crate) emptied: u64,
+    pub emptied: u64,
     /// Layer streams kept as their own entries.
-    pub(crate) layers_kept: usize,
+    pub layers_kept: usize,
 }
 
 /// The refold of `folded` (the page's whole edited content) over `contents`,
@@ -32,7 +33,8 @@ pub(crate) struct Refold {
 /// not line up with the layers it had (one was deleted, or content now sits
 /// between two layers with no stream of its own to hold it). `None` means the
 /// caller folds everything into `/Contents[0]`.
-pub(crate) fn refold(view: &DocumentView<'_>, contents: &[ObjId], folded: &[u8]) -> Option<Refold> {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn refold(view: &DocumentView<'_>, contents: &[ObjId], folded: &[u8]) -> Option<Refold> {
     let layers: Vec<usize> = contents
         .iter()
         .enumerate()
@@ -126,7 +128,8 @@ fn layer_sections(buf: &[u8]) -> Option<Vec<(usize, usize)>> {
 }
 
 /// The current decoded payload of stream `id`.
-pub(crate) fn decoded(view: &DocumentView<'_>, id: ObjId) -> Option<Vec<u8>> {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn decoded(view: &DocumentView<'_>, id: ObjId) -> Option<Vec<u8>> {
     let Object::Stream(stream) = view.graph().value(id)? else {
         return None;
     };
@@ -140,7 +143,8 @@ fn trim(b: &[u8]) -> &[u8] {
 
 /// The disclosure for a refolded edit, replacing the plain fold's
 /// "multi-stream page" line in `disclosures`.
-pub(crate) fn restate(disclosures: &mut Vec<String>, r: &Refold) {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn restate(disclosures: &mut Vec<String>, r: &Refold) {
     disclosures.retain(|d| !d.starts_with("multi-stream page:"));
     let mut line = format!(
         "multi-stream page: {} pdfcer OCR layer stream(s) kept as their own /Contents entries",

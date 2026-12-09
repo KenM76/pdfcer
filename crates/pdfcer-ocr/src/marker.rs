@@ -57,7 +57,8 @@ pub const LAYER_VERSION: i64 = 1;
 ///
 /// `editable` adds `/Output /EditableText`: the layer's text replaced the
 /// scan's glyphs ([`super::editable`]).
-pub(crate) fn open_marker(out: &mut Vec<u8>, engine: Option<&str>, editable: bool) {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn open_marker(out: &mut Vec<u8>, engine: Option<&str>, editable: bool) {
     use crate::writer::content::emit_literal_string;
     out.push(b'/');
     out.extend_from_slice(LAYER_TAG);
@@ -144,7 +145,8 @@ pub fn page_ocr_layers(
 }
 
 /// The indirect content streams named by the page's `/Contents`.
-pub(crate) fn content_stream_ids(view: &DocumentView<'_>, page: &Page) -> Vec<ObjId> {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn content_stream_ids(view: &DocumentView<'_>, page: &Page) -> Vec<ObjId> {
     let Some(page_dict) = view.resolved(page.id).as_dict() else {
         return Vec::new();
     };
@@ -169,7 +171,8 @@ pub(crate) fn content_stream_ids(view: &DocumentView<'_>, page: &Page) -> Vec<Ob
 }
 
 /// Whether stream `id` is exactly one pdfcer OCR layer.
-pub(crate) fn is_layer_stream(view: &DocumentView<'_>, id: ObjId) -> bool {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn is_layer_stream(view: &DocumentView<'_>, id: ObjId) -> bool {
     read_marker(view, id).is_some()
 }
 
@@ -250,18 +253,19 @@ fn read_marker(view: &DocumentView<'_>, id: ObjId) -> Option<MarkerFacts> {
 }
 
 /// What taking some layers off one page removes from it.
+#[doc(hidden)] // workspace-internal: pdfcer-core
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct LayerStrip {
+pub struct LayerStrip {
     /// Content streams to drop from the page's `/Contents`.
-    pub(crate) contents: Vec<ObjId>,
+    pub contents: Vec<ObjId>,
     /// `/Font` names to drop from the page's resources: those the layers used
     /// and no remaining content stream of the page names in a `Tf`.
-    pub(crate) font_names: Vec<Vec<u8>>,
+    pub font_names: Vec<Vec<u8>>,
 }
 
 impl LayerStrip {
     /// Nothing to remove.
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.contents.is_empty()
     }
 }
@@ -272,11 +276,8 @@ impl LayerStrip {
 /// name the page's own content shares with a layer is never orphaned. Streams
 /// that cannot be decoded count as using every name: keeping an unused font
 /// entry costs bytes, dropping a used one breaks the page.
-pub(crate) fn plan_strip(
-    view: &DocumentView<'_>,
-    page: &Page,
-    layers: &[OcrLayerRef],
-) -> LayerStrip {
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn plan_strip(view: &DocumentView<'_>, page: &Page, layers: &[OcrLayerRef]) -> LayerStrip {
     let contents: Vec<ObjId> = layers.iter().map(|l| l.content).collect();
     let remaining: Vec<ObjId> = content_stream_ids(view, page)
         .into_iter()
@@ -332,7 +333,8 @@ fn tf_names(view: &DocumentView<'_>, id: ObjId) -> Option<Vec<Vec<u8>>> {
 ///
 /// Unchanged input is returned as-is, so a reference to a shared array stays a
 /// reference. A changed array is written direct. `None` when nothing is left.
-pub(crate) fn contents_without(
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn contents_without(
     view: &DocumentView<'_>,
     contents: Option<&Object>,
     drop: &[ObjId],

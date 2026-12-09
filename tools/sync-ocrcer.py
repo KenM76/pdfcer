@@ -13,7 +13,7 @@ So the newest local commit is copied in:
 * ``crates/ocrcer-core``  (OCRcer ``HEAD``)  -> ``vendor/ocrcer-core``, its
   manifest rewritten to concrete ``edition``/``license``/``rust-version``
   (OCRcer's are ``workspace = true``, which cannot resolve here);
-* ``integration/pdfcer/ocrcer_engine.rs`` -> ``crates/pdfcer-core/src/ocr/engine_ocrcer.rs``,
+* ``integration/pdfcer/ocrcer_engine.rs`` -> ``crates/pdfcer-ocr/src/engine_ocrcer.rs``,
   unmodified -- the adapter is OCRcer's to write;
 * ``LICENSE`` -> ``vendor/ocrcer-core/LICENSE``;
 * ``vendor/ocrcer-core/VENDORED`` records the source commit and the model
@@ -40,7 +40,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_SOURCE = REPO.parent / "OCRcer"
 VENDOR = REPO / "vendor" / "ocrcer-core"
-ADAPTER_DEST = REPO / "crates" / "pdfcer-core" / "src" / "ocr" / "engine_ocrcer.rs"
+ADAPTER_DEST = REPO / "crates" / "pdfcer-ocr" / "src" / "engine_ocrcer.rs"
 ADAPTER_SRC = "integration/pdfcer/ocrcer_engine.rs"
 CRATE_SRC = "crates/ocrcer-core"
 

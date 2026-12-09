@@ -1140,8 +1140,6 @@ name = "pdfcer-core"
 version = "0.195.0"
 dependencies = [
  "flate2",
- "ocrcer-core",
- "ocrs",
  "pdfcer-3d",
  "pdfcer-3d-annot",
  "pdfcer-annot",
@@ -1157,6 +1155,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-json",
  "pdfcer-model",
+ "pdfcer-ocr",
  "pdfcer-ocr-addons",
  "pdfcer-ocr-pins",
  "pdfcer-optimize",
@@ -1174,8 +1173,6 @@ dependencies = [
  "pdfcer-vector",
  "pdfcer-xfa",
  "roxmltree",
- "rten",
- "rten-tensor",
  "sha2",
  "thiserror",
 ]
@@ -1348,6 +1345,28 @@ dependencies = [
  "sha2",
  "thiserror",
  "weezl",
+]
+
+[[package]]
+name = "pdfcer-ocr"
+version = "0.195.0"
+dependencies = [
+ "ocrcer-core",
+ "ocrs",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-json",
+ "pdfcer-model",
+ "pdfcer-ocr-addons",
+ "pdfcer-ocr-pins",
+ "pdfcer-redact",
+ "pdfcer-session",
+ "pdfcer-text",
+ "rten",
+ "rten-tensor",
+ "thiserror",
 ]
 
 [[package]]

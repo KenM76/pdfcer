@@ -655,9 +655,9 @@ fn open_oc_section(out: &mut Vec<u8>, name: &Name) {
 )]
 mod tests {
     use super::*;
-    use crate::ocr::RecognizedWord;
-    use crate::ocr::{OcrBlock, OcrBlockKind, OcrLine, OcrStructureSource};
+    use crate::RecognizedWord;
     use crate::page_tree::Rect;
+    use crate::{OcrBlock, OcrBlockKind, OcrLine, OcrStructureSource};
 
     fn word(text: &str, llx: f64, lly: f64, urx: f64, ury: f64) -> RecognizedWord {
         RecognizedWord {
@@ -1034,7 +1034,7 @@ mod tests {
     /// region are written bare.
     #[test]
     fn routed_region_blocks_get_their_own_oc_section() {
-        use crate::ocr::layout::{LayoutClass, RegionGroup};
+        use crate::layout::{LayoutClass, RegionGroup};
         let page = structured(
             vec![
                 OcrLine::new(vec![0, 1]),
@@ -1072,10 +1072,9 @@ mod tests {
         let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
                    5\t1\t1\t1\t1\t1\t60\t10\t20\t10\t90\tright\n\
                    5\t1\t2\t1\t1\t1\t0\t10\t20\t10\t90\tleft\n";
-        let raw = crate::ocr::tesseract_tsv::parse_tsv_page(tsv).unwrap();
-        let placement =
-            crate::ocr::PagePlacement::upright(Rect::from_corners(0.0, 0.0, 100.0, 100.0));
-        let words = crate::ocr::words_to_page_space_on(&raw.words, 100, 100, placement);
+        let raw = crate::tesseract_tsv::parse_tsv_page(tsv).unwrap();
+        let placement = crate::PagePlacement::upright(Rect::from_corners(0.0, 0.0, 100.0, 100.0));
+        let words = crate::words_to_page_space_on(&raw.words, 100, 100, placement);
         let page = OcrPage { words, ..raw };
         let (bytes, report) = page.pipe_build(b"OCR0", &OcrLayerOptions::new());
         assert_eq!(shown(&bytes), ["right", "left"]);

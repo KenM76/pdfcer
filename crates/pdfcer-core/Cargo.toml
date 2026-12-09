@@ -111,10 +111,10 @@ jxl = ["pdfcer-image-codec/jxl", "pdfcer-import/jxl", "pdfcer-xfa/jxl"]
 # nothing here can fetch anything. Models are loaded from disk through
 # `ocr::models::resolve_model_dir`. This is what keeps ARCHITECTURE §1.1's
 # privacy posture true without a denylist having to catch it.
-ocrs = ["dep:ocrs", "dep:rten"]
+ocrs = ["pdfcer-ocr/ocrs"]
 
 # The OCRcer text-recognition engine (`Pass 327.0`),
-# `ocr/engine_ocrcer.rs`. Default ON like every capability (rule 1), so the
+# `pdfcer-ocr/src/engine_ocrcer.rs`. Default ON like every capability (rule 1), so the
 # shipped CLI can select it; `ocrs` stays the default ENGINE (decision 160)
 # until the head-to-head says otherwise. Off, the CLI refuses
 # `--ocr-engine ocrcer` by name (rule 2).
@@ -124,21 +124,21 @@ ocrs = ["dep:ocrs", "dep:rten"]
 # LICENCE: MIT, zero dependencies outside core/alloc/std, no unsafe, no I/O —
 # no network structurally (model bytes are handed in by the caller). Compiles
 # for wasm32-unknown-unknown.
-ocrcer = ["dep:ocrcer-core"]
+ocrcer = ["pdfcer-ocr/ocrcer"]
 
-# The PaddleOCR (PP-OCR) engine, `ocr/engine_paddle.rs`. Default ON (rule 1);
+# The PaddleOCR (PP-OCR) engine, `pdfcer-ocr/src/engine_paddle.rs`. Default ON (rule 1);
 # off, the CLI refuses `--ocr-engine paddle` by name (rule 2). Runs
 # operator-supplied PP-OCR ONNX exports through the same `rten` runtime as
 # `ocrs` (its default `onnx_format` feature), so it adds only `rten-tensor`,
 # already in the graph. No weights ship; no network. The pure pre/post-
 # processing (`ocr/paddle_post.rs`) is ungated so the fuzz crate reaches it.
-paddle = ["dep:rten", "dep:rten-tensor"]
-# The PaddleOCR-VL engine, `ocr/engine_paddle_vl.rs` (decision 183). Default
+paddle = ["pdfcer-ocr/paddle"]
+# The PaddleOCR-VL engine, `pdfcer-ocr/src/engine_paddle_vl.rs` (decision 183). Default
 # ON (rule 1); off, the CLI refuses `--ocr-engine paddle-vl` by name (rule 2).
 # Same `rten` runtime as `paddle`, so no new crate; its tokenizer and JSON
 # reader are `ocr/vl_tokenizer.rs` and the `pdfcer-json` crate, both ungated
 # so the fuzz crate reaches them. No weights ship; no network.
-ocr-vl = ["dep:rten", "dep:rten-tensor"]
+ocr-vl = ["pdfcer-ocr/ocr-vl"]
 # PRC model decoding for the default 3D poster (`threed::poster`): an
 # `add_3d_annotation` with no supplied poster draws the model's iso view.
 # Off, the poster falls back to the placeholder and says so
@@ -256,6 +256,9 @@ pdfcer-settings.workspace = true
 # pdfcer-redact: redaction removal, container decomposition and the absence
 # proof (redact).
 pdfcer-redact.workspace = true
+# pdfcer-ocr: the OCR text layer and the recognisers; re-exported as `ocr`.
+# Its engine features are forwarded by this crate's features of the same names.
+pdfcer-ocr.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe
@@ -304,45 +307,9 @@ pdfcer-redact.workspace = true
 # guard caught `oid` arriving on 8a18e53; decision 138 admitted it).
 sha2 = { version = "0.11.0", default-features = false }
 
-# ocrs: the pure-Rust OCR engine (`Pass 71.0` slice 3, gated by the `ocrs`
-# feature above, which carries the full rationale).
-#
-# WHY THIS ONE, out of the field surveyed in `docs/ocr-engine-survey.md`:
-# it is the ONLY candidate that passes pdfcer's wasm32 CI gate. Every
-# alternative would have made OCR the first capability that cannot cross into
-# the web fork — which is the exact cost the GUI-core separation invariant
-# exists to avoid paying. PaddleOCR via `ocr-rs` covers 50+ languages and is
-# Apache-2.0, but has no WASM; Surya was REJECTED outright and must not be
-# re-evaluated on its accuracy figures, because its weights carry a modified
-# Open RAIL-M licence with a $5M revenue cap, and a field-of-use restriction
-# cannot be bundled in an MIT application.
-#
-# License: MIT OR Apache-2.0. Permissive; no operator flag required
-# (docs/LEGAL.md §6). The 11-crate `rten` runtime beneath it is likewise
-# MIT OR Apache-2.0 throughout, with Apache-2.0-only `flatbuffers` at the
-# bottom — still permissive. The MODEL WEIGHTS are a separate question with a
-# separate answer; see the feature comment.
-ocrs = { version = "0.12.2", optional = true }
-# rten: the inference runtime `ocrs` runs its two models on. A DIRECT
-# dependency because `ocrs` does NOT re-export it, and `OcrEngineParams`'s
-# fields are typed `rten::Model` — so constructing the engine at all requires
-# naming this crate. Gated by the same `ocrs` feature; it has no independent
-# use here. License: MIT OR Apache-2.0.
-rten = { version = "0.24", optional = true }
-rten-tensor = { version = "0.24", optional = true }
-
 # XFA packets (decision 204). MIT OR Apache-2.0, no dependencies of its own;
 # already in the graph via usvg. DTDs are refused (no entity expansion).
 roxmltree = "0.20"
-
-# ocrcer-core: the OCRcer recogniser (`ocrcer` feature). MIT, zero
-# dependencies. VENDORED at `vendor/ocrcer-core`, copied from the newest local
-# OCRcer commit by `tools/sync-ocrcer.py` (operator rule: always the newest
-# local version, which runs ahead of GitHub — decision 160); a stale copy
-# fails `tools/check-ocrcer-vendored.py`. Never a path into `../OCRcer`: Cargo
-# reads every path dependency's manifest, so a clone without it (CI) would not
-# resolve.
-ocrcer-core = { path = "../../vendor/ocrcer-core", version = "=0.2.0", optional = true }
 
 [dev-dependencies]
 # The opening-view test recomputes the camera pdfcer-threed derives.

@@ -4,8 +4,8 @@
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
-    use crate::ocr::addon_manifest::{parse_manifest, to_hex};
-    use crate::ocr::models::*;
+    use crate::addon_manifest::{parse_manifest, to_hex};
+    use crate::models::*;
 
     #[test]
     fn every_pin_is_https_and_a_lowercase_sha256() {
@@ -60,7 +60,7 @@ mod tests {
     #[cfg(feature = "ocrs")]
     #[test]
     fn the_ocrs_set_is_what_the_engine_loads() {
-        use crate::ocr::engine_ocrs::{DETECTION_MODEL, MODEL_DIR, RECOGNITION_MODEL};
+        use crate::engine_ocrs::{DETECTION_MODEL, MODEL_DIR, RECOGNITION_MODEL};
         let set = fetchable_models("ocrs").expect("ocrs is fetchable");
         assert_eq!(set.folder, MODEL_DIR);
         let names: Vec<_> = set.files.iter().map(|f| f.file_name).collect();
@@ -70,7 +70,7 @@ mod tests {
     #[cfg(feature = "paddle")]
     #[test]
     fn the_paddle_sets_are_what_the_engine_loads() {
-        use crate::ocr::engine_paddle::{
+        use crate::engine_paddle::{
             DETECTION_CONFIG, DETECTION_MODEL, INFERENCE_CONFIG, RECOGNITION_MODEL,
         };
         let names = |n| -> Vec<_> {
@@ -98,7 +98,8 @@ mod tests {
 
     #[test]
     fn the_bundled_paddle_set_matches_its_download() {
-        let bundled = include_str!("../../../assets/models/paddle/pdfcer-ocr-model.txt");
+        let bundled =
+            include_str!("../../../pdfcer-core/assets/models/paddle/pdfcer-ocr-model.txt");
         let bundled = parse_manifest(bundled).expect("bundled manifest");
         let fetched = parse_manifest(&fetchable_model(&bundled.name).expect("pinned").manifest())
             .expect("fetched manifest");
@@ -107,7 +108,7 @@ mod tests {
 
     #[test]
     fn the_ocrcer_pin_is_the_vendored_release_model() {
-        let vendored = include_str!("../../../../../vendor/ocrcer-core/VENDORED");
+        let vendored = include_str!("../../../../vendor/ocrcer-core/VENDORED");
         let file = fetchable_model("ocrcer")
             .expect("pinned")
             .files

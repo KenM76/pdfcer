@@ -52,6 +52,30 @@
 //! rather than silently presenting unscored guesses as though they had been
 //! checked. An absent score and a high score must never look the same.
 
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
+
+use pdfcer_fonts::{fontdata, vartext};
+use pdfcer_image_codec as image_codec;
+use pdfcer_import::{image_import, jpeg_write};
+use pdfcer_model::{
+    content, crypto, document, filters, graph, object, page_tree, span, view, writer,
+};
+use pdfcer_redact::image as redact_image;
+use pdfcer_text::{block_layout, text_extract};
+// `engine_ocrcer.rs` is a byte copy of OCRcer's adapter (`tools/sync-ocrcer.py`),
+// which names this crate's items as `crate::ocr::…`.
+#[cfg(feature = "ocrcer")]
+use crate as ocr;
+
 /// Where OCR model files come from — operator-supplied or beside the binary,
 /// never downloaded. See the module's own docs for why a downloader was
 /// proposed and withdrawn.
@@ -75,8 +99,10 @@ mod structure;
 pub mod marker;
 
 /// Keeping those layers separate when an edit folds a page's content.
-pub(crate) mod group;
-pub(crate) mod refold;
+#[doc(hidden)]
+pub mod group;
+#[doc(hidden)]
+pub mod refold;
 
 /// The `ocrs` recogniser, behind the Cargo feature of the same name.
 ///

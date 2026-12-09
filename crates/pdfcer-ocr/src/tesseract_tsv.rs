@@ -15,8 +15,8 @@
 //!
 //! Output order is Tesseract's reading order, which is preserved.
 
-use crate::ocr::{OcrBlock, OcrBlockKind, OcrLine, OcrPage, RecognizedWord};
 use crate::page_tree::Rect;
+use crate::{OcrBlock, OcrBlockKind, OcrLine, OcrPage, RecognizedWord};
 
 /// Columns in a Tesseract TSV row.
 const COLUMNS: usize = 12;
@@ -61,14 +61,14 @@ pub enum TsvError {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::ocr::tesseract_tsv::parse_tsv;
+/// use pdfcer_ocr::tesseract_tsv::parse_tsv;
 ///
 /// let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
 ///            5\t1\t1\t1\t1\t1\t10\t20\t30\t12\t96.5\tHello\n";
 /// let words = parse_tsv(tsv)?;
 /// assert_eq!(words[0].text, "Hello");
 /// assert_eq!(words[0].confidence, Some(0.965));
-/// # Ok::<(), pdfcer_core::ocr::tesseract_tsv::TsvError>(())
+/// # Ok::<(), pdfcer_ocr::tesseract_tsv::TsvError>(())
 /// ```
 pub fn parse_tsv(tsv: &str) -> Result<Vec<RecognizedWord>, TsvError> {
     parse_tsv_page(tsv).map(|page| page.words)
@@ -92,7 +92,7 @@ pub fn parse_tsv(tsv: &str) -> Result<Vec<RecognizedWord>, TsvError> {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::ocr::tesseract_tsv::parse_tsv_page;
+/// use pdfcer_ocr::tesseract_tsv::parse_tsv_page;
 ///
 /// let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
 ///            5\t1\t1\t1\t1\t1\t10\t20\t30\t12\t96\tHello\n\
@@ -101,7 +101,7 @@ pub fn parse_tsv(tsv: &str) -> Result<Vec<RecognizedWord>, TsvError> {
 /// assert_eq!(page.lines.len(), 2);
 /// assert_eq!(page.blocks.len(), 1);
 /// assert_eq!(page.blocks[0].lines, [0, 1]);
-/// # Ok::<(), pdfcer_core::ocr::tesseract_tsv::TsvError>(())
+/// # Ok::<(), pdfcer_ocr::tesseract_tsv::TsvError>(())
 /// ```
 pub fn parse_tsv_page(tsv: &str) -> Result<OcrPage, TsvError> {
     let mut rows = tsv.lines().enumerate();

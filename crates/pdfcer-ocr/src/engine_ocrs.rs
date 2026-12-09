@@ -2,7 +2,7 @@
 //!
 //! # Scope: this file is the ONLY part of OCR that knows a recogniser exists
 //!
-//! Everything else under [`crate::ocr`] — the types, the y-flip, the mode-3
+//! Everything else under [`crate`] — the types, the y-flip, the mode-3
 //! sandwich writer — is engine-independent and always compiled. This module is
 //! the entire surface gated by the `ocrs` Cargo feature, and that is the point
 //! of the split: the operator's decision (2026-08-12) was *"just build for
@@ -57,7 +57,7 @@
 //! [`OcrEngine::recognize`] is contractually required to return **image pixel
 //! coordinates, y-down**, which is exactly what `ocrs` produces, so nothing is
 //! converted here. The flip to PDF user space belongs to
-//! [`words_to_page_space`](crate::ocr::words_to_page_space) and only there, so
+//! [`words_to_page_space`](crate::words_to_page_space) and only there, so
 //! that every engine is wrong or right together. A "helpful" flip in an engine
 //! adapter would produce a text layer that is mirrored *twice* — i.e. correct
 //! — for this engine and mirrored once for the next one, which is the kind of
@@ -69,7 +69,7 @@
 //! crate, not in the `ocrs` library. Nothing reachable from here can fetch
 //! anything, which is how `ARCHITECTURE.md` §1.1's privacy posture stays true
 //! without depending on a denylist to catch a violation. Models are loaded
-//! from disk, through paths [`crate::ocr::models`] resolved.
+//! from disk, through paths [`crate::models`] resolved.
 
 use std::path::{Path, PathBuf};
 
@@ -80,7 +80,7 @@ use crate::page_tree::Rect;
 
 /// The directory name this engine's models are filed under.
 ///
-/// Used with [`crate::ocr::models::resolve_model_dir`]. Engine-specific by
+/// Used with [`crate::models::resolve_model_dir`]. Engine-specific by
 /// design: a second engine's weights are a different format and must not be
 /// found by a search that was looking for these.
 pub const MODEL_DIR: &str = "ocrs";

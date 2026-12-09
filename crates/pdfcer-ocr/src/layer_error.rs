@@ -12,7 +12,7 @@ pub enum OcrLayerError {
     #[error("page index {0} is out of range")]
     PageIndex(usize),
     /// The document is encrypted and this edit is not permitted: see
-    /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted).
+    /// `pdfcer_core::edit::EditError::DocumentEncrypted`.
     #[error("{}", pdfcer_session::session::ENCRYPTED_EDIT_REFUSED)]
     Encrypted,
     /// The recognised page contained no word that could be written.
@@ -27,7 +27,7 @@ pub enum OcrLayerError {
     ///
     /// # Why this is a refusal and not a silent merge
     ///
-    /// [`crate::edit::EditSession::add_ocr_layer`] plans every page against
+    /// `pdfcer_core::edit::EditSession::add_ocr_layer` plans every page against
     /// the graph as it stands **before** the command is committed — that is
     /// what lets a multi-page run be one undo entry. Two entries for one page
     /// would therefore both append to that page's *original* `/Contents`, and
@@ -45,7 +45,7 @@ pub enum OcrLayerError {
     /// The document's `/Size` is smaller than the highest object number in
     /// use, so objects exist that a writer cannot see.
     ///
-    /// The [`crate::text_edit::AddTextError::HiddenObjects`] sibling, refused
+    /// The `pdfcer_core::text_edit::AddTextError::HiddenObjects` sibling, refused
     /// for the same reason and in the same position: allocating a new object
     /// number in a document whose numbering already lies is how a write lands
     /// on top of something.
@@ -65,7 +65,7 @@ pub enum OcrLayerError {
     ObjectNumbersExhausted,
     /// The document is certified and its enforced DocMDP forbids the change.
     ///
-    /// The [`crate::text_edit::add_text`] sibling of this refusal, for the
+    /// The `pdfcer_core::text_edit::add_text` sibling of this refusal, for the
     /// same reason and by the same machinery: writing an OCR layer creates a
     /// content stream and a font and rewrites the page dict, and §12.8.4
     /// Table 258 requires a consumer to enforce `/Perms` -> `/DocMDP`.

@@ -43,8 +43,8 @@ _PRE_ARITH = (
     "pdfcer-print pdfcer-render pdfcer-text pdfcer-vec3 "
     # Moved whole from core, which never denied the lint (Pass 702.2;
     # pdfcer-redact Pass 836.0: ~950 sites, rewriting them risks the
-    # byte-identical redaction output).
-    "pdfcer-redact pdfcer-xfa"
+    # byte-identical redaction output; pdfcer-ocr Pass 837.0).
+    "pdfcer-ocr pdfcer-redact pdfcer-xfa"
 )
 WAIVED: dict[str, set[str]] = {n: {"arithmetic_side_effects"} for n in _PRE_ARITH.split()}
 

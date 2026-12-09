@@ -84,7 +84,7 @@ impl OcrLayerReport {
     ///
     /// Built here rather than at each call site so the GUI and the CLI cannot
     /// disagree about what was disclosed — the same reason
-    /// [`crate::text_edit::add_text`] carries its disclosures on the report.
+    /// `pdfcer_core::text_edit::add_text` carries its disclosures on the report.
     /// Deliberately says **nothing** when there is nothing to say: a report
     /// that always emits a paragraph trains the reader to skip it.
     #[must_use]

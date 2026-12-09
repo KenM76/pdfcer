@@ -17,7 +17,7 @@
 //! line skewed by more than a few degrees is cropped with some of its
 //! neighbours.
 
-use crate::ocr::RecognizedWord;
+use crate::RecognizedWord;
 use crate::page_tree::Rect;
 
 /// Detection post-processing settings (`PostProcess` of a PP-OCR

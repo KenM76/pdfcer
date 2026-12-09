@@ -2,7 +2,7 @@
 //!
 //! The group's `/OC /name BDC … EMC` section is written inside the
 //! `/pdfc_OCR` section, so the marker stays the stream's outermost sequence
-//! ([`super::marker`]) and the layer is still found and removed whole.
+//! ([`marker`](crate::marker)) and the layer is still found and removed whole.
 
 use std::collections::BTreeSet;
 
@@ -83,7 +83,8 @@ pub(crate) fn properties(view: &DocumentView<'_>, resources: &Dict) -> Dict {
 /// and the region groups' (opened after it,
 /// [`OcrLayerOptions::on_region_layer`](super::layer::OcrLayerOptions::on_region_layer)),
 /// distinct and in stream order, the whole layer's group excluded.
-pub(crate) fn layer_groups(
+#[doc(hidden)] // workspace-internal: pdfcer-core
+pub fn layer_groups(
     view: &DocumentView<'_>,
     page: &Page,
     layer: ObjId,

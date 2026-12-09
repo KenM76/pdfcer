@@ -65,7 +65,7 @@ pub(crate) fn v3_rows(rows: &[f32], queries: &[i32], order: &[f32], threshold: f
 #[allow(clippy::indexing_slicing)]
 mod tests {
     use super::*;
-    use crate::ocr::layout::{LayoutClass, decode_rows};
+    use crate::layout::{LayoutClass, decode_rows};
 
     /// Rows and logits from the real model on a synthetic page (a title over
     /// four paragraphs, then a figure), measured with onnxruntime: row order

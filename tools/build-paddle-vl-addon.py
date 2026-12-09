@@ -53,7 +53,7 @@ from pathlib import Path
 
 ENGINE = "paddle-vl"
 MANIFEST = "pdfcer-ocr-model.txt"
-# Must match crates/pdfcer-core/src/ocr/engine_paddle_vl.rs REQUIRED_FILES.
+# Must match crates/pdfcer-ocr/src/engine_paddle_vl.rs REQUIRED_FILES.
 VISION, DECODER, EMBED, EMBED_DATA, TOKENIZER = (
     "vision_encoder.onnx",
     "decoder.onnx",
@@ -61,7 +61,7 @@ VISION, DECODER, EMBED, EMBED_DATA, TOKENIZER = (
     "embedding.onnx.data",
     "tokenizer.json",
 )
-# Must match crates/pdfcer-core/src/ocr/vl_pre.rs and the engine's prompt.
+# Must match crates/pdfcer-ocr/src/vl_pre.rs and the engine's prompt.
 PROCESSOR = {
     "patch_size": 14,
     "merge_size": 2,
@@ -72,7 +72,7 @@ PROCESSOR = {
     "resample": 3,
     "temporal_patch_size": 1,
 }
-LAYOUT = "layout.onnx"  # crates/pdfcer-core/src/ocr/engine_layout.rs LAYOUT_MODEL
+LAYOUT = "layout.onnx"  # crates/pdfcer-ocr/src/engine_layout.rs LAYOUT_MODEL
 CONFIG = {"eos_token_id": 2, "image_token_id": 100295}
 TOKENS = {
     "</s>": 2,
