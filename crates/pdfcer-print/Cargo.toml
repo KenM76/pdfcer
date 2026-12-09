@@ -11,12 +11,15 @@ license.workspace = true
 [features]
 # `compose`: lay a job's sheets out as a new PDF. Optional because it is the
 # one part of this crate that needs the engine.
-compose = ["dep:pdfcer-core"]
+compose = ["dep:pdfcer-core", "dep:pdfcer-import"]
 # Cut marks and n-up borders on composed sheets.
 svg-import = ["compose", "pdfcer-core/svg-import"]
 
 [dependencies]
 pdfcer-core = { workspace = true, optional = true }
+# The Flate and JPEG encoders `compose::raster_sheets` writes sheet images
+# with; already in the tree through pdfcer-core, so no new licence.
+pdfcer-import = { workspace = true, optional = true }
 # Declared here rather than inherited: the workspace root deliberately
 # declares only the internal path dependencies, and each member names its
 # own external crates (root manifest, "Internal path dependencies").

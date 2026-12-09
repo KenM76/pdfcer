@@ -1429,6 +1429,7 @@ dependencies = [
  "icccer-profile",
  "pdfcer-core",
  "pdfcer-emf",
+ "pdfcer-import",
  "pdfcer-render",
  "roxmltree",
  "thiserror",

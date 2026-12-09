@@ -4266,6 +4266,25 @@ sends when the job needs it, and a shell calls the same function.
   `MixedRotations(&'static str)` (n-up or a booklet over pages whose
   `/Rotate` differ), `Imposition(ImpositionError)`, `NoPages`,
   `StrokesUnavailable`, `Engine(Box<dyn Error + Send + Sync>)`.
+- **Rendered sheets as a PDF** (request G352; feature `compose`):
+  `raster_sheets(sheets: &[RasterSheet<'_>], options: &RasterOptions) ->
+  Result<Vec<u8>, RasterSheetsError>` writes one page per sheet, the page
+  exactly the sheet's physical size and the image filling it — the route
+  for raster-only print options (print as image, plates, black only, an
+  output profile) to a device that takes only a PDF. `RasterSheet::rgb(rgba,
+  width_px, height_px, size_pt)` → `/DeviceRGB`; `RasterSheet::plate(..)` →
+  `/DeviceGray`, grey = each pixel's darkest channel over white (plates are
+  marked, never detected from R == G == B). `rgba` is premultiplied RGBA8 as
+  `pdfcer_render` produces; alpha is composited onto white, no `/SMask`.
+  `RasterOptions { compression, limits }` (`#[non_exhaustive]`, `Default`,
+  `with_compression`, `with_limits`): `RasterCompression::Flate` (default,
+  lossless) or `Jpeg { quality: 1..=100 }`; `limits: DecodeLimits` bounds the
+  predicted peak of the whole job (`memory_budget`) and each sheet
+  (`max_pixels`) before anything is encoded. `RasterSheetsError`
+  (`#[non_exhaustive]`, each names the 0-based `sheet`): `NoSheets`,
+  `EmptySheet`, `BufferLength` (not `w × h × 4`), `BadSize` (not positive
+  and finite), `TooManyPixels`, `OverBudget`, `JpegQuality`, `JpegTooLarge`
+  (a side over 65 535), `FileTooLarge`, `Encode`. Same sheets, same bytes.
 - `pdfcer_print::pdf_direct::FallbackReason::{DriverOnlyOption,
   NoNetworkAddress, NoPdf, Unreachable, CannotCompose}`
   (`#[non_exhaustive]`, not feature-gated); `keyword()` and `Display` give

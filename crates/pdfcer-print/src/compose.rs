@@ -23,7 +23,9 @@ use crate::{Orientation, ScaleMode};
 
 mod booklet;
 mod impose;
+mod raster;
 pub use impose::{ImposeError, Imposition, SheetError, drop_annotations, impose, parse_sheet_size};
+pub use raster::{RasterCompression, RasterOptions, RasterSheet, RasterSheetsError, raster_sheets};
 
 /// Why a job could not be composed into a PDF. Each prints as a plain
 /// sentence fit for a report line.
