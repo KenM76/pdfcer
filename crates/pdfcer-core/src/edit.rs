@@ -246,6 +246,7 @@ mod optimize_objects;
 mod optimize_resubset;
 mod optimize_smooth;
 mod optimize_starts;
+pub(crate) mod lower_version;
 mod optimize_version;
 pub use markup_respan::TextMarkupRespan;
 mod link;

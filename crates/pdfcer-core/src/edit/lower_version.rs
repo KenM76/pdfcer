@@ -11,11 +11,11 @@
 
 use std::fmt;
 
-use super::{FloorOptions, VersionFloor, version_floor_with};
+use super::EditSession;
 use crate::PdfVersion;
 use crate::document::{DocError, Document};
-use crate::edit::EditSession;
 use crate::object::Provenance;
+use crate::optimize::{FloorOptions, VersionFloor, version_floor_with};
 use crate::writer::{self, RebuildOptions, RebuildReport, SaveOptions, WriteError};
 use crate::xref::SectionShape;
 
