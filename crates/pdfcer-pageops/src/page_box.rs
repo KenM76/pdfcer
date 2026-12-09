@@ -79,6 +79,8 @@ pub struct PageBoxChange {
 }
 
 impl PageBoxChange {
+    /// The crop-box outcome in the shape the other boxes report, so one verb
+    /// can serve all five.
     pub(crate) fn from_crop(change: CropBoxChange) -> Self {
         Self {
             page_index: change.page_index,
