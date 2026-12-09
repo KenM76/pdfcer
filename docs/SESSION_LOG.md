@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1901st filing) — `Pass 839.0` and `Pass 840.0` shipped: `pdfcer-samples` crate, `hand_sig` and Bezier helpers move (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**
+- `5fc0072b` (`839.0`, worker `e964957d`): new tier-0 crate `pdfcer-samples` (`Raster`, deskew detect/rotate, `resample_with`, OCR `Kernel`/`coeffs`); `pdfcer-ocr` re-exports the kernel; `pdfcer_core::deskew` keeps its public paths; `image_resample.rs` deleted. 39 checked/saturating fixes for `arithmetic_side_effects`; two unreachable edge cases changed (`Raster::get`/`put` on a non-byte-packing depth; `resample_with` size overflow -> empty `Vec`). Core 193,487 -> 192,965; ocr 10,837 -> 10,739; samples 732. 5,235 passed, 0 failed (core `--no-default-features --lib` 1,190); wasm32 check passes. A/B over 9 fixtures: 183 outputs and logs byte-identical.
+- `0471d1f1` + `6312fbc0` (`840.0`): `hand_sig` -> `pdfcer-vector` (new direct deps `pdfcer-fonts`, `thiserror`; two helpers hidden `pub`); `cubic_at` and `dist_sq_point_segment` -> `pdfcer-geom`; `optimize/fragments.rs` calls `pdfcer_model::reach::collect_references`; DXF export drops its duplicate `cubic_at`. Clears optimize's `smooth_fit.rs` and `fragments` tangles. 5,289 passed, 0 failed. A/B 20 outputs byte-identical.
+- `989d6bf1` (fmt fix) "style(core): rustfmt the lib.rs re-export order after the crate moves": CI's `cargo fmt --check` was red on pushed `2a4631b7` (the `838.0` filing) because core `lib.rs` re-exports from the `837.0`/`838.0` moves were out of rustfmt's order. The workers' format checks ran inside nested worktrees, where `cargo fmt` checks nothing (already in engineer memory). `rustfmt --check` over every tracked crate file is now clean (engineer-reported).
+- Edited: `ROADMAP.md` (Shipped `840.0`, `839.0`; Next up head), `ARCHITECTURE.md` §3 (new `pdfcer-samples` block; no vector or geom block exists there to amend), `NEXT_SESSION.md`. `FEATURES.md`: **not touched** (no row cites a moved source path). **Decisions:** none (235 governs; next free 236). `xc: none "pure crate move"`.
+- **Sweep (hard rule 11), by `Grep`:** no citation of the old `deskew`, `hand_sig` or `image_resample` source paths in `docs/` (outside `docs/history`), `tools/`, `.gitattributes` or `.github`. Not checked from here: `crates/` doc comments and `docs/core-api` prose naming `Raster` or `rotate_samples` via `pdfcer_core::deskew` (they were crate-private, so likely none).
+
+**Still in flight:** nothing filed open. `optimize` remainder (planning pass, in `ROADMAP.md` Next up head): move `lower_version()` into `edit/optimize_version.rs`; break the fontsub -> preflight -> optimize cycle; about six new edges; 25 test files build an `EditSession`; `prepress/mod.rs:85` calls `optimize::glyph_usage::find_overprint`.
+
+**For next session:** the `optimize` split from the plan above, then `pageops` and the vector remnant, then `702.3`-`702.6`. Next free Pass `841.0`; decision 236.
+
 ## 2026-12-09 (1900th filing) — `Pass 837.0` shipped: OCR leaves `pdfcer-core` for the new `pdfcer-ocr` crate (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**

@@ -678,6 +678,28 @@ D:\Dev\pdfcer\
                                    stay in core. About 20 items core's edit
                                    session uses are `#[doc(hidden)] pub`. No
                                    GUI or network dependency.
+    pdfcer-samples\             <- (`Pass 839.0`, `5fc0072b`, `X161`) packed
+                                   image-sample code (ISO 32000-2 §8.9.3
+                                   layout), tier 0, no new layering edge:
+                                   `Raster`, skew detection and rotation
+                                   (`detect_skew`, `SkewEstimate`,
+                                   `MAX_SKEW_DEGREES`, `detect_in_samples`,
+                                   `rotate_samples`), the resampler
+                                   `resample_with`, and the OCR resampling
+                                   `Kernel`/`coeffs` (formerly
+                                   `pdfcer-ocr`'s `upscale`; ocr re-exports
+                                   them). Core's `deskew` is re-exports plus
+                                   the document-level verb; `Raster`,
+                                   `detect_in_samples` and `rotate_samples`
+                                   are no longer re-exported from core.
+                                   Passes the engine lint policy
+                                   (`arithmetic_side_effects`); checked wasm32.
+                                   Also `Pass 840.0` (`0471d1f1`): `hand_sig`
+                                   lives in `pdfcer-vector` (core re-exports
+                                   it) and the Bezier helpers `cubic_at`,
+                                   `dist_sq_point_segment` in `pdfcer-geom`'s
+                                   `geometry` (core's `vector::path_geom`
+                                   re-exports them).
     pdfcer-core\                <- COS object model, tokenizer, xref (table + stream),
                                    object streams, incremental-update writer, filters,
                                    fonts, color spaces, encryption/decryption, digital
