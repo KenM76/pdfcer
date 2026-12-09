@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1903rd filing) — `v0.196.0` release in progress: version bump `757ea0fe`
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and had no shell):**
+- Bump commit `757ea0fe` ("chore: bump version to 0.196.0"): workspace version and internal crate pins in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, 0.195.0 -> 0.196.0. `fuzz/Cargo.lock` also picked up `pdfcer-samples` and the dependency edges from `838.0`-`840.0` (it had been stale).
+- Carries everything since `v0.195.0` (tag on `36fb9379`): `837.0` (OCR to `pdfcer-ocr`), `838.0` (DXF to `pdfcer-structure`, paper to `pdfcer-model`), `839.0` (`pdfcer-samples`), `840.0` (`hand_sig` to `pdfcer-vector`, geom helpers), `841.0` (`G353` raster sheet placement), CI fmt fix `989d6bf1`. Previous filing `85e32571` (1902nd).
+- Edited: `ROADMAP.md` (the five Shipped headings re-marked "releasing in `v0.196.0`"; Next up head), `NEXT_SESSION.md`. `FEATURES.md`: no change (release bookkeeping only). **Decisions:** none (next free 236).
+
+**Still in flight:** the release. The `G353` round is complete (`G352`, `G353` both answered).
+
+**For next session:** push, read CI from GitHub, tag `v0.196.0` on the commit filing this bump once CI is green, package, fresh-folder smoke, publish; OneDrive slot `pdfcer1` (`pdfcer2` holds `0.195.0`). Then the `optimize` split plan from the 1901st entry. Next free Pass `842.0`.
+
 ## 2026-12-09 (1902nd filing) — `Pass 841.0` shipped: a raster print sheet can place its bitmap in a rectangle (`G353`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and had no shell, so the python gates were not run from here):**
