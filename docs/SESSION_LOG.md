@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-09 (1914th filing) — `Pass 852.0` shipped: outline edit verbs move from core into `pdfcer-annot` (`X161`); work PAUSED by the operator
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 852.0` (decisions 230, 234, 235; minted and shipped here): `6ed6df5e` (worker original `e740de3b`). Eight outline verbs plus the append used by merge / insert-pages move to `pdfcer_annot::verbs::outline` (`#[doc(hidden)]`); `OutlinePlacement`, `OutlineMove`, `OutlinePasteOutcome` to `pdfcer_annot::outline_change`, re-exported from `pdfcer_core::edit`; undo `coalesce` to `pdfcer_session::fold` with a new `SessionHost::in_undo_group` hook. No new crate, no layering edge.
+- Stayed in core: `merge_outline`, `carry_inserted_outline` (cycle via pageops); `named_destination_reference` (closure).
+- Twins collapsed (five): `/Count` ancestor walk, outline-root creation, page-destination resolution, sibling splice / unlink, item lookup.
+- **Behaviour changes, cyclic fixtures only (engineer-reported):** both of two edits to one object now kept; delete no longer leaves `/Next` at the deleted item; adding under an item that is its own last child links the new bookmark but displaces the sibling chain hanging there. Intended fix: a parent exactly 32 levels deep now updates the root count on move / open. **No dedicated test (owed).**
+- Debt: four baseline entries deleted; `edit.rs` 31,987 -> 31,281; `EditSession` methods 807 -> 798. Core production lines (worker counter) 93,908 -> 92,439 (-1,469).
+- A/B: 17,136 comparisons over 441 fixtures (8,913 succeeded, 8,223 refused): 16,752 identical, 370 encrypted differing only by random IV, 14 real differences all in `fixtures/synthetic/outline/cycle.pdf`.
+- Tests: 6,022 passed, 0 failed, 4 ignored (session, annot, core, cli, all features); 4,435 core + 131 CLI without default features; clippy, wasm32, rustfmt clean. Not verified locally: full workspace tests, macOS check, licence checks (CI covers). Pre-existing: full `cargo doc -D warnings` fails on private-item links in `pdfcer-structure/src/export/dxf.rs` (CI's flag passes).
+- Edited: `ROADMAP.md` (Shipped `852.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged. **Decisions:** none (next free 236); next free Pass `853.0`.
+
+**Still in flight:** nothing. **Operator paused work after this Pass** ("Finish up what you are working on and pause work"). `842.0`, `843.0`, `845.0`-`852.0` are on `x-filing`, unreleased. Prior filing `cf1c58aa` (1913th) is pushed and CI passed (engineer-reported).
+
+**For next session:** resume the crate splits only when the operator says so; next candidate `object_handle` or `text_handle`. Owed: dedicated tests for the 32-level parent count fix and the cyclic displaced-chain case; `Pass 844.0` (Backlog); why every `merge-document` A/B case was refused on both sides. Standing: report core line count after each move (core is now 92,439).
+
 ## 2026-12-09 (1913th filing) — `Pass 851.0` shipped: ce dimension edit verbs move from core into `pdfcer-dimension` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
