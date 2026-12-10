@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-10 (1915th filing) — the reference vector editor is no longer named in the repository
+
+- `0bd5354c` (operator: no mention of it in the repository). Wording only, plus two small changes: `clipboard_read::SOURCES` loses that program's private SVG format (8 -> 7; `image/svg+xml` is still read), and the two optional import oracles take the program from `PDFCER_SVG_ORACLE` instead of a fixed path. Earlier commits are not rewritten.
+- The vector-editing RAG folder is now `D:\Dev\Rag-Specialized\Vector_Features\`; its agent is `pdfcer-vector-librarian`.
+- Tests: `pdfcer-emf`, `pdfcer-cli`, `pdfcer-vector` pass.
+
 ## 2026-12-09 (1914th filing) — `Pass 852.0` shipped: outline edit verbs move from core into `pdfcer-annot` (`X161`); work PAUSED by the operator
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
