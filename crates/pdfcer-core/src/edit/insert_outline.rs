@@ -10,6 +10,7 @@ use crate::pageops::references::{DestinationResolver, MAX_OUTLINE_ITEMS};
 use crate::pageops::{InsertOptions, InsertedOutline};
 use crate::textstring::encode_text_string;
 use crate::view::DocumentView;
+use pdfcer_annot::verbs::outline::append_outline_items;
 
 /// Deepest source outline level read (`ARCHITECTURE.md` §10).
 const MAX_DEPTH: usize = 32;
@@ -86,10 +87,10 @@ impl EditSession {
         out.items = out.from_source;
         if let InsertedOutline::UnderParent(title) = &opts.outline {
             let parent = self.heading(title, first_page, &top, scratch)?;
-            self.append_outline_items(&[parent], 1, scratch)?;
+            append_outline_items(&mut self.core, &[parent], scratch)?;
             out.items += 1;
         } else {
-            self.append_outline_items(&top, out.items, scratch)?;
+            append_outline_items(&mut self.core, &top, scratch)?;
         }
         Ok(out)
     }

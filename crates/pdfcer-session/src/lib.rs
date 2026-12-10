@@ -1,6 +1,7 @@
 //! The edit-session base of pdfcer (decision 230): what every feature crate
 //! shares about an edit — the overlay ([`session`]), the command log
-//! ([`history`], [`kind`], [`history_codec`]), commit/undo/redo ([`apply`]),
+//! ([`history`], [`kind`], [`history_codec`]), commit/undo/redo ([`apply`],
+//! [`fold`]),
 //! [`checkpoint`], the save-time diff ([`save`]) and the signature census
 //! ([`signature_status`]). Depends on `pdfcer-model` only; `pdfcer-core`'s
 //! `EditSession` wraps it and re-exports its types at their old paths.
@@ -21,6 +22,7 @@ pub mod apply;
 pub mod carry;
 pub mod checkpoint;
 pub mod clip;
+pub mod fold;
 pub mod history;
 pub mod history_codec;
 pub mod history_kind;

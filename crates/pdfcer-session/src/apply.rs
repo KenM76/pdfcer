@@ -40,6 +40,11 @@ pub trait SessionHost {
     fn on_evict(&mut self, entry: Entry) {
         crate::checkpoint::note_eviction(self.core_mut(), entry);
     }
+    /// Whether the host folds every commit into an open undo group itself,
+    /// so [`crate::fold::coalesce`] has nothing left to fold.
+    fn in_undo_group(&self) -> bool {
+        false
+    }
     /// Checked last on every commit.
     fn postcondition(&self) {}
 }

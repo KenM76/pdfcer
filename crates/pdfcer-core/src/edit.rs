@@ -164,7 +164,9 @@ pub use pdfcer_annot::annot_change::{
     AnnotationFlagsChange, AnnotationLayerChange, AnnotationMove, AnnotationOpenChange,
     AnnotationRotate, AnnotsReorder, ArrayOrderGoverns, PageTabs, RectDerivation,
 };
+pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
 use pdfcer_annot::verbs::geometry::{transformed_box_bound, translated_geometry};
+use pdfcer_annot::verbs::outline::append_outline_items;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
@@ -322,7 +324,6 @@ use crate::annot_author::{
     self, CaretSpec, FileAttachmentSpec, MarkupSpec, ScreenSpec, SoundSpec, TextAnnotSpec,
 };
 use crate::crypto::PermissionBit;
-use crate::outline::dest_array;
 // `Pass 292.0`: the stamp-parameter types live in `annot`, where the parse
 // they describe lives, and are re-exported here because `EditSession` is where
 // a caller meets them.
@@ -377,6 +378,7 @@ use pdfcer_session::save::flate_encode_for_save;
 pub use pdfcer_session::apply::MAX_UNDO_DEPTH;
 
 use pdfcer_session::apply::{self, SessionHost};
+use pdfcer_session::fold;
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
 use pdfcer_session::pending::PendingGraph;
@@ -397,71 +399,6 @@ type FormEditParts = (
     Vec<ObjectWrite>,
 );
 
-/// Add one visible item to `d`'s `/Count`, returning **whether `d` is open**
-/// afterwards — which is what tells the caller whether to keep walking up.
-///
-/// # One function for two quantities, and why that is not the trap
-///
-/// [`EditSession::add_outline_item`] opens by warning that a root's `/Count`
-/// and an item's count **different things**. It would follow that they need
-/// different code, and this function deliberately does not provide it. The
-/// arithmetic coincides:
-///
-/// - **absent** — an item with no `/Count` is a leaf, a root with no
-///   `/Count` has no open items; both gain `1`;
-/// - **positive** — both increment;
-/// - **negative** — meaningful only on an item, where the sign is the
-///   closed flag. A negative *root* count is malformed (a root has no
-///   open/closed state), and the item rule handles it in the direction
-///   minimal-diff wants: the magnitude grows and the file's own sign is
-///   preserved, rather than pdfcer silently normalising a value it did not
-///   author. The reader takes the same posture — `lying-counts.pdf` is
-///   *reported* through `root_count_disagreement`, never repaired.
-///
-/// So the distinction lives where it belongs — in the **caller deciding
-/// whether to call this at all** for a given node, which is the entire
-/// content of the propagation rule — and not in a branch here that no
-/// well-formed document could tell apart. An earlier version did take an
-/// `is_item` flag; sabotaging that flag left the whole suite green, which is
-/// the measurement that removed it.
-fn bump_outline_count(d: &mut Dict) -> bool {
-    adjust_outline_count(d, 1)
-}
-
-/// Adjust an outline node's `/Count` by `delta` **visible items**, preserving
-/// the sign convention, and report whether the node is OPEN (`Pass 156.0`).
-///
-/// # `/Count` is two different quantities, and this handles the item one
-///
-/// §12.3.3 Table 153: on an ITEM, `/Count` counts visible **descendants**,
-/// excluding the item itself, and its **sign carries the open/closed state** —
-/// positive is open, negative is closed with the magnitude being what *would*
-/// be visible. Table 152's root `/Count` is a different quantity (it INCLUDES
-/// the top-level items) and *"cannot be negative"*. The spec corpus calls
-/// confusing the two the single most common error against this clause.
-///
-/// So a delta is applied to the MAGNITUDE and the sign is preserved: adding
-/// two visible items under a closed node takes `-3` to `-5`, not to `-1`.
-///
-/// A node whose magnitude reaches zero loses `/Count` entirely, because
-/// Table 153 makes it *"required if the item has any descendants"* — a leaf
-/// carrying `/Count 0` is a leaf claiming to be a collapsed subtree.
-fn adjust_outline_count(d: &mut Dict, delta: i64) -> bool {
-    let current = match d.get(b"Count") {
-        Some(Object::Integer(n)) => *n,
-        _ => 0,
-    };
-    let open = current >= 0;
-    let magnitude = current.saturating_abs().saturating_add(delta).max(0);
-    if magnitude == 0 {
-        d.remove(b"Count");
-    } else {
-        let signed = if open { magnitude } else { -magnitude };
-        d.insert(Name::from(b"Count"), Object::Integer(signed));
-    }
-    open
-}
-
 impl EditSession {
     /// The object a referrer writes to name the destination `name`, or
     /// [`EditError::NamedDestinationNotFound`] when nothing defines it.
@@ -472,141 +409,6 @@ impl EditSession {
                 name: String::from_utf8_lossy(name).into_owned(),
             })
     }
-}
-
-/// A stable, operator-showable word for a destination pdfcer cannot author,
-/// carried in [`EditError::UnsupportedDestination`].
-///
-/// Named rather than numbered so a shell can put the refusal in front of a
-/// person without a lookup table, and so the four refusals stay
-/// distinguishable in a log: they fail for different reasons and only two of
-/// them are ever likely to become supported.
-fn destination_kind(d: &crate::outline::Destination) -> &'static str {
-    d.kind_token()
-}
-
-/// Where a bookmark should land when [`EditSession::move_outline_item`]
-/// moves it (`Pass 161.0`).
-///
-/// # Why a placement enum rather than an index
-///
-/// The obvious signature is `move_outline_item(item, new_parent, index)`,
-/// and it is wrong for this data structure. An outline's siblings are a
-/// **doubly-linked list** (§12.3.3 Table 153: `/Prev`, `/Next`), not an
-/// array — there is no stored index, so an index parameter would have to be
-/// *counted* by walking the chain, and every caller holding one would be
-/// holding a number that silently goes stale the moment any sibling is added
-/// or removed. A shell that reads a panel, lets the operator drag a row, and
-/// then calls with the index it read has a race with its own undo stack.
-///
-/// The anchors below are **object ids**, which do not go stale: a bookmark
-/// that still exists is still a valid anchor, and one that does not is
-/// refused by name via [`EditError::OutlineItemNotFound`] instead of
-/// silently landing in the wrong slot.
-///
-/// # The four cases cover both halves of the operation
-///
-/// *Reordering* (same parent, new position) is [`Self::Before`] /
-/// [`Self::After`] against a current sibling. *Re-parenting* (nesting under
-/// a different bookmark, or promoting to top level) is [`Self::FirstChild`]
-/// / [`Self::LastChild`] with the new parent — or the same `Before`/`After`
-/// against a sibling that happens to live somewhere else, which does both at
-/// once. There is deliberately no separate "promote"/"demote" verb: those are
-/// this enum with a different anchor, and a second spelling of one operation
-/// is exactly how two implementations of one rule come to disagree (`R171`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum OutlinePlacement {
-    /// Become the **first** child of `parent`, or of the outline root when
-    /// `parent` is `None` — that is, the first top-level bookmark.
-    ///
-    /// `None` means the root explicitly, mirroring
-    /// [`EditSession::add_outline_item`]'s `parent` parameter, so "make this
-    /// a top-level bookmark" does not require the caller to know the root's
-    /// object id (which is not part of pdfcer's public surface).
-    FirstChild {
-        /// The destination parent, or `None` for the outline root.
-        parent: Option<ObjId>,
-    },
-    /// Become the **last** child of `parent`, or the last top-level bookmark
-    /// when `parent` is `None`.
-    ///
-    /// This is the placement [`EditSession::add_outline_item`] uses for a new
-    /// item, so "move it back where a fresh one would go" is expressible.
-    LastChild {
-        /// The destination parent, or `None` for the outline root.
-        parent: Option<ObjId>,
-    },
-    /// Become the sibling immediately **before** `sibling`, under whatever
-    /// parent `sibling` currently has.
-    ///
-    /// The destination parent is *derived* from the anchor rather than passed
-    /// alongside it, because passing both admits a combination that cannot be
-    /// satisfied — an anchor that is not a child of the stated parent — and
-    /// the only honest responses to that are a refusal for a contradiction
-    /// the caller did not intend, or silently believing one of the two.
-    Before {
-        /// The bookmark to land in front of.
-        sibling: ObjId,
-    },
-    /// Become the sibling immediately **after** `sibling`, under whatever
-    /// parent `sibling` currently has.
-    After {
-        /// The bookmark to land behind.
-        sibling: ObjId,
-    },
-}
-
-/// What [`EditSession::move_outline_item`] did — the off-canvas disclosure
-/// for a move (`Pass 161.0`).
-///
-/// # Why the verb returns a report instead of `()`
-///
-/// Project rule 4 (*fuzzy, never sneaky*) requires that anything pdfcer worked
-/// out for itself is **disclosed**, and a move has two such facts that the
-/// caller did not state and cannot see: whether the item actually went
-/// anywhere, and how much navigation travelled with it.
-///
-/// `moved` exists because *"put it after the bookmark it is already after"*
-/// is a legitimate request with a legitimate answer — nothing — and the two
-/// ways of reporting nothing are both bad. Returning `Ok(())` makes a no-op
-/// indistinguishable from a real move, so an undo control offers an entry
-/// that undoes nothing. Returning an error makes a harmless request look like
-/// a failure, which is worse: a shell rebuilding an outline top-down issues
-/// redundant moves *by construction*. So a no-op writes **no objects and
-/// creates no undo entry**, and says so here.
-///
-/// `visible_items` is the count a `/Count` propagation moved between the two
-/// branches — the item plus its visible descendants, which is **not** its
-/// subtree size when the item is collapsed. A shell can say *"moved 1
-/// bookmark (7 nested)"* only if the core tells it; recomputing it shell-side
-/// would be a second implementation of the sign convention documented on
-/// [`EditSession::add_outline_item`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct OutlineMove {
-    /// Whether anything was written. `false` means the requested placement is
-    /// where the bookmark already was; no objects changed and no undo entry
-    /// was created.
-    pub moved: bool,
-    /// The parent the bookmark had before the move. Equal to `to_parent` on a
-    /// pure reorder.
-    pub from_parent: ObjId,
-    /// The parent the bookmark has after the move.
-    pub to_parent: ObjId,
-    /// Whether the move crossed parents (`from_parent != to_parent`) rather
-    /// than reordering within one.
-    ///
-    /// Carried separately from comparing the two ids because it is the fact a
-    /// disclosure sentence turns on — *"moved"* versus *"nested under"* — and
-    /// a shell deriving it independently is a second place for the two to
-    /// disagree.
-    pub reparented: bool,
-    /// How many items the move carried for `/Count` purposes: the bookmark
-    /// itself plus its **visible** descendants. A collapsed bookmark reports
-    /// `1` however large its subtree is, per §12.3.3 Table 153's sign
-    /// convention.
-    pub visible_items: usize,
 }
 
 /// A choice field's `/Opt` array (§12.7.4.4).
@@ -12764,85 +12566,12 @@ impl EditSession {
     /// - Fold **immediately** after the verbs, before anything else can push a
     ///   command. There is no handle identifying which commands are yours.
     pub fn coalesce_last(&mut self, count: usize, kind: CommandKind) -> bool {
-        if self.in_undo_group() {
-            return true;
-        }
-        self.coalesce_top(count, kind)
+        fold::coalesce(self, count, kind)
     }
 
     /// [`Self::coalesce_last`] without the undo-group check.
     fn coalesce_top(&mut self, count: usize, kind: CommandKind) -> bool {
-        if count == 0 {
-            return true;
-        }
-        if self.core.undo.len() < count {
-            return false;
-        }
-        if count == 1 {
-            // Already one entry -- but it is labelled with the DESTINATION
-            // verb's kind (`DeleteAnnotation`), not the gesture's. Relabel
-            // it, so an undo control after a one-target cut says "undo cut"
-            // rather than "undo delete". See `CommandKind::CutSelection` for
-            // why that difference is a promise about the clipboard rather
-            // than a wording preference.
-            if let Some(last) = self.core.undo.last_mut() {
-                last.kind = kind;
-            }
-            return true;
-        }
-        let at = self.core.undo.len() - count;
-        let group: Vec<Entry> = self.core.undo.split_off(at);
-
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut object_at: BTreeMap<ObjId, usize> = BTreeMap::new();
-        let mut removals: Vec<Removal> = Vec::new();
-        let mut removal_at: BTreeMap<ObjId, usize> = BTreeMap::new();
-        let mut trailer: Option<(Dict, Dict)> = None;
-
-        for Entry { command, .. } in group {
-            for write in command.objects {
-                match object_at.get(&write.id) {
-                    // Seen before: keep the EARLIEST `before` (the state the
-                    // group started in) and take the LATEST `after`.
-                    Some(&slot) => {
-                        if let Some(existing) = objects.get_mut(slot) {
-                            existing.after = write.after;
-                        }
-                    }
-                    None => {
-                        object_at.insert(write.id, objects.len());
-                        objects.push(write);
-                    }
-                }
-            }
-            for removal in command.removals {
-                match removal_at.get(&removal.id) {
-                    Some(&slot) => {
-                        if let Some(existing) = removals.get_mut(slot) {
-                            existing.is_deleted = removal.is_deleted;
-                        }
-                    }
-                    None => {
-                        removal_at.insert(removal.id, removals.len());
-                        removals.push(removal);
-                    }
-                }
-            }
-            if let Some((before, after)) = command.trailer {
-                trailer = Some(match trailer {
-                    Some((first_before, _)) => (first_before, after),
-                    None => (before, after),
-                });
-            }
-        }
-
-        self.core.undo.push(Entry::new(Command {
-            kind,
-            objects,
-            removals,
-            trailer,
-        }));
-        true
+        fold::coalesce_top(&mut self.core.undo, count, kind)
     }
 
     /// Apply a command, push it on the undo stack, and invalidate redo.
@@ -12993,6 +12722,9 @@ impl SessionHost for EditSession {
     }
     fn after_push(&mut self) {
         self.fold_into_group();
+    }
+    fn in_undo_group(&self) -> bool {
+        self.in_undo_group()
     }
     fn postcondition(&self) {
         self.debug_assert_page_tree_still_walks();
@@ -15028,30 +14760,6 @@ pub struct FieldDeletion {
     /// (`R55`), so this number is a floor for scripted forms rather than a
     /// total.
     pub action_targets_orphaned: usize,
-}
-
-/// What pasting a bookmark subtree did (`Pass 172.0`).
-///
-/// Two counts, and the second is the one a shell must surface: a bookmark
-/// whose destination was dropped still appears in the panel, still has its
-/// title, and simply does nothing when clicked. Nothing on screen
-/// distinguishes it from one that navigates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub struct OutlinePasteOutcome {
-    /// How many bookmarks arrived, counting every descendant.
-    pub items_pasted: usize,
-    /// How many arrived **without their destination**, because it named a
-    /// page this document does not have.
-    ///
-    /// Not clamped to the last page: a bookmark that navigates confidently to
-    /// the wrong place is worse than one that plainly does not navigate, and
-    /// §12.3.3 permits an item with no destination.
-    ///
-    /// Ask
-    /// [`OutlineClip::deepest_page`](crate::outline::OutlineClip::deepest_page)
-    /// **before** the press to say this number in advance rather than after.
-    pub destinations_dropped: usize,
 }
 
 /// One occurrence of a search term in the document's page text.
@@ -25627,105 +25335,8 @@ impl EditSession {
             scratch.insert(id, Object::Dict(item));
         }
 
-        self.append_outline_items(&new_top, carried, scratch)
-            .map(|()| carried)
-    }
-
-    /// Splice `new_top` onto the end of this document's top-level outline
-    /// chain, creating `/Outlines` if absent, and add `carried` to the root's
-    /// `/Count`.
-    fn append_outline_items(
-        &mut self,
-        new_top: &[ObjId],
-        carried: usize,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<(), EditError> {
-        let Some(&first_new) = new_top.first() else {
-            return Ok(());
-        };
-        let catalog_id = self.graph().catalog_id().ok_or(EditError::NotADictionary {
-            id: ObjId::new(0, 0),
-            key: "Root",
-        })?;
-        let (root_id, mut root) = match self.outline_root() {
-            Some(pair) => pair,
-            None => {
-                let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
-                    return Err(EditError::NotADictionary {
-                        id: catalog_id,
-                        key: "Root",
-                    });
-                };
-                let id = ObjId::new(self.alloc_number()?, 0);
-                catalog.insert(Name::from(b"Outlines"), Object::Reference(id));
-                scratch.insert(catalog_id, Object::Dict(catalog));
-                let mut d = Dict::new();
-                d.insert(Name::from(b"Type"), Object::Name(Name::from(b"Outlines")));
-                (id, d)
-            }
-        };
-
-        // Link the arrivals after the existing last sibling, and re-point
-        // each arrival's `/Parent` at this root — the source's root is not
-        // this one, and the copy drops `/Parent` anyway.
-        let prev_last = match root.get(b"Last") {
-            Some(Object::Reference(r)) => Some(*r),
-            _ => None,
-        };
-        if let Some(prev) = prev_last {
-            if let Some(Object::Dict(mut pd)) = scratch
-                .get(&prev)
-                .cloned()
-                .or_else(|| self.value(prev).cloned())
-            {
-                pd.insert(Name::from(b"Next"), Object::Reference(first_new));
-                scratch.insert(prev, Object::Dict(pd));
-            }
-            if let Some(Object::Dict(mut fd)) = scratch.get(&first_new).cloned() {
-                fd.insert(Name::from(b"Prev"), Object::Reference(prev));
-                scratch.insert(first_new, Object::Dict(fd));
-            }
-        } else {
-            root.insert(Name::from(b"First"), Object::Reference(first_new));
-        }
-        for id in new_top {
-            if let Some(Object::Dict(mut d)) = scratch.get(id).cloned() {
-                d.insert(Name::from(b"Parent"), Object::Reference(root_id));
-                scratch.insert(*id, Object::Dict(d));
-            }
-        }
-        if let Some(&last_new) = new_top.last() {
-            root.insert(Name::from(b"Last"), Object::Reference(last_new));
-        }
-
-        // The root's `/Count` counts VISIBLE items at every level (§12.3.3),
-        // and `carried` is every item in the arriving subtrees — including
-        // ones under a collapsed parent, which are not visible. Rather than
-        // re-derive visibility here, the count is recomputed from the tree by
-        // the reader's own rule at save time... which pdfcer does not do. So
-        // it is set from the arrivals' own declared counts instead, which is
-        // what the source already computed for the same subtrees.
-        let mut visible = 0i64;
-        for id in new_top {
-            visible += 1;
-            if let Some(Object::Dict(d)) = scratch.get(id)
-                && let Some(Object::Integer(n)) = d.get(b"Count")
-                && *n > 0
-            {
-                visible += *n;
-            }
-        }
-        let existing = match root.get(b"Count") {
-            Some(Object::Integer(n)) => *n,
-            _ => 0,
-        };
-        root.insert(
-            Name::from(b"Count"),
-            Object::Integer(existing.saturating_add(visible)),
-        );
-        let _ = carried;
-        scratch.insert(root_id, Object::Dict(root));
-        Ok(())
+        append_outline_items(&mut self.core, &new_top, scratch)?;
+        Ok(carried)
     }
 
     /// Merge the source's `/AcroForm` field tree into this document's,
@@ -26592,218 +26203,6 @@ impl EditSession {
         ))
     }
 
-    /// Every object id in the subtree rooted at `item_id`, including it.
-    ///
-    /// Depth- and cycle-guarded per `ARCHITECTURE.md` §10: a `/First`/`/Next`
-    /// chain in a damaged or hostile file can loop, and this walk follows both
-    /// unconditionally.
-    fn outline_subtree(&self, item_id: ObjId) -> Vec<ObjId> {
-        let mut out = Vec::new();
-        let mut stack = vec![(item_id, 0usize)];
-        let mut guard = 0usize;
-        while let Some((id, depth)) = stack.pop() {
-            guard += 1;
-            if guard > crate::pageops::references::MAX_OUTLINE_ITEMS
-                || depth > crate::outline::MAX_OUTLINE_DEPTH
-            {
-                break;
-            }
-            if out.contains(&id) {
-                continue;
-            }
-            out.push(id);
-            let Some(Object::Dict(d)) = self.value(id) else {
-                continue;
-            };
-            let mut child = match d.get(b"First") {
-                Some(Object::Reference(r)) => Some(*r),
-                _ => None,
-            };
-            let mut sibs = 0usize;
-            while let Some(c) = child {
-                sibs += 1;
-                if sibs > crate::pageops::references::MAX_OUTLINE_ITEMS {
-                    break;
-                }
-                stack.push((c, depth + 1));
-                child = match self.value(c) {
-                    Some(Object::Dict(cd)) => match cd.get(b"Next") {
-                        Some(Object::Reference(r)) => Some(*r),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-            }
-        }
-        out
-    }
-
-    /// How many items the subtree at `item_id` contributes to an ancestor's
-    /// `/Count` — the item itself plus its VISIBLE descendants.
-    ///
-    /// Not the same as the subtree size. A closed item contributes exactly
-    /// **1**: its descendants are not visible, which is what the negative
-    /// `/Count` means. Counting the whole subtree here would subtract items
-    /// from an ancestor that were never in its total.
-    fn visible_outline_count(&self, item_id: ObjId) -> usize {
-        let Some(Object::Dict(d)) = self.value(item_id) else {
-            return 0;
-        };
-        match d.get(b"Count") {
-            Some(Object::Integer(n)) if *n > 0 => 1 + usize::try_from(*n).unwrap_or(0),
-            _ => 1,
-        }
-    }
-
-    /// Whether `candidate` is genuinely an outline item — that is, whether
-    /// its `/Parent` chain reaches `root_id`.
-    ///
-    /// # Why reachability, and not a key-presence check
-    ///
-    /// The obvious test is structural: §12.3.3 Table 153 gives outline items
-    /// **no `/Type` key at all**, so there is nothing to match on, and both
-    /// `/Title` and `/Parent` are required on an item and absent from the
-    /// root. That was the first implementation here, and it was wrong in a
-    /// way worth recording: **every page also has `/Parent`**, so passing a
-    /// page object as the bookmark parent was accepted, and the bookmark was
-    /// spliced into the page tree — where a viewer never looks for it and
-    /// pdfcer's own reader never finds it. The save succeeded and the
-    /// bookmark simply did not exist.
-    ///
-    /// A tightened heuristic (reject anything carrying a `/Type`, require a
-    /// link key) would have closed that specific hole and left the shape of
-    /// the bug intact: guessing at identity from keys, in a format where
-    /// dictionaries are structurally interchangeable. Walking `/Parent` to
-    /// the outline root answers the actual question — *is this in the
-    /// outline?* — costs O(depth) over a chain the verb is about to walk
-    /// anyway, and cannot be fooled by a dictionary that merely resembles an
-    /// item.
-    ///
-    /// A broken chain (missing `/Parent`, a non-dictionary, a cycle, or more
-    /// than [`crate::outline::MAX_OUTLINE_DEPTH`] links) reads as **not
-    /// reachable**, which refuses the add. That is the safe direction: an
-    /// item pdfcer cannot prove is in the outline is one whose `/Count`
-    /// propagation it cannot get right either.
-    fn is_under_outline_root(&self, candidate: ObjId, root_id: ObjId) -> bool {
-        let mut cursor = candidate;
-        for _ in 0..crate::outline::MAX_OUTLINE_DEPTH {
-            let Some(Object::Dict(d)) = self.value(cursor) else {
-                return false;
-            };
-            let Some(Object::Reference(parent)) = d.get(b"Parent") else {
-                return false;
-            };
-            if *parent == root_id {
-                return true;
-            }
-            if *parent == cursor {
-                return false;
-            }
-            cursor = *parent;
-        }
-        false
-    }
-    /// The document's outline root — `(id, dict)` — or `None` if the catalog
-    /// has no `/Outlines`, or has one that does not resolve to a dictionary.
-    ///
-    /// A non-dictionary `/Outlines` is treated as **absent** rather than as
-    /// an error, because the caller's next move is to create one: refusing to
-    /// add a bookmark because a damaged file carries `/Outlines 7` is a worse
-    /// outcome than replacing that 7 with a real outline.
-    fn outline_root(&self) -> Option<(ObjId, Dict)> {
-        let catalog_id = self.graph().catalog_id()?;
-        let Some(Object::Dict(catalog)) = self.value(catalog_id) else {
-            return None;
-        };
-        let Some(Object::Reference(id)) = catalog.get(b"Outlines") else {
-            return None;
-        };
-        let id = *id;
-        match self.value(id) {
-            Some(Object::Dict(d)) => Some((id, d.clone())),
-            _ => None,
-        }
-    }
-
-    /// The chain of outline nodes whose `/Count` a change under `parent_id`
-    /// must adjust — the parent, then every ancestor up to and including the
-    /// **first closed one** (`Pass 161.0`).
-    ///
-    /// # Why the walk stops at a closed node rather than at the root
-    ///
-    /// §12.3.3 Table 153: an item's `/Count` counts its **visible**
-    /// descendants, and a closed item's count is negative — the magnitude
-    /// being what *would* be visible if it were opened. So a closed node's
-    /// own magnitude changes when its subtree grows or shrinks, but the
-    /// number it contributes to **its** parent does not: a closed node
-    /// contributes exactly 1 (itself) however large it gets. The first closed
-    /// node is therefore both the last node that must be rewritten and the
-    /// first node above which nothing changed.
-    ///
-    /// Walking further would rewrite objects whose contents are identical,
-    /// which is a round-trip/minimal-diff violation (`ARCHITECTURE.md` §5),
-    /// not merely wasted bytes: an incremental save appends every object it
-    /// is handed, so the file would grow for an edit that did not happen.
-    ///
-    /// # Extracted rather than written a third time
-    ///
-    /// [`Self::add_outline_item`] and [`Self::delete_outline_item`] each
-    /// carry this walk inline. A move needs it **twice in one call** — once
-    /// subtracting from the old branch, once adding to the new — so a fourth
-    /// and fifth inline copy was the alternative. `R171`: two implementations
-    /// of one rule drift, and the drift here is invisible (the file opens,
-    /// the outline draws, one collapsed ancestor's count is simply wrong
-    /// until somebody expands it).
-    ///
-    /// Returned as ids rather than applied in place because a move's two
-    /// chains **overlap**: every common ancestor of the old and the new
-    /// parent appears in both, with equal and opposite deltas, and must end
-    /// up written **once with the net** — or, when the net is zero, not
-    /// written at all. Applying each walk as it is computed cannot express
-    /// that.
-    ///
-    /// There is deliberately no "treat this node as open" override, and an
-    /// earlier version of this function had one — added for
-    /// [`Self::set_outline_open`], on the reasoning that a node being expanded
-    /// is still closed on disk while the chain above it is computed. That
-    /// reasoning is wrong, and it was **sabotage that established it, not
-    /// re-reading**: the chain starts at the item's PARENT and walks upward,
-    /// so the item itself can never appear in it and the override could never
-    /// fire. Deleting the branch left every outline test green. What the
-    /// caller actually needs is to pass the right DELTA (the magnitude, not
-    /// 1), which it does.
-    ///
-    /// Depth-guarded per `ARCHITECTURE.md` §10: `/Parent` in a damaged or
-    /// hostile file can cycle, and this follows it unconditionally.
-    fn outline_count_chain(&self, parent_id: ObjId, root_id: ObjId) -> Vec<ObjId> {
-        let mut out = Vec::new();
-        let mut cursor = Some(parent_id);
-        for _ in 0..crate::outline::MAX_OUTLINE_DEPTH {
-            let Some(id) = cursor else { break };
-            if out.contains(&id) {
-                break;
-            }
-            out.push(id);
-            if id == root_id {
-                break;
-            }
-            let Some(Object::Dict(d)) = self.value(id) else {
-                break;
-            };
-            // The sign IS the open/closed state -- there is no `/Open` key.
-            // A missing `/Count` reads as open, which is right: a leaf about
-            // to gain its first child is not a collapsed subtree.
-            let open = !matches!(d.get(b"Count"), Some(Object::Integer(n)) if *n < 0);
-            if !open {
-                break;
-            }
-            cursor = match d.get(b"Parent") {
-                Some(Object::Reference(r)) => Some(*r),
-                _ => None,
-            };
-        }
-        out
-    }
     /// Edit one layer's properties: its name, whether it is visible when the
     /// document opens, whether its visibility is locked in the layer panel,
     /// whether it prints or exports, and its intent. Only the fields set in
@@ -31063,111 +30462,6 @@ impl EditSession {
                 // newer than this match asks, like `Undecided`.
                 _ => TooltipChoice::Undecided,
             },
-        }
-    }
-
-    /// One subtree, depth-first, counting the commands it committed.
-    fn paste_outline_subtree(
-        &mut self,
-        item: &crate::outline::OutlineClipItem,
-        parent: Option<ObjId>,
-        pages: usize,
-        outcome: &mut OutlinePasteOutcome,
-    ) -> Result<(), EditError> {
-        use crate::outline::Destination;
-        // Drop a destination this document cannot honour -- see the verb's
-        // doc for why dropping beats clamping.
-        let destination = match &item.destination {
-            Some(Destination::Page { page_index, view }) if *page_index < pages => {
-                Some(Destination::Page {
-                    page_index: *page_index,
-                    view: view.clone(),
-                })
-            }
-            Some(_) => {
-                outcome.destinations_dropped += 1;
-                None
-            }
-            None => None,
-        };
-        let id = self
-            .outline_mut()
-            .add_outline_item(parent, &item.title, destination)?;
-        outcome.items_pasted += 1;
-
-        // `/C` and `/F` have no setter of their own, so they are written
-        // straight onto the item this call just created. Its object is the
-        // session's, not the file's, so this is a patch to something pdfcer
-        // owns rather than a rewrite of the operator's document.
-        if (item.color.is_some() || item.style_flags.is_some())
-            && let Some(Object::Dict(d)) = self.value(id).cloned()
-        {
-            {
-                let mut updated = d;
-                if let Some([r, g, b]) = item.color {
-                    updated.insert(
-                        Name::from(b"C"),
-                        Object::Array(vec![Object::Real(r), Object::Real(g), Object::Real(b)]),
-                    );
-                }
-                if let Some(flags) = item.style_flags {
-                    updated.insert(Name::from(b"F"), Object::Integer(flags));
-                }
-                let before = self.core.state.get(&id).cloned();
-                self.commit(Command {
-                    kind: CommandKind::EditOutlineItem,
-                    objects: vec![ObjectWrite {
-                        id,
-                        before,
-                        after: Some(Object::Dict(updated)),
-                    }],
-                    removals: Vec::new(),
-                    trailer: None,
-                });
-            }
-        }
-
-        for child in &item.children {
-            self.paste_outline_subtree(child, Some(id), pages, outcome)?;
-        }
-        // The open state is set AFTER the children exist: `/Count`'s sign is
-        // what records it (§12.3.3), and an item with no children has no
-        // count to sign.
-        if item.open && !item.children.is_empty() {
-            self.outline_mut().set_outline_open(id, true)?;
-        }
-        Ok(())
-    }
-
-    /// Find an item by id anywhere in a read outline.
-    fn find_outline_item(
-        items: &[crate::outline::OutlineItem],
-        id: ObjId,
-    ) -> Option<&crate::outline::OutlineItem> {
-        for item in items {
-            if item.id == id {
-                return Some(item);
-            }
-            if let Some(found) = Self::find_outline_item(&item.children, id) {
-                return Some(found);
-            }
-        }
-        None
-    }
-
-    /// The parent of an outline item, or `None` when it is top level.
-    fn outline_parent_of(&self, item_id: ObjId) -> Option<ObjId> {
-        let graph = self.graph();
-        let parent = graph
-            .resolved(item_id)
-            .as_dict()?
-            .get(b"Parent")
-            .and_then(Object::as_reference)?;
-        // The outline ROOT is not an item; a child of it is top level, which
-        // `add_outline_item` expresses as `None`.
-        match self.outline_root() {
-            Some((root, _)) if root == parent => None,
-            _ => Some(parent),
         }
     }
 

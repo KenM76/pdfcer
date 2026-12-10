@@ -2,6 +2,7 @@
 
 use super::{OutlineItems, OutlineItemsMut};
 use crate::edit::*;
+use pdfcer_annot::verbs::outline as verbs;
 
 impl<'a> OutlineItems<'a> {
     /// **Copy a bookmark and everything under it** (`Pass 172.0`).
@@ -23,13 +24,7 @@ impl<'a> OutlineItems<'a> {
         self,
         item_id: ObjId,
     ) -> Result<crate::outline::OutlineClip, EditError> {
-        let this = self.session;
-        let outline = crate::outline::read_outline(&this.graph());
-        let found = EditSession::find_outline_item(&outline.items, item_id)
-            .ok_or(EditError::OutlineItemNotFound { id: item_id.num })?;
-        Ok(crate::outline::OutlineClip::new(vec![
-            crate::outline::OutlineClipItem::from_item(found),
-        ]))
+        Ok(verbs::copy_outline_item(&self.session.core, item_id)?)
     }
 }
 
@@ -48,14 +43,7 @@ impl OutlineItemsMut<'_> {
         &mut self,
         item_id: ObjId,
     ) -> Result<crate::outline::OutlineClip, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let clip = this.outline().copy_outline_item(item_id)?;
-        this.outline_mut().delete_outline_item(item_id)?;
-        let _ = this.coalesce_last(1, CommandKind::CutSelection);
-        Ok(clip)
+        Ok(verbs::cut_outline_item(self.session, item_id)?)
     }
 
     /// **Paste a bookmark subtree** into this document's outline
@@ -84,46 +72,6 @@ impl OutlineItemsMut<'_> {
         clip: &crate::outline::OutlineClip,
         placement: OutlinePlacement,
     ) -> Result<OutlinePasteOutcome, EditError> {
-        let this = &mut *self.session;
-        if clip.is_empty() {
-            return Ok(OutlinePasteOutcome::default());
-        }
-        // Each bookmark is one `add_outline_item` and possibly one
-        // `set_outline_open`, so the ceiling is two commands per item.
-        let planned = clip.len().saturating_mul(2);
-        if planned > MAX_UNDO_DEPTH {
-            return Err(EditError::SelectionTooLargeForOneUndo {
-                targets: planned,
-                limit: MAX_UNDO_DEPTH,
-            });
-        }
-        let pages = this.page_slots()?.len();
-        let mut outcome = OutlinePasteOutcome::default();
-        // MEASURED, NOT COUNTED. The first cut of this incremented a
-        // counter per intended command -- and `set_outline_open` does not
-        // always commit (it returns early when the state already matches), so
-        // the count could exceed the commands that actually reached the undo
-        // stack. `coalesce_last` then refused to fold (its `undo.len() <
-        // count` guard, correctly) and the paste silently became three undo
-        // entries. A test caught it; nothing else would have.
-        let depth_before = this.core.undo.len();
-
-        // The placement names WHERE the first root goes; every later root and
-        // every child hangs off what has already been created, so the
-        // placement is consumed once.
-        let parent = match placement {
-            OutlinePlacement::FirstChild { parent } | OutlinePlacement::LastChild { parent } => {
-                parent
-            }
-            OutlinePlacement::Before { sibling } | OutlinePlacement::After { sibling } => {
-                this.outline_parent_of(sibling)
-            }
-        };
-        for item in &clip.items {
-            this.paste_outline_subtree(item, parent, pages, &mut outcome)?;
-        }
-        let committed = this.core.undo.len().saturating_sub(depth_before);
-        let _ = this.coalesce_last(committed, CommandKind::PasteOutlineItem);
-        Ok(outcome)
+        Ok(verbs::paste_outline_item(self.session, clip, placement)?)
     }
 }

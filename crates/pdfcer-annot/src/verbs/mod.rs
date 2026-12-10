@@ -9,6 +9,7 @@
 mod annots;
 mod flags;
 pub mod geometry;
+pub mod outline;
 mod reorder;
 mod transform;
 

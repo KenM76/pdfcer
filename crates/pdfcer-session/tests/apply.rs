@@ -4,6 +4,7 @@
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_session::apply::{self, MAX_UNDO_DEPTH, SessionHost};
+use pdfcer_session::fold;
 use pdfcer_session::history::{Command, Entry, ObjectWrite, Removal};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
@@ -122,5 +123,24 @@ fn the_depth_bound_evicts_the_oldest() -> Result<(), Box<dyn std::error::Error>>
     }
     assert_eq!(h.core.undo.len(), MAX_UNDO_DEPTH);
     assert_eq!(h.evicted, 1);
+    Ok(())
+}
+
+#[test]
+fn coalesce_folds_to_one_entry_that_undoes_everything() -> Result<(), Box<dyn std::error::Error>> {
+    let mut h = host()?;
+    let (a, b) = (ObjId::new(4, 0), ObjId::new(5, 0));
+    apply::commit(&mut h, set(a, None, 1));
+    apply::commit(&mut h, set(b, None, 2));
+    apply::commit(&mut h, set(a, Some(1), 3));
+    assert!(!fold::coalesce(&mut h, 4, CommandKind::CutSelection));
+    assert!(fold::coalesce(&mut h, 3, CommandKind::CutSelection));
+    let entry = h.core.undo.last().ok_or("an entry")?;
+    assert_eq!(entry.command.kind, CommandKind::CutSelection);
+    assert_eq!((h.core.undo.len(), entry.command.objects.len()), (1, 2));
+    assert!(apply::undo(&mut h).is_some());
+    assert!(h.core.state.is_empty());
+    assert!(apply::redo(&mut h).is_some());
+    assert_eq!(h.core.state.get(&a), Some(&Object::Integer(3)));
     Ok(())
 }

@@ -3,7 +3,7 @@
 
 use super::{
     AnnotFlags, AnnotKind, Command, CommandKind, Dict, EditError, EditSession, MarkupSpec,
-    ObjectWrite, PermissionBit, Stream, dest_array,
+    ObjectWrite, PermissionBit, Stream,
 };
 use super::{Links, LinksMut};
 use crate::annot_author::{self, BorderDash, Color, ColorEntry};
@@ -11,6 +11,7 @@ use crate::graph::ObjectGraph;
 use crate::object::{Name, ObjId, Object};
 use crate::outline::{DestView, Destination, DestinationReader};
 use crate::page_tree::Rect;
+use pdfcer_annot::verbs::outline::page_destination;
 
 /// Where a link goes when activated.
 #[derive(Debug, Clone, PartialEq)]
@@ -275,13 +276,7 @@ impl EditSession {
     fn link_target_keys(&self, target: &LinkTarget) -> Result<(&'static [u8], Object), EditError> {
         match target {
             LinkTarget::Page { page_index, view } => {
-                let slots = self.page_slots()?;
-                let slot = slots.get(*page_index).ok_or(EditError::PageOutOfRange {
-                    index: *page_index,
-                    count: slots.len(),
-                })?;
-                let array = dest_array(slot.id, view)
-                    .map_err(|kind| EditError::UnsupportedDestination { kind })?;
+                let array = page_destination(&self.core, *page_index, view)?;
                 Ok((b"Dest", Object::Array(array)))
             }
             LinkTarget::Named(name) => Ok((b"Dest", self.named_destination_reference(name)?)),

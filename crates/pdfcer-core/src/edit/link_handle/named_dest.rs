@@ -2,6 +2,7 @@
 
 use super::LinksMut;
 use crate::edit::*;
+use pdfcer_annot::verbs::outline::explicit_destination;
 
 impl LinksMut<'_> {
     /// Define a **named destination** in the catalog's `/Names` `/Dests`
@@ -95,21 +96,7 @@ impl LinksMut<'_> {
 
         // Resolve and refuse before allocating, so a refusal leaves the
         // session untouched — same order as `add_outline_item`.
-        let crate::outline::Destination::Page { page_index, view } = &destination else {
-            return Err(EditError::UnsupportedDestination {
-                kind: destination_kind(&destination),
-            });
-        };
-        let slots = this.page_slots().map_err(|_| EditError::PageOutOfRange {
-            index: *page_index,
-            count: 0,
-        })?;
-        let slot = slots.get(*page_index).ok_or(EditError::PageOutOfRange {
-            index: *page_index,
-            count: slots.len(),
-        })?;
-        let array =
-            dest_array(slot.id, view).map_err(|kind| EditError::UnsupportedDestination { kind })?;
+        let array = explicit_destination(&this.core, &destination)?;
 
         // Both namespaces, because the reader searches both.
         if crate::pageops::references::DestinationResolver::new(&this.graph())

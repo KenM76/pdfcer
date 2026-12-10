@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 31987
+file pdfcer-core/src/edit.rs | 31281
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -210,7 +210,6 @@ fn pdfcer-core/src/edit.rs::add_reply_with | 125
 fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
 fn pdfcer-core/src/edit.rs::adopt_plan | 131
 fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
-fn pdfcer-core/src/edit.rs::append_outline_items | 93
 fn pdfcer-core/src/edit.rs::apply_ink_edit | 122
 fn pdfcer-core/src/edit.rs::build_button_states | 137
 fn pdfcer-core/src/edit.rs::button_ap_plan | 112
@@ -277,9 +276,6 @@ fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413
 fn pdfcer-core/src/edit/form_handle/widgets.rs::rotate_widget | 127
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 118
 fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
-fn pdfcer-core/src/edit/outline_handle/items.rs::add_outline_item | 181
-fn pdfcer-core/src/edit/outline_handle/items.rs::delete_outline_item | 162
-fn pdfcer-core/src/edit/outline_handle/moving.rs::move_outline_item | 306
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
 fn pdfcer-core/src/edit/sign_handle/ltv.rs::add_validation_material | 201
 fn pdfcer-core/src/edit/sign_handle/sign.rs::add_document_timestamp | 199
@@ -497,7 +493,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 807
+type pdfcer-core::EditSession | 798
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
 type pdfcer-render::Interpreter | 90

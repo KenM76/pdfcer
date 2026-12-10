@@ -9,6 +9,8 @@
 //! - [`options`] — reader policies for two spec ambiguities.
 //! - [`annot_change`] — what the flag, layer, order, move and rotate verbs
 //!   report.
+//! - [`outline_change`] — where the outline verbs put a bookmark, and what
+//!   they report.
 //!
 //! Reading never needs an edit session. The verb bodies in `verbs` are
 //! generic over `pdfcer_session::apply::SessionHost` and are reached through
@@ -32,6 +34,7 @@ pub mod annot;
 pub mod annot_change;
 pub mod options;
 pub mod outline;
+pub mod outline_change;
 pub mod region_mark;
 pub mod style;
 #[doc(hidden)]
