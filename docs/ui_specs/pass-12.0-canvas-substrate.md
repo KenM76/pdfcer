@@ -577,8 +577,8 @@ pub trait CanvasTargetProvider {
 
     /// Every target fully or partially enclosed by a canvas-space
     /// marquee rectangle (enclosure policy — fully vs. partially — is
-    /// the provider's call, matching how Inkscape's own convention is
-    /// itself a documented, non-obvious choice per the Inkscape
+    /// the provider's call, matching how a drawing program's own convention is
+    /// itself a documented, non-obvious choice per the drawing program
     /// capability RAG; this substrate does not dictate one).
     fn hit_test_rect(&self, page_index: usize, rect: Rect) -> Vec<TargetId>;
 
@@ -616,7 +616,7 @@ Operations, all routed through the canvas response from §1:
 - **Shift+click**: toggles the hit target's membership without
   disturbing the rest of the selection (add if absent, remove if
   present) — the standard multi-select convention across virtually
-  every graphics editor (Inkscape included, per the capability RAG),
+  every graphics editor (a drawing program included, per the capability RAG),
   distinct from the page-rail's own Shift-click **range**-select
   (`SelectRangeTo`), which is a different, page-ORDER-based semantic
   that does not apply to a set of arbitrary canvas objects with no
@@ -645,7 +645,7 @@ drag-starting-on-empty-canvas becomes ambiguous between "pan" and
 is active was ambiguous between "pan" and "draw" (§1.2) — **and this
 Pass deliberately does NOT resolve that ambiguity**, because doing so
 now would mean guessing at a UX decision (a modifier key? a distinct
-"Select" tool the operator must explicitly enter, Inkscape-style,
+"Select" tool the operator must explicitly enter, drawing-program-style,
 rather than an always-on default? some other convention?) with no real
 selection to validate it against. **This is Pass 9a's decision to
 make, named here so it is made once, deliberately, rather than

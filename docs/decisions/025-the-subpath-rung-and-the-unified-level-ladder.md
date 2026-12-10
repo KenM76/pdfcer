@@ -66,7 +66,7 @@ this record in two places, and both are load-bearing rather than decorative:
 minimal-diff), 4 (fuzzy never sneaky), 6 (documentation-first), 11 (CLI parity), 15
 (dimension terminology); `ARCHITECTURE.md` §3, §5 (round-trip), §5.9/§5.11, §12;
 `ROADMAP.md` standing rules **R35/R46/R58/R67** (save-mode / surgery exception family),
-**R61** (Inkscape behavioural reference only), **R83** (no affordance without capability),
+**R61** (a drawing program behavioural reference only), **R83** (no affordance without capability),
 **R84** (never colour alone), **R85** (preview-equals-saved), **R86** (observed working),
 **R92** (no hand-duplicated predicates), **R96** (a named refusal must be reachable and
 tested firing), **R98** (apply computes, then reports), **R106** (re-read the ceiling),
@@ -1404,9 +1404,9 @@ it at filing time against the branch.*
   `pdfce-ui-specialist`'s call. Code-facing names stay `subpath` / `node`.
 - **R58's wording fix** (open question (v)). §5.8 adds the fourth data point and states the
   consequence; the wording is the operator's.
-- **`pdfce-inkscape-librarian`'s input**, which was not dispatched for this record. R61 means
-  Inkscape is a behavioural reference only, and the ladder here was derived from pdfce's own
-  measured data rather than from Inkscape's group model. If the click-outside common-ancestor
+- **`pdfce-vector-librarian`'s input**, which was not dispatched for this record. R61 means
+  a drawing program is a behavioural reference only, and the ladder here was derived from pdfce's own
+  measured data rather than from a drawing program's group model. If the click-outside common-ancestor
   rule (023 §3.4) is to match a reference product's behaviour precisely, that dispatch should
   happen before 26.0 — flagged, not done.
 
@@ -1714,7 +1714,7 @@ leaving the ordering to be inferred from the IDs.
     "visual design of rung feedback, breadcrumb, container outline - pdfce-ui-specialist; this record owns only the requirement that the current rung is always visible and always clickable to ascend, and R84",
     "the operator-facing noun for a node ('part' shipped for subpath; 'node' in 023 and vector_edit_tool; 'point' in this record's illustrative strings). ONE word must be chosen and must not be a third invented here - pdfce-ui-specialist's call. Code names stay subpath/node.",
     "R58's wording fix (open question (v)) - this record adds the fourth data point and states the consequence; the wording is the operator's",
-    "pdfce-inkscape-librarian was NOT dispatched. R61 means Inkscape is a behavioural reference only, and this ladder was derived from pdfce's own measured data. If the click-outside common-ancestor rule is to match a reference product precisely, that dispatch should happen before 26.0. Flagged, not done."
+    "pdfce-vector-librarian was NOT dispatched. R61 means a drawing program is a behavioural reference only, and this ladder was derived from pdfce's own measured data. If the click-outside common-ancestor rule is to match a reference product precisely, that dispatch should happen before 26.0. Flagged, not done."
   ],
 
   "for_the_operator": [

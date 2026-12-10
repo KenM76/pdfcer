@@ -87,7 +87,7 @@ beside page navigation, in order of how strongly I recommend them:
 3. **Rejected: a second `Panel::left`, hand-rolled tab bar (Objects-panel
    style, pre-`egui_tiles`).** Decision 017's whole point was replacing a
    hand-rolled two-compartment row list with `egui_tiles` because the
-   operator asked for "flexible docking that works as well as Inkscape's."
+   operator asked for "flexible docking that works as well as a drawing program's."
    Building a *second*, differently-styled tab convention on the left,
    right after the right side got the real thing, reintroduces exactly the
    "doesn't match anything I've seen" inconsistency the 2026-08-04 audit's

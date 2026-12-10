@@ -6377,14 +6377,14 @@ pub(crate) enum Command {
         /// writes each line it can as real, selectable text in a subset
         /// copy of the PDF's own font embedded in the SVG; lines it cannot
         /// keep stay outlines and are counted on an `svg-text:` line.
-        /// Browsers show kept text exactly; Word and Inkscape show it in a
+        /// Browsers show kept text exactly; Word and a drawing program show it in a
         /// substitute font.
         #[arg(long, value_enum, default_value_t = SvgTextArg::Outlines)]
         svg_text: SvgTextArg,
         /// SVG only: write each blended mark (a highlight) as the pixels it
         /// makes over what lies under it, for a program that ignores SVG
         /// blend modes (Word). Without it a highlight pasted into Word
-        /// hides the text it marks. Browsers and Inkscape blend natively,
+        /// hides the text it marks. Browsers and a drawing program blend natively,
         /// so it is off by default. EMF always does this.
         #[arg(long)]
         flatten_blends: bool,
@@ -6563,16 +6563,16 @@ pub(crate) enum Command {
     },
 
     /// Copy a page to the OS clipboard so it pastes as EDITABLE VECTORS into
-    /// Word, PowerPoint, Excel and Inkscape, and as an alpha raster
+    /// Word, PowerPoint, Excel and a drawing program, and as an alpha raster
     /// everywhere else (`Pass 248.2`). Windows only in this build.
     ///
     /// One transaction places, in this order: `image/svg+xml` (the SVG
-    /// `export-image --format svg` writes, which Microsoft 365 and Inkscape
+    /// `export-image --format svg` writes, which Microsoft 365 and a drawing program
     /// read as vectors), `PNG` (with real transparency, at `--dpi`),
     /// `CF_DIBV5` (for readers older than the PNG convention),
     /// `CF_ENHMETAFILE` (a Windows metafile, the vector form LibreOffice
     /// and older Windows applications read), and `application/pdf` (the
-    /// page as a one-page PDF, which Inkscape can import). A reader takes the first format it knows, so a paste into
+    /// page as a one-page PDF, which a drawing program can import). A reader takes the first format it knows, so a paste into
     /// Word is vectors, a paste into Paint is pixels, and neither needs a
     /// switch. See docs/clipboard-interop-survey.md for who reads what.
     ///
@@ -15975,7 +15975,7 @@ pub(crate) enum Command {
     /// Vectors stay vectors. The clipboard usually holds several forms of
     /// one copy; the best one is taken, in this order: a PDF, an SVG, a
     /// Windows metafile (EMF), a PNG, a bitmap. So a copy made by
-    /// `copy-page`, `object-copy --clipboard`, Inkscape, Illustrator,
+    /// `copy-page`, `object-copy --clipboard`, a drawing program, Illustrator,
     /// Word or Excel is pasted as editable paths and text, and only a
     /// copy that exists as pixels alone (a screenshot) becomes an image.
     ///

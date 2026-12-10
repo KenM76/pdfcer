@@ -659,7 +659,7 @@ be what was wanted.
 "Horizontal dimension ⇒ drag vector constrained to *vertical*; the measured points stay
 pinned; the offset changes; the extension lines grow to span the new gap."
 
-This is the AutoCAD/SolidWorks/Inkscape-measure convention and it satisfies every clause of
+This is the AutoCAD/SolidWorks/drawing-program-measure convention and it satisfies every clause of
 the first half of the sentence:
 
 - *"extend the lines to the connection points"* — the extension lines are precisely the

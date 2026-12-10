@@ -1,6 +1,6 @@
 ---
 name: transform-side-effects-are-options-not-answers
-description: Ken 2026-08-28 — when a transform raises "does X scale too?", ship an OPTION with the safe default, matching Inkscape's transform toggles; do not settle it as a fixed answer even when every reference program agrees
+description: Ken 2026-08-28 — when a transform raises "does X scale too?", ship an OPTION with the safe default, matching a drawing program's transform toggles; do not settle it as a fixed answer even when every reference program agrees
 metadata:
   type: feedback
 ---
@@ -10,13 +10,13 @@ corner radii, insets, gradients, patterns — the answer is an OPTION with a
 sensible default, never a fixed behaviour.** Ken, 2026-08-28, verbatim:
 
 > *"default should be what it said, but there should be an option that they do
-> scale with resize. Inkscape has options for this and I want the same."*
+> scale with resize. A drawing program has options for this and I want the same."*
 
-**Why:** Inkscape puts these on the selector tool's control bar as toggles —
+**Why:** a drawing program puts these on the selector tool's control bar as toggles —
 *Scale stroke width*, *Scale rounded corners*, *Move gradients*, *Move
 patterns* — plus the matching Preferences → Behavior → Transforms entries.
 Illustrator has *Scale Strokes & Effects*. **The existence of the toggle is the
-industry answer**, not the value it defaults to. [[inkscape-parity-scope]] is a
+industry answer**, not the value it defaults to. [[drawing-program-parity-scope]] is a
 stated scope target, so matching the toggle set is parity work, not a
 nice-to-have.
 

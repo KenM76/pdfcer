@@ -67,7 +67,7 @@ honestly.** Check `docs/NEXT_SESSION.md`, `docs/ROADMAP.md` and
 ## What this role does NOT cover
 
 - Populating the spec RAG (`pdfcer-spec-librarian`), the Acrobat RAG
-  (`pdfcer-acrobat-librarian`) or the Inkscape RAG. You consume them; if one
+  (`pdfcer-acrobat-librarian`) or the vector-editing RAG (`D:DevRag-SpecializedVector_Features`). You consume them; if one
   lacks what you need, dispatch its librarian rather than guessing.
 - Non-trivial UI/UX judgement → `pdfcer-ui-specialist`.
 - Writing `ROADMAP.md`, `FEATURES.md`, `SESSION_LOG.md` or the
@@ -232,7 +232,7 @@ what was captured.
 - Check in a real-world PDF of unknown provenance as a fixture.
 - Force-push, rewrite published history, or push anything other than `main`
   (`CLAUDE.md` rule 8 covers what is standing-authorized).
-- Link GPL/AGPL code (MuPDF, Poppler, Ghostscript, Inkscape — behavioural
+- Link GPL/AGPL code (MuPDF, Poppler, Ghostscript, any GPL vector editor — behavioural
   references only).
 - Edit `ROADMAP.md`, `FEATURES.md`, `SESSION_LOG.md` or the decision log
   directly.

@@ -13405,7 +13405,7 @@ pub enum AnnotationDeletionRoute {
 }
 
 /// Which properties travel with the geometry when an annotation is **resized**
-/// (`Pass 151.0`) — pdfcer's equivalent of Inkscape's selector-bar companion
+/// (`Pass 151.0`) — pdfcer's equivalent of a drawing program's selector-bar companion
 /// toggles.
 ///
 /// # Why these are options rather than answers
@@ -13415,10 +13415,10 @@ pub enum AnnotationDeletionRoute {
 /// three sound arguments:
 ///
 /// > *"default should be what it said, but there should be an option that they
-/// > do scale with resize. Inkscape has options for this and I want the same."*
+/// > do scale with resize. A drawing program has options for this and I want the same."*
 ///
 /// The general form, worth keeping: **convergence among reference
-/// implementations argues for a DEFAULT, not against an OPTION.** Inkscape puts
+/// implementations argues for a DEFAULT, not against an OPTION.** A drawing program puts
 /// four of these on the selector tool's control bar; Illustrator ships *Scale
 /// Strokes & Effects* **off** — which means Illustrator *has* the toggle. The
 /// existence of the control is the industry answer; its default is a separate
@@ -13454,7 +13454,7 @@ pub struct ResizeOptions {
     /// Scale `/BS` `/W` (and `/Border`'s width element) by the same factor as
     /// the geometry. **Default `false`.**
     ///
-    /// Inkscape's *Scale stroke width*; Illustrator's *Scale Strokes &
+    /// a drawing program's *Scale stroke width*; Illustrator's *Scale Strokes &
     /// Effects*. Both ship it off, and so does this.
     pub scale_stroke_width: bool,
     /// Leave `/RD` (rect differences) **unscaled**. Default `false`, i.e. `/RD`
@@ -13469,7 +13469,7 @@ pub struct ResizeOptions {
     /// artwork will be **distorted** by §12.5.5's placement matrix. Default
     /// `false` — such a resize is **refused by name** instead.
     ///
-    /// # The trap this exists for, and why pdfcer refuses where Inkscape does not
+    /// # The trap this exists for, and why pdfcer refuses where a drawing program does not
     ///
     /// An annotation's artwork is placed through §12.5.5's matrix **A**, which
     /// a resize makes a scale. That is a matrix applied *after* stroking, so
@@ -13477,7 +13477,7 @@ pub struct ResizeOptions {
     /// a non-uniform scale it becomes anisotropic, which no scalar stroke width
     /// can express. PDF has one `w`, not one per axis.
     ///
-    /// This is not a pdfcer limitation. Inkscape hit the identical thing in SVG
+    /// This is not a pdfcer limitation. A drawing program hit the identical thing in SVG
     /// (Launchpad #1335376, closed **Invalid** — declared correct spec
     /// behaviour), and its actual response is to **silently produce a distorted
     /// stroke** (ux#339).
@@ -13523,7 +13523,7 @@ impl ResizeOptions {
 
     /// Scale `/BS` `/W` by the same factor as the geometry (default `false`).
     ///
-    /// Inkscape's *Scale stroke width*; Illustrator's *Scale Strokes &
+    /// a drawing program's *Scale stroke width*; Illustrator's *Scale Strokes &
     /// Effects*. Both ship it off, and so does this.
     ///
     /// ```
@@ -16014,7 +16014,7 @@ pub struct WidgetEdit {
     ///
     /// # Why this is a whole `ResizeOptions` and not three new fields
     ///
-    /// `pdfcer-gui` shipped the operator's own Inkscape-style switches — *Scale
+    /// `pdfcer-gui` shipped the operator's own drawing-program-style switches — *Scale
     /// line weight*, *Keep the inner margins the same size*, *Allow the
     /// artwork to distort* — on 2026-08-28, and they were **structurally
     /// unreachable from a form field**: the markup branch of its resize

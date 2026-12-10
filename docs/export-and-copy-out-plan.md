@@ -6,7 +6,7 @@ the same day, verbatim:
 > *"can you add the ability to export page(es) to png, jpg, svg. note that
 > there had better be full support (including transparency where supported!).
 > Also I'd like to be able to copy and paste anything to other software -
-> like copy and paste vector graphics into word or inkscape for example if
+> like copy and paste vector graphics into word or a drawing program for example if
 > possible."*
 
 Three asks in one sentence, and one adverb doing a lot of work — *"full
@@ -40,7 +40,7 @@ model.** Two routes were available:
   exactly the geometry the raster painted, in the same device space, at
   `scale = 1` so one SVG user unit is one PDF point. Text is exported as
   outlines — which is what "renders identically everywhere" costs, and is
-  what every PDF→SVG converter that people trust (pdf2svg, Inkscape's own
+  what every PDF→SVG converter that people trust (pdf2svg, a drawing program's own
   import in its default mode) does.
 
 **(b) is chosen.** Its cost is the display list's refusal list, and that
@@ -67,11 +67,11 @@ refused export is not.
 | **SVG** | **yes, natively** — no background element unless `--background` is given; every `fill-opacity` / `stroke-opacity` / group `opacity` / `mix-blend-mode` is written from the recorded state; images are embedded as **PNG-with-alpha data URIs** so a masked image stays masked. | resolution-free for vectors; `--dpi` governs the raster of anything the export mode had to rasterise (default 300 — it is embedded, so it should be print-grade). | sRGB (`rgb()` / `fill-opacity`). | text-as-outlines glyph count, shadings/soft-masks/patterns rasterised, overprint approximated, non-isolated groups rendered isolated, blend modes SVG cannot express (there are none of the sixteen; `mix-blend-mode` covers all of §11.3.5) — every one a counter on the machine line and a sentence on stderr. |
 
 **SVG 1.1 with the one CSS3 property `mix-blend-mode`** (SVG 2 / CSS
-Compositing Level 1). Inkscape ≥ 1.0, every browser, and LibreOffice read it;
+Compositing Level 1). A drawing program ≥ 1.0, every browser, and LibreOffice read it;
 Word's SVG importer ignores `mix-blend-mode` and shows `Normal` — the
 disclosure names that, the file does not degrade itself for one consumer.
 
-## 3. Copy-out — what reaches Word, Inkscape, LibreOffice
+## 3. Copy-out — what reaches Word, a drawing program, LibreOffice
 
 The **engine** owes *bytes in every format a target application will
 accept*, and *nothing else*: the OS clipboard is a windowing concern, and

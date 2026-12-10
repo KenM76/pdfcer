@@ -652,7 +652,7 @@ truncation came from the invocation rather than from the data.
 **Flagged for recording by `pdfcer-engineer` while sourcing Pass 7.2's
 posture-B AcroForm-JavaScript recompute (decision 009); written up here
 because it is the SAME shape of question `ARCHITECTURE.md` §12's
-2026-08-01 entry and standing rule **R61** already answered for Inkscape,
+2026-08-01 entry and standing rule **R61** already answered for GPL vector editors,
 not a new question.**
 
 **What happened.** Decision 009's posture B (native Rust reimplementation
@@ -670,10 +670,10 @@ the *behaviour* those edge cases produce.
 
 **The R61 pattern, applied.** R61 (2026-08-01, decision 010) established:
 a copyleft project may be a **behavioural reference** for pdfcer — never a
-dependency, never a code source, never (in Inkscape's case) a GUI-mimicry
+dependency, never a code source, never (for vector editors) a GUI-mimicry
 target — provided pdfcer reimplements independently from the observed
 behaviour and never links or copies. pdf.js sits on **weaker copyleft**
-than Inkscape's GPL-2.0-or-later (MPL-2.0 is file-level weak copyleft,
+than a GPL vector editor's GPL-2.0-or-later (MPL-2.0 is file-level weak copyleft,
 §6.5.2 above), so the same posture is, if anything, on firmer ground here
 than it was for R61's original case.
 
@@ -1072,7 +1072,7 @@ evidence: `docs/ocr-engine-survey.md` §3.3–§3.5.
   > duty as *the reason not to publish*; MIT removed the reason but **not
   > the restriction**, so each was **RE-POINTED at the still-ungranted
   > operator authorization**. **Two got STRONGER** — `jbig2.rs` and
-  > `.claude/agents/pdfcer-inkscape-librarian.md`: an MIT project cannot
+  > `.claude/agents/pdfcer-vector-librarian.md`: an MIT project cannot
   > link GPL **at all**, so a risk-pending-a-decision became a categorical
   > bar. **`ui_text.rs` keeps its no-release-claim behaviour verbatim**
   > and records why, so nobody "simplifies" the comment away and takes the
@@ -1087,7 +1087,7 @@ evidence: `docs/ocr-engine-survey.md` §3.3–§3.5.
   | `crates/pdfce-gui/src/ui_text.rs` line 1142 | *"no tagline, no 'open source'/release claim (the project's licence is still undecided, CLAUDE.md rule 8)"* | **shipped code.** The *behaviour* is still right — no release claim in the empty state, because the **publish** gate is what forbids it — but the stated **reason** is obsolete. |
   | `crates/pdfcer-core/src/image_codec/jbig2.rs` line 14 | *"copyleft against an undecided `LEGAL.md` §1"* | the disqualification still holds and is now **stronger**, not weaker: MIT forecloses GPL FFI outright |
   | `.claude/agents/pdfcer-engineer.md` lines 145, 411 | *"License status (undecided — don't publish)"* | read at the start of every engineering session |
-  | `.claude/agents/pdfcer-inkscape-librarian.md` line 43 | *"pdfcer's still-undecided license"* | |
+  | `.claude/agents/pdfcer-vector-librarian.md` line 43 | *"pdfcer's still-undecided license"* | |
 
   **One is already self-corrected and needs nothing:**
   `.claude/agent-memory/pdfcer-librarian/project_uncommitted_repo_worktree_risk.md`

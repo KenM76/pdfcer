@@ -39,5 +39,5 @@ object. Two of his reports traced straight to it:
 - Verify against it with `pdfce-cli object-list … --enter N --hit X,Y` and
   the [[reference_gui_diag_harness]], not by assuming.
 
-Related: [[project_inkscape_parity]] (the vector-editing scope this feeds),
+Related: [[project_drawing_program_parity]] (the vector-editing scope this feeds),
 [[feedback_dimension_terminology]] (those 237 runs are **pdf dimensions**).

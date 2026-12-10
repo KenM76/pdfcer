@@ -362,12 +362,12 @@ in §9.
 
 ### 3.4 Click-outside ascent
 
-Inkscape's second ascent gesture, and the one the operator will reach for without being
+a drawing program's second ascent gesture, and the one the operator will reach for without being
 told. Well-defined semantics:
 
 - **Click on an object outside the current container** → ascend to the **nearest common
   ancestor** of the current level and the clicked object, and select the clicked object's
-  descendant-of-that-ancestor. (Same as Inkscape's behavior; R61 — behavioral reference
+  descendant-of-that-ancestor. (Same as a drawing program's behavior; R61 — behavioral reference
   only, designed independently.)
 - **Click on genuinely empty canvas** → ascend to top level and clear the selection.
 - **Drag on empty canvas** → still a marquee. The substrate already distinguishes click
@@ -450,7 +450,7 @@ missing one, and it would be a refusal no test could reach honestly.
 - **Node insert** (add an anchor on a segment). Mathematically well-defined (de Casteljau
   subdivision preserves the curve exactly), but not asked for and not in scope. **No
   affordance** — no double-click-on-segment, no `+` cursor (R83).
-- **Curve-preserving delete (refit).** Inkscape re-fits a Bézier through the survivors to
+- **Curve-preserving delete (refit).** A drawing program re-fits a Bézier through the survivors to
   approximate the original shape. That is a *fuzzy* operation producing geometry the
   operator did not draw, so under rule 4 it can only ship as a **reviewable preview with
   accept/reject** — a different, larger feature. Deferred by name; the straight-join

@@ -17,9 +17,9 @@ record is that ruling's container.
 **Does not block:** `Pass 46.0` (the `/Rect` family). §8 explains why — it is a
 third back-end with no stake in this question.
 **Sources the research:** the `transforms__*` bucket of
-`D:\Dev\Rag-Specialized\Inkscape_Features\`, filled 0 → 4 files on 2026-08-07
-by `pdfce-inkscape-librarian`. **This record CITES those files; it does not
-copy them.** They live outside the repo by design (R61 — Inkscape is a
+`D:\Dev\Rag-Specialized\Vector_Features\`, filled 0 → 4 files on 2026-08-07
+by `pdfce-vector-librarian`. **This record CITES those files; it does not
+copy them.** They live outside the repo by design (R61 — a drawing program is a
 behavioural reference only, never a dependency or a code source), and a
 roadmap that copied them would go stale against them silently.
 **Grounded in:** `ROADMAP.md`'s `Pass 46.0–46.1` entry **§4** (*"FAMILY (b) —
@@ -62,9 +62,9 @@ constraint on it.
 
 ## 2. ★★ Why this is a decision record and not a default — it lands on project rule 3
 
-**The Inkscape research surfaced the finding that makes this unavoidable:**
+**The drawing program research surfaced the finding that makes this unavoidable:**
 
-> **Wrap-in-`cm` versus rewrite-operands is the same trade-off as Inkscape's
+> **Wrap-in-`cm` versus rewrite-operands is the same trade-off as a drawing program's
 > *Preserved* versus *Optimized* transform storage.** Same two choices, same
 > trade-off, same irreversibility.
 > — `transforms__bbox_basis_and_transform_storage.md`, § SVG→PDF mapping
@@ -110,7 +110,7 @@ Four options, not two. **None is recommended here.**
   `ROADMAP.md` §4 already names images as the cheapest member on exactly that
   ground).
 - **Against:** nests on repeated edits; introduces an artefact; **forces the
-  compensating-`w` path**, which is where every documented Inkscape defect in
+  compensating-`w` path**, which is where every documented a drawing program defect in
   this area lives (non-uniform distortion, filter/bbox miscomputation).
 - **Note:** the `q`/`Q` balance discipline already recorded in `PDF_Spec` is a
   real-world failure mode, not theoretical, and applies to every emission.
@@ -119,10 +119,10 @@ Four options, not two. **None is recommended here.**
 
 - **For:** exact stroke independence *for free* — no compensating division, no
   retained matrix; no nesting; no artefact; the cleanest possible saved file.
-  **pdfce has a structural advantage Inkscape lacks here**: the Pass-8.0
+  **pdfce has a structural advantage a drawing program lacks here**: the Pass-8.0
   surgery interpreter already rewrites path-construction operands in place, so
   this is not new machinery (`transforms__stroke_width_scaling_semantics.md`,
-  § SVG→PDF mapping — *"Inkscape's compensating-`stroke-width` approach exists
+  § SVG→PDF mapping — *"a drawing program's compensating-`stroke-width` approach exists
   because SVG editors reach for the transform attribute first; pdfce should
   not inherit that shape"*).
 - **Against:** **largest possible diff for the object**; irreversible (the
@@ -142,15 +142,15 @@ Rewrite operands when the object's operand run is small and unshared; wrap in
   hard for an operator to predict**, and rule 3's contract becomes conditional.
   If this is chosen, *the switch rule itself must be documented and stable* —
   `transforms__bbox_basis_and_transform_storage.md` offers this shape but
-  explicitly labels it *"a starting point and not an Inkscape-sourced fact"*.
+  explicitly labels it *"a starting point and not a drawing-program-sourced fact"*.
 
 ### Option D — Operator-facing choice
 
-Expose the emission mode the way Inkscape exposes *Store transformation*, per
+Expose the emission mode the way a drawing program exposes *Store transformation*, per
 operation or as a document preference.
 
 - **For:** does not guess.
-- **Against:** **Inkscape's own version of this is a hidden global mode and it
+- **Against:** **a drawing program's own version of this is a hidden global mode and it
   is the direct cause of its most-asked transform question** (see §11). A
   choice the operator cannot see at the moment it applies is worse than a
   default they can read about.
@@ -181,7 +181,7 @@ promising it.**
   a later session, or any other tool, has no way to know the operator meant
   *"line weights are fixed here."*
 
-**An engineer scoping this from Inkscape alone would assume the escape hatch
+**An engineer scoping this from a drawing program alone would assume the escape hatch
 exists.** It does not. `transforms__stroke_width_scaling_semantics.md` records
 it as a GAP with the spec citation.
 
@@ -209,7 +209,7 @@ generate the stroke outline before applying the transform.
   the transform is applied as a single matrix *after* stroking (correct
   behaviour), so non-uniform scaling *"cannot be replicated by adjusting
   stroke-width alone."* Declared correct-by-spec rather than fixable.
-- **Inkscape 1.4 distorts without warning or refusal** (UX issue **#339**) —
+- **a drawing program 1.4 distorts without warning or refusal** (UX issue **#339**) —
   in the mode where the operator *explicitly asked* for constant line weight
   and did not get it. The distortion is live during the drag and persists
   after commit. Its own users file bugs about it.
@@ -253,7 +253,7 @@ thickness identical, since stroke width is a distance.
 
 ## 6. ★★ THREE INVERSIONS AND ONE NON-TRANSFER — each would mislead someone scoping from the reference
 
-These are recorded because the natural move — *"do what Inkscape does"* — is
+These are recorded because the natural move — *"do what a drawing program does"* — is
 **wrong in a different direction each time.**
 
 ### (a) Patterns invert: OFF is PDF's structural default, ON is the branch requiring work
@@ -323,7 +323,7 @@ a different feature, not a reopening of this one.
 
 ---
 
-## 8. ★★ FORM FIELDS ARE A THIRD BACK-END, WITH NO INKSCAPE ANALOGUE WHATSOEVER
+## 8. ★★ FORM FIELDS ARE A THIRD BACK-END, WITH NO DRAWING_PROGRAM ANALOGUE WHATSOEVER
 
 **One operator gesture — *"resize this"* — has two mechanisms behind it, and
 the second one has no bearing on §1 at all.**
@@ -332,9 +332,9 @@ Resizing an annotation or form widget is **not** a content-stream edit. It is
 a `/Rect` edit that must keep the appearance stream's `/BBox` and `/Matrix`
 consistent (§12.5.2, §12.5.5). **`/Rect` is neither *geometric* nor *visual*
 bbox in the SVG sense** — it is a **declared box the appearance is fitted
-into**, a third kind of extent that Inkscape has no concept of.
+into**, a third kind of extent that drawing program has no concept of.
 
-**⚠ Do NOT scope widget resize from the Inkscape RAG.** Scope it from
+**⚠ Do NOT scope widget resize from the drawing-program RAG.** Scope it from
 `Acrobat_Features` + `PDF_Spec` §12.5.5. The research files say this
 themselves, in two separate places, unprompted.
 
@@ -369,7 +369,7 @@ therefore scales the stroke exactly as an SVG `transform` does.
 
 And the consequence is already recorded on the PDF side independently: the
 spec RAG's own derived note states that **an anisotropic CTM makes stroke
-thickness orientation-dependent** — the same fact Inkscape's users report as a
+thickness orientation-dependent** — the same fact a drawing program's users report as a
 bug. **Every stroke-model finding in the research transfers to pdfce
 unchanged.** There is no SVG-only wrinkle to discount.
 
@@ -386,8 +386,8 @@ whoever implements `Pass 46.1`.**
    (geometric mean, `sqrt(|det|)`, arithmetic mean, dominant axis) are all
    plausible — **and `sqrt(|det|)` was DELIBERATELY NOT recorded as fact**,
    even though the SVG "expansion factor" convention would suggest it. **R61
-   bars reading Inkscape's source** to settle it. **Do not encode any specific
-   formula into acceptance criteria as an "Inkscape does X" fact.** If pdfce
+   bars reading a drawing program's source** to settle it. **Do not encode any specific
+   formula into acceptance criteria as an "a drawing program does X" fact.** If pdfce
    needs a formula, it must derive and justify its own — and disclose it under
    rule 4, because a chosen width is inferred state.
 2. **Whether the companion toggles govern the NUMERIC route as well as the
@@ -396,7 +396,7 @@ whoever implements `Pass 46.1`.**
    mode and then types a size must get the same stroke result as one who
    drags. **pdfce should make the answer *"yes, identically"* by
    construction** rather than inherit an unverified one.
-3. **Set exhaustiveness is unconfirmed. ⚠ Do not say "Inkscape has exactly
+3. **Set exhaustiveness is unconfirmed. ⚠ Do not say "a drawing program has exactly
    four."** Four companion behaviours are **confirmed present** — scale stroke
    width · scale rounded-corner radii · transform gradients with object ·
    transform patterns with object — plus *Store transformation*
@@ -404,7 +404,7 @@ whoever implements `Pass 46.1`.**
    **neither of those last two is a companion toggle**: they change *how the
    scale is recorded* and *what the scale is measured against*, not *what
    scales*. **There is no filter toggle.** That no fifth companion behaviour
-   exists in current Inkscape was **not** establishable from a reachable
+   exists in current a drawing program was **not** establishable from a reachable
    primary source (the relevant manual chapter returned HTTP 522 twice).
    **State the four that are verified and state that the enumeration is
    unconfirmed.**
@@ -460,7 +460,7 @@ widget is the specialist's call.
   rule (ceiling stays **R166**, **R167** next free).
 - **It does not restate the research.** The four `transforms__*` files are the
   source; this record points at them. If they and this record disagree, **the
-  RAG files are the sourced side** for Inkscape behaviour and `PDF_Spec` is
+  RAG files are the sourced side** for drawing-program behaviour and `PDF_Spec` is
   the sourced side for PDF behaviour.
 - **It ships no code and claims no gate.** No build, no test, no render was
   run by the filing that produced it.

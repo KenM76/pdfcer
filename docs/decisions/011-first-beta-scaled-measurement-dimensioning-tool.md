@@ -298,8 +298,8 @@ ID never renumbered).
 | Slice | Name | Additive/Surgery | Oracle | R59? | Blocking prereqs |
 |---|---|---|---|---|---|
 | **12.0** | Canvas substrate (R60) | n/a | n/a | no | ui-specialist (substrate) |
-| **9a** | Object/selection model + centerline | read-only | self-compare | no | 12.0; inkscape-librarian |
-| **12.M1** | Snapping engine | n/a | n/a | no | 9a; inkscape-librarian |
+| **9a** | Object/selection model + centerline | read-only | self-compare | no | 12.0; drawing-program-librarian |
+| **12.M1** | Snapping engine | n/a | n/a | no | 9a; drawing-program-librarian |
 | **12.M2** | Dimensioning + scale/group + hybrid storage + OCG | **additive** | **self-compare (C NOT required)** | yes | 9a+12.M1; **spec-librarian §12.9/§14.5/§8.11**; acrobat-librarian; ui-specialist |
 | **9c-min** | Basic editing: move/delete/drag-node | **surgery** | **independent visual (needs C)** | yes | 9a+12.0+12.M1; **Pass 11 (C)** or disclosed spot-check |
 
@@ -326,9 +326,9 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
 - **pdfce-acrobat-librarian** — the Measuring-Tool / dimension capability
   bucket (distance + scale ratio + snap-to-content + measurement-markup
   persistence + units). Grounds 12.M2 acceptance criteria. Dispatch now.
-- **pdfce-inkscape-librarian** — object/node selection + snapping capability
+- **pdfce-vector-librarian** — object/node selection + snapping capability
   bucket (node tool, snap targets & priority, bbox-vs-node snap). Grounds 9a +
-  12.M1. Agent + `Inkscape_Features` RAG scaffold already exist. Dispatch now.
+  12.M1. Agent + `Vector_Features` RAG scaffold already exist. Dispatch now.
 - **pdfce-ui-specialist** — (i) the R60 substrate interaction taxonomy
   (12.0); (ii) the dimension tool UX — tool modes, snap indicator, group
   panel, scale-dimension entry dialog, best-fit-circle confirm, per-group
@@ -355,8 +355,8 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
   slices (12.0/9a/12.M1) are not render-touching.
 - **R60 one canvas substrate:** the beta builds the single shared substrate;
   dimensions, vector-edit, and the three deferred GUIs all layer on it.
-- **R61 Inkscape behavioral reference only:** snapping/node-selection behavior
-  sourced from the Inkscape capability RAG (behavior/limits only,
+- **R61 a drawing program behavioral reference only:** snapping/node-selection behavior
+  sourced from the drawing program capability RAG (behavior/limits only,
   GPL-2.0 — never a dependency, code source, or GUI mimicry); UI designed
   independently by pdfce-ui-specialist.
 - **Rule 13 — no new copyleft deps:** ZERO new dependencies across all five
@@ -391,7 +391,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
 - Encryption-refusal sign-off (oldest owed, now across decisions
   007/008/009/010).
 - License decision (LEGAL §1) — gates the public repo/release and the GPL
-  Inkscape-reference boundary; this beta remains a **private build** until the
+  drawing-program-reference boundary; this beta remains a **private build** until the
   license lands (rule 8).
 - Commit authorization — Passes 0–8 ALL uncommitted; this beta adds more
   unversioned work (W15/X16).
@@ -413,7 +413,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
   same Pass-12.0 substrate.
 - ROADMAP standing rules R46 (content-identity), R49 (one appearance
   pipeline), R58 (removal forces full rewrite), R59 (render-fidelity gate),
-  R60 (one canvas substrate), R61 (Inkscape behavioral reference).
+  R60 (one canvas substrate), R61 (a drawing program behavioral reference).
 - Spec prerequisites (to be sourced): ISO 32000 §12.9 (measurement/Viewport/
   NumberFormat), §14.5 (PieceInfo), §8.11 (optional content).
 
@@ -437,7 +437,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
 
   "beta_definition": {
     "operator_intent_preserved": [
-      "Select nodes and objects and snap to them (Inkscape-style).",
+      "Select nodes and objects and snap to them (drawing-program-style).",
       "Add dimensions with an option to snap to horizontal- or vertical-aligned; add them by snapping to an existing line or node.",
       "Diameter and radius dimensions from circles OR from multiple selected nodes making up a circular area (small line segments → LEAST-SQUARES BEST-FIT circle).",
       "Dimensions assigned into named GROUPS; each group carries a SCALE and (binding answer 3) its OWN UNITS.",
@@ -517,7 +517,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
       "deliverables": ["pdfce-core read-only content-token decomposition → selectable path objects (nodes in user+page space, effective graphics state, content-token index range)", "Hit-test geometry for path/text/image objects; attaches as Pass 12.0's target provider", "Centerline: stroked-path geometry = centerline (no-op); thin-filled-rectangle/quad midline DERIVATION as a fuzzy, disclosed, operator-confirmed hint", "Selection UI on the substrate (click, marquee, add/remove)"],
       "acceptance_criteria": ["Decomposition is byte-INERT (read-only; R46 unaffected — proven by re-running the content-identity gate: no change)", "Object node geometry matches the rendered geometry (cross-check against pdfce-render's own walk on fixtures)", "Filled-rectangle centerline derivation flagged + confirmable, never auto-applied (fuzzy-never-sneaky)", "Fuzz target over the decomposition (malformed/degenerate paths, huge node counts, unbalanced q/Q) 0 crashes", "Standing gates green; ZERO new deps"],
       "non_goals": ["No editing (9c-min)", "No node-editing of text/image objects", "No boolean/gradient decomposition"],
-      "prerequisites": ["Pass 12.0", "pdfce-inkscape-librarian: object/node-selection capability bucket (grounds selection semantics) — dispatch now, agent+RAG scaffold already exist"],
+      "prerequisites": ["Pass 12.0", "pdfce-vector-librarian: object/node-selection capability bucket (grounds selection semantics) — dispatch now, agent+RAG scaffold already exist"],
       "render_touching": false,
       "risks": [{"id": "Z2", "risk": "Object segmentation disagrees with the render walk (two different decompositions) — the geometry analogue of a second pipeline.", "mitigation": "Reuse the SAME content-token walk + gstate tracking pdfce-render uses; cross-check object geometry against the render path on fixtures as an acceptance gate."}, {"id": "Z3", "risk": "Filled-rectangle centerline false positives on genuinely rectangular fills.", "mitigation": "Aspect-ratio threshold + operator confirmation; never auto-commit; disclose the derivation."}]
     },
@@ -527,7 +527,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
       "deliverables": ["Snap targets (nodes, endpoints, centers incl. best-fit, midpoints, intersections, on-segment projection) over 9a's object geometry", "Priority ordering + zoom-invariant screen-space tolerance", "H/V alignment constraint (axis projection)", "Fuzzy snap indicator (marker + type label) shown pre-commit; cycle/override"],
       "acceptance_criteria": ["Snap 'feel' zoom-invariant (screen-space tolerance)", "Priority + nearest tie-breaking deterministic + tested", "H/V constraint projects to page X/Y axis correctly under rotation", "Snap indicator discloses the inferred target before commit (fuzzy-never-sneaky)", "Shared service usable by BOTH the dimension tools and 9c-min node-drag; standing gates green; ZERO new deps"],
       "non_goals": ["No dimension creation (12.M2)", "No object editing (9c-min)"],
-      "prerequisites": ["Pass 9a", "pdfce-inkscape-librarian: snapping capability bucket (snap targets/priority) — same dispatch as 9a"],
+      "prerequisites": ["Pass 9a", "pdfce-vector-librarian: snapping capability bucket (snap targets/priority) — same dispatch as 9a"],
       "render_touching": false,
       "risks": [{"id": "Z4", "risk": "Intersection computation cost on dense pages.", "mitigation": "Only compute intersections among segments within the screen-space tolerance neighborhood (spatial bucket), not globally."}]
     },
@@ -556,7 +556,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
   "prerequisites_to_dispatch_in_parallel_now": [
     "pdfce-spec-librarian — §12.9 measurement model (/Measure //Viewport //RL, §12.9.3 /NumberFormat /U /C /D, /IT /LineDimension //PolyLineDimension), §14.5 /PieceInfo (private app data round-trip), §8.11 optional content (/OCProperties //OCG //OCMD //OC annotation entry, /D default config, BDC/EMC scope). BLOCKING for Pass 12.M2. Dispatch immediately.",
     "pdfce-acrobat-librarian — Measuring-Tool / dimension capability bucket (distance + scale ratio + snap-to-content + measurement-markup persistence + units). Grounds Pass 12.M2 acceptance criteria in real Acrobat behavior. Dispatch now.",
-    "pdfce-inkscape-librarian — object/node selection + snapping capability bucket (node tool, snap targets & priority, bbox-vs-node snap). Grounds Pass 9a + 12.M1. Agent + Inkscape_Features RAG scaffold already exist. Dispatch now.",
+    "pdfce-vector-librarian — object/node selection + snapping capability bucket (node tool, snap targets & priority, bbox-vs-node snap). Grounds Pass 9a + 12.M1. Agent + Vector_Features RAG scaffold already exist. Dispatch now.",
     "pdfce-ui-specialist — (i) the R60 substrate interaction taxonomy (Pass 12.0), (ii) the dimension tool UX (tool modes, snap indicator, group panel, scale-dimension entry, best-fit-circle confirm, per-group layer toggle) (Pass 12.M2). Dispatch when 12.0/12.M2 are scoped.",
     "Pass 11 (C) render-fidelity harness — ALREADY IN PROGRESS. No new dispatch; Pass 9c-min consumes its R59 gate."
   ],
@@ -566,7 +566,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
     "fuzzy_never_sneaky": "Every inference is a reviewable hint: the best-fit circle (with residual) is previewed + confirmed; the snap target is shown pre-commit with its type label; the filled-rectangle centerline derivation is disclosed + confirmed; native-vs-sidecar storage disagreement is disclosed on load. Nothing auto-applies.",
     "R59_render_fidelity_gate": "Re-run on the render-touching slices (12.M2 authored /AP + OCG visibility; 9c-min surgery re-render). Additive-only slices (12.0/9a/12.M1) are not render-touching.",
     "R60_one_canvas_substrate": "The beta builds the single shared substrate; dimensions, vector-edit, and the three deferred GUIs all layer on it. No second interaction path.",
-    "R61_inkscape_behavioral_reference_only": "Snapping/node-selection behavior is sourced from the Inkscape capability RAG (behavior/limits only, GPL-2.0 — never a dependency, code source, or GUI mimicry); UI designed independently by pdfce-ui-specialist.",
+    "R61_drawing_program_behavioral_reference_only": "Snapping/node-selection behavior is sourced from the drawing program capability RAG (behavior/limits only, GPL-2.0 — never a dependency, code source, or GUI mimicry); UI designed independently by pdfce-ui-specialist.",
     "rule_13_no_new_copyleft_deps": "ZERO new dependencies across all five slices. Taubin best-fit, snapping, object model, XML-free storage all hand-rolled (consistent with the project's ZERO-new-dep posture through Pass 8).",
     "gui_core_separation": "Object model, snapping math, dimension geometry, best-fit, storage all in pdfce-core (GUI-free); only the tool UX + substrate in pdfce-gui. cargo tree core+render stays egui/eframe/winit/wgpu-free."
   },
@@ -581,7 +581,7 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
 
   "operator_actions_owed_resurfaced_not_new": [
     "Encryption-refusal sign-off (oldest owed, now across decisions 007/008/009/010).",
-    "License decision (LEGAL §1) — gates the public repo/release and the GPL Inkscape-reference boundary; the beta is still a private build until this lands (rule 8).",
+    "License decision (LEGAL §1) — gates the public repo/release and the GPL drawing-program-reference boundary; the beta is still a private build until this lands (rule 8).",
     "Commit authorization — Passes 0–8 ALL uncommitted; this beta adds more unversioned work (W15/X16).",
     "/R6 AES-256 sourcing + LEGAL §2 Adobe-supplement copyright contradiction (Ken's calls when Pass 5 activates)."
   ]
@@ -592,4 +592,4 @@ Full per-slice deliverables, acceptance criteria, non-goals, and risks are in
 
 ## Orchestrator note (2026-08-01, at archival)
 
-Decision 011 archived. It is the architecture + Pass-slicing for the operator's FIRST BETA — a scaled measurement/dimensioning tool. Five slices: 12.0 (canvas substrate, R60 built-once), 9a (object/selection model + centerline), 12.M1 (snapping), 12.M2 (dimensioning + scale/group + hybrid storage + per-group OCG layer), 9c-min (basic editing: move/delete/drag-node). Authorized by decision 010 revisit-trigger 3 (operator-demanded vector editing after B); does NOT reorder decision 010's C->B->A, repackages its front into the beta. KEY SPLIT: dimensioning is additive (overlay-append, oracle-sufficient WITHOUT Pass 11/C); editing is content-stream surgery (needs C's render-fidelity gate R59). Because Pass 11 (C) SHIPPED before this archival (render-fidelity harness complete, R59 gate live), all five slices can ship together — the two-step fallback is moot. Storage = hybrid: native /Line + /IT /LineDimension annotations + best-effort native /Viewport//Measure//RL scale + AUTHORITATIVE pdfce sidecar via §14.5 /PieceInfo (in-PDF, self-contained) + per-group §8.11 /OCG layer with pdfce honoring authored-layer annotation /OC visibility only (full content-stream BDC/EMC /OC stays deferred). Best-fit circle = Taubin (chosen for the short-arc/small-segment regime). Zero new deps (Taubin/snapping/object-model/storage hand-rolled). At archival: the operator was shown the plan for confirmation before the build; the parallel research prerequisites (spec-librarian §12.9/§14.5/§8.11 [blocking for 12.M2], acrobat-librarian measuring-tool bucket, inkscape-librarian selection+snapping bucket) were dispatched; the ui-specialist design + the engineer implementation passes + the ROADMAP filing await the operator's confirmation. Operator answers that shaped it: hybrid-on-own-layer storage; measure+basic-editing scope; per-group units; labels-only (no takeoff totals in the beta).
+Decision 011 archived. It is the architecture + Pass-slicing for the operator's FIRST BETA — a scaled measurement/dimensioning tool. Five slices: 12.0 (canvas substrate, R60 built-once), 9a (object/selection model + centerline), 12.M1 (snapping), 12.M2 (dimensioning + scale/group + hybrid storage + per-group OCG layer), 9c-min (basic editing: move/delete/drag-node). Authorized by decision 010 revisit-trigger 3 (operator-demanded vector editing after B); does NOT reorder decision 010's C->B->A, repackages its front into the beta. KEY SPLIT: dimensioning is additive (overlay-append, oracle-sufficient WITHOUT Pass 11/C); editing is content-stream surgery (needs C's render-fidelity gate R59). Because Pass 11 (C) SHIPPED before this archival (render-fidelity harness complete, R59 gate live), all five slices can ship together — the two-step fallback is moot. Storage = hybrid: native /Line + /IT /LineDimension annotations + best-effort native /Viewport//Measure//RL scale + AUTHORITATIVE pdfce sidecar via §14.5 /PieceInfo (in-PDF, self-contained) + per-group §8.11 /OCG layer with pdfce honoring authored-layer annotation /OC visibility only (full content-stream BDC/EMC /OC stays deferred). Best-fit circle = Taubin (chosen for the short-arc/small-segment regime). Zero new deps (Taubin/snapping/object-model/storage hand-rolled). At archival: the operator was shown the plan for confirmation before the build; the parallel research prerequisites (spec-librarian §12.9/§14.5/§8.11 [blocking for 12.M2], acrobat-librarian measuring-tool bucket, drawing-program-librarian selection+snapping bucket) were dispatched; the ui-specialist design + the engineer implementation passes + the ROADMAP filing await the operator's confirmation. Operator answers that shaped it: hybrid-on-own-layer storage; measure+basic-editing scope; per-group units; labels-only (no takeoff totals in the beta).

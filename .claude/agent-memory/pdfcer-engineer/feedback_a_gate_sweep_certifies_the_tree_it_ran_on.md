@@ -139,3 +139,10 @@ CI run 39511180265 went red on a padded test literal. **How to apply:** build
 the list from the workflow, not from memory or `ls tools`:
 `grep -hE "run: (bash|python) tools/check" .github/workflows/*.yml | sed 's/.*run: //' | sort -u`
 — and union it with any multi-line `run:` gates the grep cannot see.
+
+**Recurrence 2026-11-29 (v0.183.0):** the six pre-push gates do NOT include
+`check-clap-help` (README subcommand count) or `check-public-fns-documented`.
+A new subcommand and two undocumented `pub(super) fn`s went to main green
+locally and red in CI. **How to apply:** any push that adds a subcommand or a
+fn runs the light audits from `check-ci-parity.py --list` (37, non-cargo,
+about 1 minute) first, not just at release.

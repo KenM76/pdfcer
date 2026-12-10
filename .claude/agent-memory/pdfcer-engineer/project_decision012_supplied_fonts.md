@@ -8,7 +8,7 @@ metadata:
 Decision 012 (operator-supplied fonts) FIRST CUT implemented 2026-07-31 (render + CLI + GUI + tests + demo). NOT yet committed; librarians NOT yet dispatched (per task directive).
 
 **R61–R65 RULE-NUMBER COLLISION (blocking for the librarian, unresolved):**
-Decision 012's proposed standing rules R61–R65 collide with ROADMAP.md's EXISTING R61 (Inkscape "behavioral reference only", filed under decision 010, ~ROADMAP.md:3606). R62–R65 were free at last read. The whole 012 block must be RENUMBERED before pdfce-librarian files it. Surfaced by pdfce-ui-specialist. I referred to 012's rules by number in code comments (R61=shell-sources-fonts, R62=three-trust-levels, R63=supplied-outside-determinism-gate) — those comments will need updating when the renumber lands.
+Decision 012's proposed standing rules R61–R65 collide with ROADMAP.md's EXISTING R61 (a drawing program "behavioral reference only", filed under decision 010, ~ROADMAP.md:3606). R62–R65 were free at last read. The whole 012 block must be RENUMBERED before pdfce-librarian files it. Surfaced by pdfce-ui-specialist. I referred to 012's rules by number in code comments (R61=shell-sources-fonts, R62=three-trust-levels, R63=supplied-outside-determinism-gate) — those comments will need updating when the renumber lands.
 **Why:** filing colliding rule numbers corrupts the standing-rules index.
 **How to apply:** when dispatching pdfce-librarian for 012, tell it to renumber R61–R65 first and fix the in-code rule-number comments to match.
 

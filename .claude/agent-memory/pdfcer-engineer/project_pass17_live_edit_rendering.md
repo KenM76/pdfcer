@@ -36,7 +36,7 @@ would display **nothing**. A viewer must never be less capable than the parser.
 
 **Operator answers, 2026-08-02:**
 - **egui_tiles ADOPTED** — Ken chose full flexible docking ("competes with
-  Acrobat... flexible docking that works as well as Inkscape's"), firing
+  Acrobat... flexible docking that works as well as a drawing program's"), firing
   decision 017's named trigger. Per 017 §6.1 this needs a dated **amendment**
   to 017, not a new decision record. Crate is pre-vetted: MIT OR Apache-2.0,
   1 new package, wasm-clean, exact MSRV/egui match. Two gotchas recorded in
@@ -44,7 +44,7 @@ would display **nothing**. A viewer must never be less capable than the parser.
   tab bar vanishes at one panel).
 - **Icon pipeline** → minimal SVG-path parser feeding `tiny-skia` (already a
   dependency via `pdfce_render::tiny_skia`). The recorded pre-rasterize-to-PNG
-  plan was not buildable — this machine has no Inkscape/ImageMagick and
+  plan was not buildable — this machine has no drawing program/ImageMagick and
   cairosvg's libcairo fails to load.
 - **Sequencing:** Pass 17 (live-edit rendering) lands BEFORE new feature work.
 

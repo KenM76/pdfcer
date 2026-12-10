@@ -11,7 +11,7 @@
 >    320pt dock cannot fit 10+ horizontal tab labels), and then
 >    **Amendment A** to that record replaced *it* again: the operator
 >    chose `egui_tiles` on 2026-08-02 — *"Use egui_tiles… has the
->    flexibal docking that works as well as inkscape's"* — firing the
+>    flexibal docking that works as well as a drawing program's"* — firing the
 >    decision's own pre-armed adoption trigger. **Build the dock from
 >    decision 017 + Amendment A, not from §A here.**
 >

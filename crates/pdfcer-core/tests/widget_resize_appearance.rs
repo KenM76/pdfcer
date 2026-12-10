@@ -509,7 +509,7 @@ fn a_foreign_button_appearance_is_not_redrawn() {
 // -------------------------------------------------------------------------
 
 /// `/BS` `/W` follows the geometry only when the operator said so. The default
-/// leaves it alone, which is Inkscape's and Illustrator's default too.
+/// leaves it alone, which is a drawing program's and Illustrator's default too.
 #[test]
 fn the_stroke_width_answer_reaches_a_widget() {
     let mut s = session();

@@ -471,7 +471,7 @@ impl Bounds {
 
     /// Whether this box lies wholly inside `outer` (the fully-contained
     /// marquee-enclosure test — decision 011's default, grounded in
-    /// Inkscape's default rubber-band-selects-fully-enclosed behavior,
+    /// a drawing program's default rubber-band-selects-fully-enclosed behavior,
     /// R61).
     #[must_use]
     pub fn contained_by(self, outer: Self) -> bool {

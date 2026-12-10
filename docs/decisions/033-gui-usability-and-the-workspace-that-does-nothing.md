@@ -222,7 +222,7 @@ R44 already separates *generated and written to `/AP`* from *displayed*; this se
 
 1. **R124's planned-treatment (§5.1) is a direct reversal of an engineer argument you never ruled on** (question (bb)). This document reads your instruction as that ruling. Confirm, or say you meant something narrower. **★ ANSWERED 2026-08-08: "1. no placeholders." — the reading above was WRONG; see §8.1.**
 2. **The QAT contents.** Open, Save, Undo, Redo, page nav, zoom is decision 024's list. Anything you want added or dropped? **★ ANSWERED 2026-08-08: "your recommendation" — see §8.2.**
-3. **Marquee semantics have no industry consensus** — AutoCAD makes direction decide (L→R encloses, R→L crosses), Illustrator touches by default, Inkscape encloses by default. pdfce currently requires **full enclosure**. Keep, or adopt direction-sensitive? **★ ANSWERED 2026-08-08: "your recommendation," plus a new requirement — see §8.3.**
+3. **Marquee semantics have no industry consensus** — AutoCAD makes direction decide (L→R encloses, R→L crosses), Illustrator touches by default, a drawing program encloses by default. pdfce currently requires **full enclosure**. Keep, or adopt direction-sensitive? **★ ANSWERED 2026-08-08: "your recommendation," plus a new requirement — see §8.3.**
 4. **Ribbon density.** A two-row band with captions costs ~60 px of vertical space against a large CAD sheet. Worth it, or do you want a compact mode? **★ ANSWERED 2026-08-08: "your recommendation," plus a new requirement — see §8.4.**
 5. **Contextual tabs: one, or the full decision 024 design?** §3.3 proposes the reduced form deliberately. Family B (a tab per selection kind) is a bigger, later thing and stays blocked. **★ ANSWERED 2026-08-08: "your recommendation" — see §8.5.**
 

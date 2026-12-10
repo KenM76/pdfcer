@@ -60,10 +60,10 @@
 //!   pre-applied to the geometry instead.
 //! - **`EMR_SETMITERLIMIT` is written as an integer** (§2.3.11.21): real
 //!   GDI playback fails the next stroke when it holds FLOAT bits, despite
-//!   Appendix A `<90>`. LibreOffice ignores it; Inkscape reads an int.
-//! - **Inkscape draws nothing for `EMR_ALPHABLEND`.** Inkscape is not an
+//!   Appendix A `<90>`. LibreOffice ignores it; a drawing program reads an int.
+//! - **a drawing program draws nothing for `EMR_ALPHABLEND`.** A drawing program is not an
 //!   EMF target (it prefers the SVG on the same clipboard); the choice is
-//!   GDI-correct rasters over Inkscape-visible ones, and it is disclosed.
+//!   GDI-correct rasters over drawing-program-visible ones, and it is disclosed.
 //! - **Handles = highest object index + 1**, `Records` counts the header
 //!   and the EOF, `Bytes` is the exact file length — all back-patched.
 //!

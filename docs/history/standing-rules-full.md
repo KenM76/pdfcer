@@ -963,14 +963,14 @@ direction this project is now moving — script it or bin it.
   GUI follow-up slices (Pass-6.1 markup / Pass-7 form-fill / Pass-8
   redaction-marking) are reconciled as slices of one Pass 12, not three
   independent buckets. See the Pass 12 Next-up entry.
-- **R61 — Inkscape is a BEHAVIORAL reference only.** Added 2026-08-01
-  (decision 010; formalizes the prior binding ROADMAP note). Inkscape is
+- **R61 — a drawing program is a BEHAVIORAL reference only.** Added 2026-08-01
+  (decision 010; formalizes the prior binding ROADMAP note). A drawing program is
   **GPL-2.0-or-later** — it is NEVER a dependency, a code source, or a
-  GUI-mimicry target. `pdfce-inkscape-librarian` catalogs its
+  GUI-mimicry target. `pdfce-vector-librarian` catalogs its
   capability / behavior / limits ONLY (never its GUI mechanics — same
   discipline as the Acrobat Features RAG per rule 12); `pdfce-ui-specialist`
   designs pdfce's vector-editing UI INDEPENDENTLY. The
-  `Inkscape_Features` RAG at `D:\Dev\Rag-Specialized\Inkscape_Features\`
+  `Vector_Features` RAG at `D:\Dev\Rag-Specialized\Vector_Features\`
   is a private development-reference corpus, never shipped with pdfce and
   never committed to its repository. See the Pass 9 Next-up entry.
 - **Operator-supplied-font discipline R62–R66 (decision 012, 2026-07-31;
@@ -979,7 +979,7 @@ direction this project is now moving — script it or bin it.
   full-text authority if any condensation below is ambiguous).
   *Librarian reconciliation note (2026-07-31): decision 012's record
   proposes these five as "R61–R65", but **R61 was already taken** by the
-  decision-010 Inkscape-behavioral-reference rule above. They are therefore
+  decision-010 drawing-program-behavioral-reference rule above. They are therefore
   filed at the next five free numbers, **R62–R66** (mapping: record-R61→R62,
   R62→R63, R63→R64, R64→R65, R65→R66). No rule content changed — numbering
   only. **OWED CODE FOLLOW-UP (next engineer):** the operator-supplied-fonts
@@ -2831,7 +2831,7 @@ direction this project is now moving — script it or bin it.
   can do, never from another product's menus (decision 024 §7, filed
   2026-08-04, continuation 81; librarian-assigned number).** The
   extension of `CLAUDE.md` rule 12 (the Acrobat RAG catalogs
-  capability, never GUI mechanics) and R61 (Inkscape is a behavioural
+  capability, never GUI mechanics) and R61 (a drawing program is a behavioural
   reference only) to the ribbon's own taxonomy: tab names, group names
   and command placement are decided from pdfce's own organising
   question — **what does this command act on?** — which the codebase
@@ -2904,7 +2904,7 @@ direction this project is now moving — script it or bin it.
   The full proposal, including the arguments against, is retained in the
   RESOLVED block in this section.
 
-  **Related:** **R61** (Inkscape is a behavioural reference only) and
+  **Related:** **R61** (a drawing program is a behavioural reference only) and
   `CLAUDE.md` rule 12 (the Acrobat RAG catalogs capability, never GUI
   mechanics) — R123 is their extension to the command surface, and this
   amendment is the extension of all three to a request phrased as
@@ -6163,7 +6163,7 @@ for it.
    side's records, or it lands nowhere.
 3. **This project has six agents and five RAG trees**, and the number of
    cross-boundary handoffs only grows. `pdfce-spec-librarian`,
-   `pdfce-acrobat-librarian` and `pdfce-inkscape-librarian` all produce
+   `pdfce-acrobat-librarian` and `pdfce-vector-librarian` all produce
    material intended to be consumed by `ROADMAP.md`, `FEATURES.md` or a
    Pass's acceptance criteria. This occurrence is the first *detected*
    one, not plausibly the first one.
@@ -10107,7 +10107,7 @@ proposal), **`R194` claimed by this proposal**; next genuinely free is
   practice and from three reference implementations, and pdfce recorded
   the answer as **settled** in `FEATURES.md`. Ken overturned that,
   verbatim: *"default should be what it said, but there should be an
-  option that they do scale with resize. Inkscape has options for this
+  option that they do scale with resize. A drawing program has options for this
   and I want the same."* Compare this rule's founding ruling of
   2026-08-20: *"make things work both ways as options. default it to your
   best guess as to what would be normally expected."*
@@ -17686,7 +17686,7 @@ ceiling `114` → `115`** (`iccce` enters as a git dependency pinned to tag
      project consults**, not only the repository — currently
      `D:\Dev\Rag-Specialized\PDF_Spec\`,
      `D:\Dev\Rag-Specialized\Acrobat_Features\`,
-     `D:\Dev\Rag-Specialized\Inkscape_Features\`, `D:\dev\rag\rust\`,
+     `D:\Dev\Rag-Specialized\Vector_Features\`, `D:\dev\rag\rust\`,
      `D:\dev\rag\egui\`, `C:\personal_rag\pdf\`.
   2. **Grep for the WRONG value, not for the right one.** The right value is
      everywhere and unreadable; the wrong one is the small set. This is hard

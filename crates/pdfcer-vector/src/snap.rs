@@ -31,20 +31,20 @@
 //! Decision 011 §2.2 commits pdfcer to a **fixed** high→low priority list of
 //! snap targets, and this module implements exactly that list (see
 //! [`SnapKind::priority`]). This is a **deliberate divergence** from
-//! Inkscape's evolved (1.4-era) model, which is a per-category *toggle* plus
+//! A drawing program's evolved (1.4-era) model, which is a per-category *toggle* plus
 //! a two-tier *precedence* concept, NOT a single fixed priority order
-//! (`D:\Dev\Rag-Specialized\Inkscape_Features\snapping__engine_targets_
-//! sources.md`: "Inkscape's snapping model, as of 1.4, is NOT simply
+//! (`D:\Dev\Rag-Specialized\Vector_Features\snapping__engine_targets_
+//! sources.md`: "a drawing program's snapping model, as of 1.4, is NOT simply
 //! 'everything on, ties broken by distance' but has grown an explicit
 //! two-tier precedence concept"). pdfcer chooses the simpler fixed list on
 //! purpose — it is deterministic, needs no per-category UI, and is enough for
 //! the measurement beta. This note exists so a future reader does not
 //! "restore" a toggle model believing the fixed list was an oversight; it was
-//! decided (inkscape-librarian flag, decision 011 §2.2).
+//! decided (drawing-program-librarian flag, decision 011 §2.2).
 //!
 //! ## Bounding-box-corner snapping is OUT for the beta (documented divergence)
 //!
-//! Inkscape treats an object's four bounding-box corners as a first-class
+//! A drawing program treats an object's four bounding-box corners as a first-class
 //! snap source/target (its own `snapping__engine_targets_sources.md` names it
 //! `should_have`). Decision 011's committed seven-level list has **no**
 //! bbox-corner entry, and this module follows decision 011: bbox-corner
@@ -57,10 +57,10 @@
 //! ## Intersection snapping: DEFAULT OFF + neighbourhood-bounded (Z4)
 //!
 //! Segment–segment intersection is the one target category with a real,
-//! independently-corroborated performance ceiling: Inkscape ships it OFF by
+//! independently-corroborated performance ceiling: a drawing program ships it OFF by
 //! default *specifically because* an all-pairs intersection scan freezes on
 //! dense pages (`snapping__priority_tolerance_limits.md`: "Path intersection
-//! snapping is turned off by default in Inkscape because it is extremely slow
+//! snapping is turned off by default in a drawing program because it is extremely slow
 //! in large documents … freezing/hanging when … too many snap targets on
 //! screen"). pdfcer mirrors that precedent exactly ([`SnapConfig::intersections`]
 //! defaults `false`) and, when enabled, computes intersections **only among
@@ -68,7 +68,7 @@
 //! query point** (a spatial pre-filter — [`near_query_segments`]), never
 //! globally, with a hard cap ([`MAX_NEIGHBOURHOOD_SEGMENTS`]) so even a
 //! hostile page with an enormous tolerance cannot force an O(n²) scan. This is
-//! decision 011 Appendix A's Z4 mitigation, grounded in the Inkscape finding.
+//! decision 011 Appendix A's Z4 mitigation, grounded in the drawing program finding.
 //!
 //! ## Fuzzy, never sneaky (rule 4)
 //!
@@ -97,7 +97,7 @@
 //! ## Marquee-vs-pan (the Pass 9a-owed resolution, confirmed here)
 //!
 //! Pass 9a made a canvas drag in no-tool selection mode a rubber-band
-//! **marquee** (pan moved to wheel/scrollbars — the Inkscape/Illustrator
+//! **marquee** (pan moved to wheel/scrollbars — the drawing program/Illustrator
 //! convention, R61). Pass 12.M1 KEEPS that model: the measurement tools this
 //! engine serves use a **click-A-then-click-B** gesture (each a discrete snap
 //! query at the pointer), never a drag-select, so there is no conflict — a
@@ -121,7 +121,7 @@ use super::path_geom::cubic_at;
 pub const SNAP_FLATTEN_STEPS: usize = 16;
 
 /// Hard cap on how many segments the neighbourhood-bounded intersection scan
-/// considers (the Z4 guard, decision 011 / Inkscape freeze precedent). Even
+/// considers (the Z4 guard, decision 011 / a drawing program freeze precedent). Even
 /// with an adversarially huge tolerance that pulls every segment into the
 /// "neighbourhood," the pairwise scan is bounded to `N²` for `N` ≤ this — a
 /// few tens of thousands of pair tests, not the millions an unbounded page

@@ -225,7 +225,7 @@ MIT, Apache-2.0, BSD-3-Clause, Zlib, or a choice among them.
   regardless of who wrote it.
 - `jpeg-encoder` is the one **conjunctive** licence — `(MIT OR Apache-2.0)
   AND IJG` — so its IJG terms apply on top of the choice, not instead of it.
-- MuPDF, Poppler, Ghostscript and Inkscape are **behavioural references
+- MuPDF, Poppler, Ghostscript and a drawing program are **behavioural references
   only**, never dependencies and never a source of code. They are all
   GPL/AGPL.
 - Adding any dependency means classifying its licence first, and a copyleft

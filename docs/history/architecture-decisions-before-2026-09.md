@@ -3798,7 +3798,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
     **FURTHER AMENDED same day, continuation 57 — decision 017
     AMENDMENT A:** the "two-compartment dock" MECHANISM above is itself
     superseded by `egui_tiles` containers (the §6.1 trigger fired,
-    operator chose the whole-content-area/Inkscape-flexible-docking
+    operator chose the whole-content-area/drawing-program-flexible-docking
     model); the underlying SIMULTANEITY requirement R80/R81 encode
     does not lapse — it becomes a vertical split pane instead of two
     fixed compartments. See the continuation-57 §12 entry below. Pass
@@ -3998,7 +3998,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
   `docs/decisions/008-next-subsystem-after-extract.md` (archived in
   parallel by another agent). Ranking across candidates
   **A ≫ B > C > E > D > F** (A = Annotations & markup,
-  B = Forms/AcroForm, C = Redaction, E = Vector/Inkscape-parity,
+  B = Forms/AcroForm, C = Redaction, E = Vector/drawing-program-parity,
   D = Text-&-object editing, F = Signatures/PAdES).
   - **The slice:** Pass 6.0 = annotation & widget appearance rendering
     (read-side) — IN PROGRESS, blocked on the `pdfce-spec-librarian`
@@ -4818,7 +4818,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
     dependencies**, `THIRD_PARTY_LICENSES.md` unchanged; GUI PID 40828.
     **MILESTONE: read → write → edit → extract → annotations → forms →
     redaction ALL shipped. In progress advances to decision 010** (post-
-    redaction priority — KenAgent consultation IN FLIGHT: vector/Inkscape
+    redaction priority — KenAgent consultation IN FLIGHT: vector/a drawing program
     editing vs GUI-editing consolidation vs render-fidelity verification vs
     encryption). Full entry: `ROADMAP.md` Shipped Pass 8.0; the surgery/scrub
     design: §5.9; the mirror-image framing: §5.8.
@@ -4828,7 +4828,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
   Consulted + archived; scopes Pass 11 (dispatched) and the forward
   sequence.
   - **(a) DESTINATION UNCHANGED, PATH AMENDED — the framing.**
-    Vector/Inkscape editing (decision 008's candidate **E** / **Pass 9**)
+    Vector/a drawing program editing (decision 008's candidate **E** / **Pass 9**)
     remains the highest-value major investment AND pdfce's distinctive
     purpose — that destination does not move. What the accumulated
     GUI-editing + render-verification debt changes is the PATH to it. The
@@ -4882,14 +4882,14 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
     (exactly one focusable-canvas/transform/tool-mode/hit-test/selection/
     overlay; markup/form-fill/redaction/vector all layer on it; a second
     parallel path forbidden — R49 applied to interaction); **R61**
-    Inkscape-is-behavioral-reference-only (GPL-2.0-or-later, never a
-    dependency/code-source/GUI-mimicry; `pdfce-inkscape-librarian` catalogs
+    drawing-program-is-behavioral-reference-only (GPL-2.0-or-later, never a
+    dependency/code-source/GUI-mimicry; `pdfce-vector-librarian` catalogs
     capability/behavior/limits, `pdfce-ui-specialist` designs the UI
     independently — formalizes the prior binding ROADMAP note).
-  - **(f) `pdfce-inkscape-librarian` + `Inkscape_Features` RAG
+  - **(f) `pdfce-vector-librarian` + `Vector_Features` RAG
     COMMISSIONED 2026-08-01** (in parallel, another agent creating the
-    agent file + scaffold at `D:\Dev\Rag-Specialized\Inkscape_Features\`) —
-    closes decision 008 §11.4's previously-unowned Inkscape-catalog item,
+    agent file + scaffold at `D:\Dev\Rag-Specialized\Vector_Features\`) —
+    closes decision 008 §11.4's previously-unowned drawing-program-catalog item,
     so the capability catalog exists before Pass 9 is scoped. Registered in
     the project agent roster (`CLAUDE.md`'s "Project agents" table). It is a
     private development-reference corpus (same posture as the Acrobat
@@ -5027,7 +5027,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
     default) all hold; `pdfce-core` untouched. Positions still come from
     `/Widths` — supplied improves *shapes*, not *positions* (R63). Adds
     standing rules **R62–R66** (renumbered from the record's proposed R61–R65;
-    R61 was taken by decision-010's Inkscape rule). Named fast-follows: FF1
+    R61 was taken by decision-010's a drawing program rule). Named fast-follows: FF1
     OS-font enumeration (R66 opt-in), FF2 composite/CID via the Unicode route
     (R65), FF3 descriptor auto-routing. Composite non-embedded stays a hard
     skip (`CompositeNotEmbedded`). ZERO new deps. **Recorded connection:**
@@ -5475,7 +5475,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
   content area, VS Code/Blender-style), the operator answered: *"Use
   egui_tiles. You're building something to compete with Acrobat and is
   open source, and has the flexibal docking that works as well as
-  inkscape's."* That is the primary trigger fired in the widest
+  a drawing program's."* That is the primary trigger fired in the widest
   direction available (whole-content-area ownership, flexible docking
   as the explicit bar, not merely "more than one panel"). Per §6.1's own
   instruction, this is filed as a dated amendment to decision 017, NOT a
@@ -5500,7 +5500,7 @@ for the CLI; (2) decide the **`CompositeEncoding` re-export** question in
   above Properties by default). **What survives unchanged:** the
   underlying requirement §3 was solving — Layers and Properties (or any
   two dock panels) must be visible SIMULTANEOUSLY, because pdfce is also
-  an Inkscape-parity vector editor where selecting in a layer tree and
+  a drawing-program-parity vector editor where selecting in a layer tree and
   editing properties without losing sight of the tree is a core
   workflow (Passes 9/12.M2 already put that pairing in play). Under
   `egui_tiles` this becomes a vertical split container instead of two
@@ -11754,10 +11754,10 @@ right is an ENGINEER DECISION and is NOT made here."* **This filing gives that
 ruling a container.**
 
 **WHY IT IS A RECORD AND NOT A DEFAULT — it lands squarely on project rule 3.**
-The Inkscape RAG's `transforms__*` bucket went **0 → 4 files** on 2026-08-07
-(`D:\Dev\Rag-Specialized\Inkscape_Features\`) and surfaced the finding that
+The drawing-program RAG's `transforms__*` bucket went **0 → 4 files** on 2026-08-07
+(`D:\Dev\Rag-Specialized\Vector_Features\`) and surfaced the finding that
 fixes the question's *shape* without answering it: **wrap-in-`cm` versus
-rewrite-operands is the same trade-off as Inkscape's *Preserved* versus
+rewrite-operands is the same trade-off as a drawing program's *Preserved* versus
 *Optimized* transform storage** — *"the closest structural correspondence in
 the whole corpus"*, in that file's own words, and one that *"lands directly on
 a load-bearing pdfce invariant."* **Wrapping** = tiny diff, but an editor
@@ -11773,7 +11773,7 @@ operator-facing choice); **none is recommended.**
 the sentence that stops someone promising it: `vector-effect:
 non-scaling-stroke` HAS NO PDF EQUIVALENT.** It is the mechanism SVG uses to
 solve the non-uniform case, and **the escape hatch an engineer scoping from
-Inkscape would assume exists.** **PDF's only device-space-referenced stroke
+a drawing program would assume exists.** **PDF's only device-space-referenced stroke
 width is `0 w`** — a one-device-pixel hairline, **not an arbitrary constant
 width**. **pdfce can offer non-scaling-stroke as an EDITING BEHAVIOUR, never
 as a DOCUMENT PROPERTY** — the saved file cannot carry the intent, so a later
@@ -11790,7 +11790,7 @@ SILENTLY AT IT.** No scalar width cancels a non-uniform matrix — arithmetic,
 and it transfers to PDF unchanged because both formats put line width in user
 space and generate the stroke outline *before* transforming. **Launchpad
 #1335376 closed *Invalid*** on exactly that ground (*"cannot be replicated by
-adjusting stroke-width alone"*), and **Inkscape 1.4 distorts without warning
+adjusting stroke-width alone"*), and **a drawing program 1.4 distorts without warning
 or refusal** (UX #339) **in the very mode where the operator asked for
 constant line weight.** **Under rule 4 this is a place to be BETTER than the
 parity reference, not equal to it** — a width pdfce *chose* is inferred state
@@ -11831,12 +11831,12 @@ on; radii scale with the geometry unconditionally, and that is the only
 available behaviour. Recorded so a future pass does not re-investigate: the
 answer is *"PDF flattened it before pdfce ever saw it."*
 
-**FORM FIELDS ARE A THIRD BACK-END WITH NO INKSCAPE ANALOGUE — ONE OPERATOR
+**FORM FIELDS ARE A THIRD BACK-END WITH NO DRAWING_PROGRAM ANALOGUE — ONE OPERATOR
 GESTURE, TWO MECHANISMS.** Widget resize is `/Rect` + `/BBox` + `/Matrix`
 consistency (§12.5.2, §12.5.5), and **`/Rect` is neither the geometric nor the
 visual bbox** — it is a *declared box the appearance is fitted into*, a third
-kind of extent Inkscape has no concept of. **Scope it from `Acrobat_Features`
-+ `PDF_Spec` §12.5.5, NOT from the Inkscape RAG** (the research files say so
+kind of extent a drawing program has no concept of. **Scope it from `Acrobat_Features`
++ `PDF_Spec` §12.5.5, NOT from the drawing-program RAG** (the research files say so
 themselves, twice, unprompted). **This is why `Pass 46.0` is NOT blocked by
 this record** — family (a) never reaches the wrap-vs-rewrite question; it has
 its own harder problem (§12.5.5(b)'s independent-in-x-and-y corner mapping,
@@ -11857,7 +11857,7 @@ symptom, **none the arithmetic**; **R61 bars reading the source**; and
 expansion-factor convention suggesting it. Whether the toggles govern the
 **numeric route** as well as the drag is unconfirmed — **pdfce should make the
 answer *"yes, identically"* by construction** rather than inherit an
-unverified one. And **⚠ set exhaustiveness: DO NOT SAY "Inkscape has exactly
+unverified one. And **⚠ set exhaustiveness: DO NOT SAY "a drawing program has exactly
 four."** Four companion behaviours are confirmed (**stroke width · rounded-
 corner radii · gradients-with-object · patterns-with-object**), plus *Store
 transformation* (Optimized | Preserved) and a **visual-vs-geometric bbox
@@ -11869,7 +11869,7 @@ establishable from a reachable primary source.
 `pdfce-spec-librarian`:** the pattern-`/Matrix` anchoring clause **itself**
 needs a **§8.7.3** re-check — the researcher flagged it as not re-fetched, and
 **the whole pattern inversion rests on it.** **(2) To `pdfce-ui-specialist`:**
-Inkscape's toggle is a **hidden global mode**, which is why *"why did my
+a drawing program's toggle is a **hidden global mode**, which is why *"why did my
 stroke change?"* is one of its most-asked transform questions; **under rule 4
 pdfce would be choosing the stroke consequence from off-screen state**, so the
 state must be **legible at the point of the resize** (dock compartment, fixed
@@ -12115,7 +12115,7 @@ surface** — none exists. **The capability-level record is `FEATURES.md`'s new
 **⚠ THE DISPATCH'S OWN PREMISE WENT STALE WHILE IT WAS BEING ACTED ON, AND
 THIS IS THE THIRD CONSECUTIVE FILING TO RECORD THAT.** The dispatch said *"no
 engineering fork is live in `crates/`; an agent is writing to
-`D:\Dev\Rag-Specialized\Inkscape_Features\`, which is **outside both your tree
+`D:\Dev\Rag-Specialized\Vector_Features\`, which is **outside both your tree
 and the repo**"* and gave `git status --porcelain` = **0 lines**. **By
 mid-filing that was false:** `git status --porcelain` returned **5 lines**,
 including `M docs/ARCHITECTURE.md`, `M docs/FEATURES.md`, `M docs/ROADMAP.md`
@@ -15173,11 +15173,11 @@ confidence level, and every single-tier fact is marked at its use site —
 careful independent reimplementation does X."
 
 **(d) pdf.js-as-behavioural-reference is the SAME shape of question R61
-(Inkscape) already answered, and is recorded as its second instance.**
+(a drawing program) already answered, and is recorded as its second instance.**
 R61 established: a copyleft project may be consulted as a **behavioural**
 reference — never a dependency, never a code source, never a GUI-mimicry
 target. pdf.js is MPL-2.0 (weak copyleft, not GPL/AGPL, so even less
-restrictive than Inkscape's GPL-2.0-or-later), consulted here for
+restrictive than a drawing program's GPL-2.0-or-later), consulted here for
 JavaScript-runtime *behaviour* only, with zero code linked and zero code
 copied — the same posture, on firmer copyleft footing. See `docs/LEGAL.md`
 §6.6 (new, this filing) for the recorded precedent.
@@ -18939,7 +18939,7 @@ up*. **Nothing here is built.**
 
 **What decision 007 (2026-07-31) said, and why it was right for what it
 was deciding.** Its fold-in routed shading patterns and transparency
-groups/soft masks into the "Vector graphics editing (Inkscape-parity)"
+groups/soft masks into the "Vector graphics editing (drawing-program-parity)"
 Backlog bucket rather than shipping them as a standalone render-fidelity
 Pass, reasoning that *"gradients ARE axial/radial shading, and
 implementing them twice is waste."* That is correct for **editing** — a
@@ -18980,7 +18980,7 @@ editing half to fold into anything.
 
 **No standing rule proposed or minted by this decision.** It is a
 Backlog-bucket amendment (`ROADMAP.md`'s "Vector graphics editing
-(Inkscape-parity)" entry, dated amendment appended 2026-08-17), not a
+(drawing-program-parity)" entry, dated amendment appended 2026-08-17), not a
 generalizable finding about the project's own tooling.
 
 ### 2026-08-17 (hundred-and-forty-ninth filing) — decision 064: **THE `iccce` BOUNDARY — pdfce owns COMPOSITING (overprint, blend modes, transparency groups, and what a PDF's colour components mean); `iccce` owns CONVERSION (profile parsing, transform construction, rendering intents, ΔE)**

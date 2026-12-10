@@ -1288,7 +1288,7 @@ shadings_as_gradients={} blends_flattened={} blends_underlaid={}",
             o.blends_underlaid
         );
         eprintln!(
-            "pdfcer: note: the vector payload carries text as glyph OUTLINES; a paste into Word or Inkscape is editable as shapes, not as words"
+            "pdfcer: note: the vector payload carries text as glyph OUTLINES; a paste into Word or a drawing program is editable as shapes, not as words"
         );
         if !t.is_exact() {
             eprintln!(
@@ -1301,7 +1301,7 @@ shadings_as_gradients={} blends_flattened={} blends_underlaid={}",
         }
         if o.blend_modes_used > 0 {
             eprintln!(
-                "pdfcer: note: {} element(s) use mix-blend-mode; Word's SVG importer shows them as Normal, Inkscape honours them",
+                "pdfcer: note: {} element(s) use mix-blend-mode; Word's SVG importer shows them as Normal, a drawing program honours them",
                 o.blend_modes_used
             );
         }
@@ -1310,7 +1310,7 @@ shadings_as_gradients={} blends_flattened={} blends_underlaid={}",
         print_emf_disclosure(o, page_number, false);
     }
     eprintln!(
-        "pdfcer: note: a paste takes the FIRST format the application knows: Word/PowerPoint/Excel and Inkscape take the SVG (vectors); LibreOffice 24.x and Paste Special take the EMF; Paint, GIMP, browsers take the PNG (pixels, with transparency)"
+        "pdfcer: note: a paste takes the FIRST format the application knows: Word/PowerPoint/Excel and a drawing program take the SVG (vectors); LibreOffice 24.x and Paste Special take the EMF; Paint, GIMP, browsers take the PNG (pixels, with transparency)"
     );
     if let Some(d) = diag {
         report_diagnostics(
@@ -1474,12 +1474,12 @@ images={} layers_rasterised={} dashed_pre_applied={} nonzero_multi_subpath={} bl
         );
     } else {
         eprintln!(
-            "pdfcer: note: page {page_number}: the metafile carries text as glyph OUTLINES; it is the format for LibreOffice 24.x and legacy Win32 consumers -- Word, PowerPoint and Inkscape take the SVG instead"
+            "pdfcer: note: page {page_number}: the metafile carries text as glyph OUTLINES; it is the format for LibreOffice 24.x and legacy Win32 consumers -- Word, PowerPoint and a drawing program take the SVG instead"
         );
     }
     if o.rasters_embedded > 0 {
         eprintln!(
-            "pdfcer: note: page {page_number}: {} element(s) are embedded as alpha bitmaps because EMF cannot express them as vectors ({} for transparency, {} for blend modes, {} gradients, {} images, {} transparency groups); Inkscape's EMF import draws none of those",
+            "pdfcer: note: page {page_number}: {} element(s) are embedded as alpha bitmaps because EMF cannot express them as vectors ({} for transparency, {} for blend modes, {} gradients, {} images, {} transparency groups); a drawing program's EMF import draws none of those",
             o.rasters_embedded,
             o.ops_rasterised_for_alpha,
             o.blend_modes_dropped,
@@ -2030,7 +2030,7 @@ shadings_as_gradients={} blends_flattened={} blends_underlaid={}",
             }
             if o.blend_modes_used > 0 {
                 eprintln!(
-                    "pdfcer: note: page {page_number}: {} element(s) use mix-blend-mode, which Inkscape and browsers honour and Word's SVG importer shows as Normal",
+                    "pdfcer: note: page {page_number}: {} element(s) use mix-blend-mode, which a drawing program and browsers honour and Word's SVG importer shows as Normal",
                     o.blend_modes_used
                 );
             }

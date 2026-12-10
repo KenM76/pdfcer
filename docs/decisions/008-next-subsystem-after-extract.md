@@ -254,7 +254,7 @@ one read-only.**
 | **6.2** | Text-bearing annotations + variable text | FreeText, Text+Popup, Stamp | **required** |
 | **7** | Interactive forms / AcroForm (**B**) | field model, fill, flatten | **required** |
 | **8** | Redaction (**C**) | true removal | **required** |
-| **9+** | Vector / content editing — Inkscape parity (**E**), sliced | — | — |
+| **9+** | Vector / content editing — drawing-program parity (**E**), sliced | — | — |
 | **5** | Encryption (**D**) — ID retained, position moved | — | yes |
 | **10** | Signatures / PAdES (**F**) | — | yes |
 
@@ -268,7 +268,7 @@ more than the ordering:
 2. **Pass 6.1 delivers C's and E's prerequisite.** The content-stream
    serializer plus its corpus identity gate is what redaction and vector
    editing are both waiting on. The project's distinctive
-   Inkscape-parity purpose has its foundation land **second**, not last.
+   drawing-program-parity purpose has its foundation land **second**, not last.
 
 ### 3.1 Why the slice falls exactly there
 
@@ -539,7 +539,7 @@ redaction need, Pass 8 promotes ahead of Pass 7 immediately. By then
 `/Redact`-capable authoring. Only the surgery, container decomposition,
 and image redaction remain.
 
-### 5.3 E — Vector / Inkscape parity — ranked **fourth**, and *not* deferred
+### 5.3 E — Vector / drawing-program parity — ranked **fourth**, and *not* deferred
 
 This is the project's distinctive purpose and it deserves a precise
 statement rather than a ranking: **E's load-bearing foundation lands
@@ -562,7 +562,7 @@ Passes from its foundation, not six" is the accurate framing, and it is
 materially different from what the ordering alone suggests.
 
 One unowned obligation: the existing ROADMAP note requires *"a
-feature-parity catalog of Inkscape's editing capabilities — capability/
+feature-parity catalog of a drawing program's editing capabilities — capability/
 behavior only, never its GUI mechanics."* That catalog has **no owner**;
 the acrobat-librarian's remit does not cover it. Assign one before this
 bucket is scoped, and keep the GPL-2.0-or-later behavioral-reference-only
@@ -730,7 +730,7 @@ consuming?
 | Comments & markup — *display/visibility semantics* | Pass 6.0 | recommended, not blocking |
 | **Forms (AcroForm)** | Pass 7 | **BLOCKING** |
 | **Redaction** | Pass 8 | **BLOCKING** |
-| Vector editing (Inkscape) | Pass 9+ | **UNOWNED — assign** |
+| Vector editing (a drawing program) | Pass 9+ | **UNOWNED — assign** |
 
 Pass 6.0 is not blocked for the same reason Pass 3.0 was not: appearance
 *display* is spec-governed, and the feature-fidelity rule binds when a
@@ -822,7 +822,7 @@ criterion.
 5. **A real encrypted file blocks actual work** → Pass 5 promotes.
 6. **A 6.x Pass hits the three-attempts wall** → switch to Pass 5, the
    designated fallback track.
-7. **The operator wants Inkscape-style vector editing sooner** → Pass 9
+7. **The operator wants drawing-program-style vector editing sooner** → Pass 9
    promotes directly after Pass 6.1.
 
 ---
@@ -847,7 +847,7 @@ more expensive with age.
    markup" covers authoring. The read-side gap needs its own Backlog
    entry — exactly as text extraction was unfiled before decision 007
    created its bucket.
-4. **The Inkscape capability catalog has no owner.** The requirement is
+4. **The drawing program capability catalog has no owner.** The requirement is
    written into the ROADMAP bucket; the agent roster does not cover it.
 5. **Measured answers now exist for two standing open items:** XFA at
    0.08% of organic files, `/SigFlags` at 0.64%. Neither closes its item,
@@ -874,7 +874,7 @@ and the operator has not been told.
 
   "decision": "A — Annotations & markup — but sliced so that the FIRST Pass introduces no authoring capability at all. Pass 6.0 ships annotation APPEARANCE RENDERING (read-side only), because pdfce today draws no annotation at all, does not count them, and that is a measured fidelity gap on 11.6% of the conformance corpus and 32.6% of the operator's own PDFs. Authoring arrives in Pass 6.1 only after the appearance model is proven against real files. Ranking of the six candidates: A >> B > C > E > D > F, with the load-bearing qualification that Pass 6.0 serves A and B JOINTLY (a form field's /Widget IS an annotation with an /AP), and Pass 6.1's content-stream serializer is the shared prerequisite C and E both wait on.",
 
-  "ranking": ["A — Annotations & markup", "B — Interactive forms / AcroForm", "C — Redaction", "E — Vector / content-stream editing (Inkscape parity)", "D — Encryption/decryption", "F — Digital signatures / PAdES"],
+  "ranking": ["A — Annotations & markup", "B — Interactive forms / AcroForm", "C — Redaction", "E — Vector / content-stream editing (drawing-program parity)", "D — Encryption/decryption", "F — Digital signatures / PAdES"],
 
   "appearance_stream_generator_question": {
     "asked": "Is the appearance-stream generator its own shared-infrastructure Pass first?",
@@ -998,10 +998,10 @@ and the operator has not been told.
     },
     {
       "id": "Pass 9+",
-      "name": "Vector / content-stream editing — Inkscape parity (candidate E), sliced",
+      "name": "Vector / content-stream editing — drawing-program parity (candidate E), sliced",
       "why_here": "The project's distinctive purpose, and it is NOT being deferred to last — its load-bearing foundation (content-stream serializer + corpus identity gate) lands SECOND, in Pass 6.1, and its selection/hit-test interaction model is prototyped in Pass 6.0/6.1 (clicking an annotation to select it is the same problem as clicking a path). It is placed after redaction because it is the largest candidate by a wide margin, it must itself be sliced, and it benefits most from landing on infrastructure that a smaller, trust-critical consumer has already proven. Decision 007 already folded shading patterns and transparency groups / soft masks INTO this bucket. Suggested slicing: (a) object model + hit-test + selection; (b) transforms / z-order / group-ungroup; (c) node/Bézier editing; (d) boolean path ops; (e) gradients + shading + transparency; (f) OCG layers; (g) text-to-path.",
       "acrobat_rag_required": false,
-      "note": "Inkscape is GPL-2.0-or-later — behavioral reference ONLY, never a dependency or code source (existing binding note). A capability catalog for Inkscape is owed before this bucket becomes a Pass, and it is NOT the acrobat-librarian's remit as currently written."
+      "note": "a drawing program is GPL-2.0-or-later — behavioral reference ONLY, never a dependency or code source (existing binding note). A capability catalog for a drawing program is owed before this bucket becomes a Pass, and it is NOT the acrobat-librarian's remit as currently written."
     },
     {
       "id": "Pass 5 (ID retained from decision 007)",
@@ -1124,7 +1124,7 @@ and the operator has not been told.
     {"bucket": "Comments & markup — display/visibility semantics", "needed_for": "Pass 6.0 (RECOMMENDED, not blocking)", "questions": "How does Acrobat treat Hidden vs NoView vs Print flags on screen and in print? Does it render /Popup as page content (no) and under what circumstance does it show one? What does it do with an /AS naming a state absent from the /N sub-dictionary?"},
     {"bucket": "Forms (AcroForm)", "needed_for": "Pass 7 (BLOCKING)", "questions": "Field-type coverage and limits; /NeedAppearances behavior on open; auto-detection behavior and its false-positive posture; flatten semantics and what flatten destroys; calculation/validation script scope (and pdfce's own posture on embedded JavaScript, which is a SECURITY decision that must be made explicitly and probably answered 'never execute'); field-name collision handling."},
     {"bucket": "Redaction", "needed_for": "Pass 8 (BLOCKING)", "questions": "Mark-vs-apply two-phase model; what Acrobat's apply actually removes (text, images, vector, annotations, metadata, bookmarks, attachments, hidden layers); search-and-redact behavior; redaction-code overlay text; what it warns about; what it demonstrably does NOT remove — that last one is where pdfce's differentiator lives, and it is a capability question, not a GUI question."},
-    {"bucket": "Vector graphics editing (Inkscape parity)", "needed_for": "Pass 9+", "note": "NOT the acrobat-librarian's remit as its agent file is written. The existing binding note in ROADMAP already says this bucket needs 'a feature-parity catalog of Inkscape's editing capabilities — capability/behavior only, never its GUI mechanics — same discipline as the Acrobat Features RAG.' That catalog has no owner. Assign one (a new sibling RAG, or an explicit extension of the acrobat-librarian's remit) BEFORE the bucket is scoped, and keep the GPL-2.0-or-later behavioral-reference-only rule loud."}
+    {"bucket": "Vector graphics editing (drawing-program parity)", "needed_for": "Pass 9+", "note": "NOT the acrobat-librarian's remit as its agent file is written. The existing binding note in ROADMAP already says this bucket needs 'a feature-parity catalog of a drawing program's editing capabilities — capability/behavior only, never its GUI mechanics — same discipline as the Acrobat Features RAG.' That catalog has no owner. Assign one (a new sibling RAG, or an explicit extension of the acrobat-librarian's remit) BEFORE the bucket is scoped, and keep the GPL-2.0-or-later behavioral-reference-only rule loud."}
   ],
 
   "risks": [
@@ -1153,7 +1153,7 @@ and the operator has not been told.
     "The operator's actual work turns out to be forms-FILLING rather than markup → promote Pass 7's fill path ahead of Pass 6.2's markup breadth (6.2's variable-text generator is Pass 7's prerequisite either way, so this is a re-order of feature surface, not of infrastructure).",
     "The operator hits a real encrypted file that blocks work → Pass 5 promotes. Its census showed 0.67%, so the trigger is an actual blocked task, not a number.",
     "A 6.x Pass hits the three-attempts wall → switch to Pass 5 (encryption), the designated fallback track, which is independent of the entire appearance/authoring arc.",
-    "The operator asks for Inkscape-style vector editing sooner than this sequence delivers it → Pass 9 can promote directly after Pass 6.1, because 6.1's content-stream serializer + identity gate IS its prerequisite. Say this out loud when briefing: the distinctive-purpose work is two Passes away from its foundation, not six."
+    "The operator asks for drawing-program-style vector editing sooner than this sequence delivers it → Pass 9 can promote directly after Pass 6.1, because 6.1's content-stream serializer + identity gate IS its prerequisite. Say this out loud when briefing: the distinctive-purpose work is two Passes away from its foundation, not six."
   ],
 
   "librarian_followups": [
@@ -1178,4 +1178,4 @@ and the operator has not been told.
 
 ## Orchestrator note (2026-08-01, at archival)
 
-Decision 008 archived from the KenAgent consultation. Outcome: candidate A (annotations & markup) sliced 6.0 (read-side, no authoring) → 6.1 (authored streams + content-stream serializer + geometric markup) → 6.2 (variable text); ranking A≫B>C>E>D>F; Pass 5 (encryption) retains its decision-007 ID and becomes the fallback/interleave track. Adds standing rules R43–R52. Reconciliation vs the record's §11 corrections at archival time: SESSION_LOG Continuation 20 DOES now exist (the KenAgent read a mid-write snapshot; the Pass 4 filing completed it) — item 11.1 is CLOSED. Still open and carried to the librarian: ARCHITECTURE §4 staleness (11.2), the annotation-DISPLAY backlog bucket not yet filed (11.3), the unowned Inkscape capability catalog (11.4), and the still-un-surfaced encryption-refusal operator sign-off (the oldest owed item). Blocking spec prereq §12.5 dispatched to pdfce-spec-librarian in parallel with this archival; Comments-&-markup acrobat bucket dispatched (blocking Pass 6.1). Pass 6.0 engineer dispatch is gated on the §12.5 spec return.
+Decision 008 archived from the KenAgent consultation. Outcome: candidate A (annotations & markup) sliced 6.0 (read-side, no authoring) → 6.1 (authored streams + content-stream serializer + geometric markup) → 6.2 (variable text); ranking A≫B>C>E>D>F; Pass 5 (encryption) retains its decision-007 ID and becomes the fallback/interleave track. Adds standing rules R43–R52. Reconciliation vs the record's §11 corrections at archival time: SESSION_LOG Continuation 20 DOES now exist (the KenAgent read a mid-write snapshot; the Pass 4 filing completed it) — item 11.1 is CLOSED. Still open and carried to the librarian: ARCHITECTURE §4 staleness (11.2), the annotation-DISPLAY backlog bucket not yet filed (11.3), the unowned a drawing program capability catalog (11.4), and the still-un-surfaced encryption-refusal operator sign-off (the oldest owed item). Blocking spec prereq §12.5 dispatched to pdfce-spec-librarian in parallel with this archival; Comments-&-markup acrobat bucket dispatched (blocking Pass 6.1). Pass 6.0 engineer dispatch is gated on the §12.5 spec return.

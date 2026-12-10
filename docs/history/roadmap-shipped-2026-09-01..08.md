@@ -12361,7 +12361,7 @@ surface documented in `docs/core-api/01-reading-and-model.md` §10 (the
 GUI capability: *tell the operator which layer a selected object sits on.*
 
 `docs/FEATURES.md`: one new *Implemented* row under *Vector objects
-(Inkscape-style editing)* — "Tell which layer (optional-content group) a
+(drawing-program-style editing)* — "Tell which layer (optional-content group) a
 selected page object is on" → `core [x]` · `cli [ ]` · `gui [ ]` (the GUI
 consumes it) · `Acrobat [x]`.
 
@@ -13335,8 +13335,8 @@ the filing after.
    `a66a4e4`'s CI-red `v0.29.0` tag one Pass ago was not repeated.
 6. **Measured** (relayed, not re-run this filing — see Sourcing above):
    real-GDI pixel parity on fills, strokes, clips and `EMR_ALPHABLEND`
-   content; Inkscape-import parity on the vector-only fixtures, when
-   Inkscape is installed. A second measurement attempt — Word's
+   content; drawing-program-import parity on the vector-only fixtures, when
+   a drawing program is installed. A second measurement attempt — Word's
    `Selection.PasteSpecial(wdPasteEnhancedMetafile)` through combridge COM
    — **did not return within minutes and the client was killed**; Word
    itself was undamaged. Recorded as **not measured**, explicitly not as a
@@ -13352,8 +13352,8 @@ the filing after.
    `SAVEDC`/clip/`RESTOREDC` ordering; `EMR_ALPHABLEND` record layout +
    premultiplied-pixel check; a gradient brush correctly counted rather
    than silently vectorised; real-GDI pixel parity on fills/stroke/clip/
-   alpha; Inkscape-import parity on vector-only fixtures (conditional on
-   Inkscape being present). Fuzz target `export_emf` added
+   alpha; drawing-program-import parity on vector-only fixtures (conditional on
+   a drawing program being present). Fuzz target `export_emf` added
    (`fuzz/fuzz_targets/export_emf.rs`, `Grep`-confirmed).
 8. **Gates** (relayed): fmt, clippy `-D warnings` on every target
    including the Linux cross-check run pre-commit this time, `cargo tree`
@@ -13432,13 +13432,13 @@ holding four of them (axial exact match, focal-radial exact match, an
 boundary, a shading used as a pattern fill), each asserting
 `shadings_as_gradients == 1` and pixel parity against `resvg` (tolerances
 0.01-0.015). **Not independently verified, and flagged rather than
-silently repeated**: the dispatch's specific figure *"Inkscape 1.4 within
+silently repeated**: the dispatch's specific figure *"a drawing program 1.4 within
 10 levels on the two managed-shading fixtures"* —
 `fixtures/synthetic/managed-shading/` and
 `crates/pdfcer-render/tests/managed_shading.rs` exist (6 ICC/Lab
 fixtures, 4 tests, from `Pass 243.0`) but carry **no SVG export or
-Inkscape reference at all**, unchanged by this Pass; `export_svg.rs`'s own
-Inkscape end-to-end test (`inkscape_renders_the_export_like_pdfcer_when_
+a drawing program reference at all**, unchanged by this Pass; `export_svg.rs`'s own
+a drawing program end-to-end test (`drawing_program_renders_the_export_like_pdfcer_when_
 it_is_installed`) runs exactly one shading fixture (`axial_shading_page`)
 at a **component tolerance of 24**, not 10, and was not touched here. So
 the "10 levels / two managed-shading fixtures" figure is most likely an ad
@@ -13497,7 +13497,7 @@ no shipped-and-left pointer note for it the way `248.1`/`248.2` do.
    itself is unaffected — only the paint changes from a solid/raster fill
    to a gradient reference).
 5. **Measured** (relayed, not independently re-run this filing — see
-   Sourcing): Inkscape 1.4 rendering pdfcer's gradient SVGs against the two
+   Sourcing): a drawing program 1.4 rendering pdfcer's gradient SVGs against the two
    managed-shading fixtures, within 10 levels per channel.
 6. **Gates**: fmt, clippy `-D warnings`, `cargo tree` (core/render still
    clipboard- and gradient-crate-free — no new dependency), wasm32 check,
@@ -13667,7 +13667,7 @@ this filing; `main` = `49adf4c` = `origin/main`.
 
 **★★★★★ 405th filing, 2026-09-03 — `a8fe04b`: `Pass 248.2` SHIPS — COPY-OUT
 TO THE OS CLIPBOARD, EDITABLE VECTOR (SVG) INTO WORD/POWERPOINT/EXCEL/
-INKSCAPE AND ALPHA RASTER EVERYWHERE ELSE, ONE PLACEMENT TRANSACTION. THIS
+DRAWING_PROGRAM AND ALPHA RASTER EVERYWHERE ELSE, ONE PLACEMENT TRANSACTION. THIS
 CLOSES THE OPERATOR'S 2026-09-03 THREE-PART REQUEST IN FULL — THE `Pass
 248` FAMILY (`248.0`/`248.1`/`248.2`) IS NOW COMPLETE.**
 
@@ -13707,13 +13707,13 @@ exists and matches the summary given, including the FEATURES.md-rows
 paragraph at its foot. **Not independently re-run**: the full gate sweep
 (fmt/clippy/`cargo tree`/wasm32 check/fuzz check/19 `check-*.py`/183 test
 binaries/foreground doctests), the combridge Word measurement itself
-(200.2 × 120.0 pt inline shape, `svgBlip`), and the Inkscape
+(200.2 × 120.0 pt inline shape, `svgBlip`), and the drawing program
 `clipboard.cpp` sourcing note. Ledger checked by `Grep` of `ROADMAP.md`
 directly (no shell for `tools/check-ledger-numbers.py`): Pass ceiling
 `248.1`, decision `132`, `R241`, filings `404` — matches the dispatch's
 stated "last known" exactly.
 
-### `Pass 248.2` (`a8fe04b`, 2026-09-03) — copy a page to the OS clipboard as editable vector (SVG) + alpha raster (PNG/`CF_DIBV5`) + a one-page PDF, one placement transaction, so a paste lands as EDITABLE VECTORS in Word/PowerPoint/Excel/Inkscape and alpha raster everywhere else
+### `Pass 248.2` (`a8fe04b`, 2026-09-03) — copy a page to the OS clipboard as editable vector (SVG) + alpha raster (PNG/`CF_DIBV5`) + a one-page PDF, one placement transaction, so a paste lands as EDITABLE VECTORS in Word/PowerPoint/Excel/a drawing program and alpha raster everywhere else
 
 **Relayed from the engineer's dispatch/commit message (not independently
 re-run — no shell this filing); verified facts are marked above.**
@@ -13759,7 +13759,7 @@ re-run — no shell this filing); verified facts are marked above.**
    PowerShell clipboard-format enumeration after the copy showed
    `image/svg+xml`, `PNG`, `Format17` (`CF_DIBV5`), `application/pdf`,
    plus Windows-synthesised `Bitmap`/`DIB`; the SVG payload ends in a NUL
-   as designed. **Inkscape's paste could NOT be driven headless** (its
+   as designed. **a drawing program's paste could NOT be driven headless** (its
    CLI has no `paste` action) — its own preference order is taken from
    its `clipboard.cpp` source and recorded as *sourced*, not *measured*.
 7. **Tests**: `tests/copy_page.rs` — the refusals (nothing-to-copy,
@@ -13795,7 +13795,7 @@ re-run — no shell this filing); verified facts are marked above.**
 
 **This closes the operator's 2026-09-03 request in full** — three asks in
 one sentence (PNG/JPEG export with real transparency; SVG export; copy-
-paste vector graphics into Word/Inkscape) — all three now shipped:
+paste vector graphics into Word/a drawing program) — all three now shipped:
 `Pass 248.0` (PNG/JPEG), `Pass 248.1` (SVG), `Pass 248.2` (copy-out).
 
 **`docs/FEATURES.md`**: the copy-out row moves from *Planned* to
@@ -13847,7 +13847,7 @@ feature, caught by the duplicates guard even as a dev-dependency);
 alongside `Pass 248.0`, read directly, not re-derived); `docs/core-api/
 03-capabilities.md` §7.8 ("Exporting a page as SVG (`Pass 248.1`)") exists
 at the line the dispatch names. **Not independently re-run**: the
-`resvg`/Inkscape pixel-parity numbers, the full test/gate-sweep exit
+`resvg`/a drawing program pixel-parity numbers, the full test/gate-sweep exit
 codes, and the `crates/pdfcer-cli/src/clipboard.rs` / `copy-page` state
 for `Pass 248.2` — read as existing (the file and the CLI command are on
 disk, confirmed by Grep) but its own completeness is the engineer's
@@ -13907,7 +13907,7 @@ re-run — no shell this filing); verified facts are marked above.**
    dash array) and counted; nested clips via `clip-path` on the
    `<clipPath>` element itself, so a leaf reference carries its whole
    parent-clip chain; images as PNG-with-alpha data URIs, clipped on a
-   **wrapping `<g>`** (see the Inkscape trap below — clipping the
+   **wrapping `<g>`** (see the drawing program trap below — clipping the
    `<image>` element itself, which also carries a `transform`, is wrong);
    layers as `<g opacity style="mix-blend-mode">`; soft masks as
    `<mask maskUnits="userSpaceOnUse" style="color-interpolation:sRGB">`
@@ -13923,7 +13923,7 @@ re-run — no shell this filing); verified facts are marked above.**
    (*"pdfcer: note: the vector payload embeds 2 shading(s) as raster and
    approximates 1 overprint, 0 non-separable blend, 1 non-isolated
    group(s)"* is the shape, not a literal transcript).
-7. **★ MEASURED against Inkscape 1.4** (installed on this machine, an
+7. **★ MEASURED against a drawing program 1.4** (installed on this machine, an
    independent rendering engine, not `resvg` again): rendered the SVG
    exports and compared pixel-for-pixel against pdfcer's own transparent
    PNG of the same page at 96 dpi, both composited over one common
@@ -13932,7 +13932,7 @@ re-run — no shell this filing); verified facts are marked above.**
    max 10; a Type 6 Coons-patch mesh fixture: **exact**;
    `softmask-group`: **exact**; two `SMask`-image fixtures: 1.5% of
    pixels differ by more than 32 (edge resampling, not a defect).
-8. **★ The Inkscape render found ONE real writer defect the resvg oracle
+8. **★ The drawing-program render found ONE real writer defect the resvg oracle
    had not**: `clip-path` set on an `<image>` element that ALSO carries a
    `transform` is evaluated in the element's **post-transform** user
    space, not its own — so a device-space clip authored for a
@@ -13950,8 +13950,8 @@ re-run — no shell this filing); verified facts are marked above.**
     oracle (fills/alpha/even-odd, strokes + dash, nested clips, group
     opacity + multiply, `/Rotate 90`, empty page, background),
     structural assertions for shading and soft-mask harvesting, the
-    cache soft-mask refusal (item 4), and an Inkscape end-to-end oracle
-    that runs when Inkscape is installed on the machine and prints a
+    cache soft-mask refusal (item 4), and a drawing-program end-to-end oracle
+    that runs when a drawing program is installed on the machine and prints a
     skip line when it is not. Plus 4 unit tests in `svg.rs` and a CLI
     contract test (7 total in `tests/export_image.rs`, shared with
     `Pass 248.0`). A fuzz target, `export_svg`, added.
@@ -14009,7 +14009,7 @@ free `R242`; open operator questions: none minted, next free `(ce)`.
 PAGE EXPORT TO PNG/JPEG WITH REAL TRANSPARENCY AND DPI METADATA.
 `Pass 248.1` (SVG export, the recorder's own second recording mode)
 FILED *Next up*, **already IN PROGRESS**; `Pass 248.2` (copy-out to
-Word/Inkscape/LibreOffice) FILED *Next up*, **NOT STARTED**. DECISION
+Word/a drawing program/LibreOffice) FILED *Next up*, **NOT STARTED**. DECISION
 `132` MINTED for the design principle behind `248.1` before its code
 ships.**
 
@@ -14017,7 +14017,7 @@ Operator, verbatim, 2026-09-03: *"can you add the ability to export
 page(es) to png, jpg, svg. note that there had better be full support
 (including transparency where supported!). Also I'd like to be able to
 copy and paste anything to other software - like copy and paste vector
-graphics into word or inkscape for example if possible."* Three asks in
+graphics into word or a drawing program for example if possible."* Three asks in
 one sentence; scoped by the engineer as **Pass family 248**, with the
 full reasoning committed as `docs/export-and-copy-out-plan.md`
 (`c549219`, alongside the code) — that plan is what this entry

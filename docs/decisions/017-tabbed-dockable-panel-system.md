@@ -42,7 +42,7 @@ panels rearrangeable by drag; containers splittable so **two panels are visible
 simultaneously**; and layout that **survives restart**.
 
 Item 3 is load-bearing and nearly got missed. pdfce is not only an Acrobat
-clone — it is also an Inkscape-parity vector editor, and in every vector editor
+clone — it is also a drawing-program-parity vector editor, and in every vector editor
 **Layers and Properties are used together**: you select an object in the layer
 tree and edit its properties without losing sight of the tree. Passes 9 and
 12.M2 already put that pairing in play. If Layers and Properties are mutually
@@ -360,10 +360,10 @@ Asked whether the panel system owns only the right-hand dock or eventually the
 whole content area (§10 Q1 — the named trigger), Ken answered:
 
 > *"Use egui_tiles. You're building something to compete with Acrobat and is
-> open source, and has the flexibal docking that works as well as inkscape's."*
+> open source, and has the flexibal docking that works as well as a drawing program's."*
 
 That is the **primary trigger** in §6.1, answered in the widest direction
-available: the comparison class is set by Acrobat and Inkscape, and the stated
+available: the comparison class is set by Acrobat and a drawing program, and the stated
 requirement is *flexible docking*, not merely "more than one panel."
 
 ## A.2 What changes

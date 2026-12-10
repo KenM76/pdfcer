@@ -43,9 +43,9 @@ now:
 1. **The audit produced concrete evidence** rather than the project's
    own marketing claims (99.3% parse success on 9,000+ PDFs, 7,993
    tests) that `PRIOR_ART.md` had to take at face value.
-2. **Project scope expanded on 2026-07-30** to include Inkscape-level
+2. **Project scope expanded on 2026-07-30** to include drawing-program-level
    vector editing of PDF page content (`ROADMAP.md`, "Vector graphics
-   editing (Inkscape-parity)"). That bucket's binding note (b) —
+   editing (drawing-program-parity)"). That bucket's binding note (b) —
    "this scope raises the bar on `pdfce-core`'s content-stream model —
    it must support full round-trip decomposition of graphics operators
    into editable objects and minimal-diff re-emission" — turns out to
@@ -62,7 +62,7 @@ now:
 | I5 | **Dirty set = structural diff against the base revision at save time**, never the union of every command ever run. | `ARCHITECTURE.md` §11.1 |
 | I6 | **Permissive licenses only** (pending `LEGAL.md` §1); copyleft flagged to the operator, never decided solo; attribution generated via `cargo-about`. | `LEGAL.md` §6 |
 | I7 | **No unknown-provenance PDFs in `fixtures/`.** | `LEGAL.md` §5 |
-| I8 | **Content streams must decompose into an editable object model AND re-serialize with minimal diff** (new, 2026-07-30). | `ROADMAP.md` Inkscape-parity bucket, note (b) |
+| I8 | **Content streams must decompose into an editable object model AND re-serialize with minimal diff** (new, 2026-07-30). | `ROADMAP.md` drawing-program-parity bucket, note (b) |
 
 Any option that cannot serve I1/I2/I8 is not a candidate, regardless
 of how much else it offers — those three are the whole product thesis.
@@ -137,7 +137,7 @@ diagnosed the same limitation we did.
 The write side is an unrelated from-scratch builder. The one place the
 two meet — "page extraction" — replays a *subset* of operators, maps
 fonts to standard-14 **approximations**, and inserts a literal
-`"[Page extracted]"` placeholder on failure. Against I8 (Inkscape
+`"[Page extracted]"` placeholder on failure. Against I8 (a drawing program
 parity) this is the opposite of what pdfce needs.
 
 **D4 — Non-suppressible output fingerprint.** Every written PDF
@@ -270,7 +270,7 @@ disguised as a one-time saving.** Porting is right when no maintained
 alternative exists AND the code is architecturally aligned. Here,
 neither condition holds for anything material.
 
-### 5.3 The Inkscape-parity scope expansion is decisive
+### 5.3 The drawing-program-parity scope expansion is decisive
 
 The strongest single argument against options (a) and (b) is the
 newest one, and it is easy to miss because the module in question is
@@ -292,7 +292,7 @@ untouched tokens and re-encodes only the ones actually edited.
 
 This is the mechanical enactment of I1 at the content-stream level,
 and after 2026-07-30 it is also the enabler for the entire
-Inkscape-parity bucket (node/Bézier editing, boolean path ops,
+drawing-program-parity bucket (node/Bézier editing, boolean path ops,
 gradients, z-order manipulation, OCG layers) — every one of which is an
 edit to a *few* operators inside a stream containing *many*.
 
@@ -305,8 +305,8 @@ model discards.
 
 `oxidize-pdf` is MIT. MIT permits literal copying with attribution.
 There is **no clean-room requirement here** — this is categorically
-unlike the MuPDF / Ghostscript / Poppler / Inkscape situation, where
-`PRIOR_ART.md` and the Inkscape bucket's note (a) correctly warn
+unlike the MuPDF / Ghostscript / Poppler / a drawing program situation, where
+`PRIOR_ART.md` and the drawing program bucket's note (a) correctly warn
 against transliteration. Reading it, copying from it, and shipping the
 result are all legal, under any license pdfce eventually chooses
 (`LEGAL.md` §1 — MIT prior art is compatible with a permissive *or* a
@@ -486,7 +486,7 @@ where oxidize-pdf is genuinely strong.
 - Documentation-first is satisfiable. Every line of `pdfce-core` is
   explicable by this project, which the reconstruction test requires
   and which a fork could not deliver.
-- The Inkscape-parity bucket becomes tractable rather than blocked,
+- The drawing-program-parity bucket becomes tractable rather than blocked,
   because the content-stream model is designed for it from the first
   commit.
 - Free choice of maintained upstream crates for codecs and fonts,
@@ -588,7 +588,7 @@ upstream crate will cover it later.
 - `docs/PRIOR_ART.md` — "OPEN QUESTION" (superseded by this record),
   core-crate table, codec/font/crypto tables, copyleft landmines
 - `docs/ROADMAP.md` — Pass 1 "Next up" + GATE; "Vector graphics editing
-  (Inkscape-parity)" backlog bucket, notes (a)–(c)
+  (drawing-program-parity)" backlog bucket, notes (a)–(c)
 - `docs/LEGAL.md` §1 (license undecided), §5 (test-corpus sourcing),
   §6 (dependency licensing + generated attribution)
 - `CLAUDE.md` rules 1 (spec fidelity), 2 (GUI-core separation),

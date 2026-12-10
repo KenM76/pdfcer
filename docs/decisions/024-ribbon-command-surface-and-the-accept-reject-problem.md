@@ -334,7 +334,7 @@ abandoned.
    `icons.rs:1618-1624` records the chevron being shrunk from 16 pt to 10 pt specifically
    because *"toolbar width is no longer free... a 16pt chevron on four buttons is 64pt of
    width buying nothing."* Three separate, dated, independent admissions that the surface is
-   full. The Backlog (forms, OCR, Bates, signing, PDF/A, page-organise, Inkscape-parity
+   full. The Backlog (forms, OCR, Bates, signing, PDF/A, page-organise, drawing-program-parity
    vector tools) is several times the current command count. **A flat row cannot hold it,
    and the alternative to tabs is nested menus, which is Acrobat's own worst habit and the
    thing pdfce exists to be better than.**
@@ -478,7 +478,7 @@ because the whole §2.3 item 1 trade turns on them.
 
 **The tab taxonomy is derived from pdfce's own settled placement question — *what does this
 command act on?* — and NOT from any other product's menu structure.** CLAUDE.md rule 12
-forbids the Acrobat RAG from informing GUI structure; R61 forbids the same for Inkscape.
+forbids the Acrobat RAG from informing GUI structure; R61 forbids the same for a drawing program.
 This is the ribbon's expression of that rule and §7 proposes it as R123.
 
 The organising axis already exists in the codebase. `main.rs:5734-5736` and `:5850-5855`
@@ -597,7 +597,7 @@ the same R80–R84 discipline. Four reasons:
 
 1. **Nothing in the operator's message is about the dock.** He asked for a ribbon and
    complained about a floating box. Decision 017's Amendment A records that he chose the
-   *widest* docking model available and named Inkscape's flexibility as the target. Tearing
+   *widest* docking model available and named a drawing program's flexibility as the target. Tearing
    that out three days later, unasked, would be the engineer substituting his own taste for
    a stated preference.
 
@@ -1314,7 +1314,7 @@ Next free number at draft time is **R121** (verified; re-verify at filing — R1
 
 - **R123 — The command surface's structure is derived from what pdfce can do, never from
   another product's menus.** The extension of CLAUDE.md rule 12 (the Acrobat RAG catalogs
-  capability, never GUI mechanics) and R61 (Inkscape is a behavioural reference only) to the
+  capability, never GUI mechanics) and R61 (a drawing program is a behavioural reference only) to the
   ribbon's own taxonomy: tab names, group names and command placement are decided from
   pdfce's own organising question — *what does this command act on?* — which the codebase
   already uses (`main.rs:5734-5736`, `:5850-5855`). A tab set copied from a competitor's

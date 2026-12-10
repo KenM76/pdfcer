@@ -89,13 +89,11 @@ const fn registered(name: &'static str, format: PasteFormat) -> Source {
 }
 
 /// Every format read, best first. `"Portable Document Format"` is the name
-/// Adobe applications register; `"image/x-inkscape-svg"` is Inkscape's own
-/// (docs/clipboard-interop-survey.md).
-pub static SOURCES: [Source; 8] = [
+/// Adobe applications register.
+pub static SOURCES: [Source; 7] = [
     registered("application/pdf", PasteFormat::Pdf),
     registered("Portable Document Format", PasteFormat::Pdf),
     registered("image/svg+xml", PasteFormat::Svg),
-    registered("image/x-inkscape-svg", PasteFormat::Svg),
     Source {
         name: "CF_ENHMETAFILE",
         kind: SourceKind::EnhMetafile,

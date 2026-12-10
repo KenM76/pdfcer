@@ -91,7 +91,7 @@ them:**
 
 7. **Marquee-vs-pan disambiguation deliberately NOT resolved here** — named
    as Pass 9a's decision (a real UX judgment call: modifier key? explicit
-   Inkscape-style "Select" tool vs. always-on default?). **Global-vs-focused
+   drawing-program-style "Select" tool vs. always-on default?). **Global-vs-focused
    keyboard dispatch reconciliation deliberately NOT resolved here** — named
    as Pass 7's problem (`collect_keyboard_actions` today reads `ctx.input()`
    unconditionally every frame; a real focused `TextEdit` overlay needs

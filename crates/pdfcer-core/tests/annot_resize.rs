@@ -15,10 +15,10 @@
 //!   scale it is anisotropic — which no scalar stroke width can express,
 //!   because PDF has one `w` operand and not one per axis.
 //!
-//! Inkscape hit the identical thing in SVG (Launchpad #1335376, closed
+//! A drawing program hit the identical thing in SVG (Launchpad #1335376, closed
 //! **Invalid** — declared correct spec behaviour rather than a defect) and its
 //! shipped response is to silently produce the distorted stroke (ux#339).
-//! pdfcer's Inkscape-parity RAG records that pdfcer should be *better than* the
+//! pdfcer's drawing-program-parity RAG records that pdfcer should be *better than* the
 //! parity reference here. These tests are what "better" is measured against.
 //!
 //! ## The four claims under test

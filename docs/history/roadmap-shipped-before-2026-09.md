@@ -2029,7 +2029,7 @@ change.
 `WidgetEdit` now carries a whole **`ResizeOptions`** — the same type
 `resize_annotation` takes, **reused rather than copied so a shell cannot mirror
 `keep_rect_differences`' opt-OUT spelling backwards.** `pdfceGUI` shipped the
-operator's three Inkscape switches on 2026-08-28 and they were **structurally
+operator's three a drawing program switches on 2026-08-28 and they were **structurally
 unreachable** from a form field; they reach one now, and **their answer is
 passed through, never derived**.
 
@@ -15404,7 +15404,7 @@ argued from its own shipped eight-grip content resize and from CAD practice.
 
 > *"if that was the resize question about scaling line weight, etc with resize
 > it got the answer wrong. default should be what it said, but there should be
-> an option that they do scale with resize. Inkscape has options for this and I
+> an option that they do scale with resize. A drawing program has options for this and I
 > want the same."*
 
 Then, on the sequencing: *"build resize with toggle then release."*
@@ -15418,7 +15418,7 @@ Then, on the sequencing: *"build resize with toggle then release."*
 **The refutation was inside `pdfceGUI`'s own third argument.** It cited
 Illustrator's *Scale Strokes & Effects* shipping **off** — which means
 **Illustrator HAS the toggle.** The convergence it observed was a convergence of
-*defaults*, and it was read as a convergence of *capabilities*. Inkscape puts
+*defaults*, and it was read as a convergence of *capabilities*. A drawing program puts
 four such toggles on the selector tool's control bar; the operator asked for the
 same by name. **The existence of the control is the industry answer; its default
 is a separate question**, and the two got collapsed.
@@ -16258,7 +16258,7 @@ interaction that shell **already ships** for page content
 
 | question | answer | ground given |
 |---|---|---|
-| **anchor** | **the corner opposite the grip, always** — *"the grip tracks the pointer and the far one stays still"* | it is what Illustrator, Inkscape, PowerPoint and Acrobat's own comment handles do, and the operator can **see** the answer. Centre-anchor is the Alt variant everywhere and is **not** requested |
+| **anchor** | **the corner opposite the grip, always** — *"the grip tracks the pointer and the far one stays still"* | it is what Illustrator, a drawing program, PowerPoint and Acrobat's own comment handles do, and the operator can **see** the answer. Centre-anchor is the Alt variant everywhere and is **not** requested |
 | **stroke width** | **does not scale** | (i) a line weight is a **drafting standard** — their operator's drawings come out of SOLIDWORKS with weights that mean something to whoever reads the print; (ii) a non-uniform scale makes a single scalar `/BS /W` **ill-defined**; (iii) Acrobat does not scale a comment's border width and Illustrator ships *Scale Strokes & Effects* **off** — convergent, not a preference. **Disclosed off-canvas** after the resize |
 
 **Verb shape requested:** `resize_annotation(annot_id, anchor: Point, sx, sy)`,
@@ -16690,7 +16690,7 @@ preserve it struck. `grep` for the **claim**, run here, finds it **live**:
 |---|---|---|
 | `docs/core-api/index.md:55` | item **3** of *"Read these four things before writing any code against this crate"* — *"must be visible **before** it becomes document state, and rejectable without undoing anything else"* | **worst of the six.** Prescriptive, in the consuming shell's onboarding list. A shell obeying it ships the second rendering path decision 059 exists to delete. |
 | `docs/ocr-engine-survey.md:1567` | quotes the 024-narrowed text under the heading ***"The current text:"*** | it is not the current text and has not been since 2026-08-13. |
-| `docs/ARCHITECTURE.md:16135` | *"a width pdfce chose is inferred state and must be visible before it becomes document state"* — a live prescription in the Inkscape-parity analysis | under 059 the width renders normally and the disclosure is off-canvas. |
+| `docs/ARCHITECTURE.md:16135` | *"a width pdfce chose is inferred state and must be visible before it becomes document state"* — a live prescription in the drawing-program-parity analysis | under 059 the width renders normally and the disclosure is off-canvas. |
 | `crates/pdfce-cli/src/main.rs:3972` | doc comment on `Recompute`: *"so it is visible before it becomes document state (rule 4)"* | the **behaviour** is fine (the CLI prints — rule 11 untouched); the **justification** cites the struck wording. `crates/` — reported, not edited. |
 | `crates/pdfce-core/src/ocr/mod.rs:45` | module docstring, *"Project rule 4 requires that what pdfce inferred is visible before it becomes document state"* | same; and OCR at render mode 3 is the canonical invisible-inference case, so this file is where the *correct* wording matters most. `crates/` — reported, not edited. |
 
@@ -64523,7 +64523,7 @@ read; zero pdf.js code copied; pdfce links nothing from it.** Tiers
 "Acrobat does X." **This is the second instance of standing rule R61's
 pattern** (a copyleft project as behavioural-reference-only, never a
 dependency or code source) — recorded as `LEGAL.md` §6.6 (new), on firmer
-copyleft footing than R61's Inkscape case (MPL-2.0 weak copyleft vs
+copyleft footing than R61's a drawing program case (MPL-2.0 weak copyleft vs
 GPL-2.0-or-later).
 
 **Ledger for this filing.** **New Pass ID minted: `Pass 7.2`** — fills the
@@ -81259,7 +81259,7 @@ restriction along with a dead reason.
 | `crates/pdfce-gui/src/ui_text.rs`:1142 | **behaviour kept VERBATIM**, only the stated reason replaced — and it **records why**, so nobody "simplifies" the comment away and takes the restriction with it |
 | `crates/pdfce-core/src/image_codec/jbig2.rs`:14 | **STRONGER** — GPL-3.0 `jbig2dec` bindings were disqualified *"against an undecided `LEGAL.md` §1"*; **under MIT an MIT project cannot link GPL-3.0 at all**, so what was a risk pending a decision is a **categorical bar** |
 | `.claude/agents/pdfce-engineer.md`:145, 411 | re-pointed — **read at the start of every engineering session** |
-| `.claude/agents/pdfce-inkscape-librarian.md`:43 | **STRONGER**, same reasoning as `jbig2.rs` (R61's GPL-2.0-or-later gate) |
+| `.claude/agents/pdfce-vector-librarian.md`:43 | **STRONGER**, same reasoning as `jbig2.rs` (R61's GPL-2.0-or-later gate) |
 
 **★ TWO OF THE SIX WERE IN `.claude/agents/` FILES READ AT EVERY SESSION
 START**, so **the wrong statement was being re-taught daily** — which is
@@ -89194,7 +89194,7 @@ one.
 
 ### Pass 18.9 — Middle-drag panning, and every canvas drag becomes primary-button-only — 2026-08-04, committed `f69edd9`
 
-**What the operator asked for.** Inkscape-style navigation: hold the
+**What the operator asked for.** drawing-program-style navigation: hold the
 middle button and drag to pan. **Pointer panning had not existed since
 Pass 9a** — Pass 9a took left-drag for the marquee and no other button
 was bound, so on a page larger than the viewport the only pan was the
@@ -90784,7 +90784,7 @@ SVG-path `d`-attribute → `tiny-skia` → egui-texture, reached via
 `pdfce_render::tiny_skia` (already a pdfce dependency) — the tiny-skia
 path chosen at Pass 17.x/continuation-56 over the original
 pre-rasterize-to-PNG plan, which could not execute on this machine (no
-Inkscape/ImageMagick, `cairosvg` libcairo load failure). Supports
+a drawing program/ImageMagick, `cairosvg` libcairo load failure). Supports
 `<path>`/`<rect>`/`<circle>`, full path-data command grammar
 (`M m L l H h V v C c S s Q q T t A a Z z`), elliptical arcs converted
 to cubic Béziers per SVG 1.1 §F.6.5/§F.6.6. **Refuses** unknown
@@ -91474,8 +91474,8 @@ built directly on Pass 9a's object geometry.
   **Intersection-snap defaults OFF and is neighbourhood-bounded**
   (`near_query_segments` bbox pre-filter,
   `MAX_NEIGHBOURHOOD_SEGMENTS = 256`, explicitly no global all-pairs
-  intersection search) — the Inkscape-freeze precedent surfaced by
-  `pdfce-inkscape-librarian`'s 12.M1 grounding (Z4 risk mitigation,
+  intersection search) — the drawing program-freeze precedent surfaced by
+  `pdfce-vector-librarian`'s 12.M1 grounding (Z4 risk mitigation,
   cited in-code).
 - **pdfce-gui: fuzzy snap indicator.** Per-`SnapKind` marker glyph +
   type label shown pre-commit (never silently applied — fuzzy-never-
@@ -91494,7 +91494,7 @@ built directly on Pass 9a's object geometry.
 - **Marquee-vs-pan UX flag (owed since Pass 9a) — RESOLVED, KEPT.**
   `pdfce-ui-specialist` reviewed the Pass-9a drag-to-marquee-select
   change (replacing drag-to-pan in no-tool selection mode; pan moved
-  to wheel/scrollbars, the Inkscape/Illustrator convention, R61) in
+  to wheel/scrollbars, the drawing program/Illustrator convention, R61) in
   this Pass's dispatch and found no conflict with the dimensioning
   tool: Measure/dimension tools use a click-point-A-then-click-point-B
   interaction, not drag, so marquee-drag and dimension-picking never
@@ -91618,12 +91618,12 @@ object/selection model that the remaining three decision-011 slices
 2. **Marquee-vs-pan: canvas drag now means rubber-band marquee select
    in no-tool selection mode; pan moved to wheel/scrollbars.** This is
    a CHANGE to the Pass 12.0 shipped viewer's drag-to-pan default
-   (Inkscape/Illustrator convention, standing rule R61). **OWED a
+   (a drawing program/Illustrator convention, standing rule R61). **OWED a
    `pdfce-ui-specialist` review at the 12.M1 stage** — see the new
    Backlog flag below; not actioned this Pass.
 3. Marquee selection is fully-contained-by-default (a `Touched` mode
    is available but not the default), matching the same
-   Inkscape/Illustrator convention.
+   a drawing program/Illustrator convention.
 4. Text object bounding boxes are approximate (no glyph metrics
    consulted) — bbox-selectable, not node-editable; disclosed as a
    limit, not silently glossed over.
@@ -93504,7 +93504,7 @@ updated.
 
 **MILESTONE:** read → write → edit → extract → annotations → forms →
 redaction are ALL shipped. **In progress advances to decision 010**
-(post-redaction priority — KenAgent consultation IN FLIGHT: vector/Inkscape
+(post-redaction priority — KenAgent consultation IN FLIGHT: vector/a drawing program
 editing vs GUI-editing consolidation vs render-fidelity verification vs
 encryption).
 
@@ -96309,14 +96309,14 @@ Cargo dependency; the runtime `resvg`/`usvg`-style crate alternative
 was explicitly rejected.
 (b) **Provenance/style: USE the ScripTree SVGs (operator's own) where
 they fit; CREATE new icons in that same flat style when needed; make
-new icons resemble Inkscape/Adobe VISUAL CONVENTIONS for equivalent
+new icons resemble a drawing program/Adobe VISUAL CONVENTIONS for equivalent
 commands (the recognizable metaphor — e.g. a hand for pan, a magnifier
 for zoom) WITHOUT copying their actual icon artwork** (no copyright
 issues, since the resemblance is at the metaphor level, not the asset
 level).
 
 **READY-TO-START status (2026-08-01, unchanged):** the beta's research
-prerequisites (spec slices, Acrobat measuring-tools bucket, Inkscape
+prerequisites (spec slices, Acrobat measuring-tools bucket, a drawing program
 selection+snapping bucket) were already sourced before this
 continuation — that is why 9a could be dispatched immediately on the
 operator's go-ahead rather than waiting on a fresh research round.
@@ -96342,7 +96342,7 @@ Shipped above), so the render is VERIFIED for the editing work the beta
 begins — exactly the ground decision 010 required before A. After the
 beta, the remaining C → B → A work proceeds: Pass 12 (the full
 canvas-interaction foundation + the three deferred editing-GUI slices) →
-Pass 9 (full vector/Inkscape parity). The beta does not cancel that
+Pass 9 (full vector/drawing-program parity). The beta does not cancel that
 sequence; it front-loads a usable vertical slice of it around a new
 dimensioning capability.
 

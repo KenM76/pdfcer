@@ -2,10 +2,10 @@
 //!
 //! Places one page on the **Windows** clipboard in every format the
 //! operator's target applications read, so that a paste lands as **editable
-//! vectors** in Word / PowerPoint / Excel (Microsoft 365) and Inkscape, and
+//! vectors** in Word / PowerPoint / Excel (Microsoft 365) and a drawing program, and
 //! as an **alpha raster** everywhere else. The operator's words
 //! (2026-09-03): *"copy and paste anything to other software — like copy and
-//! paste vector graphics into word or inkscape"*.
+//! paste vector graphics into word or a drawing program"*.
 //!
 //! ## Why this lives in a shell crate and not in the engine
 //!
@@ -25,14 +25,14 @@
 //!
 //! | # | format | payload | reaches |
 //! |---|---|---|---|
-//! | 1 | registered `"image/svg+xml"` | UTF-8 SVG **plus one trailing NUL** — byte-for-byte what Chromium ≥ M127 writes and what Microsoft validated Office against | Word/PowerPoint/Excel as an editable SVG graphic; Inkscape (its 2nd preference, above EMF and PDF); LibreOffice ≥ 25.2; browsers |
-//! | 1b | `CF_ENHMETAFILE` (`Pass 248.4`) | an [MS-EMF] metafile from `pdfcer_emf`, placed as a GDI handle via `SetEnhMetaFileBits` | LibreOffice 24.x (its ONLY vector route on Windows), Office *Paste Special → Picture (Enhanced Metafile)*, Visio/CorelDRAW/CAD; Inkscape ranks it 5th, after the SVG |
-//! | 2 | registered `"PNG"` | the PNG file bytes, straight alpha, DPI in `pHYs` | Office's preferred raster, Paint.NET, GIMP, Inkscape, LibreOffice, Firefox/Chromium, Snip & Sketch |
+//! | 1 | registered `"image/svg+xml"` | UTF-8 SVG **plus one trailing NUL** — byte-for-byte what Chromium ≥ M127 writes and what Microsoft validated Office against | Word/PowerPoint/Excel as an editable SVG graphic; a drawing program (its 2nd preference, above EMF and PDF); LibreOffice ≥ 25.2; browsers |
+//! | 1b | `CF_ENHMETAFILE` (`Pass 248.4`) | an [MS-EMF] metafile from `pdfcer_emf`, placed as a GDI handle via `SetEnhMetaFileBits` | LibreOffice 24.x (its ONLY vector route on Windows), Office *Paste Special → Picture (Enhanced Metafile)*, Visio/CorelDRAW/CAD; a drawing program ranks it 5th, after the SVG |
+//! | 2 | registered `"PNG"` | the PNG file bytes, straight alpha, DPI in `pHYs` | Office's preferred raster, Paint.NET, GIMP, a drawing program, LibreOffice, Firefox/Chromium, Snip & Sketch |
 //! | 3 | `CF_DIBV5` | `BITMAPV5HEADER` + 32 bpp `BI_BITFIELDS` BGRA, premultiplied, top-down | readers older than the `"PNG"` convention; Windows synthesises `CF_DIB`/`CF_BITMAP` from it |
-//! | 4 | registered `"application/pdf"` | the page as a one-page PDF | Inkscape (7th preference; it imports it through its PDF dialog); nobody else on Windows |
+//! | 4 | registered `"application/pdf"` | the page as a one-page PDF | A drawing program (7th preference; it imports it through its PDF dialog); nobody else on Windows |
 //!
 //! **Not placed:** `CF_UNICODETEXT` carrying the SVG source (a text-first
-//! reader would paste XML as text), `image/x-inkscape-svg` (Inkscape-internal
+//! reader would paste XML as text), `image/x-drawing-program-svg` (drawing-program-internal
 //! semantics).
 //!
 //! ## Contracts

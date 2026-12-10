@@ -77,7 +77,7 @@ in one operator instruction:
       direct operator answer: (a) pre-rasterize SVGs to PNG at build
       time, zero new dep, `resvg`/`usvg` rejected; (b) use ScripTree's
       own SVGs where they fit, draw new ones in-style otherwise,
-      resemble Inkscape/Adobe visual CONVENTIONS (not their artwork) for
+      resemble a drawing program/Adobe visual CONVENTIONS (not their artwork) for
       new icons — Ken's own confirmation of ownership/intent, verbatim
       captured in `ROADMAP.md`'s Icon-set entry and `SESSION_LOG.md`
       continuation 54. Icon BUILD is now unblocked but still queued

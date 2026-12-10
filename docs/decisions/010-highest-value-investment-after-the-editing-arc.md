@@ -10,7 +10,7 @@
   all shipped), what is the highest-value next major investment — and has
   the accumulated GUI-editing debt and render-fidelity verification debt
   (which decision 008 did not fully weigh) changed the priority it set?
-- **Outcome:** The **destination is unchanged** — Vector/Inkscape-parity
+- **Outcome:** The **destination is unchanged** — Vector/drawing-program-parity
   content editing (candidate **A**) remains the highest-value major
   investment and the project's distinctive stated purpose. The debt changes
   the **path**: two owed prerequisites are sequenced ahead of A —
@@ -25,12 +25,12 @@
   editing sooner → Pass 9 promotes directly after Pass 6.1"). Decision
   008's six-candidate ranking and its Pass IDs are otherwise intact.
 - **Adds standing rules:** a render-fidelity verification gate; a
-  one-canvas-substrate rule; an Inkscape-reference rule (librarian assigns
+  one-canvas-substrate rule; a drawing-program-reference rule (librarian assigns
   R-numbers, expected R59+).
 
 > **Candidate-letter warning.** This record's letters **A–E are local to
 > decision 010 and differ from decision 008's A–F.** Here: **A** =
-> Vector/Inkscape-parity editing (008's candidate E / Pass 9); **B** =
+> Vector/drawing-program-parity editing (008's candidate E / Pass 9); **B** =
 > GUI-editing consolidation (the deferred canvas foundation + markup/
 > form-fill/redaction-mark GUIs); **C** = render-fidelity verification
 > (the owed Pass 1.1 pixel-parity remainder); **D** = Encryption (Pass 5);
@@ -64,7 +64,7 @@ foundations are in place. This is exactly what decision 008 §5.3
 predicted ("E's load-bearing foundation lands second").
 
 But pdfce today is a **strong engine + CLI + a viewer**. The thing a
-human actually uses for "Acrobat + Inkscape parity" — an interactive
+human actually uses for "Acrobat + drawing-program parity" — an interactive
 editing GUI — is thin. And the render stack's absolute fidelity is
 **unmeasured at scale**. These are the two pieces of new information
 decision 008 did not fully weigh.
@@ -125,9 +125,9 @@ and does not compete here — but it must be surfaced again.
 
 ## 3. The candidates, and the one question that separates them
 
-- **A** — Vector/Inkscape-parity content editing (008's Pass 9). The
+- **A** — Vector/drawing-program-parity content editing (008's Pass 9). The
   distinctive stated purpose. Largest subsystem; needs slicing; needs the
-  **unowned** Inkscape capability catalog assigned; its foundations
+  **unowned** a drawing program capability catalog assigned; its foundations
   (content serializer, surgery interpreter, selection/hit-test prototyped
   in annotations) now largely exist.
 - **B** — GUI-editing consolidation. Build the deferred interactive
@@ -175,7 +175,7 @@ destination everyone already agreed on (A) has two unpaid prerequisites.
 ### 4.1 Destination unchanged, path amended
 
 **A remains the highest-value major investment.** It is Ken's kickoff
-purpose ("all the capabilities inkscape and acrobat pro" have); decision
+purpose ("all the capabilities a drawing program and acrobat pro" have); decision
 008 already ranked vector "not deferred to last — its foundation lands
 second"; and its foundations now exist. Nothing about the debt demotes A.
 
@@ -401,7 +401,7 @@ bucketed, by-file/by-reason fidelity report.
   `pdfce-ui-specialist` (it owns the five-way placement taxonomy the specs
   reference).
 
-### Pass 9 — Vector / Inkscape parity, sliced (A)
+### Pass 9 — Vector / drawing-program parity, sliced (A)
 
 - **Promoted onto:** a trustworthy render (C) + an existing canvas
   foundation (B) + Pass 6.1's serializer + Pass 8.0's surgery interpreter.
@@ -412,22 +412,22 @@ bucketed, by-file/by-reason fidelity report.
   (e) gradients + shading + transparency (007 fold-in); (f) OCG layers;
   (g) text-to-path.
 
-#### Inkscape capability catalog — owner ASSIGNED
+#### A drawing program capability catalog — owner ASSIGNED
 
 Decision 008 §11.4 flagged this catalog **unowned** and outside the
 acrobat-librarian's remit. Since A is the destination, this record
 assigns it:
 
-- **Commission a new sibling librarian — `pdfce-inkscape-librarian`** —
-  modeled on `pdfce-acrobat-librarian`, owning an LLM-optimized Inkscape
-  capability-parity RAG (proposed `D:\Dev\Rag-Specialized\Inkscape_Features\`,
+- **Commission a new sibling librarian — `pdfce-vector-librarian`** —
+  modeled on `pdfce-acrobat-librarian`, owning an LLM-optimized a drawing program
+  capability-parity RAG (proposed `D:\Dev\Rag-Specialized\Vector_Features\`,
   mirroring `Acrobat_Features\`).
 - **Remit:** capability / behavior / edge-cases / limits **only** — never
-  Inkscape's GUI mechanics (menu paths, dialogs, trade dress). pdfce's
+  a drawing program's GUI mechanics (menu paths, dialogs, trade dress). pdfce's
   vector-editing UI is designed independently by `pdfce-ui-specialist`.
   Same capability-not-GUI discipline (rule 12) and LLM-optimized grep-first
   format (rule 14) as the acrobat RAG.
-- **Binding license note:** Inkscape is GPL-2.0-or-later — behavioral /
+- **Binding license note:** a drawing program is GPL-2.0-or-later — behavioral /
   capability reference **only**, never a dependency, code source, or
   GUI-mechanics mimicry (loud; same rule as MuPDF/Ghostscript in
   PRIOR_ART.md; gates against pdfce's undecided license, rules 8/13).
@@ -478,9 +478,9 @@ assigns it:
   vector-object editing all layer onto it; a second parallel
   canvas-interaction path is forbidden (R49's one-pipeline discipline
   applied to interaction).
-- **Inkscape is a behavioral/capability reference only** — GPL-2.0-or-later,
+- **a drawing program is a behavioral/capability reference only** — GPL-2.0-or-later,
   never a dependency, code source, or GUI-mechanics mimicry.
-  `pdfce-inkscape-librarian` catalogs capability/behavior/limits;
+  `pdfce-vector-librarian` catalogs capability/behavior/limits;
   `pdfce-ui-specialist` designs the UI independently. (Formalizes the
   existing binding ROADMAP note.)
 
@@ -518,7 +518,7 @@ assigns it:
   pdfce declines a category of file every other reader opens; the operator
   has still never been told.
 - **License decision** (LEGAL §1) — gates the public repo, any release,
-  and the boundary around the GPL Inkscape reference.
+  and the boundary around the GPL a drawing program reference.
 - **Commit authorization** — Passes 0–8 are ALL uncommitted (~20,000+
   lines unversioned, no remote, no CI history; W15/X16).
 - **/R6 AES-256 sourcing method + LEGAL §2 Adobe-supplement copyright
@@ -529,7 +529,7 @@ assigns it:
 
 - `docs/decisions/008-next-subsystem-after-extract.md` — the sequence this
   amends (ranking intact; revisit-trigger 7 amended); the F1–F4 findings;
-  the unowned-Inkscape-catalog item (§11.4) this closes.
+  the unowned-drawing-program-catalog item (§11.4) this closes.
 - `docs/decisions/009-forms-javascript-posture.md` — the posture-A-before-B
   precedent this sequence mirrors.
 - `docs/decisions/006-cmyk-jpeg-inversion.md` — the pypdfium2 differential
@@ -553,16 +553,16 @@ assigns it:
   "status": "Decided",
   "decider": "KenAgent (autonomous-builder / decision-consultant), per the ROADMAP standing rule 'KenAgent decision routing (operator process rule, 2026-07-30)'",
   "supersedes": "nothing",
-  "amends": "decision 008's sequence — specifically its revisit-trigger 7 ('operator wants Inkscape-style vector editing sooner → Pass 9 promotes directly after Pass 6.1'). That clean jump is amended, NOT cancelled: two owed prerequisite investments (render-fidelity verification, then a shared canvas-interaction foundation) are inserted ahead of vector editing. Decision 008's ranking of the six ORIGINAL candidates and its Pass IDs are otherwise intact.",
-  "candidate_letters_note": "This record's candidate letters A–E are LOCAL to decision 010 and DIFFER from decision 008's A–F. Decision 010: A = Vector/Inkscape-parity content editing (decision 008's candidate E / Pass 9); B = GUI-editing consolidation (the deferred canvas-interaction foundation + markup-draw/form-fill/redaction-mark GUIs); C = render-fidelity verification (the owed Pass 1.1 pixel-parity remainder); D = Encryption (decision 008's Pass 5); E = Digital signatures/PAdES (decision 008's Pass 10).",
+  "amends": "decision 008's sequence — specifically its revisit-trigger 7 ('operator wants drawing-program-style vector editing sooner → Pass 9 promotes directly after Pass 6.1'). That clean jump is amended, NOT cancelled: two owed prerequisite investments (render-fidelity verification, then a shared canvas-interaction foundation) are inserted ahead of vector editing. Decision 008's ranking of the six ORIGINAL candidates and its Pass IDs are otherwise intact.",
+  "candidate_letters_note": "This record's candidate letters A–E are LOCAL to decision 010 and DIFFER from decision 008's A–F. Decision 010: A = Vector/drawing-program-parity content editing (decision 008's candidate E / Pass 9); B = GUI-editing consolidation (the deferred canvas-interaction foundation + markup-draw/form-fill/redaction-mark GUIs); C = render-fidelity verification (the owed Pass 1.1 pixel-parity remainder); D = Encryption (decision 008's Pass 5); E = Digital signatures/PAdES (decision 008's Pass 10).",
 
-  "headline": "The DESTINATION is unchanged: A (Vector/Inkscape-parity content editing) remains the highest-value MAJOR investment and the project's distinctive stated purpose (Ken's kickoff: 'all the capabilities inkscape and acrobat pro' have). The accumulated debt does NOT demote A. What the debt changes is the PATH to A. Decision 008 imagined promoting vector editing directly onto Pass 6.1's content-stream serializer. The new information reveals that jump would land on (1) a render stack whose absolute fidelity is UNMEASURED at scale — so a wrong render after a vector edit could not be attributed to the edit vs a pre-existing render bug — and (2) a canvas with NO interaction foundation at all (it is not even focusable; main.rs's Pass-1 caveat is still open). Vector editing is the FIRST subsystem whose correctness oracle is independent VISUAL fidelity (redaction dodged this — its oracle is byte-absence). Therefore two owed prerequisites are sequenced ahead of A: C (render-fidelity verification) first, then B (the shared canvas-interaction foundation + consolidation of the three deferred editing GUIs). This is the project's own proven inversion — prove/measure the read side before building the authoring side (Pass 3.0 before edits, Pass 6.0 before 6.1, decision 009 posture A before B) — applied one level up, at the whole-product scale.",
+  "headline": "The DESTINATION is unchanged: A (Vector/drawing-program-parity content editing) remains the highest-value MAJOR investment and the project's distinctive stated purpose (Ken's kickoff: 'all the capabilities a drawing program and acrobat pro' have). The accumulated debt does NOT demote A. What the debt changes is the PATH to A. Decision 008 imagined promoting vector editing directly onto Pass 6.1's content-stream serializer. The new information reveals that jump would land on (1) a render stack whose absolute fidelity is UNMEASURED at scale — so a wrong render after a vector edit could not be attributed to the edit vs a pre-existing render bug — and (2) a canvas with NO interaction foundation at all (it is not even focusable; main.rs's Pass-1 caveat is still open). Vector editing is the FIRST subsystem whose correctness oracle is independent VISUAL fidelity (redaction dodged this — its oracle is byte-absence). Therefore two owed prerequisites are sequenced ahead of A: C (render-fidelity verification) first, then B (the shared canvas-interaction foundation + consolidation of the three deferred editing GUIs). This is the project's own proven inversion — prove/measure the read side before building the authoring side (Pass 3.0 before edits, Pass 6.0 before 6.1, decision 009 posture A before B) — applied one level up, at the whole-product scale.",
 
-  "decision": "Sequence C → B → A, with D as the fallback/interleave track (unchanged from 008) and E last (unchanged). Concretely: (1) FIRST PASS = C, a render-fidelity verification harness (full-page pdfium pixel-parity over the loadable corpus) — the long-owed Pass 1.1 remainder, finally scoped as a standalone measurement Pass because vector editing is the forcing consumer that newly requires it. (2) SECOND = B, build the ONE canvas-interaction substrate the pass-6.1/7/8 UI specs each independently assumed (focusable canvas, screen↔page transform, tool-mode dispatch, hit-test/selection), then land the three deferred editing GUIs (markup drawing, form-fill, redaction marking) on it — turning the rich engines into a usable editor and building A's UI substrate ONCE. (3) THIRD = A, Vector/Inkscape-parity, sliced (a)–(g) per decision 008 §5.3, promoted onto a now-trustworthy render and an existing canvas foundation. Commission the UNOWNED Inkscape capability catalog NOW (during C) as a cheap parallel task so it is ready when A is scoped.",
+  "decision": "Sequence C → B → A, with D as the fallback/interleave track (unchanged from 008) and E last (unchanged). Concretely: (1) FIRST PASS = C, a render-fidelity verification harness (full-page pdfium pixel-parity over the loadable corpus) — the long-owed Pass 1.1 remainder, finally scoped as a standalone measurement Pass because vector editing is the forcing consumer that newly requires it. (2) SECOND = B, build the ONE canvas-interaction substrate the pass-6.1/7/8 UI specs each independently assumed (focusable canvas, screen↔page transform, tool-mode dispatch, hit-test/selection), then land the three deferred editing GUIs (markup drawing, form-fill, redaction marking) on it — turning the rich engines into a usable editor and building A's UI substrate ONCE. (3) THIRD = A, Vector/drawing-program-parity, sliced (a)–(g) per decision 008 §5.3, promoted onto a now-trustworthy render and an existing canvas foundation. Commission the UNOWNED a drawing program capability catalog NOW (during C) as a cheap parallel task so it is ready when A is scoped.",
 
   "ranking": {
-    "as_destination": "A (Vector/Inkscape) > B (make it usable) > C (prove it) — A is the stated purpose and highest-value goal.",
-    "as_build_order": "C (render-fidelity verification) → B (canvas-interaction foundation + editing-GUI consolidation) → A (Vector/Inkscape, sliced) ; D (encryption) interleaves as the fallback track ; E (signatures) last.",
+    "as_destination": "A (Vector/a drawing program) > B (make it usable) > C (prove it) — A is the stated purpose and highest-value goal.",
+    "as_build_order": "C (render-fidelity verification) → B (canvas-interaction foundation + editing-GUI consolidation) → A (Vector/a drawing program, sliced) ; D (encryption) interleaves as the fallback track ; E (signatures) last.",
     "why_order_inverts_value": "The destination and the build order intentionally invert, and this is the whole decision. It is the identical inversion decision 008 §3.2 made: the most valuable thing (authoring) ships AFTER the thing that proves the ground under it (display/measurement). C and B are not detours from A — C is the correctness oracle A newly requires, and B is the interaction substrate A's UI is literally impossible without."
   },
 
@@ -643,16 +643,16 @@ assigns it:
     "note": "B is where pdfce stops being 'a strong engine + CLI + viewer' and becomes an actual editor a human uses — the visible payoff of the entire engine-heavy arc. dispatch pdfce-ui-specialist for the foundation's interaction taxonomy (it already owns the five-way placement taxonomy the specs reference)."
   },
 
-  "third_pass_A_and_inkscape_catalog_owner": {
+  "third_pass_A_and_drawing_program_catalog_owner": {
     "pass_id": "Pass 9 (its existing reserved decision-008 ID — never renumbered)",
-    "name": "Vector / content-stream editing — Inkscape parity, sliced",
+    "name": "Vector / content-stream editing — drawing-program parity, sliced",
     "promoted_onto": "A trustworthy render (C) + an existing canvas-interaction foundation (B) + Pass 6.1's content-stream serializer + Pass 8.0's advance-preserving content-stream surgery interpreter. Decision 008 §5.3's 'foundation lands second' is now fully realized: A's hardest foundations (serialize + surgery + selection/hit-test) all exist.",
     "slicing": "Per decision 008 §5.3 / the ROADMAP bucket: (a) object model + hit-test + selection; (b) transforms / z-order / group-ungroup; (c) node/Bézier editing; (d) boolean path ops; (e) gradients + shading + transparency (decision 007 fold-in); (f) OCG layers; (g) text-to-path. Slice (a) reuses B's selection/hit-test directly.",
-    "inkscape_capability_catalog_owner_ASSIGNED": {
-      "decision": "COMMISSION A NEW SIBLING LIBRARIAN AGENT — pdfce-inkscape-librarian — modeled on pdfce-acrobat-librarian, owning an LLM-optimized Inkscape capability-parity RAG (proposed location D:\\Dev\\Rag-Specialized\\Inkscape_Features\\, mirroring D:\\Dev\\Rag-Specialized\\Acrobat_Features\\).",
-      "remit": "Catalogs Inkscape's editing CAPABILITY / behavior / edge-cases / limits ONLY — never its GUI mechanics (menu paths, dialogs, panels, trade dress). pdfce's vector-editing UI is designed INDEPENDENTLY by pdfce-ui-specialist. Same capability-not-GUI discipline the acrobat-librarian is bound by (project rule 12), and the LLM-optimized grep-first RAG format (project rule 14).",
-      "binding_license_note": "Inkscape is GPL-2.0-or-later — behavioral/capability reference ONLY, NEVER a dependency, code source, or GUI-mechanics mimicry. Keep this loud (it is the same standing rule as MuPDF/Ghostscript in PRIOR_ART.md, and gates against pdfce's still-undecided license, project rules 8/13).",
-      "why_new_agent_not_extend_acrobat_librarian": "The acrobat-librarian's identity is 'Adobe Acrobat Pro feature parity.' Folding a second reference product (Inkscape) into it muddies both RAGs and both agents' single-concern identity. A clean sibling matches the project's one-agent-per-concern roster (rejected alternative: extend the acrobat-librarian's remit).",
+    "drawing_program_capability_catalog_owner_ASSIGNED": {
+      "decision": "COMMISSION A NEW SIBLING LIBRARIAN AGENT — pdfce-vector-librarian — modeled on pdfce-acrobat-librarian, owning an LLM-optimized a drawing program capability-parity RAG (proposed location D:\\Dev\\Rag-Specialized\\Vector_Features\\, mirroring D:\\Dev\\Rag-Specialized\\Acrobat_Features\\).",
+      "remit": "Catalogs a drawing program's editing CAPABILITY / behavior / edge-cases / limits ONLY — never its GUI mechanics (menu paths, dialogs, panels, trade dress). pdfce's vector-editing UI is designed INDEPENDENTLY by pdfce-ui-specialist. Same capability-not-GUI discipline the acrobat-librarian is bound by (project rule 12), and the LLM-optimized grep-first RAG format (project rule 14).",
+      "binding_license_note": "a drawing program is GPL-2.0-or-later — behavioral/capability reference ONLY, NEVER a dependency, code source, or GUI-mechanics mimicry. Keep this loud (it is the same standing rule as MuPDF/Ghostscript in PRIOR_ART.md, and gates against pdfce's still-undecided license, project rules 8/13).",
+      "why_new_agent_not_extend_acrobat_librarian": "The acrobat-librarian's identity is 'Adobe Acrobat Pro feature parity.' Folding a second reference product (a drawing program) into it muddies both RAGs and both agents' single-concern identity. A clean sibling matches the project's one-agent-per-concern roster (rejected alternative: extend the acrobat-librarian's remit).",
       "when": "Commission NOW, during Pass 11 (C). The catalog builds in parallel as a cheap, non-blocking task (exactly how the 'Comments & markup' acrobat bucket was dispatched ahead of Pass 6.1), so it is ready when A is scoped after C and B. It must exist BEFORE A is sliced into real Passes (decision 008 §5.3's still-open obligation)."
     }
   },
@@ -667,7 +667,7 @@ assigns it:
     "note": "Numbering continues the R1–R58 corpus; the librarian assigns actual next numbers (expected R59+). This record is the authority for their content.",
     "R-render-fidelity": "pdfce's render stack is proven against an INDEPENDENT reference renderer at corpus scale before any subsystem edits page content it must then re-render. The self-comparison round-trip oracle proves pdfce agrees with ITSELF (sufficient for additive authoring where page content stays byte-verbatim) but NOT that pdfce matches an independent renderer (required once content-stream SURGERY re-renders edited pages). The full-page pixel-parity harness re-runs on every render-touching Pass (the R34/R46 pattern), and its residual is enumerated by file and reason — never a bare pass/fail, never a threshold tuned to pass (W14).",
     "R-one-canvas": "There is exactly ONE canvas-interaction substrate (focusable canvas, screen↔page transform, tool-mode dispatch, hit-test/selection, live-preview overlay). Markup drawing, form-fill, redaction marking, and vector-object editing all layer onto it; a second parallel canvas-interaction path is forbidden — the R49 one-pipeline discipline applied to interaction.",
-    "R-inkscape-reference": "Inkscape is a behavioral/capability reference ONLY — GPL-2.0-or-later, never a dependency, never a code source, never GUI-mechanics mimicry. pdfce-inkscape-librarian catalogs capability/behavior/limits (LLM-optimized, capability-not-GUI); pdfce's vector-editing UI is designed independently by pdfce-ui-specialist. (Formalizes the existing binding ROADMAP note as a standing rule.)"
+    "R-drawing-program-reference": "a drawing program is a behavioral/capability reference ONLY — GPL-2.0-or-later, never a dependency, never a code source, never GUI-mechanics mimicry. pdfce-vector-librarian catalogs capability/behavior/limits (LLM-optimized, capability-not-GUI); pdfce's vector-editing UI is designed independently by pdfce-ui-specialist. (Formalizes the existing binding ROADMAP note as a standing rule.)"
   },
 
   "revisit_triggers": [
@@ -682,16 +682,16 @@ assigns it:
   "librarian_followups": [
     "File Pass 11 (render-fidelity verification) under In-progress/Next-up as the immediate next Pass; note it DISCHARGES the long-owed 'full-page pixel-parity remainder (Pass 1.1)' carried in every recent SESSION_LOG 'still open' list.",
     "File Pass 12 (canvas-interaction foundation + editing-GUI consolidation) after it, and RECONCILE the three existing named GUI follow-up slices (Pass-6.1-followup markup drawing state machine; Pass-7 form-fill GUI, docs/ui_specs/pass-7-form-fill.md; Pass-8 redaction-marking GUI, docs/ui_specs/pass-8-redaction.md) as its slices under one shared foundation — not three independent buckets.",
-    "Keep Pass 9 (Vector/Inkscape) at its existing ID, repositioned AFTER Pass 12, promoted onto C+B.",
-    "Add the three proposed standing rules (render-fidelity gate; one-canvas substrate; Inkscape-reference) at the next R-numbers.",
-    "COMMISSION the pdfce-inkscape-librarian agent (.claude/agents/) + the Inkscape_Features RAG scaffold NOW, as a parallel non-blocking task during Pass 11 — mirroring pdfce-acrobat-librarian's structure, remit, and LLM-optimized format. This closes decision 008 §11.4's unowned-catalog item.",
+    "Keep Pass 9 (Vector/a drawing program) at its existing ID, repositioned AFTER Pass 12, promoted onto C+B.",
+    "Add the three proposed standing rules (render-fidelity gate; one-canvas substrate; drawing-program-reference) at the next R-numbers.",
+    "COMMISSION the pdfce-vector-librarian agent (.claude/agents/) + the Vector_Features RAG scaffold NOW, as a parallel non-blocking task during Pass 11 — mirroring pdfce-acrobat-librarian's structure, remit, and LLM-optimized format. This closes decision 008 §11.4's unowned-catalog item.",
     "Record that decision 010 AMENDS decision 008's revisit-trigger-7 (clean jump to Pass 9 after 6.1) into the C→B→A sequence, and that decision 008's ranking and Pass IDs are otherwise intact.",
     "Re-surface (do not re-file) the still-owed operator items: encryption-refusal sign-off (now owed across four decisions), license decision (LEGAL §1), commit authorization (Passes 0–8 ALL uncommitted), W15 (no remote/CI), the /R6 AES-256 sourcing gap, LEGAL §2 Adobe-supplement copyright contradiction."
   ],
 
   "operator_actions_owed": [
     "Encryption-refusal operator sign-off (XrefErrorKind::EncryptionUnsupported) — the oldest owed item, now carried across decisions 007/008/009/010. pdfce declines a category of file every other reader opens and the operator has still never been told.",
-    "License decision (LEGAL §1) — still gates the public repo, any release, and whether copyleft prior art (including the GPL Inkscape reference's boundary) matters.",
+    "License decision (LEGAL §1) — still gates the public repo, any release, and whether copyleft prior art (including the GPL a drawing program reference's boundary) matters.",
     "Commit authorization — Passes 0–8 are ALL uncommitted; ~20,000+ lines of unversioned work, no remote, no CI history (W15/X16).",
     "The /R6 AES-256 sourcing method + the LEGAL §2 Adobe-supplement copyright contradiction — both Ken's calls when Pass 5 activates (SESSION_LOG continuation-22)."
   ]
@@ -700,4 +700,4 @@ assigns it:
 
 ## Orchestrator note (2026-08-01, at archival)
 
-Decision 010 archived from the KenAgent consultation. Outcome: the destination is unchanged — vector/Inkscape-parity editing (candidate A, decision 008's Pass 9) remains the highest-value major investment and the project's distinctive purpose. The accumulated GUI-editing + render-verification debt amends the PATH, not the destination: sequence C (render-fidelity verification, proposed Pass 11) → B (shared canvas-interaction foundation + consolidation of the three deferred editing GUIs, proposed Pass 12) → A (vector editing, Pass 9, repositioned). D (encryption, Pass 5) stays the fallback/interleave track; E (signatures, Pass 10) unchanged-last. Amends decision 008's revisit-trigger-7 (the clean jump onto the 6.1 serializer). Adds 3 standing rules (render-fidelity gate; one-canvas substrate; Inkscape-reference — librarian assigns numbers, expected R59+). Commissions a new pdfce-inkscape-librarian sibling agent + Inkscape_Features RAG scaffold NOW (parallel, non-blocking, during Pass 11). At archival: Pass 11 engineer DISPATCHED (render-fidelity harness — no blocking spec, it is pure measurement); decision-010 filing + the inkscape-librarian commissioning dispatched in parallel. NOTE the candidate letters A–E in this record are LOCAL to decision 010 and differ from decision 008's A–F.
+Decision 010 archived from the KenAgent consultation. Outcome: the destination is unchanged — vector/drawing-program-parity editing (candidate A, decision 008's Pass 9) remains the highest-value major investment and the project's distinctive purpose. The accumulated GUI-editing + render-verification debt amends the PATH, not the destination: sequence C (render-fidelity verification, proposed Pass 11) → B (shared canvas-interaction foundation + consolidation of the three deferred editing GUIs, proposed Pass 12) → A (vector editing, Pass 9, repositioned). D (encryption, Pass 5) stays the fallback/interleave track; E (signatures, Pass 10) unchanged-last. Amends decision 008's revisit-trigger-7 (the clean jump onto the 6.1 serializer). Adds 3 standing rules (render-fidelity gate; one-canvas substrate; drawing-program-reference — librarian assigns numbers, expected R59+). Commissions a new pdfce-vector-librarian sibling agent + Vector_Features RAG scaffold NOW (parallel, non-blocking, during Pass 11). At archival: Pass 11 engineer DISPATCHED (render-fidelity harness — no blocking spec, it is pure measurement); decision-010 filing + the drawing-program-librarian commissioning dispatched in parallel. NOTE the candidate letters A–E in this record are LOCAL to decision 010 and differ from decision 008's A–F.

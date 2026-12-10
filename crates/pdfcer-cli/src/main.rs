@@ -34,7 +34,7 @@
 //!   [--no-pdf] [--background #rrggbb]` (`Pass 248.2`, Windows): places
 //!   the page on the OS clipboard as `image/svg+xml`, `PNG`, `CF_DIBV5`
 //!   and `application/pdf` in one transaction, so it pastes as vectors
-//!   into Word/PowerPoint/Excel/Inkscape and as an alpha raster
+//!   into Word/PowerPoint/Excel/a drawing program and as an alpha raster
 //!   elsewhere. See [`cmd_copy_page`] and `src/clipboard.rs`.
 //! - `round-trip <file> [--mode M] [-o <out.pdf>] [--producer P]`
 //!   (Pass 3.0): saves the document and verifies the

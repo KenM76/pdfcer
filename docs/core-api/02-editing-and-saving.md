@@ -2877,13 +2877,13 @@ own design question with *"stroke width does not scale"* and backed it with
 three sound arguments — the drafting-standard one, the ill-defined-under-
 non-uniform-scale one, and *Acrobat and Illustrator both agree*. The operator
 narrowed the conclusion (2026-08-28): *"default should be what it said, but
-there should be an option that they do scale with resize. Inkscape has options
+there should be an option that they do scale with resize. A drawing program has options
 for this and I want the same."*
 
 ⇒ **Convergence among reference implementations argues for a DEFAULT, not
 against an OPTION.** Illustrator ships *Scale Strokes & Effects* **off** —
-which means Illustrator *has* the toggle. So does Inkscape, on the selector
-tool's control bar. Inkscape parity is a stated scope target, so matching the
+which means Illustrator *has* the toggle. So does a drawing program, on the selector
+tool's control bar. drawing-program parity is a stated scope target, so matching the
 toggle set is parity work.
 
 ##### ★★★ The appearance, which is the whole reason this verb is not `move_annotation` with different arithmetic
@@ -2896,7 +2896,7 @@ right — free, and it preserves a foreign producer's artwork.
 scale applied *after* stroking, so the drawn stroke scales **whatever `/BS`
 `/W` says**, and under a non-uniform scale it is **anisotropic** — which no
 scalar stroke width can express, because PDF has one `w` operand and not one
-per axis. Inkscape hit the identical thing in SVG (Launchpad #1335376, closed
+per axis. A drawing program hit the identical thing in SVG (Launchpad #1335376, closed
 **Invalid** — declared correct spec behaviour) and ships the distorted stroke
 silently (ux#339).
 

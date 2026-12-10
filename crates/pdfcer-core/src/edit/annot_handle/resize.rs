@@ -31,7 +31,7 @@ impl AnnotationsMut<'_> {
     /// becomes a scale applied *after* stroking, so the drawn stroke scales
     /// with it **whatever `/BS` `/W` says** — and under a non-uniform scale it
     /// is anisotropic, which no scalar stroke width can express. PDF has one
-    /// `w`, not one per axis. Inkscape hit the identical thing in SVG
+    /// `w`, not one per axis. A drawing program hit the identical thing in SVG
     /// (Launchpad #1335376, closed **Invalid**) and silently ships the
     /// distorted stroke (ux#339).
     ///

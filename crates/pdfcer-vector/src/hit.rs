@@ -86,11 +86,11 @@ pub const FLATTEN_STEPS: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarqueeMode {
     /// An object is selected only if its page bbox is **fully enclosed** by
-    /// the marquee — decision 011's default, grounded in Inkscape's default
+    /// the marquee — decision 011's default, grounded in a drawing program's default
     /// rubber-band behavior (R61).
     Enclosed,
     /// An object is selected if its page bbox **touches** the marquee (any
-    /// overlap) — the alternate Inkscape "touch" convention.
+    /// overlap) — the alternate a drawing program "touch" convention.
     Touched,
 }
 

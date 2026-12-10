@@ -5888,7 +5888,7 @@ claims, and the file can only carry the second.
 ### 7.8 Exporting a page as SVG (`Pass 248.1`)
 
 `core [x] · cli [x] · gui [ ]`. The vector half of the operator's export
-request, and the format that pastes into Inkscape, Word/PowerPoint/Excel
+request, and the format that pastes into a drawing program, Word/PowerPoint/Excel
 (M365) and browsers as **editable vectors** (`docs/clipboard-interop-survey.md`
 §7: `"image/svg+xml"` is the clipboard format every one of them reads).
 
@@ -5900,7 +5900,7 @@ request, and the format that pastes into Inkscape, Word/PowerPoint/Excel
 | choose the resolution of anything that must be raster inside it | `SvgOptions::default().with_raster_dpi(300.0)` — also the scale every coordinate is written at (vectors are exact at any value) |
 | an opaque background | `.with_background(Some(Rgb {..}))`; the default is transparent, natively |
 | know what is raster or approximated inside the file | `SvgExport::outcome.tally: ExportTally` (`#[non_exhaustive]`) — `shadings_rasterised`, `shadings_as_gradients` (`Pass 248.3`: axial and focal-radial shadings go out as `<linearGradient>`/`<radialGradient>`, exact; only function-based, mesh, two-circle radial, `/Background` or `/BBox` shadings are still raster), `soft_masks_kept`, `overprint_approximated`, `nonseparable_approximated`, `non_isolated_groups_isolated`, `colorant_buffer_on_screen`; `tally.is_exact()` when the whole page went out as geometry (a native gradient counts as exact) |
-| bake blend modes into pixels for a consumer that ignores `mix-blend-mode` (Word, the clipboard) | `.with_flatten_blends(true)` — each top-level blended op (a `/Multiply` highlight) is removed from the blend. Where the same mark drawn source-over **beneath** the page looks the same (within 2/255 per channel over its box: a highlight over black ink on white), it moves there and stays a vector shape (`outcome.blends_underlaid`). Otherwise it is composited against what lies under it and written as the resulting pixels. Both counted in `outcome.blends_flattened`; `.with_underlay_blends(false)` writes every one as pixels. Off by default: browsers and Inkscape blend natively |
+| bake blend modes into pixels for a consumer that ignores `mix-blend-mode` (Word, the clipboard) | `.with_flatten_blends(true)` — each top-level blended op (a `/Multiply` highlight) is removed from the blend. Where the same mark drawn source-over **beneath** the page looks the same (within 2/255 per channel over its box: a highlight over black ink on white), it moves there and stays a vector shape (`outcome.blends_underlaid`). Otherwise it is composited against what lies under it and written as the resulting pixels. Both counted in `outcome.blends_flattened`; `.with_underlay_blends(false)` writes every one as pixels. Off by default: browsers and a drawing program blend natively |
 | keep flattened highlights vector (default) or force pixels | `.with_underlay_blends(bool)`, default `true`; CLI `--raster-blends` turns it off |
 | the rest of the disclosure | `outcome.ops`, `images_embedded`, `dashed_strokes_pre_applied`, `blend_modes_used`, `blends_flattened`, `blends_underlaid`, `width_pt`/`height_pt`/`scale`, and the render's own `diagnostics` |
 
@@ -5919,21 +5919,21 @@ group). It never refuses, and every fallback is a number in the tally.
 **The oracle.** `crates/pdfcer-render/tests/export_svg.rs` rasterises each
 export with **resvg** and compares it pixel-by-pixel against
 `render_page_with(.., PageBackdrop::Transparent)` at the same scale; and,
-when Inkscape is installed, through Inkscape itself (the paste target).
-Measured 2026-09-03 on the synthetic fixtures: Inkscape's render of the
+when a drawing program is installed, through a drawing program itself (the paste target).
+Measured 2026-09-03 on the synthetic fixtures: a drawing program's render of the
 export differs from pdfcer's own PNG by anti-aliasing only — exact on the
 soft-mask and mesh-shading fixtures.
 
 **★ What the UI must disclose** (rule 4):
 
 1. **Text is glyph outlines**, not `<text>`. Editable as shapes in
-   Inkscape, not as words. Say so once per export (the CLI does).
+   a drawing program, not as words. Say so once per export (the CLI does).
 2. **Every non-zero tally field, by name** — "2 shadings are embedded as
    raster at 300 DPI", "1 soft mask carried as a mask image", "3 overprinted
    paints drawn Normal". The picture is right; what the format cannot hold is
    what changed.
 3. **`mix-blend-mode` does not survive Word's importer** (shown `Normal`);
-   Inkscape and browsers honour it. `outcome.blend_modes_used` says whether
+   a drawing program and browsers honour it. `outcome.blend_modes_used` says whether
    the file relies on it; `with_flatten_blends(true)` removes the reliance.
 4. **A dashed stroke is pre-dashed geometry** — exact, but the pattern is no
    longer an editable attribute (`dashed_strokes_pre_applied`).
@@ -5943,7 +5943,7 @@ soft-mask and mesh-shading fixtures.
 - **`clip-path` on an element that also carries `transform` is evaluated
   post-transform.** A device-space clip on a transformed `<image>` excludes
   everything; the writer puts every clip on a wrapping `<g>`. Found by
-  rendering the first shading export in Inkscape: two rasters, both
+  rendering the first shading export in a drawing program: two rasters, both
   invisible.
 - **Do not build the SVG from `vector::PageObjects`.** It carries no images,
   clips, transparency, blend modes or Type 3 glyphs, and a writer over it is
@@ -5968,7 +5968,7 @@ soft-mask and mesh-shading fixtures.
 
 `core [x] · cli [x] · gui [ ]`. The operator's third ask: *"copy and paste
 anything to other software — like copy and paste vector graphics into word
-or inkscape"*. **The engine never touches a clipboard** (§3's invariant);
+or a drawing program"*. **The engine never touches a clipboard** (§3's invariant);
 it produces bytes, and a shell places them. The placement is the shell-side
 `pdfcer_host::clipboard` module (`crates/pdfcer-host/src/clipboard.rs`,
 over `clipboard-win`); a GUI shell calls its `place` / `place_entries`
@@ -5991,17 +5991,17 @@ the design):
 1. registered **`"image/svg+xml"`** — the SVG's UTF-8 bytes **plus one
    trailing NUL** (byte-for-byte what Chromium ≥ M127 writes and what
    Microsoft validated Office against). Reaches Word/PowerPoint/Excel
-   (M365) as an editable SVG graphic, Inkscape (its 2nd preference, above
+   (M365) as an editable SVG graphic, a drawing program (its 2nd preference, above
    EMF and PDF), LibreOffice ≥ 25.2, browsers.
 2. registered **`"PNG"`** — the PNG file bytes. Office's preferred raster;
-   Paint.NET, GIMP, Inkscape, LibreOffice, Firefox/Chromium.
+   Paint.NET, GIMP, a drawing program, LibreOffice, Firefox/Chromium.
 3. **`CF_DIBV5`** — `BITMAPV5HEADER` + 32 bpp `BI_BITFIELDS` BGRA,
    premultiplied, top-down; `clipboard::dib_v5` builds it. Readers older
    than the PNG convention; Windows synthesises `CF_DIB`/`CF_BITMAP`.
-4. registered **`"application/pdf"`** — optional; only Inkscape reads it.
+4. registered **`"application/pdf"`** — optional; only a drawing program reads it.
 
 Do **not** place `CF_UNICODETEXT` carrying the SVG source (text-first
-readers would paste XML), nor `image/x-inkscape-svg`. `CF_ENHMETAFILE` is
+readers would paste XML), nor `image/x-drawing-program-svg`. `CF_ENHMETAFILE` is
 only needed by LibreOffice 24.x and is a follow-on writer, not assumed.
 
 **Measured 2026-09-03**, `pdfcer copy-page fixtures/synthetic/hello.pdf
@@ -6009,7 +6009,7 @@ only needed by LibreOffice 24.x and is a follow-on writer, not assumed.
 Word inserts one inline shape at **200.2 × 120.0 pt — the page's physical
 size** — of type 17 (Office's "graphic" kind), and the same paste with
 `--no-svg --no-pdf` inserts a plain picture (type 3). The stored OOXML of
-the vector paste carries `svgBlip`. Inkscape's paste could not be driven
+the vector paste carries `svgBlip`. A drawing program's paste could not be driven
 headless (its CLI has no `paste` action); its preference order is taken
 from its own `clipboard.cpp`.
 
@@ -6078,14 +6078,14 @@ text → outlines unless `EmfText::KeepText` or `EmfText::EmbeddedFonts`. Coordi
 transform — the layout every consumer scales identically
 (`D:\dev\rag\emf\`, the writer's reference).
 
-**★ What the UI must disclose:** the counters above, by name; that Inkscape's
-EMF importer draws **nothing** for `EMR_ALPHABLEND` (Inkscape takes the SVG
+**★ What the UI must disclose:** the counters above, by name; that drawing program's
+EMF importer draws **nothing** for `EMR_ALPHABLEND` (a drawing program takes the SVG
 from the same clipboard, so this only matters for a `.emf` file handed to
 it); that LibreOffice 24.x ignores the fill rule (`nonzero_fills_multi_subpath`
 may show holes there); and under `KeepText`, that an EMF **cannot carry a
 font** — kept text is drawn in whatever installed face has the recorded name
 (Standard-14 names map to Arial / Times New Roman / Courier New), so glyph
-shapes are the consumer's, and Inkscape ignores `Dx` and re-lays the line out.
+shapes are the consumer's, and a drawing program ignores `Dx` and re-lays the line out.
 For the clipboard, outlines stay the right default.
 
 **Separation plates as vector metafiles (`Pass 700.11`)**
@@ -6126,7 +6126,7 @@ plates).
   PowerShell P/Invoke — plays it correctly, and Office/Win32 targets are
   GDI.
 - **Records/Bytes/Handles are back-patched and exact**; LibreOffice's loop
-  bound is `Records`, its clamp is `Bytes`, Inkscape's object table is
+  bound is `Records`, its clamp is `Bytes`, a drawing program's object table is
   sized by `Handles`.
 - **A metafile is a GDI handle on the clipboard, not bytes** — see §7.9.
 - **A transparent PNG and an opaque one are different pastes.** Office

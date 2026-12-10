@@ -11,7 +11,7 @@ line is the pointer, the sections below are the historical record
 (not rewritten).
 **Decided by:** KenAgent (`autonomous-builder`), per `docs/decisions/README.md`
 **Requested by:** `pdfce-engineer` (the operator's explicitly-directed NEXT
-MAJOR FOCUS — Acrobat text-handling parity, ahead of Inkscape/vector breadth;
+MAJOR FOCUS — Acrobat text-handling parity, ahead of a drawing program/vector breadth;
 ROADMAP "★ NEXT MAJOR FOCUS", filed 2026-08-01)
 **Supersedes:** nothing
 **Amends:** `docs/ROADMAP.md` (adds the Pass 13.x text-editing family and six
@@ -32,7 +32,7 @@ full-rewrite guarantee (editing is a DISTINCT operation — see §4.5)
 The operator directed that pdfce reach parity with **Adobe Acrobat's
 text-handling** — "Edit PDF": selecting and re-editing the glyph runs already
 in a page's content stream, plus paragraph recognition, reflow, and
-formatting — ahead of the Inkscape/vector-editing breadth. This is a NEW major
+formatting — ahead of the drawing program/vector-editing breadth. This is a NEW major
 subsystem, distinct from two shipped things it must not be confused with:
 
 - the text **EXTRACTION** path (Pass 4) — reads glyphs OUT; and

@@ -1,7 +1,7 @@
 //! # SVG export — a page written as vector graphics (`Pass 248.1`)
 //!
 //! Turns one page into an SVG 1.1 document (plus the one CSS Compositing
-//! property, `mix-blend-mode`) that Inkscape, Word/PowerPoint, LibreOffice
+//! property, `mix-blend-mode`) that drawing program, Word/PowerPoint, LibreOffice
 //! and every browser open — **from the renderer's own recording**, so the
 //! SVG contains exactly the geometry the raster painted, in the same device
 //! space, at the same scale.
@@ -73,7 +73,7 @@
 //! contextual alternates are switched off in CSS, so the consumer's shaper
 //! cannot move a glyph. Runs that do not qualify stay outlines and are
 //! counted per reason in [`SvgTextOutcome`]. Consumers that ignore
-//! `<style>` (Word's importer) or data-URI fonts (Inkscape) show kept text
+//! `<style>` (Word's importer) or data-URI fonts (a drawing program) show kept text
 //! in a substitute font; that is why outlines stay the default.
 //!
 //! ## 4. What Word's importer needs, and why the file is shaped this way
@@ -83,7 +83,7 @@
 //! `mix-blend-mode` is ignored (shown `Normal`). So everything is a
 //! presentation attribute, every raster is inline, and the disclosure —
 //! not the file — carries the fact that a blend mode will not survive
-//! there. Inkscape and browsers honour all of it.
+//! there. A drawing program and browsers honour all of it.
 //!
 //! ## Failure modes
 //!
@@ -732,7 +732,7 @@ impl Writer<'_> {
                     // carries `transform` is evaluated in the element's
                     // post-transform user space, i.e. in texel coordinates,
                     // where a device-space clip excludes everything. Found
-                    // by rendering the first shading export in Inkscape:
+                    // by rendering the first shading export in a drawing program:
                     // two harvested rasters, both invisible.
                     r#"<g{clip_attr}{blend_attr}><g clip-path="url(#{img_clip})"><image x="0" y="0" width="{}" height="{}" transform="{}"{}{} preserveAspectRatio="none" xlink:href="data:image/png;base64,{}"/></g></g>"#,
                     texels.width(),

@@ -39,7 +39,7 @@ not a style preference.
   "dimension groups", "re-measure", "dimension scale" are all ce concepts;
   "the extension lines of that 55 5/8″ dimension" is a *pdf* dimension.
 
-Related: [[project_inkscape_parity]] (Ken's parity scope), and the
+Related: [[project_drawing_program_parity]] (Ken's parity scope), and the
 selection-model work where the distinction is load-bearing — pdf dimensions
 are page content or foreign annotations, ce dimensions are pdfce-authored
 annotations with a sidecar record that must be pruned on delete.

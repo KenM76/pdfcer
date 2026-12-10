@@ -230,7 +230,7 @@ zune-jpeg = { version = "0.5.15", default-features = false, features = ["std"] }
 # line, a second `png`), which the `cargo tree --duplicates` guard refuses
 # even from a dev-dependency. So resvg checks the VECTOR half; the embedded
 # rasters and masks are checked structurally, and end-to-end by the
-# Inkscape oracle test when Inkscape is installed. Dev-only, so nothing
+# drawing-program oracle test when a drawing program is installed. Dev-only, so nothing
 # here reaches the shipped graph or THIRD_PARTY_LICENSES.md. Both MIT OR
 # Apache-2.0. ★ 0.45 is the LAST line on tiny-skia 0.11 — 0.48 pulls
 # tiny-skia 0.12 and png 0.18 beside this crate's (measured 2026-09-03).

@@ -14426,7 +14426,7 @@ that part of this filing is independently checked, not merely trusted.
 **Findings + decisions:**
 - Defect found and fixed in the same commit: `export-emf`'s own header
   was internally inconsistent by up to ~1.4%, so every reader (GDI+,
-  LibreOffice, Inkscape, pdfcer's own new importer) shrank the picture.
+  LibreOffice, a drawing program, pdfcer's own new importer) shrank the picture.
   The export test now asserts the exact ratio.
 - 58 unchecked-indexing clippy errors fixed with checked accessors (no
   `#[allow]`) to get `cargo clippy -D warnings` clean on the new module.
@@ -22763,7 +22763,7 @@ entry were left edited, uncommitted — no `git commit -F` run.
 **Findings + decisions:**
 - Premises this scoping rests on (measured by the engineer): core already reads the full `/OCProperties` `/D /Order` tree including folders (`layers::read_layers`/`OrderNode`) but `list-layers` prints flat only; no general OCG has any writer; the only `/Order`/`/OC` writer in the codebase is the ce-dimension group subsystem; no verb puts existing content or an annotation onto a layer; no add-content verb takes a layer.
 - `pdfcer-acrobat-librarian` scoped the family the same day: five new findings files under `D:\Dev\Rag-Specialized\Acrobat_Features\` — `layers__layer_properties_authoring.md`, `layers__order_folder_reordering.md`, `layers__import_merge_flatten_content_authoring.md`, `layers__annotation_form_field_oc_assignment.md`, `layers__ocmd_rbgroups_configs_nested_xobjects.md`. Key findings: Acrobat Pro has no New/Delete Layer command (delete only via Preflight); Pro reorders `/Order` but cannot create a folder; Merge Layers silently takes the target's properties; Flatten Layers is document-wide, discards hidden content, not undoable; no GUI route exists to put content or an annotation on a layer at all.
-- `docs/FEATURES.md`: seven new *Planned* rows (top of the flat Planned table), all three boxes unticked; the generic "Vector editing at Inkscape-parity breadth" row gained a one-clause pointer to the new family instead of re-describing it. `docs/ROADMAP.md`'s "Document-wide OCG/layers panel" Backlog bullet (view/toggle, `Pass 57.0`) gained a dated note distinguishing it from this authoring family; a new unscoped Backlog bullet covers the four excluded capabilities.
+- `docs/FEATURES.md`: seven new *Planned* rows (top of the flat Planned table), all three boxes unticked; the generic "Vector editing at drawing-program-parity breadth" row gained a one-clause pointer to the new family instead of re-describing it. `docs/ROADMAP.md`'s "Document-wide OCG/layers panel" Backlog bullet (view/toggle, `Pass 57.0`) gained a dated note distinguishing it from this authoring family; a new unscoped Backlog bullet covers the four excluded capabilities.
 
 **Still in flight:**
 - `flatten_annotations` (`G043` option B) — still unscoped, no Pass ID, carried from the 643rd filing.
@@ -24487,7 +24487,7 @@ without a shell.
 
 **Findings + decisions:**
 - `cargo test --workspace`: 5,684 passed / 2 ignored — identical to baseline `1d7654aa` — in 166 s at default parallelism (previously needed `--jobs 2`). Link steps 263 → 3; test-executable footprint ~1.29 GB → 64 MB. `run-gates.sh` 35/36 green (the one red was the prior filing's oversized Next-up entry, closed by this filing).
-- Merging the binaries turned separate-process test files into concurrent threads of one process; `tests/external_tools.rs`'s Inkscape oracles collided on Inkscape's own single-instance D-Bus registration, fixed with a `Mutex`.
+- Merging the binaries turned separate-process test files into concurrent threads of one process; `tests/external_tools.rs`'s a drawing program oracles collided on a drawing program's own single-instance D-Bus registration, fixed with a `Mutex`.
 - Three findings graduated to `D:\dev\rag\rust\` (each its own file, `index.md` updated): the `autotests = false` + `tests/all.rs` merge pattern and its silent-drop trap; the same-process concurrency hazard it exposes; `[profile.test]` scoping over the whole build graph including dependencies.
 
 **Still in flight:** none named this filing.

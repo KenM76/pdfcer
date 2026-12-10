@@ -69,7 +69,7 @@ STAGES = ("freshness", "grammar", "pending", "features", "carry")
 OBJECT_SECTIONS = {
     "Document & pages",
     "Text",
-    "Vector objects (Inkscape-style editing)",
+    "Vector objects (drawing-program-style editing)",
     "ce dimensions",
     "Annotations & markup",
     "Forms (AcroForm)",

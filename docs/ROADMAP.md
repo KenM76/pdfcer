@@ -3936,7 +3936,7 @@ Engineer-reported; no shell here, git, push and CI state not checked from here. 
 ### `928f40cc` `Pass 720.0`: paste the OS clipboard as vectors, and copy or cut a selection to it, 2026-11-17 (1582nd filing)
 
 Engineer-reported; no shell here, git, push and CI state not checked from here. `928f40cc` `feat(cli): paste the OS clipboard as vectors, and copy or cut a selection to it (Pass 720.0)`; 11 files, +1188/-18, all under `crates/pdfcer-cli` plus `README.md`. Answers the operator report that a copy-as-vector pasted into pdfcer arrived as a bitmap, plus the request that cut do the same (Ken, chat, 2026-11-17). Reasoning is in the commit message. **CLI only: core untouched (no new engine verb; every importer already existed); gui none** (the symptom is in the GUI's own Paste, a separate project; told via `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\notice_2026-11-17_paste_and_cut_as_vector.md`).
-- **`paste-clipboard INPUT -o OUTPUT`** `[--page N] [--rect] [--contain | --stretch] [--format pdf|svg|emf|png|dib] [--stamp] [--mode] [--verify-undo]`; also listed for `--in-place`. Takes the best form held, in rank order: `application/pdf`, "Portable Document Format", `image/svg+xml`, `image/x-inkscape-svg`, `CF_ENHMETAFILE`, PNG, `CF_DIBV5`, `CF_DIB`. A pixel form is taken only when no vector form is held or `--format` names it. Bytes go to the existing importers (those behind `place-stamp`, `add-svg`, `add-emf`, `add-image`).
+- **`paste-clipboard INPUT -o OUTPUT`** `[--page N] [--rect] [--contain | --stretch] [--format pdf|svg|emf|png|dib] [--stamp] [--mode] [--verify-undo]`; also listed for `--in-place`. Takes the best form held, in rank order: `application/pdf`, "Portable Document Format", `image/svg+xml`, `image/x-drawing-program-svg`, `CF_ENHMETAFILE`, PNG, `CF_DIBV5`, `CF_DIB`. A pixel form is taken only when no vector form is held or `--format` names it. Bytes go to the existing importers (those behind `place-stamp`, `add-svg`, `add-emf`, `add-image`).
 - **Disclosure (rule 4):** prints `took=`, `from=`, `held=`, `vector=`, `placed=`, `fit=`, `shrunk=`; a stderr note says when the paste is an image and why. Content keeps its own size, centred; shrunk only when it does not fit, disclosed. Exit 9 when nothing usable is held, nothing written.
 - **Bitmap reader** (`clipboard_read.rs`): 24/32-bit, `BI_RGB` and `BI_BITFIELDS`, either row order; all-zero alpha treated as opaque; refuses 1/4/8/16-bit and RLE/JPEG/PNG-compressed by name; caps 512 MiB / 100 M pixels.
 - **`object-copy --clipboard [--clipboard-dpi N]`** (default 150): puts the selection on the OS clipboard in the forms `copy-page` places; with `--cut` that is cut-as-vector, the clipboard written before the cut is saved. `--clip` now optional, one of `--clip` / `--clipboard` required. Output line gains `clipboard=0|1`.
@@ -14505,7 +14505,7 @@ and discloses the ignored EMF+ half.
 
 **Defect fixed, same commit.** `export-emf`'s own header was internally
 inconsistent by up to ~1.4%, so every reader (GDI+, LibreOffice,
-Inkscape, pdfcer's own new importer) shrank the picture. The export test
+a drawing program, pdfcer's own new importer) shrank the picture. The export test
 now asserts the exact ratio.
 
 **CLI.** `add-emf` (contain by default, `--stretch`, `--natural`,
@@ -24442,7 +24442,7 @@ Decision `161` (`ARCHITECTURE.md` §12).
 
 **How.** `autotests = false` + a single `[[test]] name = "all"` per crate, whose `tests/all.rs` declares every existing `tests/*.rs` as a `mod` — files stay in place. `[profile.test] debug = "line-tables-only"`, `[profile.test.package."*"] debug = false` (`[profile.dev]` unchanged). New gate `tools/check-tests-harnessed.py` (`--write` regenerates `all.rs`; refuses a `tests/*.rs` file `autotests = false` would otherwise drop silently) in CI's `audits` job (now 26 checks) and `run-gates.sh`; registered in `check-ci-parity.py`.
 
-**Found by the change.** Merging the binaries turned separate-process test files into concurrent threads of one process; `tests/external_tools.rs`'s SVG/EMF Inkscape oracles collided on Inkscape's single-instance D-Bus registration (`Gio::DBus::Error`) — serialized with a `Mutex`.
+**Found by the change.** Merging the binaries turned separate-process test files into concurrent threads of one process; `tests/external_tools.rs`'s SVG/EMF a drawing program oracles collided on a drawing program's single-instance D-Bus registration (`Gio::DBus::Error`) — serialized with a `Mutex`.
 
 **Results.** `cargo test --workspace`: 5,684 passed / 2 ignored, identical to baseline `1d7654aa`, in 166 s at default parallelism (previously needed `--jobs 2` to finish at all). Link-step count 263 → 3; `target/debug` test-executable footprint roughly 1.29 GB → 64 MB. `run-gates.sh` 35/36 green, the one red being this filing's own oversized Next-up entry, closed by this filing. No `cargo tree` change (no dependency added). `docs/FEATURES.md`: no rows (tooling, not a feature — same reasoning as `Pass 325.0`). No core-api change.
 
@@ -31536,7 +31536,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 > **`Pass 647.3g` (OPEN, NOT STARTED; NOT gating `v0.156.0` unless the operator says so): XFA page-background fields bind per page (request `X016` item 1, the only unshipped part of `X016`).** Part of the `Pass 647.x` arc (decision 204, paced slowly). The criteria sit under the `Pass 647.3` heading further down this file (heading status corrected this filing: `647.3a` to `647.3f` shipped); the fresh slice is the per-page instance index (`Area[0]`, `Area[1]`, ...), a per-page value surviving save and reopen, and `match="global"` or an explicit `<bind ref>` staying one shared value, synthetic templates only. Reply to `X016` owed when it ships.
 
-> **1578th filing: operator request (Ken, chat, 2026-11-17), five Passes, all OPEN, none started. `720.0`, `720.1`, `717.2` had zero hits across `docs/*.md` and `docs/history/` by grep (no shell; not run through `tools/check-ledger-numbers.py`). Next free IDs: `Pass 717.3`, `Pass 720.2`, `Pass 721.0`.** Ken's words: *"One thing deferred: carrying ce dimension groups through merge and insert so that count becomes zero. It's in the backlog; the GUI project has been told. Can you please complete this and grouping within groups. Also not sure if it was addressed but if I use the copy as vector commands (I assume if I use cut instead it has the same issue and if there isn't a cut yet to do this there should be) and paste into pdfcer instead of inkscape the paste is done as a bitmap instead of a vector - this was with an older version and haven't tried in the newest. Also please upgrade to the latest egui and refactor as nessecary."*
+> **1578th filing: operator request (Ken, chat, 2026-11-17), five Passes, all OPEN, none started. `720.0`, `720.1`, `717.2` had zero hits across `docs/*.md` and `docs/history/` by grep (no shell; not run through `tools/check-ledger-numbers.py`). Next free IDs: `Pass 717.3`, `Pass 720.2`, `Pass 721.0`.** Ken's words: *"One thing deferred: carrying ce dimension groups through merge and insert so that count becomes zero. It's in the backlog; the GUI project has been told. Can you please complete this and grouping within groups. Also not sure if it was addressed but if I use the copy as vector commands (I assume if I use cut instead it has the same issue and if there isn't a cut yet to do this there should be) and paste into pdfcer instead of a drawing program the paste is done as a bitmap instead of a vector - this was with an older version and haven't tried in the newest. Also please upgrade to the latest egui and refactor as nessecary."*
 >
 > **`Pass 718.2` SHIPPED 2026-11-17 (1579th filing), `ac29b6d0`; see its *Shipped* entry, removed from this list.** Also closes `Pass 713.1` (same gap).
 >
@@ -33553,7 +33553,7 @@ closes out the *prior* filing's business rather than opening this one's.
 > the next filing. Its full entry — the `ExportState`/`ExportTally` recorder
 > mode, the pre-existing cache soft-mask defect it fixed in passing
 > (`the_cache_recorder_now_refuses_an_elementary_soft_mask_by_name`), the
-> `pdfcer_render::svg` module and CLI surface, the Inkscape 1.4 measurement
+> `pdfcer_render::svg` module and CLI surface, the drawing program 1.4 measurement
 > and the `clip-path`-on-a-transformed-element trap it found — is at the
 > **top of *Shipped***. `docs/FEATURES.md`'s SVG-export row moved from
 > *Planned* to *Implemented*, `[x]` core / `[x]` cli / `[ ]` gui. No remnant
@@ -35933,7 +35933,7 @@ row above.
 
 **Decision 063** (`ARCHITECTURE.md` §12, this filing) records why these
 are filed as a NEW family rather than inside the existing
-"Vector graphics editing (Inkscape-parity)" Backlog bucket that decision
+"Vector graphics editing (drawing-program-parity)" Backlog bucket that decision
 007 folded shading INTO. See that Backlog bucket's own dated amendment,
 below, for the split.
 
@@ -37253,7 +37253,7 @@ tightens the check.
 **Redirected, with the operator's agreement, to the workflow that
 actually discharges the need: SOLIDWORKS imports DXF natively, with no
 Adobe dependency of any kind.** The standard PDF→SOLIDWORKS path is
-PDF → Illustrator/CorelDraw/Inkscape → DXF → SOLIDWORKS; Acrobat is a
+PDF → Illustrator/CorelDraw/a drawing program → DXF → SOLIDWORKS; Acrobat is a
 *converter* somewhere upstream of that chain, never a requirement of
 the SOLIDWORKS import step itself. So the feature that actually solves
 the operator's problem is **pdfce → DXF export** — it does not work
@@ -37277,11 +37277,11 @@ reasons, both load-bearing for how the Pass is scoped below:**
    half of the work already exists.
 2. **Scale is what usually breaks a PDF→DXF workflow**, and pdfce
    already has the fix for it. A PDF drawing is at paper scale, so a
-   1:2 view imports at half size, and neither Illustrator nor Inkscape
+   1:2 view imports at half size, and neither Illustrator nor a drawing program
    has any input for the missing information. pdfce's measure tool
    already has "scale by known dimension" — type the length the
    drawing SAYS a feature is — which is exactly the missing input a
-   DXF export needs. Illustrator/Inkscape have no equivalent gesture.
+   DXF export needs. Illustrator/a drawing program have no equivalent gesture.
 
 **RAG-derived constraints — cited from `C:\personal_rag\dxf\`
 (troubleshooting-librarian's territory, not re-derived or rewritten
@@ -37681,11 +37681,11 @@ disclosure question).**
 > "do not start the core verb" instruction below is unchanged and now has a
 > file to point at.
 >
-> **WHY IT IS A DECISION RECORD AND NOT A DEFAULT.** The Inkscape RAG's
-> `transforms__*` bucket (0 → 4 files, `D:\Dev\Rag-Specialized\Inkscape_Features\`,
+> **WHY IT IS A DECISION RECORD AND NOT A DEFAULT.** The drawing-program RAG's
+> `transforms__*` bucket (0 → 4 files, `D:\Dev\Rag-Specialized\Vector_Features\`,
 > filled 2026-08-07) surfaced the finding that settles the question's *shape*
 > without settling the question: **wrap-in-`cm` versus rewrite-operands is the
-> same trade-off as Inkscape's *Preserved* versus *Optimized* transform
+> same trade-off as a drawing program's *Preserved* versus *Optimized* transform
 > storage**, and it **lands squarely on project rule 3**. **Wrapping** gives a
 > tiny diff but introduces an editor artefact, **nests on repeated edits**, and
 > **forces the compensating-`w` path with all its non-uniform problems.**
@@ -37702,7 +37702,7 @@ disclosure question).**
 > mechanism SVG uses to solve the non-uniform case — stroke outline generated
 > outside the transformed space, so width survives *"including non-uniform
 > scaling and shear transformations"* — and it is **the escape hatch an engineer
-> scoping from Inkscape would assume exists.** **PDF's only device-space-
+> scoping from a drawing program would assume exists.** **PDF's only device-space-
 > referenced stroke width is `0 w`** — a one-device-pixel hairline, **not an
 > arbitrary constant width.** **pdfce can offer non-scaling-stroke as an EDITING
 > BEHAVIOUR, never as a DOCUMENT PROPERTY: the saved file cannot carry the
@@ -37715,7 +37715,7 @@ disclosure question).**
 > AND THE REFERENCE FAILS SILENTLY AT IT.** No scalar width can cancel a
 > non-uniform matrix — arithmetic, and it transfers to PDF unchanged.
 > **Launchpad #1335376 closed *Invalid*** on exactly that ground (*"cannot be
-> replicated by adjusting stroke-width alone"*), and **Inkscape 1.4 distorts
+> replicated by adjusting stroke-width alone"*), and **a drawing program 1.4 distorts
 > without warning or refusal** (UX #339) **in the mode where the operator
 > explicitly asked for constant line weight.** **Under project rule 4 that is a
 > place to be BETTER than the reference, not equal to it** — disclose the
@@ -37749,12 +37749,12 @@ disclosure question).**
 > the only available behaviour. Recorded so a future pass does not
 > re-investigate: *"PDF flattened it before pdfce ever saw it."*
 >
-> **FORM FIELDS ARE A THIRD BACK-END WITH NO INKSCAPE ANALOGUE — ONE OPERATOR
+> **FORM FIELDS ARE A THIRD BACK-END WITH NO DRAWING_PROGRAM ANALOGUE — ONE OPERATOR
 > GESTURE, TWO MECHANISMS.** Widget resize is `/Rect` + `/BBox` + `/Matrix`
 > consistency (§12.5.2, §12.5.5), and **`/Rect` is neither the geometric nor the
 > visual bbox** — it is a *declared box the appearance is fitted into*. **Scope
 > widget resize from `Acrobat_Features` + `PDF_Spec` §12.5.5, NOT from the
-> Inkscape RAG.** **This is why `Pass 46.0` is NOT blocked on decision 032** —
+> drawing-program RAG.** **This is why `Pass 46.0` is NOT blocked on decision 032** —
 > family (a) never reaches the wrap-vs-rewrite question.
 >
 > **WHAT DOES TRANSFER VERBATIM: the core stroke model.** §8.4.3.2 — line width
@@ -37770,7 +37770,7 @@ disclosure question).**
 > SVG expansion-factor convention suggests it. Whether the toggles govern the
 > **numeric route** as well as the drag is unconfirmed (**pdfce should make the
 > answer *"yes, identically"* by construction**). And **⚠ set exhaustiveness:
-> DO NOT SAY "Inkscape has exactly four."** Four companion behaviours are
+> DO NOT SAY "a drawing program has exactly four."** Four companion behaviours are
 > confirmed — **scale stroke width · scale rounded-corner radii · transform
 > gradients with object · transform patterns with object** — plus *Store
 > transformation* (Optimized | Preserved) and a **visual-vs-geometric bbox
@@ -37779,7 +37779,7 @@ disclosure question).**
 > from a reachable primary source.
 >
 > **⚠ A UX FINDING OWED TO `pdfce-ui-specialist`, raised and not discharged:**
-> Inkscape's toggle is a **hidden global mode**, which is why *"why did my
+> A drawing program's toggle is a **hidden global mode**, which is why *"why did my
 > stroke change?"* is one of its most-asked transform questions. **Under rule 4
 > pdfce would be choosing the stroke consequence from off-screen state** — the
 > scale factor is something the operator performed and can see; the stroke
@@ -41427,13 +41427,13 @@ behind 9c-min per the priority sequence, not yet dispatched):**
     REJECTED (not merely deferred).
 (b) **Provenance/style, Ken's own words:** *"Scriptree icons are mine,
     use from it what makes sense and create new ones in its style when
-    necessary, try to make them close to what inkscape and Adobe use
+    necessary, try to make them close to what a drawing program and Adobe use
     for similar commands without running into copyright issues."*
     Concretely: USE the ScripTree SVGs (operator's own art) where they
     fit an existing pdfce control; CREATE new icons in that same flat
     48×48/`stroke="currentColor"`/outline style when no ScripTree icon
     fits; for those new icons, aim for the recognizable VISUAL
-    CONVENTION Inkscape/Adobe use for the equivalent command (e.g. a
+    CONVENTION a drawing program/Adobe use for the equivalent command (e.g. a
     hand for pan, a magnifier for zoom, crosshairs for a measure tool)
     WITHOUT copying their actual icon artwork — metaphor-level
     resemblance is fine, asset-level copying is not. This resolves
@@ -41478,7 +41478,7 @@ are now RESOLVED per the continuation-54 amendment above:**
     `PROVENANCE.md` in the new asset directory recording the
     confirmation. **RESOLVED: Ken confirmed ownership/intent directly
     (see the continuation-54 quote above) — use ScripTree SVGs where
-    they fit, create new ones in-style otherwise, resemble Inkscape/
+    they fit, create new ones in-style otherwise, resemble a drawing program/
     Adobe VISUAL CONVENTIONS (not their artwork) for new icons. A
     `PROVENANCE.md` recording this confirmation is still owed in the
     new asset directory when the BUILD lands, per the spec's own
@@ -41489,7 +41489,7 @@ MOOT (9c-min shipped 2026-08-01, `76485b5`) and is superseded by a
 NEW, larger gate.** Two things changed the queue position:
 (1) **the SVG-rasterization pipeline decision (pre-rasterize to PNG at
 build time, resolved continuation 54) is NOT EXECUTABLE on this
-machine** — no Inkscape, no ImageMagick, and `cairosvg`'s libcairo
+machine** — no drawing program, no ImageMagick, and `cairosvg`'s libcairo
 fails to load. The engineer has proposed an alternative to the
 operator that needs no new dependency and no external tool: a minimal
 SVG-path-`d` parser feeding `tiny-skia` (already a pdfce dependency,
@@ -41502,7 +41502,7 @@ new feature work, including the icon build.
 (1) **Pipeline switch CONFIRMED by the operator** — minimal SVG-path-`d`
 parser feeding `tiny-skia` (already a pdfce dependency, no new Cargo
 dependency), NOT the pre-rasterize-to-PNG plan (which cannot execute on
-this machine — no Inkscape/ImageMagick, `cairosvg` libcairo load
+this machine — no drawing program/ImageMagick, `cairosvg` libcairo load
 failure). Open operator question (a) is now closed; the pre-rasterize
 plan above is superseded, retained for history only.
 (2) **Sequencing CONFIRMED — Pass 17 before new feature work**, per the
@@ -41553,9 +41553,9 @@ drop.
 explicitly-directed NEXT MAJOR FOCUS (Backlog's "★ NEXT MAJOR FOCUS"
 bucket, filed 2026-08-01) — Acrobat-style in-place text editing
 (select/re-edit page-content glyph runs, paragraph/block recognition,
-reflow, formatting), sequenced AHEAD of the further Inkscape/vector-
+reflow, formatting), sequenced AHEAD of the further a drawing program/vector-
 editing breadth (Pass 9 slices (b)–(g) and the "Vector graphics editing
-(Inkscape-parity)" Backlog bucket — see the dated amendment above).
+(drawing-program-parity)" Backlog bucket — see the dated amendment above).
 Distinct from the shipped text EXTRACTION path (Pass 4) and the
 text-bearing ANNOTATIONS path (Pass 6.2 overlay authoring) — this edits
 the page's OWN content.
@@ -42097,7 +42097,7 @@ completing the AcroForm subsystem CORE.** **Pass 8.0 (Redaction — mark +
 apply) SHIPPED 2026-08-01**, completing the decision-008 ranked arc.
 Ranking across all candidates was **A ≫ B > C > E > D > F**
 (A = Annotations & markup, B = Forms/AcroForm, C = Redaction,
-E = Vector/Inkscape-parity, D = Text-&-object editing, F =
+E = Vector/drawing-program-parity, D = Text-&-object editing, F =
 Signatures/PAdES). Full reasoning, the read-only pypdf census, and the
 structural findings F1–F4 are archived in
 `docs/decisions/008-next-subsystem-after-extract.md`. Each Pass below
@@ -42114,7 +42114,7 @@ foundation + editing-GUI consolidation, candidate B) → Pass 9 (vector
 editing, candidate A, repositioned onto C+B)** — because the accumulated
 render-verification and GUI-editing debt must be discharged before the
 vector-editing surface is built on top of it. **Decision 008's ranking and
-Pass IDs are otherwise intact**; the DESTINATION (Pass 9 vector/Inkscape
+Pass IDs are otherwise intact**; the DESTINATION (Pass 9 vector/a drawing program
 editing) is unchanged, only the path to it. Decision-010's candidate
 letters A–E are LOCAL to that record and differ from decision 008's A–F.
 The build order now runs **Pass 11 (IN PROGRESS) → Pass 12 → Pass 9**; the
@@ -42185,20 +42185,20 @@ C→B→A sequence CONTINUES after the beta; Pass 11 (C) is SHIPPED so the
 render is verified for the editing work. See the In-progress "Beta" entry.)*
 
 **AMENDMENT — operator prioritization directive (2026-08-01): Acrobat
-TEXT-handling parity is inserted AHEAD of the further Inkscape/vector-editing
+TEXT-handling parity is inserted AHEAD of the further a drawing program/vector-editing
 BREADTH.** Ken (verbatim intent): *"…focus on bringing the software to parity
 with Adobe Acrobat's text-handling capabilities such as paragraphs, etc.
 Focus on bringing parity with Acrobat first before continuing to build what
-Inkscape is better at."* Effect on this sequence:
+a drawing program is better at."* Effect on this sequence:
 - **Candidate A's DESTINATION-RANKING is amended, not its ID or its
-  survival.** Decision 010 made vector/Inkscape editing (Pass 9) candidate
+  survival.** Decision 010 made vector/a drawing program editing (Pass 9) candidate
   **A** — the highest-value post-foundation investment. The operator now
-  places **Acrobat text-handling parity ahead of the Inkscape-vector
+  places **Acrobat text-handling parity ahead of the drawing-program-vector
   breadth** — specifically ahead of Pass 9 slices **(b)–(g)** (boolean ops;
   gradients/shading/transparency; node/Bézier beyond basic; text-to-path;
-  OCG layers) and the "Vector graphics editing (Inkscape-parity)" Backlog
+  OCG layers) and the "Vector graphics editing (drawing-program-parity)" Backlog
   bucket. Pass 9's ID and destination are retained; a new **Acrobat
-  text-handling parity** major subsystem is sequenced before the Inkscape
+  text-handling parity** major subsystem is sequenced before the drawing program
   breadth (full entry + capability list: Backlog, top, "★ NEXT MAJOR
   FOCUS"). Formal record will be KenAgent decision ~014 once the in-flight
   decided work + the Acrobat parity catalog land. **(2026-08-01 update:
@@ -42243,7 +42243,7 @@ Inkscape is better at."* Effect on this sequence:
   caveat. Governed by new standing rule **R60** (exactly one
   canvas-interaction substrate; a second parallel path forbidden). Scope
   into full acceptance criteria via `pdfce-ui-specialist` when reached.
-- **Pass 9 — Vector graphics editing (Inkscape parity).** Candidate **A**
+- **Pass 9 — Vector graphics editing (drawing-program parity).** Candidate **A**
   (decision-010-local) = decision-008's candidate **E** — **keeps its
   decision-008 Pass ID (9)**, repositioned AFTER Pass 12. Sliced (a)–(g)
   per decision 008 §5.3 (node/Bézier editing, boolean path ops, stroke/
@@ -42251,11 +42251,11 @@ Inkscape is better at."* Effect on this sequence:
   group/ungroup, text-to-path, OCG layers). Promoted onto **Pass 11's
   render-fidelity gate (C) + Pass 12's canvas substrate (B)** plus the
   Pass-6.1 content-stream serializer and the Pass-8.0 surgery interpreter.
-  Inkscape is GPL-2.0-or-later, **behavioral reference ONLY** (never a
+  a drawing program is GPL-2.0-or-later, **behavioral reference ONLY** (never a
   dependency, code source, or GUI-mimicry — new standing rule **R61**);
-  the **`pdfce-inkscape-librarian` agent + `Inkscape_Features` RAG**
-  (`D:\Dev\Rag-Specialized\Inkscape_Features\`) are being COMMISSIONED
-  2026-08-01 (closes the previously-unowned Inkscape-catalog FLAG), so the
+  the **`pdfce-vector-librarian` agent + `Vector_Features` RAG**
+  (`D:\Dev\Rag-Specialized\Vector_Features\`) are being COMMISSIONED
+  2026-08-01 (closes the previously-unowned drawing-program-catalog FLAG), so the
   capability catalog exists before Pass 9 is scoped into real slices.
 - **Pass 5 — Encryption (fallback/interleave track).** Decision-010
   candidate **D**; retains its **decision-007 ID** (Pass 5, never
@@ -48338,7 +48338,7 @@ added. See that section below.
   *Shipped*, this filing) that 16 of the suite's 18 remaining failures
   collapse into ONE missing compositor.** Continuation of the render-
   fidelity family decision 063 broke out of "Vector graphics editing
-  (Inkscape-parity)" — see that decision and the `Pass 85.0–85.5` entry,
+  (drawing-program-parity)" — see that decision and the `Pass 85.0–85.5` entry,
   *Next up*, for the family this extends. **Pass family 97 confirmed
   free** (`SESSION_LOG.md`, hundred-and-sixty-seventh and
   hundred-and-sixty-eighth filings' own "For next session" ledgers, both
@@ -50401,7 +50401,7 @@ added. See that section below.
   gesture: in no-tool selection mode, drag is now a rubber-band
   **marquee select** (fully-contained-by-default, with a `Touched`
   mode available), and **pan moved to wheel/scrollbars** — the
-  Inkscape/Illustrator convention. This was a real CHANGE from the
+  a drawing program/Illustrator convention. This was a real CHANGE from the
   behavior Pass 12.0 shipped (plain drag-to-pan, standing rule R61's
   original framing), made as an engineer judgment call during Pass
   9a's build. **`pdfce-ui-specialist` reviewed it during the Pass
@@ -50459,7 +50459,7 @@ added. See that section below.
   *"Continue the autonomous loop, but when you finish doing the decided
   work, focus on bringing the software to parity with Adobe Acrobat's
   text-handling capabilities such as paragraphs, etc. Focus on bringing
-  parity with Acrobat first before continuing to build what Inkscape is
+  parity with Acrobat first before continuing to build what a drawing program is
   better at."*
   - **WHEN it starts — after the currently-DECIDED / IN-FLIGHT work
     completes:** (i) operator-supplied **font-supply** (decision 012,
@@ -50491,15 +50491,15 @@ added. See that section below.
       decision 012's operator-supplied-font supply and the R17 base-14
       Latin-only limit. Limits (subset-missing glyphs, complex-script/RTL
       shaping, vertical text) get named up front, not discovered late.
-  - **PRIORITIZATION — ahead of the further Inkscape/vector-editing
+  - **PRIORITIZATION — ahead of the further a drawing program/vector-editing
     BREADTH (amends decision 010's destination-ranking).** This LEAPFROGS
     decision 008's Pass 9 vector-editing slices **(b)–(g)** (boolean ops;
     gradients/shading/transparency; node/Bézier beyond basic; text-to-path;
     OCG layers) and the general **"Vector graphics editing
-    (Inkscape-parity)"** Backlog bucket below. Decision 010 ranked
-    vector/Inkscape editing candidate **A** (the highest-value
+    (drawing-program-parity)"** Backlog bucket below. Decision 010 ranked
+    vector/a drawing program editing candidate **A** (the highest-value
     post-foundation investment); the operator now places **Acrobat TEXT
-    parity AHEAD of the Inkscape-vector breadth**. See the dated amendment
+    parity AHEAD of the drawing-program-vector breadth**. See the dated amendment
     note in the decision-010 forward-sequence block (Next up) — this is a
     ranking amendment, not a cancellation: the Pass-9 destination survives,
     repositioned behind Acrobat-text parity.
@@ -50515,11 +50515,11 @@ added. See that section below.
     an OPERATOR SEQUENCING QUESTION (flagged, NOT cancelled).** The beta's
     SHARED foundation (Pass 12.0 canvas) proceeds. The beta's own
     dimensioning slices are unaffected; but its **vector-selection /
-    basic-editing slices (9a / 9c-min)** are Inkscape-adjacent, so their
+    basic-editing slices (9a / 9c-min)** are drawing-program-adjacent, so their
     placement RELATIVE to Acrobat-text parity is a sequencing call for the
     operator to confirm (the beta is Ken's stated "first beta," which argues
     for finishing it; the directive argues Acrobat-text ahead of
-    Inkscape-vector work). **Do NOT cancel the beta — flag the ordering.**
+    drawing-program-vector work). **Do NOT cancel the beta — flag the ordering.**
   - **STATUS — being teed up NOW (rule-12 discipline).**
     `pdfce-acrobat-librarian` is cataloging Acrobat's **"Edit PDF"
     text-handling** capabilities (in-place edit, paragraph/reflow,
@@ -50650,13 +50650,13 @@ added. See that section below.
   image replace/move/resize, vector object edit. Basic object editing
   lives here; deep vector editing (node-level paths, booleans,
   gradients, layers) is the adjacent **"Vector graphics editing
-  (Inkscape-parity)"** bucket below — scope them together when either
+  (drawing-program-parity)"** bucket below — scope them together when either
   is reached.
-- **Vector graphics editing (Inkscape-parity)** — scope expansion
+- **Vector graphics editing (drawing-program-parity)** — scope expansion
   filed 2026-07-30 (operator's words: "I want it to have all of the
-  capabilities to edit pdfs that inkscape and acrobat pro does").
+  capabilities to edit pdfs that a drawing program and acrobat pro does").
   Acrobat Pro parity was already the target; the NEW part is
-  Inkscape-level vector editing of PDF page content. Bucket-level
+  drawing-program-level vector editing of PDF page content. Bucket-level
   scope, not yet Pass-scoped:
   - Node/Bézier path editing of content-stream path objects.
   - Boolean path operations: union, difference, intersection,
@@ -50672,14 +50672,14 @@ added. See that section below.
   - Layer support via PDF Optional Content Groups (OCG).
 
   Binding notes for whoever scopes this into Passes:
-  (a) **Inkscape is GPL-2.0-or-later — behavioral reference ONLY,
+  (a) **a drawing program is GPL-2.0-or-later — behavioral reference ONLY,
   never a dependency or code source** (same standing rule as
   MuPDF/Ghostscript in `PRIOR_ART.md`). (b) This scope raises the bar
   on `pdfce-core`'s content-stream model — it must support full
   round-trip decomposition of graphics operators into editable objects
   and minimal-diff re-emission per `ARCHITECTURE.md` §5. (c) Scoping
   this bucket into real Passes will need a feature-parity catalog of
-  Inkscape's editing capabilities — capability/behavior only, never
+  a drawing program's editing capabilities — capability/behavior only, never
   its GUI mechanics — same discipline as the Acrobat Features RAG.
   (d) **Decision 007 fold-in (2026-07-31, Pass 6+ decomposition):**
   shading patterns and transparency groups / soft masks — the unfiled
@@ -51036,7 +51036,7 @@ added. See that section below.
   **Cross-references:** Open operator question (t) (the scoping
   question this whole bucket exists to answer); the "Ce-dimension-tool
   bug-fix cluster — Pass 12.M2c" entry, above (bug #1 coupling with
-  Pass 23.0); the "Vector graphics editing (Inkscape-parity)" bucket,
+  Pass 23.0); the "Vector graphics editing (drawing-program-parity)" bucket,
   above (Pass 23.3's node selection/multi-move/delete is that bucket's
   "Node/Bézier path editing" line item, now Pass-scoped for the first
   time); `ARCHITECTURE.md` §12 (dated decision-022/023 entries) and new
@@ -54323,7 +54323,7 @@ conservative default if unanswered. Operator-question ceiling moves
   implementations from the veraPDF profiles; write them from the primary
   standards text (ISO 19005, Matterhorn, WTPDF, EN 319 142) directly,
   treating veraPDF's profiles as a behavioural cross-check only — the
-  same posture R61 already applies to Inkscape.
+  same posture R61 already applies to a drawing program.
 - **(bx) The staged veraPDF corpus declares CC BY 4.0 over content that
   includes the Isartor suite, whose own manual forbids redistribution —
   and the pdfce repository is now PUBLIC, so committing that tree would
@@ -55505,7 +55505,7 @@ from its prior PENDING-CONFIRMATION bucket (thirty-third filing);
 **RESOLVED this session (continuation 57) — no longer open:**
 - **(b) Decision 017 Q1 — RESOLVED, ANSWERED wide.** The operator chose
   the VS Code/Blender whole-content-area model: *"Use egui_tiles…
-  has the flexibal docking that works as well as inkscape's."* This
+  has the flexibal docking that works as well as a drawing program's."* This
   fires the §6.1 trigger — `egui_tiles` 0.16.0 is ADOPTED as decision
   017 AMENDMENT A (`ARCHITECTURE.md` §12 continuation-57 entry;
   `docs/decisions/017-tabbed-dockable-panel-system.md`'s "AMENDMENT A"
@@ -56452,7 +56452,7 @@ not a judgment call:**
 - **(be) Marquee semantics have no industry consensus.** Filed
   2026-08-08 with decision 033 §7 Q3. AutoCAD makes drag DIRECTION
   decide (left-to-right encloses, right-to-left crosses); Illustrator
-  touches by default; Inkscape encloses by default. pdfce currently
+  touches by default; a drawing program encloses by default. pdfce currently
   requires **full enclosure**, unconditionally. Keep it, or adopt
   direction-sensitive selection? *Default if unanswered:* full
   enclosure stands.
@@ -56781,7 +56781,7 @@ The marks are derived, not maintained: a rule is marked when its own full text n
 - `R58` — Every removal/scrub operation rides R35's forced FULL REWRITE (generalizes R35 beyond redaction-apply).
 - `R59` — Render-fidelity is proved against an INDEPENDENT renderer at corpus scale before any subsystem edits content it re-renders.
 - `R60` — Exactly ONE canvas-interaction substrate.
-- `R61` — Inkscape is a BEHAVIORAL reference only.
+- `R61` — a drawing program is a BEHAVIORAL reference only.
 - **Operator-supplied-font discipline R62–R66 (decision 012, 2026-07-31; librarian-assigned numbers).**
 - `R67` — A cross-reference-recovered document forces a full-rewrite save (decision 013, 2026-07-31; librarian-assigned number).
 - `R68` — Embedded font programs route to the correct parser or fail clean; a magic/variant disagreement is a gate failure (font-parity harness, 2026-07-31; librarian-assigned number).

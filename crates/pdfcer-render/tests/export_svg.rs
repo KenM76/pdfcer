@@ -15,9 +15,9 @@
 //! `Cargo.toml`) is checked two other ways: **structurally** (a shading
 //! page carries an `<image>` and reports `shadings_rasterised`, a
 //! soft-masked page carries a `<mask>`), and **end to end through
-//! Inkscape** when it is installed on the machine running the tests —
+//! A drawing program** when it is installed on the machine running the tests —
 //! that test says so on stdout and passes vacuously otherwise, because a
-//! CI runner without Inkscape must not go red for lacking it, and a
+//! CI runner without a drawing program must not go red for lacking it, and a
 //! developer's machine with it must not skip silently.
 //!
 //! Fixtures are built inline (`docs/LEGAL.md` §5).
@@ -496,24 +496,24 @@ fn the_cache_recorder_now_refuses_an_elementary_soft_mask_by_name() {
 }
 
 // ---------------------------------------------------------------------------
-// Inkscape, when present — the paste target itself, end to end
+// a drawing program, when present — the paste target itself, end to end
 // ---------------------------------------------------------------------------
 
-fn inkscape() -> Option<std::path::PathBuf> {
-    let candidates = [
-        std::path::PathBuf::from(r"C:\Program Files\Inkscape\bin\inkscape.exe"),
-        std::path::PathBuf::from("/usr/bin/inkscape"),
-    ];
-    candidates.into_iter().find(|p| p.is_file())
+fn drawing_program() -> Option<std::path::PathBuf> {
+    std::env::var_os("PDFCER_SVG_ORACLE")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_file())
 }
 
 #[test]
-fn inkscape_renders_the_export_like_pdfcer_when_it_is_installed() {
-    let Some(ink) = inkscape() else {
-        println!("export_svg: Inkscape not installed here; the end-to-end oracle did not run");
+fn drawing_program_renders_the_export_like_pdfcer_when_it_is_installed() {
+    let Some(ink) = drawing_program() else {
+        println!(
+            "export_svg: a drawing program not installed here; the end-to-end oracle did not run"
+        );
         return;
     };
-    let _inkscape = crate::external_tools::inkscape_lock();
+    let _drawing_program = crate::external_tools::drawing_program_lock();
     let dir = std::env::temp_dir().join(format!("pdfcer-svg-oracle-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (name, bytes) in [
@@ -540,19 +540,19 @@ fn inkscape_renders_the_export_like_pdfcer_when_it_is_installed() {
             .arg(format!("--export-height={}", reference.height()))
             .arg(&svg_path)
             .output()
-            .expect("inkscape runs");
+            .expect("a drawing program runs");
         assert!(
             status.status.success(),
-            "inkscape: {}",
+            "a drawing program: {}",
             String::from_utf8_lossy(&status.stderr)
         );
-        let ink_png = Pixmap::load_png(&png_path).expect("inkscape wrote a png");
+        let ink_png = Pixmap::load_png(&png_path).expect("a drawing program wrote a png");
         let total = reference.pixels().len();
         let (bad, worst) = differing(&reference, &ink_png, 24);
         let fraction = bad as f64 / total as f64;
         assert!(
             fraction <= 0.02,
-            "{name}: Inkscape differs from pdfcer on {bad} of {total} pixels ({:.2}%, worst {worst})",
+            "{name}: a drawing program differs from pdfcer on {bad} of {total} pixels ({:.2}%, worst {worst})",
             fraction * 100.0
         );
     }

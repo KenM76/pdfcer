@@ -12,7 +12,7 @@
 //! impersonating Adobe's COM registration to make another vendor's licence
 //! check pass — **and it would buy nothing**, because SOLIDWORKS imports
 //! **DXF natively with no Adobe dependency at all**. The established
-//! workflow is already PDF → Illustrator/CorelDraw/Inkscape → DXF →
+//! workflow is already PDF → Illustrator/CorelDraw/a drawing program → DXF →
 //! SOLIDWORKS; Adobe is only ever the *converter* in that chain.
 //!
 //! So this module does not work around the gate. It makes the gate

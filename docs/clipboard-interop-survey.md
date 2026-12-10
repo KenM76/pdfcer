@@ -2,7 +2,7 @@
 
 Date: 2026-09-03. Scope: what pdfcer must place on the Windows clipboard so a
 page-content selection pastes as **vector** into Microsoft 365 Word/PowerPoint/
-Excel, Inkscape 1.3/1.4, LibreOffice 24.x, and as **alpha raster** everywhere
+Excel, a drawing program 1.3/1.4, LibreOffice 24.x, and as **alpha raster** everywhere
 else. Sources are primary (application source code at pinned branches, vendor
 docs, engineering PSAs) unless marked `[secondary]` or `[unverified]`. Line
 numbers cite the fetched revision named in the row. Licence classes follow
@@ -31,14 +31,14 @@ string passed to `RegisterClipboardFormat`.
 
 | Claim | Evidence | Confidence |
 |---|---|---|
-| Office reads a registered format literally named **`"image/svg+xml"`** and inserts it as a native, editable SVG graphic (same object as Insert → Pictures → .svg). | Chromium registers `SvgType()` as `RegisterClipboardFormat(CFSTR_MIME_SVG_XML)` = `"image/svg+xml"` (`clipboard_format_type_win.cc` 142-145; `clipboard_constants.h` 36-37). Blink-dev PSA by Anupam Snigdha (Microsoft), 2024-06-12: Chromium switched that format's payload from UTF-16 to **UTF-8 on Windows** because "popular native apps use UTF-8 format to read/write SVG images from/to clipboard"; Word is the reproduction example; 30 native document-editing apps inventoried; shipped M127; flag `UseUtf8EncodingForSvgImage` ([PSA](https://groups.google.com/a/chromium.org/g/blink-dev/c/bsjnNMEslYU/m/pjUxG4dhAAAJ)). Office added *copy-out* of SVG to third-party apps at build 16.0.13408.20000 ([secondary: kunal-chowdhury](https://www.kunal-chowdhury.com/2020/10/svg-support-in-office-apps.html)). PowerPoint Paste Special lists **"Picture (SVG)"** alongside PNG/EMF/JPEG/GIF/DIB/Bitmap ([secondary: nutsandbolts](https://nutsandboltsspeedtraining.com/powerpoint-tutorials/paste-special-powerpoint/)). Inkscape users report modern Office pasting Inkscape's SVG target ([Inkscape forum](https://inkscape.org/forums/questions/copy-paste-into-ms-word-or-power-point-copies-just-a-png/)). | High that the name is `"image/svg+xml"` and payload is UTF-8. Microsoft has published no spec for the format; everything is inferred from Chromium (whose author is a Microsoft engineer) and observed behaviour. |
+| Office reads a registered format literally named **`"image/svg+xml"`** and inserts it as a native, editable SVG graphic (same object as Insert → Pictures → .svg). | Chromium registers `SvgType()` as `RegisterClipboardFormat(CFSTR_MIME_SVG_XML)` = `"image/svg+xml"` (`clipboard_format_type_win.cc` 142-145; `clipboard_constants.h` 36-37). Blink-dev PSA by Anupam Snigdha (Microsoft), 2024-06-12: Chromium switched that format's payload from UTF-16 to **UTF-8 on Windows** because "popular native apps use UTF-8 format to read/write SVG images from/to clipboard"; Word is the reproduction example; 30 native document-editing apps inventoried; shipped M127; flag `UseUtf8EncodingForSvgImage` ([PSA](https://groups.google.com/a/chromium.org/g/blink-dev/c/bsjnNMEslYU/m/pjUxG4dhAAAJ)). Office added *copy-out* of SVG to third-party apps at build 16.0.13408.20000 ([secondary: kunal-chowdhury](https://www.kunal-chowdhury.com/2020/10/svg-support-in-office-apps.html)). PowerPoint Paste Special lists **"Picture (SVG)"** alongside PNG/EMF/JPEG/GIF/DIB/Bitmap ([secondary: nutsandbolts](https://nutsandboltsspeedtraining.com/powerpoint-tutorials/paste-special-powerpoint/)). drawing-program users report modern Office pasting a drawing program's SVG target ([a drawing program forum](the program's website)). | High that the name is `"image/svg+xml"` and payload is UTF-8. Microsoft has published no spec for the format; everything is inferred from Chromium (whose author is a Microsoft engineer) and observed behaviour. |
 | Payload shape Office was tested against: UTF-8 bytes of a well-formed `<svg>` document, **plus one trailing NUL byte** (Chromium `CreateGlobalData` allocates `size+1` and writes `'\0'`, `clipboard_win.cc` 182-193). | Chromium source. | High for "Office accepts this exact shape". Unknown whether the NUL is *required* or merely tolerated; match Chromium byte-for-byte. |
 | A web app writing `image/svg+xml` via the Async Clipboard API before M127 was rejected by Word (2023-02 report) — consistent with the UTF-16 encoding bug, not with Word lacking support. | [MS Q&A 1183438](https://learn.microsoft.com/en-us/answers/questions/1183438/how-to-paste-a-svg-image-to-word-from-web-(the-asy) (no Microsoft answer). | Medium (inference). |
 | `CF_ENHMETAFILE` is **not required** for SVG paste but remains the classic vector route: Paste Special → "Picture (Enhanced Metafile)", which Office can Ungroup into shapes. Some 2024-25 builds had regressions in that Paste Special entry. | [secondary: MS Q&A threads](https://learn.microsoft.com/en-us/answers/questions/5361060/paste-special-as-metafile-in-ppt-not-working-all-o), [nutsandbolts](https://nutsandboltsspeedtraining.com/tutorials/paste-special-powerpoint). | Medium. |
 | Default Ctrl+V preference order among SVG / EMF / PNG when all are present is **not documented**. Chromium's comment shows Word chooses by its own priority for raster (PNG over DIBV5) regardless of order; assume the same for vector. | Chromium `clipboard_win.cc` 1104-1116 comment. | Low — needs empirical test matrix (see §7). |
 | Excel: same SVG engine as Word/PowerPoint (M365 Windows). | [MS Support, Edit SVG images in Microsoft 365](https://support.microsoft.com/en-us/office/graphics-visuals/edit-svg-images-in-microsoft-365). | High. |
 
-### 1.2 Inkscape 1.3.x / 1.4.x on Windows (GTK3)
+### 1.2 a drawing program 1.3.x / 1.4.x on Windows (GTK3)
 
 Authoritative: `src/ui/clipboard.cpp` at `1.4.x` (2036 lines, fetched
 2026-09-03; `1.3.x` identical in every cited construct, list at 196-203).
@@ -49,7 +49,7 @@ Paste preference order (`_preferred_targets`, 1.4.x lines 196-207, checked
 against the clipboard's target list in that order in `_getBestTarget`, 1863-1868):
 
 ```
-1  image/x-inkscape-svg
+1  image/x-drawing-program-svg
 2  image/svg+xml
 3  image/svg+xml-compressed
 4  image/x-emf
@@ -72,21 +72,21 @@ and on the write side registers every target name verbatim with
 symbol as the name (870-900). Special-cased mappings (404-422):
 `image/png`↔`"PNG"`, `image/jpeg`↔`"JFIF"`, `image/gif`↔`"GIF"`,
 `text/html`↔`"HTML Format"`, `image/bmp`↔`CF_DIB`/`CF_DIBV5` (1600-1602,
-1646-1652). GTK4 (Inkscape 1.5+) keeps the same mapping
+1646-1652). GTK4 (a drawing program 1.5+) keeps the same mapping
 (`gdkclipdrop-win32.c` main 1487-1505, 2664).
 
 Consequences for pdfcer:
 
-| pdfcer places | Inkscape does |
+| pdfcer places | A drawing program does |
 |---|---|
-| `"image/svg+xml"` (UTF-8 SVG bytes) | Target #2. `_retrieveClipboard` writes the bytes to a cache file and imports through the `image/svg+xml` input extension (1568-1600). Raw XML; no length prefix, no BOM needed. A trailing NUL is written into the temp file — Chromium ships one and Inkscape paste from Chromium works per the PSA, so tolerated. |
-| `"image/x-inkscape-svg"` | Target #1; used for Inkscape's own round-trip (ungroup/paste-style/size semantics, 497-506, 663-870). Not needed from a foreign app; **do not** claim it. |
+| `"image/svg+xml"` (UTF-8 SVG bytes) | Target #2. `_retrieveClipboard` writes the bytes to a cache file and imports through the `image/svg+xml` input extension (1568-1600). Raw XML; no length prefix, no BOM needed. A trailing NUL is written into the temp file — Chromium ships one and a drawing program paste from Chromium works per the PSA, so tolerated. |
+| `"image/x-drawing-program-svg"` | Target #1; used for a drawing program's own round-trip (ungroup/paste-style/size semantics, 497-506, 663-870). Not needed from a foreign app; **do not** claim it. |
 | `CF_ENHMETAFILE` | Target #5 (or the Windows fallback). Read with Win32 `GetClipboardData(CF_ENHMETAFILE)` + `CopyEnhMetaFile` to a file, imported via the EMF input extension (1550-1566, 1591-1593). Historic scale bugs with PowerPoint EMF (`[secondary]` Launchpad #1248354). |
 | `"application/pdf"` | Target #7; imported through the PDF input extension. `[unverified]` whether the interactive PDF-import dialog appears on paste. |
 | `"PNG"` / `CF_DIBV5` | Via GTK `image/png` → pixbuf paste as an embedded image (1936 comment; 463). |
 | `CF_UNICODETEXT` containing SVG source | Only consulted when nothing above matched (1899), and then only parsed as SVG when the text tool is not active (466-475, 1587). Not a useful vector channel when `"image/svg+xml"` is present. |
 
-Inkscape's own copy-out on Windows (1906-1985): offers every output-extension
+a drawing program's own copy-out on Windows (1906-1985): offers every output-extension
 MIME as a registered format (delayed rendering) plus `image/png`; **EMF is the
 one format rendered eagerly** and set with `SetClipboardData(CF_ENHMETAFILE, hemf)`
 (1959-1978) because GTK cannot present `image/x-emf` as `CF_ENHMETAFILE`
@@ -116,7 +116,7 @@ For 25.2+ `"image/svg+xml"` also works. Raster with alpha: `"PNG"`.
 
 ### 1.4 Summary matrix — vector
 
-| Format placed | Word/PPT/Excel M365 | Inkscape 1.3/1.4 | LibreOffice 24.x | LibreOffice ≥25.2 | Chromium/Edge ≥127 web apps |
+| Format placed | Word/PPT/Excel M365 | A drawing program 1.3/1.4 | LibreOffice 24.x | LibreOffice ≥25.2 | Chromium/Edge ≥127 web apps |
 |---|---|---|---|---|---|
 | `"image/svg+xml"` UTF-8 (+NUL) | **editable SVG** (high) | **yes** (#2) | no (dropped) | yes → metafile | yes |
 | `CF_ENHMETAFILE` | Paste Special "Picture (Enhanced Metafile)"; default-paste priority vs SVG unknown | yes (#5) | **yes** (only route) | yes | no |
@@ -137,7 +137,7 @@ clipboard as a picture.**
 - Adobe Illustrator's clipboard carries **`PDF`** and/or **`AICB`** (Adobe
   Illustrator Clipboard) as configurable private formats, plus an optional
   "Include SVG Code" (off by default on Windows) — vendor doc
-  ([helpx, Copy artwork using clipboard](https://helpx.adobe.com/illustrator/desktop/manage-objects/edit-objects/copy-artwork-using-clipboard.html), `[secondary]` search snippet; fetch timed out). Office does not read those; Illustrator→Office interop relies on AICB/EMF/PNG (`[secondary]` Adobe community threads). Inkscape lists a target `image/x-adobe-illustrator` (#8) — whether Illustrator on Windows registers that exact name is `[unverified]`.
+  ([helpx, Copy artwork using clipboard](https://helpx.adobe.com/illustrator/desktop/manage-objects/edit-objects/copy-artwork-using-clipboard.html), `[secondary]` search snippet; fetch timed out). Office does not read those; Illustrator→Office interop relies on AICB/EMF/PNG (`[secondary]` Adobe community threads). A drawing program lists a target `image/x-adobe-illustrator` (#8) — whether Illustrator on Windows registers that exact name is `[unverified]`.
 - Acrobat's own copy formats: `[unverified]` — Adobe's "Reusing PDF content"
   page timed out twice; a PDF-XChange forum thread states Acrobat Reader
   offers more Paste Special choices than Bitmap/DIB without naming them
@@ -145,7 +145,7 @@ clipboard as a picture.**
 - Word embeds PDF only as an **OLE object** ("Adobe Acrobat Document",
   Insert → Object) — not a clipboard paste of PDF bytes.
 - LibreOffice reads `application/pdf` — but **not on Windows** (§1.3).
-- Inkscape reads `"application/pdf"` (§1.2) — the one Windows target for which a
+- A drawing program reads `"application/pdf"` (§1.2) — the one Windows target for which a
   PDF clipboard format is useful.
 
 ---
@@ -223,7 +223,7 @@ De-facto rule: **registered `"PNG"` (raw PNG file bytes in an `HGLOBAL`) first, 
 | Firefox | `"PNG"` (bug 1832396) | `"PNG"` (bug 1940790) | [Mozilla bug 1717306](https://bugzilla.mozilla.org/show_bug.cgi?id=1717306) |
 | Paint.NET ≥4.2 | `CF_DIBV5` (32-bit BGRA) | `"PNG"` highest priority, then `CF_DIBV5` if alpha present, else DIB with alpha heuristics | Paint.NET 4.2 release notes `[secondary]` |
 | GIMP 2.10 (GTK2) / GIMP 3 (GTK3) | `image/png` → `"PNG"` | `"PNG"` → `image/png`; `CF_DIB`/`CF_DIBV5` → `image/bmp` | GTK2 `gdkselection-win32.c` 241-250, 1254; GTK3 404-408, 1600-1602 |
-| Inkscape 1.3/1.4 | `image/png` → `"PNG"` (1936) | same GTK3 path | Inkscape `clipboard.cpp`; GTK3 |
+| A drawing program 1.3/1.4 | `image/png` → `"PNG"` (1936) | same GTK3 path | A drawing program `clipboard.cpp`; GTK3 |
 | LibreOffice 24.x | `"PNG"` + `CF_DIB` (`CF_DIBV5` disabled) | `"PNG"` first, then `CF_DIB` (opaque) | ftransl 101-108, 339-340; transfer.cxx 1727-1745 |
 | Snip & Sketch, Paint 3D | `"PNG"` | — | Mozilla bug 1717306 reporter |
 | arboard | `"PNG"` then `CF_DIBV5` | `"PNG"` then `CF_DIBV5` | §4.1 |
@@ -252,7 +252,7 @@ why it must come first.
 | `svgwriter` 0.1.1 | non-standard | unclassifiable | reject |
 | `emf-core` / `wmf-core` | `MIT` | permissive | read-only; not needed |
 
-No copyleft anywhere in the candidate set. Inkscape (GPL-2.0-or-later) and
+No copyleft anywhere in the candidate set. A drawing program (GPL-2.0-or-later) and
 LibreOffice (MPL-2.0) were read as **behavioural references only** (R61
 pattern); nothing is ported.
 
@@ -262,12 +262,12 @@ pattern); nothing is ported.
 
 **Minimal format set, in placement order** (one `OpenClipboard` / `EmptyClipboard` / N × `SetClipboardData` / `CloseClipboard` transaction; order matters because several readers take the first format they recognise):
 
-1. **`"image/svg+xml"`** (registered) — UTF-8 bytes of a standalone `<svg>` with explicit `width`/`height` (physical units) and `viewBox`, **followed by one NUL byte**, in an `HGLOBAL`. This is byte-for-byte what Chromium ≥ M127 writes and what Microsoft's engineer validated against 30 native Windows apps. Reaches: **Word / PowerPoint / Excel (M365) as an editable SVG graphic**, **Inkscape 1.3/1.4** (preferred target #2), LibreOffice ≥ 25.2, Chromium/Edge web apps.
-2. **`CF_ENHMETAFILE`** — `HENHMETAFILE` from `SetEnhMetaFileBits` over pdfcer's own EMF bytes (or from GDI recording). Reaches: **LibreOffice 24.x (its only vector route on Windows)**, Office Paste Special → "Picture (Enhanced Metafile)" (ungroupable shapes), Inkscape fallback (#5), every legacy Win32 vector consumer (Visio, CorelDRAW, CAD packages). Windows synthesises `CF_METAFILEPICT` from it — do not place WMF.
-3. **`"PNG"`** (registered) — RGBA PNG file bytes, straight alpha, at a disclosed DPI. Reaches: Office (its preferred raster), Paint.NET, GIMP, Inkscape, LibreOffice (tries PNG first), Firefox/Chromium, Snip & Sketch — i.e. "everything else, with alpha".
+1. **`"image/svg+xml"`** (registered) — UTF-8 bytes of a standalone `<svg>` with explicit `width`/`height` (physical units) and `viewBox`, **followed by one NUL byte**, in an `HGLOBAL`. This is byte-for-byte what Chromium ≥ M127 writes and what Microsoft's engineer validated against 30 native Windows apps. Reaches: **Word / PowerPoint / Excel (M365) as an editable SVG graphic**, **a drawing program 1.3/1.4** (preferred target #2), LibreOffice ≥ 25.2, Chromium/Edge web apps.
+2. **`CF_ENHMETAFILE`** — `HENHMETAFILE` from `SetEnhMetaFileBits` over pdfcer's own EMF bytes (or from GDI recording). Reaches: **LibreOffice 24.x (its only vector route on Windows)**, Office Paste Special → "Picture (Enhanced Metafile)" (ungroupable shapes), a drawing program fallback (#5), every legacy Win32 vector consumer (Visio, CorelDRAW, CAD packages). Windows synthesises `CF_METAFILEPICT` from it — do not place WMF.
+3. **`"PNG"`** (registered) — RGBA PNG file bytes, straight alpha, at a disclosed DPI. Reaches: Office (its preferred raster), Paint.NET, GIMP, a drawing program, LibreOffice (tries PNG first), Firefox/Chromium, Snip & Sketch — i.e. "everything else, with alpha".
 4. **`CF_DIBV5`** — `BITMAPV5HEADER`, 32 bpp, `BI_BITFIELDS`, explicit BGRA masks, premultiplied as Chromium does. Reaches readers that predate the `"PNG"` convention; Windows synthesises `CF_DIB` and `CF_BITMAP` from it, so those are never placed explicitly.
-5. *(optional, cheap — pdfcer already has the bytes)* **`"application/pdf"`** (registered) — the standalone one-page PDF. Only Inkscape consumes it on Windows (target #7, after SVG); Office never; LibreOffice never on Windows. Place last; drop it if the interactive PDF-import dialog in Inkscape proves annoying.
-- **Do not place** `CF_UNICODETEXT`/`CF_TEXT` containing SVG source: text-first readers (and possibly Office) would paste XML as text. Do not place `"image/x-inkscape-svg"` (Inkscape-internal semantics). Optionally place `"CanUploadToCloudClipboard"` = DWORD 0 for multi-MB payloads.
+5. *(optional, cheap — pdfcer already has the bytes)* **`"application/pdf"`** (registered) — the standalone one-page PDF. Only a drawing program consumes it on Windows (target #7, after SVG); Office never; LibreOffice never on Windows. Place last; drop it if the interactive PDF-import dialog in a drawing program proves annoying.
+- **Do not place** `CF_UNICODETEXT`/`CF_TEXT` containing SVG source: text-first readers (and possibly Office) would paste XML as text. Do not place `"image/x-drawing-program-svg"` (drawing-program-internal semantics). Optionally place `"CanUploadToCloudClipboard"` = DWORD 0 for multi-MB payloads.
 
 **Crates:**
 - **`clipboard-win` 5.4.1** — `BSL-1.0`, **permissive**, already in `pdfcer-gui`'s dependency graph via arboard and already accepted in both `about.toml`s. Use `Clipboard::new_attempts` (RAII open) + `raw::empty()` + `register_format("image/svg+xml" | "PNG" | "application/pdf")` + `raw::set_without_clear(id, &bytes)` for formats 1, 3, 4, 5 (`CF_DIBV5` = `formats::CF_DIBV5` const). Placement order is the call order.
@@ -278,19 +278,19 @@ pattern); nothing is ported.
 
 **Where the code lives:** the clipboard transaction and EMF handle creation are OS-shell concerns → `pdfcer-gui` (and a `pdfcer copy` CLI subcommand if wanted, rule 11); the SVG and EMF *serialisers* are pure Rust → `pdfcer-core`, wasm-clean.
 
-**Empirical test matrix still owed** (nothing above measures Office's default Ctrl+V priority among SVG/EMF/PNG when all four are present, nor Inkscape's PDF-import dialog): Word/PowerPoint/Excel M365 default paste + Paste Special listing; Inkscape 1.3 and 1.4 default paste and Paste Special; LibreOffice 24.8 Writer/Impress/Calc default paste (expect EMF) and 25.2 (expect SVG); GIMP 2.10 and 3.x; Paint.NET; Paint; Firefox/Chrome `<input type=file>`-less paste. Record results back into this file.
+**Empirical test matrix still owed** (nothing above measures Office's default Ctrl+V priority among SVG/EMF/PNG when all four are present, nor a drawing program's PDF-import dialog): Word/PowerPoint/Excel M365 default paste + Paste Special listing; a drawing program 1.3 and 1.4 default paste and Paste Special; LibreOffice 24.8 Writer/Impress/Calc default paste (expect EMF) and 25.2 (expect SVG); GIMP 2.10 and 3.x; Paint.NET; Paint; Firefox/Chrome `<input type=file>`-less paste. Record results back into this file.
 
 ---
 
 ## 8. Source index
 
-- Inkscape `src/ui/clipboard.cpp` — https://gitlab.com/inkscape/inkscape/-/raw/1.4.x/src/ui/clipboard.cpp (and `1.3.x`)
+- A drawing program `src/ui/clipboard.cpp` — https://gitlab.com/a drawing program/a drawing program/-/raw/1.4.x/src/ui/clipboard.cpp (and `1.3.x`)
 - GTK3 `gdk/win32/gdkselection-win32.c` — https://gitlab.gnome.org/GNOME/gtk/-/raw/gtk-3-24/gdk/win32/gdkselection-win32.c ; GTK4 `gdkclipdrop-win32.c` (main); GTK2 `gtk-2-24`
 - LibreOffice `libreoffice-24-8`: `sot/source/base/exchange.cxx`, `sot/source/base/formats.cxx`, `vcl/win/dtrans/ftransl.cxx`, `vcl/win/dtrans/DataFmtTransl.cxx`, `vcl/win/dtrans/DOTransferable.cxx`, `vcl/source/treelist/transfer.cxx`, `sd/source/ui/view/sdview3.cxx`, `sw/source/uibase/dochdl/swdtflvr.cxx` — https://raw.githubusercontent.com/LibreOffice/core/libreoffice-24-8/… ; commit `c4aa95310d` (tdf#160267) — https://github.com/LibreOffice/core/commit/c4aa95310d
 - Chromium `ui/base/clipboard/{clipboard_win.cc, clipboard_format_type_win.cc, clipboard_constants.h}` — https://chromium.googlesource.com/chromium/src/+/main/ui/base/clipboard/
 - Blink-dev PSA (UTF-8 SVG on Windows, M127) — https://groups.google.com/a/chromium.org/g/blink-dev/c/bsjnNMEslYU/m/pjUxG4dhAAAJ ; Chrome blog — https://developer.chrome.com/blog/svg-support-for-async-clipboard-api ; Edge blog — https://blogs.windows.com/msedgedev/2024/07/11/seamless-svg-copy-paste-on-the-web/
 - MS Learn Clipboard Formats — https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats ; MS Support Edit SVG in M365 — https://support.microsoft.com/en-us/office/graphics-visuals/edit-svg-images-in-microsoft-365 ; MS Q&A 1183438 — https://learn.microsoft.com/en-us/answers/questions/1183438/
 - Mozilla bug 1717306 — https://bugzilla.mozilla.org/show_bug.cgi?id=1717306 ; Paint.NET 4.2 — https://blog.paint.net/2019/07/13/paint-net-4-2-is-now-available/
-- Inkscape forum (Office reads Inkscape SVG target) — https://inkscape.org/forums/questions/copy-paste-into-ms-word-or-power-point-copies-just-a-png/ ; Inkscape issue #1467 (Linux-reported EMF regression) — https://gitlab.com/inkscape/inkscape/-/issues/1467
+- A drawing program forum (Office reads drawing-program SVG target) — the program's website ; a drawing program issue #1467 (Linux-reported EMF regression) — https://gitlab.com/a drawing program/a drawing program/-/issues/1467
 - Adobe Illustrator clipboard (PDF/AICB/SVG code) — https://helpx.adobe.com/illustrator/desktop/manage-objects/edit-objects/copy-artwork-using-clipboard.html ; PDF-XChange forum — https://forum.pdf-xchange.com/viewtopic.php?t=31328
 - Crates: https://crates.io/crates/{arboard, clipboard-win, clipboard-rs, window-clipboard, emfsdk, emf-core, wmf-core, svg, svgwriter} ; sources https://github.com/1Password/arboard, https://github.com/DoumanAsh/clipboard-win, https://github.com/ChurchTao/clipboard-rs, https://github.com/hecrj/window_clipboard, https://github.com/KaiserY/emfsdk

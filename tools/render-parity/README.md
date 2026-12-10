@@ -19,7 +19,7 @@ prove pdfcer agrees with *itself*. That is sufficient for **additive**
 authoring (annotations, form fill, flatten-by-append): the page content
 stays byte-verbatim, so a self-comparison holds. It is **not** sufficient
 for content-stream **surgery** that re-renders an edited page — the vector /
-Inkscape-parity editing arc (candidate A, Pass 9). A's acceptance test is
+drawing-program-parity editing arc (candidate A, Pass 9). A's acceptance test is
 "does the edited page still render *correctly*?", and *correctly* means
 "like an independent production renderer", which pdfcer comparing to pdfcer
 structurally cannot answer.

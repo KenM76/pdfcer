@@ -4,7 +4,7 @@
 //! recipe) and `consumers.md` (§ "Text records"). EMF cannot embed a font
 //! (`font_embedding_verdict.md`): the consumer draws the characters with an
 //! installed face of the recorded name, and the `Dx` array pins each
-//! character's origin (GDI, LibreOffice; Inkscape ignores `Dx`).
+//! character's origin (GDI, LibreOffice; a drawing program ignores `Dx`).
 //!
 //! A run becomes one `EMR_EXTTEXTOUTW` only when that can draw it in the
 //! right place:
@@ -45,7 +45,7 @@ pub enum EmfText {
     /// Each run that fits becomes one `EMR_EXTTEXTOUTW`: editable text in
     /// the consumer's installed face of the same name, each character's
     /// origin pinned by the `Dx` array (GDI, LibreOffice). Glyph shapes are
-    /// the consumer's; Inkscape ignores `Dx` and re-lays the line out. A run
+    /// the consumer's; a drawing program ignores `Dx` and re-lays the line out. A run
     /// that does not fit is written as outlines and counted in
     /// [`EmfTextOutcome`].
     KeepText,
