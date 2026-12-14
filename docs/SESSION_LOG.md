@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1917th filing) — `Pass 854.0` shipped: text edit verbs move from core into `pdfcer-text-edit` (`X161`); the operator resumed the crate splits
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 854.0` (decisions 230, 234, 235; minted and shipped here): `01c69519` on `x-filing`, not yet pushed. Text replace, format, reflow and preview bodies; content-stream localize and OCR-refold helpers (core's `stream_localize`, `ocr_refold`, `opacity_writes` deleted); font / alpha write builders; splice and form-edit command helpers move to `pdfcer-text-edit` `verbs/`. Core keeps one-line delegators and handle types. Core-only facts reach the crate through a small `TextHost` trait that `EditSession` implements (not closures).
+- Stayed in core: `add_text`, `place_text`, `runs`, `in_form`, `find` (need `vector_surgery`, `form_surgery_inner`, `page_ops_mut`, `check_certification`: more hooks or a crate cycle).
+- Twin collapsed: `effective_version` once in `SessionCore`, which also gained `view()`.
+- Debt: two baseline entries deleted; `edit.rs` 31,281 -> 30,597; no new layering edge. Core production lines (worker counter) 92,439 -> 91,202 (-1,237). `EditSession` public methods as `check-core-api-verbs` counts them: 490 (the old 798 was a different count; not comparable).
+- A/B vs the `3a0bc19b` binary: 66 CLI cases, 65 identical (33 wrote output), 1 differing only by AES-256 random IV (before-vs-before also differs). Many edit-text cases refused identically on both sides (refusal paths only); encrypted fixtures have no extractable text.
+- Tests: 6,157 passed, 0 failed (`--all-features`: text-edit, session, core, cli). clippy `-D warnings`, wasm32, `cargo tree` (core / render GUI-free), rustfmt, `cargo doc -D warnings`, code-structure, core-api-verbs, crate-layering, public-fns-documented clean. `check-fmt-excluded` fails (pre-existing). Full `run-gates.sh` not run.
+- Also recorded: the 1916th filing (`Pass 853.0`, G354, `7a7ec0ab`, filing `3a0bc19b`, pushed; reply SHIPPED written to the request channel) is now in `NEXT_SESSION.md`.
+- Edited: `ROADMAP.md` (Shipped `854.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged. **Decisions:** none (next free 236); next free Pass `856.0`.
+
+**Still in flight:** `Pass 855.0` (`object_handle` verbs to `pdfcer-vector`; a worker is on it). **The operator resumed the crate splits 2026-12-14** ("Continue the crating out of the main crate please"); the 2026-12-09 pause is over.
+
+**For next session:** remaining in core `edit/`: `form_handle`, `annot_handle`, `dimension_handle`, `page_handle`, `redact_handle`, `node_handle`, `three_d_handle`, `sign_handle`, `attach_handle`, `link_handle`, `region`, and the text remainder above. Owed: the two 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals. Standing: report core line count after each move (core is now 91,202).
+
 ## 2026-12-14 (1916th filing) — `Pass 853.0` shipped: the ocrs detection model downloads again (`G354`)
 
 - `7a7ec0ab` (minted and shipped here). `pdfcer-ocr-pins`: the `ocrs` `text-detection.rten` pin moves from the author's S3 bucket (now HTTP 403 on every file, measured 2026-12-14) to this repository's committed copy at `4db298dc` via raw.githubusercontent.com. SHA-256 unchanged and re-measured on the download (`f15cfb56…b1b5ca`, HTTP 200). Recognition pin (Hugging Face) unchanged. `PROVENANCE.md` notes the move.
