@@ -46,7 +46,7 @@ impl FormsMut<'_> {
     /// structural change to the form and that is precisely what a
     /// certification signature freezes.
     pub fn rename_field(&mut self, fqn: &str, new_partial: &str) -> Result<FieldRename, EditError> {
-        rename_field(self.session, fqn, new_partial)
+        pdfcer_forms::verbs::rename_field(self.session, fqn, new_partial).map_err(EditError::from)
     }
 
     /// Flatten form fields: burn each field's appearance into its page's
@@ -227,140 +227,6 @@ impl FormsMut<'_> {
         self.session
             .paste_field_with(clip, page_index, rect, policy, &mut BTreeMap::new(), None)
     }
-}
-
-fn rename_field(
-    this: &mut EditSession,
-    fqn: &str,
-    new_partial: &str,
-) -> Result<FieldRename, EditError> {
-    if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-        return Err(EditError::DocumentEncrypted);
-    }
-    this.check_certification()?;
-
-    // A partial name is ONE segment. Routing it through the same splitter
-    // the authoring paths use means the period rule, the empty rule and
-    // the depth rule cannot drift between create and rename — and a
-    // caller who passes a dotted name here gets the period refusal rather
-    // than a silently re-parented field.
-    // `single_segment` is the one reading of "exactly one segment", shared
-    // with `validate_partial_name`.
-    let only_segment = forms_author::single_segment(new_partial)?;
-
-    // What does the OLD name denote? A grouping node is renameable too —
-    // it is the case that moves a whole subtree — so this accepts both,
-    // and only `Vacant` is a failure.
-    let target = match forms_author::resolve_field_path(&this.graph(), fqn)? {
-        FieldPath::Terminal { id, .. } | FieldPath::Grouping { id } => id,
-        FieldPath::Vacant { .. } => {
-            return Err(EditError::FieldNotFound {
-                name: fqn.to_owned(),
-            });
-        }
-    };
-
-    // The destination FQN: the same path with its LAST segment replaced.
-    let mut path = forms_author::split_field_path(fqn)?;
-    path.pop();
-    path.push(only_segment.clone());
-    let new_fqn = path.join(".");
-
-    if new_fqn == fqn {
-        // A no-op rename reaches neither the undo stack nor the file.
-        return Ok(FieldRename {
-            from: fqn.to_owned(),
-            to: new_fqn,
-            descendants_renamed: 0,
-            // A no-op rename repairs nothing because it breaks nothing.
-            action_targets_retargeted: 0,
-        });
-    }
-
-    // Refused, not merged. See `RenameCollision`.
-    if !matches!(
-        forms_author::resolve_field_path(&this.graph(), &new_fqn)?,
-        FieldPath::Vacant { .. }
-    ) {
-        return Err(FormAuthorError::RenameCollision {
-            from: fqn.to_owned(),
-            to: new_fqn,
-        }
-        .into());
-    }
-
-    // The blast radius, counted BEFORE the write, off the reader's
-    // projection. `descendants_of` owns the definition — including the
-    // separator in the prefix, which is what makes `Address` rename
-    // `Address.City` and leave `Addressed` alone. Shared rather than
-    // inlined so a shell needing the same notion (to re-key per-field
-    // state it holds under the old names) cannot re-derive it slightly
-    // differently.
-    let descendants_renamed = forms::parse_acroform(&this.graph())
-        .map(|form| form.descendants_of(fqn).count())
-        .unwrap_or(0);
-
-    // REPAIR the actions that name this field, in the SAME command as
-    // the rename itself. Two properties depend on it being one command:
-    // undo restores the name and the buttons together, and a save can
-    // never contain one without the other.
-    //
-    // The prefix carries the dot, which is what makes renaming `Address`
-    // rewrite `Address.City` and leave `Addressed` alone -- the same
-    // distinction `descendants_of` draws, and the same one that makes
-    // `descendants_renamed` a real number rather than a guess.
-    let old_prefix = format!("{fqn}.");
-    let new_prefix = format!("{new_fqn}.");
-    let matches = |name: &str| name == fqn || name.starts_with(&old_prefix);
-    let replace = |name: &str| {
-        if name == fqn {
-            new_fqn.clone()
-        } else {
-            format!("{}{}", new_prefix, &name[old_prefix.len()..])
-        }
-    };
-    let (action_targets_retargeted, mut action_writes) =
-        this.sweep_action_targets(&matches, Some(&replace));
-
-    let Some(Object::Dict(dict)) = this.value(target) else {
-        return Err(EditError::FieldNotFound {
-            name: fqn.to_owned(),
-        });
-    };
-    let mut dict = dict.clone();
-    // A partial name is a text string (§7.9.2.2): outside PDFDocEncoding it is
-    // UTF-16BE behind a BOM, never raw UTF-8.
-    dict.insert(
-        Name::from(b"T"),
-        Object::String(encode_text_string(&only_segment)),
-    );
-
-    // The field's own `/T` first, then the repairs. If the sweep already
-    // staged a write for this object -- an action parked inside the field
-    // dictionary itself is unusual but legal -- the `/T` edit wins and the
-    // sweep's copy is dropped, because the sweep read the object BEFORE
-    // this dictionary was rebuilt and would otherwise write the old name
-    // back over it.
-    action_writes.retain(|w| w.id != target);
-    let mut objects = vec![ObjectWrite {
-        id: target,
-        before: this.core.state.get(&target).cloned(),
-        after: Some(Object::Dict(dict)),
-    }];
-    objects.append(&mut action_writes);
-    this.commit(Command {
-        kind: CommandKind::RenameFormField,
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
-
-    Ok(FieldRename {
-        from: fqn.to_owned(),
-        to: new_fqn,
-        descendants_renamed,
-        action_targets_retargeted,
-    })
 }
 
 fn flatten_fields(

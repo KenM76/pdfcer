@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 29160
+file pdfcer-core/src/edit.rs | 28190
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -221,7 +221,6 @@ fn pdfcer-core/src/edit.rs::embed_fonts | 121
 fn pdfcer-core/src/edit.rs::field_authoring_preflight | 111
 fn pdfcer-core/src/edit.rs::fill_text_field_inner | 206
 fn pdfcer-core/src/edit.rs::flatten_layers | 100
-fn pdfcer-core/src/edit.rs::group_deletion_preflight | 126
 fn pdfcer-core/src/edit.rs::ink_plan | 118
 fn pdfcer-core/src/edit.rs::merge_layers | 133
 fn pdfcer-core/src/edit.rs::merge_optional_content | 141
@@ -237,10 +236,13 @@ fn pdfcer-core/src/edit.rs::regen_field_appearance | 236
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::remove_bates | 102
-fn pdfcer-core/src/edit.rs::remove_fields_from_form | 293
 fn pdfcer-core/src/edit.rs::reshape_spec | 109
 fn pdfcer-core/src/edit.rs::rewrite_oc_sections | 144
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
+fn pdfcer-forms/src/verbs/delete.rs::delete_field_group | 125
+fn pdfcer-forms/src/verbs/delete.rs::delete_widget | 96
+fn pdfcer-forms/src/verbs/prune.rs::remove_fields_from_form | 293
+fn pdfcer-forms/src/verbs/rename.rs::rename_field | 131
 fn pdfcer-forms/src/verbs/script.rs::set_field_script | 161
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
 fn pdfcer-core/src/edit.rs::stage_layer_edit | 100
@@ -260,14 +262,11 @@ fn pdfcer-core/src/edit/form_handle/author_text.rs::add_check_box | 197
 fn pdfcer-core/src/edit/form_handle/author_text.rs::add_text_field | 240
 fn pdfcer-core/src/edit/form_handle/choice.rs::add_choice_field | 180
 fn pdfcer-core/src/edit/form_handle/choice.rs::set_choice_value | 277
-fn pdfcer-core/src/edit/form_handle/delete.rs::delete_field_group | 122
-fn pdfcer-core/src/edit/form_handle/delete.rs::delete_widget | 96
 fn pdfcer-core/src/edit/form_handle/field_edit.rs::edit_field | 520
 fn pdfcer-core/src/edit/form_handle/fill.rs::import_form_data | 113
 fn pdfcer-core/src/edit/form_handle/fill.rs::set_button_state | 126
 fn pdfcer-core/src/edit/form_handle/reset.rs::reset_form | 225
 fn pdfcer-core/src/edit/form_handle/structure.rs::flatten_fields | 214
-fn pdfcer-core/src/edit/form_handle/structure.rs::rename_field | 133
 fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413
 fn pdfcer-core/src/edit/form_handle/widgets.rs::rotate_widget | 127
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 118
@@ -275,6 +274,7 @@ fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
+fn pdfcer-forms/src/verbs/tree.rs::group_deletion_preflight | 124
 fn pdfcer-structure/src/export/dxf.rs::tables | 116
 fn pdfcer-fontsub/src/font_embed_missing.rs::classify | 186
 fn pdfcer-fontsub/src/font_embed_missing.rs::plan | 162

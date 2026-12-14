@@ -221,7 +221,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # which is the `EditReport` lesson again: a struct outside the list is a
     # struct whose fields can be dropped on the floor while the gate reports
     # clean. Added when the second disclosure landed rather than afterwards.
-    ("crates/pdfcer-core/src/edit.rs", "FieldRename"),
+    ("crates/pdfcer-forms/src/verbs/outcome.rs", "FieldRename"),
     # `Pass 660.0`, registered with the struct. `xmp` is the only place an
     # operator learns the packet was left disagreeing with `/Info`.
     ("crates/pdfcer-core/src/edit/info_entries.rs", "InfoEditOutcome"),

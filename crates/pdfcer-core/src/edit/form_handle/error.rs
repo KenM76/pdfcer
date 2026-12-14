@@ -39,6 +39,19 @@ impl From<F> for EditError {
             }
             F::DocumentEncrypted => Self::DocumentEncrypted,
             F::FieldNotFound { name } => Self::FieldNotFound { name },
+            F::NotAGroupingNode { name } => Self::NotAGroupingNode { name },
+            F::WidgetIndexOutOfRange {
+                name,
+                index,
+                widgets,
+            } => Self::WidgetIndexOutOfRange {
+                name,
+                index,
+                widgets,
+            },
+            F::FieldObjectIsInPageTree { name, object } => {
+                Self::FieldObjectIsInPageTree { name, object }
+            }
         }
     }
 }

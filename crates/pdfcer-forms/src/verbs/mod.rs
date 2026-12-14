@@ -9,11 +9,21 @@
 
 mod acroform;
 mod button;
+mod delete;
+mod outcome;
+mod prune;
+mod rename;
 mod script;
+mod tree;
 
 pub use acroform::{acroform_write, acroform_write_parts};
 pub use button::set_button_action;
+pub use delete::{delete_field, delete_field_group, delete_widget, field_group_deletion_preview};
+pub use outcome::{FieldDeletion, FieldGroupDeletion, FieldRename};
+pub use prune::{acroform_id, remove_fields_from_form};
+pub use rename::rename_field;
 pub use script::{set_field_calculation, set_field_format, set_field_validation};
+pub use tree::{deletion_preflight, page_of_widget, set_widget_as, sweep_action_targets};
 
 pub use crate::field_action::readback::button_action;
 
@@ -79,6 +89,18 @@ pub enum FormEditError {
     DocumentEncrypted,
     FieldNotFound {
         name: String,
+    },
+    NotAGroupingNode {
+        name: String,
+    },
+    WidgetIndexOutOfRange {
+        name: String,
+        index: usize,
+        widgets: usize,
+    },
+    FieldObjectIsInPageTree {
+        name: String,
+        object: u32,
     },
 }
 
