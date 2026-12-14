@@ -92,13 +92,13 @@ pub use batch_transform::AnnotationBatchOutcome;
 mod block_text;
 mod button_icon;
 mod checkpoint;
+mod claims;
 pub(crate) mod compare_marks;
 mod convert_colours;
 mod history_transfer;
 mod ink_manager;
 mod pdfa_actions;
 mod pdfa_annots;
-mod pdfa_claim;
 mod pdfa_convert;
 mod pdfa_defaults;
 mod pdfa_detach;
@@ -106,7 +106,6 @@ mod pdfa_files;
 mod pdfa_signatures;
 mod pdfa_widgets;
 mod pdfa_xfa;
-mod pdfx_claim;
 mod pdfx_convert;
 mod radio_state;
 mod recognised_block;
@@ -306,12 +305,12 @@ use checkpoint::Entry;
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
 use foreign_button::ButtonSlot;
+use insert_outline::catalog_has;
+pub use page_artwork::PlacedPageContent;
 pub use pdfcer_metadata::{
     AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue,
     ReservedInfoKey, SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions,
 };
-use insert_outline::catalog_has;
-pub use page_artwork::PlacedPageContent;
 #[cfg(feature = "svg-import")]
 pub use svg::PlacedSvg;
 pub use xfa_materialize::{XfaMaterializeOutcome, XfaSignatures};

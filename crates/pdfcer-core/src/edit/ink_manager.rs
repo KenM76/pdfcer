@@ -2,7 +2,7 @@
 //! convert spot inks to process. Acrobat applies both only at output time;
 //! here each is an undoable edit with a report of what it changed.
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
+use super::{CommandKind, EditError, EditSession, ObjectWrite};
 use crate::crypto::PermissionBit;
 use crate::object::{Name, Object, Stream};
 #[cfg(doc)]
@@ -177,17 +177,5 @@ impl EditSession {
             });
         }
         objects
-    }
-
-    /// Commit `objects` as one command of `kind`, when there are any.
-    pub(super) fn commit_writes(&mut self, kind: CommandKind, objects: Vec<ObjectWrite>) {
-        if !objects.is_empty() {
-            self.commit(Command {
-                kind,
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
     }
 }

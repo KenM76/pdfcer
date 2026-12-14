@@ -51,6 +51,8 @@ mod test_support;
 pub(crate) mod tests;
 pub mod transparency;
 mod vector;
+#[doc(hidden)]
+pub mod verbs;
 
 pub use pdfcer_prepress::ColourFamily;
 #[doc(hidden)] // workspace-internal: used by pdfcer-core, not API

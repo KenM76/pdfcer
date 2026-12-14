@@ -8,7 +8,6 @@
 //! page-tree nodes, forms, tiling patterns and Type 3 fonts alike. A
 //! dictionary whose content never paints the family is unaffected by it.
 
-use super::pdfx_claim::name;
 use super::{CommandKind, EditError, EditSession};
 use crate::editable::EditableSource;
 use crate::object::{Dict, Name, ObjId, Object};
@@ -18,6 +17,7 @@ use crate::preflight::{
 };
 use crate::prepress::{ColourConversion, ColourConverter, ColourDestination, ConvertScope};
 use crate::view::DocumentView;
+use pdfcer_preflight::verbs::name;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One device family: its label, `Default*` key, ICC data colour space and

@@ -1,27 +1,32 @@
-//! The writes [`EditSession::convert_to_pdfx`] owns: the `/GTS_PDFX`
+//! The writes `EditSession::convert_to_pdfx` owns: the `/GTS_PDFX`
 //! output intent's condition entries, and the claim in Info and XMP.
 
+use super::{Claims, ObjectNumbersExhausted};
+use crate::PdfxLevel;
+use crate::{PdfxConversion, PdfxConversionReport};
+use pdfcer_fonts::textstring::encode_text_string;
 use pdfcer_metadata::verbs::Metadata;
-use pdfcer_metadata::{AltLanguages, AuthorItems};
 use pdfcer_metadata::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::preflight::PdfxLevel;
-use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
-use crate::textstring::encode_text_string;
+use pdfcer_metadata::{AltLanguages, AuthorItems};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_prepress::PdfxOutputIntent;
+use pdfcer_session::apply::SessionHost;
+use pdfcer_session::history::Command;
+use pdfcer_session::history::ObjectWrite;
+use pdfcer_session::kind::CommandKind;
 
 /// `pdfxid:` (ISO 15930-7 §6.11.3; spec RAG `pdfx__ref__file_identification.md`).
 const PDFXID_NS: &str = "http://www.npes.org/pdfx/ns/id/";
 /// `pdfx:`, where custom Info keys are mirrored (XMP Part 3 §2.2.1).
 const PDFX_NS: &str = "http://ns.adobe.com/pdfx/1.3/";
 /// `pdf:` (Adobe PDF schema).
-pub(super) const PDF_NS: &str = "http://ns.adobe.com/pdf/1.3/";
+pub const PDF_NS: &str = "http://ns.adobe.com/pdf/1.3/";
 /// `xmp:` (XMP basic schema).
-pub(super) const XMP_NS: &str = "http://ns.adobe.com/xap/1.0/";
+pub const XMP_NS: &str = "http://ns.adobe.com/xap/1.0/";
 /// `dc:` (Dublin Core).
-pub(super) const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
+pub const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 /// A new packet (ISO 16684-1 §7.3; spec RAG `xmp__ref__packet_and_dates.md`).
-pub(super) const SKELETON: &str = "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
+pub const SKELETON: &str = "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
 <x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
 xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/>\
 </rdf:RDF></x:xmpmeta>\n<?xpacket end=\"w\"?>";
@@ -45,32 +50,32 @@ struct Claimed {
 }
 
 /// `s` as a PDF text string object (PDFDocEncoding, else UTF-16BE).
-pub(super) fn text_object(s: &str) -> Object {
+pub fn text_object(s: &str) -> Object {
     Object::String(encode_text_string(s))
 }
 
 /// `n` as a name object.
-pub(super) fn name(n: &[u8]) -> Object {
+pub fn name(n: &[u8]) -> Object {
     Object::Name(Name::from(n))
 }
 
 /// `D:YYYYMMDDHHmmSSZ` (ISO 32000-1 §7.9.4) and `YYYY-MM-DDTHH:MM:SSZ`.
-pub(super) fn dates(at: i64) -> (String, String) {
-    let rfc = crate::civil_time::format_rfc3339_utc(at);
+pub fn dates(at: i64) -> (String, String) {
+    let rfc = pdfcer_model::civil_time::format_rfc3339_utc(at);
     let digits: String = rfc.chars().filter(char::is_ascii_digit).collect();
     (format!("D:{digits}Z"), rfc)
 }
 
-impl EditSession {
+impl<H: SessionHost + ?Sized> Claims<'_, H> {
     /// Make the one `/GTS_PDFX` output intent carry `intent`'s condition
     /// entries; remove any further one (ISO 15930-7 §6.2.3 allows one).
-    pub(super) fn settle_pdfx_intent(
+    pub fn settle_pdfx_intent(
         &mut self,
         intent: &PdfxOutputIntent,
         report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
+    ) -> Result<(), ObjectNumbersExhausted> {
         let Some(catalog_id) = self
-            .core
+            .core()
             .trailer
             .get(b"Root")
             .and_then(Object::as_reference)
@@ -160,7 +165,7 @@ impl EditSession {
         if gts.len() > 1 {
             report.disclosures.push(format!(
                 "Removed {} further GTS_PDFX output intent(s); PDF/X allows one.",
-                gts.len() - 1
+                gts.len().saturating_sub(1)
             ));
         }
         let at = match gts.first() {
@@ -180,7 +185,7 @@ impl EditSession {
                     "Added a GTS_PDFX output intent sharing another output intent's profile."
                         .to_owned(),
                 );
-                items.len() - 1
+                items.len().saturating_sub(1)
             }
         };
         Some((holder, items, at, array_changed))
@@ -206,7 +211,7 @@ impl EditSession {
 
     /// A `subtype` intent pointing at the `/DestOutputProfile` of the
     /// first existing intent whose decoded profile passes `wanted`.
-    pub(super) fn intent_sharing(
+    pub fn intent_sharing(
         &self,
         items: &[Object],
         subtype: &[u8],
@@ -224,7 +229,7 @@ impl EditSession {
             let bytes = self
                 .view()
                 .slice(s.data_span)
-                .and_then(|raw| crate::filters::decode_stream(&s.dict, raw).ok())?;
+                .and_then(|raw| pdfcer_model::filters::decode_stream(&s.dict, raw).ok())?;
             if !wanted(&bytes) {
                 return None;
             }
@@ -250,23 +255,14 @@ impl EditSession {
         })
     }
 
-    /// The write that makes `id` hold `after`.
-    pub(super) fn write_of(&self, id: ObjId, after: Object) -> ObjectWrite {
-        ObjectWrite {
-            id,
-            before: self.core.state.get(&id).cloned(),
-            after: Some(after),
-        }
-    }
-
-    /// Step 5 of [`EditSession::convert_to_pdfx`]: the claim, as one
+    /// Step 5 of `EditSession::convert_to_pdfx`: the claim, as one
     /// commit.
-    pub(super) fn write_pdfx_claim(
+    pub fn write_pdfx_claim(
         &mut self,
         level: PdfxLevel,
         conversion: &PdfxConversion,
         report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
+    ) -> Result<(), ObjectNumbersExhausted> {
         let (id, mut info, created) = match self.info_id() {
             Some(id) => match self.value(id) {
                 Some(Object::Dict(d)) => (id, d.clone(), false),
@@ -286,14 +282,14 @@ impl EditSession {
             before: if created {
                 None
             } else {
-                self.core.state.get(&id).cloned()
+                self.core().state.get(&id).cloned()
             },
             after: Some(Object::Dict(info)),
         }];
         let trailer = created.then(|| {
-            let mut after = self.core.trailer.clone();
+            let mut after = self.core().trailer.clone();
             after.insert(Name::from(b"Info"), Object::Reference(id));
-            (self.core.trailer.clone(), after)
+            (self.core().trailer.clone(), after)
         });
         self.claim_xmp(level, &claimed, &mut objects, report)?;
         report.steps.push(format!(
@@ -322,7 +318,7 @@ impl EditSession {
         claimed: &Claimed,
         objects: &mut Vec<ObjectWrite>,
         report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
+    ) -> Result<(), ObjectNumbersExhausted> {
         let sets = xmp_sets(level, claimed);
         let (existing, bytes) = match self.metadata() {
             Metadata::Malformed => {
@@ -344,7 +340,7 @@ impl EditSession {
                 let decoded = self
                     .view()
                     .slice(stream.data_span)
-                    .and_then(|raw| crate::filters::decode_stream(&stream.dict, raw).ok());
+                    .and_then(|raw| pdfcer_model::filters::decode_stream(&stream.dict, raw).ok());
                 let Some(decoded) = decoded else {
                     report.disclosures.push(
                         "The XMP packet cannot be decoded; the XMP claim was not written."
@@ -378,13 +374,13 @@ impl EditSession {
     }
 
     /// A new `/Metadata` stream holding `packet`, and the catalog entry.
-    pub(super) fn create_packet(
+    pub fn create_packet(
         &mut self,
         packet: &[u8],
         objects: &mut Vec<ObjectWrite>,
-    ) -> Result<bool, EditError> {
+    ) -> Result<bool, ObjectNumbersExhausted> {
         let Some(catalog_id) = self
-            .core
+            .core()
             .trailer
             .get(b"Root")
             .and_then(Object::as_reference)

@@ -1,13 +1,35 @@
-//! The writes [`EditSession::convert_to_pdfa`] owns: the `/GTS_PDFA1`
+//! The writes `EditSession::convert_to_pdfa` owns: the `/GTS_PDFA1`
 //! output intent, the file identifier, and the claim in Info and XMP.
 
-use pdfcer_metadata::verbs::Metadata;
-use pdfcer_metadata::{AltLanguages, AuthorItems};
 use super::pdfx_claim::{DC_NS, PDF_NS, SKELETON, XMP_NS, dates, name, text_object};
+use super::{Claims, ObjectNumbersExhausted};
+use crate::PdfaLevel;
+use pdfcer_metadata::verbs::Metadata;
 use pdfcer_metadata::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
+use pdfcer_metadata::{AltLanguages, AuthorItems};
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_session::apply::SessionHost;
+use pdfcer_session::history::Command;
+use pdfcer_session::history::ObjectWrite;
+use pdfcer_session::kind::CommandKind;
+
+/// What the PDF/A claim reads of `PdfaConversion`.
+#[derive(Debug, Clone, Copy)]
+pub struct Conversion<'a> {
+    /// The destination ICC profile, when one was supplied.
+    pub output_profile: Option<&'a [u8]>,
+    /// The conversion time, Unix seconds; `None` leaves the dates alone.
+    pub at: Option<i64>,
+}
+
+/// The report lists the claim writes into.
+#[derive(Debug)]
+pub struct Log<'a> {
+    /// What was done.
+    pub steps: &'a mut Vec<String>,
+    /// What was not done, or done approximately.
+    pub disclosures: &'a mut Vec<String>,
+}
 
 /// `pdfaid:` (ISO 19005-1 §6.7.11; spec RAG `pdfa__req__metadata_xmp.md`
 /// MD-15 to MD-18).
@@ -34,18 +56,18 @@ fn property(ns: &'static str, prefix: &'static str, local: &str, shape: Shape) -
     }
 }
 
-impl EditSession {
+impl<H: SessionHost + ?Sized> Claims<'_, H> {
     /// A `/GTS_PDFA1` output intent: kept when present, otherwise sharing
     /// another intent's profile (OI-5), otherwise `conversion`'s profile
     /// embedded when PDF/A accepts it (OI-3, OI-4).
-    pub(super) fn settle_pdfa_intent(
+    pub fn settle_pdfa_intent(
         &mut self,
         level: PdfaLevel,
-        conversion: &PdfaConversion,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
+        conversion: &Conversion<'_>,
+        report: &mut Log<'_>,
+    ) -> Result<(), ObjectNumbersExhausted> {
         let Some(catalog_id) = self
-            .core
+            .core()
             .trailer
             .get(b"Root")
             .and_then(Object::as_reference)
@@ -86,7 +108,7 @@ impl EditSession {
             let id = ObjId::new(self.alloc_number()?, 0);
             objects.push(self.profile_stream(id, icc, 3));
             items.push(Object::Dict(pdfa_intent(icc, id)));
-            let label = crate::prepress::describe_profile(icc).unwrap_or_else(|| "Custom".into());
+            let label = pdfcer_prepress::describe_profile(icc).unwrap_or_else(|| "Custom".into());
             report.steps.push(format!(
                 "Embedded \"{label}\" as the GTS_PDFA1 output intent."
             ));
@@ -112,11 +134,11 @@ impl EditSession {
     }
 
     /// A new profile object of `n` components, Flate-compressed.
-    pub(super) fn profile_stream(&mut self, id: ObjId, icc: &[u8], n: i64) -> ObjectWrite {
+    pub fn profile_stream(&mut self, id: ObjId, icc: &[u8], n: i64) -> ObjectWrite {
         let mut dict = Dict::new();
         dict.insert(Name::from(b"N"), Object::Integer(n));
         dict.insert(Name::from(b"Filter"), name(b"FlateDecode"));
-        let data = crate::filters::flate::encode(icc);
+        let data = pdfcer_model::filters::flate::encode(icc);
         dict.insert(
             Name::from(b"Length"),
             Object::Integer(i64::try_from(data.len()).unwrap_or(i64::MAX)),
@@ -133,16 +155,16 @@ impl EditSession {
     }
 
     /// A trailer `/ID` when there is none (ISO 19005-1 §6.1.3, FS-3).
-    pub(super) fn ensure_document_id(
+    pub fn ensure_document_id(
         &mut self,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
-        if self.core.trailer.get(b"ID").is_some() {
+        report: &mut Log<'_>,
+    ) -> Result<(), ObjectNumbersExhausted> {
+        if self.core().trailer.get(b"ID").is_some() {
             return Ok(());
         }
         let pair = (
-            crate::crypto::rng::array::<16>(),
-            crate::crypto::rng::array::<16>(),
+            pdfcer_model::crypto::rng::array::<16>(),
+            pdfcer_model::crypto::rng::array::<16>(),
         );
         let (Ok(a), Ok(b)) = pair else {
             report.disclosures.push(
@@ -150,14 +172,14 @@ impl EditSession {
             );
             return Ok(());
         };
-        let mut after = self.core.trailer.clone();
+        let mut after = self.core().trailer.clone();
         let id = vec![Object::String(a.to_vec()), Object::String(b.to_vec())];
         after.insert(Name::from(b"ID"), Object::Array(id));
         self.commit(Command {
             kind: CommandKind::ConvertToPdfa,
             objects: Vec::new(),
             removals: Vec::new(),
-            trailer: Some((self.core.trailer.clone(), after)),
+            trailer: Some((self.core().trailer.clone(), after)),
         });
         report
             .steps
@@ -168,12 +190,12 @@ impl EditSession {
     /// The claim: Info dates as asked, then an unfiltered XMP packet with
     /// `pdfaid:part` and `pdfaid:conformance` `B` and every Info entry
     /// mirrored. One commit.
-    pub(super) fn write_pdfa_claim(
+    pub fn write_pdfa_claim(
         &mut self,
         level: PdfaLevel,
-        conversion: &PdfaConversion,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
+        conversion: &Conversion<'_>,
+        report: &mut Log<'_>,
+    ) -> Result<(), ObjectNumbersExhausted> {
         let mut objects = Vec::new();
         let mut trailer = None;
         let info = self.dated_info(conversion, &mut objects, &mut trailer, report)?;
@@ -207,16 +229,16 @@ impl EditSession {
     }
 
     /// The Info dictionary with `/ModDate` (and a missing `/CreationDate`)
-    /// set from [`PdfaConversion::at`]; the write and trailer change go
+    /// set from [`Conversion::at`]; the write and trailer change go
     /// into `objects` and `trailer`. `None` when there is no Info and no
     /// date to give it.
     fn dated_info(
         &mut self,
-        conversion: &PdfaConversion,
+        conversion: &Conversion<'_>,
         objects: &mut Vec<ObjectWrite>,
         trailer: &mut Option<(Dict, Dict)>,
-        report: &mut PdfaConversionReport,
-    ) -> Result<Option<Dict>, EditError> {
+        report: &mut Log<'_>,
+    ) -> Result<Option<Dict>, ObjectNumbersExhausted> {
         let existing = self.info_id().map(|id| (id, self.value(id).cloned()));
         let Some(at) = conversion.at else {
             return Ok(match existing {
@@ -234,9 +256,9 @@ impl EditSession {
             }
             None => {
                 let id = ObjId::new(self.alloc_number()?, 0);
-                let mut after = self.core.trailer.clone();
+                let mut after = self.core().trailer.clone();
                 after.insert(Name::from(b"Info"), Object::Reference(id));
-                *trailer = Some((self.core.trailer.clone(), after));
+                *trailer = Some((self.core().trailer.clone(), after));
                 (id, Dict::new())
             }
         };
@@ -250,7 +272,7 @@ impl EditSession {
         info.insert(Name::from(b"ModDate"), text_object(&pdf));
         objects.push(ObjectWrite {
             id,
-            before: self.core.state.get(&id).cloned(),
+            before: self.core().state.get(&id).cloned(),
             after: Some(Object::Dict(info.clone())),
         });
         Ok(Some(info))
@@ -262,8 +284,8 @@ impl EditSession {
         &mut self,
         sets: &[(Property, String)],
         objects: &mut Vec<ObjectWrite>,
-        report: &mut PdfaConversionReport,
-    ) -> Result<bool, EditError> {
+        report: &mut Log<'_>,
+    ) -> Result<bool, ObjectNumbersExhausted> {
         let (existing, bytes) = match self.metadata() {
             Metadata::Malformed => {
                 report.disclosures.push(
@@ -277,7 +299,7 @@ impl EditSession {
                 let decoded = self
                     .view()
                     .slice(stream.data_span)
-                    .and_then(|raw| crate::filters::decode_stream(&stream.dict, raw).ok());
+                    .and_then(|raw| pdfcer_model::filters::decode_stream(&stream.dict, raw).ok());
                 let Some(decoded) = decoded else {
                     report.disclosures.push(
                         "The XMP packet cannot be decoded; the PDF/A claim was not written."
@@ -317,10 +339,10 @@ impl EditSession {
 /// intent; why not, disclosed, otherwise.
 fn usable_profile<'c>(
     level: PdfaLevel,
-    conversion: &'c PdfaConversion,
-    report: &mut PdfaConversionReport,
+    conversion: &'c Conversion<'c>,
+    report: &mut Log<'_>,
 ) -> Option<&'c [u8]> {
-    let Some(icc) = conversion.output_profile.as_deref() else {
+    let Some(icc) = conversion.output_profile else {
         report.disclosures.push(
             "No output intent was added: no profile was supplied, so device colour on a page \
              fails validation."
@@ -355,7 +377,7 @@ fn usable_profile<'c>(
 
 /// `<< /Type /OutputIntent /S /GTS_PDFA1 .. /DestOutputProfile id >>`.
 fn pdfa_intent(icc: &[u8], id: ObjId) -> Dict {
-    let description = crate::prepress::describe_profile(icc);
+    let description = pdfcer_prepress::describe_profile(icc);
     let mut d = Dict::new();
     d.insert(Name::from(b"Type"), name(b"OutputIntent"));
     d.insert(Name::from(b"S"), name(b"GTS_PDFA1"));
@@ -369,7 +391,7 @@ fn pdfa_intent(icc: &[u8], id: ObjId) -> Dict {
 }
 
 /// The XMP value of every mirrored Info entry `info` holds as text.
-fn mirror_sets(info: Option<&Dict>, report: &mut PdfaConversionReport) -> Vec<(Property, String)> {
+fn mirror_sets(info: Option<&Dict>, report: &mut Log<'_>) -> Vec<(Property, String)> {
     let Some(info) = info else {
         return Vec::new();
     };
@@ -378,7 +400,7 @@ fn mirror_sets(info: Option<&Dict>, report: &mut PdfaConversionReport) -> Vec<(P
         let Some(Object::String(raw)) = info.get(key) else {
             continue;
         };
-        let text = crate::textstring::decode_text_string(raw).text;
+        let text = pdfcer_fonts::textstring::decode_text_string(raw).text;
         let value = if local.ends_with("Date") {
             match xmp_date(&text) {
                 Some(v) => v,
@@ -417,7 +439,7 @@ fn xmp_date(pdf: &str) -> Option<String> {
     let mut f = ["0000", "01", "01", "00", "00", "00"];
     f[0] = s.get(..4)?;
     for (slot, at) in f.iter_mut().skip(1).zip((4..n).step_by(2)) {
-        *slot = s.get(at..at + 2)?;
+        *slot = s.get(at..at.checked_add(2)?)?;
     }
     let rest = &s[n..];
     let zone = match rest.chars().next() {
@@ -439,9 +461,9 @@ fn xmp_date(pdf: &str) -> Option<String> {
 fn rewrite_sets(
     bytes: &[u8],
     sets: &[(Property, String)],
-    report: &mut PdfaConversionReport,
+    report: &mut Log<'_>,
 ) -> Option<Option<Vec<u8>>> {
-    let unreadable = |report: &mut PdfaConversionReport| {
+    let unreadable = |report: &mut Log<'_>| {
         report
             .disclosures
             .push("The XMP packet cannot be read; the PDF/A claim was not written.".to_owned());

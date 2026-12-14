@@ -91,6 +91,11 @@ reason = "the transparency scan and the PDF/A and PDF/UA annotation rows read pa
 
 [[edge]]
 from = "pdfcer-preflight"
+to = "pdfcer-metadata"
+reason = "the PDF/A and PDF/X claim writers mirror /Info into XMP through the metadata verbs"
+
+[[edge]]
+from = "pdfcer-preflight"
 to = "pdfcer-vector"
 reason = "the image, stroke and hairline checks walk decomposed page objects"
 

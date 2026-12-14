@@ -3,8 +3,6 @@
 //! (ISO 14289-1 §7.1 ¶8), and the `pdfuaid` identification (ISO 14289-1 §5,
 //! ISO 14289-2 §5).
 
-use pdfcer_metadata::verbs::Metadata;
-use pdfcer_metadata::xmp_rewrite::{self, Change, Packet, Policy, Property, Shape};
 use super::{Command, CommandKind, EditError, EditSession, InfoField, ObjectWrite, PermissionBit};
 use crate::PdfVersion;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -12,6 +10,8 @@ use crate::page_tree::PageTreeError;
 use crate::preflight::{
     FindingKind, PdfuaPart, PdfuaReport, Severity, pdfua_header_ok, validate_pdfua, xmp_has_title,
 };
+use pdfcer_metadata::verbs::Metadata;
+use pdfcer_metadata::xmp_rewrite::{self, Change, Packet, Policy, Property, Shape};
 
 const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 /// The PDF/UA identification schema (ISO 14289-1 §5 Table 1).

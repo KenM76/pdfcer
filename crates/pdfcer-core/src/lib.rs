@@ -56,7 +56,6 @@ pub use pdfcer_pagemarks::bates;
 /// (`Pass 101.0`; see the module's own docs for the `icccer` question).
 pub mod build;
 // The timestamp formatter this crate's build script `include!`s; not API.
-use pdfcer_model::civil_time;
 pub mod compare;
 pub mod deskew;
 pub use pdfcer_attach::doc_metadata;

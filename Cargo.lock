@@ -1477,9 +1477,11 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-geom",
  "pdfcer-json",
+ "pdfcer-metadata",
  "pdfcer-model",
  "pdfcer-prepress",
  "pdfcer-samples",
+ "pdfcer-session",
  "pdfcer-vector",
  "thiserror",
 ]
