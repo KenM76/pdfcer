@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 29899
+file pdfcer-core/src/edit.rs | 29160
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -239,12 +239,10 @@ fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::remove_bates | 102
 fn pdfcer-core/src/edit.rs::remove_fields_from_form | 293
 fn pdfcer-core/src/edit.rs::reshape_spec | 109
-fn pdfcer-core/src/edit.rs::reusable_sig_field | 153
 fn pdfcer-core/src/edit.rs::rewrite_oc_sections | 144
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
 fn pdfcer-forms/src/verbs/script.rs::set_field_script | 161
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
-fn pdfcer-core/src/edit.rs::sign_impl | 473
 fn pdfcer-core/src/edit.rs::stage_layer_edit | 100
 fn pdfcer-core/src/edit.rs::unembed_fonts | 135
 fn pdfcer-core/src/edit.rs::unshare_form | 129
@@ -275,8 +273,6 @@ fn pdfcer-core/src/edit/form_handle/widgets.rs::rotate_widget | 127
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 118
 fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
-fn pdfcer-core/src/edit/sign_handle/ltv.rs::add_validation_material | 201
-fn pdfcer-core/src/edit/sign_handle/sign.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
 fn pdfcer-structure/src/export/dxf.rs::tables | 116
@@ -490,7 +486,7 @@ fn pdfcer-text/src/text_extract/page.rs::report_font | 106
 fn pdfcer-text/src/text_extract/page.rs::show_code | 165
 fn pdfcer-vector/src/decompose.rs::operation | 512
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 781
+type pdfcer-core::EditSession | 773
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
 type pdfcer-render::Interpreter | 90

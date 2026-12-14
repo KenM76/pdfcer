@@ -55,6 +55,11 @@ to = "pdfcer-import"
 reason = "a visible signature draws an imported appearance image (signing feature)"
 
 [[edge]]
+from = "pdfcer-sign"
+to = "pdfcer-annot"
+reason = "signing a page appends its signature widget to the page's /Annots and finds a pre-placed widget through the annotation reader (signing feature)"
+
+[[edge]]
 from = "pdfcer-attach"
 to = "pdfcer-forms"
 reason = "the document-metadata scan and password history read field values"

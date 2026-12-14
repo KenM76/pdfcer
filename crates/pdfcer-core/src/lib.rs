@@ -138,8 +138,6 @@ pub use pdfcer_model::{
     content, crypto, document, filters, graph, lexer, linearization, object, objstm, page_tree,
     parser, recover, span, view, writer, xref,
 };
-#[cfg(feature = "signing")]
-use pdfcer_pkix::{asn1, cms};
 pub use pdfcer_pkix::{trust_chain, trust_store};
 pub use pdfcer_text::{
     block_layout, structure_bounds, structure_tree, tagged_layout, text_extract, text_state,

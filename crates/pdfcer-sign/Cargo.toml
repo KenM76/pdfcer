@@ -35,6 +35,7 @@ signing = [
     "dep:sha2",
     "dep:thiserror",
     "dep:pdfcer-import",
+    "dep:pdfcer-annot",
 ]
 
 # A feature crate of decision 230: model and leaf crates only, never
@@ -51,6 +52,8 @@ pdfcer-forms.workspace = true
 pdfcer-session.workspace = true
 # The visible-signature appearance image (SignRequest::appearance_image).
 pdfcer-import = { workspace = true, optional = true }
+# The signature widget lookup and /Annots append of the sign verbs.
+pdfcer-annot = { workspace = true, optional = true }
 thiserror = { version = "2", optional = true }
 # Same spec as pdfcer-model's lines; see pdfcer-core's sha2 comment for why
 # default-features = false is load-bearing.

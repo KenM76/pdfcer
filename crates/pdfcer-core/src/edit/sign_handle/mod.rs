@@ -9,6 +9,10 @@
 
 mod census;
 #[cfg(feature = "signing")]
+mod error;
+#[cfg(feature = "signing")]
+mod host;
+#[cfg(feature = "signing")]
 mod ltv;
 #[cfg(feature = "signing")]
 mod sign;

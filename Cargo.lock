@@ -1595,6 +1595,7 @@ dependencies = [
  "p256",
  "p384",
  "pbkdf2",
+ "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-import",

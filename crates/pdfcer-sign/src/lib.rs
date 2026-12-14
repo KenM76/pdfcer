@@ -47,6 +47,9 @@ pub mod signature;
 pub mod signature_verify;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod tst_info;
+#[cfg(feature = "signing")]
+#[doc(hidden)] // workspace-internal: pdfcer-core delegates to these bodies
+pub mod verbs;
 
 // The paths `sign` was written against inside pdfcer-core.
 #[cfg(feature = "signing")]
