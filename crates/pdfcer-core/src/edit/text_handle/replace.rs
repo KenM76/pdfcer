@@ -1,6 +1,7 @@
 //! Editing a text span in place, its preview, and the capability check.
 
 use super::{TextEdits, TextEditsMut};
+#[allow(unused_imports)] // doc links name EditSession
 use crate::edit::*;
 
 impl<'a> TextEdits<'a> {
@@ -60,43 +61,7 @@ impl<'a> TextEdits<'a> {
         req: &crate::text_edit::EditRequest,
         opts: &crate::text_edit::EditOptions,
     ) -> Result<crate::text_edit::TextEditPreview, crate::text_edit::EditError> {
-        let this = self.session;
-        use crate::text_edit::EditError as TeError;
-        use crate::text_edit::edit::{EditPlanTarget, PlanMode, plan_edit_with_records};
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(TeError::Encrypted);
-        }
-        if matches!(req.target, crate::text_edit::EditTarget::Form { .. }) {
-            return Err(TeError::Unsupported(
-                crate::text_edit::UnsupportedCause::InsideFormXObject { object: None },
-            ));
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(req.page_index)
-            .ok_or(TeError::PageIndex(req.page_index))?
-            .clone();
-        let target = EditPlanTarget::page(&page)?;
-        let (stream, recs) = this.page_text_walk(&page)?;
-        let plan = plan_edit_with_records(
-            &this.view(),
-            &target,
-            &stream,
-            &recs,
-            req,
-            opts,
-            PlanMode::Preview,
-        )?;
-        let mut preview = crate::text_edit::edit::preview_from_layout(
-            req.page_index,
-            plan.layout,
-            plan.report.disclosures,
-            plan.rewritten,
-            plan.font_program,
-        );
-        preview.cid_to_gid = plan.cid_to_gid;
-        Ok(preview)
+        pdfcer_text_edit::verbs::replace::edit_text_preview(self.session, req, opts)
     }
 
     /// Whether the run whose show operator `span` names can be edited at all
@@ -177,71 +142,6 @@ impl TextEditsMut<'_> {
         req: &crate::text_edit::EditRequest,
         opts: &crate::text_edit::EditOptions,
     ) -> Result<crate::text_edit::EditReport, crate::text_edit::EditError> {
-        let this = &mut *self.session;
-        use crate::text_edit::EditError as TeError;
-        use crate::text_edit::EditTarget;
-        use crate::text_edit::edit::{EditPlanTarget, PlanMode, plan_edit_with_records};
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(TeError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(req.page_index)
-            .ok_or(TeError::PageIndex(req.page_index))?
-            .clone();
-
-        // The page's own `/Contents` first, exactly as before `Pass 119.0`.
-        // Kept as its own branch rather than folded into the shared candidate
-        // search for one specific reason: this path reads the session's
-        // ALREADY-EDITED raw stream through `current_page_content`, which is
-        // what makes five sequential edits accumulate, and that read is not
-        // interchangeable with a fresh decode.
-        let mut page_attempt = if matches!(req.target, EditTarget::Auto | EditTarget::PageContents)
-        {
-            match page.contents.first().copied() {
-                Some(content_id) => {
-                    let (stream, recs) = this.page_text_walk(&page)?;
-                    let planned = EditPlanTarget::page(&page).and_then(|target| {
-                        plan_edit_with_records(
-                            &this.view(),
-                            &target,
-                            &stream,
-                            &recs,
-                            req,
-                            opts,
-                            PlanMode::Commit,
-                        )
-                    });
-                    match planned {
-                        Ok(plan) => return this.commit_page_text_edit(content_id, &page, plan),
-                        Err(e) => Some(e),
-                    }
-                }
-                None => None,
-            }
-        } else {
-            None
-        };
-        // A refusal that describes the RUN — a font-coverage refusal, an
-        // unsupported anchor — is the answer, and searching a second stream
-        // would replace a precise diagnosis with a vague one. Only "not in
-        // this buffer" lets the search continue. Same rule as the free
-        // function's `plan_edit_anywhere`, and it is spelled out in both
-        // places because the two paths must not drift on it.
-        if let Some(e) = page_attempt {
-            if crate::text_edit::edit::is_locational_error(&e) {
-                page_attempt = Some(e);
-            } else {
-                return Err(e);
-            }
-        }
-        if matches!(req.target, EditTarget::PageContents) {
-            return Err(page_attempt.unwrap_or({
-                TeError::Unsupported(crate::text_edit::UnsupportedCause::NoContents)
-            }));
-        }
-
-        this.edit_text_in_form(&page, req, opts, page_attempt)
+        pdfcer_text_edit::verbs::replace::edit_text(self.session, req, opts)
     }
 }

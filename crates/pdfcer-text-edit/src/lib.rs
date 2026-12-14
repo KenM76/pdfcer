@@ -121,6 +121,8 @@ pub(crate) mod size_span;
 pub use pdfcer_fonts::subset_augment;
 pub mod synth;
 pub(crate) mod unicode_map;
+#[doc(hidden)]
+pub mod verbs;
 pub mod workaround;
 
 pub use addtext::{

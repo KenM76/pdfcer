@@ -1,6 +1,7 @@
 //! Read-only style, font and repertoire previews for a text edit.
 
 use super::TextEdits;
+#[allow(unused_imports)] // doc links name EditSession and TextEditsMut
 use crate::edit::*;
 
 impl<'a> TextEdits<'a> {
@@ -32,29 +33,13 @@ impl<'a> TextEdits<'a> {
         pinned_span: Option<crate::span::ByteSpan>,
         want: crate::text_edit::StyleSynthesis,
     ) -> Result<crate::text_edit::StyleResolution, crate::text_edit::FormatError> {
-        let this = self.session;
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_style_resolution;
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        // The refusal is kept; the id is not needed. `current_page_content`
-        // reads the WHOLE `/Contents` list through the session view,
-        // so nothing downstream addresses the first stream by
-        // itself -- but "this page has nothing to edit" is still the honest
-        // operator-facing answer and it must not be lost with the binding.
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = this.current_page_content(page).map_err(FmtError::Content)?;
-        preview_style_resolution(&this.view(), page, &stream, find, pinned_span, want)
+        pdfcer_text_edit::verbs::preview::style_resolution(
+            &self.session.core,
+            page_index,
+            find,
+            pinned_span,
+            want,
+        )
     }
 
     /// Ask which RUNG the automatic style ladder would take for one run, and
@@ -90,27 +75,9 @@ impl<'a> TextEdits<'a> {
         want: impl Into<crate::text_edit::StyleTarget>,
         options: &crate::text_edit::FormatOptions,
     ) -> Result<crate::text_edit::StyleLadder, crate::text_edit::FormatError> {
-        let this = self.session;
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_style_ladder;
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = this.current_page_content(page).map_err(FmtError::Content)?;
-        preview_style_ladder(
-            &this.view(),
-            page,
-            &stream,
+        pdfcer_text_edit::verbs::preview::style_ladder(
+            &self.session.core,
+            page_index,
             find,
             pinned_span,
             want.into(),
@@ -138,27 +105,9 @@ impl<'a> TextEdits<'a> {
         options: &crate::text_edit::FormatOptions,
         donors: &[crate::font_embed::FontEmbedPlan],
     ) -> Result<crate::text_edit::StyleLadder, crate::text_edit::FormatError> {
-        let this = self.session;
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_style_ladder;
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = this.current_page_content(page).map_err(FmtError::Content)?;
-        preview_style_ladder(
-            &this.view(),
-            page,
-            &stream,
+        pdfcer_text_edit::verbs::preview::style_ladder(
+            &self.session.core,
+            page_index,
             find,
             pinned_span,
             want.into(),
@@ -217,29 +166,12 @@ impl<'a> TextEdits<'a> {
         find: &str,
         pinned_span: Option<crate::span::ByteSpan>,
     ) -> Result<crate::text_edit::FontPreflight, crate::text_edit::FormatError> {
-        let this = self.session;
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_font_resources;
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        // The refusal is kept; the id is not needed. `current_page_content`
-        // reads the WHOLE `/Contents` list through the session view,
-        // so nothing downstream addresses the first stream by
-        // itself -- but "this page has nothing to edit" is still the honest
-        // operator-facing answer and it must not be lost with the binding.
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = this.current_page_content(page).map_err(FmtError::Content)?;
-        preview_font_resources(&this.view(), page, &stream, find, pinned_span)
+        pdfcer_text_edit::verbs::preview::font_resources(
+            &self.session.core,
+            page_index,
+            find,
+            pinned_span,
+        )
     }
 
     /// [`EditSession::preview_font_resources`] for the text the caller is
@@ -269,30 +201,12 @@ impl<'a> TextEdits<'a> {
         pinned_span: Option<crate::span::ByteSpan>,
         candidate: &str,
     ) -> Result<crate::text_edit::FontPreflight, crate::text_edit::FormatError> {
-        let this = self.session;
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::preview_font_resources_for;
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = this.current_page_content(page).map_err(FmtError::Content)?;
-        preview_font_resources_for(
-            &this.view(),
-            page,
-            &stream,
+        pdfcer_text_edit::verbs::preview::font_resources_for(
+            &self.session.core,
+            page_index,
             find,
             pinned_span,
-            Some(candidate),
+            candidate,
         )
     }
 
@@ -376,26 +290,9 @@ impl<'a> TextEdits<'a> {
         pinned_span: Option<crate::span::ByteSpan>,
         opts: &crate::text_edit::EditOptions,
     ) -> Result<crate::text_edit::RunRepertoire, crate::text_edit::FormatError> {
-        let this = self.session;
-        use crate::text_edit::FormatError as FmtError;
-
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?;
-        if page.contents.is_empty() {
-            return Err(FmtError::Unsupported(
-                "the page has no /Contents to edit".to_owned(),
-            ));
-        }
-        let stream = this.current_page_content(page).map_err(FmtError::Content)?;
-        crate::text_edit::repertoire::run_repertoire(
-            &this.view(),
-            page,
-            &stream,
+        pdfcer_text_edit::verbs::preview::repertoire(
+            &self.session.core,
+            page_index,
             find,
             pinned_span,
             opts,

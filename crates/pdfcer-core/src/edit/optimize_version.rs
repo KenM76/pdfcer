@@ -6,19 +6,9 @@ use crate::graph::ObjectGraph;
 use crate::object::{Name, Object};
 
 impl EditSession {
-    /// The session's effective version: the base document's, raised by a
-    /// catalog `/Version` this session wrote (ISO 32000-2 §7.7.2, the
-    /// greater of header and catalog).
+    /// The session's effective version; see [`pdfcer_session::session::SessionCore::effective_version`].
     pub(crate) fn effective_version(&self) -> PdfVersion {
-        let base = self.core.base.version();
-        let written = self
-            .catalog_id()
-            .and_then(|id| self.value(id))
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"Version"))
-            .and_then(Object::as_name)
-            .and_then(|n| parse(n.as_bytes()));
-        written.map_or(base, |v| v.max(base))
+        self.core.effective_version()
     }
 
     /// The catalog writes an optimize plan commits: `/Version` set to
@@ -87,13 +77,4 @@ impl EditSession {
         });
         true
     }
-}
-
-/// A `/Version` name such as `1.4`.
-fn parse(name: &[u8]) -> Option<PdfVersion> {
-    let (major, minor) = std::str::from_utf8(name).ok()?.split_once('.')?;
-    Some(PdfVersion {
-        major: major.parse().ok()?,
-        minor: minor.parse().ok()?,
-    })
 }

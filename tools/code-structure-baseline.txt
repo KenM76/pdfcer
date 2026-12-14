@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 31281
+file pdfcer-core/src/edit.rs | 30597
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -221,7 +221,6 @@ fn pdfcer-core/src/edit.rs::embed_fonts | 121
 fn pdfcer-core/src/edit.rs::field_authoring_preflight | 111
 fn pdfcer-core/src/edit.rs::fill_text_field_inner | 206
 fn pdfcer-core/src/edit.rs::flatten_layers | 100
-fn pdfcer-core/src/edit.rs::format_text_in_form | 138
 fn pdfcer-core/src/edit.rs::group_deletion_preflight | 126
 fn pdfcer-core/src/edit.rs::ink_plan | 118
 fn pdfcer-core/src/edit.rs::merge_layers | 133
@@ -281,7 +280,6 @@ fn pdfcer-core/src/edit/sign_handle/ltv.rs::add_validation_material | 201
 fn pdfcer-core/src/edit/sign_handle/sign.rs::add_document_timestamp | 199
 fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
 fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
-fn pdfcer-core/src/edit/text_handle/format.rs::format_text | 127
 fn pdfcer-structure/src/export/dxf.rs::tables | 116
 fn pdfcer-fontsub/src/font_embed_missing.rs::classify | 186
 fn pdfcer-fontsub/src/font_embed_missing.rs::plan | 162

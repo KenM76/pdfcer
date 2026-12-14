@@ -12,7 +12,7 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, IndirectObject, Name, ObjId, Object, Stream};
 use pdfcer_model::page_tree::{self, PageTreeError};
 use pdfcer_model::span::ByteSpan;
-use pdfcer_model::view::StreamSource;
+use pdfcer_model::view::{DocumentView, StreamSource};
 
 use crate::history::{self, Entry, ObjectWrite};
 
@@ -224,6 +224,36 @@ impl SessionCore {
         Some(id)
     }
 
+    /// A read-only [`DocumentView`] of the working document: overlay,
+    /// deletions, base, and stream bytes from the base file or staging.
+    #[must_use]
+    pub fn view(&self) -> DocumentView<'_> {
+        DocumentView::with_source(
+            self,
+            StreamSource::Split {
+                base: self.base.bytes(),
+                staged: &self.staging,
+            },
+            self.effective_version(),
+        )
+    }
+
+    /// The document's PDF version as the working catalog states it:
+    /// `/Version` there, when higher than the header's, else the header's
+    /// (ISO 32000-1 7.5.2).
+    #[must_use]
+    pub fn effective_version(&self) -> pdfcer_model::PdfVersion {
+        let base = self.base.version();
+        let written = self
+            .catalog_id()
+            .and_then(|id| self.value(id))
+            .and_then(Object::as_dict)
+            .and_then(|d| d.get(b"Version"))
+            .and_then(Object::as_name)
+            .and_then(|n| parse_version(n.as_bytes()));
+        written.map_or(base, |v| v.max(base))
+    }
+
     /// Allocate the next object number for a created object, or `None`
     /// when the number space is exhausted. Never rewound on undo: §7.5.4
     /// never reuses a number, and rewinding could collide with a redo.
@@ -261,4 +291,12 @@ impl ObjectGraph for SessionCore {
         }
         .slice(stream.data_span)
     }
+}
+
+fn parse_version(name: &[u8]) -> Option<pdfcer_model::PdfVersion> {
+    let (major, minor) = std::str::from_utf8(name).ok()?.split_once('.')?;
+    Some(pdfcer_model::PdfVersion {
+        major: major.parse().ok()?,
+        minor: minor.parse().ok()?,
+    })
 }

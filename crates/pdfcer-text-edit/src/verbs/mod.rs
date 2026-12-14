@@ -1,0 +1,14 @@
+//! Text-edit verb bodies over the session base (decision 230).
+//!
+//! Workspace-internal: `pdfcer_core::edit::TextEdits` and `TextEditsMut` are
+//! the public surface, and each method there is a one-line delegator. A
+//! verb takes the [`SessionCore`](pdfcer_session::session::SessionCore) (read
+//! only) or any [`SessionHost`](pdfcer_session::apply::SessionHost), so the
+//! wrapper's commit hooks run exactly as when the body lived in core.
+
+pub mod fontwrites;
+pub mod format;
+pub mod host;
+pub mod preview;
+pub mod replace;
+pub mod splice;

@@ -270,7 +270,6 @@ mod optimize_version;
 pub(crate) mod region;
 pub use markup_respan::TextMarkupRespan;
 mod link;
-mod opacity_writes;
 pub use link::{LinkBorder, LinkBorderChange, LinkReading, LinkTarget, LinkTargetChange};
 pub(crate) mod deskew;
 mod undo_fold;
@@ -287,11 +286,9 @@ mod text_form_reshape;
 pub use text_form_reshape::FormTextOutcome;
 pub use widget_angle::WidgetTurn;
 mod image_stamp;
-mod ocr_refold;
 mod page_artwork;
 mod page_model;
 mod rc4_append;
-pub(crate) mod stream_localize;
 #[cfg(feature = "svg-import")]
 mod svg;
 mod xfa_fields;
@@ -388,16 +385,6 @@ use pdfcer_session::session::SessionCore;
 /// object's id, plus the writes creating those objects
 /// ([`EditSession::dr_font_objects`]).
 type DrFonts = (Vec<(crate::fontdata::Std14, ObjId)>, Vec<ObjectWrite>);
-
-/// A form text edit ready to commit: form id, patched form dictionary, new
-/// content, report, and the font writes.
-type FormEditParts = (
-    ObjId,
-    Dict,
-    Vec<u8>,
-    crate::text_edit::EditReport,
-    Vec<ObjectWrite>,
-);
 
 impl EditSession {
     /// The object a referrer writes to name the destination `name`, or
@@ -8081,23 +8068,6 @@ struct PageSplice {
     new_page_ids: Vec<ObjId>,
 }
 
-/// What the form scan in `format_text_in_form` carries out of its loop: the
-/// form's id and dictionary, the spliced content, the report, and — since
-/// `Pass 162.0` — a `/Font` resource the plan requires to be created.
-///
-/// Named rather than written inline because clippy is right that five
-/// positional elements is past the point of self-explanation, and because the
-/// fifth was added by a later Pass: a tuple that grows is a tuple whose reader
-/// has to count commas to find out which field moved.
-type FormatFormHit = (
-    ObjId,
-    Dict,
-    Vec<u8>,
-    crate::text_edit::FormatReport,
-    Option<crate::text_edit::format::CreatedFont>,
-    Vec<crate::text_edit::opacity::CreatedAlpha>,
-);
-
 impl EditSession {
     /// Open an editing session over `doc`.
     ///
@@ -8329,14 +8299,7 @@ impl EditSession {
     /// writer the staging buffer under its own contract.
     #[must_use]
     pub fn view(&self) -> DocumentView<'_> {
-        DocumentView::with_source(
-            self,
-            StreamSource::Split {
-                base: self.core.base.bytes(),
-                staged: &self.core.staging,
-            },
-            self.effective_version(),
-        )
+        self.core.view()
     }
 
     // -- the save-time diff ------------------------------------------
@@ -8912,462 +8875,13 @@ impl EditSession {
 
     // -- in-place page-text editing (Pass 14.3 §0.2) ------------------
 
-    /// Commit a planned page-content edit as one command: the new content,
-    /// any font program writes and any fallback resource the plan creates.
-    fn commit_page_text_edit(
-        &mut self,
-        content_id: ObjId,
-        page: &Page,
-        mut plan: crate::text_edit::edit::EditPlan,
-    ) -> Result<crate::text_edit::EditReport, crate::text_edit::EditError> {
-        let commit_failed = |detail: String| {
-            crate::text_edit::EditError::Unsupported(
-                crate::text_edit::UnsupportedCause::CommitFailed { detail },
-            )
-        };
-        let mut prior = self.revisions(std::mem::take(&mut plan.font_writes))?;
-        if let Some(created) = plan.created_font.take() {
-            let (writes, shared) = self
-                .font_resource_writes(page.id, true, &created)
-                .map_err(commit_failed)?;
-            prior.extend(writes);
-            if shared {
-                let note = crate::text_edit::fallback::SHARED_RESOURCES_NOTE.to_owned();
-                plan.report.disclosures.push(note);
-            }
-        }
-        let (command, decoupled) = self
-            .text_edit_command(
-                CommandKind::EditText,
-                content_id,
-                page,
-                plan.new_content,
-                prior,
-                &mut plan.report.disclosures,
-            )
-            .map_err(|e| commit_failed(e.to_string()))?;
-        if let Some(d) = decoupled {
-            plan.report.content_object = d.content_object;
-            plan.report.extra_objects_emptied = d.emptied;
-        }
-        self.commit(command);
-        self.take_structure_notes(&mut plan.report.disclosures);
-        Ok(plan.report)
-    }
-
-    /// The form-XObject half of [`Self::edit_text`] (`Pass 119.0`): try each
-    /// form the page paints, in `Do` order, and commit the first one that
-    /// yields an edit.
-    ///
-    /// Split out rather than inlined because the two halves differ in the one
-    /// place that matters — **which object the command rewrites, and with what
-    /// dictionary**. A page content stream's dictionary holds nothing but
-    /// `/Length`, so its replacement is built from scratch; a form XObject's
-    /// dictionary IS the object (`/Subtype`, `/BBox`, `/Matrix`,
-    /// `/Resources`), so its replacement is the original dictionary with three
-    /// corrections. Sharing one function would mean a runtime branch on that
-    /// difference inside code whose whole job is to be undoable.
-    ///
-    /// `page_error` is the page stream's locational failure, carried so that a
-    /// document where nothing matches anywhere reports the page's error rather
-    /// than the last form's — the caller asked about text on a page, and
-    /// "not found on this page" is the answer they can act on.
-    fn edit_text_in_form(
-        &mut self,
-        page: &Page,
-        req: &crate::text_edit::EditRequest,
-        opts: &crate::text_edit::EditOptions,
-        page_error: Option<crate::text_edit::EditError>,
-    ) -> Result<crate::text_edit::EditReport, crate::text_edit::EditError> {
-        use crate::text_edit::EditError as TeError;
-        use crate::text_edit::edit::{is_locational_error, plan_edit_target};
-        use crate::text_edit::forms;
-
-        let scan = forms::scan_page_forms(&self.view(), page);
-        let mut map = forms::invocation_map(&self.view());
-        let mut seen: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-        let mut first_locational = page_error;
-        // The SEARCH runs in the loop; the COMMIT happens once, after it
-        // (R179/R49). A `commit` inside the loop would be a command per
-        // iteration -- harmless while the loop returns on its first success,
-        // and a latent defect the moment somebody makes it continue, which is
-        // exactly the shape `import_form_data` shipped. The gate that names
-        // this is `tools/check-one-commit-per-command.py`, and it found this
-        // function on the day it was written.
-        let mut found: Option<FormEditParts> = None;
-        for form in scan.forms {
-            if let crate::text_edit::EditTarget::Form { object } = req.target
-                && form.id.num != object
-            {
-                continue;
-            }
-            if !seen.insert(form.id.num) {
-                continue;
-            }
-            // The SESSION view, so a second edit to the same form composes on
-            // top of the first exactly as a second edit to a page's content
-            // does. A staged form stream carries no `/Filter` (see
-            // `make_form_stream`), so the decode inside `from_form` is a
-            // no-op on it and the raw staged bytes come back verbatim.
-            let Ok(stream) = crate::content::ContentStream::from_form(&self.view(), form.id) else {
-                continue;
-            };
-            let invocations = map.remove(&form.id.num).unwrap_or_default();
-            let form_id = form.id;
-            let form_dict = form.dict.clone();
-            let target = crate::text_edit::edit::EditPlanTarget::form(form, invocations);
-            match plan_edit_target(&self.view(), &target, &stream, req, opts) {
-                Ok(plan) => {
-                    found = Some(self.form_plan_parts(form_id, form_dict, plan)?);
-                    break;
-                }
-                Err(e) if is_locational_error(&e) => {
-                    if first_locational.is_none() {
-                        first_locational = Some(e);
-                    }
-                }
-                Err(e) => return Err(e),
-            }
-        }
-        let Some((form_id, form_dict, new_content, report, writes)) = found else {
-            return Err(first_locational.unwrap_or_else(|| TeError::no_match(req.find.clone())));
-        };
-        let mut command = self.form_edit_command(form_id, &form_dict, new_content);
-        command.objects.extend(writes);
-        self.commit(command);
-        Ok(report)
-    }
-
-    /// A successful form plan's commit parts: its font writes, plus any
-    /// fallback resource bound into the form's own dictionary.
-    fn form_plan_parts(
-        &mut self,
-        form_id: ObjId,
-        mut form_dict: Dict,
-        mut plan: crate::text_edit::edit::EditPlan,
-    ) -> Result<FormEditParts, crate::text_edit::EditError> {
-        let mut writes = self.revisions(std::mem::take(&mut plan.font_writes))?;
-        if let Some(created) = plan.created_font.take() {
-            let notes = &mut plan.report.disclosures;
-            writes.extend(self.form_fallback_writes(form_id, &mut form_dict, &created, notes)?);
-        }
-        Ok((form_id, form_dict, plan.new_content, plan.report, writes))
-    }
-
-    /// The writes binding a fallback face's new resource into a form's own
-    /// `/Resources` (no inheritance, §8.10.1). A patched form dictionary goes
-    /// into `form_dict`, never into a second write for the form's id.
-    fn form_fallback_writes(
-        &mut self,
-        form_id: ObjId,
-        form_dict: &mut Dict,
-        created: &crate::text_edit::format::CreatedFont,
-        disclosures: &mut Vec<String>,
-    ) -> Result<Vec<ObjectWrite>, crate::text_edit::EditError> {
-        let (writes, shared) =
-            self.font_resource_writes(form_id, false, created)
-                .map_err(|detail| {
-                    crate::text_edit::EditError::Unsupported(
-                        crate::text_edit::UnsupportedCause::CommitFailed { detail },
-                    )
-                })?;
-        if shared {
-            disclosures.push(crate::text_edit::fallback::SHARED_RESOURCES_NOTE.to_owned());
-        }
-        let mut out = Vec::new();
-        for w in writes {
-            match (w.id == form_id, w.after) {
-                (true, Some(Object::Dict(d))) => *form_dict = d,
-                (_, after) => out.push(ObjectWrite { after, ..w }),
-            }
-        }
-        Ok(out)
-    }
-
-    /// `writes` as revisions of the session's current objects, so undo
-    /// restores whatever each held before.
+    /// Stage revised font programs as object writes
+    /// (`pdfcer_text_edit::verbs::fontwrites::revisions`).
     fn revisions(
         &mut self,
-        mut writes: crate::text_edit::edit::FontWrites,
+        writes: crate::text_edit::edit::FontWrites,
     ) -> Result<Vec<ObjectWrite>, crate::text_edit::edit::EditError> {
-        // A program this session minted is replaced in place, never stacked
-        // (decision 173 §6): its numbers are reused.
-        writes.assign(
-            |old| match old.filter(|id| self.core.base.get(*id).is_none()) {
-                Some(id) => Ok(id),
-                None => self.alloc_number().map(|n| ObjId::new(n, 0)).map_err(|_| {
-                    crate::text_edit::edit::EditError::Unsupported(
-                        crate::text_edit::cause::UnsupportedCause::ObjectNumbersExhausted,
-                    )
-                }),
-            },
-        )?;
-        let mut objects = writes.objects;
-        for (id, dict, bytes) in writes.streams {
-            let data_span = self.stage_bytes(&bytes);
-            objects.push((id, Object::Stream(Stream { dict, data_span })));
-        }
-        Ok(objects
-            .into_iter()
-            .map(|(id, after)| ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(after),
-            })
-            .collect())
-    }
-
-    /// The one [`Command`] that replaces an edited **form XObject's** content
-    /// (`Pass 119.0`), staged into this session's buffer.
-    ///
-    /// The sibling of [`Self::text_edit_command`], and deliberately simpler:
-    /// there are no sibling streams to collapse, because a form XObject is
-    /// exactly one stream (§8.10.1) and cannot be split across an array the
-    /// way a page's `/Contents` can. Its `before` value is whatever the
-    /// session currently holds for the object — a prior form edit's staged
-    /// stream, or `None` meaning "read through to the base" — so undo restores
-    /// the exact prior state and the §11.1 save-time diff sees an
-    /// edited-then-undone form as unchanged.
-    fn form_edit_command(
-        &mut self,
-        form_id: ObjId,
-        form_dict: &Dict,
-        new_content: Vec<u8>,
-    ) -> Command {
-        use crate::text_edit::edit::make_form_stream;
-        let before = self.core.state.get(&form_id).cloned();
-        let len = new_content.len();
-        let span = self.stage_bytes(&new_content);
-        Command {
-            kind: CommandKind::EditText,
-            objects: vec![ObjectWrite {
-                id: form_id,
-                before,
-                after: Some(make_form_stream(form_dict, span, len)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        }
-    }
-
-    /// Build the writes that create a new `/Font` resource under `key`,
-    /// bound into `owner`'s `/Resources` `/Font` (`Pass 162.0`).
-    ///
-    /// Returns the extra [`ObjectWrite`]s to append to the command, plus a
-    /// replacement `owner` dictionary when the binding had to be made
-    /// **inside** it (because its `/Resources`, or that dictionary's `/Font`,
-    /// is a direct value rather than a reference).
-    ///
-    /// # Why a shared `/Resources` is PATCHED IN PLACE and not cloned
-    ///
-    /// A page's `/Resources` is very often an indirect object shared by every
-    /// page a producer emitted, and the same is true of the `/Font`
-    /// sub-dictionary. There are exactly two ways to add an entry:
-    ///
-    /// * **Patch the shared object.** Every page sharing it gains one extra
-    ///   `/Font` entry. That entry is **unreferenced** on those pages — no
-    ///   content stream there names `pdfceFn` — so nothing about how they
-    ///   render changes. The cost is a few bytes and a resource an inspector
-    ///   can see.
-    /// * **Clone it for this page.** The page stops sharing, which is a
-    ///   *structural rewrite of the document performed as a side effect of a
-    ///   text restyle* — precisely what project rule 3 forbids. It also
-    ///   silently de-duplicates a producer's deliberate sharing, growing the
-    ///   file by the size of the whole resource dictionary, and it changes
-    ///   what a later edit to the shared dictionary reaches.
-    ///
-    /// pdfcer patches. An unreferenced extra entry is inert; an unrequested
-    /// structural change is not. The sharing IS disclosed by the caller so the
-    /// operator is not surprised by a diff touching an object they associate
-    /// with other pages.
-    ///
-    /// # Depth
-    ///
-    /// Four shapes have to be handled and all four occur in real files:
-    /// `/Resources` direct or indirect, crossed with `/Font` present or
-    /// absent. A missing `/Font` is created; a missing `/Resources` is created
-    /// as a direct dictionary, since a page with no resources at all has
-    /// nothing to share.
-    fn font_resource_writes(
-        &mut self,
-        owner_id: ObjId,
-        may_inherit: bool,
-        created: &crate::text_edit::format::CreatedFont,
-    ) -> Result<(Vec<ObjectWrite>, bool), String> {
-        let font_id = ObjId::new(self.alloc_number().map_err(|e| e.to_string())?, 0);
-        for _ in 1..created.object_count() {
-            self.alloc_number().map_err(|e| e.to_string())?;
-        }
-        let (font, rest) = created.build(font_id, |bytes| self.stage_bytes(bytes))?;
-        // `self.graph()`, not `self.core.base`: the resource dictionary may
-        // already have been edited earlier in this session, and binding
-        // against the base revision would drop those edits when this write
-        // replaces the object.
-        let (mut objects, shared) = crate::text_edit::addtext::bind_font_resource(
-            &self.graph(),
-            owner_id,
-            may_inherit,
-            &created.key,
-            font_id,
-            font,
-        );
-        objects.extend(rest);
-        let writes = objects
-            .into_iter()
-            .map(|(id, value)| ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(value),
-            })
-            .collect();
-        Ok((writes, shared))
-    }
-
-    /// The form-XObject half of [`Self::format_text`] (`Pass 119.2`).
-    ///
-    /// Structurally identical to [`Self::edit_text_in_form`] — search the
-    /// forms the page paints in `Do` order, plan against each, **commit once
-    /// after the loop** (R179/R49) — and kept as its own function for the same
-    /// reason the free-function twins are: the two differ only in the plan and
-    /// error types, and a generic seam over two error enums would cost more in
-    /// indirection than the duplication saves.
-    fn format_text_in_form(
-        &mut self,
-        page: &Page,
-        req: &crate::text_edit::FormatRequest,
-        opts: &crate::text_edit::FormatOptions,
-        page_error: Option<crate::text_edit::FormatError>,
-    ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        use crate::text_edit::FormatError as FmtError;
-        use crate::text_edit::format::{is_locational_format_error, plan_format_on};
-        use crate::text_edit::forms;
-
-        let scan = forms::scan_page_forms(&self.view(), page);
-        let mut map = forms::invocation_map(&self.view());
-        let mut seen: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-        let mut first_locational = page_error;
-        let mut found: Option<FormatFormHit> = None;
-        for form in scan.forms {
-            if let crate::text_edit::EditTarget::Form { object } = req.target
-                && form.id.num != object
-            {
-                continue;
-            }
-            if !seen.insert(form.id.num) {
-                continue;
-            }
-            let Ok(stream) = crate::content::ContentStream::from_form(&self.view(), form.id) else {
-                continue;
-            };
-            let invocations = map.remove(&form.id.num).unwrap_or_default();
-            let form_id = form.id;
-            let form_dict = form.dict.clone();
-            let target = crate::text_edit::edit::EditPlanTarget::form(form, invocations);
-            match plan_format_on(&self.view(), &target, &stream, req, opts) {
-                Ok(plan) => {
-                    found = Some((
-                        form_id,
-                        form_dict,
-                        plan.new_content,
-                        plan.report,
-                        plan.created_font,
-                        plan.created_alphas,
-                    ));
-                    break;
-                }
-                Err(e) if is_locational_format_error(&e) => {
-                    if first_locational.is_none() {
-                        first_locational = Some(e);
-                    }
-                }
-                Err(e) => return Err(e),
-            }
-        }
-        let Some((form_id, form_dict, new_content, mut report, created, alphas)) = found else {
-            return Err(first_locational.unwrap_or_else(|| FmtError::NoMatch(req.find.clone())));
-        };
-        // `Pass 162.0`, the form half. The resource is bound BEFORE the
-        // stream is built, so `form_edit_command` serialises the already
-        // patched dictionary. Building the stream first and patching after
-        // would put two writes for one object id in one command, where the
-        // later silently wins and which one that is depends on ordering
-        // nobody stated.
-        //
-        // `may_inherit` is FALSE: a form XObject carries its own `/Resources`
-        // (§8.10.1) and has no `/Parent` chain to inherit one from -- walking
-        // one would be walking the page tree from an object that is not in it.
-        let mut form_dict = form_dict;
-        let mut extra: Vec<ObjectWrite> = Vec::new();
-        if let Some(created) = created {
-            let font_id = ObjId::new(
-                self.alloc_number()
-                    .map_err(|e| FmtError::Unsupported(format!("{e}")))?,
-                0,
-            );
-            for _ in 1..created.object_count() {
-                self.alloc_number()
-                    .map_err(|e| FmtError::Unsupported(format!("{e}")))?;
-            }
-            let (font, rest) = created
-                .build(font_id, |bytes| self.stage_bytes(bytes))
-                .map_err(FmtError::Unsupported)?;
-            let (mut objects, shared) = crate::text_edit::addtext::bind_font_resource(
-                &self.graph(),
-                form_id,
-                false,
-                &created.key,
-                font_id,
-                font,
-            );
-            objects.extend(rest);
-            for (id, value) in objects {
-                if id == form_id {
-                    // The binder returned the FORM'S OWN dictionary,
-                    // patched — which happens whenever the form's
-                    // `/Resources` is a direct value. It must NOT be written
-                    // as a plain dictionary: a form XObject is a STREAM, and
-                    // emitting a bare dict for its id would replace the whole
-                    // form with something that has no content at all.
-                    //
-                    // It is also the id `form_edit_command` is about to write.
-                    // Two writes for one id in one command means the later
-                    // silently wins, and which one that is depends on ordering
-                    // nobody stated. So it is fed into the stream rebuild
-                    // instead of appended beside it.
-                    if let Object::Dict(d) = value {
-                        form_dict = d;
-                    }
-                    continue;
-                }
-                extra.push(ObjectWrite {
-                    id,
-                    before: self.core.state.get(&id).cloned(),
-                    after: Some(value),
-                });
-            }
-            if shared {
-                report.disclosures.push(
-                    "font: the new font resource was added to a FORM XObject's /Resources. If \
-                     that form is drawn in more than one place, every one of them shares this \
-                     dictionary -- the entry is unreferenced except by the run that was \
-                     restyled, so nothing else changes how it draws."
-                        .to_owned(),
-                );
-            }
-        }
-        self.bind_form_alpha_writes(
-            &mut extra,
-            form_id,
-            &mut form_dict,
-            &alphas,
-            &mut report.disclosures,
-        );
-        let mut command =
-            self.form_edit_command_kind(CommandKind::FormatText, form_id, &form_dict, new_content);
-        command.objects.extend(extra);
-        self.commit(command);
-        self.take_structure_notes(&mut report.disclosures);
-        Ok(report)
+        pdfcer_text_edit::verbs::fontwrites::revisions(&mut self.core, writes)
     }
 
     /// **Give this page its own private copy of a shared form XObject**, so a
@@ -11812,9 +11326,9 @@ impl EditSession {
         Ok(out)
     }
 
-    /// [`Self::form_edit_command`] with a caller-chosen [`CommandKind`], so a
-    /// node drag inside a form appears in the undo history as a node drag
-    /// rather than as a text edit.
+    /// The one [`Command`] that replaces an edited form XObject's content,
+    /// labelled `kind` so a node drag inside a form is a node drag in the undo
+    /// history (`pdfcer_text_edit::verbs::splice::form_edit_command`).
     fn form_edit_command_kind(
         &mut self,
         kind: CommandKind,
@@ -11822,20 +11336,13 @@ impl EditSession {
         form_dict: &Dict,
         new_content: Vec<u8>,
     ) -> Command {
-        use crate::text_edit::edit::make_form_stream;
-        let before = self.core.state.get(&form_id).cloned();
-        let len = new_content.len();
-        let span = self.stage_bytes(&new_content);
-        Command {
+        pdfcer_text_edit::verbs::splice::form_edit_command(
+            &mut self.core,
             kind,
-            objects: vec![ObjectWrite {
-                id: form_id,
-                before,
-                after: Some(make_form_stream(form_dict, span, len)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        }
+            form_id,
+            form_dict,
+            new_content,
+        )
     }
 
     fn vector_surgery(
@@ -12263,219 +11770,28 @@ impl EditSession {
         crate::content::ContentStream::from_page(&self.view(), page)
     }
 
-    /// Build the one [`Command`] that replaces `content_id` with the freshly
-    /// spliced `new_content` (staged into this session's buffer as a raw
-    /// stream) and empties every OTHER content stream on a multi-stream page
-    /// that currently carries a payload.
-    ///
-    /// Shared by [`Self::edit_text`] and [`Self::format_text`]; the only
-    /// difference between a REPLACE and a FORMAT command is the
-    /// [`CommandKind`] label. The whole edited content lives in the first
-    /// object (`content_id == page.contents[0]`), because the caller splices
-    /// the WHOLE `/Contents` list concatenated and writes the result here — so
-    /// every non-empty extra (`contents[1..]`) was folded into it and MUST be
-    /// emptied, or the folded run renders twice.
-    ///
-    /// Before any fold, an edit whose changed bytes all lie inside one
-    /// unshared stream rewrites that stream alone and leaves the rest of the
-    /// page as it is (`Self::localized_text_edit_command`, request G141).
-    ///
-    /// # The sweep runs on EVERY surgery, not only the first (`Pass 251.0`)
-    ///
-    /// Every surgery empties each extra content stream whose current payload is
-    /// non-empty: `add_text`, `add_image` and `paste_objects` append a non-empty
-    /// extra after the first rewrite. `before` comes from the overlay, so undo
-    /// restores it; an already-empty extra is skipped.
+    /// The command that rewrites `content_id` (a stream of `page`) to
+    /// `new_content`, with the `prior` writes riding in it
+    /// (`pdfcer_text_edit::verbs::splice::text_edit_command`).
     fn text_edit_command(
         &mut self,
         kind: CommandKind,
         content_id: ObjId,
         page: &Page,
         new_content: Vec<u8>,
-        mut prior: Vec<ObjectWrite>,
+        prior: Vec<ObjectWrite>,
         disclosures: &mut Vec<String>,
     ) -> Result<(Command, Option<DecoupledContent>), EditError> {
-        use pdfcer_model::authoring::make_raw_stream;
-        let is_page_stream = page.contents.first() == Some(&content_id);
-        let shared = if is_page_stream {
-            self.content_streams_shared_with_other_pages(page)?
-        } else {
-            BTreeSet::new()
-        };
-        if is_page_stream
-            && let Some(local) = self.localized_text_edit_command(
-                kind,
-                &page.contents,
-                &new_content,
-                &shared,
-                &mut prior,
-                disclosures,
-            )
-        {
-            return Ok(local);
-        }
-        if !shared.is_empty() {
-            let decoupled = self.decoupled_text_edit_command(
-                kind,
-                content_id,
-                page,
-                &new_content,
-                &shared,
-                prior,
-            )?;
-            disclosures.push(crate::text_edit::edit::SHARED_CONTENT_DISCLOSURE.to_owned());
-            return Ok(decoupled);
-        }
-        if is_page_stream
-            && let Some(r) = crate::ocr::refold::refold(&self.view(), &page.contents, &new_content)
-        {
-            return Ok(self.refolded_command(kind, content_id, r, prior, disclosures));
-        }
-        let content_before = self.core.state.get(&content_id).cloned();
-
-        let len = new_content.len();
-        let span = self.stage_bytes(&new_content);
-        let mut objects = vec![ObjectWrite {
-            id: content_id,
-            before: content_before,
-            after: Some(make_raw_stream(span, len)),
-        }];
-        objects.append(&mut prior);
-
-        objects.extend(self.empty_folded_extras(page, content_id));
-
-        Ok((
-            Command {
-                kind,
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            },
-            None,
-        ))
-    }
-
-    /// Writes emptying every extra `/Contents` stream (all but `content_id`)
-    /// whose current payload is non-empty: the splice folded the whole list
-    /// into `content_id`, so a non-empty extra would draw twice. Checked per
-    /// surgery because `add_text`/`add_image`/`paste_objects` append a fresh
-    /// extra after the first rewrite.
-    fn empty_folded_extras(&mut self, page: &Page, content_id: ObjId) -> Vec<ObjectWrite> {
-        use pdfcer_model::authoring::make_raw_stream;
-        let mut extras = Vec::new();
-        for id in page.contents.iter().skip(1) {
-            if *id == content_id {
-                continue;
-            }
-            let nonempty =
-                matches!(self.value(*id), Some(Object::Stream(s)) if s.data_span.len > 0);
-            if nonempty {
-                let empty = self.stage_bytes(&[]);
-                extras.push(ObjectWrite {
-                    id: *id,
-                    before: self.core.state.get(id).cloned(),
-                    after: Some(make_raw_stream(empty, 0)),
-                });
-            }
-        }
-        extras
-    }
-
-    /// The streams in `page`'s `/Contents` that at least one OTHER page also
-    /// draws. Such a stream must never be rewritten or emptied by an edit to
-    /// `page` alone.
-    fn content_streams_shared_with_other_pages(
-        &self,
-        page: &Page,
-    ) -> Result<BTreeSet<ObjId>, EditError> {
-        let mine: BTreeSet<ObjId> = page.contents.iter().copied().collect();
-        let mut shared = BTreeSet::new();
-        for other in self.pages()?.iter().filter(|p| p.id != page.id) {
-            shared.extend(other.contents.iter().filter(|id| mine.contains(id)));
-        }
-        Ok(shared)
-    }
-
-    /// [`Self::text_edit_command`] for a page drawing a stream another page
-    /// also draws: the new content goes into `contents[0]` when that stream is
-    /// this page's alone, otherwise into a fresh stream; the page's
-    /// `/Contents` becomes that one stream; exclusive extras are emptied and
-    /// shared ones left for the pages that still draw them.
-    ///
-    /// A write in `prior` to the page dictionary itself (a `/Font` resource
-    /// added inline) is merged with the `/Contents` change rather than
-    /// duplicated, so neither overwrites the other.
-    fn decoupled_text_edit_command(
-        &mut self,
-        kind: CommandKind,
-        content_id: ObjId,
-        page: &Page,
-        new_content: &[u8],
-        shared: &BTreeSet<ObjId>,
-        mut prior: Vec<ObjectWrite>,
-    ) -> Result<(Command, Option<DecoupledContent>), EditError> {
-        use pdfcer_model::authoring::make_raw_stream;
-        let target = if shared.contains(&content_id) {
-            ObjId::new(self.alloc_number()?, 0)
-        } else {
-            content_id
-        };
-        let span = self.stage_bytes(new_content);
-        let mut objects = vec![ObjectWrite {
-            id: target,
-            before: self.core.state.get(&target).cloned(),
-            after: Some(make_raw_stream(span, new_content.len())),
-        }];
-        let mut emptied = 0u64;
-        for id in page.contents.iter().collect::<BTreeSet<_>>() {
-            if *id == target || shared.contains(id) {
-                continue;
-            }
-            let nonempty =
-                matches!(self.value(*id), Some(Object::Stream(s)) if s.data_span.len > 0);
-            if nonempty {
-                let empty = self.stage_bytes(&[]);
-                objects.push(ObjectWrite {
-                    id: *id,
-                    before: self.core.state.get(id).cloned(),
-                    after: Some(make_raw_stream(empty, 0)),
-                });
-                emptied += 1;
-            }
-        }
-        let page_write = match prior.iter().position(|w| w.id == page.id) {
-            Some(i) => prior.remove(i),
-            None => ObjectWrite {
-                id: page.id,
-                before: self.core.state.get(&page.id).cloned(),
-                after: self.value(page.id).cloned(),
-            },
-        };
-        let Some(Object::Dict(mut dict)) = page_write.after else {
-            return Err(EditError::NotADictionary {
-                id: page.id,
-                key: "Contents",
-            });
-        };
-        dict.insert(Name::from(b"Contents"), Object::Reference(target));
-        objects.push(ObjectWrite {
-            id: page.id,
-            before: page_write.before,
-            after: Some(Object::Dict(dict)),
-        });
-        objects.append(&mut prior);
-        Ok((
-            Command {
-                kind,
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            },
-            Some(DecoupledContent {
-                content_object: target.num,
-                emptied,
-            }),
-        ))
+        pdfcer_text_edit::verbs::splice::text_edit_command(
+            &mut self.core,
+            kind,
+            content_id,
+            page,
+            new_content,
+            prior,
+            disclosures,
+        )
+        .map_err(EditError::from)
     }
 
     // -- internals ------------------------------------------------------
@@ -38535,12 +37851,7 @@ fn reject_dotted_partial(partial: &str) -> Result<(), EditError> {
     forms_author::validate_partial_name(partial).map_err(Into::into)
 }
 
-/// Where a decoupled page-content edit actually wrote, so the verb's report
-/// names that stream rather than the shared one it left alone.
-struct DecoupledContent {
-    content_object: u32,
-    emptied: u64,
-}
+use pdfcer_text_edit::verbs::splice::DecoupledContent;
 
 /// A one-item [`crate::vector::ObjectClip`] carrying an authored markup
 /// appearance as page content, for [`EditSession::add_markup_as_content`].
