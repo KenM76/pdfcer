@@ -3,8 +3,8 @@
 //! (ISO 14289-1 §7.1 ¶8), and the `pdfuaid` identification (ISO 14289-1 §5,
 //! ISO 14289-2 §5).
 
-use super::info_entries::Metadata;
-use super::xmp_rewrite::{self, Change, Packet, Policy, Property, Shape};
+use pdfcer_metadata::verbs::Metadata;
+use pdfcer_metadata::xmp_rewrite::{self, Change, Packet, Policy, Property, Shape};
 use super::{Command, CommandKind, EditError, EditSession, InfoField, ObjectWrite, PermissionBit};
 use crate::PdfVersion;
 use crate::object::{Dict, Name, ObjId, Object, Stream};

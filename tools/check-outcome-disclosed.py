@@ -224,7 +224,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "FieldRename"),
     # `Pass 660.0`, registered with the struct. `xmp` is the only place an
     # operator learns the packet was left disagreeing with `/Info`.
-    ("crates/pdfcer-core/src/edit/info_entries.rs", "InfoEditOutcome"),
+    ("crates/pdfcer-metadata/src/info.rs", "InfoEditOutcome"),
 ]
 
 # `Struct::field` -> why no shell reads it. A reason is mandatory: see the

@@ -934,6 +934,7 @@ dependencies = [
  "pdfcer-image-codec",
  "pdfcer-import",
  "pdfcer-json",
+ "pdfcer-metadata",
  "pdfcer-model",
  "pdfcer-ocr",
  "pdfcer-ocr-addons",
@@ -955,7 +956,6 @@ dependencies = [
  "pdfcer-threed",
  "pdfcer-vector",
  "pdfcer-xfa",
- "roxmltree",
  "sha2",
  "thiserror",
 ]
@@ -1101,6 +1101,16 @@ name = "pdfcer-json"
 version = "0.196.0"
 dependencies = [
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-metadata"
+version = "0.196.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "pdfcer-session",
+ "roxmltree",
 ]
 
 [[package]]

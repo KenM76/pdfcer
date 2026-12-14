@@ -36,6 +36,7 @@ resolver = "3"
 members = [
     "crates/pdfcer-model",
     "crates/pdfcer-session",
+    "crates/pdfcer-metadata",
     "crates/pdfcer-import",
     "crates/pdfcer-attach",
     "crates/pdfcer-pagemarks",
@@ -163,6 +164,7 @@ license = "MIT"
 # [workspace.package] version or the next build fails to resolve.
 pdfcer-model = { path = "crates/pdfcer-model", version = "0.196.0" }
 pdfcer-session = { path = "crates/pdfcer-session", version = "0.196.0" }
+pdfcer-metadata = { path = "crates/pdfcer-metadata", version = "0.196.0" }
 pdfcer-import = { path = "crates/pdfcer-import", version = "0.196.0" }
 pdfcer-attach = { path = "crates/pdfcer-attach", version = "0.196.0" }
 pdfcer-pagemarks = { path = "crates/pdfcer-pagemarks", version = "0.196.0" }

@@ -260,7 +260,7 @@ pub use pdfua_fix::{
 };
 pub use pdfua_title::{DocTitleOutcome, DocTitleSource};
 pub use print_decoration::{PrintDecoration, PrintDecorationReport};
-mod info_entries;
+mod info_edit;
 pub(crate) mod lower_version;
 mod markup_respan;
 mod metadata_remove;
@@ -300,15 +300,14 @@ mod xfa_fields;
 mod xfa_fill;
 mod xfa_materialize;
 mod xfa_sync;
-mod xmp_rewrite;
 
 pub use button_icon::ButtonIconEdit;
 use checkpoint::Entry;
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
 use foreign_button::ButtonSlot;
-pub use info_entries::{
-    AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoValue,
+pub use pdfcer_metadata::{
+    AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue,
     ReservedInfoKey, SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions,
 };
 use insert_outline::catalog_has;
@@ -7721,24 +7720,6 @@ fn vector_object_as_path(
     }
 }
 
-/// A decoded PDF text string, and whether the decode was exact.
-///
-/// Returned by [`EditSession::info_text`] so a front end can show the
-/// value **and** know whether showing it back to the user and saving it
-/// again would be lossless — see [`decode_text_string`] for why that is
-/// currently a real question.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct InfoText {
-    /// The text. Bytes with no known mapping appear as U+FFFD.
-    pub text: String,
-    /// `true` when every byte was decoded with certainty. When `false`,
-    /// re-encoding [`InfoText::text`] would **not** reproduce the
-    /// original bytes, so a front end must not write the field back
-    /// unless the operator actually changed it.
-    pub exact: bool,
-}
-
 /// What [`EditSession::unshare_form`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnshareFormReport {
@@ -11261,15 +11242,6 @@ impl EditSession {
 
     // -- internals ------------------------------------------------------
 
-    /// The `/Info` object id from the **working** trailer, so a
-    /// just-created dictionary is visible immediately.
-    fn info_id(&self) -> Option<ObjId> {
-        self.core
-            .trailer
-            .get(b"Info")
-            .and_then(Object::as_reference)
-    }
-
     /// Fold the last `count` committed commands into **one undo entry**
     /// (`Pass 168.0`).
     ///
@@ -11512,12 +11484,6 @@ impl SessionHost for EditSession {
     }
 }
 
-/// The `/Rotate` key name for an [`EditError::NotADictionary`] on an
-/// `/Info` field.
-pub(crate) const fn field_key_str(field: InfoField) -> &'static str {
-    field.as_str()
-}
-
 /// §7.9.2 text-string encoder; one implementation, owned by `pdfcer-fonts`.
 pub use crate::textstring::encode_text_string;
 
@@ -11591,11 +11557,7 @@ pub fn decode_text_string(bytes: &[u8]) -> InfoText {
     // Delegating rather than re-deriving is `R221`: a second decoder would
     // drift from the first, and it already had — this one answered U+FFFD to
     // bytes the other decoded exactly.
-    let decoded = crate::textstring::decode_text_string(bytes);
-    InfoText {
-        text: decoded.text,
-        exact: decoded.exact,
-    }
+    InfoText::decode(bytes)
 }
 
 // ---------------------------------------------------------------------------

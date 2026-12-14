@@ -1,9 +1,10 @@
 //! The writes [`EditSession::convert_to_pdfa`] owns: the `/GTS_PDFA1`
 //! output intent, the file identifier, and the claim in Info and XMP.
 
-use super::info_entries::{AltLanguages, AuthorItems, Metadata};
+use pdfcer_metadata::verbs::Metadata;
+use pdfcer_metadata::{AltLanguages, AuthorItems};
 use super::pdfx_claim::{DC_NS, PDF_NS, SKELETON, XMP_NS, dates, name, text_object};
-use super::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
+use pdfcer_metadata::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};

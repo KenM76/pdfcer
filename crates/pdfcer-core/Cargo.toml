@@ -165,6 +165,8 @@ svg-import = ["pdfcer-import/svg"]
 pdfcer-model.workspace = true
 # pdfcer-session: the edit-session base (decision 230); re-exported by edit.
 pdfcer-session.workspace = true
+# pdfcer-metadata: /Info and XMP verb bodies; re-exported by edit.
+pdfcer-metadata.workspace = true
 # pdfcer-image-codec: the terminal image codecs (DCT, CCITT, JBIG2, JPX),
 # split out of this crate and re-exported as `image_codec` (Pass 325.0 step 3).
 pdfcer-image-codec.workspace = true
@@ -315,10 +317,6 @@ pdfcer-ocr.workspace = true
 # off, on all four targets, in the same shape as the `aes` check (the
 # guard caught `oid` arriving on 8a18e53; decision 138 admitted it).
 sha2 = { version = "0.11.0", default-features = false }
-
-# XFA packets (decision 204). MIT OR Apache-2.0, no dependencies of its own;
-# already in the graph via usvg. DTDs are refused (no entity expansion).
-roxmltree = "0.20"
 
 [dev-dependencies]
 # The opening-view test recomputes the camera pdfcer-threed derives.

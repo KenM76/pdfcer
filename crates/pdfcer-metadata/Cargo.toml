@@ -1,0 +1,25 @@
+[package]
+name = "pdfcer-metadata"
+description = "pdfcer document metadata: the /Info dictionary edit verbs and the XMP packet rewriter that keeps the catalog's /Metadata in step. Re-exported by pdfcer-core as edit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "metadata", "xmp", "info"]
+categories = ["parser-implementations"]
+
+# A feature crate of decision 230: model, session and leaf crates only, never
+# pdfcer-core. The PDF/A and PDF/X claim writers mirror /Info into XMP through
+# this crate, which is why it is its own crate and not part of either.
+[dependencies]
+pdfcer-model.workspace = true
+pdfcer-session.workspace = true
+# Text-string encoding for /Info values (§7.9.2).
+pdfcer-fonts.workspace = true
+# The XMP packet parse; already in the render tree through pdfcer-xfa.
+roxmltree = "0.20"

@@ -1,8 +1,9 @@
 //! The writes [`EditSession::convert_to_pdfx`] owns: the `/GTS_PDFX`
 //! output intent's condition entries, and the claim in Info and XMP.
 
-use super::info_entries::{AltLanguages, AuthorItems, Metadata};
-use super::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
+use pdfcer_metadata::verbs::Metadata;
+use pdfcer_metadata::{AltLanguages, AuthorItems};
+use pdfcer_metadata::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property, Shape};
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::preflight::PdfxLevel;

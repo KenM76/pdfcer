@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use roxmltree::{Attribute, Document, Node, ParsingOptions};
 
-use super::info_entries::{AltLanguages, AuthorItems};
+use crate::info::{AltLanguages, AuthorItems};
 
 /// The RDF namespace (ISO 16684-1 §7.3).
 const RDF_NS: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -21,7 +21,7 @@ const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 const PDFAID_NS: &str = "http://www.aiim.org/pdfa/ns/id/";
 /// The largest decoded packet this module parses. A real packet is a few
 /// KiB; anything bigger is reported unreadable rather than parsed.
-pub(super) const MAX_PACKET_BYTES: usize = 8 << 20;
+pub const MAX_PACKET_BYTES: usize = 8 << 20;
 /// `roxmltree`'s node ceiling for a packet.
 const MAX_NODES: u32 = 1_000_000;
 /// The UTF-8 byte-order mark a packet may start with, kept on rewrite.
@@ -29,7 +29,7 @@ const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
 
 /// How a property's value is structured (Part 3 Table 20 value types).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Shape {
+pub enum Shape {
     /// A simple text value.
     Simple,
     /// A Language Alternative (`rdf:Alt` of `xml:lang` items).
@@ -40,32 +40,32 @@ pub(super) enum Shape {
 
 /// The XMP property an `/Info` key maps to.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Property {
-    pub(super) ns: &'static str,
+pub struct Property {
+    pub ns: &'static str,
     /// The prefix used when the namespace is not already bound.
-    pub(super) prefix: &'static str,
+    pub prefix: &'static str,
     /// The local name, already escaped to an XML NCName.
-    pub(super) local: String,
-    pub(super) shape: Shape,
+    pub local: String,
+    pub shape: Shape,
 }
 
 impl Property {
     /// The property as `prefix:local`, for disclosure.
-    pub(super) fn qualified(&self) -> String {
+    pub fn qualified(&self) -> String {
         format!("{}:{}", self.prefix, self.local)
     }
 }
 
 /// How the rewrite treats the parts of the value it does not set.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Policy {
-    pub(super) languages: AltLanguages,
-    pub(super) authors: AuthorItems,
+pub struct Policy {
+    pub languages: AltLanguages,
+    pub authors: AuthorItems,
 }
 
 /// What [`rewrite`] concluded.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Change {
+pub enum Change {
     /// The packet already says this; nothing to write.
     InStep,
     /// The packet's new text.
@@ -74,7 +74,7 @@ pub(super) enum Change {
 
 /// Why [`rewrite`] could not update the packet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Failure {
+pub enum Failure {
     /// Not UTF-8, not well-formed, over the size ceiling, or no `rdf:RDF`.
     Unreadable,
     /// The value holds a character XML 1.0 cannot carry.
@@ -82,9 +82,9 @@ pub(super) enum Failure {
 }
 
 /// A decoded packet split into its byte-order mark and its text.
-pub(super) struct Packet<'a> {
-    pub(super) bom: bool,
-    pub(super) text: &'a str,
+pub struct Packet<'a> {
+    pub bom: bool,
+    pub text: &'a str,
 }
 
 impl<'a> Packet<'a> {
@@ -94,7 +94,7 @@ impl<'a> Packet<'a> {
     ///
     /// [`Failure::Unreadable`] for a non-UTF-8 or oversized packet. UTF-16
     /// packets (allowed by ISO 16684-1 §7.1) are reported, not converted.
-    pub(super) fn read(bytes: &'a [u8]) -> Result<Self, Failure> {
+    pub fn read(bytes: &'a [u8]) -> Result<Self, Failure> {
         if bytes.len() > MAX_PACKET_BYTES {
             return Err(Failure::Unreadable);
         }
@@ -107,7 +107,7 @@ impl<'a> Packet<'a> {
     }
 
     /// `text` as stream bytes, with the byte-order mark this packet had.
-    pub(super) fn encode(&self, text: &str) -> Vec<u8> {
+    pub fn encode(&self, text: &str) -> Vec<u8> {
         let mut out = Vec::with_capacity(text.len() + 3);
         if self.bom {
             out.extend_from_slice(UTF8_BOM);
@@ -144,7 +144,7 @@ fn descriptions<'a, 'i>(rdf: Node<'a, 'i>) -> impl Iterator<Item = Node<'a, 'i>>
 /// # Errors
 ///
 /// [`Failure::Unreadable`] when the packet does not parse.
-pub(super) fn pdfa_part(text: &str) -> Result<Option<u32>, Failure> {
+pub fn pdfa_part(text: &str) -> Result<Option<u32>, Failure> {
     let doc = parse(text)?;
     let rdf = rdf_root(&doc)?;
     for desc in descriptions(rdf) {
@@ -186,7 +186,7 @@ fn find<'a, 'i>(rdf: Node<'a, 'i>, prop: &Property) -> Option<Found<'a, 'i>> {
 /// [`Failure::Unreadable`] when the packet does not parse or has no
 /// `rdf:RDF`; [`Failure::Unrepresentable`] when `value` holds a character
 /// XML 1.0 forbids.
-pub(super) fn rewrite(
+pub fn rewrite(
     text: &str,
     prop: &Property,
     value: Option<&str>,
@@ -515,7 +515,7 @@ fn escape(value: &str, attribute: bool) -> String {
 /// escaped. A first character that may continue but not start a name is
 /// escaped too (spec RAG gap `XI-N1`, DERIVED). `:` is escaped because
 /// a local name is an NCName.
-pub(super) fn escape_key(key: &str) -> String {
+pub fn escape_key(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     for (i, c) in key.chars().enumerate() {
         let ok = if i == 0 { name_start(c) } else { name_char(c) };
