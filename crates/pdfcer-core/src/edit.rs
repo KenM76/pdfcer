@@ -273,7 +273,6 @@ mod optimize_fragments;
 mod optimize_objects;
 mod optimize_resubset;
 mod optimize_smooth;
-mod optimize_starts;
 pub(crate) mod region;
 pub use markup_respan::TextMarkupRespan;
 mod link;

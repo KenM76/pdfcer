@@ -3,18 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Command, CommandKind, EditSession, ObjectWrite};
-use crate::content::ContentStream;
+use super::{Command, CommandKind, EditSession};
 use crate::document::Document;
-use crate::object::{ObjId, Object, Stream};
-use crate::optimize::content;
-use crate::optimize::image;
+use crate::object::ObjId;
 use crate::optimize::resubset_plan::claims_pdfa1;
-use crate::optimize::streams::{self, Rewrite};
-use crate::optimize::verbs::{self, may_round, packs_under, plan_stream};
+use crate::optimize::verbs::{self, packs_under};
 use crate::optimize::{OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile, Refusal};
 use crate::space_audit::{self, ObjectSpace};
-use crate::view::DocumentView;
 use crate::writer::{self, RebuildOptions, RebuildReport, SaveOptions, WriteError};
 
 impl EditSession {
@@ -59,7 +54,7 @@ impl EditSession {
             settings.smooth_tolerance,
             settings.compatibility,
         );
-        self.plan_streams(&mut plan, settings, &ids, &rows);
+        verbs::plan::plan_streams(&self.core, &mut plan, settings, &ids, &rows);
         if plan.changes.iter().any(|c| c.lossy) {
             notes.push("some changes are lossy; each is listed".to_owned());
         }
@@ -87,116 +82,6 @@ impl EditSession {
         }
         plan.notes = notes;
         Ok(plan)
-    }
-
-    /// Plan every stream among `ids`; `/Matte` soft masks after their
-    /// parents, so they can follow a parent's resample. Under
-    /// `merge_duplicates`, byte-identical images are measured over every
-    /// copy's placements (see `optimize_copies`).
-    fn plan_streams(
-        &self,
-        plan: &mut OptimizePlan,
-        settings: &OptimizeSettings,
-        ids: &BTreeSet<ObjId>,
-        rows: &BTreeMap<ObjId, &ObjectSpace>,
-    ) {
-        let view = self.view();
-        let pdfa = matches!(
-            crate::font_unembed::detect_pdfa(&view),
-            crate::font_unembed::PdfaClaim::Identified { .. }
-        );
-        let soft_masks = self.soft_mask_targets(ids);
-        let pairs = verbs::matte::matte_pairs(&self.core, ids);
-        let copies = if settings.structure.merge_duplicates {
-            verbs::copies::image_copies(&self.core, ids)
-        } else {
-            BTreeMap::new()
-        };
-        let starts = if may_round(settings) {
-            self.content_starts()
-        } else {
-            BTreeMap::new()
-        };
-        let wide = verbs::copies::widened(rows, &copies);
-        let rows: &BTreeMap<ObjId, &ObjectSpace> = &rows
-            .iter()
-            .map(|(id, r)| (*id, wide.get(id).unwrap_or(r)))
-            .collect();
-        for &id in ids {
-            if pairs.contains_key(&id) {
-                continue;
-            }
-            let Some(Object::Stream(stream)) = self.value(id) else {
-                continue;
-            };
-            let Some(raw) = view.slice(stream.data_span) else {
-                continue;
-            };
-            let row = rows.get(&id).copied();
-            let smask = match stream.dict.get(b"SMask") {
-                Some(Object::Reference(r)) => match self.value(*r) {
-                    Some(Object::Stream(s)) => Some(&s.dict),
-                    _ => None,
-                },
-                _ => None,
-            };
-            let ctx = image::pipeline::Context {
-                view: &view,
-                blocker: image::pipeline::mask_blocker(
-                    &stream.dict,
-                    smask,
-                    pairs.values().any(|p| *p == id),
-                ),
-                convert_blocker: image::pipeline::convert_blocker(
-                    &stream.dict,
-                    smask,
-                    soft_masks.contains(&id),
-                ),
-                lockstep: None,
-                pdfa,
-                start: starts.get(&id).copied().flatten(),
-                compatibility: settings.compatibility,
-            };
-            plan_stream(plan, settings, (id, stream, raw), row, &ctx);
-        }
-        for (&mask, &parent) in &pairs {
-            verbs::matte::plan_matte_mask(
-                &self.core,
-                plan,
-                settings,
-                (mask, parent),
-                rows,
-                (&view, pdfa),
-            );
-        }
-        verbs::copies::disclose(plan, &copies);
-    }
-
-    /// Stream `id` decoded and tokenized, when it is a stream that decodes.
-    pub(super) fn parsed_content(
-        &self,
-        view: &DocumentView<'_>,
-        id: ObjId,
-    ) -> Option<ContentStream> {
-        let Some(Object::Stream(stream)) = self.value(id) else {
-            return None;
-        };
-        let raw = view.slice(stream.data_span)?;
-        let decoded = crate::filters::decode_stream(&stream.dict, raw).ok()?;
-        ContentStream::parse(decoded).ok()
-    }
-
-    /// Every object some stream among `ids` names as its `/SMask`.
-    fn soft_mask_targets(&self, ids: &BTreeSet<ObjId>) -> BTreeSet<ObjId> {
-        ids.iter()
-            .filter_map(|id| match self.value(*id) {
-                Some(Object::Stream(s)) => match s.dict.get(b"SMask") {
-                    Some(Object::Reference(r)) => Some(*r),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .collect()
     }
 
     /// The refusals, or the disclosures for overridden ones.
@@ -257,7 +142,7 @@ impl EditSession {
                 &mut fold,
             )?
             + self.apply_unembed(plan, &mut fold)?;
-        let mut objects = self.stream_writes(&plan.writes);
+        let mut objects = verbs::plan::stream_writes(&mut self.core, &plan.writes);
         match self.resubset_writes(plan) {
             Ok(writes) => objects.extend(writes),
             Err(error) => {
@@ -288,59 +173,6 @@ impl EditSession {
         });
         fold.finish(self, count + removed);
         Ok(count + removed)
-    }
-
-    /// The planned stream rewrites as writes against the session now. A
-    /// stream an earlier step of the run rewrote (a layer flattened out of
-    /// a page's content) gets its action redone on the new value, so the
-    /// planned bytes never overwrite that step; one it removed is skipped.
-    fn stream_writes(&mut self, writes: &[Rewrite]) -> Vec<ObjectWrite> {
-        let mut objects = Vec::with_capacity(writes.len());
-        for w in writes {
-            let (dict, data) = if self.value(w.id) == Some(&w.before) {
-                (w.dict.clone(), w.data.clone())
-            } else {
-                let view = self.view();
-                let redone = match self.value(w.id) {
-                    Some(Object::Stream(s))
-                        if !self.core.deleted.contains(&w.id)
-                            && streams::protected(&s.dict).is_none() =>
-                    {
-                        view.slice(s.data_span)
-                            .and_then(|raw| match (&w.image, w.content) {
-                                (Some(job), _) => image::encode::run(job, &view, &s.dict, raw)
-                                    .ok()
-                                    .map(|w| (w.dict, w.data)),
-                                (None, Some(rc)) => content::apply(rc, &s.dict, raw)
-                                    .ok()
-                                    .map(|(d, b, _)| (d, b)),
-                                (None, None) => {
-                                    streams::apply(w.action, &s.dict, raw).ok().flatten()
-                                }
-                            })
-                    }
-                    _ => None,
-                };
-                let Some(redone) = redone else {
-                    continue;
-                };
-                redone
-            };
-            let data_span = self.stage_bytes(&data);
-            objects.push(ObjectWrite {
-                id: w.id,
-                before: self.core.state.get(&w.id).cloned(),
-                after: Some(Object::Stream(Stream { dict, data_span })),
-            });
-        }
-        let written: BTreeSet<ObjId> = objects.iter().map(|o| o.id).collect();
-        let orphaned: BTreeSet<ObjId> = writes
-            .iter()
-            .filter(|w| w.partner.is_some_and(|p| !written.contains(&p)))
-            .map(|w| w.id)
-            .collect();
-        objects.retain(|o| !orphaned.contains(&o.id));
-        objects
     }
 
     /// The full rewrite of this session, rebuilt under `structure`, written

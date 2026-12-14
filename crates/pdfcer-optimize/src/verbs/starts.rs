@@ -11,9 +11,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::EditSession;
-use crate::object::{Dict, ObjId, Object};
-use crate::optimize::content::{self, Base, Scale};
+use super::live::{parsed_content, reference_counts};
+use crate::content::{self, Base, Scale};
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_session::session::SessionCore;
 
 /// How many streams one walk reads before it gives up on forms and
 /// patterns; a document that nests past it rounds page content only.
@@ -30,7 +31,7 @@ const MAX_PARENTS: usize = 64;
 type Held<'a> = (ObjId, &'a Dict);
 
 struct Walk<'s> {
-    session: &'s EditSession,
+    session: &'s SessionCore,
     /// Starts of forms and patterns: the widest over every draw.
     found: BTreeMap<ObjId, Option<Scale>>,
     /// References to each object inside the resource dictionaries read.
@@ -41,53 +42,37 @@ struct Walk<'s> {
     gave_up: bool,
 }
 
-impl EditSession {
-    /// Each content stream's start scale; see the module documentation.
-    pub(super) fn content_starts(&self) -> BTreeMap<ObjId, Option<Scale>> {
-        let Ok(pages) = self.pages() else {
-            return BTreeMap::new();
-        };
-        let view = self.view();
-        let mut out = BTreeMap::new();
-        let mut walk = Walk::new(self);
-        for page in &pages {
-            let streams: Vec<_> = page
-                .contents
-                .iter()
-                .map(|id| self.parsed_content(&view, *id))
-                .collect();
-            for (id, start) in page.contents.iter().zip(content::starts(&streams)) {
-                note(&mut out, *id, start);
-            }
-            if let Some(res) = walk.page_resources(page.id) {
-                let refs: Vec<_> = streams.iter().map(Option::as_ref).collect();
-                walk.run(Base::PAGE, &refs, res, 0);
-            }
+/// Each content stream's start scale; see the module documentation.
+#[must_use]
+pub fn content_starts(core: &SessionCore) -> BTreeMap<ObjId, Option<Scale>> {
+    let Ok(pages) = pdfcer_model::page_tree::pages_in(core) else {
+        return BTreeMap::new();
+    };
+    let view = core.view();
+    let mut out = BTreeMap::new();
+    let mut walk = Walk::new(core);
+    for page in &pages {
+        let streams: Vec<_> = page
+            .contents
+            .iter()
+            .map(|id| parsed_content(core, &view, *id))
+            .collect();
+        for (id, start) in page.contents.iter().zip(content::starts(&streams)) {
+            note(&mut out, *id, start);
         }
-        if !walk.gave_up {
-            let total = self.reference_counts();
-            for (id, start) in walk.found {
-                let all = walk.accounted.get(&id) == total.get(&id);
-                note(&mut out, id, start.filter(|_| all));
-            }
+        if let Some(res) = walk.page_resources(page.id) {
+            let refs: Vec<_> = streams.iter().map(Option::as_ref).collect();
+            walk.run(Base::PAGE, &refs, res, 0);
         }
-        out
     }
-
-    /// How many references to each object the live document holds.
-    pub(super) fn reference_counts(&self) -> BTreeMap<ObjId, usize> {
-        let mut out = BTreeMap::new();
-        for id in self.live_objects() {
-            let mut refs = Vec::new();
-            if let Some(value) = self.value(id) {
-                super::collect_references(value, false, 0, &mut refs);
-            }
-            for r in refs {
-                *out.entry(r).or_default() += 1;
-            }
+    if !walk.gave_up {
+        let total = reference_counts(core);
+        for (id, start) in walk.found {
+            let all = walk.accounted.get(&id) == total.get(&id);
+            note(&mut out, id, start.filter(|_| all));
         }
-        out
     }
+    out
 }
 
 /// Record `start` for `id`, keeping the widest; one unknown makes it
@@ -105,7 +90,7 @@ fn widest(a: Option<Scale>, b: Option<Scale>) -> Option<Scale> {
 }
 
 impl<'s> Walk<'s> {
-    fn new(session: &'s EditSession) -> Self {
+    fn new(session: &'s SessionCore) -> Self {
         Self {
             session,
             found: BTreeMap::new(),
@@ -166,7 +151,7 @@ impl<'s> Walk<'s> {
     fn run(
         &mut self,
         base: Base,
-        streams: &[Option<&crate::content::ContentStream>],
+        streams: &[Option<&pdfcer_model::content::ContentStream>],
         res: Held<'s>,
         depth: usize,
     ) {
@@ -244,7 +229,7 @@ impl<'s> Walk<'s> {
             return;
         }
         let own = self.entry((id, &stream.dict), b"Resources");
-        let content = self.session.parsed_content(&self.session.view(), id);
+        let content = parsed_content(self.session, &self.session.view(), id);
         self.run(base, &[content.as_ref()], own.unwrap_or(res), depth + 1);
     }
 }

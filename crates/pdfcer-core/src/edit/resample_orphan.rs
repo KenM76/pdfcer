@@ -29,7 +29,7 @@ impl EditSession {
         if still_drawn {
             return Ok(false);
         }
-        let counts = self.reference_counts();
+        let counts = crate::optimize::verbs::live::reference_counts(&self.core);
         let once = |id: &ObjId| counts.get(id).copied().unwrap_or(0) == 1;
         if !once(&old) {
             return Ok(false);

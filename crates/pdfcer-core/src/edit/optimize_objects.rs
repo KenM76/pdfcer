@@ -1,7 +1,7 @@
 //! The document-object half of the optimize discard (Pass 616.3), through
 //! the same staged key deletion as [`EditSession::remove_metadata`].
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use super::metadata_remove::Staged;
 use super::optimize_cleanup::Fold;
@@ -183,13 +183,7 @@ impl EditSession {
 
     /// Every object reachable from the trailer's `/Root` and `/Info`.
     pub(super) fn live_objects(&self) -> BTreeSet<ObjId> {
-        let roots: Vec<ObjId> = [b"Root".as_slice(), b"Info"]
-            .iter()
-            .filter_map(|k| self.core.trailer.get(k).and_then(Object::as_reference))
-            .collect();
-        super::reachable(&self.view(), &roots, &HashSet::new())
-            .into_iter()
-            .collect()
+        crate::optimize::verbs::live::live_objects(&self.core)
     }
 
     fn stage_item(&self, item: &ObjectDiscard, st: &mut Staged) -> Result<(), String> {

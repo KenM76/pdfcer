@@ -145,3 +145,17 @@ fn withdraw(plan: &mut OptimizePlan, parent: ObjId, mask: ObjId) {
         SkipReason::ImageUnsupported(ImageSkip::MatteMaskFailed { mask }),
     ));
 }
+
+/// Every object some stream among `ids` names as its `/SMask`.
+#[must_use]
+pub fn soft_mask_targets(core: &SessionCore, ids: &BTreeSet<ObjId>) -> BTreeSet<ObjId> {
+    ids.iter()
+        .filter_map(|id| match core.value(*id) {
+            Some(Object::Stream(s)) => match s.dict.get(b"SMask") {
+                Some(Object::Reference(r)) => Some(*r),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
