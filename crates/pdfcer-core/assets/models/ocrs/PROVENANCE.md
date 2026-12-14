@@ -15,6 +15,8 @@ states terms. See `docs/ocr-engine-survey.md` §3.3.
   - `text-detection.rten` — <https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.rten>,
     the bucket the `ocrs` crate's own `examples/download-models.sh` fetches
     from. **Retrieved 2026-08-25.**
+    That bucket now answers 403 to every request, so the download pin
+    (`pdfcer-ocr-pins`) serves this copy from the repository instead.
   - `text-rec-checkpoint.rten` — <https://huggingface.co/robertknight/ocrs>,
     `main` branch. **Retrieved 2026-08-13.**
 - **Licence: `CC-BY-SA-4.0`** — <https://creativecommons.org/licenses/by-sa/4.0/>

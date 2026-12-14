@@ -123,9 +123,10 @@ impl FetchableModels {
     }
 }
 
-/// The `ocrs` engine's weights. The detection file comes from the author's S3
-/// bucket because the Hugging Face copy does not work with `ocrs` 0.12.2; the
-/// recognition file is fine on Hugging Face. Do not move them onto one host.
+/// The `ocrs` engine's weights. The detection file is served from this
+/// repository's own copy at a fixed commit: the author's S3 bucket now refuses
+/// every request, and the Hugging Face copy does not work with `ocrs` 0.12.2.
+/// The recognition file is fine on Hugging Face.
 const OCRS: FetchableModels = FetchableModels {
     name: "ocrs",
     engine: "ocrs",
@@ -135,7 +136,7 @@ const OCRS: FetchableModels = FetchableModels {
     version: "1",
     files: &[
         PinnedModelFile {
-            url: "https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.rten",
+            url: "https://raw.githubusercontent.com/KenM76/pdfcer/4db298dc6dfc384b81d6981a32fbe36e71893db0/crates/pdfcer-core/assets/models/ocrs/text-detection.rten",
             sha256: "f15cfb56bd02c4bf478a20343986504a1f01e1665c2b3a0ad66340f054b1b5ca",
             file_name: "text-detection.rten",
         },
