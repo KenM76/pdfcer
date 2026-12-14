@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1925th filing) — `Pass 863.0` shipped: optimize family into `pdfcer-optimize`, the first batched worker (`X161`)
+
+**Filed (engineer-reported; this role had no shell, so hashes are from the session's git snapshot, not `git log`):**
+- `Pass 863.0` (decisions 230, 234, 235; minted and shipped here): five cherry-picked commits on `x-filing`, `6ddff864` (catalog version, Brotli extension, image copies, matte masks; worker `ec718199`), `f45ebb7f` (stream planning, content starts, live-object and reference-count walks; `793ec4fc`), `564edb5e` (font re-subset planning and writes; end-to-end session tests stay in core; `19e73e05`), `daa7e9fa` (clean-up readers for links, bookmarks, name trees; `c946d21e`), `68de03e1` (test-only lint allowance; `bd354d61`). Cited: the cherry-picks from the snapshot, with worker originals as the engineer gave them; the pairing is by subject. New edge `pdfcer-optimize` -> `pdfcer-annot` (already in render's graph via dimension, no widening).
+- Stayed in core, measured not worth it: `optimize.rs`, the commit / `Fold` half of `optimize_cleanup.rs`, `optimize_{budget,discard,fonts,fragments,objects,smooth}.rs`, `optimize_resubset_tests.rs` (they call `EditSession` verbs and `Fold`, ~25-method host trait). `DestinationResolver` / `name_tree_entries` stay so `pdfcer-optimize` does not depend on pageops. Twins: none; baseline unchanged.
+- Core production lines 84,528 -> **83,201** (-1,327 = 84,528 - 83,201).
+- A/B: 336 runs (28 fixtures x 12 optimize option sets, encrypted / signed / certified), 209 wrote output, 0 differences vs a pre-batch binary. **`lower-version` covered by tests only, not A/B.** Engineer's merged-tree re-verify: workspace clippy `-D warnings` clean, tests `--all-features` optimize / core / cli pass, rustfmt clean, `check-*.py` gates pass (known-expected excluded), `cargo deny` advisories + bans ok. GitHub CI on the 1924th push: success (main green after four red runs).
+- Edited: `ROADMAP.md` (Shipped `863.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (`xc: none "refactor, no behaviour change"`). **Decisions:** none (next free 236). `Pass 864.0` is taken by an in-flight batch worker (PDF/A + PDF/X claims -> preflight; `print_ready` + `flatten_transparency` -> prepress; `xmp_rewrite` + `info_entries` -> metadata); next free Pass `865.0`.
+
+**Findings:**
+- **Batching works:** one verify cycle for 5 commits, ~50 min wall-clock, versus ~1 h per single move earlier.
+
+**Still in flight:** `Pass 864.0` (batch worker).
+
+**For next session:** read CI colour after the push (`gh run list -b main`). Owed: stale `ecdsa` pins in `fuzz/` and `tools/*/Cargo.lock`; the 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals; next forms target is the button-appearance chain in `edit.rs`. Standing: core is now 83,201 lines.
+
 ## 2026-12-14 (1924th filing) — `Pass 860.0` and `Pass 862.0` shipped (`X161`); a clippy fix and an ecdsa advisory bump; batching direction
 
 **Filed (engineer-reported; this role checked no CI or backup state; hashes are those in the session's git snapshot):**
