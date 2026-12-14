@@ -21,6 +21,7 @@ pub mod copies;
 pub mod live;
 pub mod matte;
 pub mod plan;
+pub mod resubset;
 pub mod starts;
 
 /// Whether object streams (ISO 32000-2 §7.5.7, PDF 1.5) fit under `target`.

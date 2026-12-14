@@ -70,7 +70,7 @@ impl EditSession {
         plan.discard = self.plan_discard(settings.discard, &mut notes);
         plan.discard_objects = self.plan_discard_objects(settings, &mut notes);
         self.plan_unembed(&mut plan, settings, &mut notes);
-        self.plan_resubset(&mut plan, settings, &mut notes);
+        verbs::resubset::plan_resubset(&self.core, &mut plan, settings, &mut notes);
         if plan
             .discard_objects
             .iter()
@@ -132,7 +132,7 @@ impl EditSession {
             return Err(OptimizeError::StalePlan { id: w.id });
         }
         self.check_unembed_fresh(plan)?;
-        self.check_resubset_fresh(plan)?;
+        verbs::resubset::check_resubset_fresh(&self.core, plan)?;
         let mut fold = super::optimize_cleanup::Fold::new(self, CommandKind::Optimize { count: 0 });
         let removed = self.apply_cleanup(&plan.cleanup, &mut fold)?
             + self.apply_discard(&plan.discard, &mut fold)?
@@ -143,7 +143,7 @@ impl EditSession {
             )?
             + self.apply_unembed(plan, &mut fold)?;
         let mut objects = verbs::plan::stream_writes(&mut self.core, &plan.writes);
-        match self.resubset_writes(plan) {
+        match verbs::resubset::resubset_writes(&mut self.core, plan) {
             Ok(writes) => objects.extend(writes),
             Err(error) => {
                 fold.roll_back(self);
@@ -152,7 +152,7 @@ impl EditSession {
                 });
             }
         }
-        let removals = self.resubset_removals(plan);
+        let removals = verbs::resubset::resubset_removals(&self.core, plan);
         if !objects.is_empty() {
             objects.extend(verbs::catalog::catalog_writes(
                 &self.core,
@@ -231,3 +231,7 @@ const PDFA1_PACK_NOTE: &str =
 /// The plan note for object streams left unpacked under a target below 1.5.
 const COMPAT_PACK_NOTE: &str =
     "object streams not packed: they need PDF 1.5, above the compatibility target";
+
+#[cfg(test)]
+#[path = "optimize_resubset_tests.rs"]
+mod resubset_tests;

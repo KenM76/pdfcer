@@ -271,7 +271,6 @@ mod optimize_discard;
 mod optimize_fonts;
 mod optimize_fragments;
 mod optimize_objects;
-mod optimize_resubset;
 mod optimize_smooth;
 pub(crate) mod region;
 pub use markup_respan::TextMarkupRespan;
