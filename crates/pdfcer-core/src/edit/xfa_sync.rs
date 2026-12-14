@@ -37,24 +37,29 @@ pub enum XfaSync {
     Refused(XfaFillError),
 }
 
-/// What [`EditSession::set_button_state`] did beyond the AcroForm state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct ButtonOutcome {
-    /// What happened to the XFA half of a static-XFA hybrid.
-    pub xfa: XfaSync,
-}
+pub(super) use pdfcer_forms::verbs::XfaValue;
 
-/// The value an AcroForm fill gives its XFA field.
-pub(super) enum XfaValue<'a> {
-    /// A text fill's text.
-    Text(&'a str),
-    /// A text fill that withheld a password.
-    Withheld,
-    /// A choice's export values.
-    Choice(Vec<String>),
-    /// A button's AcroForm state name (`Off` clears).
-    Button(&'a str),
+/// The XFA half of the form-field verbs of `pdfcer-forms`.
+impl pdfcer_forms::verbs::FormHost for EditSession {
+    type Xfa = XfaSync;
+
+    fn rich_style_precedence(&self) -> crate::richtext::draw::RichStylePrecedence {
+        self.rich_style_precedence
+    }
+
+    fn plan_xfa_sync(
+        &mut self,
+        fqn: &str,
+        value: XfaValue<'_>,
+    ) -> pdfcer_forms::verbs::XfaPlan<XfaSync> {
+        let (sync, write) = EditSession::plan_xfa_sync(self, fqn, value);
+        let written = matches!(sync, XfaSync::Written(_));
+        pdfcer_forms::verbs::XfaPlan {
+            sync,
+            written,
+            write,
+        }
+    }
 }
 
 impl EditSession {

@@ -180,7 +180,10 @@ use pdfcer_forms::dr_fonts;
 use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::forms::match_option;
 use pdfcer_forms::verbs as fv;
-pub use pdfcer_forms::verbs::{FieldDeletion, FieldGroupDeletion, FieldRename};
+pub use pdfcer_forms::verbs::{
+    FieldDeletion, FieldGroupDeletion, FieldRename, ImportOutcome, LayoutDisclosure,
+    PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow,
+};
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
@@ -319,8 +322,9 @@ pub use page_artwork::PlacedPageContent;
 #[cfg(feature = "svg-import")]
 pub use svg::PlacedSvg;
 pub use xfa_materialize::{XfaMaterializeOutcome, XfaSignatures};
-use xfa_sync::XfaValue;
-pub use xfa_sync::{ButtonOutcome, XfaSync};
+pub use xfa_sync::XfaSync;
+/// What a button-state set did beyond the AcroForm state.
+pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -11667,92 +11671,6 @@ impl ObjectGraph for SessionGraph<'_> {
 
 pub use pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
 
-/// What a text/choice form fill actually did (Pass 7).
-///
-/// Why a field cannot be reset.
-///
-/// Each reason is its own variant rather than a boolean, because they mean
-/// different things to an operator: a skipped signature is a *preserved*
-/// signature, a skipped read-only field was never theirs to clear, and a
-/// pushbutton never had a value at all.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResetIneligible {
-    /// A pushbutton. §12.7.5.3 says the action has no effect on one, and
-    /// §12.7.4.2.2 forbids it a `/V` at all.
-    PushButton,
-    /// A signature field. Its `/V` IS the signature.
-    Signature,
-    /// A read-only field — not the operator's to clear.
-    ReadOnly,
-}
-
-impl ResetIneligible {
-    /// A stable token for CLI output.
-    #[must_use]
-    pub const fn token(self) -> &'static str {
-        match self {
-            Self::PushButton => "pushbutton",
-            Self::Signature => "signature",
-            Self::ReadOnly => "read_only",
-        }
-    }
-}
-
-/// What a reset would do to one field, before it does it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ResetPreviewRow {
-    /// The field's fully-qualified name.
-    pub field: String,
-    /// The value it holds now, rendered for display.
-    pub current: String,
-    /// The value it would hold, rendered for display. Empty when the field
-    /// would be emptied — see [`Self::would_remove`], which is the bit that
-    /// distinguishes "emptied" from "set to an empty default".
-    pub target: String,
-    /// Whether `/V` would be REMOVED rather than set. Carried separately
-    /// because an absent key and an empty string are different bytes, and a
-    /// shell that showed both as `""` would be describing the wrong edit.
-    pub would_remove: bool,
-    /// Whether this is a real change. `false` for a field that already holds
-    /// its reset value — reported rather than hidden, so a shell can say
-    /// "already at its default" instead of listing a change that is not one.
-    pub would_change: bool,
-    /// Set when the field cannot be reset at all.
-    pub ineligible: Option<ResetIneligible>,
-}
-
-/// What a [`EditSession::reset_form`] did, and what it deliberately left
-/// alone.
-///
-/// Every "left alone" case is a separate counter rather than a single
-/// skipped total. They have different reasons and different consequences —
-/// a skipped signature is a preserved signature, a skipped read-only field
-/// is a field the operator never controlled — and a shell that can only say
-/// "3 skipped" cannot tell the operator which of those happened.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct ResetOutcome {
-    /// Fields whose value changed: equals the count of
-    /// [`ResetPreviewRow::would_change`] rows. A field already at its reset
-    /// value still has its appearance regenerated, counted in `widgets_updated`.
-    pub fields_reset: usize,
-    /// Of those, how many took a `/DV` value.
-    pub values_defaulted: usize,
-    /// Of those, how many had `/V` REMOVED for want of a `/DV`.
-    pub values_removed: usize,
-    /// Widget appearances or `/AS` states updated.
-    pub widgets_updated: usize,
-    /// Pushbuttons skipped — §12.7.5.3 says the action has no effect on
-    /// them, and §12.7.4.2.2 forbids them a `/V` at all.
-    pub skipped_pushbuttons: usize,
-    /// Signature fields skipped. Their `/V` IS the signature; removing it
-    /// destroys it, which is not what "reset" means.
-    pub skipped_signatures: usize,
-    /// Read-only fields skipped — not the operator's to clear.
-    pub skipped_read_only: usize,
-    /// What the redrawn text and choice appearances decided (rule 4).
-    pub layout: LayoutDisclosure,
-}
-
 /// What [`EditSession::purge_password_values`] removed, and what it could not.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
@@ -11784,29 +11702,6 @@ impl PasswordPurgeOutcome {
     }
 }
 
-/// The `/DV` a field inherits from its nearest ancestor that sets one
-/// (§12.7.3.1, Table 220).
-///
-/// `Field::default_value` already reports the RESOLVED default, which is what
-/// decides whether a reset takes the set-or-remove branch. This exists for
-/// the other half of the job: writing `/V` needs the default's own OBJECT,
-/// with its original COS type intact, and the resolved projection has already
-/// flattened a name or an array into a typed enum. Re-encoding from that
-/// would turn a choice field's `/DV` array into a single string.
-fn inherited_dv<G: ObjectGraph + ?Sized>(graph: &G, start: ObjId) -> Option<Object> {
-    let mut id = start;
-    let mut seen = std::collections::HashSet::new();
-    // Bounded like every other walk in this crate: a `/Parent` cycle in a
-    // hostile file must not spin.
-    while seen.insert(id) {
-        let dict = graph.resolved(id).as_dict()?;
-        if let Some(dv) = dict.get(b"DV") {
-            return Some(graph.resolve(dv).clone());
-        }
-        id = dict.get(b"Parent").and_then(Object::as_reference)?;
-    }
-    None
-}
 /// The value `key` would take on `field` if the field's own entry were
 /// removed: the nearest ancestor's (§12.7.3.1), or `None` when no ancestor
 /// sets it. Removing a key is only a no-op "clear" when this is `None`;
@@ -11838,83 +11733,9 @@ pub struct RichFillOutcome {
     pub notes: crate::field_display::DisplayNotes,
 }
 
-/// What a text fill does about a rich-text field.
-#[derive(Debug, Clone, Copy)]
-enum RichFill<'a> {
-    /// Refuse it ([`EditError::FieldIsRichText`]).
-    Refuse,
-    /// Convert it to a plain field.
-    Downgrade,
-    /// Write this `/RV` (the fill's text is its plain form).
-    Set(&'a str),
-}
-
-/// The disclosures a fuzzy-never-sneaky fill owes the operator: how many
-/// widgets it repainted, and the two variable-text caveats the §12.7.3.3
-/// generator surfaces (an applied auto-size, and any characters it could not
-/// encode in `WinAnsi`).
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct FillOutcome {
-    /// The primary field object that was filled.
-    pub field_id: ObjId,
-    /// How many widget appearances were regenerated (≥1 per filled field,
-    /// more when the field is presented in several places).
-    pub widgets_updated: usize,
-    /// `Some(size)` when the field's `/DA` requested auto-size (`0 Tf`) and a
-    /// size was chosen — surfaced for disclosure (VT1), never presented as
-    /// spec-mandated.
-    pub applied_autosize: Option<f64>,
-    /// Which constraint decided [`Self::applied_autosize`] — see
-    /// [`crate::vartext::AutoFitBound`]. `None` for a multiline field, which
-    /// still takes the older height-only route.
-    pub applied_autosize_bound: Option<crate::vartext::AutoFitBound>,
-    /// The field's `/DA` named a colour space pdfcer does not model, so the
-    /// appearance was generated in BLACK rather than the colour the file
-    /// asked for. See
-    /// [`crate::vartext::VarTextAppearance::da_colour_unmodelled`].
-    pub da_colour_unmodelled: bool,
-    /// How many characters of the filled text had no `WinAnsi` code and were
-    /// substituted with `?` (the named Base-14-Latin limit, disclosed).
-    pub unencodable_chars: usize,
-    /// The document carries an XFA packet and this fill did not write it,
-    /// so an XFA-aware viewer may show a different value: `true` whenever an
-    /// `/AcroForm /XFA` is present and [`Self::xfa`] is not
-    /// [`XfaSync::Written`].
-    ///
-    /// A hybrid form (§12.7.8) describes its fields twice. Filling is
-    /// disclosed rather than refused: field *authoring* refuses on an XFA
-    /// document ([`EditError::FieldAuthoringRefusedXfa`], decision 020)
-    /// because a one-sided add disagrees about which fields exist, while a
-    /// fill only risks a value.
-    pub xfa_may_disagree: bool,
-    /// What the fill did to the XFA half. On a static-XFA hybrid the bound
-    /// `datasets` value is written in the same undo step when the template
-    /// has the field; otherwise this says why not.
-    pub xfa: XfaSync,
-    /// The `/TI` top index written on a scrollable list box so the selection
-    /// is on screen (§12.7.4.4 Table 231), or `None` when the key was left
-    /// absent — its default of 0, a combo box, or no matched selection.
-    ///
-    /// Reported because it is document state pdfcer derived and wrote without
-    /// being asked to. It is not a guess — the derivation is stated in full
-    /// at [`EditSession::derive_top_index`] — but rule 4's obligation is
-    /// about the operator being able to SEE what pdfcer decided, and a scroll
-    /// position that appears only inside a saved dictionary is invisible
-    /// until a different program renders it.
-    pub top_index: Option<i64>,
-    /// The field is a `Password` field (§12.7.4.3 Table 228, bit 14) and its
-    /// value was **not** written to `/V`; any `/V` it had was removed. The
-    /// appearance shows one `*` per character, never the text. §12.7.4.3's
-    /// NOTE: a reader "should never store the value of the text field in
-    /// the PDF file if this flag is set". Callers that need the value stored
-    /// use [`EditSession::fill_text_field_storing_password`].
-    pub password_value_withheld: bool,
-    /// `Some(limit)` when the value is longer than the field's `/MaxLen`
-    /// (§12.7.4.3 Table 229). The value is stored in full, not truncated; a
-    /// comb field draws only its first `limit` characters, one per cell.
-    pub exceeds_max_len: Option<i64>,
-}
+/// What a text/choice form fill actually did; the XFA half is this crate's
+/// [`XfaSync`], so the generic outcome of `pdfcer-forms` is named here once.
+pub type FillOutcome = fv::FillOutcome<XfaSync>;
 
 /// What [`EditSession::add_text_annotation_reporting`] authored, and what it
 /// DECIDED (`Pass 291.0`).
@@ -11981,33 +11802,6 @@ pub struct RegenOutcome {
     pub display: crate::field_display::DisplayCounts,
 }
 
-/// What a text or choice appearance redrawn as a SIDE EFFECT decided on the
-/// operator's behalf (rule 4): the facts [`RegenOutcome`] reports, carried by
-/// the verbs that redraw because another property changed —
-/// [`EditSession::edit_field`], [`EditSession::edit_widget`],
-/// [`EditSession::rotate_widget`] and [`EditSession::reset_form`].
-///
-/// All default (`None`, `false`, `0`) when nothing was redrawn, or when the
-/// redraw was a button's.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-#[non_exhaustive]
-pub struct LayoutDisclosure {
-    /// The font size an auto-sized field (`/DA` size 0) was drawn at. When
-    /// several widgets were redrawn, the last one that auto-sized.
-    pub applied_autosize: Option<f64>,
-    /// Which constraint decided [`Self::applied_autosize`].
-    pub applied_autosize_bound: Option<crate::vartext::AutoFitBound>,
-    /// A `/DA` colour pdfcer does not model was drawn in black instead.
-    pub da_colour_unmodelled: bool,
-    /// Characters drawn as `?` for want of a `WinAnsi` code, plus, for a comb
-    /// field, characters past `/MaxLen`, which are not drawn. The stored
-    /// value keeps them all.
-    pub unencodable_chars: usize,
-    /// Fields drawn formatted, left unformatted, and list-box indices
-    /// ignored (§12.6.3, §12.7.4.4).
-    pub display: crate::field_display::DisplayCounts,
-}
-
 /// What a property-change redraw did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Redraw {
@@ -12021,22 +11815,6 @@ enum Redraw {
     Unchanged,
     /// Not pdfcer's to redraw: a signature, or artwork pdfcer did not author.
     NotRebuilt,
-}
-
-/// What an [`import_form_data`](EditSession::import_form_data) operation did
-/// (Pass 7.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct ImportOutcome {
-    /// How many fields the data file set on the document.
-    pub applied: usize,
-    /// How many named fields the document did not have (counted + skipped,
-    /// never an error — a data file may name a superset).
-    pub skipped: usize,
-    /// How many of the applied fields were `Password` fields whose value was
-    /// drawn masked and **not** stored in `/V`
-    /// ([`FillOutcome::password_value_withheld`]).
-    pub password_values_withheld: usize,
 }
 
 /// What a [`move_widget`](EditSession::move_widget) call moved, and what it
@@ -12618,141 +12396,6 @@ pub struct PlacedArtwork {
     pub transparency_group_carried: bool,
 }
 
-/// What a [`set_markup_note`](EditSession::set_markup_note) or
-/// [`clear_markup_note`](EditSession::clear_markup_note) call did
-/// (`Pass 154.0`).
-///
-/// # Why the REPLACED text is measured rather than merely overwritten
-///
-/// A note is **content the operator usually cannot recover from the canvas**.
-/// A shape still shows its geometry after a restyle, so `set_markup_style`
-/// can be undone by eye; a comment that has been overwritten leaves no trace
-/// on the page at all. Rule 4's disclosure obligation therefore bites here in
-/// a way it does not there.
-///
-/// **`/FreeText` IS THE EXCEPTION, and the word "usually" is carrying it
-/// (`Pass 258.1`).** For that one subtype the note IS on the canvas — it is
-/// the string the appearance is baked from — and this sentence read as flatly
-/// backwards there for as long as the appearance went stale. It no longer
-/// does: the note now re-bakes `/AP`, and [`Self::appearance_rebaked`] says
-/// whether it did.
-///
-/// `pdfcer-gui` asked for exactly this and framed it well: *"if a rule-4
-/// disclosure is owed anywhere here, it is on the case where the annotation
-/// HAD a note and it was replaced."* [`Self::replaced`] is that case, and it
-/// carries the previous text rather than a count, so a shell can offer it
-/// back rather than only mention its size.
-/// One memoised page decode + decomposition (`Pass 181.0`).
-///
-/// See [`EditSession::page_objects`] for what it is worth and why the key is
-/// a span rather than a digest of the content.
-/// **What a command has STAGED for one widget but has not yet committed**
-/// (`Pass 187.0`, generalising `Pass 177.0`'s `pending_rotation`).
-///
-/// # Why the regenerator cannot just read the widget
-///
-/// Every appearance rebuild goes through one function (`R92`), and every
-/// caller of it reaches that function holding a `forms::Field` snapshot taken
-/// **before** the caller staged its own writes. `edit_widget` reads the field,
-/// builds a new `/Rect` / `/MK` dictionary, pushes it onto `objects`, and only
-/// then asks for a redraw — at which point `field.widgets[i]` still describes
-/// the widget as it was a moment ago.
-///
-/// Passing the staged values explicitly is honest. The two alternatives are
-/// worse in specific ways:
-///
-/// - **Re-reading `self.core.state`** would make a half-applied session a second
-///   source of truth for one fact, which `Pass 177.0` rejected by name.
-/// - **Re-parsing the `objects` vector** would work, but it makes the
-///   regenerator depend on the shape of a command under construction, and
-///   nothing would fail if a caller later staged its `/Rect` through a
-///   different write.
-///
-/// # Why it grew from a tuple to a struct
-///
-/// It carried the rotation alone and needed the rect and the caption too, and
-/// three parallel `Option<(ObjId, T)>` parameters on a function that already
-/// takes ten is how a caller comes to pass the right value in the wrong slot.
-/// One `id` for the widget, one field per staged value.
-///
-/// `id` is `None` for a caller with nothing staged — `edit_field` and
-/// `set_field_value` change no widget geometry — and the accessors then
-/// return `None` for every widget, so the snapshot is used unchanged.
-#[derive(Debug, Clone, Default)]
-struct PendingWidgetEdit {
-    /// The widget these staged values belong to. `None` = nothing staged.
-    id: Option<ObjId>,
-    /// `/MK` `/R`, counterclockwise degrees.
-    rotation: Option<i64>,
-    /// `/Rect`, already normalised.
-    rect: Option<page_tree::Rect>,
-    /// `/MK` `/CA`, the normal caption. `Some("")` means it was REMOVED —
-    /// which for a push button is a real state, not an absence, because the
-    /// caption is baked into the artwork and an emptied one must be redrawn
-    /// away rather than left on the plate.
-    caption: Option<String>,
-    /// `/MK` `/BG` and `/BC` **as this command is about to write them** —
-    /// already merged over whatever the widget carried, so the regenerator
-    /// gets one resolved answer rather than a patch it has to apply itself.
-    ///
-    /// `None` = this command is not touching either colour, and the redraw
-    /// reads the widget's own. `Pass 308.0`.
-    chrome: Option<annot_author::WidgetChrome>,
-    /// `WidgetEdit::foreign_appearance`: a foreign check box or radio
-    /// button's artwork may be replaced with pdfcer's.
-    replace_foreign: bool,
-    /// A push button's icon as this command leaves it; `Some(None)` = no
-    /// icon. `None` = not touched, and the redraw reads the widget's own.
-    icon: Option<Option<(annot_author::ButtonIcon, ObjId)>>,
-    /// A list box's selection and `/TI` as this command writes them. FIELD
-    /// level, so not scoped by `id`. `None` = read from the field.
-    list_selection: Option<crate::field_display::ListSelection>,
-    /// The `/RV` this command writes; `Some(None)` = it removes `/RV`.
-    /// FIELD level. `None` = read from the field.
-    rich_value: Option<Option<Vec<u8>>>,
-}
-
-impl PendingWidgetEdit {
-    /// The staged rotation for `id`, or `None` if this pending edit is about a
-    /// different widget (or about nothing).
-    fn rotation_for(&self, id: ObjId) -> Option<i64> {
-        self.id.filter(|p| *p == id).and(self.rotation)
-    }
-
-    /// The staged `/Rect` for `id`. Same scoping rule as
-    /// [`Self::rotation_for`] — a field's OTHER widgets keep their own
-    /// geometry, which is what makes a radio group survive one button being
-    /// resized.
-    fn rect_for(&self, id: ObjId) -> Option<page_tree::Rect> {
-        self.id.filter(|p| *p == id).and(self.rect)
-    }
-
-    /// The staged `/MK` colours for `id`, scoped to that widget like every
-    /// other field here — a radio group's other buttons keep their own.
-    fn chrome_for(&self, id: ObjId) -> Option<annot_author::WidgetChrome> {
-        self.id.filter(|p| *p == id).and(self.chrome.clone())
-    }
-
-    /// Whether foreign button artwork on `id` may be replaced.
-    fn replace_foreign_for(&self, id: ObjId) -> bool {
-        self.replace_foreign && self.id == Some(id)
-    }
-
-    /// The staged icon for `id`; `None` = not staged.
-    fn icon_for(&self, id: ObjId) -> Option<Option<(annot_author::ButtonIcon, ObjId)>> {
-        self.id.filter(|p| *p == id).and(self.icon)
-    }
-
-    /// The staged caption for `id`.
-    fn caption_for(&self, id: ObjId) -> Option<&str> {
-        if self.id == Some(id) {
-            self.caption.as_deref()
-        } else {
-            None
-        }
-    }
-}
-
 /// Everything one button widget's artwork is drawn FROM
 /// ([`EditSession::build_button_states`]).
 ///
@@ -12848,6 +12491,10 @@ struct FormReach {
     pages: usize,
 }
 
+/// One memoised page decode + decomposition (`Pass 181.0`).
+///
+/// See [`EditSession::page_objects`] for what it is worth and why the key is
+/// a span rather than a digest of the content.
 #[derive(Debug)]
 struct PageObjectsCache {
     /// Everything the PAGE-level decomposition depends on. See
@@ -13098,6 +12745,30 @@ pub fn sort_choice_options(options: &mut [ChoiceOption]) {
     options.sort_by(choice_option_order);
 }
 
+/// What a [`set_markup_note`](EditSession::set_markup_note) or
+/// [`clear_markup_note`](EditSession::clear_markup_note) call did
+/// (`Pass 154.0`).
+///
+/// # Why the REPLACED text is measured rather than merely overwritten
+///
+/// A note is **content the operator usually cannot recover from the canvas**.
+/// A shape still shows its geometry after a restyle, so `set_markup_style`
+/// can be undone by eye; a comment that has been overwritten leaves no trace
+/// on the page at all. Rule 4's disclosure obligation therefore bites here in
+/// a way it does not there.
+///
+/// **`/FreeText` IS THE EXCEPTION, and the word "usually" is carrying it
+/// (`Pass 258.1`).** For that one subtype the note IS on the canvas — it is
+/// the string the appearance is baked from — and this sentence read as flatly
+/// backwards there for as long as the appearance went stale. It no longer
+/// does: the note now re-bakes `/AP`, and [`Self::appearance_rebaked`] says
+/// whether it did.
+///
+/// `pdfcer-gui` asked for exactly this and framed it well: *"if a rule-4
+/// disclosure is owed anywhere here, it is on the case where the annotation
+/// HAD a note and it was replaced."* [`Self::replaced`] is that case, and it
+/// carries the previous text rather than a count, so a shell can offer it
+/// back rather than only mention its size.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MarkupNoteChange {
@@ -15255,39 +14926,6 @@ struct PageFlatten {
     xobjects: Vec<(Vec<u8>, ObjId)>,
 }
 
-/// A choice field's `/DV` resolved against its `/Opt`: the display value of
-/// each selection (the selection itself when it is no option, as an editable
-/// combo box allows) and the sorted, deduplicated option indices.
-struct ChoiceSelection {
-    display: Vec<String>,
-    indices: Vec<i64>,
-}
-
-fn default_choice_selection(field: &Field) -> ChoiceSelection {
-    let items: Vec<String> = match &field.default_value {
-        forms::FieldValue::Choice(items) => {
-            items.iter().map(|b| decode_text_string(b).text).collect()
-        }
-        forms::FieldValue::Text(b) => vec![decode_text_string(b).text],
-        forms::FieldValue::Name(b) => vec![String::from_utf8_lossy(b).into_owned()],
-        forms::FieldValue::Absent | forms::FieldValue::Signature => Vec::new(),
-    };
-    let mut display = Vec::with_capacity(items.len());
-    let mut indices = Vec::new();
-    for item in items {
-        match match_option(&field.options, &item) {
-            Some((idx, opt)) => {
-                display.push(decode_text_string(&opt.display).text);
-                indices.extend(i64::try_from(idx).ok());
-            }
-            None => display.push(item),
-        }
-    }
-    indices.sort_unstable();
-    indices.dedup();
-    ChoiceSelection { display, indices }
-}
-
 /// The §12.5.5 placement matrix **A** that maps an appearance form XObject's
 /// `/BBox` (transformed by its `/Matrix`) onto a widget's `/Rect`, emitted as
 /// the `cm` before a `/Name Do` (the `Do` procedure itself re-applies
@@ -16621,67 +16259,8 @@ impl EditSession {
         Ok((fv::deletion_preflight(&self.core, fqn)?, ()))
     }
 
-    /// Derive the `/TI` top index that puts a list box's first selected
-    /// option on screen (§12.7.4.4 Table 231).
-    ///
-    /// Returns `None` for "leave the key absent", which Table 231 defines as
-    /// index 0 — the top of the list. That is the answer whenever the
-    /// selection already fits in the first visible window, whenever nothing
-    /// matched an option, and whenever the widget geometry cannot be read.
-    ///
-    /// # The derivation, in full
-    ///
-    /// 1. `visible` = how many option rows the widget's first `/Rect` can
-    ///    show at the resolved `/DA` size
-    ///    ([`vartext::visible_line_count`](crate::vartext::visible_line_count)),
-    ///    which uses the same padding and leading the appearance generator
-    ///    lays lines out with.
-    /// 2. If the lowest selected index is `< visible`, it is already in the
-    ///    first window ⇒ `None`.
-    /// 3. Otherwise the window scrolls to put it at the top —
-    ///    `min(first, count - visible)`. The clamp is what keeps a selection
-    ///    near the END of the list visible: scrolling to `first` there would
-    ///    place the window past the last option, and the clamp lands it on
-    ///    the last full page, which still contains `first`.
-    ///
-    /// # Why the `/DA` size is resolved here and not taken from the caller
-    ///
-    /// The caller has an `applied_autosize` from the appearance generator,
-    /// and it is the WRONG number to use: it is whatever size the generator
-    /// chose for the text it was given — the selected values, one per line —
-    /// while `/TI` counts rows of the OPTION LIST as a viewer would lay them
-    /// out. The two coincide today because both go through
-    /// [`auto_size`](crate::vartext::auto_size) on the same box, and reusing
-    /// the caller's value would make that coincidence load-bearing.
     fn derive_top_index(&self, field: &Field, indices: &[i64], default_da: &[u8]) -> Option<i64> {
-        let first = *indices.first()?;
-        let count = i64::try_from(field.options.len()).ok()?;
-        // `/TI` is a FIELD key and `/Rect` a widget one, so a field with
-        // several views has to pick one. The first widget, for the same
-        // reason `field_defaults` reads the on state from it.
-        let rect = field.widgets.first().and_then(|w| w.rect)?;
-        let height = rect.ury - rect.lly;
-        if height <= 0.0 {
-            return None;
-        }
-        let da = field.default_appearance.as_deref().unwrap_or(default_da);
-        // A `/DA` that will not parse is not a reason to refuse the fill —
-        // the appearance generator will raise that separately if it matters.
-        // Here it simply means the fold cannot be located, so the list is
-        // left unscrolled.
-        let parsed = crate::vartext::parse_default_appearance(da).ok()?;
-        let size = if parsed.font_size > 0.0 {
-            parsed.font_size
-        } else {
-            crate::vartext::auto_size(height)
-        };
-        let visible = i64::try_from(crate::vartext::visible_line_count(height, size)).ok()?;
-        if first < visible {
-            return None;
-        }
-        // `count - visible` is positive here: `first < count` (it indexes
-        // `/Opt`) and `first >= visible`, so `count > visible`.
-        Some(first.min(count - visible))
+        fv::appearance::derive_top_index(field, indices, default_da)
     }
 
     /// Resolve [`FieldEdit::default_selections`] to the `/DV` it writes, or
@@ -19516,298 +19095,12 @@ impl EditSession {
         self.check_certification().err()
     }
 
-    fn check_certification_for_fill(&self) -> Result<(), EditError> {
-        let found = census(&self.graph());
-        if found.perms_enforced && found.signatures > 0 && found.certification_permission == Some(1)
-        {
-            return Err(EditError::CertificationForbidsChange { permission: 1 });
-        }
-        if found.field_mdp > 0 {
-            return Err(EditError::FieldLockedBySignature);
-        }
-        Ok(())
-    }
-
-    /// The shared preamble for every fill: the encryption guard, the
-    /// `/P`-aware fill certification gate, and the `/Size`-suppression guard
-    /// (a fill creates appearance-stream objects for text/choice fields).
     fn fill_guards(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(
-            &self.core.base,
-            &[PermissionBit::FillForms, PermissionBit::Annotate],
-        ) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_fill()?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        Ok(())
+        Ok(fv::fill_guards(&self.core)?)
     }
 
-    /// What drawing field `id`'s rich value reported, read from the
-    /// session as it now stands.
     fn rich_notes(&self, id: ObjId) -> crate::field_display::DisplayNotes {
-        let mut notes = crate::field_display::DisplayNotes::default();
-        let Some(form) = forms::parse_acroform(&self.graph()) else {
-            return notes;
-        };
-        let Some(field) = form.fields.iter().find(|f| f.id == id) else {
-            return notes;
-        };
-        let da = field
-            .default_appearance
-            .as_deref()
-            .or(form.default_appearance.as_deref())
-            .unwrap_or(b"/Helv 0 Tf 0 g");
-        let fonts = self.resolve_dr_fonts();
-        let faces = crate::richtext::draw::dr_faces(&self.graph(), &fonts);
-        let rv_error = forms::rich_value_stream_error(&self.graph(), field.id);
-        let env = crate::richtext::draw::RichEnv {
-            fonts: &fonts,
-            faces: &faces,
-            precedence: self.rich_style_precedence,
-            stored_rv_error: rv_error.as_deref(),
-        };
-        let _ = crate::richtext::draw::plan(field, None, da, &env, &mut notes);
-        notes
-    }
-
-    /// The shared body of the text fills; `rich` decides whether a
-    /// rich-text field is refused, converted or given a new `/RV`.
-    fn fill_text_field_inner(
-        &mut self,
-        fqn: &str,
-        text: &str,
-        rich: RichFill<'_>,
-        store_password: bool,
-    ) -> Result<FillOutcome, EditError> {
-        self.fill_guards()?;
-
-        let form =
-            forms::parse_acroform(&self.graph()).ok_or_else(|| EditError::FieldNotFound {
-                name: fqn.to_owned(),
-            })?;
-        let targets: Vec<Field> = form
-            .fields
-            .iter()
-            .filter(|f| f.fully_qualified_name == fqn)
-            .cloned()
-            .collect();
-        // The primary target dictates fillability; all same-FQN reps share it.
-        let Some(primary) = targets.first() else {
-            return Err(EditError::FieldNotFound {
-                name: fqn.to_owned(),
-            });
-        };
-        if !matches!(
-            primary.field_type,
-            Some(FieldType::Text | FieldType::Choice)
-        ) || primary.flags.read_only()
-        {
-            return Err(EditError::FieldNotFillable {
-                name: fqn.to_owned(),
-            });
-        }
-        // THE RICH-TEXT GATE. `Field::is_rich_text()` and not a bare
-        // `flags.has(RICH_TEXT)`: bit 26 is the only overloaded position in
-        // the whole `/Ff` family (`RadiosInUnison` on a button), so the bare
-        // test would misfire. The predicate resolves `/FT` first.
-        let is_rich = primary.is_rich_text();
-        match rich {
-            RichFill::Refuse if is_rich => {
-                return Err(EditError::FieldIsRichText {
-                    name: fqn.to_owned(),
-                });
-            }
-            RichFill::Set(_) if !is_rich => {
-                return Err(EditError::FieldNotRichText {
-                    name: fqn.to_owned(),
-                });
-            }
-            _ => {}
-        }
-        let rv_string = match rich {
-            RichFill::Set(rv) => Some(encode_text_string(rv)),
-            _ => None,
-        };
-        let pending = PendingWidgetEdit {
-            rich_value: is_rich.then(|| rv_string.clone()),
-            ..PendingWidgetEdit::default()
-        };
-        let primary_id = primary.id;
-        let withhold = !store_password && primary.flags.has(forms::FieldFlags::PASSWORD);
-        let exceeds_max_len = primary
-            .max_len
-            .filter(|&n| usize::try_from(n).is_ok_and(|n| text.chars().count() > n));
-
-        let fonts = self.resolve_dr_fonts();
-        let default_da = form
-            .default_appearance
-            .clone()
-            .unwrap_or_else(|| b"/Helv 0 Tf 0 g".to_vec());
-
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut widgets_updated = 0usize;
-        let mut applied_autosize = None;
-        let mut applied_autosize_bound = None;
-        let mut da_colour_unmodelled = false;
-        let mut unencodable_chars = 0usize;
-        // The new /V string, shared across every same-FQN representation.
-        let v_string = Object::String(encode_text_string(text));
-
-        let mut removals = Vec::new();
-        for field in &targets {
-            let multiline = field.flags.has(forms::FieldFlags::MULTILINE);
-            if field.flags.has(forms::FieldFlags::PASSWORD) {
-                removals.extend(self.superseded_session_appearances(field));
-            }
-
-            // THE SHARED REGENERATOR (R92: one appearance path, never two).
-            //
-            // Two copies of an appearance generator could disagree about how a value
-            // is drawn, so a regeneration without an edit would change the field.
-            //
-            // A merged (Shape A) widget's `/AP` patch comes back rather than
-            // being written, so it can be folded into the field-dict patch
-            // below rather than written as a second object write.
-            let merged_ap = self.regen_field_appearance(
-                field,
-                text,
-                &default_da,
-                multiline,
-                &fonts,
-                &mut objects,
-                &mut applied_autosize,
-                &mut applied_autosize_bound,
-                &mut da_colour_unmodelled,
-                &mut unencodable_chars,
-                // Not a rotation call: each widget's own `/MK /R` is read
-                // inside the loop, so a rotated field stays rotated. Only the
-                // rich value this fill writes is staged.
-                &pending,
-                &mut crate::field_display::DisplayCounts::default(),
-            )?;
-            widgets_updated += field.widgets.len();
-
-            // Patch the field dictionary: set /V, and (Shape A) its own /AP.
-            let Some(Object::Dict(field_dict)) = self.value(field.id) else {
-                return Err(EditError::NotADictionary {
-                    id: field.id,
-                    key: "V",
-                });
-            };
-            let before = self.core.state.get(&field.id).cloned();
-            let mut updated = field_dict.clone();
-            if withhold {
-                updated.remove(b"V");
-            } else {
-                updated.insert(Name::from(b"V"), v_string.clone());
-            }
-            if let Some(rv) = &rv_string {
-                // A withheld password is withheld from `/RV` too.
-                if withhold {
-                    updated.remove(b"RV");
-                } else {
-                    updated.insert(Name::from(b"RV"), Object::String(rv.clone()));
-                }
-            } else if is_rich {
-                // THE DOWNGRADE, and both halves are load-bearing.
-                //
-                // Removing `/RV` alone would leave bit 26 set on a field with
-                // no rich value — malformed. Clearing bit 26 alone would leave
-                // a stale `/RV` sitting in the dictionary, which is exactly
-                // the state a future reader (or a future pdfcer) could resurrect
-                // the old text from. So the flag and the value go together, in
-                // one command, or the field is left in neither state.
-                //
-                // `/RV` is removed rather than emptied: §12.7.3.4 gives no
-                // meaning to an empty rich value, and an absent key is the
-                // unambiguous way to say "this field has none".
-                updated.remove(b"RV");
-                // `/DS` (default style, Table 222) goes with it — it exists to
-                // style the rich value and means nothing without one.
-                updated.remove(b"DS");
-                // Bit 26 cleared on the field's OWN `/Ff` only when it has one.
-                // The resolved flags may have been INHERITED through /Parent
-                // (§12.7.3.1); writing a synthesised /Ff onto a child that had
-                // none would silently sever that inheritance for every OTHER
-                // flag too, which is a much larger change than asked for.
-                if let Some(own) = field_dict.get(b"Ff").and_then(Object::as_int) {
-                    let cleared = own & !i64::from(forms::FieldFlags::RICH_TEXT);
-                    updated.insert(Name::from(b"Ff"), Object::Integer(cleared));
-                }
-            }
-            if let Some(ap_id) = merged_ap {
-                let mut ap = Dict::new();
-                ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-                updated.insert(Name::from(b"AP"), Object::Dict(ap));
-            }
-            objects.push(ObjectWrite {
-                id: field.id,
-                before,
-                after: Some(Object::Dict(updated)),
-            });
-        }
-
-        let value = if withhold {
-            XfaValue::Withheld
-        } else {
-            XfaValue::Text(text)
-        };
-        let (xfa, xfa_write) = self.plan_xfa_sync(fqn, value);
-        objects.extend(xfa_write);
-        self.commit(Command {
-            kind: CommandKind::FillTextField,
-            objects,
-            removals,
-            trailer: None,
-        });
-        Ok(FillOutcome {
-            field_id: primary_id,
-            widgets_updated,
-            applied_autosize,
-            applied_autosize_bound,
-            da_colour_unmodelled,
-            unencodable_chars,
-            // Read from the form modelled at the top of this function, so it
-            // reflects the session rather than the file on disk.
-            xfa_may_disagree: form.xfa.is_present() && !matches!(xfa, XfaSync::Written(_)),
-            xfa,
-            // `/TI` is a CHOICE-field key (§12.7.4.4 Table 231). A text
-            // field has no option list to scroll.
-            top_index: None,
-            password_value_withheld: withhold,
-            exceeds_max_len,
-        })
-    }
-
-    /// An [`ObjectWrite`] setting a Shape-B widget dict's `/AP` `/N` to
-    /// `ap_id`, preserving every other key (round-trip; JS carriers, `/MK`,
-    /// `/DA`, `/Parent` are untouched).
-    fn set_widget_ap(&self, widget_id: ObjId, ap_id: ObjId) -> Result<ObjectWrite, EditError> {
-        let Some(Object::Dict(dict)) = self.value(widget_id) else {
-            return Err(EditError::NotADictionary {
-                id: widget_id,
-                key: "AP",
-            });
-        };
-        let before = self.core.state.get(&widget_id).cloned();
-        let mut updated = dict.clone();
-        // Preserve /R and /D if the /AP was a dict; overwrite /N only.
-        let mut ap = self.deref_dict(updated.get(b"AP")).unwrap_or_default();
-        ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-        updated.insert(Name::from(b"AP"), Object::Dict(ap));
-        Ok(ObjectWrite {
-            id: widget_id,
-            before,
-            after: Some(Object::Dict(updated)),
-        })
-    }
-
-    fn set_widget_as(&self, widget_id: ObjId, state: &[u8]) -> Result<ObjectWrite, EditError> {
-        Ok(fv::set_widget_as(&self.core, widget_id, state)?)
+        fv::appearance::rich_notes(&self.core, self.rich_style_precedence, id)
     }
 
     /// What [`Self::reset_form`] would do, without doing any of it.
@@ -19832,52 +19125,7 @@ impl EditSession {
     /// explain why a field the operator expected to see is missing.
     #[must_use]
     pub fn reset_preview(&self, only: Option<&[String]>) -> Vec<ResetPreviewRow> {
-        let Some(form) = forms::parse_acroform(&self.graph()) else {
-            return Vec::new();
-        };
-        form.fields
-            .iter()
-            .filter(|f| only.is_none_or(|names| names.contains(&f.fully_qualified_name)))
-            .map(|field| {
-                let ineligible = if field.button_kind == Some(forms::ButtonKind::Push) {
-                    Some(ResetIneligible::PushButton)
-                } else if matches!(field.value, forms::FieldValue::Signature)
-                    || field.field_type == Some(FieldType::Signature)
-                {
-                    Some(ResetIneligible::Signature)
-                } else if field.flags.read_only() {
-                    Some(ResetIneligible::ReadOnly)
-                } else {
-                    None
-                };
-                let has_default = field.default_value.is_present();
-                let current = field.value.display_text();
-                let target = if has_default {
-                    field.default_value.display_text()
-                } else {
-                    String::new()
-                };
-                // "Already at its reset value" is not simply `current ==
-                // target`: a field with no default whose `/V` is an empty
-                // STRING still has a key to remove, and removing it is a real
-                // edit even though nothing visible changes.
-                let would_change = if ineligible.is_some() {
-                    false
-                } else if has_default {
-                    field.value != field.default_value
-                } else {
-                    field.value.is_present()
-                };
-                ResetPreviewRow {
-                    field: field.fully_qualified_name.clone(),
-                    current,
-                    target,
-                    would_remove: !has_default,
-                    would_change,
-                    ineligible,
-                }
-            })
-            .collect()
+        fv::reset_preview(&self.core, only)
     }
 
     fn sweep_action_targets(
@@ -20195,50 +19443,12 @@ impl EditSession {
         out
     }
 
-    /// Removals for each widget's current `/AP` `/N` stream when this session
-    /// created it: a regeneration supersedes it, and left in place it is an
-    /// unreferenced object still written on save. Used for `Password`
-    /// fields, whose superseded stream draws the plaintext. Base objects are
-    /// left alone (an incremental save keeps them regardless).
     fn superseded_session_appearances(&self, field: &Field) -> Vec<Removal> {
-        let mut out: Vec<Removal> = Vec::new();
-        for w in &field.widgets {
-            let Some(Object::Dict(d)) = self.value(w.id) else {
-                continue;
-            };
-            let ap = match d.get(b"AP") {
-                Some(Object::Reference(r)) => self.value(*r),
-                Some(o) => Some(o),
-                None => None,
-            };
-            let Some(Object::Dict(ap)) = ap else {
-                continue;
-            };
-            if let Some(Object::Reference(n)) = ap.get(b"N")
-                && self.core.base.get(*n).is_none()
-                && self.core.state.contains_key(n)
-                && !self.core.deleted.contains(n)
-                && !out.iter().any(|r| r.id == *n)
-            {
-                out.push(Removal {
-                    id: *n,
-                    was_deleted: false,
-                    is_deleted: true,
-                });
-            }
-        }
-        out
+        fv::appearance::superseded_session_appearances(&self.core, field)
     }
 
-    /// Regenerate every widget appearance of `field` to display `text`,
-    /// pushing the created `/AP` stream writes (and Shape-B widget `/AP`
-    /// patches) onto `objects`, and returning the merged-widget `/AP` stream
-    /// id (Shape A) to fold into the field-dictionary patch.
-    ///
-    /// The single §12.7.3.3 appearance engine (R49) — shared by
-    /// [`EditSession::fill_text_field`], [`EditSession::set_choice_value`],
-    /// [`EditSession::regenerate_appearances`], and form-data import — so
-    /// every path that authors a widget appearance authors it identically.
+    /// Regenerate every widget appearance of `field` to display `text`; see
+    /// `pdfcer_forms::verbs::appearance::regen_field_appearance`.
     #[allow(clippy::too_many_arguments)]
     fn regen_field_appearance(
         &mut self,
@@ -20255,226 +19465,22 @@ impl EditSession {
         pending: &PendingWidgetEdit,
         counts: &mut crate::field_display::DisplayCounts,
     ) -> Result<Option<ObjId>, EditError> {
-        use crate::field_display as fd;
-        let mut notes = fd::DisplayNotes::default();
-        let view = self.view();
-        let list_rows = fd::is_list_box(field).then(|| {
-            let ti = fd::raw_top_index(&view, field);
-            fd::list_rows(field, pending.list_selection.as_ref(), ti, &mut notes)
-        });
-        let da = field
-            .default_appearance
-            .clone()
-            .unwrap_or_else(|| default_da.to_vec());
-        let rich_rv = pending.rich_value.as_ref().map(Option::as_deref);
-        let faces = if field.is_rich_text() {
-            crate::richtext::draw::dr_faces(&self.graph(), fonts)
-        } else {
-            Vec::new()
-        };
-        let rv_error = field
-            .is_rich_text()
-            .then(|| forms::rich_value_stream_error(&self.graph(), field.id))
-            .flatten();
-        let env = crate::richtext::draw::RichEnv {
+        Ok(fv::appearance::regen_field_appearance(
+            &mut self.core,
+            self.rich_style_precedence,
+            field,
+            text,
+            default_da,
+            multiline,
             fonts,
-            faces: &faces,
-            precedence: self.rich_style_precedence,
-            stored_rv_error: rv_error.as_deref(),
-        };
-        let rich = list_rows
-            .is_none()
-            .then(|| crate::richtext::draw::plan(field, rich_rv, &da, &env, &mut notes))
-            .flatten();
-        let (shown, red) = match (&list_rows, &rich) {
-            (Some(_), _) | (_, Some(_)) => (String::new(), false),
-            (None, None) => fd::shown_value(&view, field, text, &mut notes),
-        };
-        counts.add(&notes);
-        let text = crate::widget_draw::displayed_text(field, &shown);
-        let text = text.as_ref();
-        let da = if red { fd::red_da(&da) } else { da };
-        let quad = field.quadding;
-        let comb = crate::widget_draw::comb_cells(field, multiline);
-        let mut merged_ap: Option<ObjId> = None;
-        for widget in &field.widgets {
-            // THE STAGED RECT, NOT THE SNAPSHOT'S (`Pass 187.0`).
-            //
-            // `field.widgets` was read BEFORE the caller staged its `/Rect`
-            // write, so `widget.rect` is the box the operator dragged AWAY
-            // from. Building the appearance from it produced a `/BBox` at the
-            // OLD size, which §12.5.5 then maps onto the NEW `/Rect` --
-            // stretching the very artwork the rebuild existed to keep
-            // undistorted.
-            //
-            // This was silent and it was the general case, not a corner:
-            // measured on a text field dragged from 100x24 to 300x100, the
-            // regenerated `/AP` came back `/BBox [0 0 100 24]`. `edit_widget`'s
-            // own documentation asserted the opposite -- "this verb rebuilds
-            // the appearance whenever the extent changes ... which keeps the
-            // correct case correct" -- so the claim, the code and the pixels
-            // disagreed three ways.
-            //
-            // Found while scoping `pdfcer-gui`'s check-box report, which named
-            // the `/Btn` route (where nothing is rebuilt at all). The text
-            // route rebuilds and was wrong in the same direction; nobody had
-            // looked because an empty text field's stretched border reads as
-            // a border.
-            let (rw, rh) = self.turned_size(widget).unwrap_or_else(|| {
-                pending
-                    .rect_for(widget.id)
-                    .or(widget.rect)
-                    .map_or((0.0, 0.0), |r| (r.width(), r.height()))
-            });
-
-            // THE WIDGET'S ROTATION IS PART OF WHAT "REGENERATE THIS
-            // APPEARANCE" MEANS (`Pass 177.0`), and threading it through HERE
-            // rather than into a second builder is deliberate.
-            //
-            // This is the one place a field's appearance is rebuilt, reached
-            // by form fill, `edit_widget`'s resize, a border change and now
-            // `rotate_widget`. Before this Pass it ignored `/MK /R`
-            // unconditionally, so filling a rotated field SILENTLY STOOD IT
-            // BACK UP — the operator's rotation survived in `/MK` and vanished
-            // from the pixels, which is the half nobody looks at.
-            //
-            // `pending` exists because `rotate_widget` stages its `/MK` write
-            // and regenerates inside the SAME command: the `forms::Widget`
-            // snapshot in `field.widgets` was read before that write, so it
-            // still carries the OLD rotation. Passing the new value explicitly
-            // is honest; reading it back out of half-applied session state
-            // would be a second source of truth for one fact.
-            let rot = pending
-                .rotation_for(widget.id)
-                .or(widget.rotation)
-                .unwrap_or(0);
-            let quarter = rot.rem_euclid(360);
-
-            // The appearance is DRAWN IN THE ROTATED FRAME and turned upright
-            // by `/Matrix`, rather than drawn upright and spun.
-            //
-            // §12.5.5 step (a) takes the `/BBox` corners through `/Matrix` and
-            // bounds them; step (b) maps that box onto `/Rect`
-            // **anisotropically**. So drawing into `[0 0 w h]` and rotating a
-            // quarter turn would present an `h x w` box to be squashed into a
-            // `w x h` rectangle — the text would render rotated AND stretched.
-            // Swapping the authored box first makes step (b) a 1:1 identity:
-            // an `h x w` BBox rotated a quarter turn bounds to `w x h`, which
-            // is exactly `/Rect`.
-            //
-            // Undistorted, and `/Rect` never moves — which is what a rotated
-            // field should do. Acrobat rotates the CONTENT inside the box; the
-            // box is where the operator put it.
-            let (w, h) = if quarter == 90 || quarter == 270 {
-                (rh, rw)
-            } else {
-                (rw, rh)
-            };
-            // The staged colours if this command is writing any, else the
-            // widget's own — the same precedence `rot` above follows, and for
-            // the same reason: the `field.widgets` snapshot was read before
-            // this command's `/MK` write.
-            let chrome = pending
-                .chrome_for(widget.id)
-                .unwrap_or_else(|| self.widget_chrome(widget));
-            let appearance = match (&list_rows, &rich) {
-                (Some(rows), _) => {
-                    annot_author::build_list_box_appearance(w, h, rows, &da, quad, fonts, chrome)?
-                }
-                (None, Some(plan)) => {
-                    annot_author::build_field_rich_appearance(w, h, plan, multiline, chrome)?
-                }
-                (None, None) => annot_author::build_field_text_appearance(
-                    w, h, text, &da, quad, multiline, comb, fonts, chrome,
-                )?,
-            };
-            if appearance.applied_autosize.is_some() {
-                *applied_autosize = appearance.applied_autosize;
-                *applied_autosize_bound = appearance.applied_autosize_bound;
-            }
-            *da_colour_unmodelled |= appearance.da_colour_unmodelled;
-            *unencodable += appearance.unencodable_chars;
-
-            let ap_id = ObjId::new(self.alloc_number()?, 0);
-            let mut ap_dict = appearance.ap_dict;
-            self.bind_dr_fonts(&mut ap_dict);
-            // `/Matrix` (§8.10.1 Table 95). Written only for a real rotation,
-            // so an unrotated widget's appearance dict is byte-identical to
-            // what every earlier build produced (R34) -- the identity matrix
-            // is the default and emitting it would rewrite every appearance in
-            // every form pdfcer touches, for nothing.
-            //
-            // §8.3.4's counterclockwise rotation matrix, taken at face value:
-            // `/MK /R` is counterclockwise too, so there is NO SIGN FLIP here.
-            // The instinct to negate comes from the page's `/Rotate`, which is
-            // the clockwise outlier.
-            if let Some(m) = self.redraw_matrix(widget, quarter) {
-                ap_dict.insert(
-                    Name::from(b"Matrix"),
-                    Object::Array(m.iter().map(|v| Object::Real(*v)).collect()),
-                );
-            }
-            ap_dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(appearance.content.len()).unwrap_or(i64::MAX)),
-            );
-            let span = self.stage_bytes(&appearance.content);
-            objects.push(ObjectWrite {
-                id: ap_id,
-                before: None,
-                after: Some(Object::Stream(Stream {
-                    dict: ap_dict,
-                    data_span: span,
-                })),
-            });
-            if widget.merged {
-                merged_ap = Some(ap_id);
-            } else if let Some(existing) = objects
-                .iter_mut()
-                .find(|w| w.id == widget.id)
-                .and_then(|w| w.after.as_mut())
-                .and_then(|o| match o {
-                    Object::Dict(d) => Some(d),
-                    _ => None,
-                })
-            {
-                // PATCH THE WRITE THIS COMMAND HAS ALREADY STAGED, never
-                // add a second one (`Pass 187.0`).
-                //
-                // `set_widget_ap` builds a whole-dictionary write from
-                // `self.value(widget_id)` — the PRE-command dictionary — and
-                // `commit` applies a command's writes in order, last one
-                // winning. So on a Shape-B widget (a separate widget
-                // dictionary under a `/Kids` parent) the `/AP` write silently
-                // DISCARDED the caller's own `/Rect` or `/MK` write, which is
-                // the very thing the regeneration was triggered by.
-                //
-                // Measured on `forms/multi-widget-form.pdf`: resizing widget
-                // 0 of a three-widget text field from 140x22 to 380x100 left
-                // `/Rect` at 140x22 and rebuilt the appearance at `/BBox`
-                // 380x100 — a widget whose artwork §12.5.5 then squashes, from
-                // a call that returned `Ok` with `resized: true` and a
-                // `rect_after` naming a box that was never written. The
-                // outcome was a lie, and every assertion anyone had written
-                // was on the outcome.
-                //
-                // Nothing caught it because the one-widget field — Shape A,
-                // where the field dictionary IS the widget — takes the
-                // `merged` branch above, which has always folded correctly.
-                // Shape B is the multi-widget case, and multi-widget fields
-                // are exactly the ones nobody resizes in a test.
-                //
-                // The same fold as `merged_ap`'s, one level out: `/AP` `/N`
-                // goes into the dictionary that is already on its way, and
-                // `/R`, `/D` and every other `/AP` entry survive.
-                let mut ap = self.deref_dict(existing.get(b"AP")).unwrap_or_default();
-                ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-                existing.insert(Name::from(b"AP"), Object::Dict(ap));
-            } else {
-                objects.push(self.set_widget_ap(widget.id, ap_id)?);
-            }
-        }
-        Ok(merged_ap)
+            objects,
+            applied_autosize,
+            applied_autosize_bound,
+            da_colour_unmodelled,
+            unencodable,
+            pending,
+            counts,
+        )?)
     }
 
     /// **What to say — or refuse — when a widget's appearance could not be
@@ -21140,35 +20146,8 @@ impl EditSession {
         }
     }
 
-    /// One widget's `/MK` `/BG` and `/BC` as the file states them
-    /// (§12.5.6.19 Table 189).
-    ///
-    /// A thin adapter over the two `forms::Widget` fields, and it exists as a
-    /// named function rather than a struct literal at each call site so the
-    /// ownership test and the redraw cannot drift into reading different
-    /// keys — the failure `build_button_states`'s own doc comment describes
-    /// for the artwork, applied to the colours that artwork is drawn in.
     fn widget_chrome(&self, widget: &forms::Widget) -> annot_author::WidgetChrome {
-        let chrome = annot_author::WidgetChrome::new(widget.background, widget.border_color);
-        let chrome = match widget.border {
-            Some(border) => chrome.with_border(border),
-            None => chrome,
-        };
-        match self.border_dash_of(widget.id) {
-            Some(dash) => chrome.with_border_dash(dash),
-            None => chrome,
-        }
-    }
-
-    /// The `/BS` `/D` dash pattern widget `id` is drawn with, if it states a
-    /// dashed border (§12.5.4 Table 166; see `annot_author::read_border_dash`
-    /// for the `/D`-without-`/S` case).
-    fn border_dash_of(&self, id: ObjId) -> Option<annot_author::BorderDash> {
-        let graph = self.graph();
-        match graph.resolve(&Object::Reference(id)) {
-            Object::Dict(d) => annot_author::read_border_dash(&graph, d),
-            _ => None,
-        }
+        fv::appearance::widget_chrome(&self.core, widget)
     }
 
     /// Whether the stream object `id` currently holds exactly `expected`.
@@ -21189,14 +20168,16 @@ impl EditSession {
         .is_some_and(|bytes| bytes == expected)
     }
 
-    /// [`dr_fonts::dr_fonts_of`] over this session.
-    fn resolve_dr_fonts(&self) -> Vec<FontResource> {
-        dr_fonts::dr_fonts_of(&self.graph(), &self.view())
+    fn border_dash_of(&self, id: ObjId) -> Option<annot_author::BorderDash> {
+        fv::appearance::border_dash_of(&self.core, id)
     }
 
-    /// [`dr_fonts::bind_dr_fonts_of`] over this session.
+    fn resolve_dr_fonts(&self) -> Vec<FontResource> {
+        fv::appearance::resolve_dr_fonts(&self.core)
+    }
+
     fn bind_dr_fonts(&self, ap_dict: &mut Dict) {
-        dr_fonts::bind_dr_fonts_of(&self.graph(), &self.view(), ap_dict);
+        fv::appearance::bind_dr_fonts(&self.core, ap_dict);
     }
 
     // -- Pass 7.1: export/import, regenerate, flatten -------------------

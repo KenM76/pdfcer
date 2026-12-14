@@ -33,8 +33,13 @@ impl FormsMut<'_> {
     /// character, and its value is **not** stored in `/V` (see
     /// [`FillOutcome::password_value_withheld`]).
     pub fn fill_text_field(&mut self, fqn: &str, text: &str) -> Result<FillOutcome, EditError> {
-        self.session
-            .fill_text_field_inner(fqn, text, RichFill::Refuse, false)
+        Ok(fv::fill_text_field_inner(
+            self.session,
+            fqn,
+            text,
+            fv::RichFill::Refuse,
+            false,
+        )?)
     }
 
     /// [`Self::fill_text_field`], except a `Password` field's value **is**
@@ -53,8 +58,13 @@ impl FormsMut<'_> {
         fqn: &str,
         text: &str,
     ) -> Result<FillOutcome, EditError> {
-        self.session
-            .fill_text_field_inner(fqn, text, RichFill::Refuse, true)
+        Ok(fv::fill_text_field_inner(
+            self.session,
+            fqn,
+            text,
+            fv::RichFill::Refuse,
+            true,
+        )?)
     }
 
     /// **Fill a rich-text field with plain text, converting it to a plain
@@ -102,8 +112,13 @@ impl FormsMut<'_> {
         fqn: &str,
         text: &str,
     ) -> Result<FillOutcome, EditError> {
-        self.session
-            .fill_text_field_inner(fqn, text, RichFill::Downgrade, false)
+        Ok(fv::fill_text_field_inner(
+            self.session,
+            fqn,
+            text,
+            fv::RichFill::Downgrade,
+            false,
+        )?)
     }
 
     /// **Fill a rich-text field with formatted text** (§12.7.3.4): write
@@ -133,9 +148,8 @@ impl FormsMut<'_> {
                 source,
             })?;
         let text = crate::richtext::flat_text(&runs, flat);
-        let fill = self
-            .session
-            .fill_text_field_inner(fqn, &text, RichFill::Set(rv), false)?;
+        let fill =
+            fv::fill_text_field_inner(self.session, fqn, &text, fv::RichFill::Set(rv), false)?;
         let notes = self.session.rich_notes(fill.field_id);
         Ok(RichFillOutcome { fill, notes })
     }
@@ -167,7 +181,7 @@ impl FormsMut<'_> {
         fqn: &str,
         on_state: &str,
     ) -> Result<ButtonOutcome, EditError> {
-        set_button_state(self.session, fqn, on_state)
+        Ok(fv::set_button_state(self.session, fqn, on_state)?)
     }
 
     /// Import form-field data (Pass 7.1): set each named field's value and
@@ -195,247 +209,6 @@ impl FormsMut<'_> {
         &mut self,
         data: &crate::fdf::FormData,
     ) -> Result<ImportOutcome, EditError> {
-        import_form_data(self.session, data)
+        Ok(fv::import_form_data(self.session, data)?)
     }
-}
-
-fn set_button_state(
-    this: &mut EditSession,
-    fqn: &str,
-    on_state: &str,
-) -> Result<ButtonOutcome, EditError> {
-    // Buttons author no new objects, so the /Size guard is not needed;
-    // the encryption + certification guards still are.
-    if crate::encryption_gate::forbids(
-        &this.core.base,
-        &[PermissionBit::FillForms, PermissionBit::Annotate],
-    ) {
-        return Err(EditError::DocumentEncrypted);
-    }
-    this.check_certification_for_fill()?;
-
-    let form = forms::parse_acroform(&this.graph()).ok_or_else(|| EditError::FieldNotFound {
-        name: fqn.to_owned(),
-    })?;
-    let targets: Vec<Field> = form
-        .fields
-        .iter()
-        .filter(|f| f.fully_qualified_name == fqn)
-        .cloned()
-        .collect();
-    let Some(primary) = targets.first() else {
-        return Err(EditError::FieldNotFound {
-            name: fqn.to_owned(),
-        });
-    };
-    if !matches!(
-        primary.button_kind,
-        Some(ButtonKind::Check | ButtonKind::Radio)
-    ) || primary.flags.read_only()
-    {
-        return Err(EditError::FieldNotFillable {
-            name: fqn.to_owned(),
-        });
-    }
-
-    // Normalise the requested state; empty ⇒ Off (§12.7.4.2.3 off name).
-    let want = if on_state.is_empty() { "Off" } else { on_state };
-    let want_bytes = want.as_bytes();
-
-    // Unless clearing to Off, the state must be one some widget defines.
-    if want != "Off" {
-        let mut available: Vec<String> = Vec::new();
-        let mut found = false;
-        for field in &targets {
-            for w in &field.widgets {
-                for s in &w.on_states {
-                    if s == want_bytes {
-                        found = true;
-                    }
-                    available.push(String::from_utf8_lossy(s).into_owned());
-                }
-            }
-        }
-        if !found {
-            available.sort();
-            available.dedup();
-            return Err(EditError::FieldStateUnknown {
-                name: fqn.to_owned(),
-                state: want.to_owned(),
-                available,
-            });
-        }
-    }
-
-    let mut objects: Vec<ObjectWrite> = Vec::new();
-    let v_name = Object::Name(Name(want_bytes.to_vec()));
-
-    for field in &targets {
-        // Each widget's /AS: the requested state if this widget offers it,
-        // else Off (a radio's non-selected kids, or a cleared checkbox).
-        for widget in &field.widgets {
-            let this_state: &[u8] =
-                if want != "Off" && widget.on_states.iter().any(|s| s == want_bytes) {
-                    want_bytes
-                } else {
-                    b"Off"
-                };
-            if widget.merged {
-                // Shape A: /AS lives on the field dict, patched below with
-                // /V — but a merged checkbox is its own single widget, so
-                // fold /AS in with the field patch.
-                continue;
-            }
-            objects.push(this.set_widget_as(widget.id, this_state)?);
-        }
-
-        // Patch the field dict: /V, and (merged) its own /AS.
-        let Some(Object::Dict(field_dict)) = this.value(field.id) else {
-            return Err(EditError::NotADictionary {
-                id: field.id,
-                key: "V",
-            });
-        };
-        let before = this.core.state.get(&field.id).cloned();
-        let mut updated = field_dict.clone();
-        updated.insert(Name::from(b"V"), v_name.clone());
-        if let Some(w) = field.widgets.iter().find(|w| w.merged) {
-            let this_state: &[u8] = if want != "Off" && w.on_states.iter().any(|s| s == want_bytes)
-            {
-                want_bytes
-            } else {
-                b"Off"
-            };
-            updated.insert(Name::from(b"AS"), Object::Name(Name(this_state.to_vec())));
-        }
-        objects.push(ObjectWrite {
-            id: field.id,
-            before,
-            after: Some(Object::Dict(updated)),
-        });
-    }
-
-    let (xfa, xfa_write) = this.plan_xfa_sync(fqn, XfaValue::Button(want));
-    objects.extend(xfa_write);
-    this.commit(Command {
-        kind: CommandKind::SetButtonState,
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
-    Ok(ButtonOutcome { xfa })
-}
-
-fn import_form_data(
-    this: &mut EditSession,
-    data: &crate::fdf::FormData,
-) -> Result<ImportOutcome, EditError> {
-    if forms::parse_acroform(&this.graph()).is_none() {
-        return Err(EditError::NoInteractiveForm);
-    }
-    // THE DOCUMENT-WIDE GATE IS ASKED ONCE, UP FRONT.
-    //
-    // A certification signature that forbids filling forbids it for
-    // EVERY entry, so discovering that on entry seventeen — after
-    // sixteen have already been committed — is both late and
-    // destructive. Asked here, it fails before anything is written and
-    // the document is untouched.
-    //
-    // This is also what makes the per-entry policy below safe to state
-    // as "skip": with the document-wide refusals taken out, what remains
-    // is genuinely per-field.
-    if let Some(err) = this.fill_refusal() {
-        return Err(err);
-    }
-    if crate::encryption_gate::forbids(
-        &this.core.base,
-        &[PermissionBit::FillForms, PermissionBit::Annotate],
-    ) {
-        return Err(EditError::DocumentEncrypted);
-    }
-
-    let mut applied = 0usize;
-    let mut skipped = 0usize;
-    let mut password_values_withheld = 0usize;
-    for entry in &data.fields {
-        // Re-model each time so later imports see earlier overlay writes.
-        let Some(form) = forms::parse_acroform(&this.graph()) else {
-            return Err(EditError::NoInteractiveForm);
-        };
-        let Some(field) = form.field_by_name(&entry.name) else {
-            skipped += 1;
-            continue;
-        };
-        // A PER-ENTRY FAILURE SKIPS; IT DOES NOT ABANDON THE IMPORT.
-        //
-        // Every verb below COMMITS — `set_button_state`,
-        // `set_choice_value` and `fill_text_field` all push their own
-        // undo entry. So a `?` here does not merely stop: it stops
-        // AFTER writing everything before it, and hands the caller an
-        // `Err` describing a document that has already changed, with
-        // nothing saying how far it got.
-        //
-        // With the document-wide gates taken above, what can still fail
-        // here is per-field and local — an on-state the file does not
-        // have, an option that is not in `/Opt`, a rich-text field. Each
-        // is the same question the signature arm has always answered by
-        // skipping: pdfcer cannot apply THIS entry.
-        //
-        // `applied` + `skipped` is the disclosure, and it now always
-        // sums to the entries examined.
-        let outcome = match field.field_type {
-            Some(FieldType::Button) => {
-                let state = entry.values.first().map_or("Off", String::as_str);
-                this.forms_mut()
-                    .set_button_state(&entry.name, state)
-                    .map(|_| ())
-            }
-            Some(FieldType::Choice) => {
-                let sel: Vec<&str> = entry.values.iter().map(String::as_str).collect();
-                this.forms_mut()
-                    .set_choice_value(&entry.name, &sel)
-                    .map(|_| ())
-            }
-            Some(FieldType::Text) => {
-                // A RICH-TEXT FIELD IS SKIPPED, NOT FATAL.
-                //
-                // `fill_text_field` refuses one, and correctly:
-                // §12.7.3.4 makes `/DS` + `/RV` the inputs to appearance
-                // generation, so writing `/V` and leaving `/RV` stale
-                // makes every conforming reader regenerate from the OLD
-                // text — a wrong value on screen, not a lost style.
-                //
-                // Here it is skipped, as the signature arm skips, so one
-                // rich-text field does not cost every other entry.
-                //
-                // The direct verb is UNCHANGED and still refuses by name.
-                // This is the importer choosing how to handle a refusal,
-                // not a weakening of the guard.
-                if field.is_rich_text() {
-                    skipped += 1;
-                    continue;
-                }
-                let text = entry.values.first().map_or("", String::as_str);
-                this.forms_mut()
-                    .fill_text_field(&entry.name, text)
-                    .map(|o| {
-                        password_values_withheld += usize::from(o.password_value_withheld);
-                    })
-            }
-            Some(FieldType::Signature) | None => {
-                skipped += 1;
-                continue;
-            }
-        };
-        if outcome.is_ok() {
-            applied += 1;
-        } else {
-            skipped += 1;
-        }
-    }
-    Ok(ImportOutcome {
-        applied,
-        skipped,
-        password_values_withheld,
-    })
 }

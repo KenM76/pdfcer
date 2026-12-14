@@ -8,20 +8,37 @@
 //! cache) run exactly as when the body lived in core.
 
 mod acroform;
+pub mod appearance;
 mod button;
+mod choice;
 mod delete;
+mod fill;
+mod guard;
+mod host;
 mod outcome;
+mod pending;
 mod prune;
 mod rename;
+mod reset;
 mod script;
 mod tree;
+pub mod turn;
 
 pub use acroform::{acroform_write, acroform_write_parts};
 pub use button::set_button_action;
+pub use choice::set_choice_value;
 pub use delete::{delete_field, delete_field_group, delete_widget, field_group_deletion_preview};
-pub use outcome::{FieldDeletion, FieldGroupDeletion, FieldRename};
+pub use fill::{RichFill, fill_text_field_inner, import_form_data, set_button_state};
+pub use guard::fill_guards;
+pub use host::{FormHost, XfaPlan, XfaValue};
+pub use outcome::{
+    ButtonOutcome, FieldDeletion, FieldGroupDeletion, FieldRename, FillOutcome, ImportOutcome,
+    LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow,
+};
+pub use pending::PendingWidgetEdit;
 pub use prune::{acroform_id, remove_fields_from_form};
 pub use rename::rename_field;
+pub use reset::{reset_form, reset_preview};
 pub use script::{set_field_calculation, set_field_format, set_field_validation};
 pub use tree::{deletion_preflight, page_of_widget, set_widget_as, sweep_action_targets};
 
@@ -32,6 +49,8 @@ use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::PageTreeError;
 use pdfcer_session::session::{SessionCore, encryption_forbids};
 use pdfcer_session::signature_status::{SignatureCensus, census};
+
+use pdfcer_fonts::vartext::VarTextError;
 
 use crate::forms_author::FormAuthorError;
 
@@ -83,6 +102,36 @@ pub enum FormEditError {
     },
     ButtonActionHideNoTargets,
     FieldAuthoring(FormAuthorError),
+    ObjectNumbersExhausted,
+    FieldNotFillable {
+        name: String,
+    },
+    FieldIsRichText {
+        name: String,
+    },
+    FieldNotRichText {
+        name: String,
+    },
+    FieldStateUnknown {
+        name: String,
+        state: String,
+        available: Vec<String>,
+    },
+    NoInteractiveForm,
+    FieldLockedBySignature,
+    ObjectCreationWouldExposeHiddenObjects {
+        count: usize,
+    },
+    ChoiceRequiresMultiSelect {
+        name: String,
+        count: usize,
+    },
+    ChoiceValueNotInOptions {
+        name: String,
+        value: String,
+        available: Vec<String>,
+    },
+    VariableText(VarTextError),
     CertificationForbidsChange {
         permission: u8,
     },
@@ -107,6 +156,12 @@ pub enum FormEditError {
 impl From<PageTreeError> for FormEditError {
     fn from(e: PageTreeError) -> Self {
         Self::PageTree(e)
+    }
+}
+
+impl From<VarTextError> for FormEditError {
+    fn from(e: VarTextError) -> Self {
+        Self::VariableText(e)
     }
 }
 

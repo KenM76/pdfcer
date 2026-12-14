@@ -19,7 +19,7 @@ use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::page_tree;
 use crate::vector::geometry::{Matrix, Point};
 use pdfcer_annot::widget_frame::{
-    ANGLE_EPS, FreeTurn, appearance_streams_of, free_turn_of, is_quarter, is_rotation, normalise,
+    ANGLE_EPS, FreeTurn, appearance_streams_of, is_quarter, is_rotation, normalise,
 };
 
 /// What [`EditSession::turn_widget`] changed.
@@ -48,22 +48,7 @@ pub struct WidgetTurn {
     pub disclosures: Vec<String>,
 }
 
-/// `v` with float noise around 0 and ±1 removed, so a turn back to 0 writes
-/// the quarter-turn matrix the redraw path writes.
-fn snap(v: f64) -> f64 {
-    for t in [0.0, 1.0, -1.0] {
-        if (v - t).abs() < 1e-9 {
-            return t;
-        }
-    }
-    v
-}
-
-/// The linear part of a rotation by `degrees`, as a `/Matrix`.
-fn rotation_matrix(degrees: f64) -> [f64; 6] {
-    let (s, c) = degrees.to_radians().sin_cos();
-    [snap(c), snap(s), snap(-s), snap(c), 0.0, 0.0]
-}
+use pdfcer_forms::verbs::turn::{redraw_matrix, snap};
 
 fn matrix_object(m: [f64; 6]) -> Object {
     Object::Array(m.iter().map(|v| Object::Real(*v)).collect())
@@ -148,25 +133,19 @@ impl EditSession {
     /// no `/BBox`). A free angle that is itself a multiple of 90 is not a
     /// free turn: that is a producer's quarter turn, and `/MK /R` governs it.
     pub(super) fn free_turn(&self, widget: &forms::Widget) -> Option<FreeTurn> {
-        match self.value(widget.id) {
-            Some(Object::Dict(dict)) => free_turn_of(&self.graph(), dict, widget.rotation),
-            _ => None,
-        }
+        pdfcer_forms::verbs::turn::free_turn(&self.core, widget)
     }
 
     /// The `/Rect`-frame size a redraw of a turned widget draws at, instead
     /// of `/Rect`'s (which bounds the turned artwork).
     pub(super) fn turned_size(&self, widget: &forms::Widget) -> Option<(f64, f64)> {
-        self.free_turn(widget).map(|t| (t.w, t.h))
+        pdfcer_forms::verbs::turn::turned_size(&self.core, widget)
     }
 
-    /// The `/Matrix` a redrawn appearance carries: the quarter turn alone, or
-    /// the quarter turn plus the widget's free angle. `None` for upright.
+    /// The `/Matrix` a redrawn appearance carries; see
+    /// [`pdfcer_forms::verbs::turn::redraw_matrix`].
     pub(super) fn redraw_matrix(&self, widget: &forms::Widget, quarter: i64) -> Option<[f64; 6]> {
-        match self.free_turn(widget) {
-            Some(t) => Some(rotation_matrix(quarter as f64 + t.degrees)),
-            None => pdfcer_forms::dr_fonts::quarter_turn_matrix(quarter),
-        }
+        redraw_matrix(&self.core, widget, quarter)
     }
 
     /// Give freshly built button states a turned widget's `/Matrix`.

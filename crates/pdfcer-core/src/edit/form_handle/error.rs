@@ -34,6 +34,37 @@ impl From<F> for EditError {
             }
             F::ButtonActionHideNoTargets => Self::ButtonActionHideNoTargets,
             F::FieldAuthoring(e) => Self::FieldAuthoring(e),
+            F::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+            F::VariableText(e) => Self::VariableText(e),
+            F::FieldNotFillable { name } => Self::FieldNotFillable { name },
+            F::FieldIsRichText { name } => Self::FieldIsRichText { name },
+            F::FieldNotRichText { name } => Self::FieldNotRichText { name },
+            F::FieldStateUnknown {
+                name,
+                state,
+                available,
+            } => Self::FieldStateUnknown {
+                name,
+                state,
+                available,
+            },
+            F::NoInteractiveForm => Self::NoInteractiveForm,
+            F::FieldLockedBySignature => Self::FieldLockedBySignature,
+            F::ObjectCreationWouldExposeHiddenObjects { count } => {
+                Self::ObjectCreationWouldExposeHiddenObjects { count }
+            }
+            F::ChoiceRequiresMultiSelect { name, count } => {
+                Self::ChoiceRequiresMultiSelect { name, count }
+            }
+            F::ChoiceValueNotInOptions {
+                name,
+                value,
+                available,
+            } => Self::ChoiceValueNotInOptions {
+                name,
+                value,
+                available,
+            },
             F::CertificationForbidsChange { permission } => {
                 Self::CertificationForbidsChange { permission }
             }

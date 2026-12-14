@@ -122,10 +122,10 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-dimension/src/verbs/vertex.rs", "VertexOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "AdoptOutcome"),
     ("crates/pdfcer-pageops/src/page_change.rs", "DeleteOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "ResetOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "FillOutcome"),
+    ("crates/pdfcer-forms/src/verbs/outcome.rs", "ResetOutcome"),
+    ("crates/pdfcer-forms/src/verbs/outcome.rs", "FillOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "RegenOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "ImportOutcome"),
+    ("crates/pdfcer-forms/src/verbs/outcome.rs", "ImportOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "FlattenOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "ImageAuthorOutcome"),
     # `Pass 259.0`. Registered in the SAME commit that added the struct --
@@ -279,7 +279,7 @@ def named_struct_fields(source: str, name: str) -> list[str]:
     comments and attributes are skipped by requiring `pub ` at the start of
     the field line.
     """
-    match = re.search(rf"pub struct {re.escape(name)} \{{(.*?)\n\}}", source, re.DOTALL)
+    match = re.search(rf"pub struct {re.escape(name)}(?:<[^>]*>)? \{{(.*?)\n\}}", source, re.DOTALL)
     if not match:
         return []
     return re.findall(r"^\s*pub ([a-z_][a-z0-9_]*):", match.group(1), re.MULTILINE)

@@ -1,4 +1,6 @@
-//! What the field delete and rename verbs report.
+//! What the form-field verbs report.
+
+use pdfcer_model::object::ObjId;
 
 /// What a field or widget deletion actually did (decision 020 §3.6.3).
 ///
@@ -224,4 +226,208 @@ pub struct FieldRename {
     /// [`Self::descendants_renamed`] counts, reached through a different
     /// door.
     pub action_targets_retargeted: usize,
+}
+
+/// Why a field cannot be reset.
+///
+/// Each reason is its own variant rather than a boolean, because they mean
+/// different things to an operator: a skipped signature is a *preserved*
+/// signature, a skipped read-only field was never theirs to clear, and a
+/// pushbutton never had a value at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResetIneligible {
+    /// A pushbutton. §12.7.5.3 says the action has no effect on one, and
+    /// §12.7.4.2.2 forbids it a `/V` at all.
+    PushButton,
+    /// A signature field. Its `/V` IS the signature.
+    Signature,
+    /// A read-only field — not the operator's to clear.
+    ReadOnly,
+}
+
+impl ResetIneligible {
+    /// A stable token for CLI output.
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::PushButton => "pushbutton",
+            Self::Signature => "signature",
+            Self::ReadOnly => "read_only",
+        }
+    }
+}
+
+/// What a reset would do to one field, before it does it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResetPreviewRow {
+    /// The field's fully-qualified name.
+    pub field: String,
+    /// The value it holds now, rendered for display.
+    pub current: String,
+    /// The value it would hold, rendered for display. Empty when the field
+    /// would be emptied — see [`Self::would_remove`], which is the bit that
+    /// distinguishes "emptied" from "set to an empty default".
+    pub target: String,
+    /// Whether `/V` would be REMOVED rather than set. Carried separately
+    /// because an absent key and an empty string are different bytes, and a
+    /// shell that showed both as `""` would be describing the wrong edit.
+    pub would_remove: bool,
+    /// Whether this is a real change. `false` for a field that already holds
+    /// its reset value — reported rather than hidden, so a shell can say
+    /// "already at its default" instead of listing a change that is not one.
+    pub would_change: bool,
+    /// Set when the field cannot be reset at all.
+    pub ineligible: Option<ResetIneligible>,
+}
+
+/// What a `EditSession::reset_form` did, and what it deliberately left
+/// alone.
+///
+/// Every "left alone" case is a separate counter rather than a single
+/// skipped total. They have different reasons and different consequences —
+/// a skipped signature is a preserved signature, a skipped read-only field
+/// is a field the operator never controlled — and a shell that can only say
+/// "3 skipped" cannot tell the operator which of those happened.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct ResetOutcome {
+    /// Fields whose value changed: equals the count of
+    /// [`ResetPreviewRow::would_change`] rows. A field already at its reset
+    /// value still has its appearance regenerated, counted in `widgets_updated`.
+    pub fields_reset: usize,
+    /// Of those, how many took a `/DV` value.
+    pub values_defaulted: usize,
+    /// Of those, how many had `/V` REMOVED for want of a `/DV`.
+    pub values_removed: usize,
+    /// Widget appearances or `/AS` states updated.
+    pub widgets_updated: usize,
+    /// Pushbuttons skipped — §12.7.5.3 says the action has no effect on
+    /// them, and §12.7.4.2.2 forbids them a `/V` at all.
+    pub skipped_pushbuttons: usize,
+    /// Signature fields skipped. Their `/V` IS the signature; removing it
+    /// destroys it, which is not what "reset" means.
+    pub skipped_signatures: usize,
+    /// Read-only fields skipped — not the operator's to clear.
+    pub skipped_read_only: usize,
+    /// What the redrawn text and choice appearances decided (rule 4).
+    pub layout: LayoutDisclosure,
+}
+
+/// What a text/choice form fill actually did (Pass 7).
+///
+/// The disclosures a fuzzy-never-sneaky fill owes the operator: how many
+/// widgets it repainted, and the two variable-text caveats the §12.7.3.3
+/// generator surfaces (an applied auto-size, and any characters it could not
+/// encode in `WinAnsi`).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct FillOutcome<S> {
+    /// The primary field object that was filled.
+    pub field_id: ObjId,
+    /// How many widget appearances were regenerated (≥1 per filled field,
+    /// more when the field is presented in several places).
+    pub widgets_updated: usize,
+    /// `Some(size)` when the field's `/DA` requested auto-size (`0 Tf`) and a
+    /// size was chosen — surfaced for disclosure (VT1), never presented as
+    /// spec-mandated.
+    pub applied_autosize: Option<f64>,
+    /// Which constraint decided [`Self::applied_autosize`] — see
+    /// [`pdfcer_fonts::vartext::AutoFitBound`]. `None` for a multiline field, which
+    /// still takes the older height-only route.
+    pub applied_autosize_bound: Option<pdfcer_fonts::vartext::AutoFitBound>,
+    /// The field's `/DA` named a colour space pdfcer does not model, so the
+    /// appearance was generated in BLACK rather than the colour the file
+    /// asked for. See
+    /// [`pdfcer_fonts::vartext::VarTextAppearance::da_colour_unmodelled`].
+    pub da_colour_unmodelled: bool,
+    /// How many characters of the filled text had no `WinAnsi` code and were
+    /// substituted with `?` (the named Base-14-Latin limit, disclosed).
+    pub unencodable_chars: usize,
+    /// The document carries an XFA packet and this fill did not write it,
+    /// so an XFA-aware viewer may show a different value: `true` whenever an
+    /// `/AcroForm /XFA` is present and [`Self::xfa`] is not
+    /// `XfaSync::Written`.
+    ///
+    /// A hybrid form (§12.7.8) describes its fields twice. Filling is
+    /// disclosed rather than refused: field *authoring* refuses on an XFA
+    /// document (`EditError::FieldAuthoringRefusedXfa`, decision 020)
+    /// because a one-sided add disagrees about which fields exist, while a
+    /// fill only risks a value.
+    pub xfa_may_disagree: bool,
+    /// What the fill did to the XFA half. On a static-XFA hybrid the bound
+    /// `datasets` value is written in the same undo step when the template
+    /// has the field; otherwise this says why not.
+    pub xfa: S,
+    /// The `/TI` top index written on a scrollable list box so the selection
+    /// is on screen (§12.7.4.4 Table 231), or `None` when the key was left
+    /// absent — its default of 0, a combo box, or no matched selection.
+    ///
+    /// Reported because it is document state pdfcer derived and wrote without
+    /// being asked to. It is not a guess — the derivation is stated in full
+    /// at `EditSession::derive_top_index` — but rule 4's obligation is
+    /// about the operator being able to SEE what pdfcer decided, and a scroll
+    /// position that appears only inside a saved dictionary is invisible
+    /// until a different program renders it.
+    pub top_index: Option<i64>,
+    /// The field is a `Password` field (§12.7.4.3 Table 228, bit 14) and its
+    /// value was **not** written to `/V`; any `/V` it had was removed. The
+    /// appearance shows one `*` per character, never the text. §12.7.4.3's
+    /// NOTE: a reader "should never store the value of the text field in
+    /// the PDF file if this flag is set". Callers that need the value stored
+    /// use `EditSession::fill_text_field_storing_password`.
+    pub password_value_withheld: bool,
+    /// `Some(limit)` when the value is longer than the field's `/MaxLen`
+    /// (§12.7.4.3 Table 229). The value is stored in full, not truncated; a
+    /// comb field draws only its first `limit` characters, one per cell.
+    pub exceeds_max_len: Option<i64>,
+}
+
+/// What a text or choice appearance redrawn as a SIDE EFFECT decided on the
+/// operator's behalf (rule 4): the facts `RegenOutcome` reports, carried by
+/// the verbs that redraw because another property changed —
+/// `EditSession::edit_field`, `EditSession::edit_widget`,
+/// `EditSession::rotate_widget` and `EditSession::reset_form`.
+///
+/// All default (`None`, `false`, `0`) when nothing was redrawn, or when the
+/// redraw was a button's.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
+pub struct LayoutDisclosure {
+    /// The font size an auto-sized field (`/DA` size 0) was drawn at. When
+    /// several widgets were redrawn, the last one that auto-sized.
+    pub applied_autosize: Option<f64>,
+    /// Which constraint decided [`Self::applied_autosize`].
+    pub applied_autosize_bound: Option<pdfcer_fonts::vartext::AutoFitBound>,
+    /// A `/DA` colour pdfcer does not model was drawn in black instead.
+    pub da_colour_unmodelled: bool,
+    /// Characters drawn as `?` for want of a `WinAnsi` code, plus, for a comb
+    /// field, characters past `/MaxLen`, which are not drawn. The stored
+    /// value keeps them all.
+    pub unencodable_chars: usize,
+    /// Fields drawn formatted, left unformatted, and list-box indices
+    /// ignored (§12.6.3, §12.7.4.4).
+    pub display: crate::field_display::DisplayCounts,
+}
+
+/// What an `import_form_data`(EditSession::import_form_data) operation did
+/// (Pass 7.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ImportOutcome {
+    /// How many fields the data file set on the document.
+    pub applied: usize,
+    /// How many named fields the document did not have (counted + skipped,
+    /// never an error — a data file may name a superset).
+    pub skipped: usize,
+    /// How many of the applied fields were `Password` fields whose value was
+    /// drawn masked and **not** stored in `/V`
+    /// ([`FillOutcome::password_value_withheld`]).
+    pub password_values_withheld: usize,
+}
+
+/// What `EditSession::set_button_state` did beyond the AcroForm state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ButtonOutcome<S> {
+    /// What happened to the XFA half of a static-XFA hybrid.
+    pub xfa: S,
 }

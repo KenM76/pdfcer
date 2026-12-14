@@ -219,7 +219,7 @@ fn pdfcer-core/src/edit.rs::dropped_properties | 83
 fn pdfcer-core/src/edit.rs::edit_default_config | 95
 fn pdfcer-core/src/edit.rs::embed_fonts | 121
 fn pdfcer-core/src/edit.rs::field_authoring_preflight | 111
-fn pdfcer-core/src/edit.rs::fill_text_field_inner | 206
+fn pdfcer-forms/src/verbs/fill.rs::fill_text_field_inner | 181
 fn pdfcer-core/src/edit.rs::flatten_layers | 100
 fn pdfcer-core/src/edit.rs::ink_plan | 118
 fn pdfcer-core/src/edit.rs::merge_layers | 133
@@ -232,7 +232,7 @@ fn pdfcer-core/src/edit.rs::plan_layer_delete | 188
 fn pdfcer-core/src/edit.rs::plan_layer_merge | 107
 fn pdfcer-core/src/edit.rs::purge_password_values | 125
 fn pdfcer-core/src/edit.rs::regen_after_property_change | 134
-fn pdfcer-core/src/edit.rs::regen_field_appearance | 236
+fn pdfcer-forms/src/verbs/appearance.rs::regen_field_appearance | 196
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::remove_bates | 102
@@ -260,11 +260,11 @@ fn pdfcer-core/src/edit/form_handle/author_button.rs::add_radio_button | 222
 fn pdfcer-core/src/edit/form_handle/author_text.rs::add_check_box | 197
 fn pdfcer-core/src/edit/form_handle/author_text.rs::add_text_field | 240
 fn pdfcer-core/src/edit/form_handle/choice.rs::add_choice_field | 180
-fn pdfcer-core/src/edit/form_handle/choice.rs::set_choice_value | 277
+fn pdfcer-forms/src/verbs/choice.rs::set_choice_value | 219
 fn pdfcer-core/src/edit/form_handle/field_edit.rs::edit_field | 520
-fn pdfcer-core/src/edit/form_handle/fill.rs::import_form_data | 113
-fn pdfcer-core/src/edit/form_handle/fill.rs::set_button_state | 126
-fn pdfcer-core/src/edit/form_handle/reset.rs::reset_form | 225
+fn pdfcer-forms/src/verbs/fill.rs::import_form_data | 106
+fn pdfcer-forms/src/verbs/fill.rs::set_button_state | 101
+fn pdfcer-forms/src/verbs/reset.rs::reset_form | 214
 fn pdfcer-core/src/edit/form_handle/structure.rs::flatten_fields | 214
 fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413
 fn pdfcer-core/src/edit/form_handle/widgets.rs::rotate_widget | 127
