@@ -19,12 +19,14 @@ mod guard;
 mod host;
 mod outcome;
 mod pending;
+pub mod property_redraw;
 mod prune;
 mod rename;
 mod reset;
 mod script;
 mod tree;
 pub mod turn;
+pub mod widget_place;
 
 pub use acroform::{acroform_write, acroform_write_parts};
 pub use button::set_button_action;
@@ -35,7 +37,7 @@ pub use guard::fill_guards;
 pub use host::{FormHost, XfaPlan, XfaValue};
 pub use outcome::{
     ButtonOutcome, FieldDeletion, FieldGroupDeletion, FieldRename, FillOutcome, ImportOutcome,
-    LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow,
+    LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
 };
 pub use pending::PendingWidgetEdit;
 pub use prune::{acroform_id, remove_fields_from_form};
@@ -153,6 +155,33 @@ pub enum FormEditError {
         name: String,
         object: u32,
     },
+    Widget(WidgetRefusal),
+}
+
+/// A widget-placement refusal, one variant per `EditError` variant of the
+/// same name (without the `Widget` prefix).
+#[derive(Debug, Clone)]
+#[allow(missing_docs)] // each variant is documented on its EditError twin
+pub enum WidgetRefusal {
+    RotationNotQuarterTurn {
+        degrees: i64,
+    },
+    Turned {
+        name: String,
+        index: usize,
+        degrees: f64,
+        operation: &'static str,
+    },
+    RectMissing {
+        name: String,
+        index: usize,
+    },
+}
+
+impl From<WidgetRefusal> for FormEditError {
+    fn from(e: WidgetRefusal) -> Self {
+        Self::Widget(e)
+    }
 }
 
 impl From<PageTreeError> for FormEditError {

@@ -181,7 +181,7 @@ use pdfcer_forms::verbs as fv;
 use pdfcer_forms::verbs::button_look::Redraw;
 pub use pdfcer_forms::verbs::{
     FieldDeletion, FieldGroupDeletion, FieldRename, ImportOutcome, LayoutDisclosure,
-    PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow,
+    PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
 };
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;
@@ -11757,37 +11757,6 @@ pub struct RegenOutcome {
 }
 
 
-/// What a [`move_widget`](EditSession::move_widget) call moved, and what it
-/// deliberately did not (`Pass 46.0`).
-///
-/// # Restored doc comment — this struct had none
-///
-/// Until this was noticed, an earlier edit had spliced two *other* structs'
-/// doc comments onto this one: [`FlattenOutcome`]'s opening line and the
-/// whole body of [`FieldDeletion`]'s. The result compiled and rendered
-/// cleanly in `rustdoc`, described a "selection cleared" and "emptied
-/// grouping nodes" this type has no fields for, and left both of the
-/// robbed types partly or wholly undocumented. A doc comment is attached
-/// to whatever declaration follows it, so a mis-placed one is invisible to
-/// every gate this project owns — `cargo doc` is happy, clippy is happy,
-/// and only reading the file finds it.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WidgetMove {
-    /// The `/Rect` before the move, normalised (§7.9.5).
-    pub from: page_tree::Rect,
-    /// The `/Rect` after it.
-    pub to: page_tree::Rect,
-    /// **A disclosure, not a statistic.** How many other widgets this
-    /// field still has, standing where they were.
-    ///
-    /// A field with widgets on pages 1, 2 and 3 looks like one thing to an
-    /// operator who asked to move "the signature box". Moving one and
-    /// silently leaving two behind is the kind of partial result that reads
-    /// as a bug later, so the count is returned and the shell says it.
-    /// Zero for the ordinary single-widget field, where there is nothing to
-    /// disclose.
-    pub siblings_left_behind: usize,
-}
 
 /// Which properties travel with the geometry when an annotation is **resized**
 /// (`Pass 151.0`) — pdfcer's equivalent of a drawing program's selector-bar companion
@@ -14463,78 +14432,6 @@ pub struct FieldEditOutcome {
     pub layout: LayoutDisclosure,
 }
 
-/// What [`EditSession::rotate_widget`] did (`Pass 177.0`).
-///
-/// Carries the three facts a shell cannot recompute and must not guess: what
-/// the rotation WAS (the file may have been silent, which is different from
-/// zero), whether pdfcer normalised the number the caller passed, and whether
-/// the appearance was actually redrawn — because a rotation whose pixels did
-/// not move is the case an operator will otherwise report as a defect.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct WidgetRotation {
-    /// The fully-qualified field name.
-    pub name: String,
-    /// Which of the field's widgets was rotated.
-    pub index: usize,
-    /// `/MK /R` BEFORE the call, exactly as the file stated it.
-    ///
-    /// `None` means the file was **silent**, which is not the same fact as
-    /// `Some(0)` — see [`crate::forms::Widget::rotation`]. A shell showing
-    /// "was: 0" for a silent file and writing that back on the next press is
-    /// the invention this distinction exists to prevent.
-    pub was: Option<i64>,
-    /// `/MK /R` AFTER the call — `None` when the widget was rotated back to
-    /// upright, because `0` is the default and the key is removed rather than
-    /// written.
-    pub now: Option<i64>,
-    /// Whether pdfcer reduced the caller's angle to store it.
-    ///
-    /// `true` for `-90` (stored `270`) or `450` (stored `90`). The standard
-    /// permits both unreduced forms — its whole constraint is "a multiple of
-    /// 90" — so this reports a **pdfcer product rule**, not a correction of the
-    /// caller. A shell echoing the angle back should echo [`Self::now`].
-    ///
-    /// **[`Self::was`] and [`Self::now`] are `[0, 360)`; pdfcer's OTHER
-    /// rotation reader is SIGNED.**
-    /// [`crate::annot::rotation_degrees`] and
-    /// [`crate::annot::Annotation::appearance_rotation_degrees`] return
-    /// `(−180, 180]`, because they decompose a matrix through `atan2` rather
-    /// than normalising a stored declaration. A consumer who learns this
-    /// struct's convention and generalises it to those is **wrong about every
-    /// clockwise angle** — `pdfcer-gui` made exactly that mistake within an
-    /// hour of the annotation reader shipping (2026-09-07), and every turned
-    /// markup reported itself upright. Cross-referenced from both sides
-    /// because a convention difference is only a trap while it is undocumented
-    /// in the place the reader is standing.
-    pub normalised: bool,
-    /// Whether the widget's appearance stream was **redrawn** in the rotated
-    /// frame.
-    ///
-    /// `false` for a signature or any field whose appearance pdfcer did not
-    /// author, and then [`Self::appearance_stale`] is `Some`. Also `false`,
-    /// with `appearance_stale` `None`, when a button's redraw reproduced its
-    /// artwork exactly (the angle did not change), so nothing was written.
-    pub appearance_regenerated: bool,
-    /// The disclosure owed when [`Self::appearance_regenerated`] is `false`:
-    /// `/MK /R` was written and the pixels did not change.
-    ///
-    /// This matters more than it sounds. PDF Association erratum #56 (`ISO
-    /// approved`) puts `MK` in §12.5.2's ignore-list, so a conforming PDF 2.0
-    /// reader shows a widget with a baked `/AP` **unrotated** however `/R`
-    /// reads. Without this sentence the operator sees a command succeed and a
-    /// field that did not move, and has no way to tell that from a bug.
-    pub appearance_stale: Option<String>,
-    /// How many other widgets of the same field were left alone.
-    ///
-    /// Rotation is a **widget** property, not a field one: `/MK` lives on the
-    /// annotation. A field with several widgets on several pages can have each
-    /// rotated differently, and a shell that assumed otherwise would report a
-    /// change it did not make.
-    pub siblings_untouched: usize,
-    /// What the redrawn appearance decided (rule 4).
-    pub layout: LayoutDisclosure,
-}
 
 /// What happened to a widget's **appearance stream** during an
 /// [`edit_widget`](EditSession::edit_widget) — the three outcomes, as one
@@ -15823,40 +15720,12 @@ impl EditSession {
         d
     }
 
-    /// `field` narrowed to the one widget a per-widget verb edits, so the
-    /// redraw leaves its siblings byte-identical (what `siblings_untouched`
-    /// reports).
     fn only_widget(field: &forms::Field, id: ObjId) -> forms::Field {
-        let mut only = field.clone();
-        only.widgets.retain(|w| w.id == id);
-        only
+        fv::property_redraw::only_widget(field, id)
     }
 
-    /// Rebuild every widget appearance of `field` after a **property**
-    /// change, using the field's own stored value and its POST-EDIT flags.
-    ///
-    /// Returns [`Redraw::Unchanged`], writing nothing, when a button's
-    /// redraw reproduces its existing artwork exactly: the edited property is
-    /// one pdfcer's artwork does not draw from, and claiming a redraw would
-    /// report a change nobody can see.
-    ///
-    /// # Why a property change needs this at all
-    ///
-    /// `multiline`, `comb`, `combo` and `/MaxLen` are not cosmetic: they
-    /// decide how the value is LAID OUT inside the box. A field whose
-    /// `multiline` was just cleared still has a two-line appearance stream
-    /// baked into it, and a viewer paints the stream, not the flags (R43).
-    /// So the file would say "one line" and look like two, indefinitely,
-    /// with nothing wrong that any check could see.
-    ///
-    /// Routed through [`Self::regen_field_appearance`] — the single
-    /// §12.7.3.3 engine (R49) — rather than through a second builder, so a
-    /// field whose flags were edited and a field that was filled cannot
-    /// disagree about how the same value is drawn.
-    ///
-    /// Returns whether anything was rebuilt: a signed signature field's
-    /// appearance belongs to the signer, and saying so is more useful than
-    /// silently doing nothing. An unsigned one is drawn as an empty box.
+    /// Redraw one field's appearance after a property edit; see
+    /// `pdfcer_forms::verbs::property_redraw::regen_after_property_change`.
     fn regen_after_property_change(
         &mut self,
         field: &forms::Field,
@@ -15864,132 +15733,21 @@ impl EditSession {
         objects: &mut Vec<ObjectWrite>,
         pending: &PendingWidgetEdit,
         // The `/DA` the CALLER is writing in this same command, when it is
-        // writing one. The `field` snapshot was read before that write, so
-        // without this the regenerator redraws from the OLD appearance and
-        // the field ends up claiming one face while drawing another -- the
-        // exact disagreement `/MK /R` had before rotation became
-        // write-plus-regenerate. Found by the test, not by review.
+        // writing one; the `field` snapshot was read before that write.
         appearance: Option<&FieldAppearance>,
         layout: &mut LayoutDisclosure,
     ) -> Result<Redraw, EditError> {
-        let (display, multiline) = match field.field_type {
-            Some(forms::FieldType::Text) => match &field.value {
-                forms::FieldValue::Text(b) => (
-                    decode_text_string(b).text,
-                    flags.has(forms::FieldFlags::MULTILINE),
-                ),
-                // An unfilled text field: rebuild it EMPTY rather than skip.
-                // The box's own geometry and border are what changed, and an
-                // empty field still has an appearance stream that draws them.
-                _ => (String::new(), flags.has(forms::FieldFlags::MULTILINE)),
-            },
-            Some(forms::FieldType::Choice) => (
-                choice_display_text(field).unwrap_or_default(),
-                !flags.has(forms::FieldFlags::COMBO),
-            ),
-            // A BUTTON'S ARTWORK IS NOT TEXT, and until `Pass 187.0` that
-            // meant it was not rebuilt at all — `_ => return Ok(false)` swept
-            // up `/Btn` alongside `/Sig`.
-            //
-            // The consequence was the one `pdfcer-gui` reported: *"Form shape
-            // outlines of checkboxes and such scale when I drag them larger."*
-            // Nothing was rewritten, so §12.5.5 stretched pdfcer's own
-            // check-box artwork — a hard-coded 1.0-wide border on a `/BBox`
-            // sized to the ORIGINAL box — into the new `/Rect`. Drag a 12 pt
-            // box to 40 pt and its 1 pt border draws at ~3.3 pt.
-            //
-            // And that is the case `resize_annotation` REFUSES BY NAME for
-            // a foreign appearance — *"a foreign appearance cannot be rebuilt
-            // without replacing somebody else's artwork with pdfcer's rendering
-            // of it"*. The widget path took the same unsatisfiable operation
-            // silently, on artwork **pdfcer itself drew** and could therefore
-            // rebuild exactly. Two verbs, one situation, opposite stances;
-            // this is the half that was wrong.
-            Some(forms::FieldType::Button) => {
-                return self.regen_button_appearance(field, objects, pending, appearance);
-            }
-            // An UNSIGNED signature field's appearance is chrome only — a
-            // background and a border — so it is drawn as an empty text box.
-            // Once `/V` holds a signature the appearance is the signer's.
-            Some(forms::FieldType::Signature) if !field.value.is_present() => {
-                (String::new(), false)
-            }
-            _ => return Ok(Redraw::NotRebuilt),
-        };
-        // The face this redraw measures and draws with. An `appearance`
-        // supplied by the caller wins, because it is being written in this
-        // same command; otherwise the field's own `/DA` (read by the
-        // regenerator) or, failing that, the `/AcroForm` `/DA` -- the same
-        // precedence fill uses (§12.7.3.3), so a property edit and a fill
-        // draw one field the same way.
-        let (default_da, caller_font) = match appearance {
-            Some(app) => {
-                let key = match &app.font {
-                    FieldFont::Standard(f) => Self::std14_resource_key(*f).to_vec(),
-                    FieldFont::Resource(name) => name.clone(),
-                };
-                // A `Resource` face pdfcer cannot measure is laid out with
-                // Helvetica metrics under the caller's name (stated limit).
-                let metrics = match &app.font {
-                    FieldFont::Standard(f) => *f,
-                    FieldFont::Resource(_) => crate::fontdata::Std14::Helvetica,
-                };
-                (
-                    crate::vartext::default_appearance_string(&key, app.size, app.color),
-                    Some(crate::vartext::FontResource {
-                        name: key,
-                        font: metrics,
-                        widths: None,
-                        ascent: None,
-                        descent: None,
-                        codes: None,
-                        cid: None,
-                    }),
-                )
-            }
-            None => (
-                forms::parse_acroform(&self.graph())
-                    .and_then(|f| f.default_appearance)
-                    .unwrap_or_else(|| b"/Helv 0 Tf 0 g".to_vec()),
-                None,
-            ),
-        };
-        // What `/DR` `/Font` will contain after this command: the document's
-        // own fonts (plus `Helv`), and the caller's face, whose `/DR` entry is
-        // staged in this command and not yet visible in the graph.
-        let mut fonts = self.resolve_dr_fonts();
-        if let Some(extra) = caller_font
-            && !fonts.iter().any(|r| r.name == extra.name)
-        {
-            fonts.push(extra);
-        }
-        let merged_ap = self.regen_field_appearance(
+        let staged = appearance.map(Self::staged_font);
+        Ok(fv::property_redraw::regen_after_property_change(
+            &mut self.core,
+            self.rich_style_precedence,
             field,
-            &display,
-            &default_da,
-            multiline,
-            &fonts,
+            flags,
             objects,
-            &mut layout.applied_autosize,
-            &mut layout.applied_autosize_bound,
-            &mut layout.da_colour_unmodelled,
-            &mut layout.unencodable_chars,
             pending,
-            &mut layout.display,
-        )?;
-        // Shape A: the field dict IS the widget, so its `/AP` `/N` is folded
-        // into the dictionary write the caller is already making — found by
-        // looking for it, because a second write to the same object in one
-        // command is how an undo entry comes to hold two `before` states.
-        if let Some(ap_id) = merged_ap
-            && let Some(write) = objects.iter_mut().find(|w| w.id == field.id)
-            && let Some(Object::Dict(d)) = write.after.as_mut()
-        {
-            let mut ap = Dict::new();
-            ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-            d.insert(Name::from(b"AP"), Object::Dict(ap));
-        }
-        Ok(Redraw::Rebuilt)
+            staged.as_ref(),
+            layout,
+        )?)
     }
 
     /// The `/Q` a field would resolve to with **no `/Q` of its own** — its
@@ -19441,27 +19199,6 @@ impl EditSession {
                  scalar /BS /W can describe it in either option state"
             },
         })
-    }
-
-    /// Rebuild a `/Btn` field's appearance streams at their current geometry
-    /// and report what became of them. All-or-nothing across the field's
-    /// widgets; see `pdfcer_forms::verbs::button_redraw::regen_button_appearance`
-    /// for the ownership test and the foreign-artwork opt-in.
-    fn regen_button_appearance(
-        &mut self,
-        field: &forms::Field,
-        objects: &mut Vec<ObjectWrite>,
-        pending: &PendingWidgetEdit,
-        appearance: Option<&FieldAppearance>,
-    ) -> Result<Redraw, EditError> {
-        let staged = appearance.map(Self::staged_font);
-        Ok(fv::button_redraw::regen_button_appearance(
-            &mut self.core,
-            field,
-            objects,
-            pending,
-            staged.as_ref(),
-        )?)
     }
 
     /// The `/DA` font a caller's [`FieldAppearance`] stages, as the redraw

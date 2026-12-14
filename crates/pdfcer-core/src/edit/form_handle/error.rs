@@ -83,6 +83,28 @@ impl From<F> for EditError {
             F::FieldObjectIsInPageTree { name, object } => {
                 Self::FieldObjectIsInPageTree { name, object }
             }
+            F::Widget(w) => w.into(),
+        }
+    }
+}
+
+impl From<pdfcer_forms::verbs::WidgetRefusal> for EditError {
+    fn from(e: pdfcer_forms::verbs::WidgetRefusal) -> Self {
+        use pdfcer_forms::verbs::WidgetRefusal as W;
+        match e {
+            W::RotationNotQuarterTurn { degrees } => Self::WidgetRotationNotQuarterTurn { degrees },
+            W::Turned {
+                name,
+                index,
+                degrees,
+                operation,
+            } => Self::WidgetTurned {
+                name,
+                index,
+                degrees,
+                operation,
+            },
+            W::RectMissing { name, index } => Self::WidgetRectMissing { name, index },
         }
     }
 }

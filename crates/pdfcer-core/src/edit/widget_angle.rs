@@ -139,15 +139,9 @@ impl EditSession {
         widget: &forms::Widget,
         operation: &'static str,
     ) -> Result<(), EditError> {
-        match self.free_turn(widget) {
-            Some(t) => Err(EditError::WidgetTurned {
-                name: fqn.to_owned(),
-                index,
-                degrees: t.degrees,
-                operation,
-            }),
-            None => Ok(()),
-        }
+        Ok(pdfcer_forms::verbs::widget_place::refuse_if_turned(
+            &self.core, fqn, index, widget, operation,
+        )?)
     }
 
     /// Each appearance stream with its turned placement. Refuses a widget

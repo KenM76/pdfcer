@@ -1,6 +1,7 @@
 //! What the form-field verbs report.
 
 use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 /// What a field or widget deletion actually did (decision 020 §3.6.3).
 ///
@@ -430,4 +431,109 @@ pub struct ImportOutcome {
 pub struct ButtonOutcome<S> {
     /// What happened to the XFA half of a static-XFA hybrid.
     pub xfa: S,
+}
+
+/// What a [`move_widget`](EditSession::move_widget) call moved, and what it
+/// deliberately did not (`Pass 46.0`).
+///
+/// # Restored doc comment — this struct had none
+///
+/// Until this was noticed, an earlier edit had spliced two *other* structs'
+/// doc comments onto this one: [`FlattenOutcome`]'s opening line and the
+/// whole body of [`FieldDeletion`]'s. The result compiled and rendered
+/// cleanly in `rustdoc`, described a "selection cleared" and "emptied
+/// grouping nodes" this type has no fields for, and left both of the
+/// robbed types partly or wholly undocumented. A doc comment is attached
+/// to whatever declaration follows it, so a mis-placed one is invisible to
+/// every gate this project owns — `cargo doc` is happy, clippy is happy,
+/// and only reading the file finds it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WidgetMove {
+    /// The `/Rect` before the move, normalised (§7.9.5).
+    pub from: Rect,
+    /// The `/Rect` after it.
+    pub to: Rect,
+    /// **A disclosure, not a statistic.** How many other widgets this
+    /// field still has, standing where they were.
+    ///
+    /// A field with widgets on pages 1, 2 and 3 looks like one thing to an
+    /// operator who asked to move "the signature box". Moving one and
+    /// silently leaving two behind is the kind of partial result that reads
+    /// as a bug later, so the count is returned and the shell says it.
+    /// Zero for the ordinary single-widget field, where there is nothing to
+    /// disclose.
+    pub siblings_left_behind: usize,
+}
+
+/// What [`EditSession::rotate_widget`] did (`Pass 177.0`).
+///
+/// Carries the three facts a shell cannot recompute and must not guess: what
+/// the rotation WAS (the file may have been silent, which is different from
+/// zero), whether pdfcer normalised the number the caller passed, and whether
+/// the appearance was actually redrawn — because a rotation whose pixels did
+/// not move is the case an operator will otherwise report as a defect.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct WidgetRotation {
+    /// The fully-qualified field name.
+    pub name: String,
+    /// Which of the field's widgets was rotated.
+    pub index: usize,
+    /// `/MK /R` BEFORE the call, exactly as the file stated it.
+    ///
+    /// `None` means the file was **silent**, which is not the same fact as
+    /// `Some(0)` — see [`crate::forms::Widget::rotation`]. A shell showing
+    /// "was: 0" for a silent file and writing that back on the next press is
+    /// the invention this distinction exists to prevent.
+    pub was: Option<i64>,
+    /// `/MK /R` AFTER the call — `None` when the widget was rotated back to
+    /// upright, because `0` is the default and the key is removed rather than
+    /// written.
+    pub now: Option<i64>,
+    /// Whether pdfcer reduced the caller's angle to store it.
+    ///
+    /// `true` for `-90` (stored `270`) or `450` (stored `90`). The standard
+    /// permits both unreduced forms — its whole constraint is "a multiple of
+    /// 90" — so this reports a **pdfcer product rule**, not a correction of the
+    /// caller. A shell echoing the angle back should echo [`Self::now`].
+    ///
+    /// **[`Self::was`] and [`Self::now`] are `[0, 360)`; pdfcer's OTHER
+    /// rotation reader is SIGNED.**
+    /// [`crate::annot::rotation_degrees`] and
+    /// [`crate::annot::Annotation::appearance_rotation_degrees`] return
+    /// `(−180, 180]`, because they decompose a matrix through `atan2` rather
+    /// than normalising a stored declaration. A consumer who learns this
+    /// struct's convention and generalises it to those is **wrong about every
+    /// clockwise angle** — `pdfcer-gui` made exactly that mistake within an
+    /// hour of the annotation reader shipping (2026-09-07), and every turned
+    /// markup reported itself upright. Cross-referenced from both sides
+    /// because a convention difference is only a trap while it is undocumented
+    /// in the place the reader is standing.
+    pub normalised: bool,
+    /// Whether the widget's appearance stream was **redrawn** in the rotated
+    /// frame.
+    ///
+    /// `false` for a signature or any field whose appearance pdfcer did not
+    /// author, and then [`Self::appearance_stale`] is `Some`. Also `false`,
+    /// with `appearance_stale` `None`, when a button's redraw reproduced its
+    /// artwork exactly (the angle did not change), so nothing was written.
+    pub appearance_regenerated: bool,
+    /// The disclosure owed when [`Self::appearance_regenerated`] is `false`:
+    /// `/MK /R` was written and the pixels did not change.
+    ///
+    /// This matters more than it sounds. PDF Association erratum #56 (`ISO
+    /// approved`) puts `MK` in §12.5.2's ignore-list, so a conforming PDF 2.0
+    /// reader shows a widget with a baked `/AP` **unrotated** however `/R`
+    /// reads. Without this sentence the operator sees a command succeed and a
+    /// field that did not move, and has no way to tell that from a bug.
+    pub appearance_stale: Option<String>,
+    /// How many other widgets of the same field were left alone.
+    ///
+    /// Rotation is a **widget** property, not a field one: `/MK` lives on the
+    /// annotation. A field with several widgets on several pages can have each
+    /// rotated differently, and a shell that assumed otherwise would report a
+    /// change it did not make.
+    pub siblings_untouched: usize,
+    /// What the redrawn appearance decided (rule 4).
+    pub layout: LayoutDisclosure,
 }

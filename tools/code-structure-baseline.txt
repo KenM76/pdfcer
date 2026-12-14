@@ -231,7 +231,7 @@ fn pdfcer-core/src/edit.rs::place_new_field_deferred | 149
 fn pdfcer-core/src/edit.rs::plan_layer_delete | 188
 fn pdfcer-core/src/edit.rs::plan_layer_merge | 107
 fn pdfcer-core/src/edit.rs::purge_password_values | 125
-fn pdfcer-core/src/edit.rs::regen_after_property_change | 134
+fn pdfcer-forms/src/verbs/property_redraw.rs::regen_after_property_change | 115
 fn pdfcer-forms/src/verbs/appearance.rs::regen_field_appearance | 196
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
@@ -267,7 +267,7 @@ fn pdfcer-forms/src/verbs/fill.rs::set_button_state | 101
 fn pdfcer-forms/src/verbs/reset.rs::reset_form | 214
 fn pdfcer-core/src/edit/form_handle/structure.rs::flatten_fields | 214
 fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413
-fn pdfcer-core/src/edit/form_handle/widgets.rs::rotate_widget | 127
+fn pdfcer-forms/src/verbs/widget_place.rs::rotate_widget | 113
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 118
 fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
