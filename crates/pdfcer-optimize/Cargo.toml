@@ -17,6 +17,8 @@ categories = ["parser-implementations"]
 # The session verbs (plan, apply, save, lower_version) stay in pdfcer-core.
 [dependencies]
 pdfcer-model.workspace = true
+# The edit-session base the verb bodies read and commit through.
+pdfcer-session.workspace = true
 pdfcer-samples.workspace = true
 # Font inventory and subset tags, for re-subsetting and unembedding.
 pdfcer-fonts.workspace = true

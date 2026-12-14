@@ -179,7 +179,7 @@ pub fn lower_version(
     let mut session = EditSession::new(doc);
     let floor = check(&session, target, options)?;
     let rebuild = target < STREAMS && uses_streams(session.document());
-    let removed = session.drop_catalog_version();
+    let removed = crate::optimize::verbs::catalog::drop_catalog_version(&mut session);
     let mut out = if removed {
         session
             .to_incremental_bytes(save)

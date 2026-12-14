@@ -11,7 +11,7 @@ use crate::optimize::content;
 use crate::optimize::image;
 use crate::optimize::resubset_plan::claims_pdfa1;
 use crate::optimize::streams::{self, Rewrite};
-use crate::optimize::verbs::{may_round, packs_under, plan_stream};
+use crate::optimize::verbs::{self, may_round, packs_under, plan_stream};
 use crate::optimize::{OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile, Refusal};
 use crate::space_audit::{self, ObjectSpace};
 use crate::view::DocumentView;
@@ -64,7 +64,7 @@ impl EditSession {
             notes.push("some changes are lossy; each is listed".to_owned());
         }
         if plan.uses_brotli() {
-            notes.push(super::optimize_extension::BROTLI_NOTE.to_owned());
+            notes.push(crate::optimize::verbs::catalog::BROTLI_NOTE.to_owned());
         }
         if settings.structure.object_streams && claims_pdfa1(&self.view()) {
             notes.push(PDFA1_PACK_NOTE.to_owned());
@@ -106,9 +106,9 @@ impl EditSession {
             crate::font_unembed::PdfaClaim::Identified { .. }
         );
         let soft_masks = self.soft_mask_targets(ids);
-        let pairs = self.matte_pairs(ids);
+        let pairs = verbs::matte::matte_pairs(&self.core, ids);
         let copies = if settings.structure.merge_duplicates {
-            self.image_copies(ids)
+            verbs::copies::image_copies(&self.core, ids)
         } else {
             BTreeMap::new()
         };
@@ -117,7 +117,7 @@ impl EditSession {
         } else {
             BTreeMap::new()
         };
-        let wide = super::optimize_copies::widened(rows, &copies);
+        let wide = verbs::copies::widened(rows, &copies);
         let rows: &BTreeMap<ObjId, &ObjectSpace> = &rows
             .iter()
             .map(|(id, r)| (*id, wide.get(id).unwrap_or(r)))
@@ -160,9 +160,16 @@ impl EditSession {
             plan_stream(plan, settings, (id, stream, raw), row, &ctx);
         }
         for (&mask, &parent) in &pairs {
-            self.plan_matte_mask(plan, settings, (mask, parent), rows, (&view, pdfa));
+            verbs::matte::plan_matte_mask(
+                &self.core,
+                plan,
+                settings,
+                (mask, parent),
+                rows,
+                (&view, pdfa),
+            );
         }
-        super::optimize_copies::disclose(plan, &copies);
+        verbs::copies::disclose(plan, &copies);
     }
 
     /// Stream `id` decoded and tokenized, when it is a stream that decodes.
@@ -262,7 +269,11 @@ impl EditSession {
         }
         let removals = self.resubset_removals(plan);
         if !objects.is_empty() {
-            objects.extend(self.catalog_writes(plan.version_raise(), plan.uses_brotli()));
+            objects.extend(verbs::catalog::catalog_writes(
+                &self.core,
+                plan.version_raise(),
+                plan.uses_brotli(),
+            ));
         }
         if objects.is_empty() {
             fold.finish(self, removed);

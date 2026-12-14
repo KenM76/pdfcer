@@ -1419,6 +1419,7 @@ dependencies = [
  "pdfcer-prepress",
  "pdfcer-redact",
  "pdfcer-samples",
+ "pdfcer-session",
  "pdfcer-structure",
  "thiserror",
 ]

@@ -16,6 +16,10 @@ use crate::{
 };
 use pdfcer_model::object::{Dict, ObjId, Object, Stream};
 
+pub mod catalog;
+pub mod copies;
+pub mod matte;
+
 /// Whether object streams (ISO 32000-2 §7.5.7, PDF 1.5) fit under `target`.
 pub fn packs_under(target: Option<pdfcer_model::PdfVersion>) -> bool {
     target.is_none_or(|t| t >= VersionFeature::ObjectStreams.introduced())

@@ -155,7 +155,7 @@ impl EditSession {
             .filter(|f| !IDENTIFICATION_ROWS.contains(&f.rule_id.as_str()))
             .map(|f| format!("{}: {}", f.rule_id, f.message))
             .collect();
-        let version = self.effective_version();
+        let version = self.core.effective_version();
         if part == PdfuaPart::Ua2 && version < (PdfVersion { major: 2, minor: 0 }) {
             reasons.push(format!(
                 "ISO 14289-2 §5: PDF/UA-2 is over PDF 2.0, and this file is PDF {version}"
