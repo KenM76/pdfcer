@@ -1,6 +1,7 @@
 //! Adding sound and screen annotations.
 
 use crate::edit::*;
+use pdfcer_attach::embed::embedded_file_objects;
 
 impl AnnotationsMut<'_> {
     /// Author a **sound annotation** (ISO 32000-1 §12.5.6.16, Table 185) on
@@ -131,6 +132,20 @@ impl AnnotationsMut<'_> {
     }
 }
 
+/// The embedded media stream and its file specification, the stream typed by
+/// the clip's MIME type (§7.11.4 Table 45 `/Subtype`).
+fn embed_screen_file(core: &mut SessionCore, spec: &ScreenSpec, file_id: ObjId) -> (Object, Dict) {
+    let (mut file_stream, filespec) =
+        embedded_file_objects(core, &spec.file_name, &spec.bytes, (None, None), file_id);
+    if let Object::Stream(st) = &mut file_stream {
+        st.dict.insert(
+            Name::from(b"Subtype"),
+            Object::Name(Name(spec.content_type.as_bytes().to_vec())),
+        );
+    }
+    (file_stream, filespec)
+}
+
 fn add_screen_annotation(
     this: &mut EditSession,
     page_index: usize,
@@ -150,14 +165,7 @@ fn add_screen_annotation(
         let clip_id = ObjId::new(s.alloc_number()?, 0);
         let spec_id = ObjId::new(s.alloc_number()?, 0);
         let file_id = ObjId::new(s.alloc_number()?, 0);
-        let (mut file_stream, filespec) =
-            s.embedded_file_objects(&spec.file_name, &spec.bytes, (None, None), file_id);
-        if let Object::Stream(st) = &mut file_stream {
-            st.dict.insert(
-                Name::from(b"Subtype"),
-                Object::Name(Name(spec.content_type.as_bytes().to_vec())),
-            );
-        }
+        let (file_stream, filespec) = embed_screen_file(&mut s.core, spec, file_id);
         let clip_name = Object::String(encode_text_string(&spec.file_name));
 
         let mut perms = Dict::new();

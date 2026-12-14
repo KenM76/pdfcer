@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 30597
+file pdfcer-core/src/edit.rs | 30543
 file pdfcer-structure/src/export/dxf.rs | 1508
 file pdfcer-fontsub/src/font_embed_missing.rs | 1977
 file pdfcer-fontsub/src/font_unembed.rs | 1362
@@ -255,7 +255,6 @@ fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 97
 fn pdfcer-core/src/edit/annot_handle/resize.rs::resize_annotation | 515
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_markup_style | 214
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_text_annot_style | 127
-fn pdfcer-core/src/edit/attach_handle/attach.rs::detach_file | 126
 fn pdfcer-forms/src/verbs/button.rs::set_button_action | 307
 fn pdfcer-core/src/edit/form_handle/author_button.rs::add_push_button | 185
 fn pdfcer-core/src/edit/form_handle/author_button.rs::add_radio_button | 222

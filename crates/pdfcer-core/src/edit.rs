@@ -208,7 +208,8 @@ mod attach_meta;
 mod page_boxes;
 mod printer_marks;
 mod redact_outside;
-pub use attach_meta::{AttachFileOptions, media_type_for_name};
+pub use attach_meta::AttachFileOptions;
+pub use pdfcer_attach::embed::media_type_for_name;
 pub use pdfcer_pageops::page_box::{PageBox, PageBoxChange, PageBoxEdit};
 pub use pdfcer_pageops::page_change::{
     CropBoxChange, CropBoxEdit, CropBoxEntry, CropFollow, DeleteOutcome, MediaBoxChange,
@@ -18688,66 +18689,6 @@ impl EditSession {
         Ok(annot_id)
     }
 
-    /// The embedded file stream (§7.11.4, Table 45/46: Flate, `/Params
-    /// /Size` = the uncompressed length, plus the media type and dates of
-    /// [`attach_meta::describe_embedded_file`]) and the file specification
-    /// dictionary that points at it (§7.11.3, Table 44: `/F`, `/UF`,
-    /// `/EF << /F /UF >>`, optional `/Desc`), for a stream to be written as
-    /// `file_id`. `meta` is `(description, date)`. Shared by every route.
-    fn embedded_file_objects(
-        &mut self,
-        name: &str,
-        bytes: &[u8],
-        meta: (Option<&str>, Option<&str>),
-        file_id: ObjId,
-    ) -> (Object, Dict) {
-        let (description, date) = meta;
-        let encoded = crate::filters::flate::encode(bytes);
-        let mut params = Dict::new();
-        params.insert(
-            Name::from(b"Size"),
-            Object::Integer(i64::try_from(bytes.len()).unwrap_or(i64::MAX)),
-        );
-        let mut file_dict = Dict::new();
-        file_dict.insert(
-            Name::from(b"Type"),
-            Object::Name(Name::from(b"EmbeddedFile")),
-        );
-        file_dict.insert(
-            Name::from(b"Filter"),
-            Object::Name(Name::from(b"FlateDecode")),
-        );
-        attach_meta::describe_embedded_file(&mut file_dict, &mut params, name, date);
-        file_dict.insert(Name::from(b"Params"), Object::Dict(params));
-        file_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(encoded.len()).unwrap_or(i64::MAX)),
-        );
-        let file_span = self.stage_bytes(&encoded);
-        let file_stream = Object::Stream(Stream {
-            dict: file_dict,
-            data_span: file_span,
-        });
-
-        // `/F` is a byte string (§7.11.2); `/UF` and `/Desc` are text
-        // strings (§7.9.2), so a non-ASCII name reads back as written.
-        let mut ef = Dict::new();
-        ef.insert(Name::from(b"F"), Object::Reference(file_id));
-        ef.insert(Name::from(b"UF"), Object::Reference(file_id));
-        let mut spec = Dict::new();
-        spec.insert(Name::from(b"Type"), Object::Name(Name::from(b"Filespec")));
-        spec.insert(Name::from(b"F"), Object::String(name.as_bytes().to_vec()));
-        spec.insert(Name::from(b"UF"), Object::String(encode_text_string(name)));
-        spec.insert(Name::from(b"EF"), Object::Dict(ef));
-        if let Some(desc) = description {
-            spec.insert(
-                Name::from(b"Desc"),
-                Object::String(encode_text_string(desc)),
-            );
-        }
-        (file_stream, spec)
-    }
-
     fn add_file_attachment_annotation_inner(
         &mut self,
         page_index: usize,
@@ -18765,8 +18706,13 @@ impl EditSession {
             note.map(|n| n.text.as_str()),
             note.and_then(|n| n.modified.as_deref()),
         );
-        let (file_stream, filespec) =
-            self.embedded_file_objects(&spec.file_name, &spec.bytes, meta, file_id);
+        let (file_stream, filespec) = pdfcer_attach::embed::embedded_file_objects(
+            &mut self.core,
+            &spec.file_name,
+            &spec.bytes,
+            meta,
+            file_id,
+        );
         annot.insert(Name::from(b"FS"), Object::Reference(spec_id));
 
         let mut objects = vec![

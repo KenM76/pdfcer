@@ -2,6 +2,7 @@
 
 use super::{Attachments, AttachmentsMut};
 use crate::edit::*;
+use pdfcer_attach::verbs;
 
 impl<'a> Attachments<'a> {
     /// **Copy an embedded file onto the clipboard** (`Pass 173.0`).
@@ -21,24 +22,7 @@ impl<'a> Attachments<'a> {
         self,
         key: &[u8],
     ) -> Result<crate::attachments::AttachmentClip, EditError> {
-        let this = self.session;
-        let view = this.view();
-        let listed = crate::attachments::list_attachments(&this.graph());
-        let found = listed
-            .iter()
-            .find(|a| a.name_bytes == key)
-            .ok_or(EditError::AttachmentNotFound)?;
-        // The DECODED bytes: what the operator would get from
-        // `extract-attachment`, and what `attach_file` expects on the way
-        // back in. Carrying the raw stream instead would mean carrying its
-        // `/Filter` chain and re-deriving the same answer at paste time.
-        let bytes = crate::attachments::attachment_bytes(&view, found)
-            .ok_or(EditError::AttachmentNotFound)?;
-        Ok(crate::attachments::AttachmentClip::new(
-            found.name.clone(),
-            bytes,
-            found.description.clone(),
-        ))
+        Ok(verbs::copy_attachment(&self.session.core, key)?)
     }
 }
 
@@ -59,14 +43,7 @@ impl AttachmentsMut<'_> {
         &mut self,
         key: &[u8],
     ) -> Result<crate::attachments::AttachmentClip, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let clip = this.attachments().copy_attachment(key)?;
-        this.attachments_mut().detach_file(key)?;
-        let _ = this.coalesce_last(1, CommandKind::CutSelection);
-        Ok(clip)
+        Ok(verbs::cut_attachment(self.session, key)?)
     }
 
     /// **Paste an embedded file into this document** (`Pass 173.0`).
@@ -81,11 +58,6 @@ impl AttachmentsMut<'_> {
         &mut self,
         clip: &crate::attachments::AttachmentClip,
     ) -> Result<ObjId, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.attachments_mut()
-            .attach_file(&clip.name, &clip.bytes, clip.description.as_deref())
+        Ok(verbs::paste_attachment(self.session, clip)?)
     }
 }

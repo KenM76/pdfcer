@@ -6,6 +6,7 @@
 
 mod attach;
 mod clip;
+mod error;
 
 use crate::edit::*;
 

@@ -1111,6 +1111,7 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-model",
+ "pdfcer-session",
  "thiserror",
 ]
 

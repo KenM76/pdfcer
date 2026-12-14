@@ -234,8 +234,11 @@
 )]
 
 pub mod doc_metadata;
+pub mod embed;
 pub mod layers;
 pub mod password_history;
 mod read;
+#[doc(hidden)]
+pub mod verbs;
 
 pub use read::*;

@@ -2,6 +2,7 @@
 
 use super::AttachmentsMut;
 use crate::edit::*;
+use pdfcer_attach::verbs;
 
 impl AttachmentsMut<'_> {
     /// Embed a file into the document as a document-level attachment
@@ -89,71 +90,13 @@ impl AttachmentsMut<'_> {
         bytes: &[u8],
         options: &AttachFileOptions,
     ) -> Result<ObjId, EditError> {
-        let this = &mut *self.session;
         options.validate()?;
-        let (catalog_id, catalog) = this.attachment_catalog()?;
-
-        // Resolve the existing tree FIRST, so a refusal happens before any
-        // object number is allocated.
-        let names_dict = this.deref_dict(catalog.get(b"Names")).unwrap_or_default();
-        let (existing_tree, entries) = this.embedded_files_entries(&names_dict)?;
-
-        let file_id = ObjId::new(this.alloc_number()?, 0);
-        let spec_id = ObjId::new(this.alloc_number()?, 0);
-
-        let (file_stream, spec) = this.embedded_file_objects(
+        Ok(verbs::attach_file_with(
+            self.session,
             name,
             bytes,
             (options.description.as_deref(), options.modified.as_deref()),
-            file_id,
-        );
-        let name_bytes = name.as_bytes().to_vec();
-
-        // -- 3. The name-tree patch, sorted per §7.9.6.
-        let tree_node =
-            attach_meta::name_tree_root(entries, name_bytes, Object::Reference(spec_id));
-
-        let mut objects = vec![
-            ObjectWrite {
-                id: file_id,
-                before: None,
-                after: Some(file_stream),
-            },
-            ObjectWrite {
-                id: spec_id,
-                before: None,
-                after: Some(Object::Dict(spec)),
-            },
-        ];
-
-        // The tree node may be an object of its own (the usual shape) or
-        // inline in /Names. Both are written back the way they were found, so
-        // this never restructures a document to suit itself (rule 3).
-        let mut new_names = names_dict.clone();
-        if let Some(Object::Reference(node_id)) = existing_tree {
-            objects.push(ObjectWrite {
-                id: node_id,
-                before: this.value(node_id).cloned(),
-                after: Some(Object::Dict(tree_node)),
-            });
-        } else {
-            new_names.insert(Name::from(b"EmbeddedFiles"), Object::Dict(tree_node));
-        }
-        let mut new_catalog = catalog.clone();
-        new_catalog.insert(Name::from(b"Names"), Object::Dict(new_names));
-        objects.push(ObjectWrite {
-            id: catalog_id,
-            before: Some(Object::Dict(catalog)),
-            after: Some(Object::Dict(new_catalog)),
-        });
-
-        this.commit(Command {
-            kind: CommandKind::AttachFile,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(spec_id)
+        )?)
     }
 
     /// Remove a document-level attachment, by its `/EmbeddedFiles` name-tree
@@ -189,129 +132,6 @@ impl AttachmentsMut<'_> {
     /// those live on a page's `/Annots` and are removed with
     /// [`EditSession::delete_annotation`] instead.
     pub fn detach_file(&mut self, key: &[u8]) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification_for_annotation()?;
-
-        let catalog_id = this.graph().catalog_id().ok_or(EditError::NotADictionary {
-            id: ObjId::new(0, 0),
-            key: "Root",
-        })?;
-        let catalog = match this.value(catalog_id) {
-            Some(Object::Dict(d)) => d.clone(),
-            _ => {
-                return Err(EditError::NotADictionary {
-                    id: catalog_id,
-                    key: "Root",
-                });
-            }
-        };
-        let names_dict = this.deref_dict(catalog.get(b"Names")).unwrap_or_default();
-        let tree_obj = names_dict
-            .get(b"EmbeddedFiles")
-            .cloned()
-            .ok_or(EditError::AttachmentNotFound)?;
-        let node = this
-            .deref_dict(Some(&tree_obj))
-            .ok_or(EditError::AttachmentTreeUnsupported)?;
-        if node.contains_key(b"Kids") {
-            return Err(EditError::AttachmentTreeUnsupported);
-        }
-        let Some(Object::Array(arr)) = this.deref_value(node.get(b"Names")) else {
-            return Err(EditError::AttachmentNotFound);
-        };
-
-        // Split the flat [key value key value ...] array, keeping everything
-        // that is not the target and capturing the target's filespec so its
-        // objects can be freed.
-        let mut kept: Vec<Object> = Vec::with_capacity(arr.len());
-        let mut victim: Option<Object> = None;
-        for pair in arr.as_chunks::<2>().0 {
-            if let [Object::String(k), value] = pair {
-                if k.as_slice() == key {
-                    victim = Some(value.clone());
-                    continue;
-                }
-                kept.push(Object::String(k.clone()));
-                kept.push(value.clone());
-            }
-        }
-        let victim = victim.ok_or(EditError::AttachmentNotFound)?;
-
-        // Collect the objects the entry owned. Only ones that actually
-        // resolve are freed — a dangling reference is a malformed document
-        // pdfcer reports rather than repairs, and freeing an id it never had
-        // would be inventing a change.
-        let mut doomed: Vec<ObjId> = Vec::new();
-        if let Object::Reference(spec_id) = victim {
-            // The name-tree value must be a file specification (§7.11.3). Refused
-            // rather than filtered, because this id IS the target and detaching
-            // nothing would report success for a no-op.
-            this.refuse_if_in_page_tree("the embedded file", &[spec_id])?;
-            doomed.push(spec_id);
-            if let Some(spec) = this.deref_dict(Some(&Object::Reference(spec_id)))
-                && let Some(ef) = this.deref_dict(spec.get(b"EF"))
-            {
-                // /F and /UF routinely point at the SAME stream (that is what
-                // this crate's own writer emits), so dedup before freeing —
-                // deleting one id twice would produce two removal entries for
-                // one object and make the undo record disagree with reality.
-                for k in [&b"F"[..], &b"UF"[..]] {
-                    if let Some(Object::Reference(id)) = ef.get(k)
-                        && !doomed.contains(id)
-                        // §7.11.4 Table 45 defines `/EF` `/F` and `/UF` as
-                        // embedded file STREAMS. Anything else is not this
-                        // attachment's to free -- COLLATERAL, so filtered
-                        // rather than refused: the attachment is what the
-                        // operator asked to remove, and a malformed `/EF` must
-                        // not make it permanently undetachable.
-                        && this.core.resolves_to_stream(*id)
-                    {
-                        doomed.push(*id);
-                    }
-                }
-            }
-        }
-
-        let mut new_node = node.clone();
-        new_node.insert(Name::from(b"Names"), Object::Array(kept));
-        let mut objects = Vec::new();
-        let mut new_names = names_dict.clone();
-        if let Object::Reference(node_id) = tree_obj {
-            objects.push(ObjectWrite {
-                id: node_id,
-                before: this.value(node_id).cloned(),
-                after: Some(Object::Dict(new_node)),
-            });
-        } else {
-            new_names.insert(Name::from(b"EmbeddedFiles"), Object::Dict(new_node));
-            let mut new_catalog = catalog.clone();
-            new_catalog.insert(Name::from(b"Names"), Object::Dict(new_names));
-            objects.push(ObjectWrite {
-                id: catalog_id,
-                before: Some(Object::Dict(catalog)),
-                after: Some(Object::Dict(new_catalog)),
-            });
-        }
-
-        let removals: Vec<Removal> = doomed
-            .into_iter()
-            .filter(|id| this.core.base.get(*id).is_some() || this.core.state.contains_key(id))
-            .map(|id| Removal {
-                id,
-                was_deleted: this.core.deleted.contains(&id),
-                is_deleted: true,
-            })
-            .collect();
-
-        this.commit(Command {
-            kind: CommandKind::DetachFile,
-            objects,
-            removals,
-            trailer: None,
-        });
-        Ok(())
+        Ok(verbs::detach_file(self.session, key)?)
     }
 }
