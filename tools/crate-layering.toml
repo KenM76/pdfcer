@@ -131,6 +131,11 @@ reason = "redaction marks are /Redact annotations; regions arrive as annot::styl
 
 [[edge]]
 from = "pdfcer-optimize"
+to = "pdfcer-annot"
+reason = "clean-up finds broken links and bookmarks with the outline and destination readers (outline)"
+
+[[edge]]
+from = "pdfcer-optimize"
 to = "pdfcer-attach"
 reason = "the discard options remove document-metadata items and the layer list (doc_metadata, layers)"
 

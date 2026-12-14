@@ -2,16 +2,15 @@
 //! and committing through the existing delete verbs, folded into the run's
 //! one undo entry. Definitions are in [`crate::optimize::cleanup`].
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::optimize::OptimizeError;
-use crate::optimize::cleanup::{
-    BrokenBookmark, BrokenLink, BrokenTarget, CleanupOptions, CleanupPlan,
-};
-use crate::outline::{Destination, DestinationReader, OutlineItem, read_outline};
+use crate::optimize::cleanup::{CleanupOptions, CleanupPlan};
+use crate::optimize::verbs::cleanup;
+use crate::outline::{DestinationReader, read_outline};
 use crate::pageops::references::{DestinationResolver, name_tree_entries};
 
 impl EditSession {
@@ -40,10 +39,10 @@ impl EditSession {
                 );
             } else {
                 if options.invalid_links {
-                    plan.links = broken_links(&graph, &reader);
+                    plan.links = cleanup::broken_links(&graph, &reader);
                 }
                 if options.invalid_bookmarks {
-                    plan.bookmarks = broken_bookmarks(&read_outline(&graph).items);
+                    plan.bookmarks = cleanup::broken_bookmarks(&read_outline(&graph).items);
                 }
             }
         }
@@ -69,7 +68,7 @@ impl EditSession {
         if defined.named_count() == 0 {
             return Vec::new();
         }
-        if let Some(tree) = dests_tree(&graph)
+        if let Some(tree) = cleanup::dests_tree(&graph)
             && name_tree_entries(&graph, tree).is_none()
         {
             notes.push("the named-destination tree is too deep to read whole; kept".into());
@@ -79,7 +78,7 @@ impl EditSession {
         let mut javascript = false;
         for id in self.core.live_object_ids() {
             if let Some(value) = self.value(id) {
-                scan_names(value, &mut named, &mut javascript);
+                cleanup::scan_names(value, &mut named, &mut javascript);
             }
         }
         if javascript {
@@ -95,7 +94,7 @@ impl EditSession {
         while let Some(key) = todo.pop() {
             if let Some(next) = defined
                 .lookup(&key)
-                .and_then(|v| name_bytes(graph.resolve(v)))
+                .and_then(|v| cleanup::name_bytes(graph.resolve(v)))
                 && named.insert(next.clone())
             {
                 todo.push(next);
@@ -154,19 +153,19 @@ impl EditSession {
         if let Some(legacy) = catalog.get(b"Dests").cloned() {
             let pruned = self
                 .deref_dict(Some(&legacy))
-                .map(|d| prune_dict(&d, &gone));
+                .map(|d| cleanup::prune_dict(&d, &gone));
             self.place(&mut catalog, b"Dests", &legacy, pruned, &mut writes);
         }
         if let Some(names_obj) = catalog.get(b"Names").cloned()
             && let Some(mut names_dict) = self.deref_dict(Some(&names_obj))
             && let Some(tree_obj) = names_dict.get(b"Dests").cloned()
         {
-            let entries =
-                dests_tree(&self.graph()).and_then(|t| name_tree_entries(&self.graph(), t));
+            let entries = cleanup::dests_tree(&self.graph())
+                .and_then(|t| name_tree_entries(&self.graph(), t));
             let Some(entries) = entries else {
                 return Err(EditError::NameTreeUnsupported);
             };
-            let leaf = flat_leaf(entries, &gone);
+            let leaf = cleanup::flat_leaf(entries, &gone);
             let is_leaf = self
                 .deref_dict(Some(&tree_obj))
                 .is_some_and(|d| !d.contains_key(b"Kids"));
@@ -302,179 +301,5 @@ impl Fold {
             session.undo();
             self.started = false;
         }
-    }
-}
-
-fn dests_tree<G: ObjectGraph + ?Sized>(graph: &G) -> Option<&Dict> {
-    graph
-        .catalog_dict()?
-        .get(b"Names")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_dict)?
-        .get(b"Dests")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_dict)
-}
-
-fn prune_dict(dict: &Dict, gone: &HashSet<&[u8]>) -> Dict {
-    let mut out = Dict::new();
-    for (k, v) in dict.iter() {
-        if !gone.contains(k.as_bytes()) {
-            out.insert(k.clone(), v.clone());
-        }
-    }
-    out
-}
-
-fn flat_leaf(entries: HashMap<Vec<u8>, Object>, gone: &HashSet<&[u8]>) -> Dict {
-    let mut kept: Vec<(Vec<u8>, Object)> = entries
-        .into_iter()
-        .filter(|(k, _)| !gone.contains(k.as_slice()))
-        .collect();
-    kept.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut array = Vec::with_capacity(kept.len() * 2);
-    for (k, v) in kept {
-        array.push(Object::String(k));
-        array.push(v);
-    }
-    let mut leaf = Dict::new();
-    leaf.insert(Name::from(&b"Names"[..]), Object::Array(array));
-    leaf
-}
-
-fn name_bytes(value: &Object) -> Option<Vec<u8>> {
-    match value {
-        Object::String(s) => Some(s.clone()),
-        Object::Name(n) => Some(n.as_bytes().to_vec()),
-        _ => None,
-    }
-}
-
-/// Collect every name or string under a `/Dest` or `/D` key in `value`, and
-/// note whether any dictionary carries `/JS` or is a JavaScript action.
-fn scan_names(value: &Object, named: &mut HashSet<Vec<u8>>, javascript: &mut bool) {
-    let mut stack = vec![value];
-    while let Some(obj) = stack.pop() {
-        let dict = match obj {
-            Object::Array(items) => {
-                stack.extend(items.iter());
-                continue;
-            }
-            Object::Dict(d) => d,
-            Object::Stream(s) => &s.dict,
-            _ => continue,
-        };
-        for (k, v) in dict.iter() {
-            match k.as_bytes() {
-                b"Dest" | b"D" => {
-                    if let Some(name) = name_bytes(v) {
-                        named.insert(name);
-                    }
-                }
-                b"JS" => *javascript = true,
-                b"S" if v.as_name().is_some_and(|n| n.as_bytes() == b"JavaScript") => {
-                    *javascript = true;
-                }
-                _ => {}
-            }
-            stack.push(v);
-        }
-    }
-}
-
-fn broken(dest: Option<&Destination>) -> Option<BrokenTarget> {
-    match dest? {
-        Destination::UnmappedPage { page: Some(id), .. } => Some(BrokenTarget::MissingPage(*id)),
-        Destination::Named { name, .. } => Some(BrokenTarget::UndefinedName(name.clone())),
-        _ => None,
-    }
-}
-
-fn broken_links<G: ObjectGraph + ?Sized>(graph: &G, reader: &DestinationReader) -> Vec<BrokenLink> {
-    let Ok(slots) = crate::page_tree::page_slots(graph) else {
-        return Vec::new();
-    };
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for (page_index, slot) in slots.iter().enumerate() {
-        let annots = graph
-            .value(slot.id)
-            .and_then(Object::as_dict)
-            .and_then(|p| p.get(b"Annots"))
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_array);
-        for id in annots
-            .into_iter()
-            .flatten()
-            .filter_map(Object::as_reference)
-        {
-            let Some(dict) = graph.value(id).and_then(Object::as_dict) else {
-                continue;
-            };
-            let is_link = dict
-                .get(b"Subtype")
-                .map(|o| graph.resolve(o))
-                .and_then(Object::as_name)
-                .is_some_and(|n| n.as_bytes() == b"Link");
-            if is_link
-                && seen.insert(id)
-                && let Some(target) = broken(reader.destination(graph, dict).as_ref())
-            {
-                out.push(BrokenLink::new(page_index, id, target));
-            }
-        }
-    }
-    out
-}
-
-/// What happens to one outline item.
-enum Verdict {
-    /// Deleted with its subtree.
-    Whole(BrokenBookmark),
-    /// Kept; these items under it are deleted.
-    Partial(Vec<BrokenBookmark>),
-}
-
-fn broken_bookmarks(items: &[OutlineItem]) -> Vec<BrokenBookmark> {
-    let mut out = Vec::new();
-    for item in items {
-        match verdict(item) {
-            Verdict::Whole(b) => out.push(b),
-            Verdict::Partial(v) => out.extend(v),
-        }
-    }
-    out
-}
-
-/// An item is deleted when its own destination is broken, or it has none
-/// and only groups children, and every child is deleted. Recursion is
-/// bounded by [`crate::outline::MAX_OUTLINE_DEPTH`].
-fn verdict(item: &OutlineItem) -> Verdict {
-    let mut under = Vec::new();
-    let mut descendants = 0;
-    let mut all_whole = true;
-    for child in &item.children {
-        match verdict(child) {
-            Verdict::Whole(b) => {
-                descendants += b.descendants + 1;
-                under.push(b);
-            }
-            Verdict::Partial(v) => {
-                all_whole = false;
-                under.extend(v);
-            }
-        }
-    }
-    let target = broken(item.destination.as_ref());
-    let grouping = item.destination.is_none() && !item.children.is_empty();
-    if all_whole && (target.is_some() || grouping) {
-        Verdict::Whole(BrokenBookmark::new(
-            item.id,
-            item.title.clone(),
-            target,
-            descendants,
-        ))
-    } else {
-        Verdict::Partial(under)
     }
 }

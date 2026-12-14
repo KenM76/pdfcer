@@ -26,6 +26,8 @@ pdfcer-fonts.workspace = true
 pdfcer-image-codec.workspace = true
 # Points, matrices and Bezier evaluation for path smoothing.
 pdfcer-geom.workspace = true
+# The outline and destination readers clean-up uses to find broken links and bookmarks.
+pdfcer-annot.workspace = true
 # Metadata items the discard options remove, and the layer list.
 pdfcer-attach.workspace = true
 # The unembed request and plan, and the PDF/A claim a re-subset honours.
