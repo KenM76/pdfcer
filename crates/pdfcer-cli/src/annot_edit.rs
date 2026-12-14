@@ -1121,9 +1121,6 @@ pub(crate) fn cmd_delete_annotation(
         pdfcer_core::edit::AnnotationDeletionRoute::General => "general",
         pdfcer_core::edit::AnnotationDeletionRoute::RedactionMark => "redaction-mark",
         pdfcer_core::edit::AnnotationDeletionRoute::Dimension => "dimension",
-        // `AnnotationDeletionRoute` is #[non_exhaustive]: a future route must
-        // print an honest unknown rather than be mapped to the wrong verb.
-        _ => "other",
     };
     println!(
         "delete-annotation {} page={page} index={index} subtype={} route={route} popup_removed={} parent_popup_cleared={} replies_orphaned={} group_promoted={} ap_removed={} mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} undo_identical={}",
