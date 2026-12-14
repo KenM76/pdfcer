@@ -48,6 +48,8 @@ mod measure;
 mod opening;
 mod poster;
 mod render_mode;
+#[doc(hidden)] // workspace-internal: the verb bodies behind pdfcer-core's `ThreeDMut`
+pub mod verbs;
 mod view;
 mod view_aim;
 mod view_carry;

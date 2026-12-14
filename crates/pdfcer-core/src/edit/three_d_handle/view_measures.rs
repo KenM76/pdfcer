@@ -2,17 +2,11 @@
 //! ([`ThreeDMut::set_3d_view_measurements`]).
 
 use super::ThreeDMut;
-use super::views::{
-    COMMENT_DISCLOSURE, MEASURE_DISCLOSURE, REMOVED_COMMENT_DISCLOSURE, SHARED_DISCLOSURE,
-    UNREAD_MEASURES_DISCLOSURE,
-};
-use crate::edit::{Command, CommandKind, EditError, EditSession, ObjectWrite};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::threed::{
-    MeasureMerge, ThreeDEmbedError, ThreeDMeasurement, ThreeDViewMeasuresOutcome,
-    check_new_measurements, merge_measurements, put_measurements, view_slots,
-};
+use crate::edit::EditError;
+use crate::object::ObjId;
+#[cfg(doc)]
+use crate::threed::ThreeDEmbedError;
+use crate::threed::{ThreeDMeasurement, ThreeDViewMeasuresOutcome};
 
 impl ThreeDMut<'_> {
     /// Set the `/MA` of the saved view `view_index` of the `/3D` annotation
@@ -65,115 +59,12 @@ impl ThreeDMut<'_> {
         view_index: usize,
         measurements: &[ThreeDMeasurement],
     ) -> Result<ThreeDViewMeasuresOutcome, EditError> {
-        let this = &mut *self.session;
-        let (_target, annot) = this.three_d_annot(page_index, annot_id)?;
-        let (stream_id, shared_stream) = this.three_d_stream_id(&annot)?;
-        let (write, merge) = this.view_measures_write(stream_id, view_index, measurements)?;
-        let written = write.as_ref().map(|w| w.id);
-        if let Some(write) = write {
-            this.commit(Command {
-                kind: CommandKind::SetThreeDViews,
-                objects: vec![write],
-                removals: Vec::new(),
-                trailer: None,
-            });
-        }
-        Ok(ThreeDViewMeasuresOutcome::new(
+        Ok(pdfcer_threed::verbs::set_3d_view_measurements(
+            &mut *self.session,
+            page_index,
             annot_id,
-            stream_id,
             view_index,
-            written,
-            merge.before,
-            measurements.len(),
-            merge.unread,
-            shared_stream,
-            disclosures(written.is_some(), &merge, shared_stream),
-        ))
+            measurements,
+        )?)
     }
-}
-
-impl EditSession {
-    /// The one write that gives view `view_index` these measurements, `None`
-    /// when it already holds them, and how the `/MA` was merged.
-    fn view_measures_write(
-        &self,
-        stream_id: ObjId,
-        view_index: usize,
-        measurements: &[ThreeDMeasurement],
-    ) -> Result<(Option<ObjectWrite>, MeasureMerge), EditError> {
-        let Some(Object::Stream(stream)) = self.value(stream_id) else {
-            return Err(ThreeDEmbedError::NoThreeDStream.into());
-        };
-        let graph = self.graph();
-        let va = stream.dict.get(b"VA");
-        let list = va
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_array)
-            .unwrap_or_default();
-        let slots = view_slots(&graph, list);
-        let found = slots.get(view_index).and_then(|slot| {
-            let entry = list.get(*slot)?;
-            Some((*slot, entry, graph.resolve(entry).as_dict()?))
-        });
-        let Some((slot, entry, view)) = found else {
-            return Err(ThreeDEmbedError::ViewIndexOutOfRange {
-                index: view_index,
-                count: slots.len(),
-            }
-            .into());
-        };
-        let merge = merge_measurements(&graph, view, measurements);
-        check_new_measurements(view_index, measurements, &merge.new)?;
-        let current = view
-            .get(b"MA")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_array)
-            .unwrap_or_default();
-        if merge.entries == current {
-            return Ok((None, merge));
-        }
-        let mut new_view: Dict = view.clone();
-        put_measurements(&mut new_view, merge.entries.clone());
-        let only_once = list.iter().filter(|e| *e == entry).count() == 1;
-        let (id, after) = match (entry, va) {
-            (Object::Reference(id), _) if only_once => (*id, Object::Dict(new_view)),
-            (_, Some(Object::Reference(array_id))) => {
-                (*array_id, Object::Array(replaced(list, slot, new_view)))
-            }
-            _ => {
-                let mut stream = stream.clone();
-                let array = Object::Array(replaced(list, slot, new_view));
-                stream.dict.insert(Name::from(b"VA"), array);
-                (stream_id, Object::Stream(stream))
-            }
-        };
-        let write = ObjectWrite {
-            id,
-            before: self.core.state.get(&id).cloned(),
-            after: Some(after),
-        };
-        Ok((Some(write), merge))
-    }
-}
-
-fn replaced(list: &[Object], slot: usize, view: Dict) -> Vec<Object> {
-    let mut out = list.to_vec();
-    if let Some(entry) = out.get_mut(slot) {
-        *entry = Object::Dict(view);
-    }
-    out
-}
-
-fn disclosures(written: bool, merge: &MeasureMerge, shared: bool) -> Vec<String> {
-    let says = [
-        (!merge.entries.is_empty(), MEASURE_DISCLOSURE),
-        (merge.lost_comment, COMMENT_DISCLOSURE),
-        (merge.removed_comment, REMOVED_COMMENT_DISCLOSURE),
-        (merge.unread > 0, UNREAD_MEASURES_DISCLOSURE),
-        (shared, SHARED_DISCLOSURE),
-    ];
-    says.iter()
-        .filter(|(applies, _)| written && *applies)
-        .map(|(_, text)| (*text).to_owned())
-        .collect()
 }

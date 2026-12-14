@@ -18,10 +18,11 @@ pub use flags::{set_annotation_flags, set_annotation_layer, set_annotation_open}
 pub use reorder::{annots_array_is_shared, reorder_annotations};
 pub use transform::{move_annotation, rotate_annotation, set_annotation_rotation};
 
+use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
-use pdfcer_model::page_tree::{self, PageTreeError};
-use pdfcer_session::session::SessionCore;
+use pdfcer_model::page_tree::{self, PageSlot, PageTreeError};
+use pdfcer_session::session::{SessionCore, encryption_forbids};
 use pdfcer_session::signature_status::census;
 
 use crate::annot::{Annotation, page_annotations};
@@ -48,6 +49,9 @@ pub enum AnnotEditError {
     },
     CertificationForbidsChange {
         permission: u8,
+    },
+    ObjectCreationWouldExposeHiddenObjects {
+        count: usize,
     },
     AnnotationNotFound {
         id: ObjId,
@@ -158,6 +162,41 @@ fn check_certification_for_annotation(core: &SessionCore) -> Result<(), AnnotEdi
         Some(permission) => Err(AnnotEditError::CertificationForbidsChange { permission }),
         None => Ok(()),
     }
+}
+
+/// The guards every annotation-authoring verb applies, in order (encryption,
+/// certification, page, hidden objects), returning the page slots and the
+/// target page's id.
+///
+/// # Errors
+///
+/// [`AnnotEditError::DocumentEncrypted`] when the Annotate permission is
+/// withheld, [`AnnotEditError::CertificationForbidsChange`],
+/// [`AnnotEditError::PageTree`], [`AnnotEditError::PageOutOfRange`], and
+/// [`AnnotEditError::ObjectCreationWouldExposeHiddenObjects`] when the file's
+/// `/Size` suppresses objects a new one would expose.
+pub fn annotation_author_target(
+    core: &SessionCore,
+    page_index: usize,
+) -> Result<(Vec<PageSlot>, ObjId), AnnotEditError> {
+    if encryption_forbids(&core.base, &[PermissionBit::Annotate]) {
+        return Err(AnnotEditError::DocumentEncrypted);
+    }
+    check_certification_for_annotation(core)?;
+    let slots = page_tree::page_slots(core)?;
+    let count = slots.len();
+    let page_id = slots
+        .get(page_index)
+        .ok_or(AnnotEditError::PageOutOfRange {
+            index: page_index,
+            count,
+        })?
+        .id;
+    let suppressed = core.base.suppressed_object_count();
+    if suppressed > 0 {
+        return Err(AnnotEditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
+    }
+    Ok((slots, page_id))
 }
 
 /// Whether `layer` is a dictionary listed in `/OCProperties /OCGs`

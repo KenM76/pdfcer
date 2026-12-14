@@ -1659,9 +1659,11 @@ version = "0.196.0"
 dependencies = [
  "pdfcer-3d",
  "pdfcer-3d-nav",
+ "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-import",
  "pdfcer-model",
+ "pdfcer-session",
  "pdfcer-vec3",
  "thiserror",
 ]

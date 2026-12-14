@@ -4,9 +4,7 @@
 use super::ThreeDMut;
 use crate::edit::EditError;
 use crate::object::ObjId;
-use crate::threed::{
-    ThreeDLighting, ThreeDOpeningView, ThreeDSpec, opening_lighting, opening_view,
-};
+use crate::threed::{ThreeDLighting, ThreeDOpeningView, ThreeDSpec};
 
 impl ThreeDMut<'_> {
     /// Write the view a reader opens the `/3D` annotation `annot_id` on
@@ -57,19 +55,13 @@ impl ThreeDMut<'_> {
         lighting: Option<ThreeDLighting>,
         converted: bool,
     ) -> Result<Option<ThreeDOpeningView>, EditError> {
-        let Some(scheme) = opening_lighting(lighting, converted) else {
-            return Ok(None);
-        };
-        let view = opening_view(spec).with_lighting(scheme);
-        let framed = view.camera_to_world.is_some();
-        let outcome =
-            self.set_3d_views(page_index, annot_id, std::slice::from_ref(&view), Some(0))?;
-        Ok(Some(ThreeDOpeningView::new(
-            scheme,
-            lighting.is_none(),
-            framed,
-            view,
-            outcome,
-        )))
+        Ok(pdfcer_threed::verbs::set_3d_opening_view(
+            &mut *self.session,
+            page_index,
+            annot_id,
+            spec,
+            lighting,
+            converted,
+        )?)
     }
 }

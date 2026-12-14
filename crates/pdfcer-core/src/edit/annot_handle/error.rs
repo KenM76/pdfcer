@@ -16,6 +16,9 @@ impl From<A> for EditError {
             A::CertificationForbidsChange { permission } => {
                 Self::CertificationForbidsChange { permission }
             }
+            A::ObjectCreationWouldExposeHiddenObjects { count } => {
+                Self::ObjectCreationWouldExposeHiddenObjects { count }
+            }
             A::AnnotationNotFound { id } => Self::AnnotationNotFound { id },
             A::AnnotationLocked { id, subtype } => Self::AnnotationLocked { id, subtype },
             A::AnnotationMoveWrongVerb {

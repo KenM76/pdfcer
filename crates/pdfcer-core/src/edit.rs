@@ -17880,24 +17880,9 @@ impl EditSession {
         &mut self,
         page_index: usize,
     ) -> Result<(Vec<page_tree::PageSlot>, ObjId), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()?;
-        let slots = self.page_slots()?;
-        let count = slots.len();
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?
-            .id;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        Ok((slots, page_id))
+        Ok(pdfcer_annot::verbs::annotation_author_target(
+            &self.core, page_index,
+        )?)
     }
 
     /// Allocate and stage an icon-style annotation built by `annot_author`:

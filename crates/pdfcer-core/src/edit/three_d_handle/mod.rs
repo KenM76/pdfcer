@@ -4,6 +4,8 @@
 //! replaced session verbs; the `#[deprecated]` forwarders go when pdfcer-gui
 //! reports the migration (decision 234 item 3a).
 
+mod error;
+mod host;
 mod opening;
 mod poster;
 mod view_measures;

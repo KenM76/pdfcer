@@ -24,6 +24,10 @@ default = ["3d"]
 # never pdfcer-core or an edit session.
 [dependencies]
 pdfcer-model.workspace = true
+# SessionHost and apply::commit for the verb bodies in verbs/.
+pdfcer-session.workspace = true
+# The annotation-authoring guards and AnnotEditError the 3D verbs refuse with.
+pdfcer-annot.workspace = true
 # Text-string decoding and encoding (§7.9.2).
 pdfcer-fonts.workspace = true
 # The poster image a 3D annotation's appearance draws.

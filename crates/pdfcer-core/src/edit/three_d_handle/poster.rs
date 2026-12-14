@@ -2,15 +2,13 @@
 //! its poster ([`ThreeDMut::set_3d_poster`]).
 
 use super::ThreeDMut;
-use crate::annot_author::{self, AuthoredTextAnnot, Color};
+use crate::annot_author::{self, AuthoredTextAnnot};
 use crate::edit::{
     AnnotKind, Command, CommandKind, EditError, EditSession, MarkupOptions, ObjectWrite,
 };
 use crate::image_import::ImportedImage;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::threed::{
-    ThreeDEmbedOutcome, ThreeDFormat, ThreeDPoster, ThreeDPosterOutcome, ThreeDSpec,
-};
+use crate::object::{Dict, Name, ObjId, Object};
+use crate::threed::{ThreeDEmbedOutcome, ThreeDPoster, ThreeDPosterOutcome, ThreeDSpec};
 
 impl ThreeDMut<'_> {
     /// Embed a U3D or PRC model as a **3D annotation** (ISO 32000-1
@@ -75,7 +73,8 @@ impl ThreeDMut<'_> {
                 s.stage_embed_poster(spec, &mut authored, &mut objects)?;
             let (annot_id, mut annot, ap_write) =
                 s.stage_authored_icon(authored, page_id, options)?;
-            let (stream_id, stream_write) = s.stage_three_d_stream(spec)?;
+            let (stream_id, stream_write) =
+                pdfcer_threed::verbs::stage_three_d_stream(&mut s.core, spec)?;
             annot.insert(Name::from(b"3DD"), Object::Reference(stream_id));
             let mut activation = Dict::new();
             activation.insert(
@@ -150,54 +149,7 @@ impl ThreeDMut<'_> {
         annot_id: ObjId,
         image: &ImportedImage,
     ) -> Result<ThreeDPosterOutcome, EditError> {
-        let this = &mut *self.session;
-        let (target, dict) = this.three_d_annot(page_index, annot_id)?;
-        let rect = target
-            .rect
-            .ok_or_else(|| EditError::AnnotationRectMissing {
-                subtype: "3D".to_owned(),
-            })?;
-        let mut objects = Vec::new();
-        let mut authored = annot_author::three_d_placeholder(rect, Color::Gray(0.0));
-        let poster_image_id = this.attach_fitted_image(&mut authored, image, &mut objects)?;
-        let appearance_id = ObjId::new(this.alloc_number()?, 0);
-        let mut ap_dict = authored.ap_dict;
-        ap_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-        );
-        let data_span = this.stage_bytes(&authored.ap_content);
-        objects.push(ObjectWrite {
-            id: appearance_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: ap_dict,
-                data_span,
-            })),
-        });
-        let mut ap = match dict.get(b"AP").map(|o| this.resolve_value(o)) {
-            Some(Object::Dict(existing)) => existing.clone(),
-            _ => Dict::new(),
-        };
-        ap.insert(Name::from(b"N"), Object::Reference(appearance_id));
-        let mut annot = dict;
-        annot.insert(Name::from(b"AP"), Object::Dict(ap));
-        objects.push(ObjectWrite {
-            id: annot_id,
-            before: this.core.state.get(&annot_id).cloned(),
-            after: Some(Object::Dict(annot)),
-        });
-        this.commit(Command {
-            kind: CommandKind::SetThreeDPoster,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(ThreeDPosterOutcome::new(
-            annot_id,
-            appearance_id,
-            poster_image_id,
-        ))
+        pdfcer_threed::verbs::set_3d_poster(&mut *self.session, page_index, annot_id, image)
     }
 }
 
@@ -248,38 +200,5 @@ impl EditSession {
             .ap_dict
             .insert(Name::from(b"Resources"), Object::Dict(resources));
         Ok(image_id)
-    }
-
-    /// Allocate and stage `spec`'s 3D stream (§13.6.3 Table 300).
-    fn stage_three_d_stream(
-        &mut self,
-        spec: &ThreeDSpec,
-    ) -> Result<(ObjId, ObjectWrite), EditError> {
-        let stream_id = ObjId::new(self.alloc_number()?, 0);
-        let encoded = crate::filters::flate::encode(&spec.data);
-        let mut dict = Dict::new();
-        dict.insert(Name::from(b"Type"), Object::Name(Name::from(b"3D")));
-        let subtype: &[u8] = match spec.format {
-            ThreeDFormat::Prc => b"PRC",
-            _ => b"U3D",
-        };
-        dict.insert(Name::from(b"Subtype"), Object::Name(Name::from(subtype)));
-        dict.insert(
-            Name::from(b"Filter"),
-            Object::Name(Name::from(b"FlateDecode")),
-        );
-        dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(encoded.len()).unwrap_or(i64::MAX)),
-        );
-        let data_span = self.stage_bytes(&encoded);
-        Ok((
-            stream_id,
-            ObjectWrite {
-                id: stream_id,
-                before: None,
-                after: Some(Object::Stream(Stream { dict, data_span })),
-            },
-        ))
     }
 }

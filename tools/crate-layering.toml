@@ -100,6 +100,11 @@ to = "pdfcer-import"
 reason = "a 3D annotation's poster is an imported image (ImportedImage)"
 
 [[edge]]
+from = "pdfcer-threed"
+to = "pdfcer-annot"
+reason = "the 3D verbs apply the annotation-authoring guards and refuse with AnnotEditError (annot::verbs)"
+
+[[edge]]
 from = "pdfcer-xfa"
 to = "pdfcer-forms"
 reason = "XFA check buttons draw the same check marks as AcroForm check boxes (annot_author)"
