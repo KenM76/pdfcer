@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1918th filing) — `Pass 856.0` shipped: attachment edit verbs move from core into `pdfcer-attach` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 856.0` (decisions 230, 234, 235; minted and shipped here): `3ff6075a` on `x-filing`, not yet pushed. `attach_file_with`, `detach_file` and the attachment copy / cut / paste verbs move to `pdfcer-attach::verbs`; `embedded_file_objects` and `media_type_for_name` to `pdfcer-attach::embed` (`media_type_for_name` still re-exported from `pdfcer_core::edit`). No host trait needed. Stayed in core: handle types, one-line delegators, `AttachFileOptions` (`validate` needs `MarkupNote`; delegator validates first, guard order unchanged).
+- Twins collapsed: `EditSession::embedded_file_objects`, core `media_type_for_name`, `describe_embedded_file`, `name_tree_root` and two catalog helpers removed. Three functions split to stay under 80 lines.
+- Debt: stale `detach_file` baseline entry deleted; `edit.rs` 30,597 -> 30,543. Core production lines 91,206 -> 90,825 (-381; report 90,825 as current; the 91,202 filed after `854.0` differs by the filing in between). `EditSession` public methods 490 before and after.
+- A/B: 233 CLI invocations over 73 fixtures (attach, attach-file-annotation, extract, cut, detach, list; signed, encrypted, attach-then-detach chains): stdout / stderr / exit identical; PDFs byte-identical except 8 AES ones differing the same way before-vs-before (random IV).
+- Tests: 5,957 passed, 0 failed (`--all-features`: pdfcer-attach, core, cli). clippy `-D warnings`, wasm32, rustfmt, `cargo doc` broken-links, `cargo tree` (GUI-free) clean. `check-fmt-excluded` fails (pre-existing). Not run: cargo-fuzz targets, packaging smoke.
+- Edited: `ROADMAP.md` (Shipped `856.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (`xc: none`, structural). **Decisions:** none (next free 236); next free Pass `858.0`.
+
+**Still in flight (parallel, operator-approved 2026-12-14 when the PC is not loaded):** `Pass 855.0` (`object_handle` to `pdfcer-vector`) and `Pass 857.0` (`sign_handle` to `pdfcer-sign`). Disk (D: ~33 GB, C: ~3 GB) limits it to two at once; the second uses a separate target dir (`target-b`) deleted after each Pass.
+
+**For next session:** remaining in core `edit/` beyond the two in flight: `form_handle`, `annot_handle`, `dimension_handle`, `page_handle`, `redact_handle`, `node_handle`, `three_d_handle`, `link_handle`, `region`, text remainder. Owed: the two 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals. Standing: report core line count after each move (core is now 90,825).
+
 ## 2026-12-14 (1917th filing) — `Pass 854.0` shipped: text edit verbs move from core into `pdfcer-text-edit` (`X161`); the operator resumed the crate splits
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
