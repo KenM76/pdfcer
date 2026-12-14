@@ -4,6 +4,25 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1923rd filing) — `Pass 861.0` shipped: annotation delete verbs move from core into `pdfcer-annot` (`X161`)
+
+**Filed (engineer-reported; this role checked no CI or backup state; the hash is the one in the session's git snapshot):**
+- `Pass 861.0` (decisions 230, 234, 235; minted and shipped here): `5051ec51` on `x-filing` (cherry-pick of worker `f61eff13`, branch `pass861`, base origin/main at the 1922nd filing, plus one integration change); pushed with this filing. The general annotation-deletion cascade (plan, dry-run preview, unshared-appearance-stream finder, reply-link and popup cleanup, `/Annots` patching, page-tree guard, commit via `apply::commit`) moves to `pdfcer_annot::verbs` (new `delete.rs`). `AnnotationDeletion` and `AnnotationDeletionRoute` moved to `pdfcer_annot::annot_change`, re-exported from `pdfcer_core::edit` (public paths unchanged). `AnnotationDeletion` (`#[non_exhaustive]`) gained `AnnotationDeletion::delegated` so core still builds the redaction-mark and ce dimension results. New `AnnotEditError::ObjectInPageTree` maps to `EditError::FieldObjectIsInPageTree`. Core keeps a thin `delete_annotation` (locate, guards, route dispatch, delegate); `read.rs` preview delegates.
+- **Integration change (engineer):** the worker made the router `match` non-exhaustive (`unreachable!`, then a refusal returning `AnnotationNotFound`, since clippy denies `unreachable!`) because the enum was `#[non_exhaustive]` across crates. The engineer removed `#[non_exhaustive]` from `AnnotationDeletionRoute` (pre-release, no back-compat) so core's `match` is exhaustive: a new route is a compile error, not a runtime refusal with a misleading error. Reason: never trade compile-time error detection for convenience.
+- Stayed in core: guards and routing (need `parse_acroform` and the redact / ce dimension verbs, above `pdfcer-annot`; a forms -> annot edge would cycle); create, style, resize, geometry, media, notes (need `annot_author` in `pdfcer-forms`, layer marks, or core's `regenerate_markup_appearance`); flatten (core burn machinery); other `annot_handle` files already delegated. Twins: none.
+- Debt / layering: `delete_annotation` baseline entry (232) removed, nothing added, 491 entries; no new layering edge. Core production lines 87,114 -> 86,497 (-617).
+- A/B: `delete-annotation` over ~33 synthetic fixtures (popup, redact, ce dimension, signed, encrypted), incremental and full, `--verify-undo`: 174 cases, 0 diffs; 58 produced a PDF, 116 refusals; before-vs-before 174/174 identical. **Caveat: ran before the worker's last refusal / doc-link edits and before the integration change** (paths no CLI case reaches differently). The preview is unreachable from any CLI subcommand (unit tests only).
+- Tests: worker 5,986 passed, 0 failed (annot, core, cli, `--all-features`); wasm32 on annot / session / core / render only. Engineer's combined-tree re-verify in its own target dir: workspace clippy `-D warnings` clean, `cargo doc -D warnings` clean (annot, core), 5,986 passed, 0 failed (core, annot, cli, `--all-features`); code-structure, public-fns-documented, outcome-disclosed, core-api-verbs, crate-layering (50 crates, 45 edges), suite-name-absent, repo rustfmt clean. Not run: cargo-fuzz, packaging smoke, full wasm32 list.
+- Edited: `ROADMAP.md` (Shipped `861.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (`xc: none`, structural). **Decisions:** none (next free 236); next free Pass `862.0`.
+
+**Findings:**
+- **Per-move yield is falling.** The annotation move was ~13% movable (~330 of ~2,600 real lines in `annot_handle`) because what remains is tied to core-only machinery. The next phase is untangling shared helpers (e.g. ~2,000 lines of button-appearance code in `edit.rs` blocking the rest of `form_handle`), not moving handles.
+- **A `#[non_exhaustive]` enum across a crate boundary forces a wildcard arm on the consumer**, which turns "a new variant" from a compile error into a runtime branch. Where the enum is internal and pre-release, drop the attribute (here, `AnnotationDeletionRoute`).
+
+**Still in flight:** `Pass 860.0` (form-field appearance verbs into `pdfcer-forms`; A/B running).
+
+**For next session:** survey the shared helpers blocking `form_handle` (button-appearance code in `edit.rs`) before choosing another handle to move. Owed: the two 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals. Standing: report core line count after each move (core is now 86,497).
+
 ## 2026-12-14 (1922nd filing) — `Pass 859.0` shipped: form-field delete / rename verbs move from core into `pdfcer-forms` (`X161`)
 
 **Filed (engineer-reported; this role checked no CI or backup state; the hash is the one in the session's git snapshot):**
