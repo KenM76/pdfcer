@@ -15,6 +15,7 @@ use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
+pub mod pdfa_annots;
 pub mod pdfa_claim;
 pub mod pdfx_claim;
 
