@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1920th filing) — `Pass 857.0` shipped: signature edit verbs move from core into `pdfcer-sign` (`X161`)
+
+**Filed (engineer-reported; this role checked no CI or backup state; the hash is the one in the session's git snapshot):**
+- `Pass 857.0` (decisions 230, 234, 235; minted and shipped here): `7d5fce2b` on `x-filing` (cherry-pick of worker `4868deee`; built in parallel with `855.0`, only conflicts two baseline lines, resolved to measured sizes: `edit.rs` 29,160, `EditSession` type 773); not yet pushed at filing. Sign, certify, document-timestamp and LTV verb bodies, signature-field reuse and appearance staging (8 files, generic over `SessionHost`) move to `pdfcer-sign::verbs`; `signature_certificates` also left `edit.rs`. New `SignHost` trait carries four core-only facts (redaction-pending, image staging, field registration, incremental bytes); core `sign_handle` gained `error.rs` (`SignEditError` to `EditError`, variant for variant) and `host.rs`. Public paths unchanged; core keeps delegators and handle types.
+- Twins collapsed: duplicate `alloc` and `name_object` helpers now once in `verbs/mod.rs`. `sign` and `add_document_timestamp` split into helpers (80-line limit).
+- Debt: four baseline entries deleted (`reusable_sig_field`, `sign_impl`, `add_validation_material`, core `add_document_timestamp`). New layering edge `pdfcer-sign` -> `pdfcer-annot` (reason in `crate-layering.toml`). Core production lines 90,036 -> 88,907 (-1,129). `EditSession` public methods 490 before and after.
+- A/B: 104 CLI cases over every signing subcommand: 97 identical (stdout, stderr, exit, output SHA-256); 7 differ only in output bytes (sign-pss and empty-user-password encrypted cases), also differing before-vs-before with matching stdout / stderr / exit (random PSS salt, AES IV).
+- Tests: worker 6,010 passed, 0 failed (`--all-features`: sign, annot, core, cli); combined tree re-verified by the engineer in its own target dir: clippy clean, 6,194 passed, 0 failed (core, sign, annot, vector, cli). An earlier re-verify in the shared `target` failed on an enum variant absent from this tree: the parallel 858.0 worker was building there, and cargo artifact names do not depend on checkout location, so the two trees linked each other's crates. Rule: one target dir per live tree. Clippy, wasm32, rustfmt, `cargo doc`, `cargo tree` GUI-free, core-api-verbs, public-fns-documented, crate-layering, code-structure clean. `check-fmt-excluded` fails (pre-existing). Not run: live timestamp round-trip (no reachable TSA; unreachable-URL path only), cargo-fuzz, packaging smoke.
+- Edited: `ROADMAP.md` (Shipped `857.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (`xc: none`, structural). **Decisions:** none (next free 236); next free Pass `859.0`.
+
+**Still in flight:** `Pass 858.0` (`three_d_handle` to `pdfcer-threed`, shared target dir).
+
+**For next session:** remaining in core `edit/` beyond 858.0: `form_handle`, `annot_handle`, `dimension_handle`, `page_handle`, `redact_handle`, `node_handle`, `link_handle`, `region`, text remainder. Owed: the two 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals. Standing: report core line count after each move (core is now 88,907).
+
 ## 2026-12-14 (1919th filing) — `Pass 855.0` shipped: object edit verbs move from core into `pdfcer-vector` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
