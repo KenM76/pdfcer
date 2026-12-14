@@ -11,14 +11,14 @@
 use std::collections::BTreeSet;
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PageSlot};
-use pdfcer_preflight::verbs::flatten::{self, Neutral};
-use pdfcer_preflight::verbs::Claims;
 use crate::graph::ObjectGraph as _;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::transparency::{
     self, FlattenMode, FlattenOptions, FlattenTransparencyReport, FlattenedPage, PageFlattenReport,
     TransparencyFlattener, TransparencyUse,
 };
+use pdfcer_preflight::verbs::Claims;
+use pdfcer_preflight::verbs::flatten::{self, Neutral};
 
 /// One page to write: index, page object, the scan, the drawing.
 type Plan = (usize, ObjId, TransparencyUse, FlattenedPage);

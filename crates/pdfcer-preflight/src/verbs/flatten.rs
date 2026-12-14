@@ -94,7 +94,9 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
                 let Some(id) = value.as_reference() else {
                     continue;
                 };
-                if let Some(new) = self.neutral_object(id, memo, depth.saturating_add(1), objects)? {
+                if let Some(new) =
+                    self.neutral_object(id, memo, depth.saturating_add(1), objects)?
+                {
                     next.insert(name.clone(), Object::Reference(new));
                     changed = true;
                 }

@@ -428,7 +428,9 @@ fn append_child(
         let at = range.end.saturating_sub(2);
         return Ok((at..range.end, format!(">{child}</{qname}>")));
     }
-    let close = range.start.saturating_add(src.rfind("</").ok_or(Failure::Unreadable)?);
+    let close = range
+        .start
+        .saturating_add(src.rfind("</").ok_or(Failure::Unreadable)?);
     let at = trimmed_end(text, close);
     Ok((at..at, format!("{}{child}", child_indent(text, parent))))
 }

@@ -16,8 +16,9 @@ use pdfcer_session::session::{SessionCore, encryption_forbids};
 use pdfcer_session::signature_status::census;
 
 use crate::info::{
-    InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue, MAX_KEY_BYTES, ReservedInfoKey,
-    SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions, property_for, standard_field,
+    InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue, MAX_KEY_BYTES,
+    ReservedInfoKey, SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions, property_for,
+    standard_field,
 };
 use crate::xmp_rewrite::{self, Change, Failure, Packet, Policy, Property};
 
@@ -266,7 +267,10 @@ fn plan_new_info(core: &SessionCore, key: &[u8], text: &str) -> Result<InfoWrite
     if suppressed > 0 {
         return Err(InfoError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
     }
-    let id = ObjId::new(core.next_number.ok_or(InfoError::ObjectNumbersExhausted)?, 0);
+    let id = ObjId::new(
+        core.next_number.ok_or(InfoError::ObjectNumbersExhausted)?,
+        0,
+    );
     let mut info = Dict::new();
     info.insert(Name::from(key), Object::String(encode_text_string(text)));
     let mut trailer_after = core.trailer.clone();
