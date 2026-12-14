@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1919th filing) — `Pass 855.0` shipped: object edit verbs move from core into `pdfcer-vector` (`X161`)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state):**
+- `Pass 855.0` (decisions 230, 234, 235; minted and shipped here): `f59fdf9f` on `x-filing` (cherry-pick of worker `4f56cca0`; built in parallel with `856.0`, only conflict the `edit.rs` baseline line, resolved to the measured 29,899); not yet pushed at filing. Object edit verbs (`delete_object(s)(_in_form)`, `move_object(s)(_each)(_in_form)`, `transform_preview`, `transform_objects(_each)`, `set_object_paint`, `list_page_objects`, page and form surgery helpers) move to `pdfcer-vector::verbs`; outcome types re-exported from `pdfcer_core::edit`. New `ObjectHost` trait carries core-only facts (page-model memo, content splices; splices via the trait because `pdfcer-text-edit` already depends on `pdfcer-vector`). `ObjectEditError` maps variant for variant to `EditError`.
+- Stayed in core: delegators, handle types, `clip.rs` (456 lines; core-only `page_slots`, `clip_content`, `dimension_anchor_paste`, `form_copy`), page-model memo / cache, `leaf_as_path` / `leaf_as_text`.
+- Twins collapsed: `paint_refusal`, `not_a_path`, `form_invocation_reach`, `page_form_invocations`, `plan_in_form`. `check-outcome-disclosed.py` repointed `TransformOutcome` to `outcome.rs`.
+- Debt: `edit.rs` 29,899; `EditSession` type entry 798 -> 781. Core production lines 90,825 -> 90,036 (-789, with `856.0` also on main). `EditSession` public methods 490 before and after. No new layering edge.
+- A/B: 1,100 CLI cases: stdout, stderr, exit and output md5 identical; before-vs-before identical. Weak spot: only 257 produced an output PDF; encrypted / signed fixtures compared mainly on refusals.
+- Tests: worker ~6,340 passed, 0 failed (`--all-features`: vector, core, cli, text-edit, session); combined tree re-verified (clippy + tests) by the engineer before push. wasm32 for touched engine crates only; `cargo doc` broken-links clean. Failing locally, environmental, not in CI: `check-history-not-rewritten` (diagnosed: it failed only in the worker worktree, whose branch was behind origin/main; clean on the filing tree), `check-image-colorspace-truth` (needs pypdfium2), `check-ocrcer-model` (needs an argument). Not run: cargo-fuzz, packaging smoke.
+- Edited: `ROADMAP.md` (Shipped `855.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (`xc: none`, structural). **Decisions:** none (next free 236); next free Pass `858.0`.
+
+**Still in flight:** `Pass 857.0` (`sign_handle` to `pdfcer-sign`).
+
+**For next session:** remaining in core `edit/` beyond 857.0: `form_handle`, `annot_handle`, `dimension_handle`, `page_handle`, `redact_handle`, `node_handle`, `three_d_handle`, `link_handle`, `region`, text remainder. Owed: the two 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals; Standing: report core line count after each move (core is now 90,036).
+
 ## 2026-12-14 (1918th filing) — `Pass 856.0` shipped: attachment edit verbs move from core into `pdfcer-attach` (`X161`)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state):**
