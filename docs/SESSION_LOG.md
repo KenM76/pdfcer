@@ -4,6 +4,25 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1924th filing) — `Pass 860.0` and `Pass 862.0` shipped (`X161`); a clippy fix and an ecdsa advisory bump; batching direction
+
+**Filed (engineer-reported; this role checked no CI or backup state; hashes are those in the session's git snapshot):**
+- `Pass 860.0` (decisions 230, 234, 235; minted and shipped here): `db64b437` on main, pushed with this filing. Text / choice appearance engine (`regen_field_appearance` and helpers) and the fill, choice-value, reset, button-state and form-data import verbs move to `pdfcer_forms::verbs` behind a small `FormHost` trait (XFA sync, rich-style precedence). `FormEditError` maps one-for-one; core keeps one-line delegators; dead `set_widget_as` wrapper removed. Six over-limit functions re-keyed core -> forms at smaller sizes (`set_choice_value` 277 -> 219, `reset_form` 225 -> 214); `check-outcome-disclosed.py` re-pointed at forms. Deferred: `field_edit`, `widget_edit`, `widgets` (they pull the ~2,000-line button-appearance chain and image-import types in `edit.rs`; that chain is the next forms target). A/B 122 cases, 86 wrote PDFs, 0 differences, before-vs-before deterministic. Tests: forms 137, core 1,232, cli green.
+- `Pass 862.0` (minted and shipped here): `07ec1918` on main. Optimize per-stream planning helpers (`plan_stream`, `refusal`, `stream_action`, `image_action`, `may_round`, `plan_content`, `packs_under`, `ImageJob`, ~230 lines) move to `pdfcer-optimize::verbs`, no host trait; `optimize.rs` 620 -> 397. Session-bound bodies stay: they would need a ~25-method host trait because they call ~12 sibling `optimize_*.rs` files still in core, so `Pass 863.0` moves the siblings first. Cleanup's pure helpers need pageops' `DestinationResolver`, and `pdfcer-optimize` must not depend on pageops (it would drag session / forms / dimension into render's graph). **Measured null:** an earlier `862.0` attempt on `page_handle` found its bodies already in `pdfcer-pageops`; nothing committed. A/B 336 runs (28 fixtures x 12 option sets incl. AES-128/256, RC4-40, signed, certified), 209 wrote output, 0 differences.
+- `82e3e9a1`: `Pass 861.0` made `AnnotationDeletionRoute` exhaustive, so the CLI's `_ => "other"` arm became unreachable and failed `cargo clippy -D warnings` on main's CI (the 1923rd filing's run). Arm removed.
+- `83fd03e4`: `ecdsa` 0.17.0 -> 0.17.1 for RUSTSEC-2026-0675 (P-521 prehash nonce reuse). `pdfcer-sign` uses `p256` and `p384` only (byte-aligned orders, unaffected), so no pdfcer signature was exposed. **The commit message says "P-256 only"; the correct statement is "P-256 and P-384".** Only the root `Cargo.lock` bumped.
+- Core production lines 86,497 -> **84,528** (-1,969 = 86,497 - 84,528, both Passes together). Combined-tree verification (engineer-reported): workspace clippy `-D warnings` clean after `82e3e9a1`; tests `--all-features` on forms / optimize / annot / core / cli pass; rustfmt clean; `check-*.py` gates pass except the known-expected fmt-excluded, history-not-rewritten, commits-filed-until-this-filing and two argument-requiring ones; `cargo deny` advisories ok.
+- Edited: `ROADMAP.md` (Shipped `862.0`, `860.0`, follow-ups; Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (`xc: none "refactor, no behaviour change"`). **Decisions:** none (next free 236); next free Pass `864.0`.
+
+**Findings:**
+- **CI colour was never read.** `cargo-deny` failed on main for four consecutive runs from the `857.0` filing on, because only local gates were read. Read CI from GitHub (`gh run list -b main`) after every push.
+- **After dropping `#[non_exhaustive]`, grep every crate for matches on the enum and run workspace clippy before pushing.** The `861.0` change broke the CLI's wildcard arm, found only by CI.
+- **Operator direction (standing):** batch several crate moves per verify cycle: a worker takes 3-5 move groups, `cargo check` between, one full A/B + test sweep at the end, one commit per group. `Pass 863.0` (optimize family, siblings first) is the first batched worker.
+
+**Still in flight:** `Pass 863.0`.
+
+**For next session:** refresh the stale `ecdsa` 0.17.0 pins in `fuzz/Cargo.lock` and `tools/*/Cargo.lock` (cargo-deny reads only the root, so they are stale against the workspace). Next forms target: the button-appearance chain in `edit.rs`. Owed: the two 852.0 tests; `Pass 844.0`; `merge-document` A/B refusals. Standing: report core line count after each move (core is now 84,528).
+
 ## 2026-12-14 (1923rd filing) — `Pass 861.0` shipped: annotation delete verbs move from core into `pdfcer-annot` (`X161`)
 
 **Filed (engineer-reported; this role checked no CI or backup state; the hash is the one in the session's git snapshot):**
