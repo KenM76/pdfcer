@@ -10,6 +10,8 @@
 mod acroform;
 pub mod appearance;
 mod button;
+pub mod button_look;
+pub mod button_redraw;
 mod choice;
 mod delete;
 mod fill;

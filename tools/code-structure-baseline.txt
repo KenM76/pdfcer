@@ -211,8 +211,8 @@ fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
 fn pdfcer-core/src/edit.rs::adopt_plan | 131
 fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
 fn pdfcer-core/src/edit.rs::apply_ink_edit | 122
-fn pdfcer-core/src/edit.rs::build_button_states | 137
-fn pdfcer-core/src/edit.rs::button_ap_plan | 112
+fn pdfcer-forms/src/verbs/button_look.rs::build_button_states | 135
+fn pdfcer-forms/src/verbs/button_redraw.rs::button_ap_plan | 111
 fn pdfcer-core/src/edit.rs::delete_layer | 134
 fn pdfcer-forms/src/verbs/button.rs::disclose_submit | 109
 fn pdfcer-core/src/edit.rs::dropped_properties | 83

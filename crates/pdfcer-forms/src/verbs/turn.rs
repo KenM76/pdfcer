@@ -55,3 +55,13 @@ pub fn redraw_matrix(core: &SessionCore, widget: &forms::Widget, quarter: i64) -
         None => crate::dr_fonts::quarter_turn_matrix(quarter),
     }
 }
+
+/// A matrix as the six-real array object a `/Matrix` entry holds.
+#[must_use]
+pub fn matrix_object(m: [f64; 6]) -> pdfcer_model::object::Object {
+    pdfcer_model::object::Object::Array(
+        m.iter()
+            .map(|v| pdfcer_model::object::Object::Real(*v))
+            .collect(),
+    )
+}

@@ -10,10 +10,9 @@
 //! or rollover state drawn in the old style would contradict the new one. A
 //! push button, which has no states, gets one new `/N` stream.
 
-use super::{ButtonApPlan, EditError, EditSession, ObjectWrite};
+use super::{EditError, EditSession, ObjectWrite};
 use crate::annot_author::CheckBoxStateAppearance;
-use crate::forms::{self, ButtonKind};
-use crate::object::{Dict, Name, ObjId, Object, Stream};
+use crate::object::ObjId;
 
 /// When a widget edit may replace button artwork another producer drew
 /// ([`WidgetEdit::foreign_appearance`](super::WidgetEdit::foreign_appearance)).
@@ -53,43 +52,9 @@ impl ForeignAppearance {
     }
 }
 
-/// What pass 2 of `regen_button_appearance` does with one widget.
-pub(super) enum ButtonSlot {
-    /// pdfcer's own artwork: rewrite these streams in place.
-    Own(ButtonApPlan),
-    /// Foreign artwork the operator opted to replace: new `Off` and this
-    /// on-state, or for a push button (`None`) one new stream.
-    Foreign(Option<Vec<u8>>),
-}
-
 impl EditSession {
-    /// The on-state name a foreign check box or radio widget's replacement is
-    /// keyed by, or `None` when it cannot be named unambiguously.
-    ///
-    /// The single non-`Off` key of `/AP /N`; with none, a non-`Off` `/AS`.
-    /// Several on-states (a widget that can show more than one value) are
-    /// not pdfcer's two-state shape, so they are not replaced.
-    pub(super) fn foreign_on_state(widget: &forms::Widget, kind: ButtonKind) -> Option<Vec<u8>> {
-        if kind == ButtonKind::Push {
-            return None;
-        }
-        match widget.on_states.as_slice() {
-            [one] => Some(one.clone()),
-            [] => widget
-                .appearance_state
-                .clone()
-                .filter(|s| !s.is_empty() && s.as_slice() != b"Off"),
-            _ => None,
-        }
-    }
-
-    /// Stage `redrawn` (`[off, on]`, or a push button's `[plate]` when `on`
-    /// is `None`) as new streams and point `widget_id`'s `/AP` at them,
-    /// replacing the whole `/AP`.
-    ///
-    /// Patches the widget write this command has already staged, if any:
-    /// a second whole-dictionary write to the same object would discard the
-    /// first one's edits.
+    /// Stage `redrawn` as new streams and point `widget_id`'s `/AP` at them;
+    /// see `pdfcer_forms::verbs::button_redraw::replace_foreign_button`.
     pub(super) fn replace_foreign_button(
         &mut self,
         widget_id: ObjId,
@@ -97,54 +62,12 @@ impl EditSession {
         redrawn: Vec<CheckBoxStateAppearance>,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<(), EditError> {
-        let mut states = Dict::default();
-        let mut single = None;
-        let names: Vec<&[u8]> = on.map_or_else(Vec::new, |on| vec![b"Off".as_slice(), on]);
-        for (i, content) in redrawn.into_iter().enumerate() {
-            let id = ObjId::new(self.alloc_number()?, 0);
-            let mut dict = content.ap_dict;
-            self.bind_dr_fonts(&mut dict);
-            dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(content.content.len()).unwrap_or(i64::MAX)),
-            );
-            let span = self.stage_bytes(&content.content);
-            objects.push(ObjectWrite {
-                id,
-                before: None,
-                after: Some(Object::Stream(Stream {
-                    dict,
-                    data_span: span,
-                })),
-            });
-            match names.get(i) {
-                Some(name) => states.insert(Name(name.to_vec()), Object::Reference(id)),
-                None => single = Some(Object::Reference(id)),
-            }
-        }
-        let mut ap = Dict::default();
-        ap.insert(Name::from(b"N"), single.unwrap_or(Object::Dict(states)));
-        if let Some(Object::Dict(existing)) = objects
-            .iter_mut()
-            .find(|w| w.id == widget_id)
-            .and_then(|w| w.after.as_mut())
-        {
-            existing.insert(Name::from(b"AP"), Object::Dict(ap));
-            return Ok(());
-        }
-        let Some(Object::Dict(dict)) = self.value(widget_id) else {
-            return Err(EditError::NotADictionary {
-                id: widget_id,
-                key: "AP",
-            });
-        };
-        let mut updated = dict.clone();
-        updated.insert(Name::from(b"AP"), Object::Dict(ap));
-        objects.push(ObjectWrite {
-            id: widget_id,
-            before: self.core.state.get(&widget_id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-        Ok(())
+        Ok(pdfcer_forms::verbs::button_redraw::replace_foreign_button(
+            &mut self.core,
+            widget_id,
+            on,
+            redrawn,
+            objects,
+        )?)
     }
 }

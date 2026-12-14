@@ -12,7 +12,6 @@ use super::{
     CommandKind, EditError, EditSession, ObjectWrite, WidgetEdit, read_matrix, read_rect_array,
     transformed_box_bound,
 };
-use crate::annot_author::CheckBoxStateAppearance;
 use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -48,11 +47,7 @@ pub struct WidgetTurn {
     pub disclosures: Vec<String>,
 }
 
-use pdfcer_forms::verbs::turn::{redraw_matrix, snap};
-
-fn matrix_object(m: [f64; 6]) -> Object {
-    Object::Array(m.iter().map(|v| Object::Real(*v)).collect())
-}
+use pdfcer_forms::verbs::turn::{matrix_object, snap};
 
 /// Section 12.5.5 step (b): the matrix fitting `bound` onto `rect`.
 fn fit(bound: [f64; 4], rect: page_tree::Rect) -> Option<Matrix> {
@@ -134,37 +129,6 @@ impl EditSession {
     /// free turn: that is a producer's quarter turn, and `/MK /R` governs it.
     pub(super) fn free_turn(&self, widget: &forms::Widget) -> Option<FreeTurn> {
         pdfcer_forms::verbs::turn::free_turn(&self.core, widget)
-    }
-
-    /// The `/Rect`-frame size a redraw of a turned widget draws at, instead
-    /// of `/Rect`'s (which bounds the turned artwork).
-    pub(super) fn turned_size(&self, widget: &forms::Widget) -> Option<(f64, f64)> {
-        pdfcer_forms::verbs::turn::turned_size(&self.core, widget)
-    }
-
-    /// The `/Matrix` a redrawn appearance carries; see
-    /// [`pdfcer_forms::verbs::turn::redraw_matrix`].
-    pub(super) fn redraw_matrix(&self, widget: &forms::Widget, quarter: i64) -> Option<[f64; 6]> {
-        redraw_matrix(&self.core, widget, quarter)
-    }
-
-    /// Give freshly built button states a turned widget's `/Matrix`.
-    pub(super) fn apply_free_turn(
-        &self,
-        widget: &forms::Widget,
-        quarter: i64,
-        states: &mut [CheckBoxStateAppearance],
-    ) {
-        if self.free_turn(widget).is_none() {
-            return;
-        }
-        if let Some(m) = self.redraw_matrix(widget, quarter) {
-            for state in states {
-                state
-                    .ap_dict
-                    .insert(Name::from(b"Matrix"), matrix_object(m));
-            }
-        }
     }
 
     /// Refuse an operation that cannot keep a widget's free angle.

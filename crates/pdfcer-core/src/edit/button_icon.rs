@@ -130,7 +130,7 @@ impl EditSession {
                         Object::Dict(IconFit::default().to_dict()),
                     );
                 }
-                let stored = self.tp_of(mk);
+                let stored = pdfcer_forms::verbs::button_look::tp_of(&self.core, mk);
                 let position = edit.caption_position.unwrap_or(match stored {
                     p if p.shows_icon() => p,
                     _ if caption_after.is_empty() => CaptionPosition::IconOnly,
@@ -153,100 +153,9 @@ impl EditSession {
                 }
             }
         }
-        Ok(self.icon_from_mk(mk, staged))
-    }
-
-    /// The icon a widget's stored `/MK` lays out, if it draws one.
-    pub(super) fn stored_button_icon(&self, widget: ObjId) -> Option<(ButtonIcon, ObjId)> {
-        let Some(Object::Dict(dict)) = self.value(widget) else {
-            return None;
-        };
-        let mk = self.deref_dict(dict.get(b"MK"))?;
-        self.icon_from_mk(&mk, None)
-    }
-
-    /// The icon `mk` lays out: `/I` when `/TP` shows one. `staged` supplies
-    /// the bounds of an icon form this command has not committed yet.
-    fn icon_from_mk(
-        &self,
-        mk: &Dict,
-        staged: Option<(ObjId, Rect)>,
-    ) -> Option<(ButtonIcon, ObjId)> {
-        let id = mk.get(b"I")?.as_reference()?;
-        let position = self.tp_of(mk);
-        if !position.shows_icon() {
-            return None;
-        }
-        let bounds = match staged {
-            Some((sid, bounds)) if sid == id => bounds,
-            _ => self.form_bounds(id)?,
-        };
-        let fit = self
-            .deref_dict(mk.get(b"IF"))
-            .map(|d| IconFit::from_dict(&self.resolve_icon_fit(&d)))
-            .unwrap_or_default();
-        Some((
-            ButtonIcon {
-                bounds,
-                position,
-                fit,
-            },
-            id,
+        Ok(pdfcer_forms::verbs::button_look::icon_from_mk(
+            &self.core, mk, staged,
         ))
-    }
-
-    /// `if_dict` with every value, and every `/A` element, resolved: Table
-    /// 247 permits indirect values, and [`IconFit::from_dict`] reads direct
-    /// ones only.
-    fn resolve_icon_fit(&self, if_dict: &Dict) -> Dict {
-        let mut out = Dict::new();
-        for (k, v) in if_dict.iter() {
-            let mut v = self.deref_value(Some(v)).unwrap_or(Object::Null);
-            if let Object::Array(a) = &mut v {
-                for e in a.iter_mut() {
-                    *e = self.deref_value(Some(e)).unwrap_or(Object::Null);
-                }
-            }
-            out.insert(k.clone(), v);
-        }
-        out
-    }
-
-    /// `/TP`, defaulting to caption-only when absent or out of range.
-    fn tp_of(&self, mk: &Dict) -> CaptionPosition {
-        self.deref_value(mk.get(b"TP"))
-            .and_then(|o| o.as_int())
-            .and_then(CaptionPosition::from_tp)
-            .unwrap_or_default()
-    }
-
-    /// A form XObject's `/BBox` through its `/Matrix` (§8.10.1), bounded.
-    fn form_bounds(&self, id: ObjId) -> Option<Rect> {
-        let Some(Object::Stream(form)) = self.value(id) else {
-            return None;
-        };
-        let nums = |key: &[u8]| -> Option<Vec<f64>> {
-            match self.deref_value(form.dict.get(key))? {
-                Object::Array(a) => a.iter().map(Object::as_number).collect(),
-                _ => None,
-            }
-        };
-        let [x0, y0, x1, y1]: [f64; 4] = nums(b"BBox")?.try_into().ok()?;
-        let [a, b, c, d, e, f]: [f64; 6] = nums(b"Matrix")
-            .and_then(|m| m.try_into().ok())
-            .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
-        let corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
-            .map(|(x, y)| (a * x + c * y + e, b * x + d * y + f));
-        let fold = |f: fn(f64, f64) -> f64, init: f64, pick: fn(&(f64, f64)) -> f64| {
-            corners.iter().map(pick).fold(init, f)
-        };
-        let r = Rect {
-            llx: fold(f64::min, f64::INFINITY, |c| c.0),
-            lly: fold(f64::min, f64::INFINITY, |c| c.1),
-            urx: fold(f64::max, f64::NEG_INFINITY, |c| c.0),
-            ury: fold(f64::max, f64::NEG_INFINITY, |c| c.1),
-        };
-        (r.width() > 0.0 && r.height() > 0.0).then_some(r)
     }
 
     /// Stage `image` as an icon form: a form XObject one point per pixel

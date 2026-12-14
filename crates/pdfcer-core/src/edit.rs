@@ -175,10 +175,10 @@ use pdfcer_forms::annot_author::spec_kind::{
     VertexGeometry, annot_kind_of, spec_vertex_count, text_annot_kind_of, vertex_geometry_mut,
     vertex_shortfall,
 };
-use pdfcer_forms::dr_fonts;
 use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::forms::match_option;
 use pdfcer_forms::verbs as fv;
+use pdfcer_forms::verbs::button_look::Redraw;
 pub use pdfcer_forms::verbs::{
     FieldDeletion, FieldGroupDeletion, FieldRename, ImportOutcome, LayoutDisclosure,
     PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow,
@@ -304,7 +304,6 @@ pub use button_icon::ButtonIconEdit;
 use checkpoint::Entry;
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
-use foreign_button::ButtonSlot;
 use insert_outline::catalog_has;
 pub use page_artwork::PlacedPageContent;
 pub use pdfcer_metadata::{
@@ -11757,20 +11756,6 @@ pub struct RegenOutcome {
     pub display: crate::field_display::DisplayCounts,
 }
 
-/// What a property-change redraw did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Redraw {
-    /// New appearance streams were written.
-    Rebuilt,
-    /// New appearance streams were written in place of artwork another
-    /// producer drew (`WidgetEdit::foreign_appearance`).
-    Replaced,
-    /// A button's redraw matched its existing artwork byte for byte, so
-    /// nothing was written.
-    Unchanged,
-    /// Not pdfcer's to redraw: a signature, or artwork pdfcer did not author.
-    NotRebuilt,
-}
 
 /// What a [`move_widget`](EditSession::move_widget) call moved, and what it
 /// deliberately did not (`Pass 46.0`).
@@ -12349,67 +12334,6 @@ pub struct PlacedArtwork {
     ///
     /// `false` means the page had none, not that one was dropped.
     pub transparency_group_carried: bool,
-}
-
-/// Everything one button widget's artwork is drawn FROM
-/// ([`EditSession::build_button_states`]).
-///
-/// # Why these five travel together
-///
-/// Each is read **as stored** by the ownership test and **as staged** by the
-/// redraw, and getting that split wrong on any one of them is the same bug
-/// with a different name:
-///
-/// * pass the staged value to the ownership test and it declares pdfcer's own
-///   artwork foreign, so the edit is the one that can never take;
-/// * pass the stored value to the redraw and it rewrites the stream
-///   byte-identical and reports success, so the edit silently does nothing.
-///
-/// `Pass 308.0` met the first shape on `chrome`; `Pass 308.5` met the second
-/// on `quarter`, after a rotation had been reporting success and moving
-/// nothing since `/MK` `/R` shipped. **Both were a property the redraw could
-/// read and did not** — so the properties are one value now, and adding a
-/// sixth means adding it to one struct rather than remembering two call sites.
-#[derive(Debug, Clone)]
-struct ButtonLook<'a> {
-    /// The widget's `/Rect` width.
-    w: f64,
-    /// The widget's `/Rect` height.
-    h: f64,
-    /// `/MK` `/CA` — the caption, and for a check box the glyph choice the
-    /// style is recovered from.
-    caption: &'a str,
-    /// `/MK` `/BG` and `/BC`.
-    chrome: annot_author::WidgetChrome,
-    /// `/MK` `/R` as a quarter turn, already reduced by
-    /// [`EditSession::quarter_of`].
-    quarter: i64,
-    /// The push-button caption's `/DA`; `None` draws with pdfcer's default.
-    da: Option<Vec<u8>>,
-    /// The `/DR` fonts a push-button `/DA` may name.
-    fonts: &'a [FontResource],
-    /// A push button's icon (`/MK /I`, `/TP`, `/IF`) and its form's id.
-    icon: Option<(annot_author::ButtonIcon, ObjId)>,
-}
-
-/// One button widget's appearance-rebuild plan (`Pass 187.0`).
-///
-/// Separate from the rebuild itself so that a field's widgets can ALL be
-/// checked for ownership before ANY of them is rewritten — see
-/// [`EditSession::regen_button_appearance`]'s all-or-nothing note.
-#[derive(Debug, Clone)]
-struct ButtonApPlan {
-    /// The appearance stream objects to overwrite, in
-    /// `build_button_states` order: `[off, on]` for a check box or radio
-    /// button, `[plate]` for a push button.
-    ///
-    /// Existing ids, reused. Allocating fresh ones would mean rewriting the
-    /// widget dictionary to point at them, and `edit_widget` has already
-    /// staged a whole-dictionary write for that widget.
-    slots: Vec<ObjId>,
-    /// The caption the CURRENT artwork was drawn with (`/MK` `/CA`), used as
-    /// the redraw's caption unless the command staged a new one.
-    caption: String,
 }
 
 /// [`EditSession::page_text_walk`]'s memo (`Pass 366.0`).
@@ -16474,34 +16398,9 @@ impl EditSession {
         fonts.0.iter().map(|(k, _)| k.as_bytes().to_vec()).collect()
     }
 
-    /// The conventional `/AcroForm` `/DR` `/Font` key for a standard-14 face.
-    ///
-    /// These four-letter keys are Acrobat's own and are what every reader
-    /// expects to find — `Helv`, `TiRo`, `Cour`, `Symb`, `ZaDb`. pdfcer uses
-    /// them rather than inventing keys so a field it authors is editable in
-    /// Acrobat afterwards, and so a document that already carries `Helv` gets
-    /// its existing resource reused instead of a duplicate.
-    ///
-    /// The bold/italic members of each family share their family's key with a
-    /// suffix, matching what Acrobat writes.
+    /// The conventional `/DR` `/Font` key for a standard-14 face.
     fn std14_resource_key(font: crate::fontdata::Std14) -> &'static [u8] {
-        use crate::fontdata::Std14 as F;
-        match font {
-            F::Helvetica => b"Helv",
-            F::HelveticaBold => b"HeBo",
-            F::HelveticaOblique => b"HeOb",
-            F::HelveticaBoldOblique => b"HeBO",
-            F::TimesRoman => b"TiRo",
-            F::TimesBold => b"TiBo",
-            F::TimesItalic => b"TiIt",
-            F::TimesBoldItalic => b"TiBI",
-            F::Courier => b"Cour",
-            F::CourierBold => b"CoBo",
-            F::CourierOblique => b"CoOb",
-            F::CourierBoldOblique => b"CoBO",
-            F::Symbol => b"Symb",
-            F::ZapfDingbats => b"ZaDb",
-        }
+        fv::button_look::std14_resource_key(font)
     }
 
     /// The standard-14 faces `/AcroForm /DR /Font` lacks among Helvetica plus
@@ -19544,583 +19443,61 @@ impl EditSession {
         })
     }
 
-    /// **Rebuild a `/Btn` field's appearance streams at their current
-    /// geometry** — check box, radio button and push button (`Pass 187.0`).
-    ///
-    /// Returns `true` when every widget of the field was rebuilt, `false` when
-    /// nothing was (so the caller's stale-appearance disclosure or refusal
-    /// fires). Never rebuilds *some*: see the all-or-nothing note below.
-    ///
-    /// # The ownership test, and why parsing is not it
-    ///
-    /// A rebuild replaces the artwork in the file with pdfcer's rendering of
-    /// the same field. That is correct exactly when the artwork already IS
-    /// pdfcer's rendering, and a catastrophe otherwise — an Acrobat check box
-    /// with a company-styled tick would come back as pdfcer's two-line vector
-    /// check, silently, as a side effect of a drag.
-    ///
-    /// So the test is the one [`Self::resize_annotation`] already ships and
-    /// [`Self::set_markup_style`] before it: **rebuild from the UNMODIFIED
-    /// geometry and compare BYTES.** Only an appearance pdfcer would have
-    /// drawn, at the size it is currently drawn at, is pdfcer's to redraw.
-    ///
-    /// The tempting alternative — "does this look like a check box we could
-    /// draw?" — succeeds for every conforming check box in existence, which is
-    /// precisely the set this must not touch.
-    ///
-    /// **The order is the whole trick.** The comparison is against the OLD
-    /// size (`widget.rect`), never the new one. Comparing a rebuild at the new
-    /// size against the bytes drawn at the old size would disagree every time
-    /// and would therefore refuse every resize — which is the same trap
-    /// `resize_annotation` documents at its own `dict`-versus-`updated` line.
-    ///
-    /// # All-or-nothing across the field's widgets
-    ///
-    /// A radio group is one field with N widgets and one shared artwork
-    /// language. Rebuilding the two pdfcer drew and leaving the third — the one
-    /// somebody restyled — would produce a group whose buttons no longer match
-    /// each other, from a gesture that named one of them. If any widget's
-    /// appearance is foreign, none is rebuilt and the caller says so.
-    ///
-    /// # The opt-in past the ownership test
-    ///
-    /// With `pending.replace_foreign_for(widget)`, a foreign push button,
-    /// check box or radio widget is not a refusal: its `/AP` is replaced whole with
-    /// pdfcer's artwork ([`foreign_button`]) and the result is
-    /// [`Redraw::Replaced`]. Only the edited widget can carry the opt-in, so
-    /// a field with other foreign widgets still refuses all-or-nothing.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::NotADictionary`] for a widget whose object is not a
-    /// dictionary; a `VarTextError` surfaced from the push-button caption
-    /// layout.
+    /// Rebuild a `/Btn` field's appearance streams at their current geometry
+    /// and report what became of them. All-or-nothing across the field's
+    /// widgets; see `pdfcer_forms::verbs::button_redraw::regen_button_appearance`
+    /// for the ownership test and the foreign-artwork opt-in.
     fn regen_button_appearance(
         &mut self,
         field: &forms::Field,
         objects: &mut Vec<ObjectWrite>,
         pending: &PendingWidgetEdit,
-        // The `/DA` this command writes, if any. `field` may already carry it
-        // (`edit_field` patches its snapshot), so the STORED `/DA` the
-        // ownership test needs is re-read from the graph, which this command
-        // has not written yet.
         appearance: Option<&FieldAppearance>,
     ) -> Result<Redraw, EditError> {
-        let Some(kind) = field.button_kind else {
-            // `/FT /Btn` with no resolvable kind. Not pdfcer's to guess at.
-            return Ok(Redraw::NotRebuilt);
-        };
-        let (stored_da, staged_da, fonts) = self.button_das(field, appearance);
-        let Some(slots) = self.button_slots(field, kind, pending, (stored_da, &fonts))? else {
-            return Ok(Redraw::NotRebuilt);
-        };
+        let staged = appearance.map(Self::staged_font);
+        Ok(fv::button_redraw::regen_button_appearance(
+            &mut self.core,
+            field,
+            objects,
+            pending,
+            staged.as_ref(),
+        )?)
+    }
 
-        // ---- pass 2: redraw each at its EFFECTIVE size.
-        //
-        // pdfcer's own streams are rewritten IN PLACE, under their existing
-        // object ids, and the widget dictionary is not touched: `edit_widget`
-        // has already staged a whole-dictionary write for this widget, and a
-        // second one to the same object does not compose (its `after` is
-        // built from the PRE-command dictionary and would discard the first).
-        let mut changed = false;
-        let mut replaced = false;
-        for (widget, slot) in slots {
-            let fallback = match &slot {
-                ButtonSlot::Own(plan) => plan.caption.clone(),
-                ButtonSlot::Foreign(_) => widget
-                    .caption
-                    .as_deref()
-                    .map(|b| decode_text_string(b).text)
-                    .unwrap_or_default(),
-            };
-            let redrawn = self.redraw_button(
-                widget,
-                kind,
-                pending,
-                &fallback,
-                (staged_da.clone(), &fonts),
-            )?;
-            match slot {
-                ButtonSlot::Own(plan) => {
-                    changed |= self.rewrite_button_slots(&plan.slots, redrawn, objects);
-                }
-                ButtonSlot::Foreign(on) => {
-                    self.replace_foreign_button(widget.id, on.as_deref(), redrawn, objects)?;
-                    replaced = true;
-                }
-            }
+    /// The `/DA` font a caller's [`FieldAppearance`] stages, as the redraw
+    /// draws with it. A `Resource` face pdfcer cannot measure is laid out
+    /// with Helvetica metrics under the caller's name.
+    fn staged_font(app: &FieldAppearance) -> fv::button_look::StagedFont {
+        let (key, metrics) = match &app.font {
+            FieldFont::Standard(f) => (Self::std14_resource_key(*f).to_vec(), *f),
+            FieldFont::Resource(name) => (name.clone(), crate::fontdata::Std14::Helvetica),
+        };
+        fv::button_look::StagedFont {
+            key,
+            metrics,
+            size: app.size,
+            color: app.color,
         }
-        Ok(if replaced {
-            Redraw::Replaced
-        } else if changed {
-            Redraw::Rebuilt
-        } else {
-            Redraw::Unchanged
-        })
     }
 
-    /// The field's `/DA` as stored and as this command stages it, plus the
-    /// `/DR` fonts with any staged standard font added.
-    fn button_das(
-        &self,
-        field: &forms::Field,
-        appearance: Option<&FieldAppearance>,
-    ) -> (Option<Vec<u8>>, Option<Vec<u8>>, Vec<FontResource>) {
-        let stored_da = forms::parse_acroform(&self.graph())
-            .and_then(|f| f.fields.into_iter().find(|f| f.id == field.id))
-            .and_then(|f| f.default_appearance);
-        let mut fonts = self.resolve_dr_fonts();
-        let staged_da = match appearance {
-            Some(app) => {
-                let key = match &app.font {
-                    FieldFont::Standard(f) => Self::std14_resource_key(*f).to_vec(),
-                    FieldFont::Resource(name) => name.clone(),
-                };
-                if !fonts.iter().any(|r| r.name == key) {
-                    fonts.push(FontResource {
-                        name: key.clone(),
-                        font: match &app.font {
-                            FieldFont::Standard(f) => *f,
-                            FieldFont::Resource(_) => crate::fontdata::Std14::Helvetica,
-                        },
-                        widths: None,
-                        ascent: None,
-                        descent: None,
-                        codes: None,
-                        cid: None,
-                    });
-                }
-                Some(crate::vartext::default_appearance_string(
-                    &key, app.size, app.color,
-                ))
-            }
-            None => stored_da.clone(),
-        };
-        (stored_da, staged_da, fonts)
-    }
-
-    /// Pass 1 of [`Self::regen_button_appearance`]: what to do with EVERY
-    /// widget, decided before anything is written, so a field whose third
-    /// widget is foreign does not leave the first two rebuilt. `None` means
-    /// at least one widget is neither pdfcer's nor replaceable.
-    fn button_slots<'f>(
-        &self,
-        field: &'f forms::Field,
-        kind: forms::ButtonKind,
-        pending: &PendingWidgetEdit,
-        (stored_da, fonts): (Option<Vec<u8>>, &[FontResource]),
-    ) -> Result<Option<Vec<(&'f forms::Widget, ButtonSlot)>>, EditError> {
-        let mut slots = Vec::with_capacity(field.widgets.len());
-        for widget in &field.widgets {
-            let Some(old) = widget.rect else {
-                return Ok(None);
-            };
-            let (w, h) = self
-                .turned_size(widget)
-                .unwrap_or((old.width(), old.height()));
-            let plan = self.button_ap_plan(widget, kind, w, h, (stored_da.clone(), fonts))?;
-            let slot = match plan {
-                Some(plan) => ButtonSlot::Own(plan),
-                None if pending.replace_foreign_for(widget.id) => {
-                    match Self::foreign_on_state(widget, kind) {
-                        Some(on) => ButtonSlot::Foreign(Some(on)),
-                        None if kind == forms::ButtonKind::Push => ButtonSlot::Foreign(None),
-                        None => return Ok(None),
-                    }
-                }
-                None => return Ok(None),
-            };
-            slots.push((widget, slot));
-        }
-        Ok(Some(slots))
-    }
-
-    /// Draw one button widget's states with what this command stages: its
-    /// rect, caption, colours and rotation, each falling back to the
-    /// widget's own. The `field.widgets` snapshot predates this command's
-    /// writes, so reading only it would redraw the OLD look (`G023`).
+    /// Draw one button widget's states with what this command stages; see
+    /// `pdfcer_forms::verbs::button_redraw::redraw_button`.
     fn redraw_button(
         &self,
         widget: &forms::Widget,
         kind: forms::ButtonKind,
         pending: &PendingWidgetEdit,
         caption_fallback: &str,
-        (da, fonts): (Option<Vec<u8>>, &[FontResource]),
+        da_fonts: (Option<Vec<u8>>, &[FontResource]),
     ) -> Result<Vec<annot_author::CheckBoxStateAppearance>, EditError> {
-        let (w, h) = self.turned_size(widget).unwrap_or_else(|| {
-            pending
-                .rect_for(widget.id)
-                .or(widget.rect)
-                .map_or((0.0, 0.0), |r| (r.width(), r.height()))
-        });
-        let caption = pending.caption_for(widget.id).unwrap_or(caption_fallback);
-        let chrome = pending
-            .chrome_for(widget.id)
-            .unwrap_or_else(|| self.widget_chrome(widget));
-        let quarter = Self::quarter_of(pending.rotation_for(widget.id).or(widget.rotation));
-        let icon = pending
-            .icon_for(widget.id)
-            .unwrap_or_else(|| self.stored_button_icon(widget.id));
-        let mut states = self.build_button_states(
+        Ok(fv::button_redraw::redraw_button(
+            &self.core,
+            widget,
             kind,
-            &ButtonLook {
-                w,
-                h,
-                caption,
-                chrome,
-                quarter,
-                da,
-                fonts,
-                icon,
-            },
-        )?;
-        self.apply_free_turn(widget, quarter, &mut states);
-        Ok(states)
-    }
-
-    /// Overwrite pdfcer's own appearance streams `slots` with `redrawn`, in
-    /// place. A state the redraw reproduces exactly is not rewritten — the
-    /// edited property is one the artwork does not draw from. Returns
-    /// whether anything was written.
-    fn rewrite_button_slots(
-        &mut self,
-        slots: &[ObjId],
-        redrawn: Vec<annot_author::CheckBoxStateAppearance>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> bool {
-        let mut changed = false;
-        for (id, content) in slots.iter().zip(redrawn) {
-            let before = self.core.state.get(id).cloned();
-            let mut dict = content.ap_dict;
-            self.bind_dr_fonts(&mut dict);
-            dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(content.content.len()).unwrap_or(i64::MAX)),
-            );
-            if matches!(self.value(*id), Some(Object::Stream(old)) if old.dict == dict)
-                && self.stream_bytes_match(*id, &content.content)
-            {
-                continue;
-            }
-            changed = true;
-            let span = self.stage_bytes(&content.content);
-            objects.push(ObjectWrite {
-                id: *id,
-                before,
-                after: Some(Object::Stream(Stream {
-                    dict,
-                    data_span: span,
-                })),
-            });
-        }
-        changed
-    }
-
-    /// One widget's rebuild plan: the appearance objects to overwrite, in the
-    /// order [`Self::build_button_states`] returns their replacements, plus
-    /// the caption the existing artwork was drawn with.
-    ///
-    /// `None` means **this widget's artwork is not pdfcer's** — a foreign `/AP`,
-    /// a missing one, a state dictionary of an unexpected shape, or bytes that
-    /// do not match what pdfcer draws for these properties at this size.
-    fn button_ap_plan(
-        &self,
-        widget: &forms::Widget,
-        kind: forms::ButtonKind,
-        w: f64,
-        h: f64,
-        (da, fonts): (Option<Vec<u8>>, &[FontResource]),
-    ) -> Result<Option<ButtonApPlan>, EditError> {
-        // The ownership test draws with the widget's properties **as
-        // stored**, never with the ones this command is staging. It is asking
-        // "are these bytes pdfcer's own artwork?", and a comparison against a
-        // value nobody has written yet answers "no" for every button whose
-        // value is being changed — which would make that edit the one that can
-        // never take. `Pass 308.0` for the colours; `Pass 308.5` adds the
-        // rotation on the same reasoning, and the requester flagged the trap
-        // before the code was written.
-        // The widget's properties AS STORED — never the ones this command is
-        // staging. See [`ButtonLook`] for what goes wrong in each direction.
-        let stored = |widget: &forms::Widget, chrome, caption| ButtonLook {
-            w,
-            h,
-            caption,
-            chrome,
-            quarter: EditSession::quarter_of(widget.rotation),
-            da: da.clone(),
-            fonts,
-            icon: self.stored_button_icon(widget.id),
-        };
-        let Some(Object::Dict(dict)) = self.value(widget.id) else {
-            return Err(EditError::NotADictionary {
-                id: widget.id,
-                key: "AP",
-            });
-        };
-        let Some(Object::Dict(ap)) = dict.get(b"AP").map(|o| self.graph().resolve(o).clone())
-        else {
-            return Ok(None);
-        };
-        let Some(n) = ap.get(b"N") else {
-            return Ok(None);
-        };
-        let caption = widget
-            .caption
-            .as_deref()
-            .map(|b| decode_text_string(b).text)
-            .unwrap_or_default();
-
-        match kind {
-            forms::ButtonKind::Push => {
-                // `/AP` `/N` is a single stream (§12.7.4.2.2 — a push button
-                // has no states because it has no value).
-                let Some(id) = n.as_reference() else {
-                    return Ok(None);
-                };
-                let expected = self.build_button_states(
-                    kind,
-                    &stored(widget, self.widget_chrome(widget), &caption),
-                )?;
-                let Some(first) = expected.first() else {
-                    return Ok(None);
-                };
-                if !self.stream_bytes_match(id, &first.content) {
-                    return Ok(None);
-                }
-                Ok(Some(ButtonApPlan {
-                    slots: vec![id],
-                    caption,
-                }))
-            }
-            forms::ButtonKind::Check | forms::ButtonKind::Radio => {
-                // `/AP` `/N` is a SUB-DICTIONARY keyed by state name
-                // (§12.7.4.2.3). pdfcer always writes exactly two entries —
-                // `Off` and one on-state — so anything else is another
-                // producer's, including the legal case of an on-state with no
-                // `Off` (which pdfcer deliberately never emits, so that an
-                // unticked box still shows its border).
-                let Some(states) = self.graph().resolve(n).as_dict().cloned() else {
-                    return Ok(None);
-                };
-                if states.0.len() != 2 {
-                    return Ok(None);
-                }
-                let Some(off_id) = states.get(b"Off").and_then(Object::as_reference) else {
-                    return Ok(None);
-                };
-                let Some(on_id) = states
-                    .0
-                    .iter()
-                    .find(|(k, _)| k.0 != b"Off")
-                    .and_then(|(_, v)| v.as_reference())
-                else {
-                    return Ok(None);
-                };
-                let expected = self.build_button_states(
-                    kind,
-                    &stored(widget, self.widget_chrome(widget), &caption),
-                )?;
-                let [off, on] = expected.as_slice() else {
-                    return Ok(None);
-                };
-                if !self.stream_bytes_match(off_id, &off.content)
-                    || !self.stream_bytes_match(on_id, &on.content)
-                {
-                    return Ok(None);
-                }
-                Ok(Some(ButtonApPlan {
-                    slots: vec![off_id, on_id],
-                    caption,
-                }))
-            }
-        }
-    }
-
-    /// Draw the appearance states pdfcer authors for one button widget, in the
-    /// order `button_ap_plan` records their object ids: `[off, on]` for a
-    /// check box or radio button, `[plate]` for a push button.
-    ///
-    /// One function for both the ownership test and the redraw, deliberately.
-    /// Two would be two definitions of "what pdfcer draws for this field", and
-    /// the day they drifted the ownership test would start declaring pdfcer's
-    /// own artwork foreign — which fails closed, silently, as a resize that
-    /// stopped redrawing.
-    fn build_button_states(
-        &self,
-        kind: forms::ButtonKind,
-        // AS STORED for the ownership test, AS STAGED for the redraw — see
-        // [`ButtonLook`], which exists to make that split one decision rather
-        // than five.
-        look: &ButtonLook<'_>,
-    ) -> Result<Vec<annot_author::CheckBoxStateAppearance>, EditError> {
-        let &ButtonLook {
-            w,
-            h,
-            caption,
-            ref chrome,
-            quarter,
-            ref da,
-            fonts,
-            icon,
-        } = look;
-        // DRAWN IN THE ROTATED FRAME AND TURNED UPRIGHT BY `/Matrix`,
-        // which is the same construction `regen_field_appearance` uses for a
-        // text field and is correct for the same §12.5.5 reason.
-        //
-        // Step (a) takes the `/BBox` corners through `/Matrix` and bounds
-        // them; step (b) maps that box onto `/Rect` **anisotropically**. So
-        // drawing into `[0 0 w h]` and turning a quarter would present an
-        // `h x w` box to be squashed into a `w x h` rectangle — the tick would
-        // render rotated AND stretched. Swapping the authored box first makes
-        // step (b) an identity: an `h x w` BBox turned a quarter bounds to
-        // `w x h`, which is exactly `/Rect`.
-        //
-        // `annot_author`'s module invariant — every appearance authored with
-        // an identity `Matrix` and a `BBox` equal to `/Rect` — is kept: the
-        // builders still receive a plain box and know nothing about rotation.
-        // The turn is applied HERE, in the one function that defines what
-        // pdfcer draws for a button, so the ownership test and the redraw
-        // cannot disagree about it.
-        let (w, h) = if quarter == 90 || quarter == 270 {
-            (h, w)
-        } else {
-            (w, h)
-        };
-        let mut states = match kind {
-            forms::ButtonKind::Check => {
-                // The style is recovered from `/MK` `/CA`, which this
-                // function already receives — so RESIZING a star check box
-                // redraws a star, not a tick. Without this the operator's
-                // choice would survive in the file (Table 189 is advisory, so
-                // nothing clears it) and vanish from the pixels on the first
-                // geometry edit: the worst of both.
-                //
-                // An unrecognised character falls back to `Check` rather than
-                // refusing. `/MK` `/CA` is unconstrained by Table 189, so a
-                // producer may legitimately store anything there, and refusing
-                // to redraw a box because pdfcer cannot name its glyph would
-                // make a foreign field unresizable.
-                let style = caption
-                    .as_bytes()
-                    .first()
-                    .copied()
-                    .and_then(annot_author::CheckStyle::from_mk_caption_char)
-                    .unwrap_or_default();
-                let (off, on) =
-                    annot_author::build_check_box_appearances(w, h, style, chrome.clone());
-                vec![off, on]
-            }
-            forms::ButtonKind::Radio => {
-                // As the check box: the mark comes back from `/MK` `/CA`, and
-                // an absent or unknown one is the dot.
-                let style = caption
-                    .as_bytes()
-                    .first()
-                    .copied()
-                    .and_then(annot_author::CheckStyle::from_mk_caption_char)
-                    .unwrap_or(annot_author::CheckStyle::Circle);
-                let (off, on) =
-                    annot_author::build_radio_button_appearances(w, h, style, chrome.clone());
-                vec![off, on]
-            }
-            forms::ButtonKind::Push => {
-                // The same `/DA` and font resource `add_push_button` used, so
-                // the ownership comparison can succeed at all. A field whose
-                // `/DA` differs simply fails the byte match and is treated as
-                // foreign, which is the honest answer rather than a guess.
-                let da = da.clone().unwrap_or_else(|| {
-                    crate::vartext::default_appearance_string(
-                        b"Helv",
-                        0.0,
-                        crate::vartext::TextColor::Gray(0.0),
-                    )
-                });
-                let built = match icon {
-                    Some((icon, form)) => annot_author::push_button_with_icon(
-                        (w, h),
-                        caption,
-                        &da,
-                        fonts,
-                        chrome,
-                        &icon,
-                        form,
-                    )?,
-                    None => annot_author::build_push_button_appearance(
-                        w,
-                        h,
-                        caption,
-                        &da,
-                        fonts,
-                        chrome.clone(),
-                    )?,
-                };
-                vec![annot_author::CheckBoxStateAppearance {
-                    ap_dict: built.ap_dict,
-                    content: built.content,
-                }]
-            }
-        };
-
-        // `/Matrix` (§8.10.1 Table 95), written only for a real turn.
-        //
-        // Emitting the identity for `quarter == 0` would rewrite the
-        // appearance dictionary of every button pdfcer has ever authored for
-        // nothing (R34) — `quarter_turn_matrix` returns `None` there, which is
-        // the same guard the text path relies on.
-        //
-        // §8.3.4's counterclockwise rotation matrix at face value: `/MK /R` is
-        // counterclockwise too, so there is NO sign flip. The instinct to
-        // negate comes from the page's `/Rotate`, which is the clockwise
-        // outlier.
-        if let Some(m) = dr_fonts::quarter_turn_matrix(quarter) {
-            for state in &mut states {
-                state.ap_dict.insert(
-                    Name::from(b"Matrix"),
-                    Object::Array(m.iter().map(|v| Object::Real(*v)).collect()),
-                );
-            }
-        }
-        Ok(states)
-    }
-
-    /// A `/MK` `/R` value as the quarter turn the appearance is authored at.
-    ///
-    /// `None` and every non-multiple of 90 resolve to `0`: the verb refuses a
-    /// free angle, so reaching here with one means a FILE stated it, and
-    /// honouring it with an arbitrary matrix would distort the control rather
-    /// than report the file's non-conformance. `rem_euclid` so a negative
-    /// angle a producer wrote lands in `0..360` rather than failing the match.
-    ///
-    /// Named rather than inlined at its three call sites because two of them
-    /// are the ownership test and the redraw, and those must not drift — the
-    /// same argument [`Self::widget_chrome`] makes for the colour pair.
-    const fn quarter_of(rotation: Option<i64>) -> i64 {
-        match rotation {
-            Some(r) => r.rem_euclid(360),
-            None => 0,
-        }
-    }
-
-    fn widget_chrome(&self, widget: &forms::Widget) -> annot_author::WidgetChrome {
-        fv::appearance::widget_chrome(&self.core, widget)
-    }
-
-    /// Whether the stream object `id` currently holds exactly `expected`.
-    ///
-    /// The session-aware twin of [`Self::appearance_matches`], which answers
-    /// the same question for an annotation's single `/AP` `/N`. This one takes
-    /// the object id directly, because a button's states are reached through a
-    /// sub-dictionary that helper cannot walk.
-    fn stream_bytes_match(&self, id: ObjId, expected: &[u8]) -> bool {
-        let Some(Object::Stream(stream)) = self.value(id) else {
-            return false;
-        };
-        StreamSource::Split {
-            base: self.core.base.bytes(),
-            staged: &self.core.staging,
-        }
-        .slice(stream.data_span)
-        .is_some_and(|bytes| bytes == expected)
+            pending,
+            caption_fallback,
+            da_fonts,
+        )?)
     }
 
     fn border_dash_of(&self, id: ObjId) -> Option<annot_author::BorderDash> {
