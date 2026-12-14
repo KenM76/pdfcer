@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1916th filing) — `Pass 853.0` shipped: the ocrs detection model downloads again (`G354`)
+
+- `7a7ec0ab` (minted and shipped here). `pdfcer-ocr-pins`: the `ocrs` `text-detection.rten` pin moves from the author's S3 bucket (now HTTP 403 on every file, measured 2026-12-14) to this repository's committed copy at `4db298dc` via raw.githubusercontent.com. SHA-256 unchanged and re-measured on the download (`f15cfb56…b1b5ca`, HTTP 200). Recognition pin (Hugging Face) unchanged. `PROVENANCE.md` notes the move.
+- FEATURES rows: none changed (same capability, new host). <!-- xc: none "download host only" -->
+- Tests: `pdfcer-ocr-pins` pass.
+
 ## 2026-12-10 (1915th filing) — the reference vector editor is no longer named in the repository
 
 - `0bd5354c` (operator: no mention of it in the repository). Wording only, plus two small changes: `clipboard_read::SOURCES` loses that program's private SVG format (8 -> 7; `image/svg+xml` is still read), and the two optional import oracles take the program from `PDFCER_SVG_ORACLE` instead of a fixed path. Earlier commits are not rewritten.
