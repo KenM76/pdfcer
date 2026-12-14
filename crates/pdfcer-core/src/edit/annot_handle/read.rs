@@ -100,26 +100,11 @@ impl<'a> Annotations<'a> {
         let (target, all) = self.session.locate_annotation(annot_id)?;
         self.session.annotation_deletion_guards(annot_id, &target)?;
         if let Some(route) = self.session.delegated_route_for(annot_id, &target) {
-            return Ok(AnnotationDeletion {
-                subtype: target.subtype_label(),
-                route,
-                popup_removed: false,
-                parent_popup_cleared: false,
-                replies_orphaned: 0,
-                group_members_promoted: 0,
-                appearance_streams_removed: 0,
-            });
+            return Ok(AnnotationDeletion::delegated(target.subtype_label(), route));
         }
-        let plan = EditSession::plan_annotation_deletion(annot_id, &target, &all);
-        Ok(AnnotationDeletion {
-            subtype: target.subtype_label(),
-            route: AnnotationDeletionRoute::General,
-            popup_removed: plan.popup_removed,
-            parent_popup_cleared: !plan.popup_parents_to_clear.is_empty(),
-            replies_orphaned: plan.replies.len(),
-            group_members_promoted: plan.group_members.len(),
-            appearance_streams_removed: 0,
-        })
+        Ok(pdfcer_annot::verbs::preview_annotation_deletion(
+            annot_id, &target, &all,
+        ))
     }
 
     /// Why [`AnnotationsMut::delete_annotation`] would refuse right now, or `None`.

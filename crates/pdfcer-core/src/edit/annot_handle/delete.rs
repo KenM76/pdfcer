@@ -70,7 +70,7 @@ impl AnnotationsMut<'_> {
     ///    not name; re-parenting would invent a conversation. Deleting a
     ///    whole thread is therefore N calls, and that is the honest cost.
     /// 3. **`/AP` streams — deleted only when unshared.** See
-    ///    [`EditSession::appearance_streams_owned_by`].
+    ///    `pdfcer_annot::verbs::appearance_streams_owned_by`.
     ///
     /// # What this verb does NOT do, named so it is not assumed
     ///
@@ -177,23 +177,10 @@ fn delete_annotation(
     match this.delegated_route_for(annot_id, &target) {
         Some(AnnotationDeletionRoute::RedactionMark) => {
             this.redaction_mut().delete_redaction_mark(annot_id)?;
-            return Ok(AnnotationDeletion {
+            return Ok(AnnotationDeletion::delegated(
                 subtype,
-                route: AnnotationDeletionRoute::RedactionMark,
-                popup_removed: false,
-                parent_popup_cleared: false,
-                replies_orphaned: 0,
-                group_members_promoted: 0,
-                // NOT 1. The destination verb returns `()` and does
-                // not say how many streams it took — a redaction mark
-                // or a ce dimension with no `/AP` at all takes none —
-                // and this project has already paid for a wrong number
-                // sitting beside a right one more than once. 0 with a
-                // documented meaning ("not tracked across a
-                // delegation", see `AnnotationDeletion`) beats a
-                // plausible guess that is sometimes false.
-                appearance_streams_removed: 0,
-            });
+                AnnotationDeletionRoute::RedactionMark,
+            ));
         }
         Some(AnnotationDeletionRoute::Dimension) => {
             // Re-resolved rather than threaded through the route enum:
@@ -207,181 +194,16 @@ fn delete_annotation(
                 .map(|d| d.id)
                 .ok_or(EditError::AnnotationNotFound { id: annot_id })?;
             this.dimensions_mut().delete_dimension(dim)?;
-            return Ok(AnnotationDeletion {
+            return Ok(AnnotationDeletion::delegated(
                 subtype,
-                route: AnnotationDeletionRoute::Dimension,
-                popup_removed: false,
-                parent_popup_cleared: false,
-                replies_orphaned: 0,
-                group_members_promoted: 0,
-                // NOT 1. The destination verb returns `()` and does
-                // not say how many streams it took — a redaction mark
-                // or a ce dimension with no `/AP` at all takes none —
-                // and this project has already paid for a wrong number
-                // sitting beside a right one more than once. 0 with a
-                // documented meaning ("not tracked across a
-                // delegation", see `AnnotationDeletion`) beats a
-                // plausible guess that is sometimes false.
-                appearance_streams_removed: 0,
-            });
+                AnnotationDeletionRoute::Dimension,
+            ));
         }
         // `General` is not a route the router returns; `None` is how it
-        // says "handle it here". Both matched explicitly, and NO
-        // wildcard arm: `AnnotationDeletionRoute` is `#[non_exhaustive]`
-        // for downstream crates but exhaustive *here*, so omitting the
-        // wildcard makes a future variant a compile error at this exact
-        // site rather than a silent fall-through onto the general
-        // cascade — which would run the wrong deletion on it.
+        // says "handle it here". The match is exhaustive on purpose.
         Some(AnnotationDeletionRoute::General) | None => {}
     }
 
-    // ---- THE PLAN. Cascades 1 and 2 are decided here, by a pure
-    // function shared with `annotation_deletion_preview` — see
-    // `plan_annotation_deletion` for why that sharing is load-bearing
-    // rather than tidy.
-    let plan = EditSession::plan_annotation_deletion(annot_id, &target, &all);
-    let AnnotDeletionPlan {
-        removing,
-        popup_removed,
-        popup_parents_to_clear,
-        replies,
-        group_members,
-    } = plan;
-
-    // THE GUARDS RAN ON THE TARGET; THE COMMAND DELETES A SET. `annotation_deletion_guards` was applied to
-    // `annot_id` far above, and cascade 1 then adds the `/Popup` this
-    // annotation names -- so an id nobody guarded reaches `removals`.
-    //
-    // The plan's own popup test is a real check but not this one: it
-    // requires the pointee to be listed in some page's `/Annots` and to
-    // carry `/Subtype /Popup`, and BOTH ARE ATTACKER-WRITABLE. A page or
-    // the catalog listed in `/Annots` with `/Subtype /Popup` added, named
-    // by a victim annotation's `/Popup`, satisfies it exactly.
-    //
-    // Re-checking `annot_id` is redundant and deliberate: a guard over the
-    // whole SET cannot be out-flanked by a cascade added later.
-    this.refuse_if_in_page_tree("the annotation", &removing)?;
-
-    let (replies_orphaned, group_members_promoted) = (replies.len(), group_members.len());
-    let mut objects: Vec<ObjectWrite> = Vec::new();
-
-    // ---- CASCADE 1 (write half): a parent that named this pop-up stops
-    // naming it. pdfcer POLICY, not a spec requirement — §7.3.10 makes the
-    // dangling reference legal — so it is disclosed, not done quietly.
-    let mut parent_popup_cleared = false;
-    for parent in popup_parents_to_clear {
-        if let Some(Object::Dict(d)) = this.value(parent) {
-            let mut updated = d.clone();
-            updated.remove(b"Popup");
-            objects.push(ObjectWrite {
-                id: parent,
-                before: this.core.state.get(&parent).cloned(),
-                after: Some(Object::Dict(updated)),
-            });
-            parent_popup_cleared = true;
-        }
-    }
-
-    // ---- CASCADE 2 (write half): /IRT referrers. Un-linked, never
-    // deleted.
-    for id in replies.iter().chain(group_members.iter()).copied() {
-        let Some(Object::Dict(d)) = this.value(id) else {
-            continue;
-        };
-        let mut updated = d.clone();
-        // BOTH KEYS, OR NEITHER — and each direction is wrong for its
-        // own reason, which is why this is two lines and a paragraph
-        // rather than one obvious line.
-        //
-        // Dropping `/IRT` and KEEPING `/RT` leaves a missing
-        // conditionally-required entry: Table 170's `/IRT` row is
-        // "Required if an RT entry is present". That is the only real
-        // conformance defect this whole cascade can produce.
-        //
-        // Dropping `/RT` and KEEPING `/IRT` is worse than untidy:
-        // Table 170 gives `/RT` DEFAULT VALUE `R`, so a `/Group`
-        // subordinate would silently become a reply — the model would
-        // change meaning with no key changing visibly.
-        //
-        // (Neither is about the dangling reference itself. §7.3.10
-        // makes a reference to a deleted object null, not an error.)
-        updated.remove(b"IRT");
-        updated.remove(b"RT");
-        objects.push(ObjectWrite {
-            id,
-            before: this.core.state.get(&id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-    }
-
-    // ---- CASCADE 3: appearance streams nothing else needs.
-    let ap_ids = this.appearance_streams_owned_by(&removing, &all);
-
-    // ---- The /Annots patch. Same helper, same two array shapes, as
-    // redaction-mark and ce-dimension removal: `Some` for an indirect
-    // array (patch THAT object, leave the page dict alone), `None` for
-    // an inline one (already composed into `updated`).
-    //
-    // EVERY page that lists anything being removed is patched, not just
-    // the target's. §12.5.2 says an annotation dictionary *"shall be
-    // referenced from the `Annots` array of only one page"*, so in a
-    // conforming file this loop finds exactly one page per removed
-    // object — but a `/Popup` may legally sit on a different page from
-    // its parent, so "one page" is not "one page for the whole
-    // command". Sweeping every page also survives the malformed
-    // multiply-listed case without leaving half the references behind.
-    let mut pages_touched: Vec<ObjId> = Vec::new();
-    for slot in &this.page_slots()? {
-        let listed = crate::annot::page_annotations(&this.graph(), slot.id)
-            .iter()
-            .any(|a| a.id.is_some_and(|id| removing.contains(&id)));
-        if listed {
-            pages_touched.push(slot.id);
-        }
-    }
-    debug_assert!(
-        !pages_touched.is_empty(),
-        "the target was located on some page, so at least that page must be patched"
-    );
-    for pid in pages_touched {
-        let Some(Object::Dict(page_dict)) = this.value(pid) else {
-            return Err(EditError::NotADictionary {
-                id: pid,
-                key: "Annots",
-            });
-        };
-        let mut updated = page_dict.clone();
-        match this.remove_from_annots(&mut updated, &removing)? {
-            Some(shared) => objects.push(shared),
-            None => objects.push(this.core.dict_write(pid, updated)),
-        }
-    }
-
-    let removals: Vec<Removal> = removing
-        .iter()
-        .copied()
-        .chain(ap_ids.iter().copied())
-        .filter(|id| this.core.base.get(*id).is_some() || this.core.state.contains_key(id))
-        .map(|id| Removal {
-            id,
-            was_deleted: this.core.deleted.contains(&id),
-            is_deleted: true,
-        })
-        .collect();
-
-    this.commit(Command {
-        kind: CommandKind::DeleteAnnotation,
-        objects,
-        removals,
-        trailer: None,
-    });
-    Ok(AnnotationDeletion {
-        subtype,
-        route: AnnotationDeletionRoute::General,
-        popup_removed,
-        parent_popup_cleared,
-        replies_orphaned,
-        group_members_promoted,
-        appearance_streams_removed: ap_ids.len(),
-    })
+    pdfcer_annot::verbs::delete_annotation_general(this, annot_id, &target, &all)
+        .map_err(EditError::from)
 }

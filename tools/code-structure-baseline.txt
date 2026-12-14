@@ -249,7 +249,6 @@ fn pdfcer-core/src/edit.rs::stage_layer_edit | 100
 fn pdfcer-core/src/edit.rs::unembed_fonts | 135
 fn pdfcer-core/src/edit.rs::unshare_form | 129
 fn pdfcer-core/src/edit.rs::write_markup_note | 217
-fn pdfcer-core/src/edit/annot_handle/delete.rs::delete_annotation | 232
 fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
 fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 97
 fn pdfcer-core/src/edit/annot_handle/resize.rs::resize_annotation | 515

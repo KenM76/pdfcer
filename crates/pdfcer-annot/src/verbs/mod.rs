@@ -7,6 +7,7 @@
 //! the wrapper's commit hooks run exactly as when the body lived in core.
 
 mod annots;
+mod delete;
 mod flags;
 pub mod geometry;
 pub mod outline;
@@ -14,6 +15,10 @@ mod reorder;
 mod transform;
 
 pub use annots::{annots_append, remove_from_annots};
+pub use delete::{
+    AnnotDeletionPlan, appearance_streams_owned_by, delete_annotation_general,
+    plan_annotation_deletion, preview_annotation_deletion,
+};
 pub use flags::{set_annotation_flags, set_annotation_layer, set_annotation_open};
 pub use reorder::{annots_array_is_shared, reorder_annotations};
 pub use transform::{move_annotation, rotate_annotation, set_annotation_rotation};
@@ -78,6 +83,10 @@ pub enum AnnotEditError {
     },
     LayerNotFound {
         id: ObjId,
+    },
+    ObjectInPageTree {
+        name: String,
+        object: u32,
     },
     AnnotsNotAnArray {
         page: ObjId,

@@ -419,3 +419,179 @@ pub enum ArrayOrderGoverns {
     /// `/Tabs /A`: every annotation is visited in array order.
     Everything,
 }
+
+/// Which of the four specialised deletion verbs
+/// `EditSession::delete_annotation` handed the work to, when it did.
+///
+/// The general verb is a **router first**. Three annotation kinds pdfcer
+/// authors carry obligations a generic `/Annots` removal does not know
+/// about, and each already has a verb that does know: a redaction mark
+/// carries a review-surface meaning, a ce dimension carries a
+/// `/PieceInfo` sidecar record, a widget carries an `/AcroForm` `/Fields`
+/// registration. Routing to them — rather than reimplementing their rules
+/// generically — is what keeps two code paths from disagreeing about what
+/// *gone* means, the same argument
+/// `EditSession::delete_widget` uses when it delegates its last-member
+/// case to `EditSession::delete_field`.
+///
+/// Surfaced to the caller rather than hidden because the **undo entry
+/// differs**: a delegated deletion commits its own
+/// `CommandKind`, so an Undo control reads *"Undo delete redaction
+/// mark"*, not *"Undo delete annotation"*. A shell that printed its own
+/// wording would disagree with its own undo stack.
+///
+/// Deliberately exhaustive: core's router matches every route, so a new
+/// one fails to compile there instead of falling into the general cascade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnnotationDeletionRoute {
+    /// Handled generically by `EditSession::delete_annotation` itself —
+    /// the ordinary markup/link/stamp case.
+    General,
+    /// Routed to `EditSession::delete_redaction_mark`: the target was an
+    /// unapplied `/Redact` mark, whose deletion means *"I decided not to
+    /// redact that after all"* and gets its own undo sentence.
+    RedactionMark,
+    /// Routed to `crate::edit::DimensionsMut::delete_dimension`: the target was a ce
+    /// dimension, and its `/PieceInfo` sidecar record must go with it or
+    /// the document keeps a dimension the annotation no longer backs.
+    Dimension,
+}
+
+/// What an `EditSession::delete_annotation` call
+/// removed, and every consequence an operator could not otherwise see
+/// (`Pass 38.5`).
+///
+/// # Why this is four disclosures and not a `()`
+///
+/// Deleting one annotation is almost never *only* deleting one
+/// annotation. Three of the four fields below report an object or a
+/// property that changed **without being named by the operator**, which is
+/// precisely the shape rule 4 (fuzzy, never sneaky) exists to cover. A
+/// caller that discards this and reports "deleted" is accurate about the
+/// verb and silent about the effect.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct AnnotationDeletion {
+    /// The deleted annotation's `/Subtype`, as
+    /// [`Annotation::subtype_label`](crate::annot::Annotation::subtype_label)
+    /// renders it.
+    ///
+    /// Captured **before** the delete, because afterwards there is nothing
+    /// left to ask. A shell that wants to say *"deleted the Highlight on
+    /// page 3"* has no other source for the noun.
+    pub subtype: String,
+    /// Which verb actually performed the deletion.
+    pub route: AnnotationDeletionRoute,
+    /// The `/Popup` companion went with it (§12.5.6.14).
+    ///
+    /// **Not an optimisation and not tidying — a `shall`.** A pop-up
+    /// *"shall not appear alone but is associated with a markup
+    /// annotation, its parent annotation"*, so a pop-up whose parent is
+    /// deleted is a clause violation, not merely an orphan. Disclosed
+    /// anyway: the operator named one annotation and two were removed,
+    /// and "the spec required it" is a reason, not a licence to stay
+    /// quiet.
+    pub popup_removed: bool,
+    /// The deleted annotation was itself a `/Popup`, and its **parent's**
+    /// `/Popup` key was removed so the parent stops naming a deleted
+    /// object.
+    ///
+    /// The mirror image of `Self::popup_removed`, and it does **not**
+    /// cascade the other way: deleting a window does not delete the
+    /// comment it belonged to. §12.5.6.14 constrains the pop-up's
+    /// existence, not the parent's.
+    ///
+    /// **PDFCER POLICY, not a spec requirement**, and the distinction is
+    /// recorded because the neighbouring cascade *is* spec-driven and it
+    /// would be easy to read them as one rule. Table 170's `/Popup` row
+    /// carries no integrity statement at all, and §7.3.10 makes the
+    /// dangling reference legal (it resolves to null). pdfcer removes the
+    /// key anyway — the graph stays symmetric, there is one invariant to
+    /// test rather than two, and a `/Popup` naming nothing is a fact no
+    /// consumer benefits from. Because it **dirties an object the
+    /// operator did not select**, it is disclosed rather than done
+    /// quietly (rule 4).
+    pub parent_popup_cleared: bool,
+    /// Annotations that were *in reply to* the deleted one (`/RT /R`, or
+    /// `/RT` absent — Table 170's default is `R`) and have had their now-
+    /// dangling `/IRT` removed. They **survive**, standing on their own.
+    ///
+    /// # The rule, and the precedent it follows
+    ///
+    /// This is `Pass 50.0`'s `/SeparationInfo` posture applied to a second
+    /// structure: **repair the STRUCTURAL invariant, refuse to guess the
+    /// SEMANTIC one.** The structural invariant is that no surviving
+    /// object may reference a deleted one, so `/IRT` goes. The semantic
+    /// question — *should this reply now be a top-level comment, or should
+    /// it have died with its thread?* — pdfcer does not answer: it neither
+    /// deletes the reply (that is somebody else's text, and the operator
+    /// named one annotation) nor re-parents it to another thread member
+    /// (that would invent a conversation that never happened).
+    ///
+    /// Deleting a whole thread is therefore N deletions, and that is the
+    /// honest cost of not guessing.
+    pub replies_orphaned: usize,
+    /// `/RT /Group` **subordinates** of the deleted annotation, which was
+    /// their group **primary**. Their `/IRT` is removed for the same
+    /// structural reason as `Self::replies_orphaned` — but this is a
+    /// separate count because the consequence is materially worse.
+    ///
+    /// # Why these are counted apart: a reader is told to ignore what is left
+    ///
+    /// §12.5.6.2 makes a group's `Contents` (or `RC` and `DS`), `M`, `C`,
+    /// `T`, `Popup`, `CreationDate`, `Subj` and `Open` **group
+    /// attributes**: *"the corresponding entries in the subordinate
+    /// annotations shall be ignored"*. So while the primary existed, a
+    /// subordinate's own author and note text were dead keys — a
+    /// conforming reader displayed the primary's. Remove the primary and
+    /// those keys become the only copy in the file.
+    ///
+    /// Removing `/IRT` is what makes them readable again, since the
+    /// ignore-rule is scoped to annotations that are in a group. The
+    /// operator still has to be told, because **what they see change is
+    /// not what they asked to change**: deleting one comment made several
+    /// others start displaying text that was previously suppressed.
+    pub group_members_promoted: usize,
+    /// Appearance streams (`/AP` `/N`, `/R`, `/D`, including every entry of
+    /// a state sub-dictionary) deleted along with the annotation because
+    /// nothing else in the document referenced them.
+    ///
+    /// A stream **shared** with a surviving annotation is deliberately left
+    /// alone and is not counted here — see
+    /// `EditSession::appearance_streams_owned_by` for the reachability
+    /// rule and its stated bound.
+    ///
+    /// # Always `0` on a delegated route, and on a preview
+    ///
+    /// **Not a count of zero — a "not tracked".** The specialised verbs
+    /// `EditSession::delete_redaction_mark` and
+    /// `crate::edit::DimensionsMut::delete_dimension` return `()`; they do not report
+    /// what they collected, and a mark or ce dimension with no `/AP` at all
+    /// collects nothing, so any fixed number here would be a guess that is
+    /// sometimes false.
+    /// `EditSession::annotation_deletion_preview` reports `0` for its own
+    /// stated reason (the reachability scan is not worth running for a
+    /// number nothing displays).
+    ///
+    /// Read `Self::route` before reading this field. It is the one field
+    /// on this struct with no operator-facing meaning, which is exactly why
+    /// leaving it plausible-but-wrong would have gone unnoticed.
+    pub appearance_streams_removed: usize,
+}
+
+impl AnnotationDeletion {
+    /// A deletion another verb carried out (or would): only the target's
+    /// subtype and the route are known, every count is zero.
+    #[must_use]
+    pub const fn delegated(subtype: String, route: AnnotationDeletionRoute) -> Self {
+        Self {
+            subtype,
+            route,
+            popup_removed: false,
+            parent_popup_cleared: false,
+            replies_orphaned: 0,
+            group_members_promoted: 0,
+            appearance_streams_removed: 0,
+        }
+    }
+}

@@ -36,6 +36,7 @@ impl From<A> for EditError {
             }
             A::ResizeFactorInvalid { axis, value } => Self::ResizeFactorInvalid { axis, value },
             A::LayerNotFound { id } => Self::LayerNotFound { id },
+            A::ObjectInPageTree { name, object } => Self::FieldObjectIsInPageTree { name, object },
             A::AnnotsNotAnArray { page } => Self::AnnotsNotAnArray { page },
             A::AnnotsDuplicateReference { page_index, id } => {
                 Self::AnnotsDuplicateReference { page_index, id }
