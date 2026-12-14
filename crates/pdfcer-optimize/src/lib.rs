@@ -83,6 +83,8 @@ pub(crate) mod smooth_fit;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod streams;
 mod struct_dest;
+#[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+pub mod verbs;
 mod version_floor;
 
 use std::collections::BTreeMap;

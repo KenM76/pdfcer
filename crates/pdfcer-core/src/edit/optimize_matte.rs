@@ -10,12 +10,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::EditSession;
-use super::optimize::plan_stream;
 use crate::object::{Dict, ObjId, Object};
 use crate::optimize::ImageSkip;
 use crate::optimize::image::pipeline::{self, Lockstep};
 use crate::optimize::select::ObjectFacts;
 use crate::optimize::streams;
+use crate::optimize::verbs::plan_stream;
 use crate::optimize::{
     OptimizePlan, OptimizeSettings, SettingSource, SkipReason, Skipped, StreamAction,
 };
