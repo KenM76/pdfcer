@@ -108,7 +108,7 @@ impl<'a> Packet<'a> {
 
     /// `text` as stream bytes, with the byte-order mark this packet had.
     pub fn encode(&self, text: &str) -> Vec<u8> {
-        let mut out = Vec::with_capacity(text.len() + 3);
+        let mut out = Vec::with_capacity(text.len().saturating_add(3));
         if self.bom {
             out.extend_from_slice(UTF8_BOM);
         }
@@ -344,7 +344,7 @@ fn start_tag_end(src: &str) -> Option<usize> {
         match (quote, c) {
             (None, '"' | '\'') => quote = Some(c),
             (Some(q), _) if c == q => quote = None,
-            (None, '>') => return Some(i + 1),
+            (None, '>') => return Some(i.saturating_add(1)),
             _ => {}
         }
     }
@@ -425,10 +425,10 @@ fn append_child(
     let src = text.get(range.clone()).ok_or(Failure::Unreadable)?;
     if src.ends_with("/>") && start_tag_end(src) == Some(src.len()) {
         let (_, qname) = start_tag(text, parent).ok_or(Failure::Unreadable)?;
-        let at = range.end - 2;
+        let at = range.end.saturating_sub(2);
         return Ok((at..range.end, format!(">{child}</{qname}>")));
     }
-    let close = range.start + src.rfind("</").ok_or(Failure::Unreadable)?;
+    let close = range.start.saturating_add(src.rfind("</").ok_or(Failure::Unreadable)?);
     let at = trimmed_end(text, close);
     Ok((at..at, format!("{}{child}", child_indent(text, parent))))
 }
@@ -437,7 +437,7 @@ fn append_child(
 /// `parent` plus one step; empty when the packet is written on one line.
 fn child_indent(text: &str, parent: Node<'_, '_>) -> String {
     let line_indent = |pos: usize| -> Option<&str> {
-        let line_start = text.get(..pos)?.rfind('\n')? + 1;
+        let line_start = text.get(..pos)?.rfind('\n')?.saturating_add(1);
         let ws = text.get(line_start..pos)?;
         ws.chars().all(is_xml_space).then_some(ws)
     };

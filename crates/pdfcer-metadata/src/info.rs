@@ -262,6 +262,7 @@ pub enum InfoKeyProblem {
     TooLong,
 }
 
+/// The standard `/Info` field whose key is `key`, or `None` for a custom key.
 pub fn standard_field(key: &[u8]) -> Option<InfoField> {
     InfoField::all().iter().copied().find(|f| f.key() == key)
 }
