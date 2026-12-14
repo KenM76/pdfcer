@@ -1,0 +1,32 @@
+//! `ObjectEditError` → [`EditError`], variant for variant: the object verb
+//! bodies in `pdfcer_vector::verbs` refuse with the twin, and the public
+//! surface reports the original.
+
+use crate::edit::EditError;
+use pdfcer_vector::verbs::ObjectEditError as O;
+
+impl From<O> for EditError {
+    fn from(e: O) -> Self {
+        match e {
+            O::DocumentEncrypted => EditError::DocumentEncrypted,
+            O::CertificationForbidsChange { permission } => {
+                EditError::CertificationForbidsChange { permission }
+            }
+            O::PageTree(e) => EditError::PageTree(e),
+            O::PageOutOfRange { index, count } => EditError::PageOutOfRange { index, count },
+            O::VectorEditNoContents { page_index } => {
+                EditError::VectorEditNoContents { page_index }
+            }
+            O::VectorEditContent(e) => EditError::VectorEditContent(e),
+            O::VectorEdit(e) => EditError::VectorEdit(e),
+            O::FormLeafOutOfRange { index, count } => {
+                EditError::FormLeafOutOfRange { index, count }
+            }
+            O::FormLeafSelectionSpansForms { first, other } => {
+                EditError::FormLeafSelectionSpansForms { first, other }
+            }
+            O::NotADictionary { id, key } => EditError::NotADictionary { id, key },
+            O::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
+        }
+    }
+}

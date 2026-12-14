@@ -1,0 +1,55 @@
+//! Object edit verb bodies over the session base (decision 230).
+//!
+//! Workspace-internal: `pdfcer_core::edit::Objects` and `ObjectsMut` are the
+//! public surface, and each method there is a one-line delegator mapping
+//! [`ObjectEditError`] onto `pdfcer_core::edit::EditError` variant for variant.
+//! A verb takes any [`ObjectHost`](host::ObjectHost), so the wrapper's commit
+//! hooks and decomposition memo run exactly as when the body lived in core.
+
+pub mod delete;
+pub mod host;
+pub mod listing;
+pub mod moving;
+pub mod paint;
+pub mod surgery;
+pub mod transform;
+
+use pdfcer_model::content::ContentError;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::PageTreeError;
+
+use crate::VectorEditError;
+
+/// A refusal from a verb in this module, one variant per
+/// `pdfcer_core::edit::EditError` variant of the same name and shape; the
+/// meaning and the operator-facing message live on that type.
+///
+/// Workspace-internal. Exhaustive on purpose, so core's `From` impl fails to
+/// compile when a variant is added here without its counterpart.
+#[derive(Debug)]
+#[allow(missing_docs)] // each variant is documented on its EditError twin
+pub enum ObjectEditError {
+    DocumentEncrypted,
+    CertificationForbidsChange { permission: u8 },
+    PageTree(PageTreeError),
+    PageOutOfRange { index: usize, count: usize },
+    VectorEditNoContents { page_index: usize },
+    VectorEditContent(ContentError),
+    VectorEdit(VectorEditError),
+    FormLeafOutOfRange { index: usize, count: usize },
+    FormLeafSelectionSpansForms { first: ObjId, other: ObjId },
+    NotADictionary { id: ObjId, key: &'static str },
+    ObjectNumbersExhausted,
+}
+
+impl From<PageTreeError> for ObjectEditError {
+    fn from(e: PageTreeError) -> Self {
+        Self::PageTree(e)
+    }
+}
+
+impl From<VectorEditError> for ObjectEditError {
+    fn from(e: VectorEditError) -> Self {
+        Self::VectorEdit(e)
+    }
+}

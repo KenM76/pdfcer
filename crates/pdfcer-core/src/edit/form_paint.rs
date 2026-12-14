@@ -5,10 +5,11 @@
 use super::ObjectsMut;
 use super::{
     CommandKind, EditError, EditSession, FormExtras, FormSurgeryOutcome, ObjectWrite, PaintOutcome,
-    PaintRefusal, PaintRefusalReason,
+    PaintRefusal,
 };
 use crate::object::{Dict, ObjId, Object};
-use crate::vector::{PathPaint, StrokeStyle, VectorEditError, VectorObject};
+use crate::vector::{StrokeStyle, VectorEditError, VectorObject};
+use pdfcer_vector::verbs::paint::{not_a_path, paint_refusal};
 
 /// What [`EditSession::set_object_paint_in_form`] and
 /// [`EditSession::set_object_stroke_style_in_form`] did.
@@ -21,43 +22,6 @@ pub struct FormPaintOutcome {
     /// The form rewritten and how far it reaches; `None` when nothing
     /// changed (every leaf refused, or nothing to set).
     pub reach: Option<FormSurgeryOutcome>,
-}
-
-/// Why `obj` cannot take the asked-for paint, if it cannot: not a path, or a
-/// changed channel painted with a pattern or an undecoded colour space. A
-/// channel not being changed never refuses.
-pub(super) fn paint_refusal(
-    obj: &VectorObject,
-    index: usize,
-    fill: bool,
-    stroke: bool,
-) -> Option<PaintRefusal> {
-    let VectorObject::Path(p) = obj else {
-        return Some(not_a_path(index));
-    };
-    [(fill, &p.fill_paint), (stroke, &p.stroke_paint)]
-        .into_iter()
-        .filter(|(want, _)| *want)
-        .find_map(|(_, paint)| match paint {
-            PathPaint::Other { space, pattern, .. } => Some(PaintRefusal {
-                object: index,
-                reason: if *pattern {
-                    PaintRefusalReason::Pattern
-                } else {
-                    PaintRefusalReason::UndecodedColourSpace
-                },
-                space: space.clone(),
-            }),
-            _ => None,
-        })
-}
-
-const fn not_a_path(index: usize) -> PaintRefusal {
-    PaintRefusal {
-        object: index,
-        reason: PaintRefusalReason::NotAPath,
-        space: None,
-    }
 }
 
 impl EditSession {
@@ -201,11 +165,7 @@ fn merge_form_dict(current: &Dict, bound: Dict) -> Dict {
 
 fn no_change(refused: Vec<PaintRefusal>) -> FormPaintOutcome {
     FormPaintOutcome {
-        paint: PaintOutcome {
-            changed: Vec::new(),
-            refused,
-            disclosures: Vec::new(),
-        },
+        paint: PaintOutcome::from_parts(Vec::new(), refused, Vec::new()),
         reach: None,
     }
 }
@@ -216,11 +176,7 @@ fn changed(
     reach: FormSurgeryOutcome,
 ) -> FormPaintOutcome {
     FormPaintOutcome {
-        paint: PaintOutcome {
-            changed,
-            refused,
-            disclosures: Vec::new(),
-        },
+        paint: PaintOutcome::from_parts(changed, refused, Vec::new()),
         reach: Some(reach),
     }
 }

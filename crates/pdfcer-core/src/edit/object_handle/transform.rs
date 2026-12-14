@@ -30,21 +30,14 @@ impl<'a> Objects<'a> {
         matrix: crate::vector::Matrix,
         options: crate::vector::TransformOptions,
     ) -> Result<TransformOutcome, EditError> {
-        let this = self.session;
-        let mut changed = Vec::new();
-        let planned = this.vector_plan_only(page_index, |stream, model| {
-            let objs = EditSession::resolve_objects(model, object_indices)?;
-            let refs: Vec<&crate::vector::VectorObject> = objs.to_vec();
-            let (plan, not_kept) =
-                crate::vector::edit::plan_transform_many_reporting(stream, &refs, matrix, options)?;
-            changed = not_kept;
-            Ok(plan)
-        })?;
-        Ok(TransformOutcome::from_plan(
-            planned,
-            &changed,
+        pdfcer_vector::verbs::transform::transform_preview(
+            self.session,
+            page_index,
             object_indices,
-        ))
+            matrix,
+            options,
+        )
+        .map_err(EditError::from)
     }
 }
 
@@ -118,26 +111,14 @@ impl ObjectsMut<'_> {
         matrix: crate::vector::Matrix,
         options: crate::vector::TransformOptions,
     ) -> Result<TransformOutcome, EditError> {
-        let this = &mut *self.session;
-        let mut changed = Vec::new();
-        let planned = this.vector_surgery_planned(
-            CommandKind::TransformObjects,
+        pdfcer_vector::verbs::transform::transform_objects(
+            &mut *self.session,
             page_index,
-            |stream, model| {
-                let objs = EditSession::resolve_objects(model, object_indices)?;
-                let refs: Vec<&crate::vector::VectorObject> = objs.to_vec();
-                let (plan, not_kept) = crate::vector::edit::plan_transform_many_reporting(
-                    stream, &refs, matrix, options,
-                )?;
-                changed = not_kept;
-                Ok(plan)
-            },
-        )?;
-        Ok(TransformOutcome::from_plan(
-            planned,
-            &changed,
             object_indices,
-        ))
+            matrix,
+            options,
+        )
+        .map_err(EditError::from)
     }
 
     /// Transform **several objects, each by its own page-space matrix**, as
@@ -166,25 +147,12 @@ impl ObjectsMut<'_> {
         transforms: &[(usize, crate::vector::Matrix)],
         options: crate::vector::TransformOptions,
     ) -> Result<TransformOutcome, EditError> {
-        let this = &mut *self.session;
-        let mut changed = Vec::new();
-        let planned = this.vector_surgery_planned(
-            CommandKind::TransformObjects,
+        pdfcer_vector::verbs::transform::transform_objects_each(
+            &mut *self.session,
             page_index,
-            |stream, model| {
-                let resolved = EditSession::resolve_moves(model, transforms.iter().map(|t| t.0))?;
-                let plan: Vec<_> = resolved
-                    .into_iter()
-                    .zip(transforms)
-                    .map(|(obj, &(_, m))| (obj, m))
-                    .collect();
-                let (plan, not_kept) =
-                    crate::vector::edit::plan_transform_each_reporting(stream, &plan, options)?;
-                changed = not_kept;
-                Ok(plan)
-            },
-        )?;
-        let indices: Vec<usize> = transforms.iter().map(|t| t.0).collect();
-        Ok(TransformOutcome::from_plan(planned, &changed, &indices))
+            transforms,
+            options,
+        )
+        .map_err(EditError::from)
     }
 }

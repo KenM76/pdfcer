@@ -44,20 +44,14 @@ impl ObjectsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveObject, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            if let Some(refusal) = crate::vector::object_move_refusal(obj, object_index) {
-                return Err(refusal.into());
-            }
-            Ok(crate::vector::plan_move_objects(stream, &[obj], dx, dy)?)
-        })
+        pdfcer_vector::verbs::moving::move_object(
+            &mut *self.session,
+            page_index,
+            object_index,
+            dx,
+            dy,
+        )
+        .map_err(EditError::from)
     }
 
     /// Move **several path and text objects at once** by the same page-space
@@ -93,26 +87,14 @@ impl ObjectsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveObject, page_index, |stream, model| {
-            let count = model.objects.len();
-            // Resolve and kind-check EVERY index before planning, so an
-            // image or a stale index refuses the call (under its page index)
-            // rather than moving the prefix that happened to qualify.
-            let objs = object_indices
-                .iter()
-                .map(|&i| {
-                    let obj = model.objects.get(i).ok_or(
-                        crate::vector::VectorEditError::ObjectOutOfRange { index: i, count },
-                    )?;
-                    match crate::vector::object_move_refusal(obj, i) {
-                        Some(refusal) => Err(refusal),
-                        None => Ok(obj),
-                    }
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(crate::vector::plan_move_objects(stream, &objs, dx, dy)?)
-        })
+        pdfcer_vector::verbs::moving::move_objects(
+            &mut *self.session,
+            page_index,
+            object_indices,
+            dx,
+            dy,
+        )
+        .map_err(EditError::from)
     }
 
     /// Move **several objects, each by its own page-space delta**, as ONE
@@ -138,16 +120,8 @@ impl ObjectsMut<'_> {
         page_index: usize,
         moves: &[(usize, f64, f64)],
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveObject, page_index, |stream, model| {
-            let resolved = EditSession::resolve_moves(model, moves.iter().map(|m| m.0))?;
-            let plan: Vec<_> = resolved
-                .into_iter()
-                .zip(moves)
-                .map(|(obj, &(_, dx, dy))| (obj, dx, dy))
-                .collect();
-            Ok(crate::vector::plan_move_objects_each(stream, &plan)?)
-        })
+        pdfcer_vector::verbs::moving::move_objects_each(&mut *self.session, page_index, moves)
+            .map_err(EditError::from)
     }
 
     /// **Translate whole objects inside a form XObject** — the form-scoped
@@ -170,32 +144,14 @@ impl ObjectsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        let siblings = this.leaf_siblings(page_index, leaf_indices)?;
-        let Some(&first) = leaf_indices.first() else {
-            return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
-        };
-        this.form_surgery_inner(
-            CommandKind::MoveObject,
+        pdfcer_vector::verbs::moving::move_objects_in_form(
+            &mut *self.session,
             page_index,
-            first,
-            |stream, model, _| {
-                let count = model.objects.len();
-                let objs = siblings
-                    .iter()
-                    .map(|&i| {
-                        let obj = model.objects.get(i).ok_or(
-                            crate::vector::VectorEditError::ObjectOutOfRange { index: i, count },
-                        )?;
-                        match crate::vector::object_move_refusal(obj, i) {
-                            Some(refusal) => Err(refusal),
-                            None => Ok(obj),
-                        }
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok(crate::vector::plan_move_objects(stream, &objs, dx, dy)?)
-            },
+            leaf_indices,
+            dx,
+            dy,
         )
+        .map_err(EditError::from)
     }
 
     /// **Move objects inside a form XObject, each by its own delta** — the
@@ -213,25 +169,11 @@ impl ObjectsMut<'_> {
         page_index: usize,
         moves: &[(usize, f64, f64)],
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        let leaves: Vec<usize> = moves.iter().map(|m| m.0).collect();
-        let siblings = this.leaf_siblings(page_index, &leaves)?;
-        let Some(&first) = leaves.first() else {
-            return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
-        };
-        this.form_surgery_inner(
-            CommandKind::MoveObject,
+        pdfcer_vector::verbs::moving::move_objects_each_in_form(
+            &mut *self.session,
             page_index,
-            first,
-            |stream, model, _| {
-                let resolved = EditSession::resolve_moves(model, siblings.iter().copied())?;
-                let plan: Vec<_> = resolved
-                    .into_iter()
-                    .zip(moves)
-                    .map(|(obj, &(_, dx, dy))| (obj, dx, dy))
-                    .collect();
-                Ok(crate::vector::plan_move_objects_each(stream, &plan)?)
-            },
+            moves,
         )
+        .map_err(EditError::from)
     }
 }

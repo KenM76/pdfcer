@@ -321,25 +321,13 @@ impl ObjectsMut<'_> {
                     continue;
                 }
             };
-            refused.push(PaintRefusal {
-                object: i,
-                reason,
-                space: None,
-            });
+            refused.push(PaintRefusal::from_parts(i, reason, None));
         }
         if changed.is_empty() || style.is_empty() {
             changed.clear();
-            return Ok(PaintOutcome {
-                changed,
-                refused,
-                disclosures: Vec::new(),
-            });
+            return Ok(PaintOutcome::from_parts(changed, refused, Vec::new()));
         }
         let disclosures = this.commit_stroke_style(page_index, &changed, style)?;
-        Ok(PaintOutcome {
-            changed,
-            refused,
-            disclosures,
-        })
+        Ok(PaintOutcome::from_parts(changed, refused, disclosures))
     }
 }

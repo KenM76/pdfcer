@@ -48,21 +48,7 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
     ) -> Result<std::sync::Arc<crate::vector::PageObjects>, EditError> {
-        let this = &mut *self.session;
-        let pages = this.pages()?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        // The refusal is kept; the id is not needed. `current_page_content`
-        // reads the WHOLE `/Contents` list through the session view since
-        // `Pass 186.0`, so nothing downstream addresses the first stream by
-        // itself -- but "this page has nothing to edit" is still the honest
-        // operator-facing answer and it must not be lost with the binding.
-        if page.contents.is_empty() {
-            return Err(EditError::VectorEditNoContents { page_index });
-        }
-        Ok(this.page_content_and_objects(page)?.1)
+        pdfcer_vector::verbs::listing::list_page_objects(&mut *self.session, page_index)
+            .map_err(EditError::from)
     }
 }

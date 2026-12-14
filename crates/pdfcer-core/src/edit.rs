@@ -223,6 +223,12 @@ mod group;
 pub use crate::vector::is_group_form;
 pub use form_group::{FormGroupOutcome, FormUngroupOutcome};
 pub use group::{GroupOutcome, UngroupOutcome};
+use pdfcer_vector::outcome::FormExtras;
+pub use pdfcer_vector::outcome::{
+    FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason, TransformOutcome,
+    positions_to_indices,
+};
+use pdfcer_vector::verbs::surgery;
 mod alpha_wrap;
 mod apply_fixup;
 mod apply_fixup_steps;
@@ -2849,72 +2855,6 @@ pub struct MarkupContentOutcome {
     /// The paste the shape was committed through: its page-space bounds, the
     /// resource bindings the page gained, and every disclosure.
     pub paste: PasteOutcome,
-}
-
-/// What [`EditSession::transform_objects`] did — and what
-/// [`EditSession::transform_preview`] says it *would* do (`Pass 113.0`).
-///
-/// One type for both, deliberately: the preview is the verb's own planner run
-/// without the commit, so a caller comparing the two is comparing the same
-/// fields rather than two shapes it has to reconcile.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct TransformOutcome {
-    /// How many objects were wrapped.
-    ///
-    /// **Not necessarily the length of the caller's index list.** Duplicate
-    /// indices, and an object whose byte span is contained inside another
-    /// selected object's, are collapsed by the planner — because wrapping a
-    /// contained span twice would apply the transform to those marks twice,
-    /// which is the one arithmetic error here that renders as *almost* right.
-    /// A shell that shows "12 objects moved" needs this number rather than its
-    /// own count.
-    pub objects_transformed: u64,
-    /// Whether a singular transform was **clamped** rather than applied
-    /// ([`SingularPolicy::Clamp`](crate::vector::SingularPolicy::Clamp)).
-    ///
-    /// Always `false` under the default policy, which refuses instead. When
-    /// true, the selection is not the size the operator's gesture asked for —
-    /// it asked for zero — so a shell that ignores this shows a drag that
-    /// visibly did not land where the pointer was.
-    pub clamped: bool,
-    /// Every operator-facing disclosure, verbatim.
-    pub disclosures: Vec<String>,
-    /// The caller's indices of the objects whose line weight could not be
-    /// kept under `TransformOptions::scale_stroke_width` `false` (a form
-    /// XObject, or a path whose run holds an operator the operand rewrite
-    /// cannot carry): their stroke scaled with them. Always empty when
-    /// stroke widths scale. Sorted, one entry per object.
-    pub stroke_width_changed: Vec<usize>,
-}
-
-impl TransformOutcome {
-    /// The outcome of a transform plan; `not_kept` holds positions in
-    /// `indices`, the caller's selection.
-    fn from_plan(
-        planned: crate::vector::PlannedEdit,
-        not_kept: &[usize],
-        indices: &[usize],
-    ) -> Self {
-        Self {
-            objects_transformed: planned.operators_touched as u64,
-            clamped: planned.disclosures.iter().any(|d| d.contains("CLAMPED")),
-            disclosures: planned.disclosures,
-            stroke_width_changed: positions_to_indices(not_kept, indices),
-        }
-    }
-}
-
-/// Map positions in a selection to the caller's indices, sorted and
-/// deduplicated.
-pub(crate) fn positions_to_indices(positions: &[usize], indices: &[usize]) -> Vec<usize> {
-    let mut out: Vec<usize> = positions
-        .iter()
-        .filter_map(|&p| indices.get(p).copied())
-        .collect();
-    out.sort_unstable();
-    out.dedup();
-    out
 }
 
 /// What [`EditSession::adopt_widget`] did — returned rather than inferred,
@@ -9666,25 +9606,13 @@ impl EditSession {
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
 
-    /// Resolve per-object move indices against `model`, refusing a stale or
-    /// repeated index under the caller's own numbering.
+    /// Resolve per-object move indices against `model`; see
+    /// `pdfcer_vector::verbs::surgery::resolve_moves`.
     fn resolve_moves(
         model: &crate::vector::PageObjects,
         indices: impl Iterator<Item = usize>,
     ) -> Result<Vec<&crate::vector::VectorObject>, crate::vector::VectorEditError> {
-        let count = model.objects.len();
-        let mut seen = std::collections::HashSet::new();
-        indices
-            .map(|i| {
-                if !seen.insert(i) {
-                    return Err(crate::vector::VectorEditError::DuplicateObjectInMove { index: i });
-                }
-                model
-                    .objects
-                    .get(i)
-                    .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })
-            })
-            .collect()
+        surgery::resolve_moves(model, indices)
     }
 
     /// Classify and capture one annotation for the clipboard.
@@ -10789,165 +10717,23 @@ impl EditSession {
         })
     }
 
-    /// Resolve a selection of object indices against a decomposition, refusing
-    /// the WHOLE call on the first stale index (`R168`: never a silent
-    /// subset).
-    ///
-    /// Deliberately no kind check — that is what makes
-    /// [`EditSession::transform_objects`] kind-agnostic, and it is the
-    /// difference between this and `move_objects`' own resolution loop, which
-    /// calls `vector_object_as_path` on every entry.
+    /// Resolve a selection of object indices, refusing the whole call on the
+    /// first stale one; see `pdfcer_vector::verbs::surgery::resolve_objects`.
     fn resolve_objects<'m>(
         model: &'m crate::vector::PageObjects,
         indices: &[usize],
     ) -> Result<Vec<&'m crate::vector::VectorObject>, EditError> {
-        let count = model.objects.len();
-        indices
-            .iter()
-            .map(|&i| {
-                model.objects.get(i).ok_or_else(|| {
-                    EditError::from(crate::vector::VectorEditError::ObjectOutOfRange {
-                        index: i,
-                        count,
-                    })
-                })
-            })
-            .collect()
+        Ok(surgery::resolve_objects(model, indices)?)
     }
 
-    /// [`Self::vector_surgery`], but returning the whole
-    /// [`PlannedEdit`](crate::vector::PlannedEdit) rather than its disclosures
-    /// alone (`Pass 113.0`).
-    ///
-    /// `vector_surgery` drops `operators_touched` on the floor, which was
-    /// harmless while every caller's answer was "the object you named". A
-    /// transform reports **how many objects it wrapped**, and that number is
-    /// not recoverable from the caller's own index list — duplicates and
-    /// containment are collapsed by the planner. One body, two return shapes,
-    /// so the two cannot drift.
-    fn vector_surgery_planned(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<crate::vector::PlannedEdit, EditError> {
-        self.vector_surgery_inner(Some(kind), page_index, plan)
-    }
-
-    /// Plan a vector surgery and **commit nothing** — the preflight half
-    /// (`Pass 113.1`).
-    ///
-    /// `&self` by signature and by behaviour: the same decomposition, the same
-    /// planner, no staging and no command. This is what lets a preview and a
-    /// verb share one body rather than one intention.
-    fn vector_plan_only(
-        &self,
-        page_index: usize,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<crate::vector::PlannedEdit, EditError> {
-        // `&self` cannot call the committing path, so the read half is
-        // duplicated here in the smallest form that keeps the two honest: the
-        // guards and the decomposition. If those ever diverge, a preview would
-        // answer for a document the verb does not see -- so any change to the
-        // guard set below belongs in `vector_surgery_inner` too, and both
-        // carry this note.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        // The refusal is kept; the id is not needed. `current_page_content`
-        // reads the WHOLE `/Contents` list through the session view since
-        // `Pass 186.0`, so nothing downstream addresses the first stream by
-        // itself -- but "this page has nothing to edit" is still the honest
-        // operator-facing answer and it must not be lost with the binding.
-        if page.contents.is_empty() {
-            return Err(EditError::VectorEditNoContents { page_index });
-        }
-        let stream = self
-            .current_page_content(page)
-            .map_err(EditError::VectorEditContent)?;
-        // SESSION view, not the base's: an `/XObject` or `/Font` added this
-        // session (`add_image`, `add_text`) is named by the overlay page's
-        // `/Resources` but exists only in the staging overlay. A base-only
-        // resolver declines to classify its `Do`, and an unclassifiable `Do`
-        // emits NO object -- so the content would remain visible on the canvas
-        // and vanish from selection and snapping. `DocumentXObjects`' own doc
-        // comment states that hazard; this is the line that avoids it.
-        let view = self.view();
-        let resolver = crate::vector::DocumentXObjects {
-            view: &view,
-            resources: &page.resources,
-        };
-        let fonts = crate::vector::DocumentFonts::new(&view, &page.resources);
-        let model = crate::vector::decompose_with_fonts(
-            &stream,
-            crate::vector::Matrix::IDENTITY,
-            &resolver,
-            &fonts,
-        );
-        plan(&stream, &model)
-    }
-
-    /// Resolve a multi-leaf selection to the in-form object indices it names,
-    /// refusing a selection that spans more than one form or more than one
-    /// invocation of the same form.
-    ///
-    /// # Why the INVOCATION has to match, not just the form
-    ///
-    /// The obvious check is "are these leaves in the same form object?", and
-    /// it is not sufficient. A form drawn twice on a page produces two sets of
-    /// leaves that name the same form and carry **different placement
-    /// matrices**. Their `form_object_index` values collide — leaf 3 of the
-    /// first invocation and leaf 3 of the second are the *same* object in the
-    /// form's stream — so a selection mixing them would silently ask to move
-    /// one object twice, by deltas converted through two different matrices.
-    ///
-    /// Requiring one invocation makes the whole selection convertible through
-    /// one matrix, which is what the planner assumes and what the operator
-    /// meant: they dragged a box around things they could see in one place.
+    /// Resolve a multi-leaf selection to the in-form object indices it names;
+    /// see `pdfcer_vector::verbs::surgery::leaf_siblings`.
     fn leaf_siblings(
         &mut self,
         page_index: usize,
         leaf_indices: &[usize],
     ) -> Result<Vec<usize>, EditError> {
-        let model = self.objects_mut().page_objects(page_index)?;
-        let count = model.leaves.len();
-        let mut key: Option<(ObjId, crate::vector::Matrix)> = None;
-        let mut out = Vec::with_capacity(leaf_indices.len());
-        for &i in leaf_indices {
-            let leaf = model
-                .leaves
-                .get(i)
-                .ok_or(EditError::FormLeafOutOfRange { index: i, count })?;
-            let form = *leaf
-                .containment
-                .last()
-                .ok_or(EditError::FormLeafOutOfRange { index: i, count })?;
-            match key {
-                None => key = Some((form, leaf.placement)),
-                Some((f, m)) if f == form && m == leaf.placement => {}
-                Some((f, _)) => {
-                    return Err(EditError::FormLeafSelectionSpansForms {
-                        first: f,
-                        other: form,
-                    });
-                }
-            }
-            out.push(leaf.form_object_index);
-        }
-        Ok(out)
+        surgery::leaf_siblings(self, page_index, leaf_indices)
     }
 
     /// A leaf's object as a text object, or the planner's own refusal.
@@ -10988,92 +10774,8 @@ impl EditSession {
         vector_object_as_path(obj, object_index)
     }
 
-    /// **Content surgery INSIDE a form XObject** — the shared body behind
-    /// every `*_in_form` geometry verb (`Pass 188.0`).
-    ///
-    /// # What this exists to reach
-    ///
-    /// `PageObjects::leaves` has been readable since form recursion landed:
-    /// a shell can see, name and hit-test every object inside a form, and can
-    /// walk the `containment` chain to say *"inside Title block"*. What it
-    /// could not do is **edit** any of it. Every geometry verb is addressed by
-    /// an index into [`PageObjects::objects`], and a leaf deliberately has no
-    /// such index — leaves are kept out of that list precisely so that eleven
-    /// page-surgery call sites cannot apply a form-relative token range to the
-    /// page's stream and corrupt it silently.
-    ///
-    /// So the reach existed and the write did not, and `pdfcer-gui` measured
-    /// what that costs on real drawings:
-    ///
-    /// | fixture | page objects | forms | leaves |
-    /// |---|---|---|---|
-    /// | print-conformance composite | 28 | 4 | **242** |
-    /// | `ncored-benchmark-cad-drawing.pdf` | 129,758 | 1 | **10,256** |
-    /// | a 36-sheet SolidWorks set | 5,903 | 0 | 0 |
-    ///
-    /// On two of three fixtures almost nothing visible was node-editable. The
-    /// asymmetry is why this had never been reported as a defect: the
-    /// operator's own drawings happen to be the good case.
-    ///
-    /// # THE THREE THINGS THAT MAKE THIS CORRECT
-    ///
-    /// **1. The decomposition starts from the leaf's `placement`, not from
-    /// the identity.** The planners take page-space targets and convert them
-    /// by inverting the object's `ctm`. That `ctm` is page-space only if the
-    /// form's own stream is decomposed *starting from the matrix that placed
-    /// it*. Starting from the identity would put every drag off by exactly the
-    /// form's placement — and would look perfectly correct on the common case
-    /// of a form placed at the origin with no scale, which is the worst
-    /// possible failure mode for a geometry bug.
-    ///
-    /// **2. The byte spans index the FORM's stream, and so does the write.**
-    /// The planner rewrites the buffer it was given, and
-    /// [`Self::form_edit_command`] stages that buffer back into the form
-    /// object. Nothing here touches the page's `/Contents`.
-    ///
-    /// **3. The object is addressed by `leaf.form_object_index`**, recorded by
-    /// the decomposer at the moment it walked the form, rather than recovered
-    /// by counting. A form containing a nested form interleaves its own
-    /// children with the nested one's in the leaf list, and those belong to a
-    /// different stream.
-    ///
-    /// # THE WRITE SEMANTICS — decision 076 governs, and it already did
-    ///
-    /// Writing into a form's buffer changes **every invocation of that form,
-    /// on every page**. `pdfcer-gui` asked which of two contracts pdfcer wanted —
-    /// require `unshare_form` first, or edit in place with a disclosure — and
-    /// said, correctly, *"what we cannot do is guess."*
-    ///
-    /// It does not need a new ruling: **decision 076 already decided exactly
-    /// this question for text editing inside a form**, and the argument does
-    /// not change because the operand is a node instead of a glyph. Editing is
-    /// **in place, disclosed**, with [`Self::unshare_form`] as the operator's
-    /// option. Two reasons that answer is the right one to carry over rather
-    /// than to re-open:
-    ///
-    /// - **Consistency inside one document beats local tidiness.** Under a
-    ///   require-unshare-first rule, editing a word inside a title block would
-    ///   change all twelve sheets and dragging a line two pixels away would
-    ///   refuse until the operator ran a structural command. Two rules for one
-    ///   container is a worse interface than one rule, whichever rule it is.
-    /// - **Refusing is not neutral.** `unshare_form` rewrites the document's
-    ///   structure — a new stream object, a changed `/XObject` entry — as a
-    ///   precondition of a drag. Project rule 3 exists to stop pdfcer
-    ///   restructuring a file as a side effect of an edit, and making that
-    ///   restructure *mandatory* is the same thing with a confirmation step.
-    ///
-    /// So the disclosure is the mechanism, and it is returned rather than
-    /// implied: the count of invocations this edit reached. A shell can turn
-    /// that into `pdfcer-gui`'s own one-click offer — *"this drawing is used on
-    /// 12 pages; make this page's copy separate?"* — which is the good
-    /// outcome they described, and it is available **without** making the
-    /// unshare compulsory.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::DocumentEncrypted`], a certification refusal,
-    /// [`EditError::PageOutOfRange`], [`EditError::FormLeafOutOfRange`], and
-    /// whatever the planner refuses.
+    /// Content surgery inside a form XObject (decision 076: in place,
+    /// disclosed); see `pdfcer_vector::verbs::surgery::form_surgery_extras`.
     fn form_surgery_inner(
         &mut self,
         kind: CommandKind,
@@ -11085,12 +10787,10 @@ impl EditSession {
             usize,
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        self.form_surgery_extras(kind, page_index, leaf_index, FormExtras::default(), plan)
+        surgery::form_surgery_inner(self, kind, page_index, leaf_index, plan)
     }
 
-    /// [`Self::form_surgery_inner`] with resource writes committed in the
-    /// same command, and the form's dictionary replaced when a binding had to
-    /// go inside it.
+    /// [`Self::form_surgery_inner`] committing `extras` in the same command.
     fn form_surgery_extras(
         &mut self,
         kind: CommandKind,
@@ -11103,30 +10803,10 @@ impl EditSession {
             usize,
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let (planned, form_id, form_dict) =
-            self.form_plan(page_index, leaf_index, extras.form_dict, plan)?;
-
-        // The reach is returned as counts, not pushed onto `disclosures`:
-        // each shell words it (the CLI as a line, a GUI as its unshare offer).
-        let reach = self.form_invocation_reach(form_id);
-        let mut disclosures = planned.disclosures.clone();
-        disclosures.extend(extras.disclosures);
-
-        let mut command = self.form_edit_command_kind(kind, form_id, &form_dict, planned.content);
-        command.objects.extend(extras.writes);
-        self.commit(command);
-        Ok(FormSurgeryOutcome {
-            form: form_id,
-            invocations: reach.invocations,
-            pages: reach.pages,
-            disclosures,
-            stroke_width_changed: Vec::new(),
-        })
+        surgery::form_surgery_extras(self, kind, page_index, leaf_index, extras, plan)
     }
 
-    /// The planning half of [`Self::form_surgery_extras`], staging nothing:
-    /// the plan, the form it rewrites and the dictionary the rewrite keeps
-    /// (`form_dict`, else the form's own).
+    /// Plan an edit to one leaf's form without committing it.
     fn form_plan(
         &mut self,
         page_index: usize,
@@ -11138,94 +10818,24 @@ impl EditSession {
             usize,
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<(crate::vector::PlannedEdit, ObjId, Dict), EditError> {
-        // The same guard set the page path runs, in the same order. Any change
-        // to one belongs in the other; `vector_surgery_inner` carries the twin
-        // of this note.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let (leaf, form_id) = self.form_leaf_at(page_index, leaf_index)?;
-
-        // The form's CURRENT content, through the session view, so a second
-        // edit to the same form composes on top of the first exactly as a
-        // second edit to a page does. A staged form stream carries no
-        // `/Filter` (see `make_form_stream`), so the decode inside `from_form`
-        // is a no-op on it and the raw staged bytes come back verbatim.
-        let stream = crate::content::ContentStream::from_form(&self.view(), form_id)
-            .map_err(EditError::VectorEditContent)?;
-        let Some(Object::Stream(form_stream)) = self.value(form_id) else {
-            return Err(EditError::NotADictionary {
-                id: form_id,
-                key: "Subtype",
-            });
-        };
-        let form_dict = form_dict.unwrap_or_else(|| form_stream.dict.clone());
-        let planned = self.plan_in_form(page_index, &stream, &form_dict, &leaf, plan)?;
-        Ok((planned, form_id, form_dict))
+        surgery::form_plan(self, page_index, leaf_index, form_dict, plan)
     }
 
-    /// The leaf at `leaf_index` and the form XObject that holds it.
+    /// A leaf and the form it sits in, or the out-of-range refusal.
     fn form_leaf_at(
         &mut self,
         page_index: usize,
         leaf_index: usize,
     ) -> Result<(crate::vector::FormLeaf, ObjId), EditError> {
-        let model = self.objects_mut().page_objects(page_index)?;
-        let count = model.leaves.len();
-        let out_of_range = || EditError::FormLeafOutOfRange {
-            index: leaf_index,
-            count,
-        };
-        let leaf = model
-            .leaves
-            .get(leaf_index)
-            .ok_or_else(out_of_range)?
-            .clone();
-        // `containment` is never empty for a leaf; handled rather than
-        // unwrapped because the index came from a shell.
-        let form_id = *leaf.containment.last().ok_or_else(out_of_range)?;
-        Ok((leaf, form_id))
+        surgery::form_leaf_at(self, page_index, leaf_index)
     }
 
-    /// Decompose the form's `stream` from the leaf's placement and run
-    /// `plan` over that model.
-    fn plan_in_form(
-        &self,
-        page_index: usize,
-        stream: &crate::content::ContentStream,
-        form_dict: &Dict,
-        leaf: &crate::vector::FormLeaf,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-            usize,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<crate::vector::PlannedEdit, EditError> {
-        let form_model = self.form_model(page_index, stream, form_dict, leaf);
-        plan(stream, &form_model, leaf.form_object_index)
-    }
-
-    /// §7.8.3: a form's own `/Resources` if it has one, otherwise the
-    /// invoking page's. The decomposer inherits exactly this way, so a form
-    /// without its own resources resolves its `Do`s and `Tf`s through the
-    /// page's — a resolver that defaulted to empty would classify those as
-    /// nothing and drop them from the model.
+    /// The resources a form's content resolves against.
     pub(super) fn form_resources(&self, page_index: usize, form_dict: &Dict) -> Dict {
-        self.view()
-            .resolve(form_dict.get(b"Resources").unwrap_or(&Object::Null))
-            .as_dict()
-            .cloned()
-            .unwrap_or_else(|| {
-                self.pages()
-                    .ok()
-                    .and_then(|p| p.get(page_index).map(|p| p.resources.clone()))
-                    .unwrap_or_default()
-            })
+        surgery::form_resources(&self.core, page_index, form_dict)
     }
 
-    /// The form's `stream` decomposed from the leaf's placement, so every
-    /// object's CTM and bbox are page space.
+    /// A form's decomposition in page space.
     pub(super) fn form_model(
         &self,
         page_index: usize,
@@ -11233,98 +10843,13 @@ impl EditSession {
         form_dict: &Dict,
         leaf: &crate::vector::FormLeaf,
     ) -> crate::vector::PageObjects {
-        let resources = self.form_resources(page_index, form_dict);
-        let view = self.view();
-        let resolver = crate::vector::DocumentXObjects {
-            view: &view,
-            resources: &resources,
-        };
-        let fonts = crate::vector::DocumentFonts::new(&view, &resources);
-        // `leaf.placement`, NOT `Matrix::IDENTITY`: page-space CTMs and bboxes.
-        crate::vector::decompose_with_fonts(stream, leaf.placement, &resolver, &fonts)
+        surgery::form_model(&self.core, page_index, stream, form_dict, leaf)
     }
 
-    /// How many `Do` invocations of `form_id` this document contains, and
-    /// across how many pages — the number that makes an in-place form edit
-    /// honest rather than surprising (`Pass 188.0`).
-    ///
-    /// Counted over the page tree as this session has it, so a page added or
-    /// removed this session is reflected. A form invoked from inside another
-    /// form is counted through the outer form's own invocations, because that
-    /// is how many times it actually reaches paper.
+    /// How far one form XObject reaches.
     fn form_invocation_reach(&self, form_id: ObjId) -> FormReach {
-        let mut invocations = 0usize;
-        let mut pages = 0usize;
-        let Ok(page_list) = self.pages() else {
-            return FormReach {
-                invocations: 1,
-                pages: 1,
-            };
-        };
-        for (i, page) in page_list.iter().enumerate() {
-            let Ok(model) = self.page_form_invocations(i, page) else {
-                continue;
-            };
-            let n = model.into_iter().filter(|id| *id == form_id).count();
-            if n > 0 {
-                invocations += n;
-                pages += 1;
-            }
-        }
-        if invocations == 0 {
-            // The form is on a page pdfcer could not decompose, or is reached
-            // some way this walk does not model. Reporting 1/1 would CLAIM a
-            // reach that was not measured; reporting 0 would read as "this
-            // edit changes nothing". The caller compares against 1, so 1/1 is
-            // the value that discloses nothing rather than something false.
-            return FormReach {
-                invocations: 1,
-                pages: 1,
-            };
-        }
+        let (invocations, pages) = surgery::form_invocation_reach(&self.core, form_id);
         FormReach { invocations, pages }
-    }
-
-    /// Every form XObject invoked by one page, in `Do` order, including those
-    /// reached through nested forms.
-    fn page_form_invocations(
-        &self,
-        _page_index: usize,
-        page: &Page,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let stream = self
-            .current_page_content(page)
-            .map_err(EditError::VectorEditContent)?;
-        let view = self.view();
-        let resolver = crate::vector::DocumentXObjects {
-            view: &view,
-            resources: &page.resources,
-        };
-        let fonts = crate::vector::DocumentFonts::new(&view, &page.resources);
-        let model = crate::vector::decompose_with_fonts(
-            &stream,
-            crate::vector::Matrix::IDENTITY,
-            &resolver,
-            &fonts,
-        );
-        let mut out: Vec<ObjId> = Vec::new();
-        for obj in &model.objects {
-            if let crate::vector::VectorObject::Image(img) = obj
-                && img.source == crate::vector::ImageSource::Form
-                && let Some(id) = img.xobject
-            {
-                out.push(id);
-            }
-        }
-        // Nested forms: a leaf's containment chain names every form above it,
-        // so the set of forms reached on this page is the union of the direct
-        // `Do`s and every chain entry.
-        for leaf in &model.leaves {
-            for id in &leaf.containment {
-                out.push(*id);
-            }
-        }
-        Ok(out)
     }
 
     /// The one [`Command`] that replaces an edited form XObject's content,
@@ -11346,6 +10871,8 @@ impl EditSession {
         )
     }
 
+    /// Plan a vector edit against the page's current content and commit it
+    /// under `kind`; returns the planner's disclosures.
     fn vector_surgery(
         &mut self,
         kind: CommandKind,
@@ -11355,8 +10882,7 @@ impl EditSession {
             &crate::vector::PageObjects,
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<Vec<String>, EditError> {
-        self.vector_surgery_inner(Some(kind), page_index, plan)
-            .map(|planned| planned.disclosures)
+        surgery::vector_surgery(self, kind, page_index, plan)
     }
 
     /// The staged span of `id` when this session has rewritten it, `None`
@@ -11599,6 +11125,22 @@ impl EditSession {
         ),
         EditError,
     > {
+        self.page_content_and_objects_memo(page)
+            .map_err(EditError::VectorEditContent)
+    }
+
+    /// The page's content and decomposition through the memo; the body of
+    /// the `ObjectHost` method of the same name.
+    pub(super) fn page_content_and_objects_memo(
+        &mut self,
+        page: &Page,
+    ) -> Result<
+        (
+            std::sync::Arc<crate::content::ContentStream>,
+            std::sync::Arc<crate::vector::PageObjects>,
+        ),
+        crate::content::ContentError,
+    > {
         // The key, computed WITHOUT decoding anything — see `PageModelKey`.
         let key = self.page_model_key(page);
         if let Some(c) = &self.page_objects_cache
@@ -11620,9 +11162,7 @@ impl EditSession {
         // `decompose_page` returns, not that model minus every form's
         // contents. After an edit confined to later `/Contents` streams the
         // walk resumes where they begin (`page_model.rs`, request G140).
-        let (stream, objects, resume) = self
-            .build_page_model(page, &key)
-            .map_err(EditError::VectorEditContent)?;
+        let (stream, objects, resume) = self.build_page_model(page, &key)?;
         // Which forms the walk actually reached, taken from its OUTPUT.
         // `containment` names every form above a leaf, so the union over all
         // leaves is exactly the set whose bytes this model depends on.
@@ -11650,6 +11190,7 @@ impl EditSession {
         Ok((stream, objects))
     }
 
+    /// [`Self::vector_surgery`], committing nothing when `kind` is `None`.
     fn vector_surgery_inner(
         &mut self,
         kind: Option<CommandKind>,
@@ -11659,72 +11200,7 @@ impl EditSession {
             &crate::vector::PageObjects,
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<crate::vector::PlannedEdit, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // An enforced-DocMDP certification forbids editing page content
-        // (§12.8.4 Table 258) — the same guard the markup/add-text/dimension
-        // authoring paths run, so no operator-facing entry can surgically
-        // rewrite a certified page unguarded.
-        self.check_certification()?;
-
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(EditError::VectorEditNoContents { page_index })?;
-        // Decompose the page's CURRENT content — the session's own staged
-        // stream if a prior edit already rewrote it, else the base.
-        //
-        // It reads the edited revision because the caller's index comes from
-        // decomposing `session.view()`, the edited revision (decision 018).
-        //
-        // Reading current content aligns the two and makes vector edits
-        // ACCUMULATE, exactly as `edit_text` / `format_text` already do
-        // through this same helper. That is not a bonus: on a CAD drawing
-        // where one object holds 1194 subpaths, "one vector edit per page per
-        // session, then save and reopen" makes deleting stray lines — the
-        // operator's actual task — unusable. Reported 2026-08-04: "After
-        // clicking and deleting an object I couldn't delete another one after
-        // selecting it."
-        //
-        // Undo is unaffected: each command still records its own before/after
-        // for `content_id`, and `text_edit_command`'s `first_edit` gate
-        // already distinguishes the first rewrite from later ones.
-        let mut new_content = {
-            // ONE CALL FOR BOTH HALVES (`Pass 181.0`), and it used to be
-            // three separate pieces of work here: decode the content stream,
-            // build the XObject and font resolvers, decompose.
-            //
-            // All three now live behind the cache, because splitting them
-            // defeats it. An earlier cut of this Pass kept the decode here
-            // and cached only the model, and the instrument showed what
-            // reading it would not have: a cache HIT still cost 292 ms of the
-            // 405, because the flate decode is the larger half. Caching the
-            // model without the stream caches the cheaper part.
-            let (stream, model) = self.page_content_and_objects(page)?;
-            plan(&stream, &model)?
-        };
-
-        if let Some(kind) = kind {
-            let mut disclosures = std::mem::take(&mut new_content.disclosures);
-            let (command, _) = self.text_edit_command(
-                kind,
-                content_id,
-                page,
-                new_content.content.clone(),
-                Vec::new(),
-                &mut disclosures,
-            )?;
-            new_content.disclosures = disclosures;
-            self.commit(command);
-        }
-        Ok(new_content)
+        surgery::vector_surgery_inner(self, kind, page_index, plan)
     }
 
     /// The page's CURRENT decoded content, tokenized — **read through the
@@ -12359,64 +11835,6 @@ fn ancestor_entry<G: ObjectGraph + ?Sized>(graph: &G, field: ObjId, key: &[u8]) 
     }
     None
 }
-/// What [`EditSession::set_object_paint`] did, per object (`Pass 219.0`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct PaintOutcome {
-    /// Paint-order indices that were recoloured.
-    pub changed: Vec<usize>,
-    /// Objects left alone, each with the reason — see [`PaintRefusal`].
-    ///
-    /// A SEPARATE LIST, not a count, because the consuming shell asked for
-    /// exactly this: *"a selection of twelve strokes where three are in a
-    /// colour space pdfcer will not rewrite needs to say 'nine changed', not
-    /// 'done'."*
-    pub refused: Vec<PaintRefusal>,
-    /// What the operator is told (rule 4) about a page edit. The in-form
-    /// verbs put theirs on [`FormSurgeryOutcome::disclosures`] instead.
-    pub disclosures: Vec<String>,
-}
-
-/// Why one object was not recoloured.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct PaintRefusal {
-    /// The object's paint-order index.
-    pub object: usize,
-    /// Why, in a form a shell can show without inventing wording.
-    pub reason: PaintRefusalReason,
-    /// The colour-space resource name from `cs`/`CS`, when there was one.
-    /// Present so a shell can name the ink rather than say "some space".
-    pub space: Option<Vec<u8>>,
-}
-
-/// The kinds of refusal [`EditSession::set_object_paint`] and
-/// [`EditSession::set_object_stroke_style`] issue.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum PaintRefusalReason {
-    /// The object's paint is in a colour space pdfcer does not decode —
-    /// `/Separation`, `/DeviceN`, `/ICCBased`, `/Indexed`, `/Lab`.
-    ///
-    /// THE REFUSAL THAT MATTERS. A CAD sheet's strokes are frequently named
-    /// spot inks, and writing `DeviceRGB` over one would look right on screen
-    /// and **destroy the plate**. Refused rather than converted, and named
-    /// rather than counted, so an operator learns which lines and why.
-    UndecodedColourSpace,
-    /// The object is painted with a PATTERN (§8.7.3), which has no colour at
-    /// all. Distinct from the above because replacing a pattern with a flat
-    /// colour is a different act from replacing an ink pdfcer cannot read, and
-    /// a shell should offer them differently.
-    Pattern,
-    /// The object is not a path — text and images carry their colour
-    /// elsewhere and are not recoloured by this verb.
-    NotAPath,
-    /// The object already has the value asked for, so nothing was written
-    /// ([`EditSession::set_object_stroke_style`] on an image or form whose
-    /// opacity in force is the one requested).
-    Unchanged,
-}
-
 /// What [`EditSession::fill_rich_text_field`] did and owes the operator.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -13403,76 +12821,6 @@ impl PendingWidgetEdit {
     }
 }
 
-/// What an edit **inside a form XObject** did, and the one thing about it the
-/// operator must be told (`Pass 188.0`).
-///
-/// # `invocations` is the whole point of this type
-///
-/// A form XObject has **one set of bytes**, and §8.10.1 explicitly allows it
-/// to be drawn many times — naming CAD output as its own illustration. So an
-/// edit to an object inside a form necessarily changes **every place that form
-/// is drawn**, on every page. pdfcer cannot prevent that structurally: there is
-/// exactly one stream object to write.
-///
-/// Decision 076 ruled that this is **edit-in-place, disclosed**, with
-/// [`EditSession::unshare_form`] as the operator's option, and `Pass 188.0`
-/// carries that ruling over from text editing to geometry unchanged. This
-/// struct is the disclosure half. A shell turns it into an offer —
-/// *"this drawing is used on 12 pages; make this page's copy separate?"* —
-/// which is the good outcome, and is available precisely **because** the
-/// unshare is not compulsory.
-///
-/// Per project rule 4 the edit is not gated on that offer and the drawn result
-/// is not marked: the disclosure lives off-canvas and Save is the commit
-/// point.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct FormSurgeryOutcome {
-    /// The form XObject whose stream was rewritten.
-    pub form: ObjId,
-    /// How many `Do` invocations of that form the document contains — i.e.
-    /// how many places on paper this one edit changed.
-    ///
-    /// `1` means the edit was local after all. Anything higher is the number a
-    /// shell should put in front of the operator.
-    pub invocations: usize,
-    /// Across how many pages those invocations fall.
-    ///
-    /// Reported separately from [`Self::invocations`] because they answer
-    /// different operator questions: a title block drawn once on each of
-    /// twelve sheets is 12/12, and a hatch pattern drawn forty times on one
-    /// sheet is 40/1. The first is *"you changed every sheet"*; the second is
-    /// *"you changed one sheet forty times over"*, which is not alarming.
-    pub pages: usize,
-    /// Everything the planner disclosed, plus the reach sentence when the form
-    /// is drawn more than once.
-    pub disclosures: Vec<String>,
-    /// For the transform verbs, the caller's leaf indices of the objects whose line weight could not be
-    /// kept under `TransformOptions::scale_stroke_width` `false` (a form
-    /// XObject, or a path whose run holds an operator the operand rewrite
-    /// cannot carry): their stroke scaled with them. Empty for every
-    /// other form verb. Sorted, one entry per object.
-    pub stroke_width_changed: Vec<usize>,
-}
-
-/// What a form edit commits besides the form's new content.
-#[derive(Debug, Default)]
-struct FormExtras {
-    /// Resource objects written in the same command.
-    writes: Vec<ObjectWrite>,
-    /// The form's dictionary, when a binding went inside it.
-    form_dict: Option<Dict>,
-    disclosures: Vec<String>,
-}
-
-/// How far one form XObject reaches — the measured pair behind
-/// [`FormSurgeryOutcome`]'s disclosure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FormReach {
-    invocations: usize,
-    pages: usize,
-}
-
 /// Everything one button widget's artwork is drawn FROM
 /// ([`EditSession::build_button_states`]).
 ///
@@ -13558,6 +12906,14 @@ impl std::fmt::Debug for TextWalkCache {
             .field("records", &self.recs.len())
             .finish_non_exhaustive()
     }
+}
+
+/// How far one form XObject reaches: the measured pair behind
+/// [`FormSurgeryOutcome`]'s disclosure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FormReach {
+    invocations: usize,
+    pages: usize,
 }
 
 #[derive(Debug)]

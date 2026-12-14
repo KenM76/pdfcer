@@ -39,17 +39,8 @@ impl ObjectsMut<'_> {
         page_index: usize,
         object_index: usize,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::DeleteObject, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            Ok(crate::vector::plan_delete(stream, obj)?)
-        })
+        pdfcer_vector::verbs::delete::delete_object(&mut *self.session, page_index, object_index)
+            .map_err(EditError::from)
     }
 
     /// Delete **several objects at once** from page `page_index`, as ONE
@@ -99,23 +90,8 @@ impl ObjectsMut<'_> {
         page_index: usize,
         object_indices: &[usize],
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::DeleteObject, page_index, |stream, model| {
-            let count = model.objects.len();
-            // Resolve EVERY index before planning anything, so an
-            // out-of-range one refuses the call rather than deleting the
-            // prefix that happened to resolve.
-            let objs = object_indices
-                .iter()
-                .map(|&i| {
-                    model
-                        .objects
-                        .get(i)
-                        .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(crate::vector::plan_delete_many(stream, &objs)?)
-        })
+        pdfcer_vector::verbs::delete::delete_objects(&mut *self.session, page_index, object_indices)
+            .map_err(EditError::from)
     }
 
     /// **Delete objects inside a form XObject** — the form-scoped twin of
@@ -138,27 +114,11 @@ impl ObjectsMut<'_> {
         page_index: usize,
         leaf_indices: &[usize],
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        let siblings = this.leaf_siblings(page_index, leaf_indices)?;
-        let Some(&first) = leaf_indices.first() else {
-            return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
-        };
-        this.form_surgery_inner(
-            CommandKind::DeleteObject,
+        pdfcer_vector::verbs::delete::delete_objects_in_form(
+            &mut *self.session,
             page_index,
-            first,
-            |stream, model, _| {
-                let count = model.objects.len();
-                let objs = siblings
-                    .iter()
-                    .map(|&i| {
-                        model.objects.get(i).ok_or(
-                            crate::vector::VectorEditError::ObjectOutOfRange { index: i, count },
-                        )
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok(crate::vector::plan_delete_many(stream, &objs)?)
-            },
+            leaf_indices,
         )
+        .map_err(EditError::from)
     }
 }

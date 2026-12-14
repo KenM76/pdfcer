@@ -53,6 +53,7 @@ pub use pdfcer_geom::lines;
 /// whether two of them are parallel or meet at an angle — the pick model a
 /// CAD-style "dimension between these two edges" workflow needs.
 pub mod linepick;
+pub mod outcome;
 mod path_geom;
 #[doc(hidden)] // workspace-internal: resource renaming for pdfcer-core, not API
 pub mod rename;
@@ -72,6 +73,8 @@ mod stroke_style;
 #[doc(hidden)] // workspace-internal: used by pdfcer-core's vector module, not API
 pub mod text_inherited;
 pub mod text_locate;
+#[doc(hidden)]
+pub mod verbs;
 
 pub use centerline::{
     CENTERLINE_ASPECT_THRESHOLD, CenterlineCandidate, derive_from_path, page_candidates,
@@ -112,6 +115,10 @@ pub use hit::{
     hit_test_text_runs_of, subpath_bounds,
 };
 pub use image_hit::{DocumentImageAlpha, ImageAlpha, ImageAlphaCache, NoImageAlpha};
+pub use outcome::{
+    FormExtras, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
+    TransformOutcome,
+};
 pub use restack::{RestackLimit, RestackLimitReason, RestackOutcome, StackMove};
 pub use snap::{
     AxisConstraint, MAX_CANDIDATES, MAX_NEIGHBOURHOOD_SEGMENTS, SNAP_FLATTEN_STEPS, SnapCandidate,

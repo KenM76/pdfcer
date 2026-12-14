@@ -56,50 +56,13 @@ impl ObjectsMut<'_> {
         fill: Option<crate::annot_author::Color>,
         stroke: Option<crate::annot_author::Color>,
     ) -> Result<PaintOutcome, EditError> {
-        let this = &mut *self.session;
-        let model = this.objects_mut().page_objects(page_index)?;
-        let count = model.objects.len();
-
-        let mut accepted: Vec<usize> = Vec::new();
-        let mut refused: Vec<PaintRefusal> = Vec::new();
-        for &i in object_indices {
-            let obj = model
-                .objects
-                .get(i)
-                .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })?;
-            match form_paint::paint_refusal(obj, i, fill.is_some(), stroke.is_some()) {
-                Some(r) => refused.push(r),
-                None => accepted.push(i),
-            }
-        }
-
-        if accepted.is_empty() {
-            return Ok(PaintOutcome {
-                changed: Vec::new(),
-                refused,
-                disclosures: Vec::new(),
-            });
-        }
-
-        let targets = accepted.clone();
-        this.vector_surgery(CommandKind::SetObjectPaint, page_index, |stream, model| {
-            let count = model.objects.len();
-            let objs = targets
-                .iter()
-                .map(|&i| {
-                    model
-                        .objects
-                        .get(i)
-                        .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(crate::vector::plan_recolour(stream, &objs, fill, stroke)?)
-        })?;
-
-        Ok(PaintOutcome {
-            changed: accepted,
-            refused,
-            disclosures: Vec::new(),
-        })
+        pdfcer_vector::verbs::paint::set_object_paint(
+            &mut *self.session,
+            page_index,
+            object_indices,
+            fill,
+            stroke,
+        )
+        .map_err(EditError::from)
     }
 }

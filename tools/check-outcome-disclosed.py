@@ -200,7 +200,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # afterwards -- the `EditReport` lesson was that a struct outside this list
     # is a struct whose fields can be dropped on the floor while the gate
     # reports clean.
-    ("crates/pdfcer-core/src/edit.rs", "TransformOutcome"),
+    ("crates/pdfcer-vector/src/outcome.rs", "TransformOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "PasteOutcome"),
     # `Pass 183.0`. Not named `*Outcome`, and it is the strongest case on the
     # list: every field of `SubmitDisclosure` describes something a
