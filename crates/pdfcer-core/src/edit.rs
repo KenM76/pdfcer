@@ -187,7 +187,6 @@ mod form_paint;
 mod form_transform;
 mod free_text_preview;
 mod group_unit;
-mod insert_fields;
 mod insert_outline;
 mod markup_snap;
 mod node_shape;
@@ -410,15 +409,7 @@ pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
 }
 
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
-/// Internal result of the `/AcroForm` half of a merge.
-#[derive(Debug, Clone, Copy, Default)]
-struct AcroFormMerge {
-    merged: usize,
-    renamed: usize,
-    created: bool,
-}
-
-use pdfcer_pageops::verbs::{DestMerge, OcMerge, unique_dest_key};
+use pdfcer_pageops::verbs::{AcroFormMerge, DestMerge, OcMerge, unique_dest_key};
 
 /// Refuse a field a clip cannot carry: one with no widget, or a signed
 /// signature field.
@@ -11422,78 +11413,15 @@ impl EditSession {
 
     /// Merge the source's `/AcroForm` field tree into this document's,
     /// renaming top-level collisions. Writes into `scratch`; commits nothing.
-    ///
-    /// Returns what happened, for [`MergeOutcome`].
     fn merge_acroform(
         &mut self,
         source: &DocumentView<'_>,
         mapping: &mut BTreeMap<ObjId, ObjId>,
         scratch: &mut BTreeMap<ObjId, Object>,
     ) -> Result<AcroFormMerge, EditError> {
-        let Some(src_form) = source
-            .graph()
-            .catalog_dict()
-            .and_then(|c| {
-                c.get(b"AcroForm")
-                    .map(|o| source.graph().resolve(o).clone())
-            })
-            .and_then(|o| o.as_dict().cloned())
-        else {
-            return Ok(AcroFormMerge::default());
-        };
-        let Some(Object::Array(src_fields)) = src_form
-            .get(b"Fields")
-            .map(|o| source.graph().resolve(o).clone())
-        else {
-            return Ok(AcroFormMerge::default());
-        };
-        // A PERFORMANCE guard, not a correctness one — said plainly because a
-        // sabotage run proved it: deleting this changes no observable
-        // behaviour, since the `new_field_ids.is_empty()` check below already
-        // declines to touch the catalog. What it saves is building `taken`,
-        // which parses the whole target AcroForm. Kept, and labelled, so the
-        // next reader does not mistake a redundant branch for a load-bearing
-        // one and reason from it.
-        if src_fields.is_empty() {
-            return Ok(AcroFormMerge::default());
-        }
-
-        // Root names already spoken for in the TARGET, read before anything
-        // is imported so an arrival cannot collide with another arrival's
-        // renamed form. Root names, not full names: see `taken_root_names`.
-        let mut taken = insert_fields::taken_root_names(&self.graph());
-
-        let mut out = AcroFormMerge::default();
-        let mut new_field_ids: Vec<Object> = Vec::new();
-        for entry in &src_fields {
-            let Object::Reference(src_id) = entry else {
-                continue;
-            };
-            let new_id = self.import_object(source, *src_id, mapping, scratch)?;
-            let Some(Object::Dict(field)) = scratch.get_mut(&new_id) else {
-                continue;
-            };
-            // §12.7.3.1: the fully qualified name IS the identity, so a
-            // duplicate root makes one field of two and filling either fills
-            // both. The copy dropped `/Parent`, which is right: it is top level.
-            out.renamed += usize::from(insert_fields::rename_if_taken(field, &mut taken));
-            field.remove(b"Parent");
-            // Every kid's `/Parent`, at every depth, or inheritance of `/FT`,
-            // `/Ff`, `/V` and `/DA` (§12.7.3.2) stops at the first level.
-            insert_fields::reparent_subtree(new_id, scratch);
-            new_field_ids.push(Object::Reference(new_id));
-            out.merged += 1;
-        }
-        if new_field_ids.is_empty() {
-            return Ok(out);
-        }
-        let src_sig = match src_form.get(b"SigFlags") {
-            Some(Object::Integer(n)) => *n,
-            _ => 0,
-        };
-        out.created =
-            self.splice_acroform(source, &src_form, new_field_ids, src_sig, mapping, scratch)?;
-        Ok(out)
+        Ok(pdfcer_pageops::verbs::merge_acroform(
+            self, source, mapping, scratch,
+        )?)
     }
 
     /// [`Self::insert_pages_with_options`]'s body; the caller ends the page
@@ -11526,9 +11454,14 @@ impl EditSession {
 
         // After the page copy, so `mapping` already holds the widgets and a
         // field's `/Kids` resolve to them rather than to duplicates.
-        let carry = self.carry_inserted_fields(source, &mut mapping, &mut scratch)?;
+        let carry =
+            pdfcer_pageops::verbs::carry_inserted_fields(self, source, &mut mapping, &mut scratch)?;
         let (orphaned_widgets, orphaned_widgets_unrecoverable) =
-            insert_fields::count_orphans(&new_page_ids, &carry.claimed, &scratch);
+            pdfcer_forms::verbs::insert_fields::count_orphans(
+                &new_page_ids,
+                &carry.claimed,
+                &scratch,
+            );
 
         let outline =
             self.carry_inserted_outline(source, opts, &new_page_ids, &mut mapping, &mut scratch)?;
@@ -11586,19 +11519,6 @@ impl EditSession {
             ce_dimension_sidecar_newer: dims.sidecar_newer,
             separations: pdfcer_pageops::verbs::page_import_separations(self),
         })
-    }
-
-    /// [`pdfcer_pageops::verbs::import_object`] over this session.
-    fn import_object(
-        &mut self,
-        source: &DocumentView<'_>,
-        id: ObjId,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<ObjId, EditError> {
-        Ok(pdfcer_pageops::verbs::import_object(
-            self, source, id, mapping, scratch,
-        )?)
     }
 
     /// [`pdfcer_pageops::verbs::import_value`] over this session.

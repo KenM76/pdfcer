@@ -6,6 +6,7 @@
 
 mod boxes;
 mod delete;
+mod fields_carry;
 mod import;
 mod labels;
 mod merge_carry;
@@ -19,6 +20,9 @@ mod tabs;
 
 pub use boxes::{resize_pages, set_crop_boxes, set_media_box, set_media_boxes};
 pub use delete::delete_pages_with_labels;
+pub use fields_carry::{
+    AcroFormMerge, FieldCarry, carry_inserted_fields, merge_acroform, splice_acroform,
+};
 pub use import::{
     PageImportGuard, PageImportHost, PageImportReport, begin_page_import, import_object,
     import_pages, import_value, page_import_report, page_import_separations,
