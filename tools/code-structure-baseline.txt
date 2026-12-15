@@ -239,7 +239,6 @@ fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 90
 fn pdfcer-core/src/edit/annot_handle/resize.rs::resize_annotation | 515
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_markup_style | 214
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_text_annot_style | 127
-fn pdfcer-core/src/edit/form_handle/error.rs::from | 81
 fn pdfcer-core/src/edit/form_handle/field_edit.rs::edit_field | 520
 fn pdfcer-core/src/edit/form_handle/structure.rs::flatten_fields | 214
 fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413

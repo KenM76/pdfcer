@@ -17,12 +17,7 @@ impl From<F> for EditError {
                 article,
                 kind,
                 trigger,
-            } => Self::FieldScriptWrongFieldType {
-                name,
-                article,
-                kind,
-                trigger,
-            },
+            } => script_wrong_field_type(name, [article, kind, trigger]),
             F::FieldScriptOperandUnusable { name, operand, why } => {
                 Self::FieldScriptOperandUnusable { name, operand, why }
             }
@@ -86,6 +81,17 @@ impl From<F> for EditError {
             F::Widget(w) => w.into(),
             F::Authoring(a) => a.into(),
         }
+    }
+}
+
+/// `FieldScriptWrongFieldType`, from its three static phrases as `[article, kind, trigger]`.
+fn script_wrong_field_type(name: String, words: [&'static str; 3]) -> EditError {
+    let [article, kind, trigger] = words;
+    EditError::FieldScriptWrongFieldType {
+        name,
+        article,
+        kind,
+        trigger,
     }
 }
 
