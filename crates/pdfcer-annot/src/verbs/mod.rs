@@ -166,7 +166,7 @@ fn check_certification(core: &SessionCore) -> Result<(), AnnotEditError> {
 
 /// The certification gate for annotation changes: permissive at `/P 3`
 /// (§12.8.2.2 Table 254).
-fn check_certification_for_annotation(core: &SessionCore) -> Result<(), AnnotEditError> {
+pub fn check_certification_for_annotation(core: &SessionCore) -> Result<(), AnnotEditError> {
     match census(core).annotation_refusal() {
         Some(permission) => Err(AnnotEditError::CertificationForbidsChange { permission }),
         None => Ok(()),

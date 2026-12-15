@@ -9,6 +9,7 @@
 
 mod acroform;
 pub mod appearance;
+pub mod link;
 mod button;
 pub mod button_look;
 pub mod button_redraw;
