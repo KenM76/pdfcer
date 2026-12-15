@@ -236,7 +236,7 @@ fn pdfcer-core/src/edit.rs::unshare_form | 129
 fn pdfcer-core/src/edit.rs::write_markup_note | 217
 fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
 fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 90
-fn pdfcer-core/src/edit/annot_handle/resize.rs::resize_annotation | 515
+fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_markup_style | 214
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_text_annot_style | 127
 fn pdfcer-core/src/edit/form_handle/field_edit.rs::edit_field | 520

@@ -11,6 +11,7 @@ pub mod host;
 pub mod listing;
 pub mod moving;
 pub mod paint;
+pub mod resize;
 pub mod surgery;
 pub mod transform;
 

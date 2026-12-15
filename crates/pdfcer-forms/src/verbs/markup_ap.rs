@@ -145,8 +145,7 @@ pub fn measure_free_text_multiline(
 /// size as a `Tf` operand, the label as the string a `Tj` shows. Reading
 /// them back is the same move `measure_free_text_multiline` makes for a
 /// `/FreeText`'s wrap setting.
-pub fn recover_stamp_parameters(
-    core: &SessionCore, annot: &Dict) -> Option<(String, f64)> {
+pub fn recover_stamp_parameters(core: &SessionCore, annot: &Dict) -> Option<(String, f64)> {
     stamp_parameters_of(core, annot).map(|p| (p.label, p.size))
 }
 
@@ -157,8 +156,7 @@ pub fn recover_stamp_parameters(
 /// ONE implementation: a read-only caller (`list-annotations`) reaches the
 /// same parse through a plain document's bytes, and two copies of a parse
 /// are two chances to disagree about what a stamp says.
-pub fn stamp_parameters_of(
-    core: &SessionCore, annot: &Dict) -> Option<StampLabelParameters> {
+pub fn stamp_parameters_of(core: &SessionCore, annot: &Dict) -> Option<StampLabelParameters> {
     stamp_label_parameters_in(
         core,
         StreamSource::Split {
@@ -169,8 +167,7 @@ pub fn stamp_parameters_of(
     )
 }
 
-pub fn appearance_matches(
-    core: &SessionCore, annot: &Dict, expected: &[u8]) -> bool {
+pub fn appearance_matches(core: &SessionCore, annot: &Dict, expected: &[u8]) -> bool {
     let Some(ap_id) = existing_appearance_id(annot) else {
         return false;
     };
@@ -218,7 +215,8 @@ pub fn appearance_matches(
 /// [`AnnotEditError::AppearanceHasStates`] — `/AP` `/N` is a subdictionary
 /// of appearance states rather than a single stream (§12.5.5).
 /// [`AnnotEditError::PageTree`].
-pub fn appearance_slot(core: &SessionCore,
+pub fn appearance_slot(
+    core: &SessionCore,
     annot_id: ObjId,
     annot: &Dict,
 ) -> Result<AppearanceSlot, AnnotEditError> {
@@ -268,7 +266,7 @@ pub fn appearance_slot(core: &SessionCore,
             }
             if Some(ap_id)
                 == core
-            .value(other_id)
+                    .value(other_id)
                     .and_then(Object::as_dict)
                     .and_then(existing_appearance_id)
             {

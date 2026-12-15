@@ -397,7 +397,7 @@ pub use pdfcer_forms::verbs::author_spec::{
 };
 use pdfcer_forms::verbs::author_spec::{border_dict, choice_opt_array, dash_array};
 
-use pdfcer_forms::verbs::markup_ap::{self, AppearanceSlot, apply_stamp_parameters, scale_flat};
+use pdfcer_forms::verbs::markup_ap::{self, AppearanceSlot, apply_stamp_parameters};
 
 /// Refuse, before anything is written, a [`TextAnnotStyle`] property the
 /// annotation's subtype does not have (`Pass 258.0`: a swallowed request is

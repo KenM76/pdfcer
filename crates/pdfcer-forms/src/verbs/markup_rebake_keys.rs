@@ -4,6 +4,7 @@
 //! that property (decision 228, clone-then-patch).
 
 use crate::annot_author::BorderDash;
+use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, Object};
 
 /// Style keys a re-bake writes whose ABSENCE already means the value the
@@ -93,6 +94,21 @@ pub fn keep_source_keys(
     let added = patch_border(current, source_bs, updated, width, rewrites.dash.as_ref());
     restore_order(current, updated);
     added
+}
+
+/// [`keep_source_keys`] with `current`'s `/BS` and width read through `graph`.
+pub fn keep_markup_source_keys<G: ObjectGraph + ?Sized>(
+    graph: &G,
+    current: &Dict,
+    updated: &mut Dict,
+    rewrites: &Rewrites,
+) -> AddedKey {
+    let source_bs = match current.get(b"BS").map(|o| graph.resolve(o)) {
+        Some(Object::Dict(bs)) => Some(bs.clone()),
+        _ => None,
+    };
+    let width = crate::annot_author::read_border_width(graph, current);
+    keep_source_keys(current, source_bs.as_ref(), updated, width, rewrites)
 }
 
 fn redrawn_width(updated: &Dict) -> Option<f64> {
