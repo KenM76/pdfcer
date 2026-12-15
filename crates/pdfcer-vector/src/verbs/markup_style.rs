@@ -198,6 +198,8 @@ fn read_text_spec(
     })
 }
 
+/// Restyle a sticky note, stamp or free-text box and re-bake its appearance,
+/// refusing properties the subtype lacks. One undoable command.
 pub fn set_text_annot_style<H: SessionHost + ?Sized>(
     host: &mut H,
     annot_id: ObjId,
@@ -356,6 +358,9 @@ fn write_markup_style_keys(
     }
 }
 
+/// Restyle a markup annotation (stroke, interior, width, dash, endings,
+/// border effect, opacity) and re-bake its appearance, naming everything the
+/// bake cannot reproduce in the returned change. One undoable command.
 pub fn set_markup_style<H: SessionHost + ?Sized>(
     host: &mut H,
     quad_point_order: QuadPointOrder,

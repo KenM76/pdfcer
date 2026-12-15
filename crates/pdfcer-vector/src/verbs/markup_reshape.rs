@@ -606,6 +606,9 @@ pub fn reshape_ink_preview(
     ink_plan(core, quad_point_order, annot_id, edit).map(|p| p.forecast)
 }
 
+/// Move, insert or remove one vertex of a polygon, polyline or line, re-baking
+/// its appearance from the new geometry; the refusal matrix is `reshape_spec`.
+/// `modified` is written to `/M` verbatim when `Some`. One undoable command.
 pub fn reshape_annotation<H: SessionHost + ?Sized>(
     host: &mut H,
     quad_point_order: QuadPointOrder,
@@ -671,6 +674,8 @@ pub fn reshape_annotation<H: SessionHost + ?Sized>(
     Ok(report)
 }
 
+/// Move, insert or remove one ink point or stroke, re-baking the appearance.
+/// `modified` is written to `/M` verbatim when `Some`. One undoable command.
 pub fn reshape_ink<H: SessionHost + ?Sized>(
     host: &mut H,
     quad_point_order: QuadPointOrder,
