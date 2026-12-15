@@ -129,11 +129,11 @@ pub fn settle_pdfa_widgets<H: SessionHost + ?Sized>(
                     &mut writes,
                 )?;
                 settle_button_state(id, on.as_deref(), field, &mut writes);
-                drawn += 1;
+                drawn = drawn.saturating_add(1);
             }
             (Some(Fill::Empty | Fill::Button { .. }), _) => {
                 write_empty_appearance(host, id, owner.map(|(_, w)| w), &mut writes)?;
-                empty += 1;
+                empty = empty.saturating_add(1);
             }
             (None, _) => disclosures.push(format!(
                 "Radio button {id} R has no appearance and no on-state name; it was left."
@@ -197,7 +197,7 @@ fn promote_direct_widgets<H: SessionHost + ?Sized>(
             });
             *item = Object::Reference(id);
             changed = true;
-            moved += 1;
+            moved = moved.saturating_add(1);
         }
         if !changed {
             continue;

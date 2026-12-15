@@ -157,11 +157,11 @@ fn step_flatten<H: FixupHost>(
     match host.flatten_transparency(pages, options, flattener) {
         Ok(r) => {
             for p in r.pages.iter().filter(|p| p.mode.is_some()) {
-                step.wrote(1, format!("Flattened page {}.", p.page + 1));
+                step.wrote(1, format!("Flattened page {}.", p.page.saturating_add(1)));
                 for a in &p.annotations_left {
                     step.not_done.push(format!(
                         "Page {}: annotation {a} still uses transparency.",
-                        p.page + 1
+                        p.page.saturating_add(1)
                     ));
                 }
                 step.disclosures.extend(p.notes.iter().cloned());
@@ -187,7 +187,7 @@ fn step_hairlines<H: FixupHost>(
                 format!("Widened {} stroke(s) to {min} pt.", r.changed),
             );
             for (page, why) in r.skipped {
-                step.not_done.push(format!("Page {}: {why}", page + 1));
+                step.not_done.push(format!("Page {}: {why}", page.saturating_add(1)));
             }
             step.disclosures.extend(r.disclosures);
             step
