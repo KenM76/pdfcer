@@ -128,6 +128,7 @@ pub mod scale_patterns;
 pub mod scale_refusal;
 pub mod separation;
 pub mod shared_measure;
+pub(crate) mod shared_object;
 pub mod split;
 pub mod tab_order;
 #[doc(hidden)]

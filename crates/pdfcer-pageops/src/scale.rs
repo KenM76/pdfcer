@@ -205,6 +205,13 @@ pub struct ScaleReport {
     /// Shared measures the scaled pages now point at an existing, matching
     /// measure instead.
     pub measures_reused: usize,
+    /// Viewports (`/VP` entries) shared with an unscaled page, copied for the
+    /// scaled page so the unscaled page's viewport stays where it was.
+    pub viewports_copied: usize,
+    /// Annotations shared with an unscaled page, copied for the scaled page
+    /// (the copy's `/P` names the scaled page; its `/StructParent` and
+    /// `/NM` are not carried, as each must be unique to one annotation).
+    pub annotations_copied: usize,
     /// Page-level patterns whose `/Matrix` could not be read, left as they
     /// were; their fills keep the old scale and offset.
     pub patterns_unchanged: usize,

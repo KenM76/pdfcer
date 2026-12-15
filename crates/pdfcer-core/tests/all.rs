@@ -274,6 +274,7 @@ mod running_text;
 mod scale_patterns;
 mod scale_redaction;
 mod scale_shared_measure;
+mod scale_shared_objects;
 mod scattered_text_hit;
 mod screen_annotation;
 mod search_rotated;

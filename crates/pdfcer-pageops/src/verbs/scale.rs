@@ -16,7 +16,7 @@ use super::boxes::normalize_media_box;
 use super::{PageEditError, check_certification, distinct_sorted};
 use crate::scale_refusal::ScaleRefusal;
 use crate::shared_measure::SharedMeasure;
-use crate::{scale, scale_patterns, shared_measure};
+use crate::{scale, scale_patterns, shared_measure, shared_object};
 
 /// `PageOpsMut::scale_pages`. `ce_annots` names the annotations of the
 /// host's ce dimensions, which refuse a scale; it is asked only once there
@@ -46,6 +46,7 @@ pub fn scale_pages<H: SessionHost + ?Sized>(
 
     let mut work = ScaleWork::new(*request, ce_annots);
     work.outside = shared_measure::outside_users(host.core(), &pages, &targets);
+    work.outside_objects = shared_object::outside_objects(host.core(), &pages, &targets);
     for &index in &targets {
         if let Some(page) = pages.get(index) {
             work.refuse_unmovable_redactions(host.core(), index, page)?;
@@ -91,6 +92,11 @@ struct ScaleWork {
     seen: HashSet<ObjId>,
     /// Measures a page outside the selection also uses.
     outside: HashSet<ObjId>,
+    /// Viewports, annotations and their arrays a page outside the selection
+    /// also holds.
+    outside_objects: HashSet<ObjId>,
+    /// The page being planned.
+    page_id: ObjId,
     /// What each (measure, new factor) pair became.
     measures: HashMap<(ObjId, u64), ObjId>,
     /// The factor each measure was rescaled in place at.
@@ -123,6 +129,8 @@ impl ScaleWork {
             pending: BTreeMap::new(),
             seen: HashSet::new(),
             outside: HashSet::new(),
+            outside_objects: HashSet::new(),
+            page_id: ObjId::new(0, 0),
             measures: HashMap::new(),
             in_place: HashMap::new(),
             page_index: 0,
@@ -143,6 +151,7 @@ impl ScaleWork {
     ) -> Result<(), PageEditError> {
         let id = page.id;
         self.page_index = index;
+        self.page_id = id;
         let Object::Dict(mut dict) = read(core, &self.pending, &Object::Reference(id)) else {
             return Err(PageEditError::NotADictionary { id, key: "Scale" });
         };
@@ -415,13 +424,24 @@ impl ScaleWork {
         let (mut moved_count, mut measures) = (0, 0);
         let mut direct_changed = false;
         for entry in &mut annots {
-            let aid = entry.as_reference();
-            if aid.is_some_and(|aid| !self.seen.insert(aid)) {
+            let mut aid = entry.as_reference();
+            let shared = aid.is_some_and(|a| self.outside_objects.contains(&a));
+            if !shared && aid.is_some_and(|aid| !self.seen.insert(aid)) {
                 continue;
             }
             let resolved = read(core, &self.pending, entry);
-            let Some(ad) = resolved.as_dict() else {
+            let Some(original) = resolved.as_dict() else {
                 continue;
+            };
+            let copy;
+            let ad = match aid.filter(|_| shared) {
+                Some(shared_id) => {
+                    let (id, dict) = self.copy_annotation(core, shared_id, original)?;
+                    *entry = Object::Reference(id);
+                    (aid, copy, direct_changed) = (Some(id), dict, true);
+                    &copy
+                }
+                None => original,
             };
             let out = scale::transform_annotation(&|o| read(core, &self.pending, o), ad, placement);
             let moved = out.is_some();
@@ -429,7 +449,7 @@ impl ScaleWork {
             if self.rescale_measure(core, &mut holder, placement.scale)? {
                 measures += 1;
             }
-            if !moved && &holder == ad {
+            if !moved && &holder == ad && !shared {
                 continue;
             }
             if moved {
@@ -446,7 +466,7 @@ impl ScaleWork {
             }
         }
         if direct_changed {
-            self.put_array(dict, b"Annots", annots);
+            self.put_array(core, dict, b"Annots", annots)?;
         }
         Ok((moved_count, measures))
     }
@@ -470,23 +490,36 @@ impl ScaleWork {
         };
         let mut direct = false;
         for item in &mut items {
-            let iid = item.as_reference();
-            if iid.is_some_and(|i| !self.seen.insert(i)) {
+            let mut iid = item.as_reference();
+            let shared = is_viewport && iid.is_some_and(|i| self.outside_objects.contains(&i));
+            if !shared && iid.is_some_and(|i| !self.seen.insert(i)) {
                 continue;
             }
             let resolved = read(core, &self.pending, item);
             let Some(d) = resolved.as_dict() else {
                 continue;
             };
-            let r = |o: &Object| read(core, &self.pending, o);
-            let moved = if is_viewport {
-                scale::transform_viewport(&r, d, placement)
+            let copy = if shared {
+                Some(shared_object::copy_viewport(core, d).ok_or(self.not_copied())?)
             } else {
-                scale::transform_bead(&r, d, placement)
+                None
+            };
+            let r = |o: &Object| read(core, &self.pending, o);
+            let source = copy.as_ref().unwrap_or(d);
+            let moved = if is_viewport {
+                scale::transform_viewport(&r, source, placement)
+            } else {
+                scale::transform_bead(&r, source, placement)
             };
             let Some(mut moved) = moved else {
                 continue;
             };
+            if shared {
+                let id = self.alloc(core)?;
+                self.report.viewports_copied += 1;
+                *item = Object::Reference(id);
+                (iid, direct) = (Some(id), true);
+            }
             if is_viewport && self.rescale_measure(core, &mut moved, placement.scale)? {
                 measures += 1;
             }
@@ -501,19 +534,72 @@ impl ScaleWork {
             }
         }
         if direct {
-            self.put_array(dict, key, items);
+            self.put_array(core, dict, key, items)?;
         }
         Ok(measures)
     }
 
-    /// Put `items` back where `dict`'s `key` holds its array.
-    fn put_array(&mut self, dict: &mut Dict, key: &[u8], items: Vec<Object>) {
+    /// Put `items` back where `dict`'s `key` holds its array; an array a
+    /// page outside the selection also holds is left alone and this page
+    /// gets a new one.
+    fn put_array(
+        &mut self,
+        core: &mut SessionCore,
+        dict: &mut Dict,
+        key: &[u8],
+        items: Vec<Object>,
+    ) -> Result<(), PageEditError> {
         match dict.get(key).and_then(Object::as_reference) {
-            Some(id) => {
+            Some(id) if !self.outside_objects.contains(&id) => {
                 self.pending.insert(id, Object::Array(items));
+            }
+            Some(_) => {
+                let id = self.alloc(core)?;
+                self.pending.insert(id, Object::Array(items));
+                dict.insert(Name::from(key), Object::Reference(id));
             }
             None => dict.insert(Name::from(key), Object::Array(items)),
         }
+        Ok(())
+    }
+
+    fn alloc(&self, core: &mut SessionCore) -> Result<ObjId, PageEditError> {
+        let number = core
+            .alloc_number()
+            .ok_or(PageEditError::ObjectNumbersExhausted)?;
+        Ok(ObjId::new(number, 0))
+    }
+
+    fn not_copied(&self) -> PageEditError {
+        ScaleRefusal::ViewportNotCopied {
+            page_index: self.page_index,
+        }
+        .into()
+    }
+
+    /// The copy of annotation `original` (object `shared_id`, also held by
+    /// an unscaled page) for the page being scaled, under a new object
+    /// number. Refused when it is linked to a pop-up, reply or field.
+    fn copy_annotation(
+        &mut self,
+        core: &mut SessionCore,
+        shared_id: ObjId,
+        original: &Dict,
+    ) -> Result<(ObjId, Dict), PageEditError> {
+        let refused = || {
+            PageEditError::from(ScaleRefusal::SharedAnnotation {
+                page_index: self.page_index,
+                object: shared_id,
+            })
+        };
+        if shared_object::is_linked_annotation(original) {
+            return Err(refused());
+        }
+        let copy =
+            shared_object::copy_annotation(core, original, self.page_id).ok_or_else(refused)?;
+        let id = self.alloc(core)?;
+        self.report.annotations_copied += 1;
+        Ok((id, copy))
     }
 
     /// The content streams to wrap: a stream, an array, or a reference to

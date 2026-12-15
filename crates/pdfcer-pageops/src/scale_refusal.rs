@@ -62,4 +62,25 @@ pub enum ScaleRefusal {
         /// 0-based page index.
         page_index: usize,
     },
+    /// An annotation on a selected page is shared with an unscaled page and
+    /// cannot be copied without leaving a pop-up, reply or field link
+    /// pointing at the wrong annotation.
+    #[error(
+        "page {} shares annotation {} with a page that is not being scaled, and it is linked \
+         to a pop-up, reply or form field, so it can't be copied for this page",
+        page_index + 1,
+        object.num
+    )]
+    SharedAnnotation {
+        /// 0-based page index.
+        page_index: usize,
+        /// The shared annotation.
+        object: ObjId,
+    },
+    /// A viewport shared with an unscaled page could not be copied.
+    #[error("page {} has a viewport that could not be copied", page_index + 1)]
+    ViewportNotCopied {
+        /// 0-based page index.
+        page_index: usize,
+    },
 }

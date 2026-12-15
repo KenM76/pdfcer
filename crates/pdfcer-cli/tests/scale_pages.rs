@@ -264,7 +264,7 @@ fn shared_scale_pair() -> Vec<u8> {
     ])
 }
 
-fn scale_first_page(input: &PathBuf, output: &PathBuf, choice: &str) -> Output {
+fn scale_first_page(input: &std::path::Path, output: &std::path::Path, choice: &str) -> Output {
     run(&[
         "scale-pages",
         input.to_str().unwrap(),
@@ -342,5 +342,39 @@ fn matching_measures_lists_the_scales_for_a_factor_read_only() {
     assert!(stdout.contains("matches=1"), "{stdout}");
     assert!(list("0.07").contains("matches=0"));
     assert_eq!(std::fs::read(&input).unwrap(), shared_scale_pair());
+    let _ = std::fs::remove_file(&input);
+}
+
+#[test]
+fn shared_viewport_and_annotation_copies_are_disclosed() {
+    let page =
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /VP [5 0 R] /Annots [6 0 R] >>";
+    let input = tmp("in-shared-objs.pdf");
+    let output = tmp("out-shared-objs.pdf");
+    std::fs::write(
+        &input,
+        build_pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".into(),
+            page.into(),
+            page.into(),
+            "<< /Type /Viewport /BBox [0 0 612 792] >>".into(),
+            "<< /Type /Annot /Subtype /Square /Rect [10 10 20 20] >>".into(),
+        ]),
+    )
+    .unwrap();
+    let out = scale_first_page(&input, &output, "new");
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    assert!(out.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("1 viewport(s) and 1 annotation(s)"),
+        "{stderr}"
+    );
+    assert!(stdout.contains("viewports_copied=1"), "{stdout}");
+    assert!(stdout.contains("annotations_copied=1"), "{stdout}");
+    let _ = std::fs::remove_file(&output);
     let _ = std::fs::remove_file(&input);
 }

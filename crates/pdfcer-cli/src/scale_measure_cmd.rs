@@ -123,6 +123,14 @@ pub(crate) fn print_notes(report: &ScaleReport) {
             report.geo_measures_unchanged
         );
     }
+    if report.viewports_copied + report.annotations_copied > 0 {
+        eprintln!(
+            "pdfcer: note: {} viewport(s) and {} annotation(s) shared with unscaled pages were \
+             copied for the scaled pages; the unscaled pages keep the originals (a copied \
+             annotation carries no /StructParent or /NM)",
+            report.viewports_copied, report.annotations_copied
+        );
+    }
     eprintln!(
         "pdfcer: measurement scales: {} rescaled in place, {} copied for the scaled pages \
          (shared with unscaled pages), {} reused",
@@ -133,7 +141,12 @@ pub(crate) fn print_notes(report: &ScaleReport) {
 /// The `key=value` fields the `scale-pages` summary line carries for scales.
 pub(crate) fn summary_fields(report: &ScaleReport) -> String {
     format!(
-        "measures_in_place={} measures_copied={} measures_reused={}",
-        report.measures_rescaled_in_place, report.measures_copied, report.measures_reused
+        "measures_in_place={} measures_copied={} measures_reused={} viewports_copied={} \
+         annotations_copied={}",
+        report.measures_rescaled_in_place,
+        report.measures_copied,
+        report.measures_reused,
+        report.viewports_copied,
+        report.annotations_copied
     )
 }

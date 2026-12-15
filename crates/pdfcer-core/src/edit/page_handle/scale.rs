@@ -43,8 +43,15 @@ impl PageOpsMut<'_> {
     /// at an existing measure that already carries the new factor (list the
     /// candidates with [`PageOps::matching_measures`]). Choose with
     /// [`ScaleRequest::with_shared_measure`](crate::pageops::ScaleRequest::with_shared_measure).
-    /// A viewport or annotation object itself shared with an unscaled page
-    /// is still moved in place.
+    ///
+    /// **Shared viewports and annotations.** A viewport or annotation that
+    /// is its own object and is also held by a page outside `indices` (or
+    /// an indirect `/VP` or `/Annots` array both hold) is never moved in
+    /// place: the scaled page gets a copy (the copy's `/P` names the scaled
+    /// page; a copied annotation carries neither `/StructParent` nor `/NM`,
+    /// each of which must be unique) and the unscaled page keeps the
+    /// original byte for byte. Counted in the report as viewports and
+    /// annotations copied.
     ///
     /// The report gives, per page, the scale factor, offset and mode (rule
     /// 4) plus counts of what moved, how many measures were rescaled in
@@ -69,6 +76,10 @@ impl PageOpsMut<'_> {
     ///   size would turn into a number a PDF cannot hold, and for a
     ///   `Reuse` target that is not a rectilinear measure or does not carry
     ///   the factor a page needs.
+    /// - [`EditError::ScaleRefused`] for a shared annotation that is linked
+    ///   to a pop-up, a reply or a form field (`/Popup`, `/IRT`, `/Parent`,
+    ///   a pop-up or widget), which a copy would leave pointing the wrong
+    ///   way; the error names the page and the annotation.
     /// - [`EditError::CertificationForbidsChange`], as
     ///   [`EditSession::rotate_pages`].
     /// - [`EditError::PageOutOfRange`], [`EditError::PageTree`],
