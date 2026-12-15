@@ -142,7 +142,7 @@ pub fn copy_selection(
             // object); count the links that loses so the paste can say so.
             if annot.in_reply_to.is_some() && !matches!(clipped, ClipAnnotation::Unsupported { .. })
             {
-                replies_unthreaded += 1;
+                replies_unthreaded = replies_unthreaded.saturating_add(1);
             }
             annotations.push(clipped);
         }
@@ -292,7 +292,7 @@ fn clip_import(core: &SessionCore, entry: &Object, out: &mut ClipContent) -> u32
         // A DIRECT resource value (legal, and common for a small
         // `/ExtGState`) has no identity: it gets a clip-local one.
         let clip_id = out.next;
-        out.next += 1;
+        out.next = out.next.saturating_add(1);
         let value = clip_value(core, entry, out);
         out.objects.insert(clip_id, ClipObject::new(value, None));
         return clip_id;
@@ -301,7 +301,7 @@ fn clip_import(core: &SessionCore, entry: &Object, out: &mut ClipContent) -> u32
         return *existing;
     }
     let clip_id = out.next;
-    out.next += 1;
+    out.next = out.next.saturating_add(1);
     out.mapping.insert(id, clip_id);
 
     let Some(owned) = core.value(id).cloned() else {
