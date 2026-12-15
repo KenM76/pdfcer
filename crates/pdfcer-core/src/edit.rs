@@ -25553,7 +25553,7 @@ fn markup_content_clip(
         Vec::new(),
         0,
     )
-
+}
 
 #[cfg(test)]
 mod password_purge_tests;
