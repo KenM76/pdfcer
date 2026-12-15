@@ -18,7 +18,7 @@ impl PageOpsMut<'_> {
     ///
     /// Pages first, then the field tree. That order is load-bearing: the
     /// field dictionaries are imported through the **same mapping table**
-    /// the pages used ([`PageSplice::mapping`]), so a field's `/Kids`
+    /// the pages used (`PageSplice::mapping`), so a field's `/Kids`
     /// resolve to the widgets already copied rather than to fresh
     /// duplicates. Importing fields first — or with a second mapping —
     /// silently doubles every widget, and the result renders correctly,

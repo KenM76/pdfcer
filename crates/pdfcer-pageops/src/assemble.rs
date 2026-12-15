@@ -1263,7 +1263,7 @@ impl Copier {
     /// numbering.
     ///
     /// `Ok(None)` propagates a barrier hit to the caller; see
-    /// [`Copier::map_reference`]. Exceeding [`MAX_COPY_DEPTH`] degrades
+    /// `Copier::map_reference`. Exceeding [`MAX_COPY_DEPTH`] degrades
     /// that sub-tree to `null` and counts it, rather than failing the
     /// whole operation — a hostile 200-deep array should cost the
     /// operator one broken value, not the extraction.
