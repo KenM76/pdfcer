@@ -94,7 +94,7 @@ pub struct ResizeOptions {
     /// any **non-uniform** scale.
     ///
     /// Whichever branch ran is reported in
-    /// [`AnnotationResize::appearance`].
+    /// `AnnotationResize::appearance`.
     pub allow_appearance_distortion: bool,
 }
 

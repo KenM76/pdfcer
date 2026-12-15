@@ -13,7 +13,7 @@ use crate::annot_author::{self, CaptionPosition};
 /// A **partial update to one widget's** properties (`Pass 134.0`) — the
 /// annotation half, independent per placement.
 ///
-/// See [`FieldEdit`] for why the two halves are separate types. In one
+/// See `FieldEdit` for why the two halves are separate types. In one
 /// sentence: a field with three widgets has one "required" and three
 /// borders.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -448,7 +448,7 @@ pub struct WidgetEditOutcome {
     /// `None` is the default and is a fact worth saying: an operator who
     /// dragged a box 3× larger and expected a heavier border needs telling it
     /// stayed at 1.0 pt. Same field, same meaning and same name as
-    /// [`AnnotationResize::stroke_width`], because the two verbs now take the
+    /// `AnnotationResize::stroke_width`, because the two verbs now take the
     /// same [`ResizeOptions`].
     ///
     /// Under a **non-uniform** scale there is no exact answer — PDF has one
@@ -464,7 +464,7 @@ pub struct WidgetEditOutcome {
     /// **A disclosure, not a statistic.** How many other widgets this field
     /// has that this edit did NOT touch.
     ///
-    /// Same reasoning as [`WidgetMove::siblings_left_behind`]: a field with
+    /// Same reasoning as `WidgetMove::siblings_left_behind`: a field with
     /// widgets on three pages looks like one thing to the operator, and
     /// changing one border while leaving two is a partial result that reads
     /// as a bug later unless it is said out loud.
