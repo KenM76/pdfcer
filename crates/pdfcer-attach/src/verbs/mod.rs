@@ -9,6 +9,9 @@
 mod attach;
 mod clip;
 mod detach;
+pub mod layer_oc;
+pub mod layer_order;
+pub mod layer_plan;
 
 pub use attach::attach_file_with;
 pub use clip::{copy_attachment, cut_attachment, paste_attachment};
@@ -39,6 +42,9 @@ pub enum AttachEditError {
     AttachmentTreeUnsupported,
     AttachmentNotFound,
     FieldObjectIsInPageTree { name: String, object: u32 },
+    LayerInMembership { layer: ObjId, ocmd: ObjId },
+    LayerHasWidget { layer: ObjId, annot: ObjId },
+    LayerContentNotRewritable { stream: ObjId, reason: &'static str },
 }
 
 impl From<PageTreeError> for AttachEditError {

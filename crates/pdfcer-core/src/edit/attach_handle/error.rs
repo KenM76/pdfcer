@@ -23,6 +23,11 @@ impl From<A> for EditError {
             A::FieldObjectIsInPageTree { name, object } => {
                 Self::FieldObjectIsInPageTree { name, object }
             }
+            A::LayerInMembership { layer, ocmd } => Self::LayerInMembership { layer, ocmd },
+            A::LayerHasWidget { layer, annot } => Self::LayerHasWidget { layer, annot },
+            A::LayerContentNotRewritable { stream, reason } => {
+                Self::LayerContentNotRewritable { stream, reason }
+            }
         }
     }
 }
