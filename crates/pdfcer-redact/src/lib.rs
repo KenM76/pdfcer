@@ -104,6 +104,8 @@ mod proof;
 #[doc(hidden)]
 pub mod quad_inset;
 mod vector;
+#[doc(hidden)]
+pub mod verbs;
 
 pub use decompose::{ContainerDecomposition, decompose_object_stream_containers};
 #[doc(hidden)] // workspace-internal: core's offpage and image callers
@@ -112,7 +114,6 @@ pub use geom::{Mat, RegionBox};
 use pdfcer_fonts::{fontdata, textstring, vartext};
 use pdfcer_image_codec as image_codec;
 use pdfcer_model::{content, document, filters, graph, object, page_tree, span, view, writer};
-use pdfcer_text::text_extract;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -129,9 +130,8 @@ use crate::vartext::Quadding;
 use crate::vector::{Paint as PathPaint, PathRecord};
 use crate::writer::content::{ContentBuilder, Paint, emit_literal_string, emit_number};
 use crate::writer::{SaveOptions, WriteError, save_full};
-use pdfcer_model::authoring::make_raw_stream;
-use pdfcer_model::device_color::Color;
-use pdfcer_text::text_extract::UnmappableCode;
+use pdfcer_model::{authoring::make_raw_stream, device_color::Color};
+use pdfcer_text::text_extract::{self, UnmappableCode};
 
 pub use crate::proof::{
     AbsenceVerdict, AbsenceVerification, MIN_VERIFIABLE_LEN, Residual, ResidualSite, verify_absence,

@@ -1531,8 +1531,10 @@ version = "0.196.0"
 dependencies = [
  "pdfcer-annot",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-image-codec",
  "pdfcer-model",
+ "pdfcer-session",
  "pdfcer-text",
  "thiserror",
 ]
