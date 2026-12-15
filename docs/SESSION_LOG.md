@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1935th filing) — `v0.197.0` PUBLISHED; `Pass 879.0`, `880.0`, `881.0` filed
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell):**
+- Annotated tag `v0.197.0` on `8ed4e33f` (1934th filing; bump `5f886802`), pushed. CI run `49561319431` green on `8ed4e33f`. Pre-release: combined verify on `ddb3aff9` (1933rd entry) plus 2,500 passed / 0 failed across the 14 changed crates it did not cover (compare, emf, geom, host, metadata, model, ocr, ocr-pins, optimize, render, samples, sign, structure, threed; `--all-features`).
+- Portable `D:\builds\pdfcer-20261215-0919-8ed4e33` (`pdfcer.exe` 58,761,728 B; total 74,718,705 B), revision `v0.196.0-148-g8ed4e33f`, not dirty; fresh-folder smoke passed (`--version` 0.197.0; `inspect`; `render-page` PNG 58,012 B; `rotate 90` incremental; `merge` of two files). GitHub release: 8 assets, `gh-release.py` PASS; zip 35,071,994 B; `ocr-addon-ocrs.zip` 11,352,337 B rebuilt; `ocr-addon-tesseract.zip` 4,483,685 B and `ocr-addon-ocrcer.zip` 3,789,155 B reused from `v0.196.0` (their inputs unchanged since `26c43906`; this worktree has no tesseract bundle or OCRcer checkout). OneDrive `pdfcer2` = 0.197.0 (6 items, 86,055,369 B), `pdfcer1` = 0.196.0. `verify-release.py` ok bar the standing "working tree clean" exception (untracked agent-memory files). Channel notice `open/notice_2026-12-15_release_v0.197.0.md`.
+- **Filed Next up (not started):** `Pass 879.0` (`X177`, safety defect: page scaling refuses a `/Redact` whose `/Rect` or `/QuadPoints` cannot be mapped in full, and never treats `/Redact` as NoZoom; plus the §12.9 `/F /F` default `/D` 16 if a reader exists), `Pass 880.0` (Ken: page scaling keeps measurement scales true; shared `/Measure` gets `Split` or `Reuse`, plus a matching-measures query; core + CLI, dialog is `pdfcer-gui`'s), `Pass 881.0` (`X161`: `node_handle` ~1,017 and `region` ~1,016 leave core; at least 150 net core lines per move or stay with the measurement recorded). Both channel requests were read from `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`; the request text predates the pageops move and cites the old core path, the Pass uses `crates/pdfcer-pageops/src/scale.rs` as the engineer stated (not re-read from here).
+- Edited: `ROADMAP.md` (new PUBLISHED Shipped entry; 35 headings `842.0`-`878.0` re-marked "released in `v0.197.0`"; `v0.196.0` heading now "superseded"; Next up head and three new items), `FEATURES.md` (three Planned rows at the top; xc tags `annot.redact`, `annot.ce_dimension`, `none`), `NEXT_SESSION.md`. **Decisions:** none (next free 236). Pass IDs `879.0`-`881.0` grep-checked unused across `docs/` before filing; next free `882.0`.
+
+**Still in flight:** nothing; no release in flight.
+
+**For next session:** `879.0` first (safety). Run `tools/check-register-entry-size.py` and `tools/check-cited-commits-exist.py` (not run from here). The `xc` cell for `880.0` (`annot.ce_dimension`) is a best fit and unconfirmed against the `xcut` gate; pdf dimensions' scales may need their own cell. Next release writes `pdfcer1`. Working tree only: left uncommitted.
+
 ## 2026-12-15 (1934th filing) — `v0.197.0` release in progress: version bump `5f886802`
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and had no shell):**

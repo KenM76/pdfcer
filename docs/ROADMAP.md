@@ -116,7 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 878.0 — field paste and field-set paste move into `pdfcer-forms`; shared materialize and all-or-nothing helpers into `pdfcer-session` (`X161`) — SHIPPED `942ac3cf`, `08b48a7a`, `ddb3aff9` (3 commits), 2026-12-15 (1933rd filing); unreleased
+### `v0.197.0` PUBLISHED, 2026-12-15 (1935th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.197.0` is on `8ed4e33f` (the 1934th filing; bump `5f886802`), pushed. **CI:** run `49561319431` green on `8ed4e33f`. **Carries** (`v0.196.0..v0.197.0`): Passes `842.0`-`878.0` (the `X161` core splits); their 35 Shipped headings now read "released in `v0.197.0`".
+- **Pre-release:** combined verify on `ddb3aff9` (see the 1933rd entry), plus 2,500 passed / 0 failed across the 14 changed crates it did not cover (compare, emf, geom, host, metadata, model, ocr, ocr-pins, optimize, render, samples, sign, structure, threed; `--all-features`).
+- **Portable:** `D:\builds\pdfcer-20261215-0919-8ed4e33`; `pdfcer.exe` 58,761,728 B, total 74,718,705 B; revision `v0.196.0-148-g8ed4e33f`, not dirty. Fresh-folder smoke passed: `--version` 0.197.0; `inspect`; `render-page` PNG 58,012 B; `rotate 90` incremental; `merge` of two files.
+- **GitHub release** "pdfcer v0.197.0": 8 assets, `gh-release.py` PASS. `pdfcer-v0.197.0-windows-x64.zip` 35,071,994 B; `ocr-addon-ocrs.zip` 11,352,337 B (rebuilt). `ocr-addon-tesseract.zip` 4,483,685 B and `ocr-addon-ocrcer.zip` 3,789,155 B reused unchanged from `v0.196.0` (`vendor/ocrcer-core` and `tools/tesseract` unchanged since `26c43906`; this worktree has no tesseract bundle or OCRcer checkout).
+- **OneDrive:** `pdfcer2` = 0.197.0 (6 items, 86,055,369 B); `pdfcer1` keeps 0.196.0; the next release writes `pdfcer1`.
+- **`verify-release.py`:** ok except the standing "working tree clean" exception (untracked agent-memory files).
+- **Channel:** `open/notice_2026-12-15_release_v0.197.0.md`; no reply owed. `FEATURES.md`: no change.
+
+### Pass 878.0 — field paste and field-set paste move into `pdfcer-forms`; shared materialize and all-or-nothing helpers into `pdfcer-session` (`X161`) — SHIPPED `942ac3cf`, `08b48a7a`, `ddb3aff9` (3 commits), 2026-12-15 (1933rd filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. Reasoning is in the commit messages.
 - **Moved:** verbs `paste_field`, `paste_field_set`, `paste_dr`, `radio_state` into `pdfcer-forms`; the shared materialize and all-or-nothing helpers into `pdfcer-session`. Errors map one-for-one through a new `PasteRefusal` sub-enum so the core conversion stays exhaustive.
@@ -127,7 +137,7 @@ Engineer-reported; this role had no shell and checked no git state, CI or backup
 - **Verify (`ddb3aff9`, engineer-reported, covers `877.0` too):** rustfmt; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure` (475 entries, none new or grown), `check-outcome-disclosed`, `check-core-api-verbs`, `check-cited-commits-exist`; `cargo deny`; workspace clippy `--all-targets --all-features -D warnings`; `cargo doc` with broken intra-doc links denied; `cargo test --all-features` on forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli, session, dimension, redact. All green.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`. `docs/core-api/` needs nothing (public paths unchanged).
 
-### Pass 877.0 — redaction mark authoring and deletion (`add_redaction`, `delete_redaction_mark`) move into `pdfcer-redact` (`X161`) — SHIPPED `c7c1c131`, 2026-12-15 (1933rd filing); unreleased
+### Pass 877.0 — redaction mark authoring and deletion (`add_redaction`, `delete_redaction_mark`) move into `pdfcer-redact` (`X161`) — SHIPPED `c7c1c131`, 2026-12-15 (1933rd filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. **New layering edge `redact` -> `forms`**, recorded in `tools/crate-layering.toml`.
 - **A/B (engineer-reported, release CLI):** 37 cases on plain, encrypted and signed fixtures (rect, outside, search, pattern, overlay-text, image, form, mark-then-apply chains, metadata verbs). Identical stdout / stderr / exit / masked bytes except two AES-encrypted cases, which are nondeterministic in a before-vs-before noise run and differ identically before vs after.
@@ -137,7 +147,7 @@ Engineer-reported; this role had no shell and checked no git state, CI or backup
 - **Numbers:** core production lines are filed jointly with `878.0` above.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
 
-### Pass 876.0 — clip capture (`copy_selection`, `copy_objects_in_form`, annotation clip capture) moves into `pdfcer_vector::verbs::{copy, clip_annot}` (`X161`) — SHIPPED `2f43fc0b`, `ebc54c5b` (2 commits), 2026-12-15 (1932nd filing); unreleased
+### Pass 876.0 — clip capture (`copy_selection`, `copy_objects_in_form`, annotation clip capture) moves into `pdfcer_vector::verbs::{copy, clip_annot}` (`X161`) — SHIPPED `2f43fc0b`, `ebc54c5b` (2 commits), 2026-12-15 (1932nd filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged.
 - **Not moved (measured):** paste (~400 lines; blocked on field paste and ce dimension anchor paste, both still in core, now `Pass 878.0` in flight) and cut (~30 lines, under the 150-line bar).
@@ -145,7 +155,7 @@ Engineer-reported; this role had no shell and checked no git state, CI or backup
 - **Numbers:** core production lines are filed jointly with `875.0` below.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
 
-### Pass 875.0 — page import engine, copy-and-splice, page-label trees, merge carry and form-field carry move into `pdfcer-pageops` (`X161`) — SHIPPED `70fc2ffb`, `d30eff6d`, `abd080b2`, `a0746c1f`, `11cd9a93`, `b377758c`, `b4257c49` (7 commits), 2026-12-15 (1932nd filing); unreleased
+### Pass 875.0 — page import engine, copy-and-splice, page-label trees, merge carry and form-field carry move into `pdfcer-pageops` (`X161`) — SHIPPED `70fc2ffb`, `d30eff6d`, `abd080b2`, `a0746c1f`, `11cd9a93`, `b377758c`, `b4257c49` (7 commits), 2026-12-15 (1932nd filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. Reasoning is in the commit messages.
 - **Moved:** the page import engine, copy-and-splice, page-label trees, merge carry (optional content, named destinations, outlines) and form-field carry across insert and merge. **New layering edge `pageops` -> `attach`**, recorded in `tools/crate-layering.toml`.
@@ -156,7 +166,7 @@ Engineer-reported; this role had no shell and checked no git state, CI or backup
 - **Verify (merged tree `5d61d50c`, engineer-reported):** rustfmt; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure` (476 baseline entries, none new or grown), `check-outcome-disclosed`, `check-core-api-verbs`, `check-cited-commits-exist`; `cargo deny`; workspace clippy `--all-targets --all-features -D warnings`; `cargo doc` (green after `5d61d50c`); `cargo test --all-features` on forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli. wasm32 check and `cargo tree` (no GUI or network crates under core / render) clean. All green.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`. `docs/core-api/` needs nothing (public paths unchanged).
 
-### Pass 874.0 — widget edit verb and its button-icon, foreign-appearance, resize and image-staging helpers move into `pdfcer-forms` (`X161`) — SHIPPED `12dace8e`, `6f16812e`, `c8f7260c` (3 commits), 2026-12-15 (1931st filing); unreleased
+### Pass 874.0 — widget edit verb and its button-icon, foreign-appearance, resize and image-staging helpers move into `pdfcer-forms` (`X161`) — SHIPPED `12dace8e`, `6f16812e`, `c8f7260c` (3 commits), 2026-12-15 (1931st filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Reasoning is in the commit messages. Public paths unchanged.
 - **Commits:** `12dace8e` `edit_widget` plus button icon, foreign appearance, resize options and image staging into `pdfcer-forms`; `6f16812e` module list sorted for rustfmt; `c8f7260c` doc links to core-only items made plain. **New layering edge `forms` -> `import`**, recorded in `tools/crate-layering.toml`.
@@ -165,7 +175,7 @@ Engineer-reported; this role had no shell and checked no git state, CI or backup
 - **A/B (engineer-reported):** 65 cases: 55 identical successes, 10 identical refusals; before-vs-before noise 0. **Unverified:** no 3D fixture; certified-form covers refusal paths only.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
 
-### Pass 873.0 — `add_text` and `place_text` move into `pdfcer-text-edit` over a `TextHost` trait (`X161`) — SHIPPED `66e0d53a`, 2026-12-15 (1931st filing); unreleased
+### Pass 873.0 — `add_text` and `place_text` move into `pdfcer-text-edit` over a `TextHost` trait (`X161`) — SHIPPED `66e0d53a`, 2026-12-15 (1931st filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state. Public paths unchanged.
 - **Shape:** `TextHost` has one associated type (`Marks`) and two methods; `finish_overlay` is now single, on `SessionCore` in `pdfcer-session`.
@@ -174,7 +184,7 @@ Engineer-reported; this role had no shell and checked no git state. Public paths
 - **A/B (engineer-reported):** 19 cases, 0 differences (encrypted output compared by bytes).
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
 
-### Pass 872.0 — field property edit (`edit_field` and ~16 helpers) moves into `pdfcer-forms` on `FormHost` (`X161`) — SHIPPED `af5c7eba`, `05d1908b`, 2026-12-15 (1931st filing); unreleased
+### Pass 872.0 — field property edit (`edit_field` and ~16 helpers) moves into `pdfcer-forms` on `FormHost` (`X161`) — SHIPPED `af5c7eba`, `05d1908b`, 2026-12-15 (1931st filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state. Public paths unchanged.
 - **Commits:** `af5c7eba` the move, with three new refusal variants mapped one-for-one into core's error; `05d1908b` structure baseline re-keyed to the moved sizes.
@@ -182,7 +192,7 @@ Engineer-reported; this role had no shell and checked no git state. Public paths
 - **A/B (engineer-reported):** 43 cases, 0 differences.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
 
-### Pass 871.0 — markup annotation verbs move into `pdfcer-vector` (`X161`) — SHIPPED `c19b8a0a`, `24d36b54`, `6ff93366`, `0978ea49`, `23d63a87`, `3fc7f1db`, `1dd2e288` (7 commits), 2026-12-15 (1931st filing); unreleased
+### Pass 871.0 — markup annotation verbs move into `pdfcer-vector` (`X161`) — SHIPPED `c19b8a0a`, `24d36b54`, `6ff93366`, `0978ea49`, `23d63a87`, `3fc7f1db`, `1dd2e288` (7 commits), 2026-12-15 (1931st filing); released in `v0.197.0`
 
 Engineer-reported; this role had no shell and checked no git state. Public paths unchanged. This is the Pass `870.0` named as unblocking the style / geometry group.
 - **Commits:** `c19b8a0a` appearance regeneration -> `markup_regen`; `24d36b54` `set_markup_style`, `set_text_annot_style`, `dropped_properties`, `is_ce_dimension` and the free-text rebake keys -> `markup_style`; `6ff93366` vertex / ink reshape verbs and previews -> `markup_reshape`; `0978ea49` baseline re-key; `23d63a87` contract docs; `3fc7f1db` saturating arithmetic under the vector crate's deny set; `1dd2e288` doc links.
@@ -191,7 +201,7 @@ Engineer-reported; this role had no shell and checked no git state. Public paths
 - **A/B (engineer-reported):** 123 cases over 82 PDFs, 0 differences.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
 
-### Pass 870.0 — annotation grouping, markup appearance readers and resize move out of `edit.rs` (`X161`) — SHIPPED `c6dd03a3`, `ddce6674`, `66df70c6`, `e21e6cfa`, `ea07feff`, `317df2ef`, `8f16d64f`, `da210024` (8 commits), 2026-12-15 (1930th filing); unreleased
+### Pass 870.0 — annotation grouping, markup appearance readers and resize move out of `edit.rs` (`X161`) — SHIPPED `c6dd03a3`, `ddce6674`, `66df70c6`, `e21e6cfa`, `ea07feff`, `317df2ef`, `8f16d64f`, `da210024` (8 commits), 2026-12-15 (1930th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. Public paths unchanged.
 - **Commits:** `c6dd03a3` annotation group, merge and ungroup into `pdfcer-annot`; `ddce6674` markup appearance readers and the rebake-key rule into `pdfcer-forms`; `66df70c6` resize into `pdfcer-vector`, with three hooks (the dimension check, the 3D poster rebuild, the quad-point order); `e21e6cfa` structure baseline lowers to the moved sizes; `ea07feff` drops blank lines the moves left behind; `317df2ef` contract comments for the two moved verbs; `8f16d64f` restores a closing brace the blank-line cleanup removed; `da210024` intra-doc links that stopped resolving.
@@ -201,7 +211,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Verify (merged tree, engineer-reported):** rustfmt and the seven `check-*` scripts; `cargo deny`; workspace clippy `-D warnings`; `cargo doc` with broken intra-doc links denied (on `da210024`); tests for forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli; structure gate clean (484 entries, none new or grown). All green.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
 
-### Pass 869.0 — layer planners and the markup note type move out of core (`X161`) — SHIPPED `e14fa145`, `79254b0f`, `24334dcc`, `f470c0d8`, `cecde497` (5 commits), 2026-12-15 (1930th filing); unreleased
+### Pass 869.0 — layer planners and the markup note type move out of core (`X161`) — SHIPPED `e14fa145`, `79254b0f`, `24334dcc`, `f470c0d8`, `cecde497` (5 commits), 2026-12-15 (1930th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted. Public paths unchanged.
 - **Commits:** `e14fa145` layer order, /OC planners and layer plans into `pdfcer-attach` (`AttachEditError` gains `LayerInMembership`, `LayerHasWidget`, `LayerContentNotRewritable`, each mapped one-for-one into core's error); `79254b0f` `MarkupNote` and `MarkupStyleSupport` into `pdfcer-annot` (new `MarkupDateError` maps to `EditError::MarkupDateMalformed`); `24334dcc` lint fixes; `f470c0d8` doctest path; `cecde497` baseline lowered to the merged sizes.
@@ -209,7 +219,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **A/B (engineer-reported):** 44 cases, all identical. Core production lines are filed jointly with `867.0` below.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
 
-### Pass 867.0 — form-field authoring moves into `pdfcer-forms` (`X161`) — SHIPPED `94c3617a`, `cb316847`, `3983b0c4`, `4eef2b75`, `83df93be`, `5fd5abd3`, `91daa5f7`, `a0d271f7`, `ed0a3f0c`, `c10e2c2d` (10 commits), 2026-12-15 (1930th filing); unreleased
+### Pass 867.0 — form-field authoring moves into `pdfcer-forms` (`X161`) — SHIPPED `94c3617a`, `cb316847`, `3983b0c4`, `4eef2b75`, `83df93be`, `5fd5abd3`, `91daa5f7`, `a0d271f7`, `ed0a3f0c`, `c10e2c2d` (10 commits), 2026-12-15 (1930th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted earlier as in flight; no decision minted. Public paths unchanged.
 - **Commits:** `94c3617a` text, check, radio, push and choice authoring; `cb316847` `insert_fields` pure helpers; `3983b0c4` `field_paste` helpers; `4eef2b75` lint, doc and gate-path fix-up; `83df93be` `place_new_field_deferred` stays inside its baseline; `5fd5abd3` `author_spec` split into per-request files; `91daa5f7` `author_kernel` split, three fns under 80 lines; `a0d271f7` the five `add_*` verbs share finishing helpers (`add_choice_field` 180 -> 83 lines); `ed0a3f0c` `FormEditError` conversion is 80 lines and its baseline entry is removed; `c10e2c2d` doc link.
@@ -219,7 +229,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Numbers (867.0 + 869.0 merged):** core production lines 75,482 -> **69,697** (-5,785 = 75,482 - 69,697).
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
 
-### Pass 868.0 — option and outcome types leave `edit.rs` for five crates, the first breakup of the file (`X161`) — SHIPPED `e9065c81`, `2b856744`, `56d27199`, `b1d6a0b0`, `7011b6ec`, `d0d9f100`, `79840c91`, `e6ede070`, `aceea9fe`, `bbb6116b` (10 commits), 2026-12-14 (1929th filing); unreleased
+### Pass 868.0 — option and outcome types leave `edit.rs` for five crates, the first breakup of the file (`X161`) — SHIPPED `e9065c81`, `2b856744`, `56d27199`, `b1d6a0b0`, `7011b6ec`, `d0d9f100`, `79840c91`, `e6ede070`, `aceea9fe`, `bbb6116b` (10 commits), 2026-12-14 (1929th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. All types re-exported from `pdfcer_core::edit`, so public paths are unchanged. No verb bodies moved: every `impl EditSession` stays, as does anything with core-private dependencies. Cited hashes are main-line only.
 - **Commits:** `e9065c81` page-text search types into `pdfcer-text-edit`; `2b856744` image-placement types into `pdfcer-import`; `56d27199` page-insert and document-merge outcomes into `pdfcer-pageops` (module `outcome`); `b1d6a0b0` annotation edit option and outcome types into `pdfcer-vector::annot_outcome` (`InkEdit`, `ResizeOptions`, `ReviewState`, the reshape records and forecasts, `DroppedProperty`, `AppearanceWrite`, `MarkupStyleChange`, the paste / adopt / review outcomes, `TextAnnotOutcome`, `TextAnnotStyleChange`, `PlacedArtwork`; `pdfcer-vector` chosen because it already depends on `pdfcer-forms` and owns `Bounds`, so no new layering edge; `MarkupNote` and `MarkupOptions` stay in core because their `validate` returns `EditError`); `7011b6ec` layer edit option and outcome types (`LayerEdit`, `LayerContentPolicy`, `HiddenLayerPolicy`, the delete / flatten / merge / edit / order outcomes) into `pdfcer-attach::layer_edit`, beside the `layers` module that owns `LayerIntent` (the /OCProperties planners stay in core: they read the session); `d0d9f100` `annot_outcome` split in two to stay under 800 lines, structure baseline lowers; `79840c91` doctest paths; `e6ede070` rustfmt; `aceea9fe` intra-doc links; `bbb6116b` `tools/check-outcome-disclosed.py` points at the 11 outcome structs' new files.
@@ -230,7 +240,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Verify:** worker: wasm32, doc, deny, tree clean. Engineer, merged tree: rustfmt; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure`, `check-outcome-disclosed`, `check-core-api-verbs`, `check-cited-commits-exist`; `cargo deny`; workspace clippy `--all-targets --all-features -D warnings`; tests `--all-features` on forms, pageops, preflight, text-edit, import, vector, attach, core, cli (23 suites ok). All green.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited (no row names a crate); `xc: none "relocation, no behaviour change"`.
 
-### Pass 866.0 — link verbs into `pdfcer-forms`, insert-outline reader into `pdfcer-pageops`, preflight fix-up planning into `pdfcer-preflight` (`X161`) — SHIPPED `559caf00`, `75541e96`, `36b0b2eb`, `68683528`, `39d2ff48` (5 commits), 2026-12-14 (1928th filing); unreleased
+### Pass 866.0 — link verbs into `pdfcer-forms`, insert-outline reader into `pdfcer-pageops`, preflight fix-up planning into `pdfcer-preflight` (`X161`) — SHIPPED `559caf00`, `75541e96`, `36b0b2eb`, `68683528`, `39d2ff48` (5 commits), 2026-12-14 (1928th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. Public paths unchanged. Cited hashes are main-line only.
 - **Commits:** `559caf00` link annotation verbs (read, add, set target, set border) into `pdfcer-forms`; `75541e96` insert-outline source reader and pruning into `pdfcer-pageops` (the `insert_outline.rs::Carry` line is dropped from `tools/cross-cutting-baseline.txt`, which shrinks); `36b0b2eb` preflight fix-up reach and profile planning into `pdfcer-preflight`; `68683528` rustfmt only; `39d2ff48` the moved fix-up planner drops a malformed page-0 finding instead of underflowing (a clippy arithmetic lint flagged it).
@@ -241,7 +251,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Verify:** worker: tests, `cargo doc`, wasm32, `cargo deny`, `cargo tree` clean. Engineer, merged tree: rustfmt; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure`, `check-outcome-disclosed`, `check-core-api-verbs`, `check-cited-commits-exist`; `cargo deny`; workspace clippy `--all-targets --all-features -D warnings`; tests `--all-features` on forms, pageops, preflight, core, cli (13 suites ok). All green.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited (no row names a crate); `xc: none "relocation, no behaviour change"`.
 
-### Pass 865.0 — button-appearance chain, widget rotate / move and the property-edit redraw move into `pdfcer-forms` (`X161`) — SHIPPED `49a9de8f`, `a0723432`, `deebbbba`, `d56bd5c9`, `76a0b2b1` (5 commits), 2026-12-14 (1927th filing); unreleased
+### Pass 865.0 — button-appearance chain, widget rotate / move and the property-edit redraw move into `pdfcer-forms` (`X161`) — SHIPPED `49a9de8f`, `a0723432`, `deebbbba`, `d56bd5c9`, `76a0b2b1` (5 commits), 2026-12-14 (1927th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. Public paths unchanged; core keeps one-line delegators. Cited hashes are main-line only (`check-cited-commits-exist`).
 - **Commits:** `49a9de8f` checkbox, radio and push-button /AP and icon fitting into `pdfcer-forms` `verbs/button_look.rs` + `button_redraw.rs`, with `Redraw`, `ButtonSlot`, `StagedFont`; `a0723432` widget rotate and move, the property-edit redraw (`regen_after_property_change`, `only_widget`) and the `WidgetMove` / `WidgetRotation` outcomes (`WidgetRefusal` is a nested `FormEditError` variant, which keeps core's exhaustive error map under 80 lines); `deebbbba` property-edit redraw takes a commented `#[allow(clippy::too_many_arguments)]` (eight independent inputs); `d56bd5c9` rustfmt only; `76a0b2b1` unlinks 13 intra-doc links that stopped resolving after the move.
@@ -253,7 +263,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Also recorded: `438f3c3e` (separate commit):** NEXT_SESSION now cites main-line hashes for three `Pass 863.0` commits that had cited worker originals. **Process lesson: a filing must cite the cherry-picked (main-line) hash, never the worker-branch original.**
 - **Delivered:** architecture only. `FEATURES.md`: no row edited (no row names a crate); `xc: none "relocation, no behaviour change"`.
 
-### Pass 864.0 — /Info and XMP editing move into the new `pdfcer-metadata`; PDF/A, PDF/X and transparency-neutralising pieces move into `pdfcer-preflight` (`X161`) — SHIPPED `5c1a795e`, `673ecfda`, `2e8146b6`, `fd2de9bb`, `ee32a55d`, `eb0046e5` (6 commits), 2026-12-14 (1926th filing); unreleased
+### Pass 864.0 — /Info and XMP editing move into the new `pdfcer-metadata`; PDF/A, PDF/X and transparency-neutralising pieces move into `pdfcer-preflight` (`X161`) — SHIPPED `5c1a795e`, `673ecfda`, `2e8146b6`, `fd2de9bb`, `ee32a55d`, `eb0046e5` (6 commits), 2026-12-14 (1926th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. Public paths unchanged; core keeps one-line delegators.
 - **Commits:** `5c1a795e` /Info and XMP editing into a NEW crate `pdfcer-metadata` (tier 2; core's `info_entries.rs` + `xmp_rewrite.rs` bodies; 16 unit tests moved); `673ecfda` PDF/A and PDF/X claim writers into `pdfcer-preflight`; `2e8146b6` PDF/A annotation settling into preflight; `fd2de9bb` transparency neutralising + report rows/disclosures into preflight (page-slot / content-stream orchestration stays in core: needs core-only helpers); `ee32a55d` `pdfcer-metadata` takes the engine lint policy (`arithmetic_side_effects`; five sums made saturating) + a missing doc comment; `eb0046e5` rustfmt only.
@@ -264,7 +274,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Engineer re-verify, merged tree:** rustfmt check; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure`, `check-outcome-disclosed`, `check-core-api-verbs`, `cargo deny` all green; workspace clippy and tests (metadata, preflight, optimize, core, cli `--all-features`) green.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited (core / cli / gui boxes unchanged); `xc: none "relocation, no behaviour change"`.
 
-### Pass 863.0 — optimize family moves into `pdfcer-optimize`, the first batched worker (`X161`, decisions 230, 234, 235) — SHIPPED `6ddff864`..`68de03e1` on `x-filing` (5 cherry-picked commits, being pushed with this filing), 2026-12-14 (1925th filing); unreleased
+### Pass 863.0 — optimize family moves into `pdfcer-optimize`, the first batched worker (`X161`, decisions 230, 234, 235) — SHIPPED `6ddff864`..`68de03e1` on `x-filing` (5 cherry-picked commits, being pushed with this filing), 2026-12-14 (1925th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes in the session's git snapshot (no shell), and no CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. Public paths unchanged.
 - **Commits (cherry-pick, worker original in brackets; mapping inferred from commit subjects):** `6ddff864` catalog version, Brotli extension, image copies, matte masks [`ec718199`]; `f45ebb7f` stream planning, content starts, live-object and reference-count walks [`793ec4fc`]; `564edb5e` font re-subset planning and writes, end-to-end session tests stay in core [`19e73e05`]; `daa7e9fa` clean-up readers for links, bookmarks, name trees [`c946d21e`]; `68de03e1` test-only lint allowance [`bd354d61`].
@@ -275,7 +285,7 @@ Engineer-reported; this role checked no git state beyond the hashes in the sessi
 - **Engineer re-verify, merged tree:** workspace clippy `-D warnings` clean; tests `--all-features` optimize / core / cli pass; rustfmt clean; `check-*.py` gates pass (known-expected excluded); `cargo deny` advisories + bans ok. GitHub CI on the 1924th push: success (main green after four red runs).
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "refactor, no behaviour change"`.
 
-### Pass 862.0 — optimize per-stream planning helpers move into `pdfcer-optimize::verbs` (`X161`, decisions 230, 234, 235) — SHIPPED `07ec1918` on main (pushed with this filing), 2026-12-14 (1924th filing); unreleased
+### Pass 862.0 — optimize per-stream planning helpers move into `pdfcer-optimize::verbs` (`X161`, decisions 230, 234, 235) — SHIPPED `07ec1918` on main (pushed with this filing), 2026-12-14 (1924th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes in the session's git snapshot, and no CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Public paths unchanged.
 - **Moved (no host trait, ~230 lines):** `plan_stream`, `refusal`, `stream_action`, `image_action`, `may_round`, `plan_content`, `packs_under`, `ImageJob`. `optimize.rs` 620 -> **397**.
@@ -284,7 +294,7 @@ Engineer-reported; this role checked no git state beyond the hashes in the sessi
 - **A/B (engineer-reported):** 336 runs (28 fixtures x 12 optimize option sets, incl. AES-128/256, RC4-40, signed, certified), 209 wrote output, 0 differences.
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "refactor, no behaviour change"`.
 
-### Pass 860.0 — form-field appearance verbs move from core's `edit/form_handle` into `pdfcer-forms` (`X161`, decisions 230, 234, 235) — SHIPPED `db64b437` on main (pushed with this filing), 2026-12-14 (1924th filing); unreleased
+### Pass 860.0 — form-field appearance verbs move from core's `edit/form_handle` into `pdfcer-forms` (`X161`, decisions 230, 234, 235) — SHIPPED `db64b437` on main (pushed with this filing), 2026-12-14 (1924th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes in the session's git snapshot, and no CI or backups. Second half of the `form_handle` split (first half `859.0`). Reasoning is in the commit message. Public paths unchanged.
 - **Moved to `pdfcer_forms::verbs`:** the text / choice appearance engine (`regen_field_appearance` and helpers) and the fill, choice-value, reset, button-state and form-data import verbs, behind a small `FormHost` trait (XFA sync, rich-style precedence). `FormEditError` maps one-for-one; core keeps one-line delegators. Dead `set_widget_as` wrapper removed (it would have been a twin).
@@ -299,7 +309,7 @@ Engineer-reported; this role checked no git state beyond the hashes in the sessi
 - **`82e3e9a1`:** `Pass 861.0` made `AnnotationDeletionRoute` exhaustive, so the CLI's `_ => "other"` arm became unreachable and failed `cargo clippy -D warnings` on main's CI. Arm removed. **Lesson:** after dropping `#[non_exhaustive]`, grep every crate for matches on the enum and run workspace clippy before pushing; the engineer ran it only on core and annot.
 - **`83fd03e4`:** `ecdsa` 0.17.0 -> 0.17.1 for RUSTSEC-2026-0675 (P-521 prehash nonce reuse). `cargo-deny` had failed on main since the `857.0` filing (4 consecutive red CI runs), unnoticed because only local gates were read. `pdfcer-sign` uses `p256` and `p384` only (byte-aligned orders, unaffected), so no signature pdfcer produced was exposed. **Correction to the commit message, which says "P-256 only": it is P-256 and P-384.** Only the root `Cargo.lock` bumped; `fuzz/` and `tools/*/Cargo.lock` still pin 0.17.0 (cargo-deny reads only the root): owed, below.
 
-### Pass 861.0 — annotation delete verbs move from core's `edit/annot_handle` into `pdfcer-annot` (`X161`, decisions 230, 234, 235) — SHIPPED `5051ec51` on `x-filing` (cherry-pick of worker `f61eff13`, branch `pass861`, base origin/main at the 1922nd filing, plus one integration change; pushed with this filing), 2026-12-14 (1923rd filing); unreleased
+### Pass 861.0 — annotation delete verbs move from core's `edit/annot_handle` into `pdfcer-annot` (`X161`, decisions 230, 234, 235) — SHIPPED `5051ec51` on `x-filing` (cherry-pick of worker `f61eff13`, branch `pass861`, base origin/main at the 1922nd filing, plus one integration change; pushed with this filing), 2026-12-14 (1923rd filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hash in the session's git snapshot, and no CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Public paths unchanged.
 - **Moved to `pdfcer_annot::verbs` (new `delete.rs`):** the general annotation-deletion cascade: plan, dry-run preview, unshared-appearance-stream finder, reply-link and popup cleanup, `/Annots` patching, page-tree guard, commit via `apply::commit`. `AnnotationDeletion` and `AnnotationDeletionRoute` moved to `pdfcer_annot::annot_change`, re-exported from `pdfcer_core::edit`. `AnnotationDeletion` (`#[non_exhaustive]`) gained an `AnnotationDeletion::delegated` constructor so core still builds the redaction-mark and ce dimension results. New `AnnotEditError::ObjectInPageTree`, mapped to `EditError::FieldObjectIsInPageTree`.
@@ -312,7 +322,7 @@ Engineer-reported; this role checked no git state beyond the hash in the session
 - **Tests (engineer-reported):** worker 5,986 passed, 0 failed (annot, core, cli, `--all-features`); wasm32 checked for annot / session / core / render only. Combined tree re-verified by the engineer in its own target dir: workspace clippy `-D warnings` clean, `cargo doc -D warnings` clean (annot, core), 5,986 passed, 0 failed (core, annot, cli, `--all-features`); code-structure, public-fns-documented, outcome-disclosed, core-api-verbs, crate-layering (50 crates, 45 edges), suite-name-absent, repo rustfmt clean. **Not run:** cargo-fuzz, packaging smoke, full wasm32 list.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unchanged.
 
-### Pass 859.0 — form-field delete / rename verbs move from core's `edit/form_handle` into `pdfcer-forms` (`X161`, decisions 230, 234, 235) — SHIPPED `cb90c5e2` on `x-filing` (cherry-pick of worker `89f27577`, base `7d5fce2b`, no conflicts; pushed with this filing), 2026-12-14 (1922nd filing); unreleased
+### Pass 859.0 — form-field delete / rename verbs move from core's `edit/form_handle` into `pdfcer-forms` (`X161`, decisions 230, 234, 235) — SHIPPED `cb90c5e2` on `x-filing` (cherry-pick of worker `89f27577`, base `7d5fce2b`, no conflicts; pushed with this filing), 2026-12-14 (1922nd filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hash in the session's git snapshot, and no CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. First half of the `form_handle` split only. Public paths unchanged.
 - **Moved to `pdfcer_forms::verbs` (`#[doc(hidden)]`, generic over `SessionHost`, commit via `apply::commit`):** `delete_field`, `delete_field_group` and its preview, `delete_widget`, `rename_field`. Three outcome types moved and are re-exported from `pdfcer_core::edit`. `FormEditError` gained three variants, mapped one-for-one into `EditError`.
@@ -324,7 +334,7 @@ Engineer-reported; this role checked no git state beyond the hash in the session
 - **Tests (engineer-reported):** worker 6,132 passed, 0 failed (forms, core, cli, `--all-features`); clippy `-D warnings`, wasm32, `cargo doc`, `cargo tree` GUI-free core / render, rustfmt clean. Combined tree re-verified by the engineer in its own target dir: workspace clippy `-D warnings` clean; 6,132 passed, 0 failed (core, forms, cli, `--all-features`); public-fns-documented, outcome-disclosed, core-api-verbs, crate-layering (50 crates, 45 edges), suite-name-absent, code-structure (492 entries, none new or grown) clean. **`check-fmt-excluded` fails (pre-existing).** **Not run:** cargo-fuzz, packaging smoke.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unchanged.
 
-### Pass 858.0 — 3D edit verbs move from core's `edit/three_d_handle` into `pdfcer-threed` (`X161`, decisions 230, 234, 235) — SHIPPED `6b539838` on `x-filing` (cherry-pick of worker `370a302b`, message trailers corrected; pushed with this filing), 2026-12-14 (1921st filing); unreleased
+### Pass 858.0 — 3D edit verbs move from core's `edit/three_d_handle` into `pdfcer-threed` (`X161`, decisions 230, 234, 235) — SHIPPED `6b539838` on `x-filing` (cherry-pick of worker `370a302b`, message trailers corrected; pushed with this filing), 2026-12-14 (1921st filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hash in the session's git snapshot, and no CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Built in parallel with `857.0`. Public paths unchanged.
 - **Moved to `pdfcer_threed::verbs` (`#[doc(hidden)]`, generic over `SessionHost`, commit via `apply::commit`):** bodies of `set_3d_views`, `set_3d_view_measurements`, `set_3d_opening_view`, `set_3d_poster`.
@@ -337,7 +347,7 @@ Engineer-reported; this role checked no git state beyond the hash in the session
 - **Tests (engineer-reported):** worker 6,032 passed, 0 failed (threed, annot, core, cli); the worker's own early runs were contaminated by the shared target dir and redone clean. Combined tree re-verified by the engineer in its own target dir: clippy clean, 6,056 passed, 0 failed (core, threed, sign, annot, cli). Clippy `-D warnings`, wasm32, `cargo doc`, rustfmt, `cargo tree` GUI-free, `check-*.py` clean. **`check-fmt-excluded` fails (pre-existing).** **Not run:** cargo-fuzz, packaging smoke.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unchanged.
 
-### Pass 857.0 — signature edit verbs move from core's `edit/sign_handle` into `pdfcer-sign` (`X161`, decisions 230, 234, 235) — SHIPPED `7d5fce2b` on `x-filing` (cherry-pick of worker `4868deee`; pushed with this filing), 2026-12-14 (1920th filing); unreleased
+### Pass 857.0 — signature edit verbs move from core's `edit/sign_handle` into `pdfcer-sign` (`X161`, decisions 230, 234, 235) — SHIPPED `7d5fce2b` on `x-filing` (cherry-pick of worker `4868deee`; pushed with this filing), 2026-12-14 (1920th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hash visible in the session's git snapshot, and no CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Built in parallel with `855.0`; the only conflicts were two baseline lines, resolved to measured sizes (`edit.rs` 29,160; `EditSession` type 773). Public paths unchanged.
 - **Moved to `pdfcer-sign::verbs` (8 files, generic over `SessionHost`):** sign, certify, document-timestamp and LTV verb bodies, signature-field reuse, appearance staging. `signature_certificates` also left `edit.rs`.
@@ -350,7 +360,7 @@ Engineer-reported; this role checked no git state beyond the hash visible in the
 - **Tests (engineer-reported):** worker 6,010 passed, 0 failed (`--all-features`: sign, annot, core, cli); combined tree re-verified (clippy + tests) by the engineer before push. Clippy `-D warnings`, wasm32, rustfmt, `cargo doc` CI flags, `cargo tree` GUI-free, core-api-verbs, public-fns-documented, crate-layering, code-structure clean. **`check-fmt-excluded` fails (pre-existing).** **Not run:** live timestamp round-trip (no reachable TSA; only the unreachable-URL path was checked), cargo-fuzz, packaging smoke.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unchanged.
 
-### Pass 855.0 — object (vector page-content) edit verbs move from core's `edit/object_handle` into `pdfcer-vector` (`X161`, decisions 230, 234, 235) — SHIPPED `f59fdf9f` on `x-filing` (cherry-pick of worker `4f56cca0`; pushed with this filing), 2026-12-14 (1919th filing); unreleased
+### Pass 855.0 — object (vector page-content) edit verbs move from core's `edit/object_handle` into `pdfcer-vector` (`X161`, decisions 230, 234, 235) — SHIPPED `f59fdf9f` on `x-filing` (cherry-pick of worker `4f56cca0`; pushed with this filing), 2026-12-14 (1919th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Built in parallel with `856.0`; the only conflict was the `edit.rs` baseline line, resolved to the measured 29,899. Public paths unchanged.
 - **Moved to `pdfcer-vector::verbs`:** `delete_object(s)(_in_form)`, `move_object(s)(_each)(_in_form)`, `transform_preview`, `transform_objects(_each)`, `set_object_paint`, `list_page_objects`, plus the page and form surgery helpers. Outcome types moved too and are re-exported from `pdfcer_core::edit` (paths unchanged).
@@ -363,7 +373,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Tests (engineer-reported):** worker ~6,340 passed, 0 failed (`--all-features`: vector, core, cli, text-edit, session). Combined tree re-verified (clippy + tests) by the engineer before push. wasm32 checked for touched engine crates only. `cargo doc -D rustdoc::broken_intra_doc_links` clean. **Failing locally, environmental, not in CI:** `check-history-not-rewritten` (**diagnosed: it failed only in the worker worktree, whose branch was behind origin/main; clean on the filing tree**), `check-image-colorspace-truth` (needs pypdfium2), `check-ocrcer-model` (needs an argument). **Not run:** cargo-fuzz, packaging smoke.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unchanged.
 
-### Pass 856.0 — attachment edit verbs move from core's `edit/attach_handle` into `pdfcer-attach` (`X161`, decisions 230, 234, 235) — SHIPPED `3ff6075a` (on `x-filing`, pushed with this filing), 2026-12-14 (1918th filing); unreleased
+### Pass 856.0 — attachment edit verbs move from core's `edit/attach_handle` into `pdfcer-attach` (`X161`, decisions 230, 234, 235) — SHIPPED `3ff6075a` (on `x-filing`, pushed with this filing), 2026-12-14 (1918th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Public paths unchanged.
 - **Moved to `pdfcer-attach::verbs`:** `attach_file_with`, `detach_file`, and the attachment copy / cut / paste verbs, operating on the session base, one command each. `embedded_file_objects` and `media_type_for_name` moved to `pdfcer-attach::embed` (`media_type_for_name` still re-exported from `pdfcer_core::edit`). **No host trait needed.**
@@ -376,7 +386,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Invariant:** `cargo tree` GUI-free.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 854.0 — text edit verbs move from core's `edit/text_handle` into `pdfcer-text-edit` (`X161`, decisions 230, 234, 235) — SHIPPED `01c69519` (on `x-filing`, pushed with this filing), 2026-12-14 (1917th filing); unreleased
+### Pass 854.0 — text edit verbs move from core's `edit/text_handle` into `pdfcer-text-edit` (`X161`, decisions 230, 234, 235) — SHIPPED `01c69519` (on `x-filing`, pushed with this filing), 2026-12-14 (1917th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Public paths unchanged. (`Pass 853.0`, the `ocrs` model pin move, was filed separately at the 1916th filing, `7a7ec0ab`; it has no *Shipped* row here.)
 - **Moved to `pdfcer-text-edit` `verbs/`:** text replace, format, reflow and preview bodies; the content-stream localize and OCR-refold helpers (core's `stream_localize`, `ocr_refold`, `opacity_writes` deleted); font / alpha write builders; splice and form-edit command helpers. Core keeps one-line delegators and the handle types.
@@ -390,7 +400,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Invariant:** `cargo tree -p pdfcer-core` / `-p pdfcer-render`: GUI-free.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 852.0 — outline edit verbs move from core's `edit/outline_handle` into `pdfcer-annot` (`X161`, decisions 230, 234, 235) — SHIPPED `6ed6df5e` (worker original `e740de3b`), 2026-12-09 (1914th filing); unreleased
+### Pass 852.0 — outline edit verbs move from core's `edit/outline_handle` into `pdfcer-annot` (`X161`, decisions 230, 234, 235) — SHIPPED `6ed6df5e` (worker original `e740de3b`), 2026-12-09 (1914th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. **Not purely behaviour-neutral:** the twin collapse changed behaviour on 14 cases, all in one deliberately cyclic fixture (see A/B). Public paths unchanged.
 - **Moved:** eight outline verbs plus the append used by merge / insert-pages to `#[doc(hidden)] pdfcer_annot::verbs::outline`. `OutlinePlacement`, `OutlineMove`, `OutlinePasteOutcome` now in `pdfcer_annot::outline_change`, re-exported from `pdfcer_core::edit`. Undo `coalesce` is now `pdfcer_session::fold`, with a new `SessionHost::in_undo_group` hook. No new crate, no layering edge.
@@ -404,7 +414,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Invariant:** `cargo tree -p pdfcer-core`: no GUI crate; no dependency edge added.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 851.0 — ce dimension edit verbs move from core's `edit/` into `pdfcer-dimension` (`X161`, decisions 230, 234, 235) — SHIPPED `b075575d` (worker original `d433d635`) + `9a4570bc` (worker original `6de48645`), 2026-12-09 (1913th filing); unreleased
+### Pass 851.0 — ce dimension edit verbs move from core's `edit/` into `pdfcer-dimension` (`X161`, decisions 230, 234, 235) — SHIPPED `b075575d` (worker original `d433d635`) + `9a4570bc` (worker original `6de48645`), 2026-12-09 (1913th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. Behaviour-neutral; public paths unchanged. `9a4570bc` is a doc-link fix.
 - **Moved:** the ce dimension edit verbs (author / place / delete, move / rotate, vertex edits, offset / display, area, circle, extension gap, label, style, anchors, centre marks, every group verb, previews and reads) to `#[doc(hidden)] pdfcer_dimension::verbs`, generic over `SessionHost`. Outcome types re-exported from `pdfcer_core::edit`. `DimensionEditError` maps to `EditError` variant for variant.
@@ -418,7 +428,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Invariant:** `cargo tree -p pdfcer-core`: no GUI or network crate.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 850.0 — page edit verbs move from core's `edit/page_handle` into `pdfcer-pageops` (`X161`, decisions 230, 234, 235) — SHIPPED `140620f8` (worker original `9a5c9f78`) + `14b86f40` (worker original `06bc171c`), 2026-12-09 (1912th filing); unreleased
+### Pass 850.0 — page edit verbs move from core's `edit/page_handle` into `pdfcer-pageops` (`X161`, decisions 230, 234, 235) — SHIPPED `140620f8` (worker original `9a5c9f78`) + `14b86f40` (worker original `06bc171c`), 2026-12-09 (1912th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups (the two `x-filing` hashes were read from the worktree's `logs/HEAD`, two `cherry-pick` entries). Minted and shipped in one filing. Reasoning is in the commit messages. Behaviour-neutral; no public signature change, nothing deprecated; `pdfcer_core::edit::*` paths unchanged. `14b86f40` is one missing doc comment (`PageBoxChange::from_crop`).
 - **Premises (engineer-reported):** only `pdfcer-core` depends on `pdfcer-pageops`, so no cycle is possible; the new `pageops` -> `session` dependency points at a lower tier (no layering edge, 42 edges). Core-only facts pass in as closures: ce-dimension annotation ids (scale), the PDF/UA claim (tab setting), the signature impact of saving (delete).
@@ -432,7 +442,7 @@ Engineer-reported; this role checked no git state, CI or backups (the two `x-fil
 - **Invariant:** `cargo tree -p pdfcer-core`: no GUI or network crate.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 849.0 — annotation edit verbs move from core's `edit/annot_handle` into `pdfcer-annot` (`X161`, decisions 230, 234, 235) — SHIPPED `16bfa5fb` (worker original `ab231c2b`) + a dedup follow-up, 2026-12-09 (1911th filing); unreleased
+### Pass 849.0 — annotation edit verbs move from core's `edit/annot_handle` into `pdfcer-annot` (`X161`, decisions 230, 234, 235) — SHIPPED `16bfa5fb` (worker original `ab231c2b`) + a dedup follow-up, 2026-12-09 (1911th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. Behaviour-neutral; no public signature change, nothing deprecated; `pdfcer_core::edit::*` paths unchanged. The follow-up is the commit titled "refactor: one certification gate and one page-dict write in the session base (Pass 849.0, X161)" (`eec7b703`).
 - **Moved:** `set_annotation_flags`, `set_annotation_open`, `set_annotation_layer`, `reorder_annotations`, `move_annotation`, `rotate_annotation`, `set_annotation_rotation` + helpers (`annots_array_is_shared`, `reindex_goto_e_targets`, `locate_annotation`, `existing_appearance_id`, `is_registered_layer`, `geometry`). Nine outcome types now in `pdfcer_annot::annot_change`, re-exported from `pdfcer_core::edit`.
@@ -446,7 +456,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Invariant:** `cargo tree -p pdfcer-core`: no GUI or network crate.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 848.0 — form action verbs move from core's `edit/form_handle` into `pdfcer-forms` (`X161`, decisions 230, 234, 235) — SHIPPED `4a250375` (worker original `4117b021`), 2026-12-09 (1910th filing); unreleased
+### Pass 848.0 — form action verbs move from core's `edit/form_handle` into `pdfcer-forms` (`X161`, decisions 230, 234, 235) — SHIPPED `4a250375` (worker original `4117b021`), 2026-12-09 (1910th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit message. Behaviour-neutral; no public signature change, nothing deprecated; `pdfcer_core::edit::*` paths unchanged.
 - **Moved:** `set_field_format` / `set_field_validation` / `set_field_calculation` (+ `set_field_script`, `javascript_action`, `classify_aa_entry`, `patch_calculation_order`, `script_tab_refusal`); `set_button_action` (+ `check_destination`, `submit_flag_word`, `disclose_submit`, `fqn_array`) and the `button_action` read-back; `acroform_write` / `acroform_write_parts` / `restore_held` / `Held` / `inline_held`. 14 types (`ButtonAction`, `ButtonActionState`, `ButtonActionChange`, `NamedAction`, `PageView`, `SubmitSpec`, `SubmitFormat`, `SubmitScope`, `FdfOptions`, `ResetScope`, `SubmitDisclosure`, `HideDisclosure`, `FieldScriptChange`, `CalcOrderChange`) now in `pdfcer_forms::field_action`, re-exported from `pdfcer_core::edit`.
@@ -459,7 +469,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Invariant:** `cargo tree -p pdfcer-core`: no GUI or network crate.
 - **Delivered:** architecture only. `FEATURES.md`: no capability changed, no row edited; `xc: none` (structural move). `docs/core-api` unaffected.
 
-### Pass 847.0 — document compare moves out of core into the new crate `pdfcer-compare` (`X161`, decision 235) — SHIPPED `689ade2f` + `04229c39`, 2026-12-09 (1909th filing); unreleased
+### Pass 847.0 — document compare moves out of core into the new crate `pdfcer-compare` (`X161`, decision 235) — SHIPPED `689ade2f` + `04229c39`, 2026-12-09 (1909th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. Behaviour-neutral; `pdfcer_core::compare::*` still resolves unchanged. New crate `pdfcer-compare` 0.196.0, tier 2; depends only on `pdfcer-model`, `pdfcer-text`, `thiserror`.
 - **`689ade2f` (prep; worker original `48c5f5dd`, cherry-picked):** compare's session-marking half (`mark_changes`, `mark_regions`, `mark_comparison` and their options, reports, errors, colours) moves to core `edit/compare_marks/`; the pure half imports document / crypto / text extraction from `pdfcer-model` and `pdfcer-text` directly; `docs/core-api` source paths updated.
@@ -473,7 +483,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Delivered:** architecture only. `FEATURES.md`: one structural `X161` row for `pdfcer-compare` (`[x]` core, cli and gui `—`), after the `pdfcer-text-edit` row; the compare feature rows are unchanged. `xc: none "structural crate move"`.
 - **Crate-split state:** done = `optimize`, `pageops`, `vector`, `text_edit`, `compare`. Remaining in core: `edit` (the EditSession, ~62k under `edit/` plus `edit.rs`), `xcut` (~1.2k, the cross-cutting test harness), small top-level files. Next: decide what of `edit` is a feature versus the session itself; scope `702.3`-`702.6`.
 
-### Pass 846.0 — core's `text_edit` module moves into the new crate `pdfcer-text-edit` (`X161`, decision 235) — SHIPPED `4d3afb37` + `fc037748`, 2026-12-09 (1908th filing); unreleased
+### Pass 846.0 — core's `text_edit` module moves into the new crate `pdfcer-text-edit` (`X161`, decision 235) — SHIPPED `4d3afb37` + `fc037748`, 2026-12-09 (1908th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. Behaviour-neutral; `pdfcer_core::text_edit::*` still resolves through a small core facade (which adds `set_format`). New crate `pdfcer-text-edit` 0.196.0, tier 2.
 - **`4d3afb37`:** `text_edit` stops reaching up into `edit` (prep; worker original `4de547a4`, cherry-picked).
@@ -488,7 +498,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Delivered:** architecture only. `FEATURES.md`: one structural `X161` row for `pdfcer-text-edit` (`[x]` core, cli and gui `—`), beside the `pdfcer-vector` row. `xc: none "structural crate move"`.
 - **Crate-split state:** done = ...plus `optimize`, `pageops`, `vector`, `text_edit`. Remaining in core: `edit` (the EditSession itself), `compare`, `xcut`, small top-level files. Next: measure whether `compare` moves; scope `702.3`-`702.6`.
 
-### Pass 845.0 — the rest of core's `vector` module moves into the existing crate `pdfcer-vector` (`X161`, decision 235) — SHIPPED `a9713224` + `27732438` + `8bd00832`, 2026-12-09 (1907th filing); unreleased
+### Pass 845.0 — the rest of core's `vector` module moves into the existing crate `pdfcer-vector` (`X161`, decision 235) — SHIPPED `a9713224` + `27732438` + `8bd00832`, 2026-12-09 (1907th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing. Reasoning is in the commit messages. `pdfcer_core::vector::*` still resolves through core's re-export.
 - **`a9713224`:** vector stops reaching up into `text_edit` and `edit` (breaks the vector <-> `text_edit` / vector -> `edit` tangle). Alone it fails code-structure (core `vector/edit.rs` 5277 > 5257 baseline); the pushed tree is clean and CI checks HEAD only. Not squashed.
@@ -503,7 +513,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Delivered:** architecture only. `FEATURES.md`: one structural `X161` row for `pdfcer-vector` (`[x]` core, cli and gui `—`). `xc: none "structural crate move"`.
 - **Crate-split state:** done = ...plus `optimize`, `pageops`, `vector`. Remaining: measure `offpage.rs` and `wrapper.rs`, then `702.3`-`702.6`.
 
-### Pass 842.0 — core's `optimize` module moves into the new crate `pdfcer-optimize` (`X161`, decision 235) — SHIPPED `ad042fc0` + `4aa4d4f1` + `5ecbe21b`, 2026-12-09 (1905th filing); unreleased
+### Pass 842.0 — core's `optimize` module moves into the new crate `pdfcer-optimize` (`X161`, decision 235) — SHIPPED `ad042fc0` + `4aa4d4f1` + `5ecbe21b`, 2026-12-09 (1905th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. The Pass was never filed before this entry (it was not under *Next up*); filed and shipped together. Reasoning is in the commit messages. Behaviour-neutral.
 - **`ad042fc0`:** `ResampleMethod` and `axis_ppi` move down to `pdfcer-samples`; `pdfcer-preflight` no longer depends on optimize (breaks the fontsub -> preflight -> optimize cycle).
@@ -517,7 +527,7 @@ Engineer-reported; this role checked no git state, CI or backups. The Pass was n
 - **Crate-split state:** done = ...plus `optimize`. Remaining: `pageops` and the vector remnant (tangled with each other and with `edit/text_edit`), then `702.3`-`702.6`.
 - **Amendment, 2026-12-09 (1906th filing; engineer-reported): CI went RED on `b5e7aa8c`** (the 1905th filing's commit). The repository-audits job failed at `panic-allows`; local re-runs found two more audits the move missed: `public-fns-documented` (six hidden constructors lacked docs) and `engine-lint-policy` (`pdfcer-optimize` lacked the `arithmetic_side_effects` waiver). Fixed in `02918b48`: `test_pdf.rs` renamed `test_pdf_tests.rs` (kept as `mod test_pdf` via `#[path]`); doc comments on the six constructors; `pdfcer-optimize` added to the moved-from-core `arithmetic_side_effects` waiver list (debt). **Lesson:** the worker's gate list omitted the CI audit job; the orchestrator now sweeps every check named in `.github/workflows` before a push. **Counter note:** this entry's "173,050 -> 159,529" used a different counter from `843.0`'s (which gives 163,901 at `b5e7aa8c`); the two are counter-specific and not comparable.
 
-### Pass 843.0 — core's `pageops` module moves into the new crate `pdfcer-pageops` (`X161`, decision 235) — SHIPPED `ea90a120` + `3bee1eb5`, 2026-12-09 (1906th filing); unreleased
+### Pass 843.0 — core's `pageops` module moves into the new crate `pdfcer-pageops` (`X161`, decision 235) — SHIPPED `ea90a120` + `3bee1eb5`, 2026-12-09 (1906th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state, CI or backups. Minted and shipped in one filing (not under *Next up* before). Reasoning is in the commit messages. Behaviour-neutral; `pdfcer_core::pageops::*` still resolves through core's re-export.
 - **`ea90a120` (prep):** page-region export (`extract_region`) moves to core `edit/` (it drives an `EditSession`, and its form inliner goes through the vector model); removes the session dependency and the pageops <-> vector cycle. `pdfcer_core::pageops::region` re-exports its four pub items.
@@ -533,7 +543,7 @@ Engineer-reported; this role checked no git state, CI or backups. Minted and shi
 - **Delivered:** architecture only. `FEATURES.md`: one structural `X161` row for `pdfcer-pageops` (`[x]` core, cli and gui `—`). `xc: none "structural crate move"`.
 - **Crate-split state:** done = ...plus `pageops`. Remaining: the vector remnant (tangled with `edit/text_edit`), then `702.3`-`702.6`.
 
-### `v0.196.0` PUBLISHED, 2026-12-09 (1904th filing); the latest release
+### `v0.196.0` PUBLISHED, 2026-12-09 (1904th filing); superseded by `v0.197.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.196.0` is on `26c43906` (the 1903rd filing; bump `757ea0fe`). **CI:** green, every job, on `26c43906`; also green on `56e69d0f` (the earlier fmt red on `2a4631b7` / `242cf815` was fixed by `989d6bf1`). **Carries** (`v0.195.0..v0.196.0`): Passes `837.0`-`841.0` (`X161` splits; `G353`) and `989d6bf1`; their five Shipped headings now read "released in `v0.196.0`".
 - **Pre-release:** change-scoped tests over the 10 changed crates plus `pdfcer-cli`, `--all-features`: 7,583 passed, 0 failed; clippy `-D warnings` and rustfmt check clean; filing gates clean.
@@ -31474,7 +31484,22 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1934th filing; NEWEST): `v0.197.0` RELEASE IN PROGRESS (Ken, 2026-12-15).** Version bump `5f886802` ("chore: bump version to 0.197.0") sits on `1970f1a1` (1933rd filing). It carries everything since `v0.196.0` (tag on `26c43906`): every Shipped heading below marked "unreleased" (`Pass 842.0`-`878.0`, the `X161` core splits) will read "released in `v0.197.0`" at the publish filing; they were not re-marked individually now. Pre-release verify green on `ddb3aff9` (1933rd entry). **Not yet done:** tag, package, fresh-folder smoke, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` holds `0.196.0`), channel notice. `FEATURES.md`: no change. Next free Pass `879.0`; decision `236`. Engineer-reported; git, CI not checked from here.
+> **Head (1935th filing; NEWEST): `v0.197.0` PUBLISHED (see *Shipped*); no release in flight; `Pass 879.0`, `880.0` and `881.0` FILED below, not started.** Annotated tag on `8ed4e33f` (the 1934th filing; bump `5f886802`), CI run `49561319431` green; GitHub release 8 assets; OneDrive `pdfcer2` = 0.197.0, `pdfcer1` = 0.196.0 (next release writes `pdfcer1`); channel notice written. The 35 Shipped headings `842.0`-`878.0` now read "released in `v0.197.0`". Next free Pass `882.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
+>
+> - **`Pass 879.0` page scaling refuses a redaction mark it cannot move, and never treats one as NoZoom (safety defect; request `X177`, operator as crates consumer; `crates/pdfcer-pageops/src/scale.rs`).** Read of the request (`open/request_X177_page_scale_refuses_a_redaction_it_cannot_move.md`, pinned at `26059ef4`, written against the pre-move core path): `transform_annotation` maps `/QuadPoints` through `map_pairs`, which returns `None` for an odd length or a non-number; the key is skipped and the OLD quads stay while `/Rect` and the content move, so applying the mark later removes the wrong content and leaves what it was drawn over. A non-finite mapped coordinate is written the same way. Separately, `no_zoom()` is true for any annotation with `/F` bit 4 (value 8), `/Redact` included, so the mark keeps its size and its quads are never mapped while the content scales.
+>   - **(a)** A `/Redact` whose `/Rect` or `/QuadPoints` (each when present) cannot be mapped in full to finite numbers is refused with an error naming the page, before anything is written. Other annotation subtypes keep today's behaviour.
+>   - **(b)** `/Redact` is never NoZoom in page scaling: its `/Rect` and `/QuadPoints` always scale with the content (ISO 32000-2 §12.5.6.23). Other NoZoom annotations unchanged.
+>   - **(c)** If any reader of a measure number format exists, a last-element `/F /F` (fraction) without `/D` reads as denominator 16 (§12.9; a decimal format's default stays 100). The request says none defaults it at `26059ef4` (`measure_dict.rs::nf_dict` always writes `/D`), so this matters only for files from other producers; the Pass greps first and records "no reader" if none exists.
+>   - **Acceptance (from the request).** A `/Redact` whose `/QuadPoints` holds a string, has 7 entries, or holds `2e38` scaled x2: the scale returns an error mentioning the redaction and the document is unchanged (one loop over the three arrays). Eight good numbers scale and the quads follow the content. Letter page, `/Redact /F 8 /Rect [100 100 200 200] /QuadPoints [100 200 200 200 100 100 200 100]` scaled to 1224x1584: `/Rect [200 200 400 400]`, `/QuadPoints [200 400 400 400 200 200 400 200]`; the test fails with the change reverted.
+>   - **Cross-cutting cells (R-xcut).** `annot.redact` x page-scale. **Delivers** core (`pdfcer-pageops`); the CLI `scale-pages` surfaces the refusal as its existing error exit. **gui:** nothing new. Mind the engineering rule: a refusal is disclosed, never silent.
+> - **`Pass 880.0` page scaling keeps measurement scales true (operator request, Ken; `open/request_scale_pages_shared_measure_choice.md`).** Scaling pages that carry measurement scales (a rectilinear `/Measure` in a viewport, ISO 32000 §12.9; these are the scales of pdf dimensions and of ce dimensions) must leave a ruler reading the same real-world length. Today a `/Measure` used only by scaled pages is rescaled; the gap is a `/Measure` shared with pages outside the selection.
+>   - **Rule.** A `/Measure` used only by the scaled pages is rescaled in place (today's behaviour). A `/Measure` also used by pages outside the selection is NOT changed for those pages. For the scaled pages the engine takes an option: `Split` (default) = a new copy of their own, or `Reuse(group)` = point at an existing measure whose factor already matches the new one. A query returns the existing measures whose factor equals a given factor, within number-format precision, so a shell can offer them; the shell asks only when a shared measure is actually found.
+>   - **Also.** Geospatial measures are left alone and reported. A new factor that cannot be written as a PDF number is refused, never left stale.
+>   - **Acceptance.** Own-only measure rescales; shared measure: outside pages unchanged byte for byte, scaled pages read the true length under `Split` and under `Reuse`; `Reuse` of a non-matching group is refused; geospatial reported and untouched; an unwritable factor refuses with the document unchanged.
+>   - **Cross-cutting cells (R-xcut).** `annot.ce_dimension` and pdf dimensions x page-scale (cell names to be confirmed against `xcut` at scoping). **Delivers** core + CLI in this Pass (an option on `scale-pages` and a listing verb or flag for the matching measures); the dialog is `pdfcer-gui`'s, to be notified through the FeatureRequests channel. Related to `879.0` (same file, `scale.rs`); independent, either may ship first.
+> - **`Pass 881.0` `X161` batch: path node-editing handle and region export leave core.** `crates/pdfcer-core/src/edit/node_handle` (~1,017 lines) and `edit/region` (~1,016 lines), the next candidates named in the 1933rd entry, move to feature crates per decisions 230, 234 and 235 (destination crates chosen at scoping from the crate-layering file; a feature gets its own crate or an existing feature crate, never core). **Bar:** at least 150 net core lines freed per move, else the group stays in core with the measurement recorded. Standing: report core production lines after each move, and run one A/B plus one test sweep per batch. **Cross-cutting cells:** `xc: none "structural crate move"`.
+>
+> **Superseded head (1934th filing): `v0.197.0` RELEASE IN PROGRESS (Ken, 2026-12-15).** Version bump `5f886802` ("chore: bump version to 0.197.0") sits on `1970f1a1` (1933rd filing). It carries everything since `v0.196.0` (tag on `26c43906`): every Shipped heading below marked "unreleased" (`Pass 842.0`-`878.0`, the `X161` core splits) will read "released in `v0.197.0`" at the publish filing; they were not re-marked individually now. Pre-release verify green on `ddb3aff9` (1933rd entry). **Not yet done:** tag, package, fresh-folder smoke, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` holds `0.196.0`), channel notice. `FEATURES.md`: no change. Next free Pass `879.0`; decision `236`. Engineer-reported; git, CI not checked from here.
 >
 > **Superseded head (1930th filing): `Pass 867.0` (10 commits, `94c3617a`..`c10e2c2d`), `Pass 869.0` (`e14fa145`, `79254b0f`, `24334dcc`, `f470c0d8`, `cecde497`) and `Pass 870.0` (`c6dd03a3`..`da210024`, 8 commits; `X161`) SHIPPED, unreleased (see *Shipped*):** form-field authoring into `pdfcer-forms`; layer planners into `pdfcer-attach` and `MarkupNote` into `pdfcer-annot`; annotation grouping into `pdfcer-annot`, markup appearance readers into `pdfcer-forms`, resize into `pdfcer-vector`. Core production lines 75,482 -> **69,697** (867 + 869) -> **68,355** (870); `edit.rs` alone **18,512**. A/B 149 / 44 / 752 cases, no real differences (encrypted noise only on 867). **In flight: `Pass 871.0`** (unblocking style, geometry, flatten, media, create and the forwarders). Next free Pass `872.0`; decision `236`. Engineer-reported; git, CI not checked from here.
 >
