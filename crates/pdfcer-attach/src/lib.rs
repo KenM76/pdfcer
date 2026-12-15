@@ -235,6 +235,7 @@
 
 pub mod doc_metadata;
 pub mod embed;
+pub mod layer_edit;
 pub mod layers;
 pub mod password_history;
 mod read;
