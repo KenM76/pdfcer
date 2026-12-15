@@ -72,7 +72,7 @@ impl FormsMut<'_> {
     /// - [`FieldSetPastePolicy::NewFields`] creates one field per member. The
     ///   names are the policy's `names` when given (each checked free), else
     ///   chosen here — the source name when free, else
-    ///   [`FieldCopyNaming::free_name`] — against the document and the batch
+    ///   `FieldCopyNaming::free_name` — against the document and the batch
     ///   together; every derived name is disclosed and
     ///   [`FieldSetPasteOutcome::names`] lists them. With `copy_actions`, a calculate script naming another member
     ///   (a quoted literal) is re-pointed at that member's copy, disclosed.

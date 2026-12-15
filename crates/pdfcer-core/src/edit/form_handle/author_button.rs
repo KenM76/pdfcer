@@ -40,7 +40,7 @@ impl FormsMut<'_> {
     /// # Errors
     ///
     /// The three above, plus everything
-    /// [`EditSession::field_authoring_preflight`] raises: an empty name, an
+    /// `EditSession::field_authoring_preflight` raises: an empty name, an
     /// undecided `/TU` (R105), a degenerate `/Rect`, a hybrid-XFA document,
     /// and the encryption, **strict** certification and `/Size` guards.
     /// `Off` as an export value is refused through
@@ -101,7 +101,7 @@ impl FormsMut<'_> {
     ///
     /// A [`VarTextError`](crate::vartext::VarTextError) from the caption
     /// generator, plus every refusal from
-    /// [`EditSession::field_authoring_preflight`] — an empty name, an undecided
+    /// `EditSession::field_authoring_preflight` — an empty name, an undecided
     /// `/TU` (R105), a degenerate `/Rect`, a hybrid-XFA document, a name held
     /// by a different field type or by a grouping node, and the encryption,
     /// strict-certification and `/Size` guards.

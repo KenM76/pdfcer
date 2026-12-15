@@ -92,7 +92,7 @@ impl FormsMut<'_> {
     ///
     /// [`EditError::CheckBoxOnStateInvalid`] when the on state is empty or
     /// `Off`, plus every refusal from
-    /// [`EditSession::field_authoring_preflight`].
+    /// `EditSession::field_authoring_preflight`.
     pub fn add_check_box(&mut self, spec: &NewCheckBox) -> Result<FieldAuthorOutcome, EditError> {
         Ok(pdfcer_forms::verbs::author_text::add_check_box(
             self.session,

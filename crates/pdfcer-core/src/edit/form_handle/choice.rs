@@ -59,7 +59,7 @@ impl FormsMut<'_> {
     /// [`EditError::ChoiceOptionDuplicate`] for a repeated export value,
     /// a [`VarTextError`](crate::vartext::VarTextError) from the appearance
     /// generator, plus every refusal from
-    /// [`EditSession::field_authoring_preflight`].
+    /// `EditSession::field_authoring_preflight`.
     pub fn add_choice_field(
         &mut self,
         spec: &NewChoiceField,

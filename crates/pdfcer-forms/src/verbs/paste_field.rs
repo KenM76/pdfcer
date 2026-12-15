@@ -251,6 +251,8 @@ fn commit_paste<H: FormHost + ?Sized>(host: &mut H, objects: Vec<ObjectWrite>) {
     );
 }
 
+type PastedHalf = (Dict, Vec<(Vec<u8>, ObjId)>, BTreeMap<Vec<u8>, Vec<u8>>);
+
 /// The pasted field dictionary, named and with its `/DA` fonts installed:
 /// `(field, /DR fonts to write, /DA renames)`. `ids` is the partial name,
 /// parent and tooltip; `flags` is `copy_value`, `copy_actions`, `/FT`.
@@ -260,7 +262,7 @@ fn new_field_dict(
     (partial, parent, tooltip): (&str, Option<ObjId>, &TooltipChoice),
     flags: (bool, bool, forms::FieldType),
     (imported, objects, disclosures): (&mut Imported, &mut Vec<ObjectWrite>, &mut Vec<String>),
-) -> Result<(Dict, Vec<(Vec<u8>, ObjId)>, BTreeMap<Vec<u8>, Vec<u8>>), FormEditError> {
+) -> Result<PastedHalf, FormEditError> {
     let mut field = pasted_field_half(core, clip, flags, imported, objects, disclosures)?;
     name_pasted_field(&mut field, partial, parent, tooltip);
     let (dr_fonts, da_renames) =

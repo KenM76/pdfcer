@@ -391,8 +391,8 @@ impl FieldCopyNaming {
 #[non_exhaustive]
 pub struct FieldPasteOutcome {
     /// The field the paste landed in — a fresh one for
-    /// [`FieldPastePolicy::NewField`], the existing one for
-    /// [`FieldPastePolicy::AdditionalWidget`].
+    /// [`super::FieldPastePolicy::NewField`], the existing one for
+    /// [`super::FieldPastePolicy::AdditionalWidget`].
     pub field_id: ObjId,
     /// The widget annotation(s) now on the page, in placement order.
     ///
@@ -412,7 +412,7 @@ pub struct FieldPasteOutcome {
     pub created: bool,
     /// Everything the operator must be told, in plain sentences.
     pub disclosures: Vec<String>,
-    /// For [`FieldPastePolicy::AdditionalWidget`] into a radio group: the
+    /// For [`super::FieldPastePolicy::AdditionalWidget`] into a radio group: the
     /// new member's on-state (its export value). When the copied state was
     /// already a member's, this is the fresh name pdfcer chose (`A` -> `A1`)
     /// and the copied `/AP` `/N`, `/D` and `/R` keys were renamed to it.
@@ -421,7 +421,7 @@ pub struct FieldPasteOutcome {
     /// The field keys this paste wrote onto the new field because the
     /// source field had inherited them ([`FieldClip::inherited_keys`], minus
     /// any the paste then declined, such as `/V` without `copy_value`).
-    /// Empty for [`FieldPastePolicy::AdditionalWidget`], which does not touch
+    /// Empty for [`super::FieldPastePolicy::AdditionalWidget`], which does not touch
     /// the field.
     pub materialized_keys: Vec<String>,
     /// Source-bound widget keys the paste dropped (`StructParent`, `Popup`,
@@ -431,7 +431,7 @@ pub struct FieldPasteOutcome {
     /// Actions the copy left out because they named an object of the source
     /// document ([`FieldClip::dropped_actions`]), counted over what this paste
     /// planted: the whole clip for a new field, the one chosen widget for
-    /// [`FieldPastePolicy::AdditionalWidget`], and `0` when the paste declined
+    /// [`super::FieldPastePolicy::AdditionalWidget`], and `0` when the paste declined
     /// the actions altogether. Disclosed in [`Self::disclosures`].
     pub dropped_actions: usize,
     /// The `/DR /Font` resources this paste installed under a fresh name
@@ -480,7 +480,7 @@ pub enum FieldSetPastePolicy {
     /// each derived name is disclosed and reported in
     /// `FieldSetPasteOutcome::names`. The other three fields mean what
     /// they mean on
-    /// [`FieldPastePolicy::NewField`], and
+    /// [`super::FieldPastePolicy::NewField`], and
     /// apply to every field.
     NewFields {
         /// The fully-qualified name for each copy, one per member in copy
