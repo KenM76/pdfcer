@@ -20,6 +20,7 @@ pub mod catalog;
 pub mod cleanup;
 pub mod cleanup_session;
 pub mod copies;
+pub mod discard_objects;
 pub mod live;
 pub mod matte;
 pub mod plan;
