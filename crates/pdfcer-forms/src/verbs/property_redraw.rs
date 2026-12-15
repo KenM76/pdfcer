@@ -40,6 +40,10 @@ use crate::richtext::draw::RichStylePrecedence;
 /// Returns whether anything was rebuilt: a signed signature field's
 /// appearance belongs to the signer, and saying so is more useful than
 /// silently doing nothing. An unsigned one is drawn as an empty box.
+// Eight inputs: the session half, the precedence fact, the field snapshot,
+// its new flags, the write list, the pending edit, the staged `/DA` and the
+// disclosure sink are each independent and none groups naturally.
+#[allow(clippy::too_many_arguments)]
 pub fn regen_after_property_change(
     core: &mut SessionCore,
     precedence: RichStylePrecedence,
