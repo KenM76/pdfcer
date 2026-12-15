@@ -1450,6 +1450,7 @@ name = "pdfcer-pageops"
 version = "0.196.0"
 dependencies = [
  "pdfcer-annot",
+ "pdfcer-attach",
  "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-forms",

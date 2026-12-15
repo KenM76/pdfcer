@@ -115,7 +115,7 @@ impl EditSession {
             entries.push((final_key, value));
         }
         let carried = entries.len();
-        self.append_named_destinations(entries, scratch)?;
+        pdfcer_pageops::verbs::append_named_destinations(&self.core, entries, scratch)?;
         Ok((carried, renamed))
     }
 

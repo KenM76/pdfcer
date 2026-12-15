@@ -8,6 +8,7 @@ mod boxes;
 mod delete;
 mod import;
 mod labels;
+mod merge_carry;
 mod page_boxes;
 mod reorder;
 mod rotate;
@@ -23,6 +24,10 @@ pub use import::{
     import_pages, import_value, page_import_report, page_import_separations,
 };
 pub use labels::{clear_page_labels, set_named_pages, set_page_labels};
+pub use merge_carry::{
+    DestMerge, OcMerge, append_named_destinations, import_outline_items, merge_named_destinations,
+    merge_optional_content, unique_dest_key,
+};
 pub use page_boxes::set_page_boxes;
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};
 pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
