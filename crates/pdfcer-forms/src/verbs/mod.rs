@@ -9,7 +9,6 @@
 
 mod acroform;
 pub mod appearance;
-pub mod link;
 mod button;
 pub mod button_look;
 pub mod button_redraw;
@@ -18,6 +17,7 @@ mod delete;
 mod fill;
 mod guard;
 mod host;
+pub mod link;
 mod outcome;
 mod pending;
 pub mod property_redraw;
