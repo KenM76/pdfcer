@@ -781,11 +781,7 @@ pub fn place_new_field_deferred(
         // NO `/FT`: Table 220 — a non-terminal field has no type of its
         // own. Writing one would make every terminal beneath it inherit a
         // type the operator never asked these siblings to share.
-        let child = group_ids
-            .get(i..)
-            .and_then(|s| s.get(1))
-            .copied()
-            .unwrap_or(field_id);
+        let child = group_ids.iter().skip(i).nth(1).copied().unwrap_or(field_id);
         d.insert(
             Name::from(b"Kids"),
             Object::Array(vec![Object::Reference(child)]),
