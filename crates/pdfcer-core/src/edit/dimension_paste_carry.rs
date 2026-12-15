@@ -9,6 +9,8 @@
 
 use std::collections::BTreeMap;
 
+use pdfcer_session::materialize;
+
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PASTE_DROPPED_ANNOT_KEYS};
 use crate::dimension::{AUTHORED_ANNOT_KEYS, AUTHORED_MEASURE_KEY, DimensionId};
 use crate::object::{Dict, Name, ObjId, Object};
@@ -129,17 +131,29 @@ impl EditSession {
         let normal = carried_normal_stream(&carried);
         match (keep_ap, ap_id, normal) {
             (true, Some(ap_id), Some(clip_id)) => {
-                self.clip_materialize_into(&raw.objects, clip_id, ap_id, &mut imported, objects)?;
+                materialize::materialize_into(
+                    &mut self.core,
+                    &raw.objects,
+                    clip_id,
+                    ap_id,
+                    &mut imported,
+                    objects,
+                )?;
             }
             _ => {
                 carried.remove(b"AP");
             }
         }
-        let mut dict = self
-            .clip_materialize_value(&raw.objects, &Object::Dict(carried), &mut imported, objects)?
-            .as_dict()
-            .cloned()
-            .unwrap_or_default();
+        let mut dict = materialize::materialize_value(
+            &mut self.core,
+            &raw.objects,
+            &Object::Dict(carried),
+            &mut imported,
+            objects,
+        )?
+        .as_dict()
+        .cloned()
+        .unwrap_or_default();
         let regenerate_name = crate::xcut::carry::take_markers(
             &mut dict,
             PASTE_DROPPED_ANNOT_KEYS,

@@ -81,7 +81,6 @@ mod flatten_transparency;
 mod text_capability;
 pub use bake_appearances::{BakeAppearancesOutcome, BakedAppearance, SkippedAppearance};
 mod batch;
-mod field_paste;
 mod field_set;
 mod format_batch;
 mod rich_runs;
@@ -105,7 +104,6 @@ mod pdfa_signatures;
 mod pdfa_widgets;
 mod pdfa_xfa;
 mod pdfx_convert;
-mod radio_state;
 mod recognised_block;
 mod regroup;
 mod regroup_new;
@@ -325,7 +323,7 @@ use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
 use crate::forms::{self, ButtonKind, Field, FieldType};
-use crate::forms_author::{self, FieldShape};
+use crate::forms_author::{self};
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::layers::OrderNode;
@@ -340,6 +338,7 @@ use crate::settings::{
 #[cfg(feature = "signing")]
 use crate::sign::ltv::{DssReport, ValidationMaterial};
 use crate::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impact_of};
+use pdfcer_session::materialize::materialize_all;
 
 use crate::span::ByteSpan;
 use crate::vartext::FontResource;
@@ -359,6 +358,7 @@ use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::fold;
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
+use pdfcer_session::materialize;
 use pdfcer_session::pending::PendingGraph;
 use pdfcer_session::session::SessionCore;
 
@@ -6081,16 +6081,16 @@ impl EditSession {
             .map(|(n, _)| (*n, annot_id))
             .collect();
         let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut dict = self
-            .clip_materialize_value(
-                &raw.objects,
-                &Object::Dict(raw.dict.clone()),
-                &mut imported,
-                &mut objects,
-            )?
-            .as_dict()
-            .cloned()
-            .unwrap_or_default();
+        let mut dict = materialize::materialize_value(
+            &mut self.core,
+            &raw.objects,
+            &Object::Dict(raw.dict.clone()),
+            &mut imported,
+            &mut objects,
+        )?
+        .as_dict()
+        .cloned()
+        .unwrap_or_default();
         // The dropped markers are counted from the clip by
         // `pasted_dropped_keys`, so the verb and the preview agree.
         let regenerate_name = crate::xcut::carry::take_markers(
@@ -6292,18 +6292,7 @@ impl EditSession {
 
     /// Every `/NM` among `page_id`'s annotations (§12.5.2 Table 164).
     fn page_annotation_names(&self, page_id: ObjId) -> Vec<Vec<u8>> {
-        let graph = self.graph();
-        crate::annot::page_annotations(&graph, page_id)
-            .iter()
-            .filter_map(|a| a.id)
-            .filter_map(|id| match self.value(id) {
-                Some(Object::Dict(d)) => match d.get(b"NM").map(|o| graph.resolve(o)) {
-                    Some(Object::String(nm)) => Some(nm.clone()),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .collect()
+        pdfcer_forms::verbs::paste_dr::page_annotation_names(&self.core, page_id)
     }
 
     /// Whether a carried annotation's `/Dest` or `/A` names something that
@@ -6541,9 +6530,7 @@ impl EditSession {
         let mut imported: BTreeMap<u32, ObjId> = BTreeMap::new();
         let mut objects: Vec<ObjectWrite> = Vec::new();
         let mut wrap = None;
-        for &clip_id in clip.objects.keys() {
-            self.clip_materialize(&clip.objects, clip_id, &mut imported, &mut objects)?;
-        }
+        materialize_all(&mut self.core, &clip.objects, &mut imported, &mut objects)?;
 
         // The appended content stream.
         let content_id = ObjId::new(self.alloc_number()?, 0);
@@ -6711,98 +6698,6 @@ impl EditSession {
         })?;
         let plan = crate::vector::plan_paste(clip, &page.resources, at).map_err(EditError::Clip)?;
         Ok((plan, page.id, page.resources.clone()))
-    }
-
-    /// Materialise one clip-local object into this session at a fresh number,
-    /// recursively, remapping clip-local references as it goes.
-    ///
-    /// The inverse of [`Self::clip_import`]. Same mapping-first cycle guard.
-    fn clip_materialize(
-        &mut self,
-        clip: &BTreeMap<u32, crate::vector::clip::ClipObject>,
-        clip_id: u32,
-        imported: &mut BTreeMap<u32, ObjId>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<ObjId, EditError> {
-        if let Some(existing) = imported.get(&clip_id) {
-            return Ok(*existing);
-        }
-        let new_id = ObjId::new(self.alloc_number()?, 0);
-        self.clip_materialize_into(clip, clip_id, new_id, imported, objects)?;
-        Ok(new_id)
-    }
-
-    /// [`Self::clip_materialize`] at a chosen object `id`, which may already
-    /// exist: its current value is the write's `before`.
-    fn clip_materialize_into(
-        &mut self,
-        clip: &BTreeMap<u32, crate::vector::clip::ClipObject>,
-        clip_id: u32,
-        id: ObjId,
-        imported: &mut BTreeMap<u32, ObjId>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<(), EditError> {
-        imported.insert(clip_id, id);
-        let Some(source) = clip.get(&clip_id) else {
-            return Err(EditError::Clip(
-                crate::vector::ClipError::DanglingClipObject { object: clip_id },
-            ));
-        };
-        let value = match (&source.value, &source.payload) {
-            (Object::Stream(stream), Some(bytes)) => {
-                let dict = self.clip_materialize_value(
-                    clip,
-                    &Object::Dict(stream.dict.clone()),
-                    imported,
-                    objects,
-                )?;
-                let span = self.stage_bytes(bytes);
-                Object::Stream(Stream {
-                    dict: dict.as_dict().cloned().unwrap_or_default(),
-                    data_span: span,
-                })
-            }
-            (other, _) => self.clip_materialize_value(clip, other, imported, objects)?,
-        };
-        objects.push(ObjectWrite {
-            id,
-            before: self.core.state.get(&id).cloned(),
-            after: Some(value),
-        });
-        Ok(())
-    }
-
-    /// The value half of [`Self::clip_materialize`].
-    fn clip_materialize_value(
-        &mut self,
-        clip: &BTreeMap<u32, crate::vector::clip::ClipObject>,
-        value: &Object,
-        imported: &mut BTreeMap<u32, ObjId>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<Object, EditError> {
-        Ok(match value {
-            Object::Reference(id) => {
-                Object::Reference(self.clip_materialize(clip, id.num, imported, objects)?)
-            }
-            Object::Array(items) => {
-                let mut out = Vec::with_capacity(items.len());
-                for item in items {
-                    out.push(self.clip_materialize_value(clip, item, imported, objects)?);
-                }
-                Object::Array(out)
-            }
-            Object::Dict(dict) => {
-                let mut out = Dict::new();
-                for (key, v) in dict.iter() {
-                    out.insert(
-                        key.clone(),
-                        self.clip_materialize_value(clip, v, imported, objects)?,
-                    );
-                }
-                Object::Dict(out)
-            }
-            other => other.clone(),
-        })
     }
 
     /// Resolve a multi-leaf selection to the in-form object indices it names;
@@ -14250,190 +14145,9 @@ impl EditSession {
         imported: &mut BTreeMap<u32, ObjId>,
         widget: Option<usize>,
     ) -> Result<crate::formclip::FieldPasteOutcome, EditError> {
-        let Some(ft) = clip.field_type() else {
-            return Err(EditError::FieldClipUntyped {
-                name: clip.source_name().to_owned(),
-            });
-        };
-        let mut disclosures: Vec<String> = Vec::new();
-        let tooltip = Self::paste_tooltip_choice(clip, policy, &mut disclosures);
-        let name = policy.target_name().to_owned();
-        let (page_id, slots, path, author_disclosures) = self.field_authoring_preflight(
-            &name,
-            rect,
-            page_index,
-            ft,
-            clip.button_kind(),
-            &tooltip,
-        )?;
-        paste_placement_disclosures(&author_disclosures, &mut disclosures);
-        let tagged = author_disclosures.tagged_document;
-
-        let mut outcome = match policy.new_field_options() {
-            Some((_, copy_value, copy_actions)) => self.paste_new_field(
-                clip,
-                &name,
-                page_id,
-                &slots,
-                path,
-                rect,
-                &tooltip,
-                copy_value,
-                copy_actions,
-                ft,
-                disclosures,
-                imported,
-            ),
-            None => self.paste_additional_widget(
-                clip,
-                &name,
-                page_id,
-                &slots,
-                path,
-                rect,
-                disclosures,
-                imported,
-                widget,
-            ),
-        }?;
-        if let Some(sentence) =
-            field_paste::field_dropped_keys_disclosure(&outcome.dropped_keys, tagged)
-        {
-            outcome.disclosures.push(sentence);
-        }
-        Ok(outcome)
-    }
-
-    /// The accessibility-name decision (R105) for a paste.
-    fn paste_tooltip_choice(
-        clip: &crate::formclip::FieldClip,
-        policy: &crate::formclip::FieldPastePolicy,
-        disclosures: &mut Vec<String>,
-    ) -> TooltipChoice {
-        use crate::formclip::PasteTooltip;
-        // `AdditionalWidget` declines for the widget itself, because the FIELD
-        // already carries the answer and a widget kid is not what a screen
-        // reader announces.
-        match policy.new_field_options() {
-            None => TooltipChoice::Declined,
-            Some((tooltip, ..)) => match tooltip {
-                PasteTooltip::Undecided => TooltipChoice::Undecided,
-                PasteTooltip::Declined => TooltipChoice::Declined,
-                PasteTooltip::Text(t) => TooltipChoice::Text(t.clone()),
-                PasteTooltip::Carry => match clip.tooltip() {
-                    Some(bytes) => {
-                        disclosures.push(format!(
-                            "paste: the accessibility name {:?} was reused from the copied field. Two form fields announcing themselves identically is a real difficulty for a screen-reader user and is invisible on screen -- give the copy its own name if the two mean different things.",
-                            decode_text_string(bytes).text
-                        ));
-                        TooltipChoice::Text(decode_text_string(bytes).text)
-                    }
-                    None => {
-                        disclosures.push(
-                            "paste: the copied field carried no accessibility name (/TU), so the pasted one has none either. A screen reader will announce nothing for it."
-                                .to_owned(),
-                        );
-                        TooltipChoice::Declined
-                    }
-                },
-                // `#[non_exhaustive]` across the crate boundary: a variant
-                // newer than this match asks, like `Undecided`.
-                _ => TooltipChoice::Undecided,
-            },
-        }
-    }
-
-    /// The `/AcroForm /DR /Font /<name>` object id in THIS document, if any.
-    fn dr_font_object(&self, name: &[u8]) -> Option<Object> {
-        let graph = self.graph();
-        let catalog = graph.catalog_dict()?;
-        let acroform = graph.resolve(catalog.get(b"AcroForm")?).as_dict()?;
-        let dr = graph.resolve(acroform.get(b"DR")?).as_dict()?;
-        let fonts = graph.resolve(dr.get(b"Font")?).as_dict()?;
-        fonts.get(name).cloned()
-    }
-
-    /// The `/AcroForm /DR /Font` name already bound to object `font`, if any.
-    fn dr_font_name_of(&self, font: ObjId) -> Option<Vec<u8>> {
-        let graph = self.graph();
-        let catalog = graph.catalog_dict()?;
-        let acroform = graph.resolve(catalog.get(b"AcroForm")?).as_dict()?;
-        let dr = graph.resolve(acroform.get(b"DR")?).as_dict()?;
-        let fonts = graph.resolve(dr.get(b"Font")?).as_dict()?;
-        fonts
-            .iter()
-            .find(|(_, v)| matches!(v, Object::Reference(id) if *id == font))
-            .map(|(k, _)| k.as_bytes().to_vec())
-    }
-
-    /// Whether an existing `/DR` font entry is the same font the clip carries.
-    ///
-    /// # Two traps in one four-line function
-    ///
-    /// **It compares against the CLIP, not against the materialised object.**
-    /// The imported font is still a pending `ObjectWrite` inside the command
-    /// being assembled -- `self.graph()` sees COMMITTED state, so resolving
-    /// its fresh id yields `null` and every comparison would fail. Pasting a
-    /// field back into its OWN document would then rename `/TB` to `/TB_1` for
-    /// no reason, which is how this was found.
-    ///
-    /// **It compares by VALUE, not by identity.** The clip's font was imported
-    /// at a fresh object number, so ids can never match, but a standard-14
-    /// font dictionary is byte-identical everywhere and installing a second
-    /// copy would be noise in the file the operator has to read.
-    ///
-    /// A font whose dictionary contains REFERENCES (an embedded program's
-    /// `/FontDescriptor`) will not compare equal, because the clip's
-    /// references are clip-local. That is the conservative direction: a
-    /// needless rename is visible and harmless, a wrong match silently
-    /// restyles the destination's own fields.
-    fn same_font_object(
-        &self,
-        existing: &Object,
-        clip: &crate::formclip::FieldClip,
-        clip_object: u32,
-    ) -> bool {
-        let Some(carried) = clip.objects().get(&clip_object) else {
-            return false;
-        };
-        self.graph().resolve(existing) == &carried.value
-    }
-
-    /// A `/DR /Font` name that is free in this document and not in `avoid`.
-    ///
-    /// `Helv` becomes `Helv_1`, then `Helv_2`. The suffix is derived from what
-    /// is actually present rather than from a counter, so it is stable across
-    /// runs and cannot collide with itself.
-    fn free_dr_font_name(&self, wanted: &[u8], avoid: &BTreeSet<Vec<u8>>) -> Vec<u8> {
-        for n in 1..=9999u32 {
-            let mut candidate = wanted.to_vec();
-            candidate.extend_from_slice(format!("_{n}").as_bytes());
-            if self.dr_font_object(&candidate).is_none() && !avoid.contains(&candidate) {
-                return candidate;
-            }
-        }
-        wanted.to_vec()
-    }
-
-    /// The export value a pasted radio widget would duplicate, if any.
-    fn radio_export_collision(
-        &self,
-        field_id: ObjId,
-        widget: &Dict,
-        pending: &[ObjectWrite],
-    ) -> Option<Vec<u8>> {
-        let form = forms::parse_acroform(&self.graph())?;
-        let field = form.fields.iter().find(|f| f.id == field_id)?;
-        if field.button_kind != Some(forms::ButtonKind::Radio) {
-            return None;
-        }
-        let states = self.pending_on_states(widget, pending);
-        states.into_iter().find(|state| {
-            field
-                .widgets
-                .iter()
-                .any(|w| w.on_states.iter().any(|s| s == state))
-        })
+        Ok(pdfcer_forms::verbs::paste_field::paste_field_with(
+            self, clip, page_index, rect, policy, imported, widget,
+        )?)
     }
 
     fn acroform_write(
@@ -14443,18 +14157,6 @@ impl EditSession {
         Ok(pdfcer_forms::verbs::acroform_write(&self.core, patch)?)
     }
 }
-
-/// What [`EditSession::place_new_field_deferred`] returns.
-///
-/// A named alias rather than a bare tuple because the fourth element is the
-/// one that matters and is the easiest to ignore: the node the CALLER must
-/// register in `/AcroForm /Fields`, or `None` when the path hangs off
-/// something already rooted. Four positional values, three of which are
-/// `Option`s or `Vec`s, is exactly the signature a caller mis-destructures.
-///
-/// `(writes, the terminal's parent, the terminal's own partial name, the node
-/// to register)`.
-type FieldPlacement = (Vec<ObjectWrite>, Option<ObjId>, String, Option<ObjId>);
 
 /// Why a particular annotation `/Subtype` was not pasted (`Pass 168.0`).
 ///
@@ -14560,68 +14262,6 @@ fn unsupported_paste_reason(subtype: &str) -> String {
         }
     };
     format!("paste: a /{subtype} annotation was NOT pasted -- {why}.")
-}
-
-/// The two disclosures every paste owes about where the widget lands.
-fn paste_placement_disclosures(
-    author_disclosures: &FieldAuthorDisclosures,
-    disclosures: &mut Vec<String>,
-) {
-    if author_disclosures.tagged_document {
-        disclosures.push(
-            "paste: this document is tagged (/StructTreeRoot), and the pasted field is NOT in its structure tree -- pdfcer has no structure-tree writer. The source widget's /StructParent was dropped rather than carried, because it indexed the SOURCE document's parent tree and would have pointed at an unrelated element here."
-                .to_owned(),
-        );
-    }
-    if author_disclosures.structure_tab_order {
-        disclosures.push(
-            "paste: this page declares a structure-derived tab order (/Tabs /S), so where the pasted field lands in the tab sequence is computed from a tag tree it is not in."
-                .to_owned(),
-        );
-    } else {
-        disclosures.push(
-            "paste: the pasted widget is APPENDED to the page's /Annots, so under an explicit tab order it is last. pdfcer does not re-sort /Annots to place it (R104) -- that would rewrite references it did not logically change, and would restack annotation paint order as a side effect."
-                .to_owned(),
-        );
-    }
-}
-
-/// Where each of a clip's widgets lands.
-///
-/// One widget takes the caller's rectangle verbatim -- it is the rectangle the
-/// operator drew. Several are TRANSLATED as a rigid group so widget 0's
-/// lower-left corner lands on the caller's, because a radio group's geometry
-/// (which button is above which, and how far apart) is part of its meaning and
-/// a best-fit rescale into a hand-drawn box is a guess that looks deliberate.
-fn placed_rects(
-    clip: &crate::formclip::FieldClip,
-    rect: page_tree::Rect,
-    disclosures: &mut Vec<String>,
-) -> Vec<page_tree::Rect> {
-    let widgets = clip.widgets();
-    if widgets.len() <= 1 {
-        return vec![rect];
-    }
-    let Some(first) = widgets.first().map(crate::formclip::FieldClipWidget::rect) else {
-        return vec![rect];
-    };
-    let (dx, dy) = (rect.llx - first.llx, rect.lly - first.lly);
-    disclosures.push(format!(
-        "paste: this field has {} widgets, so the group was MOVED as a unit rather than fitted to the rectangle you drew -- each button keeps its own size and its distance from the others. The rectangle's position was used; its size was not.",
-        widgets.len()
-    ));
-    widgets
-        .iter()
-        .map(|w| {
-            let r = w.rect();
-            page_tree::Rect {
-                llx: r.llx + dx,
-                lly: r.lly + dy,
-                urx: r.urx + dx,
-                ury: r.ury + dy,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

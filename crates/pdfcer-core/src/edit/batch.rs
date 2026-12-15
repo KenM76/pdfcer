@@ -45,29 +45,15 @@ impl EditSession {
         &mut self,
         targets: &[T],
         kind: CommandKind,
-        mut step: impl FnMut(&mut Self, &T) -> Result<Option<R>, EditError>,
+        step: impl FnMut(&mut Self, &T) -> Result<Option<R>, EditError>,
     ) -> Result<Vec<R>, EditError> {
-        if targets.len() > MAX_UNDO_DEPTH {
-            return Err(EditError::SelectionTooLargeForOneUndo {
-                targets: targets.len(),
-                limit: MAX_UNDO_DEPTH,
-            });
-        }
-        let before = self.checkpoint();
-        let mut done = Vec::with_capacity(targets.len());
-        for target in targets {
-            match step(self, target) {
-                Ok(Some(r)) => done.push(r),
-                Ok(None) => {}
-                Err(e) => {
-                    self.abandon(before);
-                    return Err(e);
-                }
+        use pdfcer_session::batch::{BatchRefusal, all_or_nothing};
+        all_or_nothing(self, targets, kind, step).map_err(|e| match e {
+            BatchRefusal::TooLarge { targets, limit } => {
+                EditError::SelectionTooLargeForOneUndo { targets, limit }
             }
-        }
-        let pushed = self.pushed_since(&before);
-        let _ = self.coalesce_last(pushed, kind);
-        Ok(done)
+            BatchRefusal::Step(e) => e,
+        })
     }
 }
 

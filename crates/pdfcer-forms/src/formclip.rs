@@ -192,7 +192,7 @@ mod copy;
 #[doc(hidden)]
 pub use copy::build_field_clip;
 mod set;
-pub use set::{FIELD_CLIP_SET_MAGIC, FieldClipSet, FieldCopyNaming, MAX_CLIP_SET_FIELDS};
+pub use set::*;
 
 /// The field-clipboard format version [`FieldClip::to_bytes`] writes.
 ///

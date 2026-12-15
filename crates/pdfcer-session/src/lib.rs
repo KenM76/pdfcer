@@ -18,6 +18,7 @@
 )]
 
 pub mod apply;
+pub mod batch;
 #[doc(hidden)]
 pub mod carry;
 pub mod checkpoint;
@@ -27,6 +28,7 @@ pub mod history;
 pub mod history_codec;
 pub mod history_kind;
 pub mod kind;
+pub mod materialize;
 pub mod pending;
 pub mod save;
 pub mod session;

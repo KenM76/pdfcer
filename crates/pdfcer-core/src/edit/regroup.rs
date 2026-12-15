@@ -2,12 +2,15 @@
 //! a member's identity is the non-`Off` key of its `/AP /N`).
 
 use super::FormsMut;
-use super::radio_state::rename_appearance_state;
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, Removal};
 use crate::forms;
 use crate::forms_author::{self, FieldShape};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
+use pdfcer_forms::verbs::radio_state::{
+    field_has_opt, fresh_radio_state, pending_on_states, radio_export_collision,
+    rename_appearance_state,
+};
 
 /// What [`EditSession::move_widget_to_field`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,7 +109,7 @@ impl EditSession {
         if f.button_kind != Some(forms::ButtonKind::Radio) {
             return Err(EditError::NotARadioGroup { fqn });
         }
-        if self.field_has_opt(f.id) {
+        if field_has_opt(&self.core, f.id) {
             return Err(EditError::RadioGroupUsesPositionalOpt { fqn });
         }
         Ok(())
@@ -131,8 +134,8 @@ impl EditSession {
             }
         }
         widget.insert(Name::from(b"Parent"), Object::Reference(target.id));
-        if let Some(taken) = self.radio_export_collision(target.id, &widget, &[]) {
-            let fresh = self.fresh_radio_state(target.id, &taken);
+        if let Some(taken) = radio_export_collision(&self.core, target.id, &widget, &[]) {
+            let fresh = fresh_radio_state(&self.core, target.id, &taken);
             self.inline_appearance_dicts(&mut widget);
             rename_appearance_state(&mut widget, &mut [], &taken, &fresh);
             disclosures.push(format!(
@@ -142,7 +145,9 @@ impl EditSession {
                 String::from_utf8_lossy(&fresh),
             ));
         }
-        let on_state = self.pending_on_states(&widget, &[]).into_iter().next();
+        let on_state = pending_on_states(&self.core, &widget, &[])
+            .into_iter()
+            .next();
         let selected = matches!(
             (&target.value, &on_state),
             (forms::FieldValue::Name(v), Some(s)) if v == s

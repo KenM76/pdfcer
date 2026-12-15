@@ -379,8 +379,18 @@ pub fn annots_writes(
     annot_ref_id: ObjId,
     slots: &[PageSlot],
 ) -> Result<Vec<ObjectWrite>, FormEditError> {
+    annots_append(core, page_id, &[annot_ref_id], slots)
+}
+
+/// [`annots_writes`] for several references added together.
+pub fn annots_append(
+    core: &mut SessionCore,
+    page_id: ObjId,
+    new_ids: &[ObjId],
+    slots: &[PageSlot],
+) -> Result<Vec<ObjectWrite>, FormEditError> {
     use pdfcer_annot::verbs::AnnotEditError as A;
-    pdfcer_annot::verbs::annots_append(core, page_id, &[annot_ref_id], slots).map_err(|e| match e {
+    pdfcer_annot::verbs::annots_append(core, page_id, new_ids, slots).map_err(|e| match e {
         A::NotADictionary { id, key } => FormEditError::NotADictionary { id, key },
         A::AnnotsNotAnArray { page } => FieldRefusal::AnnotsNotAnArray { page }.into(),
         A::ObjectNumbersExhausted => FormEditError::ObjectNumbersExhausted,

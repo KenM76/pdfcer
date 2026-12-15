@@ -17,7 +17,11 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
+<<<<<<< HEAD
 file pdfcer-core/src/edit.rs | 14626
+=======
+file pdfcer-core/src/edit.rs | 14266
+>>>>>>> ae33293f (refactor: field paste and field-set paste move into pdfcer-forms; shared materialize and all-or-nothing move to pdfcer-session (Pass 878.0, X161))
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -217,7 +221,7 @@ fn pdfcer-core/src/edit.rs::delete_layer | 134
 fn pdfcer-core/src/edit.rs::embed_fonts | 121
 fn pdfcer-core/src/edit.rs::flatten_layers | 100
 fn pdfcer-core/src/edit.rs::merge_layers | 133
-fn pdfcer-core/src/edit.rs::paste_objects_unlayered | 96
+fn pdfcer-core/src/edit.rs::paste_objects_unlayered | 94
 fn pdfcer-core/src/edit.rs::purge_password_values | 125
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
 fn pdfcer-core/src/edit.rs::remove_bates | 102
@@ -469,7 +473,11 @@ fn pdfcer-vector/src/verbs/markup_style.rs::dropped_properties | 82
 fn pdfcer-vector/src/verbs/markup_style.rs::set_markup_style | 87
 fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
+<<<<<<< HEAD
 type pdfcer-core::EditSession | 603
+=======
+type pdfcer-core::EditSession | 570
+>>>>>>> ae33293f (refactor: field paste and field-set paste move into pdfcer-forms; shared materialize and all-or-nothing move to pdfcer-session (Pass 878.0, X161))
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76

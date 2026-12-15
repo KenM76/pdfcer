@@ -43,9 +43,13 @@ pub mod link;
 pub mod markup_ap;
 pub mod markup_rebake_keys;
 mod outcome;
+pub mod paste_dr;
+pub mod paste_field;
+pub mod paste_field_set;
 mod pending;
 pub mod property_redraw;
 mod prune;
+pub mod radio_state;
 mod rename;
 mod reset;
 pub mod resize_options;
@@ -186,6 +190,25 @@ pub enum FormEditError {
     },
     Widget(WidgetRefusal),
     Authoring(FieldRefusal),
+    Paste(PasteRefusal),
+}
+
+/// A paste refusal, one variant per `EditError` variant of the same name.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)] // each variant is documented on its EditError twin
+pub enum PasteRefusal {
+    Clip(pdfcer_session::clip::ClipError),
+    FieldClipUntyped { name: String },
+    FieldNameTaken { name: String },
+    PasteNamesCount { fields: usize, names: usize },
+    PastePlacementsCount { fields: usize, placements: usize },
+    SelectionTooLargeForOneUndo { targets: usize, limit: usize },
+}
+
+impl From<PasteRefusal> for FormEditError {
+    fn from(e: PasteRefusal) -> Self {
+        Self::Paste(e)
+    }
 }
 
 /// A widget-placement refusal, one variant per `EditError` variant of the
@@ -298,6 +321,28 @@ impl From<PageTreeError> for FormEditError {
 impl From<VarTextError> for FormEditError {
     fn from(e: VarTextError) -> Self {
         Self::VariableText(e)
+    }
+}
+
+impl From<pdfcer_session::materialize::MaterializeError> for FormEditError {
+    fn from(e: pdfcer_session::materialize::MaterializeError) -> Self {
+        use pdfcer_session::materialize::MaterializeError as M;
+        match e {
+            M::Clip(e) => PasteRefusal::Clip(e).into(),
+            M::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+        }
+    }
+}
+
+impl From<pdfcer_session::batch::BatchRefusal<FormEditError>> for FormEditError {
+    fn from(e: pdfcer_session::batch::BatchRefusal<FormEditError>) -> Self {
+        use pdfcer_session::batch::BatchRefusal as B;
+        match e {
+            B::TooLarge { targets, limit } => {
+                PasteRefusal::SelectionTooLargeForOneUndo { targets, limit }.into()
+            }
+            B::Step(e) => e,
+        }
     }
 }
 

@@ -5,6 +5,16 @@
 use crate::edit::EditError;
 use pdfcer_forms::verbs::FormEditError as F;
 
+impl From<pdfcer_session::materialize::MaterializeError> for EditError {
+    fn from(e: pdfcer_session::materialize::MaterializeError) -> Self {
+        use pdfcer_session::materialize::MaterializeError as M;
+        match e {
+            M::Clip(e) => Self::Clip(e),
+            M::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+        }
+    }
+}
+
 impl From<F> for EditError {
     fn from(e: F) -> Self {
         match e {
@@ -65,6 +75,7 @@ impl From<F> for EditError {
             }
             F::DocumentEncrypted => Self::DocumentEncrypted,
             F::FieldNotFound { name } => Self::FieldNotFound { name },
+            F::Paste(p) => p.into(),
             F::NotAGroupingNode { name } => Self::NotAGroupingNode { name },
             F::WidgetIndexOutOfRange {
                 name,
@@ -92,6 +103,24 @@ fn script_wrong_field_type(name: String, words: [&'static str; 3]) -> EditError 
         article,
         kind,
         trigger,
+    }
+}
+
+impl From<pdfcer_forms::verbs::PasteRefusal> for EditError {
+    fn from(e: pdfcer_forms::verbs::PasteRefusal) -> Self {
+        use pdfcer_forms::verbs::PasteRefusal as P;
+        match e {
+            P::Clip(e) => Self::Clip(e),
+            P::FieldClipUntyped { name } => Self::FieldClipUntyped { name },
+            P::FieldNameTaken { name } => Self::FieldNameTaken { name },
+            P::PasteNamesCount { fields, names } => Self::PasteNamesCount { fields, names },
+            P::PastePlacementsCount { fields, placements } => {
+                Self::PastePlacementsCount { fields, placements }
+            }
+            P::SelectionTooLargeForOneUndo { targets, limit } => {
+                Self::SelectionTooLargeForOneUndo { targets, limit }
+            }
+        }
     }
 }
 
