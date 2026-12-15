@@ -121,7 +121,10 @@ fn burn_target<G: ObjectGraph + ?Sized>(
 }
 
 /// The fields `names` selects, or every field when `None`.
-fn select_targets(form: &forms::AcroForm, names: Option<&[&str]>) -> Result<Vec<Field>, FormEditError> {
+fn select_targets(
+    form: &forms::AcroForm,
+    names: Option<&[&str]>,
+) -> Result<Vec<Field>, FormEditError> {
     let Some(ns) = names else {
         return Ok(form.fields.clone());
     };
@@ -259,7 +262,8 @@ fn unlist_only_writes(core: &SessionCore, plan: &BurnPlan, objects: &mut Vec<Obj
             continue;
         };
         let mut updated = page_dict.clone();
-        if let Some(shared) = pdfcer_annot::verbs::remove_from_annots(core, &mut updated, widget_ids)
+        if let Some(shared) =
+            pdfcer_annot::verbs::remove_from_annots(core, &mut updated, widget_ids)
         {
             objects.push(shared);
         } else {
@@ -314,7 +318,12 @@ pub fn flatten_fields<H: SessionHost + ?Sized>(
     let field_ids: Vec<ObjId> = targets.iter().map(|f| f.id).collect();
     let (form_writes, emptied_parents) = remove_fields_from_form(core, &field_ids)?;
     objects.extend(form_writes);
-    let delete_ids: Vec<ObjId> = plan.delete_ids.iter().copied().chain(emptied_parents).collect();
+    let delete_ids: Vec<ObjId> = plan
+        .delete_ids
+        .iter()
+        .copied()
+        .chain(emptied_parents)
+        .collect();
 
     // Checked over the WHOLE list, after the emptied-parent cascade, because
     // the cascade adds the ids nobody named (Pass 191.1).

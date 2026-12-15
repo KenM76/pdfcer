@@ -70,8 +70,9 @@ pub use fill::{RichFill, fill_text_field_inner, import_form_data, set_button_sta
 pub use guard::fill_guards;
 pub use host::{FormHost, XfaPlan, XfaValue};
 pub use outcome::{
-    ButtonOutcome, FieldDeletion, FieldGroupDeletion, FieldRename, FillOutcome, FlattenOutcome, ImportOutcome,
-    LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
+    ButtonOutcome, FieldDeletion, FieldGroupDeletion, FieldRename, FillOutcome, FlattenOutcome,
+    ImportOutcome, LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove,
+    WidgetRotation,
 };
 pub use pending::PendingWidgetEdit;
 pub use prune::{acroform_id, remove_fields_from_form};
