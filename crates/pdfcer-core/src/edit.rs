@@ -4488,38 +4488,6 @@ pub struct EditSession {
     redaction_pending: bool,
 }
 
-/// What [`EditSession::copy_and_splice`] produced, before any command is
-/// committed.
-///
-/// Exists so `insert_pages` and `merge_document` share one copy path.
-/// They differ only in what happens NEXT — the second merges
-/// document-level structures into the same `scratch` before committing —
-/// and two implementations of a page copy would be two things that must
-/// agree about object identity, which is the one thing a copy cannot get
-/// slightly wrong.
-struct PageSplice {
-    /// Objects this operation will write, keyed by their NEW id.
-    scratch: BTreeMap<ObjId, Object>,
-    /// Source id → new id for everything copied so far.
-    ///
-    /// The load-bearing field for `merge_document`. Importing a field
-    /// dictionary AFTER the pages reuses this table, so the field's
-    /// `/Kids` resolve to the widgets the pages already brought across
-    /// rather than to fresh duplicates. Copying the field first, or with a
-    /// second mapping, would silently double every widget.
-    mapping: BTreeMap<ObjId, ObjId>,
-    /// The source's page slots, carried rather than recomputed.
-    ///
-    /// `insert_pages` needs them again for its unrecoverable-orphan count,
-    /// and a second `page_slots` walk could in principle disagree with the
-    /// one the copy used — same document, but a re-derivation is a second
-    /// opinion, and the count must describe the pages that were ACTUALLY
-    /// copied.
-    source_slots: Vec<page_tree::PageSlot>,
-    /// The new page objects, in the order they were spliced.
-    new_page_ids: Vec<ObjId>,
-}
-
 impl EditSession {
     /// Open an editing session over `doc`.
     ///
@@ -11390,12 +11358,18 @@ impl EditSession {
         let target_count = self.page_slots()?.len();
         let at = position.slot(target_count);
 
-        let Some(PageSplice {
+        let Some(pdfcer_pageops::verbs::PageSplice {
             mut scratch,
             mut mapping,
             new_page_ids,
             ..
-        }) = self.copy_and_splice(source, &all, position, SeparationPolicy::default())?
+        }) = pdfcer_pageops::verbs::copy_and_splice(
+            self,
+            source,
+            &all,
+            position,
+            SeparationPolicy::default(),
+        )?
         else {
             return Ok(MergeOutcome::default());
         };
@@ -11409,8 +11383,14 @@ impl EditSession {
         let dests = self.merge_named_destinations(source, &mut mapping, &mut scratch)?;
         let outline_items =
             self.merge_outline(source, &dests.renames, &mut mapping, &mut scratch)?;
-        let page_label_ranges =
-            self.merge_page_labels(source, target_count, source_count, at, &mut scratch);
+        let page_label_ranges = pdfcer_pageops::verbs::merge_page_labels(
+            &self.core,
+            source,
+            target_count,
+            source_count,
+            at,
+            &mut scratch,
+        );
         let layers = self.merge_optional_content(source, &mut mapping, &mut scratch)?;
         let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
         let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
@@ -11445,46 +11425,6 @@ impl EditSession {
             ce_dimension_anchors_detached: dims.anchors_detached,
             ce_dimension_sidecar_newer: dims.sidecar_newer,
         })
-    }
-
-    /// Write the spliced `/PageLabels` tree ([`crate::page_labels::splice`])
-    /// into the staged catalog, returning its range count; `0`, writing
-    /// nothing, when neither document has a tree.
-    fn merge_page_labels(
-        &self,
-        source: &DocumentView<'_>,
-        target_count: usize,
-        source_count: usize,
-        at: usize,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> usize {
-        let Some(catalog_id) = self.graph().catalog_id() else {
-            return 0;
-        };
-        let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
-            return 0;
-        };
-        let target = catalog
-            .get(b"PageLabels")
-            .map(|t| crate::page_labels::ranges(&self.graph(), t))
-            .unwrap_or_default();
-        let source_ranges = source
-            .graph()
-            .catalog_dict()
-            .and_then(|c| c.get(b"PageLabels"))
-            .map(|t| crate::page_labels::ranges(source.graph(), t))
-            .unwrap_or_default();
-        let spliced =
-            crate::page_labels::splice(&target, target_count, &source_ranges, source_count, at);
-        if spliced.is_empty() {
-            return 0;
-        }
-        catalog.insert(
-            Name::from(b"PageLabels"),
-            crate::page_labels::tree(&spliced),
-        );
-        scratch.insert(catalog_id, Object::Dict(catalog));
-        spliced.len()
     }
 
     /// Carry the source's optional content (§8.11.4, Tables 100 and 101).
@@ -11950,93 +11890,6 @@ impl EditSession {
         Ok(out)
     }
 
-    /// Copy `source_pages` into this document and splice them into the page
-    /// tree, WITHOUT committing. Returns `None` when nothing was inserted.
-    ///
-    /// The shared body of [`Self::insert_pages`] and
-    /// [`Self::merge_document`]. See [`PageSplice`] for why they share it
-    /// rather than each owning a copy path.
-    fn copy_and_splice(
-        &mut self,
-        source: &DocumentView<'_>,
-        source_pages: &[usize],
-        position: crate::pageops::InsertPosition,
-        separations: SeparationPolicy,
-    ) -> Result<Option<PageSplice>, EditError> {
-        if source_pages.is_empty() {
-            return Ok(None);
-        }
-
-        let source_slots =
-            crate::page_tree::page_slots(source.graph()).map_err(EditError::PageTree)?;
-        let source_count = source_slots.len();
-        if let Some(&past) = source_pages.iter().find(|i| **i >= source_count) {
-            return Err(EditError::PageOutOfRange {
-                index: past,
-                count: source_count,
-            });
-        }
-
-        let target_slots = self.page_slots()?;
-        let target_count = target_slots.len();
-        let at = position.slot(target_count);
-
-        // The node that will own the arrivals, and where in its /Kids they
-        // go. Splicing beside an existing sibling keeps the tree's shape:
-        // minting a new intermediate /Pages node would be a structural
-        // change to objects this operation was not asked to touch.
-        let (parent_id, kids_index) = Self::insertion_point(&target_slots, at)?;
-
-        let mut scratch: BTreeMap<ObjId, Object> = BTreeMap::new();
-        let mut mapping: BTreeMap<ObjId, ObjId> = BTreeMap::new();
-        pdfcer_pageops::verbs::begin_page_import(self, &source_slots, source_pages, separations);
-        let new_page_ids = pdfcer_pageops::verbs::import_pages(
-            self,
-            source,
-            &source_slots,
-            source_pages,
-            parent_id,
-            &mut mapping,
-            &mut scratch,
-        )?;
-        if new_page_ids.is_empty() {
-            return Ok(None);
-        }
-
-        // Splice into the owning node's /Kids.
-        let parent = scratch
-            .get(&parent_id)
-            .and_then(Object::as_dict)
-            .cloned()
-            .or_else(|| self.value(parent_id).and_then(Object::as_dict).cloned())
-            .ok_or(EditError::PageTree(PageTreeError::NoPageTreeRoot))?;
-        let mut kids = parent
-            .get(b"Kids")
-            .map(|o| self.resolve_value(o))
-            .and_then(Object::as_array)
-            .map(<[Object]>::to_vec)
-            .unwrap_or_default();
-        let cut = kids_index.min(kids.len());
-        for (offset, id) in new_page_ids.iter().enumerate() {
-            kids.insert(cut + offset, Object::Reference(*id));
-        }
-        let mut parent = parent;
-        parent.insert(Name::from(b"Kids"), Object::Array(kids));
-        scratch.insert(parent_id, Object::Dict(parent));
-
-        // /Count on the owning node and every ancestor above it. Nodes off
-        // this chain are untouched, which is what keeps the incremental
-        // save minimal.
-        let added = new_page_ids.len();
-        self.bump_counts(&target_slots, at, parent_id, added, &mut scratch);
-        Ok(Some(PageSplice {
-            scratch,
-            mapping,
-            source_slots,
-            new_page_ids,
-        }))
-    }
-
     /// [`Self::insert_pages_with_options`]'s body; the caller ends the page
     /// import.
     fn insert_pages_guarded(
@@ -12048,12 +11901,18 @@ impl EditSession {
     ) -> Result<InsertOutcome, EditError> {
         let target_count = self.page_slots()?.len();
         let at = position.slot(target_count);
-        let Some(PageSplice {
+        let Some(pdfcer_pageops::verbs::PageSplice {
             mut scratch,
             mut mapping,
             source_slots,
             new_page_ids,
-        }) = self.copy_and_splice(source, source_pages, position, opts.separations)?
+        }) = pdfcer_pageops::verbs::copy_and_splice(
+            self,
+            source,
+            source_pages,
+            position,
+            opts.separations,
+        )?
         else {
             return Ok(InsertOutcome::default());
         };
@@ -12071,12 +11930,15 @@ impl EditSession {
         let source_page_labels_dropped = opts.labels
             == crate::pageops::InsertedPageLabels::ContinueRange
             && catalog_has(source, b"PageLabels");
-        let page_label_ranges = self.insert_page_labels(
+        let page_label_ranges = pdfcer_pageops::verbs::insert_page_labels(
+            &self.core,
             source,
-            source_pages,
-            source_slots.len(),
-            target_count,
-            at,
+            pdfcer_pageops::verbs::InsertLabelSpan {
+                source_pages,
+                source_count: source_slots.len(),
+                target_count,
+                at,
+            },
             opts.labels,
             &mut scratch,
         );
@@ -12118,116 +11980,6 @@ impl EditSession {
             ce_dimension_sidecar_newer: dims.sidecar_newer,
             separations: pdfcer_pageops::verbs::page_import_separations(self),
         })
-    }
-
-    /// Write the `/PageLabels` tree an insert leaves
-    /// ([`crate::page_labels::inserted`]) into the staged catalog,
-    /// returning its range count; `0`, writing nothing, when the result is
-    /// empty.
-    #[allow(clippy::too_many_arguments)] // one call site; a struct would only rename them
-    fn insert_page_labels(
-        &self,
-        source: &DocumentView<'_>,
-        source_pages: &[usize],
-        source_count: usize,
-        target_count: usize,
-        at: usize,
-        labels: crate::pageops::InsertedPageLabels,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> usize {
-        let Some(catalog_id) = self.graph().catalog_id() else {
-            return 0;
-        };
-        let Some(mut catalog) = self.core.staged_dict(catalog_id, scratch) else {
-            return 0;
-        };
-        let target = catalog
-            .get(b"PageLabels")
-            .map(|t| crate::page_labels::ranges(&self.graph(), t))
-            .unwrap_or_default();
-        let source_ranges = source
-            .graph()
-            .catalog_dict()
-            .and_then(|c| c.get(b"PageLabels"))
-            .map(|t| crate::page_labels::ranges(source.graph(), t))
-            .unwrap_or_default();
-        let ranges = crate::page_labels::inserted(
-            &target,
-            target_count,
-            &source_ranges,
-            source_count,
-            source_pages,
-            at,
-            labels,
-        );
-        if ranges.is_empty() {
-            return 0;
-        }
-        catalog.insert(Name::from(b"PageLabels"), crate::page_labels::tree(&ranges));
-        scratch.insert(catalog_id, Object::Dict(catalog));
-        ranges.len()
-    }
-
-    /// Which `/Pages` node receives the arrivals, and at which `/Kids`
-    /// index.
-    ///
-    /// Three cases, and the empty one is the reason this is a function
-    /// rather than an inline expression: a document with no pages has no
-    /// sibling to splice beside, so the root is the only answer.
-    fn insertion_point(
-        slots: &[crate::page_tree::PageSlot],
-        at: usize,
-    ) -> Result<(ObjId, usize), EditError> {
-        let missing = || EditError::PageTree(PageTreeError::NoPageTreeRoot);
-        if at >= slots.len() {
-            let last = slots.last().ok_or_else(missing)?;
-            return Ok((last.parent.ok_or_else(missing)?, last.index_in_parent + 1));
-        }
-        let slot = slots.get(at).ok_or_else(missing)?;
-        Ok((slot.parent.ok_or_else(missing)?, slot.index_in_parent))
-    }
-
-    /// Add `added` to `/Count` on the owning node and each of its
-    /// ancestors.
-    fn bump_counts(
-        &self,
-        slots: &[crate::page_tree::PageSlot],
-        at: usize,
-        parent_id: ObjId,
-        added: usize,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) {
-        let mut chain: Vec<ObjId> = vec![parent_id];
-        let probe = at.min(slots.len().saturating_sub(1));
-        if let Some(slot) = slots.get(probe) {
-            for ancestor in &slot.ancestors {
-                if *ancestor != parent_id && !chain.contains(ancestor) {
-                    chain.push(*ancestor);
-                }
-            }
-        }
-        let delta = i64::try_from(added).unwrap_or(0);
-        for node_id in chain {
-            let node = scratch
-                .get(&node_id)
-                .and_then(Object::as_dict)
-                .cloned()
-                .or_else(|| self.value(node_id).and_then(Object::as_dict).cloned());
-            let Some(mut node) = node else { continue };
-            let current = node
-                .get(b"Count")
-                .map(|o| self.resolve_value(o))
-                .and_then(|o| match o {
-                    Object::Integer(n) => Some(*n),
-                    _ => None,
-                })
-                .unwrap_or(0);
-            node.insert(
-                Name::from(b"Count"),
-                Object::Integer(current.saturating_add(delta)),
-            );
-            scratch.insert(node_id, Object::Dict(node));
-        }
     }
 
     /// [`pdfcer_pageops::verbs::import_object`] over this session.

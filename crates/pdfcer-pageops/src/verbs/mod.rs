@@ -12,6 +12,7 @@ mod page_boxes;
 mod reorder;
 mod rotate;
 mod scale;
+mod splice;
 mod tab_order;
 mod tabs;
 
@@ -26,6 +27,9 @@ pub use page_boxes::set_page_boxes;
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};
 pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
 pub use scale::scale_pages;
+pub use splice::{
+    InsertLabelSpan, PageSplice, copy_and_splice, insert_page_labels, merge_page_labels,
+};
 pub use tab_order::page_tab_sequence;
 pub use tabs::{page_has_annotations, set_page_tabs};
 
