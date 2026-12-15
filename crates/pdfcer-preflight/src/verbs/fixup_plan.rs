@@ -49,8 +49,7 @@ pub fn fixup_reach(view: &DocumentView<'_>, fixup: &Fixup, scope: &FixupScope<'_
     } else {
         let set: BTreeSet<usize> = findings
             .iter()
-            .filter_map(|f| f.page)
-            .map(|p| p - 1)
+            .filter_map(|f| f.page?.checked_sub(1))
             .collect();
         set.into_iter().collect()
     };
