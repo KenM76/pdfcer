@@ -32,6 +32,7 @@ pub mod button_look;
 pub mod button_redraw;
 mod choice;
 mod delete;
+pub mod dr_promote;
 pub mod field_edit;
 pub mod field_edit_types;
 pub mod field_paste;
@@ -44,6 +45,7 @@ pub mod link;
 pub mod markup_ap;
 pub mod markup_rebake_keys;
 mod outcome;
+pub mod password_purge;
 pub mod paste_dr;
 pub mod paste_field;
 pub mod paste_field_set;
@@ -51,6 +53,7 @@ mod pending;
 pub mod property_redraw;
 mod prune;
 pub mod radio_state;
+pub mod regen;
 mod rename;
 mod reset;
 pub mod resize_options;
@@ -74,8 +77,10 @@ pub use outcome::{
     ImportOutcome, LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove,
     WidgetRotation,
 };
+pub use password_purge::PasswordPurgeOutcome;
 pub use pending::PendingWidgetEdit;
 pub use prune::{acroform_id, remove_fields_from_form};
+pub use regen::RegenOutcome;
 pub use rename::rename_field;
 pub use reset::{reset_form, reset_preview};
 pub use script::{set_field_calculation, set_field_format, set_field_validation};

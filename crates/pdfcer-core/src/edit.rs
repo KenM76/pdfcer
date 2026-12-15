@@ -166,12 +166,11 @@ use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
 use pdfcer_forms::annot_author::spec_kind::{annot_kind_of, text_annot_kind_of, vertex_shortfall};
-use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::verbs as fv;
 pub use pdfcer_forms::verbs::{
     FieldDeletion, FieldGroupDeletion, FieldRename, FlattenOutcome, ImportOutcome,
-    LayoutDisclosure, PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow,
-    WidgetMove, WidgetRotation,
+    LayoutDisclosure, PasswordPurgeOutcome, PendingWidgetEdit, RegenOutcome, ResetIneligible,
+    ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
 };
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;
@@ -305,7 +304,7 @@ pub use xfa_sync::XfaSync;
 /// What a button-state set did beyond the AcroForm state.
 pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::annot::AnnotFlags;
 use crate::annot_author::{
@@ -323,7 +322,7 @@ use crate::dimension::{
 use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
-use crate::forms::{self, ButtonKind, Field, FieldType};
+use crate::forms::{self, ButtonKind};
 use crate::forms_author::{self};
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
@@ -7582,37 +7581,6 @@ impl ObjectGraph for SessionGraph<'_> {
 
 pub use pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
 
-/// What [`EditSession::purge_password_values`] removed, and what it could not.
-#[derive(Debug, Clone, PartialEq, Default)]
-#[non_exhaustive]
-pub struct PasswordPurgeOutcome {
-    /// Fully qualified names of the Password fields whose own `/V` was
-    /// removed and whose appearance was redrawn empty.
-    pub fields_purged: Vec<String>,
-    /// Of [`Self::fields_purged`], the read-only ones. Purged anyway — the
-    /// read-only flag restricts the operator's typing, not a scrub — and
-    /// named so a shell can say so.
-    pub read_only_purged: Vec<String>,
-    /// Password fields whose value is INHERITED from an ancestor's `/V`
-    /// (§12.7.3.1): the ancestor may carry other fields' values too, so it is
-    /// not edited. The value stays in the file.
-    pub inherited_not_removed: Vec<String>,
-    /// Superseded appearance objects removed because nothing live referenced
-    /// them after the redraw. Left in place, a full rewrite writes them (it
-    /// keeps unreferenced objects), and their content may draw the value.
-    pub appearance_objects_removed: usize,
-    /// What the empty redraw decided (rule 4).
-    pub layout: LayoutDisclosure,
-}
-
-impl PasswordPurgeOutcome {
-    /// Whether the command changed anything.
-    #[must_use]
-    pub fn changed(&self) -> bool {
-        !self.fields_purged.is_empty()
-    }
-}
-
 /// What [`EditSession::fill_rich_text_field`] did and owes the operator.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -7629,33 +7597,6 @@ pub struct RichFillOutcome {
 /// What a text/choice form fill actually did; the XFA half is this crate's
 /// [`XfaSync`], so the generic outcome of `pdfcer-forms` is named here once.
 pub type FillOutcome = fv::FillOutcome<XfaSync>;
-
-/// What a [`regenerate_appearances`](EditSession::regenerate_appearances)
-/// operation did (Pass 7.1, R51).
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub struct RegenOutcome {
-    /// How many fields had a widget appearance regenerated.
-    pub regenerated: usize,
-    /// Whether `/NeedAppearances` was present and was cleared on output.
-    pub need_appearances_cleared: bool,
-    /// An applied auto-size, if any (disclosure; VT1).
-    pub applied_autosize: Option<f64>,
-    /// Which constraint decided [`Self::applied_autosize`] — see
-    /// [`crate::vartext::AutoFitBound`]. `None` for a multiline field, which
-    /// still takes the older height-only route.
-    pub applied_autosize_bound: Option<crate::vartext::AutoFitBound>,
-    /// The field's `/DA` named a colour space pdfcer does not model, so the
-    /// appearance was generated in BLACK rather than the colour the file
-    /// asked for. See
-    /// [`crate::vartext::VarTextAppearance::da_colour_unmodelled`].
-    pub da_colour_unmodelled: bool,
-    /// Characters that had no `WinAnsi` code (disclosure).
-    pub unencodable_chars: usize,
-    /// Fields drawn formatted, left unformatted, and list-box indices
-    /// ignored (§12.6.3, §12.7.4.4).
-    pub display: crate::field_display::DisplayCounts,
-}
 
 /// [`EditSession::page_text_walk`]'s memo (`Pass 366.0`).
 ///
@@ -10151,129 +10092,7 @@ impl EditSession {
     /// The fill certification/encryption guards; an appearance failure as
     /// [`Self::fill_text_field`].
     pub fn purge_password_values(&mut self) -> Result<PasswordPurgeOutcome, EditError> {
-        self.fill_guards()?;
-        let mut out = PasswordPurgeOutcome::default();
-        let Some(form) = forms::parse_acroform(&self.graph()) else {
-            return Ok(out);
-        };
-        let targets: Vec<Field> = form
-            .fields
-            .iter()
-            .filter(|f| {
-                f.field_type == Some(FieldType::Text)
-                    && f.flags.has(forms::FieldFlags::PASSWORD)
-                    && matches!(&f.value, forms::FieldValue::Text(t) if !t.is_empty())
-            })
-            .cloned()
-            .collect();
-        if targets.is_empty() {
-            return Ok(out);
-        }
-        let fonts = self.resolve_dr_fonts();
-        let default_da = form
-            .default_appearance
-            .clone()
-            .unwrap_or_else(|| b"/Helv 0 Tf 0 g".to_vec());
-
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut superseded: Vec<ObjId> = Vec::new();
-        for field in &targets {
-            let Some(Object::Dict(field_dict)) = self.value(field.id) else {
-                return Err(EditError::NotADictionary {
-                    id: field.id,
-                    key: "V",
-                });
-            };
-            if field_dict.get(b"V").is_none() {
-                out.inherited_not_removed
-                    .push(field.fully_qualified_name.clone());
-                continue;
-            }
-            let mut updated = field_dict.clone();
-            updated.remove(b"V");
-            for w in &field.widgets {
-                superseded.extend(self.appearance_object_ids(w.id));
-            }
-            let merged_ap = self.regen_field_appearance(
-                field,
-                "",
-                &default_da,
-                field.flags.has(forms::FieldFlags::MULTILINE),
-                &fonts,
-                &mut objects,
-                &mut out.layout.applied_autosize,
-                &mut out.layout.applied_autosize_bound,
-                &mut out.layout.da_colour_unmodelled,
-                &mut out.layout.unencodable_chars,
-                &PendingWidgetEdit::default(),
-                &mut out.layout.display,
-            )?;
-            if let Some(ap_id) = merged_ap {
-                let mut ap = Dict::new();
-                ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-                updated.insert(Name::from(b"AP"), Object::Dict(ap));
-            }
-            objects.push(ObjectWrite {
-                id: field.id,
-                before: self.core.state.get(&field.id).cloned(),
-                after: Some(Object::Dict(updated)),
-            });
-            out.fields_purged.push(field.fully_qualified_name.clone());
-            if field.flags.read_only() {
-                out.read_only_purged
-                    .push(field.fully_qualified_name.clone());
-            }
-        }
-        if out.fields_purged.is_empty() {
-            return Ok(out);
-        }
-
-        // Candidates are the superseded appearances and what they reach; a
-        // candidate still reachable from the trailer after the writes is
-        // shared and stays (the delete-pages sweep's pairing).
-        let candidates = reachable(&self.graph(), &superseded, &HashSet::new());
-        let scratch: BTreeMap<ObjId, Object> = objects
-            .iter()
-            .filter_map(|w| w.after.clone().map(|v| (w.id, v)))
-            .collect();
-        let none_removed = HashSet::new();
-        let live_after = {
-            let pending = PendingGraph {
-                core: &self.core,
-                scratch: &scratch,
-                removed: &none_removed,
-            };
-            let mut roots: Vec<ObjId> = Vec::new();
-            roots.extend(pending.catalog_id());
-            roots.extend(
-                pending
-                    .trailer_entry(b"Info")
-                    .and_then(Object::as_reference),
-            );
-            reachable(&pending, &roots, &HashSet::new())
-        };
-        let removals: Vec<Removal> = candidates
-            .into_iter()
-            .filter(|id| {
-                !live_after.contains(id)
-                    && !self.core.deleted.contains(id)
-                    && self.value(*id).is_some()
-            })
-            .map(|id| Removal {
-                id,
-                was_deleted: false,
-                is_deleted: true,
-            })
-            .collect();
-        out.appearance_objects_removed = removals.len();
-
-        self.commit(Command {
-            kind: CommandKind::PurgePasswordValues,
-            objects,
-            removals,
-            trailer: None,
-        });
-        Ok(out)
+        Ok(fv::password_purge::purge_password_values(self)?)
     }
 
     /// Move every inline font dictionary in `/AcroForm /DR /Font` into its
@@ -10300,147 +10119,7 @@ impl EditSession {
     /// [`EditError::NotADictionary`] (a catalog or `/AcroForm` that is not a
     /// dictionary).
     pub fn promote_inline_dr_fonts(&mut self) -> Result<usize, EditError> {
-        self.fill_guards()?;
-        let inline: Vec<(Vec<u8>, Dict)> = {
-            let g = self.graph();
-            let fonts = g
-                .trailer_entry(b"Root")
-                .map(|o| g.resolve(o))
-                .and_then(Object::as_dict)
-                .and_then(|root| root.get(b"AcroForm"))
-                .map(|o| g.resolve(o))
-                .and_then(Object::as_dict)
-                .and_then(|af| af.get(b"DR"))
-                .map(|o| g.resolve(o))
-                .and_then(Object::as_dict)
-                .and_then(|dr| dr.get(b"Font"))
-                .map(|o| g.resolve(o))
-                .and_then(Object::as_dict);
-            fonts
-                .map(|f| {
-                    f.0.iter()
-                        .filter_map(|(k, v)| match v {
-                            Object::Dict(d) => Some((k.as_bytes().to_vec(), d.clone())),
-                            _ => None,
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        if inline.is_empty() {
-            return Ok(0);
-        }
-        // Plan the ids first, consume them only once the writes are built.
-        let mut next = self.core.next_number;
-        let mut promoted: Vec<(Vec<u8>, ObjId)> = Vec::new();
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        for (key, dict) in inline {
-            let num = next.ok_or(EditError::ObjectNumbersExhausted)?;
-            next = num.checked_add(1);
-            let id = ObjId::new(num, 0);
-            objects.push(ObjectWrite {
-                id,
-                before: None,
-                after: Some(Object::Dict(dict)),
-            });
-            promoted.push((key, id));
-        }
-        let holder_writes = self.acroform_write(&mut |af| {
-            let Some(Object::Dict(mut dr)) = af.get(b"DR").cloned() else {
-                return;
-            };
-            let Some(Object::Dict(mut fonts)) = dr.get(b"Font").cloned() else {
-                return;
-            };
-            for (key, id) in &promoted {
-                fonts.insert(Name::from(key.as_slice()), Object::Reference(*id));
-            }
-            dr.insert(Name::from(b"Font"), Object::Dict(fonts));
-            af.insert(Name::from(b"DR"), Object::Dict(dr));
-        })?;
-        objects.extend(holder_writes);
-        for _ in &promoted {
-            self.alloc_number()?;
-        }
-        let count = promoted.len();
-        self.commit(Command {
-            kind: CommandKind::PromoteInlineDrFonts,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(count)
-    }
-
-    /// Every object id a widget's `/AP` names: the `/AP` dict itself when
-    /// indirect, each `/N` `/R` `/D` entry, and each stream of a state
-    /// subdictionary (§12.5.5 Table 168).
-    fn appearance_object_ids(&self, widget: ObjId) -> Vec<ObjId> {
-        let mut out = Vec::new();
-        let Some(Object::Dict(d)) = self.value(widget) else {
-            return out;
-        };
-        let ap = match d.get(b"AP") {
-            Some(Object::Reference(r)) => {
-                out.push(*r);
-                self.value(*r)
-            }
-            other => other,
-        };
-        let Some(Object::Dict(ap)) = ap else {
-            return out;
-        };
-        for key in [&b"N"[..], b"R", b"D"] {
-            match ap.get(key) {
-                Some(Object::Reference(r)) => {
-                    out.push(*r);
-                    if let Some(Object::Dict(states)) = self.value(*r) {
-                        out.extend(states.iter().filter_map(|(_, v)| v.as_reference()));
-                    }
-                }
-                Some(Object::Dict(states)) => {
-                    out.extend(states.iter().filter_map(|(_, v)| v.as_reference()));
-                }
-                _ => {}
-            }
-        }
-        out
-    }
-
-    /// Regenerate every widget appearance of `field` to display `text`; see
-    /// `pdfcer_forms::verbs::appearance::regen_field_appearance`.
-    #[allow(clippy::too_many_arguments)]
-    fn regen_field_appearance(
-        &mut self,
-        field: &Field,
-        text: &str,
-        default_da: &[u8],
-        multiline: bool,
-        fonts: &[FontResource],
-        objects: &mut Vec<ObjectWrite>,
-        applied_autosize: &mut Option<f64>,
-        applied_autosize_bound: &mut Option<crate::vartext::AutoFitBound>,
-        da_colour_unmodelled: &mut bool,
-        unencodable: &mut usize,
-        pending: &PendingWidgetEdit,
-        counts: &mut crate::field_display::DisplayCounts,
-    ) -> Result<Option<ObjId>, EditError> {
-        Ok(fv::appearance::regen_field_appearance(
-            &mut self.core,
-            self.rich_style_precedence,
-            field,
-            text,
-            default_da,
-            multiline,
-            fonts,
-            objects,
-            applied_autosize,
-            applied_autosize_bound,
-            da_colour_unmodelled,
-            unencodable,
-            pending,
-            counts,
-        )?)
+        Ok(fv::dr_promote::promote_inline_dr_fonts(self)?)
     }
 
     /// Draw one button widget's states with what this command stages; see
@@ -10491,111 +10170,7 @@ impl EditSession {
     /// [`EditError::NoInteractiveForm`]; the shared fill guards;
     /// [`EditError::VariableText`].
     pub fn regenerate_appearances(&mut self) -> Result<RegenOutcome, EditError> {
-        self.fill_guards()?;
-        let form = forms::parse_acroform(&self.graph()).ok_or(EditError::NoInteractiveForm)?;
-        let want_all = form.need_appearances;
-        let fonts = self.resolve_dr_fonts();
-        let default_da = form
-            .default_appearance
-            .clone()
-            .unwrap_or_else(|| b"/Helv 0 Tf 0 g".to_vec());
-
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut regenerated = 0usize;
-        let mut applied_autosize = None;
-        let mut applied_autosize_bound = None;
-        let mut da_colour_unmodelled = false;
-        let mut unencodable = 0usize;
-        let mut display_counts = crate::field_display::DisplayCounts::default();
-
-        for field in &form.fields {
-            if field.widgets.is_empty() {
-                continue;
-            }
-            // Only regenerate what needs it: a field with no usable /AP, or
-            // (when /NeedAppearances is set) every variable-text field.
-            if !want_all && field.has_appearance() {
-                continue;
-            }
-            let (display, multiline) = match field.field_type {
-                Some(FieldType::Text) => match &field.value {
-                    forms::FieldValue::Text(b) => (
-                        decode_text_string(b).text,
-                        field.flags.has(forms::FieldFlags::MULTILINE),
-                    ),
-                    _ => continue,
-                },
-                // A list box draws its options even with nothing selected.
-                Some(FieldType::Choice) => match choice_display_text(field) {
-                    Some(t) => (t, !field.flags.has(forms::FieldFlags::COMBO)),
-                    None if crate::field_display::is_list_box(field) => (String::new(), true),
-                    None => continue,
-                },
-                _ => continue,
-            };
-            let merged_ap = self.regen_field_appearance(
-                field,
-                &display,
-                &default_da,
-                multiline,
-                &fonts,
-                &mut objects,
-                &mut applied_autosize,
-                &mut applied_autosize_bound,
-                &mut da_colour_unmodelled,
-                &mut unencodable,
-                // Not a rotation call -- see the sibling above.
-                &PendingWidgetEdit::default(),
-                &mut display_counts,
-            )?;
-            regenerated += 1;
-            // Shape A: fold the new /AP /N into the field dictionary.
-            if let Some(ap_id) = merged_ap {
-                let Some(Object::Dict(fd)) = self.value(field.id) else {
-                    continue;
-                };
-                let before = self.core.state.get(&field.id).cloned();
-                let mut updated = fd.clone();
-                let mut ap = Dict::new();
-                ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-                updated.insert(Name::from(b"AP"), Object::Dict(ap));
-                objects.push(ObjectWrite {
-                    id: field.id,
-                    before,
-                    after: Some(Object::Dict(updated)),
-                });
-            }
-        }
-
-        // Clear /NeedAppearances on our own output (R51).
-        let cleared = self.clear_need_appearances_write(&mut objects);
-
-        if objects.is_empty() {
-            return Ok(RegenOutcome {
-                regenerated: 0,
-                need_appearances_cleared: false,
-                applied_autosize,
-                applied_autosize_bound,
-                da_colour_unmodelled,
-                unencodable_chars: unencodable,
-                display: display_counts,
-            });
-        }
-        self.commit(Command {
-            kind: CommandKind::RegenerateAppearances { count: regenerated },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(RegenOutcome {
-            regenerated,
-            need_appearances_cleared: cleared,
-            applied_autosize,
-            applied_autosize_bound,
-            da_colour_unmodelled,
-            unencodable_chars: unencodable,
-            display: display_counts,
-        })
+        Ok(fv::regen::regenerate_appearances(self)?)
     }
 
     /// The form that burns one annotation with `/CA` below 1 or an `/OC`:
@@ -10838,55 +10413,6 @@ impl EditSession {
 
     fn acroform_id(&self) -> Option<ObjId> {
         pdfcer_forms::verbs::acroform_id(&self.core)
-    }
-
-    /// Push the write that removes `/NeedAppearances` from the AcroForm
-    /// dictionary (R51), returning whether it was present to clear.
-    fn clear_need_appearances_write(&self, objects: &mut Vec<ObjectWrite>) -> bool {
-        let Some(holder_id) = self.acroform_id() else {
-            return false;
-        };
-        let graph = self.graph();
-        // The AcroForm dict may be the referenced object or inline in the
-        // catalog; patch whichever holds it.
-        let catalog_id = graph.catalog_id();
-        if Some(holder_id) == catalog_id {
-            // Inline: patch the catalog's /AcroForm dict.
-            let Some(Object::Dict(cat)) = self.value(holder_id) else {
-                return false;
-            };
-            let Some(Object::Dict(acro)) = cat.get(b"AcroForm") else {
-                return false;
-            };
-            if !acro.contains_key(b"NeedAppearances") {
-                return false;
-            }
-            let mut acro2 = acro.clone();
-            acro2.remove(b"NeedAppearances");
-            let mut cat2 = cat.clone();
-            cat2.insert(Name::from(b"AcroForm"), Object::Dict(acro2));
-            objects.push(ObjectWrite {
-                id: holder_id,
-                before: self.core.state.get(&holder_id).cloned(),
-                after: Some(Object::Dict(cat2)),
-            });
-            true
-        } else {
-            let Some(Object::Dict(acro)) = self.value(holder_id) else {
-                return false;
-            };
-            if !acro.contains_key(b"NeedAppearances") {
-                return false;
-            }
-            let mut acro2 = acro.clone();
-            acro2.remove(b"NeedAppearances");
-            objects.push(ObjectWrite {
-                id: holder_id,
-                before: self.core.state.get(&holder_id).cloned(),
-                after: Some(Object::Dict(acro2)),
-            });
-            true
-        }
     }
 
     /// Allocate the next object number for a created object, advancing the
@@ -11555,7 +11081,9 @@ impl EditSession {
         layer: ObjId,
         edit: &LayerEdit,
     ) -> Result<LayerEditOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_props::set_layer_properties(self, layer, edit)?)
+        Ok(pdfcer_attach::verbs::layer_props::set_layer_properties(
+            self, layer, edit,
+        )?)
     }
 
     /// Create a new, empty layer (an optional content group, ISO 32000-1
@@ -11586,7 +11114,9 @@ impl EditSession {
     /// # Ok(()) }
     /// ```
     pub fn add_layer(&mut self, name: &str, edit: &LayerEdit) -> Result<ObjId, EditError> {
-        Ok(pdfcer_attach::verbs::layer_props::add_layer(self, name, edit)?)
+        Ok(pdfcer_attach::verbs::layer_props::add_layer(
+            self, name, edit,
+        )?)
     }
 
     /// Delete a layer (an optional content group, ISO 32000-1 §8.11.2),
@@ -11639,7 +11169,9 @@ impl EditSession {
         layer: ObjId,
         policy: LayerContentPolicy,
     ) -> Result<LayerDeleteOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_delete::delete_layer(self, layer, policy)?)
+        Ok(pdfcer_attach::verbs::layer_delete::delete_layer(
+            self, layer, policy,
+        )?)
     }
 
     /// Flatten every layer into the page: afterwards the document has no
@@ -11688,7 +11220,9 @@ impl EditSession {
         &mut self,
         hidden: HiddenLayerPolicy,
     ) -> Result<LayerFlattenOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_delete::flatten_layers(self, hidden)?)
+        Ok(pdfcer_attach::verbs::layer_delete::flatten_layers(
+            self, hidden,
+        )?)
     }
 
     /// Merge the layers `merged` into `target`: everything drawn on them is
@@ -11735,7 +11269,9 @@ impl EditSession {
         target: ObjId,
         merged: &[ObjId],
     ) -> Result<LayerMergeOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_delete::merge_layers(self, target, merged)?)
+        Ok(pdfcer_attach::verbs::layer_delete::merge_layers(
+            self, target, merged,
+        )?)
     }
 
     /// Add a folder to the layer panel, as child `index` of the entry at
@@ -11776,7 +11312,9 @@ impl EditSession {
         index: usize,
         label: &str,
     ) -> Result<LayerOrderOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_folder::add_layer_folder(self, parent, index, label)?)
+        Ok(pdfcer_attach::verbs::layer_folder::add_layer_folder(
+            self, parent, index, label,
+        )?)
     }
 
     /// Rename the layer-panel folder or label at `at`.
@@ -11806,7 +11344,9 @@ impl EditSession {
         at: &[usize],
         label: &str,
     ) -> Result<LayerOrderOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_folder::rename_layer_folder(self, at, label)?)
+        Ok(pdfcer_attach::verbs::layer_folder::rename_layer_folder(
+            self, at, label,
+        )?)
     }
 
     /// Remove the layer-panel folder or label at `at`, lifting what it held
@@ -11835,7 +11375,9 @@ impl EditSession {
     /// # Ok(()) }
     /// ```
     pub fn delete_layer_folder(&mut self, at: &[usize]) -> Result<LayerOrderOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_folder::delete_layer_folder(self, at)?)
+        Ok(pdfcer_attach::verbs::layer_folder::delete_layer_folder(
+            self, at,
+        )?)
     }
 
     /// Move the layer-panel entry at `from` — a layer with its sublayers, a
@@ -11872,7 +11414,9 @@ impl EditSession {
         parent: &[usize],
         index: usize,
     ) -> Result<LayerOrderOutcome, EditError> {
-        Ok(pdfcer_attach::verbs::layer_folder::move_layer_node(self, from, parent, index)?)
+        Ok(pdfcer_attach::verbs::layer_folder::move_layer_node(
+            self, from, parent, index,
+        )?)
     }
 
     /// Put page objects on a layer, move them to another, or take them off
@@ -12780,13 +12324,6 @@ impl EditSession {
         Ok(pdfcer_forms::verbs::paste_field::paste_field_with(
             self, clip, page_index, rect, policy, imported, widget,
         )?)
-    }
-
-    fn acroform_write(
-        &self,
-        patch: &mut dyn FnMut(&mut Dict),
-    ) -> Result<Vec<ObjectWrite>, EditError> {
-        Ok(pdfcer_forms::verbs::acroform_write(&self.core, patch)?)
     }
 }
 
