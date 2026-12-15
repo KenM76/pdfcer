@@ -14,44 +14,6 @@ use super::{EditError, EditSession, ObjectWrite};
 use crate::annot_author::CheckBoxStateAppearance;
 use crate::object::ObjId;
 
-/// When a widget edit may replace button artwork another producer drew
-/// ([`WidgetEdit::foreign_appearance`](super::WidgetEdit::foreign_appearance)).
-///
-/// pdfcer always redraws artwork it drew itself. Foreign artwork is replaced
-/// whole: a check box or radio button gets pdfcer's own on and off states
-/// from its `/MK` and `/BS`, a push button one new `/AP /N`, and foreign `/D`
-/// (down) and `/R` (rollover) states are dropped.
-/// [`WidgetEditOutcome::foreign_appearance_replaced`](super::WidgetEditOutcome::foreign_appearance_replaced)
-/// reports it. A check box whose `/AP /N` names more than one on state is
-/// never replaced. Kept artwork is reported as
-/// [`AppearanceOutcome::RecordedNotPainted`](super::AppearanceOutcome::RecordedNotPainted).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum ForeignAppearance {
-    /// Never replace foreign artwork; the edit is recorded in `/MK` only.
-    Keep,
-    /// Replace a foreign push button when the edit sets or clears its icon
-    /// or sets its caption position: viewers paint `/AP`, not `/MK /I`, so
-    /// an icon kept out of the appearance never shows. Other edits keep
-    /// foreign artwork, which pdfcer's plain style would otherwise discard.
-    #[default]
-    ReplaceOnIconEdit,
-    /// Replace foreign artwork whenever the edit needs a redraw.
-    Replace,
-}
-
-impl ForeignAppearance {
-    /// Whether an edit that does (`touches_icon`) or does not touch the
-    /// icon layout replaces foreign artwork.
-    pub(super) const fn replaces(self, touches_icon: bool) -> bool {
-        match self {
-            Self::Keep => false,
-            Self::ReplaceOnIconEdit => touches_icon,
-            Self::Replace => true,
-        }
-    }
-}
-
 impl EditSession {
     /// Stage `redrawn` as new streams and point `widget_id`'s `/AP` at them;
     /// see `pdfcer_forms::verbs::button_redraw::replace_foreign_button`.

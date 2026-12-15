@@ -45,6 +45,11 @@ to = "pdfcer-annot"
 reason = "form widgets are widget annotations and share their border and caption style"
 
 [[edge]]
+from = "pdfcer-forms"
+to = "pdfcer-import"
+reason = "a widget edit sets a push button's icon from an imported image and stages it as an image XObject"
+
+[[edge]]
 from = "pdfcer-sign"
 to = "pdfcer-forms"
 reason = "signature fields are AcroForm fields"

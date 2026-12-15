@@ -34,6 +34,8 @@ pdfcer-session.workspace = true
 pdfcer-text.workspace = true
 # Sound annotation data, for annot_author's /Sound spec.
 pdfcer-3d-annot.workspace = true
+# ImportedImage: a widget edit sets a push button's icon from one, and stages it as an image XObject.
+pdfcer-import.workspace = true
 # FdfError, CsvError.
 thiserror = "2"
 

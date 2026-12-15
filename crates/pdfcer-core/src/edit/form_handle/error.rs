@@ -149,6 +149,17 @@ impl From<pdfcer_forms::verbs::FieldRefusal> for EditError {
             A::ChoiceOptionDuplicate { value } => Self::ChoiceOptionDuplicate { value },
             A::RadioExportValueTaken { fqn, state } => Self::RadioExportValueTaken { fqn, state },
             A::RadioGroupUsesPositionalOpt { fqn } => Self::RadioGroupUsesPositionalOpt { fqn },
+            A::NotAPushButton { name } => Self::NotAPushButton { name },
+            A::WidgetOpacityOutOfRange { value } => Self::WidgetOpacityOutOfRange { value },
+            A::ResizeAppearanceNotRebuildable {
+                subtype,
+                uniform,
+                why,
+            } => Self::ResizeAppearanceNotRebuildable {
+                subtype,
+                uniform,
+                why,
+            },
         }
     }
 }

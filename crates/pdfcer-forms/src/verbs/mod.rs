@@ -50,7 +50,11 @@ mod rename;
 mod reset;
 mod script;
 mod tree;
+pub mod resize_options;
 pub mod turn;
+pub mod widget_edit;
+pub mod widget_edit_types;
+pub mod widget_icon;
 pub mod widget_place;
 
 pub use acroform::{acroform_write, acroform_write_parts};
@@ -259,6 +263,17 @@ pub enum FieldRefusal {
     },
     RadioGroupUsesPositionalOpt {
         fqn: String,
+    },
+    NotAPushButton {
+        name: String,
+    },
+    WidgetOpacityOutOfRange {
+        value: f64,
+    },
+    ResizeAppearanceNotRebuildable {
+        subtype: String,
+        uniform: bool,
+        why: &'static str,
     },
 }
 

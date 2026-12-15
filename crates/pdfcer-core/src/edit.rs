@@ -89,7 +89,6 @@ pub use batch::AnnotationBatchMove;
 mod batch_transform;
 pub use batch_transform::AnnotationBatchOutcome;
 mod block_text;
-mod button_icon;
 mod checkpoint;
 mod claims;
 pub(crate) mod compare_marks;
@@ -171,7 +170,6 @@ pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotS
 use pdfcer_forms::annot_author::spec_kind::{annot_kind_of, text_annot_kind_of, vertex_shortfall};
 use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::verbs as fv;
-use pdfcer_forms::verbs::button_look::Redraw;
 pub use pdfcer_forms::verbs::{
     FieldDeletion, FieldGroupDeletion, FieldRename, ImportOutcome, LayoutDisclosure,
     PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
@@ -245,7 +243,6 @@ mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,
 };
-pub use foreign_button::ForeignAppearance;
 pub use form_paint::FormPaintOutcome;
 pub use hairlines::HairlineFixReport;
 pub use pdfua_artifacts::ArtifactMarkReport;
@@ -295,7 +292,6 @@ mod xfa_fill;
 mod xfa_materialize;
 mod xfa_sync;
 
-pub use button_icon::ButtonIconEdit;
 use checkpoint::Entry;
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
@@ -391,7 +387,6 @@ pub use pdfcer_forms::verbs::author_spec::{
     FieldDefaults, FieldFont, NewCheckBox, NewChoiceField, NewPushButton, NewRadioButton,
     NewTextField, TooltipChoice, choice_option_order, duplicate_choice_export, sort_choice_options,
 };
-use pdfcer_forms::verbs::author_spec::{border_dict, dash_array};
 
 use pdfcer_forms::verbs::markup_ap;
 
@@ -8560,485 +8555,10 @@ pub use pdfcer_text_edit::search::{
     flank_is_boundary, match_quad,
 };
 
-/// A **partial update to one widget's** properties (`Pass 134.0`) — the
-/// annotation half, independent per placement.
-///
-/// See [`FieldEdit`] for why the two halves are separate types. In one
-/// sentence: a field with three widgets has one "required" and three
-/// borders.
-#[derive(Debug, Clone, Default, PartialEq)]
-#[non_exhaustive]
-pub struct WidgetEdit {
-    /// `/Rect` — the widget's rectangle in default user space, **replacing**
-    /// the existing one.
-    ///
-    /// # This is the RESIZE half, and it is why the appearance is rebuilt
-    ///
-    /// [`EditSession::move_widget`] translates and deliberately does **not**
-    /// regenerate: §12.5.5's algorithm makes matrix **A** a pure translation
-    /// for a pure translation, so the baked `/AP` stays exact. A resize is a
-    /// different matter — the same algorithm SCALES the appearance to the new
-    /// rectangle, so a text field made twice as wide would show text twice as
-    /// wide rather than more room for text. So this verb rebuilds the
-    /// appearance whenever the extent changes, and skips the rebuild when it
-    /// has not (a pure translation), which keeps the cheap case cheap and the
-    /// correct case correct.
-    pub rect: Option<page_tree::Rect>,
-    /// `/BS` — border style and width (§12.5.4 Table 166).
-    pub border: Option<BorderSpec>,
-    /// `/BS` `/D` — the dash pattern: `Set` writes it, `Clear` removes it
-    /// (Table 166's `[3]` then applies), `None` leaves it. Drawn only when the
-    /// border is `Dashed`. See [`Self::with_border_dash`].
-    pub border_dash: Option<StyleEdit<annot_author::BorderDash>>,
-    /// `/F` — where this widget is visible (§12.5.3 Table 165).
-    pub visibility: Option<Visibility>,
-    /// `/MK` `/CA` — the widget's normal caption (Table 189).
-    ///
-    /// On a push button this is not cosmetic: a push button has no `/V` at
-    /// all (§12.7.4.2.2), so the caption is the only thing distinguishing
-    /// *Submit* from *Reset* to anyone reading the field list. `Some("")`
-    /// removes it.
-    ///
-    /// **Since `Pass 187.0` this also redraws the artwork.** A push button's
-    /// caption is drawn into its plate, so writing `/MK` `/CA` alone left the
-    /// button showing its previous word.
-    pub caption: Option<String>,
-    /// `/MK` `/BG` — the widget's **background (fill) colour** (Table 189).
-    ///
-    /// `Some(MkColor::None)` writes the empty array, which Table 189 defines
-    /// as *"no colour"* and which is **not** the same as removing the key —
-    /// the same three-state contract [`crate::forms::Widget::background`]
-    /// reads back, so a value survives a round trip unchanged.
-    ///
-    /// On a check box or radio button this is the fill behind the tick, which
-    /// is the property an operator reaches for most often after the box
-    /// itself.
-    ///
-    /// `None` means *this edit does not touch the key*;
-    /// [`MkColorEdit::Remove`] means *take it away* — see the enum for why
-    /// those had to become three states rather than two (`Pass 308.3`).
-    pub background: Option<MkColorEdit>,
-    /// `/MK` `/BC` — the widget's **border colour** (Table 189).
-    ///
-    /// # Both of these existed on ONE side each until 2026-09-07
-    ///
-    /// pdfcer **wrote** `/BC` at field creation — hard-coded black — and never
-    /// read it; it **read** `/BG` and never wrote it. Read and write sat on
-    /// opposite keys of the same dictionary, so a shell could see a background
-    /// colour it could not change and change a border colour it could not see.
-    /// Neither key round-tripped. These two fields and
-    /// [`crate::forms::Widget::border_color`] close it in both directions.
-    ///
-    /// **Not `/BS`.** [`Self::border`] is the border's *style and width*
-    /// (Table 166); this is its *colour* (Table 189). Different dictionaries,
-    /// independently present, and a caller that conflates them draws the wrong
-    /// box.
-    ///
-    /// # The "honest limit" that stood here is RETIRED
-    ///
-    /// This paragraph said, at length, that **pdfcer's own renderer does not
-    /// paint `/MK` colours** — R43's named-not-painted case — and that
-    /// painting them would mean changing the shared appearance builder a fill
-    /// also uses, or building a second generator against `R92`.
-    ///
-    /// `Pass 308.0` did the first of those and it was neither: the builders
-    /// take the colour **per call site**, so a fill still passes
-    /// [`crate::annot_author::WidgetChrome::default`] and is untouched. Both
-    /// colours are baked into the `/AP` now, and a colour-only edit redraws.
-    ///
-    /// The struck reasoning is noted rather than deleted because it was
-    /// *correct about the constraint and wrong about the conclusion* — the
-    /// obstacle was real and was removable, and a reader who remembers the
-    /// limit needs to see that it moved rather than wonder whether they
-    /// misremembered it.
-    pub border_color: Option<MkColorEdit>,
-    /// **How the resize treats things that are not the box** — the same three
-    /// answers [`ResizeOptions`] carries, for the same reasons, spelled
-    /// identically (`Pass 187.0`).
-    ///
-    /// # Why this is a whole `ResizeOptions` and not three new fields
-    ///
-    /// `pdfcer-gui` shipped the operator's own drawing-program-style switches — *Scale
-    /// line weight*, *Keep the inner margins the same size*, *Allow the
-    /// artwork to distort* — on 2026-08-28, and they were **structurally
-    /// unreachable from a form field**: the markup branch of its resize
-    /// passes them to [`EditSession::resize_annotation`], the form-field
-    /// branch twenty lines later builds a `WidgetEdit`, and a `WidgetEdit` had
-    /// nowhere to put them. `resize_annotation` refuses a `/Widget` by name,
-    /// so there was no route round it either.
-    ///
-    /// Reusing the type rather than copying its three fields is deliberate and
-    /// they asked for it in as many words — *"field names copied from
-    /// `ResizeOptions` verbatim, including the opt-**out** spelling of
-    /// `keep_rect_differences`, so a shell cannot mirror them wrongly."* Two
-    /// structures with the same meaning and different spellings is how a front
-    /// end comes to invert a flag.
-    ///
-    /// # What each one reaches on a widget
-    ///
-    /// - [`ResizeOptions::scale_stroke_width`] — scales `/BS` `/W`. Widgets
-    ///   carry `/BS` routinely, so this is the one that bites most often.
-    /// - [`ResizeOptions::keep_rect_differences`] — `/RD`. A widget rarely has
-    ///   one (it is a markup-annotation key), so this is usually inert. It is
-    ///   accepted anyway rather than rejected, because a shell that must
-    ///   remember *which* of two identical-looking option sets omits a field
-    ///   is a shell that will eventually pass the wrong one.
-    /// - [`ResizeOptions::allow_appearance_distortion`] — proceed when the
-    ///   appearance cannot be rebuilt. **Default `false`, and that is a
-    ///   behaviour change**: this verb used to proceed and disclose. See
-    ///   [`EditSession::edit_widget`]'s own documentation for the argument.
-    pub resize: ResizeOptions,
-    /// Whether this edit may replace a button's appearance that another
-    /// producer drew. Default [`ForeignAppearance::ReplaceOnIconEdit`]: an
-    /// icon or caption-position edit redraws a foreign push button, any other
-    /// edit keeps foreign artwork. See [`ForeignAppearance`].
-    pub foreign_appearance: ForeignAppearance,
-    /// A push button's icon, `/MK /I` (ISO 32000-1 §12.5.6.19 Table 189):
-    /// set from an image, or cleared. `None` leaves whatever icon the
-    /// widget has, including another producer's. See
-    /// [`Self::with_button_icon`].
-    pub button_icon: Option<ButtonIconEdit>,
-    /// A push button's caption position, `/MK /TP` (Table 189). See
-    /// [`Self::with_caption_position`].
-    pub caption_position: Option<annot_author::CaptionPosition>,
-    /// The widget's constant opacity `/CA` (ISO 32000-2 Table 166): set,
-    /// or cleared to opaque. `None` leaves it. See [`Self::with_opacity`].
-    pub opacity: Option<Option<f64>>,
-}
-
-/// What one [`WidgetEdit`] does to a single `/MK` colour entry (Table 189).
-///
-/// # Why a two-state `Option<MkColor>` could not say this
-///
-/// The key has **three** reachable states and the read model has always
-/// distinguished all three: absent, the empty array (*"no colour"*), and a
-/// colour. `WidgetEdit` wrapped its setters in one `Option` whose `None`
-/// already meant *this edit does not mention the key*, so
-/// `Some(MkColor::None)` was the empty array and **absent had no spelling at
-/// all**. Every transition INTO absent was unreachable: the state a widget
-/// starts in was a one-way door out of.
-///
-/// **That is a different RENDERING, not a different byte, wherever a
-/// builder's default is not "nothing".** A push button with no `/BG` gets the
-/// plate grey; with `/BG []` it gets no plate. An operator who chose *no
-/// background* and changed their mind could not get the plate back, because
-/// "the plate" is what *absent* means.
-///
-/// It is currently only a byte for `/BC`, whose absent and empty states both
-/// resolve to black in [`crate::annot_author::WidgetChrome::stroke`] — and it
-/// stops being only a byte the moment any future default there is not black.
-/// Reported by `pdfcer-gui` as `G021`, which is also where that argument comes
-/// from.
-///
-/// R33 is the other half: a widget pdfcer never logically touched should come
-/// back byte-identical, and an operator undoing a colour **as an edit** — a
-/// later session, a different document — was leaving an `/MK` entry behind in
-/// a dictionary that had none.
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[non_exhaustive]
-pub enum MkColorEdit {
-    /// Write this colour. [`crate::forms::MkColor::None`] writes Table 189's
-    /// **empty array**, which states *no colour* — still a present key.
-    Set(crate::forms::MkColor),
-    /// REMOVE the key, returning the widget to *the file states nothing about
-    /// this* and the builder to its own default.
-    ///
-    /// When it empties `/MK`, the dictionary goes with it: `edit_widget`
-    /// already removes an `/MK` with nothing left in it, so a widget that
-    /// never had one is restored rather than left carrying an empty dict.
-    Remove,
-}
-
-impl MkColorEdit {
-    /// The colour this edit leaves the widget with: `None` for a removal —
-    /// the key is absent, and the builder's own default stands.
-    ///
-    /// Named rather than matched at each call site so the regenerator and the
-    /// dictionary writer cannot drift into reading it differently, which is
-    /// the argument `EditSession::widget_chrome` makes for the pair of keys.
-    #[must_use]
-    pub const fn resolved(self) -> Option<crate::forms::MkColor> {
-        match self {
-            Self::Set(c) => Some(c),
-            Self::Remove => None,
-        }
-    }
-}
-
-impl WidgetEdit {
-    /// An edit that changes nothing. Chain `with_*` calls onto it.
-    /// Same `#[non_exhaustive]` reasoning as [`FieldEdit::new`].
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Replace `/Rect`. A changed EXTENT rebuilds the appearance; a pure
-    /// translation does not.
-    #[must_use]
-    pub const fn with_rect(mut self, rect: page_tree::Rect) -> Self {
-        self.rect = Some(rect);
-        self
-    }
-
-    /// Set `/BS` — border style and width.
-    #[must_use]
-    pub const fn with_border(mut self, border: BorderSpec) -> Self {
-        self.border = Some(border);
-        self
-    }
-
-    /// Set (`Some`) or remove (`None`) `/BS` `/D`, the dash pattern a
-    /// `Dashed` border is drawn with, and redraw the appearance. The pattern
-    /// is kept on any other style, and drawn once the border becomes `Dashed`.
-    #[must_use]
-    pub fn with_border_dash(mut self, dash: Option<annot_author::BorderDash>) -> Self {
-        self.border_dash = Some(dash.map_or(StyleEdit::Clear, StyleEdit::Set));
-        self
-    }
-
-    /// Set `/F` — where this widget is visible.
-    #[must_use]
-    pub const fn with_visibility(mut self, visibility: Visibility) -> Self {
-        self.visibility = Some(visibility);
-        self
-    }
-
-    /// Set `/MK` `/CA` — the widget's caption. An empty string removes it.
-    #[must_use]
-    pub fn with_caption(mut self, caption: impl Into<String>) -> Self {
-        self.caption = Some(caption.into());
-        self
-    }
-
-    /// Set `/MK` `/BG` — the widget's background (fill) colour.
-    ///
-    /// Pass [`crate::forms::MkColor::None`] to write Table 189's empty array,
-    /// which states *no colour* and is not the same as the key being absent.
-    #[must_use]
-    pub const fn with_background(mut self, colour: crate::forms::MkColor) -> Self {
-        self.background = Some(MkColorEdit::Set(colour));
-        self
-    }
-
-    /// REMOVE `/MK` `/BG`, so the file states nothing about the background and
-    /// the builder's own default stands again.
-    ///
-    /// Not the same as [`Self::with_background`]`(MkColor::None)`, and on a
-    /// push button the difference is visible: the empty array means *no
-    /// plate*, an absent key means *the plate grey*. See [`MkColorEdit`].
-    #[must_use]
-    pub const fn without_background(mut self) -> Self {
-        self.background = Some(MkColorEdit::Remove);
-        self
-    }
-
-    /// Set `/MK` `/BC` — the widget's border colour.
-    ///
-    /// Not the border's *style or width*, which is [`Self::with_border`]
-    /// (`/BS`, Table 166). The two are independent dictionaries and a widget
-    /// may carry either without the other.
-    #[must_use]
-    pub const fn with_border_color(mut self, colour: crate::forms::MkColor) -> Self {
-        self.border_color = Some(MkColorEdit::Set(colour));
-        self
-    }
-
-    /// REMOVE `/MK` `/BC`, so the file states nothing about the border colour.
-    ///
-    /// Absent and empty both stroke black TODAY
-    /// ([`crate::annot_author::WidgetChrome::stroke`]), so this is currently a
-    /// byte-level difference rather than a visible one — and it is the byte
-    /// R33 is about, plus the one that stops being cosmetic the moment any
-    /// default here is not black.
-    #[must_use]
-    pub const fn without_border_color(mut self) -> Self {
-        self.border_color = Some(MkColorEdit::Remove);
-        self
-    }
-
-    /// How the resize treats stroke width, `/RD` and an appearance pdfcer
-    /// cannot rebuild (`Pass 187.0`).
-    ///
-    /// Pass the operator's answer through unchanged. **Do not derive it** —
-    /// inferring `scale_stroke_width` from whether the drag was proportional
-    /// silently overrides the operator on exactly the resizes where they are
-    /// most likely to have had an opinion, which is a workaround `pdfcer-gui`
-    /// shipped once and deleted.
-    ///
-    /// ```
-    /// use pdfcer_core::edit::{ResizeOptions, WidgetEdit};
-    /// let edit = WidgetEdit::new().with_resize(ResizeOptions::new().with_scale_stroke_width(true));
-    /// assert!(edit.resize.scale_stroke_width);
-    /// assert!(!edit.resize.allow_appearance_distortion, "the other answers are untouched");
-    /// ```
-    #[must_use]
-    pub const fn with_resize(mut self, resize: ResizeOptions) -> Self {
-        self.resize = resize;
-        self
-    }
-
-    /// Set when this edit may replace a button's foreign artwork. See
-    /// [`Self::foreign_appearance`].
-    ///
-    /// ```
-    /// use pdfcer_core::edit::{ForeignAppearance, WidgetEdit};
-    /// let edit = WidgetEdit::new().with_foreign_appearance(ForeignAppearance::Replace);
-    /// assert_eq!(edit.foreign_appearance, ForeignAppearance::Replace);
-    /// assert_eq!(WidgetEdit::new().foreign_appearance, ForeignAppearance::ReplaceOnIconEdit);
-    /// ```
-    #[must_use]
-    pub const fn with_foreign_appearance(mut self, policy: ForeignAppearance) -> Self {
-        self.foreign_appearance = policy;
-        self
-    }
-
-    /// Whether this edit, under its [`ForeignAppearance`], replaces foreign
-    /// button artwork it needs redrawn.
-    pub(super) const fn replaces_foreign(&self) -> bool {
-        self.foreign_appearance.replaces(self.touches_button_icon())
-    }
-}
-
-/// What happened to a widget's **appearance stream** during an
-/// [`edit_widget`](EditSession::edit_widget) — the three outcomes, as one
-/// value (`Pass 308.1`, request `G020`).
-///
-/// # Why this exists when two fields already carried it
-///
-/// [`WidgetEditOutcome::appearance_regenerated`] and
-/// [`WidgetEditOutcome::appearance_stale`] together encode the same three
-/// states, and a caller that combines them correctly gets the same answer.
-/// The trouble is the combination: **`false` + `None` meant two things** —
-/// *nothing needed redrawing* and *something did and pdfcer could not*. The
-/// second reading was the reality for a colour change for the whole of the
-/// time `WidgetEdit::with_background` existed, because the colour never
-/// reached `needs_regen` at all.
-///
-/// `Pass 308.0` fixed that particular case, and this type is the guard
-/// against the next one. A shell that matches on an enum cannot silently
-/// acquire a fourth meaning for an existing value; a shell that reads a
-/// `bool` and a `None` can, and did.
-///
-/// Both original fields are kept and keep their meanings. This is an
-/// addition, not a replacement — `pdfcer-gui` and the CLI both read them.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub enum AppearanceOutcome {
-    /// Nothing about this edit could change what is drawn, so nothing was
-    /// redrawn. A pure move, a flag change, a `/TU` tooltip.
-    ///
-    /// **The artwork is correct as it stands** — this is not a limitation
-    /// and does not want an operator message.
-    ///
-    /// The default, so a `WidgetEditOutcome` built by a test or a future
-    /// caller that forgets this field claims nothing rather than claiming a
-    /// redraw that did not happen.
-    #[default]
-    NotNeeded,
-    /// The appearance stream was rebuilt and now reflects the edit.
-    Regenerated,
-    /// The edit changed something the artwork depends on, and pdfcer
-    /// **could not redraw it**. The value is written to the file and what
-    /// the operator sees has not changed.
-    ///
-    /// **This is the state that owes a disclosure**, and the one the two
-    /// older fields could not name. The string is the same sentence
-    /// [`WidgetEditOutcome::appearance_stale`] carries — it says which of
-    /// the three reasons applies (a signature field, artwork another
-    /// producer drew, or a field type pdfcer cannot author) and, where the
-    /// geometry also moved, what a viewer will do with the old stream.
-    RecordedNotPainted(String),
-}
-
-impl AppearanceOutcome {
-    /// Whether an operator needs to be told something.
-    ///
-    /// True only for [`Self::RecordedNotPainted`]. Both other states are
-    /// outcomes a form behaves correctly under.
-    #[must_use]
-    pub const fn needs_disclosure(&self) -> bool {
-        matches!(self, Self::RecordedNotPainted(_))
-    }
-}
-
-/// What [`EditSession::edit_widget`] changed.
-#[derive(Debug, Clone, PartialEq, Default)]
-#[non_exhaustive]
-pub struct WidgetEditOutcome {
-    /// The field's fully-qualified name, echoed.
-    pub name: String,
-    /// Which widget of that field, as an index into `forms::Field::widgets`.
-    pub index: usize,
-    /// The `/Rect` before and after, when the edit moved or resized it.
-    pub rect_before: Option<page_tree::Rect>,
-    /// The `/Rect` after. `None` when the edit did not touch geometry.
-    pub rect_after: Option<page_tree::Rect>,
-    /// Whether the extent (not merely the position) changed — the condition
-    /// under which the appearance must be rebuilt rather than carried.
-    pub resized: bool,
-    /// Which of the three things happened to the appearance stream
-    /// ([`AppearanceOutcome`]) — **prefer this** to combining the two fields
-    /// below, which encode the same answer less safely.
-    pub appearance: AppearanceOutcome,
-    /// Whether the appearance stream was rebuilt.
-    ///
-    /// **Key your "the contents were redrawn" message off THIS, never off
-    /// [`Self::resized`].** They answered different questions the whole time
-    /// and `pdfcer-gui` shipped the wrong one — telling the operator the artwork
-    /// had been rebuilt when the outcome said it had not. Since `Pass 187.0`
-    /// they agree far more often (a `/Btn` pdfcer drew is now rebuilt), which
-    /// makes the remaining disagreement rarer and therefore *more* likely to
-    /// be missed.
-    pub appearance_regenerated: bool,
-    /// `Some((before, after))` when `/BS` `/W` was scaled with the geometry,
-    /// `None` when it was left alone (`Pass 187.0`).
-    ///
-    /// `None` is the default and is a fact worth saying: an operator who
-    /// dragged a box 3× larger and expected a heavier border needs telling it
-    /// stayed at 1.0 pt. Same field, same meaning and same name as
-    /// [`AnnotationResize::stroke_width`], because the two verbs now take the
-    /// same [`ResizeOptions`].
-    ///
-    /// Under a **non-uniform** scale there is no exact answer — PDF has one
-    /// `w`, not one per axis — so the area-preserving geometric mean is used
-    /// and this pair is how that choice is disclosed rather than hidden.
-    pub stroke_width: Option<(f64, f64)>,
-    /// Whether `/RD` was present, and whether it was scaled (`Pass 187.0`).
-    ///
-    /// `None` = the widget has no `/RD`, which is the ordinary case (it is a
-    /// markup-annotation key). `Some(false)` = present and deliberately left
-    /// alone, per [`ResizeOptions::keep_rect_differences`].
-    pub rect_differences_scaled: Option<bool>,
-    /// **A disclosure, not a statistic.** How many other widgets this field
-    /// has that this edit did NOT touch.
-    ///
-    /// Same reasoning as [`WidgetMove::siblings_left_behind`]: a field with
-    /// widgets on three pages looks like one thing to the operator, and
-    /// changing one border while leaving two is a partial result that reads
-    /// as a bug later unless it is said out loud.
-    pub siblings_untouched: usize,
-    /// The widget was resized and its appearance could NOT be rebuilt, so
-    /// the old stream is still there and §12.5.5 will STRETCH it to the new
-    /// rectangle.
-    ///
-    /// Non-empty means the widget now renders distorted, and says why. A
-    /// push button's baked caption artwork is the ordinary case: pdfcer has
-    /// one text-appearance builder (R49) and a button's appearance is not
-    /// text laid out by it.
-    pub appearance_stale: Option<String>,
-    /// What the redrawn appearance decided (rule 4).
-    pub layout: LayoutDisclosure,
-    /// The redraw **replaced artwork another producer drew** with pdfcer's
-    /// own, under [`WidgetEdit::foreign_appearance`]. Only ever true
-    /// alongside [`AppearanceOutcome::Regenerated`]; owed a disclosure,
-    /// because the widget no longer looks the way its producer drew it.
-    pub foreign_appearance_replaced: bool,
-    /// Set when the edit left the widget translucent (`/CA` below 1): a
-    /// strict PDF 2.0 reader may ignore `/CA` when it draws the appearance
-    /// stream, so the field can look opaque elsewhere. pdfcer applies it.
-    pub opacity_disclosure: Option<String>,
-}
+pub use pdfcer_forms::verbs::widget_edit_types::{
+    AppearanceOutcome, ButtonIconEdit, ForeignAppearance, MkColorEdit, WidgetEdit,
+    WidgetEditOutcome,
+};
 
 /// Why [`EditSession::flatten_annotations`] will not burn an annotation.
 ///
@@ -9323,36 +8843,6 @@ impl EditSession {
                 .any(|(a, b)| a.id != b.id || a.parent != b.parent)
     }
 
-    fn only_widget(field: &forms::Field, id: ObjId) -> forms::Field {
-        fv::property_redraw::only_widget(field, id)
-    }
-
-    /// Redraw one field's appearance after a property edit; see
-    /// `pdfcer_forms::verbs::property_redraw::regen_after_property_change`.
-    fn regen_after_property_change(
-        &mut self,
-        field: &forms::Field,
-        flags: forms::FieldFlags,
-        objects: &mut Vec<ObjectWrite>,
-        pending: &PendingWidgetEdit,
-        // The `/DA` the CALLER is writing in this same command, when it is
-        // writing one; the `field` snapshot was read before that write.
-        appearance: Option<&FieldAppearance>,
-        layout: &mut LayoutDisclosure,
-    ) -> Result<Redraw, EditError> {
-        let staged = appearance.map(Self::staged_font);
-        Ok(fv::property_redraw::regen_after_property_change(
-            &mut self.core,
-            self.rich_style_precedence,
-            field,
-            flags,
-            objects,
-            pending,
-            staged.as_ref(),
-            layout,
-        )?)
-    }
-
     fn deletion_preflight(&mut self, fqn: &str) -> Result<(forms::Field, ()), EditError> {
         Ok((fv::deletion_preflight(&self.core, fqn)?, ()))
     }
@@ -9626,30 +9116,7 @@ impl EditSession {
         orientation: crate::image_import::Orientation,
         rect: page_tree::Rect,
     ) -> Vec<u8> {
-        let (w, h) = (rect.urx - rect.llx, rect.ury - rect.lly);
-        let (dw, dh) = if orientation.transposes() {
-            (stored.1, stored.0)
-        } else {
-            stored
-        };
-        let (dw, dh) = (f64::from(dw.max(1)), f64::from(dh.max(1)));
-        let scale = (w / dw).min(h / dh);
-        let (pw, ph) = (dw * scale, dh * scale);
-        let (x0, y0) = ((w - pw) / 2.0, (h - ph) / 2.0);
-        let [oa, ob, oc, od, oe, of] = orientation.unit_square_matrix();
-        let mut cb = ContentBuilder::new();
-        cb.save_state();
-        cb.concat_matrix(
-            oa * pw,
-            ob * ph,
-            oc * pw,
-            od * ph,
-            oe * pw + x0,
-            of * ph + y0,
-        );
-        cb.invoke_xobject(b"Poster");
-        cb.restore_state();
-        cb.into_bytes()
+        pdfcer_forms::verbs::widget_icon::poster_content(stored, orientation, rect)
     }
 
     /// The appearance `add_3d_annotation` or `add_image_stamp` would draw for
@@ -11657,125 +11124,6 @@ impl EditSession {
         )?)
     }
 
-    /// **What to say — or refuse — when a widget's appearance could not be
-    /// rebuilt** (`Pass 187.0`).
-    ///
-    /// `Ok(Some(msg))` is a disclosure and the edit proceeds; `Err` refuses
-    /// and the session is left untouched (the caller has staged nothing yet).
-    ///
-    /// # THIS RESOLVES AN ASYMMETRY `pdfcer-gui` NAMED, AND IT CHANGES BEHAVIOUR
-    ///
-    /// Two verbs, one situation, opposite stances, in their words:
-    ///
-    /// | | cannot rebuild the appearance |
-    /// |---|---|
-    /// | `resize_annotation` | **refuses**, and the refusal is worded and names the remedy |
-    /// | `edit_widget` | **performs** it, and returns an outcome we then describe wrongly |
-    ///
-    /// They declined to pick, correctly — *"we are not asking you to choose
-    /// refuse-or-disclose here; we are noting that the two verbs currently
-    /// choose differently for the same situation."* Choosing is this side's
-    /// job (`R206`: two defensible answers ship as two options with a chosen
-    /// default), and the answer is that **the two verbs now agree**, with
-    /// [`ResizeOptions::allow_appearance_distortion`] as the escape hatch on
-    /// both.
-    ///
-    /// The refusal is the default because a silent stretch is exactly the
-    /// operator report that opened this Pass, and because a refusal is
-    /// actionable in a way a distorted button is not.
-    ///
-    /// # But only where a distortion is actually possible
-    ///
-    /// A rebuild is triggered by three things and only ONE of them can
-    /// distort. A border change or a caption change on a field pdfcer cannot
-    /// redraw leaves the artwork exactly as it was — stale with respect to the
-    /// new property, which is worth saying, but not stretched. Refusing those
-    /// would break callers over a hazard that is not present.
-    ///
-    /// And a resize that carries the artwork **exactly** is not a distortion
-    /// either: a uniform scale with [`ResizeOptions::scale_stroke_width`] on
-    /// is satisfied precisely by §12.5.5's matrix, which scales the drawn
-    /// stroke by the requested factor. Refusing that would refuse a resize
-    /// that comes out right — the same three-branch reasoning
-    /// [`Self::resize_annotation`] carries, including the same trap: `sx = -1`
-    /// is a MIRROR, an isometry, so the uniformity test compares MAGNITUDES.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::ResizeAppearanceNotRebuildable`] with `subtype: "Widget"`.
-    fn widget_appearance_not_rebuilt(
-        field: &forms::Field,
-        rect_before: Option<page_tree::Rect>,
-        rect_after: Option<page_tree::Rect>,
-        edit: &WidgetEdit,
-    ) -> Result<Option<String>, EditError> {
-        let what = match field.field_type {
-            Some(forms::FieldType::Signature) => {
-                "a signed signature field's appearance, which belongs to its signer and which \
-                 pdfcer does not redraw"
-            }
-            Some(forms::FieldType::Button) if edit.replaces_foreign() => {
-                "this button's artwork, which pdfcer did not draw and could not replace \
-                 (foreign_appearance covers a push button, and a check box or radio \
-                 button whose /AP /N names exactly one on state)"
-            }
-            Some(forms::FieldType::Button) => {
-                "this button's artwork, which pdfcer did not draw (its /AP does not match what \
-                 pdfcer would render for these properties, so redrawing it would replace another \
-                 producer's appearance with pdfcer's)"
-            }
-            _ => "this field's appearance, which pdfcer cannot author",
-        };
-        let changed = rect_after != rect_before;
-        let Some((before, after)) = rect_before.zip(rect_after).filter(|_| changed) else {
-            return Ok(Some(format!(
-                "{what} — the existing appearance stream was kept, so it no longer reflects the \
-                 property that changed. The geometry did not change, so nothing is stretched."
-            )));
-        };
-        let (sx, sy) = (
-            after.width() / before.width(),
-            after.height() / before.height(),
-        );
-        let uniform = (sx.abs() - sy.abs()).abs() < f64::EPSILON;
-        if (uniform && edit.resize.scale_stroke_width) || edit.resize.allow_appearance_distortion {
-            let shape = if uniform {
-                "The scale is uniform, so the artwork keeps its proportions."
-            } else {
-                "The scale is NON-UNIFORM, so the artwork and its drawn stroke are distorted \
-                 along one axis."
-            };
-            return Ok(Some(format!(
-                "{what} — the existing appearance stream was kept and a viewer will scale it \
-                 into the new rectangle. {shape}"
-            )));
-        }
-        Err(EditError::ResizeAppearanceNotRebuildable {
-            subtype: "Widget".to_owned(),
-            uniform,
-            why: if uniform {
-                "the placement matrix will scale the drawn stroke, but scale_stroke_width is \
-                 off — set it (the resize is then exact) or accept the distortion"
-            } else {
-                "the scale is non-uniform, so the drawn stroke becomes anisotropic and no \
-                 scalar /BS /W can describe it in either option state"
-            },
-        })
-    }
-
-    /// The `/DA` font a caller's [`FieldAppearance`] stages, as the redraw
-    /// draws with it. A `Resource` face pdfcer cannot measure is laid out
-    /// with Helvetica metrics under the caller's name.
-    fn staged_font(app: &FieldAppearance) -> fv::button_look::StagedFont {
-        let (key, metrics) = app.font.staged_key();
-        fv::button_look::StagedFont {
-            key,
-            metrics,
-            size: app.size,
-            color: app.color,
-        }
-    }
-
     /// Draw one button widget's states with what this command stages; see
     /// `pdfcer_forms::verbs::button_redraw::redraw_button`.
     fn redraw_button(
@@ -11794,10 +11142,6 @@ impl EditSession {
             caption_fallback,
             da_fonts,
         )?)
-    }
-
-    fn border_dash_of(&self, id: ObjId) -> Option<annot_author::BorderDash> {
-        fv::appearance::border_dash_of(&self.core, id)
     }
 
     fn resolve_dr_fonts(&self) -> Vec<FontResource> {
@@ -15980,67 +15324,11 @@ impl EditSession {
         img: &ImportedImage,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<(ObjId, Option<ObjId>), EditError> {
-        let soft_mask_id = match img.soft_mask.as_ref() {
-            None => None,
-            Some(mask) => {
-                let id = ObjId::new(self.alloc_number()?, 0);
-                // §11.6.5.3 is a RECORDED GAP in the spec RAG (clause 11 is
-                // uningested), so this dictionary is the conservative
-                // intersection of what §8.9 Table 89 does say and what every
-                // reader is known to accept: a DeviceGray image of identical
-                // dimensions, with no mask of its own, no /Matte and no
-                // /Decode. Do not relax it without dispatching
-                // `pdfcer-spec-librarian` for §11.6.5.3.
-                let mut d = Dict::new();
-                d.insert(Name::from(b"Type"), Object::Name(Name::from(b"XObject")));
-                d.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Image")));
-                d.insert(Name::from(b"Width"), Object::Integer(i64::from(mask.width)));
-                d.insert(
-                    Name::from(b"Height"),
-                    Object::Integer(i64::from(mask.height)),
-                );
-                d.insert(
-                    Name::from(b"ColorSpace"),
-                    Object::Name(Name::from(b"DeviceGray")),
-                );
-                d.insert(
-                    Name::from(b"BitsPerComponent"),
-                    Object::Integer(i64::from(mask.bits_per_component)),
-                );
-                d.insert(
-                    Name::from(b"Filter"),
-                    Object::Name(Name::from(b"FlateDecode")),
-                );
-                d.insert(
-                    Name::from(b"Length"),
-                    Object::Integer(i64::try_from(mask.data.len()).unwrap_or(i64::MAX)),
-                );
-                let span = self.stage_bytes(&mask.data);
-                objects.push(ObjectWrite {
-                    id,
-                    before: None,
-                    after: Some(Object::Stream(Stream {
-                        dict: d,
-                        data_span: span,
-                    })),
-                });
-                Some(id)
-            }
-        };
-
-        // ---- the image XObject ----------------------------------------
-        let image_id = ObjId::new(self.alloc_number()?, 0);
-        let image_dict = crate::image_import::xobject_dict(img, soft_mask_id);
-        let span = self.stage_bytes(&img.data);
-        objects.push(ObjectWrite {
-            id: image_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: image_dict,
-                data_span: span,
-            })),
-        });
-        Ok((image_id, soft_mask_id))
+        Ok(pdfcer_forms::verbs::widget_icon::stage_image_xobject(
+            &mut self.core,
+            img,
+            objects,
+        )?)
     }
 
     /// A `/Resources /<category>` name free on `page_id` (its own or

@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 16588
+file pdfcer-core/src/edit.rs | 15876
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -232,7 +232,6 @@ fn pdfcer-core/src/edit.rs::write_markup_note | 217
 fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
 fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 90
 fn pdfcer-core/src/edit/form_handle/structure.rs::flatten_fields | 214
-fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 104
 fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
@@ -473,7 +472,7 @@ fn pdfcer-vector/src/verbs/markup_style.rs::dropped_properties | 82
 fn pdfcer-vector/src/verbs/markup_style.rs::set_markup_style | 87
 fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 647
+type pdfcer-core::EditSession | 638
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76

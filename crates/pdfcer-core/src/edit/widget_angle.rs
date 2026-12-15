@@ -9,7 +9,7 @@
 
 use super::FormsMut;
 use super::{
-    CommandKind, EditError, EditSession, ObjectWrite, WidgetEdit, read_matrix, read_rect_array,
+    CommandKind, EditError, EditSession, ObjectWrite, read_matrix, read_rect_array,
     transformed_box_bound,
 };
 use crate::forms;
@@ -75,45 +75,7 @@ struct Turned {
     bbox: [f64; 4],
 }
 
-impl WidgetEdit {
-    /// Set the widget's constant opacity `/CA` (ISO 32000-2 Table 166),
-    /// `0.0` transparent to `1.0` opaque. Refused outside that range.
-    #[must_use]
-    pub const fn with_opacity(mut self, opacity: f64) -> Self {
-        self.opacity = Some(Some(opacity));
-        self
-    }
-
-    /// Remove `/CA`, so the widget draws opaque (the default).
-    #[must_use]
-    pub const fn clearing_opacity(mut self) -> Self {
-        self.opacity = Some(None);
-        self
-    }
-}
-
 impl EditSession {
-    /// Write or remove `/CA` on a widget dictionary; the disclosure when the
-    /// result is translucent.
-    pub(super) fn write_widget_opacity(
-        updated: &mut Dict,
-        opacity: Option<Option<f64>>,
-    ) -> Option<String> {
-        match opacity? {
-            None => {
-                updated.remove(b"CA");
-                None
-            }
-            Some(v) => {
-                updated.insert(Name::from(b"CA"), Object::Real(v));
-                (v < 1.0).then(|| {
-                    "a strict PDF 2.0 reader may ignore a widget's /CA when it draws the appearance stream, so this field can look opaque there; pdfcer applies it"
-                        .to_owned()
-                })
-            }
-        }
-    }
-
     /// The stream ids in a widget's `/AP` `/N`, `/R` and `/D`, normal first,
     /// each once.
     fn appearance_stream_ids(&self, widget_id: ObjId) -> Vec<ObjId> {
@@ -129,19 +91,6 @@ impl EditSession {
     /// free turn: that is a producer's quarter turn, and `/MK /R` governs it.
     pub(super) fn free_turn(&self, widget: &forms::Widget) -> Option<FreeTurn> {
         pdfcer_forms::verbs::turn::free_turn(&self.core, widget)
-    }
-
-    /// Refuse an operation that cannot keep a widget's free angle.
-    pub(super) fn refuse_if_turned(
-        &self,
-        fqn: &str,
-        index: usize,
-        widget: &forms::Widget,
-        operation: &'static str,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_forms::verbs::widget_place::refuse_if_turned(
-            &self.core, fqn, index, widget, operation,
-        )?)
     }
 
     /// Each appearance stream with its turned placement. Refuses a widget

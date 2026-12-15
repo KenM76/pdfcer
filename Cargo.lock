@@ -1260,6 +1260,7 @@ dependencies = [
  "pdfcer-color",
  "pdfcer-fonts",
  "pdfcer-geom",
+ "pdfcer-import",
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-text",
