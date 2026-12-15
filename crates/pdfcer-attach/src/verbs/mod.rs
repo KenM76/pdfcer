@@ -9,6 +9,8 @@
 mod attach;
 mod clip;
 mod detach;
+#[doc(hidden)]
+pub mod metadata_stage;
 pub mod layer_delete;
 pub mod layer_folder;
 pub mod layer_oc;

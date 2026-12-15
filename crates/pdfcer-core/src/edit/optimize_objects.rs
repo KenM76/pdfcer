@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::metadata_remove::Staged;
+use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
 use super::optimize_cleanup::Fold;
 use super::{EditSession, LayerContentPolicy};
 use crate::doc_metadata::scan::value_bytes;
@@ -103,8 +103,7 @@ impl EditSession {
         for item in items.iter_mut().filter(|i| !self_measured(i.object)) {
             let mut st = Staged::default();
             if self.stage_item(item, &mut st).is_ok() {
-                let freed: u64 = self
-                    .orphaned_by(&st)
+                let freed: u64 = stage::orphaned_by(&self.core, &st)
                     .iter()
                     .filter_map(|id| self.value(*id))
                     .map(value_bytes)
@@ -150,7 +149,7 @@ impl EditSession {
                 });
             }
         }
-        self.commit_metadata_edits(st);
+        stage::commit_metadata_edits(self, st);
         fold.absorb(self);
         let refs = if own
             .iter()
@@ -250,7 +249,7 @@ impl EditSession {
     fn stage_strips(&self, strips: &[Strip], st: &mut Staged) -> Result<(), String> {
         for s in strips {
             if self.has_path(st, s) {
-                self.strip_metadata_key(st, s.owner, &s.path)?;
+                stage::strip_metadata_key(&self.core, st, s.owner, &s.path)?;
             }
         }
         Ok(())

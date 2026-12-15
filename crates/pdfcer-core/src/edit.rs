@@ -10801,7 +10801,7 @@ fn validate_geometry(spec: &MarkupSpec) -> Result<(), EditError> {
     }
 }
 
-pub(crate) use pdfcer_model::reach::{collect_references, reachable};
+pub(crate) use pdfcer_model::reach::reachable;
 
 // Dimensioning: each method reads the model, mutates it, re-authors the
 // affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
