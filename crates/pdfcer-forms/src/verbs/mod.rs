@@ -21,6 +21,7 @@ mod choice;
 mod delete;
 mod fill;
 mod guard;
+pub mod field_paste;
 pub mod insert_fields;
 mod host;
 pub mod link;

@@ -19806,53 +19806,6 @@ fn placed_rects(
         .collect()
 }
 
-/// Rewrite the font name in a `/DA` string, leaving everything else alone.
-///
-/// SS12.7.3.3's `/DA` is a content-stream fragment whose `Tf` operator takes a
-/// resource name and a size. Only the name immediately preceding a `Tf` is
-/// touched, so a `/DA` that happens to mention the same word elsewhere (in a
-/// colour-space name, say) is not corrupted.
-fn rewrite_da_font(da: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
-    let text = da.to_vec();
-    let mut out: Vec<u8> = Vec::with_capacity(text.len() + to.len());
-    let tokens: Vec<&[u8]> = text
-        .split(|b| b.is_ascii_whitespace())
-        .filter(|t| !t.is_empty())
-        .collect();
-    let mut replaced: Vec<Vec<u8>> = tokens.iter().map(|t| (*t).to_vec()).collect();
-    let mut wanted = Vec::with_capacity(from.len() + 1);
-    wanted.push(b'/');
-    wanted.extend_from_slice(from);
-    let mut fresh = Vec::with_capacity(to.len() + 1);
-    fresh.push(b'/');
-    fresh.extend_from_slice(to);
-    // The positions to rewrite are collected first, so the scan reads and the
-    // rewrite writes -- no index is used to do both, and none can be out of
-    // range by construction.
-    let targets: Vec<usize> = replaced
-        .iter()
-        .enumerate()
-        .filter(|(i, token)| {
-            *i >= 2
-                && token.as_slice() == b"Tf"
-                && replaced.get(i - 2).is_some_and(|name| *name == wanted)
-        })
-        .map(|(i, _)| i - 2)
-        .collect();
-    for at in targets {
-        if let Some(slot) = replaced.get_mut(at) {
-            slot.clone_from(&fresh);
-        }
-    }
-    for (i, token) in replaced.iter().enumerate() {
-        if i > 0 {
-            out.push(b' ');
-        }
-        out.extend_from_slice(token);
-    }
-    out
-}
-
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
