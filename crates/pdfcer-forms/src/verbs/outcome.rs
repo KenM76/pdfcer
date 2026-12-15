@@ -433,13 +433,13 @@ pub struct ButtonOutcome<S> {
     pub xfa: S,
 }
 
-/// What a [`move_widget`](EditSession::move_widget) call moved, and what it
+/// What a `move_widget` call moved, and what it
 /// deliberately did not (`Pass 46.0`).
 ///
 /// # Restored doc comment — this struct had none
 ///
 /// Until this was noticed, an earlier edit had spliced two *other* structs'
-/// doc comments onto this one: [`FlattenOutcome`]'s opening line and the
+/// doc comments onto this one: `FlattenOutcome`'s opening line and the
 /// whole body of [`FieldDeletion`]'s. The result compiled and rendered
 /// cleanly in `rustdoc`, described a "selection cleared" and "emptied
 /// grouping nodes" this type has no fields for, and left both of the
@@ -465,7 +465,7 @@ pub struct WidgetMove {
     pub siblings_left_behind: usize,
 }
 
-/// What [`EditSession::rotate_widget`] did (`Pass 177.0`).
+/// What `EditSession::rotate_widget` did (`Pass 177.0`).
 ///
 /// Carries the three facts a shell cannot recompute and must not guess: what
 /// the rotation WAS (the file may have been silent, which is different from
@@ -499,8 +499,8 @@ pub struct WidgetRotation {
     ///
     /// **[`Self::was`] and [`Self::now`] are `[0, 360)`; pdfcer's OTHER
     /// rotation reader is SIGNED.**
-    /// [`crate::annot::rotation_degrees`] and
-    /// [`crate::annot::Annotation::appearance_rotation_degrees`] return
+    /// `crate::annot::rotation_degrees` and
+    /// `crate::annot::Annotation::appearance_rotation_degrees` return
     /// `(−180, 180]`, because they decompose a matrix through `atan2` rather
     /// than normalising a stored declaration. A consumer who learns this
     /// struct's convention and generalises it to those is **wrong about every

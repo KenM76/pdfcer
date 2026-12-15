@@ -19,7 +19,7 @@ use crate::forms;
 ///
 /// # Errors
 ///
-/// [`FormEditError::WidgetTurned`] when the widget is at a free angle.
+/// `FormEditError::WidgetTurned` when the widget is at a free angle.
 pub fn refuse_if_turned(
     core: &SessionCore,
     fqn: &str,

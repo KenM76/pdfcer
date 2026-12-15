@@ -155,7 +155,7 @@ pub struct ButtonLook<'a> {
 ///
 /// Separate from the rebuild itself so that a field's widgets can ALL be
 /// checked for ownership before ANY of them is rewritten — see
-/// [`regen_button_appearance`]'s all-or-nothing note.
+/// `regen_button_appearance`'s all-or-nothing note.
 #[derive(Debug, Clone)]
 pub struct ButtonApPlan {
     /// The appearance stream objects to overwrite, in
@@ -181,7 +181,7 @@ pub struct ButtonApPlan {
 ///
 /// Named rather than inlined at its three call sites because two of them
 /// are the ownership test and the redraw, and those must not drift — the
-/// same argument [`widget_chrome`] makes for the colour pair.
+/// same argument `widget_chrome` makes for the colour pair.
 pub const fn quarter_of(rotation: Option<i64>) -> i64 {
     match rotation {
         Some(r) => r.rem_euclid(360),

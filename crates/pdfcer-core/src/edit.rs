@@ -14211,7 +14211,7 @@ impl MkColorEdit {
     ///
     /// Named rather than matched at each call site so the regenerator and the
     /// dictionary writer cannot drift into reading it differently, which is
-    /// the argument [`EditSession::widget_chrome`] makes for the pair of keys.
+    /// the argument `EditSession::widget_chrome` makes for the pair of keys.
     #[must_use]
     pub const fn resolved(self) -> Option<crate::forms::MkColor> {
         match self {

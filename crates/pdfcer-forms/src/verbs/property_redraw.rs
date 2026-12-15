@@ -32,7 +32,7 @@ use crate::richtext::draw::RichStylePrecedence;
 /// So the file would say "one line" and look like two, indefinitely,
 /// with nothing wrong that any check could see.
 ///
-/// Routed through [`Self::regen_field_appearance`] — the single
+/// Routed through `Self::regen_field_appearance` — the single
 /// §12.7.3.3 engine (R49) — rather than through a second builder, so a
 /// field whose flags were edited and a field that was filled cannot
 /// disagree about how the same value is drawn.

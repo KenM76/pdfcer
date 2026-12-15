@@ -31,8 +31,8 @@ use crate::forms::{self, ButtonKind};
 /// with a company-styled tick would come back as pdfcer's two-line vector
 /// check, silently, as a side effect of a drag.
 ///
-/// So the test is the one [`resize_annotation`] already ships and
-/// [`set_markup_style`] before it: **rebuild from the UNMODIFIED
+/// So the test is the one `resize_annotation` already ships and
+/// `set_markup_style` before it: **rebuild from the UNMODIFIED
 /// geometry and compare BYTES.** Only an appearance pdfcer would have
 /// drawn, at the size it is currently drawn at, is pdfcer's to redraw.
 ///
@@ -58,7 +58,7 @@ use crate::forms::{self, ButtonKind};
 ///
 /// With `pending.replace_foreign_for(widget)`, a foreign push button,
 /// check box or radio widget is not a refusal: its `/AP` is replaced whole with
-/// pdfcer's artwork ([`foreign_button`]) and the result is
+/// pdfcer's artwork (`foreign_button`) and the result is
 /// [`Redraw::Replaced`]. Only the edited widget can carry the opt-in, so
 /// a field with other foreign widgets still refuses all-or-nothing.
 ///
