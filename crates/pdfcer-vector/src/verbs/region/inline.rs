@@ -8,19 +8,18 @@
 //! from another inlined form becomes page-level content in the next pass,
 //! bounded by [`MAX_PASSES`].
 
-use crate::content::{ContentStream, ContentTokenKind};
-use crate::document::Document;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::page_tree::{self, Page, Rect};
-use crate::span::ByteSpan;
-use crate::vector::{Bounds, ImageSource, Matrix, VectorObject, decompose_page};
-use crate::view::DocumentView;
-use crate::writer::{DirtySet, SaveOptions, save_full};
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::page_tree::{self, Page, Rect};
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::{DirtySet, SaveOptions, save_full};
 
-use super::{RegionError, RegionReport};
-use crate::pageops::PageOpError;
-use crate::vector::rename::{ResourceUse, rewrite_with, splice_spans};
+use super::{InlineTally, StepError};
+use crate::rename::{ResourceUse, rewrite_with, splice_spans};
+use crate::{Bounds, ImageSource, Matrix, VectorObject, decompose_page};
 
 /// Form nesting depth inlined before the rest is left as it is.
 const MAX_PASSES: usize = 32;
@@ -38,11 +37,11 @@ const CATEGORIES: [&[u8]; 7] = [
 
 /// Inline or drop forms until none crosses the edge, returning the saved
 /// bytes. Leaves `doc` unchanged in substance when nothing needed doing.
-pub(super) fn inline_forms(
+pub fn inline_forms(
     mut doc: Document,
     rect: Rect,
-    report: &mut RegionReport,
-) -> Result<Vec<u8>, RegionError> {
+    report: &mut InlineTally,
+) -> Result<Vec<u8>, StepError> {
     for pass in 0..MAX_PASSES {
         match one_pass(&doc, rect, pass, report)? {
             Some(bytes) => doc = Document::from_bytes(bytes)?,
@@ -61,8 +60,8 @@ pub(super) fn inline_forms(
 }
 
 /// Page-level forms still crossing the edge once inlining has given up.
-fn straddling_forms(doc: &Document, rect: Rect) -> Result<usize, RegionError> {
-    let pages = page_tree::pages(doc).map_err(PageOpError::from)?;
+fn straddling_forms(doc: &Document, rect: Rect) -> Result<usize, StepError> {
+    let pages = page_tree::pages(doc).map_err(StepError::from)?;
     let Some(page) = pages.first() else {
         return Ok(0);
     };
@@ -83,9 +82,9 @@ fn one_pass(
     doc: &Document,
     rect: Rect,
     pass: usize,
-    report: &mut RegionReport,
-) -> Result<Option<Vec<u8>>, RegionError> {
-    let pages = page_tree::pages(doc).map_err(PageOpError::from)?;
+    report: &mut InlineTally,
+) -> Result<Option<Vec<u8>>, StepError> {
+    let pages = page_tree::pages(doc).map_err(StepError::from)?;
     let Some(page) = pages.first() else {
         return Ok(None);
     };
@@ -139,7 +138,7 @@ fn prune_xobjects(
     view: &DocumentView<'_>,
     resources: &mut Dict,
     content: Vec<u8>,
-) -> Result<(), RegionError> {
+) -> Result<(), StepError> {
     let Some(xobjects) = resources
         .get(b"XObject")
         .map(|o| view.resolve(o))
@@ -341,12 +340,12 @@ fn write(
     page: &Page,
     content: Vec<u8>,
     resources: Dict,
-) -> Result<Vec<u8>, RegionError> {
+) -> Result<Vec<u8>, StepError> {
     let Some(page_dict) = doc.value(page.id).and_then(Object::as_dict) else {
-        return Err(PageOpError::NoPages.into());
+        return Err(StepError::NoPages);
     };
     let Some(number) = doc.next_object_number() else {
-        return Err(RegionError::NoObjectNumber);
+        return Err(StepError::NoObjectNumber);
     };
     let content_id = ObjId::new(number, 0);
     let mut page_dict = page_dict.clone();

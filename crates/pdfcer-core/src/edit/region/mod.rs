@@ -33,7 +33,6 @@
 //! path that crosses the edge is kept whole ([`RegionReport::clips_kept`]).
 
 mod frame;
-mod inline;
 
 use std::collections::BTreeSet;
 
@@ -49,6 +48,9 @@ use crate::view::DocumentView;
 use crate::writer::{SaveOptions, WriteError};
 
 use crate::pageops::{AssembleOptions, OutlinePolicy, PageOpError, assemble};
+use pdfcer_vector::verbs::region::frame::{frame as frame_page, strip_annots};
+use pdfcer_vector::verbs::region::inline::inline_forms;
+use pdfcer_vector::verbs::region::{InlineTally, StepError};
 
 /// How the exported region should look: the viewer state to reproduce.
 ///
@@ -139,6 +141,19 @@ pub enum RegionError {
         /// How many of the four bands were left unapplied.
         marks: u64,
     },
+}
+
+impl From<StepError> for RegionError {
+    fn from(e: StepError) -> Self {
+        match e {
+            StepError::PageTree(e) => Self::PageOp(PageOpError::from(e)),
+            StepError::NoPages => Self::PageOp(PageOpError::NoPages),
+            StepError::Content(e) => Self::Content(e),
+            StepError::Write(e) => Self::Write(e),
+            StepError::Reload(e) => Self::Reload(e),
+            StepError::NoObjectNumber => Self::NoObjectNumber,
+        }
+    }
 }
 
 /// What [`extract_region`] did. Every count is for the one exported page.
@@ -279,8 +294,15 @@ pub fn extract_region(
     let mut report = RegionReport::new(rect);
     let (copied, _) = assemble(std::slice::from_ref(view), &[(0, page)], &copy_options())?;
     let prepared = prepare(Document::from_bytes(copied)?, view, state, &mut report)?;
-    let inlined = inline::inline_forms(Document::from_bytes(prepared)?, rect, &mut report)?;
-    let framed = frame::frame(&Document::from_bytes(inlined)?, rect, &mut report)?;
+    let mut inline = InlineTally::default();
+    let inlined = inline_forms(Document::from_bytes(prepared)?, rect, &mut inline)?;
+    report.forms_dropped += inline.forms_dropped;
+    report.forms_inlined += inline.forms_inlined;
+    report.forms_kept_straddling = inline.forms_kept_straddling;
+    report.notes.extend(inline.notes);
+    let (framed, framing) = frame_page(&Document::from_bytes(inlined)?, rect)?;
+    report.annotations_removed += framing.annotations_removed;
+    report.boxes_clamped += framing.boxes_clamped;
     let marked = frame::mark_bands(Document::from_bytes(framed)?, rect)?;
     let options = RedactOptions::with_residual_scope(ResidualScope::MarkedOnly);
     let (cut, redaction) = apply_redactions_with(
@@ -289,7 +311,7 @@ pub fn extract_region(
         &options,
     )?;
     absorb(&mut report, &redaction)?;
-    let finished = frame::strip_annots(Document::from_bytes(cut)?)?;
+    let finished = strip_annots(Document::from_bytes(cut)?)?;
     let doc = Document::from_bytes(finished)?;
     let (bytes, _) = assemble(&[doc.view()], &[(0, 0)], &copy_options())?;
     Ok((bytes, report))

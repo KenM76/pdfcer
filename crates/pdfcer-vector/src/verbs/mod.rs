@@ -17,6 +17,7 @@ pub mod markup_style;
 pub mod moving;
 pub mod nodes;
 pub mod paint;
+pub mod region;
 pub mod resize;
 pub mod surgery;
 pub mod transform;
