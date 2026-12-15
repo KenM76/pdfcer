@@ -30,6 +30,8 @@ pub(super) fn layer_guard(core: &SessionCore) -> Result<(), AttachEditError> {
     }
 }
 
+/// The catalog id; a missing `/Root` refuses as `NotADictionary` so layer
+/// verbs never write an `/OCProperties` with nowhere to hang it.
 pub(super) fn root_catalog(core: &SessionCore) -> Result<ObjId, AttachEditError> {
     core.catalog_id().ok_or(AttachEditError::NotADictionary {
         id: ObjId::new(0, 0),

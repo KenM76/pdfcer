@@ -1,5 +1,4 @@
 //! The layer verbs that remove or fold groups away: delete, flatten, merge.
-#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,16 +40,16 @@ pub fn delete_layer<H: SessionHost + ?Sized>(
     let catalog_id = require_layer(host.core(), layer)?;
     let plan = plan_layer_delete(host.core(), layer, remove)?;
     let mut outcome = LayerDeleteOutcome {
-        annotations: plan.annots.len() + plan.removed_annots.len(),
+        annotations: plan.annots.len().saturating_add(plan.removed_annots.len()),
         xobjects: plan.xobject_oc.len(),
         ..LayerDeleteOutcome::default()
     };
     let mut rewrites: Vec<(ObjId, ByteSpan, usize)> = Vec::new();
     for (id, bytes, count) in &plan.rewrites {
-        outcome.sections += count.sections;
-        outcome.paints += count.paints;
-        outcome.xobject_calls += count.calls;
-        outcome.streams += 1;
+        outcome.sections = outcome.sections.saturating_add(count.sections);
+        outcome.paints = outcome.paints.saturating_add(count.paints);
+        outcome.xobject_calls = outcome.xobject_calls.saturating_add(count.calls);
+        outcome.streams = outcome.streams.saturating_add(1);
         rewrites.push((*id, host.core_mut().stage_bytes(bytes), bytes.len()));
     }
     let core = host.core();
@@ -249,11 +248,13 @@ pub fn flatten_layers<H: SessionHost + ?Sized>(
     for (layer, policy) in steps {
         match delete_layer(host, layer, policy) {
             Ok(d) => {
-                outcome.layers += 1;
-                outcome.sections += d.sections;
-                outcome.annotations += d.annotations;
-                outcome.xobjects += d.xobjects;
-                outcome.paints += d.paints + d.xobject_calls;
+                outcome.layers = outcome.layers.saturating_add(1);
+                outcome.sections = outcome.sections.saturating_add(d.sections);
+                outcome.annotations = outcome.annotations.saturating_add(d.annotations);
+                outcome.xobjects = outcome.xobjects.saturating_add(d.xobjects);
+                outcome.paints = outcome
+                    .paints
+                    .saturating_add(d.paints.saturating_add(d.xobject_calls));
             }
             Err(err) => {
                 abandon(host, before);
@@ -332,7 +333,7 @@ pub fn merge_layers<H: SessionHost + ?Sized>(
         let mut slot = Object::Reference(*owner);
         let bindings = &mut outcome.bindings;
         layer_node(&load, &mut staged, &mut slot, |staged, o| {
-            *bindings += rebind_properties(&load, staged, o, &set, &to);
+            *bindings = bindings.saturating_add(rebind_properties(&load, staged, o, &set, &to));
         });
     }
     for id in plan.annots.iter().chain(&plan.xobjects) {
@@ -393,7 +394,7 @@ fn rebind_properties(
     set: &BTreeSet<ObjId>,
     to: &Object,
 ) -> usize {
-    let mut bindings = 0;
+    let mut bindings: usize = 0;
     let Some(o) = dict_mut(owner) else { return 0 };
     let Some(mut res) = o.get(b"Resources").cloned() else {
         return 0;
@@ -408,7 +409,7 @@ fn rebind_properties(
             for (_, v) in &mut p.0 {
                 if v.as_reference().is_some_and(|r| set.contains(&r)) {
                     *v = to.clone();
-                    bindings += 1;
+                    bindings = bindings.saturating_add(1);
                 }
             }
         });

@@ -79,6 +79,8 @@ pub(crate) struct MatchingMeasuresArgs {
     pub factor: f64,
 }
 
+/// Prints one line per matching scale; the exit code is 0 even when none
+/// match, so a script can feed the ids straight to `--shared-measure reuse=N`.
 pub(crate) fn cmd_matching_measures(args: &MatchingMeasuresArgs) -> u8 {
     let (_, session) = match open_for_edit(&args.input) {
         Ok(pair) => pair,

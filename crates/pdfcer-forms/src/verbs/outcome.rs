@@ -551,6 +551,7 @@ pub struct FlattenOutcome {
 }
 
 impl FlattenOutcome {
+    /// Built only by the flatten verb, since the struct is `#[non_exhaustive]`.
     pub(super) const fn new(
         fields_flattened: usize,
         widgets_burned: usize,
