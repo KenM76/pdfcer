@@ -8,13 +8,13 @@
 //! one; a `gs` replaces only the parameters it names (§8.4.5), so an old state
 //! goes only when the new one names everything it set.
 
-use crate::content::{ContentStream, ContentTokenKind};
-use crate::object::Object;
-use crate::vector::VectorObject;
+use crate::VectorObject;
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_model::object::Object;
 
 /// The style operators a bare wrapper may hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StyleOp {
+pub enum StyleOp {
     /// `w`.
     Width,
     /// `d`.
@@ -25,28 +25,28 @@ pub(super) enum StyleOp {
 
 /// One operator in a bare wrapper, with its operands.
 #[derive(Debug, Clone)]
-pub(super) struct Group {
-    pub(super) op: StyleOp,
+pub struct Group {
+    pub op: StyleOp,
     /// Token index of its first operand.
     first: usize,
     /// Token index of the operator.
     last: usize,
     /// The `gs` operand.
-    pub(super) name: Option<Vec<u8>>,
+    pub name: Option<Vec<u8>>,
 }
 
 /// The new operators go in at byte `start`, after the `kept` byte ranges.
 #[derive(Debug, Clone)]
-pub(super) struct Merge {
-    pub(super) start: usize,
-    pub(super) kept: Vec<(usize, usize)>,
+pub struct Merge {
+    pub start: usize,
+    pub kept: Vec<(usize, usize)>,
     /// `gs` names taken out.
-    pub(super) dropped: Vec<Vec<u8>>,
+    pub dropped: Vec<Vec<u8>>,
 }
 
 impl Merge {
     /// Insert right before byte `at`, keeping everything.
-    pub(super) const fn insert(at: usize) -> Self {
+    pub const fn insert(at: usize) -> Self {
         Self {
             start: at,
             kept: Vec::new(),
@@ -56,7 +56,7 @@ impl Merge {
 
     /// The replacement for bytes `start..object start`: the kept operators,
     /// then `prefix` without its opening `q`.
-    pub(super) fn body(&self, buf: &[u8], prefix: &[u8]) -> Vec<u8> {
+    pub fn body(&self, buf: &[u8], prefix: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         for &(a, b) in &self.kept {
             out.extend_from_slice(buf.get(a..b).unwrap_or_default());
@@ -68,7 +68,7 @@ impl Merge {
 }
 
 /// Whether token `i` is the operator `name`.
-pub(super) fn is_op(stream: &ContentStream, i: usize, name: &[u8]) -> bool {
+pub fn is_op(stream: &ContentStream, i: usize, name: &[u8]) -> bool {
     stream.tokens.get(i).is_some_and(|t| {
         matches!(t.kind, ContentTokenKind::Operator) && t.span.slice(&stream.buf) == Some(name)
     })
@@ -83,7 +83,7 @@ fn operand(stream: &ContentStream, i: usize) -> Option<&Object> {
 
 /// The groups between `obj` and the `q` it is wrapped in, when only `w`, `d`
 /// and `gs` stand between them and the matching `Q` directly follows `obj`.
-pub(super) fn bare_wrapper(stream: &ContentStream, obj: &VectorObject) -> Option<Vec<Group>> {
+pub fn bare_wrapper(stream: &ContentStream, obj: &VectorObject) -> Option<Vec<Group>> {
     let t = obj.tokens();
     if !is_op(stream, t.end, b"Q") {
         return None;
@@ -131,7 +131,7 @@ pub(super) fn bare_wrapper(stream: &ContentStream, obj: &VectorObject) -> Option
 
 /// The merge into `obj`'s bare wrapper `groups`, dropping each group
 /// `replaced` names.
-pub(super) fn merge(
+pub fn merge(
     stream: &ContentStream,
     obj: &VectorObject,
     groups: &[Group],
@@ -158,7 +158,7 @@ pub(super) fn merge(
 }
 
 /// Whether `content` still names `/name` anywhere.
-pub(super) fn mentions(content: &[u8], name: &[u8]) -> bool {
+pub fn mentions(content: &[u8], name: &[u8]) -> bool {
     let needle = [b"/", name].concat();
     content.windows(needle.len()).enumerate().any(|(i, w)| {
         w == needle.as_slice()

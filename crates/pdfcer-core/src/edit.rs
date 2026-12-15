@@ -223,7 +223,6 @@ pub use pdfcer_vector::outcome::{
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::surgery;
-mod alpha_wrap;
 mod apply_fixup;
 mod apply_fixup_steps;
 mod hairlines;
@@ -234,7 +233,6 @@ mod restack;
 mod running_text;
 mod stroke_style;
 mod widget_angle;
-mod wrap_merge;
 mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,

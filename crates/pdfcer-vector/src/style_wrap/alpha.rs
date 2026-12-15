@@ -9,16 +9,16 @@
 //! what the object is painted with is decided by the last `gs` before it
 //! inside the wrapper and, without one, by the state outside.
 
-use crate::content::{ContentStream, ContentTokenKind};
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::vector::{
+use crate::{
     DocumentFonts, FontResolver, ImageObject, ImageSource, PlannedEdit, StrokeStyle,
     VectorEditError, VectorObject,
 };
-use crate::view::DocumentView;
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::view::DocumentView;
 
-use super::wrap_merge::{self, Merge, StyleOp, is_op};
+use super::merge::{self, Merge, StyleOp, is_op};
 
 /// Alphas closer than this are equal: the writer spells a real in decimal.
 const SAME: f64 = 1e-6;
@@ -38,7 +38,7 @@ const OPAQUE: Alphas = Alphas {
 /// The engine's wrapper around one object: a `gs` naming one of its own
 /// states right before the object and a `Q` right after it.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct OwnWrapper {
+pub struct OwnWrapper {
     /// Token index of the `/pdfcerGS<n>` operand.
     name: usize,
     /// Token index of the opening `q` when it directly precedes the `gs`;
@@ -52,7 +52,7 @@ pub(super) struct OwnWrapper {
 
 /// What one object's style change writes.
 #[derive(Debug, Clone)]
-pub(super) enum AlphaAction {
+pub enum AlphaAction {
     /// Wrap the object in a new `q … Q`.
     Wrap,
     /// Point the wrapper's `gs` at the new state.
@@ -66,7 +66,7 @@ pub(super) enum AlphaAction {
 
 impl AlphaAction {
     /// Whether the action names the new `/ExtGState`.
-    pub(super) const fn needs_state(&self) -> bool {
+    pub const fn needs_state(&self) -> bool {
         !matches!(self, Self::Unwrap(_))
     }
 }
@@ -86,7 +86,7 @@ fn same(a: Option<f64>, b: Option<f64>) -> bool {
 /// Whether `style` leaves `img` as it is: every alpha it sets that the object
 /// reads already has that value, read from the content in force at the object
 /// (the engine's own `gs` included).
-pub(super) fn alpha_unchanged(img: &ImageObject, style: &StrokeStyle) -> bool {
+pub fn alpha_unchanged(img: &ImageObject, style: &StrokeStyle) -> bool {
     let (fill, stroke) = reads(img.source);
     let now_fill = img.fill_alpha_known.then_some(img.fill_alpha);
     let now_stroke = img.stroke_alpha_known.then_some(img.stroke_alpha);
@@ -98,7 +98,7 @@ pub(super) fn alpha_unchanged(img: &ImageObject, style: &StrokeStyle) -> bool {
 /// The action for each of `objs`. `resources` is the page's resource
 /// dictionary, read through `view`. A path in a bare wrapper merges into it;
 /// an image or form reuses the engine's opacity wrapper.
-pub(super) fn classify(
+pub fn classify(
     view: &DocumentView<'_>,
     resources: &Dict,
     stream: &ContentStream,
@@ -146,10 +146,10 @@ fn path_action(
     obj: &VectorObject,
     style: &StrokeStyle,
 ) -> AlphaAction {
-    let Some(groups) = wrap_merge::bare_wrapper(stream, obj) else {
+    let Some(groups) = merge::bare_wrapper(stream, obj) else {
         return AlphaAction::Wrap;
     };
-    AlphaAction::Merge(wrap_merge::merge(stream, obj, &groups, |g| match g.op {
+    AlphaAction::Merge(merge::merge(stream, obj, &groups, |g| match g.op {
         StyleOp::Width => style.width.is_some(),
         StyleOp::Dash => style.dash.is_some(),
         StyleOp::State => g.name.as_deref().is_some_and(|n| {
@@ -165,14 +165,14 @@ fn engine_state_replaced(
     name: &[u8],
     style: &StrokeStyle,
 ) -> bool {
-    name.starts_with(super::stroke_style::GS_PREFIX.as_bytes())
+    name.starts_with(super::style::GS_PREFIX.as_bytes())
         && own_alphas(view, resources, name).is_some_and(|(fill, stroke)| {
             (!fill || style.fill_alpha.is_some()) && (!stroke || style.stroke_alpha.is_some())
         })
 }
 
 /// The engine `gs` names `actions` take out of the content.
-pub(super) fn superseded(stream: &ContentStream, actions: &[AlphaAction]) -> Vec<Vec<u8>> {
+pub fn superseded(stream: &ContentStream, actions: &[AlphaAction]) -> Vec<Vec<u8>> {
     let name = |i: usize| match stream.tokens.get(i).map(|t| &t.kind) {
         Some(ContentTokenKind::Operand(Object::Name(n))) => Some(n.as_bytes().to_vec()),
         _ => None,
@@ -248,10 +248,7 @@ fn own_wrapper(
     let ContentTokenKind::Operand(Object::Name(n)) = &stream.tokens.get(name)?.kind else {
         return None;
     };
-    if !n
-        .as_bytes()
-        .starts_with(super::stroke_style::GS_PREFIX.as_bytes())
-    {
+    if !n.as_bytes().starts_with(super::style::GS_PREFIX.as_bytes()) {
         return None;
     }
     let before = name.checked_sub(1);
@@ -370,8 +367,8 @@ fn apply_gs(stream: &ContentStream, fonts: &DocumentFonts<'_>, i: usize, state: 
 
 /// The page content with each of `objs` changed by `actions[k]`: wrapped in
 /// `prefixes[k]` … `Q`, or its wrapper's `gs` renamed to `gs_name` or taken
-/// out. Nested and duplicate targets as [`crate::vector::edit::plan_wrap_each`].
-pub(super) fn plan(
+/// out. Nested and duplicate targets as [`crate::edit::plan_wrap_each`].
+pub fn plan(
     stream: &ContentStream,
     objs: &[&VectorObject],
     actions: &[AlphaAction],
@@ -422,7 +419,7 @@ pub(super) fn plan(
     }
     Ok(PlannedEdit {
         operators_touched: kept.len(),
-        content: crate::text_edit::edit::splice(&stream.buf, &mut kept),
+        content: crate::edit::splice(&stream.buf, &mut kept),
         disclosures: Vec::new(),
     })
 }

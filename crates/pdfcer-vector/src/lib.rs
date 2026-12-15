@@ -72,6 +72,8 @@ pub mod snap_page;
 mod snap_source;
 pub mod stroke;
 mod stroke_style;
+#[doc(hidden)] // workspace-internal: pdfcer-core's stroke-style verbs
+pub mod style_wrap;
 #[doc(hidden)] // workspace-internal: used by pdfcer-core's vector module, not API
 pub mod text_inherited;
 pub mod text_locate;

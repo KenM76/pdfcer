@@ -248,7 +248,7 @@ impl ObjectsMut<'_> {
         let this = &mut *self.session;
         style.validate()?;
         let (accepted, refused) = this.sort_leaves(page_index, leaf_indices, |obj, i| {
-            (!super::stroke_style::takes_style(obj, style)).then(|| not_a_path(i))
+            (!pdfcer_vector::style_wrap::style::takes_style(obj, style)).then(|| not_a_path(i))
         })?;
         if accepted.is_empty() || style.is_empty() {
             return Ok(no_change(refused));
@@ -267,14 +267,24 @@ impl ObjectsMut<'_> {
             .iter()
             .filter_map(|&i| model.leaves.get(i).map(|l| &l.object))
             .collect();
-        let scales = super::stroke_style::page_scales(&page_objs, style, &mut extras.disclosures);
+        let scales = pdfcer_vector::style_wrap::style::page_scales(
+            &page_objs,
+            style,
+            &mut extras.disclosures,
+        );
         let reach = this.wrap_leaves(
             CommandKind::SetObjectStrokeStyle,
             page_index,
             &accepted,
             extras,
             |stream, objs| {
-                super::stroke_style::wrap_styled(stream, objs, style, gs_name.as_deref(), &scales)
+                pdfcer_vector::style_wrap::style::wrap_styled(
+                    stream,
+                    objs,
+                    style,
+                    gs_name.as_deref(),
+                    &scales,
+                )
             },
         )?;
         Ok(changed(accepted, refused, reach))

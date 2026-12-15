@@ -145,7 +145,13 @@ impl EditSession {
                 &leaves,
                 FormExtras::default(),
                 |stream, objs| {
-                    super::stroke_style::wrap_styled(stream, objs, &style(min), None, &scales)
+                    pdfcer_vector::style_wrap::style::wrap_styled(
+                        stream,
+                        objs,
+                        &style(min),
+                        None,
+                        &scales,
+                    )
                 },
             )?;
             report.zero_width += group.iter().filter(|(_, h)| h.zero_width).count();
@@ -183,7 +189,13 @@ impl EditSession {
             })
             .collect();
         let scales: Vec<f64> = thin.iter().map(|h| h.axis_scale).collect();
-        let planned = super::stroke_style::wrap_styled(&stream, &objs, &style(min), None, &scales)?;
+        let planned = pdfcer_vector::style_wrap::style::wrap_styled(
+            &stream,
+            &objs,
+            &style(min),
+            None,
+            &scales,
+        )?;
         let mut disclosures = Vec::new();
         let (command, _) = self.text_edit_command(
             CommandKind::FixHairlines,
