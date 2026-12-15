@@ -125,6 +125,7 @@ pub mod references;
 pub mod scale;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod scale_patterns;
+pub mod scale_refusal;
 pub mod separation;
 pub mod split;
 pub mod tab_order;
@@ -139,6 +140,7 @@ pub use references::{DanglingReport, DestinationResolver, census_dangling};
 pub use scale::{
     OrientationPolicy, PagePlacement, PageScaled, ScaleMode, ScaleReport, ScaleRequest,
 };
+pub use scale_refusal::ScaleRefusal;
 pub use separation::{
     SeparationDict, SeparationImpact, SeparationPlan, SeparationPolicy, SeparationRewrite,
     SeparationSplitRefused, any_preseparated, plan_repair, separation_of,

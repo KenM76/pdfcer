@@ -42,6 +42,11 @@ pub fn scale_pages<H: SessionHost + ?Sized>(
 
     let mut work = ScaleWork::new(*request, ce_annots);
     for &index in &targets {
+        if let Some(page) = pages.get(index) {
+            work.refuse_unmovable_redactions(host.core(), index, page)?;
+        }
+    }
+    for &index in &targets {
         let (page, slot) =
             pages
                 .get(index)
@@ -170,6 +175,38 @@ impl ScaleWork {
                 page_index: index,
                 count,
             });
+        }
+        Ok(())
+    }
+
+    /// Refuse a page whose `/Redact` mark could not follow the content
+    /// (ISO 32000-2 §12.5.6.23), before any page is rewritten.
+    fn refuse_unmovable_redactions(
+        &self,
+        core: &SessionCore,
+        index: usize,
+        page: &Page,
+    ) -> Result<(), PageEditError> {
+        let Object::Dict(dict) = read(core, &self.pending, &Object::Reference(page.id)) else {
+            return Ok(());
+        };
+        let Ok((_, placement)) = self.placement(core, &dict, page) else {
+            return Ok(());
+        };
+        let resolve = |o: &Object| read(core, &self.pending, o);
+        let annots = dict.get(b"Annots").map(resolve);
+        for entry in annots.as_ref().and_then(Object::as_array).unwrap_or(&[]) {
+            let entry = resolve(entry);
+            let Some(annot) = entry.as_dict() else {
+                continue;
+            };
+            if scale::is_redact(&resolve, annot)
+                && !scale::redaction_moves_in_full(&resolve, annot, &placement)
+            {
+                return Err(PageEditError::ScaleRefused(
+                    crate::ScaleRefusal::Redaction { page_index: index },
+                ));
+            }
         }
         Ok(())
     }

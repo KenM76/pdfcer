@@ -130,6 +130,7 @@ pub enum PageEditError {
         page_index: usize,
         count: usize,
     },
+    ScaleRefused(crate::scale_refusal::ScaleRefusal),
 }
 
 impl From<PageTreeError> for PageEditError {

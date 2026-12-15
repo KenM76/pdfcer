@@ -272,6 +272,7 @@ mod route_enumeration;
 mod run_repertoire;
 mod running_text;
 mod scale_patterns;
+mod scale_redaction;
 mod scattered_text_hit;
 mod screen_annotation;
 mod search_rotated;

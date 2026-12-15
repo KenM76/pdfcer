@@ -3943,13 +3943,8 @@ pub enum EditError {
         target: PageBox,
     },
     /// A page selected for [`PageOpsMut::scale_pages`] carries ce
-    /// dimensions.
-    ///
-    /// A ce dimension's geometry and drawing scale live twice: in its
-    /// annotation and in the catalog `/PieceInfo` sidecar that is the
-    /// authoritative model. Scaling the page moves the annotation; the
-    /// sidecar would then describe a different drawing, and re-baking
-    /// either from the other would silently change a measured value.
+    /// dimensions: scaling would desynchronise them from the `/PieceInfo`
+    /// sidecar that is their authoritative model.
     #[error(
         "page {page_index} carries {count} ce dimension(s); scaling the page would \
          desynchronise them from the ce-dimension model, so pdfcer refuses — delete or \
@@ -3961,6 +3956,9 @@ pub enum EditError {
         /// How many ce dimensions sit on it.
         count: usize,
     },
+    /// [`PageOpsMut::scale_pages`] was refused before writing anything.
+    #[error(transparent)]
+    ScaleRefused(#[from] crate::pageops::ScaleRefusal),
     /// A Bates stamp request that cannot be written
     /// ([`EditSession::stamp_bates`]).
     #[error(transparent)]

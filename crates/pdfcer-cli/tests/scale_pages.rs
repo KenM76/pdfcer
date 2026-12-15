@@ -206,3 +206,38 @@ fn scale_pages_reports_placed_and_unreadable_patterns() {
     let _ = std::fs::remove_file(&input);
     let _ = std::fs::remove_file(&output);
 }
+
+/// A letter page whose `/Redact` mark has a seven-number `/QuadPoints`.
+fn unmovable_redaction() -> Vec<u8> {
+    build_pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>".into(),
+        "<< /Type /Annot /Subtype /Redact /Rect [100 100 200 200] \
+         /QuadPoints [100 200 200 200 100 100 200] >>"
+            .into(),
+    ])
+}
+
+#[test]
+fn scale_pages_refuses_a_redaction_it_cannot_move_and_writes_nothing() {
+    let input = tmp("in-redact.pdf");
+    let output = tmp("out-redact.pdf");
+    std::fs::write(&input, unmovable_redaction()).unwrap();
+    let out = run(&[
+        "scale-pages",
+        input.to_str().unwrap(),
+        "-o",
+        output.to_str().unwrap(),
+        "--size",
+        "1224x1584",
+    ]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(9), "{stderr}");
+    assert!(
+        stderr.contains("page 1 has a redaction mark whose area can't be moved"),
+        "{stderr}"
+    );
+    assert!(!output.exists());
+    let _ = std::fs::remove_file(&input);
+}

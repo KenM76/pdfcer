@@ -321,10 +321,23 @@ pub(crate) fn map_rect(r: Rect, p: &PagePlacement) -> Rect {
     Rect::from_corners(p.x(r.llx), p.y(r.lly), p.x(r.urx), p.y(r.ury))
 }
 
+/// Whether `annot` is a `/Redact` mark (§12.5.6.23).
+pub(crate) fn is_redact(resolve: &dyn Fn(&Object) -> Object, annot: &Dict) -> bool {
+    annot
+        .get(b"Subtype")
+        .map(resolve)
+        .is_some_and(|o| o.as_name().is_some_and(|n| n.as_bytes() == b"Redact"))
+}
+
 /// `/F` bit 4, NoZoom (§12.5.3 Table 165): the annotation keeps its size
 /// and its upper-left corner stays fixed to the page. A `/Text` annotation
-/// always behaves as NoZoom, whatever `/F` says (ISO 32000-2 §12.5.6.4).
+/// always behaves as NoZoom, whatever `/F` says (ISO 32000-2 §12.5.6.4). A
+/// redaction mark never does: the area it marks is the content's, so it
+/// moves and scales with the content (§12.5.6.23).
 fn no_zoom(resolve: &dyn Fn(&Object) -> Object, annot: &Dict) -> bool {
+    if is_redact(resolve, annot) {
+        return false;
+    }
     let is_text = annot
         .get(b"Subtype")
         .map(resolve)
@@ -334,6 +347,38 @@ fn no_zoom(resolve: &dyn Fn(&Object) -> Object, annot: &Dict) -> bool {
             .get(b"F")
             .and_then(|o| resolve(o).as_int())
             .is_some_and(|f| f & 8 != 0)
+}
+
+/// The largest magnitude a PDF real can hold (ISO 32000-2 Annex C, Table C.1).
+pub(crate) const PDF_REAL_MAX: f64 = 3.403e38;
+
+/// Whether `v` can be written as a PDF real: finite and inside Annex C's range.
+pub(crate) fn fits_pdf_real(v: f64) -> bool {
+    v.is_finite() && v.abs() <= PDF_REAL_MAX
+}
+
+/// Whether a `/Redact` mark's `/Rect` and `/QuadPoints` (each when present)
+/// map in full to numbers a PDF real can hold under `p`. A mark whose quadrilaterals
+/// stayed behind its content would, once applied, remove the wrong area
+/// (§12.5.6.23: the quadrilaterals, not the rectangle, say what is removed).
+#[must_use]
+pub(crate) fn redaction_moves_in_full(
+    resolve: &dyn Fn(&Object) -> Object,
+    annot: &Dict,
+    p: &PagePlacement,
+) -> bool {
+    let rect_ok = annot.get(b"Rect").is_none_or(|o| {
+        rect_of(resolve, o).is_some_and(|r| {
+            let m = map_rect(r, p);
+            [m.llx, m.lly, m.urx, m.ury].into_iter().all(fits_pdf_real)
+        })
+    });
+    let quads_ok = annot.get(b"QuadPoints").map(resolve).is_none_or(|q| {
+        q.as_array()
+            .and_then(|a| map_pairs(resolve, a, p))
+            .is_some_and(|m| m.iter().all(|o| o.as_number().is_some_and(fits_pdf_real)))
+    });
+    rect_ok && quads_ok
 }
 
 /// Transform one annotation's geometry. Returns the changed dictionary, or

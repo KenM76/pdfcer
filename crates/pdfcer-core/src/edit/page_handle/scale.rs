@@ -26,7 +26,7 @@ impl PageOpsMut<'_> {
     /// **What moves with the content:** annotation geometry (`/Rect`,
     /// `/QuadPoints`, `/InkList`, `/Vertices`, `/L`, `/CL`, `/Path`, `/RD`,
     /// leader lengths — a NoZoom annotation keeps its size and moves by its
-    /// upper-left corner); appearance streams follow their `/Rect` by
+    /// upper-left corner; a `/Redact` mark is never NoZoom, §12.5.6.23); appearance streams follow their `/Rect` by
     /// §12.5.5 unchanged; `/Measure` conversion factors (annotation and
     /// viewport) are rescaled so a measurement still reads the same value;
     /// viewports and article beads; every explicit destination naming a
@@ -48,6 +48,9 @@ impl PageOpsMut<'_> {
     ///   target, or a page whose crop box misses its media box.
     /// - [`EditError::ScaleRefusedCeDimensions`] — a selected page carries
     ///   ce dimensions.
+    /// - [`EditError::ScaleRefused`] — a selected page carries a
+    ///   `/Redact` mark whose `/Rect` or `/QuadPoints` cannot be mapped in
+    ///   full to numbers a PDF real can hold.
     /// - [`EditError::CertificationForbidsChange`], as
     ///   [`EditSession::rotate_pages`].
     /// - [`EditError::PageOutOfRange`], [`EditError::PageTree`],
