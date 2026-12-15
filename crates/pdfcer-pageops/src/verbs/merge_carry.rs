@@ -438,7 +438,7 @@ fn source_outline_top(source: &DocumentView<'_>) -> Vec<ObjId> {
             break;
         };
         top.push(id);
-        cursor = next(&item, b"Next");
+        cursor = next(item, b"Next");
     }
     top
 }

@@ -34,6 +34,30 @@ pub(super) struct DimensionCarry {
     pub sidecar_newer: bool,
 }
 
+impl DimensionCarry {
+    /// Copy the counts into a merge outcome.
+    pub(super) fn fill_merge(&self, out: &mut super::MergeOutcome) {
+        out.ce_dimensions_as_lines = self.as_lines;
+        out.ce_dimensions_carried = self.carried;
+        out.ce_dimension_groups_carried = self.groups_carried;
+        out.ce_dimension_groups_matched = self.groups_matched;
+        out.ce_dimension_groups_renamed = self.groups_renamed;
+        out.ce_dimension_anchors_detached = self.anchors_detached;
+        out.ce_dimension_sidecar_newer = self.sidecar_newer;
+    }
+
+    /// Copy the counts into an insert outcome.
+    pub(super) fn fill_insert(&self, out: &mut super::InsertOutcome) {
+        out.ce_dimensions_as_lines = self.as_lines;
+        out.ce_dimensions_carried = self.carried;
+        out.ce_dimension_groups_carried = self.groups_carried;
+        out.ce_dimension_groups_matched = self.groups_matched;
+        out.ce_dimension_groups_renamed = self.groups_renamed;
+        out.ce_dimension_anchors_detached = self.anchors_detached;
+        out.ce_dimension_sidecar_newer = self.sidecar_newer;
+    }
+}
+
 impl EditSession {
     /// Fold the sidecar records of the ce dimensions `mapping` copied from
     /// `source` into this document's sidecar, staging the catalog and the

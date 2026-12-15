@@ -408,8 +408,11 @@ pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
     }
 }
 
+use pdfcer_forms::verbs::insert_fields::count_orphans;
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
-use pdfcer_pageops::verbs::{AcroFormMerge, DestMerge, OcMerge, unique_dest_key};
+use pdfcer_pageops::verbs::{
+    AcroFormMerge, DestMerge, OcMerge, carry_inserted_fields, unique_dest_key,
+};
 
 /// Refuse a field a clip cannot carry: one with no widget, or a signed
 /// signature field.
@@ -11279,6 +11282,17 @@ impl EditSession {
         )?)
     }
 
+    /// Commit the staged page-import writes as one undo entry.
+    fn commit_import(&mut self, kind: CommandKind, scratch: BTreeMap<ObjId, Object>) {
+        let objects = self.staged_writes(scratch);
+        self.commit(Command {
+            kind,
+            objects,
+            removals: Vec::new(),
+            trailer: None,
+        });
+    }
+
     /// [`Self::merge_document`]'s body; the caller ends the page import.
     fn merge_document_guarded(
         &mut self,
@@ -11318,10 +11332,8 @@ impl EditSession {
         let pages_merged = new_page_ids.len();
 
         let form = self.merge_acroform(source, &mut mapping, &mut scratch)?;
-        // Destinations BEFORE outlines. A carried bookmark may point at a
-        // named destination whose key had to be suffixed, and only the map
-        // this returns can rewrite it — run the other way round and the
-        // bookmark keeps a key that no longer exists.
+        // Destinations BEFORE outlines: only the rename map they return can
+        // rewrite a bookmark whose destination key had to be suffixed.
         let dests = self.merge_named_destinations(source, &mut mapping, &mut scratch)?;
         let outline_items =
             self.merge_outline(source, &dests.renames, &mut mapping, &mut scratch)?;
@@ -11336,16 +11348,13 @@ impl EditSession {
         let layers = self.merge_optional_content(source, &mut mapping, &mut scratch)?;
         let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
         let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
-        let objects = self.staged_writes(scratch);
-        self.commit(Command {
-            kind: CommandKind::MergeDocument {
+        self.commit_import(
+            CommandKind::MergeDocument {
                 count: pages_merged,
             },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(MergeOutcome {
+            scratch,
+        );
+        let mut out = MergeOutcome {
             pages_merged,
             fields_merged: form.merged,
             fields_renamed: form.renamed,
@@ -11359,14 +11368,10 @@ impl EditSession {
             structure_links_to_pages: guard.structure_links_to_pages,
             structure_links_to_first_page: guard.structure_links_to_first_page,
             source_tags_dropped,
-            ce_dimensions_as_lines: dims.as_lines,
-            ce_dimensions_carried: dims.carried,
-            ce_dimension_groups_carried: dims.groups_carried,
-            ce_dimension_groups_matched: dims.groups_matched,
-            ce_dimension_groups_renamed: dims.groups_renamed,
-            ce_dimension_anchors_detached: dims.anchors_detached,
-            ce_dimension_sidecar_newer: dims.sidecar_newer,
-        })
+            ..Default::default()
+        };
+        dims.fill_merge(&mut out);
+        Ok(out)
     }
 
     /// Carry the source's optional content (§8.11.4, Tables 100 and 101).
@@ -11454,14 +11459,9 @@ impl EditSession {
 
         // After the page copy, so `mapping` already holds the widgets and a
         // field's `/Kids` resolve to them rather than to duplicates.
-        let carry =
-            pdfcer_pageops::verbs::carry_inserted_fields(self, source, &mut mapping, &mut scratch)?;
+        let carry = carry_inserted_fields(self, source, &mut mapping, &mut scratch)?;
         let (orphaned_widgets, orphaned_widgets_unrecoverable) =
-            pdfcer_forms::verbs::insert_fields::count_orphans(
-                &new_page_ids,
-                &carry.claimed,
-                &scratch,
-            );
+            count_orphans(&new_page_ids, &carry.claimed, &scratch);
 
         let outline =
             self.carry_inserted_outline(source, opts, &new_page_ids, &mut mapping, &mut scratch)?;
@@ -11484,14 +11484,8 @@ impl EditSession {
 
         let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
         let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
-        let objects = self.staged_writes(scratch);
-        self.commit(Command {
-            kind: CommandKind::InsertPages { count: added },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(InsertOutcome {
+        self.commit_import(CommandKind::InsertPages { count: added }, scratch);
+        let mut out = InsertOutcome {
             pages_inserted: added,
             orphaned_widgets,
             orphaned_widgets_unrecoverable,
@@ -11510,15 +11504,11 @@ impl EditSession {
             structure_links_to_pages: guard.structure_links_to_pages,
             structure_links_to_first_page: guard.structure_links_to_first_page,
             source_tags_dropped,
-            ce_dimensions_as_lines: dims.as_lines,
-            ce_dimensions_carried: dims.carried,
-            ce_dimension_groups_carried: dims.groups_carried,
-            ce_dimension_groups_matched: dims.groups_matched,
-            ce_dimension_groups_renamed: dims.groups_renamed,
-            ce_dimension_anchors_detached: dims.anchors_detached,
-            ce_dimension_sidecar_newer: dims.sidecar_newer,
             separations: pdfcer_pageops::verbs::page_import_separations(self),
-        })
+            ..Default::default()
+        };
+        dims.fill_insert(&mut out);
+        Ok(out)
     }
 
     /// [`pdfcer_pageops::verbs::import_value`] over this session.

@@ -13,8 +13,9 @@ readme = "README.md"
 keywords = ["pdf", "pages", "merge", "split", "extract"]
 categories = ["parser-implementations"]
 
-# A feature crate of decision 230: never pdfcer-core. The verbs that insert
-# another document's pages, and the page-region export, stay in pdfcer-core.
+# A feature crate of decision 230: never pdfcer-core. The cross-document import
+# engine and the merge carries run here over `verbs::PageImportHost`, which
+# `EditSession` implements; core keeps the delegators and the commit.
 [dependencies]
 pdfcer-model.workspace = true
 # The session host the page verbs edit through.

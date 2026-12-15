@@ -206,6 +206,11 @@ to = "pdfcer-settings"
 reason = "the separation policy and the writer's EOL settings ride in the assemble options"
 
 [[edge]]
+from = "pdfcer-pageops"
+to = "pdfcer-attach"
+reason = "a merge folds the source's /OCProperties into the target's with the layer-tree edit helpers (layer_node, dict_mut)"
+
+[[edge]]
 from = "pdfcer-vector"
 to = "pdfcer-dimension"
 reason = "the object clipboard carries ce dimensions (anchors, style, sidecar) and snapping targets their geometry"
