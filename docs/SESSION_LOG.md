@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1927th filing) — `Pass 865.0` shipped: button-appearance chain, widget rotate / move, property-edit redraw into `pdfcer-forms` (`X161`)
+
+**Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, main-line only, not from `git log`):**
+- `Pass 865.0` (minted and shipped here; no decision): five commits, `49a9de8f` (checkbox / radio / push-button /AP and icon fitting -> `verbs/button_look.rs` + `button_redraw.rs`, with `Redraw`, `ButtonSlot`, `StagedFont`), `a0723432` (widget rotate and move, `regen_after_property_change`, `only_widget`, `WidgetMove` / `WidgetRotation`; `WidgetRefusal` nested in `FormEditError` keeps core's exhaustive error map under 80 lines), `deebbbba` (commented `#[allow(clippy::too_many_arguments)]`, eight independent inputs), `d56bd5c9` (rustfmt), `76a0b2b1` (13 intra-doc links unlinked). Core keeps one-line delegators.
+- Stayed in core, measured not worth it: `form_handle` `field_edit` and the `edit_widget` part of `widget_edit` (core-only input types `FieldEdit`, `WidgetEdit` / `FieldAppearance`, `ButtonIconEdit`, `ImportedImage`; ~8 core privates; a host trait costs more than it frees). No twins, dependencies or layering edges. Baseline re-keyed, sizes only down (`regen_after_property_change` 134 -> 115, `rotate_widget` 127 -> 113, `build_button_states` 137 -> 135, `button_ap_plan` 112 -> 111); still 491 entries.
+- Core production lines 80,456 -> **79,200** (-1,256 = 80,456 - 79,200).
+- A/B: release CLI, 90 steps over plain, encrypted, signed, XFA-hybrid, certified and nested fixtures; 0 differences before-vs-before and before-vs-after; 69 steps succeeded, 21 refusals identical. **Three edit-field steps hit harness argument errors; only their error output was compared.** Engineer's merged-tree re-verify: rustfmt, seven `check-*` gates (incl. `cited-commits-exist`), `cargo deny`, workspace clippy `--all-targets --all-features -D warnings`, tests `--all-features` (forms, metadata, preflight, core, cli) green.
+- Also recorded: `438f3c3e`, NEXT_SESSION now cites main-line hashes for three `Pass 863.0` commits that had cited worker originals.
+- Edited: `ROADMAP.md` (Shipped `865.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (no row names a crate; `xc: none "relocation, no behaviour change"`). **Decisions:** none (next free 236). Next free Pass `867.0`.
+
+**Findings:**
+- **Process lesson:** a filing must cite the cherry-picked main-line hash, never the worker-branch original; `check-cited-commits-exist` enforces it, and the 1925th filing's worker-hash citations needed `438f3c3e` to repair.
+
+**Still in flight:** `Pass 866.0` (`link.rs`, `insert_outline.rs`, `apply_fixup`, `page_import` out of core).
+
+**For next session:** read CI colour after the push (`gh run list -b main`). Owed as in the 1924th entry. Standing: core is now 79,200 lines.
+
 ## 2026-12-14 (1926th filing) — `Pass 864.0` shipped: metadata crate + PDF/A, PDF/X, transparency pieces into preflight (`X161`)
 
 **Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, not from `git log`):**
