@@ -493,6 +493,25 @@ fn refuse_inapplicable_text_style(
     }
 }
 
+/// Everything the original annotation expressed that the regenerated
+/// appearance does not reproduce.
+///
+/// The disclosure half of `set_markup_style`. Each check
+/// asks the same question — *did the file say something pdfcer's authoring
+/// model has no way to draw?* — and every "yes" is named rather than
+/// left for the operator to notice on screen.
+///
+/// Detected from the **dictionary**, never from the appearance stream's
+/// bytes. Interpreting the old stream to see what it drew would be a
+/// content-stream analysis pass in the middle of a style edit, and the
+/// dictionary is where §12.5.4 and §12.5.6 put the properties that a
+/// conforming appearance is supposed to reflect anyway.
+///
+/// [`DroppedProperty::ForeignAppearance`] is the exception: it is decided
+/// by `appearance_was_pdfces`, which the caller computes by rebuilding the
+/// appearance from the annotation's UNMODIFIED properties and comparing
+/// bytes. See that variant for why a blunt always-on flag was replaced.
+/// The pure output of `EditSession::reshape_plan`: everything a reshape
 pub fn dropped_properties<G: ObjectGraph + ?Sized>(
     graph: &G,
     annot: &Dict,

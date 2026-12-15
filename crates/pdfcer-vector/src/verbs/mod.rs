@@ -10,6 +10,7 @@ pub mod delete;
 pub mod host;
 pub mod listing;
 pub mod markup_regen;
+pub mod markup_reshape;
 pub mod markup_style;
 pub mod moving;
 pub mod paint;

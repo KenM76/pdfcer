@@ -1,6 +1,76 @@
 //! Reshaping annotations: vertices, ink points and strokes.
 
 use crate::edit::*;
+use pdfcer_vector::verbs::markup_reshape::{self, ReshapeError};
+
+impl From<ReshapeError> for EditError {
+    fn from(e: ReshapeError) -> Self {
+        match e {
+            ReshapeError::Annot(e) => e.into(),
+            ReshapeError::MarkupSpec(e) => Self::MarkupSpec(e),
+            ReshapeError::AnnotationIsCeDimension { id } => Self::AnnotationIsCeDimension { id },
+            ReshapeError::AnnotationLocked { id, subtype } => {
+                Self::AnnotationLocked { id, subtype }
+            }
+            ReshapeError::NotADictionary { id, key } => Self::NotADictionary { id, key },
+            ReshapeError::AnnotationVertexIndexOutOfRange {
+                id,
+                subtype,
+                index,
+                count,
+            } => Self::AnnotationVertexIndexOutOfRange {
+                id,
+                subtype,
+                index,
+                count,
+            },
+            ReshapeError::AnnotationVertexNotPlaceable { id, x, y } => {
+                Self::AnnotationVertexNotPlaceable { id, x, y }
+            }
+            ReshapeError::GeometryNotReshapable {
+                id,
+                subtype,
+                edit,
+                reason,
+            } => Self::GeometryNotReshapable {
+                id,
+                subtype,
+                edit,
+                reason,
+            },
+            ReshapeError::InkPointIndexOutOfRange {
+                id,
+                stroke,
+                index,
+                count,
+            } => Self::InkPointIndexOutOfRange {
+                id,
+                stroke,
+                index,
+                count,
+            },
+            ReshapeError::InkStrokeIndexOutOfRange { id, index, count } => {
+                Self::InkStrokeIndexOutOfRange { id, index, count }
+            }
+            ReshapeError::InkStrokeWouldBreachPointFloor { id, stroke, count } => {
+                Self::InkStrokeWouldBreachPointFloor { id, stroke, count }
+            }
+            ReshapeError::InkVerbOnNonInk { id, subtype } => Self::InkVerbOnNonInk { id, subtype },
+            ReshapeError::InkWouldBeEmpty { id, strokes } => Self::InkWouldBeEmpty { id, strokes },
+            ReshapeError::ReshapeWouldBreachVertexFloor {
+                id,
+                subtype,
+                remaining,
+                minimum,
+            } => Self::ReshapeWouldBreachVertexFloor {
+                id,
+                subtype,
+                remaining,
+                minimum,
+            },
+        }
+    }
+}
 
 impl<'a> AnnotationShapes<'a> {
     /// What [`EditSession::reshape_annotation`] would do, without doing
@@ -21,9 +91,13 @@ impl<'a> AnnotationShapes<'a> {
         annot_id: ObjId,
         edit: VertexEdit,
     ) -> Result<ReshapeForecast, EditError> {
-        self.session
-            .reshape_plan(annot_id, edit)
-            .map(|p| p.forecast)
+        markup_reshape::reshape_annotation_preview(
+            &self.session.core,
+            self.session.quad_point_order,
+            annot_id,
+            edit,
+        )
+        .map_err(EditError::from)
     }
 
     /// What [`AnnotationShapesMut::reshape_ink`] would do, without doing it — every guard and
@@ -44,7 +118,13 @@ impl<'a> AnnotationShapes<'a> {
         annot_id: ObjId,
         edit: &InkEdit,
     ) -> Result<InkForecast, EditError> {
-        self.session.ink_plan(annot_id, edit).map(|p| p.forecast)
+        markup_reshape::reshape_ink_preview(
+            &self.session.core,
+            self.session.quad_point_order,
+            annot_id,
+            edit,
+        )
+        .map_err(EditError::from)
     }
 }
 
@@ -140,61 +220,9 @@ impl AnnotationShapesMut<'_> {
         edit: VertexEdit,
         modified: Option<&str>,
     ) -> Result<AnnotationReshape, EditError> {
-        let plan = self.session.reshape_plan(annot_id, edit)?;
-        // Was the appearance on disk one pdfcer would have drawn from the
-        // UNMODIFIED geometry? Measured before the reshape is applied, as
-        // `set_markup_style` does, and for the same reason.
-        let reshape_dash = annot_author::read_border_dash(&self.session.graph(), &plan.current);
-        let appearance_was_pdfces = self.session.appearance_matches(
-            &plan.current,
-            &annot_author::build_appearance_opts(
-                &plan.original,
-                &annot_author::AppearanceOptions::new(
-                    self.session.quad_point_order,
-                    reshape_dash.clone(),
-                    annot_author::is_highlighter(&plan.current),
-                ),
-            )
-            .ap_content,
-        );
-        let mut regen =
-            self.session
-                .regenerate_markup_appearance(annot_id, &plan.current, plan.authored)?;
-        self.session.keep_markup_source_keys(
-            &plan.current,
-            &mut regen.updated,
-            &Default::default(),
-        );
-        if let Some(m) = modified {
-            regen
-                .updated
-                .insert(Name::from(b"M"), Object::String(m.as_bytes().to_vec()));
-        }
-        let f = plan.forecast;
-        let report = AnnotationReshape {
-            annot_id,
-            subtype: f.subtype,
-            edit: f.edit,
-            vertices_before: f.vertices_before,
-            vertices_after: f.vertices_after,
-            rect_before: f.rect_before,
-            rect_after: regen.rect_after,
-            appearance: regen.appearance,
-            dropped: dropped_properties(
-                &self.session.graph(),
-                &plan.current,
-                appearance_was_pdfces,
-                reshape_dash.is_some(),
-            ),
-            measure_not_recomputed: f.measure_not_recomputed,
-            mod_date_written: modified.is_some(),
-        };
-        self.session.commit_regenerated_markup(
-            annot_id,
-            regen,
-            CommandKind::ReshapeAnnotation { edit: f.edit },
-        );
-        Ok(report)
+        let order = self.session.quad_point_order;
+        markup_reshape::reshape_annotation(self.session, order, annot_id, edit, modified)
+            .map_err(EditError::from)
     }
 
     /// Move vertex `index` of a markup annotation by `(dx, dy)` — the
@@ -295,50 +323,9 @@ impl AnnotationShapesMut<'_> {
         edit: &InkEdit,
         modified: Option<&str>,
     ) -> Result<InkReshape, EditError> {
-        let plan = self.session.ink_plan(annot_id, edit)?;
-        let dash = annot_author::read_border_dash(&self.session.graph(), &plan.current);
-        let was_pdfces = plan.forecast.appearance_was_pdfces;
-        let mut regen =
-            self.session
-                .regenerate_markup_appearance(annot_id, &plan.current, plan.authored)?;
-        self.session.keep_markup_source_keys(
-            &plan.current,
-            &mut regen.updated,
-            &Default::default(),
-        );
-        if let Some(m) = modified {
-            regen
-                .updated
-                .insert(Name::from(b"M"), Object::String(m.as_bytes().to_vec()));
-        }
-        let f = plan.forecast;
-        let report = InkReshape {
-            forecast: InkForecast {
-                // The bake and the write agree on the rectangle; taking it
-                // from the write is what `reshape_annotation` does, so that a
-                // future divergence surfaces in the REPORT rather than only in
-                // the file.
-                rect_after: regen.rect_after,
-                ..f
-            },
-            appearance: regen.appearance,
-            dropped: dropped_properties(
-                &self.session.graph(),
-                &plan.current,
-                was_pdfces,
-                dash.is_some(),
-            ),
-            mod_date_written: modified.is_some(),
-        };
-        self.session.commit_regenerated_markup(
-            annot_id,
-            regen,
-            CommandKind::ReshapeInk {
-                edit: f.edit,
-                stroke: f.stroke,
-            },
-        );
-        Ok(report)
+        let order = self.session.quad_point_order;
+        markup_reshape::reshape_ink(self.session, order, annot_id, edit, modified)
+            .map_err(EditError::from)
     }
 
     /// Move point `point` of ink stroke `stroke` by `(dx, dy)` — the
