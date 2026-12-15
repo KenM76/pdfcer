@@ -2310,10 +2310,13 @@ fn unique_field_name(base: &str, taken: &BTreeSet<String>) -> String {
 }
 
 pub use pdfcer_vector::annot_outcome::{
-    AdoptOutcome, AnnotationReshape, AnnotationResize, AppearanceWrite, DroppedProperty, InkEdit,
-    InkForecast, InkReshape, MarkupContentOutcome, MarkupStyleChange, PasteOutcome, PlacedArtwork,
-    ReplaceTextAdded, ReplyAdded, ReshapeForecast, ResizeOptions, ResizedAppearance, ReviewState,
-    ReviewStateAdded, TextAnnotOutcome, TextAnnotStyleChange,
+    AdoptOutcome, AnnotationReshape, AppearanceWrite, DroppedProperty, InkEdit, InkForecast,
+    InkReshape, MarkupContentOutcome, MarkupStyleChange, PasteOutcome, ReshapeForecast,
+    TextAnnotOutcome,
+};
+pub use pdfcer_vector::annot_review::{
+    AnnotationResize, PlacedArtwork, ReplaceTextAdded, ReplyAdded, ResizeOptions,
+    ResizedAppearance, ReviewState, ReviewStateAdded, TextAnnotStyleChange,
 };
 /// Everything the original annotation expressed that the regenerated
 /// appearance does not reproduce.
