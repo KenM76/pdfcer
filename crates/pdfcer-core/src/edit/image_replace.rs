@@ -83,10 +83,8 @@ impl EditSession {
                 h: extent.ury,
             });
         }
-        let spec = NewImage {
-            fit,
-            ..NewImage::new(page_index, extent, image)
-        };
+        let mut spec = NewImage::new(page_index, extent, image);
+        spec.fit = fit;
         self.commit_replace_image(&spec, target.bytes, target.xobject)
     }
 

@@ -17,6 +17,7 @@
 )]
 
 pub mod emf_import;
+pub mod image_author;
 pub mod image_import;
 pub mod jpeg_write;
 #[cfg(feature = "svg")]
