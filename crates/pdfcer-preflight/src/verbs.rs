@@ -16,6 +16,7 @@ use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
 pub mod fixup_plan;
+pub mod fixup_steps;
 pub mod flatten;
 pub mod pdfa_annots;
 pub mod pdfa_claim;
