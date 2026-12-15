@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1926th filing) — `Pass 864.0` shipped: metadata crate + PDF/A, PDF/X, transparency pieces into preflight (`X161`)
+
+**Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, not from `git log`):**
+- `Pass 864.0` (minted and shipped here; no decision): six commits, `5c1a795e` (NEW crate `pdfcer-metadata`: /Info + XMP editing, 16 unit tests moved), `673ecfda` (PDF/A + PDF/X claim writers -> preflight), `2e8146b6` (PDF/A annotation settling -> preflight), `fd2de9bb` (transparency neutralising + report rows -> preflight), `ee32a55d` (metadata takes engine lint policy; five sums saturating; missing doc comment), `eb0046e5` (rustfmt). New edge preflight -> metadata, reason in `crate-layering.toml`; no third-party dependency, no licence change.
+- Stayed in core, measured: `print_ready.rs` (~125-170 movable lines inside a core-bound `impl EditSession`), PDF/A conversion types (need `font_embed_missing`), transparency page-slot / content-stream orchestration. Twins: none; baseline unchanged (491 entries).
+- Core production lines 83,201 -> **80,456** (-2,745 = 83,201 - 80,456).
+- A/B: 216 runs over 12 fixtures, 125 wrote PDFs, 0 diffs after masking dates, `/ID`, UUIDs; `list-info` / `validate-*` / `remove-metadata` on stdout and exit only. **Some fixtures were non-deterministic before-vs-before and excluded.** Merged-tree re-verify by the engineer: rustfmt, the six `check-*` gates, `cargo deny`, workspace clippy, tests (metadata, preflight, optimize, core, cli `--all-features`) green.
+- Edited: `ROADMAP.md` (Shipped `864.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (no row names a crate; `xc: none "relocation, no behaviour change"`). **Decisions:** none (next free 236). Next free Pass `866.0`.
+
+**Still in flight:** `Pass 865.0` (button-appearance chain + form `field_edit` / `widget_edit` / `widgets` -> `pdfcer-forms`).
+
+**For next session:** read CI colour after the push (`gh run list -b main`). Owed as in the 1924th entry. Standing: core is now 80,456 lines.
+
 ## 2026-12-14 (1925th filing) — `Pass 863.0` shipped: optimize family into `pdfcer-optimize`, the first batched worker (`X161`)
 
 **Filed (engineer-reported; this role had no shell, so hashes are from the session's git snapshot, not `git log`):**
