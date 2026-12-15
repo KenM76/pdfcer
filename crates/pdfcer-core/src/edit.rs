@@ -120,7 +120,6 @@ mod dimension_centre_mark;
 mod dimension_circle;
 mod dimension_paste_carry;
 mod flatten_dimensions;
-mod free_text_rebake;
 mod markup_rebake_keys;
 pub use pdfcer_dimension::verbs::{
     CentreMarkHost, CentreMarkOutcome, DimensionLabelChange, DimensionRotate, GroupDeletion,
@@ -169,7 +168,6 @@ use pdfcer_annot::verbs::outline::append_outline_items;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
-use pdfcer_forms::annot_author::restyle::{apply_markup_style, apply_text_annot_style};
 use pdfcer_forms::annot_author::spec_kind::{
     VertexGeometry, annot_kind_of, spec_vertex_count, text_annot_kind_of, vertex_geometry_mut,
     vertex_shortfall,
@@ -233,6 +231,7 @@ pub use pdfcer_vector::outcome::{
     positions_to_indices,
 };
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
+use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::surgery;
 mod alpha_wrap;
 mod apply_fixup;
@@ -398,56 +397,7 @@ pub use pdfcer_forms::verbs::author_spec::{
 };
 use pdfcer_forms::verbs::author_spec::{border_dict, choice_opt_array, dash_array};
 
-use pdfcer_forms::verbs::markup_ap::{self, apply_stamp_parameters};
-
-/// Refuse, before anything is written, a [`TextAnnotStyle`] property the
-/// annotation's subtype does not have (`Pass 258.0`: a swallowed request is
-/// worse than a named refusal), and an opacity outside `0.0..=1.0`.
-fn refuse_inapplicable_text_style(
-    id: ObjId,
-    subtype: &[u8],
-    label: &str,
-    style: &TextAnnotStyle,
-) -> Result<(), EditError> {
-    if let Some(StyleEdit::Set(alpha)) = style.opacity
-        && !(0.0..=1.0).contains(&alpha)
-    {
-        return Err(EditError::MarkupOpacityOutOfRange { value: alpha });
-    }
-    let free_text_only = [
-        (style.fill.is_some(), "text-box fill"),
-        (style.border_width.is_some(), "border width"),
-        (style.dash.is_some(), "border dash"),
-        (style.text_color.is_some(), "text colour"),
-        (style.font.is_some(), "text face"),
-    ];
-    if let Some(StyleEdit::Set(text)) = &style.label
-        && subtype == b"Stamp"
-        && text.trim().is_empty()
-    {
-        return Err(EditError::StampLabelEmpty { id });
-    }
-    let refused = if style.icon.is_some() && subtype != b"Text" {
-        Some("sticky-note icon")
-    } else if style.font_size.is_some() && subtype == b"Text" {
-        // A `/Text` draws an icon: there is no label to size.
-        Some("label font size")
-    } else if style.label.is_some() && subtype != b"Stamp" {
-        Some("stamp label")
-    } else if subtype != b"FreeText" {
-        free_text_only.iter().find(|(set, _)| *set).map(|(_, p)| *p)
-    } else {
-        None
-    };
-    match refused {
-        Some(property) => Err(EditError::StylePropertyNotApplicable {
-            id,
-            subtype: label.to_owned(),
-            property,
-        }),
-        None => Ok(()),
-    }
-}
+use pdfcer_forms::verbs::markup_ap;
 
 /// Write `options`' `/CA` and its note's `/Contents`, `/T` and `/M`
 /// (ISO 32000-1 Tables 164 and 170) into the annotation dictionary `annot`.
@@ -849,90 +799,6 @@ fn reshape_spec(
         }
     }
     Ok(out)
-}
-
-fn dropped_properties<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    annot: &Dict,
-    appearance_was_pdfces: bool,
-    dash_preserved: bool,
-) -> Vec<DroppedProperty> {
-    let mut out = Vec::new();
-
-    // `/BE` IS NO LONGER ALWAYS A LOSS (`Pass 98.0`). A cloudy border on
-    // a `/Square` or a `/Polygon` is now read back into the spec and
-    // re-baked, so disclosing it as dropped would be a FALSE disclosure —
-    // and rule 4 cuts both ways: a report of a loss that did not happen
-    // trains the operator to discount the ones that did.
-    //
-    // Still dropped, and still reported: `/BE` on any other subtype
-    // (`/Circle`, `/PolyLine`, `/Line`, `/Ink` — pdfcer's specs for those
-    // carry no border effect), and a `/BE` whose `/S` is not `/C` (Table
-    // 167's solid default, or a name from a future extension), which
-    // `read_border_effect` declines to interpret rather than guess at.
-    if annot.get(b"BE").is_some() {
-        let subtype = annot.get(b"Subtype").map(|o| graph.resolve(o));
-        let cloud_capable = matches!(
-            subtype,
-            Some(Object::Name(n)) if n.as_bytes() == b"Square" || n.as_bytes() == b"Polygon"
-        );
-        let preserved =
-            cloud_capable && crate::annot_author::read_border_effect(graph, annot).is_some();
-        if !preserved {
-            out.push(DroppedProperty::BorderEffect);
-        }
-    }
-    // A cloudy square's `/RD` is the cloud's bulge: read back as the
-    // square's inset and re-authored with the cloud, or removed with it
-    // when the operator clears the cloud. Neither is a loss.
-    let square_cloud = matches!(
-        annot.get(b"Subtype").map(|o| graph.resolve(o)),
-        Some(Object::Name(n)) if n.as_bytes() == b"Square"
-    ) && crate::annot_author::read_border_effect(graph, annot).is_some();
-    if annot.get(b"RD").is_some() && !square_cloud {
-        out.push(DroppedProperty::RectDifferences);
-    }
-    if let Some(Object::Dict(bs)) = annot.get(b"BS").map(|o| graph.resolve(o)) {
-        // A DASH IS NO LONGER ALWAYS A LOSS (`Pass 258.0`) — the same
-        // shape as the `/BE` narrowing above, and for the same reason: a
-        // report of a loss that did not happen trains the operator to
-        // discount the ones that did. `dash_preserved` says the
-        // regenerated appearance is dashed, so neither the style nor the
-        // pattern went anywhere.
-        //
-        // Still reported when it is genuinely gone: a `/D` array the
-        // regeneration did not carry (an operator explicitly cleared it,
-        // or `read_border_dash` could not use it), and `/S` naming a
-        // BEVELED, INSET or UNDERLINE border, none of which pdfcer
-        // authors and none of which a dash preserves.
-        if let Some(Object::Name(n)) = bs.get(b"S").map(|o| graph.resolve(o))
-            && n.as_bytes() != b"S"
-            && !(dash_preserved && n.as_bytes() == b"D")
-        {
-            out.push(DroppedProperty::BorderStyle);
-        }
-        if bs.get(b"D").is_some() && !dash_preserved {
-            out.push(DroppedProperty::DashPattern);
-        }
-    }
-    // An /LE naming something outside Table 179. Checked against the FILE
-    // rather than against the spec, because `spec_from_dict` has already
-    // degraded it to `None` — which is why the loss is detected here.
-    if let Some(Object::Array(items)) = annot.get(b"LE").map(|o| graph.resolve(o))
-        && items.iter().any(|item| {
-            matches!(graph.resolve(item), Object::Name(n)
-                if crate::annot_author::LineEnding::from_name(n.as_bytes()).is_none())
-        })
-    {
-        out.push(DroppedProperty::LineEnding);
-    }
-    // Replacing an appearance whose bytes were NOT what pdfcer would have
-    // drawn from these same properties. An appearance pdfcer authored
-    // regenerates losslessly and must not be reported — see the variant.
-    if annot.get(b"AP").is_some() && !appearance_was_pdfces {
-        out.push(DroppedProperty::ForeignAppearance);
-    }
-    out
 }
 
 /// Whole-annotation properties applied **at author time** by
@@ -11876,12 +11742,6 @@ impl EditSession {
         markup_regen::commit_regenerated_markup(self, annot_id, regen, kind);
     }
 
-    /// Whether `annot`'s current `/AP` `/N` stream holds exactly
-    /// `expected`.
-    fn recover_stamp_parameters(&self, annot: &Dict) -> Option<(String, f64)> {
-        markup_ap::recover_stamp_parameters(&self.core, annot)
-    }
-
     /// The full recovery, including **where the size came from**
     /// (`Pass 292.0`).
     fn stamp_parameters_of(&self, annot: &Dict) -> Option<StampLabelParameters> {
@@ -12054,21 +11914,7 @@ impl EditSession {
     /// [`crate::edit::DimensionsMut::set_dimension_style`]: a false positive costs a signpost, a
     /// false negative a measurement.
     fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
-        if let Some(Object::Name(n)) = current.get(b"IT").map(|o| self.resolve_value(o))
-            && matches!(
-                n.as_bytes(),
-                b"LineDimension" | b"PolygonDimension" | b"PolyLineDimension"
-            )
-        {
-            return true;
-        }
-        if pdfcer_dimension::verbs::is_measure_kind_form(&self.core, current) {
-            return true;
-        }
-        pdfcer_dimension::verbs::read_model(&self.core)
-            .dimensions()
-            .iter()
-            .any(|d| d.annot == Some(annot_id))
+        markup_style::is_ce_dimension(&self.core, annot_id, current)
     }
 
     /// Which specialised verb owns this annotation, if any — the routing
