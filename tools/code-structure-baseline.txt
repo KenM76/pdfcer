@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 22749
+file pdfcer-core/src/edit.rs | 18512
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -111,6 +111,10 @@ fn pdfcer-attach/src/read.rs::collect_page_level | 96
 fn pdfcer-attach/src/read.rs::model_attachment | 142
 fn pdfcer-attach/src/read.rs::sanitize_attachment_name | 104
 fn pdfcer-attach/src/read.rs::walk_name_tree | 98
+fn pdfcer-attach/src/verbs/layer_oc.rs::edit_default_config | 95
+fn pdfcer-attach/src/verbs/layer_oc.rs::rewrite_oc_sections | 144
+fn pdfcer-attach/src/verbs/layer_plan.rs::plan_layer_delete | 187
+fn pdfcer-attach/src/verbs/layer_plan.rs::plan_layer_merge | 107
 fn pdfcer-cli/src/annot_edit.rs::cmd_delete_annotation | 113
 fn pdfcer-cli/src/annot_edit.rs::cmd_move_annotation | 102
 fn pdfcer-cli/src/annot_edit.rs::cmd_reorder_annotations | 219
@@ -212,7 +216,6 @@ fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
 fn pdfcer-core/src/edit.rs::apply_ink_edit | 122
 fn pdfcer-core/src/edit.rs::delete_layer | 134
 fn pdfcer-core/src/edit.rs::dropped_properties | 83
-fn pdfcer-attach/src/verbs/layer_oc.rs::edit_default_config | 95
 fn pdfcer-core/src/edit.rs::embed_fonts | 121
 fn pdfcer-core/src/edit.rs::flatten_layers | 100
 fn pdfcer-core/src/edit.rs::ink_plan | 118
@@ -220,14 +223,11 @@ fn pdfcer-core/src/edit.rs::merge_layers | 133
 fn pdfcer-core/src/edit.rs::merge_optional_content | 141
 fn pdfcer-core/src/edit.rs::merge_outline | 82
 fn pdfcer-core/src/edit.rs::paste_objects_unlayered | 96
-fn pdfcer-attach/src/verbs/layer_plan.rs::plan_layer_delete | 187
-fn pdfcer-attach/src/verbs/layer_plan.rs::plan_layer_merge | 107
 fn pdfcer-core/src/edit.rs::purge_password_values | 125
 fn pdfcer-core/src/edit.rs::regenerate_appearances | 107
 fn pdfcer-core/src/edit.rs::regenerate_markup_appearance | 85
 fn pdfcer-core/src/edit.rs::remove_bates | 102
 fn pdfcer-core/src/edit.rs::reshape_spec | 109
-fn pdfcer-attach/src/verbs/layer_oc.rs::rewrite_oc_sections | 144
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
 fn pdfcer-core/src/edit.rs::stage_layer_edit | 100
@@ -478,7 +478,7 @@ fn pdfcer-vector/src/edit.rs::plan_move_text_run | 97
 fn pdfcer-vector/src/edit/layer.rs::plan_set_layer | 150
 fn pdfcer-vector/src/snap.rs::collect_subpath_targets | 84
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 679
+type pdfcer-core::EditSession | 667
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
