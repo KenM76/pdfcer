@@ -106,7 +106,6 @@ mod pdfa_xfa;
 mod pdfx_convert;
 mod recognised_block;
 mod regroup;
-mod regroup_new;
 pub use history_transfer::{HistoryError, HistoryImport};
 pub use regroup::WidgetRegroup;
 mod content_mark;
@@ -10024,14 +10023,6 @@ impl EditSession {
         fv::reset_preview(&self.core, only)
     }
 
-    fn sweep_action_targets(
-        &self,
-        matches: &dyn Fn(&str) -> bool,
-        replacement: Option<&dyn Fn(&str) -> String>,
-    ) -> (usize, Vec<ObjectWrite>) {
-        pdfcer_forms::verbs::sweep_action_targets(&self.core, matches, replacement)
-    }
-
     /// **Refuse to delete a form object that is also a page-tree node**
     /// (`Pass 185.1`).
     ///
@@ -10393,13 +10384,6 @@ impl EditSession {
         Ok(pdfcer_annot::verbs::remove_from_annots(
             &self.core, updated, remove,
         ))
-    }
-
-    fn remove_fields_from_form(
-        &self,
-        field_ids: &[ObjId],
-    ) -> Result<(Vec<ObjectWrite>, Vec<ObjId>), EditError> {
-        Ok(fv::remove_fields_from_form(&self.core, field_ids)?)
     }
 
     fn acroform_id(&self) -> Option<ObjId> {

@@ -11,40 +11,6 @@ impl EditSession {
     }
 
     /// Delegates to the forms-crate body of the same name.
-    pub(crate) fn promote_merged_field(
-        &mut self,
-        field_id: ObjId,
-        field_dict: &Dict,
-        updated_field: &mut Dict,
-        slots: &[PageSlot],
-        append: Option<(ObjId, ObjId)>,
-    ) -> Result<(Vec<ObjectWrite>, ObjId, bool), EditError> {
-        Ok(pdfcer_forms::verbs::author_kernel::promote_merged_field(
-            &mut self.core,
-            field_id,
-            field_dict,
-            updated_field,
-            slots,
-            append,
-        )?)
-    }
-
-    /// Delegates to the forms-crate body of the same name.
-    pub(crate) fn place_new_field(
-        &mut self,
-        deepest: Option<ObjId>,
-        remaining: &[String],
-        field_id: ObjId,
-    ) -> Result<(Vec<ObjectWrite>, Option<ObjId>, String), EditError> {
-        Ok(pdfcer_forms::verbs::author_kernel::place_new_field(
-            &mut self.core,
-            deepest,
-            remaining,
-            field_id,
-        )?)
-    }
-
-    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn acroform_register_write(
         &self,
         field_id: ObjId,

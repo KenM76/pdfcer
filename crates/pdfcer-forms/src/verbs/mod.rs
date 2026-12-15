@@ -53,6 +53,7 @@ mod pending;
 pub mod property_redraw;
 mod prune;
 pub mod radio_state;
+pub mod regroup;
 pub mod regen;
 mod rename;
 mod reset;
@@ -299,6 +300,15 @@ pub enum FieldRefusal {
     RadioExportValueTaken {
         fqn: String,
         state: String,
+    },
+    NotARadioGroup {
+        fqn: String,
+    },
+    WidgetAlreadyInField {
+        fqn: String,
+    },
+    NotAWidget {
+        id: u32,
     },
     RadioGroupUsesPositionalOpt {
         fqn: String,
