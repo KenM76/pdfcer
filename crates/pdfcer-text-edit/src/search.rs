@@ -281,7 +281,7 @@ impl WordBoundary {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::edit::WordBoundary;
+    /// use pdfcer_text_edit::search::WordBoundary;
     ///
     /// assert!(WordBoundary::Alphanumeric.is_word_char('a'));
     /// assert!(WordBoundary::Alphanumeric.is_word_char('7'));
@@ -648,7 +648,7 @@ impl TextSearchOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::edit::TextSearchOptions;
+    /// use pdfcer_text_edit::search::TextSearchOptions;
     ///
     /// let options = TextSearchOptions::default().with_case_insensitive(true);
     /// assert!(options.case_insensitive);
@@ -664,7 +664,7 @@ impl TextSearchOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::edit::TextSearchOptions;
+    /// use pdfcer_text_edit::search::TextSearchOptions;
     ///
     /// // The Find bar's two toggles are independent, as Reader's are.
     /// let options = TextSearchOptions::default()
@@ -688,7 +688,7 @@ impl TextSearchOptions {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::edit::{TextSearchOptions, WordBoundary};
+    /// use pdfcer_text_edit::search::{TextSearchOptions, WordBoundary};
     ///
     /// let options = TextSearchOptions::default().with_word_boundary(WordBoundary::NonSpace);
     /// assert_eq!(options.word_boundary, WordBoundary::NonSpace);

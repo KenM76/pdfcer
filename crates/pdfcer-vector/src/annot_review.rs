@@ -115,7 +115,7 @@ impl ResizeOptions {
     /// have to know which of the two spellings this crate happens to prefer.
     ///
     /// ```
-    /// use pdfcer_core::edit::ResizeOptions;
+    /// use pdfcer_vector::annot_review::ResizeOptions;
     /// assert_eq!(ResizeOptions::new(), ResizeOptions::default());
     /// ```
     #[must_use]
@@ -129,7 +129,7 @@ impl ResizeOptions {
     /// Effects*. Both ship it off, and so does this.
     ///
     /// ```
-    /// use pdfcer_core::edit::ResizeOptions;
+    /// use pdfcer_vector::annot_review::ResizeOptions;
     /// let opts = ResizeOptions::new().with_scale_stroke_width(true);
     /// assert!(opts.scale_stroke_width);
     /// assert!(!opts.keep_rect_differences, "the other flags are untouched");
@@ -143,7 +143,7 @@ impl ResizeOptions {
     /// Leave `/RD` unscaled (default `false`, i.e. `/RD` **does** scale).
     ///
     /// ```
-    /// use pdfcer_core::edit::ResizeOptions;
+    /// use pdfcer_vector::annot_review::ResizeOptions;
     /// assert!(ResizeOptions::new().with_keep_rect_differences(true).keep_rect_differences);
     /// ```
     #[must_use]
@@ -156,7 +156,7 @@ impl ResizeOptions {
     /// options, accepting the distortion (default `false` — refused by name).
     ///
     /// ```
-    /// use pdfcer_core::edit::ResizeOptions;
+    /// use pdfcer_vector::annot_review::ResizeOptions;
     /// let opts = ResizeOptions::new().with_allow_appearance_distortion(true);
     /// assert!(opts.allow_appearance_distortion);
     /// ```
@@ -297,7 +297,7 @@ impl ReviewState {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::edit::ReviewState;
+    /// use pdfcer_vector::annot_review::ReviewState;
     ///
     /// assert_eq!(ReviewState::Cancelled.as_str(), "Cancelled");
     /// assert_eq!(ReviewState::Cancelled.model(), "Review");
