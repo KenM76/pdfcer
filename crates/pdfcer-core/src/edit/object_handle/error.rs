@@ -19,6 +19,7 @@ impl From<O> for EditError {
             }
             O::VectorEditContent(e) => EditError::VectorEditContent(e),
             O::VectorEdit(e) => EditError::VectorEdit(e),
+            O::Clip(e) => EditError::Clip(e),
             O::FormLeafOutOfRange { index, count } => {
                 EditError::FormLeafOutOfRange { index, count }
             }

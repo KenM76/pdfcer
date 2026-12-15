@@ -6,31 +6,7 @@ use std::collections::BTreeMap;
 
 use super::{Command, CommandKind, EditError, EditSession};
 use crate::dimension::{Anchor, DimensionId, Resolved};
-use crate::vector::{ClipAnnotation, ObjectClip};
-
-/// Whether some ce dimension in `clip` is anchored.
-pub(super) fn clip_carries_anchors(clip: &ObjectClip) -> bool {
-    carries_anchors(&clip.annotations)
-}
-
-fn carries_anchors(annotations: &[ClipAnnotation]) -> bool {
-    annotations
-        .iter()
-        .any(|a| matches!(a, ClipAnnotation::Dimension { anchors, .. } if !anchors.is_empty()))
-}
-
-/// Clear every ce dimension's `source` when no ce dimension in the clip is
-/// anchored: the ids exist only to re-point anchors.
-pub(super) fn drop_unused_sources(annotations: &mut [ClipAnnotation]) {
-    if carries_anchors(annotations) {
-        return;
-    }
-    for a in annotations {
-        if let ClipAnnotation::Dimension { source, .. } = a {
-            *source = None;
-        }
-    }
-}
+use crate::vector::ClipAnnotation;
 
 impl EditSession {
     /// Place one carried ce dimension: find or create its group by name,

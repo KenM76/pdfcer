@@ -68,74 +68,13 @@ impl<'a> Objects<'a> {
         object_indices: &[usize],
         annotation_indices: &[usize],
     ) -> Result<crate::vector::ObjectClip, EditError> {
-        let this = self.session;
-        // The page id comes from the page tree, not a decomposition: copying
-        // annotations must work on a page with no content stream.
-        let slots = this.page_slots()?;
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?
-            .id;
-
-        let mut content = form_copy::ClipContent::default();
-        if !object_indices.is_empty() {
-            let (page, stream, model) = this.decompose_for_read(page_index)?;
-            let objs = EditSession::resolve_objects(&model, object_indices)?;
-            this.clip_content(&stream, &page.resources, &objs, &mut content)?;
-        }
-        let mut bbox = content.bbox;
-
-        let mut annotations = Vec::with_capacity(annotation_indices.len());
-        let mut replies_unthreaded = 0u64;
-        if !annotation_indices.is_empty() {
-            let all = crate::annot::page_annotations(&this.graph(), page_id);
-            let count = all.len();
-            for &i in annotation_indices {
-                let annot = all
-                    .get(i)
-                    .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })?;
-                if let Some(rect) = annot.rect {
-                    bbox = bbox.union(crate::vector::Bounds {
-                        min: crate::vector::Point::new(rect.llx, rect.lly),
-                        max: crate::vector::Point::new(rect.urx, rect.ury),
-                    });
-                }
-                let clipped = this.clip_annotation(annot)?;
-                // `/IRT` is stripped on every carried kind (it names a source
-                // object); count the links that loses so the paste can say so.
-                if annot.in_reply_to.is_some()
-                    && !matches!(clipped, crate::vector::ClipAnnotation::Unsupported { .. })
-                {
-                    replies_unthreaded += 1;
-                }
-                annotations.push(clipped);
-            }
-        }
-        dimension_anchor_paste::drop_unused_sources(&mut annotations);
-
-        // CONTENT-DEPENDENT (`Pass 175.0`): a clip carrying no ce-dimension
-        // text override is still written at version 2, so it still pastes
-        // into the build the operator has open in the other folder. See
-        // `ObjectClip::needed_version`.
-        // The reply count needs version 5 only when it is non-zero.
-        let version = crate::vector::ObjectClip::needed_version(&annotations).max(
-            if replies_unthreaded > 0 {
-                crate::vector::CLIP_VERSION_PRE_ANCHORS
-            } else {
-                0
-            },
-        );
-        Ok(crate::vector::ObjectClip::from_parts(
-            version,
-            content.items,
-            content.objects,
-            bbox,
-            annotations,
-            replies_unthreaded,
-        ))
+        pdfcer_vector::verbs::copy::copy_selection(
+            &self.session.core,
+            page_index,
+            object_indices,
+            annotation_indices,
+        )
+        .map_err(EditError::from)
     }
 
     /// Ask what [`ObjectsMut::paste_objects`] **would** do, without doing it
@@ -263,7 +202,7 @@ impl ObjectsMut<'_> {
         };
         // A clip carrying ce-dimension anchors pastes as ONE undo entry, so
         // the anchors' re-pointing or detaching undoes with the paste.
-        let (outcome, report) = if dimension_anchor_paste::clip_carries_anchors(clip) {
+        let (outcome, report) = if pdfcer_vector::verbs::copy::clip_carries_anchors(clip) {
             this.grouped(CommandKind::PasteObjects, run)?
         } else {
             run(this)?

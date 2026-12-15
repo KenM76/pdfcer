@@ -6,6 +6,8 @@
 //! A verb takes any [`ObjectHost`](host::ObjectHost), so the wrapper's commit
 //! hooks and decomposition memo run exactly as when the body lived in core.
 
+pub mod clip_annot;
+pub mod copy;
 pub mod delete;
 pub mod host;
 pub mod listing;
@@ -22,7 +24,7 @@ use pdfcer_model::content::ContentError;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::PageTreeError;
 
-use crate::VectorEditError;
+use crate::{ClipError, VectorEditError};
 
 /// A refusal from a verb in this module, one variant per
 /// `pdfcer_core::edit::EditError` variant of the same name and shape; the
@@ -40,6 +42,7 @@ pub enum ObjectEditError {
     VectorEditNoContents { page_index: usize },
     VectorEditContent(ContentError),
     VectorEdit(VectorEditError),
+    Clip(ClipError),
     FormLeafOutOfRange { index: usize, count: usize },
     FormLeafSelectionSpansForms { first: ObjId, other: ObjId },
     NotADictionary { id: ObjId, key: &'static str },
@@ -49,6 +52,12 @@ pub enum ObjectEditError {
 impl From<PageTreeError> for ObjectEditError {
     fn from(e: PageTreeError) -> Self {
         Self::PageTree(e)
+    }
+}
+
+impl From<ClipError> for ObjectEditError {
+    fn from(e: ClipError) -> Self {
+        Self::Clip(e)
     }
 }
 

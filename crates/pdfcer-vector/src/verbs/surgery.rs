@@ -60,7 +60,7 @@ fn current_page_content(
 /// A page's decomposition from the session view, not the base: an
 /// `/XObject` or `/Font` added this session exists only in the overlay, and
 /// a base resolver would drop its `Do` from the model.
-fn decompose_current(core: &SessionCore, stream: &ContentStream, resources: &Dict) -> PageObjects {
+pub fn decompose_current(core: &SessionCore, stream: &ContentStream, resources: &Dict) -> PageObjects {
     let view = core.view();
     let resolver = DocumentXObjects {
         view: &view,
