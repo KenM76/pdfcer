@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1929th filing) — `Pass 868.0` shipped: option and outcome types leave `edit.rs` for five crates (`X161`)
+
+**Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, main-line only, not from `git log`):**
+- `Pass 868.0` (minted and shipped here; no decision): ten commits, `e9065c81` (page-text search types -> `pdfcer-text-edit`), `2b856744` (image-placement types -> `pdfcer-import`), `56d27199` (page-insert and document-merge outcomes -> `pdfcer-pageops::outcome`), `b1d6a0b0` (annotation option and outcome types -> `pdfcer-vector::annot_outcome`; chosen because vector already depends on forms and owns `Bounds`; `MarkupNote` / `MarkupOptions` stay, their `validate` returns `EditError`), `7011b6ec` (layer option and outcome types -> `pdfcer-attach::layer_edit`; /OCProperties planners stay, they read the session), `d0d9f100` (`annot_outcome` split in two, baseline lowers), `79840c91` (doctest paths), `e6ede070` (rustfmt), `aceea9fe` (intra-doc links), `bbb6116b` (`check-outcome-disclosed.py` repointed to the 11 outcome structs' new files). All re-exported from `pdfcer_core::edit`; no verb bodies moved; no new layering edges.
+- API note: the moved outcome structs, `InkEdit` and two layer policy enums drop `#[non_exhaustive]` (core constructs and matches them across the boundary); `LayerEdit` and four annotation enums keep it.
+- `edit.rs` 33,149 -> **30,272** (-2,877). Core production lines 78,361 -> **75,482** (-2,879 = 78,361 - 75,482), merged tree with `866.0`.
+- A/B: release CLI, 68 cases, 65 identical; 3 encrypted outputs differ, also before-vs-before at the same offset. **One replace-image case was a harness placeholder that failed in both builds and tested nothing.** Worker: wasm32, doc, deny, tree clean. Engineer, merged tree: rustfmt, seven `check-*` gates, `cargo deny`, workspace clippy `--all-targets --all-features -D warnings`, tests `--all-features` on nine crates (23 suites) green.
+- Edited: `ROADMAP.md` (Shipped `868.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (no row names a crate). **Decisions:** none (next free 236). Next free Pass `869.0`.
+
+**Findings:**
+- **Environment-only:** `check-fmt-excluded.py` fails inside a worker worktree nested under the main workspace, because it sees `vendor/ocrcer-core`. Not a code defect.
+
+**Still in flight:** `Pass 867.0` (form authoring into `pdfcer-forms`).
+
+**For next session:** read CI colour after the push (`gh run list -b main`). Owed as in the 1924th entry. Standing: core is now 75,482 lines.
+
 ## 2026-12-14 (1928th filing) — `Pass 866.0` shipped: link verbs into forms, insert-outline reader into pageops, fix-up planning into preflight (`X161`)
 
 **Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, main-line only, not from `git log`):**
