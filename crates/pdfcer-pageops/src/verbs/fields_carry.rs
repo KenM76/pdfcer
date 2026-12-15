@@ -8,7 +8,7 @@
 //! ancestors so inherited `/FT`, `/Ff`, `/V`, `/DV`, `/DA` and `/Q`
 //! (§12.7.3.2) still reach it. A terminal field split across inserted and
 //! non-inserted pages is not carried: half a field is refused rather than
-//! trimmed, and is counted in [`FieldCarry::split`].
+//! trimmed, and is counted in [`FieldCarryReport::split`].
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,7 +25,7 @@ use super::import::{PageImportHost, alloc_id, import_object, import_value};
 
 /// What [`carry_inserted_fields`] did.
 #[derive(Debug, Default)]
-pub struct FieldCarry {
+pub struct FieldCarryReport {
     /// Terminal fields carried.
     pub carried: usize,
     /// Carried top-level fields renamed on a name collision.
@@ -61,8 +61,8 @@ pub fn carry_inserted_fields<H: PageImportHost + ?Sized>(
     source: &DocumentView<'_>,
     mapping: &mut BTreeMap<ObjId, ObjId>,
     scratch: &mut BTreeMap<ObjId, Object>,
-) -> Result<FieldCarry, PageEditError> {
-    let mut out = FieldCarry::default();
+) -> Result<FieldCarryReport, PageEditError> {
+    let mut out = FieldCarryReport::default();
     let Some(src_form) = source
         .graph()
         .catalog_dict()
@@ -121,7 +121,7 @@ fn carry_field<H: PageImportHost + ?Sized>(
     depth: usize,
     mapping: &mut BTreeMap<ObjId, ObjId>,
     scratch: &mut BTreeMap<ObjId, Object>,
-    out: &mut FieldCarry,
+    out: &mut FieldCarryReport,
 ) -> Result<Option<ObjId>, PageEditError> {
     if depth > MAX_FIELD_DEPTH {
         return Ok(None);
