@@ -17,7 +17,7 @@ use pdfcer_model::view::DocumentView;
 
 /// What the carry added, for `InsertOutcome`.
 #[derive(Debug, Default)]
-pub struct OutlineCarry {
+pub struct OutlineCarried {
     pub items: usize,
     pub dests: usize,
     pub dests_renamed: usize,
@@ -35,8 +35,8 @@ pub fn carry_inserted_outline<H: PageImportHost + ?Sized>(
     new_page_ids: &[ObjId],
     mapping: &mut BTreeMap<ObjId, ObjId>,
     scratch: &mut BTreeMap<ObjId, Object>,
-) -> Result<OutlineCarry, PageEditError> {
-    let mut out = OutlineCarry::default();
+) -> Result<OutlineCarried, PageEditError> {
+    let mut out = OutlineCarried::default();
     if !opts.named_destinations && opts.outline == InsertedOutline::Drop {
         return Ok(out);
     }

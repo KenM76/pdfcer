@@ -19,7 +19,7 @@ use pdfcer_session::session::SessionCore;
 
 /// What [`carry_ce_dimensions`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct DimensionCarry {
+pub struct DimensionsCarried {
     /// ce dimensions that arrived with their record.
     pub carried: usize,
     /// ce dimensions that arrived as plain line annotations.
@@ -37,7 +37,7 @@ pub struct DimensionCarry {
     pub sidecar_newer: bool,
 }
 
-impl DimensionCarry {
+impl DimensionsCarried {
     /// Copy the counts into a merge outcome.
     pub fn fill_merge(&self, out: &mut MergeOutcome) {
         out.ce_dimensions_as_lines = self.as_lines;
@@ -68,14 +68,14 @@ impl DimensionCarry {
 ///
 /// Nothing is staged when no ce dimension was copied, or when either
 /// sidecar was written by a newer pdfcer; the copies are then counted
-/// in [`DimensionCarry::as_lines`].
+/// in [`DimensionsCarried::as_lines`].
 pub fn carry_ce_dimensions(
     core: &SessionCore,
     source: &DocumentView<'_>,
     mapping: &BTreeMap<ObjId, ObjId>,
     scratch: &mut BTreeMap<ObjId, Object>,
-) -> DimensionCarry {
-    let mut out = DimensionCarry::default();
+) -> DimensionsCarried {
+    let mut out = DimensionsCarried::default();
     let copied = ce_dimensions_copied(source, mapping);
     if copied == 0 {
         return out;
