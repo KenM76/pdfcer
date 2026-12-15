@@ -11756,8 +11756,6 @@ pub struct RegenOutcome {
     pub display: crate::field_display::DisplayCounts,
 }
 
-
-
 /// Which properties travel with the geometry when an annotation is **resized**
 /// (`Pass 151.0`) — pdfcer's equivalent of a drawing program's selector-bar companion
 /// toggles.
@@ -14431,7 +14429,6 @@ pub struct FieldEditOutcome {
     /// What the redrawn appearance decided (rule 4).
     pub layout: LayoutDisclosure,
 }
-
 
 /// What happened to a widget's **appearance stream** during an
 /// [`edit_widget`](EditSession::edit_widget) — the three outcomes, as one
