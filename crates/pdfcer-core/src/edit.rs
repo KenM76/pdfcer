@@ -25454,8 +25454,6 @@ fn read_text_string_entry<G: crate::graph::ObjectGraph + ?Sized>(
     }
 }
 
-
-
 /// Refuse a partial name containing a period (`Pass 298.0`).
 ///
 /// One rule, one implementation, three callers — [`EditSession::rename_field`]
@@ -25555,7 +25553,6 @@ fn markup_content_clip(
         Vec::new(),
         0,
     )
-}
 
 
 #[cfg(test)]
