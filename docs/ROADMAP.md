@@ -116,6 +116,34 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 870.0 — annotation grouping, markup appearance readers and resize move out of `edit.rs` (`X161`) — SHIPPED `c6dd03a3`, `ddce6674`, `66df70c6`, `e21e6cfa`, `ea07feff`, `317df2ef`, `8f16d64f`, `da210024` (8 commits), 2026-12-15 (1930th filing); unreleased
+
+Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. Public paths unchanged.
+- **Commits:** `c6dd03a3` annotation group, merge and ungroup into `pdfcer-annot`; `ddce6674` markup appearance readers and the rebake-key rule into `pdfcer-forms`; `66df70c6` resize into `pdfcer-vector`, with three hooks (the dimension check, the 3D poster rebuild, the quad-point order); `e21e6cfa` structure baseline lowers to the moved sizes; `ea07feff` drops blank lines the moves left behind; `317df2ef` contract comments for the two moved verbs; `8f16d64f` restores a closing brace the blank-line cleanup removed; `da210024` intra-doc links that stopped resolving.
+- **Stayed in core:** style, geometry, flatten, media, create and the forwarders: they depend on large `edit.rs` helpers. `Pass 871.0` is now unblocking them.
+- **Numbers:** core production lines 69,697 -> **68,355** (-1,342 = 69,697 - 68,355). `edit.rs` alone is now **18,512**.
+- **A/B (engineer-reported):** 752 cases, 0 differences; before-vs-before noise also 0. Tests 6,386 pass. Ratchet: 0 new, 0 grown.
+- **Verify (merged tree, engineer-reported):** rustfmt and the seven `check-*` scripts; `cargo deny`; workspace clippy `-D warnings`; `cargo doc` with broken intra-doc links denied (on `da210024`); tests for forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli; structure gate clean (484 entries, none new or grown). All green.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
+
+### Pass 869.0 — layer planners and the markup note type move out of core (`X161`) — SHIPPED `e14fa145`, `79254b0f`, `24334dcc`, `f470c0d8`, `cecde497` (5 commits), 2026-12-15 (1930th filing); unreleased
+
+Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted. Public paths unchanged.
+- **Commits:** `e14fa145` layer order, /OC planners and layer plans into `pdfcer-attach` (`AttachEditError` gains `LayerInMembership`, `LayerHasWidget`, `LayerContentNotRewritable`, each mapped one-for-one into core's error); `79254b0f` `MarkupNote` and `MarkupStyleSupport` into `pdfcer-annot` (new `MarkupDateError` maps to `EditError::MarkupDateMalformed`); `24334dcc` lint fixes; `f470c0d8` doctest path; `cecde497` baseline lowered to the merged sizes.
+- **Measured not worth moving:** layer staging verbs; `MarkupOptions` (depends on `HandSignatureError`); page insert / merge (about 1,400 lines tied to session import and carry helpers); `add_image`; the search scan verbs. Splitting the `EditError` and `edit.rs` test modules was reverted: it would have created files over 800 lines.
+- **A/B (engineer-reported):** 44 cases, all identical. Core production lines are filed jointly with `867.0` below.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
+
+### Pass 867.0 — form-field authoring moves into `pdfcer-forms` (`X161`) — SHIPPED `94c3617a`, `cb316847`, `3983b0c4`, `4eef2b75`, `83df93be`, `5fd5abd3`, `91daa5f7`, `a0d271f7`, `ed0a3f0c`, `c10e2c2d` (10 commits), 2026-12-15 (1930th filing); unreleased
+
+Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted earlier as in flight; no decision minted. Public paths unchanged.
+- **Commits:** `94c3617a` text, check, radio, push and choice authoring; `cb316847` `insert_fields` pure helpers; `3983b0c4` `field_paste` helpers; `4eef2b75` lint, doc and gate-path fix-up; `83df93be` `place_new_field_deferred` stays inside its baseline; `5fd5abd3` `author_spec` split into per-request files; `91daa5f7` `author_kernel` split, three fns under 80 lines; `a0d271f7` the five `add_*` verbs share finishing helpers (`add_choice_field` 180 -> 83 lines); `ed0a3f0c` `FormEditError` conversion is 80 lines and its baseline entry is removed; `c10e2c2d` doc link.
+- **Recorded plainly:** the worker's first version grew eight baselined functions and added two oversize files; a fix-up split them with no baseline raises.
+- **Stayed in core:** `xfa_materialize` (no fixture exists for its success path).
+- **A/B (engineer-reported):** 149 cases; only the 23 encrypted-output cases differ, which is noise equal to before-vs-before.
+- **Numbers (867.0 + 869.0 merged):** core production lines 75,482 -> **69,697** (-5,785 = 75,482 - 69,697).
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
+
 ### Pass 868.0 — option and outcome types leave `edit.rs` for five crates, the first breakup of the file (`X161`) — SHIPPED `e9065c81`, `2b856744`, `56d27199`, `b1d6a0b0`, `7011b6ec`, `d0d9f100`, `79840c91`, `e6ede070`, `aceea9fe`, `bbb6116b` (10 commits), 2026-12-14 (1929th filing); unreleased
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. All types re-exported from `pdfcer_core::edit`, so public paths are unchanged. No verb bodies moved: every `impl EditSession` stays, as does anything with core-private dependencies. Cited hashes are main-line only.
@@ -31371,7 +31399,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1929th filing; NEWEST): `Pass 868.0` (`e9065c81`, `2b856744`, `56d27199`, `b1d6a0b0`, `7011b6ec`, `d0d9f100`, `79840c91`, `e6ede070`, `aceea9fe`, `bbb6116b`; `X161`) SHIPPED, unreleased (see *Shipped*):** the first breakup of `crates/pdfcer-core/src/edit.rs`: option and outcome TYPES (no verb bodies) moved to `pdfcer-text-edit`, `pdfcer-import`, `pdfcer-pageops`, `pdfcer-vector` and `pdfcer-attach`; re-exported from `pdfcer_core::edit`; no new edge. `edit.rs` 33,149 -> **30,272**; core production lines 78,361 -> **75,482** (merged with `866.0`). A/B 68 cases, 65 identical (3 encrypted noise). **In flight: `Pass 867.0`** (form authoring into `pdfcer-forms`). Next free Pass `869.0`; decision `236`. Engineer-reported; git, CI not checked from here.
+> **Head (1930th filing; NEWEST): `Pass 867.0` (10 commits, `94c3617a`..`c10e2c2d`), `Pass 869.0` (`e14fa145`, `79254b0f`, `24334dcc`, `f470c0d8`, `cecde497`) and `Pass 870.0` (`c6dd03a3`..`da210024`, 8 commits; `X161`) SHIPPED, unreleased (see *Shipped*):** form-field authoring into `pdfcer-forms`; layer planners into `pdfcer-attach` and `MarkupNote` into `pdfcer-annot`; annotation grouping into `pdfcer-annot`, markup appearance readers into `pdfcer-forms`, resize into `pdfcer-vector`. Core production lines 75,482 -> **69,697** (867 + 869) -> **68,355** (870); `edit.rs` alone **18,512**. A/B 149 / 44 / 752 cases, no real differences (encrypted noise only on 867). **In flight: `Pass 871.0`** (unblocking style, geometry, flatten, media, create and the forwarders). Next free Pass `872.0`; decision `236`. Engineer-reported; git, CI not checked from here.
+>
+> **Superseded head (1929th filing): `Pass 868.0` (`e9065c81`, `2b856744`, `56d27199`, `b1d6a0b0`, `7011b6ec`, `d0d9f100`, `79840c91`, `e6ede070`, `aceea9fe`, `bbb6116b`; `X161`) SHIPPED, unreleased (see *Shipped*):** the first breakup of `crates/pdfcer-core/src/edit.rs`: option and outcome TYPES (no verb bodies) moved to `pdfcer-text-edit`, `pdfcer-import`, `pdfcer-pageops`, `pdfcer-vector` and `pdfcer-attach`; re-exported from `pdfcer_core::edit`; no new edge. `edit.rs` 33,149 -> **30,272**; core production lines 78,361 -> **75,482** (merged with `866.0`). A/B 68 cases, 65 identical (3 encrypted noise). **In flight: `Pass 867.0`** (form authoring into `pdfcer-forms`). Next free Pass `869.0`; decision `236`. Engineer-reported; git, CI not checked from here.
 >
 > **Superseded head (1928th filing): `Pass 866.0` (`559caf00`, `75541e96`, `36b0b2eb`, `68683528`, `39d2ff48`; `X161`) SHIPPED, unreleased (see *Shipped*):** link annotation verbs into `pdfcer-forms`; insert-outline source reader and pruning into `pdfcer-pageops`; preflight fix-up reach and profile planning into `pdfcer-preflight`; no new edge. Core production lines 79,200 -> **78,361** (-839 on the worker's base). A/B 225 cases, 0 real differences. Stayed in core: outline carry, fix-up step execution, `page_import.rs`, `*_guarded` helpers (session-coupled). **In flight: `Pass 867.0`** (form authoring: `author_text` / `author_button`, `insert_fields`, `field_paste`, `xfa_materialize` -> `pdfcer-forms`). Next free Pass `868.0`; decision `236`. Engineer-reported; git, CI not checked from here.
 >

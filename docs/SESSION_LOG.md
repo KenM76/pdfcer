@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1930th filing) — `Pass 867.0`, `869.0`, `870.0` shipped: form authoring, layer planners, annotation grouping and resize leave core (`X161`)
+
+**Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, not from `git log`):**
+- `Pass 867.0`: ten commits `94c3617a`..`c10e2c2d` (text, check, radio, push, choice authoring; `insert_fields` and `field_paste` helpers; `author_spec` / `author_kernel` splits; `add_*` finishing helpers, `add_choice_field` 180 -> 83; `FormEditError` conversion 80 lines, baseline entry removed). The worker's first version grew eight baselined fns and added two oversize files; a fix-up split them with no raises. `xfa_materialize` stays (no success-path fixture). A/B 149 cases, only the 23 encrypted outputs differ (noise equal to before-vs-before).
+- `Pass 869.0`: `e14fa145` (layer order, /OC planners, layer plans -> `pdfcer-attach`; three new `AttachEditError` variants mapped one-for-one), `79254b0f` (`MarkupNote`, `MarkupStyleSupport` -> `pdfcer-annot`; `MarkupDateError` -> `EditError::MarkupDateMalformed`), `24334dcc`, `f470c0d8`, `cecde497`. A/B 44 cases identical. Not worth moving: layer staging, `MarkupOptions` (needs `HandSignatureError`), page insert / merge (~1,400 lines session-coupled), `add_image`, search scan verbs. Test-module splits reverted (would create files over 800 lines).
+- `Pass 870.0`: `c6dd03a3` (group / merge / ungroup -> `pdfcer-annot`), `ddce6674` (markup appearance readers, rebake-key rule -> `pdfcer-forms`), `66df70c6` (resize -> `pdfcer-vector`, three hooks), then baseline, style, docs, brace-fix and doc-link commits `e21e6cfa`, `ea07feff`, `317df2ef`, `8f16d64f`, `da210024`. A/B 752 cases, 0 differences (noise 0). Tests 6,386 pass; ratchet 0 new, 0 grown. Stayed: style, geometry, flatten, media, create, forwarders (large `edit.rs` helpers).
+- Core production lines 75,482 -> **69,697** (-5,785) after 867 + 869 -> **68,355** (-1,342) after 870; `edit.rs` alone 18,512.
+- Combined verify on the merged tree, engineer-reported: rustfmt and seven `check-*` scripts, `cargo deny`, workspace clippy `-D warnings`, `cargo doc` with broken links denied (on `da210024`), tests on ten crates, structure gate clean (484 entries, none new or grown).
+- Edited: `ROADMAP.md` (Shipped `870.0`, `869.0`, `867.0`; Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (internal moves). **Decisions:** none (next free 236). Next free Pass `872.0`.
+
+**Still in flight:** `Pass 871.0` (unblocking the helpers that keep style, geometry, flatten, media, create in core).
+
+**For next session:** read CI colour after the push. Owed as in the 1924th entry. Working tree only: this filing was left uncommitted at the engineer's instruction.
+
 ## 2026-12-14 (1929th filing) — `Pass 868.0` shipped: option and outcome types leave `edit.rs` for five crates (`X161`)
 
 **Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, main-line only, not from `git log`):**
