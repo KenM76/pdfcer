@@ -9,6 +9,11 @@
 
 mod acroform;
 pub mod appearance;
+pub mod author_button;
+pub mod author_choice;
+pub mod author_kernel;
+pub mod author_spec;
+pub mod author_text;
 mod button;
 pub mod button_look;
 pub mod button_redraw;
@@ -157,6 +162,7 @@ pub enum FormEditError {
         object: u32,
     },
     Widget(WidgetRefusal),
+    Authoring(FieldRefusal),
 }
 
 /// A widget-placement refusal, one variant per `EditError` variant of the
@@ -177,6 +183,32 @@ pub enum WidgetRefusal {
         name: String,
         index: usize,
     },
+}
+
+/// A field-authoring refusal, one variant per `EditError` variant of the
+/// same name.
+#[derive(Debug, Clone)]
+#[allow(missing_docs)] // each variant is documented on its EditError twin
+pub enum FieldRefusal {
+    AnnotsNotAnArray { page: ObjId },
+    FieldNameEmpty,
+    TooltipDecisionRequired { name: String },
+    FieldRectDegenerate { w: f64, h: f64 },
+    FieldAuthoringRefusedXfa { name: String },
+    CombPreconditionUnmet { name: String, reason: &'static str },
+    FieldAppearanceOnMerge { name: String },
+    FieldFontNotInResources { name: String, available: String },
+    CheckBoxOnStateInvalid { name: String },
+    ChoiceEditRequiresCombo,
+    ChoiceOptionDuplicate { value: String },
+    RadioExportValueTaken { fqn: String, state: String },
+    RadioGroupUsesPositionalOpt { fqn: String },
+}
+
+impl From<FieldRefusal> for FormEditError {
+    fn from(e: FieldRefusal) -> Self {
+        Self::Authoring(e)
+    }
 }
 
 impl From<WidgetRefusal> for FormEditError {

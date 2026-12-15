@@ -13,6 +13,7 @@ mod delete;
 mod error;
 mod field_edit;
 mod fill;
+mod kernel;
 mod read;
 mod reset;
 mod structure;

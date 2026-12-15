@@ -84,6 +84,7 @@ impl From<F> for EditError {
                 Self::FieldObjectIsInPageTree { name, object }
             }
             F::Widget(w) => w.into(),
+            F::Authoring(a) => a.into(),
         }
     }
 }
@@ -105,6 +106,31 @@ impl From<pdfcer_forms::verbs::WidgetRefusal> for EditError {
                 operation,
             },
             W::RectMissing { name, index } => Self::WidgetRectMissing { name, index },
+        }
+    }
+}
+
+impl From<pdfcer_forms::verbs::FieldRefusal> for EditError {
+    fn from(e: pdfcer_forms::verbs::FieldRefusal) -> Self {
+        use pdfcer_forms::verbs::FieldRefusal as A;
+        match e {
+            A::AnnotsNotAnArray { page } => Self::AnnotsNotAnArray { page },
+            A::FieldNameEmpty => Self::FieldNameEmpty,
+            A::TooltipDecisionRequired { name } => Self::TooltipDecisionRequired { name },
+            A::FieldRectDegenerate { w, h } => Self::FieldRectDegenerate { w, h },
+            A::FieldAuthoringRefusedXfa { name } => Self::FieldAuthoringRefusedXfa { name },
+            A::CombPreconditionUnmet { name, reason } => {
+                Self::CombPreconditionUnmet { name, reason }
+            }
+            A::FieldAppearanceOnMerge { name } => Self::FieldAppearanceOnMerge { name },
+            A::FieldFontNotInResources { name, available } => {
+                Self::FieldFontNotInResources { name, available }
+            }
+            A::CheckBoxOnStateInvalid { name } => Self::CheckBoxOnStateInvalid { name },
+            A::ChoiceEditRequiresCombo => Self::ChoiceEditRequiresCombo,
+            A::ChoiceOptionDuplicate { value } => Self::ChoiceOptionDuplicate { value },
+            A::RadioExportValueTaken { fqn, state } => Self::RadioExportValueTaken { fqn, state },
+            A::RadioGroupUsesPositionalOpt { fqn } => Self::RadioGroupUsesPositionalOpt { fqn },
         }
     }
 }
