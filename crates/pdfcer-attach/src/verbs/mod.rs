@@ -9,9 +9,12 @@
 mod attach;
 mod clip;
 mod detach;
+pub mod layer_delete;
+pub mod layer_folder;
 pub mod layer_oc;
 pub mod layer_order;
 pub mod layer_plan;
+pub mod layer_props;
 
 pub use attach::attach_file_with;
 pub use clip::{copy_attachment, cut_attachment, paste_attachment};
@@ -45,6 +48,13 @@ pub enum AttachEditError {
     LayerInMembership { layer: ObjId, ocmd: ObjId },
     LayerHasWidget { layer: ObjId, annot: ObjId },
     LayerContentNotRewritable { stream: ObjId, reason: &'static str },
+    LayerNotFound { id: ObjId },
+    EmptyLayerName,
+    LayerOrderPathNotFound { path: Vec<usize> },
+    NotALayerFolder { path: Vec<usize> },
+    LayerOrderInexpressible,
+    LayerOrderNotEditable { reason: &'static str },
+    HiddenLayersNeedPolicy { layers: Vec<ObjId> },
 }
 
 impl From<PageTreeError> for AttachEditError {

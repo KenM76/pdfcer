@@ -28,6 +28,13 @@ impl From<A> for EditError {
             A::LayerContentNotRewritable { stream, reason } => {
                 Self::LayerContentNotRewritable { stream, reason }
             }
+            A::LayerNotFound { id } => Self::LayerNotFound { id },
+            A::EmptyLayerName => Self::EmptyLayerName,
+            A::LayerOrderPathNotFound { path } => Self::LayerOrderPathNotFound { path },
+            A::NotALayerFolder { path } => Self::NotALayerFolder { path },
+            A::LayerOrderInexpressible => Self::LayerOrderInexpressible,
+            A::LayerOrderNotEditable { reason } => Self::LayerOrderNotEditable { reason },
+            A::HiddenLayersNeedPolicy { layers } => Self::HiddenLayersNeedPolicy { layers },
         }
     }
 }
