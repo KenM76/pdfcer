@@ -176,7 +176,6 @@ pub use text_handle::{TextEdits, TextEditsMut};
 mod dimension_unit;
 mod editable_source;
 mod emf;
-mod foreign_button;
 mod form_copy;
 mod form_paint;
 mod form_transform;
@@ -334,7 +333,6 @@ use crate::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impac
 use pdfcer_session::materialize::materialize_all;
 
 use crate::span::ByteSpan;
-use crate::vartext::FontResource;
 use crate::vector::Point;
 use crate::view::DocumentView;
 use crate::writer::content::ContentBuilder;
@@ -10102,30 +10100,6 @@ impl EditSession {
     /// dictionary).
     pub fn promote_inline_dr_fonts(&mut self) -> Result<usize, EditError> {
         Ok(fv::dr_promote::promote_inline_dr_fonts(self)?)
-    }
-
-    /// Draw one button widget's states with what this command stages; see
-    /// `pdfcer_forms::verbs::button_redraw::redraw_button`.
-    fn redraw_button(
-        &self,
-        widget: &forms::Widget,
-        kind: forms::ButtonKind,
-        pending: &PendingWidgetEdit,
-        caption_fallback: &str,
-        da_fonts: (Option<Vec<u8>>, &[FontResource]),
-    ) -> Result<Vec<annot_author::CheckBoxStateAppearance>, EditError> {
-        Ok(fv::button_redraw::redraw_button(
-            &self.core,
-            widget,
-            kind,
-            pending,
-            caption_fallback,
-            da_fonts,
-        )?)
-    }
-
-    fn resolve_dr_fonts(&self) -> Vec<FontResource> {
-        fv::appearance::resolve_dr_fonts(&self.core)
     }
 
     // -- Pass 7.1: export/import, regenerate, flatten -------------------

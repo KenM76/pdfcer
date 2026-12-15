@@ -30,6 +30,7 @@ pub mod author_text;
 mod button;
 pub mod button_look;
 pub mod button_redraw;
+pub mod pdfa_widgets;
 mod choice;
 mod delete;
 pub mod dr_promote;
