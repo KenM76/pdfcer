@@ -116,6 +116,25 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 876.0 — clip capture (`copy_selection`, `copy_objects_in_form`, annotation clip capture) moves into `pdfcer_vector::verbs::{copy, clip_annot}` (`X161`) — SHIPPED `2f43fc0b`, `ebc54c5b` (2 commits), 2026-12-15 (1932nd filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged.
+- **Not moved (measured):** paste (~400 lines; blocked on field paste and ce dimension anchor paste, both still in core, now `Pass 878.0` in flight) and cut (~30 lines, under the 150-line bar).
+- **A/B (engineer-reported, release CLI):** 1,008 cases (84 fixtures x 12 object-copy variants), before-vs-before noise 0, diffs 0.
+- **Numbers:** core production lines are filed jointly with `875.0` below.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
+
+### Pass 875.0 — page import engine, copy-and-splice, page-label trees, merge carry and form-field carry move into `pdfcer-pageops` (`X161`) — SHIPPED `70fc2ffb`, `d30eff6d`, `abd080b2`, `a0746c1f`, `11cd9a93`, `b377758c`, `b4257c49` (7 commits), 2026-12-15 (1932nd filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. Reasoning is in the commit messages.
+- **Moved:** the page import engine, copy-and-splice, page-label trees, merge carry (optional content, named destinations, outlines) and form-field carry across insert and merge. **New layering edge `pageops` -> `attach`**, recorded in `tools/crate-layering.toml`.
+- **Commits:** `70fc2ffb`, `d30eff6d`, `abd080b2` the moves; `a0746c1f` form-field carry; `11cd9a93` lists the edge and keeps import bodies under the limit; `b377758c` `alloc_id` carries its doc comment; `b4257c49` `FieldCarry` renamed `FieldCarryReport` (it is a counts report, not a carry, so its stale cross-cutting baseline line was deleted; the baseline only shrank).
+- **A/B (engineer-reported, release CLI):** 63 cases (merge, insert-pages, merge-document, page-copy / paste, extract-pages, split, page-label commands, copy-page) over outlines, named dests, layers, forms (radio, nested), labelled, signed and encrypted (RC4 empty-user, AES-256, password-required) inputs; exit codes 1, 3, 9 covered. Noise run differs only on the two encrypted-output cases (random IVs); before-vs-after differs only on those two, which decrypt to identical page-labels / extract-text / info output.
+- **Numbers (`875.0` + `876.0`, with `5d61d50c`):** core production lines 64,144 -> **62,147** (-1,997 = 64,144 - 62,147).
+- **Shared fix `5d61d50c`:** two intra-doc links into moved page-op items (`Copier::map_reference`, `PageSplice::mapping`) became code spans; the combined `cargo doc` with broken links denied was red until it.
+- **Verify (merged tree `5d61d50c`, engineer-reported):** rustfmt; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure` (476 baseline entries, none new or grown), `check-outcome-disclosed`, `check-core-api-verbs`, `check-cited-commits-exist`; `cargo deny`; workspace clippy `--all-targets --all-features -D warnings`; `cargo doc` (green after `5d61d50c`); `cargo test --all-features` on forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli. wasm32 check and `cargo tree` (no GUI or network crates under core / render) clean. All green.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`. `docs/core-api/` needs nothing (public paths unchanged).
+
 ### Pass 874.0 — widget edit verb and its button-icon, foreign-appearance, resize and image-staging helpers move into `pdfcer-forms` (`X161`) — SHIPPED `12dace8e`, `6f16812e`, `c8f7260c` (3 commits), 2026-12-15 (1931st filing); unreleased
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Reasoning is in the commit messages. Public paths unchanged.

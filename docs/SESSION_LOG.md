@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1932nd filing) — `Pass 875.0`, `876.0` shipped: page import / merge carry and clip capture leave core (`X161`)
+
+**Filed (engineer-reported; no shell here, hashes as given):**
+- `Pass 875.0`: `70fc2ffb`, `d30eff6d`, `abd080b2`, `a0746c1f`, `11cd9a93`, `b377758c`, `b4257c49`; page import engine, copy-and-splice, page-label trees, merge carry (optional content, named dests, outlines) and form-field carry -> `pdfcer-pageops`; new edge pageops -> attach. `FieldCarry` renamed `FieldCarryReport` (a counts report, so its cross-cutting baseline line was deleted; baseline only shrank). A/B 63 CLI cases, exit codes 1 / 3 / 9 covered; only the two encrypted-output cases differ (random IVs, same in noise), decrypting to identical output.
+- `Pass 876.0`: `2f43fc0b`, `ebc54c5b`; `copy_selection`, `copy_objects_in_form`, annotation clip capture -> `pdfcer_vector::verbs::{copy, clip_annot}`. A/B 1,008 cases (84 fixtures x 12 variants), noise 0, diffs 0. Not moved: paste (~400 lines, blocked on field paste and ce dimension anchor paste), cut (~30 lines, under the 150-line bar).
+- Shared `5d61d50c`: two intra-doc links into moved page-op items became code spans; `cargo doc` with broken links denied was red until it.
+- Core production lines **62,147** now (64,144 at the 1931st filing; 875 + 876 together -1,997).
+- Combined verify on `5d61d50c`, engineer-reported: rustfmt, seven `check-*` scripts incl. `check-cited-commits-exist`, `cargo deny`, workspace clippy `--all-targets --all-features -D warnings`, `cargo doc` (green after `5d61d50c`), `cargo test --all-features` on ten crates, wasm32 check, `cargo tree` clean. Structure gate 476 entries, none new or grown.
+- Edited: `ROADMAP.md` (Shipped `876.0`, `875.0`), `NEXT_SESSION.md`. `FEATURES.md` and `docs/core-api/` unchanged: `xc: none "internal crate move"`. **Decisions:** none minted (230, 234, 235 cited; not re-grepped).
+
+**Still in flight:** `Pass 877.0` (redaction handle verbs `add_redaction`, `delete_redaction_mark` -> `pdfcer-redact`, about -152) and `Pass 878.0` (paste family: field paste -> forms, ce dimension anchor paste -> `pdfcer-dimension`, paste -> vector).
+
+**For next session:** Ken asked for a new release once the in-flight work completes. Read CI colour after the push. Owed as in the 1924th entry. **Not run from here:** `python tools/check-register-entry-size.py` and `python tools/check-cited-commits-exist.py` (no shell); the engineer must run them. Working tree only: filing left uncommitted at the engineer's instruction.
+
 ## 2026-12-15 (1931st filing) — `Pass 871.0`-`874.0` shipped: markup verbs, field property edit, text add / place, widget edit leave core (`X161`)
 
 **Filed (engineer-reported; no shell here, hashes as given):**
