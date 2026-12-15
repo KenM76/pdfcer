@@ -555,25 +555,6 @@ fn copyable_field(field: &forms::Field, fqn: &str) -> Result<(), EditError> {
     Ok(())
 }
 
-/// A field name not already in `taken`, derived from `base`.
-///
-/// `Address` → `Address_2` → `Address_3`. The suffix starts at 2 because the
-/// unsuffixed name is conceptually the first, and an `Address_1` beside a
-/// bare `Address` reads as though a numbering scheme was intended.
-///
-/// Bounded by a counter rather than looping forever: a document that somehow
-/// holds every candidate falls back to appending the field index, which is
-/// unique by construction.
-fn unique_field_name(base: &str, taken: &BTreeSet<String>) -> String {
-    for n in 2..10_000u32 {
-        let candidate = format!("{base}_{n}");
-        if !taken.contains(&candidate) {
-            return candidate;
-        }
-    }
-    format!("{base}_{}", taken.len())
-}
-
 pub use pdfcer_vector::annot_outcome::{
     AdoptOutcome, AnnotationReshape, AppearanceWrite, DroppedProperty, InkEdit, InkForecast,
     InkReshape, MarkupContentOutcome, MarkupStyleChange, PasteOutcome, ReshapeForecast,
@@ -583,6 +564,7 @@ pub use pdfcer_vector::annot_review::{
     AnnotationResize, PlacedArtwork, ReplaceTextAdded, ReplyAdded, ResizeOptions,
     ResizedAppearance, ReviewState, ReviewStateAdded, TextAnnotStyleChange,
 };
+
 /// Everything the original annotation expressed that the regenerated
 /// appearance does not reproduce.
 ///
