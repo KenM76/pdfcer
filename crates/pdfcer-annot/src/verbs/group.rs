@@ -47,7 +47,7 @@ const NESTING_KEY: &[u8] = b"pdfcer_Groups";
 #[non_exhaustive]
 pub enum GroupNesting {
     /// Each merged group is recorded on its annotations, and
-    /// [`EditSession::ungroup_annotations`] restores it.
+    /// `EditSession::ungroup_annotations` restores it.
     #[default]
     Recorded,
     /// Nothing is recorded: ungrouping releases every annotation.
@@ -128,8 +128,8 @@ pub enum AnnotationGroupError {
     },
 }
 
-/// What [`EditSession::group_annotations`] and
-/// [`EditSession::ungroup_annotations`] changed.
+/// What `EditSession::group_annotations` and
+/// `EditSession::ungroup_annotations` changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AnnotationGroupChange {

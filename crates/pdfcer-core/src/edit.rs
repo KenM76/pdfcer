@@ -5242,7 +5242,7 @@ impl EditSession {
     /// - **Graph:** `self`, via this type's [`ObjectGraph`] impl — the base
     ///   with the overlay applied and deletions honoured, identical to
     ///   [`EditSession::graph`].
-    /// - **Bytes:** a [`StreamSource::Split`] over the base file and the
+    /// - **Bytes:** a `StreamSource::Split` over the base file and the
     ///   R45 `staging` buffer. NOT
     ///   [`EditSession::authored_source`], which would memcpy the entire
     ///   file on every call (see that method's own warning) — the split
@@ -5319,7 +5319,7 @@ impl EditSession {
     /// Anything that reads stream bytes repeatedly — the rasterizer, the
     /// vector decomposer, the GUI hit-test provider — must use
     /// [`EditSession::view`] instead, whose
-    /// [`StreamSource::Split`] resolves the same spans against the same two
+    /// `StreamSource::Split` resolves the same spans against the same two
     /// buffers with one comparison and no allocation. Decision 018 §4
     /// records this rejection explicitly so the cheap-looking call does not
     /// get reintroduced on the hot path later.

@@ -13,8 +13,8 @@ use pdfcer_session::session::SessionCore;
 
 use crate::annot_author;
 
-/// Where [`EditSession::set_markup_style`] may put a regenerated
-/// appearance stream. See [`EditSession::appearance_slot`].
+/// Where `EditSession::set_markup_style` may put a regenerated
+/// appearance stream. See `EditSession::appearance_slot`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppearanceSlot {
     /// Rewrite this existing stream object in place — nothing is created.
@@ -96,7 +96,7 @@ pub fn measure_free_text_multiline(
 /// Whether `annot`'s current `/AP` `/N` stream holds exactly
 /// `expected`.
 ///
-/// The measurement behind [`DroppedProperty::ForeignAppearance`]. A
+/// The measurement behind `DroppedProperty::ForeignAppearance`. A
 /// `false` from any of the four ways this can fail to establish
 /// equality — no `/AP`, a `/N` that is not a stream, a span that
 /// cannot be sliced, differing bytes — all mean the same thing to the
@@ -113,8 +113,8 @@ pub fn measure_free_text_multiline(
 /// pdfcer is about to replace it with an unfiltered stream, so the
 /// file changes either way.
 ///
-/// Uses the same base/staging split [`EditSession::view`] uses rather
-/// than [`EditSession::authored_source`], which memcpys the whole file
+/// Uses the same base/staging split `EditSession::view` uses rather
+/// than `EditSession::authored_source`, which memcpys the whole file
 /// per call.
 /// The label and font size a pdfcer-drawn `/Stamp` was authored with,
 /// read back out of its own baked appearance (`Pass 287.0`).
@@ -281,7 +281,7 @@ pub fn appearance_slot(
 
 /// Scale a flat `[x y x y …]` coordinate array about `anchor` by `(sx, sy)`.
 ///
-/// The affine sibling of [`translate_flat`], shared by `/L`, `/Vertices`,
+/// The affine sibling of `translate_flat`, shared by `/L`, `/Vertices`,
 /// `/QuadPoints`, `/CL` and each stroke of an `/InkList` for the same reason:
 /// five keys with one shape want one implementation, or one of them ends up
 /// scaled about a different anchor than the box it belongs to.

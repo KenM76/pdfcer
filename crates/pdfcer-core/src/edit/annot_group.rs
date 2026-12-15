@@ -19,7 +19,7 @@ impl From<GroupEditError> for EditError {
 impl AnnotationsMut<'_> {
     /// Group markup annotations under `primary`: each of `members` gets
     /// `/IRT primary` and `/RT /Group` (ISO 32000-1 §12.5.6.2, PDF 1.6) —
-    /// one command, one undo entry ([`CommandKind::GroupAnnotations`]).
+    /// one command, one undo entry (`CommandKind::GroupAnnotations`).
     /// Repeats in `members` are ignored; a member already grouped under
     /// `primary` is left as it is and not reported.
     ///
@@ -47,7 +47,7 @@ impl AnnotationsMut<'_> {
     /// Put whole groups under one primary: each of `others` brings the
     /// group it is in, primary and members, or itself when it is in none.
     /// `primary` may be a member too; its group's primary is the one kept.
-    /// One command, one undo entry ([`CommandKind::GroupAnnotations`]).
+    /// One command, one undo entry (`CommandKind::GroupAnnotations`).
     ///
     /// ISO 32000-1 §12.5.6.2 has no group of groups, so the file holds one
     /// flat group either way. With [`GroupNesting::Recorded`] every
@@ -78,7 +78,7 @@ impl AnnotationsMut<'_> {
     /// Dissolve the annotation group `annotation` belongs to, named by its
     /// primary or any member: `/IRT` and `/RT` are removed from every
     /// subordinate — one command, one undo entry
-    /// ([`CommandKind::UngroupAnnotations`]). Replies (`/RT /R`, or `/IRT`
+    /// (`CommandKind::UngroupAnnotations`). Replies (`/RT /R`, or `/IRT`
     /// alone) are not group links and are left alone.
     ///
     /// A subordinate that [`Self::merge_annotation_groups`] recorded an
