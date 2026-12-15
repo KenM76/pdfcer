@@ -21,3 +21,5 @@
 
 pub mod font_embed_missing;
 pub mod font_unembed;
+#[doc(hidden)]
+pub mod verbs;

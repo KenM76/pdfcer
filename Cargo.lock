@@ -1248,6 +1248,7 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
  "pdfcer-preflight",
+ "pdfcer-session",
  "pdfcer-text",
 ]
 

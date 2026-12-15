@@ -12211,129 +12211,14 @@ impl EditSession {
         if let Some(err) = self.unembed_refusal() {
             return Err(err);
         }
-
         let plan = self.unembed_preview(request);
         if plan.targets.is_empty() {
             return Err(EditError::NoFontsToUnembed {
                 blocked: plan.blocked.len(),
             });
         }
-
-        // Dictionary edits are accumulated by object id rather than pushed
-        // as they are computed. Two target fonts may legitimately share one
-        // `/FontDescriptor` (both are targets, or the plan would have
-        // blocked them), and two `ObjectWrite`s for one id would each carry
-        // a `before` taken from the same unmodified value — so the second
-        // would discard the first's edit. Keying by id makes the second
-        // edit land on the first's result, which is also what keeps the
-        // update section carrying each object once (§7.5.6).
-        let mut edits: BTreeMap<ObjId, Dict> = BTreeMap::new();
-        let mut removals: Vec<Removal> = Vec::new();
-
-        for target in &plan.targets {
-            // The font dictionary — `/BaseFont`, and the descriptor itself
-            // when it is written inline.
-            let font_dict = match edits.get(&target.id) {
-                Some(d) => d.clone(),
-                None => match self.value(target.id).and_then(Object::as_dict) {
-                    Some(d) => d.clone(),
-                    // The plan resolved this id from the same session state,
-                    // so this cannot normally fire; skipping is the
-                    // fail-clean answer and the target simply contributes
-                    // nothing rather than the whole operation failing.
-                    None => continue,
-                },
-            };
-            let mut updated_font = font_dict;
-            let mut font_changed = false;
-
-            if let Some(new_name) = &target.rename {
-                updated_font.insert(
-                    Name::from(b"BaseFont"),
-                    Object::Name(Name(new_name.as_bytes().to_vec())),
-                );
-                font_changed = true;
-            }
-
-            match target.descriptor_id {
-                Some(descriptor_id) => {
-                    let descriptor = match edits.get(&descriptor_id) {
-                        Some(d) => d.clone(),
-                        None => match self.value(descriptor_id).and_then(Object::as_dict) {
-                            Some(d) => d.clone(),
-                            None => continue,
-                        },
-                    };
-                    let mut updated = descriptor;
-                    if font_unembed::strip_descriptor(&mut updated, target) {
-                        edits.insert(descriptor_id, updated);
-                    }
-                }
-                None => {
-                    // A direct descriptor: the plan only reaches here when
-                    // it sits in the font dictionary itself, so writing the
-                    // font dictionary writes it.
-                    if let Some(Object::Dict(inline)) = updated_font.get(b"FontDescriptor") {
-                        let mut updated = inline.clone();
-                        if font_unembed::strip_descriptor(&mut updated, target) {
-                            updated_font
-                                .insert(Name::from(b"FontDescriptor"), Object::Dict(updated));
-                            font_changed = true;
-                        }
-                    }
-                }
-            }
-
-            if font_changed {
-                edits.insert(target.id, updated_font);
-            }
-
-            // Freed objects. `program_freed` is false when another font
-            // that is NOT in this operation still reaches the stream — the
-            // key comes out of this descriptor either way, but the bytes
-            // stay, because freeing them would blank that font.
-            //
-            // `/CIDSet` is a stream (ISO 32000-1 §9.7.4.2 Table 117); one that
-            // is not is left alone, as `fontinfo.rs` does for `/FontFile*`.
-            //
-            // COLLATERAL, so filtered: unembedding is what the operator asked
-            // for, and a descriptor with a malformed `/CIDSet` must not make
-            // the font permanently un-unembeddable.
-            let cid_set = target.cid_set_id;
-            let cid_set = cid_set.filter(|id| self.core.resolves_to_stream(*id));
-            let freed = target
-                .program_id
-                .filter(|_| target.program_freed)
-                .into_iter()
-                .chain(cid_set);
-            for id in freed {
-                if self.core.base.get(id).is_some() || self.core.state.contains_key(&id) {
-                    removals.push(Removal {
-                        id,
-                        was_deleted: self.core.deleted.contains(&id),
-                        is_deleted: true,
-                    });
-                }
-            }
-        }
-
-        let objects: Vec<ObjectWrite> = edits
-            .into_iter()
-            .map(|(id, dict)| ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Dict(dict)),
-            })
-            .collect();
-
-        self.commit(Command {
-            kind: CommandKind::UnembedFonts {
-                count: plan.targets.len(),
-            },
-            objects,
-            removals,
-            trailer: None,
-        });
+        let command = pdfcer_fontsub::verbs::unembed_command(&self.core, &plan);
+        self.commit(command);
         Ok(plan)
     }
 
@@ -12472,120 +12357,15 @@ impl EditSession {
         if let Some(err) = self.embed_refusal() {
             return Err(err);
         }
-
         let plan = self.embed_preview(request);
         if plan.targets.is_empty() {
             return Err(EditError::NoFontsToEmbed {
                 blocked: plan.blocked.len(),
             });
         }
-
-        // Dictionary edits are accumulated by object id, not pushed as they
-        // are computed, for the reason `unembed_fonts` records: two
-        // `ObjectWrite`s for one id would each carry a `before` taken from
-        // the same unmodified value, so the second would discard the first.
-        // Two targets cannot share a `/FontDescriptor` here — the plan
-        // blocks that outright — but they can share nothing else either, and
-        // keying by id is what keeps §7.5.6's update section carrying each
-        // object once.
-        let mut edits: BTreeMap<ObjId, Object> = BTreeMap::new();
-
-        for target in &plan.targets {
-            let Some(donor) = target
-                .base_font
-                .as_deref()
-                .and_then(|name| request.supplied.get(name))
-            else {
-                // The plan resolved this target from the same request, so
-                // this cannot normally fire. Skipping is the fail-clean
-                // answer: the target contributes nothing rather than the
-                // whole operation failing.
-                continue;
-            };
-            let Some(font_dict) = self.value(target.id).and_then(Object::as_dict).cloned() else {
-                continue;
-            };
-            // The existing descriptor, by reference or inline. `None` means
-            // one is being authored.
-            let current_descriptor = match target.descriptor_id {
-                Some(id) => self.value(id).and_then(Object::as_dict).cloned(),
-                None => font_dict
-                    .get(b"FontDescriptor")
-                    .and_then(Object::as_dict)
-                    .cloned(),
-            };
-
-            // §7.4.4: the program is deflated. `/Length1` is the DECODED
-            // length (Table 127) and is taken from the donor, never from the
-            // compressed buffer — the single easiest thing to get wrong here
-            // and the one that produces a font no reader can load.
-            let compressed = crate::filters::flate::encode(&donor.program);
-            let program_id = ObjId::new(self.alloc_number()?, 0);
-            let new_descriptor_id = if target.descriptor_written {
-                ObjId::new(self.alloc_number()?, 0)
-            } else {
-                program_id
-            };
-
-            // The view is scoped to this block: `target_edits` reads the
-            // session's current state (it resolves the encoding table to
-            // compute `/Widths`), and `stage_bytes` below needs `&mut self`.
-            // A block rather than a `drop` — `DocumentView` implements no
-            // `Drop`, so dropping it explicitly only extends its lifetimes
-            // and clippy says so.
-            let built = {
-                let view = self.view();
-                font_embed_missing::target_edits(
-                    &view,
-                    &font_dict,
-                    current_descriptor.as_ref(),
-                    target,
-                    program_id,
-                    new_descriptor_id,
-                    compressed.len(),
-                )
-            };
-            let Some(built) = built else {
-                continue;
-            };
-            let font_dict_after = built.font_dict;
-            let descriptor_after = built.descriptor;
-            let stream_dict = built.stream_dict;
-
-            let span = self.stage_bytes(&compressed);
-            edits.insert(
-                program_id,
-                Object::Stream(Stream {
-                    dict: stream_dict,
-                    data_span: span,
-                }),
-            );
-            if let Some(descriptor) = descriptor_after {
-                let id = target.descriptor_id.unwrap_or(new_descriptor_id);
-                edits.insert(id, Object::Dict(descriptor));
-            }
-            if let Some(dict) = font_dict_after {
-                edits.insert(target.id, Object::Dict(dict));
-            }
-        }
-
-        let objects: Vec<ObjectWrite> = edits
-            .into_iter()
-            .map(|(id, value)| ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(value),
-            })
-            .collect();
-
-        self.commit(Command {
-            kind: CommandKind::EmbedFonts {
-                count: plan.targets.len(),
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
+        let command = pdfcer_fontsub::verbs::embed_command(&mut self.core, request, &plan)
+            .map_err(|_| EditError::ObjectNumbersExhausted)?;
+        self.commit(command);
         Ok(plan)
     }
 

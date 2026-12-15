@@ -24,3 +24,6 @@ pdfcer-fonts.workspace = true
 pdfcer-text.workspace = true
 # The document's PDF/A claim, disclosed by both plans.
 pdfcer-preflight.workspace = true
+# The edit-session base the verb command builders read: `Command`,
+# `SessionCore` (decision 230).
+pdfcer-session.workspace = true
