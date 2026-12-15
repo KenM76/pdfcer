@@ -161,7 +161,6 @@ pub use pdfcer_annot::annot_change::{
 };
 pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
 use pdfcer_annot::verbs::geometry::{transformed_box_bound, translated_geometry};
-use pdfcer_annot::verbs::outline::append_outline_items;
 use pdfcer_annot::widget_frame::{read_matrix, read_rect_array};
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
@@ -175,7 +174,6 @@ pub use pdfcer_forms::verbs::{
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
-mod dimension_merge;
 mod dimension_unit;
 mod editable_source;
 mod emf;
@@ -185,7 +183,6 @@ mod form_paint;
 mod form_transform;
 mod free_text_preview;
 mod group_unit;
-mod insert_outline;
 mod markup_snap;
 mod node_shape;
 mod ocr_layer_write;
@@ -290,7 +287,6 @@ mod xfa_sync;
 use checkpoint::Entry;
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
-use insert_outline::catalog_has;
 pub use page_artwork::PlacedPageContent;
 pub use pdfcer_metadata::{
     AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue,
@@ -406,11 +402,7 @@ pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
     }
 }
 
-use pdfcer_forms::verbs::insert_fields::count_orphans;
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
-use pdfcer_pageops::verbs::{
-    AcroFormMerge, DestMerge, OcMerge, carry_inserted_fields, unique_dest_key,
-};
 
 /// Refuse a field a clip cannot carry: one with no widget, or a signed
 /// signature field.
@@ -10475,235 +10467,6 @@ impl EditSession {
             new_ids,
             slots,
         )?)
-    }
-
-    /// Commit the staged page-import writes as one undo entry.
-    fn commit_import(&mut self, kind: CommandKind, scratch: BTreeMap<ObjId, Object>) {
-        let objects = self.staged_writes(scratch);
-        self.commit(Command {
-            kind,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-    }
-
-    /// [`Self::merge_document`]'s body; the caller ends the page import.
-    fn merge_document_guarded(
-        &mut self,
-        source: &DocumentView<'_>,
-        position: crate::pageops::InsertPosition,
-    ) -> Result<MergeOutcome, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        let source_count = crate::page_tree::page_slots(source.graph())
-            .map_err(EditError::PageTree)?
-            .len();
-        if source_count == 0 {
-            return Ok(MergeOutcome::default());
-        }
-        let all: Vec<usize> = (0..source_count).collect();
-        let target_count = self.page_slots()?.len();
-        let at = position.slot(target_count);
-
-        let Some(pdfcer_pageops::verbs::PageSplice {
-            mut scratch,
-            mut mapping,
-            new_page_ids,
-            ..
-        }) = pdfcer_pageops::verbs::copy_and_splice(
-            self,
-            source,
-            &all,
-            position,
-            SeparationPolicy::default(),
-        )?
-        else {
-            return Ok(MergeOutcome::default());
-        };
-        let pages_merged = new_page_ids.len();
-
-        let form = self.merge_acroform(source, &mut mapping, &mut scratch)?;
-        // Destinations BEFORE outlines: only the rename map they return can
-        // rewrite a bookmark whose destination key had to be suffixed.
-        let dests = self.merge_named_destinations(source, &mut mapping, &mut scratch)?;
-        let outline_items =
-            self.merge_outline(source, &dests.renames, &mut mapping, &mut scratch)?;
-        let page_label_ranges = pdfcer_pageops::verbs::merge_page_labels(
-            &self.core,
-            source,
-            target_count,
-            source_count,
-            at,
-            &mut scratch,
-        );
-        let layers = self.merge_optional_content(source, &mut mapping, &mut scratch)?;
-        let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
-        let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
-        self.commit_import(
-            CommandKind::MergeDocument {
-                count: pages_merged,
-            },
-            scratch,
-        );
-        let mut out = MergeOutcome {
-            pages_merged,
-            fields_merged: form.merged,
-            fields_renamed: form.renamed,
-            acroform_created: form.created,
-            named_destinations_carried: dests.carried,
-            named_destinations_renamed: dests.renamed,
-            outline_items_carried: outline_items,
-            page_label_ranges,
-            layers_merged: layers.layers,
-            layer_configs_dropped: layers.configs_dropped,
-            structure_links_to_pages: guard.structure_links_to_pages,
-            structure_links_to_first_page: guard.structure_links_to_first_page,
-            source_tags_dropped,
-            ..Default::default()
-        };
-        dims.fill_merge(&mut out);
-        Ok(out)
-    }
-
-    /// Carry the source's optional content (§8.11.4, Tables 100 and 101).
-    fn merge_optional_content(
-        &mut self,
-        source: &DocumentView<'_>,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<OcMerge, EditError> {
-        Ok(pdfcer_pageops::verbs::merge_optional_content(
-            self, source, mapping, scratch,
-        )?)
-    }
-
-    /// Carry the source's named destinations (§12.3.2.3) into this document's
-    /// `/Names` → `/Dests` tree, renaming collisions. Runs before the outline
-    /// carry, which needs the returned rename map.
-    fn merge_named_destinations(
-        &mut self,
-        source: &DocumentView<'_>,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<DestMerge, EditError> {
-        Ok(pdfcer_pageops::verbs::merge_named_destinations(
-            self, source, mapping, scratch,
-        )?)
-    }
-
-    /// Carry the source's outline (§12.3.3) in as additional top-level
-    /// bookmarks, appended after this document's own; returns how many items
-    /// arrived. Named destinations are rewritten through `renames`.
-    fn merge_outline(
-        &mut self,
-        source: &DocumentView<'_>,
-        renames: &BTreeMap<Vec<u8>, Vec<u8>>,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<usize, EditError> {
-        let (new_top, carried) =
-            pdfcer_pageops::verbs::import_outline_items(self, source, renames, mapping, scratch)?;
-        append_outline_items(&mut self.core, &new_top, scratch)?;
-        Ok(carried)
-    }
-
-    /// Merge the source's `/AcroForm` field tree into this document's,
-    /// renaming top-level collisions. Writes into `scratch`; commits nothing.
-    fn merge_acroform(
-        &mut self,
-        source: &DocumentView<'_>,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<AcroFormMerge, EditError> {
-        Ok(pdfcer_pageops::verbs::merge_acroform(
-            self, source, mapping, scratch,
-        )?)
-    }
-
-    /// [`Self::insert_pages_with_options`]'s body; the caller ends the page
-    /// import.
-    fn insert_pages_guarded(
-        &mut self,
-        source: &DocumentView<'_>,
-        source_pages: &[usize],
-        position: crate::pageops::InsertPosition,
-        opts: &crate::pageops::InsertOptions,
-    ) -> Result<InsertOutcome, EditError> {
-        let target_count = self.page_slots()?.len();
-        let at = position.slot(target_count);
-        let Some(pdfcer_pageops::verbs::PageSplice {
-            mut scratch,
-            mut mapping,
-            source_slots,
-            new_page_ids,
-        }) = pdfcer_pageops::verbs::copy_and_splice(
-            self,
-            source,
-            source_pages,
-            position,
-            opts.separations,
-        )?
-        else {
-            return Ok(InsertOutcome::default());
-        };
-        let added = new_page_ids.len();
-
-        // After the page copy, so `mapping` already holds the widgets and a
-        // field's `/Kids` resolve to them rather than to duplicates.
-        let carry = carry_inserted_fields(self, source, &mut mapping, &mut scratch)?;
-        let (orphaned_widgets, orphaned_widgets_unrecoverable) =
-            count_orphans(&new_page_ids, &carry.claimed, &scratch);
-
-        let outline =
-            self.carry_inserted_outline(source, opts, &new_page_ids, &mut mapping, &mut scratch)?;
-        let source_outline_dropped = outline.from_source == 0 && catalog_has(source, b"Outlines");
-        let source_page_labels_dropped = opts.labels
-            == crate::pageops::InsertedPageLabels::ContinueRange
-            && catalog_has(source, b"PageLabels");
-        let page_label_ranges = pdfcer_pageops::verbs::insert_page_labels(
-            &self.core,
-            source,
-            pdfcer_pageops::verbs::InsertLabelSpan {
-                source_pages,
-                source_count: source_slots.len(),
-                target_count,
-                at,
-            },
-            opts.labels,
-            &mut scratch,
-        );
-
-        let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
-        let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
-        self.commit_import(CommandKind::InsertPages { count: added }, scratch);
-        let mut out = InsertOutcome {
-            pages_inserted: added,
-            orphaned_widgets,
-            orphaned_widgets_unrecoverable,
-            fields_carried: carry.carried,
-            fields_renamed: carry.renamed,
-            fields_split: carry.split,
-            acroform_created: carry.created,
-            source_outline_dropped,
-            outline_items_carried: outline.items,
-            dests_carried: outline.dests,
-            dests_renamed: outline.dests_renamed,
-            source_page_labels_dropped,
-            page_labels_stale: false,
-            page_label_ranges,
-            links_to_pages_left_behind: guard.links_to_pages_left_behind,
-            structure_links_to_pages: guard.structure_links_to_pages,
-            structure_links_to_first_page: guard.structure_links_to_first_page,
-            source_tags_dropped,
-            separations: pdfcer_pageops::verbs::page_import_separations(self),
-            ..Default::default()
-        };
-        dims.fill_insert(&mut out);
-        Ok(out)
     }
 
     /// [`pdfcer_pageops::verbs::import_value`] over this session.

@@ -56,7 +56,8 @@ impl PageOpsMut<'_> {
         position: crate::pageops::InsertPosition,
     ) -> Result<MergeOutcome, EditError> {
         let this = &mut *self.session;
-        let out = this.merge_document_guarded(source, position);
+        let out =
+            pdfcer_pageops::verbs::merge_document(this, source, position).map_err(EditError::from);
         this.page_import = None;
         out
     }
@@ -200,11 +201,8 @@ impl PageOpsMut<'_> {
         opts: &crate::pageops::InsertOptions,
     ) -> Result<InsertOutcome, EditError> {
         let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        this.check_certification()?;
-        let out = this.insert_pages_guarded(source, source_pages, position, opts);
+        let out = pdfcer_pageops::verbs::insert_pages(this, source, source_pages, position, opts)
+            .map_err(EditError::from);
         this.page_import = None;
         out
     }

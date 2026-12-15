@@ -6,11 +6,14 @@
 
 mod boxes;
 mod delete;
+mod dimension_merge;
 mod fields_carry;
 mod import;
 mod labels;
 mod merge_carry;
+mod outline_carry;
 mod page_boxes;
+mod page_import;
 mod reorder;
 mod rotate;
 mod scale;
@@ -33,6 +36,7 @@ pub use merge_carry::{
     merge_optional_content, unique_dest_key,
 };
 pub use page_boxes::set_page_boxes;
+pub use page_import::{insert_pages, merge_document};
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};
 pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
 pub use scale::scale_pages;
@@ -42,6 +46,7 @@ pub use splice::{
 pub use tab_order::page_tab_sequence;
 pub use tabs::{page_has_annotations, set_page_tabs};
 
+use pdfcer_annot::verbs::outline::OutlineEditError;
 use pdfcer_model::PdfVersion;
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::object::{ObjId, Object};
@@ -131,6 +136,13 @@ pub enum PageEditError {
         count: usize,
     },
     ScaleRefused(crate::scale_refusal::ScaleRefusal),
+    Outline(OutlineEditError),
+}
+
+impl From<OutlineEditError> for PageEditError {
+    fn from(e: OutlineEditError) -> Self {
+        Self::Outline(e)
+    }
 }
 
 impl From<PageTreeError> for PageEditError {

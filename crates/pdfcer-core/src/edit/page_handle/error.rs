@@ -55,6 +55,7 @@ impl From<P> for EditError {
                 Self::ScaleRefusedCeDimensions { page_index, count }
             }
             P::ScaleRefused(e) => Self::ScaleRefused(e),
+            P::Outline(e) => Self::from(e),
         }
     }
 }
