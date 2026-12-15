@@ -116,6 +116,41 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 874.0 — widget edit verb and its button-icon, foreign-appearance, resize and image-staging helpers move into `pdfcer-forms` (`X161`) — SHIPPED `12dace8e`, `6f16812e`, `c8f7260c` (3 commits), 2026-12-15 (1931st filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state, CI or backups. Reasoning is in the commit messages. Public paths unchanged.
+- **Commits:** `12dace8e` `edit_widget` plus button icon, foreign appearance, resize options and image staging into `pdfcer-forms`; `6f16812e` module list sorted for rustfmt; `c8f7260c` doc links to core-only items made plain. **New layering edge `forms` -> `import`**, recorded in `tools/crate-layering.toml`.
+- **Not moved (measured):** `adopt` (~100 code lines), `flatten` (needs 8-10 shared session helpers), paste / cut (too small).
+- **Numbers:** core production lines 65,558 -> **64,144** (-1,414 = 65,558 - 64,144). Tests 6,292 pass.
+- **A/B (engineer-reported):** 65 cases: 55 identical successes, 10 identical refusals; before-vs-before noise 0. **Unverified:** no 3D fixture; certified-form covers refusal paths only.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
+
+### Pass 873.0 — `add_text` and `place_text` move into `pdfcer-text-edit` over a `TextHost` trait (`X161`) — SHIPPED `66e0d53a`, 2026-12-15 (1931st filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state. Public paths unchanged.
+- **Shape:** `TextHost` has one associated type (`Marks`) and two methods; `finish_overlay` is now single, on `SessionCore` in `pdfcer-session`.
+- **Not worth moving (measured):** `dimension_handle` (pure delegators), `text_handle` runs (~7 host methods for 213 lines), find / replace / format / preview.
+- **Numbers:** core production lines 65,766 -> **65,558** (-208 = 65,766 - 65,558). Tests 6,291 pass.
+- **A/B (engineer-reported):** 19 cases, 0 differences (encrypted output compared by bytes).
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
+
+### Pass 872.0 — field property edit (`edit_field` and ~16 helpers) moves into `pdfcer-forms` on `FormHost` (`X161`) — SHIPPED `af5c7eba`, `05d1908b`, 2026-12-15 (1931st filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state. Public paths unchanged.
+- **Commits:** `af5c7eba` the move, with three new refusal variants mapped one-for-one into core's error; `05d1908b` structure baseline re-keyed to the moved sizes.
+- **Numbers:** core production lines 67,149 -> **65,766** (-1,383 = 67,149 - 65,766).
+- **A/B (engineer-reported):** 43 cases, 0 differences.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
+
+### Pass 871.0 — markup annotation verbs move into `pdfcer-vector` (`X161`) — SHIPPED `c19b8a0a`, `24d36b54`, `6ff93366`, `0978ea49`, `23d63a87`, `3fc7f1db`, `1dd2e288` (7 commits), 2026-12-15 (1931st filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state. Public paths unchanged. This is the Pass `870.0` named as unblocking the style / geometry group.
+- **Commits:** `c19b8a0a` appearance regeneration -> `markup_regen`; `24d36b54` `set_markup_style`, `set_text_annot_style`, `dropped_properties`, `is_ce_dimension` and the free-text rebake keys -> `markup_style`; `6ff93366` vertex / ink reshape verbs and previews -> `markup_reshape`; `0978ea49` baseline re-key; `23d63a87` contract docs; `3fc7f1db` saturating arithmetic under the vector crate's deny set; `1dd2e288` doc links.
+- **Stayed in core:** geometry, flatten, media, create, thin forwarders.
+- **Numbers:** core production lines 68,355 -> **67,149** (-1,206 = 68,355 - 67,149).
+- **A/B (engineer-reported):** 123 cases over 82 PDFs, 0 differences.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
+
 ### Pass 870.0 — annotation grouping, markup appearance readers and resize move out of `edit.rs` (`X161`) — SHIPPED `c6dd03a3`, `ddce6674`, `66df70c6`, `e21e6cfa`, `ea07feff`, `317df2ef`, `8f16d64f`, `da210024` (8 commits), 2026-12-15 (1930th filing); unreleased
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. Public paths unchanged.

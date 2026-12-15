@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1931st filing) — `Pass 871.0`-`874.0` shipped: markup verbs, field property edit, text add / place, widget edit leave core (`X161`)
+
+**Filed (engineer-reported; no shell here, hashes as given):**
+- `Pass 871.0`: `c19b8a0a`, `24d36b54`, `6ff93366`, `0978ea49`, `23d63a87`, `3fc7f1db`, `1dd2e288`; markup appearance regeneration, style, reshape verbs into `pdfcer-vector`. A/B 123 cases / 82 PDFs, 0 diffs. Core 68,355 -> 67,149. Stayed: geometry, flatten, media, create, forwarders.
+- `Pass 872.0`: `af5c7eba`, `05d1908b`; `edit_field` + ~16 helpers into `pdfcer-forms` on `FormHost`, three new refusal variants mapped one-for-one. A/B 43 cases, 0 diffs. Core 67,149 -> 65,766.
+- `Pass 873.0`: `66e0d53a`; `add_text` / `place_text` into `pdfcer-text-edit` over `TextHost`; `finish_overlay` now single on `SessionCore`. A/B 19 cases, 0 diffs. 6,291 tests. Core -208. Measured not worth moving: `dimension_handle`, `text_handle` runs, find / replace / format / preview.
+- `Pass 874.0`: `12dace8e`, `6f16812e`, `c8f7260c`; `edit_widget` + button icon, foreign appearance, resize options, image staging into `pdfcer-forms`; new edge forms -> import in `tools/crate-layering.toml`. A/B 65 cases (55 identical successes, 10 identical refusals; noise 0). 6,292 tests. Core -1,414. Not moved: `adopt`, `flatten`, paste / cut. **Unverified: no 3D fixture; certified-form refusal paths only.**
+- Core production lines **64,144** now (68,355 at the last publish point named in the 1930th filing; 871 -1,206, 872 -1,383, 873 -208, 874 -1,414).
+- Combined verify on `x-filing` HEAD `c8f7260c`, engineer-reported: rustfmt, seven `check-*` scripts, `cargo deny`, workspace clippy `--all-features -D warnings`, `cargo doc` with broken intra-doc links denied, `cargo test --all-features` on forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli, session, dimension. All green. Structure gate clean at 478 entries.
+- Edited: `ROADMAP.md` (Shipped `874.0`, `873.0`, `872.0`, `871.0`), `NEXT_SESSION.md`. `FEATURES.md` unchanged: `xc: none "internal crate move, no capability change"`. **Decisions:** none minted (next free 236 per the 1930th entry; not re-grepped).
+
+**Still in flight:** `Pass 875.0` (page import engine, copy-splice, label trees, merge carry, form-field carry -> `pdfcer-pageops`, ~1,470 lines; A/B finisher running; hit the cross-cutting gate on a moved `FieldCarry` struct) and `Pass 876.0` (`copy_selection` / `copy_objects_in_form` / annot clip capture -> `pdfcer-vector`, 553 lines; A/B finisher running). Paste family (~400 lines) blocked on `dimension_paste_carry` and `field_paste` still in core.
+
+**For next session:** read CI colour after the push. Owed as in the 1924th entry. Working tree only: filing left uncommitted at the engineer's instruction.
+
 ## 2026-12-15 (1930th filing) — `Pass 867.0`, `869.0`, `870.0` shipped: form authoring, layer planners, annotation grouping and resize leave core (`X161`)
 
 **Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, not from `git log`):**
