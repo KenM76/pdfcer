@@ -116,6 +116,27 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 878.0 — field paste and field-set paste move into `pdfcer-forms`; shared materialize and all-or-nothing helpers into `pdfcer-session` (`X161`) — SHIPPED `942ac3cf`, `08b48a7a`, `ddb3aff9` (3 commits), 2026-12-15 (1933rd filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. Reasoning is in the commit messages.
+- **Moved:** verbs `paste_field`, `paste_field_set`, `paste_dr`, `radio_state` into `pdfcer-forms`; the shared materialize and all-or-nothing helpers into `pdfcer-session`. Errors map one-for-one through a new `PasteRefusal` sub-enum so the core conversion stays exhaustive.
+- **Commits:** `942ac3cf` the move; `08b48a7a` clippy type alias and rustdoc links; `ddb3aff9` drops conflict markers a cherry-pick left in `tools/code-structure-baseline.txt` (baseline only lowered).
+- **A/B (engineer-reported, release CLI):** 296 / 296 identical (145 successes, the rest identical refusals): paste-field (as new, as widget of), paste-fields, copy-field with cut, page-copy with cut, page-paste, object-copy with cut, object-paste. Destinations: plain, radio, certified, signed, signature-field, empty-user encrypted, AES-256 encrypted (encrypted compared on exit / stdout / stderr only).
+- **Not moved (measured):** ce dimension anchor paste and carry (181 + 229 lines; the host trait would be wider than the lines freed) and the object / annotation paste family in `edit.rs` (entangled with dimension carry and annotation rebake).
+- **Numbers (`877.0` + `878.0`):** core production lines 62,147 -> **60,568** (-1,579 = 62,147 - 60,568); not split per Pass.
+- **Verify (`ddb3aff9`, engineer-reported, covers `877.0` too):** rustfmt; `check-suite-name-absent`, `check-control-bytes`, `check-cross-cutting`, `check-code-structure` (475 entries, none new or grown), `check-outcome-disclosed`, `check-core-api-verbs`, `check-cited-commits-exist`; `cargo deny`; workspace clippy `--all-targets --all-features -D warnings`; `cargo doc` with broken intra-doc links denied; `cargo test --all-features` on forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli, session, dimension, redact. All green.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`. `docs/core-api/` needs nothing (public paths unchanged).
+
+### Pass 877.0 — redaction mark authoring and deletion (`add_redaction`, `delete_redaction_mark`) move into `pdfcer-redact` (`X161`) — SHIPPED `c7c1c131`, 2026-12-15 (1933rd filing); unreleased
+
+Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. **New layering edge `redact` -> `forms`**, recorded in `tools/crate-layering.toml`.
+- **A/B (engineer-reported, release CLI):** 37 cases on plain, encrypted and signed fixtures (rect, outside, search, pattern, overlay-text, image, form, mark-then-apply chains, metadata verbs). Identical stdout / stderr / exit / masked bytes except two AES-encrypted cases, which are nondeterministic in a before-vs-before noise run and differ identically before vs after.
+- **Redaction check:** the redacted text (`SECRET`) is absent from extracted text and output bytes after apply in chain-search, chain-pattern and chain-two-marks, identically before and after.
+- **Unverified by A/B:** `delete_redaction_mark` has no CLI caller (core tests only).
+- **Stayed in core (measured, each under the 150-line bar):** text-match scan (~65 lines; also blocked by the text-edit -> ocr -> redact cycle), apply / state wrappers (thin), `mark_redaction_outside` (~30), metadata verbs (heavy host dependencies, unmeasured).
+- **Numbers:** core production lines are filed jointly with `878.0` above.
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no capability change"`.
+
 ### Pass 876.0 — clip capture (`copy_selection`, `copy_objects_in_form`, annotation clip capture) moves into `pdfcer_vector::verbs::{copy, clip_annot}` (`X161`) — SHIPPED `2f43fc0b`, `ebc54c5b` (2 commits), 2026-12-15 (1932nd filing); unreleased
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged.

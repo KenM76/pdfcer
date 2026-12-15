@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1933rd filing) — `Pass 877.0`, `878.0` shipped: redaction mark authoring and field paste leave core (`X161`)
+
+**Filed (engineer-reported; no shell here, hashes as given):**
+- `Pass 877.0`: `c7c1c131`; `add_redaction`, `delete_redaction_mark` -> `pdfcer-redact`; new edge redact -> forms. A/B 37 cases (plain, encrypted, signed); identical except two AES-encrypted cases that are noise-nondeterministic and differ identically before vs after. `SECRET` absent from extracted text and output bytes after apply in three chains, before and after. **Unverified: `delete_redaction_mark` has no CLI caller.** Stayed (each under the 150-line bar): text-match scan (~65, also blocked by the text-edit -> ocr -> redact cycle), apply / state wrappers, `mark_redaction_outside` (~30), metadata verbs.
+- `Pass 878.0`: `942ac3cf`, `08b48a7a`, `ddb3aff9`; `paste_field`, `paste_field_set`, `paste_dr`, `radio_state` -> `pdfcer-forms`; shared materialize and all-or-nothing helpers -> `pdfcer-session`; errors one-for-one via new `PasteRefusal`. `ddb3aff9` drops conflict markers a cherry-pick left in the structure baseline (only lowered). A/B 296 / 296 identical (145 successes, rest identical refusals) over seven verb families and seven destination kinds. Measured and left: ce dimension anchor paste and carry (181 + 229 lines, host trait wider than lines freed), object / annotation paste family in `edit.rs`.
+- Core production lines **60,568** now (62,147 at the 1932nd filing; 877 + 878 together -1,579 = 62,147 - 60,568).
+- Combined verify on `ddb3aff9`, engineer-reported: rustfmt, seven `check-*` scripts, `cargo deny`, workspace clippy `--all-targets --all-features -D warnings`, `cargo doc` broken-links denied, `cargo test --all-features` on thirteen crates (incl. session, dimension, redact). All green. Structure gate 475 entries, none new or grown.
+- Edited: `ROADMAP.md` (Shipped `878.0`, `877.0`), `NEXT_SESSION.md`. `FEATURES.md` and `docs/core-api/` unchanged: `xc: none "internal crate move"`. **Decisions:** none minted (230, 234, 235 cited; not re-grepped).
+
+**Still in flight:** release `v0.197.0` is starting now (Ken, 2026-12-15: "Once you have completed currently running work please make a new release."); OneDrive slot `pdfcer2`.
+
+**For next session:** next X161 candidates `node_handle` (~1,017), `region` (~1,016); dimension anchor paste needs a narrower seam first. Next free Pass `879.0`. Read CI colour after the push. **Not run from here:** `python tools/check-register-entry-size.py` and `python tools/check-cited-commits-exist.py` (no shell); the engineer must run them. Working tree only: filing left uncommitted at the engineer's instruction.
+
 ## 2026-12-15 (1932nd filing) — `Pass 875.0`, `876.0` shipped: page import / merge carry and clip capture leave core (`X161`)
 
 **Filed (engineer-reported; no shell here, hashes as given):**
