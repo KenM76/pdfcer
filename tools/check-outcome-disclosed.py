@@ -117,17 +117,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # docstring on why this is not auto-discovered from the `*Outcome` suffix.
 OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-core/src/edit.rs", "FieldAuthorOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "InsertOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "MergeOutcome"),
+    ("crates/pdfcer-pageops/src/outcome.rs", "InsertOutcome"),
+    ("crates/pdfcer-pageops/src/outcome.rs", "MergeOutcome"),
     ("crates/pdfcer-dimension/src/verbs/vertex.rs", "VertexOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "AdoptOutcome"),
+    ("crates/pdfcer-vector/src/annot_outcome.rs", "AdoptOutcome"),
     ("crates/pdfcer-pageops/src/page_change.rs", "DeleteOutcome"),
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "ResetOutcome"),
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "FillOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "RegenOutcome"),
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "ImportOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "FlattenOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "ImageAuthorOutcome"),
+    ("crates/pdfcer-import/src/image_author.rs", "ImageAuthorOutcome"),
     # `Pass 259.0`. Registered in the SAME commit that added the struct --
     # the gate is opt-in by construction (see the module docs), so a new
     # report type is invisible to it until named here, and "clean" would
@@ -154,7 +154,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # ONLY place a shrunk or clipped stamp label is visible, because the fitted
     # size is written to `/DA` as an explicit size and therefore leaves
     # `applied_autosize` `None` on every stamp.
-    ("crates/pdfcer-core/src/edit.rs", "TextAnnotOutcome"),
+    ("crates/pdfcer-vector/src/annot_outcome.rs", "TextAnnotOutcome"),
     # `Pass 278.0`, registered in the SAME commit that added the structs.
     # `InkForecast::appearance_was_pdfces` is the field that earns the entry:
     # it is the ONLY warning that an ink edit is about to replace another
@@ -162,11 +162,11 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # answered by the PREVIEW so a shell can say it before the drag rather
     # than after. A reader that dropped it would straighten somebody's
     # drawing silently.
-    ("crates/pdfcer-core/src/edit.rs", "InkForecast"),
-    ("crates/pdfcer-core/src/edit.rs", "InkReshape"),
-    ("crates/pdfcer-core/src/edit.rs", "TextAnnotStyleChange"),
-    ("crates/pdfcer-core/src/edit.rs", "ReplyAdded"),
-    ("crates/pdfcer-core/src/edit.rs", "ReviewStateAdded"),
+    ("crates/pdfcer-vector/src/annot_outcome.rs", "InkForecast"),
+    ("crates/pdfcer-vector/src/annot_outcome.rs", "InkReshape"),
+    ("crates/pdfcer-vector/src/annot_review.rs", "TextAnnotStyleChange"),
+    ("crates/pdfcer-vector/src/annot_review.rs", "ReplyAdded"),
+    ("crates/pdfcer-vector/src/annot_review.rs", "ReviewStateAdded"),
     # `Pass 119.0`. Not in `edit.rs`, and that is the point: the gate's list was
     # written from ONE file, so every report type living in a submodule was
     # outside it while the summary line read "clean". `EditReport` gained three
@@ -201,7 +201,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # is a struct whose fields can be dropped on the floor while the gate
     # reports clean.
     ("crates/pdfcer-vector/src/outcome.rs", "TransformOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "PasteOutcome"),
+    ("crates/pdfcer-vector/src/annot_outcome.rs", "PasteOutcome"),
     # `Pass 183.0`. Not named `*Outcome`, and it is the strongest case on the
     # list: every field of `SubmitDisclosure` describes something a
     # `/SubmitForm` button would send that the operator CANNOT SEE by any other
