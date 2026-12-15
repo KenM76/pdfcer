@@ -16,7 +16,7 @@ use pdfcer_session::kind::CommandKind;
 use crate::annot_outcome::AppearanceWrite;
 
 /// The two object writes of a markup regeneration, staged but not yet
-/// committed. See [`EditSession::regenerate_markup_appearance`].
+/// committed. See `EditSession::regenerate_markup_appearance`.
 pub struct RegeneratedMarkup {
     /// The replacement annotation dictionary. The caller may still add
     /// keys the bake does not own (`/CA`, `/M`) before committing.
@@ -132,7 +132,7 @@ fn merge_authored_keys(current: &Dict, authored: &Dict) -> Dict {
 /// annotation dictionary with its geometry keys replaced, and the
 /// `/AP` `/N` stream — without committing them.
 ///
-/// Factored out of [`EditSession::set_markup_style`] in `Pass 255.0`
+/// Factored out of `EditSession::set_markup_style` in `Pass 255.0`
 /// so that restyle and reshape are **one** regeneration route: same
 /// slot choice (reuse / copy-on-write / create), same key ownership,
 /// same `/Size` guard. Two copies of this would be two chances for a
@@ -141,7 +141,7 @@ fn merge_authored_keys(current: &Dict, authored: &Dict) -> Dict {
 /// Stages the appearance bytes and may allocate an object number, so
 /// it is `&mut self`; the caller decides what else goes into the
 /// dictionary (a `/CA`, an `/M`) and then commits via
-/// [`EditSession::commit_regenerated_markup`].
+/// `EditSession::commit_regenerated_markup`.
 pub fn regenerate_markup_appearance<H: SessionHost + ?Sized>(
     host: &mut H,
     annot_id: ObjId,
