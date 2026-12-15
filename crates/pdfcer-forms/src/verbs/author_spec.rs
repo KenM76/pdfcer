@@ -72,7 +72,7 @@ pub fn dash_array(dash: &annot_author::BorderDash) -> Object {
 /// Construct with [`NewTextField::new`] and refine with the `with_*`
 /// builders. `#[non_exhaustive]` so a struct literal is not usable
 /// out-of-crate and later fields never break callers — the same shape
-/// [`crate::text_edit::AddTextRequest`] uses.
+/// `crate::text_edit::AddTextRequest` uses.
 ///
 /// # The defaults are Acrobat's, deliberately
 ///
@@ -83,7 +83,7 @@ pub fn dash_array(dash: &annot_author::BorderDash) -> Object {
 /// these defaults match it.
 ///
 /// Size **0** is not a placeholder: §12.7.3.3 makes it the auto-size trigger,
-/// and [`crate::vartext::build_variable_text`] already implements that path
+/// and `crate::vartext::build_variable_text` already implements that path
 /// (it is what a fill uses), so a field created here auto-sizes its text the
 /// same way a filled one does.
 #[derive(Debug, Clone)]
@@ -145,7 +145,7 @@ pub struct NewTextField {
     /// `/DA`, the font, size and colour the value is drawn in. `None` is the
     /// creation default: Helvetica, auto size, black. Set with
     /// `with_appearance`; a [`FieldFont::Resource`] not in `/DR /Font` is
-    /// refused, as [`FieldEdit::with_appearance`] refuses it.
+    /// refused, as `FieldEdit::with_appearance` refuses it.
     pub appearance: Option<FieldAppearance>,
 }
 
@@ -156,7 +156,7 @@ pub struct NewTextField {
 /// # One value, two consumers, and that is the whole point
 ///
 /// `/MK` states a widget's colours and the `/AP` stream paints them, and
-/// pdfcer writes both at creation. Handing the same [`WidgetChrome`] to the
+/// pdfcer writes both at creation. Handing the same `WidgetChrome` to the
 /// dictionary and to the appearance builder is what keeps them from
 /// disagreeing — the failure `Pass 308.0` found in the push button, where the
 /// dictionary said DeviceRGB and the artwork drew DeviceGray for months at no
@@ -176,10 +176,9 @@ pub struct NewTextField {
 /// Harmless while nothing read it — and `Pass 308.0` made something read it:
 /// `edit_widget` regenerates from `/MK`, so the first RESIZE of a created
 /// text field would have made a frame appear out of nowhere. The honest fix
-/// is to stop claiming it, not to start drawing it; *"a text field draws no
-/// box by default"* is a stated invariant of
-/// [`annot_author::build_field_text_appearance`], and an operator who wants a
-/// frame now has [`NewTextField::with_border_color`] to ask for one.
+/// is to stop claiming it, not to start drawing it; *"a text field draws no box by
+/// default"* is a stated invariant of [`annot_author::build_field_text_appearance`],
+/// and an operator who wants a frame now has [`NewTextField::with_border_color`].
 ///
 /// Note the shape, because `Pass 308.0` met the other half of it: **two
 /// representations of one fact can disagree indefinitely at no cost, and the
@@ -188,6 +187,7 @@ pub const fn creation_chrome() -> annot_author::WidgetChrome {
     annot_author::WidgetChrome::new(None, None)
 }
 
+/// The default chrome a newly created push button gets.
 pub const fn push_button_creation_chrome() -> annot_author::WidgetChrome {
     annot_author::WidgetChrome::new(
         #[allow(clippy::cast_possible_truncation)]
@@ -237,7 +237,7 @@ pub fn insert_mk_chrome(mk: &mut Dict, chrome: &annot_author::WidgetChrome) {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum TooltipChoice {
     /// Nobody has decided. Field creation REFUSES this
-    /// ([`EditError::TooltipDecisionRequired`]) — it is never a silent
+    /// (`EditError::TooltipDecisionRequired`) — it is never a silent
     /// default, which is the entire point of R105.
     #[default]
     Undecided,
@@ -818,7 +818,7 @@ pub struct RadioGroupState {
 /// why two members may not share one unless [`radios_in_unison`] says so.
 ///
 /// pdfcer always writes these as NAMES. It never authors the positional `/Opt`
-/// form (Table 227) — see [`EditError::RadioGroupUsesPositionalOpt`].
+/// form (Table 227) — see `EditError::RadioGroupUsesPositionalOpt`.
 ///
 /// [`radios_in_unison`]: NewRadioButton::radios_in_unison
 #[derive(Debug, Clone, PartialEq)]
@@ -1308,7 +1308,7 @@ pub struct NewChoiceField {
     /// `/DA`, the font, size and colour the value is drawn in. `None` is the
     /// creation default: Helvetica, auto size, black. Set with
     /// `with_appearance`; a [`FieldFont::Resource`] not in `/DR /Font` is
-    /// refused, as [`FieldEdit::with_appearance`] refuses it.
+    /// refused, as `FieldEdit::with_appearance` refuses it.
     pub appearance: Option<FieldAppearance>,
 }
 
@@ -1788,7 +1788,7 @@ pub enum FieldFont {
     /// embedded face the document's own author put there.
     ///
     /// ⚠️ **Refused by name if it is not there**
-    /// ([`EditError::FieldFontNotInResources`]). pdfcer will not author a
+    /// (`EditError::FieldFontNotInResources`). pdfcer will not author a
     /// `/DA` naming a font that does not resolve: the field would render in a
     /// substituted face, look plausible, and be wrong in a way the operator
     /// has no way to see.
@@ -1809,7 +1809,7 @@ pub enum FieldFont {
 ///
 /// `/DA`'s colour operator sets the **non-stroking** colour used for the
 /// value's glyphs. The box's own fill and border are `/MK` `/BG` and `/BC`
-/// ([`WidgetEdit::background`], [`WidgetEdit::border_color`]) — a different
+/// (`WidgetEdit::background`, `WidgetEdit::border_color`) — a different
 /// dictionary, set by a different verb, and conflating them is the single
 /// most likely way to produce a field that looks nothing like intended.
 #[derive(Debug, Clone, PartialEq)]
@@ -1842,7 +1842,7 @@ impl FieldAppearance {
     /// A `/DA` naming a font resource **already in** `/AcroForm` `/DR`
     /// `/Font`, at `size` points (`0.0` = auto), in `color`.
     ///
-    /// ⚠️ Refused with [`EditError::FieldFontNotInResources`] if the key is
+    /// ⚠️ Refused with `EditError::FieldFontNotInResources` if the key is
     /// not there — see [`FieldFont::Resource`].
     ///
     /// # Why this constructor exists at all
@@ -1879,7 +1879,7 @@ impl FieldFont {
     }
 }
 
-/// The order [`EditSession::add_choice_field`] and [`EditSession::edit_field`]
+/// The order `EditSession::add_choice_field` and `EditSession::edit_field`
 /// put an `/Opt` list into when asked to sort it (`Pass 308.8`, request
 /// `G026`).
 ///
@@ -1941,7 +1941,7 @@ pub fn choice_option_order(a: &ChoiceOption, b: &ChoiceOption) -> std::cmp::Orde
 /// An operator looking at a thirty-row drop-down needs to know **which** export
 /// repeated. So the predicate returns the offending value rather than a
 /// `bool`: a caller can name it in its own words before committing, and
-/// [`EditSession::edit_field`] refuses with the same fact if the caller does
+/// `EditSession::edit_field` refuses with the same fact if the caller does
 /// not bother.
 ///
 /// ⇒ *Exporting the PREDICATE closes this; exporting a prettier error would

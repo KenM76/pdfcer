@@ -6,6 +6,7 @@ use crate::edit::*;
 use pdfcer_forms::verbs::author_spec::*;
 
 impl EditSession {
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn field_authoring_preflight(
         &mut self,
         name: &str,
@@ -36,10 +37,12 @@ impl EditSession {
         )
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn document_is_tagged(&self) -> bool {
         pdfcer_forms::verbs::author_kernel::document_is_tagged(&self.core)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn merge_widget_into_field(
         &mut self,
         field_id: ObjId,
@@ -58,6 +61,7 @@ impl EditSession {
         )?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn promote_merged_field(
         &mut self,
         field_id: ObjId,
@@ -76,6 +80,7 @@ impl EditSession {
         )?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn place_new_field(
         &mut self,
         deepest: Option<ObjId>,
@@ -90,6 +95,7 @@ impl EditSession {
         )?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn place_new_field_deferred(
         &mut self,
         deepest: Option<ObjId>,
@@ -106,6 +112,7 @@ impl EditSession {
         )
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn acroform_ensure_font_write(
         &mut self,
         font: pdfcer_fonts::fontdata::Std14,
@@ -113,6 +120,7 @@ impl EditSession {
         Ok(pdfcer_forms::verbs::author_kernel::acroform_ensure_font_write(&mut self.core, font)?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn acroform_register_write(
         &self,
         field_id: ObjId,
@@ -123,6 +131,7 @@ impl EditSession {
         )?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn dr_font_objects(
         &mut self,
         also: &[pdfcer_fonts::fontdata::Std14],
@@ -133,6 +142,7 @@ impl EditSession {
         )?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn planned_dr_font_objects(
         &self,
         also: &[pdfcer_fonts::fontdata::Std14],
@@ -142,6 +152,7 @@ impl EditSession {
         )?)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn ensure_default_resources(
         af: &mut Dict,
         fonts: &[(pdfcer_fonts::fontdata::Std14, ObjId)],
@@ -149,6 +160,7 @@ impl EditSession {
         pdfcer_forms::verbs::author_kernel::ensure_default_resources(af, fonts)
     }
 
+    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn field_da_key(&self, app: &FieldAppearance) -> Result<Vec<u8>, EditError> {
         Ok(pdfcer_forms::verbs::author_kernel::field_da_key(
             &self.core, app,

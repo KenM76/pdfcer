@@ -19,11 +19,11 @@ pub mod button_look;
 pub mod button_redraw;
 mod choice;
 mod delete;
+pub mod field_paste;
 mod fill;
 mod guard;
-pub mod field_paste;
-pub mod insert_fields;
 mod host;
+pub mod insert_fields;
 pub mod link;
 mod outcome;
 mod pending;
@@ -193,6 +193,7 @@ pub enum WidgetRefusal {
 #[allow(missing_docs)] // each variant is documented on its EditError twin
 pub enum FieldRefusal {
     AnnotsNotAnArray { page: ObjId },
+    Annot(pdfcer_annot::verbs::AnnotEditError),
     FieldNameEmpty,
     TooltipDecisionRequired { name: String },
     FieldRectDegenerate { w: f64, h: f64 },

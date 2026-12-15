@@ -25,6 +25,7 @@ pub struct AcroFormJobs {
 }
 
 impl AcroFormJobs {
+    /// Applies the planned field-paste writes to the session core.
     pub fn apply(&self, af: &mut Dict) {
         // §12.7.3.1 makes `/Fields` the ROOT list; a node with a `/Parent`
         // must not appear there, or the walk gives it two names.
@@ -56,6 +57,7 @@ pub fn insert_dr_fonts(af: &mut Dict, fonts: &[(Vec<u8>, ObjId)]) {
     af.insert(Name::from(b"DR"), Object::Dict(dr));
 }
 
+/// Appends a reference to an array-valued key, creating the array when absent.
 pub fn append_to_array(dict: &mut Dict, key: &[u8], id: ObjId) {
     let mut items = match dict.get(key) {
         Some(Object::Array(a)) => a.clone(),
@@ -65,6 +67,7 @@ pub fn append_to_array(dict: &mut Dict, key: &[u8], id: ObjId) {
     dict.insert(Name::from(key), Object::Array(items));
 }
 
+/// Returns the object as a direct dictionary, or `None`.
 pub fn direct_dict(dict: &Dict, key: &[u8]) -> Dict {
     match dict.get(key) {
         Some(Object::Dict(d)) => d.clone(),
@@ -285,16 +288,16 @@ pub fn planted_widget(
 /// colour-space name, say) is not corrupted.
 pub fn rewrite_da_font(da: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     let text = da.to_vec();
-    let mut out: Vec<u8> = Vec::with_capacity(text.len() + to.len());
+    let mut out: Vec<u8> = Vec::with_capacity(text.len().saturating_add(to.len()));
     let tokens: Vec<&[u8]> = text
         .split(|b| b.is_ascii_whitespace())
         .filter(|t| !t.is_empty())
         .collect();
     let mut replaced: Vec<Vec<u8>> = tokens.iter().map(|t| (*t).to_vec()).collect();
-    let mut wanted = Vec::with_capacity(from.len() + 1);
+    let mut wanted = Vec::with_capacity(from.len().saturating_add(1));
     wanted.push(b'/');
     wanted.extend_from_slice(from);
-    let mut fresh = Vec::with_capacity(to.len() + 1);
+    let mut fresh = Vec::with_capacity(to.len().saturating_add(1));
     fresh.push(b'/');
     fresh.extend_from_slice(to);
     // The positions to rewrite are collected first, so the scan reads and the
@@ -306,9 +309,11 @@ pub fn rewrite_da_font(da: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
         .filter(|(i, token)| {
             *i >= 2
                 && token.as_slice() == b"Tf"
-                && replaced.get(i - 2).is_some_and(|name| *name == wanted)
+                && replaced
+                    .get(i.saturating_sub(2))
+                    .is_some_and(|name| *name == wanted)
         })
-        .map(|(i, _)| i - 2)
+        .map(|(i, _)| i.saturating_sub(2))
         .collect();
     for at in targets {
         if let Some(slot) = replaced.get_mut(at) {

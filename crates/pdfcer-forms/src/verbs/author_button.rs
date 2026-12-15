@@ -14,6 +14,7 @@ use pdfcer_session::history::ObjectWrite;
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::{checkpoint, fold};
 
+/// Authors one radio-button widget of a group (ISO 32000-1 12.7.4.2.4).
 pub fn add_radio_button<H: FormHost + ?Sized>(
     host: &mut H,
     spec: &NewRadioButton,
@@ -263,6 +264,7 @@ pub fn add_radio_button<H: FormHost + ?Sized>(
     })
 }
 
+/// Authors a push-button field (ISO 32000-1 12.7.4.2.2).
 pub fn add_push_button<H: FormHost + ?Sized>(
     host: &mut H,
     spec: &NewPushButton,

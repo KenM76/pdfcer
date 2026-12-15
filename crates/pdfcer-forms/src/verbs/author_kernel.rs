@@ -691,7 +691,7 @@ pub fn place_new_field_needing(
 /// the pre-command state, so the second silently discards the first.
 ///
 /// Every `add_*_field` verb touches the `/AcroForm` exactly once, so the
-/// wrapper above is right for them. [`paste_field`] touches it four
+/// wrapper above is right for them. `paste_field` touches it four
 /// ways at once -- `/Fields`, the carried `/DR` font, `/CO` and
 /// `/SigFlags` -- so it needs the root handed back and does its own single
 /// patch.
@@ -781,7 +781,11 @@ pub fn place_new_field_deferred(
         // NO `/FT`: Table 220 — a non-terminal field has no type of its
         // own. Writing one would make every terminal beneath it inherit a
         // type the operator never asked these siblings to share.
-        let child = group_ids.get(i + 1).copied().unwrap_or(field_id);
+        let child = group_ids
+            .get(i..)
+            .and_then(|s| s.get(1))
+            .copied()
+            .unwrap_or(field_id);
         d.insert(
             Name::from(b"Kids"),
             Object::Array(vec![Object::Reference(child)]),
@@ -791,7 +795,7 @@ pub fn place_new_field_deferred(
         let parent = if i == 0 {
             deepest
         } else {
-            group_ids.get(i - 1).copied()
+            group_ids.get(i.saturating_sub(1)).copied()
         };
         if let Some(p) = parent {
             d.insert(Name::from(b"Parent"), Object::Reference(p));
@@ -1242,8 +1246,7 @@ pub fn annots_writes(
         A::NotADictionary { id, key } => FormEditError::NotADictionary { id, key },
         A::AnnotsNotAnArray { page } => FieldRefusal::AnnotsNotAnArray { page }.into(),
         A::ObjectNumbersExhausted => FormEditError::ObjectNumbersExhausted,
-        // `annots_append` documents exactly the three refusals above.
-        other => unreachable!("annots_append refused with {other:?}"),
+        other => FieldRefusal::Annot(other).into(),
     })
 }
 

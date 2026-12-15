@@ -14,6 +14,7 @@ use pdfcer_session::history::Command;
 use pdfcer_session::history::ObjectWrite;
 use pdfcer_session::kind::CommandKind;
 
+/// Authors a combo or list box field (ISO 32000-1 12.7.4.4).
 pub fn add_choice_field<H: FormHost + ?Sized>(
     host: &mut H,
     spec: &NewChoiceField,

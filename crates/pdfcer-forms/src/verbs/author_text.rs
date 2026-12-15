@@ -14,6 +14,7 @@ use pdfcer_session::kind::CommandKind;
 
 use super::appearance::bind_dr_fonts;
 
+/// Authors a text field (ISO 32000-1 12.7.4.3).
 pub fn add_text_field<H: FormHost + ?Sized>(
     host: &mut H,
     spec: &NewTextField,
@@ -276,6 +277,7 @@ pub fn add_text_field<H: FormHost + ?Sized>(
     })
 }
 
+/// Authors a check-box field (ISO 32000-1 12.7.4.2.3).
 pub fn add_check_box<H: FormHost + ?Sized>(
     host: &mut H,
     spec: &NewCheckBox,

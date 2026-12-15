@@ -115,6 +115,7 @@ impl From<pdfcer_forms::verbs::FieldRefusal> for EditError {
         use pdfcer_forms::verbs::FieldRefusal as A;
         match e {
             A::AnnotsNotAnArray { page } => Self::AnnotsNotAnArray { page },
+            A::Annot(e) => e.into(),
             A::FieldNameEmpty => Self::FieldNameEmpty,
             A::TooltipDecisionRequired { name } => Self::TooltipDecisionRequired { name },
             A::FieldRectDegenerate { w, h } => Self::FieldRectDegenerate { w, h },

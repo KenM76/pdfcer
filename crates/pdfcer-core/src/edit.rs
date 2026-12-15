@@ -391,13 +391,11 @@ impl EditSession {
 
 pub use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
 pub use pdfcer_forms::verbs::author_spec::{
-    ChoiceOption, choice_option_order, duplicate_choice_export, sort_choice_options, DefaultsApplied, FieldAppearance, FieldAuthorDisclosures, FieldAuthorOutcome,
+    ChoiceOption, DefaultsApplied, FieldAppearance, FieldAuthorDisclosures, FieldAuthorOutcome,
     FieldDefaults, FieldFont, NewCheckBox, NewChoiceField, NewPushButton, NewRadioButton,
-    NewTextField, TooltipChoice,
+    NewTextField, TooltipChoice, choice_option_order, duplicate_choice_export, sort_choice_options,
 };
-use pdfcer_forms::verbs::author_spec::{
-    border_dict, choice_opt_array, dash_array,
-};
+use pdfcer_forms::verbs::author_spec::{border_dict, choice_opt_array, dash_array};
 
 /// Where [`EditSession::set_markup_style`] may put a regenerated
 /// appearance stream. See [`EditSession::appearance_slot`].
@@ -19623,7 +19621,6 @@ impl EditSession {
     ) -> Result<Vec<ObjectWrite>, EditError> {
         Ok(pdfcer_forms::verbs::acroform_write(&self.core, patch)?)
     }
-
 }
 
 /// What [`EditSession::place_new_field_deferred`] returns.

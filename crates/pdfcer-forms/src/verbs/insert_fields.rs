@@ -68,12 +68,12 @@ pub fn coverage(
         let kids = kid_refs(view, dict);
         if kids.is_empty() {
             if mapping.contains_key(&id) {
-                on += 1;
+                on = on.saturating_add(1);
             } else if dict.contains_key(b"Rect") {
-                off += 1;
+                off = off.saturating_add(1);
             }
         } else {
-            stack.extend(kids.into_iter().map(|k| (k, depth + 1)));
+            stack.extend(kids.into_iter().map(|k| (k, depth.saturating_add(1))));
         }
     }
     match (on, off) {
@@ -105,9 +105,9 @@ pub fn count_terminals(view: &DocumentView<'_>, root: ObjId) -> usize {
             })
             .collect();
         if field_kids.is_empty() {
-            count += 1;
+            count = count.saturating_add(1);
         } else {
-            stack.extend(field_kids.into_iter().map(|k| (k, depth + 1)));
+            stack.extend(field_kids.into_iter().map(|k| (k, depth.saturating_add(1))));
         }
     }
     count
@@ -178,7 +178,7 @@ pub fn reparent_subtree(root: ObjId, scratch: &mut BTreeMap<ObjId, Object>) -> B
         for kid in kids {
             if let Some(Object::Dict(kid_dict)) = scratch.get_mut(&kid) {
                 kid_dict.insert(Name::from(b"Parent"), Object::Reference(id));
-                stack.push((kid, depth + 1));
+                stack.push((kid, depth.saturating_add(1)));
             }
         }
     }
@@ -217,8 +217,9 @@ pub fn count_orphans(
                 continue;
             };
             if matches!(annot.get(b"Subtype"), Some(Object::Name(n)) if n.as_bytes() == b"Widget") {
-                orphaned += 1;
-                unrecoverable += usize::from(!annot.contains_key(b"T"));
+                orphaned = orphaned.saturating_add(1);
+                unrecoverable =
+                    unrecoverable.saturating_add(usize::from(!annot.contains_key(b"T")));
             }
         }
     }
