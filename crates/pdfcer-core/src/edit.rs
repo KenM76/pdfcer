@@ -192,7 +192,6 @@ mod insert_outline;
 mod markup_snap;
 mod node_shape;
 mod ocr_layer_write;
-mod page_import;
 mod print_content;
 mod print_decoration;
 mod print_ready;
@@ -4348,7 +4347,7 @@ pub struct EditSession {
     undo_group: Option<undo_group::Group>,
     /// Live only inside `insert_pages_with` / `merge_document`; see
     /// `page_import`.
-    page_import: Option<page_import::PageImportGuard>,
+    page_import: Option<pdfcer_pageops::verbs::PageImportGuard>,
     /// Whether the BASE document's page tree walked at construction — the
     /// gate on [`Self::debug_assert_page_tree_still_walks`] (`Pass 111.0`).
     ///
@@ -7643,6 +7642,15 @@ impl EditSession {
     /// this function having tidied up.
     fn put_state(&mut self, id: ObjId, value: Option<Object>) {
         apply::put_state(self, id, value);
+    }
+}
+
+impl pdfcer_pageops::verbs::PageImportHost for EditSession {
+    fn page_import(&self) -> &Option<pdfcer_pageops::verbs::PageImportGuard> {
+        &self.page_import
+    }
+    fn page_import_mut(&mut self) -> &mut Option<pdfcer_pageops::verbs::PageImportGuard> {
+        &mut self.page_import
     }
 }
 
@@ -11405,7 +11413,7 @@ impl EditSession {
             self.merge_page_labels(source, target_count, source_count, at, &mut scratch);
         let layers = self.merge_optional_content(source, &mut mapping, &mut scratch)?;
         let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
-        let (guard, source_tags_dropped) = self.page_import_report(source);
+        let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
         let objects = self.staged_writes(scratch);
         self.commit(Command {
             kind: CommandKind::MergeDocument {
@@ -11981,8 +11989,9 @@ impl EditSession {
 
         let mut scratch: BTreeMap<ObjId, Object> = BTreeMap::new();
         let mut mapping: BTreeMap<ObjId, ObjId> = BTreeMap::new();
-        self.begin_page_import(&source_slots, source_pages, separations);
-        let new_page_ids = self.import_pages(
+        pdfcer_pageops::verbs::begin_page_import(self, &source_slots, source_pages, separations);
+        let new_page_ids = pdfcer_pageops::verbs::import_pages(
+            self,
             source,
             &source_slots,
             source_pages,
@@ -12026,62 +12035,6 @@ impl EditSession {
             source_slots,
             new_page_ids,
         }))
-    }
-
-    /// Copy each of `source_pages` under `parent_id`, in order; returns the
-    /// new page ids.
-    ///
-    /// A page named again gets its own complete copy (a fresh mapping), as a
-    /// separate call would: through the shared mapping a repeat resolved to
-    /// the first copy, and `/Kids` listing one page twice is a cycle to the
-    /// page-tree walk. `mapping` holds each page's first copy only, which is
-    /// what `merge_document`'s field import (never a repeat) needs.
-    fn import_pages(
-        &mut self,
-        source: &DocumentView<'_>,
-        source_slots: &[PageSlot],
-        source_pages: &[usize],
-        parent_id: ObjId,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let mut new_page_ids = Vec::with_capacity(source_pages.len());
-        let mut copies = Vec::with_capacity(source_pages.len());
-        let mut seen = std::collections::BTreeSet::new();
-        for index in source_pages {
-            let Some(slot) = source_slots.get(*index) else {
-                continue;
-            };
-            let first = seen.insert(*index);
-            let new_id = if first {
-                self.import_object(source, slot.id, mapping, scratch)?
-            } else {
-                self.import_object(source, slot.id, &mut BTreeMap::new(), scratch)?
-            };
-            if let Some(Object::Dict(mut page)) = scratch.get(&new_id).cloned() {
-                // Re-point /Parent at the target's node; following the
-                // source's would have dragged its whole page tree over.
-                page.insert(Name::from(b"Parent"), Object::Reference(parent_id));
-                // An attribute the source page INHERITED but its new parent
-                // does not supply is written onto the page itself, as
-                // `reorder_pages` does when a page changes parent.
-                let landing = crate::page_tree::InheritedRaw::default();
-                for (key, replacement) in
-                    pdfcer_pageops::verbs::preserve_inherited(&page, &slot.inherited, &landing)
-                {
-                    page.insert(Name::from(key), replacement);
-                }
-                scratch.insert(new_id, Object::Dict(page));
-            }
-            new_page_ids.push(new_id);
-            copies.push(page_import::PageCopy {
-                source: slot.id,
-                copy: new_id,
-                repeat: !first,
-            });
-        }
-        self.import_separations(source, &copies, mapping, scratch)?;
-        Ok(new_page_ids)
     }
 
     /// [`Self::insert_pages_with_options`]'s body; the caller ends the page
@@ -12129,7 +12082,7 @@ impl EditSession {
         );
 
         let dims = self.carry_ce_dimensions(source, &mapping, &mut scratch);
-        let (guard, source_tags_dropped) = self.page_import_report(source);
+        let (guard, source_tags_dropped) = pdfcer_pageops::verbs::page_import_report(self, source);
         let objects = self.staged_writes(scratch);
         self.commit(Command {
             kind: CommandKind::InsertPages { count: added },
@@ -12163,7 +12116,7 @@ impl EditSession {
             ce_dimension_groups_renamed: dims.groups_renamed,
             ce_dimension_anchors_detached: dims.anchors_detached,
             ce_dimension_sidecar_newer: dims.sidecar_newer,
-            separations: self.page_import_separations(),
+            separations: pdfcer_pageops::verbs::page_import_separations(self),
         })
     }
 
@@ -12277,20 +12230,7 @@ impl EditSession {
         }
     }
 
-    /// Copy one source object, and everything it references, into this
-    /// session at fresh object numbers.
-    ///
-    /// Returns the new identity of `id`. Idempotent per object: `mapping`
-    /// is consulted first, so a resource shared by two imported pages is
-    /// copied **once** and both pages point at the same copy — which is
-    /// also what stops a cyclic reference from recursing forever, because
-    /// the mapping entry is inserted **before** the children are walked.
-    ///
-    /// Stream payloads are re-staged into this session's buffer (R45) and
-    /// given a span in the session's coordinate system. A copied stream
-    /// that kept its source span would slice this document's bytes at an
-    /// offset that means nothing here — the classic cross-document span
-    /// mis-slice.
+    /// [`pdfcer_pageops::verbs::import_object`] over this session.
     fn import_object(
         &mut self,
         source: &DocumentView<'_>,
@@ -12298,31 +12238,12 @@ impl EditSession {
         mapping: &mut BTreeMap<ObjId, ObjId>,
         scratch: &mut BTreeMap<ObjId, Object>,
     ) -> Result<ObjId, EditError> {
-        if let Some(existing) = mapping.get(&id) {
-            return Ok(*existing);
-        }
-        let new_id = ObjId::new(self.alloc_number()?, 0);
-        // Inserted BEFORE the walk. A page whose resources refer back to
-        // it — legal, and real in the wild — would otherwise recurse until
-        // the stack ran out.
-        mapping.insert(id, new_id);
-
-        let Some(value) = source.graph().value(id) else {
-            // A dangling reference resolves to null (§7.3.10, "shall not
-            // be considered an error"), so it is copied as null rather
-            // than failing the whole insert.
-            scratch.insert(new_id, Object::Null);
-            return Ok(new_id);
-        };
-        let owned = value.clone();
-        let copied = self.import_value(source, &owned, mapping, scratch)?;
-        scratch.insert(new_id, copied);
-        Ok(new_id)
+        Ok(pdfcer_pageops::verbs::import_object(
+            self, source, id, mapping, scratch,
+        )?)
     }
 
-    /// The value half of [`Self::import_object`] — deep-copies a value,
-    /// replacing every reference with its imported counterpart. A value the
-    /// page barrier refuses (`page_import`) becomes `null`.
+    /// [`pdfcer_pageops::verbs::import_value`] over this session.
     fn import_value(
         &mut self,
         source: &DocumentView<'_>,
@@ -12330,98 +12251,9 @@ impl EditSession {
         mapping: &mut BTreeMap<ObjId, ObjId>,
         scratch: &mut BTreeMap<ObjId, Object>,
     ) -> Result<Object, EditError> {
-        Ok(self
-            .import_or_refuse(source, value, mapping, scratch)?
-            .unwrap_or(Object::Null))
-    }
-
-    /// [`Self::import_value`], with `None` for a value the page barrier
-    /// refuses: a reference to a page left behind, or an array holding one.
-    fn import_or_refuse(
-        &mut self,
-        source: &DocumentView<'_>,
-        value: &Object,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<Option<Object>, EditError> {
-        Ok(Some(match value {
-            Object::Reference(id) if !mapping.contains_key(id) && self.import_refuses(*id) => {
-                return Ok(None);
-            }
-            Object::Reference(id) => {
-                Object::Reference(self.import_object(source, *id, mapping, scratch)?)
-            }
-            Object::Array(items) => {
-                let redirected = self.import_struct_dest(source, items);
-                let items = redirected.as_deref().unwrap_or(items);
-                let mut out = Vec::with_capacity(items.len());
-                for item in items {
-                    let Some(copied) = self.import_or_refuse(source, item, mapping, scratch)?
-                    else {
-                        return Ok(None);
-                    };
-                    out.push(copied);
-                }
-                Object::Array(out)
-            }
-            Object::Dict(dict) => Object::Dict(self.import_dict(source, dict, mapping, scratch)?),
-            Object::Stream(stream) => {
-                let dict = self.import_dict(source, &stream.dict, mapping, scratch)?;
-                // `None` means the span could not be served — a logic
-                // error rather than a data error (see
-                // `StreamSource::slice`). An empty payload keeps the
-                // object well-formed instead of failing the whole insert
-                // on one unreadable stream.
-                let bytes: Vec<u8> = source
-                    .source()
-                    .slice(stream.data_span)
-                    .unwrap_or(&[])
-                    .to_vec();
-                let span = self.stage_bytes(&bytes);
-                Object::Stream(Stream {
-                    dict,
-                    data_span: span,
-                })
-            }
-            other => other.clone(),
-        }))
-    }
-
-    /// Dictionary half of the import walk, split out so `/Parent` is
-    /// dropped in exactly one place.
-    fn import_dict(
-        &mut self,
-        source: &DocumentView<'_>,
-        dict: &Dict,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<Dict, EditError> {
-        let mut out = Dict::new();
-        for (key, item) in dict.iter() {
-            // `/Parent` is dropped from EVERY dictionary. On a page it
-            // points up the source's page tree, which must not come across;
-            // the caller re-points it. On a widget (§12.7.3.1) it points at
-            // the field, whose `/Kids` reach sibling widgets on pages that
-            // were not inserted. The field tree is carried separately, with
-            // that barrier (`insert_fields`), and re-parents what it claims;
-            // a widget it does not claim is counted in
-            // `InsertOutcome::orphaned_widgets`.
-            if key.as_bytes() == b"Parent" {
-                continue;
-            }
-            if self.import_holds(dict, key) {
-                out.insert(key.clone(), Object::Null);
-                continue;
-            }
-            let Some(key) = self.import_key(dict, key) else {
-                continue;
-            };
-            // A refused entry is dropped: §7.3.7 makes it the same as null.
-            if let Some(copied) = self.import_or_refuse(source, item, mapping, scratch)? {
-                out.insert(key, copied);
-            }
-        }
-        Ok(out)
+        Ok(pdfcer_pageops::verbs::import_value(
+            self, source, value, mapping, scratch,
+        )?)
     }
 
     /// Follow a reference chain over the session's own view (§7.3.10).

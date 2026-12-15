@@ -6,6 +6,7 @@
 
 mod boxes;
 mod delete;
+mod import;
 mod labels;
 mod page_boxes;
 mod reorder;
@@ -16,6 +17,10 @@ mod tabs;
 
 pub use boxes::{resize_pages, set_crop_boxes, set_media_box, set_media_boxes};
 pub use delete::delete_pages_with_labels;
+pub use import::{
+    PageImportGuard, PageImportHost, PageImportReport, begin_page_import, import_object,
+    import_pages, import_value, page_import_report, page_import_separations,
+};
 pub use labels::{clear_page_labels, set_named_pages, set_page_labels};
 pub use page_boxes::set_page_boxes;
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};

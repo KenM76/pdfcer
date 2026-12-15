@@ -113,7 +113,6 @@ mod test_pdf;
 /// [`edit::EditSession::add_svg`].
 #[cfg(feature = "svg-import")]
 pub use pdfcer_import::svg_import;
-use pdfcer_structure::struct_page;
 pub use pdfcer_structure::{structure, table_detect};
 pub mod text_edit;
 pub use pdfcer_preflight::transparency;
