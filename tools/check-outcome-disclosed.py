@@ -116,7 +116,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The structs whose fields are disclosures. Grown by hand — see the module
 # docstring on why this is not auto-discovered from the `*Outcome` suffix.
 OUTCOME_STRUCTS: list[tuple[str, str]] = [
-    ("crates/pdfcer-forms/src/verbs/author_spec.rs", "FieldAuthorOutcome"),
+    ("crates/pdfcer-forms/src/verbs/author_outcome.rs", "FieldAuthorOutcome"),
     ("crates/pdfcer-pageops/src/outcome.rs", "InsertOutcome"),
     ("crates/pdfcer-pageops/src/outcome.rs", "MergeOutcome"),
     ("crates/pdfcer-dimension/src/verbs/vertex.rs", "VertexOutcome"),

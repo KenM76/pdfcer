@@ -35,7 +35,6 @@ file pdfcer-forms/src/formclip.rs | 972
 file pdfcer-forms/src/forms.rs | 3250
 file pdfcer-forms/src/forms_author.rs | 874
 file pdfcer-forms/src/verbs/author_kernel.rs | 1268
-file pdfcer-forms/src/verbs/author_spec.rs | 1976
 file pdfcer-function/src/function.rs | 3393
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1743

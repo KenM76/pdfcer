@@ -9,9 +9,17 @@
 
 mod acroform;
 pub mod appearance;
+pub mod author_appearance;
 pub mod author_button;
 pub mod author_choice;
+pub mod author_choice_opts;
 pub mod author_kernel;
+pub mod author_new_check;
+pub mod author_new_choice;
+pub mod author_new_push;
+pub mod author_new_radio;
+pub mod author_new_text;
+pub mod author_outcome;
 pub mod author_spec;
 pub mod author_text;
 mod button;
