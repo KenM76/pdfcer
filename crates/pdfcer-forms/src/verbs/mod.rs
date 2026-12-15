@@ -38,6 +38,8 @@ mod guard;
 mod host;
 pub mod insert_fields;
 pub mod link;
+pub mod markup_ap;
+pub mod markup_rebake_keys;
 mod outcome;
 mod pending;
 pub mod property_redraw;

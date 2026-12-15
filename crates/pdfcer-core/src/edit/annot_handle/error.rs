@@ -68,6 +68,7 @@ impl From<A> for EditError {
                 expected,
                 got,
             },
+            A::AppearanceHasStates { id } => Self::AppearanceHasStates { id },
         }
     }
 }

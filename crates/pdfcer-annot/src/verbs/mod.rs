@@ -117,6 +117,9 @@ pub enum AnnotEditError {
         expected: usize,
         got: usize,
     },
+    AppearanceHasStates {
+        id: ObjId,
+    },
 }
 
 impl From<PageTreeError> for AnnotEditError {
