@@ -81,7 +81,7 @@ impl FormsMut<'_> {
     ///    previous iteration changed.
     ///
     /// Instead the whole removal set is computed first and committed once.
-    /// [`EditSession::remove_fields_from_form`] already takes a slice and already
+    /// `remove_fields_from_form` already takes a slice and already
     /// computes the recursive emptied-parent fixed point **before** any
     /// write, so the grouping nodes — including the named one — are pruned
     /// by the machinery that exists rather than by a second traversal that
