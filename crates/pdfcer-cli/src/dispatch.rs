@@ -4928,25 +4928,18 @@ pub(crate) fn run() -> ExitCode {
                 exit::EDIT_REFUSED
             }
         },
-        Command::ScalePages {
-            input,
-            pages,
-            size,
-            scale_mode,
-            orientation,
-            output,
-            mode,
-            verify_undo,
-        } => cmd_scale_pages(
-            &input,
-            &pages,
-            &size,
-            scale_mode,
-            orientation,
-            &output,
-            mode,
-            verify_undo,
+        Command::ScalePages(a) => cmd_scale_pages(
+            &a.input,
+            &a.pages,
+            &a.size,
+            a.scale_mode,
+            a.orientation,
+            &a.output,
+            a.mode,
+            a.verify_undo,
+            a.shared.shared_measure,
         ),
+        Command::MatchingMeasures(a) => crate::scale_measure_cmd::cmd_matching_measures(&a),
         Command::SetInfo {
             input,
             title,

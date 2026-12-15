@@ -1,5 +1,7 @@
 //! Why a page scale is refused before anything is written.
 
+use pdfcer_model::object::ObjId;
+
 /// A refusal of `pdfcer_core::edit::PageOpsMut::scale_pages` that the operator
 /// can act on; each is raised before any page is rewritten, so the document
 /// is unchanged.
@@ -19,6 +21,44 @@ pub enum ScaleRefusal {
         page_index + 1
     )]
     Redaction {
+        /// 0-based page index.
+        page_index: usize,
+    },
+
+    /// A measurement scale on a selected page would, at the new size, hold a
+    /// conversion factor a PDF real cannot write (out of range, or rounded
+    /// to zero).
+    #[error(
+        "page {} has a measurement scale that the new size would turn into a number a PDF \
+         cannot hold",
+        page_index + 1
+    )]
+    MeasureFactor {
+        /// 0-based page index.
+        page_index: usize,
+    },
+    /// The measure chosen to reuse is not a rectilinear measure.
+    #[error("object {} is not a rectilinear measure, so it cannot be reused", object.num)]
+    ReuseNotAMeasure {
+        /// The object asked for.
+        object: ObjId,
+    },
+    /// The measure chosen to reuse does not carry the conversion factor (or
+    /// unit) page `page_index` needs after scaling.
+    #[error(
+        "object {} does not carry the measurement scale page {} needs after scaling",
+        object.num,
+        page_index + 1
+    )]
+    ReuseMismatch {
+        /// The object asked for.
+        object: ObjId,
+        /// 0-based page index.
+        page_index: usize,
+    },
+    /// A measurement scale could not be copied.
+    #[error("page {} has a measurement scale that could not be copied", page_index + 1)]
+    MeasureNotCopied {
         /// 0-based page index.
         page_index: usize,
     },

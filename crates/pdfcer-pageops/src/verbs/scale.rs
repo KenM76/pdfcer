@@ -6,13 +6,17 @@ use pdfcer_forms::annot_author::rect_array;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::{self, Page, PageSlot};
 use pdfcer_session::apply::{self, SessionHost};
+use pdfcer_session::carry::clone_then_patch;
+use pdfcer_session::clip::Closure;
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
 use super::boxes::normalize_media_box;
 use super::{PageEditError, check_certification, distinct_sorted};
-use crate::{scale, scale_patterns};
+use crate::scale_refusal::ScaleRefusal;
+use crate::shared_measure::SharedMeasure;
+use crate::{scale, scale_patterns, shared_measure};
 
 /// `PageOpsMut::scale_pages`. `ce_annots` names the annotations of the
 /// host's ce dimensions, which refuse a scale; it is asked only once there
@@ -41,6 +45,7 @@ pub fn scale_pages<H: SessionHost + ?Sized>(
     let ce_annots = ce_annots(host);
 
     let mut work = ScaleWork::new(*request, ce_annots);
+    work.outside = shared_measure::outside_users(host.core(), &pages, &targets);
     for &index in &targets {
         if let Some(page) = pages.get(index) {
             work.refuse_unmovable_redactions(host.core(), index, page)?;
@@ -55,7 +60,7 @@ pub fn scale_pages<H: SessionHost + ?Sized>(
                     index,
                     count: pages.len(),
                 })?;
-        work.scale_page(host.core(), index, page, slot)?;
+        work.scale_page(host.core_mut(), index, page, slot)?;
     }
     work.retarget_destinations(host.core());
 
@@ -84,6 +89,13 @@ struct ScaleWork {
     pending: BTreeMap<ObjId, Object>,
     /// Shared objects already visited.
     seen: HashSet<ObjId>,
+    /// Measures a page outside the selection also uses.
+    outside: HashSet<ObjId>,
+    /// What each (measure, new factor) pair became.
+    measures: HashMap<(ObjId, u64), ObjId>,
+    /// The factor each measure was rescaled in place at.
+    in_place: HashMap<ObjId, u64>,
+    page_index: usize,
     placements: HashMap<ObjId, scale::PagePlacement>,
     /// Per page with contents: its id, the prefix stream, its `/Contents`.
     contents: Vec<(ObjId, Vec<u8>, Vec<Object>)>,
@@ -110,6 +122,10 @@ impl ScaleWork {
             ce_annots,
             pending: BTreeMap::new(),
             seen: HashSet::new(),
+            outside: HashSet::new(),
+            measures: HashMap::new(),
+            in_place: HashMap::new(),
+            page_index: 0,
             placements: HashMap::new(),
             contents: Vec::new(),
             patterns: Vec::new(),
@@ -120,12 +136,13 @@ impl ScaleWork {
     /// Plan one page's rewrite.
     fn scale_page(
         &mut self,
-        core: &SessionCore,
+        core: &mut SessionCore,
         index: usize,
         page: &Page,
         slot: &PageSlot,
     ) -> Result<(), PageEditError> {
         let id = page.id;
+        self.page_index = index;
         let Object::Dict(mut dict) = read(core, &self.pending, &Object::Reference(id)) else {
             return Err(PageEditError::NotADictionary { id, key: "Scale" });
         };
@@ -139,9 +156,9 @@ impl ScaleWork {
         scale_boxes(&mut dict, slot, placement.target);
 
         let (annotations, mut measures) =
-            self.scale_annotations(core, &mut dict, annots, &placement);
+            self.scale_annotations(core, &mut dict, annots, &placement)?;
         for (key, is_viewport) in [(&b"VP"[..], true), (b"B", false)] {
-            measures += self.scale_regions(core, &mut dict, key, is_viewport, &placement);
+            measures += self.scale_regions(core, &mut dict, key, is_viewport, &placement)?;
         }
         let existing = self.content_items(core, &dict);
         if !existing.is_empty() {
@@ -244,50 +261,157 @@ impl ScaleWork {
         Ok((source, placement))
     }
 
-    /// Rescale a `/Measure` held in `holder`: an indirect one goes to
-    /// `pending` once, a direct one is replaced in place. Returns whether
-    /// one was rescaled.
-    fn rescale_measure(&mut self, core: &SessionCore, holder: &mut Dict, factor: f64) -> bool {
+    /// Settle the `/Measure` held in `holder` for a page scaled by
+    /// `factor`: rescale it in place when only scaled pages use it, else
+    /// copy it or reuse another (see [`SharedMeasure`]). Returns whether
+    /// this call changed what the holder measures.
+    fn rescale_measure(
+        &mut self,
+        core: &mut SessionCore,
+        holder: &mut Dict,
+        factor: f64,
+    ) -> Result<bool, PageEditError> {
         let Some(m) = holder.get(b"Measure").cloned() else {
-            return false;
+            return Ok(false);
         };
-        if let Some(mid) = m.as_reference()
-            && !self.seen.insert(mid)
-        {
-            return false;
+        let key = m.as_reference().map(|mid| (mid, factor.to_bits()));
+        if let Some(target) = key.and_then(|k| self.measures.get(&k).copied()) {
+            if Some(target) != m.as_reference() {
+                holder.insert(Name::from(b"Measure"), Object::Reference(target));
+            }
+            return Ok(false);
         }
-        let resolved = read(core, &self.pending, &m);
-        let Some(md) = resolved.as_dict() else {
-            return false;
+        let source = match m.as_reference() {
+            Some(mid) => core.value(mid).cloned().unwrap_or(Object::Null),
+            None => m.clone(),
         };
-        let outcome = scale::scale_measure(&|o| read(core, &self.pending, o), md, factor);
-        match outcome {
+        let Some(md) = source.as_dict() else {
+            return Ok(false);
+        };
+        let resolve = |o: &Object| read(core, &self.pending, o);
+        let new = match scale::scale_measure(&resolve, md, factor) {
+            Ok(Some(new)) => new,
+            Ok(None) => {
+                self.remember(key, m.as_reference());
+                return Ok(false);
+            }
             Err(()) => {
                 self.report.geo_measures_unchanged += 1;
-                false
+                self.remember(key, m.as_reference());
+                return Ok(false);
             }
-            Ok(None) => false,
-            Ok(Some(new)) => {
-                match m.as_reference() {
-                    Some(mid) => {
-                        self.pending.insert(mid, Object::Dict(new));
-                    }
-                    None => holder.insert(Name::from(b"Measure"), Object::Dict(new)),
-                }
-                true
+        };
+        if !shared_measure::representable(&resolve, md, &new) {
+            return Err(ScaleRefusal::MeasureFactor {
+                page_index: self.page_index,
             }
+            .into());
         }
+        let Some(mid) = m.as_reference() else {
+            holder.insert(Name::from(b"Measure"), Object::Dict(new));
+            self.report.measures_rescaled_in_place += 1;
+            return Ok(true);
+        };
+        let bits = factor.to_bits();
+        let shared =
+            self.outside.contains(&mid) || self.in_place.get(&mid).is_some_and(|f| *f != bits);
+        if !shared {
+            self.pending.insert(mid, Object::Dict(new));
+            self.in_place.insert(mid, bits);
+            self.measures.insert((mid, bits), mid);
+            self.report.measures_rescaled_in_place += 1;
+            return Ok(true);
+        }
+        let target = match self.request.shared_measure {
+            SharedMeasure::Reuse(rid) => {
+                self.check_reusable(core, rid, md, &new)?;
+                self.report.measures_reused += 1;
+                rid
+            }
+            _ => self.copy_measure(core, mid, factor)?,
+        };
+        self.measures.insert((mid, bits), target);
+        holder.insert(Name::from(b"Measure"), Object::Reference(target));
+        Ok(true)
+    }
+
+    /// Record that `key` needs no change.
+    fn remember(&mut self, key: Option<(ObjId, u64)>, id: Option<ObjId>) {
+        if let Some((k, id)) = key.zip(id) {
+            self.measures.insert(k, id);
+        }
+    }
+
+    /// Refuse unless measure `rid` already carries the factor and unit of
+    /// `new`, the rescaled form of `old`.
+    fn check_reusable(
+        &self,
+        core: &SessionCore,
+        rid: ObjId,
+        old: &Dict,
+        new: &Dict,
+    ) -> Result<(), PageEditError> {
+        let resolve = |o: &Object| read(core, &self.pending, o);
+        let Some((c, unit)) = core
+            .value(rid)
+            .and_then(Object::as_dict)
+            .and_then(|d| shared_measure::rectilinear(&resolve, d))
+        else {
+            return Err(ScaleRefusal::ReuseNotAMeasure { object: rid }.into());
+        };
+        let wanted = shared_measure::rectilinear(&resolve, new);
+        let units_agree = shared_measure::rectilinear(&resolve, old)
+            .is_none_or(|(_, u)| u.is_none() || unit.is_none() || u == unit);
+        if wanted.is_some_and(|(w, _)| shared_measure::factors_match(w, c)) && units_agree {
+            return Ok(());
+        }
+        Err(ScaleRefusal::ReuseMismatch {
+            object: rid,
+            page_index: self.page_index,
+        }
+        .into())
+    }
+
+    /// A rescaled copy of measure `mid` under a new object number, made by
+    /// cloning its values (no references) through the session's one carry.
+    fn copy_measure(
+        &mut self,
+        core: &mut SessionCore,
+        mid: ObjId,
+        factor: f64,
+    ) -> Result<ObjId, PageEditError> {
+        let page_index = self.page_index;
+        let not_copied = || PageEditError::from(ScaleRefusal::MeasureNotCopied { page_index });
+        let Object::Dict(flat) = shared_measure::flatten(core, &Object::Reference(mid), 0) else {
+            return Err(not_copied());
+        };
+        let view = core.view();
+        let mut closure = Closure::new(&view);
+        let copy =
+            clone_then_patch(&flat, &mut closure, &[], Vec::new()).map_err(|_| not_copied())?;
+        let rescaled = scale::scale_measure(&|o| o.clone(), &copy, factor)
+            .ok()
+            .flatten()
+            .unwrap_or(copy);
+        let id = ObjId::new(
+            core.alloc_number()
+                .ok_or(PageEditError::ObjectNumbersExhausted)?,
+            0,
+        );
+        self.pending.insert(id, Object::Dict(rescaled));
+        self.report.measures_copied += 1;
+        Ok(id)
     }
 
     /// Move the page's annotations; how many moved and how many measures
     /// were rescaled.
     fn scale_annotations(
         &mut self,
-        core: &SessionCore,
+        core: &mut SessionCore,
         dict: &mut Dict,
         mut annots: Vec<Object>,
         placement: &scale::PagePlacement,
-    ) -> (usize, usize) {
+    ) -> Result<(usize, usize), PageEditError> {
         let (mut moved_count, mut measures) = (0, 0);
         let mut direct_changed = false;
         for entry in &mut annots {
@@ -302,7 +426,7 @@ impl ScaleWork {
             let out = scale::transform_annotation(&|o| read(core, &self.pending, o), ad, placement);
             let moved = out.is_some();
             let mut holder = out.unwrap_or_else(|| ad.clone());
-            if self.rescale_measure(core, &mut holder, placement.scale) {
+            if self.rescale_measure(core, &mut holder, placement.scale)? {
                 measures += 1;
             }
             if !moved && &holder == ad {
@@ -324,25 +448,25 @@ impl ScaleWork {
         if direct_changed {
             self.put_array(dict, b"Annots", annots);
         }
-        (moved_count, measures)
+        Ok((moved_count, measures))
     }
 
     /// Move the page's viewports (`/VP`, Table 265) or article beads (`/B`,
     /// Table 162); how many measures were rescaled.
     fn scale_regions(
         &mut self,
-        core: &SessionCore,
+        core: &mut SessionCore,
         dict: &mut Dict,
         key: &[u8],
         is_viewport: bool,
         placement: &scale::PagePlacement,
-    ) -> usize {
+    ) -> Result<usize, PageEditError> {
         let mut measures = 0;
         let Some(held) = dict.get(key) else {
-            return measures;
+            return Ok(measures);
         };
         let Object::Array(mut items) = read(core, &self.pending, held) else {
-            return measures;
+            return Ok(measures);
         };
         let mut direct = false;
         for item in &mut items {
@@ -363,7 +487,7 @@ impl ScaleWork {
             let Some(mut moved) = moved else {
                 continue;
             };
-            if is_viewport && self.rescale_measure(core, &mut moved, placement.scale) {
+            if is_viewport && self.rescale_measure(core, &mut moved, placement.scale)? {
                 measures += 1;
             }
             match iid {
@@ -379,7 +503,7 @@ impl ScaleWork {
         if direct {
             self.put_array(dict, key, items);
         }
-        measures
+        Ok(measures)
     }
 
     /// Put `items` back where `dict`'s `key` holds its array.

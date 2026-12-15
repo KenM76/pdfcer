@@ -1235,34 +1235,11 @@ pub(crate) enum Command {
     /// `--size` takes a sheet name (`a0`…`a6`, `letter`, `legal`,
     /// `tabloid`, `executive`, `ansi-a`…`ansi-e`) or `WIDTHxHEIGHT` in
     /// points, e.g. `595x842`.
-    ScalePages {
-        /// Input PDF.
-        input: PathBuf,
-        /// Which pages, 1-based: `3`, `1,4,7`, `2-5`, or `all`.
-        #[arg(long, default_value = "all", value_name = "SPEC")]
-        pages: String,
-        /// Target sheet: a name (`a4`, `letter`, …) or `WIDTHxHEIGHT` in
-        /// points.
-        #[arg(long, value_name = "NAME|WxH")]
-        size: String,
-        /// `fit` leaves a margin; `fill` covers the sheet and crops.
-        #[arg(long, value_enum, default_value_t = ScaleModeArg::Fit)]
-        scale_mode: ScaleModeArg,
-        /// `match` turns the target to each page's orientation (portrait
-        /// stays portrait); `exact` uses it as given.
-        #[arg(long, value_enum, default_value_t = ScaleOrientationArg::Match)]
-        orientation: ScaleOrientationArg,
-        /// Output path. Naming the input replaces it; otherwise the input is not modified.
-        #[arg(short, long)]
-        output: PathBuf,
-        /// Which save path to use.
-        #[arg(long, value_enum, default_value_t = SaveMode::Incremental)]
-        mode: SaveMode,
-        /// Also verify that undoing the edit reproduces the input file
-        /// byte for byte (ARCHITECTURE.md §11.1). Costs one extra save.
-        #[arg(long)]
-        verify_undo: bool,
-    },
+    ScalePages(crate::scale_measure_cmd::ScalePagesArgs),
+
+    /// List the existing measurement scales whose factor equals `--factor`
+    /// (read-only), for `scale-pages --shared-measure reuse=N`.
+    MatchingMeasures(crate::scale_measure_cmd::MatchingMeasuresArgs),
 
     /// Set or remove document information entries (§14.3.3), keeping the
     /// XMP metadata packet in step.

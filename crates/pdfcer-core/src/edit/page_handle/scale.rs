@@ -1,6 +1,6 @@
 //! Scaling pages and their content.
 
-use super::PageOpsMut;
+use super::{PageOps, PageOpsMut};
 use crate::edit::*;
 
 impl PageOpsMut<'_> {
@@ -33,8 +33,22 @@ impl PageOpsMut<'_> {
     /// scaled page (`/XYZ`, `/FitH`, `/FitV`, `/FitR` and the `B` forms),
     /// wherever it sits. Each is written only if it changed.
     ///
+    /// **Shared measurement scales.** A `/Measure` that only scaled pages
+    /// use is rescaled in place. One a page outside `indices` also uses
+    /// (or that two scaled pages need at different factors) is never
+    /// rescaled in place, so the unscaled page keeps measuring as before:
+    /// [`SharedMeasure::NewCopy`](crate::pageops::SharedMeasure) (the
+    /// default) gives the scaled pages a rescaled copy;
+    /// [`SharedMeasure::Reuse`](crate::pageops::SharedMeasure) points them
+    /// at an existing measure that already carries the new factor (list the
+    /// candidates with [`PageOps::matching_measures`]). Choose with
+    /// [`ScaleRequest::with_shared_measure`](crate::pageops::ScaleRequest::with_shared_measure).
+    /// A viewport or annotation object itself shared with an unscaled page
+    /// is still moved in place.
+    ///
     /// The report gives, per page, the scale factor, offset and mode (rule
-    /// 4) plus counts of what moved, and names geospatial measures left
+    /// 4) plus counts of what moved, how many measures were rescaled in
+    /// place, copied and reused, and names geospatial measures left
     /// unchanged.
     ///
     /// `indices` is sorted and de-duplicated. An empty selection is a
@@ -51,6 +65,10 @@ impl PageOpsMut<'_> {
     /// - [`EditError::ScaleRefused`] — a selected page carries a
     ///   `/Redact` mark whose `/Rect` or `/QuadPoints` cannot be mapped in
     ///   full to numbers a PDF real can hold.
+    /// - [`EditError::ScaleRefused`] also for a measurement scale the new
+    ///   size would turn into a number a PDF cannot hold, and for a
+    ///   `Reuse` target that is not a rectilinear measure or does not carry
+    ///   the factor a page needs.
     /// - [`EditError::CertificationForbidsChange`], as
     ///   [`EditSession::rotate_pages`].
     /// - [`EditError::PageOutOfRange`], [`EditError::PageTree`],
@@ -95,6 +113,30 @@ impl PageOpsMut<'_> {
                     .filter_map(|d| d.annot)
                     .collect()
             },
+        )?)
+    }
+}
+
+impl PageOps<'_> {
+    /// The existing measurement scales (indirect `/Measure` objects used by
+    /// a page's viewports or annotations) whose rectilinear conversion
+    /// factor equals `factor` within [`FACTOR_TOLERANCE`](crate::pageops::shared_measure::FACTOR_TOLERANCE), for choosing a
+    /// [`SharedMeasure::Reuse`](crate::pageops::SharedMeasure) target.
+    /// Read-only.
+    ///
+    /// `factor` is the number the scaled page's `/X` first number format
+    /// would carry: the present `/C` divided by the page's scale.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::PageTree`] when the page tree cannot be walked.
+    pub fn matching_measures(
+        &self,
+        factor: f64,
+    ) -> Result<Vec<crate::pageops::MatchingMeasure>, EditError> {
+        Ok(crate::pageops::matching_measures(
+            &self.session.core,
+            factor,
         )?)
     }
 }

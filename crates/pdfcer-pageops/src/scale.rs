@@ -22,6 +22,8 @@ use std::collections::HashMap;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 
+use crate::shared_measure::SharedMeasure;
+
 /// How content meets a target whose aspect ratio differs from the page's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ScaleMode {
@@ -59,6 +61,8 @@ pub struct ScaleRequest {
     pub mode: ScaleMode,
     /// Match each page's orientation, or use the size exactly.
     pub orientation: OrientationPolicy,
+    /// What to do with a `/Measure` shared with a page that is not scaled.
+    pub shared_measure: SharedMeasure,
 }
 
 impl ScaleRequest {
@@ -70,6 +74,7 @@ impl ScaleRequest {
             height,
             mode: ScaleMode::default(),
             orientation: OrientationPolicy::default(),
+            shared_measure: SharedMeasure::default(),
         }
     }
 
@@ -77,6 +82,15 @@ impl ScaleRequest {
     #[must_use]
     pub fn with_mode(self, mode: ScaleMode) -> Self {
         Self { mode, ..self }
+    }
+
+    /// The same request with another choice for shared measures.
+    #[must_use]
+    pub fn with_shared_measure(self, shared_measure: SharedMeasure) -> Self {
+        Self {
+            shared_measure,
+            ..self
+        }
     }
 
     /// The same request with another orientation policy.
@@ -183,6 +197,14 @@ pub struct ScaleReport {
     /// their mapping is a point-to-coordinate registration, not a linear
     /// factor, and rescaling it is not attempted.
     pub geo_measures_unchanged: usize,
+    /// Measures only scaled pages use, rescaled in place.
+    pub measures_rescaled_in_place: usize,
+    /// Measures shared with an unscaled page (or needed at two factors),
+    /// copied for the scaled pages and the copy rescaled.
+    pub measures_copied: usize,
+    /// Shared measures the scaled pages now point at an existing, matching
+    /// measure instead.
+    pub measures_reused: usize,
     /// Page-level patterns whose `/Matrix` could not be read, left as they
     /// were; their fills keep the old scale and offset.
     pub patterns_unchanged: usize,

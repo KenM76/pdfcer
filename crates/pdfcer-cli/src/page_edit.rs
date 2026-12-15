@@ -357,6 +357,7 @@ pub(crate) fn cmd_scale_pages(
     output: &Path,
     mode: SaveMode,
     verify_undo: bool,
+    shared: pdfcer_core::pageops::SharedMeasure,
 ) -> u8 {
     use pdfcer_core::pageops::{OrientationPolicy, ScaleMode, ScaleRequest};
 
@@ -368,6 +369,7 @@ pub(crate) fn cmd_scale_pages(
         }
     };
     let request = ScaleRequest::new(width, height)
+        .with_shared_measure(shared)
         .with_mode(match scale_mode {
             ScaleModeArg::Fit => ScaleMode::Fit,
             ScaleModeArg::Fill => ScaleMode::Fill,
@@ -425,20 +427,7 @@ pub(crate) fn cmd_scale_pages(
             },
         );
     }
-    if report.patterns_unchanged > 0 {
-        eprintln!(
-            "pdfcer: note: {} pattern(s) left as they were; their /Matrix could not be read, \
-             so their fills keep the old scale and offset",
-            report.patterns_unchanged
-        );
-    }
-    if report.geo_measures_unchanged > 0 {
-        eprintln!(
-            "pdfcer: note: {} geospatial measure dictionar(ies) left unchanged; their \
-             registration is not a linear factor pdfcer can rescale",
-            report.geo_measures_unchanged
-        );
-    }
+    crate::scale_measure_cmd::print_notes(&report);
 
     let outcome = match save_edited(
         &mut session,
@@ -457,7 +446,7 @@ pub(crate) fn cmd_scale_pages(
         "scale-pages {} pages {pages} mode={} -> {}; \
 size={width:.4}x{height:.4} scale_mode={} pages_scaled={} orientation_turned={flipped} \
 annotations={annotations} measures={measures} destinations={} geo_unchanged={} \
-patterns={patterns} patterns_unchanged={} changed={} objects={} verbatim={} reserialized={} promoted={} appended={} out_bytes={} \
+patterns={patterns} patterns_unchanged={} {} changed={} objects={} verbatim={} reserialized={} promoted={} appended={} out_bytes={} \
 undo_verified={} undo_identical={} delinearized={}",
         input.display(),
         mode.name(),
@@ -467,6 +456,7 @@ undo_verified={} undo_identical={} delinearized={}",
         report.destinations,
         report.geo_measures_unchanged,
         report.patterns_unchanged,
+        crate::scale_measure_cmd::summary_fields(&report),
         outcome.changed,
         r.objects_written,
         r.objects_verbatim,

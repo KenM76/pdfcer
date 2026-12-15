@@ -145,6 +145,12 @@ impl From<SeparationSplitRefused> for PageEditError {
     }
 }
 
+impl From<crate::scale_refusal::ScaleRefusal> for PageEditError {
+    fn from(e: crate::scale_refusal::ScaleRefusal) -> Self {
+        Self::ScaleRefused(e)
+    }
+}
+
 /// Refuse an encrypted document whose password does not grant `bit`.
 fn check_permission(core: &SessionCore, bit: PermissionBit) -> Result<(), PageEditError> {
     if encryption_forbids(&core.base, &[bit]) {

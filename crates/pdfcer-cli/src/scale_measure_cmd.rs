@@ -1,0 +1,139 @@
+//! `scale-pages --shared-measure` and `pdfcer matching-measures`: the
+//! operator's choice for a measurement scale (`/Measure`, ISO 32000-2 §12.9)
+//! that a scaled page shares with a page left alone, and the read-only list
+//! of scales that could be reused. The scales are those of pdf dimensions
+//! (CAD-exported) or ce dimensions (pdfcer-authored).
+
+use std::path::PathBuf;
+
+use pdfcer_core::object::ObjId;
+use pdfcer_core::pageops::{ScaleReport, SharedMeasure};
+
+use super::*;
+
+/// `pdfcer scale-pages`'s arguments.
+#[derive(Debug, clap::Args)]
+pub(crate) struct ScalePagesArgs {
+    /// Input PDF.
+    pub input: PathBuf,
+    /// Which pages, 1-based: `3`, `1,4,7`, `2-5`, or `all`.
+    #[arg(long, default_value = "all", value_name = "SPEC")]
+    pub pages: String,
+    /// Target sheet: a name (`a4`, `letter`, …) or `WIDTHxHEIGHT` in
+    /// points.
+    #[arg(long, value_name = "NAME|WxH")]
+    pub size: String,
+    /// `fit` leaves a margin; `fill` covers the sheet and crops.
+    #[arg(long, value_enum, default_value_t = ScaleModeArg::Fit)]
+    pub scale_mode: ScaleModeArg,
+    /// `match` turns the target to each page's orientation (portrait
+    /// stays portrait); `exact` uses it as given.
+    #[arg(long, value_enum, default_value_t = ScaleOrientationArg::Match)]
+    pub orientation: ScaleOrientationArg,
+    /// Output path. Naming the input replaces it; otherwise the input is not modified.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// Which save path to use.
+    #[arg(long, value_enum, default_value_t = SaveMode::Incremental)]
+    pub mode: SaveMode,
+    /// Also verify that undoing the edit reproduces the input file
+    /// byte for byte (ARCHITECTURE.md §11.1). Costs one extra save.
+    #[arg(long)]
+    pub verify_undo: bool,
+    #[command(flatten)]
+    pub shared: SharedMeasureArgs,
+}
+
+/// What `scale-pages` does with a shared measurement scale.
+#[derive(Debug, Clone, Copy, clap::Args)]
+pub(crate) struct SharedMeasureArgs {
+    /// A scale a scaled page shares with a page that is not scaled:
+    /// `new` (default) copies it for the scaled pages, leaving the shared
+    /// one alone; `reuse=N` points the scaled pages at existing object N,
+    /// whose factor must already equal the new one (see `matching-measures`).
+    #[arg(long, value_name = "new|reuse=N", default_value = "new", value_parser = parse_choice)]
+    pub shared_measure: SharedMeasure,
+}
+
+fn parse_choice(text: &str) -> Result<SharedMeasure, String> {
+    if text == "new" {
+        return Ok(SharedMeasure::NewCopy);
+    }
+    let number = text
+        .strip_prefix("reuse=")
+        .and_then(|n| n.parse::<u32>().ok())
+        .filter(|n| *n > 0)
+        .ok_or("expected `new` or `reuse=<object number>`")?;
+    Ok(SharedMeasure::Reuse(ObjId::new(number, 0)))
+}
+
+/// `pdfcer matching-measures`: list the existing scales whose conversion
+/// factor equals `--factor`. Read-only.
+#[derive(Debug, clap::Args)]
+pub(crate) struct MatchingMeasuresArgs {
+    /// Input PDF. It is read, never changed.
+    pub input: PathBuf,
+    /// The conversion factor wanted (units per user-space unit), e.g. the
+    /// scale's present factor divided by the page scale.
+    #[arg(long, value_name = "NUMBER")]
+    pub factor: f64,
+}
+
+pub(crate) fn cmd_matching_measures(args: &MatchingMeasuresArgs) -> u8 {
+    let (_, session) = match open_for_edit(&args.input) {
+        Ok(pair) => pair,
+        Err(code) => return code,
+    };
+    let found = match session.page_ops().matching_measures(args.factor) {
+        Ok(found) => found,
+        Err(err) => return report_edit_error(&args.input, &err),
+    };
+    for m in &found {
+        let pages: Vec<String> = m.pages.iter().map(|p| (p + 1).to_string()).collect();
+        println!(
+            "measure {} factor={} unit={} pages={}",
+            m.id.num,
+            m.factor,
+            m.unit.as_deref().unwrap_or("?"),
+            pages.join(",")
+        );
+    }
+    println!(
+        "matching-measures {} factor={} matches={}",
+        args.input.display(),
+        args.factor,
+        found.len()
+    );
+    0
+}
+
+/// The notes `scale-pages` prints to stderr after the per-page lines.
+pub(crate) fn print_notes(report: &ScaleReport) {
+    if report.patterns_unchanged > 0 {
+        eprintln!(
+            "pdfcer: note: {} pattern(s) left as they were; their /Matrix could not be read, \
+             so their fills keep the old scale and offset",
+            report.patterns_unchanged
+        );
+    }
+    if report.geo_measures_unchanged > 0 {
+        eprintln!(
+            "pdfcer: note: {} geospatial measure dictionar(ies) left unchanged; their \
+             registration is not a linear factor pdfcer can rescale",
+            report.geo_measures_unchanged
+        );
+    }
+    eprintln!(
+        "pdfcer: measurement scales: {} rescaled in place, {} copied for the scaled pages \
+         (shared with unscaled pages), {} reused",
+        report.measures_rescaled_in_place, report.measures_copied, report.measures_reused
+    );
+}
+
+/// The `key=value` fields the `scale-pages` summary line carries for scales.
+pub(crate) fn summary_fields(report: &ScaleReport) -> String {
+    format!(
+        "measures_in_place={} measures_copied={} measures_reused={}",
+        report.measures_rescaled_in_place, report.measures_copied, report.measures_reused
+    )
+}
