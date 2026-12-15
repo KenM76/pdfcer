@@ -78,7 +78,7 @@ impl MarkupStyleSupport {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::edit::MarkupStyleSupport;
+    /// use pdfcer_annot::markup_note::MarkupStyleSupport;
     ///
     /// assert!(MarkupStyleSupport::for_subtype(b"Square").takes_border);
     /// assert!(!MarkupStyleSupport::for_subtype(b"Highlight").takes_border);
