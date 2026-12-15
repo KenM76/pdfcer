@@ -9,14 +9,14 @@
 mod attach;
 mod clip;
 mod detach;
-#[doc(hidden)]
-pub mod metadata_stage;
 pub mod layer_delete;
 pub mod layer_folder;
 pub mod layer_oc;
 pub mod layer_order;
 pub mod layer_plan;
 pub mod layer_props;
+#[doc(hidden)]
+pub mod metadata_stage;
 
 pub use attach::attach_file_with;
 pub use clip::{copy_attachment, cut_attachment, paste_attachment};

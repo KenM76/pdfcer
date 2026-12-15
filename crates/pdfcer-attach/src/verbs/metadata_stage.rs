@@ -45,11 +45,9 @@ pub fn stage_metadata(
             strip_metadata_key(core, st, *owner, &[b"AA", trigger])
         }
         Target::JsNames => {
-            let catalog = core
-                .trailer
-                .get(b"Root")
-                .and_then(Object::as_reference);
-            strip_metadata_key(core, 
+            let catalog = core.trailer.get(b"Root").and_then(Object::as_reference);
+            strip_metadata_key(
+                core,
                 st,
                 catalog.ok_or("no catalog")?,
                 &[b"Names", b"JavaScript"],
@@ -64,9 +62,7 @@ pub fn stage_metadata(
     }
 }
 
-fn stage_info(
-    core: &SessionCore,
-    key: &[u8], st: &mut Staged) -> Result<(), String> {
+fn stage_info(core: &SessionCore, key: &[u8], st: &mut Staged) -> Result<(), String> {
     match core.trailer.get(b"Info") {
         Some(Object::Reference(info)) => strip_metadata_key(core, st, *info, &[key]),
         Some(Object::Dict(_)) => {
@@ -99,9 +95,7 @@ fn stage_document_id(
         DocumentIdAction::Remove => {
             trailer.remove(b"ID").ok_or("already absent")?;
             if core.base.version().major >= 2 {
-                notes.push(
-                    "PDF 2.0 requires a file identifier; this file now has none".to_owned(),
-                );
+                notes.push("PDF 2.0 requires a file identifier; this file now has none".to_owned());
             }
         }
         _ => {
@@ -110,9 +104,7 @@ fn stage_document_id(
                 pdfcer_model::crypto::rng::array::<16>(),
             );
             let (Ok(a), Ok(b)) = pair else {
-                return Err(
-                    "no random source on this platform to make a new identifier".to_owned()
-                );
+                return Err("no random source on this platform to make a new identifier".to_owned());
             };
             let id = vec![Object::String(a.to_vec()), Object::String(b.to_vec())];
             trailer.insert(Name::from(b"ID"), Object::Array(id));
@@ -151,14 +143,8 @@ pub fn strip_metadata_key(
 }
 
 /// An `/Info` emptied by the removals is dropped from the trailer.
-pub fn drop_emptied_info(
-    core: &SessionCore,
-    st: &mut Staged) {
-    let Some(info) = core
-        .trailer
-        .get(b"Info")
-        .and_then(Object::as_reference)
-    else {
+pub fn drop_emptied_info(core: &SessionCore, st: &mut Staged) {
+    let Some(info) = core.trailer.get(b"Info").and_then(Object::as_reference) else {
         return;
     };
     let empty = st
@@ -173,7 +159,6 @@ pub fn drop_emptied_info(
         st.detached.push(Object::Reference(info));
     }
 }
-
 
 /// Commit the staged writes with every object they orphaned removed;
 /// returns how many were removed.
@@ -200,12 +185,15 @@ pub fn commit_metadata_edits<H: SessionHost + ?Sized>(host: &mut H, st: Staged) 
         })
         .collect();
     let trailer = st.trailer.map(|after| (host.core().trailer.clone(), after));
-    apply::commit(host, Command {
-        kind: CommandKind::RemoveMetadata,
-        objects,
-        removals,
-        trailer,
-    });
+    apply::commit(
+        host,
+        Command {
+            kind: CommandKind::RemoveMetadata,
+            objects,
+            removals,
+            trailer,
+        },
+    );
     freed
 }
 
@@ -230,9 +218,7 @@ pub fn orphaned_by(core: &SessionCore, st: &Staged) -> Vec<ObjId> {
     let live = reachable(&pending, &roots, &HashSet::new());
     candidates
         .into_iter()
-        .filter(|id| {
-            !live.contains(id) && !core.deleted.contains(id) && core.value(*id).is_some()
-        })
+        .filter(|id| !live.contains(id) && !core.deleted.contains(id) && core.value(*id).is_some())
         .collect()
 }
 

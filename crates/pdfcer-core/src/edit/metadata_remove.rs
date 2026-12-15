@@ -138,7 +138,13 @@ impl RedactionsMut<'_> {
         }
         let mut staged = stage::Staged::default();
         for (id, target) in direct {
-            let result = stage::stage_metadata(&this.core, &target, options, &mut staged, &mut out.disclosures);
+            let result = stage::stage_metadata(
+                &this.core,
+                &target,
+                options,
+                &mut staged,
+                &mut out.disclosures,
+            );
             stage::record(&mut out, id, result);
         }
         stage::drop_emptied_info(&this.core, &mut staged);

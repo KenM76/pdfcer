@@ -3,7 +3,6 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
 use super::optimize_cleanup::Fold;
 use super::{EditSession, LayerContentPolicy};
 use crate::doc_metadata::scan::value_bytes;
@@ -12,6 +11,7 @@ use crate::optimize::actions::{Rewrite, apply_rewrite};
 use crate::optimize::annots::{self, ListDrop};
 use crate::optimize::objects::{self, DiscardObject, ObjectDiscard, Strip};
 use crate::optimize::{OptimizeError, OptimizeSettings, smooth};
+use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
 
 /// What each class's discard costs the reader, in plan-note order.
 const NOTES: &[(DiscardObject, &str)] = &[
