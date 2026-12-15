@@ -4,6 +4,24 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1937th filing, amended) — `Pass 885.0`-`890.0` shipped: six `X161` crate moves; `891.0`, `892.0` filed
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's list):**
+- **`885.0`** (`a5b240d2`, `883ab7b4`, `6c117193`, `ced0b28b`, `e1e12da8`): layers -> `pdfcer-attach`; font embed / unembed command building -> `pdfcer-fontsub`; appearance regeneration, password purge, DR font promotion -> `pdfcer-forms`. Core 59,610 -> 58,028. A/B 690 cases, 0 diffs beyond 2 base-vs-base noise. Bates skipped (entangled with page labels).
+- **`887.0`** (`7de09236`, `9c747bbd`, `10917bea`, `cf349628`, `ec3f6c77`, `a58a770b`): stroke-style wrap, opacity-wrapper reuse, group / ungroup outcomes, form shapes, resource merge -> `pdfcer-vector`; metadata-removal staging -> `pdfcer-attach`; file-wide `arithmetic_side_effects` allows dropped. Core 58,028 -> 56,778. A/B 569 cases, 0 mismatches. Tests 6,136 passed.
+- **`886.0`** (`48ad753d`, `c77283b6`): page-import pipeline (`merge_document`, `insert_pages`, ce dimension and outline carry) -> `pdfcer-pageops` over `PageImportHost`; 651 net core lines freed (bar 150). A/B 721 cases, 34 mismatches all equal to base-vs-base noise (AES `enc-emptyuser.pdf`), 0 beyond. Tests 6,110 passed.
+- **`889.0`** (`d5818145`, `aa007693`, `4df98c61`): optimize clean-up planning and named-destination removal -> `pdfcer-optimize`; new edge `pdfcer-optimize` -> `pdfcer-pageops`. About 171 core lines. Partial: handle directories already delegators; `compare_marks` needs several host traits. No separate A/B.
+- **`888.0`** (`fb8cf5b3`, `45f2e050`, `17603d1e`, `dc26aa9d`): PDF/A attachment keys and default colour-space settlers -> `pdfcer-preflight` (~586 core lines); free-angle widget turns -> `pdfcer-forms` (~236). A/B 155 cases, head = base after masking base-vs-base noise. Skipped with measurements: `emf` / `svg` / `page_artwork`, `xfa_*`, `print_ready` and five more (need hosts or edges).
+- **`890.0`** (`8c22fd82`, `839c1c84`, `c0b045cf`): radio-widget regroup -> `pdfcer-forms` (456 net core lines). A/B 418 `move-widget-to-field` cases, 0 mismatches, base-vs-base 0. Remaining candidates each under the 150-line bar or blocked on a text-edit helper.
+- **Amended verify (engineer-reported, merged tree after `c0b045cf`):** all CI python gates, rustfmt, `cargo deny`, clippy, rustdoc, tests on 15 crates (35 green lines), 0 failed. **Core 59,610 -> 54,715 = -4,895** (`888.0` + `890.0`: 55,962 -> 54,715 = -1,247).
+- **`2ba6b2fd`:** fixed CI red on `d23eae9e` (README subcommand count 278 -> 279; arithmetic allow -> saturating ops; three fns documented).
+- **Verify (engineer-reported, merged tree):** all CI python gates, rustfmt, `cargo deny`, clippy `--all-targets --all-features`, rustdoc broken links, `cargo test --all-features` on 15 crates: green after `a58a770b` / `4df98c61`. **Core production lines 59,610 -> 55,962 = -3,648.**
+- Edited: `ROADMAP.md` (six Shipped entries; Next up head; Backlog `891.0`, `892.0`), `FEATURES.md` (one Implemented row; the interim Planned row folded into it), `NEXT_SESSION.md`. **Decisions:** none (next free 236). Next free Pass `893.0`.
+
+**Still in flight (Backlog):** `Pass 891.0` (vector / text moves via `ObjectHost` / `TextHost`), `892.0` (new `OptimizeHost`, `edit/optimize*.rs` -> `pdfcer-optimize`). No release in flight; all unreleased.
+
+**For next session:** run `tools/check-register-entry-size.py` and `tools/check-cited-commits-exist.py` (not run from here). `886.0`'s main move commit hash was not supplied; only `48ad753d` and `c77283b6` are cited. Read CI colour after the push. Next: `891.0`, `892.0`.
+
 ## 2026-12-15 (1936th filing) — `Pass 879.0`-`884.0` shipped: page-scale safety and shared-scale fixes, two more `X161` moves
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's commit file):**
