@@ -219,7 +219,7 @@ fn apply_ink_edit(
                 return Err(out_of_range(*after, count));
             }
             let at = placeable((at.x, at.y))?;
-            stroke.insert(after + 1, at);
+            stroke.insert(after.saturating_add(1), at);
         }
         InkEdit::RemovePoint { point, .. } => {
             let stroke = strokes.get_mut(stroke_index).ok_or_else(missing)?;
@@ -385,17 +385,17 @@ fn reshape_spec(
                 return Err(out_of_range(after, count));
             }
             let at = placeable((at.x, at.y))?;
-            points.insert(after + 1, at);
+            points.insert(after.saturating_add(1), at);
         }
         VertexEdit::Remove { index } => {
             if index >= count {
                 return Err(out_of_range(index, count));
             }
-            if count - 1 < minimum {
+            if count.saturating_sub(1) < minimum {
                 return Err(ReshapeError::ReshapeWouldBreachVertexFloor {
                     id,
                     subtype: subtype.to_owned(),
-                    remaining: count - 1,
+                    remaining: count.saturating_sub(1),
                     minimum,
                 });
             }
