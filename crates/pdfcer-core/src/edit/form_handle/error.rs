@@ -135,6 +135,17 @@ impl From<pdfcer_forms::verbs::FieldRefusal> for EditError {
             }
             A::CheckBoxOnStateInvalid { name } => Self::CheckBoxOnStateInvalid { name },
             A::ChoiceEditRequiresCombo => Self::ChoiceEditRequiresCombo,
+            A::ChoiceEditWithoutCombo { name } => Self::ChoiceEditWithoutCombo { name },
+            A::QuaddingInvalid { given } => Self::QuaddingInvalid { given },
+            A::FieldPropertyTypeMismatch {
+                name,
+                property,
+                field_type,
+            } => Self::FieldPropertyTypeMismatch {
+                name,
+                property,
+                field_type,
+            },
             A::ChoiceOptionDuplicate { value } => Self::ChoiceOptionDuplicate { value },
             A::RadioExportValueTaken { fqn, state } => Self::RadioExportValueTaken { fqn, state },
             A::RadioGroupUsesPositionalOpt { fqn } => Self::RadioGroupUsesPositionalOpt { fqn },

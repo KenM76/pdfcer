@@ -113,14 +113,6 @@ impl EditSession {
     }
 
     /// Delegates to the forms-crate body of the same name.
-    pub(crate) fn acroform_ensure_font_write(
-        &mut self,
-        font: pdfcer_fonts::fontdata::Std14,
-    ) -> Result<Option<Vec<ObjectWrite>>, EditError> {
-        Ok(pdfcer_forms::verbs::author_kernel::acroform_ensure_font_write(&mut self.core, font)?)
-    }
-
-    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn acroform_register_write(
         &self,
         field_id: ObjId,
@@ -158,12 +150,5 @@ impl EditSession {
         fonts: &[(pdfcer_fonts::fontdata::Std14, ObjId)],
     ) {
         pdfcer_forms::verbs::author_kernel::ensure_default_resources(af, fonts)
-    }
-
-    /// Delegates to the forms-crate body of the same name.
-    pub(crate) fn field_da_key(&self, app: &FieldAppearance) -> Result<Vec<u8>, EditError> {
-        Ok(pdfcer_forms::verbs::author_kernel::field_da_key(
-            &self.core, app,
-        )?)
     }
 }

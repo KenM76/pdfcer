@@ -32,6 +32,8 @@ pub mod button_look;
 pub mod button_redraw;
 mod choice;
 mod delete;
+pub mod field_edit;
+pub mod field_edit_types;
 pub mod field_paste;
 mod fill;
 mod guard;
@@ -207,20 +209,57 @@ pub enum WidgetRefusal {
 #[derive(Debug, Clone)]
 #[allow(missing_docs)] // each variant is documented on its EditError twin
 pub enum FieldRefusal {
-    AnnotsNotAnArray { page: ObjId },
+    AnnotsNotAnArray {
+        page: ObjId,
+    },
     Annot(pdfcer_annot::verbs::AnnotEditError),
     FieldNameEmpty,
-    TooltipDecisionRequired { name: String },
-    FieldRectDegenerate { w: f64, h: f64 },
-    FieldAuthoringRefusedXfa { name: String },
-    CombPreconditionUnmet { name: String, reason: &'static str },
-    FieldAppearanceOnMerge { name: String },
-    FieldFontNotInResources { name: String, available: String },
-    CheckBoxOnStateInvalid { name: String },
+    TooltipDecisionRequired {
+        name: String,
+    },
+    FieldRectDegenerate {
+        w: f64,
+        h: f64,
+    },
+    FieldAuthoringRefusedXfa {
+        name: String,
+    },
+    CombPreconditionUnmet {
+        name: String,
+        reason: &'static str,
+    },
+    FieldAppearanceOnMerge {
+        name: String,
+    },
+    FieldFontNotInResources {
+        name: String,
+        available: String,
+    },
+    CheckBoxOnStateInvalid {
+        name: String,
+    },
     ChoiceEditRequiresCombo,
-    ChoiceOptionDuplicate { value: String },
-    RadioExportValueTaken { fqn: String, state: String },
-    RadioGroupUsesPositionalOpt { fqn: String },
+    ChoiceEditWithoutCombo {
+        name: String,
+    },
+    QuaddingInvalid {
+        given: i64,
+    },
+    FieldPropertyTypeMismatch {
+        name: String,
+        property: &'static str,
+        field_type: String,
+    },
+    ChoiceOptionDuplicate {
+        value: String,
+    },
+    RadioExportValueTaken {
+        fqn: String,
+        state: String,
+    },
+    RadioGroupUsesPositionalOpt {
+        fqn: String,
+    },
 }
 
 impl From<FieldRefusal> for FormEditError {
