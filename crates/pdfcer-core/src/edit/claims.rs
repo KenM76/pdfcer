@@ -27,11 +27,6 @@ impl EditSession {
         Claims::new(self).commit_writes(kind, objects);
     }
 
-    /// A new profile object of `n` components, Flate-compressed.
-    pub(super) fn profile_stream(&mut self, id: ObjId, icc: &[u8], n: i64) -> ObjectWrite {
-        Claims::new(self).profile_stream(id, icc, n)
-    }
-
     /// A `/GTS_PDFA1` output intent: kept, shared from another intent, or
     /// `conversion`'s profile embedded when PDF/A accepts it.
     pub(super) fn settle_pdfa_intent(

@@ -19,6 +19,8 @@ pub mod fixup_plan;
 pub mod flatten;
 pub mod pdfa_annots;
 pub mod pdfa_claim;
+pub mod pdfa_defaults;
+pub mod pdfa_files;
 pub mod pdfx_claim;
 
 pub use pdfx_claim::name;
