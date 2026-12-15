@@ -83,7 +83,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
             if lifted.is_empty() {
                 continue;
             }
-            moved += lifted.len();
+            moved = moved.saturating_add(lifted.len());
             writes.extend(lifted.into_iter().map(|(spec_id, spec)| ObjectWrite {
                 id: spec_id,
                 before: None,
@@ -125,7 +125,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
                         Name::from(b"AFRelationship"),
                         Object::Name(Name::from(b"Unspecified")),
                     );
-                    t.relationships += 1;
+                    t.relationships = t.relationships.saturating_add(1);
                     changed = true;
                 }
                 t.associated.push(id);
@@ -164,12 +164,12 @@ fn lift_inline_specs<H: SessionHost + ?Sized>(
         }
         Object::Dict(d) => {
             for (_, v) in d.0.iter_mut() {
-                lift_inline_specs(claims, v, depth + 1, lifted)?;
+                lift_inline_specs(claims, v, depth.saturating_add(1), lifted)?;
             }
         }
         Object::Array(a) => {
             for v in a.iter_mut() {
-                lift_inline_specs(claims, v, depth + 1, lifted)?;
+                lift_inline_specs(claims, v, depth.saturating_add(1), lifted)?;
             }
         }
         _ => {}
@@ -302,7 +302,7 @@ fn settle_names(spec: &mut Dict, t: &mut Tally) -> bool {
         (Some(_), Some(_)) => false,
         (Some(f), None) => {
             spec.insert(Name::from(b"UF"), Object::String(f));
-            t.names += 1;
+            t.names = t.names.saturating_add(1);
             true
         }
         (None, Some(uf)) => {
@@ -317,11 +317,11 @@ fn settle_names(spec: &mut Dict, t: &mut Tally) -> bool {
                 })
                 .collect();
             spec.insert(Name::from(b"F"), Object::String(ascii));
-            t.names += 1;
+            t.names = t.names.saturating_add(1);
             true
         }
         (None, None) => {
-            t.unnamed += 1;
+            t.unnamed = t.unnamed.saturating_add(1);
             false
         }
     }

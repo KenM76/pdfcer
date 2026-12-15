@@ -158,7 +158,7 @@ fn default_space_edits<H: SessionHost + ?Sized>(
             _ => {}
         }
     }
-    let reached = shared.len() + holders.len();
+    let reached = shared.len().saturating_add(holders.len());
     let mut edits = BTreeMap::new();
     let mut colour_dicts = BTreeSet::new();
     for id in shared {
