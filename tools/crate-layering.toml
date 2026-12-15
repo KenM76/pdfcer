@@ -177,6 +177,11 @@ reason = "structure destinations resolve their structure element's page (struct_
 
 [[edge]]
 from = "pdfcer-optimize"
+to = "pdfcer-pageops"
+reason = "clean-up lists the named destinations nothing names with the destination resolver (references)"
+
+[[edge]]
+from = "pdfcer-optimize"
 to = "pdfcer-prepress"
 reason = "the object census recognises image XObjects the way the overprint walk does (is_image)"
 

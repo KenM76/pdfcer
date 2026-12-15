@@ -18,6 +18,7 @@ use pdfcer_model::object::{Dict, ObjId, Object, Stream};
 
 pub mod catalog;
 pub mod cleanup;
+pub mod cleanup_session;
 pub mod copies;
 pub mod live;
 pub mod matte;

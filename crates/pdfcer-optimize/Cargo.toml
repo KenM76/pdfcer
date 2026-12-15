@@ -36,6 +36,8 @@ pdfcer-fontsub.workspace = true
 pdfcer-import.workspace = true
 # Image colour-space component counts.
 pdfcer-redact.workspace = true
+# Named destinations the clean-up resolves and removes.
+pdfcer-pageops.workspace = true
 # Structure-element page lookup for structure destinations.
 pdfcer-structure.workspace = true
 # Image XObject recognition shared with the overprint walk.
