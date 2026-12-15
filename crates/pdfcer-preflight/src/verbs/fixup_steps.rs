@@ -187,7 +187,8 @@ fn step_hairlines<H: FixupHost>(
                 format!("Widened {} stroke(s) to {min} pt.", r.changed),
             );
             for (page, why) in r.skipped {
-                step.not_done.push(format!("Page {}: {why}", page.saturating_add(1)));
+                step.not_done
+                    .push(format!("Page {}: {why}", page.saturating_add(1)));
             }
             step.disclosures.extend(r.disclosures);
             step

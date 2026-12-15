@@ -106,7 +106,7 @@ impl EditSession {
         ua_title::write_pdfua_identification(self, part)
     }
 
-    /// [`validate_pdfua`] on the session as it stands. The header row
+    /// [`validate_pdfua`](crate::preflight::validate_pdfua) on the session as it stands. The header row
     /// (veraPDF 6.1-1) reads file bytes, which an edited session has none
     /// of; a save keeps the opened file's header, so that row is answered
     /// from the opened file.
