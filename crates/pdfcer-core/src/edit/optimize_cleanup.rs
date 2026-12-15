@@ -20,7 +20,6 @@ impl EditSession {
         cleanup_session::plan_cleanup(&self.core, options, notes)
     }
 
-
     /// Commit `plan`'s removals, folding each verb's entry into one undo
     /// entry. Returns the objects removed or rewritten. On a failure every
     /// clean-up already committed is undone.
