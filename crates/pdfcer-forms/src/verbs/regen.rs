@@ -143,7 +143,7 @@ pub fn regenerate_appearances<H: FormHost + ?Sized>(
             &PendingWidgetEdit::default(),
             &mut layout.display,
         )?;
-        regenerated += 1;
+        regenerated = regenerated.saturating_add(1);
         if let Some(ap_id) = merged_ap {
             fold_appearance(host.core(), field, ap_id, &mut objects);
         }

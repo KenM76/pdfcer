@@ -30,7 +30,7 @@ impl FormsMut<'_> {
     ///
     /// `/DV` is inheritable (Table 220), so "no default value is defined"
     /// means none anywhere up the `/Parent` chain — not merely none on this
-    /// dictionary. [`Field::default_value`] is already the resolved value, so
+    /// dictionary. [`crate::forms::Field::default_value`] is already the resolved value, so
     /// this reads it rather than the raw key. Testing the field's own dict
     /// instead would send every child with an inherited default down the
     /// removal branch and silently discard it.

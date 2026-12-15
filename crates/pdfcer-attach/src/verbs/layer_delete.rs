@@ -1,4 +1,5 @@
 //! The layer verbs that remove or fold groups away: delete, flatten, merge.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{BTreeMap, BTreeSet};
 
