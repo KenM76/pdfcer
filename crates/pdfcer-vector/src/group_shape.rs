@@ -290,6 +290,8 @@ pub struct FormUngroupOutcome {
     pub disclosures: Vec<String>,
 }
 
+/// A form XObject's `/BBox` as bounds; `None` when it is missing or not
+/// four numbers.
 pub fn form_bbox<G: ObjectGraph + ?Sized>(graph: &G, form_dict: &Dict) -> Option<Bounds> {
     let numbers: Option<Vec<f64>> = graph
         .resolve(form_dict.get(b"BBox")?)
@@ -315,6 +317,7 @@ pub fn shared_note(shared: bool) -> Vec<String> {
 }
 
 impl GroupOutcome {
+    /// Built only by the grouping verb; the struct is `#[non_exhaustive]`.
     #[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs
     #[must_use]
     pub const fn new(index: usize, form: ObjId, members: usize) -> Self {
@@ -327,6 +330,7 @@ impl GroupOutcome {
 }
 
 impl UngroupOutcome {
+    /// Built only by the ungrouping verb; the struct is `#[non_exhaustive]`.
     #[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs
     #[must_use]
     pub const fn new(indices: Range<usize>, form: ObjId, clipped: bool, renamed: usize) -> Self {
@@ -340,6 +344,7 @@ impl UngroupOutcome {
 }
 
 impl FormGroupOutcome {
+    /// Built only by the form-group verbs; the struct is `#[non_exhaustive]`.
     #[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs
     #[must_use]
     pub const fn new(
@@ -362,6 +367,7 @@ impl FormGroupOutcome {
 }
 
 impl FormUngroupOutcome {
+    /// Built only by the form-group verbs; the struct is `#[non_exhaustive]`.
     #[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs
     #[must_use]
     pub const fn new(

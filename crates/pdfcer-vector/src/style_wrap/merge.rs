@@ -7,7 +7,6 @@
 //! `q A B obj Q` paint the same. A `w` or `d` is replaced outright by a later
 //! one; a `gs` replaces only the parameters it names (§8.4.5), so an old state
 //! goes only when the new one names everything it set.
-#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use crate::VectorObject;
 use pdfcer_model::content::{ContentStream, ContentTokenKind};
@@ -164,7 +163,7 @@ pub fn mentions(content: &[u8], name: &[u8]) -> bool {
     content.windows(needle.len()).enumerate().any(|(i, w)| {
         w == needle.as_slice()
             && content
-                .get(i + needle.len())
+                .get(i.saturating_add(needle.len()))
                 .is_none_or(|&c| c.is_ascii_whitespace() || c == 0 || b"()<>[]{}/%".contains(&c))
     })
 }

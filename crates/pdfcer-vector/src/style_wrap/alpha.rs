@@ -8,7 +8,6 @@
 //! restores the state the matching `q` saved (ISO 32000-2 §8.4.2, §8.4.5), so
 //! what the object is painted with is decided by the last `gs` before it
 //! inside the wrapper and, without one, by the state outside.
-#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use crate::{
     DocumentFonts, FontResolver, ImageObject, ImageSource, PlannedEdit, StrokeStyle,
@@ -277,12 +276,12 @@ fn opened_before(stream: &ContentStream, at: usize) -> bool {
     let mut depth = 0usize;
     for i in (0..at).rev() {
         if is_op(stream, i, b"Q") {
-            depth += 1;
+            depth = depth.saturating_add(1);
         } else if is_op(stream, i, b"q") {
             if depth == 0 {
                 return true;
             }
-            depth -= 1;
+            depth = depth.saturating_sub(1);
         }
     }
     false

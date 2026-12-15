@@ -1,7 +1,6 @@
 //! The staging half of metadata removal: direct edits to `/Info`, `/Metadata`,
 //! `/PieceInfo`, thumbnails, JavaScript slots and the file identifier, and the
 //! one command that commits them with the objects they orphaned.
-#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -26,6 +25,8 @@ pub struct Staged {
     pub detached: Vec<Object>,
 }
 
+/// Stages removal of every metadata kind `options` selects in `target`
+/// into `st`, without committing; `remove_metadata` and `optimize` share it.
 pub fn stage_metadata(
     core: &SessionCore,
     target: &Target,
@@ -223,6 +224,8 @@ pub fn orphaned_by(core: &SessionCore, st: &Staged) -> Vec<ObjId> {
         .collect()
 }
 
+/// Files one item's staging result: removed, or not removed with the reason
+/// the report discloses.
 pub fn record(out: &mut MetadataRemoval, id: MetadataItemId, result: Result<(), String>) {
     match result {
         Ok(()) => out.removed.push(id),
@@ -256,7 +259,7 @@ fn strip_dict<'p>(
             Ok(Stripped::Follow(next, rest))
         }
         Some(Object::Dict(mut inner)) if depth < 4 => {
-            let result = strip_dict(&mut inner, rest, depth + 1);
+            let result = strip_dict(&mut inner, rest, depth.saturating_add(1));
             if !inner.is_empty() {
                 dict.insert(Name::from(*first), Object::Dict(inner));
             }
