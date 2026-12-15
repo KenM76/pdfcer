@@ -10,6 +10,7 @@ mod annots;
 mod delete;
 mod flags;
 pub mod geometry;
+mod group;
 pub mod outline;
 mod reorder;
 mod transform;
@@ -20,6 +21,10 @@ pub use delete::{
     plan_annotation_deletion, preview_annotation_deletion,
 };
 pub use flags::{set_annotation_flags, set_annotation_layer, set_annotation_open};
+pub use group::{
+    AnnotationGroupChange, AnnotationGroupError, GroupEditError, GroupNesting, IsDimension,
+    group_annotations, merge_annotation_groups, ungroup_annotations,
+};
 pub use reorder::{annots_array_is_shared, reorder_annotations};
 pub use transform::{move_annotation, rotate_annotation, set_annotation_rotation};
 
