@@ -167,6 +167,8 @@ pub fn stamp_parameters_of(core: &SessionCore, annot: &Dict) -> Option<StampLabe
     )
 }
 
+/// True when the annotation's normal appearance stream still has exactly the
+/// `expected` decoded bytes, i.e. nothing has edited it since pdfcer baked it.
 pub fn appearance_matches(core: &SessionCore, annot: &Dict, expected: &[u8]) -> bool {
     let Some(ap_id) = existing_appearance_id(annot) else {
         return false;

@@ -148,6 +148,10 @@ fn resize_guards<H: SessionHost + ?Sized>(
     Ok(())
 }
 
+/// Scale one annotation about `anchor` by `(sx, sy)`, carrying every geometry key
+/// it owns and rebuilding or distorting its appearance per `opts`, as one undo
+/// step. `hooks` supplies the three things only the shell crate knows (see
+/// [`ResizeHooks`]); errors map one-for-one onto `EditError` in core.
 pub fn resize_annotation<H: SessionHost + ?Sized>(
     host: &mut H,
     hooks: &ResizeHooks<'_, H>,
