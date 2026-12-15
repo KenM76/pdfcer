@@ -285,11 +285,7 @@ fn pdfcer-forms/src/forms.rs::walk_field | 260
 fn pdfcer-forms/src/forms_author.rs::resolve_field_path | 85
 fn pdfcer-forms/src/verbs/acroform.rs::acroform_write_parts | 82
 fn pdfcer-forms/src/verbs/appearance.rs::regen_field_appearance | 196
-fn pdfcer-forms/src/verbs/author_button.rs::add_push_button | 203
-fn pdfcer-forms/src/verbs/author_button.rs::add_radio_button | 248
-fn pdfcer-forms/src/verbs/author_choice.rs::add_choice_field | 208
-fn pdfcer-forms/src/verbs/author_text.rs::add_check_box | 223
-fn pdfcer-forms/src/verbs/author_text.rs::add_text_field | 261
+fn pdfcer-forms/src/verbs/author_choice.rs::add_choice_field | 83
 fn pdfcer-forms/src/verbs/button.rs::disclose_submit | 109
 fn pdfcer-forms/src/verbs/button.rs::set_button_action | 307
 fn pdfcer-forms/src/verbs/button_look.rs::build_button_states | 135

@@ -1,18 +1,15 @@
 //! `add_text_field` and `add_check_box` (ISO 32000-2 §12.7.4.2, §12.7.4.3).
 
+use super::author_finish::*;
 use super::author_kernel::*;
 use super::author_spec::*;
 use super::{FieldRefusal, FormEditError, FormHost};
-use crate::forms_author::{FieldPath, FormAuthorError};
+use crate::forms_author::FieldPath;
 use crate::{annot_author, forms};
 use pdfcer_fonts::textstring::encode_text_string;
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
-use pdfcer_session::apply;
-use pdfcer_session::history::Command;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_session::history::ObjectWrite;
-use pdfcer_session::kind::CommandKind;
-
-use super::appearance::bind_dr_fonts;
+use pdfcer_session::session::SessionCore;
 
 /// Authors a text field (ISO 32000-1 12.7.4.3).
 pub fn add_text_field<H: FormHost + ?Sized>(
@@ -31,7 +28,6 @@ pub fn add_text_field<H: FormHost + ?Sized>(
             },
         ));
     }
-    let (w, h) = (spec.rect.urx - spec.rect.llx, spec.rect.ury - spec.rect.lly);
     let (page_id, slots, path, disclosures) = field_authoring_preflight(
         host.core_mut(),
         &spec.name,
@@ -51,53 +47,18 @@ pub fn add_text_field<H: FormHost + ?Sized>(
         ));
     }
     let style = creation_da(host.core(), spec.appearance.as_ref())?;
-    let (da, resources) = (style.da, style.resources);
-    // THE SAME builder a fill uses (R92: one regenerator, never two).
-    // A created field and a filled one therefore cannot disagree about
-    // how a value is drawn — which they could if this hand-assembled its
-    // own appearance dict.
-    // A password field shows asterisks and keeps no `/V`, exactly as a
-    // fill does (`fill_text_field`, §12.7.4.3 Table 228 bit 14).
-    let masked = "*".repeat(spec.value.chars().count());
-    let shown = if spec.password { &masked } else { &spec.value };
-    let appearance = annot_author::build_field_text_appearance(
-        w,
-        h,
-        shown,
-        &da,
-        pdfcer_fonts::vartext::Quadding::Left,
-        spec.multiline,
-        spec.max_len
-            .filter(|_| spec.comb)
-            .and_then(|n| usize::try_from(n).ok()),
-        &resources,
-        // `Pass 308.1`: the SAME chrome the `/MK` dictionary below is
-        // written from, so the two cannot disagree. Defaults to stating
-        // neither colour, which keeps a created text field's appearance
-        // byte-identical — see `creation_chrome`.
+    let ap_write = stage_text_appearance(
+        host.core_mut(),
+        &style,
+        spec.rect,
+        &text_look(spec),
         spec.chrome.clone().with_border(spec.border),
     )?;
-
-    let ap_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-
-    let ap_span = host.core_mut().stage_bytes(&appearance.content);
-    let mut ap_dict = appearance.ap_dict;
-    if style.bind {
-        bind_dr_fonts(host.core(), &mut ap_dict);
-    }
-    ap_dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(appearance.content.len()).unwrap_or(i64::MAX)),
-    );
-    let ap_stream = Object::Stream(Stream {
-        dict: ap_dict,
-        data_span: ap_span,
-    });
+    let ap_id = ap_write.id;
+    let at = Landing {
+        page_id,
+        slots: &slots,
+    };
 
     // THE MERGE BRANCH. An existing same-type terminal gets ANOTHER
     // WIDGET, not another field: §12.7.3.2 makes two widgets sharing a
@@ -105,50 +66,8 @@ pub fn add_text_field<H: FormHost + ?Sized>(
     // reference number repeats in a header and how a check box appears on
     // every page — and it is a capability, not a tolerated degeneracy.
     if let FieldPath::Terminal { id, shape, .. } = path {
-        let mut w = widget_base_dict(
-            &spec.name,
-            spec.rect,
-            page_id,
-            &spec.tooltip,
-            spec.border,
-            spec.chrome.border_dash.as_ref(),
-            spec.visibility,
-        );
-        // The widget carries the LOOK; the field keeps the name and the
-        // value. `widget_base_dict` writes a `/T` because a merged
-        // (Shape A) field needs one — a widget kid must not have one
-        // (R101), and `merge_widget_into_field` strips it.
-        let mut ap = Dict::new();
-        ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-        w.insert(Name::from(b"AP"), Object::Dict(ap));
-        let mut mk = Dict::new();
-        insert_mk_chrome(&mut mk, &spec.chrome);
-        if !mk.is_empty() {
-            w.insert(Name::from(b"MK"), Object::Dict(mk));
-        }
-        w.insert(
-            Name::from(b"BS"),
-            Object::Dict(border_dict(spec.border, spec.chrome.border_dash.as_ref())),
-        );
-        w.insert(Name::from(b"F"), Object::Integer(spec.visibility.flags()));
-
-        let mut objects = vec![ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(ap_stream),
-        }];
-        let (merge_writes, _widget_id) =
-            merge_widget_into_field(host.core_mut(), id, shape, w, page_id, &slots)?;
-        objects.extend(merge_writes);
-        apply::commit(
-            host,
-            Command {
-                kind: CommandKind::AddFormField,
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            },
-        );
+        let w = text_merge_widget(spec, page_id, ap_id);
+        commit_merged(host, vec![ap_write], (id, shape), w, &at)?;
         return Ok(FieldAuthorOutcome {
             field_id: id,
             merged: true,
@@ -159,25 +78,76 @@ pub fn add_text_field<H: FormHost + ?Sized>(
     // THE CREATE BRANCH. Any intermediate grouping nodes a dotted path
     // needs are created first, so the terminal can hang from the right
     // parent and carry only its OWN partial name.
-    let FieldPath::Vacant { deepest, remaining } = path else {
-        // Unreachable: the preflight refuses `Grouping` and a mismatched
-        // `Terminal`, and the matching `Terminal` returned above. Stated
-        // as a refusal rather than a panic — this crate is panic-free.
-        return Err(FormAuthorError::NameIsGroupingNode {
-            fqn: spec.name.clone(),
-        }
-        .into());
-    };
-    let field_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
+    let (deepest, remaining) = vacant_path(path, &spec.name)?;
+    let field_id = alloc_id(host.core_mut())?;
     let (parent_writes, parent, partial) =
         place_new_field_needing(host.core_mut(), deepest, &remaining, field_id, style.needs)?;
+    let d = text_field_dict(spec, (page_id, ap_id), &style.da, &partial, parent);
+    let objects = vec![ap_write, new_write(field_id, Object::Dict(d))];
+    commit_placed(host, objects, parent_writes, field_id, &at)?;
+    Ok(FieldAuthorOutcome {
+        field_id,
+        merged: false,
+        disclosures,
+    })
+}
 
-    // The MERGED field + widget dictionary (§12.5.6.19).
+/// What a text field's appearance shows. A password field shows asterisks and keeps
+/// no `/V`, exactly as a fill does (`fill_text_field`, §12.7.4.3 Table 228 bit 14).
+fn text_look(spec: &NewTextField) -> TextLook {
+    TextLook {
+        shown: if spec.password {
+            "*".repeat(spec.value.chars().count())
+        } else {
+            spec.value.clone()
+        },
+        multiline: spec.multiline,
+        comb_len: spec
+            .max_len
+            .filter(|_| spec.comb)
+            .and_then(|n| usize::try_from(n).ok()),
+    }
+}
+
+/// The widget a second same-name text field adds to the existing field.
+fn text_merge_widget(spec: &NewTextField, page_id: ObjId, ap_id: ObjId) -> Dict {
+    let mut w = widget_base_dict(
+        &spec.name,
+        spec.rect,
+        page_id,
+        &spec.tooltip,
+        spec.border,
+        spec.chrome.border_dash.as_ref(),
+        spec.visibility,
+    );
+    // The widget carries the LOOK; the field keeps the name and the
+    // value. `widget_base_dict` writes a `/T` because a merged
+    // (Shape A) field needs one — a widget kid must not have one
+    // (R101), and `merge_widget_into_field` strips it.
+    let mut ap = Dict::new();
+    ap.insert(Name::from(b"N"), Object::Reference(ap_id));
+    w.insert(Name::from(b"AP"), Object::Dict(ap));
+    let mut mk = Dict::new();
+    insert_mk_chrome(&mut mk, &spec.chrome);
+    if !mk.is_empty() {
+        w.insert(Name::from(b"MK"), Object::Dict(mk));
+    }
+    w.insert(
+        Name::from(b"BS"),
+        Object::Dict(border_dict(spec.border, spec.chrome.border_dash.as_ref())),
+    );
+    w.insert(Name::from(b"F"), Object::Integer(spec.visibility.flags()));
+    w
+}
+
+/// The MERGED field + widget dictionary of a new text field (§12.5.6.19).
+fn text_field_dict(
+    spec: &NewTextField,
+    (page_id, ap_id): (ObjId, ObjId),
+    da: &[u8],
+    partial: &str,
+    parent: Option<ObjId>,
+) -> Dict {
     let mut d = Dict::new();
     d.insert(Name::from(b"Type"), Object::Name(Name::from(b"Annot")));
     d.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Widget")));
@@ -188,7 +158,7 @@ pub fn add_text_field<H: FormHost + ?Sized>(
     // would yield the FQN `Personal.Address.Personal.Address.Zip`.
     d.insert(
         Name::from(b"T"),
-        Object::String(encode_text_string(&partial)),
+        Object::String(encode_text_string(partial)),
     );
     if let Some(p) = parent {
         d.insert(Name::from(b"Parent"), Object::Reference(p));
@@ -203,7 +173,7 @@ pub fn add_text_field<H: FormHost + ?Sized>(
         ]),
     );
     d.insert(Name::from(b"P"), Object::Reference(page_id));
-    d.insert(Name::from(b"DA"), Object::String(da.clone()));
+    d.insert(Name::from(b"DA"), Object::String(da.to_vec()));
     d.insert(Name::from(b"Ff"), Object::Integer(spec.field_flags()));
     // §12.5.3 Table 165 bit 3 (Print). Without it the field is on screen
     // and absent from paper, which is not what an operator placing a form
@@ -245,36 +215,7 @@ pub fn add_text_field<H: FormHost + ?Sized>(
     let mut ap = Dict::new();
     ap.insert(Name::from(b"N"), Object::Reference(ap_id));
     d.insert(Name::from(b"AP"), Object::Dict(ap));
-
-    let mut objects = vec![
-        ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(ap_stream),
-        },
-        ObjectWrite {
-            id: field_id,
-            before: None,
-            after: Some(Object::Dict(d)),
-        },
-    ];
-    objects.extend(parent_writes);
-    objects.extend(annots_writes(host.core_mut(), page_id, field_id, &slots)?);
-
-    apply::commit(
-        host,
-        Command {
-            kind: CommandKind::AddFormField,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        },
-    );
-    Ok(FieldAuthorOutcome {
-        field_id,
-        merged: false,
-        disclosures,
-    })
+    d
 }
 
 /// Authors a check-box field (ISO 32000-1 12.7.4.2.3).
@@ -291,7 +232,6 @@ pub fn add_check_box<H: FormHost + ?Sized>(
             },
         ));
     }
-    let (w, h) = (spec.rect.urx - spec.rect.llx, spec.rect.ury - spec.rect.lly);
     // A check box is `/Btn` with neither `Radio` nor `Pushbutton`
     // (§12.7.4.2.1), and the KIND is part of merge compatibility: a radio
     // group is also `/FT /Btn`, and merging a check box into one would
@@ -312,35 +252,57 @@ pub fn add_check_box<H: FormHost + ?Sized>(
     // cannot draw a check mark.
     // The same chrome `/MK` below is written from; see `creation_chrome`.
     let chrome = spec.chrome.clone().with_border(spec.border);
-    let (off, on) = annot_author::build_check_box_appearances(w, h, spec.style, chrome.clone());
-    let off_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-    let on_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
+    let (off_write, on_write) = check_box_artwork(host.core_mut(), spec, &chrome)?;
+    let (off_id, on_id) = (off_write.id, on_write.id);
 
-    let mut stream_of = |state: annot_author::CheckBoxStateAppearance| {
-        let span = host.core_mut().stage_bytes(&state.content);
-        let mut dict = state.ap_dict;
-        dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(state.content.len()).unwrap_or(i64::MAX)),
-        );
-        Object::Stream(Stream {
-            dict,
-            data_span: span,
-        })
+    let d = check_box_widget(host.core(), spec, page_id, &chrome, (off_id, on_id));
+
+    let objects = vec![off_write, on_write];
+    let at = Landing {
+        page_id,
+        slots: &slots,
     };
-    let off_stream = stream_of(off);
-    let on_stream = stream_of(on);
 
+    // THE MERGE BRANCH — the same box on a second page, sharing one
+    // `/V`, which is what makes ticking it tick both.
+    //
+    // `/V` and `/AS` are removed from the incoming widget dict: the VALUE
+    // belongs to the field (it is shared), and the merged field already
+    // has one. `/AS` is re-derived per widget by `set_button_state`, and
+    // seeding it here from this call's `--checked` would let a second add
+    // silently change the state the first one set.
+    if let FieldPath::Terminal { id, shape, .. } = path {
+        let widget = merged_check_widget(host.core(), d, id);
+        commit_merged(host, objects, (id, shape), widget, &at)?;
+        return Ok(FieldAuthorOutcome {
+            field_id: id,
+            merged: true,
+            disclosures,
+        });
+    }
+
+    let keys = FieldKeys {
+        name: &spec.name,
+        ft: b"Btn",
+        flags: spec.field_flags(),
+        needs: None,
+    };
+    let field_id = commit_new_field(host, &keys, path, (d, objects), &at)?;
+    Ok(FieldAuthorOutcome {
+        field_id,
+        merged: false,
+        disclosures,
+    })
+}
+
+/// The check box widget-and-field dictionary: base keys, `/V`, `/AS`, `/AP` and `/MK`.
+fn check_box_widget(
+    core: &SessionCore,
+    spec: &NewCheckBox,
+    page_id: ObjId,
+    chrome: &annot_author::WidgetChrome,
+    (off_id, on_id): (ObjId, ObjId),
+) -> Dict {
     let mut d = widget_base_dict(
         &spec.name,
         spec.rect,
@@ -391,113 +353,44 @@ pub fn add_check_box<H: FormHost + ?Sized>(
     // PRESERVE-AND-PATCH, because `/MK` carries more than one thing —
     // the glyph choice here and the chrome colours beside it.
     {
-        let mut mk = host.core().deref_dict(d.get(b"MK")).unwrap_or_default();
+        let mut mk = core.deref_dict(d.get(b"MK")).unwrap_or_default();
         mk.insert(
             Name::from(b"CA"),
             Object::String(vec![spec.style.mk_caption_char()]),
         );
         // The artwork's colours; no key when the operator named none.
-        insert_mk_chrome(&mut mk, &chrome);
+        insert_mk_chrome(&mut mk, chrome);
         d.insert(Name::from(b"MK"), Object::Dict(mk));
     }
+    d
+}
 
-    let mut objects = vec![
-        ObjectWrite {
-            id: off_id,
-            before: None,
-            after: Some(off_stream),
-        },
-        ObjectWrite {
-            id: on_id,
-            before: None,
-            after: Some(on_stream),
-        },
-    ];
+/// Draws both state streams of a check box and stages them under fresh ids.
+fn check_box_artwork(
+    core: &mut SessionCore,
+    spec: &NewCheckBox,
+    chrome: &annot_author::WidgetChrome,
+) -> Result<(ObjectWrite, ObjectWrite), FormEditError> {
+    let (w, h) = (spec.rect.urx - spec.rect.llx, spec.rect.ury - spec.rect.lly);
+    let (off, on) = annot_author::build_check_box_appearances(w, h, spec.style, chrome.clone());
+    let off_id = alloc_id(core)?;
+    let on_id = alloc_id(core)?;
+    let off_stream = stage_stream(core, off.ap_dict, &off.content);
+    let on_stream = stage_stream(core, on.ap_dict, &on.content);
+    Ok((new_write(off_id, off_stream), new_write(on_id, on_stream)))
+}
 
-    // THE MERGE BRANCH — the same box on a second page, sharing one
-    // `/V`, which is what makes ticking it tick both.
-    //
-    // `/V` and `/AS` are removed from the incoming widget dict: the VALUE
-    // belongs to the field (it is shared), and the merged field already
-    // has one. `/AS` is re-derived per widget by `set_button_state`, and
-    // seeding it here from this call's `--checked` would let a second add
-    // silently change the state the first one set.
-    if let FieldPath::Terminal { id, shape, .. } = path {
-        let mut w = d;
-        w.remove(b"V");
-        w.remove(b"AS");
-        let existing_state = host
-            .core()
-            .value(id)
-            .and_then(Object::as_dict)
-            .and_then(|fd| fd.get(b"V"))
-            .and_then(Object::as_name)
-            .map_or_else(|| Name::from(b"Off"), |n| Name::from(n.as_bytes()));
-        w.insert(Name::from(b"AS"), Object::Name(existing_state));
-        let (merge_writes, _widget) =
-            merge_widget_into_field(host.core_mut(), id, shape, w, page_id, &slots)?;
-        objects.extend(merge_writes);
-        apply::commit(
-            host,
-            Command {
-                kind: CommandKind::AddFormField,
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            },
-        );
-        return Ok(FieldAuthorOutcome {
-            field_id: id,
-            merged: true,
-            disclosures,
-        });
-    }
-
-    let FieldPath::Vacant { deepest, remaining } = path else {
-        return Err(FormAuthorError::NameIsGroupingNode {
-            fqn: spec.name.clone(),
-        }
-        .into());
-    };
-    let field_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-    let (parent_writes, parent, partial) =
-        place_new_field(host.core_mut(), deepest, &remaining, field_id)?;
-
-    d.insert(Name::from(b"FT"), Object::Name(Name::from(b"Btn")));
-    d.insert(Name::from(b"Ff"), Object::Integer(spec.field_flags()));
-    d.insert(
-        Name::from(b"T"),
-        Object::String(encode_text_string(&partial)),
-    );
-    if let Some(p) = parent {
-        d.insert(Name::from(b"Parent"), Object::Reference(p));
-    }
-
-    objects.push(ObjectWrite {
-        id: field_id,
-        before: None,
-        after: Some(Object::Dict(d)),
-    });
-    objects.extend(parent_writes);
-    objects.extend(annots_writes(host.core_mut(), page_id, field_id, &slots)?);
-
-    apply::commit(
-        host,
-        Command {
-            kind: CommandKind::AddFormField,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        },
-    );
-    Ok(FieldAuthorOutcome {
-        field_id,
-        merged: false,
-        disclosures,
-    })
+/// The widget of a check box joining the existing field `id`.
+fn merged_check_widget(core: &SessionCore, d: Dict, id: ObjId) -> Dict {
+    let mut w = d;
+    w.remove(b"V");
+    w.remove(b"AS");
+    let existing_state = core
+        .value(id)
+        .and_then(Object::as_dict)
+        .and_then(|fd| fd.get(b"V"))
+        .and_then(Object::as_name)
+        .map_or_else(|| Name::from(b"Off"), |n| Name::from(n.as_bytes()));
+    w.insert(Name::from(b"AS"), Object::Name(existing_state));
+    w
 }

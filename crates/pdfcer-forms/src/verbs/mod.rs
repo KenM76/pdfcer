@@ -15,6 +15,7 @@ pub mod author_choice;
 pub mod author_choice_opts;
 pub mod author_da;
 pub mod author_dr;
+mod author_finish;
 pub mod author_kernel;
 pub mod author_merge;
 pub mod author_new_check;

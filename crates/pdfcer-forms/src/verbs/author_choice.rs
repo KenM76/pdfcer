@@ -1,44 +1,21 @@
 //! `add_choice_field` (ISO 32000-2 §12.7.4.4).
 
-use super::appearance::bind_dr_fonts;
+use super::author_finish::*;
 use super::author_kernel::*;
 use super::author_spec::*;
 use super::{FieldRefusal, FormEditError, FormHost};
-use crate::forms_author::{FieldPath, FormAuthorError};
-use crate::{annot_author, forms};
-use pdfcer_fonts::textstring::encode_text_string;
+use crate::forms;
+use crate::forms_author::FieldPath;
 use pdfcer_model::graph::ObjectGraph;
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
-use pdfcer_session::apply;
-use pdfcer_session::history::Command;
-use pdfcer_session::history::ObjectWrite;
-use pdfcer_session::kind::CommandKind;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_session::session::SessionCore;
 
 /// Authors a combo or list box field (ISO 32000-1 12.7.4.4).
 pub fn add_choice_field<H: FormHost + ?Sized>(
     host: &mut H,
     spec: &NewChoiceField,
 ) -> Result<FieldAuthorOutcome, FormEditError> {
-    if spec.editable && !spec.combo {
-        return Err(FormEditError::Authoring(
-            FieldRefusal::ChoiceEditRequiresCombo,
-        ));
-    }
-    // A duplicate export is unselectable, because the fill verb resolves
-    // to the first match. Checked before any write so the refusal is
-    // total rather than partial.
-    //
-    // `Pass 308.7` moved the check itself to `refuse_duplicate_exports`,
-    // which `edit_field` now shares: the reason above is a property of the
-    // written file, so a guard on one of the two doors was never enough.
-    if let Some(value) = duplicate_choice_export(&spec.options) {
-        return Err(FormEditError::Authoring(
-            FieldRefusal::ChoiceOptionDuplicate {
-                value: value.to_owned(),
-            },
-        ));
-    }
-    let (w, h) = (spec.rect.urx - spec.rect.llx, spec.rect.ury - spec.rect.lly);
+    choice_preconditions(spec)?;
     let (page_id, slots, path, disclosures) = field_authoring_preflight(
         host.core_mut(),
         &spec.name,
@@ -65,41 +42,66 @@ pub fn add_choice_field<H: FormHost + ?Sized>(
         ));
     }
     let style = creation_da(host.core(), spec.appearance.as_ref())?;
-    let (da, resources) = (style.da, style.resources);
     // THE SAME builder a fill and a text field use (R92).
-    let appearance = annot_author::build_field_text_appearance(
-        w,
-        h,
-        "",
-        &da,
-        pdfcer_fonts::vartext::Quadding::Left,
-        false,
-        None,
-        &resources,
-        // `Pass 308.1`: the same chrome the `/MK` below is written from.
+    // `Pass 308.1`: the same chrome the `/MK` below is written from.
+    let look = TextLook {
+        shown: String::new(),
+        multiline: false,
+        comb_len: None,
+    };
+    let ap_write = stage_text_appearance(
+        host.core_mut(),
+        &style,
+        spec.rect,
+        &look,
         spec.chrome.clone().with_border(spec.border),
     )?;
+    let ap_id = ap_write.id;
 
-    let ap_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-    let ap_span = host.core_mut().stage_bytes(&appearance.content);
-    let mut ap_dict = appearance.ap_dict;
-    if style.bind {
-        bind_dr_fonts(host.core(), &mut ap_dict);
+    let d = choice_widget(spec, (page_id, ap_id), &style.da, &options);
+
+    let objects = vec![ap_write];
+    let at = Landing {
+        page_id,
+        slots: &slots,
+    };
+
+    // THE MERGE BRANCH. The second widget carries the LOOK; `/Opt` and
+    // `/Ff` stay on the field, because the option list and the combo/
+    // list-box mode belong to the field, not to a view of it. A second
+    // add with a DIFFERENT `--option` set therefore does not silently
+    // rewrite the first one's options — it adds a place to show them.
+    if let FieldPath::Terminal { id, shape, .. } = path {
+        commit_merged(host, objects, (id, shape), d, &at)?;
+        // A merge adds a WIDGET, never options — `/Opt` stays on the
+        // field — so the empty-options disclosure reports the field's
+        // existing state, not this call's argument list.
+        let has_no_options = field_has_no_options(host.core(), id);
+        return Ok(outcome_with(id, true, disclosures, has_no_options));
     }
-    ap_dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(appearance.content.len()).unwrap_or(i64::MAX)),
-    );
-    let ap_stream = Object::Stream(Stream {
-        dict: ap_dict,
-        data_span: ap_span,
-    });
 
+    let keys = FieldKeys {
+        name: &spec.name,
+        ft: b"Ch",
+        flags: spec.field_flags(),
+        needs: style.needs,
+    };
+    let field_id = commit_new_field(host, &keys, path, (d, objects), &at)?;
+    Ok(outcome_with(
+        field_id,
+        false,
+        disclosures,
+        options.is_empty(),
+    ))
+}
+
+/// The widget dictionary of a new choice field, carrying `/Opt` and the look.
+fn choice_widget(
+    spec: &NewChoiceField,
+    (page_id, ap_id): (ObjId, ObjId),
+    da: &[u8],
+    options: &[ChoiceOption],
+) -> Dict {
     let mut d = widget_base_dict(
         &spec.name,
         spec.rect,
@@ -109,12 +111,12 @@ pub fn add_choice_field<H: FormHost + ?Sized>(
         spec.chrome.border_dash.as_ref(),
         spec.visibility,
     );
-    d.insert(Name::from(b"DA"), Object::String(da.clone()));
+    d.insert(Name::from(b"DA"), Object::String(da.to_vec()));
     // §12.7.4.4: an element is `(Display)` when export and display
     // coincide, or `[(export) (display)]` when they differ. Writing the
     // short form where it applies keeps the file the shape a hand-written
     // one would be, rather than uniformly verbose.
-    d.insert(Name::from(b"Opt"), choice_opt_array(&options));
+    d.insert(Name::from(b"Opt"), choice_opt_array(options));
     // NO `/V`: §12.7.4.4 defaults it to null (nothing selected).
     // `/MK` from the chrome the appearance above was painted with, and
     // omitted entirely when the operator stated no colour — the same
@@ -127,99 +129,55 @@ pub fn add_choice_field<H: FormHost + ?Sized>(
     let mut ap = Dict::new();
     ap.insert(Name::from(b"N"), Object::Reference(ap_id));
     d.insert(Name::from(b"AP"), Object::Dict(ap));
+    d
+}
 
-    let mut objects = vec![ObjectWrite {
-        id: ap_id,
-        before: None,
-        after: Some(ap_stream),
-    }];
+/// Whether the existing field `id` has an empty or absent `/Opt`.
+fn field_has_no_options(core: &SessionCore, id: ObjId) -> bool {
+    core.value(id)
+        .and_then(Object::as_dict)
+        .and_then(|fd| fd.get(b"Opt").map(|o| core.resolve(o).clone()))
+        .and_then(|o| o.as_array().map(<[Object]>::len))
+        .is_none_or(|n| n == 0)
+}
 
-    // THE MERGE BRANCH. The second widget carries the LOOK; `/Opt` and
-    // `/Ff` stay on the field, because the option list and the combo/
-    // list-box mode belong to the field, not to a view of it. A second
-    // add with a DIFFERENT `--option` set therefore does not silently
-    // rewrite the first one's options — it adds a place to show them.
-    if let FieldPath::Terminal { id, shape, .. } = path {
-        let (merge_writes, _widget) =
-            merge_widget_into_field(host.core_mut(), id, shape, d, page_id, &slots)?;
-        objects.extend(merge_writes);
-        apply::commit(
-            host,
-            Command {
-                kind: CommandKind::AddFormField,
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            },
-        );
-        // A merge adds a WIDGET, never options — `/Opt` stays on the
-        // field — so the empty-options disclosure reports the field's
-        // existing state, not this call's argument list.
-        let has_no_options = host
-            .core()
-            .value(id)
-            .and_then(Object::as_dict)
-            .and_then(|fd| fd.get(b"Opt").map(|o| host.core().resolve(o).clone()))
-            .and_then(|o| o.as_array().map(<[Object]>::len))
-            .is_none_or(|n| n == 0);
-        return Ok(FieldAuthorOutcome {
-            field_id: id,
-            merged: true,
-            disclosures: FieldAuthorDisclosures {
-                has_no_options,
-                ..disclosures
-            },
-        });
+/// Refuses a spec that cannot be authored, before anything is staged.
+fn choice_preconditions(spec: &NewChoiceField) -> Result<(), FormEditError> {
+    if spec.editable && !spec.combo {
+        return Err(FormEditError::Authoring(
+            FieldRefusal::ChoiceEditRequiresCombo,
+        ));
     }
-
-    let FieldPath::Vacant { deepest, remaining } = path else {
-        return Err(FormAuthorError::NameIsGroupingNode {
-            fqn: spec.name.clone(),
-        }
-        .into());
-    };
-    let field_id = ObjId::new(
-        host.core_mut()
-            .alloc_number()
-            .ok_or(FormEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-    let (parent_writes, parent, partial) =
-        place_new_field_needing(host.core_mut(), deepest, &remaining, field_id, style.needs)?;
-
-    d.insert(Name::from(b"FT"), Object::Name(Name::from(b"Ch")));
-    d.insert(Name::from(b"Ff"), Object::Integer(spec.field_flags()));
-    d.insert(
-        Name::from(b"T"),
-        Object::String(encode_text_string(&partial)),
-    );
-    if let Some(p) = parent {
-        d.insert(Name::from(b"Parent"), Object::Reference(p));
+    // A duplicate export is unselectable, because the fill verb resolves
+    // to the first match. Checked before any write so the refusal is
+    // total rather than partial.
+    //
+    // `Pass 308.7` moved the check itself to `refuse_duplicate_exports`,
+    // which `edit_field` now shares: the reason above is a property of the
+    // written file, so a guard on one of the two doors was never enough.
+    if let Some(value) = duplicate_choice_export(&spec.options) {
+        return Err(FormEditError::Authoring(
+            FieldRefusal::ChoiceOptionDuplicate {
+                value: value.to_owned(),
+            },
+        ));
     }
+    Ok(())
+}
 
-    objects.push(ObjectWrite {
-        id: field_id,
-        before: None,
-        after: Some(Object::Dict(d)),
-    });
-    objects.extend(parent_writes);
-    objects.extend(annots_writes(host.core_mut(), page_id, field_id, &slots)?);
-
-    apply::commit(
-        host,
-        Command {
-            kind: CommandKind::AddFormField,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        },
-    );
-    Ok(FieldAuthorOutcome {
+/// The outcome with the empty-options disclosure set.
+fn outcome_with(
+    field_id: ObjId,
+    merged: bool,
+    disclosures: FieldAuthorDisclosures,
+    has_no_options: bool,
+) -> FieldAuthorOutcome {
+    FieldAuthorOutcome {
         field_id,
-        merged: false,
+        merged,
         disclosures: FieldAuthorDisclosures {
-            has_no_options: options.is_empty(),
+            has_no_options,
             ..disclosures
         },
-    })
+    }
 }
