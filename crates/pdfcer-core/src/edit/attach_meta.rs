@@ -48,7 +48,7 @@ impl AttachFileOptions {
     /// [`EditError::MarkupDateMalformed`] naming the offending string.
     pub fn validate(&self) -> Result<(), EditError> {
         match &self.modified {
-            Some(d) => MarkupNote::new("").at(d.clone()).validate(),
+            Some(d) => Ok(MarkupNote::new("").at(d.clone()).validate()?),
             None => Ok(()),
         }
     }
