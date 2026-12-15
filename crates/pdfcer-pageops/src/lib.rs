@@ -117,6 +117,7 @@ pub mod dimension_carry;
 mod insert_carry;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod insert_outline;
+pub mod outcome;
 pub mod outline;
 pub mod page_box;
 pub mod page_change;
