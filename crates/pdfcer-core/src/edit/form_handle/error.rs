@@ -15,6 +15,15 @@ impl From<pdfcer_session::materialize::MaterializeError> for EditError {
     }
 }
 
+/// The two widget-turn refusals, which share a shape.
+fn turn_refusal(name: String, index: usize, shared: bool) -> EditError {
+    if shared {
+        EditError::WidgetTurnSharedAppearance { name, index }
+    } else {
+        EditError::WidgetTurnNeedsAppearance { name, index }
+    }
+}
+
 impl From<F> for EditError {
     fn from(e: F) -> Self {
         match e {
@@ -40,6 +49,8 @@ impl From<F> for EditError {
             F::ButtonActionHideNoTargets => Self::ButtonActionHideNoTargets,
             F::FieldAuthoring(e) => Self::FieldAuthoring(e),
             F::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+            F::WidgetTurnNeedsAppearance { name, index } => turn_refusal(name, index, false),
+            F::WidgetTurnSharedAppearance { name, index } => turn_refusal(name, index, true),
             F::VariableText(e) => Self::VariableText(e),
             F::FieldNotFillable { name } => Self::FieldNotFillable { name },
             F::FieldIsRichText { name } => Self::FieldIsRichText { name },

@@ -8,20 +8,14 @@
 //! `/Matrix`, so no private key records it.
 
 use super::FormsMut;
-use super::{
-    CommandKind, EditError, EditSession, ObjectWrite, read_matrix, read_rect_array,
-    transformed_box_bound,
-};
-use crate::forms;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
+use super::{CommandKind, EditError, transformed_box_bound};
 use crate::page_tree;
 use crate::vector::geometry::{Matrix, Point};
-use pdfcer_annot::widget_frame::{
-    ANGLE_EPS, FreeTurn, appearance_streams_of, is_quarter, is_rotation, normalise,
-};
+use pdfcer_annot::widget_frame::{ANGLE_EPS, is_quarter, normalise};
+use pdfcer_forms::verbs::turn::free_turn;
+use pdfcer_forms::verbs::turn_plan::{plan_turn, write_turn};
 
-/// What [`EditSession::turn_widget`] changed.
+/// What [`FormsMut::turn_widget`] changed.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
 pub struct WidgetTurn {
@@ -45,232 +39,6 @@ pub struct WidgetTurn {
     /// Off-canvas disclosures: what a regenerating viewer drops, an
     /// appearance that cannot be redrawn turned, a shared stream copied.
     pub disclosures: Vec<String>,
-}
-
-use pdfcer_forms::verbs::turn::{matrix_object, snap};
-
-/// Section 12.5.5 step (b): the matrix fitting `bound` onto `rect`.
-fn fit(bound: [f64; 4], rect: page_tree::Rect) -> Option<Matrix> {
-    let sx = rect.width() / (bound[2] - bound[0]);
-    let sy = rect.height() / (bound[3] - bound[1]);
-    (sx.is_finite() && sy.is_finite() && sx > 0.0 && sy > 0.0).then(|| {
-        Matrix::new(
-            sx,
-            0.0,
-            0.0,
-            sy,
-            rect.llx - sx * bound[0],
-            rect.lly - sy * bound[1],
-        )
-    })
-}
-
-/// One appearance stream's planned rewrite.
-struct Turned {
-    id: ObjId,
-    stream: Stream,
-    /// The full placement after the turn: BBox through this lands on the
-    /// page where the turned artwork belongs.
-    placed: Matrix,
-    bbox: [f64; 4],
-}
-
-impl EditSession {
-    /// The stream ids in a widget's `/AP` `/N`, `/R` and `/D`, normal first,
-    /// each once.
-    fn appearance_stream_ids(&self, widget_id: ObjId) -> Vec<ObjId> {
-        match self.value(widget_id) {
-            Some(Object::Dict(dict)) => appearance_streams_of(&self.graph(), dict),
-            _ => Vec::new(),
-        }
-    }
-
-    /// The widget's free turn, or `None` when its normal appearance is
-    /// upright in its quarter-turn frame (or is not a pure rotation, or has
-    /// no `/BBox`). A free angle that is itself a multiple of 90 is not a
-    /// free turn: that is a producer's quarter turn, and `/MK /R` governs it.
-    pub(super) fn free_turn(&self, widget: &forms::Widget) -> Option<FreeTurn> {
-        pdfcer_forms::verbs::turn::free_turn(&self.core, widget)
-    }
-
-    /// Each appearance stream with its turned placement. Refuses a widget
-    /// with no normal appearance, and a shared stream in an encrypted file.
-    fn plan_turn(
-        &self,
-        widget: &forms::Widget,
-        rect: page_tree::Rect,
-        turn: Matrix,
-        fqn: &str,
-        index: usize,
-    ) -> Result<Vec<Turned>, EditError> {
-        let needs = || EditError::WidgetTurnNeedsAppearance {
-            name: fqn.to_owned(),
-            index,
-        };
-        let graph = self.graph();
-        let mut plan = Vec::new();
-        for id in self.appearance_stream_ids(widget.id) {
-            let Some(Object::Stream(stream)) = self.value(id) else {
-                continue;
-            };
-            let Some(bbox) = stream
-                .dict
-                .get(b"BBox")
-                .and_then(|o| read_rect_array(&graph, o))
-            else {
-                continue;
-            };
-            let m = read_matrix(&graph, &stream.dict);
-            let Some(a) = transformed_box_bound(bbox, m).and_then(|b| fit(b, rect)) else {
-                continue;
-            };
-            plan.push(Turned {
-                id,
-                stream: stream.clone(),
-                placed: m.post_concat(a).post_concat(turn),
-                bbox,
-            });
-        }
-        if plan.is_empty() {
-            return Err(needs());
-        }
-        let shared = self.shared_appearance_ids(widget.id);
-        if self.core.base.encryption().is_some() && plan.iter().any(|t| shared.contains(&t.id)) {
-            return Err(EditError::WidgetTurnSharedAppearance {
-                name: fqn.to_owned(),
-                index,
-            });
-        }
-        Ok(plan)
-    }
-
-    /// Appearance stream ids this widget shares with another form widget.
-    fn shared_appearance_ids(&self, widget_id: ObjId) -> Vec<ObjId> {
-        let mine = self.appearance_stream_ids(widget_id);
-        let Some(form) = forms::parse_acroform(&self.graph()) else {
-            return Vec::new();
-        };
-        let mut shared = Vec::new();
-        for other in form.fields.iter().flat_map(|f| &f.widgets) {
-            if other.id == widget_id {
-                continue;
-            }
-            for id in self.appearance_stream_ids(other.id) {
-                if mine.contains(&id) && !shared.contains(&id) {
-                    shared.push(id);
-                }
-            }
-        }
-        shared
-    }
-
-    /// The writes for a planned turn: each stream with its new `/Matrix`
-    /// (copied when shared), and the widget's `/Rect` (and `/AP` when a copy
-    /// was made).
-    fn write_turn(
-        &mut self,
-        widget: &forms::Widget,
-        plan: Vec<Turned>,
-        rect_after: page_tree::Rect,
-        disclosures: &mut Vec<String>,
-    ) -> Result<Vec<ObjectWrite>, EditError> {
-        let shared = self.shared_appearance_ids(widget.id);
-        let mut objects = Vec::new();
-        let mut renamed: Vec<(ObjId, ObjId)> = Vec::new();
-        let mut skewed = false;
-        for t in plan {
-            let lin = Matrix::new(t.placed.a, t.placed.b, t.placed.c, t.placed.d, 0.0, 0.0);
-            skewed |= !is_rotation(lin);
-            let m = [snap(lin.a), snap(lin.b), snap(lin.c), snap(lin.d), 0.0, 0.0];
-            let mut stream = t.stream;
-            if m == [1.0, 0.0, 0.0, 1.0, 0.0, 0.0] {
-                stream.dict.remove(b"Matrix");
-            } else {
-                stream.dict.insert(Name::from(b"Matrix"), matrix_object(m));
-            }
-            let id = if shared.contains(&t.id) {
-                let fresh = ObjId::new(self.alloc_number()?, 0);
-                renamed.push((t.id, fresh));
-                fresh
-            } else {
-                t.id
-            };
-            objects.push(ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Stream(stream)),
-            });
-        }
-        let Some(Object::Dict(dict)) = self.value(widget.id) else {
-            return Err(EditError::NotADictionary {
-                id: widget.id,
-                key: "Rect",
-            });
-        };
-        let mut updated = dict.clone();
-        updated.insert(
-            Name::from(b"Rect"),
-            Object::Array(
-                [
-                    rect_after.llx,
-                    rect_after.lly,
-                    rect_after.urx,
-                    rect_after.ury,
-                ]
-                .iter()
-                .map(|v| Object::Real(*v))
-                .collect(),
-            ),
-        );
-        if !renamed.is_empty() {
-            let ap = self.deref_dict(updated.get(b"AP")).unwrap_or_default();
-            updated.insert(Name::from(b"AP"), Object::Dict(self.repoint(&ap, &renamed)));
-            disclosures.push(format!(
-                "{} appearance stream(s) were shared with another widget; this widget now has \
-                 its own copy, so the other one does not turn",
-                renamed.len()
-            ));
-        }
-        if skewed {
-            disclosures.push(
-                "this appearance was fitted to its box by a non-uniform scale; it is turned \
-                 exactly, but a later pdfcer redraw (a fill or a restyle) will draw it upright"
-                    .to_owned(),
-            );
-        }
-        objects.push(ObjectWrite {
-            id: widget.id,
-            before: self.core.state.get(&widget.id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-        Ok(objects)
-    }
-
-    /// `ap` with every reference in `renamed` replaced, one state level deep.
-    fn repoint(&self, ap: &Dict, renamed: &[(ObjId, ObjId)]) -> Dict {
-        let swap = |o: &Object| match o {
-            Object::Reference(id) => renamed
-                .iter()
-                .find(|(old, _)| old == id)
-                .map_or_else(|| o.clone(), |(_, new)| Object::Reference(*new)),
-            _ => o.clone(),
-        };
-        let mut out = Dict::new();
-        for (key, value) in ap.iter() {
-            let next = match self.graph().resolve(value) {
-                Object::Dict(states) => {
-                    let mut d = Dict::new();
-                    for (k, v) in states.iter() {
-                        d.insert(k.clone(), swap(v));
-                    }
-                    Object::Dict(d)
-                }
-                _ => swap(value),
-            };
-            out.insert(key.clone(), next);
-        }
-        out
-    }
 }
 
 impl FormsMut<'_> {
@@ -332,20 +100,8 @@ impl FormsMut<'_> {
         }
         let now = if now.abs() <= ANGLE_EPS { 0.0 } else { now };
         let (field, ()) = self.session.deletion_preflight(fqn)?;
-        let Some(widget) = field.widgets.get(index).cloned() else {
-            return Err(EditError::WidgetIndexOutOfRange {
-                name: fqn.to_owned(),
-                index,
-                widgets: field.widgets.len(),
-            });
-        };
-        let Some(rect) = widget.rect else {
-            return Err(EditError::WidgetRectMissing {
-                name: fqn.to_owned(),
-                index,
-            });
-        };
-        let was = self.session.free_turn(&widget).map_or(0.0, |t| t.degrees);
+        let (widget, rect) = pick_widget(&field, fqn, index)?;
+        let was = free_turn(&self.session.core, &widget).map_or(0.0, |t| t.degrees);
         let mut out = WidgetTurn {
             name: fqn.to_owned(),
             index,
@@ -358,23 +114,27 @@ impl FormsMut<'_> {
         };
         let pivot = Point::new((rect.llx + rect.urx) / 2.0, (rect.lly + rect.ury) / 2.0);
         let turn = Matrix::rotate((now - was).to_radians()).about(pivot);
-        let plan = self.session.plan_turn(&widget, rect, turn, fqn, index)?;
+        let plan = plan_turn(&self.session.core, &widget, rect, turn, fqn, index)?;
         if (now - was).abs() <= ANGLE_EPS {
             return Ok(out);
         }
-        let Some(bound) = plan
-            .first()
-            .and_then(|t| transformed_box_bound(t.bbox, t.placed))
-        else {
+        let Some(bound) = plan.first().and_then(|t| {
+            let (bbox, placed) = t.frame();
+            transformed_box_bound(bbox, placed)
+        }) else {
             return Err(EditError::WidgetTurnNeedsAppearance {
                 name: fqn.to_owned(),
                 index,
             });
         };
         let rect_after = page_tree::Rect::from_corners(bound[0], bound[1], bound[2], bound[3]);
-        let objects = self
-            .session
-            .write_turn(&widget, plan, rect_after, &mut out.disclosures)?;
+        let objects = write_turn(
+            &mut self.session.core,
+            &widget,
+            plan,
+            rect_after,
+            &mut out.disclosures,
+        )?;
         self.session.commit(super::Command {
             kind: CommandKind::TurnWidget,
             objects,
@@ -393,4 +153,28 @@ impl FormsMut<'_> {
         out.changed = true;
         Ok(out)
     }
+}
+
+/// Widget `index` of `field` with its `/Rect`.
+fn pick_widget(
+    field: &crate::forms::Field,
+    fqn: &str,
+    index: usize,
+) -> Result<(crate::forms::Widget, page_tree::Rect), EditError> {
+    let name = || fqn.to_owned();
+    let widget =
+        field
+            .widgets
+            .get(index)
+            .cloned()
+            .ok_or_else(|| EditError::WidgetIndexOutOfRange {
+                name: name(),
+                index,
+                widgets: field.widgets.len(),
+            })?;
+    let rect = widget.rect.ok_or_else(|| EditError::WidgetRectMissing {
+        name: name(),
+        index,
+    })?;
+    Ok((widget, rect))
 }

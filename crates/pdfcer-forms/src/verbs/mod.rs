@@ -60,6 +60,7 @@ pub mod resize_options;
 mod script;
 mod tree;
 pub mod turn;
+pub mod turn_plan;
 pub mod widget_edit;
 pub mod widget_edit_types;
 pub mod widget_icon;
@@ -147,6 +148,14 @@ pub enum FormEditError {
     ButtonActionHideNoTargets,
     FieldAuthoring(FormAuthorError),
     ObjectNumbersExhausted,
+    WidgetTurnNeedsAppearance {
+        name: String,
+        index: usize,
+    },
+    WidgetTurnSharedAppearance {
+        name: String,
+        index: usize,
+    },
     FieldNotFillable {
         name: String,
     },
