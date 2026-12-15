@@ -22,7 +22,7 @@ const DROPPED: [&[u8]; 4] = [b"Annots", b"Thumb", b"B", b"AA"];
 pub fn frame(doc: &Document, rect: Rect) -> Result<(Vec<u8>, FrameTally), StepError> {
     let mut report = FrameTally::default();
     let (id, mut page) = first_page(doc)?;
-    report.annotations_removed += page
+    report.annotations_removed = page
         .get(b"Annots")
         .map(|o| doc.resolve(o))
         .and_then(Object::as_array)
@@ -39,11 +39,11 @@ pub fn frame(doc: &Document, rect: Rect) -> Result<(Vec<u8>, FrameTally), StepEr
             Some(clamped) if Some(clamped) == current => {}
             Some(clamped) => {
                 page.insert(Name::from(key), rect_object(clamped));
-                report.boxes_clamped += 1;
+                report.boxes_clamped = report.boxes_clamped.saturating_add(1);
             }
             None => {
                 page.remove(key);
-                report.boxes_clamped += 1;
+                report.boxes_clamped = report.boxes_clamped.saturating_add(1);
             }
         }
     }

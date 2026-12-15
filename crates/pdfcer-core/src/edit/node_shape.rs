@@ -8,7 +8,7 @@ use crate::vector::{NodeKind, Segment, SegmentKind};
 impl NodesMut<'_> {
     /// **Add a node** on the segment leaving node `node_index` of the path
     /// object at paint-order `object_index`, at Bézier parameter `t`
-    /// (`0 < t < 1`), as one [`CommandKind::InsertNode`].
+    /// (`0 < t < 1`), as one [`super::CommandKind::InsertNode`].
     ///
     /// The shape is unchanged (see [`crate::vector::plan_insert_node`]); the new
     /// node is `node_index + 1` and later node indices in the object shift up
@@ -43,7 +43,7 @@ impl NodesMut<'_> {
     }
 
     /// **Make node `node_index` a corner, smooth or symmetric node** (see
-    /// [`NodeKind`]), as one [`CommandKind::ConvertNode`]. The node does not
+    /// [`NodeKind`]), as one [`super::CommandKind::ConvertNode`]. The node does not
     /// move; its handles do.
     ///
     /// # Errors
@@ -73,7 +73,7 @@ impl NodesMut<'_> {
     }
 
     /// **Make the segment leaving node `node_index` a line or a curve** (see
-    /// [`SegmentKind`]), as one [`CommandKind::ConvertSegment`].
+    /// [`SegmentKind`]), as one [`super::CommandKind::ConvertSegment`].
     ///
     /// # Errors
     ///
@@ -173,7 +173,7 @@ impl NodesMut<'_> {
 
     /// **Continue an open path**: draw `segments`, in order and in page
     /// space, onward from node `node_index`, which must be the first or last
-    /// node of an open subpath, as one [`CommandKind::ExtendPath`].
+    /// node of an open subpath, as one [`super::CommandKind::ExtendPath`].
     ///
     /// From the last node the new nodes follow it; from the first node the
     /// far end of the new segments becomes the subpath's first node. Either
@@ -210,7 +210,7 @@ impl NodesMut<'_> {
     }
 
     /// **Open a closed path** at node `node_index`, as one
-    /// [`CommandKind::OpenSubpath`]. The shape drawn is unchanged; the node
+    /// [`super::CommandKind::OpenSubpath`]. The shape drawn is unchanged; the node
     /// becomes both ends of its subpath (see
     /// [`crate::vector::plan_open_subpath`] for the renumbering).
     ///

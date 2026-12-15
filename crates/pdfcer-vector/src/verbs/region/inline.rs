@@ -102,7 +102,7 @@ fn one_pass(
             Placement::Inside => {}
             Placement::Outside => {
                 edits.push((form.bytes, Vec::new()));
-                report.forms_dropped += 1;
+                report.forms_dropped = report.forms_dropped.saturating_add(1);
             }
             Placement::Straddles => {
                 let prefix = unique_prefix(&view, &resources, pass, edits.len());
@@ -113,7 +113,7 @@ fn one_pass(
                 match inlined {
                     Ok(bytes) => {
                         edits.push((form.bytes, bytes));
-                        report.forms_inlined += 1;
+                        report.forms_inlined = report.forms_inlined.saturating_add(1);
                     }
                     Err(why) => refused.push(why),
                 }
@@ -211,7 +211,7 @@ fn unique_prefix(view: &DocumentView<'_>, resources: &Dict, pass: usize, k: usiz
         if !taken(&prefix) {
             return prefix;
         }
-        n += 1;
+        n = n.saturating_add(1);
     }
 }
 
