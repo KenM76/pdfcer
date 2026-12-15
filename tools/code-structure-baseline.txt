@@ -34,7 +34,6 @@ file pdfcer-forms/src/fdf.rs | 912
 file pdfcer-forms/src/formclip.rs | 972
 file pdfcer-forms/src/forms.rs | 3250
 file pdfcer-forms/src/forms_author.rs | 874
-file pdfcer-forms/src/verbs/author_kernel.rs | 1268
 file pdfcer-function/src/function.rs | 3393
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1743
@@ -289,9 +288,6 @@ fn pdfcer-forms/src/verbs/appearance.rs::regen_field_appearance | 196
 fn pdfcer-forms/src/verbs/author_button.rs::add_push_button | 203
 fn pdfcer-forms/src/verbs/author_button.rs::add_radio_button | 248
 fn pdfcer-forms/src/verbs/author_choice.rs::add_choice_field | 208
-fn pdfcer-forms/src/verbs/author_kernel.rs::field_authoring_preflight | 117
-fn pdfcer-forms/src/verbs/author_kernel.rs::merge_widget_into_field | 91
-fn pdfcer-forms/src/verbs/author_kernel.rs::place_new_field_deferred | 151
 fn pdfcer-forms/src/verbs/author_text.rs::add_check_box | 223
 fn pdfcer-forms/src/verbs/author_text.rs::add_text_field | 261
 fn pdfcer-forms/src/verbs/button.rs::disclose_submit | 109
