@@ -378,3 +378,32 @@ fn shared_viewport_and_annotation_copies_are_disclosed() {
     let _ = std::fs::remove_file(&output);
     let _ = std::fs::remove_file(&input);
 }
+
+#[test]
+fn a_reply_repointed_to_a_copied_annotation_is_disclosed() {
+    let head = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]";
+    let input = tmp("in-reply-link.pdf");
+    let output = tmp("out-reply-link.pdf");
+    std::fs::write(
+        &input,
+        build_pdf(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".into(),
+            format!("{head} /Annots [5 0 R 6 0 R] >>"),
+            format!("{head} /Annots [5 0 R] >>"),
+            "<< /Type /Annot /Subtype /Square /Rect [10 10 20 20] >>".into(),
+            "<< /Type /Annot /Subtype /Text /Rect [30 30 40 40] /IRT 5 0 R >>".into(),
+        ]),
+    )
+    .unwrap();
+    let out = scale_first_page(&input, &output, "new");
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("1 reply or pop-up link(s)"), "{stderr}");
+    assert!(stdout.contains("annotation_links_repointed=1"), "{stdout}");
+    let _ = std::fs::remove_file(&output);
+    let _ = std::fs::remove_file(&input);
+}

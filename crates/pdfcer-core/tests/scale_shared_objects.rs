@@ -172,14 +172,15 @@ fn a_shared_reply_annotation_is_refused_even_when_nothing_else_links_it() {
     assert!(!s.is_modified());
 }
 
+fn slice(bytes: &[u8], number: u32) -> Option<Vec<u8>> {
+    let key = format!("\n{number} 0 obj\n").into_bytes();
+    let at = bytes.windows(key.len()).position(|w| w == key)?;
+    let end = bytes[at..].windows(6).position(|w| w == b"endobj")?;
+    Some(bytes[at..at + end].to_vec())
+}
+
 #[test]
 fn the_unscaled_pages_shared_objects_are_byte_identical_or_omitted_in_both_saves() {
-    fn slice(bytes: &[u8], number: u32) -> Option<Vec<u8>> {
-        let key = format!("\n{number} 0 obj\n").into_bytes();
-        let at = bytes.windows(key.len()).position(|w| w == key)?;
-        let end = bytes[at..].windows(6).position(|w| w == b"endobj")?;
-        Some(bytes[at..at + end].to_vec())
-    }
     let extra = ["/VP [5 0 R] /Annots [7 0 R]", "/VP [5 0 R] /Annots [7 0 R]"];
     let bodies = [VP, MEASURE, ANNOT];
     let original = pdf(extra, &bodies);
@@ -199,4 +200,147 @@ fn the_unscaled_pages_shared_objects_are_byte_identical_or_omitted_in_both_saves
             "object {n}, incremental"
         );
     }
+}
+
+const THREAD: &str = "<< /Type /Thread /F 5 0 R >>";
+const BEAD_A: &str = "<< /Type /Bead /T 7 0 R /N 6 0 R /V 6 0 R /P 3 0 R /R [13 27 111 219] >>";
+const BEAD_B: &str = "<< /Type /Bead /T 7 0 R /N 5 0 R /V 5 0 R /P 4 0 R /R [17 31 113 223] >>";
+
+#[test]
+fn a_thread_across_a_scaled_and_an_unscaled_page_moves_only_the_scaled_pages_bead() {
+    let mut s = session(["/B [5 0 R]", "/B [6 0 R]"], &[BEAD_A, BEAD_B, THREAD]);
+    let (other, thread) = (value(&s, 6), value(&s, 7));
+    s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    assert_eq!(nums(&s, 5, b"R"), vec![26.0, 54.0, 222.0, 438.0]);
+    assert_eq!((value(&s, 6), value(&s, 7)), (other, thread));
+}
+
+#[test]
+fn a_bead_listed_by_an_unscaled_page_too_is_refused_by_name_and_nothing_changes() {
+    let mut s = session(["/B [5 0 R]", "/B [5 0 R]"], &[BEAD_A, BEAD_B, THREAD]);
+    let err = s.page_ops_mut().scale_pages(&[0], &double()).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            EditError::ScaleRefused(ScaleRefusal::SharedBead { page_index: 0, .. })
+        ),
+        "{err:?}"
+    );
+    assert!(err.to_string().contains("page 1"));
+    assert!(!s.is_modified());
+}
+
+#[test]
+fn a_bead_array_shared_with_an_unscaled_page_is_refused_not_edited_in_place() {
+    let mut s = session(
+        ["/B 8 0 R", "/B 8 0 R"],
+        &[BEAD_A, BEAD_B, THREAD, "[5 0 R]"],
+    );
+    let err = s.page_ops_mut().scale_pages(&[0], &double()).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            EditError::ScaleRefused(ScaleRefusal::SharedBead { .. })
+        ),
+        "{err:?}"
+    );
+    assert!(!s.is_modified());
+}
+
+const REPLY: &str = "<< /Type /Annot /Subtype /Text /Rect [10 10 30 30] /IRT 5 0 R /RT /R >>";
+const POPUP: &str = "<< /Type /Annot /Subtype /Popup /Rect [40 40 100 100] /Parent 5 0 R >>";
+const NOTE: &str = "<< /Type /Annot /Subtype /Square /Rect [100 100 200 200] >>";
+
+fn link(s: &EditSession, id: u32, key: &[u8]) -> u32 {
+    value(s, id)
+        .as_dict()
+        .unwrap()
+        .get(key)
+        .unwrap()
+        .as_reference()
+        .unwrap()
+        .num
+}
+
+#[test]
+fn a_reply_only_the_scaled_page_holds_follows_its_parent_to_the_copy() {
+    let mut s = session(["/Annots [6 0 R 5 0 R]", "/Annots [5 0 R]"], &[NOTE, REPLY]);
+    let (parent, other) = (value(&s, 5), value(&s, 4));
+    let report = s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    assert_eq!((value(&s, 5), value(&s, 4)), (parent, other));
+    let g = s.graph();
+    let p = value(&s, 3);
+    let list = g.resolve(p.as_dict().unwrap().get(b"Annots").unwrap());
+    let copy = list.as_array().unwrap()[1].as_reference().unwrap().num;
+    assert_ne!(copy, 5);
+    assert_eq!(link(&s, 6, b"IRT"), copy, "the reply points at the copy");
+    assert_eq!(report.annotations_copied, 1);
+    assert_eq!(report.annotation_links_repointed, 1);
+}
+
+#[test]
+fn a_popup_only_the_scaled_page_holds_follows_its_parent_to_the_copy() {
+    let mut s = session(["/Annots [5 0 R 6 0 R]", "/Annots [5 0 R]"], &[NOTE, POPUP]);
+    let report = s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    let copy = first_ref(&s, 3, b"Annots");
+    assert_ne!(copy, 5);
+    assert_eq!(link(&s, 6, b"Parent"), copy);
+    assert_eq!(report.annotation_links_repointed, 1);
+}
+
+#[test]
+fn a_reply_with_a_direct_dictionary_entry_is_repointed_too() {
+    let reply = "/Annots [5 0 R << /Type /Annot /Subtype /Text /Rect [10 10 30 30] /IRT 5 0 R >>]";
+    let mut s = session([reply, "/Annots [5 0 R]"], &[NOTE]);
+    s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    let g = s.graph();
+    let p = value(&s, 3);
+    let list = g.resolve(p.as_dict().unwrap().get(b"Annots").unwrap());
+    let items = list.as_array().unwrap();
+    let copy = items[0].as_reference();
+    let held = g.resolve(&items[1]);
+    assert_ne!(copy.map(|c| c.num), Some(5));
+    assert_eq!(
+        held.as_dict().unwrap().get(b"IRT").unwrap().as_reference(),
+        copy
+    );
+}
+
+#[test]
+fn a_reply_to_an_annotation_no_unscaled_page_holds_is_left_alone() {
+    let mut s = session(["/Annots [5 0 R 6 0 R]", ""], &[NOTE, REPLY]);
+    let report = s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    assert_eq!(link(&s, 6, b"IRT"), 5);
+    assert_eq!(report.annotation_links_repointed, 0);
+}
+
+#[test]
+fn the_unscaled_pages_beads_and_replies_are_byte_identical_or_omitted_in_both_saves() {
+    let extra = [
+        "/B [5 0 R] /Annots [8 0 R 9 0 R]",
+        "/B [6 0 R] /Annots [8 0 R]",
+    ];
+    let reply = REPLY.replace("5 0 R", "8 0 R");
+    let bodies = [BEAD_A, BEAD_B, THREAD, NOTE, reply.as_str()];
+    let original = pdf(extra, &bodies);
+    let mut s = session(extra, &bodies);
+    s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    let (full, _) = s.to_full_bytes(&SaveOptions::identity()).unwrap();
+    for n in [4, 6, 7, 8] {
+        assert_eq!(slice(&full, n), slice(&original, n), "object {n}, full");
+    }
+    let (inc, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
+    assert_eq!(&inc[..original.len()], &original[..]);
+    for n in [4, 6, 7, 8] {
+        assert_eq!(slice(&inc[original.len()..], n), None, "object {n}, incr");
+    }
+}
+
+#[test]
+fn a_parent_that_is_not_a_popups_is_not_repointed() {
+    let kid = "<< /Type /Annot /Subtype /Square /Rect [10 10 30 30] /Parent 5 0 R >>";
+    let mut s = session(["/Annots [5 0 R 6 0 R]", "/Annots [5 0 R]"], &[NOTE, kid]);
+    let report = s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    assert_eq!(link(&s, 6, b"Parent"), 5);
+    assert_eq!(report.annotation_links_repointed, 0);
 }

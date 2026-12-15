@@ -1,4 +1,4 @@
-//! Viewports and annotations (and the arrays holding them) that a page scale
+//! Viewports, annotations and article beads (and the arrays holding them) that a page scale
 //! shares with pages it does not scale: they are copied for the scaled page
 //! so the unscaled page's own objects stay as they were.
 
@@ -19,14 +19,14 @@ const ANNOT_UNIQUE: [&[u8]; 2] = [b"StructParent", b"NM"];
 /// side pointing at the original.
 const ANNOT_LINKS: [&[u8]; 3] = [b"Popup", b"IRT", b"Parent"];
 
-/// The indirect `/VP` and `/Annots` arrays of `page`, and the indirect
-/// viewports and annotations in them.
+/// The indirect `/VP`, `/Annots` and `/B` arrays of `page`, and the indirect
+/// viewports, annotations and beads in them.
 pub(crate) fn page_objects(core: &SessionCore, page: &Page) -> Vec<ObjId> {
     let Some(Object::Dict(dict)) = core.value(page.id) else {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for key in [&b"VP"[..], b"Annots"] {
+    for key in [&b"VP"[..], b"Annots", b"B"] {
         let Some(held) = dict.get(key) else { continue };
         let array = match held {
             Object::Reference(r) => {
@@ -115,4 +115,33 @@ pub(crate) fn copy_annotation(core: &SessionCore, src: &Dict, page: ObjId) -> Op
 /// The copy of viewport `src`; its `/Measure` stays the same reference.
 pub(crate) fn copy_viewport(core: &SessionCore, src: &Dict) -> Option<Dict> {
     copy_dict(core, src, &[], Vec::new())
+}
+
+/// `dict` with its `/IRT` and, for a pop-up, `/Parent` moved from a key of
+/// `remap` to its value; `None` when neither names one. The second is how
+/// many links moved.
+pub(crate) fn repoint_links(
+    dict: &Dict,
+    remap: &std::collections::HashMap<ObjId, ObjId>,
+) -> Option<(Dict, usize)> {
+    let is_popup = dict
+        .get(b"Subtype")
+        .and_then(Object::as_name)
+        .is_some_and(|n| n.as_bytes() == b"Popup");
+    let mut out = dict.clone();
+    let mut moved = 0;
+    for key in [&b"IRT"[..], b"Parent"] {
+        if key == b"Parent" && !is_popup {
+            continue;
+        }
+        let to = dict
+            .get(key)
+            .and_then(Object::as_reference)
+            .and_then(|r| remap.get(&r));
+        if let Some(to) = to {
+            out.insert(Name::from(key), Object::Reference(*to));
+            moved += 1;
+        }
+    }
+    (moved > 0).then_some((out, moved))
 }

@@ -77,6 +77,23 @@ pub enum ScaleRefusal {
         /// The shared annotation.
         object: ObjId,
     },
+    /// An article bead (or the `/B` array holding it) on a selected page is
+    /// also listed by a page that is not being scaled. A bead belongs to one
+    /// page (`/P`, ISO 32000-2 §12.4.3) and is chained to its neighbours
+    /// through `/N` and `/V`, so a copy would leave the thread pointing at the
+    /// original.
+    #[error(
+        "page {} shares article bead {} with a page that is not being scaled, so it can't be \
+         moved with this page",
+        page_index + 1,
+        object.num
+    )]
+    SharedBead {
+        /// 0-based page index.
+        page_index: usize,
+        /// The shared bead, or the shared `/B` array.
+        object: ObjId,
+    },
     /// A viewport shared with an unscaled page could not be copied.
     #[error("page {} has a viewport that could not be copied", page_index + 1)]
     ViewportNotCopied {

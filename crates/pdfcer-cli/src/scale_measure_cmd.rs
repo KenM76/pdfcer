@@ -131,6 +131,13 @@ pub(crate) fn print_notes(report: &ScaleReport) {
             report.viewports_copied, report.annotations_copied
         );
     }
+    if report.annotation_links_repointed > 0 {
+        eprintln!(
+            "pdfcer: note: {} reply or pop-up link(s) now point at the copy of the annotation \
+             made for the scaled page",
+            report.annotation_links_repointed
+        );
+    }
     eprintln!(
         "pdfcer: measurement scales: {} rescaled in place, {} copied for the scaled pages \
          (shared with unscaled pages), {} reused",
@@ -142,11 +149,12 @@ pub(crate) fn print_notes(report: &ScaleReport) {
 pub(crate) fn summary_fields(report: &ScaleReport) -> String {
     format!(
         "measures_in_place={} measures_copied={} measures_reused={} viewports_copied={} \
-         annotations_copied={}",
+         annotations_copied={} annotation_links_repointed={}",
         report.measures_rescaled_in_place,
         report.measures_copied,
         report.measures_reused,
         report.viewports_copied,
-        report.annotations_copied
+        report.annotations_copied,
+        report.annotation_links_repointed
     )
 }

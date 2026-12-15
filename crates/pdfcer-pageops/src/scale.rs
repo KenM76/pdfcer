@@ -212,6 +212,10 @@ pub struct ScaleReport {
     /// (the copy's `/P` names the scaled page; its `/StructParent` and
     /// `/NM` are not carried, as each must be unique to one annotation).
     pub annotations_copied: usize,
+    /// `/IRT` (reply) and pop-up `/Parent` links, from an annotation only
+    /// scaled pages hold, moved from a shared annotation to the copy made for
+    /// the scaled page.
+    pub annotation_links_repointed: usize,
     /// Page-level patterns whose `/Matrix` could not be read, left as they
     /// were; their fills keep the old scale and offset.
     pub patterns_unchanged: usize,

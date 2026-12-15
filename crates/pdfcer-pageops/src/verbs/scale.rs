@@ -423,6 +423,7 @@ impl ScaleWork {
     ) -> Result<(usize, usize), PageEditError> {
         let (mut moved_count, mut measures) = (0, 0);
         let mut direct_changed = false;
+        let mut copies: HashMap<ObjId, ObjId> = HashMap::new();
         for entry in &mut annots {
             let mut aid = entry.as_reference();
             let shared = aid.is_some_and(|a| self.outside_objects.contains(&a));
@@ -437,6 +438,7 @@ impl ScaleWork {
             let ad = match aid.filter(|_| shared) {
                 Some(shared_id) => {
                     let (id, dict) = self.copy_annotation(core, shared_id, original)?;
+                    copies.insert(shared_id, id);
                     *entry = Object::Reference(id);
                     (aid, copy, direct_changed) = (Some(id), dict, true);
                     &copy
@@ -465,10 +467,47 @@ impl ScaleWork {
                 }
             }
         }
+        direct_changed |= self.repoint_replies(core, &mut annots, &copies);
         if direct_changed {
             self.put_array(core, dict, b"Annots", annots)?;
         }
         Ok((moved_count, measures))
+    }
+
+    /// Point the replies and pop-ups among the page's own annotations at the
+    /// copies made for it (`copies`: shared original to copy). Returns
+    /// whether a direct entry of `annots` changed.
+    fn repoint_replies(
+        &mut self,
+        core: &SessionCore,
+        annots: &mut [Object],
+        copies: &HashMap<ObjId, ObjId>,
+    ) -> bool {
+        let mut direct_changed = false;
+        for entry in annots.iter_mut() {
+            let id = entry.as_reference();
+            if id.is_some_and(|i| copies.values().any(|c| *c == i)) {
+                continue;
+            }
+            let resolved = read(core, &self.pending, entry);
+            let Some((moved, n)) = resolved
+                .as_dict()
+                .and_then(|d| shared_object::repoint_links(d, copies))
+            else {
+                continue;
+            };
+            self.report.annotation_links_repointed += n;
+            match id {
+                Some(i) => {
+                    self.pending.insert(i, Object::Dict(moved));
+                }
+                None => {
+                    *entry = Object::Dict(moved);
+                    direct_changed = true;
+                }
+            }
+        }
+        direct_changed
     }
 
     /// Move the page's viewports (`/VP`, Table 265) or article beads (`/B`,
@@ -491,7 +530,7 @@ impl ScaleWork {
         let mut direct = false;
         for item in &mut items {
             let mut iid = item.as_reference();
-            let shared = is_viewport && iid.is_some_and(|i| self.outside_objects.contains(&i));
+            let shared = iid.is_some_and(|i| self.outside_objects.contains(&i));
             if !shared && iid.is_some_and(|i| !self.seen.insert(i)) {
                 continue;
             }
@@ -499,6 +538,13 @@ impl ScaleWork {
             let Some(d) = resolved.as_dict() else {
                 continue;
             };
+            if shared && !is_viewport {
+                return Err(ScaleRefusal::SharedBead {
+                    page_index: self.page_index,
+                    object: iid.unwrap_or(self.page_id),
+                }
+                .into());
+            }
             let copy = if shared {
                 Some(shared_object::copy_viewport(core, d).ok_or(self.not_copied())?)
             } else {
