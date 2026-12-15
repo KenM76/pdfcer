@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1934th filing) — `v0.197.0` release in progress: version bump `5f886802`
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and had no shell):**
+- Bump commit `5f886802` ("chore: bump version to 0.197.0"): workspace version and internal crate pins in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`. `fuzz/Cargo.lock` also picked up `pdfcer-session`, `pdfcer-import` and `pdfcer-annot` dependency edges from earlier crate splits. Sits on `1970f1a1` (1933rd filing).
+- Carries everything since `v0.196.0` (tag on `26c43906`): the `X161` core-split Passes `842.0`-`878.0` (see *Shipped* "unreleased" headings). Pre-release verify on `ddb3aff9` green (1933rd entry). Release is at Ken's request, 2026-12-15.
+- Edited: `ROADMAP.md` (Next up head only; the "unreleased" Shipped headings were not individually re-marked), `NEXT_SESSION.md`. `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** the release.
+
+**For next session:** push, read CI from GitHub, tag `v0.197.0` on the commit filing this bump once CI is green, package, fresh-folder smoke, publish; OneDrive slot `pdfcer2` (`pdfcer1` holds `0.196.0`); channel notice. Re-mark the "unreleased" headings at the publish filing. Next free Pass `879.0`. **Not run from here:** `tools/check-register-entry-size.py`, `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-15 (1933rd filing) — `Pass 877.0`, `878.0` shipped: redaction mark authoring and field paste leave core (`X161`)
 
 **Filed (engineer-reported; no shell here, hashes as given):**
