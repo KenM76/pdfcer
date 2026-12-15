@@ -177,6 +177,7 @@ fn import_holds<H: PageImportHost + ?Sized>(host: &H, dict: &Dict, key: &Name) -
         && dict.get(b"Type").and_then(Object::as_name) == Some(&Name::from(b"Page"))
 }
 
+/// Allocate the next free object number, or report the number space exhausted.
 pub(super) fn alloc_id<H: SessionHost + ?Sized>(host: &mut H) -> Result<ObjId, PageEditError> {
     let number = host
         .core_mut()
