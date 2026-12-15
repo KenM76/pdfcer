@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-14 (1928th filing) — `Pass 866.0` shipped: link verbs into forms, insert-outline reader into pageops, fix-up planning into preflight (`X161`)
+
+**Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, main-line only, not from `git log`):**
+- `Pass 866.0` (minted and shipped here; no decision): five commits, `559caf00` (link annotation verbs: read, add, set target, set border -> `pdfcer-forms`), `75541e96` (insert-outline source reader and pruning -> `pdfcer-pageops`; `insert_outline.rs::Carry` dropped from `tools/cross-cutting-baseline.txt`, which shrinks), `36b0b2eb` (preflight fix-up reach and profile planning -> `pdfcer-preflight`), `68683528` (rustfmt only), `39d2ff48` (moved fix-up planner drops a malformed page-0 finding instead of underflowing; clippy arithmetic lint).
+- Stayed in core, measured not worth it: outline carry (allocates object numbers, imports values), fix-up step execution (calls core's optimize, flatten, prepress verbs), `page_import.rs` and the `page_handle` / delete `*_guarded` helpers (session-coupled). No twins (`LinkEditError` and the outline error map one-for-one into `EditError`); no new layering edges; baselines only shrank.
+- Core production lines 79,200 -> **78,361** (-839 = 79,200 - 78,361; worker measured -839 on its base).
+- A/B: release CLI, 225 cases, 0 real differences; two encrypted add-link outputs differ, also before-vs-before. **The A/B binaries predate the page-0 fix (malformed input only).** Worker: tests, `cargo doc`, wasm32, deny, `cargo tree` clean. Engineer, merged tree: rustfmt, seven `check-*` gates (incl. `cited-commits-exist`), `cargo deny`, workspace clippy `--all-targets --all-features -D warnings`, tests `--all-features` forms / pageops / preflight / core / cli (13 suites) green.
+- Edited: `ROADMAP.md` (Shipped `866.0`, Next up head), `NEXT_SESSION.md`. `FEATURES.md` unchanged (no row names a crate). **Decisions:** none (next free 236). Next free Pass `868.0`.
+
+**Still in flight:** `Pass 867.0` (form authoring: `author_text` / `author_button`, `insert_fields`, `field_paste`, `xfa_materialize` -> `pdfcer-forms`).
+
+**For next session:** read CI colour after the push (`gh run list -b main`). Owed as in the 1924th entry. Standing: core is now 78,361 lines.
+
 ## 2026-12-14 (1927th filing) — `Pass 865.0` shipped: button-appearance chain, widget rotate / move, property-edit redraw into `pdfcer-forms` (`X161`)
 
 **Filed (engineer-reported; this role had no shell, so hashes are as the engineer gave them, main-line only, not from `git log`):**
