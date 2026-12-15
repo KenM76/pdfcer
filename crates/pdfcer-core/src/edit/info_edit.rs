@@ -2,8 +2,8 @@
 //! `pdfcer-metadata` and these are the public delegators.
 
 use super::{EditError, EditSession, InfoEditOutcome, InfoEntry, InfoField, XmpSyncOptions};
-use crate::object::{Dict, ObjId, Stream};
-use pdfcer_metadata::verbs::{self, InfoError, Metadata};
+use crate::object::ObjId;
+use pdfcer_metadata::verbs::{self, InfoError};
 
 impl From<InfoError> for EditError {
     fn from(e: InfoError) -> Self {
@@ -113,15 +113,5 @@ impl EditSession {
     /// just-created dictionary is visible immediately.
     pub(super) fn info_id(&self) -> Option<ObjId> {
         verbs::info_id(&self.core)
-    }
-
-    /// The catalog's `/Metadata` as it is now.
-    pub(super) fn metadata(&self) -> Metadata {
-        verbs::metadata(&self.core)
-    }
-
-    /// `dict`'s stream carrying `data` with no filter (`XP-A3`).
-    pub(super) fn unfiltered_stream(&mut self, dict: Dict, data: &[u8]) -> Stream {
-        verbs::unfiltered_stream(&mut self.core, dict, data)
     }
 }
