@@ -159,7 +159,14 @@ pub fn remove_named_destinations<H: SessionHost + ?Sized>(
             .is_some_and(|d| !d.contains_key(b"Kids"));
         if is_leaf {
             let value = Some(leaf);
-            place(core, &mut names_dict, b"Dests", &tree_obj, value, &mut writes);
+            place(
+                core,
+                &mut names_dict,
+                b"Dests",
+                &tree_obj,
+                value,
+                &mut writes,
+            );
         } else {
             names_dict.insert(Name::from(&b"Dests"[..]), Object::Dict(leaf));
         }
