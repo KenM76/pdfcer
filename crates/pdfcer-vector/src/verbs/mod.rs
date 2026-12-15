@@ -15,6 +15,7 @@ pub mod markup_regen;
 pub mod markup_reshape;
 pub mod markup_style;
 pub mod moving;
+pub mod nodes;
 pub mod paint;
 pub mod resize;
 pub mod surgery;

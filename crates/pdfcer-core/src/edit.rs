@@ -4119,7 +4119,7 @@ fn run_span(
 /// byte-span removal that works on any kind).
 /// Narrow a decomposed object to a TEXT object, or refuse by name.
 ///
-/// The mirror of [`vector_object_as_path`], and it reuses that function's
+/// The mirror of the path narrowing the node verbs use, and it reuses its
 /// [`NotAPath`](crate::vector::VectorEditError::NotAPath) variant rather
 /// than minting a `NotAText`: the variant already carries the index and the
 /// kind that WAS found, which is the information the caller needs, and one
@@ -4180,23 +4180,6 @@ fn vector_object_as_text(
         crate::vector::VectorObject::Path(_) => Err(crate::vector::VectorEditError::NotAPath {
             index,
             kind: "path",
-        }),
-        crate::vector::VectorObject::Image(_) => Err(crate::vector::VectorEditError::NotAPath {
-            index,
-            kind: "image",
-        }),
-    }
-}
-
-fn vector_object_as_path(
-    obj: &crate::vector::VectorObject,
-    index: usize,
-) -> Result<&crate::vector::PathObject, crate::vector::VectorEditError> {
-    match obj {
-        crate::vector::VectorObject::Path(p) => Ok(p),
-        crate::vector::VectorObject::Text(_) => Err(crate::vector::VectorEditError::NotAPath {
-            index,
-            kind: "text",
         }),
         crate::vector::VectorObject::Image(_) => Err(crate::vector::VectorEditError::NotAPath {
             index,
@@ -6710,7 +6693,7 @@ impl EditSession {
 
     /// A leaf's object as a text object, or the planner's own refusal.
     ///
-    /// The text-side twin of [`Self::leaf_as_path`], and separate for the same
+    /// The text-side twin of the path narrowing, and separate for the same
     /// reason: the index in the refusal is an **in-form** index.
     fn leaf_as_text(
         model: &crate::vector::PageObjects,
@@ -6724,26 +6707,6 @@ impl EditSession {
             },
         )?;
         vector_object_as_text(obj, object_index)
-    }
-
-    /// A leaf's object as a path, or the planner's own refusal.
-    ///
-    /// The form-side twin of the `vector_object_as_path` the page verbs use,
-    /// kept separate only because the index it reports is an **in-form** index
-    /// and reporting it as a page paint-order index would send a shell after
-    /// the wrong object.
-    fn leaf_as_path(
-        model: &crate::vector::PageObjects,
-        object_index: usize,
-    ) -> Result<&crate::vector::PathObject, crate::vector::VectorEditError> {
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        vector_object_as_path(obj, object_index)
     }
 
     /// Content surgery inside a form XObject (decision 076: in place,
@@ -6776,21 +6739,6 @@ impl EditSession {
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<FormSurgeryOutcome, EditError> {
         surgery::form_surgery_extras(self, kind, page_index, leaf_index, extras, plan)
-    }
-
-    /// Plan an edit to one leaf's form without committing it.
-    fn form_plan(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        form_dict: Option<Dict>,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-            usize,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<(crate::vector::PlannedEdit, ObjId, Dict), EditError> {
-        surgery::form_plan(self, page_index, leaf_index, form_dict, plan)
     }
 
     /// A leaf and the form it sits in, or the out-of-range refusal.

@@ -34,16 +34,14 @@ impl NodesMut<'_> {
         node_index: usize,
         to: crate::vector::Point,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::MoveNode,
+        pdfcer_vector::verbs::nodes::move_node_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let path = EditSession::leaf_as_path(model, object_index)?;
-                Ok(crate::vector::plan_move_node(stream, path, node_index, to)?)
-            },
+            node_index,
+            to,
         )
+        .map_err(EditError::from)
     }
 
     /// **Drag a multi-node selection inside a form XObject** — the form-scoped
@@ -61,16 +59,13 @@ impl NodesMut<'_> {
         leaf_index: usize,
         moves: &[(usize, crate::vector::Point)],
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::MoveNode,
+        pdfcer_vector::verbs::nodes::move_nodes_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let path = EditSession::leaf_as_path(model, object_index)?;
-                Ok(crate::vector::plan_move_nodes(stream, path, moves)?)
-            },
+            moves,
         )
+        .map_err(EditError::from)
     }
 
     /// **Drag a Bézier handle inside a form XObject** — the form-scoped twin
@@ -91,18 +86,15 @@ impl NodesMut<'_> {
         handle: crate::vector::Handle,
         to: crate::vector::Point,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::MoveHandle,
+        pdfcer_vector::verbs::nodes::move_handle_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let path = EditSession::leaf_as_path(model, object_index)?;
-                Ok(crate::vector::plan_move_handle(
-                    stream, path, node_index, handle, to,
-                )?)
-            },
+            node_index,
+            handle,
+            to,
         )
+        .map_err(EditError::from)
     }
 
     /// **Translate one subpath inside a form XObject** — the form-scoped twin
@@ -125,22 +117,15 @@ impl NodesMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::MoveSubpath,
+        pdfcer_vector::verbs::nodes::move_subpath_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let path = EditSession::leaf_as_path(model, object_index)?;
-                Ok(crate::vector::plan_move_subpath(
-                    stream,
-                    path,
-                    subpath_index,
-                    dx,
-                    dy,
-                )?)
-            },
+            subpath_index,
+            dx,
+            dy,
         )
+        .map_err(EditError::from)
     }
 
     /// **Delete one subpath inside a form XObject** — the form-scoped twin of
@@ -160,20 +145,13 @@ impl NodesMut<'_> {
         leaf_index: usize,
         subpath_index: usize,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::DeleteSubpath,
+        pdfcer_vector::verbs::nodes::delete_subpath_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let path = EditSession::leaf_as_path(model, object_index)?;
-                Ok(crate::vector::plan_delete_subpath(
-                    stream,
-                    path,
-                    subpath_index,
-                )?)
-            },
+            subpath_index,
         )
+        .map_err(EditError::from)
     }
 
     /// **Delete one anchor inside a form XObject** — the form-scoped twin of
@@ -193,15 +171,12 @@ impl NodesMut<'_> {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::DeleteNode,
+        pdfcer_vector::verbs::nodes::delete_node_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let path = EditSession::leaf_as_path(model, object_index)?;
-                Ok(crate::vector::plan_delete_node(stream, path, node_index)?)
-            },
+            node_index,
         )
+        .map_err(EditError::from)
     }
 }

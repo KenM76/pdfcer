@@ -2,93 +2,8 @@
 //! inside a form XObject (pdfcer-gui request G154).
 
 use super::NodesMut;
-use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome, vector_object_as_path};
-use crate::content::ContentStream;
-use crate::vector::{
-    NodeKind, PageObjects, PathObject, PlannedEdit, Point, Segment, SegmentKind, VectorEditError,
-    plan_convert_node, plan_convert_segment, plan_extend_path, plan_insert_node, plan_open_subpath,
-};
-
-/// What a preflight plans with. The node refusals of
-/// [`plan_extend_path`] do not depend on where the new segments go, so any
-/// finite segment reaches the same answer the operator's run will.
-fn probe() -> [Segment; 1] {
-    [Segment::Line {
-        to: Point::new(0.0, 0.0),
-    }]
-}
-
-fn page_path(model: &PageObjects, object_index: usize) -> Result<&PathObject, EditError> {
-    let count = model.objects.len();
-    let obj = model
-        .objects
-        .get(object_index)
-        .ok_or(VectorEditError::ObjectOutOfRange {
-            index: object_index,
-            count,
-        })?;
-    Ok(vector_object_as_path(obj, object_index)?)
-}
-
-impl EditSession {
-    fn node_shape_on_page(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        object_index: usize,
-        plan: impl Fn(&ContentStream, &PathObject) -> Result<PlannedEdit, VectorEditError>,
-    ) -> Result<Vec<String>, EditError> {
-        self.vector_surgery(kind, page_index, |stream, model| {
-            Ok(plan(stream, page_path(model, object_index)?)?)
-        })
-    }
-
-    fn node_check_on_page(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        plan: impl Fn(&ContentStream, &PathObject) -> Result<PlannedEdit, VectorEditError>,
-    ) -> Result<(), EditError> {
-        self.vector_surgery_inner(None, page_index, |stream, model| {
-            Ok(plan(stream, page_path(model, object_index)?)?)
-        })
-        .map(drop)
-    }
-
-    fn node_check_in_form(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-        plan: impl Fn(&ContentStream, &PathObject) -> Result<PlannedEdit, VectorEditError>,
-    ) -> Result<(), EditError> {
-        self.form_plan(
-            page_index,
-            leaf_index,
-            None,
-            |stream, model, object_index| {
-                Ok(plan(stream, Self::leaf_as_path(model, object_index)?)?)
-            },
-        )
-        .map(drop)
-    }
-
-    fn node_shape_in_form(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        leaf_index: usize,
-        plan: impl Fn(&ContentStream, &PathObject) -> Result<PlannedEdit, VectorEditError>,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        self.form_surgery_inner(
-            kind,
-            page_index,
-            leaf_index,
-            |stream, model, object_index| {
-                Ok(plan(stream, Self::leaf_as_path(model, object_index)?)?)
-            },
-        )
-    }
-}
+use super::{EditError, FormSurgeryOutcome};
+use crate::vector::{NodeKind, Segment, SegmentKind};
 
 impl NodesMut<'_> {
     /// **Add a node** on the segment leaving node `node_index` of the path
@@ -117,10 +32,14 @@ impl NodesMut<'_> {
         node_index: usize,
         t: f64,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_on_page(CommandKind::InsertNode, page_index, object_index, |s, p| {
-            plan_insert_node(s, p, node_index, t)
-        })
+        pdfcer_vector::verbs::nodes::insert_node(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+            t,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Make node `node_index` a corner, smooth or symmetric node** (see
@@ -143,13 +62,14 @@ impl NodesMut<'_> {
         node_index: usize,
         kind: NodeKind,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_on_page(
-            CommandKind::ConvertNode,
+        pdfcer_vector::verbs::nodes::convert_node(
+            &mut *self.session,
             page_index,
             object_index,
-            |s, p| plan_convert_node(s, p, node_index, kind),
+            node_index,
+            kind,
         )
+        .map_err(EditError::from)
     }
 
     /// **Make the segment leaving node `node_index` a line or a curve** (see
@@ -169,13 +89,14 @@ impl NodesMut<'_> {
         node_index: usize,
         kind: SegmentKind,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_on_page(
-            CommandKind::ConvertSegment,
+        pdfcer_vector::verbs::nodes::convert_segment(
+            &mut *self.session,
             page_index,
             object_index,
-            |s, p| plan_convert_segment(s, p, node_index, kind),
+            node_index,
+            kind,
         )
+        .map_err(EditError::from)
     }
 
     /// [`Self::insert_node`] for a path inside a form XObject, addressed by
@@ -194,10 +115,14 @@ impl NodesMut<'_> {
         node_index: usize,
         t: f64,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_in_form(CommandKind::InsertNode, page_index, leaf_index, |s, p| {
-            plan_insert_node(s, p, node_index, t)
-        })
+        pdfcer_vector::verbs::nodes::insert_node_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            node_index,
+            t,
+        )
+        .map_err(EditError::from)
     }
 
     /// [`Self::convert_node`] for a path inside a form XObject; as
@@ -213,10 +138,14 @@ impl NodesMut<'_> {
         node_index: usize,
         kind: NodeKind,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_in_form(CommandKind::ConvertNode, page_index, leaf_index, |s, p| {
-            plan_convert_node(s, p, node_index, kind)
-        })
+        pdfcer_vector::verbs::nodes::convert_node_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            node_index,
+            kind,
+        )
+        .map_err(EditError::from)
     }
 
     /// [`Self::convert_segment`] for a path inside a form XObject; as
@@ -232,13 +161,14 @@ impl NodesMut<'_> {
         node_index: usize,
         kind: SegmentKind,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_in_form(
-            CommandKind::ConvertSegment,
+        pdfcer_vector::verbs::nodes::convert_segment_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |s, p| plan_convert_segment(s, p, node_index, kind),
+            node_index,
+            kind,
         )
+        .map_err(EditError::from)
     }
 
     /// **Continue an open path**: draw `segments`, in order and in page
@@ -269,10 +199,14 @@ impl NodesMut<'_> {
         node_index: usize,
         segments: &[Segment],
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_on_page(CommandKind::ExtendPath, page_index, object_index, |s, p| {
-            plan_extend_path(s, p, node_index, segments)
-        })
+        pdfcer_vector::verbs::nodes::extend_path(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+            segments,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Open a closed path** at node `node_index`, as one
@@ -294,13 +228,13 @@ impl NodesMut<'_> {
         object_index: usize,
         node_index: usize,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_on_page(
-            CommandKind::OpenSubpath,
+        pdfcer_vector::verbs::nodes::open_subpath(
+            &mut *self.session,
             page_index,
             object_index,
-            |s, p| plan_open_subpath(s, p, node_index),
+            node_index,
         )
+        .map_err(EditError::from)
     }
 
     /// [`Self::extend_path`] for a path inside a form XObject; as
@@ -316,10 +250,14 @@ impl NodesMut<'_> {
         node_index: usize,
         segments: &[Segment],
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_in_form(CommandKind::ExtendPath, page_index, leaf_index, |s, p| {
-            plan_extend_path(s, p, node_index, segments)
-        })
+        pdfcer_vector::verbs::nodes::extend_path_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            node_index,
+            segments,
+        )
+        .map_err(EditError::from)
     }
 
     /// [`Self::open_subpath`] for a path inside a form XObject; as
@@ -334,10 +272,13 @@ impl NodesMut<'_> {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.node_shape_in_form(CommandKind::OpenSubpath, page_index, leaf_index, |s, p| {
-            plan_open_subpath(s, p, node_index)
-        })
+        pdfcer_vector::verbs::nodes::open_subpath_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            node_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Whether [`Self::extend_path`] would accept node `node_index`**, asked
@@ -358,10 +299,13 @@ impl NodesMut<'_> {
         object_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        this.node_check_on_page(page_index, object_index, |s, p| {
-            plan_extend_path(s, p, node_index, &probe())
-        })
+        pdfcer_vector::verbs::nodes::can_extend_path(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Whether [`Self::open_subpath`] would accept node `node_index`**.
@@ -377,10 +321,13 @@ impl NodesMut<'_> {
         object_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        this.node_check_on_page(page_index, object_index, |s, p| {
-            plan_open_subpath(s, p, node_index)
-        })
+        pdfcer_vector::verbs::nodes::can_open_subpath(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// [`Self::can_extend_path`] for a path inside a form XObject.
@@ -394,10 +341,13 @@ impl NodesMut<'_> {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        this.node_check_in_form(page_index, leaf_index, |s, p| {
-            plan_extend_path(s, p, node_index, &probe())
-        })
+        pdfcer_vector::verbs::nodes::can_extend_path_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            node_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// [`Self::can_open_subpath`] for a path inside a form XObject.
@@ -411,9 +361,12 @@ impl NodesMut<'_> {
         leaf_index: usize,
         node_index: usize,
     ) -> Result<(), EditError> {
-        let this = &mut *self.session;
-        this.node_check_in_form(page_index, leaf_index, |s, p| {
-            plan_open_subpath(s, p, node_index)
-        })
+        pdfcer_vector::verbs::nodes::can_open_subpath_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            node_index,
+        )
+        .map_err(EditError::from)
     }
 }

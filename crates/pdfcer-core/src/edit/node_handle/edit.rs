@@ -44,18 +44,13 @@ impl NodesMut<'_> {
         object_index: usize,
         node_index: usize,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::DeleteNode, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let path = vector_object_as_path(obj, object_index)?;
-            Ok(crate::vector::plan_delete_node(stream, path, node_index)?)
-        })
+        pdfcer_vector::verbs::nodes::delete_node(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Delete one subpath** of the path object at paint-order `object_index`
@@ -117,22 +112,13 @@ impl NodesMut<'_> {
         object_index: usize,
         subpath_index: usize,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::DeleteSubpath, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let path = vector_object_as_path(obj, object_index)?;
-            Ok(crate::vector::plan_delete_subpath(
-                stream,
-                path,
-                subpath_index,
-            )?)
-        })
+        pdfcer_vector::verbs::nodes::delete_subpath(
+            &mut *self.session,
+            page_index,
+            object_index,
+            subpath_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Move one subpath** of the path object at paint-order `object_index`
@@ -172,24 +158,15 @@ impl NodesMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveSubpath, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let path = vector_object_as_path(obj, object_index)?;
-            Ok(crate::vector::plan_move_subpath(
-                stream,
-                path,
-                subpath_index,
-                dx,
-                dy,
-            )?)
-        })
+        pdfcer_vector::verbs::nodes::move_subpath(
+            &mut *self.session,
+            page_index,
+            object_index,
+            subpath_index,
+            dx,
+            dy,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Drag** the anchor node `node_index` of the path object at paint-order
@@ -236,18 +213,14 @@ impl NodesMut<'_> {
         node_index: usize,
         to: crate::vector::Point,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveNode, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let path = vector_object_as_path(obj, object_index)?;
-            Ok(crate::vector::plan_move_node(stream, path, node_index, to)?)
-        })
+        pdfcer_vector::verbs::nodes::move_node(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+            to,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Drag a multi-node SELECTION** — move every named anchor of one path
@@ -298,18 +271,8 @@ impl NodesMut<'_> {
         object_index: usize,
         moves: &[(usize, crate::vector::Point)],
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveNode, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let path = vector_object_as_path(obj, object_index)?;
-            Ok(crate::vector::plan_move_nodes(stream, path, moves)?)
-        })
+        pdfcer_vector::verbs::nodes::move_nodes(&mut *self.session, page_index, object_index, moves)
+            .map_err(EditError::from)
     }
 
     /// **Drag a Bézier handle** of the path object at paint-order
@@ -357,19 +320,14 @@ impl NodesMut<'_> {
         handle: crate::vector::Handle,
         to: crate::vector::Point,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveHandle, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let path = vector_object_as_path(obj, object_index)?;
-            Ok(crate::vector::plan_move_handle(
-                stream, path, node_index, handle, to,
-            )?)
-        })
+        pdfcer_vector::verbs::nodes::move_handle(
+            &mut *self.session,
+            page_index,
+            object_index,
+            node_index,
+            handle,
+            to,
+        )
+        .map_err(EditError::from)
     }
 }
