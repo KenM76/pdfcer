@@ -65,8 +65,14 @@ impl RawOrder {
             if *budget == 0 {
                 return Err("it has more entries than pdfcer reads");
             }
-            *budget -= 1;
-            out.push(Self::load(graph, item, depth + 1, seen, budget)?);
+            *budget = budget.saturating_sub(1);
+            out.push(Self::load(
+                graph,
+                item,
+                depth.saturating_add(1),
+                seen,
+                budget,
+            )?);
         }
         Ok(Self::Array { id, items: out })
     }
@@ -88,6 +94,8 @@ impl RawOrder {
         }
     }
 
+    /// The node reached by following `path` (child indices) from `self`, or
+    /// `None` when an index is out of range.
     pub fn at(&self, path: &[usize]) -> Option<&Self> {
         match path.split_first() {
             None => Some(self),
@@ -222,7 +230,7 @@ pub fn order_insert_point(
     }
     if let Some(last) = kids.last() {
         let (c, _, end) = order_extent(last)?;
-        return Some((c, end + 1, false));
+        return Some((c, end.saturating_add(1), false));
     }
     if parent.is_empty() {
         let RawOrder::Array { items, .. } = root else {
@@ -235,7 +243,7 @@ pub fn order_insert_point(
         RawOrder::Array { items, .. } => Some((node.position().to_vec(), items.len(), false)),
         RawOrder::Item(_) => {
             let (&at, c) = node.position().split_last()?;
-            Some((c.to_vec(), at + 1, true))
+            Some((c.to_vec(), at.saturating_add(1), true))
         }
     }
 }

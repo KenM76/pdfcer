@@ -31,13 +31,13 @@ pub fn retarget_group_refs(
                 Some(Object::Array(_))
             ) {
                 layer_node(load, staged, slot, |staged, a| {
-                    retarget_group_refs(load, staged, a, set, to, depth + 1);
+                    retarget_group_refs(load, staged, a, set, to, depth.saturating_add(1));
                 });
             }
         }
         Object::Array(a) => {
             for x in a.iter_mut() {
-                retarget_group_refs(load, staged, x, set, to, depth + 1);
+                retarget_group_refs(load, staged, x, set, to, depth.saturating_add(1));
             }
         }
         _ => {}
@@ -151,7 +151,7 @@ pub fn forget_in_order(
             a.retain(|x| x != me);
             for x in a.iter_mut() {
                 if matches!(x, Object::Array(_) | Object::Reference(_)) {
-                    forget_in_order(load, staged, x, me, depth + 1);
+                    forget_in_order(load, staged, x, me, depth.saturating_add(1));
                 }
             }
         }
@@ -162,7 +162,7 @@ pub fn forget_in_order(
 /// whose `name` is in `names.props` (§8.11.3.2).
 ///
 /// With `remove` false what is between them is kept. With `remove` true the
-/// painting inside is removed as [`LayerContentPolicy::RemoveContent`]
+/// painting inside is removed as `LayerContentPolicy::RemoveContent`
 /// describes, and a `Do` of a name in `names.xobjects` is removed anywhere.
 /// Each removed span becomes one space, so neighbouring tokens cannot fuse.
 /// `Ok(None)` when nothing changes.
@@ -213,8 +213,8 @@ pub fn rewrite_oc_sections(
                 );
                 if target {
                     cut(&mut edits);
-                    count.sections += 1;
-                    inside += 1;
+                    count.sections = count.sections.saturating_add(1);
+                    inside = inside.saturating_add(1);
                 }
                 open.push(target);
                 continue;
@@ -226,7 +226,7 @@ pub fn rewrite_oc_sections(
             Some(b"EMC") => {
                 if open.pop() == Some(true) {
                     cut(&mut edits);
-                    inside -= 1;
+                    inside = inside.saturating_sub(1);
                 }
                 continue;
             }
@@ -255,7 +255,7 @@ pub fn rewrite_oc_sections(
             match name {
                 _ if layer_call => {
                     cut(&mut edits);
-                    count.calls += 1;
+                    count.calls = count.calls.saturating_add(1);
                 }
                 Some(b"Tj" | b"TJ") if moved => {
                     return Err("removing its text would move visible text that follows it");
@@ -272,7 +272,7 @@ pub fn rewrite_oc_sections(
                     op.operator.span.end(),
                     b"n".to_vec(),
                 ));
-                count.paints += 1;
+                count.paints = count.paints.saturating_add(1);
             }
             Some(b"Tj" | b"TJ" | b"'" | b"\"") => {
                 if clipping_text {
@@ -290,14 +290,14 @@ pub fn rewrite_oc_sections(
                 };
                 edits.push((whole.0, whole.1, keep));
                 moved = true;
-                count.paints += 1;
+                count.paints = count.paints.saturating_add(1);
             }
             Some(b"Do" | b"sh") | None => {
                 cut(&mut edits);
                 if layer_call {
-                    count.calls += 1;
+                    count.calls = count.calls.saturating_add(1);
                 } else {
-                    count.paints += 1;
+                    count.paints = count.paints.saturating_add(1);
                 }
             }
             _ => {}
@@ -371,7 +371,7 @@ pub fn edit_default_config(
             let Object::Array(list) = list else { return };
             let is_event = |e: &Dict| matches!(e.get(b"Event"), Some(Object::Name(n)) if n.as_bytes() == event);
             let mut found = false;
-            let mut kept = Vec::with_capacity(list.len() + 1);
+            let mut kept = Vec::with_capacity(list.len().saturating_add(1));
             for mut entry in std::mem::take(list) {
                 let keep = layer_node(load, staged, &mut entry, |staged, e| {
                     let Object::Dict(e) = e else { return true };

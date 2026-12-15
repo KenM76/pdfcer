@@ -372,14 +372,16 @@ fn mentions_ref(core: &SessionCore, obj: &Object, target: ObjId, depth: usize) -
     match obj {
         Object::Reference(r) if *r == target => true,
         Object::Reference(r) => match core.value(*r) {
-            Some(a @ Object::Array(_)) => mentions_ref(core, a, target, depth + 1),
+            Some(a @ Object::Array(_)) => mentions_ref(core, a, target, depth.saturating_add(1)),
             _ => false,
         },
-        Object::Array(a) => a.iter().any(|o| mentions_ref(core, o, target, depth + 1)),
+        Object::Array(a) => a
+            .iter()
+            .any(|o| mentions_ref(core, o, target, depth.saturating_add(1))),
         Object::Dict(d) => {
             d.0.iter()
                 .map(|(_, v)| v)
-                .any(|o| mentions_ref(core, o, target, depth + 1))
+                .any(|o| mentions_ref(core, o, target, depth.saturating_add(1)))
         }
         _ => false,
     }
