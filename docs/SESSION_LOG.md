@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1936th filing) — `Pass 879.0`-`884.0` shipped: page-scale safety and shared-scale fixes, two more `X161` moves
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's commit file):**
+- **`879.0`** (`X177`, `91e84d9c`): page scaling refuses a `/Redact` it cannot move (`ScaleRefusal::Redaction`) and never NoZooms one. Item (c): no number-format reader exists, nothing changed. 5 core + 5 CLI tests.
+- **`880.0`** (Ken, `5fceb453`): `SharedMeasure { NewCopy, Reuse(ObjId) }`, `PageOps::matching_measures`, CLI `scale-pages --shared-measure` and `matching-measures`. Fixes a measure shared with unscaled pages being rescaled in place (0.05 -> 0.025). 9 core + 3 CLI tests.
+- **`882.0`** (found during 880, `d763baa5`): a viewport or annotation shared with an unscaled page is copied for the scaled page via `clone_then_patch`; a linked shared annotation is refused. 7 core + 1 CLI tests. **`883.0`** (found during 882, `059a5a9f`): a shared bead is refused; reply and pop-up links repointed to the copy. 8 core + 1 CLI tests. **Unverified / owed:** the three-page shared-annotation case; CLI disclosure text not sabotage-tested; a reply on two scaled pages sharing one annotation points at the last copy processed; a reply on a different scaled page than the copy is not repointed; no real-world PDF test.
+- **`881.0`** (`X161`, `35f114b8`, `1af2f9a5`, `ee0f6b66`): path node editing and region export's inlining / framing into `pdfcer-vector`. Core production lines 60,568 -> 59,958. A/B 1,330 cases, 0 mismatches. Was filed as in flight in the 1935th entry; now shipped. **`884.0`** (`X161`, `9a8b9a0d`, `9a7dae54`, `a7123b6e`): field flattening into `pdfcer-forms`, shared page-overlay helpers into `pdfcer-session`. Core 59,958 -> **59,610**. A/B 113 cases, 1 difference identical in base-vs-base (AES-256 per-run output). Groups 2 and 3 not moved (already delegators); page-import pipeline filed as Backlog `Pass 886.0`.
+- **Verify (engineer-reported, combined on HEAD `a7123b6e`):** rustfmt, seven python gates, `cargo deny`, clippy `--all-targets --all-features -D warnings`, `cargo doc` with broken intra-doc links denied, `cargo test --all-features` on 13 crates: 33 test-result lines ok, 0 failed. `cargo tree -p pdfcer-core`: no GUI crates. A worker's rustfmt check missed the moved flatten files; the combined verify caught it (`a7123b6e`).
+- Edited: `ROADMAP.md` (six Shipped entries; Next up head; Backlog `886.0`), `FEATURES.md` (two Planned rows moved to Implemented; one structural row added; one Planned row for `886.0`), `NEXT_SESSION.md`; channel replies `reply_X177_page_scale_refuses_a_redaction_it_cannot_move_SHIPPED.md` and `reply_scale_pages_shared_measure_choice_SHIPPED.md`. **Decisions:** none (next free 236). Pass IDs `882.0`-`886.0` grep-checked unused across `docs/` before filing; next free `887.0`.
+
+**Still in flight:** nothing; no release in flight. All six Passes are unreleased and push to `main` as a fast-forward with this filing.
+
+**For next session:** run `tools/check-register-entry-size.py` and `tools/check-cited-commits-exist.py` (not run from here). The `xc` tags on the page-scaling rows (`annot.redact`, `annot.ce_dimension`) are the nearest existing kind ids; no page-scale operation cell was checked against `xcut`. Notify `pdfcer-gui` through the channel replies (dialog for `--shared-measure`).
+
 ## 2026-12-15 (1935th filing) — `v0.197.0` PUBLISHED; `Pass 879.0`, `880.0`, `881.0` filed
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell):**
