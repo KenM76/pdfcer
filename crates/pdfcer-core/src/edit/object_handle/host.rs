@@ -5,7 +5,7 @@ use crate::edit::EditSession;
 use pdfcer_model::content::{ContentError, ContentStream};
 use pdfcer_model::object::{Dict, ObjId};
 use pdfcer_model::page_tree::Page;
-use pdfcer_session::history::Command;
+use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_text_edit::verbs::splice::{self, SpliceError as S};
 use pdfcer_vector::PageObjects;
@@ -21,12 +21,13 @@ impl ObjectHost for EditSession {
         self.page_content_and_objects_memo(page)
     }
 
-    fn page_edit_command(
+    fn page_edit_command_with(
         &mut self,
         kind: CommandKind,
         content_id: ObjId,
         page: &Page,
         content: Vec<u8>,
+        prior: Vec<ObjectWrite>,
         disclosures: &mut Vec<String>,
     ) -> Result<Command, O> {
         splice::text_edit_command(
@@ -35,7 +36,7 @@ impl ObjectHost for EditSession {
             content_id,
             page,
             content,
-            Vec::new(),
+            prior,
             disclosures,
         )
         .map(|(command, _)| command)

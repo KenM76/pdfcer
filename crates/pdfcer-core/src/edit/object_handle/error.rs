@@ -27,6 +27,7 @@ impl From<O> for EditError {
                 EditError::FormLeafSelectionSpansForms { first, other }
             }
             O::NotADictionary { id, key } => EditError::NotADictionary { id, key },
+            O::FormInheritsResources { form } => EditError::FormInheritsResources { form },
             O::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
         }
     }

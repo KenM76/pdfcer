@@ -6,7 +6,7 @@ use pdfcer_model::content::{ContentError, ContentStream};
 use pdfcer_model::object::{Dict, ObjId};
 use pdfcer_model::page_tree::Page;
 use pdfcer_session::apply::SessionHost;
-use pdfcer_session::history::Command;
+use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 
 use super::ObjectEditError;
@@ -38,6 +38,24 @@ pub trait ObjectHost: SessionHost {
         content_id: ObjId,
         page: &Page,
         content: Vec<u8>,
+        disclosures: &mut Vec<String>,
+    ) -> Result<Command, ObjectEditError> {
+        self.page_edit_command_with(kind, content_id, page, content, Vec::new(), disclosures)
+    }
+
+    /// [`Self::page_edit_command`] committing `prior` writes in the same
+    /// command (a resource bound for the new content).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::page_edit_command`].
+    fn page_edit_command_with(
+        &mut self,
+        kind: CommandKind,
+        content_id: ObjId,
+        page: &Page,
+        content: Vec<u8>,
+        prior: Vec<ObjectWrite>,
         disclosures: &mut Vec<String>,
     ) -> Result<Command, ObjectEditError>;
 

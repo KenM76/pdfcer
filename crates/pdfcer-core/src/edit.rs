@@ -213,7 +213,7 @@ pub use pdfcer_vector::group_shape::{
 };
 use pdfcer_vector::outcome::FormExtras;
 pub use pdfcer_vector::outcome::{
-    FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason, TransformOutcome,
+    FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason, TransformOutcome,
     positions_to_indices,
 };
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
@@ -233,7 +233,6 @@ mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,
 };
-pub use form_paint::FormPaintOutcome;
 pub use hairlines::HairlineFixReport;
 pub use pdfua_artifacts::ArtifactMarkReport;
 pub use pdfua_fix::{
@@ -5804,15 +5803,6 @@ impl EditSession {
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
 
-    /// Resolve per-object move indices against `model`; see
-    /// `pdfcer_vector::verbs::surgery::resolve_moves`.
-    fn resolve_moves(
-        model: &crate::vector::PageObjects,
-        indices: impl Iterator<Item = usize>,
-    ) -> Result<Vec<&crate::vector::VectorObject>, crate::vector::VectorEditError> {
-        surgery::resolve_moves(model, indices)
-    }
-
     /// Plant a carried annotation onto `page_index`, placed by `at`.
     ///
     /// The annotation travels with its **baked `/AP`**, which is why a sticky
@@ -6516,22 +6506,6 @@ impl EditSession {
         ) -> Result<crate::vector::PlannedEdit, EditError>,
     ) -> Result<FormSurgeryOutcome, EditError> {
         surgery::form_surgery_inner(self, kind, page_index, leaf_index, plan)
-    }
-
-    /// [`Self::form_surgery_inner`] committing `extras` in the same command.
-    fn form_surgery_extras(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        leaf_index: usize,
-        extras: FormExtras,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-            usize,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        surgery::form_surgery_extras(self, kind, page_index, leaf_index, extras, plan)
     }
 
     /// A leaf and the form it sits in, or the out-of-range refusal.
@@ -10045,16 +10019,7 @@ impl EditSession {
 
     /// `{prefix}{n}` for the least `n >= 1` not in `resources`' `category`.
     fn free_name_in(&self, resources: &Dict, category: &[u8], prefix: &str) -> Vec<u8> {
-        let graph = self.graph();
-        let present = resources
-            .get(category)
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_default();
-        (1u32..)
-            .map(|n| format!("{prefix}{n}").into_bytes())
-            .find(|c| present.get(c.as_slice()).is_none())
-            .unwrap_or_default()
+        pdfcer_vector::verbs::resources::free_name_in(&self.core, resources, category, prefix)
     }
 
     /// Create a stream object from `dict` and `content`, pushing its write.

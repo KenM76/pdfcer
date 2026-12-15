@@ -248,3 +248,16 @@ pub struct FormExtras {
     /// Disclosures to report beyond the planner's.
     pub disclosures: Vec<String>,
 }
+
+/// What `EditSession::set_object_paint_in_form` and
+/// `EditSession::set_object_stroke_style_in_form` did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct FormPaintOutcome {
+    /// Per leaf: `changed` and `refused` hold **leaf indices** (into
+    /// [`crate::PageObjects::leaves`]), as passed in.
+    pub paint: PaintOutcome,
+    /// The form rewritten and how far it reaches; `None` when nothing
+    /// changed (every leaf refused, or nothing to set).
+    pub reach: Option<FormSurgeryOutcome>,
+}

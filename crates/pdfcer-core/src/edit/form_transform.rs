@@ -3,8 +3,8 @@
 //! `transform_objects_each`.
 
 use super::ObjectsMut;
-use super::{CommandKind, EditError, EditSession, FormSurgeryOutcome, positions_to_indices};
-use crate::vector::{Matrix, TransformOptions, VectorEditError};
+use super::{EditError, FormSurgeryOutcome};
+use crate::vector::{Matrix, TransformOptions};
 
 impl ObjectsMut<'_> {
     /// **Transform objects inside a form XObject by one page-space matrix**
@@ -35,36 +35,14 @@ impl ObjectsMut<'_> {
         matrix: Matrix,
         options: TransformOptions,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        let siblings = this.leaf_siblings(page_index, leaf_indices)?;
-        let Some(&first) = leaf_indices.first() else {
-            return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
-        };
-        let mut changed = Vec::new();
-        let mut outcome = this.form_surgery_inner(
-            CommandKind::TransformObjects,
+        pdfcer_vector::verbs::form_transform::transform_objects_in_form(
+            &mut *self.session,
             page_index,
-            first,
-            |stream, model, _| {
-                let count = model.objects.len();
-                let objs = siblings
-                    .iter()
-                    .map(|&i| {
-                        model
-                            .objects
-                            .get(i)
-                            .ok_or(VectorEditError::ObjectOutOfRange { index: i, count })
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                let (plan, not_kept) = crate::vector::edit::plan_transform_many_reporting(
-                    stream, &objs, matrix, options,
-                )?;
-                changed = not_kept;
-                Ok(plan)
-            },
-        )?;
-        outcome.stroke_width_changed = positions_to_indices(&changed, leaf_indices);
-        Ok(outcome)
+            leaf_indices,
+            matrix,
+            options,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Transform objects inside a form XObject, each by its own page-space
@@ -87,31 +65,12 @@ impl ObjectsMut<'_> {
         transforms: &[(usize, Matrix)],
         options: TransformOptions,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        let leaves: Vec<usize> = transforms.iter().map(|t| t.0).collect();
-        let siblings = this.leaf_siblings(page_index, &leaves)?;
-        let Some(&first) = leaves.first() else {
-            return Err(EditError::FormLeafOutOfRange { index: 0, count: 0 });
-        };
-        let mut changed = Vec::new();
-        let mut outcome = this.form_surgery_inner(
-            CommandKind::TransformObjects,
+        pdfcer_vector::verbs::form_transform::transform_objects_each_in_form(
+            &mut *self.session,
             page_index,
-            first,
-            |stream, model, _| {
-                let resolved = EditSession::resolve_moves(model, siblings.iter().copied())?;
-                let plan: Vec<_> = resolved
-                    .into_iter()
-                    .zip(transforms)
-                    .map(|(obj, &(_, m))| (obj, m))
-                    .collect();
-                let (plan, not_kept) =
-                    crate::vector::edit::plan_transform_each_reporting(stream, &plan, options)?;
-                changed = not_kept;
-                Ok(plan)
-            },
-        )?;
-        outcome.stroke_width_changed = positions_to_indices(&changed, &leaves);
-        Ok(outcome)
+            transforms,
+            options,
+        )
+        .map_err(EditError::from)
     }
 }

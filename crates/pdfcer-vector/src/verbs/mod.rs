@@ -9,6 +9,8 @@
 pub mod clip_annot;
 pub mod copy;
 pub mod delete;
+pub mod form_paint;
+pub mod form_transform;
 pub mod host;
 pub mod listing;
 pub mod markup_regen;
@@ -19,6 +21,7 @@ pub mod nodes;
 pub mod paint;
 pub mod region;
 pub mod resize;
+pub mod resources;
 pub mod surgery;
 pub mod transform;
 
@@ -48,6 +51,7 @@ pub enum ObjectEditError {
     FormLeafOutOfRange { index: usize, count: usize },
     FormLeafSelectionSpansForms { first: ObjId, other: ObjId },
     NotADictionary { id: ObjId, key: &'static str },
+    FormInheritsResources { form: ObjId },
     ObjectNumbersExhausted,
 }
 
