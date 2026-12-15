@@ -195,7 +195,8 @@ pub fn add_layer_folder<H: SessionHost + ?Sized>(
     let core = host.core();
     let (catalog_id, mut root) = load_order(core)?;
     let tree = pending_order(core, &BTreeMap::new());
-    let point = order_insert_point(&tree, &root, parent, index).ok_or_else(|| path_not_found(parent))?;
+    let point =
+        order_insert_point(&tree, &root, parent, index).ok_or_else(|| path_not_found(parent))?;
     let mut expected = strip_order(&tree);
     order_children_mut(&mut expected, parent)
         .filter(|k| index <= k.len())
@@ -345,7 +346,8 @@ pub fn move_layer_node<H: SessionHost + ?Sized>(
     if strip_order(&mid) != expected {
         return Err(AttachEditError::LayerOrderInexpressible);
     }
-    let point = order_insert_point(&mid, &root, parent, index).ok_or_else(|| path_not_found(parent))?;
+    let point =
+        order_insert_point(&mid, &root, parent, index).ok_or_else(|| path_not_found(parent))?;
     order_children_mut(&mut expected, parent)
         .filter(|k| index <= k.len())
         .ok_or_else(|| path_not_found(parent))?

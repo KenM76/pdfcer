@@ -74,9 +74,7 @@ fn unembed_target(
 /// The font program and `/CIDSet` this target frees; a `/CIDSet` that is not
 /// a stream is left alone.
 fn freed_objects(core: &SessionCore, target: &UnembedTarget) -> Vec<Removal> {
-    let cid_set = target
-        .cid_set_id
-        .filter(|id| core.resolves_to_stream(*id));
+    let cid_set = target.cid_set_id.filter(|id| core.resolves_to_stream(*id));
     target
         .program_id
         .filter(|_| target.program_freed)

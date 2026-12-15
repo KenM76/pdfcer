@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::span::ByteSpan;
 use pdfcer_session::apply::SessionHost;
 use pdfcer_session::checkpoint::{abandon, checkpoint, pushed_since};
 use pdfcer_session::fold;
 use pdfcer_session::kind::CommandKind;
-use pdfcer_model::span::ByteSpan;
 use pdfcer_session::session::SessionCore;
 
 use super::layer_oc::{forget_group_in_config, retarget_group_refs};
@@ -320,7 +320,9 @@ pub fn merge_layers<H: SessionHost + ?Sized>(
     }
     let plan = plan_layer_merge(core, &set)?;
     outcome.layers = set.len();
-    outcome.disclosures.push(merge_disclosure(core, target, &set));
+    outcome
+        .disclosures
+        .push(merge_disclosure(core, target, &set));
 
     let load = |id: ObjId| core.value(id).cloned();
     let to = Object::Reference(target);
