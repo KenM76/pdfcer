@@ -3,65 +3,20 @@
 use super::ObjectsMut;
 use std::collections::{BTreeMap, HashSet};
 
-use super::group::{GROUP_PREFIX, Merge, group_form_dict, leaves_fit};
 use super::restack::ext_gstate;
 use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingGraph, PermissionBit};
 use crate::content::ContentStream;
-use crate::graph::ObjectGraph;
 use crate::object::{Dict, ObjId, Object};
 use crate::span::ByteSpan;
 use crate::vector::rename::ResourceUse;
 use crate::vector::{
-    Bounds, FormLeaf, GroupError, GsResources, ImageSource, Matrix, Point, ResourceKey,
-    VectorObject, form_box, inlined, plan_group,
+    Bounds, FormLeaf, GroupError, GsResources, ImageSource, Matrix, ResourceKey, VectorObject,
+    form_box, inlined, plan_group,
 };
-
-/// Said when a binding went into a resource dictionary held as its own
-/// object, which another form or page may also use.
-const SHARED_RESOURCES_NOTE: &str = "the form's resources are held in an object of their own, \
-     which other content may share; the new entry is visible there too and is unused by it";
-
-/// What [`EditSession::group_objects_in_form`] made.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct FormGroupOutcome {
-    /// The new group's form XObject.
-    pub group: ObjId,
-    /// The form the group was made inside.
-    pub container: ObjId,
-    /// How many objects went into the group.
-    pub members: usize,
-    /// How many times the container is painted in the document: the number
-    /// of places this one edit changed.
-    pub invocations: usize,
-    /// Across how many pages those fall.
-    pub pages: usize,
-    /// What pdfcer did that the page does not show.
-    pub disclosures: Vec<String>,
-}
-
-/// What [`EditSession::ungroup_form_in_form`] did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct FormUngroupOutcome {
-    /// The form that was inlined. It is not deleted.
-    pub form: ObjId,
-    /// The form its content went into; `None` when it went into the page.
-    pub container: Option<ObjId>,
-    /// Whether the form's `/BBox` was kept as a clip around the objects
-    /// ([`super::UngroupOutcome::clipped`]).
-    pub clipped: bool,
-    /// How many of the form's resources were bound under a new name because
-    /// the container already used theirs for something else.
-    pub renamed: usize,
-    /// How many times the container is painted in the document (`1` for
-    /// the page).
-    pub invocations: usize,
-    /// Across how many pages those fall.
-    pub pages: usize,
-    /// What pdfcer did that the page does not show.
-    pub disclosures: Vec<String>,
-}
+use pdfcer_vector::group_shape::{
+    self, FormGroupOutcome, FormUngroupOutcome, GROUP_PREFIX, Merge, form_shape, group_form_dict,
+    leaves_fit, shared_note,
+};
 
 /// Where a nested form is painted: its parent, the parent's placement on
 /// the page, and the `Do`'s bytes in the parent's stream.
@@ -144,23 +99,9 @@ impl EditSession {
 
     /// The form's `/BBox` in the form's own space, when it is four numbers.
     fn form_bbox(&self, form_dict: &Dict) -> Option<Bounds> {
-        let graph = self.graph();
-        let numbers: Option<Vec<f64>> = graph
-            .resolve(form_dict.get(b"BBox")?)
-            .as_array()?
-            .iter()
-            .map(|o| graph.resolve(o).as_number())
-            .collect();
-        let b: [f64; 4] = numbers?.try_into().ok()?;
-        Some(
-            Bounds::EMPTY
-                .union_point(Point::new(b[0], b[1]))
-                .union_point(Point::new(b[2], b[3])),
-        )
+        group_shape::form_bbox(&self.graph(), form_dict)
     }
 
-    /// Where the form `leaf` is directly inside is painted in its parent's
-    /// stream: the `Do` whose placement is the leaf's.
     fn nested_do(
         &mut self,
         page_index: usize,
@@ -236,14 +177,6 @@ impl EditSession {
             leaf.placement,
             bbox,
         ))
-    }
-}
-
-fn shared_note(shared: bool) -> Vec<String> {
-    if shared {
-        vec![SHARED_RESOURCES_NOTE.to_owned()]
-    } else {
-        Vec::new()
     }
 }
 
@@ -342,14 +275,14 @@ impl ObjectsMut<'_> {
         );
         command.objects.extend(writes);
         this.commit(command);
-        Ok(FormGroupOutcome {
+        Ok(FormGroupOutcome::new(
             group,
             container,
-            members: plan.members,
-            invocations: reach.invocations,
-            pages: reach.pages,
-            disclosures: shared_note(shared),
-        })
+            plan.members,
+            reach.invocations,
+            reach.pages,
+            shared_note(shared),
+        ))
     }
 
     /// **Ungroup inside a form**: dissolve the form the leaf at `leaf_index`
@@ -389,22 +322,20 @@ impl ObjectsMut<'_> {
             let done = this
                 .objects_mut()
                 .ungroup_form(page_index, leaf.paint_order)?;
-            return Ok(FormUngroupOutcome {
-                form: done.form,
-                container: None,
-                clipped: done.clipped,
-                renamed: done.renamed,
-                invocations: 1,
-                pages: 1,
-                disclosures: Vec::new(),
-            });
+            return Ok(FormUngroupOutcome::new(
+                done.form,
+                None,
+                (done.clipped, done.renamed),
+                (1, 1),
+                Vec::new(),
+            ));
         }
         let at = this
             .nested_do(page_index, &leaf)?
             .ok_or(GroupError::Unportable {
                 reason: "its Do was not found in the form that paints it",
             })?;
-        let shape = this.form_shape(form)?;
+        let shape = form_shape(&this.graph(), form)?;
         let content =
             ContentStream::from_form(&this.view(), form).map_err(|_| GroupError::Unportable {
                 reason: "its content does not parse",
@@ -439,14 +370,12 @@ impl ObjectsMut<'_> {
             this.form_edit_command_kind(CommandKind::UngroupForm, at.parent, &form_dict, out);
         command.objects.extend(writes);
         this.commit(command);
-        Ok(FormUngroupOutcome {
+        Ok(FormUngroupOutcome::new(
             form,
-            container: Some(at.parent),
-            clipped,
-            renamed,
-            invocations: reach.invocations,
-            pages: reach.pages,
-            disclosures: shared_note(shared),
-        })
+            Some(at.parent),
+            (clipped, renamed),
+            (reach.invocations, reach.pages),
+            shared_note(shared),
+        ))
     }
 }

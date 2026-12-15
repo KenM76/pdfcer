@@ -47,6 +47,8 @@ pub mod edit;
 pub use pdfcer_geom::geometry;
 #[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs, not API
 pub mod group;
+#[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs
+pub mod group_shape;
 pub mod hand_sig;
 pub mod hit;
 mod image_hit;

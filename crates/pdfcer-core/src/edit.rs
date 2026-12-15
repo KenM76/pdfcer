@@ -213,8 +213,9 @@ pub use annot_group::{AnnotationGroupChange, AnnotationGroupError, GroupNesting}
 mod form_group;
 mod group;
 pub use crate::vector::is_group_form;
-pub use form_group::{FormGroupOutcome, FormUngroupOutcome};
-pub use group::{GroupOutcome, UngroupOutcome};
+pub use pdfcer_vector::group_shape::{
+    FormGroupOutcome, FormUngroupOutcome, GroupOutcome, UngroupOutcome,
+};
 use pdfcer_vector::outcome::FormExtras;
 pub use pdfcer_vector::outcome::{
     FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason, TransformOutcome,

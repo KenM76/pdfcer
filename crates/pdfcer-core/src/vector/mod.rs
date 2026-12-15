@@ -43,10 +43,7 @@ pub use pdfcer_vector::{
     text_runs_share_a_line, text_split_refusal,
 };
 
-pub(crate) use pdfcer_vector::group::{
-    MARKER_KEY, ResourceKey, form_box, inlined, is_group_dict, marker, marker_date, paint_outset,
-    plan_group, used_resources,
-};
+pub(crate) use pdfcer_vector::group::{ResourceKey, form_box, inlined, plan_group, used_resources};
 pub(crate) use pdfcer_vector::rename;
 pub(crate) use pdfcer_vector::restack::{GsResources, plan_restack};
 pub(crate) use pdfcer_vector::snap_annot::OutlineKind;
