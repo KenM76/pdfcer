@@ -10,7 +10,7 @@ use pdfcer_model::view::DocumentView;
 
 use crate::separation::SeparationImpact;
 
-/// What [`PageOpsMut::insert_pages`] brought across, and what it could not
+/// What `PageOpsMut::insert_pages` brought across, and what it could not
 /// claim.
 ///
 /// # Why this is a struct and not a page count
@@ -40,7 +40,7 @@ use crate::separation::SeparationImpact;
 /// rather than at the inert ones in front of them. *A disclosure that names
 /// the wrong failure is worse than none, because it is believed.*
 ///
-/// Following [`DeleteOutcome`]'s shape: the verb that can surprise you
+/// Following `DeleteOutcome`'s shape: the verb that can surprise you
 /// returns what happened, not just how much.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct InsertOutcome {
@@ -61,7 +61,7 @@ pub struct InsertOutcome {
     ///
     /// The two kinds are different situations for an operator. An orphan
     /// with its own `/T` is a *merged field-widget* carrying its `/FT`,
-    /// `/V` and `/DA`; [`EditSession::adopt_widget`] registers it
+    /// `/V` and `/DA`; `EditSession::adopt_widget` registers it
     /// losslessly — a chore. A bare kid (one widget of a radio group, say)
     /// had its name, type and value only in the parent field, which did not
     /// come; the only copy is in the source file — a decision. A disclosure
@@ -209,7 +209,7 @@ pub fn ce_dimensions_copied(source: &DocumentView<'_>, mapping: &BTreeMap<ObjId,
         .count()
 }
 
-/// What [`PageOpsMut::merge_document`] did.
+/// What `PageOpsMut::merge_document` did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct MergeOutcome {
     /// ce dimensions that arrived as plain line annotations, keeping their

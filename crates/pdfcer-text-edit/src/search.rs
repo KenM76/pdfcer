@@ -39,7 +39,7 @@ pub struct TextMatch {
 
 /// A text search's hits **and what the search could not read**.
 ///
-/// The return type of [`EditSession::search_text`]. It exists because a
+/// The return type of `EditSession::search_text`. It exists because a
 /// bare `Vec<TextMatch>` cannot express the one answer an operator most
 /// needs: *"I found nothing, and here is why that might not mean what you
 /// think."*
@@ -67,7 +67,7 @@ pub struct TextMatch {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TextSearch {
     /// The hits, in page then content order — identical to what
-    /// [`EditSession::find_text_with`] returns for the same arguments.
+    /// `EditSession::find_text_with` returns for the same arguments.
     pub matches: Vec<TextMatch>,
     /// The whole-document extraction diagnostics the scan produced.
     ///
@@ -80,7 +80,7 @@ pub struct TextSearch {
 
 /// What a search-driven redaction marked **and what it could not read**.
 ///
-/// The return type of [`EditSession::search_and_mark_redactions`], and the
+/// The return type of `EditSession::search_and_mark_redactions`, and the
 /// redaction twin of [`TextSearch`].
 ///
 /// # WHY THIS MATTERS MORE HERE THAN IT DOES FOR A SEARCH
@@ -113,7 +113,7 @@ pub struct TextSearch {
 pub struct RedactionMarking {
     /// The `/Redact` annotations created, in page then content order.
     ///
-    /// Identical to what [`EditSession::mark_redactions_by_search_with`]
+    /// Identical to what `EditSession::mark_redactions_by_search_with`
     /// returns for the same arguments.
     pub created: Vec<ObjId>,
     /// The whole-document extraction diagnostics the scan produced.
@@ -520,12 +520,12 @@ pub fn flank_is_boundary(flank: Option<char>, rule: WordBoundary) -> bool {
 }
 
 /// How a text search matches. Passed to
-/// [`EditSession::find_text_with`] and
-/// [`EditSession::mark_redactions_by_search_with`].
+/// `EditSession::find_text_with` and
+/// `EditSession::mark_redactions_by_search_with`.
 ///
 /// # Why an options struct rather than more `bool` parameters
 ///
-/// [`EditSession::find_text`] already takes a bare `bool` for
+/// `EditSession::find_text` already takes a bare `bool` for
 /// case-insensitivity, and the next knob would make its call sites read
 /// `find_text(q, true, false, ...)` — three anonymous booleans a reader
 /// has to count positions to decode. The workspace already answers this
@@ -555,7 +555,7 @@ pub struct TextSearchOptions {
     /// Match ASCII letters regardless of case. Default `false`.
     ///
     /// **ASCII-only, and byte-offset preserving**, exactly as
-    /// [`EditSession::find_text`]'s `case_insensitive` flag has always
+    /// `EditSession::find_text`'s `case_insensitive` flag has always
     /// been: the matchers compare with
     /// [`char::eq_ignore_ascii_case`] rather than lower-casing, because
     /// lower-casing shifts byte offsets for non-ASCII text (`İ` → `i̇` is
@@ -621,7 +621,7 @@ pub struct TextSearchOptions {
     /// # What it still cannot do
     ///
     /// Matching itself remains **per run** — see
-    /// [`EditSession::find_text`]'s own limits. Whole-word does not
+    /// `EditSession::find_text`'s own limits. Whole-word does not
     /// change that, so a needle split across two runs is still not found
     /// at all, with or without this option. That is Acrobat's failure
     /// too, verbatim: `find__match_semantics_and_scope.md` records the

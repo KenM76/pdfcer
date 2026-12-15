@@ -36,7 +36,7 @@ use pdfcer_model::object::ObjId;
 ///   drafting standard that means something to whoever reads the print. It does
 ///   **not** scale by default.
 ///
-/// The same test explains why [`EditSession::move_annotation`] scales neither:
+/// The same test explains why `EditSession::move_annotation` scales neither:
 /// a translation changes no length at all.
 /// # Why this carries builders as well as public fields
 ///
@@ -211,7 +211,7 @@ pub enum ResizedAppearance {
     CarriedDistorted,
 }
 
-/// What a [`resize_annotation`](EditSession::resize_annotation) call did
+/// What a `resize_annotation` call did
 /// (`Pass 151.0`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnnotationResize {
@@ -317,7 +317,7 @@ impl ReviewState {
     }
 }
 
-/// What [`EditSession::add_review_state`] authored.
+/// What `EditSession::add_review_state` authored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReviewStateAdded {
     /// The state annotation created.
@@ -346,7 +346,7 @@ pub struct ReviewStateAdded {
     pub state: ReviewState,
 }
 
-/// What [`EditSession::add_replace_text`] authored.
+/// What `EditSession::add_replace_text` authored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReplaceTextAdded {
     /// The `/Caret` — the group's primary, carrying the replacement text.
@@ -355,7 +355,7 @@ pub struct ReplaceTextAdded {
     pub strike_out_id: ObjId,
 }
 
-/// What [`EditSession::add_reply`] authored.
+/// What `EditSession::add_reply` authored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplyAdded {
     /// The reply annotation.
@@ -377,7 +377,7 @@ pub struct ReplyAdded {
     pub reply_has_popup: bool,
 }
 
-/// What [`EditSession::set_text_annot_style`] did.
+/// What `EditSession::set_text_annot_style` did.
 // `Eq` is gone as of `Pass 292.0`: this struct now carries a `Rect` and a
 // `StampLabelFit`, both of which hold `f64`. `PartialEq` is the honest bound
 // for a type with floating-point fields, and nothing compared these for total
@@ -431,8 +431,8 @@ pub struct TextAnnotStyleChange {
     /// One measurement, two facts: which layout drew it, and whether
     /// pdfcer drew it at all. Both `set_markup_note` and this verb decline
     /// such a box: this one refuses with
-    /// [`EditError::FreeTextAppearanceForeign`] unless the caller set
-    /// [`TextAnnotStyle::redraw_as_plain`], and then this is `true`.
+    /// `EditError::FreeTextAppearanceForeign` unless the caller set
+    /// `TextAnnotStyle::redraw_as_plain`, and then this is `true`.
     ///
     /// **Also `true` for a `/Stamp` whose appearance pdfcer could not
     /// read back (`Pass 292.0`).** The measurement is different but the fact
@@ -449,7 +449,7 @@ pub struct TextAnnotStyleChange {
     /// `false` for a `/Text` sticky note, whose appearance is icon-driven.
     pub appearance_was_foreign: bool,
     /// The rich-text keys (`RC`, `DS`) removed from a `/FreeText` redrawn
-    /// under [`TextAnnotStyle::redraw_as_plain`]; empty otherwise.
+    /// under `TextAnnotStyle::redraw_as_plain`; empty otherwise.
     pub rich_text_dropped: Vec<String>,
     /// Whether `/CA` was written or removed.
     pub opacity_written: bool,
@@ -471,7 +471,7 @@ pub struct TextAnnotStyleChange {
     pub keys_not_drawn: Vec<String>,
 }
 
-/// What [`EditSession::place_page_artwork`] placed, and what it decided
+/// What `EditSession::place_page_artwork` placed, and what it decided
 /// (`Pass 293.0`).
 ///
 /// Every field but the two ids is a disclosure. A stamp placement makes four

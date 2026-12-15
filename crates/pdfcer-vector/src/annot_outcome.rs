@@ -14,11 +14,11 @@ use crate::{Bounds, Point};
 
 /// An edit to one `/Ink` annotation's `/InkList` (`Pass 278.0`).
 ///
-/// # Why `/Ink` has its own edit type instead of joining [`VertexEdit`]
+/// # Why `/Ink` has its own edit type instead of joining `VertexEdit`
 ///
 /// `/InkList` (§12.5.6.13, Table 182) is an array **of** arrays — one point
 /// list per stroke — so a point inside it needs **two** indices, and
-/// [`VertexEdit`] carries one. Widening `VertexEdit` with an optional stroke
+/// `VertexEdit` carries one. Widening `VertexEdit` with an optional stroke
 /// would have made every existing `/Polygon` caller's index mean "the stroke
 /// index is `None`", which is a sentence about `/Ink` appearing in code that
 /// has nothing to do with it.
@@ -96,7 +96,7 @@ pub enum InkEdit {
     },
     /// Translate every point of one stroke by `(dx, dy)`.
     ///
-    /// Distinct from [`EditSession::move_annotation`], which moves **all** the
+    /// Distinct from `EditSession::move_annotation`, which moves **all** the
     /// strokes because it moves the whole annotation.
     MoveStroke {
         /// Which stroke.
@@ -110,7 +110,7 @@ pub enum InkEdit {
     ///
     /// Refused when it is the last one: an `/Ink` with an empty `/InkList`
     /// draws nothing and is not a shape the standard describes. Deleting the
-    /// annotation is [`EditSession::delete_annotation`], and it is a different
+    /// annotation is `EditSession::delete_annotation`, and it is a different
     /// promise to the operator — it takes the comment, the reply thread and
     /// the pop-up with it.
     RemoveStroke {
@@ -151,7 +151,7 @@ impl InkEdit {
     }
 }
 
-/// What a vertex edit did — or, from [`crate::edit::Dimensions::vertex_edit_preview`],
+/// What a vertex edit did — or, from `crate::edit::Dimensions::vertex_edit_preview`,
 /// what it would do (`Pass 107.0`).
 ///
 /// # This IS the rule-4 disclosure, and it is the reason the verb returns
@@ -169,10 +169,10 @@ impl InkEdit {
 /// the number, which the operator can already see baked into the drawing. The
 /// shell cannot reconstruct the old value after the fact — the geometry it was
 /// derived from is gone.
-/// What [`EditSession::paste_objects`] did — and what
-/// [`EditSession::paste_preview`] says it *would* do (`Pass 120.0`).
+/// What `EditSession::paste_objects` did — and what
+/// `EditSession::paste_preview` says it *would* do (`Pass 120.0`).
 ///
-/// One type for both, for the same reason [`TransformOutcome`] is: the preview
+/// One type for both, for the same reason `TransformOutcome` is: the preview
 /// is the verb's own planner run without the commit, so a caller comparing the
 /// two compares the same fields.
 #[derive(Debug, Clone, PartialEq)]
@@ -199,7 +199,7 @@ pub struct PasteOutcome {
     /// rotation and not only for a translation.
     ///
     /// This is what a shell draws its paste outline from, which is why
-    /// [`EditSession::paste_preview`] exists at all.
+    /// `EditSession::paste_preview` exists at all.
     pub bbox: Bounds,
     /// How many pasted annotations were replies whose reply link was not
     /// carried ([`ObjectClip::replies_unthreaded`](crate::ObjectClip::replies_unthreaded),
@@ -217,11 +217,11 @@ pub struct PasteOutcome {
     pub disclosures: Vec<String>,
 }
 
-/// What [`EditSession::add_markup_as_content`] drew.
+/// What `EditSession::add_markup_as_content` drew.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MarkupContentOutcome {
     /// The page objects the shape became, as indices into
-    /// [`EditSession::page_objects`] after the call. They are the last
+    /// `EditSession::page_objects` after the call. They are the last
     /// objects on the page; this is the range a shell selects to hand the new
     /// shape to the move, transform and delete verbs. A shape can be more
     /// than one object (an arrow's line and its head).
@@ -231,7 +231,7 @@ pub struct MarkupContentOutcome {
     pub paste: PasteOutcome,
 }
 
-/// What [`EditSession::adopt_widget`] did — returned rather than inferred,
+/// What `EditSession::adopt_widget` did — returned rather than inferred,
 /// because two of these facts are invisible from the widget afterwards.
 ///
 /// `renamed` and `acroform_created` cannot be recovered by re-reading the
@@ -273,7 +273,7 @@ pub struct AdoptOutcome {
 /// A property the original annotation carried that pdfcer's regenerated
 /// appearance does **not** reproduce.
 ///
-/// The disclosure half of [`EditSession::set_markup_style`], and the
+/// The disclosure half of `EditSession::set_markup_style`, and the
 /// reason that verb regenerates rather than refuses. Regeneration draws
 /// the shape pdfcer models; anything the file expressed *outside* that
 /// model is gone from the new appearance even though its dictionary key
@@ -291,7 +291,7 @@ pub enum DroppedProperty {
     /// **NARROWED 2026-08-18 by `Pass 82.0`.** This read *"pdfcer authors
     /// straight edges only, so a regenerated appearance is a plain
     /// outline."* The first clause is now false — pdfcer authors cloudy
-    /// borders, via [`MarkupSpec::Cloud`] and `Square { border_effect }`.
+    /// borders, via `MarkupSpec::Cloud` and `Square { border_effect }`.
     ///
     /// **The drop is still real, and it is narrower than it was.** It is
     /// not about what pdfcer can draw; it is about what survives a
@@ -378,7 +378,7 @@ pub enum DroppedProperty {
     /// regenerating is provably lossless. Anything else — different
     /// content, a compressed stream, a stream pdfcer cannot slice — is
     /// foreign and is reported. The comparison costs one extra
-    /// [`annot_author::build_appearance`] call over a small stream, which
+    /// `annot_author::build_appearance` call over a small stream, which
     /// is what makes the precise answer affordable.
     ///
     /// It still errs toward reporting: a foreign appearance that merely
@@ -388,7 +388,7 @@ pub enum DroppedProperty {
     ForeignAppearance,
 }
 
-/// How [`EditSession::set_markup_style`] wrote the new appearance stream.
+/// How `EditSession::set_markup_style` wrote the new appearance stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AppearanceWrite {
@@ -412,7 +412,7 @@ pub enum AppearanceWrite {
     },
 }
 
-/// What [`EditSession::set_markup_style`] did to one annotation.
+/// What `EditSession::set_markup_style` did to one annotation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MarkupStyleChange {
     /// The annotation's object id — **unchanged**, which is the whole
@@ -425,7 +425,7 @@ pub struct MarkupStyleChange {
     pub rect_before: Option<page_tree::Rect>,
     /// The `/Rect` after. Differs from `rect_before` when the stroke
     /// width changed on a subtype whose rectangle is derived from its
-    /// geometry — see [`MarkupStyle::width`].
+    /// geometry — see `MarkupStyle::width`.
     pub rect_after: page_tree::Rect,
     /// How the appearance stream was written.
     pub appearance: AppearanceWrite,
@@ -436,7 +436,7 @@ pub struct MarkupStyleChange {
 
 /// What a markup reshape **would** do — the pure half of
 /// [`AnnotationReshape`], returned by
-/// [`EditSession::reshape_annotation_preview`] without writing anything
+/// `EditSession::reshape_annotation_preview` without writing anything
 /// (`Pass 255.0`).
 ///
 /// Every refusal the real verb can make, the preview makes first, through
@@ -486,7 +486,7 @@ pub struct ReshapeForecast {
     pub measure_not_recomputed: bool,
 }
 
-/// What [`EditSession::reshape_annotation`] did to one annotation
+/// What `EditSession::reshape_annotation` did to one annotation
 /// (`Pass 255.0`). The [`ReshapeForecast`] fields plus how the write
 /// went.
 #[derive(Debug, Clone, PartialEq)]
@@ -510,7 +510,7 @@ pub struct AnnotationReshape {
     /// restyle.
     pub appearance: AppearanceWrite,
     /// Properties the regenerated appearance does not reproduce, as
-    /// [`EditSession::set_markup_style`] reports them. A foreign
+    /// `EditSession::set_markup_style` reports them. A foreign
     /// appearance is always named here, because pdfcer cannot show that
     /// re-baking it was lossless.
     pub dropped: Vec<DroppedProperty>,
@@ -524,7 +524,7 @@ pub struct AnnotationReshape {
 }
 
 /// What an [`InkEdit`] would do to one `/Ink` annotation — the answer
-/// [`EditSession::reshape_ink_preview`] returns, and the measured half of
+/// `EditSession::reshape_ink_preview` returns, and the measured half of
 /// [`InkReshape`] (`Pass 278.0`).
 ///
 /// # This is the rule-4 disclosure for a gesture that changes artwork
@@ -587,14 +587,14 @@ pub struct InkForecast {
     pub appearance_was_pdfces: bool,
 }
 
-/// What [`EditSession::reshape_ink`] did (`Pass 278.0`).
+/// What `EditSession::reshape_ink` did (`Pass 278.0`).
 ///
 /// Everything the preview could already answer is in [`Self::forecast`]; the
 /// three fields beside it are the ones only a write can know.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InkReshape {
     /// The counts, the rectangles and the appearance provenance — identical to
-    /// what [`EditSession::reshape_ink_preview`] returned for the same edit,
+    /// what `EditSession::reshape_ink_preview` returned for the same edit,
     /// which is what makes a preview trustworthy rather than merely
     /// available.
     pub forecast: InkForecast,
@@ -602,7 +602,7 @@ pub struct InkReshape {
     /// restyle.
     pub appearance: AppearanceWrite,
     /// Properties the regenerated appearance does not reproduce, as
-    /// [`EditSession::set_markup_style`] reports them.
+    /// `EditSession::set_markup_style` reports them.
     pub dropped: Vec<DroppedProperty>,
     /// Whether `/M` was rewritten. `true` only when the caller supplied a
     /// date: pdfcer reads no clock, so the six convenience wrappers leave
@@ -610,7 +610,7 @@ pub struct InkReshape {
     pub mod_date_written: bool,
 }
 
-/// What [`EditSession::add_text_annotation_reporting`] authored, and what it
+/// What `EditSession::add_text_annotation_reporting` authored, and what it
 /// DECIDED (`Pass 291.0`).
 ///
 /// Every field but [`Self::annot_id`] is a disclosure: something the

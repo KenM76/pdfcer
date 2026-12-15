@@ -4,7 +4,7 @@
 //! The verbs themselves run in `pdfcer-core`'s edit session; `pdfcer_core::edit`
 //! re-exports everything public here.
 
-/// The fields [`EditSession::set_layer_properties`] changes; `None` leaves a
+/// The fields `EditSession::set_layer_properties` changes; `None` leaves a
 /// field as it is. Build with [`LayerEdit::new`] and the setters.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -75,7 +75,7 @@ impl LayerEdit {
 
 pub use crate::layers::{LayerIntent, LayerOutputState};
 
-/// What [`EditSession::delete_layer`] does with the content drawn on the
+/// What `EditSession::delete_layer` does with the content drawn on the
 /// layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LayerContentPolicy {
@@ -96,7 +96,7 @@ pub enum LayerContentPolicy {
     RemoveContent,
 }
 
-/// What [`EditSession::delete_layer`] did.
+/// What `EditSession::delete_layer` did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LayerDeleteOutcome {
     /// Whether anything was written. `false` records no undo entry.
@@ -120,7 +120,7 @@ pub struct LayerDeleteOutcome {
     pub xobject_calls: usize,
 }
 
-/// What [`EditSession::flatten_layers`] does with a layer hidden when the
+/// What `EditSession::flatten_layers` does with a layer hidden when the
 /// document opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HiddenLayerPolicy {
@@ -135,7 +135,7 @@ pub enum HiddenLayerPolicy {
     Show,
 }
 
-/// What [`EditSession::flatten_layers`] did.
+/// What `EditSession::flatten_layers` did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LayerFlattenOutcome {
     /// Whether anything was written. `false` records no undo entry.
@@ -159,7 +159,7 @@ pub struct LayerFlattenOutcome {
     pub disclosures: Vec<String>,
 }
 
-/// What [`EditSession::merge_layers`] did.
+/// What `EditSession::merge_layers` did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LayerMergeOutcome {
     /// Whether anything was written. `false` records no undo entry.
@@ -179,7 +179,7 @@ pub struct LayerMergeOutcome {
     pub disclosures: Vec<String>,
 }
 
-/// What [`EditSession::set_layer_properties`] did.
+/// What `EditSession::set_layer_properties` did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LayerEditOutcome {
     /// Whether anything was written. `false` records no undo entry.
@@ -202,7 +202,7 @@ pub struct LayerOrderOutcome {
     pub follows_layer: bool,
 }
 
-/// What [`EditSession::set_objects_layer`] did.
+/// What `EditSession::set_objects_layer` did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ObjectsLayerChange {
     /// Objects rewritten onto the requested layer (or off every layer).

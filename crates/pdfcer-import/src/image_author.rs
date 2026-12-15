@@ -52,7 +52,7 @@ pub enum ImageFit {
     Stretch,
 }
 
-/// An image to be placed on a page by [`EditSession::add_image`].
+/// An image to be placed on a page by `EditSession::add_image`.
 ///
 /// # Why this borrows an [`ImportedImage`] instead of taking file bytes
 ///
@@ -68,7 +68,7 @@ pub enum ImageFit {
 ///
 /// It also means a single import can be placed on several pages without
 /// re-parsing, and that a refusal (an interlaced PNG, a TIFF) is reported
-/// without an [`EditSession`] existing at all.
+/// without an `EditSession` existing at all.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct NewImage<'a> {
@@ -84,7 +84,7 @@ pub struct NewImage<'a> {
     /// for no layer (`Pass 358.5`).
     pub layer: Option<ObjId>,
     /// The signature field this image is the hand signature for, or `None`
-    /// for an ordinary image. See [`crate::hand_sig`].
+    /// for an ordinary image. See `crate::hand_sig`.
     pub hand_signature: Option<String>,
 }
 
@@ -103,8 +103,8 @@ impl<'a> NewImage<'a> {
     }
 
     /// Mark the image as the hand signature for signature field `field`
-    /// ([`crate::hand_sig`]): it is written inside a `/pdfc_HandSig`
-    /// marked-content sequence that [`EditSession::hand_signatures`] finds
+    /// (`crate::hand_sig`): it is written inside a `/pdfc_HandSig`
+    /// marked-content sequence that `EditSession::hand_signatures` finds
     /// again after save and reopen. The field itself is not touched.
     #[must_use]
     pub fn as_hand_signature(mut self, field: impl Into<String>) -> Self {
