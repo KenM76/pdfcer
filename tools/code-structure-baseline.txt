@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 18512
+file pdfcer-core/src/edit.rs | 18284
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -236,7 +236,6 @@ fn pdfcer-core/src/edit.rs::unshare_form | 129
 fn pdfcer-core/src/edit.rs::write_markup_note | 217
 fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
 fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 90
-fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_markup_style | 214
 fn pdfcer-core/src/edit/annot_handle/style.rs::set_text_annot_style | 127
 fn pdfcer-core/src/edit/form_handle/field_edit.rs::edit_field | 520
@@ -477,8 +476,9 @@ fn pdfcer-vector/src/edit.rs::plan_move_subpath | 112
 fn pdfcer-vector/src/edit.rs::plan_move_text_run | 97
 fn pdfcer-vector/src/edit/layer.rs::plan_set_layer | 150
 fn pdfcer-vector/src/snap.rs::collect_subpath_targets | 84
+fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 667
+type pdfcer-core::EditSession | 662
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
