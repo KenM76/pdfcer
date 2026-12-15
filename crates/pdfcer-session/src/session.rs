@@ -224,6 +224,31 @@ impl SessionCore {
         Some(id)
     }
 
+    /// The `/Contents` value `plan` yields with `overlay_id` appended,
+    /// allocating the command's wrapper pair into `wrap` and `objects` when
+    /// the plan needs one and none exists yet. `None` when object numbers are
+    /// exhausted.
+    pub fn finish_overlay(
+        &mut self,
+        plan: &page_tree::OverlayAppend,
+        overlay_id: ObjId,
+        wrap: &mut Option<page_tree::WrapStreams>,
+        objects: &mut Vec<ObjectWrite>,
+    ) -> Option<Object> {
+        let pair = match (plan.needs_wrap(), *wrap) {
+            (false, _) => None,
+            (true, Some(pair)) => Some(pair),
+            (true, None) => {
+                let save = self.new_stream(Dict::new(), page_tree::WRAP_SAVE, objects)?;
+                let restore = self.new_stream(Dict::new(), page_tree::WRAP_RESTORE, objects)?;
+                let pair = page_tree::WrapStreams { save, restore };
+                *wrap = Some(pair);
+                Some(pair)
+            }
+        };
+        plan.finish(overlay_id, pair)
+    }
+
     /// A read-only [`DocumentView`] of the working document: overlay,
     /// deletions, base, and stream bytes from the base file or staging.
     #[must_use]

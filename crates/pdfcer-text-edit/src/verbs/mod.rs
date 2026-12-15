@@ -6,6 +6,7 @@
 //! only) or any [`SessionHost`](pdfcer_session::apply::SessionHost), so the
 //! wrapper's commit hooks run exactly as when the body lived in core.
 
+pub mod add;
 pub mod fontwrites;
 pub mod format;
 pub mod host;

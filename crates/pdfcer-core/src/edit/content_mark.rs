@@ -32,7 +32,7 @@ impl ContentMarks<'_> {
 
 /// What a page held before an add verb ran, so its additions can be found.
 #[derive(Debug, Clone)]
-pub(super) struct AddedContentSnapshot {
+pub struct AddedContentSnapshot {
     contents: Vec<ObjId>,
     annots: Vec<ObjId>,
     history: Checkpoint,

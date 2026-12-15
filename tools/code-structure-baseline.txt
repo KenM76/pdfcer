@@ -17,7 +17,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 16599
+file pdfcer-core/src/edit.rs | 16588
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -236,8 +236,6 @@ fn pdfcer-core/src/edit/form_handle/widget_edit.rs::edit_widget | 413
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 104
 fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
 fn pdfcer-core/src/edit/redact_handle/mark.rs::delete_redaction_mark | 94
-fn pdfcer-core/src/edit/text_handle/add.rs::add_text | 118
-fn pdfcer-core/src/edit/text_handle/add.rs::place_text | 127
 fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 281
 fn pdfcer-dimension/src/sidecar.rs::deserialize_dimension | 113
 fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 221

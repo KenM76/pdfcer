@@ -12153,19 +12153,8 @@ impl EditSession {
         wrap: &mut Option<page_tree::WrapStreams>,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<Object, EditError> {
-        let pair = match (plan.needs_wrap(), *wrap) {
-            (false, _) => None,
-            (true, Some(pair)) => Some(pair),
-            (true, None) => {
-                let save = self.new_stream(Dict::new(), page_tree::WRAP_SAVE, objects)?;
-                let restore = self.new_stream(Dict::new(), page_tree::WRAP_RESTORE, objects)?;
-                let pair = page_tree::WrapStreams { save, restore };
-                *wrap = Some(pair);
-                Some(pair)
-            }
-        };
-        // `None` only when a needed pair is missing, which the match rules out.
-        plan.finish(overlay_id, pair)
+        self.core
+            .finish_overlay(plan, overlay_id, wrap, objects)
             .ok_or(EditError::ObjectNumbersExhausted)
     }
 
