@@ -41,6 +41,7 @@
 pub mod centerline;
 pub mod clip;
 pub mod decompose;
+pub mod annot_outcome;
 pub mod edit;
 pub use pdfcer_geom::geometry;
 #[doc(hidden)] // workspace-internal: pdfcer-core's grouping verbs, not API
