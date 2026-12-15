@@ -232,6 +232,7 @@ pub use pdfcer_vector::outcome::{
     FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason, TransformOutcome,
     positions_to_indices,
 };
+use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::surgery;
 mod alpha_wrap;
 mod apply_fixup;
@@ -397,7 +398,7 @@ pub use pdfcer_forms::verbs::author_spec::{
 };
 use pdfcer_forms::verbs::author_spec::{border_dict, choice_opt_array, dash_array};
 
-use pdfcer_forms::verbs::markup_ap::{self, AppearanceSlot, apply_stamp_parameters};
+use pdfcer_forms::verbs::markup_ap::{self, apply_stamp_parameters};
 
 /// Refuse, before anything is written, a [`TextAnnotStyle`] property the
 /// annotation's subtype does not have (`Pass 258.0`: a swallowed request is
@@ -728,22 +729,6 @@ fn apply_ink_edit(
     Ok(())
 }
 
-/// The two object writes of a markup regeneration, staged but not yet
-/// committed. See [`EditSession::regenerate_markup_appearance`].
-struct RegeneratedMarkup {
-    /// The replacement annotation dictionary. The caller may still add
-    /// keys the bake does not own (`/CA`, `/M`) before committing.
-    updated: Dict,
-    /// The `/AP` `/N` stream's object id — existing (in place) or new.
-    ap_id: ObjId,
-    /// The stream object itself, its bytes already staged.
-    ap_stream: Object,
-    /// How `ap_id` relates to what the file had.
-    appearance: AppearanceWrite,
-    /// The recomputed `/Rect`.
-    rect_after: page_tree::Rect,
-}
-
 /// Apply one vertex edit to a [`MarkupSpec`], enforcing the per-subtype
 /// matrix documented on [`EditSession::reshape_annotation`].
 ///
@@ -864,62 +849,6 @@ fn reshape_spec(
         }
     }
     Ok(out)
-}
-
-/// Put the file's own `/BM` back after a regeneration has merged pdfcer's
-/// authored keys over it.
-///
-/// # Why `/BM` is not pdfcer's to overwrite, and not pdfcer's to delete
-///
-/// `/BM` on an **annotation dictionary** (as opposed to in a graphics state)
-/// is the blend mode a conformant reader uses when compositing that
-/// annotation's appearance onto the page. It is not decoration and it is not
-/// a hint: it changes the pixels.
-///
-/// It is easy to believe otherwise, because ISO 32000-2 as printed lists
-/// `BM` among the keys a reader *"shall ignore … when rendering the
-/// appearance dictionary"*. **The PDF Association errata (issue #56, closed
-/// 2021-07-09, label `ISO approved`) REMOVED `BM` from that list** while
-/// adding `MK` to it — see
-/// `iso32000__s__12.5.6.19.md` §4.3 in the spec corpus. So the printed
-/// standard and the standard-as-corrected disagree about this exact key, and
-/// the corrected reading is the operative one: `/BM` is honoured.
-///
-/// # What this function decides
-///
-/// **The file's `/BM` wins over pdfcer's.** pdfcer authors `/BM /Multiply`
-/// for a `/Highlight` (so overlapping highlights do not darken), and that is
-/// the right *default for a highlight pdfcer is creating from nothing*. It is
-/// not a licence to retype an existing annotation's blend mode during an
-/// unrelated restyle — an operator who set `/Darken` in Acrobat and then
-/// changed the colour in pdfcer did not ask for `/Multiply`.
-///
-/// A file with no `/BM` keeps whatever the authoring path supplied, which
-/// preserves the highlight default exactly as before.
-///
-/// # The two routes had drifted, and neither looked wrong on its own reading
-///
-/// - **resize** merged authored keys over a clone of the file's dictionary
-///   and never cleared `/BM`, so a foreign blend mode survived — by
-///   accident rather than by decision, and only until an authored `/BM`
-///   could overwrite it. (Measured: it survives. See the note at that
-///   branch for why its collision case is unreachable today.)
-/// - **restyle / reshape** — this caller — listed `/BM` among the keys it
-///   cleared before merging, so a foreign blend mode was **deleted
-///   outright**, silently, with no [`DroppedProperty`] to report it.
-///   Deleting a key that changes how an annotation composites is a
-///   rendering change wearing a normalisation's clothes.
-///
-/// A guard applied to one member of a family and not the rest is invisible
-/// precisely because the guarded member looks correct.
-///
-/// Nothing is disclosed here because nothing is lost. Rule 4 cuts both ways —
-/// reporting a loss that did not happen trains the operator to discount the
-/// reports that matter.
-fn preserve_blend_mode(before: &Dict, updated: &mut Dict) {
-    if let Some(bm) = before.get(b"BM") {
-        updated.insert(Name::from(b"BM"), bm.clone());
-    }
 }
 
 fn dropped_properties<G: ObjectGraph + ?Sized>(
@@ -11816,84 +11745,8 @@ impl EditSession {
         current: &Dict,
         authored: annot_author::AuthoredAppearance,
     ) -> Result<RegeneratedMarkup, EditError> {
-        // Where does the new appearance go? Three cases, cheapest first.
-        let ap_slot = self.appearance_slot(annot_id, current)?;
-        let new_ap_id = match ap_slot {
-            AppearanceSlot::Reuse(id) => id,
-            AppearanceSlot::Allocate => {
-                // Only these paths create an object, so only these pay the
-                // /Size guard `set_info_field` established.
-                let suppressed = self.core.base.suppressed_object_count();
-                if suppressed > 0 {
-                    return Err(EditError::ObjectCreationWouldExposeHiddenObjects {
-                        count: suppressed,
-                    });
-                }
-                ObjId::new(self.alloc_number()?, 0)
-            }
-        };
-
-        // Build the replacement annotation dictionary: start from what the
-        // file has (so every key this verb does not own survives), then
-        // overwrite exactly the keys `build_appearance` owns.
-        //
-        // `/BM` IS NOT ON THE REMOVAL LIST, and it used to be. See
-        // `preserve_blend_mode` for why deleting it was a silent rendering
-        // change rather than the harmless normalisation it looked like.
-        let mut updated = current.clone();
-        for key in [
-            &b"Rect"[..],
-            b"C",
-            b"IC",
-            b"BS",
-            b"LE",
-            b"L",
-            b"Vertices",
-            b"InkList",
-            b"QuadPoints",
-        ] {
-            updated.remove(key);
-        }
-        for (key, value) in authored.annot.0.iter() {
-            // /Type and /Subtype are re-asserted identically; harmless,
-            // and cheaper than special-casing them out.
-            updated.insert(key.clone(), value.clone());
-        }
-        preserve_blend_mode(current, &mut updated);
-        let mut ap = Dict::new();
-        ap.insert(Name::from(b"N"), Object::Reference(new_ap_id));
-        updated.insert(Name::from(b"AP"), Object::Dict(ap));
-
-        // The appearance stream object.
-        let mut ap_dict = authored.ap_dict;
-        ap_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-        );
-        let ap_span = self.stage_bytes(&authored.ap_content);
-        let ap_stream = Object::Stream(Stream {
-            dict: ap_dict,
-            data_span: ap_span,
-        });
-
-        let appearance = match ap_slot {
-            AppearanceSlot::Reuse(id) => AppearanceWrite::InPlace(id),
-            AppearanceSlot::Allocate => match Self::existing_appearance_id(current) {
-                Some(from) => AppearanceWrite::CopiedOnWrite {
-                    from,
-                    to: new_ap_id,
-                },
-                None => AppearanceWrite::Created(new_ap_id),
-            },
-        };
-
-        Ok(RegeneratedMarkup {
-            updated,
-            ap_id: new_ap_id,
-            ap_stream,
-            appearance,
-            rect_after: authored.rect,
-        })
+        markup_regen::regenerate_markup_appearance(self, annot_id, current, authored)
+            .map_err(EditError::from)
     }
 
     /// Measure a `/FreeText`'s `multiline`, which is **not in the file**.
@@ -12020,23 +11873,7 @@ impl EditSession {
         regen: RegeneratedMarkup,
         kind: CommandKind,
     ) {
-        self.commit(Command {
-            kind,
-            objects: vec![
-                ObjectWrite {
-                    id: annot_id,
-                    before: self.core.state.get(&annot_id).cloned(),
-                    after: Some(Object::Dict(regen.updated)),
-                },
-                ObjectWrite {
-                    id: regen.ap_id,
-                    before: self.core.state.get(&regen.ap_id).cloned(),
-                    after: Some(regen.ap_stream),
-                },
-            ],
-            removals: Vec::new(),
-            trailer: None,
-        });
+        markup_regen::commit_regenerated_markup(self, annot_id, regen, kind);
     }
 
     /// Whether `annot`'s current `/AP` `/N` stream holds exactly
@@ -12064,11 +11901,6 @@ impl EditSession {
     /// copies of a nested-lookup chain is two chances to disagree.
     fn existing_appearance_id(annot: &Dict) -> Option<ObjId> {
         pdfcer_annot::verbs::existing_appearance_id(annot)
-    }
-
-    /// Decide where a regenerated appearance stream may be written.
-    fn appearance_slot(&self, annot_id: ObjId, annot: &Dict) -> Result<AppearanceSlot, EditError> {
-        markup_ap::appearance_slot(&self.core, annot_id, annot).map_err(EditError::from)
     }
 
     /// Find an annotation by object id, and hand back the whole document's
