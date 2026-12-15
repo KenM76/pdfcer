@@ -537,3 +537,29 @@ pub struct WidgetRotation {
     /// What the redrawn appearance decided (rule 4).
     pub layout: LayoutDisclosure,
 }
+
+/// What a `flatten_fields` operation did (Pass 7.1, R48).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct FlattenOutcome {
+    /// How many fields were flattened (removed from the form).
+    pub fields_flattened: usize,
+    /// How many widget appearances were burned into page content.
+    pub widgets_burned: usize,
+    /// How many pages had content appended.
+    pub pages_touched: usize,
+}
+
+impl FlattenOutcome {
+    pub(super) const fn new(
+        fields_flattened: usize,
+        widgets_burned: usize,
+        pages_touched: usize,
+    ) -> Self {
+        Self {
+            fields_flattened,
+            widgets_burned,
+            pages_touched,
+        }
+    }
+}

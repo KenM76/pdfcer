@@ -36,6 +36,7 @@ pub mod field_edit;
 pub mod field_edit_types;
 pub mod field_paste;
 mod fill;
+pub mod flatten;
 mod guard;
 mod host;
 pub mod insert_fields;
@@ -69,7 +70,7 @@ pub use fill::{RichFill, fill_text_field_inner, import_form_data, set_button_sta
 pub use guard::fill_guards;
 pub use host::{FormHost, XfaPlan, XfaValue};
 pub use outcome::{
-    ButtonOutcome, FieldDeletion, FieldGroupDeletion, FieldRename, FillOutcome, ImportOutcome,
+    ButtonOutcome, FieldDeletion, FieldGroupDeletion, FieldRename, FillOutcome, FlattenOutcome, ImportOutcome,
     LayoutDisclosure, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
 };
 pub use pending::PendingWidgetEdit;

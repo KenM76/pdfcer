@@ -168,8 +168,9 @@ pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotS
 use pdfcer_forms::annot_author::spec_kind::{annot_kind_of, text_annot_kind_of, vertex_shortfall};
 use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::verbs as fv;
+use pdfcer_forms::verbs::flatten::{fit_matrix_for, read_matrix_entry};
 pub use pdfcer_forms::verbs::{
-    FieldDeletion, FieldGroupDeletion, FieldRename, ImportOutcome, LayoutDisclosure,
+    FieldDeletion, FieldGroupDeletion, FieldRename, FlattenOutcome, ImportOutcome, LayoutDisclosure,
     PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
 };
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
@@ -8077,70 +8078,6 @@ pub struct AnnotFlattenOutcome {
     pub disclosures: Vec<String>,
 }
 
-/// What a [`flatten_fields`](EditSession::flatten_fields) operation did
-/// (Pass 7.1, R48).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct FlattenOutcome {
-    /// How many fields were flattened (removed from the form).
-    pub fields_flattened: usize,
-    /// How many widget appearances were burned into page content.
-    pub widgets_burned: usize,
-    /// How many pages had content appended.
-    pub pages_touched: usize,
-}
-
-/// Per-page accumulation of a flatten: the `q cm /Name Do Q` invocations to
-/// author into the overlay content stream, and the `(name, appearance-stream)`
-/// pairs to add to the page's `/Resources` `/XObject`.
-#[derive(Debug, Default)]
-struct PageFlatten {
-    /// `(resource-name, placement-cm)` per burned widget, in page order.
-    invocations: Vec<(Vec<u8>, [f64; 6])>,
-    /// `(resource-name, appearance-stream-id)` to register in `/XObject`.
-    xobjects: Vec<(Vec<u8>, ObjId)>,
-}
-
-/// The §12.5.5 placement matrix **A** that maps an appearance form XObject's
-/// `/BBox` (transformed by its `/Matrix`) onto a widget's `/Rect`, emitted as
-/// the `cm` before a `/Name Do` (the `Do` procedure itself re-applies
-/// `/Matrix`, so this is A alone — never A×Matrix, the double-apply trap).
-///
-/// Step a: transform the four `/BBox` corners by `/Matrix`, take the upright
-/// bounding box. Step b: A scales-and-translates that box onto `/Rect`
-/// (anisotropic — aspect ratio is not preserved; normative). A degenerate
-/// transformed box (either extent ≈ 0) yields the identity translated to the
-/// rect origin, so a sliver appearance still lands rather than dividing by
-/// zero.
-fn fit_matrix_for(bbox: [f64; 4], matrix: [f64; 6], rect: crate::page_tree::Rect) -> [f64; 6] {
-    let [a, b, c, d, e, f] = matrix;
-    // Normalise BBox corners (§7.9.5 — BBox may be given in any corner order).
-    let (bx0, by0, bx1, by1) = (bbox[0], bbox[1], bbox[2], bbox[3]);
-    let corners = [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)];
-    let (mut minx, mut miny, mut maxx, mut maxy) = (
-        f64::INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::NEG_INFINITY,
-    );
-    for (x, y) in corners {
-        let tx = a * x + c * y + e;
-        let ty = b * x + d * y + f;
-        minx = minx.min(tx);
-        miny = miny.min(ty);
-        maxx = maxx.max(tx);
-        maxy = maxy.max(ty);
-    }
-    let tw = maxx - minx;
-    let th = maxy - miny;
-    let (rw, rh) = (rect.width(), rect.height());
-    let sx = if tw.abs() > 1e-6 { rw / tw } else { 1.0 };
-    let sy = if th.abs() > 1e-6 { rh / th } else { 1.0 };
-    let tx = rect.llx - sx * minx;
-    let ty = rect.lly - sy * miny;
-    [sx, 0.0, 0.0, sy, tx, ty]
-}
-
 /// The user-space rotation about `(px, py)` that a page `/Rotate` of
 /// `rotate` degrees (clockwise on display, §7.7.3.3 Table 31) turns back to
 /// upright.
@@ -8154,24 +8091,6 @@ fn counter_rotation_about(px: f64, py: f64, rotate: u16) -> [f64; 6] {
         _ => (1.0, 0.0),
     };
     [c, s, -s, c, px - c * px + s * py, py - s * px - c * py]
-}
-
-/// A form's `/Matrix` (§8.10.1), identity when absent or malformed.
-fn read_matrix_entry<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> [f64; 6] {
-    dict.get(b"Matrix")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_array)
-        .and_then(|a| {
-            let nums: Vec<f64> = a
-                .iter()
-                .filter_map(|o| graph.resolve(o).as_number())
-                .collect();
-            match nums.as_slice() {
-                &[a, b, c, d, e, f] => Some([a, b, c, d, e, f]),
-                _ => None,
-            }
-        })
-        .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
 }
 
 /// One annotation's burn, read before the first write.
@@ -10053,18 +9972,7 @@ impl EditSession {
     /// be the same expression rather than a second transcription of it — the
     /// defect that made `fill_refusal` wrong for two of its three paths.
     fn flatten_guards(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        // STRICT gate: flatten removes structure, so it uses the same
-        // conservative refusal the page ops use — a certified document is
-        // refused by name.
-        self.check_certification()?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        Ok(())
+        Ok(pdfcer_forms::verbs::flatten::flatten_guards(&self.core)?)
     }
 
     /// Why field/widget DELETION would refuse right now, or `None`.
@@ -10825,55 +10733,6 @@ impl EditSession {
             .ok_or(EditError::ObjectNumbersExhausted)
     }
 
-    /// Resolve a widget's burn target: the object id of the `/AP` `/N`
-    /// appearance stream to invoke (honoring `/AS` for a state
-    /// sub-dictionary), plus its `/BBox` and `/Matrix` for §12.5.5
-    /// placement. `None` when there is no usable indirect appearance stream
-    /// (an inline `/N` stream, or a state with no matching entry — flatten
-    /// then simply skips that widget rather than fabricating one).
-    fn burn_target(&self, widget: &forms::Widget) -> Option<(ObjId, [f64; 4], [f64; 6])> {
-        let graph = self.graph();
-        let wd = graph.resolved(widget.id).as_dict()?;
-        let ap = wd
-            .get(b"AP")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_dict)?;
-        let n = ap.get(b"N")?;
-        let ap_id = match n {
-            Object::Reference(r) => *r,
-            Object::Dict(states) => {
-                let state = widget.appearance_state.as_deref()?;
-                match states.get(state) {
-                    Some(Object::Reference(r)) => *r,
-                    _ => return None,
-                }
-            }
-            _ => return None,
-        };
-        let stream_dict = graph.resolved(ap_id).as_dict()?;
-        let bbox = read_rect_array(&graph, stream_dict.get(b"BBox")?)?;
-        let matrix = stream_dict
-            .get(b"Matrix")
-            .map(|o| graph.resolve(o))
-            .and_then(Object::as_array)
-            .and_then(|a| {
-                let nums: Vec<f64> = a
-                    .iter()
-                    .filter_map(|o| graph.resolve(o).as_number())
-                    .collect();
-                match nums.as_slice() {
-                    &[a, b, c, d, e, f] => Some([a, b, c, d, e, f]),
-                    _ => None,
-                }
-            })
-            .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
-        Some((ap_id, bbox, matrix))
-    }
-
-    fn page_of_widget(&self, widget: &forms::Widget, slots: &[PageSlot]) -> Option<ObjId> {
-        pdfcer_forms::verbs::page_of_widget(&self.core, widget, slots)
-    }
-
     /// Append an overlay stream to a page's `/Contents` (§7.8.2), **mutating
     /// the caller's page dictionary in place**, behind the overlay wrapper
     /// when the page's content could leak graphics state into it
@@ -10893,10 +10752,14 @@ impl EditSession {
         wrap: &mut Option<page_tree::WrapStreams>,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<(), EditError> {
-        let plan = page_tree::plan_overlay_append(&self.view(), updated.get(b"Contents"));
-        let contents = self.finish_overlay(&plan, overlay_id, wrap, objects)?;
-        updated.insert(Name::from(b"Contents"), contents);
-        Ok(())
+        pdfcer_session::page_overlay::append_page_content(
+            &mut self.core,
+            updated,
+            overlay_id,
+            wrap,
+            objects,
+        )
+        .ok_or(EditError::ObjectNumbersExhausted)
     }
 
     /// The `/Contents` value `plan` yields with `overlay_id` appended,
@@ -10931,48 +10794,15 @@ impl EditSession {
         xobjects: &[(Vec<u8>, ObjId)],
         slots: &[PageSlot],
     ) {
-        // The page's own /Resources (possibly already materialized by an
-        // earlier mutation in this same command), or a materialized copy of
-        // the inherited one — never a fresh empty dict, which would hide
-        // inherited fonts.
-        let mut resources = updated
-            .get(b"Resources")
-            .and_then(Object::as_dict)
-            .cloned()
-            .unwrap_or_else(|| self.effective_resources(page_id, slots));
-        // §7.3.10: `/XObject` may be indirect; an unresolved read would
-        // rebuild it empty and drop every existing image and form.
-        let mut xobj = resources
-            .get(b"XObject")
-            .map(|o| self.graph().resolve(o).clone())
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_default();
-        for (name, id) in xobjects {
-            xobj.insert(Name(name.clone()), Object::Reference(*id));
-        }
-        resources.insert(Name::from(b"XObject"), Object::Dict(xobj));
-        updated.insert(Name::from(b"Resources"), Object::Dict(resources));
+        pdfcer_session::page_overlay::add_page_xobjects(
+            &self.core, updated, page_id, xobjects, slots,
+        );
     }
 
     /// The `/Resources` in effect for a page (§7.7.3.4): the page's own, or
     /// the nearest ancestor's, cloned. Empty when none is found.
     fn effective_resources(&self, page_id: ObjId, slots: &[PageSlot]) -> Dict {
-        let graph = self.graph();
-        let mut chain = vec![page_id];
-        if let Some(slot) = slots.iter().find(|s| s.id == page_id) {
-            chain.extend(slot.ancestors.iter().copied());
-        }
-        for id in chain {
-            if let Some(dict) = graph.resolved(id).as_dict()
-                && let Some(res) = dict
-                    .get(b"Resources")
-                    .map(|o| graph.resolve(o))
-                    .and_then(Object::as_dict)
-            {
-                return res.clone();
-            }
-        }
-        Dict::new()
+        pdfcer_session::page_overlay::effective_resources(&self.core, page_id, slots)
     }
 
     /// Remove annotation references from a page's `/Annots`.
@@ -13934,27 +13764,9 @@ impl EditSession {
         prefix: &str,
         taken: &BTreeSet<Vec<u8>>,
     ) -> Vec<u8> {
-        let graph = self.graph();
-        let existing = self
-            .value(page_id)
-            .and_then(Object::as_dict)
-            .and_then(|p| p.get(b"Resources"))
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_else(|| self.effective_resources(page_id, slots));
-        let present = existing
-            .get(category)
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_default();
-        for n in 1u32.. {
-            let candidate = format!("{prefix}{n}").into_bytes();
-            if present.get(candidate.as_slice()).is_none() && !taken.contains(&candidate) {
-                return candidate;
-            }
-        }
-        // `1u32..` is not empty, so this is unreachable.
-        prefix.as_bytes().to_vec()
+        pdfcer_session::page_overlay::free_page_resource_name(
+            &self.core, page_id, slots, category, prefix, taken,
+        )
     }
 
     /// Pick a `/XObject` resource name not already in use on this page.

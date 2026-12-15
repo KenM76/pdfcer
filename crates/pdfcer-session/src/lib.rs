@@ -29,6 +29,7 @@ pub mod history_codec;
 pub mod history_kind;
 pub mod kind;
 pub mod materialize;
+pub mod page_overlay;
 pub mod pending;
 pub mod save;
 pub mod session;
