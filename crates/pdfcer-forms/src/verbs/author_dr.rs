@@ -80,7 +80,7 @@ pub fn acroform_register_write(
 }
 
 /// The keys in `/AcroForm` `/DR` `/Font`, for validating a
-/// [`FieldFont::Resource`] and for naming the alternatives in the refusal.
+/// [`FieldFont::Resource`](super::author_spec::FieldFont::Resource) and for naming the alternatives in the refusal.
 ///
 /// Empty when there is no `/AcroForm`, no `/DR` or no `/Font` — all three
 /// mean the same thing to a caller asking *"can I name this font?"*, and
