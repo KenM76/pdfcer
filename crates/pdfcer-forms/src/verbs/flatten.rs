@@ -166,7 +166,7 @@ fn plan_burns(core: &SessionCore, targets: &[Field], slots: &[PageSlot]) -> Burn
                 .entry(page_id)
                 .or_default()
                 .push(widget.id);
-            plan.widgets_burned += 1;
+            plan.widgets_burned = plan.widgets_burned.saturating_add(1);
             // A Shape-B widget is its own object to delete; a merged widget's
             // object IS the field dict, deleted with the field.
             if !widget.merged {

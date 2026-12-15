@@ -168,10 +168,10 @@ pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotS
 use pdfcer_forms::annot_author::spec_kind::{annot_kind_of, text_annot_kind_of, vertex_shortfall};
 use pdfcer_forms::field_display::choice_display_text;
 use pdfcer_forms::verbs as fv;
-use pdfcer_forms::verbs::flatten::{fit_matrix_for, read_matrix_entry};
 pub use pdfcer_forms::verbs::{
-    FieldDeletion, FieldGroupDeletion, FieldRename, FlattenOutcome, ImportOutcome, LayoutDisclosure,
-    PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
+    FieldDeletion, FieldGroupDeletion, FieldRename, FlattenOutcome, ImportOutcome,
+    LayoutDisclosure, PendingWidgetEdit, ResetIneligible, ResetOutcome, ResetPreviewRow,
+    WidgetMove, WidgetRotation,
 };
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;

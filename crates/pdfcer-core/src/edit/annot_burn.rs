@@ -6,11 +6,11 @@ use std::collections::BTreeSet;
 
 use super::{
     AnnotBurn, AnnotFlattenOutcome, AnnotFlattenRefusalReason, ContentBuilder, EditError,
-    EditSession, ObjectWrite, PageSlot, counter_rotation_about, fit_matrix_for, read_matrix_entry,
-    read_rect_array,
+    EditSession, ObjectWrite, PageSlot, counter_rotation_about, read_rect_array,
 };
 use crate::graph::ObjectGraph as _;
 use crate::object::{Dict, ObjId};
+use pdfcer_forms::verbs::flatten::{fit_matrix_for, read_matrix_entry};
 
 /// `/XObject` resource names and what each resolves to.
 type XObjectNames = Vec<(Vec<u8>, ObjId)>;

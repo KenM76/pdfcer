@@ -126,7 +126,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "FillOutcome"),
     ("crates/pdfcer-core/src/edit.rs", "RegenOutcome"),
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "ImportOutcome"),
-    ("crates/pdfcer-core/src/edit.rs", "FlattenOutcome"),
+    ("crates/pdfcer-forms/src/verbs/outcome.rs", "FlattenOutcome"),
     ("crates/pdfcer-import/src/image_author.rs", "ImageAuthorOutcome"),
     # `Pass 259.0`. Registered in the SAME commit that added the struct --
     # the gate is opt-in by construction (see the module docs), so a new
