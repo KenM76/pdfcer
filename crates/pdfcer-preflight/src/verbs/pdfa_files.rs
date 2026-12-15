@@ -1,4 +1,4 @@
-//! The lossless attachment step of [`EditSession::convert_to_pdfa`]: file
+//! The lossless attachment step of `EditSession::convert_to_pdfa`: file
 //! specification keys PDF/A-2 and -3 require of an embedded file (spec RAG
 //! `pdfa__req__embedded_oc_misc.md` rows EO-3, EO-5, EO-6, EO-7; ISO
 //! 19005-2/-3 §6.8). Removing attachments (EO-1, EO-2, EO-4) is not done
