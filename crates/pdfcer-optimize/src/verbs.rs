@@ -20,12 +20,16 @@ pub mod catalog;
 pub mod cleanup;
 pub mod cleanup_session;
 pub mod copies;
+pub mod discard_items;
 pub mod discard_objects;
+pub mod fold;
+pub mod gate;
 pub mod live;
 pub mod matte;
 pub mod plan;
 pub mod resubset;
 pub mod starts;
+pub mod unembed;
 
 /// Whether object streams (ISO 32000-2 §7.5.7, PDF 1.5) fit under `target`.
 pub fn packs_under(target: Option<pdfcer_model::PdfVersion>) -> bool {

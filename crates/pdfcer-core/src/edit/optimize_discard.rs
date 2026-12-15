@@ -3,7 +3,8 @@
 
 use super::EditSession;
 use super::optimize_cleanup::Fold;
-use crate::doc_metadata::{MetadataItem, MetadataKind, MetadataRemoveOptions};
+use crate::doc_metadata::{MetadataItem, MetadataRemoveOptions};
+use crate::optimize::verbs::discard_items::plan_discard;
 use crate::optimize::{DiscardOptions, OptimizeError};
 
 impl EditSession {
@@ -14,37 +15,7 @@ impl EditSession {
         options: DiscardOptions,
         notes: &mut Vec<String>,
     ) -> Vec<MetadataItem> {
-        if options.is_none() {
-            return Vec::new();
-        }
-        if crate::signature::census(self).forbids_structural_change() {
-            notes.push(
-                "a certification signature forbids deletions; no user data was discarded".into(),
-            );
-            return Vec::new();
-        }
-        let inventory = self.redaction().metadata_inventory();
-        if inventory.truncated {
-            notes.push(
-                "the metadata inventory was cut short; only the items listed are discarded".into(),
-            );
-        }
-        let items: Vec<MetadataItem> = inventory
-            .items
-            .into_iter()
-            .filter(|i| options.contains(i.kind))
-            .collect();
-        let has = |kind| items.iter().any(|i| i.kind == kind);
-        if has(MetadataKind::FormData) {
-            notes.push(
-                "form fields go back to their default values; signature and read-only fields are kept"
-                    .into(),
-            );
-        }
-        if has(MetadataKind::DocumentId) {
-            notes.push("a fresh file identifier is written in place of the old one".into());
-        }
-        items
+        plan_discard(&self.core, options, notes)
     }
 
     /// Remove `items` inside the run `fold` is collecting. On any failure

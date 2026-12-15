@@ -8,7 +8,7 @@ use crate::document::Document;
 use crate::object::ObjId;
 use crate::optimize::resubset_plan::claims_pdfa1;
 use crate::optimize::verbs::{self, packs_under};
-use crate::optimize::{OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile, Refusal};
+use crate::optimize::{OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile};
 use crate::space_audit::{self, ObjectSpace};
 use crate::writer::{self, RebuildOptions, RebuildReport, SaveOptions, WriteError};
 
@@ -86,30 +86,7 @@ impl EditSession {
 
     /// The refusals, or the disclosures for overridden ones.
     fn optimize_gate(&self, settings: &OptimizeSettings) -> Result<Vec<String>, OptimizeError> {
-        let mut refusals = Vec::new();
-        let mut notes = Vec::new();
-        if self.core.base.encryption().is_some() {
-            refusals.push(Refusal::Encrypted);
-        }
-        let census = crate::signature::census(self);
-        if census.signatures > 0 {
-            if settings.allow_signed {
-                notes.push(format!(
-                    "{} signature(s) will be invalidated by the rewrite",
-                    census.signatures
-                ));
-            } else {
-                refusals.push(Refusal::Signed {
-                    signatures: census.signatures,
-                    certifications: census.certifications,
-                });
-            }
-        }
-        if refusals.is_empty() {
-            Ok(notes)
-        } else {
-            Err(OptimizeError::Refused(refusals))
-        }
+        verbs::gate::optimize_gate(&self.core, settings)
     }
 
     /// Commit `plan` as ONE undoable command and return how many objects it

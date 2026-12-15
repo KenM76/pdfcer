@@ -2,12 +2,13 @@
 //! and committing through the existing delete verbs, folded into the run's
 //! one undo entry. Definitions are in [`crate::optimize::cleanup`].
 
-use super::{CommandKind, EditError, EditSession};
+use super::{EditError, EditSession};
 use crate::graph::ObjectGraph;
 use crate::object::ObjId;
 use crate::optimize::OptimizeError;
 use crate::optimize::cleanup::{CleanupOptions, CleanupPlan};
 use crate::optimize::verbs::cleanup_session::{self, NamedDestError};
+pub(super) use crate::optimize::verbs::fold::Fold;
 
 impl EditSession {
     /// What `options` would remove, with disclosures for what was not
@@ -51,83 +52,5 @@ impl EditSession {
             NamedDestError::NotADictionary { id, key } => EditError::NotADictionary { id, key },
             NamedDestError::NameTreeUnsupported => EditError::NameTreeUnsupported,
         })
-    }
-}
-
-/// Folds each committed clean-up or optimize command into the run's first,
-/// counting only commands that actually committed.
-pub(super) struct Fold {
-    kind: CommandKind,
-    started: bool,
-    /// The top undo serial last seen; a different one is a new commit.
-    mark: Option<u64>,
-}
-
-impl Fold {
-    /// Start folding: remembers the undo entry on top now, so `finish`
-    /// folds only what this run committed.
-    pub(super) fn new(session: &EditSession, kind: CommandKind) -> Self {
-        Self {
-            kind,
-            started: false,
-            mark: session.core.undo.last().map(|e| e.serial),
-        }
-    }
-
-    /// Fold what the verb that returned `result` committed; on its failure,
-    /// undo the run so far and report `id`.
-    fn after<T>(
-        &mut self,
-        session: &mut EditSession,
-        id: ObjId,
-        result: Result<T, EditError>,
-    ) -> Result<T, OptimizeError> {
-        match result {
-            Ok(value) => {
-                self.absorb(session);
-                Ok(value)
-            }
-            Err(error) => {
-                self.roll_back(session);
-                Err(OptimizeError::CleanupFailed {
-                    id,
-                    reason: error.to_string(),
-                })
-            }
-        }
-    }
-
-    /// Fold the newest undo entry into the run's, if it is new.
-    pub(super) fn absorb(&mut self, session: &mut EditSession) {
-        let top = session.core.undo.last().map(|e| e.serial);
-        if top.is_none() || top == self.mark {
-            return;
-        }
-        let folded = if self.started {
-            session.coalesce_last(2, self.kind)
-        } else {
-            session.coalesce_last(1, self.kind)
-        };
-        self.started |= folded;
-        self.mark = session.core.undo.last().map(|e| e.serial);
-    }
-
-    /// Fold the last commit and label the run's entry with `count`.
-    pub(super) fn finish(&mut self, session: &mut EditSession, count: usize) {
-        self.absorb(session);
-        if self.started
-            && let Some(last) = session.core.undo.last_mut()
-        {
-            last.command.kind = CommandKind::Optimize { count };
-        }
-    }
-
-    /// Undo the run's entry, if one was committed.
-    pub(super) fn roll_back(&mut self, session: &mut EditSession) {
-        self.absorb(session);
-        if self.started {
-            session.undo();
-            self.started = false;
-        }
     }
 }
