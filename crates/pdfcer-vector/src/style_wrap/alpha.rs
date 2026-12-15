@@ -8,6 +8,7 @@
 //! restores the state the matching `q` saved (ISO 32000-2 §8.4.2, §8.4.5), so
 //! what the object is painted with is decided by the last `gs` before it
 //! inside the wrapper and, without one, by the state outside.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use crate::{
     DocumentFonts, FontResolver, ImageObject, ImageSource, PlannedEdit, StrokeStyle,

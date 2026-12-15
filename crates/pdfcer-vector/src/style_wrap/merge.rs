@@ -7,6 +7,7 @@
 //! `q A B obj Q` paint the same. A `w` or `d` is replaced outright by a later
 //! one; a `gs` replaces only the parameters it names (§8.4.5), so an old state
 //! goes only when the new one names everything it set.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use crate::VectorObject;
 use pdfcer_model::content::{ContentStream, ContentTokenKind};

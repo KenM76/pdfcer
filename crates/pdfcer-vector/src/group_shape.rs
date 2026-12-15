@@ -305,9 +305,7 @@ pub fn form_bbox<G: ObjectGraph + ?Sized>(graph: &G, form_dict: &Dict) -> Option
     )
 }
 
-/// Where the form `leaf` is directly inside is painted in its parent's
-/// stream: the `Do` whose placement is the leaf's.
-
+/// The disclosure to attach when the resources were shared.
 pub fn shared_note(shared: bool) -> Vec<String> {
     if shared {
         vec![SHARED_RESOURCES_NOTE.to_owned()]

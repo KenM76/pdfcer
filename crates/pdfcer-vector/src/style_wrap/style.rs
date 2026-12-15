@@ -1,5 +1,6 @@
 //! The style prefixes and merges `set_object_stroke_style` and its hairline
 //! and form-paint callers wrap page objects in.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use super::alpha::{AlphaAction, plan};
 use super::merge::{StyleOp, bare_wrapper, merge};

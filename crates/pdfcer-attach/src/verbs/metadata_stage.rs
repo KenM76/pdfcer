@@ -1,6 +1,7 @@
 //! The staging half of metadata removal: direct edits to `/Info`, `/Metadata`,
 //! `/PieceInfo`, thumbnails, JavaScript slots and the file identifier, and the
 //! one command that commits them with the objects they orphaned.
+#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
 
 use std::collections::{BTreeMap, HashSet};
 
