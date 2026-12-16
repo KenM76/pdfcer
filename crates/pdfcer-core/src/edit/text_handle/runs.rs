@@ -279,34 +279,13 @@ impl TextEditsMut<'_> {
         run_index: usize,
         width_pts: f64,
     ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(crate::text_edit::FormatError::Encrypted);
-        }
-        use crate::text_edit::FormatError as FmtError;
-        if !(width_pts.is_finite() && width_pts > 0.0) {
-            return Err(FmtError::BadTargetWidth(width_pts));
-        }
-        let model = this
-            .objects_mut()
-            .page_objects(page_index)
-            .map_err(text_form_reshape::to_format_error)?;
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        let text = vector_object_as_text(obj, object_index)?;
-        let scale = crate::vector::edit::text_run_width_scale(text, run_index)?;
-        let span = run_span(text, run_index)?;
-        this.fit_run_to_width(
+        pdfcer_text_edit::verbs::run_format::set_text_run_width(
+            &mut *self.session,
             page_index,
-            crate::text_edit::EditTarget::PageContents,
-            span,
-            scale,
+            object_index,
+            run_index,
             width_pts,
+            text_form_reshape::map_refusal,
         )
     }
 
@@ -351,55 +330,14 @@ impl TextEditsMut<'_> {
         runs: &[usize],
         opts: &crate::text_edit::MergeOptions,
     ) -> Result<crate::text_edit::MergeReport, crate::text_edit::FormatError> {
-        let this = &mut *self.session;
-        use crate::text_edit::FormatError as FmtError;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(FmtError::Encrypted);
-        }
-        let model = this
-            .objects_mut()
-            .page_objects(page_index)
-            .map_err(text_form_reshape::to_format_error)?;
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        let text = vector_object_as_text(obj, object_index)?;
-        if let Some(refusal) = crate::vector::text_merge_refusal(text, runs) {
-            return Err(refusal.into());
-        }
-        let spans: Vec<crate::span::ByteSpan> = runs
-            .iter()
-            .filter_map(|&i| text.runs.get(i).map(|r| r.bytes))
-            .collect();
-        let pages = this.pages()?;
-        let page = pages
-            .get(page_index)
-            .ok_or(FmtError::PageIndex(page_index))?
-            .clone();
-        let target =
-            crate::text_edit::edit::EditPlanTarget::page(&page).map_err(FmtError::from_edit)?;
-        let stream = this
-            .current_page_content(&page)
-            .map_err(FmtError::Content)?;
-        let plan =
-            crate::text_edit::merge::plan_merge(&this.view(), &target, &stream, &spans, opts)?;
-        let mut plan = plan;
-        let (command, _) = this
-            .text_edit_command(
-                CommandKind::MergeTextRuns,
-                target.content_id,
-                &page,
-                plan.new_content,
-                Vec::new(),
-                &mut plan.report.disclosures,
-            )
-            .map_err(|e| crate::text_edit::FormatError::Unsupported(e.to_string()))?;
-        this.commit(command);
-        Ok(plan.report)
+        pdfcer_text_edit::verbs::run_format::merge_text_runs(
+            &mut *self.session,
+            page_index,
+            object_index,
+            runs,
+            opts,
+            text_form_reshape::map_refusal,
+        )
     }
 
     /// **Move a SET of text runs** inside one text object by one page-space

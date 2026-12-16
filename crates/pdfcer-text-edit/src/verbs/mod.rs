@@ -13,4 +13,5 @@ pub mod format;
 pub mod host;
 pub mod preview;
 pub mod replace;
+pub mod run_format;
 pub mod splice;

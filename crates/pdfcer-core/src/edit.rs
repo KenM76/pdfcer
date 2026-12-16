@@ -219,7 +219,6 @@ pub use pdfcer_vector::outcome::{
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::surgery;
-use pdfcer_vector::verbs::text_runs::{run_span, vector_object_as_text};
 mod apply_fixup;
 mod apply_fixup_steps;
 mod hairlines;
@@ -6259,30 +6258,6 @@ impl EditSession {
         };
         Ok((outcome, report))
     }
-    /// Set the run at `span` in `target` to `width_pts` page points, where
-    /// `scale` is page points per text-space unit along its baseline.
-    fn fit_run_to_width(
-        &mut self,
-        page_index: usize,
-        target: crate::text_edit::EditTarget,
-        span: crate::span::ByteSpan,
-        scale: f64,
-        width_pts: f64,
-    ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        let mut req =
-            crate::text_edit::FormatRequest::whole_operator(page_index, span).target(target);
-        req.fit_width = Some(width_pts / scale);
-        let mut opts = crate::text_edit::FormatOptions::default();
-        opts.disposition = crate::text_edit::FollowerDisposition::Pin;
-        let mut report = self.text_mut().format_text(&req, &opts)?;
-        if let Some((_, pct)) = report.h_scale_change {
-            report.disclosures.push(format!(
-                "The text was fitted to {width_pts:.2} pt wide by setting its horizontal \
-                 scaling to {pct:.2}%; nothing after it moved."
-            ));
-        }
-        Ok(report)
-    }
 
     /// The shared skeleton of the three 9c-min vector edits: guard, locate
     /// the page's first content stream, decompose the **base** content, let
@@ -6372,17 +6347,6 @@ impl EditSession {
         leaf_indices: &[usize],
     ) -> Result<Vec<usize>, EditError> {
         surgery::leaf_siblings(self, page_index, leaf_indices)
-    }
-
-    /// A leaf's object as a text object, or the planner's own refusal.
-    ///
-    /// The text-side twin of the path narrowing, and separate for the same
-    /// reason: the index in the refusal is an **in-form** index.
-    fn leaf_as_text(
-        model: &crate::vector::PageObjects,
-        object_index: usize,
-    ) -> Result<&crate::vector::TextObject, crate::vector::VectorEditError> {
-        pdfcer_vector::verbs::text_runs::object_as_text(model, object_index)
     }
 
     /// A leaf and the form it sits in, or the out-of-range refusal.
