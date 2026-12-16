@@ -1,9 +1,9 @@
 //! Content import for pdfcer (decision 230): the `/DCTDecode` encoder
 //! ([`jpeg_write`]), raster images ([`image_import`]), EMF ([`emf_import`])
 //! and, behind the `svg` feature, SVG (`svg_import`). Each importer turns
-//! file bytes into PDF objects as a pure value; placing them on a page is
-//! `pdfcer-core`'s edit session, which re-exports each module at its old
-//! path. Depends on the model, codec and font crates only.
+//! file bytes into PDF objects as a pure value; [`verbs`] places them on a
+//! page over a session host, and `pdfcer-core` re-exports each module at its
+//! old path. Depends on the model, session, codec and font crates only.
 #![forbid(unsafe_code)]
 #![deny(
     clippy::unwrap_used,
@@ -22,3 +22,5 @@ pub mod image_import;
 pub mod jpeg_write;
 #[cfg(feature = "svg")]
 pub mod svg_import;
+#[doc(hidden)]
+pub mod verbs;

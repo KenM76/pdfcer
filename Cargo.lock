@@ -1321,6 +1321,7 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-image-codec",
  "pdfcer-model",
+ "pdfcer-session",
  "thiserror",
  "usvg",
  "weezl",

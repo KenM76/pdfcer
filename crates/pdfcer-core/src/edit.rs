@@ -176,6 +176,7 @@ pub use text_handle::{TextEdits, TextEditsMut};
 mod dimension_unit;
 mod editable_source;
 mod emf;
+mod place_host;
 mod form_copy;
 mod form_paint;
 mod form_transform;
