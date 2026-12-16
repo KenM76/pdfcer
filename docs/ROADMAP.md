@@ -116,6 +116,14 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 898.0 — object paste, unshare-form and set-object-layer leave `edit.rs` for `pdfcer-vector` (`X161`) — SHIPPED `5aaa9dee`, `df4a72f9`, `465061f3`, `6223a89d`, 2026-12-16 (1941st filing); unreleased
+
+Engineer-reported. Decisions 230, 234, 235 (host-trait pattern). Public paths unchanged.
+- **Moved:** object paste body -> `pdfcer-vector` over a new `PasteHost` trait plus `PasteError` (core implements it in `edit/paste_host.rs`) (`5aaa9dee`); `unshare_form` and `set_objects_layer` with helpers -> `pdfcer-vector` (`verbs/unshare.rs`, `verbs/layer.rs`) (`df4a72f9`). `ObjectEditError` gains five variants mapped 1:1 to `EditError`; two structure-baseline entries dropped. `465061f3` rustfmt and trims `unshare_form` under 80 lines; `6223a89d` clippy fixes. **Core production lines 49,433 -> 48,930 (-503).**
+- **A/B (engineer-reported):** base `df0c4667` vs head, 43 CLI cases (`unshare-form`, `set-object-layer`, `object-paste` incl. `--preview` and `--verify-undo`; refusals: encrypted, certified, out-of-range page / object / clip, missing clip file, unregistered layer, form not invoked directly by page): 0 mismatches, base-vs-base 0.
+- **Verify (engineer-reported):** combined verify on HEAD `6223a89d`, all 40 steps green; gates code-structure, cross-cutting, core-api-verbs green. No pub surface change; `FEATURES.md` unchanged (`xc: none "internal refactor"`).
+- **Skipped (measured, each under the 150 net-line bar):** search (~137), `add_image` (~143), encryption (~125). Annotation authoring blocked: `MarkupOptions` and its errors live in core.
+
 ### Pass 897.0 — block-text, recognised-block, text-run delete / move / split / width / merge verbs leave core (`X161`) — SHIPPED `a8a93c1c`, `74cb9f1b`, `16bbbc3f`, `2a907993`, `dd519552`, 2026-12-15 (1940th filing; moved from Backlog); unreleased
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
@@ -43333,7 +43341,7 @@ Grouped by rough Acrobat Pro feature area. Each bucket gets scoped into
 real Pass entries as the engineer reaches it — this list exists so
 nothing gets forgotten, not as a commitment to build in this order.
 
-- **Still unmoved, measured by `896.0` / `897.0` (1940th; both Passes moved to Shipped, residue kept here, no Pass filed):** the `optimize_*` trio (no host trait), `content_mark`, `markup_snap`, `markup_respan`, `annot_burn`, `ink_manager`; `object_handle/clip` and any `897.0` text verbs not listed in its Shipped entry. `compare_marks` (needs several host traits) stays unscheduled. Next free Pass `898.0` is in flight on `edit.rs` feature groups (not yet filed).
+- **Still unmoved, measured by `896.0` / `897.0` (1940th; both Passes moved to Shipped, residue kept here, no Pass filed):** the `optimize_*` trio (no host trait), `content_mark`, `markup_snap`, `markup_respan`, `annot_burn`, `ink_manager`; `object_handle/clip` and any `897.0` text verbs not listed in its Shipped entry. `compare_marks` (needs several host traits) stays unscheduled. `898.0` shipped in the 1941st filing (`edit.rs` paste, unshare-form, set-object-layer; its skipped `edit.rs` groups are listed in its Shipped entry). Next free Pass `899.0` (verify it is unfiled).
 - **Still unmoved, measured by `895.0`:** `print_ready` (395) and `deskew` (328) wait on their shared machinery (`fork_for_print`, `burn_page`, `resample_encode`, `redact_image`); no Pass filed.
 
 - **`Pass 844.0` (filed 1906th filing, ID grep-checked unused across `docs/`; found by the `843.0` A/B): investigate why an encrypted PDF's re-save is not byte-deterministic.** Core. Evidence (engineer-reported): `scale-pages` on `fixtures/synthetic/encryption/enc-emptyuser-print-only.pdf` produces different bytes on repeated runs of the SAME binary, before the `843.0` move too; every other of 1,105 outputs was identical. Likely a random IV or file-ID generator; check whether it is spec-required randomness (AES CBC IV, ISO 32000-1 §7.6; a fresh `/ID` is optional) or an unseeded source that could be made deterministic or injectable for tests. Acceptance: the cause is named; either it is spec-required and documented, or the output is reproducible given a fixed seed / test hook. *FEATURES:* none (investigation). **Additional observation (1908th filing, engineer-reported):** the `846.0` A/B saw 6 of 3,020 CLI cases differ run to run on the BEFORE binary too: encrypted-fixture `add-text` / `place-text` runs (random encryption IV; output sizes equal). Same class; the sample now spans two verb families.

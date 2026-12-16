@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-16 (1941st filing) — `Pass 898.0` shipped: `edit.rs` paste, unshare-form, set-object-layer move to `pdfcer-vector`; release next, then pause
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; hashes from the engineer's list):**
+- **`898.0`** (`5aaa9dee`, `df4a72f9`, `465061f3`, `6223a89d`): object paste body -> `pdfcer-vector` over new `PasteHost` + `PasteError`; `unshare_form` and `set_objects_layer` -> `pdfcer-vector`; `ObjectEditError` gains five variants mapped 1:1 to `EditError`; two structure-baseline entries dropped. **Core production lines 49,433 -> 48,930 = -503.**
+- **A/B** base `df0c4667` vs head: 43 CLI cases incl. refusals, 0 mismatches, base-vs-base 0. **Verify** on HEAD `6223a89d`: 40 steps green; gates code-structure, cross-cutting, core-api-verbs green. No pub surface change; `FEATURES.md` untouched (`xc: none "internal refactor"`). Decisions: none.
+- **Skipped (under 150 net):** search ~137, `add_image` ~143, encryption ~125; annotation authoring blocked by `MarkupOptions` and its errors living in core.
+- Edited: `ROADMAP.md` (Shipped entry; "898.0 in flight" note replaced), `NEXT_SESSION.md`.
+
+**Still in flight:** the release. **Work paused by Ken until Monday 2026-12-21 11:00** after it.
+
+**For next session:** run `tools/check-register-entry-size.py`, `tools/check-passes-filed.py`, `tools/check-cited-commits-exist.py`; read CI colour after push. Next free Pass `899.0`.
+
 ## 2026-12-15 (1940th filing) — `Pass 896.0`, `897.0` shipped: two more `X161` crate moves; work paused until Monday
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; hashes from the engineer's list):**
