@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1938th filing) — `Pass 892.0`-`894.0` shipped: three more `X161` crate moves; `895.0` filed
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's list):**
+- **`892.0`** (`a3b92b97`, `cd372b2a`) -> `pdfcer-optimize`: object-discard planning and staging; optimize run fold, gate, discard and unembed planning. Core 54,715 -> 54,308. A/B 616 cases, 0 mismatches.
+- **`893.0`** (`72cb2813`, `e719eb6c`, `e28b4167`, follow-ups `326b588c`, `020c0129`, `db2ed042`) -> `pdfcer-preflight` + `pdfcer-forms`: PDF/UA writes, preflight fix-up bodies (downsample stays in core: preflight -> optimize would be a cycle), PDF/A widget-appearance step (dead `foreign_button.rs` deleted). Core -780. A/B 396 cases: rc / stdout / stderr identical; 16 `to-pdfa` hashes differ, equal to base-vs-base (PDF/A ID / date non-determinism).
+- **`894.0`** (`3d4562bf`, `5917607e`, `645f06b0`, `bbdc7dda`, `7492abf1`, `1da2cd1b`) -> `pdfcer-import` (`PlaceHost`), `pdfcer-xfa` (`XfaHost`), `pdfcer-preflight`: EMF / SVG / page-artwork placing, XFA materialization and field writing, PDF/A action strip. Core 53,528 -> 51,812 (-1,716). A/B 55 cases, 0 mismatches after normalising PDF/A IDs / dates. Tests: core 700 + 3,731 + 80 doc, cli 137 + 1,238, import 125, xfa 271, preflight 97, session 10, all pass.
+- **Combined verify (engineer-reported, merged tree HEAD `1da2cd1b`):** all 40 checks exit 0: rustfmt, every CI python gate except `check-commits-filed`, `cargo deny`, workspace clippy `-D warnings` all targets / features, rustdoc broken-link check, tests on 15 crates (35 ok lines, 0 failures). **Core production lines 54,715 (last push `16b903b0`) -> 51,812 = -2,903.**
+- **`FEATURES.md`: no box changes.** All three are internal moves, no capability delivery changed (`xc: none`). **Decisions:** none (next free 236). Next free Pass `896.0`.
+- Edited: `ROADMAP.md` (`892.0` moved from Backlog to Shipped; `893.0`, `894.0` Shipped; Backlog `895.0` added), `NEXT_SESSION.md`.
+
+**Gotcha (engineer-reported, orchestration):** a worker deleted another worker's shared target dir (`target-p893` reused by `894.0`), and the orchestrator removed a worker's worktree while its A/B was still running (the agent notification said "completed" but "waiting on its own background work"). Rule: each worker gets a unique target dir; never remove a worker's worktree until its final report arrives.
+
+**Still in flight (Backlog):** `Pass 891.0` (vector / text moves, still running), `895.0` (`print_ready`, `deskew`, `optimize_fragments` / `smooth` / `budget`, cohesive `edit.rs` blocks; in flight). Unreleased.
+
+**For next session:** run `tools/check-register-entry-size.py`, `tools/check-passes-filed.py` and `tools/check-cited-commits-exist.py` (not run from here). Read CI colour after the push. `ROADMAP.md` Backlog `891.0` still names `892.0` as a sibling; that is now a shipped pointer, not a defect.
+
 ## 2026-12-15 (1937th filing, amended) — `Pass 885.0`-`890.0` shipped: six `X161` crate moves; `891.0`, `892.0` filed
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's list):**

@@ -116,6 +116,26 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 894.0 — EMF / SVG / page-artwork placing, XFA materialization and the PDF/A action strip leave core (`X161`) — SHIPPED `3d4562bf`, `5917607e`, `645f06b0`, `bbdc7dda`, `7492abf1`, `1da2cd1b`, 2026-12-15 (1938th filing); unreleased
+
+Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
+- **Moved:** EMF, SVG and page-artwork placing -> `pdfcer-import` (`PlaceHost`, `3d4562bf`); XFA materialization and field writing -> `pdfcer-xfa` (`XfaHost`, `5917607e`); PDF/A action strip -> `pdfcer-preflight` (`bbdc7dda`). `645f06b0`, `7492abf1` rustfmt; `1da2cd1b` dropped 8 intra-doc links that no longer resolve. **Core 53,528 -> 51,812 (-1,716).**
+- **A/B (engineer-reported):** 55 cases (add-emf, add-svg, place-stamp, xfa-materialize, to-pdfa; bad / encrypted / signed / UR3 / no-XFA / undo / `--json`), 0 mismatches after normalising PDF/A IDs and dates.
+- **Tests:** core 700 unit + 3,731 integration + 80 doc; cli 137 + 1,238; import 125; xfa 271; preflight 97; session 10; all pass.
+
+### Pass 893.0 — PDF/UA writes, preflight fix-up steps and the PDF/A widget-appearance step leave core (`X161`) — SHIPPED `72cb2813`, `e719eb6c`, `e28b4167`, `326b588c`, `020c0129`, `db2ed042`, 2026-12-15 (1938th filing); unreleased
+
+Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
+- **Moved:** PDF/UA title and identification writes -> `pdfcer-preflight` (`72cb2813`); preflight fix-up step bodies -> `pdfcer-preflight` (`e719eb6c`; the downsample step stays in core behind a host method because preflight -> optimize would be a cycle); PDF/A widget-appearance step -> `pdfcer-forms` (`e28b4167`; dead `foreign_button.rs` and two helpers deleted). Follow-ups `326b588c` (module order), `020c0129` (saturating arithmetic instead of a file-wide allow), `db2ed042` (rustdoc links, fmt). **Core -780 (worker branch 54,715 -> 53,935).**
+- **A/B (engineer-reported):** 396 cases (fix-pdfua, to-pdfa, preflight `--fix`, fix-hairlines, spot-to-process, alias-ink, convert-pdfx over 33 fixtures incl. the not-a-pdf refusal): rc / stdout / stderr identical everywhere. 16 `to-pdfa` output hashes differ and base-vs-base differs the same way (PDF/A file ID / date non-determinism). `print_ready`, `deskew` not attempted.
+
+### Pass 892.0 — object-discard planning, staging and the optimize run fold move to `pdfcer-optimize` (`X161`) — SHIPPED `a3b92b97`, `cd372b2a`, 2026-12-15 (1938th filing; moved from Backlog); unreleased
+
+Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
+- **Moved:** object-discard planning and staging (`a3b92b97`); optimize run fold, gate, discard and unembed planning (`cd372b2a`). **Core 54,715 -> 54,308 (-407).**
+- **A/B (engineer-reported):** 616 cases, 0 mismatches.
+- **Skipped (measured):** `optimize_fragments` / `smooth` / `budget` need an ~8-method host; carried to Backlog `Pass 895.0`.
+
 ### Pass 890.0 — the radio-widget regroup moves to `pdfcer-forms` (`X161`) — SHIPPED `8c22fd82`, `839c1c84`, `c0b045cf` (3 commits), 2026-12-15 (1937th filing, amended); unreleased
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
@@ -43285,7 +43305,7 @@ real Pass entries as the engineer reaches it — this list exists so
 nothing gets forgotten, not as a commitment to build in this order.
 
 - **`Pass 891.0` `X161`: remaining vector / text moves via `ObjectHost` / `TextHost` (filed 1937th amended, residue of `888.0` / `890.0`; ID grep-checked unused).** Bar: at least 150 net core lines freed per move, else it stays with the measurement recorded (see `890.0`'s not-moved list). `compare_marks` (needs several host traits) belongs here or in `892.0`. `xc: none "internal crate move, no behaviour change"`. Decisions 230, 234, 235.
-- **`Pass 892.0` `X161`: new `OptimizeHost` and the `edit/optimize*.rs` family -> `pdfcer-optimize` (filed 1937th amended; ID grep-checked unused).** Same bar and tag as `891.0`. Residue of `888.0`'s skipped list (`emf` / `svg` / `page_artwork`, `xfa_*`, `print_ready` etc.) stays unscheduled until a host or edge exists for it.
+- **`Pass 895.0` `X161`: move `print_ready`, `deskew`, `optimize_fragments` / `smooth` / `budget` and cohesive `edit.rs` blocks out of core (filed 1938th; ID grep-checked unused; in flight).** Same bar and tag as `891.0`. `optimize_fragments` / `smooth` / `budget` need an ~8-method host. `xc: none "internal crate move, no behaviour change"`.
 
 - **`Pass 844.0` (filed 1906th filing, ID grep-checked unused across `docs/`; found by the `843.0` A/B): investigate why an encrypted PDF's re-save is not byte-deterministic.** Core. Evidence (engineer-reported): `scale-pages` on `fixtures/synthetic/encryption/enc-emptyuser-print-only.pdf` produces different bytes on repeated runs of the SAME binary, before the `843.0` move too; every other of 1,105 outputs was identical. Likely a random IV or file-ID generator; check whether it is spec-required randomness (AES CBC IV, ISO 32000-1 §7.6; a fresh `/ID` is optional) or an unseeded source that could be made deterministic or injectable for tests. Acceptance: the cause is named; either it is spec-required and documented, or the output is reproducible given a fixed seed / test hook. *FEATURES:* none (investigation). **Additional observation (1908th filing, engineer-reported):** the `846.0` A/B saw 6 of 3,020 CLI cases differ run to run on the BEFORE binary too: encrypted-fixture `add-text` / `place-text` runs (random encryption IV; output sizes equal). Same class; the sample now spans two verb families.
 - **Candidate, NO Pass ID (filed 1895th filing, from `Pass 836.0`): move the image helpers `pdfcer-redact` exposes down to `pdfcer-image-codec`.** Core's `ocr`, `deskew`, `optimize`, `offpage` and `pageops` still call `pdfcer_redact::image::{decode, Decoded, colorspace_components, rewrite_dict, Allocator::encoded_stream, ImageOutcome, image_use_census, region_is_inkless, Blocker}`, which are `#[doc(hidden)] pub` for workspace use only. Work: relocate the ones with no redaction semantics into `pdfcer-image-codec` (or a sibling leaf) so those core modules, and later their own crates, stop reaching sideways into the redaction crate. Acceptance: no core module outside redaction imports `pdfcer_redact::image`; the `#[doc(hidden)]` list shrinks; output byte-identical on the 80-file redact A/B. *FEATURES:* none (architecture).
