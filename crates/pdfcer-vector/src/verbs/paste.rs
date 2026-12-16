@@ -134,6 +134,10 @@ pub fn plan_paste_at(
     Ok((plan, page.id, page.resources.clone()))
 }
 
+/// What [`paste_clip_annotations`] placed: the count, the disclosures and
+/// the dimension anchors it resolved.
+pub type AnnotationsPasted = (u64, Vec<String>, Vec<Resolved>);
+
 /// Place the clip's annotations on `page_index`, transformed by `at`.
 ///
 /// Returns the count placed, the disclosures owed and the ce-dimension anchor
@@ -147,7 +151,7 @@ pub fn paste_clip_annotations<H: PasteHost>(
     page_index: usize,
     clip: &ObjectClip,
     at: Matrix,
-) -> Result<(u64, Vec<String>, Vec<Resolved>), PasteError<H::Refusal>> {
+) -> Result<AnnotationsPasted, PasteError<H::Refusal>> {
     let mut placed = 0u64;
     let mut disclosures = Vec::new();
     let mut pasted_ids = BTreeMap::new();
@@ -164,7 +168,7 @@ pub fn paste_clip_annotations<H: PasteHost>(
                     &mut anchored,
                 )
                 .map_err(PasteError::Host)?;
-                placed += 1;
+                placed = placed.saturating_add(1);
             }
             ClipAnnotation::Raw(raw) => {
                 let order = host.quad_point_order();
@@ -176,7 +180,7 @@ pub fn paste_clip_annotations<H: PasteHost>(
                     at,
                     &mut disclosures,
                 )?;
-                placed += 1;
+                placed = placed.saturating_add(1);
             }
             ClipAnnotation::Unsupported { subtype } => {
                 disclosures.push(unsupported_paste_reason(subtype));
