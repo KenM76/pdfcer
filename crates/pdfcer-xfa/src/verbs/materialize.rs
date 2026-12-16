@@ -163,14 +163,7 @@ fn write_pages<H: XfaHost>(
         out.notes.extend(p.notes.iter().map(|n| (i, n.clone())));
         out.images += p.images.len();
         share_fonts(host, &mut p, &mut shared, out, objects)?;
-        written.push(write_xfa_page(
-            host,
-            page,
-            p,
-            root_id,
-            annots,
-            objects,
-        )?);
+        written.push(write_xfa_page(host, page, p, root_id, annots, objects)?);
     }
     Ok(written)
 }
