@@ -15,7 +15,7 @@ the affected entry. Maintained by `pdfce-librarian`.
 
 **Gotchas (engineer-reported):** (1) A/B harness: different output file names per side plus unnormalised backslash paths gave a false 141 mismatches on BOTH base-vs-base and base-vs-head; use identical output names. (2) The engineer's `verify.sh` test list omitted `pdfcer-ocr`; now added.
 
-**Still in flight (Backlog):** `Pass 896.0` (annotation-write machinery, `running_text` page labels and Bates, annotation paste / restyle, `optimize_*`; branch `pass896`, commits `4d687064`, `08dd381d`, `f394345f`, A/B pending); `Pass 897.0` (text-edit group, `object_handle/clip`; branch `pass897`). Unreleased.
+**Still in flight (Backlog):** `Pass 896.0` (annotation-write machinery, `running_text` page labels and Bates, annotation paste / restyle, `optimize_*`; branch `pass896`, three commits so far, A/B pending); `Pass 897.0` (text-edit group, `object_handle/clip`; branch `pass897`). Unreleased.
 
 **For next session:** run `tools/check-register-entry-size.py`, `tools/check-passes-filed.py` and `tools/check-cited-commits-exist.py` (not run from here); read CI colour after the push.
 
