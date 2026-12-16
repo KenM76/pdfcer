@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1939th filing) — `Pass 891.0`, `895.0` shipped: two more `X161` crate moves; `896.0`, `897.0` filed
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's list):**
+- **`895.0`** (`818d7e0b`, `4545986a`) -> `pdfcer-ocr` (`src/verbs.rs`, host trait, decision-235 pattern): `add_ocr_layer`, `remove_ocr_layer` and helpers; core keeps one-line delegators. Core 51,812 -> 51,447 (-365). A/B 86 CLI `ocr` cases, 0 mismatches, but WEAK: no OCR models ship, so every case stops at the no-models refusal; the moved logic rests on unit tests (`pdfcer-ocr` 152 + 4). Measured and skipped, each net under 150 while shared machinery stays in core: `print_ready` 395, `deskew` 328, `optimize_fragments` / `smooth` / `budget` 241, Bates 167, annotation paste ~270, annotation authoring ~560.
+- **`891.0`** (`8d241688`, `7197c294`, `27b6392e`, gate fixes `cd5693ea`) -> `pdfcer-vector` `src/verbs/` over `ObjectHost`: in-form paint and transform (276 freed), stroke-style and restack (261), group / ungroup (174). New error variants `FormInheritsResources`, `Group`; `page_edit_command` now a provided method over `page_edit_command_with`; dead `resolve_moves`, `form_surgery_extras` removed. A/B 364 cases: base-vs-base 0, base-vs-head 0 mismatches (141 exit 0, 223 identical refusals), `/ID` and dates stripped.
+- **Combined verify (engineer-reported, HEAD `cd5693ea`):** rustfmt, workspace clippy `-D warnings`, `cargo deny`, rustdoc broken-link deny, all 35 Python gates, tests on 15 crates exit 0; `pdfcer-ocr` 156 passed. `cargo tree` for core unchanged (no manifest change to core / render). **Core production lines 51,812 (last filing) -> 50,749 = -1,063** (= -365 for `895.0` plus the `891.0` moves and dead-code removal, as reported).
+- **`FEATURES.md`: untouched, no capability change.** Both are pure code moves with public paths unchanged (`xc: none`). **Decisions:** none (next free 236). Next free Pass `898.0`.
+- Edited: `ROADMAP.md` (`891.0`, `895.0` moved from Backlog to Shipped; Backlog `896.0`, `897.0` added), `NEXT_SESSION.md`.
+
+**Gotchas (engineer-reported):** (1) A/B harness: different output file names per side plus unnormalised backslash paths gave a false 141 mismatches on BOTH base-vs-base and base-vs-head; use identical output names. (2) The engineer's `verify.sh` test list omitted `pdfcer-ocr`; now added.
+
+**Still in flight (Backlog):** `Pass 896.0` (annotation-write machinery, `running_text` page labels and Bates, annotation paste / restyle, `optimize_*`; branch `pass896`, commits `4d687064`, `08dd381d`, `f394345f`, A/B pending); `Pass 897.0` (text-edit group, `object_handle/clip`; branch `pass897`). Unreleased.
+
+**For next session:** run `tools/check-register-entry-size.py`, `tools/check-passes-filed.py` and `tools/check-cited-commits-exist.py` (not run from here); read CI colour after the push.
+
 ## 2026-12-15 (1938th filing) — `Pass 892.0`-`894.0` shipped: three more `X161` crate moves; `895.0` filed
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's list):**
