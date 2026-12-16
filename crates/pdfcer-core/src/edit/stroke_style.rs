@@ -1,142 +1,6 @@
-//! Line width, dash and constant alpha for chosen page paths (pdfcer-gui
-//! request G143).
-
 use super::ObjectsMut;
-use super::{
-    CommandKind, EditError, EditSession, ObjectWrite, PaintOutcome, PaintRefusal,
-    PaintRefusalReason, PermissionBit,
-};
-use crate::object::{Name, ObjId, Object};
-use crate::vector::{StrokeStyle, VectorEditError, VectorObject};
-use pdfcer_vector::style_wrap::alpha;
-use pdfcer_vector::style_wrap::merge;
-use pdfcer_vector::style_wrap::style::{GS_PREFIX, page_scales, style_prefixes, takes_style};
-
-impl EditSession {
-    /// Commit the edit and return its disclosures.
-    fn commit_stroke_style(
-        &mut self,
-        page_index: usize,
-        targets: &[usize],
-        style: &StrokeStyle,
-    ) -> Result<Vec<String>, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(EditError::VectorEditNoContents { page_index })?;
-
-        let (stream, model) = self.page_content_and_objects(page)?;
-        let objs = targets
-            .iter()
-            .map(|&i| {
-                model
-                    .objects
-                    .get(i)
-                    .ok_or(VectorEditError::ObjectOutOfRange {
-                        index: i,
-                        count: model.objects.len(),
-                    })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let actions = alpha::classify(&self.view(), &page.resources, &stream, &objs, style);
-        let mut disclosures = Vec::new();
-        let mut prior = Vec::new();
-        let gs_name = (style.sets_alpha() && actions.iter().any(|a| a.needs_state()))
-            .then(|| self.free_name_in(&page.resources, b"ExtGState", GS_PREFIX));
-        let scales = page_scales(&objs, style, &mut disclosures);
-        let prefixes = style_prefixes(&objs, style, gs_name.as_deref(), &scales);
-        let planned = alpha::plan(&stream, &objs, &actions, &prefixes, gs_name.as_deref())?;
-        // Another content stream of the page may still name a dropped state.
-        let unused: Vec<Vec<u8>> = alpha::superseded(&stream, &actions)
-            .into_iter()
-            .filter(|n| page.contents.len() == 1 && !merge::mentions(&planned.content, n))
-            .collect();
-        self.bind_stroke_gs(
-            page,
-            style,
-            gs_name.as_deref(),
-            &unused,
-            &mut prior,
-            &mut disclosures,
-        )?;
-        let (command, _) = self.text_edit_command(
-            CommandKind::SetObjectStrokeStyle,
-            content_id,
-            page,
-            planned.content,
-            prior,
-            &mut disclosures,
-        )?;
-        self.commit(command);
-        Ok(disclosures)
-    }
-
-    /// Allocate the style's `/ExtGState` and bind it in the page's
-    /// `/Resources` under `name`, and unbind the engine states in `unused`
-    /// the edit left unreferenced. A shared resource dictionary keeps them:
-    /// another page or form may name them.
-    fn bind_stroke_gs(
-        &mut self,
-        page: &crate::page_tree::Page,
-        style: &StrokeStyle,
-        name: Option<&[u8]>,
-        unused: &[Vec<u8>],
-        prior: &mut Vec<ObjectWrite>,
-        disclosures: &mut Vec<String>,
-    ) -> Result<(), EditError> {
-        let graph = self.graph();
-        let (_, shared) =
-            crate::text_edit::addtext::patch_resource(&graph, page.id, true, b"ExtGState", |_| {});
-        let unused = if shared { &[][..] } else { unused };
-        if name.is_none() && unused.is_empty() {
-            return Ok(());
-        }
-        let gs_id = match name {
-            Some(_) => Some(ObjId::new(self.alloc_number()?, 0)),
-            None => None,
-        };
-        let graph = self.graph();
-        let (writes, _) =
-            crate::text_edit::addtext::patch_resource(&graph, page.id, true, b"ExtGState", |d| {
-                for n in unused {
-                    d.remove(n.as_slice());
-                }
-                if let (Some(n), Some(id)) = (name, gs_id) {
-                    d.insert(Name::from(n), Object::Reference(id));
-                }
-            });
-        if let Some(id) = gs_id {
-            prior.push(ObjectWrite {
-                id,
-                before: None,
-                after: Some(Object::Dict(style.ext_gstate())),
-            });
-        }
-        prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
-            id,
-            before: self.core.state.get(&id).cloned(),
-            after: Some(value),
-        }));
-        if shared && name.is_some() {
-            disclosures.push(SHARED_GS_NOTE.to_owned());
-        }
-        Ok(())
-    }
-}
-
-const SHARED_GS_NOTE: &str = "stroke style: the /ExtGState entry was added to a /Resources \
-     dictionary shared with other pages or forms; it is unreferenced there and changes nothing \
-     about how they render";
+use super::{EditError, PaintOutcome};
+use crate::vector::StrokeStyle;
 
 impl ObjectsMut<'_> {
     /// Set the **line width, dash pattern and/or constant alpha** of page
@@ -203,34 +67,12 @@ impl ObjectsMut<'_> {
         object_indices: &[usize],
         style: &StrokeStyle,
     ) -> Result<PaintOutcome, EditError> {
-        let this = &mut *self.session;
-        style.validate()?;
-        let model = this.objects_mut().page_objects(page_index)?;
-        let count = model.objects.len();
-        let mut changed = Vec::new();
-        let mut refused = Vec::new();
-        for &i in object_indices {
-            let obj = model
-                .objects
-                .get(i)
-                .ok_or(VectorEditError::ObjectOutOfRange { index: i, count })?;
-            let reason = match obj {
-                _ if !takes_style(obj, style) => PaintRefusalReason::NotAPath,
-                VectorObject::Image(img) if alpha::alpha_unchanged(img, style) => {
-                    PaintRefusalReason::Unchanged
-                }
-                _ => {
-                    changed.push(i);
-                    continue;
-                }
-            };
-            refused.push(PaintRefusal::from_parts(i, reason, None));
-        }
-        if changed.is_empty() || style.is_empty() {
-            changed.clear();
-            return Ok(PaintOutcome::from_parts(changed, refused, Vec::new()));
-        }
-        let disclosures = this.commit_stroke_style(page_index, &changed, style)?;
-        Ok(PaintOutcome::from_parts(changed, refused, disclosures))
+        pdfcer_vector::verbs::stroke_style::set_object_stroke_style(
+            &mut *self.session,
+            page_index,
+            object_indices,
+            style,
+        )
+        .map_err(EditError::from)
     }
 }

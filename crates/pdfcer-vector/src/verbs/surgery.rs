@@ -27,7 +27,7 @@ use crate::{
 
 /// The guards every content edit runs, in order: the document's permissions,
 /// then an enforced certification (ISO 32000-1 §12.8.2.2).
-fn guard(core: &SessionCore) -> Result<(), ObjectEditError> {
+pub(super) fn guard(core: &SessionCore) -> Result<(), ObjectEditError> {
     if encryption_forbids(&core.base, &[PermissionBit::ModifyContents]) {
         return Err(ObjectEditError::DocumentEncrypted);
     }
@@ -37,7 +37,7 @@ fn guard(core: &SessionCore) -> Result<(), ObjectEditError> {
     }
 }
 
-fn page_at(core: &SessionCore, page_index: usize) -> Result<Page, ObjectEditError> {
+pub(super) fn page_at(core: &SessionCore, page_index: usize) -> Result<Page, ObjectEditError> {
     let mut pages = page_tree::pages_in(core)?;
     let count = pages.len();
     if page_index >= count {
