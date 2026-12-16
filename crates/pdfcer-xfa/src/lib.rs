@@ -33,9 +33,9 @@ mod picture;
 mod relevant;
 mod som_name;
 mod template;
-mod widget;
 #[doc(hidden)]
 pub mod verbs;
+mod widget;
 
 pub use layout::{
     Fragment, LayoutError, LayoutItem, LayoutOptions, LayoutPage, LayoutRect, LayoutWarning,

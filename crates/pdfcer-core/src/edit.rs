@@ -176,7 +176,6 @@ pub use text_handle::{TextEdits, TextEditsMut};
 mod dimension_unit;
 mod editable_source;
 mod emf;
-mod place_host;
 mod form_copy;
 mod form_paint;
 mod form_transform;
@@ -185,6 +184,7 @@ mod group_unit;
 mod markup_snap;
 mod node_shape;
 mod ocr_layer_write;
+mod place_host;
 mod print_content;
 mod print_decoration;
 mod print_ready;
@@ -278,8 +278,8 @@ mod page_model;
 mod rc4_append;
 #[cfg(feature = "svg-import")]
 mod svg;
-mod xfa_host;
 mod xfa_fill;
+mod xfa_host;
 mod xfa_materialize;
 mod xfa_sync;
 
