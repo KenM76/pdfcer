@@ -183,7 +183,6 @@ mod free_text_preview;
 mod group_unit;
 mod markup_snap;
 mod node_shape;
-mod ocr_layer_write;
 mod place_host;
 mod print_content;
 mod print_decoration;
@@ -5532,32 +5531,8 @@ impl EditSession {
         pages: &[OcrPageLayer<'_>],
         opts: &crate::ocr::layer::OcrLayerOptions,
     ) -> Result<Vec<crate::ocr::layer::OcrLayerReport>, crate::ocr::layer::OcrLayerError> {
-        if pages.is_empty() {
-            return Ok(Vec::new());
-        }
-        self.ocr_layer_guards(pages)?;
-        let (preps, strips) = self.plan_ocr_pages(pages, opts)?;
-        let removals = self.ocr_strip_removals(&strips)?;
-
-        // Past planning nothing fails except an exhausted object-number
-        // space, checked per allocation.
-        let mut objects = Vec::with_capacity(preps.len().saturating_mul(3));
-        let mut wrap = None;
-        let mut reports = Vec::with_capacity(preps.len());
-        for prep in &preps {
-            reports.push(self.write_ocr_prep(prep, &mut wrap, &mut objects)?);
-        }
-
-        // THE ONE COMMIT. Outside the loop, deliberately -- see the doc
-        // comment, and `tools/check-one-commit-per-command.py`.
-        self.commit(Command {
-            kind: CommandKind::AddOcrLayer,
-            objects,
-            removals,
-            trailer: None,
-        });
-
-        Ok(reports)
+        let words: Vec<_> = pages.iter().map(|l| (l.page_index, l.recognised)).collect();
+        pdfcer_ocr::verbs::add_ocr_layer(self, &words, opts)
     }
 
     /// Every OCR layer pdfcer wrote in the session's current state, page by
@@ -5599,177 +5574,7 @@ impl EditSession {
         &mut self,
         layer: &crate::ocr::marker::OcrLayerRef,
     ) -> Result<crate::ocr::layer::OcrLayerRemoval, crate::ocr::layer::OcrLayerError> {
-        use crate::ocr::layer::OcrLayerError as OlError;
-
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(OlError::Encrypted);
-        }
-        let census = crate::signature::census(&*self.core.base);
-        if let Some(permission) = census.structural_refusal() {
-            return Err(OlError::CertificationForbidsChange { permission });
-        }
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(OlError::HiddenObjects { count: suppressed });
-        }
-
-        let (page_id, new_page, strip, (found_group, region_groups)) =
-            self.ocr_layer_stripped_page(layer)?;
-        let removals = self.ocr_strip_removals(&[(layer.page_index, strip)])?;
-        let before = self.value(page_id).cloned();
-        self.commit(Command {
-            kind: CommandKind::RemoveOcrLayer,
-            objects: vec![ObjectWrite {
-                id: page_id,
-                before,
-                after: Some(Object::Dict(new_page)),
-            }],
-            removals,
-            trailer: None,
-        });
-        let view = self.view();
-        let emptied = |g: ObjId| !crate::ocr::group::group_in_use(&view, g);
-        Ok(crate::ocr::layer::OcrLayerRemoval::new(
-            found_group,
-            found_group.is_some_and(emptied),
-            region_groups
-                .into_iter()
-                .map(|group| crate::ocr::layer::RegionLayerRemoval::new(group, emptied(group)))
-                .collect(),
-        ))
-    }
-
-    /// The page dictionary with `layer` stripped, the strip, and the groups
-    /// the layer's text was on (whole layer, region groups).
-    #[allow(clippy::type_complexity)] // a private four-part result, named at its one caller
-    fn ocr_layer_stripped_page(
-        &self,
-        layer: &crate::ocr::marker::OcrLayerRef,
-    ) -> Result<
-        (
-            ObjId,
-            crate::object::Dict,
-            crate::ocr::marker::LayerStrip,
-            (Option<ObjId>, Vec<ObjId>),
-        ),
-        crate::ocr::layer::OcrLayerError,
-    > {
-        use crate::ocr::layer::OcrLayerError as OlError;
-        use crate::ocr::marker::{contents_without, page_ocr_layers, plan_strip};
-
-        let not_found = || OlError::LayerNotFound {
-            page_index: layer.page_index,
-            content: layer.content,
-        };
-        let page_list = self.pages().map_err(OlError::PageTree)?;
-        let page = page_list.get(layer.page_index).ok_or_else(not_found)?;
-        let view = self.view();
-        let current = page_ocr_layers(&view, page, layer.page_index);
-        let found = current
-            .into_iter()
-            .find(|l| l.content == layer.content)
-            .ok_or_else(not_found)?;
-        if found.editable {
-            return Err(OlError::EditableLayerPresent {
-                page_index: layer.page_index,
-            });
-        }
-        let strip = plan_strip(&view, page, std::slice::from_ref(&found));
-        let graph = self.graph();
-        let mut new_page = graph.resolved(page.id).as_dict().cloned().ok_or_else(|| {
-            OlError::Unsupported("the page object is not a dictionary".to_owned())
-        })?;
-        match contents_without(&view, new_page.get(b"Contents"), &strip.contents) {
-            Some(c) => new_page.insert(crate::object::Name::from(b"Contents"), c),
-            None => {
-                new_page.remove(b"Contents");
-            }
-        };
-        if !strip.font_names.is_empty() {
-            // Same §7.7.3.4 recipe as the add: the page's EFFECTIVE
-            // resources, written as its own, so an inherited dict is not
-            // edited for every sibling page.
-            let mut fonts = match page.resources.get(b"Font") {
-                Some(o) => graph.resolve(o).as_dict().cloned().unwrap_or_default(),
-                None => crate::object::Dict::new(),
-            };
-            for name in &strip.font_names {
-                fonts.remove(name);
-            }
-            let mut resources = page.resources.clone();
-            resources.insert(crate::object::Name::from(b"Font"), Object::Dict(fonts));
-            new_page.insert(
-                crate::object::Name::from(b"Resources"),
-                Object::Dict(resources),
-            );
-        }
-        let groups = crate::ocr::group::layer_groups(&view, page, found.content);
-        Ok((page.id, new_page, strip, groups))
-    }
-
-    /// The objects a set of layer strips leaves unreferenced: each stripped
-    /// content stream no *other* page draws, and each stripped font object no
-    /// other page's `/Font` names. Anything still referenced elsewhere is kept.
-    fn ocr_strip_removals(
-        &self,
-        strips: &[(usize, crate::ocr::marker::LayerStrip)],
-    ) -> Result<Vec<Removal>, crate::ocr::layer::OcrLayerError> {
-        use crate::ocr::layer::OcrLayerError as OlError;
-        if strips.iter().all(|(_, s)| s.is_empty()) {
-            return Ok(Vec::new());
-        }
-        let page_list = self.pages().map_err(OlError::PageTree)?;
-        let view = self.view();
-        let graph = self.graph();
-        let mut candidates: Vec<ObjId> = Vec::new();
-        for (page_index, strip) in strips {
-            candidates.extend(strip.contents.iter().copied());
-            if let Some(page) = page_list.get(*page_index) {
-                let fonts = page
-                    .resources
-                    .get(b"Font")
-                    .and_then(|o| graph.resolve(o).as_dict());
-                for name in &strip.font_names {
-                    if let Some(Object::Reference(id)) = fonts.and_then(|d| d.get(name)) {
-                        candidates.push(*id);
-                    }
-                }
-            }
-        }
-        candidates.sort_unstable();
-        candidates.dedup();
-        let mut in_use: std::collections::BTreeSet<ObjId> = std::collections::BTreeSet::new();
-        for (i, page) in page_list.iter().enumerate() {
-            // A stripped page still holds whatever the strip did not take.
-            let strip = strips.iter().find(|(p, _)| *p == i).map(|(_, s)| s);
-            in_use.extend(
-                crate::ocr::marker::content_stream_ids(&view, page)
-                    .into_iter()
-                    .filter(|id| strip.is_none_or(|s| !s.contents.contains(id))),
-            );
-            let fonts = page
-                .resources
-                .get(b"Font")
-                .and_then(|o| graph.resolve(o).as_dict());
-            if let Some(d) = fonts {
-                for (name, v) in d.iter() {
-                    if let Object::Reference(id) = v
-                        && strip.is_none_or(|s| !s.font_names.iter().any(|n| n == name.as_bytes()))
-                    {
-                        in_use.insert(*id);
-                    }
-                }
-            }
-        }
-        Ok(candidates
-            .into_iter()
-            .filter(|id| !in_use.contains(id))
-            .map(|id| Removal {
-                id,
-                was_deleted: self.core.deleted.contains(&id),
-                is_deleted: true,
-            })
-            .collect())
+        pdfcer_ocr::verbs::remove_ocr_layer(self, layer)
     }
 
     /// **Bates-number pages**: stamp `first`, `first + 1`, … on the selected
@@ -10291,21 +10096,6 @@ impl EditSession {
             objects,
         )
         .ok_or(EditError::ObjectNumbersExhausted)
-    }
-
-    /// The `/Contents` value `plan` yields with `overlay_id` appended,
-    /// allocating the command's wrapper pair into `wrap` and `objects` when
-    /// the plan needs one and none exists yet.
-    fn finish_overlay(
-        &mut self,
-        plan: &page_tree::OverlayAppend,
-        overlay_id: ObjId,
-        wrap: &mut Option<page_tree::WrapStreams>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<Object, EditError> {
-        self.core
-            .finish_overlay(plan, overlay_id, wrap, objects)
-            .ok_or(EditError::ObjectNumbersExhausted)
     }
 
     /// Add form-XObject resources to a page's `/Resources` `/XObject`

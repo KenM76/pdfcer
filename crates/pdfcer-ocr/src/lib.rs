@@ -98,6 +98,10 @@ mod structure;
 /// Finding the layers [`layer`] wrote, by their marked-content tag.
 pub mod marker;
 
+/// The session verbs that write and remove those layers.
+#[doc(hidden)]
+pub mod verbs;
+
 /// Keeping those layers separate when an edit folds a page's content.
 #[doc(hidden)]
 pub mod group;
