@@ -18,6 +18,7 @@ mod reorder;
 mod rotate;
 mod scale;
 mod splice;
+mod stamp;
 mod tab_order;
 mod tabs;
 
@@ -43,6 +44,10 @@ pub use scale::scale_pages;
 pub use splice::{
     InsertLabelSpan, PageSplice, copy_and_splice, insert_page_labels, merge_page_labels,
 };
+pub use stamp::{
+    LabelStyle, check_page_stamp, remove_bates, selected_pages, stamp_bates, stamp_running_text,
+    write_page_labels,
+};
 pub use tab_order::page_tab_sequence;
 pub use tabs::{page_has_annotations, set_page_tabs};
 
@@ -51,6 +56,8 @@ use pdfcer_model::PdfVersion;
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::PageTreeError;
+use pdfcer_pagemarks::bates::BatesError;
+use pdfcer_pagemarks::running_text::RunningTextError;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
@@ -137,6 +144,23 @@ pub enum PageEditError {
     },
     ScaleRefused(crate::scale_refusal::ScaleRefusal),
     Outline(OutlineEditError),
+    ObjectCreationWouldExposeHiddenObjects {
+        count: usize,
+    },
+    Bates(BatesError),
+    RunningText(RunningTextError),
+}
+
+impl From<BatesError> for PageEditError {
+    fn from(e: BatesError) -> Self {
+        Self::Bates(e)
+    }
+}
+
+impl From<RunningTextError> for PageEditError {
+    fn from(e: RunningTextError) -> Self {
+        Self::RunningText(e)
+    }
 }
 
 impl From<OutlineEditError> for PageEditError {

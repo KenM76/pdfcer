@@ -214,7 +214,6 @@ fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
 fn pdfcer-core/src/edit.rs::adopt_plan | 131
 fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
 fn pdfcer-core/src/edit.rs::paste_objects_unlayered | 94
-fn pdfcer-core/src/edit.rs::remove_bates | 102
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
 fn pdfcer-core/src/edit.rs::set_objects_layer | 90
 fn pdfcer-core/src/edit.rs::unshare_form | 129

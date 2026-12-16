@@ -56,6 +56,11 @@ impl From<P> for EditError {
             }
             P::ScaleRefused(e) => Self::ScaleRefused(e),
             P::Outline(e) => Self::from(e),
+            P::ObjectCreationWouldExposeHiddenObjects { count } => {
+                Self::ObjectCreationWouldExposeHiddenObjects { count }
+            }
+            P::Bates(e) => Self::Bates(e),
+            P::RunningText(e) => Self::RunningText(e),
         }
     }
 }
