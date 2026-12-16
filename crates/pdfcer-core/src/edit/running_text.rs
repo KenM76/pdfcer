@@ -19,7 +19,7 @@ impl EditSession {
     /// `{page}` and `{pages}` in the text are filled per page (1-based page
     /// number, page count). Drawn as [`Self::stamp_bates`] draws a label:
     /// Helvetica, black, upright on the displayed page, the page's own
-    /// content streams byte-identical. One [`CommandKind::StampRunningText`]
+    /// content streams byte-identical. One [`super::CommandKind::StampRunningText`]
     /// undo entry.
     ///
     /// # Errors
