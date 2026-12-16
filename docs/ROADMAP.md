@@ -116,6 +116,21 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 897.0 — block-text, recognised-block, text-run delete / move / split / width / merge verbs leave core (`X161`) — SHIPPED `a8a93c1c`, `74cb9f1b`, `16bbbc3f`, `2a907993`, `dd519552`, 2026-12-15 (1940th filing; moved from Backlog); unreleased
+
+Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
+- **Moved:** block-text and recognised-block edits -> `pdfcer-text-edit` (`a8a93c1c`); text-run delete / move / split, page and in-form -> `pdfcer-vector` (`74cb9f1b`); run width and merge -> `pdfcer-text-edit` (`16bbbc3f`). `2a907993` struct-update initializer fix; `dd519552` unlinks intra-doc targets the moves left out of scope.
+- **A/B (engineer-reported):** 897 CLI cases (text-run-delete / move / merge / width, text-object-split, edit-block-text, plus read-only checks): 0 mismatches base-vs-head, 0 base-vs-base; 62 `--verify-undo` runs all `undo_verified=1`.
+- **Residue:** see the Backlog "still unmoved" line (`object_handle/clip` not covered by the commits above).
+
+### Pass 896.0 — Bates and header / footer stamping, annotation paste, opacity and marker restyle leave core (`X161`) — SHIPPED `6618633c`, `3eb67488`, `ffacc687`, `df0c4667`, 2026-12-15 (1940th filing; moved from Backlog); unreleased
+
+Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
+- **Moved:** Bates and header / footer stamping -> `pdfcer-pageops` (`6618633c`); annotation paste -> `pdfcer-vector` (`3eb67488`); annotation opacity and marker restyle -> `pdfcer-vector` (`ffacc687`; adds a `pdfcer-3d-annot` dependency to `pdfcer-vector`); `df0c4667` intra-doc link fix.
+- **A/B (engineer-reported):** 221 cases, 0 mismatches, base-vs-base 0. **Gaps:** about 15 missing-file cases did not run; the `--mode full` marker-colour case never ran.
+- **Skipped as tangled (measured):** `optimize` trio (no host trait), `content_mark`, `markup_snap`, `markup_respan`, `annot_burn`, `ink_manager`.
+- **Combined with `897.0`:** core production lines 51,447 -> 49,433 (-2,014). Verify on HEAD `df0c4667`: all 40 steps green (rustfmt, clippy `-D warnings`, rustdoc with broken-link denial, workspace tests incl. `pdfcer-ocr` and `pdfcer-3d-annot`, Python gates code-structure, cross-cutting, core-api-verbs, suite-name-absent). No pub surface change; `cargo tree` unchanged for core / render (no GUI or network deps).
+
 ### Pass 895.0 — the OCR-layer session verbs move to `pdfcer-ocr` (`X161`) — SHIPPED `818d7e0b`, `4545986a`, 2026-12-15 (1939th filing; moved from Backlog); unreleased
 
 Engineer-reported. Decisions 230, 234, 235 (the decision-235 host-trait pattern). Public paths unchanged.
@@ -43318,8 +43333,7 @@ Grouped by rough Acrobat Pro feature area. Each bucket gets scoped into
 real Pass entries as the engineer reaches it — this list exists so
 nothing gets forgotten, not as a commitment to build in this order.
 
-- **`Pass 896.0` `X161`: untangle the annotation-write machinery, `running_text` page labels and Bates, annotation paste / restyle and `optimize_fragments` / `smooth` / `budget`, so each can leave core (filed 1939th; ID grep-checked unused; IN FLIGHT, branch `pass896`, three commits so far, A/B pending).** Residue of `895.0`'s measured skips: each block nets under the 150-line bar until its shared machinery (`write_page_labels`, `check_page_stamp`, annotation authoring) moves too. Same bar and tag as `891.0`. `xc: none "internal crate move, no behaviour change"`. Decisions 230, 234, 235.
-- **`Pass 897.0` `X161`: move the text-edit group (`text_form_reshape`, `block_text`, `recognised_block`, ~360 lines) and `object_handle/clip` (~175) out of core (filed 1939th; ID grep-checked unused; IN FLIGHT, branch `pass897`).** Residue of `891.0`. `compare_marks` (needs several host traits) stays unscheduled. `xc: none "internal crate move, no behaviour change"`. Decisions 230, 234, 235.
+- **Still unmoved, measured by `896.0` / `897.0` (1940th; both Passes moved to Shipped, residue kept here, no Pass filed):** the `optimize_*` trio (no host trait), `content_mark`, `markup_snap`, `markup_respan`, `annot_burn`, `ink_manager`; `object_handle/clip` and any `897.0` text verbs not listed in its Shipped entry. `compare_marks` (needs several host traits) stays unscheduled. Next free Pass `898.0` is in flight on `edit.rs` feature groups (not yet filed).
 - **Still unmoved, measured by `895.0`:** `print_ready` (395) and `deskew` (328) wait on their shared machinery (`fork_for_print`, `burn_page`, `resample_encode`, `redact_image`); no Pass filed.
 
 - **`Pass 844.0` (filed 1906th filing, ID grep-checked unused across `docs/`; found by the `843.0` A/B): investigate why an encrypted PDF's re-save is not byte-deterministic.** Core. Evidence (engineer-reported): `scale-pages` on `fixtures/synthetic/encryption/enc-emptyuser-print-only.pdf` produces different bytes on repeated runs of the SAME binary, before the `843.0` move too; every other of 1,105 outputs was identical. Likely a random IV or file-ID generator; check whether it is spec-required randomness (AES CBC IV, ISO 32000-1 §7.6; a fresh `/ID` is optional) or an unseeded source that could be made deterministic or injectable for tests. Acceptance: the cause is named; either it is spec-required and documented, or the output is reproducible given a fixed seed / test hook. *FEATURES:* none (investigation). **Additional observation (1908th filing, engineer-reported):** the `846.0` A/B saw 6 of 3,020 CLI cases differ run to run on the BEFORE binary too: encrypted-fixture `add-text` / `place-text` runs (random encryption IV; output sizes equal). Same class; the sample now spans two verb families.

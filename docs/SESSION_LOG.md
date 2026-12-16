@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-15 (1940th filing) — `Pass 896.0`, `897.0` shipped: two more `X161` crate moves; work paused until Monday
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; hashes from the engineer's list):**
+- **`897.0`** (`a8a93c1c`, `74cb9f1b`, `16bbbc3f`, `2a907993`, `dd519552`): block-text and recognised-block edits, run width and merge -> `pdfcer-text-edit`; text-run delete / move / split (page and in-form) -> `pdfcer-vector`. A/B 897 CLI cases, 0 mismatches base-vs-head, 0 base-vs-base; 62 `--verify-undo` runs all `undo_verified=1`.
+- **`896.0`** (`6618633c`, `3eb67488`, `ffacc687`, `df0c4667`): Bates and header / footer stamping -> `pdfcer-pageops`; annotation paste, opacity and marker restyle -> `pdfcer-vector` (new dependency `pdfcer-3d-annot`). A/B 221 cases, 0 mismatches. Gaps: ~15 missing-file cases did not run; the `--mode full` marker-colour case never ran. Skipped as tangled: optimize trio (no host trait), `content_mark`, `markup_snap`, `markup_respan`, `annot_burn`, `ink_manager`.
+- **Combined verify (HEAD `df0c4667`):** all 40 steps green. **Core production lines 51,447 -> 49,433 = -2,014.** No pub surface change; `cargo tree` unchanged for core / render. `FEATURES.md` untouched (`xc: none "internal refactor"`). Decisions: none. Next free Pass `898.0` (in flight, unfiled).
+- Edited: `ROADMAP.md` (both moved Backlog -> Shipped, residue line kept), `NEXT_SESSION.md`.
+
+**Still in flight:** `Pass 898.0` (`edit.rs` feature groups; `edit.rs` ~11,258 production lines), then a release. **Work paused by Ken until Monday 2026-12-21 11:00** after those.
+
+**For next session:** run `tools/check-register-entry-size.py`, `tools/check-passes-filed.py`, `tools/check-cited-commits-exist.py`; read CI colour after push.
+
 ## 2026-12-15 (1939th filing) — `Pass 891.0`, `895.0` shipped: two more `X161` crate moves; `896.0`, `897.0` filed
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state and had no shell; hashes from the engineer's list):**
