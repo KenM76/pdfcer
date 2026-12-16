@@ -16,14 +16,14 @@ use super::host::ObjectHost;
 use super::resources::{bind_resource, ext_gstate, free_name_in};
 use super::restack::free_names;
 use super::surgery::{guard, page_at, page_objects};
-use crate::group::{ResourceKey, inlined, plan_group, used_resources};
+use crate::Matrix;
 use crate::group::GroupError;
+use crate::group::{ResourceKey, inlined, plan_group, used_resources};
 use crate::group_shape::{
     GROUP_PREFIX, GroupOutcome, Merge, UngroupOutcome, fits, form_at, form_shape, group_form_dict,
 };
 use crate::rename::ResourceUse;
 use crate::restack::GsResources;
-use crate::Matrix;
 
 fn group_target<H: ObjectHost + ?Sized>(
     host: &H,
@@ -210,7 +210,10 @@ pub fn ungroup_form<H: ObjectHost + ?Sized>(
     let buf = &stream.buf;
     let mut out = buf.get(..span.start).unwrap_or_default().to_vec();
     out.extend_from_slice(&body);
-    out.extend_from_slice(buf.get(span.start + span.len..).unwrap_or_default());
+    out.extend_from_slice(
+        buf.get(span.start.saturating_add(span.len)..)
+            .unwrap_or_default(),
+    );
     let prior = bind_on_page(host, &page, bind.into_iter().collect());
     let before = model.objects.len();
     let mut disclosures = Vec::new();
@@ -227,7 +230,11 @@ pub fn ungroup_form<H: ObjectHost + ?Sized>(
         .objects
         .len();
     Ok(UngroupOutcome::new(
-        object_index..(object_index + after + 1).saturating_sub(before),
+        object_index
+            ..object_index
+                .saturating_add(after)
+                .saturating_add(1)
+                .saturating_sub(before),
         form,
         clipped,
         renamed,

@@ -213,8 +213,8 @@ pub use pdfcer_vector::group_shape::{
 };
 use pdfcer_vector::outcome::FormExtras;
 pub use pdfcer_vector::outcome::{
-    FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason, TransformOutcome,
-    positions_to_indices,
+    FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
+    TransformOutcome, positions_to_indices,
 };
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};

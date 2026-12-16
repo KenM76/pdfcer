@@ -1,6 +1,8 @@
 //! Grouping page objects into a form XObject and ungrouping a form
 //! (pdfcer-gui request G280).
 
+#[cfg(doc)]
+use super::CommandKind;
 use super::ObjectsMut;
 use super::{EditError, EditSession};
 use crate::object::Dict;
@@ -8,6 +10,8 @@ use crate::vector::GroupError;
 use pdfcer_vector::group_shape::{GroupOutcome, UngroupOutcome};
 
 impl EditSession {
+    /// The `/Resources` a new group form needs; see
+    /// [`pdfcer_vector::verbs::group::group_resources`].
     pub(super) fn group_resources(
         &self,
         page: &Dict,

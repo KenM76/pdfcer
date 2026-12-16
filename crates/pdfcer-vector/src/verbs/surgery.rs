@@ -37,6 +37,7 @@ pub(super) fn guard(core: &SessionCore) -> Result<(), ObjectEditError> {
     }
 }
 
+/// The page at `page_index`, or the out-of-range error.
 pub(super) fn page_at(core: &SessionCore, page_index: usize) -> Result<Page, ObjectEditError> {
     let mut pages = page_tree::pages_in(core)?;
     let count = pages.len();

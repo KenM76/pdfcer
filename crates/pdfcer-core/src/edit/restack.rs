@@ -1,5 +1,7 @@
 //! Changing objects' place in paint order (pdfcer-gui request G157).
 
+#[cfg(doc)]
+use super::CommandKind;
 use super::ObjectsMut;
 use super::{EditError, EditSession};
 use crate::object::Dict;
@@ -8,6 +10,7 @@ use crate::vector::{RestackOutcome, StackMove};
 pub(super) use pdfcer_vector::verbs::resources::ext_gstate;
 
 impl EditSession {
+    /// `n` unused `/ExtGState` names for graphics-state resets.
     pub(super) fn free_names(&self, resources: &Dict, n: usize) -> Vec<Vec<u8>> {
         pdfcer_vector::verbs::restack::free_names(&self.graph(), resources, n)
     }

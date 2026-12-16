@@ -3,7 +3,9 @@
 //! and `set_object_stroke_style`.
 
 use super::ObjectsMut;
-use super::{CommandKind, EditError, EditSession, FormExtras, FormPaintOutcome, FormSurgeryOutcome};
+use super::{
+    CommandKind, EditError, EditSession, FormExtras, FormPaintOutcome, FormSurgeryOutcome,
+};
 use crate::vector::{StrokeStyle, VectorEditError, VectorObject};
 
 impl EditSession {

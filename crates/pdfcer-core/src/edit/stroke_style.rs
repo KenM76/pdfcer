@@ -1,6 +1,10 @@
 use super::ObjectsMut;
+#[cfg(doc)]
+use super::{CommandKind, PaintRefusalReason};
 use super::{EditError, PaintOutcome};
 use crate::vector::StrokeStyle;
+#[cfg(doc)]
+use crate::vector::VectorEditError;
 
 impl ObjectsMut<'_> {
     /// Set the **line width, dash pattern and/or constant alpha** of page

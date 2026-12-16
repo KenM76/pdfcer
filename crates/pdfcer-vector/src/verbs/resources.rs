@@ -94,10 +94,7 @@ fn resource_holder<G: ObjectGraph + ?Sized>(
 /// value. One that does not resolve to a dictionary reads as ABSENT, not an
 /// error, matching `outline_root` on a damaged `/Outlines`: refusing an edit
 /// because a broken file carries `/Resources 7` is the worse outcome.
-fn dict_entry<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    value: Option<&Object>,
-) -> (Option<ObjId>, Dict) {
+fn dict_entry<G: ObjectGraph + ?Sized>(graph: &G, value: Option<&Object>) -> (Option<ObjId>, Dict) {
     match value {
         Some(Object::Reference(r)) => match graph.value(*r) {
             Some(Object::Dict(d)) => (Some(*r), d.clone()),
