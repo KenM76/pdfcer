@@ -11,7 +11,8 @@ use std::collections::BTreeMap;
 
 use pdfcer_session::materialize;
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PASTE_DROPPED_ANNOT_KEYS};
+use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
+use pdfcer_vector::verbs::paste_annot::PASTE_DROPPED_ANNOT_KEYS;
 use crate::dimension::{AUTHORED_ANNOT_KEYS, AUTHORED_MEASURE_KEY, DimensionId};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::vector::clip::RawAnnotation;

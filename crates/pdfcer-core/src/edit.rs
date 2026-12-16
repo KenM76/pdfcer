@@ -183,6 +183,7 @@ mod free_text_preview;
 mod group_unit;
 mod markup_snap;
 mod node_shape;
+mod paste_host;
 mod place_host;
 mod print_content;
 mod print_decoration;
@@ -218,7 +219,10 @@ pub use pdfcer_vector::outcome::{
 };
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
-use pdfcer_vector::verbs::paste_annot;
+use pdfcer_vector::verbs::paste::{
+    self, dropped_keys_disclosure, pasted_dropped_keys, unsupported_paste_reason,
+    unthreaded_reply_disclosure,
+};
 use pdfcer_vector::verbs::surgery;
 mod apply_fixup;
 mod apply_fixup_steps;
@@ -330,7 +334,6 @@ use crate::settings::{
 #[cfg(feature = "signing")]
 use crate::sign::ltv::{DssReport, ValidationMaterial};
 use crate::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impact_of};
-use pdfcer_session::materialize::materialize_all;
 
 use crate::span::ByteSpan;
 use crate::vector::Point;
@@ -5543,79 +5546,9 @@ impl EditSession {
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
 
-    /// Plant a carried annotation onto `page_index`, placed by `at`; see
-    /// [`pdfcer_vector::verbs::paste_annot::paste_raw_annotation`].
-    fn paste_raw_annotation(
-        &mut self,
-        page_index: usize,
-        raw: &crate::vector::clip::RawAnnotation,
-        at: crate::vector::Matrix,
-        disclosures: &mut Vec<String>,
-    ) -> Result<(), EditError> {
-        let order = self.quad_point_order;
-        paste_annot::paste_raw_annotation(self, order, page_index, raw, at, disclosures)
-            .map_err(EditError::from)
-    }
-
     /// Every `/NM` among `page_id`'s annotations (§12.5.2 Table 164).
     fn page_annotation_names(&self, page_id: ObjId) -> Vec<Vec<u8>> {
         pdfcer_forms::verbs::paste_dr::page_annotation_names(&self.core, page_id)
-    }
-
-    /// Place the clip's annotations on `page_index`, transformed by `at`
-    /// (`Pass 120.4`).
-    ///
-    /// Returns the disclosures the placement owes. Called by
-    /// [`Self::paste_objects`] **after** its content command commits, so an
-    /// annotation paste is its own undo entry — which is a deliberate
-    /// difference from the content half and is disclosed: annotations are
-    /// authored by `add_markup`/`add_dimension`, each of which is already one
-    /// command, and re-plumbing them to share a command with content surgery
-    /// is a larger change than this Pass. A clip carrying ce-dimension
-    /// anchors is the exception: [`Self::paste_objects_on_layer`] folds the
-    /// whole paste into one entry, so the anchors' outcome undoes with it.
-    ///
-    /// The third value is the anchor report: each anchored ce dimension
-    /// pasted, followed (its target was pasted too) or detached (it was not).
-    fn paste_clip_annotations(
-        &mut self,
-        page_index: usize,
-        clip: &crate::vector::ObjectClip,
-        at: crate::vector::Matrix,
-    ) -> Result<(u64, Vec<String>, Vec<crate::dimension::Resolved>), EditError> {
-        use crate::vector::ClipAnnotation;
-
-        let mut placed = 0u64;
-        let mut disclosures = Vec::new();
-        let mut pasted_ids = BTreeMap::new();
-        let mut anchored = Vec::new();
-        for annotation in &clip.annotations {
-            match annotation {
-                ClipAnnotation::Dimension { .. } => {
-                    self.paste_clip_dimension(
-                        page_index,
-                        annotation,
-                        at,
-                        &mut disclosures,
-                        &mut pasted_ids,
-                        &mut anchored,
-                    )?;
-                    placed += 1;
-                }
-                ClipAnnotation::Raw(raw) => {
-                    self.paste_raw_annotation(page_index, raw, at, &mut disclosures)?;
-                    placed += 1;
-                }
-                ClipAnnotation::Unsupported { subtype } => {
-                    disclosures.push(unsupported_paste_reason(subtype));
-                }
-                // `#[non_exhaustive]` across the crate boundary: a kind newer
-                // than this match is not pasted, and says so.
-                _ => disclosures.push(unsupported_paste_reason("an unrecognised kind")),
-            }
-        }
-        let report = self.attach_pasted_anchors(&pasted_ids, &anchored, &mut disclosures)?;
-        Ok((placed, disclosures, report))
     }
 
     /// The id of a dimension group with this name, creating one if the
@@ -5690,93 +5623,7 @@ impl EditSession {
         clip: &crate::vector::ObjectClip,
         at: crate::vector::Matrix,
     ) -> Result<(PasteOutcome, Vec<crate::dimension::Resolved>), EditError> {
-        let (plan, page_id, page_resources) = self.plan_paste_at(page_index, clip, at)?;
-        if plan.items == 0 {
-            let (annotations_pasted, mut disclosures, report) =
-                self.paste_clip_annotations(page_index, clip, at)?;
-            disclosures.extend(unthreaded_reply_disclosure(clip));
-            let dropped_keys = pasted_dropped_keys(clip);
-            disclosures.extend(dropped_keys_disclosure(&dropped_keys));
-            let outcome = PasteOutcome {
-                objects_pasted: 0,
-                annotations_pasted,
-                resources_added: 0,
-                bbox: plan.bbox,
-                replies_unthreaded: clip.replies_unthreaded,
-                dropped_keys,
-                disclosures,
-            };
-            return Ok((outcome, report));
-        }
-
-        // Import the clip's owned resource closure at fresh object numbers.
-        let mut imported: BTreeMap<u32, ObjId> = BTreeMap::new();
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut wrap = None;
-        materialize_all(&mut self.core, &clip.objects, &mut imported, &mut objects)?;
-
-        // The appended content stream.
-        let content_id = ObjId::new(self.alloc_number()?, 0);
-        let len = plan.content.len();
-        let span = self.stage_bytes(&plan.content);
-        let mut sdict = Dict::new();
-        sdict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(len).unwrap_or(i64::MAX)),
-        );
-        objects.push(ObjectWrite {
-            id: content_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: sdict,
-                data_span: span,
-            })),
-        });
-
-        // ONE page-dictionary write carrying both page mutations.
-        let Some(Object::Dict(page_dict)) = self.value(page_id) else {
-            return Err(EditError::NotADictionary {
-                id: page_id,
-                key: "Contents",
-            });
-        };
-        let mut updated = page_dict.clone();
-        self.append_page_content(&mut updated, content_id, &mut wrap, &mut objects)?;
-        let graph = self.graph();
-        let resources = crate::vector::clip::paste_resource_dict(
-            &page_resources,
-            &plan,
-            &imported,
-            &|o: &Object| graph.resolve(o).clone(),
-        );
-        updated.insert(Name::from(b"Resources"), Object::Dict(resources));
-        objects.push(ObjectWrite {
-            id: page_id,
-            before: self.core.state.get(&page_id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-
-        self.commit(Command {
-            kind: CommandKind::PasteObjects,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        let (annotations_pasted, mut disclosures, report) =
-            self.paste_clip_annotations(page_index, clip, at)?;
-        disclosures.extend(unthreaded_reply_disclosure(clip));
-        let dropped_keys = pasted_dropped_keys(clip);
-        disclosures.extend(dropped_keys_disclosure(&dropped_keys));
-        let outcome = PasteOutcome {
-            objects_pasted: plan.items as u64,
-            annotations_pasted,
-            resources_added: plan.resources.len() as u64,
-            bbox: plan.bbox,
-            replies_unthreaded: clip.replies_unthreaded,
-            dropped_keys,
-            disclosures,
-        };
-        Ok((outcome, report))
+        paste::paste_objects_unlayered(self, page_index, clip, at).map_err(EditError::from)
     }
 
     /// The shared skeleton of the three 9c-min vector edits: guard, locate
@@ -5812,51 +5659,7 @@ impl EditSession {
         clip: &crate::vector::ObjectClip,
         at: crate::vector::Matrix,
     ) -> Result<(crate::vector::PastePlan, ObjId, Dict), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-
-        // AN ANNOTATION-ONLY CLIP NEEDS NO PAGE RESOURCES.
-        //
-        // The full path reads the page through `pages_in`, which treats
-        // `/Resources` as required (§7.7.3.3 says "Required; inheritable")
-        // and fails `MissingRequired("Resources")` without one. So pasting a
-        // comment onto a page that has none -- a blank sheet, a cover page,
-        // `fixtures/synthetic/minimal.pdf` -- was refused for lacking
-        // something the gesture does not use.
-        //
-        // This is the mirror of the copy-side defect fixed in `Pass 168.0`,
-        // where `copy_selection` decomposed unconditionally and could not
-        // copy an annotation off a page with no content. Both had the same
-        // cause: the content path's preconditions applied to a gesture that
-        // is not a content gesture.
-        if clip.is_empty() {
-            let slots = self.page_slots()?;
-            let page = slots.get(page_index).ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?;
-            let empty = Dict::new();
-            let mut plan = crate::vector::plan_paste(clip, &empty, at).map_err(EditError::Clip)?;
-            // `plan_paste` unions the bounds of the ITEMS, of which there are
-            // none -- so the plan's bbox is the empty sentinel and a shell
-            // drawing a paste-preview outline from it would get
-            // `inf,inf,-inf,-inf`. The clip's own bbox already includes the
-            // annotation rectangles (`copy_selection` unions them in), so use
-            // that, mapped through the same placement matrix.
-            plan.bbox = crate::vector::clip::transformed_bounds(clip.bbox(), at);
-            return Ok((plan, page.id, empty));
-        }
-
-        let pages = page_tree::pages_in(&self.graph())?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let plan = crate::vector::plan_paste(clip, &page.resources, at).map_err(EditError::Clip)?;
-        Ok((plan, page.id, page.resources.clone()))
+        Ok(paste::plan_paste_at(&self.core, page_index, clip, at)?)
     }
 
     /// Resolve a multi-leaf selection to the in-form object indices it names;
@@ -11148,112 +10951,6 @@ impl EditSession {
             self, clip, page_index, rect, policy, imported, widget,
         )?)
     }
-}
-
-/// Why a particular annotation `/Subtype` was not pasted (`Pass 168.0`).
-///
-/// # This exists because the message used to be wrong for everything but one
-/// # subtype, in two places at once
-///
-/// Both paste sites — the verb and its preview — carried the SAME hardcoded
-/// sentence, and that sentence was about **widgets**:
-///
-/// > *"a /{subtype} annotation was NOT pasted. A widget carries an `/AcroForm`
-/// > field registration and a field name…"*
-///
-/// So copying a `/Link` and pasting it told the operator about form-field
-/// registration and calculation order. The prose was accurate — about a
-/// different object. It was duplicated verbatim in two sites, which is how
-/// one wrong sentence became two, and neither test nor gate could notice
-/// because the string was *well-formed and internally consistent*.
-///
-/// The fix is one function, so the two sites cannot drift again, and a reason
-/// per subtype so the operator is told something true about the thing they
-/// actually copied.
-///
-/// # The reasons are not interchangeable
-///
-/// A widget is refused because **renaming a field is a decision about the
-/// operator's form** — and since `Pass 167.0` there is a verb that asks for
-/// that decision, so the message now points at it rather than ending in a
-/// refusal. A `/Link` is refused because its destination names a page that
-/// may not exist here. A `/Popup` is refused because it is not an independent
-/// annotation at all. Telling the operator the wrong one of those wastes the
-/// only chance the paste had to be useful.
-/// The paste disclosure for replies whose `/IRT` link the clip dropped
-/// (`Pass 253.4`); `None` when there were none.
-fn unthreaded_reply_disclosure(clip: &crate::vector::ObjectClip) -> Option<String> {
-    (clip.replies_unthreaded > 0).then(|| {
-        format!(
-            "paste: {} annotation(s) were replies; the reply link was not carried, so they arrive as separate comments",
-            clip.replies_unthreaded
-        )
-    })
-}
-
-/// Keys a raw clip annotation carries as a `null` marker and the paste
-/// removes, counted in [`PasteOutcome::dropped_keys`].
-const PASTE_DROPPED_ANNOT_KEYS: &[&[u8]] = paste_annot::PASTE_DROPPED_ANNOT_KEYS;
-
-/// [`PasteOutcome::dropped_keys`] for `clip`: read from the clip alone, so
-/// the verb and [`EditSession::paste_preview`] report the same counts.
-fn pasted_dropped_keys(clip: &crate::vector::ObjectClip) -> BTreeMap<String, u64> {
-    let mut dropped = BTreeMap::new();
-    for annotation in &clip.annotations {
-        if let crate::vector::ClipAnnotation::Raw(raw)
-        | crate::vector::ClipAnnotation::Dimension { raw, .. } = annotation
-        {
-            crate::xcut::carry::count_markers(&raw.dict, PASTE_DROPPED_ANNOT_KEYS, &mut dropped);
-        }
-    }
-    dropped
-}
-
-/// The disclosure for [`pasted_dropped_keys`]; `IRT` is left to
-/// [`unthreaded_reply_disclosure`].
-fn dropped_keys_disclosure(dropped: &BTreeMap<String, u64>) -> Option<String> {
-    let what = |key: &str| match key {
-        "StructParent" => Some("its structure-tree entry (tags)"),
-        "Popup" => Some("its pop-up window"),
-        _ => None,
-    };
-    let parts: Vec<String> = dropped
-        .iter()
-        .filter_map(|(k, n)| what(k).map(|w| format!("{n} lost {w}")))
-        .collect();
-    (!parts.is_empty()).then(|| {
-        format!(
-            "paste: pasted annotations named objects in the document they were copied from, which were not carried: {}",
-            parts.join("; ")
-        )
-    })
-}
-
-fn unsupported_paste_reason(subtype: &str) -> String {
-    let why = match subtype {
-        "Widget" => {
-            "a widget carries an /AcroForm field registration and a field name, and a renamed field is a DIFFERENT field -- any script, calculation order or parent-child relationship naming the old one would break silently. Copy and paste it as a form field instead, which asks which of the two pastes you meant (a new independent field, or another view of the same one) and carries the field's appearance, value and actions with it"
-        }
-        "Link" => {
-            "a link's destination names a page or a named destination in the document it came from, and pasting the rectangle without a target that resolves here would give you something that looks clickable and goes nowhere"
-        }
-        "Popup" => {
-            "a pop-up is not an independent annotation -- it belongs to the comment that opens it (ISO 32000-1 12.5.6.14), and one pasted on its own would have no parent. Copy the comment; its pop-up travels with it"
-        }
-        "FileAttachment" => {
-            "an attached file lives in the document's embedded-file tree, not in the annotation, so the marker would paste with nothing behind it"
-        }
-        "Redact" => {
-            "a redaction mark is a pending destructive operation, not artwork. Pasting one would arm a redaction in a document nobody reviewed"
-        }
-        "FreeText" | "Text" | "Stamp" => {
-            "pdfcer can author this kind of annotation but cannot yet read one back off a page into the model the clipboard carries, so there is nothing to place. This is a known gap, not a property of your document"
-        }
-        _ => {
-            "pdfcer does not model this annotation kind, so it has nothing to place. It was left on the page it was copied from and nothing was lost"
-        }
-    };
-    format!("paste: a /{subtype} annotation was NOT pasted -- {why}.")
 }
 
 #[cfg(test)]
