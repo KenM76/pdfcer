@@ -29,6 +29,8 @@ pdfcer-dimension.workspace = true
 pdfcer-annot.workspace = true
 # Markup geometry and colours read through the annotation author (Quad, Color).
 pdfcer-forms.workspace = true
+# Marker drawing builds a Sound spec, which carries 3D-annot sound data.
+pdfcer-3d-annot.workspace = true
 # Image hit testing decodes samples to test their alpha.
 pdfcer-image-codec.workspace = true
 # thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
