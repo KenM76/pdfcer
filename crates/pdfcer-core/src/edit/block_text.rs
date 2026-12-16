@@ -1,15 +1,10 @@
 //! Replace a recognised block's whole text: [`EditSession::edit_block_text`],
 //! its preview, and the point-to-block lookup a shell starts from.
 
-use super::{CommandKind, PermissionBit};
 use super::{TextEdits, TextEditsMut};
-use crate::text_edit::block_text::plan_block_text;
 use crate::text_edit::{
     BlockEditError, BlockEditOptions, BlockEditPreview, BlockEditReport, BlockHit,
-    EditableTextModel, LineMarks, ReflowApplyError, UnsupportedCause, detect_cell_regions,
-    reflow_recognition_options,
 };
-use crate::text_extract::{self, ExtractOptions};
 
 impl<'a> TextEdits<'a> {
     /// The layout [`TextEditsMut::edit_block_text`] with the same arguments would
@@ -27,11 +22,13 @@ impl<'a> TextEdits<'a> {
         text: &str,
         opts: &BlockEditOptions,
     ) -> Result<BlockEditPreview, BlockEditError> {
-        let this = self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(ReflowApplyError::Encrypted.into());
-        }
-        Ok(plan_block_text(&this.view(), page_index, block_index, text, opts)?.preview)
+        pdfcer_text_edit::verbs::block::edit_block_text_preview(
+            &self.session.core,
+            page_index,
+            block_index,
+            text,
+            opts,
+        )
     }
 
     /// The block under page point `(x, y)` (user space, points) and its text,
@@ -51,32 +48,7 @@ impl<'a> TextEdits<'a> {
         x: f64,
         y: f64,
     ) -> Result<Option<BlockHit>, BlockEditError> {
-        let this = self.session;
-        let view = this.view();
-        let pages = crate::page_tree::pages_in(&view).map_err(ReflowApplyError::from)?;
-        let page = pages
-            .get(page_index)
-            .ok_or(ReflowApplyError::PageIndex(page_index))?;
-        let options = ExtractOptions::default().with_provenance(true);
-        let extracted = text_extract::extract_page_view(&view, page, page_index, &options)
-            .map_err(ReflowApplyError::from)?;
-        let cells = detect_cell_regions(&view, page_index)
-            .map_err(crate::text_edit::reflow_apply::table_error)?;
-        let content = crate::content::ContentStream::from_page(&view, page)
-            .map_err(ReflowApplyError::from)?;
-        let model = EditableTextModel::recognize_with_cells(
-            &extracted,
-            &reflow_recognition_options(),
-            &cells,
-        )
-        .with_line_marks(LineMarks::scan(&content));
-        let Some(block_index) = model.hit_test(x, y).and_then(|p| model.block_at(p)) else {
-            return Ok(None);
-        };
-        Ok(model
-            .blocks()
-            .get(block_index)
-            .map(|b| BlockHit::new(&view, page, &model, block_index, b)))
+        pdfcer_text_edit::verbs::block::block_at_point(&self.session.core, page_index, x, y)
     }
 }
 
@@ -119,44 +91,12 @@ impl TextEditsMut<'_> {
         text: &str,
         opts: &BlockEditOptions,
     ) -> Result<BlockEditReport, BlockEditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(ReflowApplyError::Encrypted.into());
-        }
-        let pages = this.pages().map_err(ReflowApplyError::from)?;
-        let page = pages
-            .get(page_index)
-            .ok_or(ReflowApplyError::PageIndex(page_index))?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(BlockEditError::unsupported(UnsupportedCause::NoContents))?;
-        let plan = plan_block_text(&this.view(), page_index, block_index, text, opts)?;
-        let mut report = plan.preview.report;
-        let kind = CommandKind::EditBlockText {
-            lines_before: report.lines_before,
-            lines_after: report.lines_after,
-        };
-        let prior = this.revisions(plan.font_writes)?;
-        let (command, decoupled) = this
-            .text_edit_command(
-                kind,
-                content_id,
-                page,
-                plan.new_content,
-                prior,
-                &mut report.disclosures,
-            )
-            .map_err(|e| {
-                BlockEditError::unsupported(UnsupportedCause::CommitFailed {
-                    detail: e.to_string(),
-                })
-            })?;
-        if let Some(d) = decoupled {
-            report.content_object = d.content_object;
-            report.extra_objects_emptied = d.emptied;
-        }
-        this.commit(command);
-        Ok(report)
+        pdfcer_text_edit::verbs::block::edit_block_text(
+            &mut *self.session,
+            page_index,
+            block_index,
+            text,
+            opts,
+        )
     }
 }

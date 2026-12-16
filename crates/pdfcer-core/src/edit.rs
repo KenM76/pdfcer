@@ -5207,15 +5207,6 @@ impl EditSession {
 
     // -- in-place page-text editing (Pass 14.3 §0.2) ------------------
 
-    /// Stage revised font programs as object writes
-    /// (`pdfcer_text_edit::verbs::fontwrites::revisions`).
-    fn revisions(
-        &mut self,
-        writes: crate::text_edit::edit::FontWrites,
-    ) -> Result<Vec<ObjectWrite>, crate::text_edit::edit::EditError> {
-        pdfcer_text_edit::verbs::fontwrites::revisions(&mut self.core, writes)
-    }
-
     /// **Give this page its own private copy of a shared form XObject**, so a
     /// later edit to it changes this page and no other.
     ///

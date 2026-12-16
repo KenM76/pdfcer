@@ -2,12 +2,10 @@
 //! words off the scan: [`EditSession::edit_recognised_block_text`], its
 //! preview, and the point-to-block lookup.
 
-use super::{CommandKind, PermissionBit};
 use super::{TextEdits, TextEditsMut};
-use crate::text_edit::recognised_block::{plan_recognised, recognised_hit};
 use crate::text_edit::{
     BlockEditError, EditOptions, RecognisedBlockEditPreview, RecognisedBlockEditReport,
-    RecognisedBlockHit, ReflowApplyError, UnsupportedCause,
+    RecognisedBlockHit,
 };
 
 impl<'a> TextEdits<'a> {
@@ -30,8 +28,12 @@ impl<'a> TextEdits<'a> {
         x: f64,
         y: f64,
     ) -> Result<Option<RecognisedBlockHit>, BlockEditError> {
-        let this = self.session;
-        recognised_hit(&this.view(), page_index, x, y)
+        pdfcer_text_edit::verbs::block::recognised_block_at_point(
+            &self.session.core,
+            page_index,
+            x,
+            y,
+        )
     }
 
     /// The layout [`TextEditsMut::edit_recognised_block_text`] with the same
@@ -49,11 +51,13 @@ impl<'a> TextEdits<'a> {
         text: &str,
         opts: &EditOptions,
     ) -> Result<RecognisedBlockEditPreview, BlockEditError> {
-        let this = self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(ReflowApplyError::Encrypted.into());
-        }
-        Ok(plan_recognised(&this.view(), page_index, block_index, text, opts)?.preview)
+        pdfcer_text_edit::verbs::block::edit_recognised_block_text_preview(
+            &self.session.core,
+            page_index,
+            block_index,
+            text,
+            opts,
+        )
     }
 }
 
@@ -99,45 +103,12 @@ impl TextEditsMut<'_> {
         text: &str,
         opts: &EditOptions,
     ) -> Result<RecognisedBlockEditReport, BlockEditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(ReflowApplyError::Encrypted.into());
-        }
-        let pages = this.pages().map_err(ReflowApplyError::from)?;
-        let page = pages
-            .get(page_index)
-            .ok_or(ReflowApplyError::PageIndex(page_index))?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(BlockEditError::unsupported(UnsupportedCause::NoContents))?;
-        let plan = plan_recognised(&this.view(), page_index, block_index, text, opts)?;
-        let mut report = plan.preview.report;
-        let Some(new_content) = plan.new_content else {
-            return Ok(report);
-        };
-        let kind = CommandKind::EditRecognisedText {
-            words_changed: report.words_replaced + report.words_deleted,
-        };
-        let prior = this.revisions(plan.font_writes)?;
-        let (command, decoupled) = this
-            .text_edit_command(
-                kind,
-                content_id,
-                page,
-                new_content,
-                prior,
-                &mut report.disclosures,
-            )
-            .map_err(|e| {
-                BlockEditError::unsupported(UnsupportedCause::CommitFailed {
-                    detail: e.to_string(),
-                })
-            })?;
-        report.content_object = decoupled
-            .map(|d| d.content_object)
-            .or(report.content_object);
-        this.commit(command);
-        Ok(report)
+        pdfcer_text_edit::verbs::block::edit_recognised_block_text(
+            &mut *self.session,
+            page_index,
+            block_index,
+            text,
+            opts,
+        )
     }
 }
