@@ -137,7 +137,7 @@ impl EditSession {
         marks: ContentMarks<'_>,
     ) -> Result<AddedContentSnapshot, EditError> {
         if let Some(layer) = marks.layer
-            && !self.is_registered_layer(layer)
+            && !pdfcer_annot::verbs::is_registered_layer(&self.core, layer)
         {
             return Err(EditError::LayerNotFound { id: layer });
         }
@@ -218,9 +218,12 @@ impl EditSession {
                 count,
             })?
             .clone();
-        let binding = marks
-            .layer
-            .map(|layer| (layer, self.layer_property_binding(&page, layer)));
+        let binding = marks.layer.map(|layer| {
+            (
+                layer,
+                pdfcer_vector::verbs::layer::layer_property_binding(&self.core, &page, layer),
+            )
+        });
         let (open, close) = sequence_brackets(binding.as_ref().map(|(_, (n, _))| n), marks);
         let new_streams: Vec<ObjId> = page
             .contents
@@ -242,7 +245,9 @@ impl EditSession {
         if let Some((layer, (name, true))) = &binding
             && wrapped_any
         {
-            objects.extend(self.layer_binding_writes(page.id, name, *layer));
+            objects.extend(pdfcer_vector::verbs::layer::layer_binding_writes(
+                &self.core, page.id, name, *layer,
+            ));
         }
         self.commit(Command {
             kind,

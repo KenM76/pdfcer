@@ -5197,156 +5197,12 @@ impl EditSession {
         page_index: usize,
         form: ObjId,
     ) -> Result<UnshareFormReport, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-
-        // Everything below is decided against the SESSION overlay, so a page
-        // whose resources were already privatised earlier this session is seen
-        // as it now stands rather than as the file shipped.
-        let (page_id, mut resources, names) = {
-            let pages = self.pages()?;
-            let count = pages.len();
-            let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?;
-            let graph = self.graph();
-
-            // The page's EFFECTIVE resources -- own or inherited. Writing them
-            // back onto the page is what privatises an inherited dictionary.
-            let resources = page.resources.clone();
-            let xobjects = resources
-                .get(b"XObject")
-                .map(|o| graph.resolve(o))
-                .and_then(Object::as_dict)
-                .cloned()
-                .unwrap_or_default();
-
-            // Every name on THIS page that resolves to the target form.
-            // Matched on the reference, not on a resolved value: two names may
-            // point at one object, and a resolved comparison would also match
-            // a different object that happens to be equal.
-            let names: Vec<Vec<u8>> = xobjects
-                .iter()
-                .filter(|(_, v)| v.as_reference() == Some(form))
-                .map(|(k, _)| k.0.clone())
-                .collect();
-            (page.id, resources, names)
-        };
-
-        if names.is_empty() {
-            // Distinguish "nested inside another form" from "not here at all",
-            // because they lead a caller to different next actions and the
-            // first is a documented, principled refusal rather than a miss.
-            return Err(if self.form_is_nested_on_page(page_index, form) {
-                EditError::FormNestedInAnotherForm { form: form.num }
-            } else {
-                EditError::FormNotOnPage {
-                    form: form.num,
-                    page_index,
-                }
-            });
-        }
-
-        let Some(original) = self.value(form).cloned() else {
-            return Err(EditError::FormNotOnPage {
-                form: form.num,
-                page_index,
-            });
-        };
-
-        let copy_num = self.alloc_number()?;
-        let copy_id = ObjId::new(copy_num, 0);
-
-        // Re-point this page's names at the copy, in a DIRECT `/XObject`
-        // dictionary on this page's own `/Resources`.
-        let mut xobjects = {
-            let graph = self.graph();
-            resources
-                .get(b"XObject")
-                .map(|o| graph.resolve(o))
-                .and_then(Object::as_dict)
-                .cloned()
-                .unwrap_or_default()
-        };
-        for name in &names {
-            xobjects.insert(Name(name.clone()), Object::Reference(copy_id));
-        }
-        resources.insert(Name::from(b"XObject"), Object::Dict(xobjects));
-
-        let mut new_page = self
-            .value(page_id)
-            .and_then(Object::as_dict)
-            .cloned()
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: page_index.saturating_add(1),
-            })?;
-        new_page.insert(Name::from(b"Resources"), Object::Dict(resources));
-
-        let page_before = self.value(page_id).cloned();
-        self.commit(Command {
-            kind: CommandKind::UnshareForm,
-            objects: vec![
-                // The copy carries the ORIGINAL's value verbatim, span and
-                // all. Two objects naming one byte range is fine because the
-                // writer only READS it to emit, and it means unsharing costs
-                // no duplicated stream bytes until the copy is actually
-                // edited -- at which point the edit replaces the value and the
-                // two diverge, which is the entire point.
-                ObjectWrite {
-                    id: copy_id,
-                    before: None,
-                    after: Some(original),
-                },
-                ObjectWrite {
-                    id: page_id,
-                    before: page_before,
-                    after: Some(Object::Dict(new_page)),
-                },
-            ],
-            removals: Vec::new(),
-            trailer: None,
-        });
-
+        let (copy, references_moved) =
+            pdfcer_vector::verbs::unshare::unshare_form(self, page_index, form)?;
         Ok(UnshareFormReport {
             original: form,
-            copy: copy_id,
-            references_moved: names.len(),
-        })
-    }
-
-    /// Whether `form` is reachable on `page_index` only from **inside another
-    /// form**.
-    ///
-    /// Uses the decomposition's containment paths (`Pass 136.0`), which is the
-    /// one place that already walks nested forms with a cycle guard and a
-    /// depth bound. Re-deriving the walk here would be a second answer to
-    /// "what forms does this page reach", and the two would disagree on
-    /// exactly the pathological files the guards exist for.
-    fn form_is_nested_on_page(&self, page_index: usize, form: ObjId) -> bool {
-        let Ok(pages) = self.pages() else {
-            return false;
-        };
-        let Some(page) = pages.get(page_index) else {
-            return false;
-        };
-        let Ok(model) =
-            crate::vector::decompose_page(&self.view(), page, crate::vector::Matrix::IDENTITY)
-        else {
-            return false;
-        };
-        model.leaves.iter().any(|leaf| {
-            // Position 0 is a form invoked by the PAGE. Anything past it is a
-            // form invoked by another form, which is the case that cannot be
-            // re-bound without editing the parent.
-            leaf.containment.iter().skip(1).any(|id| *id == form)
+            copy,
+            references_moved,
         })
     }
 
@@ -6020,19 +5876,6 @@ impl EditSession {
             resume,
         });
         Ok((stream, objects))
-    }
-
-    /// [`Self::vector_surgery`], committing nothing when `kind` is `None`.
-    fn vector_surgery_inner(
-        &mut self,
-        kind: Option<CommandKind>,
-        page_index: usize,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<crate::vector::PlannedEdit, EditError> {
-        surgery::vector_surgery_inner(self, kind, page_index, plan)
     }
 
     /// The page's CURRENT decoded content, tokenized — **read through the
@@ -10095,136 +9938,19 @@ impl EditSession {
         object_indices: &[usize],
         layer: Option<ObjId>,
     ) -> Result<ObjectsLayerChange, EditError> {
-        if let Some(layer) = layer
-            && !self.is_registered_layer(layer)
-        {
-            return Err(EditError::LayerNotFound { id: layer });
-        }
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?
-            .clone();
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(EditError::VectorEditNoContents { page_index })?;
-
-        let binding = layer.map(|layer| self.layer_property_binding(&page, layer));
-
-        // An XObject's own `/OC` (§8.11.3.3) is intersected with any section
-        // around its `Do`, never replaced by it.
-        let model = self.objects_mut().page_objects(page_index)?;
-        let own_oc = object_indices.iter().any(|&i| match model.objects.get(i) {
-            Some(crate::vector::VectorObject::Image(img)) => img
-                .xobject
-                .and_then(|id| self.value(id))
-                .is_some_and(|o| matches!(o, Object::Stream(s) if s.dict.get(b"OC").is_some())),
-            _ => false,
-        });
-        if own_oc {
-            return Err(EditError::LayerContentNotRewritable {
-                stream: content_id,
-                reason: "an image or form XObject in the selection carries its own /OC, \
-                         which a content-stream section can only intersect",
-            });
-        }
-        let target = binding.as_ref().map(|(n, _)| n.clone());
-        let mut unchanged = 0usize;
-        let planned = self.vector_surgery_inner(None, page_index, |stream, model| {
-            let count = model.objects.len();
-            let objs = object_indices
-                .iter()
-                .map(|&i| {
-                    model
-                        .objects
-                        .get(i)
-                        .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let planned = crate::vector::plan_set_layer(stream, &objs, target.as_ref())?;
-            unchanged = objs.len().saturating_sub(planned.operators_touched);
-            Ok(planned)
-        })?;
-        let mut change = ObjectsLayerChange {
-            moved: planned.operators_touched,
-            unchanged,
-            property_name: binding
-                .as_ref()
-                .map(|(n, _)| String::from_utf8_lossy(n.as_bytes()).into_owned()),
-            binding_added: false,
-            disclosures: Vec::new(),
-        };
-        if change.moved == 0 {
-            return Ok(change);
-        }
-
-        let mut prior = Vec::new();
-        if let (Some(layer), Some((name, true))) = (layer, &binding) {
-            prior = self.layer_binding_writes(page.id, name, layer);
-            change.binding_added = true;
-        }
-        let (command, _) = self.text_edit_command(
-            CommandKind::SetObjectsLayer { page_index },
-            content_id,
-            &page,
-            planned.content,
-            prior,
-            &mut change.disclosures,
+        let r = pdfcer_vector::verbs::layer::set_objects_layer(
+            self,
+            page_index,
+            object_indices,
+            layer,
         )?;
-        self.commit(command);
-        Ok(change)
-    }
-
-    /// The page's `/Properties` name for `layer`: the existing binding
-    /// (`false`), or the first free `OC<n>` (`true`, not yet written).
-    fn layer_property_binding(&self, page: &Page, layer: ObjId) -> (Name, bool) {
-        let props = self.deref_dict(page.resources.get(b"Properties"));
-        let existing = props.as_ref().and_then(|p| {
-            p.0.iter()
-                .find(|(_, v)| v.as_reference() == Some(layer))
-                .map(|(k, _)| k.clone())
-        });
-        match existing {
-            Some(name) => (name, false),
-            None => {
-                let taken = |n: &[u8]| props.as_ref().is_some_and(|p| p.get(n).is_some());
-                let name = (1..)
-                    .map(|i| format!("OC{i}").into_bytes())
-                    .find(|n| !taken(n))
-                    .unwrap_or_default();
-                (Name(name), true)
-            }
-        }
-    }
-
-    /// The writes binding `/Properties /name` to `layer` on page `page_id`.
-    fn layer_binding_writes(&self, page_id: ObjId, name: &Name, layer: ObjId) -> Vec<ObjectWrite> {
-        let (objects, _shared) = crate::text_edit::addtext::bind_resource(
-            &self.graph(),
-            page_id,
-            true,
-            b"Properties",
-            name.as_bytes(),
-            Object::Reference(layer),
-        );
-        objects
-            .into_iter()
-            .map(|(id, value)| ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(value),
-            })
-            .collect()
-    }
-
-    /// Whether `layer` is a dictionary listed in `/OCProperties /OCGs`.
-    fn is_registered_layer(&self, layer: ObjId) -> bool {
-        pdfcer_annot::verbs::is_registered_layer(&self.core, layer)
+        Ok(ObjectsLayerChange {
+            moved: r.moved,
+            unchanged: r.unchanged,
+            property_name: r.property_name,
+            binding_added: r.binding_added,
+            disclosures: r.disclosures,
+        })
     }
 
     /// The longest ce-dimension text override

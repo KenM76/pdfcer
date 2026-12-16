@@ -30,6 +30,15 @@ impl From<O> for EditError {
             O::Group(e) => EditError::Group(e),
             O::FormInheritsResources { form } => EditError::FormInheritsResources { form },
             O::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
+            O::ObjectCreationWouldExposeHiddenObjects { count } => {
+                EditError::ObjectCreationWouldExposeHiddenObjects { count }
+            }
+            O::FormNotOnPage { form, page_index } => EditError::FormNotOnPage { form, page_index },
+            O::FormNestedInAnotherForm { form } => EditError::FormNestedInAnotherForm { form },
+            O::LayerNotFound { id } => EditError::LayerNotFound { id },
+            O::LayerContentNotRewritable { stream, reason } => {
+                EditError::LayerContentNotRewritable { stream, reason }
+            }
         }
     }
 }

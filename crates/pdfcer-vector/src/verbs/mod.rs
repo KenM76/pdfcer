@@ -14,6 +14,7 @@ pub mod form_paint;
 pub mod form_transform;
 pub mod group;
 pub mod host;
+pub mod layer;
 pub mod listing;
 pub mod markup_regen;
 pub mod markup_reshape;
@@ -31,6 +32,7 @@ pub mod stroke_style;
 pub mod surgery;
 pub mod text_runs;
 pub mod transform;
+pub mod unshare;
 
 use pdfcer_model::content::ContentError;
 use pdfcer_model::object::ObjId;
@@ -61,6 +63,11 @@ pub enum ObjectEditError {
     NotADictionary { id: ObjId, key: &'static str },
     FormInheritsResources { form: ObjId },
     ObjectNumbersExhausted,
+    ObjectCreationWouldExposeHiddenObjects { count: usize },
+    FormNotOnPage { form: u32, page_index: usize },
+    FormNestedInAnotherForm { form: u32 },
+    LayerNotFound { id: ObjId },
+    LayerContentNotRewritable { stream: ObjId, reason: &'static str },
 }
 
 impl From<PageTreeError> for ObjectEditError {
