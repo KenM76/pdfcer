@@ -92,7 +92,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`Self::split_text_object`] and [`EditSession::move_node_in_form`].
+    /// As [`Self::split_text_object`] and `EditSession::move_node_in_form`.
     pub fn split_text_object_in_form(
         &mut self,
         page_index: usize,

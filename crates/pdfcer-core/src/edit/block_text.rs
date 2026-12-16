@@ -35,9 +35,9 @@ impl<'a> TextEdits<'a> {
     /// numbered as [`TextEditsMut::edit_block_text`] takes it; `None` when no text
     /// line is near the point.
     ///
-    /// This is [`EditableTextModel::hit_test`] then
-    /// [`EditableTextModel::block_at`] on the cell-aware model
-    /// [`reflow_recognition_options`] builds, packaged for one call.
+    /// This is `EditableTextModel::hit_test` then
+    /// `EditableTextModel::block_at` on the cell-aware model
+    /// `reflow_recognition_options` builds, packaged for one call.
     ///
     /// # Errors
     ///
@@ -54,7 +54,7 @@ impl<'a> TextEdits<'a> {
 
 impl TextEditsMut<'_> {
     /// **Replace block `block_index`'s whole text with `text` and re-wrap
-    /// it** — one undo entry ([`CommandKind::EditBlockText`]).
+    /// it** — one undo entry (`CommandKind::EditBlockText`).
     ///
     /// Blocks are numbered as [`Self::reflow_block`] numbers them; use
     /// [`TextEdits::block_at_point`] to find one under a click. `\n` in `text` is

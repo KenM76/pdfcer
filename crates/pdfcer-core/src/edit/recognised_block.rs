@@ -63,7 +63,7 @@ impl<'a> TextEdits<'a> {
 
 impl TextEditsMut<'_> {
     /// **Edit recognised block `block_index`'s words in place** — one undo
-    /// entry ([`CommandKind::EditRecognisedText`]).
+    /// entry (`CommandKind::EditRecognisedText`).
     ///
     /// `text` is split on whitespace (line breaks carry no meaning) and
     /// diffed by word against the block's words
@@ -95,7 +95,7 @@ impl TextEditsMut<'_> {
     /// - [`BlockEditError::Block`]: a bad index, an encrypted document, a
     ///   changed word in a form XObject, a `'`/`"` operator or vertical
     ///   text, or an edit spanning two `/Contents` streams
-    ///   ([`UnsupportedCause::EditSpansStreams`]).
+    ///   (`UnsupportedCause::EditSpansStreams`).
     pub fn edit_recognised_block_text(
         &mut self,
         page_index: usize,
