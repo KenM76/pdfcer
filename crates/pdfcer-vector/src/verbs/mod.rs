@@ -20,6 +20,7 @@ pub mod markup_style;
 pub mod moving;
 pub mod nodes;
 pub mod paint;
+pub mod paste_annot;
 pub mod region;
 pub mod resize;
 pub mod resources;

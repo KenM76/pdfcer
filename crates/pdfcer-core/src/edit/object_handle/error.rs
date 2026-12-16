@@ -33,3 +33,13 @@ impl From<O> for EditError {
         }
     }
 }
+
+impl From<pdfcer_vector::verbs::paste_annot::PasteAnnotError> for EditError {
+    fn from(e: pdfcer_vector::verbs::paste_annot::PasteAnnotError) -> Self {
+        use pdfcer_vector::verbs::paste_annot::PasteAnnotError as P;
+        match e {
+            P::Object(e) => e.into(),
+            P::Annot(e) => e.into(),
+        }
+    }
+}

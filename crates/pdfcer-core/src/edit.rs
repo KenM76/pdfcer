@@ -159,7 +159,7 @@ pub use pdfcer_annot::annot_change::{
     PageTabs, RectDerivation,
 };
 pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
-use pdfcer_annot::verbs::geometry::{transformed_box_bound, translated_geometry};
+use pdfcer_annot::verbs::geometry::transformed_box_bound;
 use pdfcer_annot::widget_frame::read_rect_array;
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
@@ -218,6 +218,7 @@ pub use pdfcer_vector::outcome::{
 };
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
+use pdfcer_vector::verbs::paste_annot;
 use pdfcer_vector::verbs::surgery;
 mod apply_fixup;
 mod apply_fixup_steps;
@@ -348,7 +349,6 @@ use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::fold;
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
-use pdfcer_session::materialize;
 use pdfcer_session::pending::PendingGraph;
 use pdfcer_session::session::SessionCore;
 
@@ -5543,21 +5543,8 @@ impl EditSession {
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
 
-    /// Plant a carried annotation onto `page_index`, placed by `at`.
-    ///
-    /// The annotation travels with its **baked `/AP`**, which is why a sticky
-    /// note keeps its icon, a stamp its artwork and a markup its opacity,
-    /// author and note text. A translation moves `/Rect` and the geometry keys
-    /// and leaves the appearance byte-identical: §12.5.5 maps the
-    /// appearance's `/BBox` into `/Rect`, so a moved rectangle carries the
-    /// artwork with it.
-    ///
-    /// A rotation or a scale cannot be applied that way — changing the
-    /// rectangle's SHAPE would stretch the artwork. A markup pdfcer models
-    /// ([`spec_from_dict`](crate::annot_author::spec_from_dict) reads it) is
-    /// therefore pasted unmoved and then **re-baked** at the transformed
-    /// geometry, folded into the same undo entry, and the redraw is
-    /// disclosed. Anything else is translated only, and that is disclosed.
+    /// Plant a carried annotation onto `page_index`, placed by `at`; see
+    /// [`pdfcer_vector::verbs::paste_annot::paste_raw_annotation`].
     fn paste_raw_annotation(
         &mut self,
         page_index: usize,
@@ -5565,322 +5552,14 @@ impl EditSession {
         at: crate::vector::Matrix,
         disclosures: &mut Vec<String>,
     ) -> Result<(), EditError> {
-        let slots = self.page_slots()?;
-        let page_id = slots
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count: slots.len(),
-            })?
-            .id;
-
-        // Allocated first so a self-reference in the clip binds to it.
-        let annot_id = ObjId::new(self.alloc_number()?, 0);
-        let mut imported: BTreeMap<u32, ObjId> = raw
-            .objects
-            .iter()
-            .filter(|(_, o)| {
-                matches!(&o.value, Object::Name(n) if n.as_bytes() == pdfcer_session::clip::CLIP_SELF_MARKER)
-            })
-            .map(|(n, _)| (*n, annot_id))
-            .collect();
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut dict = materialize::materialize_value(
-            &mut self.core,
-            &raw.objects,
-            &Object::Dict(raw.dict.clone()),
-            &mut imported,
-            &mut objects,
-        )?
-        .as_dict()
-        .cloned()
-        .unwrap_or_default();
-        // The dropped markers are counted from the clip by
-        // `pasted_dropped_keys`, so the verb and the preview agree.
-        let regenerate_name = crate::xcut::carry::take_markers(
-            &mut dict,
-            PASTE_DROPPED_ANNOT_KEYS,
-            b"NM",
-            &mut BTreeMap::new(),
-        );
-        self.drop_foreign_destination(raw, &mut dict, disclosures);
-        let rebake = self.place_pasted_rect(raw, &mut dict, &mut objects, at, disclosures);
-        dict.insert(Name::from(b"Type"), Object::Name(Name::from(b"Annot")));
-        dict.insert(Name::from(b"P"), Object::Reference(page_id));
-
-        if regenerate_name {
-            let taken = self.page_annotation_names(page_id);
-            dict.insert(
-                Name::from(b"NM"),
-                Object::String(crate::xcut::carry::unique_name(annot_id.num, &taken)),
-            );
-        }
-        objects.push(ObjectWrite {
-            id: annot_id,
-            before: None,
-            after: Some(Object::Dict(dict)),
-        });
-        objects.extend(self.annots_writes(page_id, annot_id, &slots)?);
-        self.commit(Command {
-            kind: CommandKind::PasteObjects,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        if rebake {
-            self.rebake_pasted_markup(annot_id, &raw.subtype, at, disclosures)?;
-        }
-        Ok(())
-    }
-
-    /// Drop a carried `/Dest` or `/A` that names the SOURCE document.
-    ///
-    /// A link whose target does not resolve here looks clickable and goes
-    /// nowhere, which is worse than a rectangle that plainly does nothing.
-    /// Acrobat's own cross-document link paste drops the target at an
-    /// arbitrary place; pdfcer says so instead.
-    fn drop_foreign_destination(
-        &self,
-        raw: &crate::vector::clip::RawAnnotation,
-        dict: &mut Dict,
-        disclosures: &mut Vec<String>,
-    ) {
-        if raw.carries_destination() && !self.destination_resolves(dict) {
-            dict.remove(b"Dest");
-            dict.remove(b"A");
-            disclosures.push(format!(
-                "paste: the /{} annotation's destination named a page in the document it was copied FROM, and that target does not exist here -- it was dropped rather than pasted, because a link that looks clickable and goes nowhere is worse than one that plainly does nothing.",
-                raw.subtype
-            ));
-        }
-    }
-
-    /// Place a pasted annotation's `/Rect` and geometry keys for `at`.
-    ///
-    /// Returns `true` when the annotation was left at its copied geometry
-    /// because `at` is not a pure translation and pdfcer models the markup:
-    /// the caller then re-bakes it with [`Self::rebake_pasted_markup`]. A
-    /// pure translation moves `/Rect` and the geometry keys by the min-corner
-    /// shift; a non-translation on an unmodelled annotation does the same and
-    /// discloses it.
-    fn place_pasted_rect(
-        &self,
-        raw: &crate::vector::clip::RawAnnotation,
-        dict: &mut Dict,
-        objects: &mut [ObjectWrite],
-        at: crate::vector::Matrix,
-        disclosures: &mut Vec<String>,
-    ) -> bool {
-        let Some(bounds) = raw.rect else {
-            return false;
-        };
-        let translation_only = at.b == 0.0 && at.c == 0.0 && at.a == 1.0 && at.d == 1.0;
-        if !translation_only {
-            if annot_author::spec_from_dict(&self.graph(), dict).is_ok() {
-                return true;
-            }
-            disclosures.push(format!(
-                "paste: the /{} annotation was MOVED but not rotated or scaled. It travels with its own baked appearance, and SS12.5.5 maps that appearance's /BBox into /Rect -- so changing the rectangle's shape would stretch the artwork rather than transform the annotation.",
-                raw.subtype
-            ));
-        }
-        let moved = crate::vector::clip::transformed_bounds(bounds, at);
-        dict.insert(
-            Name::from(b"Rect"),
-            Object::Array(vec![
-                Object::Real(moved.min.x),
-                Object::Real(moved.min.y),
-                Object::Real(moved.max.x),
-                Object::Real(moved.max.y),
-            ]),
-        );
-        let (dx, dy) = (moved.min.x - bounds.min.x, moved.min.y - bounds.min.y);
-        self.paste_geometry(dict, objects, dx, dy);
-        false
-    }
-
-    /// Re-bake a just-pasted markup at its geometry transformed by `at`,
-    /// folded into the paste's undo entry.
-    ///
-    /// Goes through the restyle/reshape regeneration route
-    /// ([`Self::regenerate_markup_appearance`]), then patches the result back
-    /// to the source's key set and order (`markup_rebake_keys`): the redraw
-    /// changes `/AP`, `/Rect`, the geometry keys and, under a scale, the
-    /// border width, and adds `/BS` only when no key held that width. The
-    /// redraw is disclosed, and so is that addition and a `/Square` or `/Circle` whose rotated
-    /// shape could only be ENCLOSED (§12.5.2: `/Rect` is axis-aligned).
-    fn rebake_pasted_markup(
-        &mut self,
-        annot_id: ObjId,
-        subtype: &str,
-        at: crate::vector::Matrix,
-        disclosures: &mut Vec<String>,
-    ) -> Result<(), EditError> {
-        let Some(Object::Dict(current)) = self.value(annot_id).cloned() else {
-            return Ok(());
-        };
-        let read = {
-            let graph = self.graph();
-            annot_author::spec_from_dict(&graph, &current).map(|spec| {
-                let dash = annot_author::read_border_dash(&graph, &current);
-                (spec, dash)
-            })
-        };
-        let Ok((spec, dash)) = read else {
-            disclosures.push(format!(
-                "paste: the /{subtype} annotation was placed where it was copied from -- its geometry could not be read back to rotate or scale it."
-            ));
-            return Ok(());
-        };
-        let (moved, enclosed) = annot_author::transform_spec(&spec, at);
-        let authored = annot_author::build_appearance_opts(
-            &moved,
-            &annot_author::AppearanceOptions::new(
-                self.quad_point_order,
-                dash,
-                annot_author::is_highlighter(&current),
-            ),
-        );
-        let mut regen = self.regenerate_markup_appearance(annot_id, &current, authored)?;
-        let added = self.keep_markup_source_keys(
-            &current,
-            &mut regen.updated,
-            &markup_rebake_keys::Rewrites::default(),
-        );
-        self.commit_regenerated_markup(annot_id, regen, CommandKind::PasteObjects);
-        if !self.coalesce_last(2, CommandKind::PasteObjects) {
-            disclosures.push(format!(
-                "paste: undoing the /{subtype} annotation's paste takes two steps -- the paste and its redraw could not be grouped."
-            ));
-        }
-        disclosures.push(format!(
-            "paste: the /{subtype} annotation was rotated or scaled, so pdfcer REDREW its appearance from its geometry; every key it does not draw from was carried unchanged."
-        ));
-        if added == markup_rebake_keys::AddedKey::BorderStyle {
-            disclosures.push(format!(
-                "paste: the /{subtype} annotation was scaled, so its border width changed, and it named its width in neither /BS nor /Border -- pdfcer ADDED a /BS entry to record the new width (ISO 32000-1 12.5.4)."
-            ));
-        }
-        if enclosed && (at.b != 0.0 || at.c != 0.0) {
-            disclosures.push(format!(
-                "paste: a /{subtype} annotation cannot express a rotation -- its geometry is an axis-aligned rectangle (ISO 32000-1 12.5.2 /Rect), so the pasted one ENCLOSES the rotated shape rather than being it."
-            ));
-        }
-        Ok(())
-    }
-
-    /// Move a pasted annotation's geometry keys by the same offset as its
-    /// `/Rect`, as [`Self::move_annotation`] does. A key held by reference
-    /// (an object this paste is writing) is rewritten in that object, so the
-    /// paste adds no orphan.
-    fn paste_geometry(&self, dict: &mut Dict, objects: &mut [ObjectWrite], dx: f64, dy: f64) {
-        let resolve = |o: &Object| match o {
-            Object::Reference(r) => objects
-                .iter()
-                .find(|w| w.id == *r)
-                .and_then(|w| w.after.clone())
-                .unwrap_or_else(|| self.graph().resolve(o).clone()),
-            other => other.clone(),
-        };
-        let moved = translated_geometry(dict, &resolve, dx, dy);
-        for (key, value) in moved {
-            let held = dict.get(key).and_then(Object::as_reference);
-            match objects.iter_mut().find(|w| Some(w.id) == held) {
-                Some(write) => write.after = Some(value),
-                None => {
-                    dict.insert(Name::from(key), value);
-                }
-            }
-        }
+        let order = self.quad_point_order;
+        paste_annot::paste_raw_annotation(self, order, page_index, raw, at, disclosures)
+            .map_err(EditError::from)
     }
 
     /// Every `/NM` among `page_id`'s annotations (§12.5.2 Table 164).
     fn page_annotation_names(&self, page_id: ObjId) -> Vec<Vec<u8>> {
         pdfcer_forms::verbs::paste_dr::page_annotation_names(&self.core, page_id)
-    }
-
-    /// Whether a carried annotation's `/Dest` or `/A` names something that
-    /// exists in THIS document.
-    ///
-    /// Deliberately conservative: an explicit destination array whose first
-    /// element is a page reference resolves only if that object is a page
-    /// here, and a named destination resolves only if the name is in this
-    /// document's name tree. Anything it cannot decide is treated as NOT
-    /// resolving — dropping a target that would have worked is a visible,
-    /// recoverable disappointment; planting one that does not is a link the
-    /// operator trusts and that silently fails.
-    ///
-    /// Only a `/Dest` or a `/GoTo` action's `/D` names a target in this
-    /// document (§12.6.4.2). Every other action (`/URI`, `/Launch`, a
-    /// `/GoToR` into another file, a script) is not bound to the source
-    /// document and resolves as itself.
-    fn destination_resolves(&self, dict: &Dict) -> bool {
-        let graph = self.graph();
-        let action = dict
-            .get(b"A")
-            .map(|a| graph.resolve(a))
-            .and_then(Object::as_dict);
-        let goto = action.is_some_and(|a| {
-            matches!(a.get(b"S").map(|s| graph.resolve(s)), Some(Object::Name(n)) if n.as_bytes() == b"GoTo")
-        });
-        if !dict.contains_key(b"Dest") && !goto {
-            return true;
-        }
-        let dest = dict
-            .get(b"Dest")
-            .or_else(|| action.and_then(|a| a.get(b"D")))
-            .map(|d| graph.resolve(d));
-        match dest {
-            // A named destination: resolves only if this document has it.
-            Some(Object::String(name)) => self.named_destination_exists(name),
-            Some(Object::Name(name)) => self.named_destination_exists(name.as_bytes()),
-            // An explicit destination: its first element must be a page here.
-            Some(Object::Array(items)) => {
-                items
-                    .first()
-                    .and_then(Object::as_reference)
-                    .is_some_and(|page| {
-                        self.page_slots()
-                            .map(|slots| slots.iter().any(|s| s.id == page))
-                            .unwrap_or(false)
-                    })
-            }
-            _ => false,
-        }
-    }
-
-    /// Whether this document's `/Names /Dests` tree holds `name`.
-    ///
-    /// A `/Kids` (multi-level) tree answers **false** rather than walking it:
-    /// the only consumer is the conservative check above, where an
-    /// undecidable answer must be "does not resolve". Reporting a link as
-    /// unresolvable when it would have worked costs the operator a visible,
-    /// recoverable disappointment; the other way round costs them a link they
-    /// trust and that silently fails.
-    fn named_destination_exists(&self, name: &[u8]) -> bool {
-        let Some(catalog_id) = self.graph().catalog_id() else {
-            return false;
-        };
-        let Some(Object::Dict(catalog)) = self.value(catalog_id).cloned() else {
-            return false;
-        };
-        let Some(names) = self.deref_dict(catalog.get(b"Names")) else {
-            return false;
-        };
-        let Some(node) = self.deref_dict(names.get(b"Dests")) else {
-            return false;
-        };
-        if node.contains_key(b"Kids") {
-            return false;
-        }
-        match self.deref_value(node.get(b"Names")) {
-            Some(Object::Array(arr)) => arr
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .any(|pair| matches!(pair, [Object::String(k), _] if k == name)),
-            _ => false,
-        }
     }
 
     /// Place the clip's annotations on `page_index`, transformed by `at`
@@ -11514,7 +11193,7 @@ fn unthreaded_reply_disclosure(clip: &crate::vector::ObjectClip) -> Option<Strin
 
 /// Keys a raw clip annotation carries as a `null` marker and the paste
 /// removes, counted in [`PasteOutcome::dropped_keys`].
-const PASTE_DROPPED_ANNOT_KEYS: &[&[u8]] = &[b"StructParent", b"Popup", b"IRT"];
+const PASTE_DROPPED_ANNOT_KEYS: &[&[u8]] = paste_annot::PASTE_DROPPED_ANNOT_KEYS;
 
 /// [`PasteOutcome::dropped_keys`] for `clip`: read from the clip alone, so
 /// the verb and [`EditSession::paste_preview`] report the same counts.

@@ -16,6 +16,7 @@ use crate::dimension::{AUTHORED_ANNOT_KEYS, AUTHORED_MEASURE_KEY, DimensionId};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::vector::clip::RawAnnotation;
 use crate::vector::{ClipAnnotation, Matrix};
+use pdfcer_vector::verbs::paste_annot::place_pasted_rect;
 
 /// The copied group's drawing settings, compared against the destination's.
 type Drawing = (
@@ -84,7 +85,7 @@ impl EditSession {
                 }
             }
         } else {
-            self.place_pasted_rect(raw, &mut dict, &mut objects, at, disclosures);
+            place_pasted_rect(&self.core, raw, &mut dict, &mut objects, at, disclosures);
         }
         if !dict.contains_key(b"OC")
             && let Some(oc) = authored.get(b"OC")
