@@ -208,15 +208,13 @@ impl TextEditsMut<'_> {
         leaf_index: usize,
         before_runs: &[usize],
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::SplitTextObject,
+        pdfcer_vector::verbs::text_runs::split_text_object_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                super::plan_text_split(stream, model, object_index, before_runs)
-            },
+            before_runs,
         )
+        .map_err(EditError::from)
     }
 
     /// [`Self::text_object_split_plan`] for a text object inside a form
@@ -236,9 +234,12 @@ impl TextEditsMut<'_> {
         leaf_index: usize,
         granularity: crate::vector::SplitGranularity,
     ) -> Result<(Vec<usize>, Vec<String>), EditError> {
-        let this = &mut *self.session;
-        let (leaf, _form) = this.form_leaf_at(page_index, leaf_index)?;
-        let text = super::vector_object_as_text(&leaf.object, leaf_index)?;
-        Ok(super::split_plan_of(text, granularity))
+        pdfcer_vector::verbs::text_runs::text_object_split_plan_in_form(
+            &mut *self.session,
+            page_index,
+            leaf_index,
+            granularity,
+        )
+        .map_err(EditError::from)
     }
 }

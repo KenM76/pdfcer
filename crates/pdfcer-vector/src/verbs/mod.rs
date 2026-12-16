@@ -26,6 +26,7 @@ pub mod resources;
 pub mod restack;
 pub mod stroke_style;
 pub mod surgery;
+pub mod text_runs;
 pub mod transform;
 
 use pdfcer_model::content::ContentError;

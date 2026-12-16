@@ -32,18 +32,15 @@ impl TextEditsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::MoveTextRun,
+        pdfcer_vector::verbs::text_runs::move_text_run_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let text = EditSession::leaf_as_text(model, object_index)?;
-                Ok(crate::vector::plan_move_text_run(
-                    stream, text, run_index, dx, dy,
-                )?)
-            },
+            run_index,
+            dx,
+            dy,
         )
+        .map_err(EditError::from)
     }
 
     /// [`Self::move_text_runs`] for a text object inside a form XObject — the
@@ -61,18 +58,15 @@ impl TextEditsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::MoveTextRun,
+        pdfcer_vector::verbs::text_runs::move_text_runs_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let text = EditSession::leaf_as_text(model, object_index)?;
-                Ok(crate::vector::plan_move_text_runs(
-                    stream, text, runs, dx, dy,
-                )?)
-            },
+            runs,
+            dx,
+            dy,
         )
+        .map_err(EditError::from)
     }
 
     /// **Delete one text run inside a form XObject** — the form-scoped twin of
@@ -104,17 +98,12 @@ impl TextEditsMut<'_> {
         leaf_index: usize,
         run_index: usize,
     ) -> Result<FormSurgeryOutcome, EditError> {
-        let this = &mut *self.session;
-        this.form_surgery_inner(
-            CommandKind::DeleteTextRun,
+        pdfcer_vector::verbs::text_runs::delete_text_run_in_form(
+            &mut *self.session,
             page_index,
             leaf_index,
-            |stream, model, object_index| {
-                let text = EditSession::leaf_as_text(model, object_index)?;
-                Ok(crate::vector::plan_delete_text_run(
-                    stream, text, run_index,
-                )?)
-            },
+            run_index,
         )
+        .map_err(EditError::from)
     }
 }

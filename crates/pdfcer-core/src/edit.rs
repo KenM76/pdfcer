@@ -219,6 +219,7 @@ pub use pdfcer_vector::outcome::{
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::surgery;
+use pdfcer_vector::verbs::text_runs::{run_span, vector_object_as_text};
 mod apply_fixup;
 mod apply_fixup_steps;
 mod hairlines;
@@ -4082,98 +4083,6 @@ fn find_pattern_matches(hay: &str, pattern: &str, case_insensitive: bool) -> Vec
     out
 }
 
-/// Run `run_index`'s show-operator span, or the out-of-range refusal.
-fn run_span(
-    text: &crate::vector::TextObject,
-    run_index: usize,
-) -> Result<crate::span::ByteSpan, crate::vector::VectorEditError> {
-    text.runs.get(run_index).map(|r| r.bytes).ok_or(
-        crate::vector::VectorEditError::TextRunOutOfRange {
-            index: run_index,
-            count: text.runs.len(),
-        },
-    )
-}
-
-/// Narrow a selectable [`VectorObject`](crate::vector::VectorObject) to a
-/// **path** for the move / drag-node surgeries, or name the refusal.
-///
-/// Text and image/form objects are selectable-for-delete but not
-/// path-operand editable in the 9c-min cut (decision 011 §2.1) — moving them
-/// needs `Tm`/`cm`-operand surgery, a different operator family, deferred to
-/// a fast-follow. Deletion does not go through this narrowing (it is a pure
-/// byte-span removal that works on any kind).
-/// Narrow a decomposed object to a TEXT object, or refuse by name.
-///
-/// The mirror of the path narrowing the node verbs use, and it reuses its
-/// [`NotAPath`](crate::vector::VectorEditError::NotAPath) variant rather
-/// than minting a `NotAText`: the variant already carries the index and the
-/// kind that WAS found, which is the information the caller needs, and one
-/// message shape for "you pointed a typed verb at the wrong object kind" is
-/// easier to act on than two that differ only in which kind was wanted.
-/// The split planner [`EditSession::split_text_object`] and its preflight
-/// share, so the two cannot disagree.
-fn plan_text_split(
-    stream: &crate::content::ContentStream,
-    model: &crate::vector::PageObjects,
-    object_index: usize,
-    before_runs: &[usize],
-) -> Result<crate::vector::PlannedEdit, EditError> {
-    let count = model.objects.len();
-    let obj = model.objects.get(object_index).ok_or(
-        crate::vector::VectorEditError::ObjectOutOfRange {
-            index: object_index,
-            count,
-        },
-    )?;
-    let text = vector_object_as_text(obj, object_index)?;
-    Ok(crate::vector::plan_split_text_object(
-        stream,
-        text,
-        before_runs,
-    )?)
-}
-
-/// The cuts and disclosures [`EditSession::text_object_split_plan`] and its
-/// form twin return for `text`.
-fn split_plan_of(
-    text: &crate::vector::TextObject,
-    granularity: crate::vector::SplitGranularity,
-) -> (Vec<usize>, Vec<String>) {
-    let points = crate::vector::text_object_split_points(text, granularity);
-    let mut disclosures = Vec::new();
-    if matches!(granularity, crate::vector::SplitGranularity::Line) {
-        disclosures.push(format!(
-            "split: pdfcer inferred {} line break(s) among this text object's {} show \
-             operator(s) from baselines and spacing — the file does not record where its \
-             lines are (ISO 32000-1 14.8). Consecutive operators on one baseline were kept \
-             in one piece unless more than one line height of clear space, or a jump back \
-             of more than half a line height, separated them; every baseline change starts \
-             a new one.",
-            points.len(),
-            text.runs.len()
-        ));
-    }
-    (points, disclosures)
-}
-
-fn vector_object_as_text(
-    obj: &crate::vector::VectorObject,
-    index: usize,
-) -> Result<&crate::vector::TextObject, crate::vector::VectorEditError> {
-    match obj {
-        crate::vector::VectorObject::Text(t) => Ok(t),
-        crate::vector::VectorObject::Path(_) => Err(crate::vector::VectorEditError::NotAPath {
-            index,
-            kind: "path",
-        }),
-        crate::vector::VectorObject::Image(_) => Err(crate::vector::VectorEditError::NotAPath {
-            index,
-            kind: "image",
-        }),
-    }
-}
-
 /// What [`EditSession::unshare_form`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnshareFormReport {
@@ -6473,30 +6382,7 @@ impl EditSession {
         model: &crate::vector::PageObjects,
         object_index: usize,
     ) -> Result<&crate::vector::TextObject, crate::vector::VectorEditError> {
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        vector_object_as_text(obj, object_index)
-    }
-
-    /// Content surgery inside a form XObject (decision 076: in place,
-    /// disclosed); see `pdfcer_vector::verbs::surgery::form_surgery_extras`.
-    fn form_surgery_inner(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        leaf_index: usize,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-            usize,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        surgery::form_surgery_inner(self, kind, page_index, leaf_index, plan)
+        pdfcer_vector::verbs::text_runs::object_as_text(model, object_index)
     }
 
     /// A leaf and the form it sits in, or the out-of-range refusal.
@@ -6542,20 +6428,6 @@ impl EditSession {
             form_dict,
             new_content,
         )
-    }
-
-    /// Plan a vector edit against the page's current content and commit it
-    /// under `kind`; returns the planner's disclosures.
-    fn vector_surgery(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &crate::vector::PageObjects,
-        ) -> Result<crate::vector::PlannedEdit, EditError>,
-    ) -> Result<Vec<String>, EditError> {
-        surgery::vector_surgery(self, kind, page_index, plan)
     }
 
     /// The staged span of `id` when this session has rewritten it, `None`

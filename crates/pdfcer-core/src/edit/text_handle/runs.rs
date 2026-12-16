@@ -31,20 +31,13 @@ impl TextEditsMut<'_> {
         object_index: usize,
         run_index: usize,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::DeleteTextRun, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let text = vector_object_as_text(obj, object_index)?;
-            Ok(crate::vector::plan_delete_text_run(
-                stream, text, run_index,
-            )?)
-        })
+        pdfcer_vector::verbs::text_runs::delete_text_run(
+            &mut *self.session,
+            page_index,
+            object_index,
+            run_index,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Cut the text object at `object_index` into several**, so each piece
@@ -99,10 +92,13 @@ impl TextEditsMut<'_> {
         object_index: usize,
         before_runs: &[usize],
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::SplitTextObject, page_index, |stream, model| {
-            plan_text_split(stream, model, object_index, before_runs)
-        })
+        pdfcer_vector::verbs::text_runs::split_text_object(
+            &mut *self.session,
+            page_index,
+            object_index,
+            before_runs,
+        )
+        .map_err(EditError::from)
     }
 
     /// Whether [`Self::split_text_object`] would refuse to cut before
@@ -139,18 +135,13 @@ impl TextEditsMut<'_> {
         object_index: usize,
         before_runs: &[usize],
     ) -> Result<Option<crate::vector::VectorEditError>, EditError> {
-        let this = &mut *self.session;
-        use crate::vector::VectorEditError as V;
-        match this.vector_surgery_inner(None, page_index, |stream, model| {
-            plan_text_split(stream, model, object_index, before_runs)
-        }) {
-            Ok(_) => Ok(None),
-            Err(EditError::VectorEdit(e @ (V::ObjectOutOfRange { .. } | V::NotAPath { .. }))) => {
-                Err(e.into())
-            }
-            Err(EditError::VectorEdit(refusal)) => Ok(Some(refusal)),
-            Err(other) => Err(other),
-        }
+        pdfcer_vector::verbs::text_runs::text_object_split_refusal(
+            &mut *self.session,
+            page_index,
+            object_index,
+            before_runs,
+        )
+        .map_err(EditError::from)
     }
 
     /// Where a bulk [`Self::split_text_object`] would cut, and what pdfcer
@@ -177,17 +168,13 @@ impl TextEditsMut<'_> {
         object_index: usize,
         granularity: crate::vector::SplitGranularity,
     ) -> Result<(Vec<usize>, Vec<String>), EditError> {
-        let this = &mut *self.session;
-        let model = this.objects_mut().page_objects(page_index)?;
-        let count = model.objects.len();
-        let obj = model.objects.get(object_index).ok_or(
-            crate::vector::VectorEditError::ObjectOutOfRange {
-                index: object_index,
-                count,
-            },
-        )?;
-        let text = vector_object_as_text(obj, object_index)?;
-        Ok(split_plan_of(text, granularity))
+        pdfcer_vector::verbs::text_runs::text_object_split_plan(
+            &mut *self.session,
+            page_index,
+            object_index,
+            granularity,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Move ONE text run** — one show operator — inside a text object by a
@@ -233,20 +220,15 @@ impl TextEditsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveTextRun, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let text = vector_object_as_text(obj, object_index)?;
-            Ok(crate::vector::plan_move_text_run(
-                stream, text, run_index, dx, dy,
-            )?)
-        })
+        pdfcer_vector::verbs::text_runs::move_text_run(
+            &mut *self.session,
+            page_index,
+            object_index,
+            run_index,
+            dx,
+            dy,
+        )
+        .map_err(EditError::from)
     }
 
     /// **Set a text run's width** on the page, in points, by adjusting its
@@ -464,19 +446,14 @@ impl TextEditsMut<'_> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, EditError> {
-        let this = &mut *self.session;
-        this.vector_surgery(CommandKind::MoveTextRun, page_index, |stream, model| {
-            let count = model.objects.len();
-            let obj = model.objects.get(object_index).ok_or(
-                crate::vector::VectorEditError::ObjectOutOfRange {
-                    index: object_index,
-                    count,
-                },
-            )?;
-            let text = vector_object_as_text(obj, object_index)?;
-            Ok(crate::vector::plan_move_text_runs(
-                stream, text, runs, dx, dy,
-            )?)
-        })
+        pdfcer_vector::verbs::text_runs::move_text_runs(
+            &mut *self.session,
+            page_index,
+            object_index,
+            runs,
+            dx,
+            dy,
+        )
+        .map_err(EditError::from)
     }
 }
