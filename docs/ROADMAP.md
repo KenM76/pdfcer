@@ -116,7 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 898.0 — object paste, unshare-form and set-object-layer leave `edit.rs` for `pdfcer-vector` (`X161`) — SHIPPED `5aaa9dee`, `df4a72f9`, `465061f3`, `6223a89d`, 2026-12-16 (1941st filing); unreleased
+### `v0.198.0` PUBLISHED, 2026-12-16 (1943rd filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.198.0` is on `98619b71` (the 1942nd filing; bump `fb8d462c`), pushed. **CI:** run `49728193318` green on `98619b71`. **Carries** (`v0.197.0..v0.198.0`): Passes `879.0`-`898.0`; their 20 Shipped headings now read "released in `v0.198.0`".
+- **Portable:** `D:\builds\pdfcer-20261216-0041-98619b7`; `pdfcer.exe` 58,818,048 B, total 74,768,270 B; revision `v0.198.0`, not dirty. Fresh-folder smoke passed: `--version` 0.198.0; `inspect`; `render-page` PNG 5,712 B (`hello.pdf`, page 1); `rotate 90`; `merge` of two files.
+- **GitHub release** "pdfcer v0.198.0": 8 assets, `gh-release.py` PASS. `pdfcer-v0.198.0-windows-x64.zip` 35,111,185 B; `ocr-addon-ocrs.zip` 11,352,337 B (rebuilt, byte-identical to `v0.197.0`'s). `ocr-addon-ocrcer.zip` 3,789,155 B and `ocr-addon-tesseract.zip` 4,483,685 B re-uploaded byte-identical from `v0.197.0` (sha256 files verified).
+- **OneDrive:** `pdfcer1` = 0.198.0 (exe, licences, README, `models/paddle`, `ocr-addons` ocrs + tesseract zips, `VERSION.txt`; `userdata` and `models/paddle-vl` kept); `pdfcer2` keeps 0.197.0; the next release writes `pdfcer2`.
+- **`verify-release.py`:** ok except the standing "working tree clean" exception (untracked agent-memory files).
+- **Channel:** no notice written for this release (no GUI-facing change; core API paths unchanged). `FEATURES.md`: no change. No release in flight.
+
+### Pass 898.0 — object paste, unshare-form and set-object-layer leave `edit.rs` for `pdfcer-vector` (`X161`) — SHIPPED `5aaa9dee`, `df4a72f9`, `465061f3`, `6223a89d`, 2026-12-16 (1941st filing); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235 (host-trait pattern). Public paths unchanged.
 - **Moved:** object paste body -> `pdfcer-vector` over a new `PasteHost` trait plus `PasteError` (core implements it in `edit/paste_host.rs`) (`5aaa9dee`); `unshare_form` and `set_objects_layer` with helpers -> `pdfcer-vector` (`verbs/unshare.rs`, `verbs/layer.rs`) (`df4a72f9`). `ObjectEditError` gains five variants mapped 1:1 to `EditError`; two structure-baseline entries dropped. `465061f3` rustfmt and trims `unshare_form` under 80 lines; `6223a89d` clippy fixes. **Core production lines 49,433 -> 48,930 (-503).**
@@ -124,14 +133,14 @@ Engineer-reported. Decisions 230, 234, 235 (host-trait pattern). Public paths un
 - **Verify (engineer-reported):** combined verify on HEAD `6223a89d`, all 40 steps green; gates code-structure, cross-cutting, core-api-verbs green. No pub surface change; `FEATURES.md` unchanged (`xc: none "internal refactor"`).
 - **Skipped (measured, each under the 150 net-line bar):** search (~137), `add_image` (~143), encryption (~125). Annotation authoring blocked: `MarkupOptions` and its errors live in core.
 
-### Pass 897.0 — block-text, recognised-block, text-run delete / move / split / width / merge verbs leave core (`X161`) — SHIPPED `a8a93c1c`, `74cb9f1b`, `16bbbc3f`, `2a907993`, `dd519552`, 2026-12-15 (1940th filing; moved from Backlog); unreleased
+### Pass 897.0 — block-text, recognised-block, text-run delete / move / split / width / merge verbs leave core (`X161`) — SHIPPED `a8a93c1c`, `74cb9f1b`, `16bbbc3f`, `2a907993`, `dd519552`, 2026-12-15 (1940th filing; moved from Backlog); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** block-text and recognised-block edits -> `pdfcer-text-edit` (`a8a93c1c`); text-run delete / move / split, page and in-form -> `pdfcer-vector` (`74cb9f1b`); run width and merge -> `pdfcer-text-edit` (`16bbbc3f`). `2a907993` struct-update initializer fix; `dd519552` unlinks intra-doc targets the moves left out of scope.
 - **A/B (engineer-reported):** 897 CLI cases (text-run-delete / move / merge / width, text-object-split, edit-block-text, plus read-only checks): 0 mismatches base-vs-head, 0 base-vs-base; 62 `--verify-undo` runs all `undo_verified=1`.
 - **Residue:** see the Backlog "still unmoved" line (`object_handle/clip` not covered by the commits above).
 
-### Pass 896.0 — Bates and header / footer stamping, annotation paste, opacity and marker restyle leave core (`X161`) — SHIPPED `6618633c`, `3eb67488`, `ffacc687`, `df0c4667`, 2026-12-15 (1940th filing; moved from Backlog); unreleased
+### Pass 896.0 — Bates and header / footer stamping, annotation paste, opacity and marker restyle leave core (`X161`) — SHIPPED `6618633c`, `3eb67488`, `ffacc687`, `df0c4667`, 2026-12-15 (1940th filing; moved from Backlog); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** Bates and header / footer stamping -> `pdfcer-pageops` (`6618633c`); annotation paste -> `pdfcer-vector` (`3eb67488`); annotation opacity and marker restyle -> `pdfcer-vector` (`ffacc687`; adds a `pdfcer-3d-annot` dependency to `pdfcer-vector`); `df0c4667` intra-doc link fix.
@@ -139,48 +148,48 @@ Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Skipped as tangled (measured):** `optimize` trio (no host trait), `content_mark`, `markup_snap`, `markup_respan`, `annot_burn`, `ink_manager`.
 - **Combined with `897.0`:** core production lines 51,447 -> 49,433 (-2,014). Verify on HEAD `df0c4667`: all 40 steps green (rustfmt, clippy `-D warnings`, rustdoc with broken-link denial, workspace tests incl. `pdfcer-ocr` and `pdfcer-3d-annot`, Python gates code-structure, cross-cutting, core-api-verbs, suite-name-absent). No pub surface change; `cargo tree` unchanged for core / render (no GUI or network deps).
 
-### Pass 895.0 — the OCR-layer session verbs move to `pdfcer-ocr` (`X161`) — SHIPPED `818d7e0b`, `4545986a`, 2026-12-15 (1939th filing; moved from Backlog); unreleased
+### Pass 895.0 — the OCR-layer session verbs move to `pdfcer-ocr` (`X161`) — SHIPPED `818d7e0b`, `4545986a`, 2026-12-15 (1939th filing; moved from Backlog); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235 (the decision-235 host-trait pattern). Public paths unchanged.
 - **Moved:** `add_ocr_layer`, `remove_ocr_layer` and their helpers -> `crates/pdfcer-ocr/src/verbs.rs` behind a host trait; core keeps one-line delegators. `4545986a` qualifies the `SessionHost` intra-doc link. **Core 51,812 -> 51,447 (-365).**
 - **A/B (engineer-reported, WEAK):** 86 CLI `ocr` cases, 0 mismatches base-vs-head after path normalisation. Weak because no OCR models ship, so every case stops at the no-models refusal; the moved logic is covered by unit tests (`pdfcer-ocr` 152 + 4 passed).
 - **Skipped (measured; each nets under the 150-line bar while its shared machinery stays in core):** `print_ready` 395 (`fork_for_print`, `burn_page`); `deskew` 328 (`resample_encode`, `redact_image`); `optimize_fragments` / `smooth` / `budget` 241; Bates 167 (`write_page_labels`, `check_page_stamp`); annotation paste ~270; annotation authoring ~560 (`annot_author` lives in `pdfcer-forms`). The annotation, page-label, Bates, paste and optimize items continue as Backlog `Pass 896.0`.
 
-### Pass 891.0 — in-form paint / transform, stroke-style, restack and group / ungroup verbs move to `pdfcer-vector` (`X161`) — SHIPPED `8d241688`, `7197c294`, `27b6392e`, `cd5693ea`, 2026-12-15 (1939th filing; moved from Backlog); unreleased
+### Pass 891.0 — in-form paint / transform, stroke-style, restack and group / ungroup verbs move to `pdfcer-vector` (`X161`) — SHIPPED `8d241688`, `7197c294`, `27b6392e`, `cd5693ea`, 2026-12-15 (1939th filing; moved from Backlog); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved** (`pdfcer-vector`, `src/verbs/`: `form_transform`, `form_paint`, `resources`, `stroke_style`, `restack`, `group`, over `ObjectHost`): in-form paint and transform `8d241688` (276 freed on its base); stroke-style and restack `7197c294` (261); group / ungroup `27b6392e` (174); gate fixes `cd5693ea` (docs, fmt, saturating arithmetic). New error variants `FormInheritsResources` and `Group`, mapped exhaustively in `object_handle/error.rs`; `page_edit_command` is now a provided method over a required `page_edit_command_with`; dead `resolve_moves` and `form_surgery_extras` removed.
 - **A/B (engineer-reported):** 364 cases (`restack-objects`, `set-object-stroke-style`, `group-objects`, `ungroup-form`, `set-object-paint`, `object-transform`, on ce dimensions and ordinary objects, incl. `--leaf`, refusals, `--verify-undo`): base-vs-base 0, base-vs-head 0 mismatches (141 exit 0, 223 identical refusals), `/ID` and dates stripped. **Harness pitfall:** different output file names per side plus unnormalised backslash paths gave a false 141 mismatches on both comparisons; use identical output names.
 - **Skipped (carried):** the text-edit group (`text_form_reshape`, `block_text`, `recognised_block`, ~360) and `object_handle/clip` (~175) continue as Backlog `Pass 897.0`.
 
-### Pass 894.0 — EMF / SVG / page-artwork placing, XFA materialization and the PDF/A action strip leave core (`X161`) — SHIPPED `3d4562bf`, `5917607e`, `645f06b0`, `bbdc7dda`, `7492abf1`, `1da2cd1b`, 2026-12-15 (1938th filing); unreleased
+### Pass 894.0 — EMF / SVG / page-artwork placing, XFA materialization and the PDF/A action strip leave core (`X161`) — SHIPPED `3d4562bf`, `5917607e`, `645f06b0`, `bbdc7dda`, `7492abf1`, `1da2cd1b`, 2026-12-15 (1938th filing); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** EMF, SVG and page-artwork placing -> `pdfcer-import` (`PlaceHost`, `3d4562bf`); XFA materialization and field writing -> `pdfcer-xfa` (`XfaHost`, `5917607e`); PDF/A action strip -> `pdfcer-preflight` (`bbdc7dda`). `645f06b0`, `7492abf1` rustfmt; `1da2cd1b` dropped 8 intra-doc links that no longer resolve. **Core 53,528 -> 51,812 (-1,716).**
 - **A/B (engineer-reported):** 55 cases (add-emf, add-svg, place-stamp, xfa-materialize, to-pdfa; bad / encrypted / signed / UR3 / no-XFA / undo / `--json`), 0 mismatches after normalising PDF/A IDs and dates.
 - **Tests:** core 700 unit + 3,731 integration + 80 doc; cli 137 + 1,238; import 125; xfa 271; preflight 97; session 10; all pass.
 
-### Pass 893.0 — PDF/UA writes, preflight fix-up steps and the PDF/A widget-appearance step leave core (`X161`) — SHIPPED `72cb2813`, `e719eb6c`, `e28b4167`, `326b588c`, `020c0129`, `db2ed042`, 2026-12-15 (1938th filing); unreleased
+### Pass 893.0 — PDF/UA writes, preflight fix-up steps and the PDF/A widget-appearance step leave core (`X161`) — SHIPPED `72cb2813`, `e719eb6c`, `e28b4167`, `326b588c`, `020c0129`, `db2ed042`, 2026-12-15 (1938th filing); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** PDF/UA title and identification writes -> `pdfcer-preflight` (`72cb2813`); preflight fix-up step bodies -> `pdfcer-preflight` (`e719eb6c`; the downsample step stays in core behind a host method because preflight -> optimize would be a cycle); PDF/A widget-appearance step -> `pdfcer-forms` (`e28b4167`; dead `foreign_button.rs` and two helpers deleted). Follow-ups `326b588c` (module order), `020c0129` (saturating arithmetic instead of a file-wide allow), `db2ed042` (rustdoc links, fmt). **Core -780 (worker branch 54,715 -> 53,935).**
 - **A/B (engineer-reported):** 396 cases (fix-pdfua, to-pdfa, preflight `--fix`, fix-hairlines, spot-to-process, alias-ink, convert-pdfx over 33 fixtures incl. the not-a-pdf refusal): rc / stdout / stderr identical everywhere. 16 `to-pdfa` output hashes differ and base-vs-base differs the same way (PDF/A file ID / date non-determinism). `print_ready`, `deskew` not attempted.
 
-### Pass 892.0 — object-discard planning, staging and the optimize run fold move to `pdfcer-optimize` (`X161`) — SHIPPED `a3b92b97`, `cd372b2a`, 2026-12-15 (1938th filing; moved from Backlog); unreleased
+### Pass 892.0 — object-discard planning, staging and the optimize run fold move to `pdfcer-optimize` (`X161`) — SHIPPED `a3b92b97`, `cd372b2a`, 2026-12-15 (1938th filing; moved from Backlog); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** object-discard planning and staging (`a3b92b97`); optimize run fold, gate, discard and unembed planning (`cd372b2a`). **Core 54,715 -> 54,308 (-407).**
 - **A/B (engineer-reported):** 616 cases, 0 mismatches.
 - **Skipped (measured):** `optimize_fragments` / `smooth` / `budget` need an ~8-method host; carried to Backlog `Pass 895.0`.
 
-### Pass 890.0 — the radio-widget regroup moves to `pdfcer-forms` (`X161`) — SHIPPED `8c22fd82`, `839c1c84`, `c0b045cf` (3 commits), 2026-12-15 (1937th filing, amended); unreleased
+### Pass 890.0 — the radio-widget regroup moves to `pdfcer-forms` (`X161`) — SHIPPED `8c22fd82`, `839c1c84`, `c0b045cf` (3 commits), 2026-12-15 (1937th filing, amended); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** radio-widget regroup into `pdfcer-forms` (`8c22fd82`, 456 net core lines). `839c1c84` rustfmt, `c0b045cf` rustdoc links.
 - **A/B (engineer-reported):** 418 `move-widget-to-field` cases (refusals included; `--verify-undo` and plain), 0 mismatches; base-vs-base 0.
 - **Not moved (measured):** `stroke_style` (~100), `form_paint`, `group` need a text-edit helper `pdfcer-vector` cannot depend on; `text_form_reshape` ~120, `block_text` 106, `recognised_block` 81, `text_capability` 62 are each under the 150-line bar. The remaining vector / text moves continue as Backlog `Pass 891.0`.
 
-### Pass 888.0 — PDF/A settlers and free-angle widget turns leave core (`X161`) — SHIPPED `fb8cf5b3`, `45f2e050`, `17603d1e`, `dc26aa9d` (4 commits), 2026-12-15 (1937th filing, amended); unreleased
+### Pass 888.0 — PDF/A settlers and free-angle widget turns leave core (`X161`) — SHIPPED `fb8cf5b3`, `45f2e050`, `17603d1e`, `dc26aa9d` (4 commits), 2026-12-15 (1937th filing, amended); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** PDF/A attachment keys and default colour-space settlers into `pdfcer-preflight` (`fb8cf5b3`, ~586 core lines); free-angle widget turn planning / writing into `pdfcer-forms` (`45f2e050`, ~236). `17603d1e` saturating arithmetic in the moved settlers; `dc26aa9d` dropped an unresolvable intra-doc link.
@@ -189,14 +198,14 @@ Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Skipped (measured):** `emf`, `svg`, `page_artwork` (~290 each; need an annot -> import edge and `MarkupOptions` out of core); `xfa_materialize` + `xfa_fields` (713; need a `pdfcer-xfa` session dependency); `print_ready`, `apply_fixup_steps`, `deskew`, `pdfua_title`, `pdfa_widgets`, `form_group` (287-395 each; need broader host plumbing).
 - **Combined verify (engineer-reported, merged tree after `c0b045cf`):** all CI python gates, rustfmt, `cargo deny`, workspace clippy `--all-targets --all-features`, rustdoc broken links, tests across 15 crates (35 green result lines): green. **Core production lines after `885.0`-`890.0`: 59,610 -> 54,715 = -4,895; `888.0` + `890.0` took 55,962 -> 54,715 = -1,247.**
 
-### Pass 889.0 — optimize clean-up planning and named-destination removal move to `pdfcer-optimize` (`X161`) — SHIPPED `d5818145`, `aa007693`, `4df98c61` (3 commits), 2026-12-15 (1937th filing); unreleased
+### Pass 889.0 — optimize clean-up planning and named-destination removal move to `pdfcer-optimize` (`X161`) — SHIPPED `d5818145`, `aa007693`, `4df98c61` (3 commits), 2026-12-15 (1937th filing); released in `v0.198.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** clean-up planning and named-destination removal into `pdfcer-optimize`; new layering edge `pdfcer-optimize` -> `pdfcer-pageops` recorded in `tools/crate-layering.toml`. About 171 core lines. `aa007693` and `4df98c61` are rustfmt.
 - **Partial, measured:** the handle directories proved mostly one-line delegators already; `compare_marks` needs several host traits (deferred, in `888.0`/`890.0` scope).
 - **Verify:** no separate A/B; covered by the core, cli and optimize tests (see the combined verify under `885.0`).
 
-### Pass 887.0 — stroke styles, group / ungroup and metadata-removal staging leave core (`X161`) — SHIPPED `7de09236`, `9c747bbd`, `10917bea`, `cf349628`, `ec3f6c77`, `a58a770b` (6 commits), 2026-12-15 (1937th filing); unreleased
+### Pass 887.0 — stroke styles, group / ungroup and metadata-removal staging leave core (`X161`) — SHIPPED `7de09236`, `9c747bbd`, `10917bea`, `cf349628`, `ec3f6c77`, `a58a770b` (6 commits), 2026-12-15 (1937th filing); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** stroke-style wrap and opacity-wrapper reuse (`7de09236`), group / ungroup outcomes, form shapes and resource merge (`9c747bbd`) into `pdfcer-vector`; metadata-removal staging into `pdfcer-attach` (`10917bea`). `cf349628` rustfmt, `ec3f6c77` clippy.
@@ -204,14 +213,14 @@ Engineer-reported. Decisions 230, 234, 235. Public paths unchanged.
 - **A/B (engineer-reported):** 569 cases, 0 mismatches; base-vs-base 0. Tests 6,136 passed, 0 failed.
 - **Core production lines:** 58,028 -> **56,778** (-1,250 = 58,028 - 56,778).
 
-### Pass 886.0 — the page-import pipeline moves to `pdfcer-pageops` (`X161`) — SHIPPED `48ad753d`, `c77283b6` (+ the move commits; hashes not supplied to this role), 2026-12-15 (1937th filing); unreleased
+### Pass 886.0 — the page-import pipeline moves to `pdfcer-pageops` (`X161`) — SHIPPED `48ad753d`, `c77283b6` (+ the move commits; hashes not supplied to this role), 2026-12-15 (1937th filing); released in `v0.198.0`
 
 Engineer-reported; filed as Backlog by the 1936th filing from `884.0`'s measurement. Decisions 230, 234, 235.
 - **Moved:** `merge_document`, `insert_pages`, the ce dimension and outline carry helpers into `pdfcer-pageops` over the existing `PageImportHost`. The pageops error gains an `Outline` variant (`48ad753d`). `c77283b6` renamed the moved carry-report structs off the `*Carry` pattern and dropped two stale cross-cutting-baseline lines.
 - **Bar:** was at least 150 net core lines; **651 net core lines freed** (bar met).
 - **A/B (engineer-reported):** 721 cases (merge-document, insert-pages, place-text control); 34 mismatches, all equal to the base-vs-base noise (AES-encrypted `enc-emptyuser.pdf` output varies run to run), 0 beyond noise. Tests 6,110 passed, 0 failed.
 
-### Pass 885.0 — layers, font embed command building, form appearance and password purge leave core (`X161`) — SHIPPED `a5b240d2`, `883ab7b4`, `6c117193`, `ced0b28b`, `e1e12da8` (5 commits), 2026-12-15 (1937th filing); unreleased
+### Pass 885.0 — layers, font embed command building, form appearance and password purge leave core (`X161`) — SHIPPED `a5b240d2`, `883ab7b4`, `6c117193`, `ced0b28b`, `e1e12da8` (5 commits), 2026-12-15 (1937th filing); released in `v0.198.0`
 
 Engineer-reported. Decisions 230, 234, 235. Public paths unchanged; core keeps one-line delegators.
 - **Moved:** layers into `pdfcer-attach` (`a5b240d2`); font embed / unembed command building into `pdfcer-fontsub` (`883ab7b4`); appearance regeneration, password purge and DR font promotion into `pdfcer-forms` (`6c117193`). `ced0b28b` rustfmt and the outcome-gate path; `e1e12da8` clippy and doc-link follow-ups. **Skipped:** Bates (entangled with page labels).
@@ -221,7 +230,7 @@ Engineer-reported. Decisions 230, 234, 235. Public paths unchanged; core keeps o
 - **Combined verify (engineer-reported, merged tree after `a58a770b` / `4df98c61`):** all CI python gates, rustfmt, `cargo deny`, workspace clippy `--all-targets --all-features`, rustdoc broken links, `cargo test --all-features` across forms, pageops, preflight, text-edit, import, vector, attach, fontsub, annot, core, cli, session, dimension, redact, optimize: green. **Core production lines after `885.0`-`889.0`: 59,610 -> 55,962 = -3,648.**
 - **`FEATURES.md`:** one Implemented row added, the `886.0` Planned row replaced by one for `888.0` / `890.0` (`xc: none`).
 
-### Pass 884.0 — field flattening and the page-overlay helpers leave `pdfcer-core` (`X161`) — SHIPPED `9a8b9a0d`, `9a7dae54`, `a7123b6e` (3 commits), 2026-12-15 (1936th filing); unreleased
+### Pass 884.0 — field flattening and the page-overlay helpers leave `pdfcer-core` (`X161`) — SHIPPED `9a8b9a0d`, `9a7dae54`, `a7123b6e` (3 commits), 2026-12-15 (1936th filing); released in `v0.198.0`
 
 Engineer-reported; this role had no shell and checked no git state, CI or backups. Decisions 230, 234, 235. Public paths unchanged. Reasoning is in the commit messages.
 - **Moved:** `flatten_fields`, its burn planning, the placement matrix and `FlattenOutcome` into `pdfcer_forms::verbs::flatten` (generic over the session host); the page-resource and overlay helpers every burning verb shares (inherited resources, free resource name, contents append, XObject registration) into the new `pdfcer_session::page_overlay`. Core keeps the public contract docs and one-line delegators; `FormEditError` maps onto `EditError` variant for variant through the existing exhaustive `From`. Structure baseline lowered.
@@ -232,7 +241,7 @@ Engineer-reported; this role had no shell and checked no git state, CI or backup
 - **Verify (engineer-reported, combined, on HEAD `a7123b6e` with `879.0`-`883.0`):** rustfmt; gates `suite-name-absent`, `control-bytes`, `cross-cutting`, `code-structure`, `outcome-disclosed`, `core-api-verbs`, `cited-commits-exist`; `cargo deny`; clippy `--workspace --all-targets --all-features -D warnings`; `cargo doc` workspace with broken intra-doc links denied; `cargo test --all-features` on forms, pageops, preflight, text-edit, import, vector, attach, annot, core, cli, session, dimension, redact: 33 test-result lines ok, 0 failed. `884.0` worker run: 6,417 passed / 0 failed across 16 suites. `cargo tree -p pdfcer-core`: no GUI crates. Only intra-workspace path dependencies changed.
 - **`FEATURES.md`:** one row moved Planned -> Implemented (`xc: none`).
 
-### Pass 883.0 — scale-pages refuses a shared article bead and repoints replies to a copied annotation — SHIPPED `059a5a9f`, 2026-12-15 (1936th filing); unreleased
+### Pass 883.0 — scale-pages refuses a shared article bead and repoints replies to a copied annotation — SHIPPED `059a5a9f`, 2026-12-15 (1936th filing); released in `v0.198.0`
 
 Engineer-reported; found while building `882.0`. No decision.
 - **Defect:** an article bead (or `/B` array) a scaled page shares with an unscaled page was moved in place, shifting the unscaled page's bead.
@@ -240,7 +249,7 @@ Engineer-reported; found while building `882.0`. No decision.
 - **Tests:** 8 core + 1 CLI new.
 - **Unverified / owed:** a reply on two scaled pages that share one annotation ends up pointing at whichever copy was processed last; a reply on a different scaled page than the copy is not repointed; no real-world PDF test.
 
-### Pass 882.0 — scale-pages copies a viewport or annotation shared with an unscaled page — SHIPPED `d763baa5`, 2026-12-15 (1936th filing); unreleased
+### Pass 882.0 — scale-pages copies a viewport or annotation shared with an unscaled page — SHIPPED `d763baa5`, 2026-12-15 (1936th filing); released in `v0.198.0`
 
 Engineer-reported; found while building `880.0` (fixed on discovery). No decision.
 - **Defect:** a viewport or annotation object (or an indirect `/VP` or `/Annots` array) a scaled page shares with a page outside the selection was transformed in place, moving the unscaled page's too.
@@ -248,7 +257,7 @@ Engineer-reported; found while building `880.0` (fixed on discovery). No decisio
 - **Tests:** 7 core + 1 CLI new.
 - **Unverified:** the three-page case (one annotation shared by two scaled pages and one unscaled page); the CLI disclosure text was not sabotage-tested.
 
-### Pass 881.0 — path node editing and region export's form inlining and framing move into `pdfcer-vector` (`X161`) — SHIPPED `35f114b8`, `1af2f9a5`, `ee0f6b66` (3 commits), 2026-12-15 (1936th filing); unreleased
+### Pass 881.0 — path node editing and region export's form inlining and framing move into `pdfcer-vector` (`X161`) — SHIPPED `35f114b8`, `1af2f9a5`, `ee0f6b66` (3 commits), 2026-12-15 (1936th filing); released in `v0.198.0`
 
 Engineer-reported; was filed in the 1935th entry as in flight. Decisions 230, 234, 235. Public paths unchanged.
 - **Moved:** `35f114b8` the 26 `NodesMut` verbs (move, delete, insert, convert, extend, open and the `can_*` preflights, on a page and inside a form) into `pdfcer_vector::verbs::nodes`, generic over the object host (about 335 core lines freed); core keeps the contract docs and one-line delegators mapping `ObjectEditError` onto `EditError`. `1af2f9a5` `inline_forms`, the page-box framing and the final annotation strip into `pdfcer_vector::verbs::region`, over serialized one-page revisions so none needs an edit session (about 275 lines); `StepError` maps onto `RegionError` variant for variant with an exhaustive match. `ee0f6b66` clippy arithmetic lint and doc links.
@@ -256,7 +265,7 @@ Engineer-reported; was filed in the 1935th entry as in flight. Decisions 230, 23
 - **A/B (engineer-reported):** 1,330 cases, 0 mismatches.
 - **Core production lines:** 60,568 -> **59,958** (-610 = 60,568 - 59,958).
 
-### Pass 880.0 — page scaling keeps a measurement scale shared with unscaled pages true — SHIPPED `5fceb453`, 2026-12-15 (1936th filing); unreleased
+### Pass 880.0 — page scaling keeps a measurement scale shared with unscaled pages true — SHIPPED `5fceb453`, 2026-12-15 (1936th filing); released in `v0.198.0`
 
 Engineer-reported; operator request `open/request_scale_pages_shared_measure_choice.md`. No decision.
 - **Defect fixed:** a `/Measure` a scaled page shares with a page outside the selection was rescaled in place (0.05 -> 0.025), breaking the unscaled pages' scale.
@@ -265,7 +274,7 @@ Engineer-reported; operator request `open/request_scale_pages_shared_measure_cho
 - **Tests:** 9 core + 3 CLI new.
 - **Follow-ups found:** `882.0` and `883.0` (same defect class for viewports, annotations, beads).
 
-### Pass 879.0 — page scaling refuses a `/Redact` it cannot move and never NoZooms one (`X177`) — SHIPPED `91e84d9c`, 2026-12-15 (1936th filing); unreleased
+### Pass 879.0 — page scaling refuses a `/Redact` it cannot move and never NoZooms one (`X177`) — SHIPPED `91e84d9c`, 2026-12-15 (1936th filing); released in `v0.198.0`
 
 Engineer-reported; safety defect, channel request `request_X177_page_scale_refuses_a_redaction_it_cannot_move.md`. No decision.
 - **(a)** A `/Redact` whose `/Rect` or `/QuadPoints` cannot be mapped in full to numbers a PDF real can hold (string, odd count, overflow) refuses the whole scale before any page is rewritten: `EditError::ScaleRefused(ScaleRefusal::Redaction)`. Other annotation subtypes unchanged.
@@ -273,7 +282,7 @@ Engineer-reported; safety defect, channel request `request_X177_page_scale_refus
 - **(c)** Number-format `/D` default (§12.9 Table 267): no reader exists in the engine (only the writer emits `/D`), so nothing changed.
 - **Tests:** 5 core + 5 CLI new.
 
-### `v0.197.0` PUBLISHED, 2026-12-15 (1935th filing); the latest release
+### `v0.197.0` PUBLISHED, 2026-12-15 (1935th filing); superseded by `v0.198.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.197.0` is on `8ed4e33f` (the 1934th filing; bump `5f886802`), pushed. **CI:** run `49561319431` green on `8ed4e33f`. **Carries** (`v0.196.0..v0.197.0`): Passes `842.0`-`878.0` (the `X161` core splits); their 35 Shipped headings now read "released in `v0.197.0`".
 - **Pre-release:** combined verify on `ddb3aff9` (see the 1933rd entry), plus 2,500 passed / 0 failed across the 14 changed crates it did not cover (compare, emf, geom, host, metadata, model, ocr, ocr-pins, optimize, render, samples, sign, structure, threed; `--all-features`).
@@ -31641,7 +31650,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1942nd filing; NEWEST): `v0.198.0` RELEASE IN PROGRESS (Ken, 2026-12-15).** Version bump `fb8d462c` ("chore: bump version to 0.198.0") sits on `ee8b7278` (1941st filing). It carries everything since `v0.197.0` (tag on `8ed4e33f`): every Shipped heading below marked "unreleased" (`Pass 879.0`-`898.0`) will read "released in `v0.198.0`" at the publish filing; they were not re-marked individually now. Pre-release verify green on `6223a89d` (40 steps) plus register gates green on `ee8b7278`. **Not yet done:** tag, package, fresh-folder smoke, GitHub release, OneDrive slot `pdfcer1` (`pdfcer2` holds `0.197.0`), channel notice. Work is paused by Ken until Monday 2026-12-21 11:00 after the release. `FEATURES.md`: no change. Next free Pass `899.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
+> **Head (1943rd filing; NEWEST): `v0.198.0` PUBLISHED; no release in flight; Next up has no head item.** Tag on `98619b71`, CI run `49728193318` green; GitHub release 8 assets; OneDrive `pdfcer1` = 0.198.0, `pdfcer2` = 0.197.0 (**the next release writes `pdfcer2`**); no channel notice (no GUI-facing change). The 20 Shipped headings `879.0`-`898.0` are re-marked "released in `v0.198.0`". Work paused by Ken until Monday 2026-12-21 11:00; resume candidates are listed in the 1940th / 1941st `NEXT_SESSION.md` paragraphs. `FEATURES.md`: no change. Next free Pass `899.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
+>
+> **Superseded head (1942nd filing): `v0.198.0` RELEASE IN PROGRESS (Ken, 2026-12-15).** Version bump `fb8d462c` ("chore: bump version to 0.198.0") sits on `ee8b7278` (1941st filing). It carries everything since `v0.197.0` (tag on `8ed4e33f`): every Shipped heading below marked "unreleased" (`Pass 879.0`-`898.0`) will read "released in `v0.198.0`" at the publish filing; they were not re-marked individually now. Pre-release verify green on `6223a89d` (40 steps) plus register gates green on `ee8b7278`. **Not yet done:** tag, package, fresh-folder smoke, GitHub release, OneDrive slot `pdfcer1` (`pdfcer2` holds `0.197.0`), channel notice. Work is paused by Ken until Monday 2026-12-21 11:00 after the release. `FEATURES.md`: no change. Next free Pass `899.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
 >
 > **Superseded head (1937th filing, amended): `Pass 885.0`, `886.0`, `887.0`, `888.0`, `889.0` and `890.0` SHIPPED, unreleased (see *Shipped*); no release in flight; Next up has no head item.** All `X161` crate moves. Core production lines 59,610 -> **54,715** (-4,895 = 59,610 - 54,715). Backlog `Pass 891.0` (vector / text moves via `ObjectHost` / `TextHost`) and `892.0` (new `OptimizeHost`, `edit/optimize*.rs` -> `pdfcer-optimize`) in flight. Next free Pass `893.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
 >

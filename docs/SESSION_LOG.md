@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-16 (1943rd filing) — `v0.198.0` PUBLISHED
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state):**
+- Annotated tag `v0.198.0` on `98619b71` (1942nd filing; bump `fb8d462c`), pushed. CI run `49728193318` green on `98619b71`. Carries `Pass 879.0`-`898.0` since `v0.197.0` (`8ed4e33f`).
+- Portable `D:\builds\pdfcer-20261216-0041-98619b7` (`pdfcer.exe` 58,818,048 B; total 74,768,270 B), revision `v0.198.0`, not dirty; fresh-folder smoke passed (`--version` 0.198.0; `inspect`; `render-page` PNG 5,712 B on `hello.pdf` page 1; `rotate 90`; `merge` of two files). GitHub release "pdfcer v0.198.0": 8 assets, `gh-release.py` PASS; zip 35,111,185 B; `ocr-addon-ocrs.zip` 11,352,337 B rebuilt (byte-identical to `v0.197.0`'s); `ocr-addon-ocrcer.zip` 3,789,155 B and `ocr-addon-tesseract.zip` 4,483,685 B re-uploaded byte-identical from `v0.197.0` (sha256 files verified). OneDrive `pdfcer1` = 0.198.0 (`userdata` and `models/paddle-vl` kept), `pdfcer2` = 0.197.0. `verify-release.py` ok bar the standing "working tree clean" exception (untracked agent-memory files).
+- **Channel notice: not written** (no GUI-facing change; core API paths unchanged).
+- Edited: `ROADMAP.md` (new PUBLISHED Shipped entry; 20 headings `879.0`-`898.0` re-marked "released in `v0.198.0`"; `v0.197.0` heading now "superseded"; Next up head), `NEXT_SESSION.md`. `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** nothing; no release in flight.
+
+**For next session:** work paused by Ken until Monday 2026-12-21 11:00; resume candidates as in the 1940th / 1941st `NEXT_SESSION.md` paragraphs. Next free Pass `899.0`. Next release writes `pdfcer2`. **Not run from here:** `tools/check-register-entry-size.py`, `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-16 (1942nd filing) — `v0.198.0` release in progress: version bump `fb8d462c`
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state):**
