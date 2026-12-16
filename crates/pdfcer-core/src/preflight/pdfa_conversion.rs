@@ -189,18 +189,7 @@ impl PdfaConversion {
     }
 }
 
-/// One action, or entry holding actions, the conversion removed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct RemovedAction {
-    /// The object it was removed from (`12 0`).
-    pub holder: String,
-    /// The key it was under: `A`, `AA`, `OpenAction`, `Next` or
-    /// `JavaScript`.
-    pub key: String,
-    /// Why: the action type, or the rule that forbids the entry.
-    pub reason: String,
-}
+pub use pdfcer_preflight::verbs::pdfa_actions::RemovedAction;
 
 /// What [`crate::edit::EditSession::convert_to_pdfa`] did.
 #[derive(Debug, Clone, PartialEq)]
