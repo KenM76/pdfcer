@@ -2,7 +2,7 @@
 
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Name, ObjId, Object};
-use pdfcer_model::page_tree::{self, Page};
+use pdfcer_model::page_tree::Page;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
@@ -31,13 +31,7 @@ pub fn unshare_form<H: SessionHost + ?Sized>(
         return Err(ObjectEditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
     }
     let core = host.core();
-    let pages = page_tree::pages_in(core)?;
-    let page = pages
-        .get(page_index)
-        .ok_or(ObjectEditError::PageOutOfRange {
-            index: page_index,
-            count: pages.len(),
-        })?;
+    let page = surgery::page_at(core, page_index)?;
     let page_id = page.id;
     let mut resources = page.resources.clone();
     let mut xobjects = {
@@ -55,7 +49,7 @@ pub fn unshare_form<H: SessionHost + ?Sized>(
         .map(|(k, _)| k.0.clone())
         .collect();
     if names.is_empty() {
-        return Err(if form_is_nested_on_page(core, page, form) {
+        return Err(if form_is_nested_on_page(core, &page, form) {
             ObjectEditError::FormNestedInAnotherForm { form: form.num }
         } else {
             ObjectEditError::FormNotOnPage {

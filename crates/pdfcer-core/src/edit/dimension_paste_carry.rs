@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 use pdfcer_session::materialize;
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
-use pdfcer_vector::verbs::paste_annot::PASTE_DROPPED_ANNOT_KEYS;
 use crate::dimension::{AUTHORED_ANNOT_KEYS, AUTHORED_MEASURE_KEY, DimensionId};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::vector::clip::RawAnnotation;
 use crate::vector::{ClipAnnotation, Matrix};
+use pdfcer_vector::verbs::paste_annot::PASTE_DROPPED_ANNOT_KEYS;
 use pdfcer_vector::verbs::paste_annot::place_pasted_rect;
 
 /// The copied group's drawing settings, compared against the destination's.
