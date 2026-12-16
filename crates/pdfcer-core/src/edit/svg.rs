@@ -13,7 +13,7 @@ pub use pdfcer_import::verbs::place_svg::PlacedSvg;
 impl EditSession {
     /// Draw `svg` on page `page_index`, stretched to fill `rect`, as a
     /// Form XObject (ISO 32000-1 §8.10) invoked from a new content stream
-    /// appended to the page (§7.8.2). One undo entry ([`CommandKind::AddSvg`]).
+    /// appended to the page (§7.8.2). One undo entry (`CommandKind::AddSvg`).
     ///
     /// The drawing stays vector: paths, gradients (shading patterns,
     /// §8.7.4.5), patterns (tiling patterns, §8.7.3), clips, masks and
@@ -93,7 +93,7 @@ impl AnnotationsMut<'_> {
     /// Place `svg` as a `/Stamp` annotation (§12.5.6.12) whose `/AP /N` is
     /// the drawing's Form XObject, stretched to `rect` by the §12.5.5
     /// appearance algorithm. No `/Name`: the face matches no standard stamp.
-    /// One undo entry ([`CommandKind::AddAnnotation`]).
+    /// One undo entry (`CommandKind::AddAnnotation`).
     ///
     /// `options` supplies `/CA`, the note (`/Contents`, `/T`, `/M`) and the
     /// layer, as on every markup verb.

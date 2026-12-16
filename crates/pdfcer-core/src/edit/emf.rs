@@ -13,7 +13,7 @@ pub use pdfcer_import::verbs::place_emf::PlacedEmf;
 impl EditSession {
     /// Draw `emf` on page `page_index`, stretched to fill `rect`, as a Form
     /// XObject (ISO 32000-1 §8.10) invoked from a new content stream
-    /// appended to the page (§7.8.2). One undo entry ([`CommandKind::AddEmf`]).
+    /// appended to the page (§7.8.2). One undo entry (`CommandKind::AddEmf`).
     ///
     /// The picture stays vector: paths, clips and text (in a standard-14
     /// substitute face, §9.6.2.2); bitmaps become image XObjects. What could
@@ -89,7 +89,7 @@ impl EditSession {
 impl AnnotationsMut<'_> {
     /// Place `emf` as a `/Stamp` annotation (§12.5.6.12) whose `/AP /N` is
     /// the picture's Form XObject, stretched to `rect` by the §12.5.5
-    /// appearance algorithm. One undo entry ([`CommandKind::AddAnnotation`]).
+    /// appearance algorithm. One undo entry (`CommandKind::AddAnnotation`).
     ///
     /// `options` supplies `/CA`, the note (`/Contents`, `/T`, `/M`) and the
     /// layer, as on every markup verb.

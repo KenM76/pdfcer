@@ -39,9 +39,9 @@ impl FormsMut<'_> {
     /// inherited from the page tree. The root `/Pages` node's `/Kids` become
     /// the new pages; the catalog loses `/NeedsRendering` and `/Perms
     /// /UR3`; the AcroForm loses `/XFA` and `/NeedsRendering` and gets an
-    /// empty `/Fields`. Under [`FieldOutput::Flat`] (the default) the pages
+    /// empty `/Fields`. Under `FieldOutput::Flat` (the default) the pages
     /// are flat: field values are drawn, not fillable. Under
-    /// [`FieldOutput::Fillable`] each laid-out field's value region is a
+    /// `FieldOutput::Fillable` each laid-out field's value region is a
     /// widget whose appearance is what the flat page draws there, under an
     /// AcroForm field named from its template path (see
     /// [`Self::materialize_merged_xfa`] to share fields bound to one data
@@ -76,7 +76,7 @@ impl FormsMut<'_> {
     }
 
     /// [`Self::materialize_xfa`] for a merged form: under
-    /// [`FieldOutput::Fillable`], fields bound to one data node (same kind)
+    /// `FieldOutput::Fillable`, fields bound to one data node (same kind)
     /// become one AcroForm field with a widget each, so a value typed in
     /// one shows in all.
     ///

@@ -118,7 +118,7 @@ impl EditSession {
     /// same form XObject [`Self::place_page_artwork`] builds, drawn by a new
     /// content stream `q a 0 0 d e f cm /Name Do Q` appended to `/Contents`
     /// (§7.8.2) instead of becoming a stamp's appearance. One undo entry
-    /// ([`CommandKind::PlacePageContent`]). Additive: the page's existing
+    /// (`CommandKind::PlacePageContent`). Additive: the page's existing
     /// content streams stay byte-verbatim, and the form's own `/Resources`
     /// keep its names apart from the page's.
     ///
