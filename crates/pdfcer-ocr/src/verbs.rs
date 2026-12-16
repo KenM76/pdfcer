@@ -3,7 +3,7 @@
 //!
 //! Workspace-internal: `pdfcer_core::edit::EditSession::add_ocr_layer` and
 //! `remove_ocr_layer` are one-line delegators onto these, taking any
-//! [`SessionHost`] so the wrapper's commit hooks run as they always did.
+//! [`SessionHost`](pdfcer_session::apply::SessionHost) so the wrapper's commit hooks run as they always did.
 //! The one-commit-per-command rule holds: each verb commits exactly once,
 //! after every refusal is behind it.
 
