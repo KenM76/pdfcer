@@ -11,6 +11,7 @@ pub mod copy;
 pub mod delete;
 pub mod form_paint;
 pub mod form_transform;
+pub mod group;
 pub mod host;
 pub mod listing;
 pub mod markup_regen;
@@ -50,6 +51,7 @@ pub enum ObjectEditError {
     VectorEditContent(ContentError),
     VectorEdit(VectorEditError),
     Clip(ClipError),
+    Group(crate::group::GroupError),
     FormLeafOutOfRange { index: usize, count: usize },
     FormLeafSelectionSpansForms { first: ObjId, other: ObjId },
     NotADictionary { id: ObjId, key: &'static str },
@@ -60,6 +62,12 @@ pub enum ObjectEditError {
 impl From<PageTreeError> for ObjectEditError {
     fn from(e: PageTreeError) -> Self {
         Self::PageTree(e)
+    }
+}
+
+impl From<crate::group::GroupError> for ObjectEditError {
+    fn from(e: crate::group::GroupError) -> Self {
+        Self::Group(e)
     }
 }
 

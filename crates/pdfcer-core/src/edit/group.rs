@@ -2,100 +2,19 @@
 //! (pdfcer-gui request G280).
 
 use super::ObjectsMut;
-use pdfcer_vector::group_shape::{
-    GROUP_PREFIX, GroupOutcome, Merge, UngroupOutcome, fits, form_at, form_shape, group_form_dict,
-};
-use std::collections::{BTreeMap, HashSet};
-
-use super::restack::ext_gstate;
-use super::{CommandKind, EditError, EditSession, ObjectWrite, PendingGraph, PermissionBit};
-use crate::content::ContentStream;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Name, ObjId, Object};
-use crate::page_tree::Page;
-use crate::vector::rename::ResourceUse;
-use crate::vector::{
-    GroupError, GsResources, Matrix, ResourceKey, inlined, plan_group, used_resources,
-};
+use super::{EditError, EditSession};
+use crate::object::Dict;
+use crate::vector::GroupError;
+use pdfcer_vector::group_shape::{GroupOutcome, UngroupOutcome};
 
 impl EditSession {
-    /// The page and its first content stream, behind the content-edit
-    /// guards.
-    fn group_target(&mut self, page_index: usize) -> Result<(Page, ObjId), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        })?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(EditError::VectorEditNoContents { page_index })?;
-        Ok((page.clone(), content_id))
-    }
-
-    /// The resources a new group's content names, taken from the page's,
-    /// plus the reset `/ExtGState`s made for it.
     pub(super) fn group_resources(
         &self,
         page: &Dict,
         form_content: &[u8],
         resets: Vec<(Vec<u8>, Dict)>,
     ) -> Result<Dict, GroupError> {
-        let graph = self.graph();
-        let mut out: BTreeMap<&'static [u8], Dict> = BTreeMap::new();
-        for (category, name) in used_resources(form_content)? {
-            let value = resets
-                .iter()
-                .find(|(n, _)| category == b"ExtGState" && *n == name)
-                .map(|(_, d)| Object::Dict(d.clone()))
-                .or_else(|| {
-                    graph
-                        .resolve(page.get(category)?)
-                        .as_dict()?
-                        .get(&name)
-                        .cloned()
-                });
-            if let Some(value) = value {
-                out.entry(category).or_default().insert(Name(name), value);
-            }
-        }
-        let mut resources = Dict::new();
-        for (category, d) in out {
-            resources.insert(Name(category.to_vec()), Object::Dict(d));
-        }
-        Ok(resources)
-    }
-
-    /// Writes binding each `(category, name)` to its value in the page's
-    /// resources.
-    fn bind_on_page(&self, page: &Page, binds: Vec<(ResourceKey, Object)>) -> Vec<ObjectWrite> {
-        let mut scratch: BTreeMap<ObjId, Object> = BTreeMap::new();
-        let removed = HashSet::new();
-        for ((category, name), value) in binds {
-            let pending = PendingGraph {
-                core: &self.core,
-                scratch: &scratch,
-                removed: &removed,
-            };
-            let (writes, _) = crate::text_edit::addtext::bind_resource(
-                &pending, page.id, true, category, &name, value,
-            );
-            scratch.extend(writes);
-        }
-        scratch
-            .into_iter()
-            .map(|(id, after)| ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(after),
-            })
-            .collect()
+        pdfcer_vector::verbs::group::group_resources(&self.graph(), page, form_content, resets)
     }
 }
 
@@ -137,44 +56,8 @@ impl ObjectsMut<'_> {
         page_index: usize,
         object_indices: &[usize],
     ) -> Result<GroupOutcome, EditError> {
-        let this = &mut *self.session;
-        let (page, content_id) = this.group_target(page_index)?;
-        let (stream, model) = this.page_content_and_objects(&page)?;
-        let free_names = this.free_names(&page.resources, object_indices.len());
-        let name = this.free_name_in(&page.resources, b"XObject", GROUP_PREFIX);
-        let plan = {
-            let graph = this.graph();
-            let lookup = |n: &[u8]| ext_gstate(&graph, &page.resources, n);
-            let res = GsResources {
-                ext_gstate: &lookup,
-                free_names: &free_names,
-            };
-            plan_group(
-                &stream,
-                &model.objects,
-                model.initial,
-                object_indices,
-                &res,
-                &name,
-            )?
-        };
-        let resources = this.group_resources(&page.resources, &plan.form_content, plan.bind)?;
-        let dict = group_form_dict(plan.bbox, resources);
-        let mut prior = Vec::new();
-        let form = this.new_stream(dict, &plan.form_content, &mut prior)?;
-        let binds = vec![((&b"XObject"[..], name), Object::Reference(form))];
-        prior.extend(this.bind_on_page(&page, binds));
-        let mut disclosures = Vec::new();
-        let (command, _) = this.text_edit_command(
-            CommandKind::GroupObjects,
-            content_id,
-            &page,
-            plan.content,
-            prior,
-            &mut disclosures,
-        )?;
-        this.commit(command);
-        Ok(GroupOutcome::new(plan.index, form, plan.members))
+        pdfcer_vector::verbs::group::group_objects(&mut *self.session, page_index, object_indices)
+            .map_err(EditError::from)
     }
 
     /// **Ungroup**: replace the `Do` painting a form XObject with the form's
@@ -216,65 +99,7 @@ impl ObjectsMut<'_> {
         page_index: usize,
         object_index: usize,
     ) -> Result<UngroupOutcome, EditError> {
-        let this = &mut *self.session;
-        let (page, content_id) = this.group_target(page_index)?;
-        let (stream, model) = this.page_content_and_objects(&page)?;
-        let (form, do_ctm, span) = form_at(&model, object_index)?;
-        let shape = form_shape(&this.graph(), form)?;
-        let content =
-            ContentStream::from_form(&this.view(), form).map_err(|_| GroupError::Unportable {
-                reason: "its content does not parse",
-            })?;
-        let placed = Matrix::new(
-            shape.matrix[0],
-            shape.matrix[1],
-            shape.matrix[2],
-            shape.matrix[3],
-            shape.matrix[4],
-            shape.matrix[5],
-        )
-        .post_concat(do_ctm)
-        .post_concat(model.initial);
-        let clipped = !(shape.group && fits(&model, object_index, placed, shape.bbox));
-        let (body, bind, renamed) = {
-            let graph = this.graph();
-            let mut merge = Merge {
-                graph: &graph,
-                own: shape.resources,
-                page: &page.resources,
-                bind: BTreeMap::new(),
-                renamed: BTreeMap::new(),
-            };
-            let body = inlined(
-                &content,
-                shape.matrix,
-                clipped.then_some(shape.bbox),
-                &mut |u: ResourceUse<'_>| merge.rename(&u),
-            )?;
-            (body, merge.bind, merge.renamed.len())
-        };
-        let buf = &stream.buf;
-        let mut out = buf.get(..span.start).unwrap_or_default().to_vec();
-        out.extend_from_slice(&body);
-        out.extend_from_slice(buf.get(span.start + span.len..).unwrap_or_default());
-        let prior = this.bind_on_page(&page, bind.into_iter().collect());
-        let before = model.objects.len();
-        let mut disclosures = Vec::new();
-        let (command, _) = this.text_edit_command(
-            CommandKind::UngroupForm,
-            content_id,
-            &page,
-            out,
-            prior,
-            &mut disclosures,
-        )?;
-        this.commit(command);
-        let after = this.objects_mut().page_objects(page_index)?.objects.len();
-        Ok(UngroupOutcome::new(
-            object_index..(object_index + after + 1).saturating_sub(before),
-            form,
-            clipped,
-            renamed,
-        ))
+        pdfcer_vector::verbs::group::ungroup_form(&mut *self.session, page_index, object_index)
+            .map_err(EditError::from)
     }
 }
