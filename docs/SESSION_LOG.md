@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-16 (1942nd filing) — `v0.198.0` release in progress: version bump `fb8d462c`
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state):**
+- Bump commit `fb8d462c` ("chore: bump version to 0.198.0"): workspace version and internal crate pins in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`. `fuzz/Cargo.lock` also picked up `pdfcer-session`, `pdfcer-pageops` and `pdfcer-3d-annot` dependency edges from earlier crate splits. Sits on `ee8b7278` (1941st filing).
+- Carries everything since `v0.197.0` (tag on `8ed4e33f`): `Pass 879.0`-`898.0` (see *Shipped* "unreleased" headings). Pre-release verify on `6223a89d` green (40 steps) plus register gates green on `ee8b7278`. Release is at Ken's request, 2026-12-15, before a pause until Monday 2026-12-21 11:00.
+- Edited: `ROADMAP.md` (Next up head only; the "unreleased" Shipped headings were not individually re-marked), `NEXT_SESSION.md`. `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** the release.
+
+**For next session:** push, read CI from GitHub, tag `v0.198.0` on the commit filing this bump once CI is green, package, fresh-folder smoke, publish; OneDrive slot `pdfcer1` (`pdfcer2` holds `0.197.0`); channel notice. Re-mark the "unreleased" headings `879.0`-`898.0` at the publish filing. Then pause until Monday 2026-12-21 11:00. Next free Pass `899.0`. **Not run from here:** `tools/check-register-entry-size.py`, `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-16 (1941st filing) — `Pass 898.0` shipped: `edit.rs` paste, unshare-form, set-object-layer move to `pdfcer-vector`; release next, then pause
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; hashes from the engineer's list):**
