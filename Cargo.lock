@@ -1718,6 +1718,7 @@ dependencies = [
  "pdfcer-forms",
  "pdfcer-import",
  "pdfcer-model",
+ "pdfcer-session",
  "roxmltree",
  "thiserror",
 ]

@@ -278,7 +278,7 @@ mod page_model;
 mod rc4_append;
 #[cfg(feature = "svg-import")]
 mod svg;
-mod xfa_fields;
+mod xfa_host;
 mod xfa_fill;
 mod xfa_materialize;
 mod xfa_sync;

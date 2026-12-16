@@ -21,6 +21,8 @@ jxl = ["pdfcer-import/jxl"]
 # never pdfcer-core or an edit session.
 [dependencies]
 pdfcer-model.workspace = true
+# The edit-session base the verbs write through (decision 230).
+pdfcer-session.workspace = true
 # Standard-14 metrics, WinAnsi encoding and line breaking for painted text.
 pdfcer-fonts.workspace = true
 # Check-mark drawing shared with AcroForm check boxes (annot_author).
