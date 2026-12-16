@@ -133,8 +133,10 @@ fn fit_run_to_width<H: TextHost>(
 ) -> Result<FormatReport, FormatError> {
     let mut req = FormatRequest::whole_operator(page_index, span).target(target);
     req.fit_width = Some(width_pts / scale);
-    let mut opts = FormatOptions::default();
-    opts.disposition = FollowerDisposition::Pin;
+    let opts = FormatOptions {
+        disposition: FollowerDisposition::Pin,
+        ..FormatOptions::default()
+    };
     let mut report = format_text(host, &req, &opts)?;
     if let Some((_, pct)) = report.h_scale_change {
         report.disclosures.push(format!(
