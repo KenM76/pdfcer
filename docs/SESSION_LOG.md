@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-21 (1945th filing) — `Pass 899.0`-`903.0` shipped, `904.0` declined (crate splits `X181`-`X187`)
+
+**Filed (engineer-reported; this role had no shell: no git, CI, gate or backup state checked; the engineer runs gates and commits):**
+- **Shipped:** `899.0` `pdfcer-layers` (`301fae9a`); `900.0` `pdfcer-password-history` (`fb287ceb`, `0ad2ef03`, `39b6c221`); `901.0` `pdfcer-separations` (`9cfe5006`); `902.0` `pdfcer-visual-diff` (`b998a927`); `903.0` `pdfcer-print-ready` (`466802f6`, `824947d3`). Merges on `x-filing`: `62168d94`, `81e9a6ca`, `3bfdf214`. Prior filing commit: `0dfa86fd`. Core production lines 48,930 -> 48,312.
+- **Declined:** `904.0` (`X187`), nothing moved: the host surface needed (~5 and ~11 methods plus core types) exceeds the ~70 / ~120 lines freed; reopenable if deskew / `text_edit` leave core.
+- **Decision made:** none new (next free 236). Deliberate new ceiling: `MAX_REVISIONS = 1024` in `pdfcer-password-history`.
+- **Premises, not verified here:** all code on `x-filing` via merges; nothing pushed; test numbers are from each worker's own branch; the combined post-merge run on the merged tree then passed: 41 test binaries, 7,784 passed, 0 failed (15 crates, --all-features), plus rustdoc with broken links denied.
+- **A/B coverage gap:** release-vs-release not done (release CLI builds killed by the environment, see the RAG note below); printer-plates route not exercised.
+- **RAG:** extended `D:\dev\rag\rust\` note on release builds dying under concurrent heavy cargo sessions (rustc exit `0xffffffff`, no diagnostics; debug builds and retries succeeded).
+- Edited: `ROADMAP.md` (six Next up items removed, new Shipped entries, head rewritten), this log. `FEATURES.md`: no change.
+
+**Still in flight:** push. **For next session:** run `check-commits-filed.py` before push; re-run a release-vs-release A/B on a quiet machine if wanted. Next free Pass `905.0`.
+
 ## 2026-12-21 (1944th filing) — `Pass 899.0`-`904.0` filed: six crate-split requests `X181`-`X187`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, gate script or backup state checked):**

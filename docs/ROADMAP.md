@@ -116,6 +116,24 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 899.0-903.0 — five crate splits (`pdfcer-layers`, `-password-history`, `-separations`, `-visual-diff`, `-print-ready`) — SHIPPED, 2026-12-21 (1945th filing); not yet in a release
+
+Engineer-reported (workers' own branch runs; this role had no shell). Arc `X161`, decisions 230 / 234 / 235 (host-trait pattern). Pure relocations; old paths re-export. `FEATURES.md`: no change (`xc: none "crate relocation, no behaviour change"`). Combined post-merge run on the merged tree: 41 test binaries, 7,784 passed, 0 failed (15 crates, `--all-features`); rustdoc with broken links denied clean.
+- **`899.0` (`X181`) `pdfcer-layers`:** optional-content reader and layer verbs leave `pdfcer-attach`; attach re-exports; `pdfcer-pageops` and `pdfcer-optimize` now depend on `pdfcer-layers`. Core gained one `From<LayerEditError> for EditError` (exhaustive, no wildcard). `301fae9a`.
+- **`900.0` (`X182`) `pdfcer-password-history`:** the revision password-value scan leaves `pdfcer-attach` (deps `pdfcer-model`, `pdfcer-forms`). **Deliberate new ceiling: `MAX_REVISIONS = 1024`** (`ARCHITECTURE.md` §10 guard); revisions past it count as unreadable. `fb287ceb`, `0ad2ef03` (rustfmt), `39b6c221` (`tests/all.rs` harness fix).
+- **`901.0` (`X184`) `pdfcer-separations`:** TAC meter, soft proof, plates, coverage rules leave `pdfcer-render`; render re-exports. `9cfe5006`.
+- **`902.0` (`X185`) `pdfcer-visual-diff`:** pixel diff, white margins, page matching, SSIM. SSIM moved out of `pdfcer-optimize` (which re-exports), so `pdfcer-render` no longer pulls `pdfcer-optimize`. Deps `pdfcer-model` + `thiserror` only. `b998a927`.
+- **`903.0` (`X186`) `pdfcer-print-ready`:** print-ready copy, transparency flatten, ink manager leave `pdfcer-core` via a host trait (deps `pdfcer-model`, `-session`, `-annot`, `-preflight`, `-prepress`, `thiserror`). `466802f6`, `824947d3` (doc-link fix).
+- **Merge commits on `x-filing`:** `62168d94` (`pass901`), `81e9a6ca` (`pass899`), `3bfdf214` (`pass903`); the earlier `pass899` first-commit merge is in the same history; the filing commit `0dfa86fd` (1944th) precedes.
+- **Core production lines 48,930 -> 48,312 (-618).**
+- **A/B (engineer-reported), `899`+`900`:** 563 cases, 0 mismatches vs base `70f8a64e`, base-vs-base noise 0. **`901`+`902`:** 0 mismatches on every verb reaching moved code, refusals included, noise clean; compared head debug vs base release because the release CLI build was killed by the environment; **not exercised:** printer-plates route, release-vs-release. **`903`:** 3,825 cases over 425 fixtures, 0 mismatches, noise 0 (debug `--no-default-features` binaries; release build killed).
+- **Tests (worker branch runs):** layers 20+20; password-history 6+4+1; attach 28+7+2; core 3,716+700+80; cli 1,238+137 (`899`/`900` runs). `901`/`902`: cli 137 unit + 1,238 integration; render golden and render-parity green; robustness tests truncated / oversized / zero-size, no cyclic case (flat pixel buffers have none). `903`: print-ready 5, annot 94, prepress 18, core 700+3,731, cli 81.
+- **Invariants (engineer-reported):** no GUI / windowing deps in any new crate (`cargo tree`); `wasm32` check passes for all; `cargo deny` ok; workspace clippy `-D warnings` clean; rustfmt clean; code-structure ratchet clean (462 entries, none new or grown); crate-layering clean (56 crates); ci-parity clean.
+
+### Pass 904.0 — image upscale and replace verbs to `pdfcer-image-ops` (`X187`) — DECLINED, 2026-12-21 (1945th filing); nothing moved
+
+Engineer-reported, measured by the worker. `upscale_image.rs` (155 lines) would need ~5 host methods plus core's `Target` type to free ~70 lines; `image_replace.rs` (264) would need ~11 host methods plus three core types and still depends on deskew / `text_edit` internals that stay in core, freeing ~120. **The host surface would be larger than what it frees.** Reopenable if deskew / `text_edit` leave core first; at that point re-measure rather than reuse these figures.
+
 ### `v0.198.0` PUBLISHED, 2026-12-16 (1943rd filing); the latest release
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.198.0` is on `98619b71` (the 1942nd filing; bump `fb8d462c`), pushed. **CI:** run `49728193318` green on `98619b71`. **Carries** (`v0.197.0..v0.198.0`): Passes `879.0`-`898.0`; their 20 Shipped headings now read "released in `v0.198.0`".
@@ -31650,9 +31668,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1944th filing; NEWEST): `Pass 899.0`-`904.0` FILED, IN PROGRESS (six crate splits, requests `X181`-`X187`, arc `X161`, decisions 230 / 234 / 235).** Three workers run in parallel on branches `pass899`, `pass901`, `pass903`; `900.0`, `902.0`, `904.0` are queued behind them (engineer-reported; not checked from here). Behaviour unchanged: pure relocations, no `ObjectKind` x `Op` cell changes, no `FEATURES.md` box changes. Request `X183` is not among these (no request file of that number in `open/` at filing). Next free Pass `905.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
->
-> **Shared acceptance block (all six, from the request files; each item below adds only what differs):** new workspace member crate with its own `Cargo.toml`; `#![forbid(unsafe_code)]`; small `pub` surface listed in the crate README, everything else `pub(crate)`; no GUI dependency (`egui`, `eframe`, `winit`, `rfd`) in `cargo tree -p <crate>`; panic-free on untrusted input (no `unwrap` / `expect` / `panic!` / `unreachable!` / `todo!`, no input-derived indexing or slicing, checked or saturating arithmetic on input-derived sizes, allocations capped, recursion bounded) with a test feeding truncated, cyclic and oversized-count inputs that expects `Err` or an empty result, never a panic; existing tests move with the code and pass in the new crate; old paths re-export so current callers compile unchanged; smallest pdfcer dependency set (model / graph layer, not `pdfcer-core` or an edit session) unless the module needs more, in which case the filing says which and why. Cross-cutting: `<!-- xc: none "crate relocation, no behaviour change" -->`.
+> **Head (1945th filing; NEWEST): `Pass 899.0`-`903.0` SHIPPED, `904.0` DECLINED.** Engineer-reported: all code is on `x-filing` via merges, nothing pushed, and a combined post-merge test run was still in progress at filing. No item is in progress; the crate-split requests `X181`-`X187` are closed (`X183` never had a request file). Next free Pass `905.0`; decision `236`. Git, CI, GitHub and OneDrive not checked from here.
 
 > **Superseded head (1943rd filing): `v0.198.0` PUBLISHED; no release in flight; Next up has no head item.** Tag on `98619b71`, CI run `49728193318` green; GitHub release 8 assets; OneDrive `pdfcer1` = 0.198.0, `pdfcer2` = 0.197.0 (**the next release writes `pdfcer2`**); no channel notice (no GUI-facing change). The 20 Shipped headings `879.0`-`898.0` are re-marked "released in `v0.198.0`". Work paused by Ken until Monday 2026-12-21 11:00; resume candidates are listed in the 1940th / 1941st `NEXT_SESSION.md` paragraphs. `FEATURES.md`: no change. Next free Pass `899.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
 >
@@ -34162,29 +34178,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 > `Pass 798.0` (`X128`) SHIPPED and has left this section (1821st filing, `d2246bbd`); full entry at the top of *Shipped*.
 
-### Pass 899.0 — optional-content reader and layer verbs leave `pdfcer-attach` for the new `pdfcer-layers` (`X181`) — IN PROGRESS (worker, branch `pass899`)
-
-Source: `crates/pdfcer-attach/src/layers.rs` (2,579 lines) plus `src/layers/values.rs`, and the layer verbs under `crates/pdfcer-attach/src/verbs/`. Layers do not depend on attachments. Public API: `Layer`, `OrderNode`, `Layers`, `LayerDiagnostics`, `list_layers`, `read_layers`, `read_layers_with` and the layer verbs, generic over `ObjectGraph` as now. `crates/pdfcer-core/src/layers.rs` (5 lines) keeps re-exporting. Shared acceptance block applies.
-
-### Pass 900.0 — the password-field history scan leaves `pdfcer-attach` for the new `pdfcer-password-history` (`X182`) — IN PROGRESS (queued)
-
-Source: `crates/pdfcer-attach/src/password_history.rs` (261 lines): scans earlier revisions for stored values of `/Ff` Password fields; needs only the AcroForm reader and the object graph. Public API: one entry point (the scan) and its result type. **The file has two `unwrap` / `expect` sites at pin `70f8a64e`; both must go.** Shared acceptance block applies.
-
-### Pass 901.0 — separation analysis (TAC meter, regions, soft proof, plates, coverage-warning masks) leaves `pdfcer-render` for the new `pdfcer-separations` (`X184`) — IN PROGRESS (worker, branch `pass901`)
-
-Source in `crates/pdfcer-render/src/`: `tac.rs` (+ `tac/regions.rs`), `soft_proof.rs`, `plates.rs` (**one `unwrap` / `expect` at the pin**), `coverage_warning.rs`. Public API: the total-area-coverage meter, region reporting, soft-proof transform, plate extraction and coverage-warning masks, taking plane buffers and ink descriptions as plain inputs so the renderer is a caller, not a dependency. Anything that needs a page render stays as a thin render-then-call wrapper in `pdfcer-render`. Tests to move: `tests/tac_meter.rs`, `soft_proof.rs`, `coverage_warning_masks.rs`, `plates_and_coverage_golden.rs`. Shared acceptance block applies.
-
-### Pass 902.0 — raster visual diff, visual compare and white-margin detection leave `pdfcer-render` for the new `pdfcer-visual-diff` (`X185`) — IN PROGRESS (queued)
-
-Source in `crates/pdfcer-render/src/`: `visual_diff.rs` (254 lines), `white_margins.rs` (181), `visual_compare.rs` (+ `visual_compare/notes.rs`); they take `RenderedPage` and `Rect` and call `structural_similarity`. New crate takes a small pixel-buffer type (width, height, stride, format); the conversion from `RenderedPage` stays in `pdfcer-render`. Public API: the diff and similarity summary, difference marks, and the margin finder returning a `Rect`. Tests to move: `tests/visual_diff.rs` and the `visual_compare` unit tests. Shared acceptance block applies.
-
-### Pass 903.0 — print-ready, transparency flattening and ink-manager verbs leave `pdfcer-core`'s edit tree for the new `pdfcer-print-ready` (`X186`) — IN PROGRESS (worker, branch `pass903`)
-
-Source in `crates/pdfcer-core/src/edit/`: `print_ready.rs` (520 lines), `flatten_transparency.rs` (251; tests in `flatten_transparency_tests.rs`), `ink_manager.rs` (181). Public API: the verb entry points and their option and report types, built on the model layer and the session host trait rather than on `pdfcer-core`. Tests to move: `tests/print_ready.rs`, `tests/ink_manager.rs`, `flatten_transparency_tests.rs`; `pdfcer-core` re-exports. Shared acceptance block applies.
-
-### Pass 904.0 — image upscale and replace verbs leave `pdfcer-core` for the new `pdfcer-image-ops` (`X187`) — IN PROGRESS (queued)
-
-Source in `crates/pdfcer-core/src/edit/`: `upscale_image.rs` (155 lines) and `image_replace.rs` (264). Public API: the two verbs and their option and report types, over the model layer and session host trait. **Extra acceptance:** decode and resample sizes are input-derived, so pixel counts and byte sizes are capped before allocating, and a test feeds a declared-huge image. Tests to move: `tests/upscale_image.rs`, `tests/image_replace.rs`; `pdfcer-core` re-exports. Shared acceptance block applies.
+> `Pass 899.0`-`903.0` (`X181`, `X182`, `X184`, `X185`, `X186`) SHIPPED and have left this section (1945th filing); full entries at the top of *Shipped*. `Pass 904.0` (`X187`) DECLINED, nothing moved (see the entry at the top of *Shipped*); reopenable if deskew / `text_edit` leave core first.
 
 ### Pass 801.1-801.16 — split `pdfcer-core` into feature crates over a session base (`X161`; filed 1826th; `801.0` SHIPPED; `801.1` SHIPPED, COMPLETE (sweep `f0b73740`); `801.2` SHIPPED, COMPLETE (cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; 1839th filing); `801.3` SHIPPED, COMPLETE (`807b7211`; 1840th filing); `801.11` PART 1 SHIPPED (`01563438` + rustdoc fix `89845131`; 1840th filing); `801.17` foundation lift `pdfcer-annot` SHIPPED (`fa5fb341` + `fcf33465`; 1841st filing); `801.10` PART 1 SHIPPED (`pdfcer-forms` reader `c505c3d1` + `pdfcer-geom` `f154702c` + annot prep `208031f5` + doctest fix `db0e8df4`; 1842nd filing; `forms_author`/`annot_author`/`richtext`/`widget_draw` etc. remain); `801.12` PART 2 `table_detect` SHIPPED (`632ed8c7`; 1845th filing); `801.16` PART 1 SHIPPED (`09066eb3`; 1845th filing) and DEVIATES from the phase table: the read-only decomposer (`vector::decompose`, `text_inherited`) became its own foundation crate `pdfcer-vector`, NOT the planned single `pdfcer-content-edit`; the edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is still in core and owed; next: a `tools/crate-coupling.py` survey to pick the next cut)
 

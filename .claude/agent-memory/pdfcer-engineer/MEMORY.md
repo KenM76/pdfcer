@@ -110,3 +110,7 @@
 - [Worktree cargo fmt is a no-op](feedback_worktree_cargo_fmt_is_a_noop.md) — exits 0 checking nothing; use rustfmt --check over git ls-files
 - [Crate size is a guide; tangling is gated](feedback_crate_size_is_a_guide_tangling_is_not.md) — Ken 2026-12-08: never split on line count; fix tangles on discovery
 - [Report core lines after each split](feedback_report_core_lines_after_each_split.md) — Ken 2026-12-09: say how many lines are left in the core after each move
+- [One target dir per worktree](feedback_one_target_dir_per_worktree.md) — shared CARGO_TARGET_DIR across worktrees links the other tree's crates; phantom compile errors
+- [Batch moves per verify](feedback_batch_moves_per_verify.md) — Ken 2026-12-14: 3–5 crate moves per worker, cargo check between, one A/B + test sweep at the end
+- [Read CI colour after push](feedback_read_ci_colour_after_push.md) — four red runs unnoticed 2026-12-14; gh run list after each push, deny + workspace clippy pre-push
+- [sccache server inherits TEMP](feedback_sccache_server_inherits_temp.md) — deleting a worker target-X/tmp breaks all builds; stop-server first, log exit codes
