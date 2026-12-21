@@ -20,6 +20,8 @@ pdfcer-model.workspace = true
 # The edit-session base the verb bodies read and commit through.
 pdfcer-session.workspace = true
 pdfcer-samples.workspace = true
+# The SSIM metric (re-exported as `ssim`).
+pdfcer-visual-diff.workspace = true
 # Font inventory and subset tags, for re-subsetting and unembedding.
 pdfcer-fonts.workspace = true
 # Image decoding (§8.9.5 filters) before resampling and re-encoding.

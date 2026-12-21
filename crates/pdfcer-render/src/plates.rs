@@ -94,16 +94,7 @@ fn unpack(plates: &mut Vec<Plate>, packed: &Pixmap, names: &[String], (scale, pa
         let Some(mut pixmap) = Pixmap::new(packed.width(), packed.height()) else {
             continue;
         };
-        for (dst, src) in pixmap
-            .data_mut()
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(packed.data().as_chunks::<4>().0)
-        {
-            let grey = src.get(channel).copied().unwrap_or(255);
-            *dst = [grey, grey, grey, 255];
-        }
+        pdfcer_separations::plate_channel_grey(packed.data(), channel, pixmap.data_mut());
         label(&mut pixmap, ink, scale, page);
         plates.push(Plate {
             ink: ink.clone(),
@@ -138,17 +129,7 @@ pub(crate) fn packed(
         };
         let Some(mut plate) = collapsed else { continue };
         to_plate_grey(plate.data_mut());
-        for (dst, src) in out
-            .data_mut()
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(plate.data().as_chunks::<4>().0)
-        {
-            if let (Some(d), Some(g)) = (dst.get_mut(channel), src.first()) {
-                *d = *g;
-            }
-        }
+        pdfcer_separations::write_plate_channel(out.data_mut(), plate.data(), channel);
     }
     Some(out)
 }
@@ -189,17 +170,7 @@ pub fn plate_pixmap(
     Ok(pixmap)
 }
 
-/// Premultiplied RGBA over white, in place: each pixel becomes the grey of
-/// its darkest channel, fully opaque. A trailing partial pixel is left
-/// alone.
-pub fn to_plate_grey(rgba: &mut [u8]) {
-    for px in rgba.as_chunks_mut::<4>().0 {
-        let [r, g, b, a] = px;
-        let over = |c: u8| c.saturating_add(255 - *a);
-        let grey = over(*r).min(over(*g)).min(over(*b));
-        px.copy_from_slice(&[grey, grey, grey, 255]);
-    }
-}
+pub use pdfcer_separations::to_plate_grey;
 
 /// Draw `ink` in 6 pt Helvetica black at the plate's foot: right-aligned
 /// just inside the trim's right edge when the page has a marks band below
@@ -281,18 +252,6 @@ fn one_page_pdf(w: f64, h: f64, content: &str) -> Vec<u8> {
 mod tests {
     #![allow(clippy::expect_used, clippy::indexing_slicing)]
     use super::*;
-
-    #[test]
-    fn grey_is_the_darkest_channel_over_white() {
-        let mut px = [
-            0, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 64, 64, 128,
-        ];
-        to_plate_grey(&mut px);
-        assert_eq!(&px[0..4], &[0, 0, 0, 255], "full cyan prints black");
-        assert_eq!(&px[4..8], &[255, 255, 255, 255], "white stays white");
-        assert_eq!(&px[8..12], &[255, 255, 255, 255], "transparent is white");
-        assert_eq!(&px[12..16], &[127, 127, 127, 255], "half alpha over white");
-    }
 
     #[test]
     fn a_label_renders() {

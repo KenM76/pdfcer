@@ -1,0 +1,38 @@
+[package]
+name = "pdfcer-separations"
+description = "pdfcer separation analysis: total-area-coverage regions over a coverage plane, the CMYK soft-proof transform, plate grey packing and coverage-warning masks, over plain buffers. Pure Rust; no GUI, platform or network dependencies, builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "separations", "ink", "prepress", "soft-proof"]
+categories = ["graphics"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core, the renderer or an edit session.
+[dependencies]
+# Page geometry the region report maps pixels back into.
+pdfcer-model.workspace = true
+# Per-pixel coverage sums and the coverage-warning rules.
+pdfcer-ink.workspace = true
+# TacRequest / TacMeasurement: the preflight vocabulary the meter reports in.
+pdfcer-preflight.workspace = true
+# The document's chosen output intent, the soft proof's default profile.
+pdfcer-prepress.workspace = true
+# thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
+thiserror = "2"
+# icccer: the colour engine (decision 064), same exact pins as pdfcer-render.
+icccer-profile = "=0.4.2"
+icccer-cmm = "=0.4.2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

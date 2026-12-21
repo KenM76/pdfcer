@@ -60,7 +60,7 @@ file pdfcer-render/src/font/mod.rs | 2001
 file pdfcer-render/src/gstate.rs | 817
 file pdfcer-render/src/image.rs | 3576
 file pdfcer-render/src/interpret.rs | 10444
-file pdfcer-render/src/lib.rs | 2054
+file pdfcer-render/src/lib.rs | 2050
 file pdfcer-render/src/mask.rs | 1124
 file pdfcer-render/src/mesh.rs | 2222
 file pdfcer-render/src/overprint.rs | 1535

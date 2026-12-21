@@ -45,7 +45,7 @@
 )]
 
 pub mod space_audit;
-pub mod ssim;
+pub use pdfcer_visual_diff::ssim;
 #[cfg(test)]
 #[path = "test_pdf_tests.rs"]
 pub(crate) mod test_pdf;

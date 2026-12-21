@@ -1,11 +1,10 @@
-//! Soft proofing the separation preview against a CMYK output profile.
+//! Soft proofing the separation preview against a CMYK output profile, through the
+//! renderer. Profile acceptance and refusal are `pdfcer-separations`' tests.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
 
 use pdfcer_core::document::Document;
-use pdfcer_render::{
-    RenderOptions, SeparationPreview, SoftProof, SoftProofError, render_page_with_view,
-};
+use pdfcer_render::{RenderOptions, SeparationPreview, SoftProof, render_page_with_view};
 
 fn icc(name: &str) -> Vec<u8> {
     std::fs::read(format!(
@@ -58,29 +57,6 @@ fn proofed(proof: Option<SoftProof>) -> ([u8; 3], [u8; 3]) {
     (px(10), px(30))
 }
 
-#[test]
-fn a_cmyk_output_profile_is_accepted() {
-    let proof = SoftProof::from_bytes(icc("dest-cmyk.icc")).unwrap();
-    assert!(!proof.simulates_black_ink());
-    assert!(proof.clone().with_paper_colour(true).simulates_black_ink());
-}
-
-#[test]
-fn profiles_that_cannot_proof_are_refused() {
-    assert!(matches!(
-        SoftProof::from_bytes(icc("swap-rg.icc")),
-        Err(SoftProofError::NotCmyk { .. })
-    ));
-    assert!(matches!(
-        SoftProof::from_bytes(b"not a profile".to_vec()),
-        Err(SoftProofError::Unreadable(_))
-    ));
-    assert!(matches!(
-        SoftProof::from_bytes(vec![0; pdfcer_render::MAX_SOFT_PROOF_PROFILE_BYTES + 1]),
-        Err(SoftProofError::TooLarge { .. })
-    ));
-}
-
 /// `profile` with its media white point (`wtpt`, ICC.1:2022 §9.2.36)
 /// replaced by `xyz`: the same press on a different paper.
 fn with_media_white(mut profile: Vec<u8>, xyz: [f64; 3]) -> Vec<u8> {
@@ -124,18 +100,4 @@ fn a_refused_black_compensation_is_reported() {
         proofed(Some(proof.clone())),
         proofed(Some(proof.with_black_ink(true)))
     );
-}
-
-#[test]
-fn the_documents_own_output_intent_can_proof() {
-    let path = format!(
-        "{}/../../fixtures/synthetic/icc-rgb/icc-rgb-four-ways-subtractive.pdf",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let doc = Document::from_bytes(std::fs::read(path).unwrap()).unwrap();
-    let proof = SoftProof::from_output_intent(&doc.view())
-        .expect("the fixture has an output intent")
-        .unwrap();
-    assert!(proof.profile().len() > 128);
-    assert!(SoftProof::from_output_intent(&black_and_blank().view()).is_none());
 }

@@ -1183,6 +1183,7 @@ dependencies = [
  "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-structure",
+ "pdfcer-visual-diff",
  "thiserror",
 ]
 
@@ -1301,11 +1302,12 @@ dependencies = [
  "pdfcer-image-codec",
  "pdfcer-ink",
  "pdfcer-model",
- "pdfcer-optimize",
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-raster",
+ "pdfcer-separations",
  "pdfcer-text",
+ "pdfcer-visual-diff",
  "pdfcer-xfa",
  "png",
  "skrifa",
@@ -1317,6 +1319,19 @@ dependencies = [
 [[package]]
 name = "pdfcer-samples"
 version = "0.198.0"
+
+[[package]]
+name = "pdfcer-separations"
+version = "0.198.0"
+dependencies = [
+ "icccer-cmm",
+ "icccer-profile",
+ "pdfcer-ink",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "thiserror",
+]
 
 [[package]]
 name = "pdfcer-session"
@@ -1441,6 +1456,14 @@ dependencies = [
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-text",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-visual-diff"
+version = "0.198.0"
+dependencies = [
+ "pdfcer-model",
  "thiserror",
 ]
 

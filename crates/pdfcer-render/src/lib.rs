@@ -216,7 +216,6 @@ mod print_face;
 pub mod profile;
 mod separation_preview;
 pub mod shading;
-mod soft_proof;
 mod supersample;
 pub mod svg;
 mod svg_text;
@@ -227,7 +226,6 @@ pub mod type3;
 mod visual_compare;
 mod visual_diff;
 mod visual_match;
-mod visual_regions;
 mod white_margins;
 #[doc(hidden)]
 pub mod writer_seam;
@@ -279,9 +277,9 @@ pub use invisible_text::InvisibleTextPaint;
 pub use layer_state::LayerVisibility;
 pub use overprint_preview::OverprintPreview;
 pub use page_overprint::{PageOverprint, page_overprint};
+pub use pdfcer_separations::{MAX_SOFT_PROOF_PROFILE_BYTES, SoftProof, SoftProofError};
 pub use separation_preview::{PROCESS_INKS, SeparationPreview};
 pub use shading::{ColorRamp, Geometry, PaintRoute, Shading, ShadingDiagnostics, ShadingFunction};
-pub use soft_proof::{MAX_SOFT_PROOF_PROFILE_BYTES, SoftProof, SoftProofError};
 pub use tac::{TacMeter, TacRaster, total_area_coverage};
 pub use visual_compare::{
     INSERTED_PAGE_NOTE, PageMatch, PagePair, VisualCompareError, VisualCompareOptions,
@@ -1324,11 +1322,9 @@ fn collapse_ink(
         .separation_preview
         .as_ref()
         .and_then(|p| p.soft_proof.as_ref())
-        .and_then(soft_proof::SoftProof::transform);
+        .and_then(SoftProof::transform);
     let collapsed = match (options.effective_backdrop(), proof) {
-        (PageBackdrop::White, Some(proof)) => {
-            buffer.to_proofed_srgb(|c| crate::SoftProof::to_srgb(proof, c))
-        }
+        (PageBackdrop::White, Some(proof)) => buffer.to_proofed_srgb(|c| proof.to_srgb(c)),
         (PageBackdrop::White, None) => buffer.to_srgb_over_white(),
         (PageBackdrop::Transparent, _) => buffer.to_srgb_transparent(),
     };

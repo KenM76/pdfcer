@@ -1,0 +1,29 @@
+[package]
+name = "pdfcer-visual-diff"
+description = "pdfcer visual comparison over plain pixel buffers: per-page diff and SSIM score, changed-region grouping, page matching signatures, white-margin finding and the SSIM metric itself. Pure Rust; no GUI, platform or network dependencies, builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "diff", "ssim", "compare"]
+categories = ["graphics"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core, the renderer or an edit session.
+[dependencies]
+# Rect: the page box the white-margin finder maps pixels back into.
+pdfcer-model.workspace = true
+# thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

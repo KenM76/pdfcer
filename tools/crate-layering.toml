@@ -11,13 +11,13 @@ tiers = [
    "pdfcer-jpeg-remux", "pdfcer-ink", "pdfcer-flatten", "pdfcer-function",
    "pdfcer-fonts", "pdfcer-text", "pdfcer-image-codec", "pdfcer-pkix",
    "pdfcer-3d", "pdfcer-3d-nav", "pdfcer-3d-annot", "pdfcer-ocr-addons", "pdfcer-ocr-pins",
-   "pdfcer-raster"],
+   "pdfcer-raster", "pdfcer-visual-diff"],
   # 1: the edit-session base.
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers", "pdfcer-password-history",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -304,3 +304,13 @@ reason = "decoration colours use the annotation authoring colour type"
 from = "pdfcer-dimension"
 to = "pdfcer-annot"
 reason = "ce dimensions are annotations: the model is read from page annotations, and adding or deleting one edits /Annots"
+
+[[edge]]
+from = "pdfcer-separations"
+to = "pdfcer-preflight"
+reason = "the coverage region report fills preflight's own TacRequest, TacMeasurement and TacRegion types"
+
+[[edge]]
+from = "pdfcer-separations"
+to = "pdfcer-prepress"
+reason = "the soft proof's default profile is the document's chosen output intent, which prepress selects for colour conversion too"

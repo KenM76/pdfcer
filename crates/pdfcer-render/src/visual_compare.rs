@@ -11,9 +11,10 @@ use pdfcer_model::page_tree::{Page, PageTreeError, Rect};
 use pdfcer_model::source::ObjectSource;
 use tiny_skia::Point;
 
+use crate::visual_diff::view;
 use crate::visual_match::{self, Pairing};
-use crate::visual_regions::changed_groups;
 use crate::{ChangedRegion, RenderError, RenderOptions, page_device_geometry, render_page_with};
+use pdfcer_visual_diff::changed_groups;
 
 mod notes;
 pub use notes::INSERTED_PAGE_NOTE;
@@ -433,8 +434,8 @@ fn compare_pair(
     let (_, _, ctm) = page_device_geometry(pb, options.scale);
     let inverse = ctm.invert();
     pair.regions = changed_groups(
-        &ra.pixmap,
-        &rb.pixmap,
+        &view(&ra.pixmap),
+        &view(&rb.pixmap),
         options.threshold,
         gap,
         options.min_pixels,

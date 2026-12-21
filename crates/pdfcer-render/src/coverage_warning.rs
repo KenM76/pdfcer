@@ -10,7 +10,8 @@ use pdfcer_model::page_tree::{Page, Rect};
 use crate::cmyk_buffer::CmykBuffer;
 use crate::{DocumentView, RenderError, RenderOptions};
 
-pub use pdfcer_ink::coverage::{CoverageMask, CoverageWarning};
+pub(crate) use pdfcer_separations::RuleSlots;
+pub use pdfcer_separations::{CoverageMask, CoverageWarning};
 
 /// The pixels of `page` (or `region` of it, in page space as
 /// [`crate::render_page_region`] takes it) at `scale` that break
@@ -111,11 +112,7 @@ fn render_rules(
         .clone()
         .with_separation_preview(Some(preview))
         .with_edge_antialiasing(crate::EdgeAntialiasing::Off);
-    let mut slots: RuleSlots = [None; 3];
-    for (slot, &w) in slots.iter_mut().zip(rules) {
-        *slot = Some(w);
-    }
-    options.collapse = crate::font::Collapse::Warnings(slots);
+    options.collapse = crate::font::Collapse::Warnings(pdfcer_separations::rule_slots(rules));
     let rendered = match region {
         Some(r) => crate::render_page_region(doc, page, scale, r, &options)?,
         None => crate::render_page_with_view(doc, page, scale, &options)?,
@@ -125,23 +122,9 @@ fn render_rules(
 
 /// The mask carried in RGB channel `channel` (0..3) of a mask render.
 fn channel_mask(pixmap: &tiny_skia::Pixmap, channel: usize) -> CoverageMask {
-    let mask: Vec<u8> = pixmap
-        .pixels()
-        .iter()
-        .map(|p| {
-            let v = match channel {
-                0 => p.red(),
-                1 => p.green(),
-                _ => p.blue(),
-            };
-            u8::from(v > 127)
-        })
-        .collect();
-    CoverageMask::from_mask(pixmap.width(), pixmap.height(), mask)
+    pdfcer_separations::mask_from_channel(pixmap.width(), pixmap.height(), pixmap.data(), channel)
+        .unwrap_or_else(|_| CoverageMask::from_mask(pixmap.width(), pixmap.height(), Vec::new()))
 }
-
-/// Up to three rules collapsed in one render, one per RGB channel.
-pub(crate) type RuleSlots = [Option<CoverageWarning>; 3];
 
 /// The masks as an opaque raster in place of the page's colours: channel
 /// `i` is 255 where `rules[i]` is broken, 0 elsewhere. Rows survive banding
@@ -153,13 +136,7 @@ pub(crate) fn mask_pixmap(buffer: &CmykBuffer, rules: &RuleSlots) -> Option<tiny
     for (idx, slot) in out.pixels_mut().iter_mut().enumerate() {
         let (process, inks) = buffer.pixel(idx).landed();
         let inks = inks.get(..spots).unwrap_or_default();
-        let [r, g, b] = rules.map(|w| {
-            if w.is_some_and(|w| w.flags(process, inks)) {
-                255
-            } else {
-                0
-            }
-        });
+        let [r, g, b] = pdfcer_separations::rule_channels(rules, process, inks);
         if let Some(c) = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, 255) {
             *slot = c;
         }
