@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-21 (1946th filing) — `v0.199.0` release in progress: version bump `1dfc0eab`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer runs gates and commits):**
+- Bump commit `1dfc0eab` ("chore: bump version to 0.199.0"; parent `a459e415`, which follows the 1945th filing `e37c8adc`): workspace version and all 53 internal path-dependency pins in `Cargo.toml` 0.198.0 -> 0.199.0; `Cargo.lock` and `fuzz/Cargo.lock` refreshed (`cargo update -w`). Carries `Pass 899.0`-`903.0` since `v0.198.0` (five new crates: `pdfcer-layers`, `-password-history`, `-separations`, `-visual-diff`, `-print-ready`).
+- Channel: pdfcraft's crate-split requests `X181`/`X182`/`X184`/`X185`/`X186` got SHIPPED replies and `X187` a DECLINED reply in the FeatureRequests channel.
+- **Environment finding:** thousands of orphaned Git-Bash `tail -f /dev/null` processes (~20 GB commit) pushed commit charge over 80%, so PdfCraft's mem-guard killed every large rustc (exit `0xffffffff`). 3,700 orphans killed: commit 82% -> 60%. Lesson: `C:\personal_rag\claude_code\lesson_20261221_orphaned_tail_dev_null_leak_exhausts_commit.md`. The 1945th filing's RAG note ("release builds dying under concurrent heavy cargo sessions") is corrected at `D:\dev\rag\rust\one_huge_crate_at_codegen_units_1_...md`: cause was the commit leak tripping the guard, not codegen size.
+- Edited: `ROADMAP.md` (Next up head only), this log, the `D:\dev\rag\rust` note above. `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** the release. **For next session:** push, CI from GitHub, tag, package, fresh-folder smoke, publish; OneDrive slot `pdfcer2` (`pdfcer1` holds 0.198.0); GitHub and crates.io. Next free Pass `905.0`. **Not run from here:** `tools/check-register-entry-size.py`, `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-21 (1945th filing) — `Pass 899.0`-`903.0` shipped, `904.0` declined (crate splits `X181`-`X187`)
 
 **Filed (engineer-reported; this role had no shell: no git, CI, gate or backup state checked; the engineer runs gates and commits):**
