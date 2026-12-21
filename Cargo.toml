@@ -53,6 +53,7 @@ members = [
     "crates/pdfcer-compare",
     "crates/pdfcer-separations",
     "crates/pdfcer-visual-diff",
+    "crates/pdfcer-print-ready",
     "crates/pdfcer-dimension",
     "crates/pdfcer-prepress",
     "crates/pdfcer-preflight",
@@ -185,6 +186,7 @@ pdfcer-text-edit = { path = "crates/pdfcer-text-edit", version = "0.198.0" }
 pdfcer-compare = { path = "crates/pdfcer-compare", version = "0.198.0" }
 pdfcer-separations = { path = "crates/pdfcer-separations", version = "0.198.0" }
 pdfcer-visual-diff = { path = "crates/pdfcer-visual-diff", version = "0.198.0" }
+pdfcer-print-ready = { path = "crates/pdfcer-print-ready", version = "0.198.0" }
 pdfcer-dimension = { path = "crates/pdfcer-dimension", version = "0.198.0" }
 pdfcer-prepress = { path = "crates/pdfcer-prepress", version = "0.198.0" }
 pdfcer-preflight = { path = "crates/pdfcer-preflight", version = "0.198.0" }

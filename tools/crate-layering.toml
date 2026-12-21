@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers", "pdfcer-password-history",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-print-ready", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -314,3 +314,18 @@ reason = "the coverage region report fills preflight's own TacRequest, TacMeasur
 from = "pdfcer-separations"
 to = "pdfcer-prepress"
 reason = "the soft proof's default profile is the document's chosen output intent, which prepress selects for colour conversion too"
+
+[[edge]]
+from = "pdfcer-print-ready"
+to = "pdfcer-annot"
+reason = "the print-ready copy reads page annotations and refuses by the annotation flatten reasons"
+
+[[edge]]
+from = "pdfcer-print-ready"
+to = "pdfcer-preflight"
+reason = "transparency flattening reuses the preflight transparency scan and flattener contract"
+
+[[edge]]
+from = "pdfcer-print-ready"
+to = "pdfcer-prepress"
+reason = "the ink manager plans aliases and spot-to-process conversions with prepress's ink walk"

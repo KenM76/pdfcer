@@ -32,6 +32,7 @@
 
 pub mod annot;
 pub mod annot_change;
+pub mod flatten_refusal;
 pub mod markup_note;
 pub mod options;
 pub mod outline;

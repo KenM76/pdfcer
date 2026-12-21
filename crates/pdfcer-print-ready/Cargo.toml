@@ -1,0 +1,37 @@
+[package]
+name = "pdfcer-print-ready"
+description = "pdfcer prepress verbs over an edit session: the print-ready copy, transparency flattening and the Ink Manager's alias and spot-to-process edits. Re-exported through pdfcer-core's edit session."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "prepress", "print", "transparency", "ink"]
+categories = ["graphics"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# A feature crate of decision 230: model, foundation and feature crates only,
+# never pdfcer-core or an edit session.
+[dependencies]
+pdfcer-model.workspace = true
+# The session base the verbs commit through, and the page-overlay helpers.
+pdfcer-session.workspace = true
+# Annotations on a page, their free-text option and the refusal reasons.
+pdfcer-annot.workspace = true
+# Claims (the shared commit and stream writers), the transparency scan and the
+# flatten report rows.
+pdfcer-preflight.workspace = true
+# The ink plans (alias, spot to process) the Ink Manager commits.
+pdfcer-prepress.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

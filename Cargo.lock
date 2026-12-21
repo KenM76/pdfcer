@@ -1180,6 +1180,7 @@ dependencies = [
  "pdfcer-pkix",
  "pdfcer-preflight",
  "pdfcer-prepress",
+ "pdfcer-print-ready",
  "pdfcer-redact",
  "pdfcer-samples",
  "pdfcer-session",
@@ -1540,6 +1541,18 @@ dependencies = [
  "roxmltree",
  "thiserror",
  "windows",
+]
+
+[[package]]
+name = "pdfcer-print-ready"
+version = "0.198.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-session",
+ "thiserror",
 ]
 
 [[package]]
