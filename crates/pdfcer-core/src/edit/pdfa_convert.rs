@@ -8,6 +8,7 @@ use crate::preflight::{
     PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, PdfaVerdict,
     Severity, validate_pdfa,
 };
+use pdfcer_print_ready::InkHost as _;
 
 use crate::writer::SaveOptions;
 

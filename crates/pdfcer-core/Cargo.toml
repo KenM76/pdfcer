@@ -255,6 +255,9 @@ pdfcer-prepress.workspace = true
 # pdfcer-preflight: preflight checks, profiles and reports, the transparency
 # scan and the PDF/A claim reader (preflight, transparency).
 pdfcer-preflight.workspace = true
+# pdfcer-print-ready: the print-ready copy, transparency flattening and the Ink
+# Manager's edits behind their session delegators.
+pdfcer-print-ready.workspace = true
 # pdfcer-threed: embedded 3D artwork, its views and the default poster (threed).
 pdfcer-threed.workspace = true
 # pdfcer-xfa: XFA packets, template, merge, layout and painting (decision 204).

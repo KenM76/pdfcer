@@ -6,6 +6,7 @@ use crate::object::ObjId;
 use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertPlan, ConvertScope, PlanError,
 };
+use pdfcer_print_ready::InkHost as _;
 
 impl EditSession {
     /// Convert every colour `scope` draws in `conversion`'s source spaces

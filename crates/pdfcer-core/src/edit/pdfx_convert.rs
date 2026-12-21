@@ -12,6 +12,7 @@ use crate::prepress::{
     PdfxConversionReport,
 };
 use crate::transparency::TransparencyFlattener;
+use pdfcer_print_ready::InkHost as _;
 
 impl EditSession {
     /// Convert the document to PDF/X `level` for `conversion`'s printing
