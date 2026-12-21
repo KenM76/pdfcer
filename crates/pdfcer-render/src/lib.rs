@@ -226,7 +226,6 @@ pub mod type3;
 mod visual_compare;
 mod visual_diff;
 mod visual_match;
-mod visual_regions;
 mod white_margins;
 #[doc(hidden)]
 pub mod writer_seam;

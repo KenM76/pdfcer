@@ -10,7 +10,7 @@
 //! other count as the lowest per-component score, so a CMYK image passes
 //! only if every ink does.
 //!
-//! `pdfcer-core` re-exports [`structural_similarity`] under `optimize`.
+//! `pdfcer-optimize` and `pdfcer-core` re-export [`structural_similarity`].
 
 #![deny(clippy::arithmetic_side_effects)]
 
@@ -21,7 +21,7 @@
 /// length disagrees with the shape or the shape is empty.
 ///
 /// ```
-/// use pdfcer_optimize::ssim::structural_similarity;
+/// use pdfcer_visual_diff::ssim::structural_similarity;
 ///
 /// let grey = vec![128_u8; 16 * 16];
 /// assert_eq!(structural_similarity(&grey, &grey, 16, 16, 1), Some(1.0));

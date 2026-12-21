@@ -1436,6 +1436,7 @@ dependencies = [
  "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-structure",
+ "pdfcer-visual-diff",
  "thiserror",
 ]
 
@@ -1562,12 +1563,12 @@ dependencies = [
  "pdfcer-image-codec",
  "pdfcer-ink",
  "pdfcer-model",
- "pdfcer-optimize",
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-raster",
  "pdfcer-separations",
  "pdfcer-text",
+ "pdfcer-visual-diff",
  "pdfcer-xfa",
  "png",
  "resvg",
@@ -1721,6 +1722,14 @@ dependencies = [
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-text",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-visual-diff"
+version = "0.198.0"
+dependencies = [
+ "pdfcer-model",
  "thiserror",
 ]
 

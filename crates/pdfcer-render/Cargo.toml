@@ -67,12 +67,14 @@ pdfcer-forms.workspace = true
 pdfcer-function.workspace = true
 pdfcer-image-codec.workspace = true
 pdfcer-model.workspace = true
-pdfcer-optimize.workspace = true
 # Total area coverage measurement (the TAC preflight types).
 pdfcer-preflight.workspace = true
 # Separation analysis over plain buffers: TAC regions, the soft-proof
 # transform, plate grey arithmetic and coverage-warning masks.
 pdfcer-separations.workspace = true
+# Visual comparison over plain pixel buffers: diff, regions, page matching
+# and the white-margin finder.
+pdfcer-visual-diff.workspace = true
 # The output intent and the colour-converter seam.
 pdfcer-prepress.workspace = true
 # XFA page painting.
