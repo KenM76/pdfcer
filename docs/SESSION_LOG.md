@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-21 (1944th filing) — `Pass 899.0`-`904.0` filed: six crate-split requests `X181`-`X187`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, gate script or backup state checked):**
+- Six Passes under the crate-split arc (`X161`, decisions 230 / 234 / 235), from operator requests filed today by the crates consumer (`D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\`, pinned at `70f8a64e`): `899.0` layers -> `pdfcer-layers` (`X181`); `900.0` password-field history -> `pdfcer-password-history` (`X182`); `901.0` separation analysis -> `pdfcer-separations` (`X184`); `902.0` visual diff -> `pdfcer-visual-diff` (`X185`); `903.0` print-ready / flatten / ink manager -> `pdfcer-print-ready` (`X186`); `904.0` image upscale / replace -> `pdfcer-image-ops` (`X187`).
+- Status IN PROGRESS: three parallel workers on branches `pass899`, `pass901`, `pass903`; `900.0`, `902.0`, `904.0` queued behind them.
+- Request `X183` has no file in `open/` at filing; not filed.
+- Pre-existing panic sites named in the requests, to be removed in the moves: two `unwrap` / `expect` in `password_history.rs`; one in `plates.rs`.
+- Edited: `ROADMAP.md` (new Next up head, shared acceptance block, six items; 1943rd head marked superseded). `FEATURES.md`: no change (pure relocations, no capability or box changes; cross-cutting `xc: none`). **Decisions:** none (next free 236).
+
+**Still in flight:** the six splits above; nothing shipped in this filing.
+
+**For next session:** on each ship, move the entry to Shipped with hashes and the core-lines delta. Next free Pass `905.0`. **Not run from here:** `tools/check-passes-filed.py`, `check-register-entry-size.py`, `check-suite-name-absent.py`; commit not made by this role (no shell).
+
 ## 2026-12-16 (1943rd filing) — `v0.198.0` PUBLISHED
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state):**
