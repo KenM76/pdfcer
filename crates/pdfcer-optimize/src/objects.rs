@@ -319,7 +319,7 @@ fn alternate_carriers(view: &DocumentView<'_>, live: &BTreeSet<ObjId>) -> Vec<Ob
 /// One item per layer visible by default (§8.11.4.3 `/D`), measured as the
 /// group object; the session flattens it with `delete_layer`.
 fn layer_carriers(view: &DocumentView<'_>) -> Vec<ObjectDiscard> {
-    pdfcer_attach::layers::list_layers(view)
+    pdfcer_layers::list_layers(view)
         .into_iter()
         .filter(|l| l.visible_by_default)
         .map(|l| ObjectDiscard {

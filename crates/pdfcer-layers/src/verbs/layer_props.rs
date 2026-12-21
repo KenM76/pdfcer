@@ -15,25 +15,25 @@ use pdfcer_session::signature_status::census;
 
 use super::layer_oc::edit_default_config;
 use super::layer_order::layer_node;
-use super::{AttachEditError, check_encryption};
+use super::{LayerEditError, check_encryption};
 use crate::layer_edit::{LayerEdit, LayerEditOutcome};
 
 type Staged = BTreeMap<ObjId, Object>;
 
 /// The refusals every layer verb opens with: encryption that forbids
 /// modifying contents, then a certification signature's structural limit.
-pub(super) fn layer_guard(core: &SessionCore) -> Result<(), AttachEditError> {
+pub(crate) fn layer_guard(core: &SessionCore) -> Result<(), LayerEditError> {
     check_encryption(core, PermissionBit::ModifyContents)?;
     match census(core).structural_refusal() {
-        Some(permission) => Err(AttachEditError::CertificationForbidsChange { permission }),
+        Some(permission) => Err(LayerEditError::CertificationForbidsChange { permission }),
         None => Ok(()),
     }
 }
 
 /// The catalog id; a missing `/Root` refuses as `NotADictionary` so layer
 /// verbs never write an `/OCProperties` with nowhere to hang it.
-pub(super) fn root_catalog(core: &SessionCore) -> Result<ObjId, AttachEditError> {
-    core.catalog_id().ok_or(AttachEditError::NotADictionary {
+pub(crate) fn root_catalog(core: &SessionCore) -> Result<ObjId, LayerEditError> {
+    core.catalog_id().ok_or(LayerEditError::NotADictionary {
         id: ObjId::new(0, 0),
         key: "Root",
     })
@@ -41,7 +41,7 @@ pub(super) fn root_catalog(core: &SessionCore) -> Result<ObjId, AttachEditError>
 
 /// Commit `staged` as one command of `kind`, writing only what differs from
 /// the session; whether anything was written.
-pub(super) fn commit_staged<H: SessionHost + ?Sized>(
+pub(crate) fn commit_staged<H: SessionHost + ?Sized>(
     host: &mut H,
     kind: CommandKind,
     staged: Staged,
@@ -73,7 +73,7 @@ pub(super) fn commit_staged<H: SessionHost + ?Sized>(
 
 /// The catalog id when `layer` is a registered group of this document, after
 /// the guards.
-pub(super) fn require_layer(core: &SessionCore, layer: ObjId) -> Result<ObjId, AttachEditError> {
+pub(crate) fn require_layer(core: &SessionCore, layer: ObjId) -> Result<ObjId, LayerEditError> {
     layer_guard(core)?;
     let catalog_id = root_catalog(core)?;
     let ocp = core
@@ -89,7 +89,7 @@ pub(super) fn require_layer(core: &SessionCore, layer: ObjId) -> Result<ObjId, A
         })
         .unwrap_or(false);
     if !registered || !matches!(core.value(layer), Some(Object::Dict(_))) {
-        return Err(AttachEditError::LayerNotFound { id: layer });
+        return Err(LayerEditError::LayerNotFound { id: layer });
     }
     Ok(catalog_id)
 }
@@ -103,11 +103,11 @@ pub fn set_layer_properties<H: SessionHost + ?Sized>(
     host: &mut H,
     layer: ObjId,
     edit: &LayerEdit,
-) -> Result<LayerEditOutcome, AttachEditError> {
+) -> Result<LayerEditOutcome, LayerEditError> {
     let core = host.core();
     layer_guard(core)?;
     if edit.name.as_deref().is_some_and(str::is_empty) {
-        return Err(AttachEditError::EmptyLayerName);
+        return Err(LayerEditError::EmptyLayerName);
     }
     let catalog_id = require_layer(core, layer)?;
     let mut staged = Staged::new();
@@ -120,7 +120,7 @@ pub fn set_layer_properties<H: SessionHost + ?Sized>(
 /// configuration's `/ON`, `/OFF`, `/Locked` and `/AS`. Reads `staged` before
 /// the document, so a group staged earlier in the same command is edited,
 /// not re-read.
-pub(super) fn stage_layer_edit(
+pub(crate) fn stage_layer_edit(
     core: &SessionCore,
     catalog_id: ObjId,
     layer: ObjId,
@@ -247,16 +247,16 @@ pub fn add_layer<H: SessionHost + ?Sized>(
     host: &mut H,
     name: &str,
     edit: &LayerEdit,
-) -> Result<ObjId, AttachEditError> {
+) -> Result<ObjId, LayerEditError> {
     layer_guard(host.core())?;
     if name.is_empty() {
-        return Err(AttachEditError::EmptyLayerName);
+        return Err(LayerEditError::EmptyLayerName);
     }
     let core = host.core_mut();
     let catalog_id = root_catalog(core)?;
     let layer = ObjId::new(
         core.alloc_number()
-            .ok_or(AttachEditError::ObjectNumbersExhausted)?,
+            .ok_or(LayerEditError::ObjectNumbersExhausted)?,
         0,
     );
     let mut staged = Staged::new();

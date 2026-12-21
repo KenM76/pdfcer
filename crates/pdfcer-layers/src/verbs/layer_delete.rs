@@ -16,7 +16,7 @@ use super::layer_oc::{forget_group_in_config, retarget_group_refs};
 use super::layer_order::{dict_mut, layer_node};
 use super::layer_plan::{LayerDeletePlan, plan_layer_delete, plan_layer_merge};
 use super::layer_props::{commit_staged, require_layer};
-use super::{AttachEditError, check_encryption};
+use super::{LayerEditError, check_encryption};
 use crate::layer_edit::{
     HiddenLayerPolicy, LayerContentPolicy, LayerDeleteOutcome, LayerFlattenOutcome,
     LayerMergeOutcome,
@@ -35,7 +35,7 @@ pub fn delete_layer<H: SessionHost + ?Sized>(
     host: &mut H,
     layer: ObjId,
     policy: LayerContentPolicy,
-) -> Result<LayerDeleteOutcome, AttachEditError> {
+) -> Result<LayerDeleteOutcome, LayerEditError> {
     let remove = matches!(policy, LayerContentPolicy::RemoveContent);
     let catalog_id = require_layer(host.core(), layer)?;
     let plan = plan_layer_delete(host.core(), layer, remove)?;
@@ -223,14 +223,14 @@ fn joined_labels(layers: &[&Layer]) -> String {
 pub fn flatten_layers<H: SessionHost + ?Sized>(
     host: &mut H,
     hidden: HiddenLayerPolicy,
-) -> Result<LayerFlattenOutcome, AttachEditError> {
+) -> Result<LayerFlattenOutcome, LayerEditError> {
     check_encryption(host.core(), PermissionBit::ModifyContents)?;
     let read = read_layers(host.core());
     let registered: Vec<&Layer> = read.layers.iter().filter(|l| l.in_default_config).collect();
     let (visible, hidden_layers): (Vec<&Layer>, Vec<&Layer>) =
         registered.iter().partition(|l| l.visible_by_default);
     if hidden == HiddenLayerPolicy::Refuse && !hidden_layers.is_empty() {
-        return Err(AttachEditError::HiddenLayersNeedPolicy {
+        return Err(LayerEditError::HiddenLayersNeedPolicy {
             layers: hidden_layers.iter().map(|l| l.id).collect(),
         });
     }
@@ -306,7 +306,7 @@ pub fn merge_layers<H: SessionHost + ?Sized>(
     host: &mut H,
     target: ObjId,
     merged: &[ObjId],
-) -> Result<LayerMergeOutcome, AttachEditError> {
+) -> Result<LayerMergeOutcome, LayerEditError> {
     let core = host.core();
     let catalog_id = require_layer(core, target)?;
     let mut set: BTreeSet<ObjId> = BTreeSet::new();

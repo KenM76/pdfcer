@@ -16,34 +16,34 @@ use super::layer_order::{
     order_insert_point, order_node, prune_empty_order, strip_order,
 };
 use super::layer_props::{commit_staged, layer_guard, root_catalog};
-use super::{AttachEditError, check_encryption};
+use super::{LayerEditError, check_encryption};
 use crate::layer_edit::LayerOrderOutcome;
 use crate::layers::{LayerScan, MAX_ORDER_NODES, OrderNode, read_layers_with};
 
 type Staged = BTreeMap<ObjId, Object>;
 type Position = (Vec<usize>, usize, bool);
 
-fn moved_while_read() -> AttachEditError {
-    AttachEditError::LayerOrderNotEditable {
+fn moved_while_read() -> LayerEditError {
+    LayerEditError::LayerOrderNotEditable {
         reason: "its entries moved while it was read",
     }
 }
 
-fn path_not_found(path: &[usize]) -> AttachEditError {
-    AttachEditError::LayerOrderPathNotFound {
+fn path_not_found(path: &[usize]) -> LayerEditError {
+    LayerEditError::LayerOrderPathNotFound {
         path: path.to_vec(),
     }
 }
 
 /// The catalog id and the loaded `/D /Order` root, after the guards.
-fn load_order(core: &SessionCore) -> Result<(ObjId, RawOrder), AttachEditError> {
+fn load_order(core: &SessionCore) -> Result<(ObjId, RawOrder), LayerEditError> {
     layer_guard(core)?;
     let catalog_id = root_catalog(core)?;
     let ocp = core
         .value(catalog_id)
         .and_then(Object::as_dict)
         .and_then(|c| core.deref_dict(c.get(b"OCProperties")))
-        .ok_or(AttachEditError::NotADictionary {
+        .ok_or(LayerEditError::NotADictionary {
             id: catalog_id,
             key: "OCProperties",
         })?;
@@ -58,9 +58,9 @@ fn load_order(core: &SessionCore) -> Result<(ObjId, RawOrder), AttachEditError> 
         Some(o) => {
             let mut budget = MAX_ORDER_NODES;
             let raw = RawOrder::load(core, &o, 0, &mut BTreeSet::new(), &mut budget)
-                .map_err(|reason| AttachEditError::LayerOrderNotEditable { reason })?;
+                .map_err(|reason| LayerEditError::LayerOrderNotEditable { reason })?;
             if !matches!(raw, RawOrder::Array { .. }) {
-                return Err(AttachEditError::LayerOrderNotEditable {
+                return Err(LayerEditError::LayerOrderNotEditable {
                     reason: "/Order is not an array",
                 });
             }
@@ -85,10 +85,10 @@ fn pending_order(core: &SessionCore, staged: &Staged) -> Vec<OrderNode> {
 fn order_label_node<'a>(
     tree: &'a [OrderNode],
     at: &[usize],
-) -> Result<&'a OrderNode, AttachEditError> {
+) -> Result<&'a OrderNode, LayerEditError> {
     let node = order_node(tree, at).ok_or_else(|| path_not_found(at))?;
     if node.label.is_none() {
-        return Err(AttachEditError::NotALayerFolder { path: at.to_vec() });
+        return Err(LayerEditError::NotALayerFolder { path: at.to_vec() });
     }
     Ok(node)
 }
@@ -100,7 +100,7 @@ fn place_order(
     root: &mut RawOrder,
     (container, at, wrap): Position,
     seq: Vec<RawOrder>,
-) -> Result<bool, AttachEditError> {
+) -> Result<bool, LayerEditError> {
     let seq = if wrap {
         vec![RawOrder::Array {
             id: None,
@@ -161,10 +161,10 @@ fn commit_order<H: SessionHost + ?Sized>(
     root: &RawOrder,
     mut staged: Staged,
     expected: &[OrderNode],
-) -> Result<bool, AttachEditError> {
+) -> Result<bool, LayerEditError> {
     stage_order(host.core(), catalog_id, root, &mut staged);
     if strip_order(&pending_order(host.core(), &staged)) != expected {
-        return Err(AttachEditError::LayerOrderInexpressible);
+        return Err(LayerEditError::LayerOrderInexpressible);
     }
     Ok(commit_staged(host, CommandKind::EditLayerOrder, staged))
 }
@@ -187,10 +187,10 @@ pub fn add_layer_folder<H: SessionHost + ?Sized>(
     parent: &[usize],
     index: usize,
     label: &str,
-) -> Result<LayerOrderOutcome, AttachEditError> {
+) -> Result<LayerOrderOutcome, LayerEditError> {
     check_encryption(host.core(), PermissionBit::ModifyContents)?;
     if label.is_empty() {
-        return Err(AttachEditError::EmptyLayerName);
+        return Err(LayerEditError::EmptyLayerName);
     }
     let core = host.core();
     let (catalog_id, mut root) = load_order(core)?;
@@ -225,10 +225,10 @@ pub fn rename_layer_folder<H: SessionHost + ?Sized>(
     host: &mut H,
     at: &[usize],
     label: &str,
-) -> Result<LayerOrderOutcome, AttachEditError> {
+) -> Result<LayerOrderOutcome, LayerEditError> {
     check_encryption(host.core(), PermissionBit::ModifyContents)?;
     if label.is_empty() {
-        return Err(AttachEditError::EmptyLayerName);
+        return Err(LayerEditError::EmptyLayerName);
     }
     let core = host.core();
     let (catalog_id, mut root) = load_order(core)?;
@@ -268,7 +268,7 @@ pub fn rename_layer_folder<H: SessionHost + ?Sized>(
 pub fn delete_layer_folder<H: SessionHost + ?Sized>(
     host: &mut H,
     at: &[usize],
-) -> Result<LayerOrderOutcome, AttachEditError> {
+) -> Result<LayerOrderOutcome, LayerEditError> {
     check_encryption(host.core(), PermissionBit::ModifyContents)?;
     let core = host.core();
     let (catalog_id, mut root) = load_order(core)?;
@@ -316,7 +316,7 @@ pub fn move_layer_node<H: SessionHost + ?Sized>(
     from: &[usize],
     parent: &[usize],
     index: usize,
-) -> Result<LayerOrderOutcome, AttachEditError> {
+) -> Result<LayerOrderOutcome, LayerEditError> {
     check_encryption(host.core(), PermissionBit::ModifyContents)?;
     let Some((&last, from_parent)) = from.split_last() else {
         return Err(path_not_found(from));
@@ -344,7 +344,7 @@ pub fn move_layer_node<H: SessionHost + ?Sized>(
     stage_order(core, catalog_id, &root, &mut staged);
     let mid = pending_order(core, &staged);
     if strip_order(&mid) != expected {
-        return Err(AttachEditError::LayerOrderInexpressible);
+        return Err(LayerEditError::LayerOrderInexpressible);
     }
     let point =
         order_insert_point(&mid, &root, parent, index).ok_or_else(|| path_not_found(parent))?;

@@ -31,7 +31,7 @@ pdfcer-structure.workspace = true
 # ce dimensions travel with copied pages (sidecar, measure dictionaries).
 pdfcer-dimension.workspace = true
 # The layer-tree editing helpers a merge folds optional content with.
-pdfcer-attach.workspace = true
+pdfcer-layers.workspace = true
 # Annotation /Rect arrays rewritten when a page is scaled.
 pdfcer-forms.workspace = true
 # The separation policy and the writer's EOL settings.

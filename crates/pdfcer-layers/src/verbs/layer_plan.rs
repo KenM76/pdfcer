@@ -12,14 +12,14 @@ use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree;
 use pdfcer_session::session::SessionCore;
 
-use super::AttachEditError;
+use super::LayerEditError;
 use super::layer_oc::{OcNames, OcRewrite, rewrite_oc_sections};
 
-type Plan<T> = Result<T, AttachEditError>;
+type Plan<T> = Result<T, LayerEditError>;
 
 /// The reading half of `EditSession::merge_layers`.
 #[derive(Default)]
-pub struct LayerMergePlan {
+pub(crate) struct LayerMergePlan {
     /// Objects whose `/Resources /Properties` bind a name to a merged group.
     pub owners: Vec<ObjId>,
     /// Annotations whose `/OC` is a merged group.
@@ -32,7 +32,7 @@ pub struct LayerMergePlan {
 
 /// The reading half of `EditSession::delete_layer`.
 #[derive(Default)]
-pub struct LayerDeletePlan {
+pub(crate) struct LayerDeletePlan {
     /// Objects whose `/Resources /Properties` bind a name to the layer.
     pub owners: Vec<ObjId>,
     /// Rewritten content: stream, new decoded bytes, what changed.
@@ -49,7 +49,7 @@ pub struct LayerDeletePlan {
 /// configuration: resource owners binding a merged group, annotations
 /// and XObjects whose `/OC` is one, and membership dictionaries naming
 /// one.
-pub fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Plan<LayerMergePlan> {
+pub(crate) fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Plan<LayerMergePlan> {
     let pages = page_tree::pages_in(&core.view())?;
     let mut plan = LayerMergePlan::default();
     let mut owners: BTreeSet<ObjId> = BTreeSet::new();
@@ -114,7 +114,7 @@ pub fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Plan<Layer
     while let Some((resources, owner)) = queue.pop() {
         budget = budget.saturating_sub(1);
         if budget == 0 {
-            return Err(AttachEditError::LayerContentNotRewritable {
+            return Err(LayerEditError::LayerContentNotRewritable {
                 stream: owner.unwrap_or(ObjId::new(0, 0)),
                 reason: "more than 10000 resource dictionaries",
             });
@@ -160,11 +160,15 @@ pub fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Plan<Layer
 /// Everything `EditSession::delete_layer` must touch outside the
 /// configuration, found without writing anything: the refusals happen
 /// here.
-pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan<LayerDeletePlan> {
+pub(crate) fn plan_layer_delete(
+    core: &SessionCore,
+    layer: ObjId,
+    remove: bool,
+) -> Plan<LayerDeletePlan> {
     let view = core.view();
-    let pages = page_tree::pages_in(&core.view())?;
+    let pages = page_tree::pages_in(&view)?;
     let me = Object::Reference(layer);
-    let check_oc = |oc: ObjId| -> Result<(), AttachEditError> {
+    let check_oc = |oc: ObjId| -> Result<(), LayerEditError> {
         if oc == layer {
             return Ok(());
         }
@@ -172,11 +176,10 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
             && d.get(b"Type").and_then(Object::as_name).map(Name::as_bytes) == Some(b"OCMD")
             && mentions_ref(core, &Object::Dict(d.clone()), layer, 0)
         {
-            return Err(AttachEditError::LayerInMembership { layer, ocmd: oc });
+            return Err(LayerEditError::LayerInMembership { layer, ocmd: oc });
         }
         Ok(())
     };
-
     let mut plan = LayerDeletePlan::default();
     let mut owners: BTreeSet<ObjId> = BTreeSet::new();
     let mut streams: BTreeMap<ObjId, OcNames> = BTreeMap::new();
@@ -185,7 +188,6 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
     // content streams those resources serve)
     let mut queue: Vec<(Dict, Option<ObjId>, Vec<ObjId>)> = Vec::new();
     let mut appearances: Vec<ObjId> = Vec::new();
-
     for page in &pages {
         let page_dict = core.value(page.id).and_then(Object::as_dict).cloned();
         let annots = page_dict
@@ -204,7 +206,7 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
                 } else if oc == layer {
                     let subtype = a.get(b"Subtype").and_then(Object::as_name);
                     if subtype.map(Name::as_bytes) == Some(b"Widget") {
-                        return Err(AttachEditError::LayerHasWidget { layer, annot });
+                        return Err(LayerEditError::LayerHasWidget { layer, annot });
                     }
                     let popup = a.get(b"Popup").and_then(Object::as_reference);
                     plan.removed_annots.push((page.id, annot, popup));
@@ -241,12 +243,11 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
             queue.push((res, Some(id), vec![id]));
         }
     }
-
     let mut budget = 10_000_usize;
     while let Some((resources, owner, contents)) = queue.pop() {
         budget = budget.saturating_sub(1);
         if budget == 0 {
-            return Err(AttachEditError::LayerContentNotRewritable {
+            return Err(LayerEditError::LayerContentNotRewritable {
                 stream: contents.first().copied().unwrap_or(ObjId::new(0, 0)),
                 reason: "more than 10000 resource dictionaries",
             });
@@ -276,7 +277,7 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
         }
         if !names.props.is_empty() {
             let Some(owner) = owner else {
-                return Err(AttachEditError::LayerContentNotRewritable {
+                return Err(LayerEditError::LayerContentNotRewritable {
                     stream: contents.first().copied().unwrap_or(ObjId::new(0, 0)),
                     reason: "its resources have no owning object",
                 });
@@ -287,7 +288,7 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
             for id in &contents {
                 match streams.get(id) {
                     Some(existing) if *existing != names => {
-                        return Err(AttachEditError::LayerContentNotRewritable {
+                        return Err(LayerEditError::LayerContentNotRewritable {
                             stream: *id,
                             reason: "two pages draw it with different /Properties bindings",
                         });
@@ -326,9 +327,8 @@ pub fn plan_layer_delete(core: &SessionCore, layer: ObjId, remove: bool) -> Plan
             }
         }
     }
-
     for (id, names) in streams {
-        let unreadable = |reason| AttachEditError::LayerContentNotRewritable { stream: id, reason };
+        let unreadable = |reason| LayerEditError::LayerContentNotRewritable { stream: id, reason };
         let Object::Stream(stream) = view.resolved(id) else {
             return Err(unreadable("it is not a stream"));
         };

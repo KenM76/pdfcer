@@ -1,9 +1,10 @@
-//! `AttachEditError` → [`EditError`], variant for variant: the attachment verb
-//! bodies in `pdfcer_attach::verbs` refuse with the twin, and the public
-//! surface reports the original.
+//! `AttachEditError` and `LayerEditError` → [`EditError`], variant for variant:
+//! the verb bodies in `pdfcer_attach::verbs` and `pdfcer_layers::verbs` refuse
+//! with the twin, and the public surface reports the original.
 
 use crate::edit::EditError;
 use pdfcer_attach::verbs::AttachEditError as A;
+use pdfcer_layers::LayerEditError as L;
 
 impl From<A> for EditError {
     fn from(e: A) -> Self {
@@ -23,18 +24,32 @@ impl From<A> for EditError {
             A::FieldObjectIsInPageTree { name, object } => {
                 Self::FieldObjectIsInPageTree { name, object }
             }
-            A::LayerInMembership { layer, ocmd } => Self::LayerInMembership { layer, ocmd },
-            A::LayerHasWidget { layer, annot } => Self::LayerHasWidget { layer, annot },
-            A::LayerContentNotRewritable { stream, reason } => {
+        }
+    }
+}
+
+impl From<L> for EditError {
+    fn from(e: L) -> Self {
+        match e {
+            L::DocumentEncrypted => Self::DocumentEncrypted,
+            L::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+            L::PageTree(e) => Self::PageTree(e),
+            L::NotADictionary { id, key } => Self::NotADictionary { id, key },
+            L::CertificationForbidsChange { permission } => {
+                Self::CertificationForbidsChange { permission }
+            }
+            L::LayerInMembership { layer, ocmd } => Self::LayerInMembership { layer, ocmd },
+            L::LayerHasWidget { layer, annot } => Self::LayerHasWidget { layer, annot },
+            L::LayerContentNotRewritable { stream, reason } => {
                 Self::LayerContentNotRewritable { stream, reason }
             }
-            A::LayerNotFound { id } => Self::LayerNotFound { id },
-            A::EmptyLayerName => Self::EmptyLayerName,
-            A::LayerOrderPathNotFound { path } => Self::LayerOrderPathNotFound { path },
-            A::NotALayerFolder { path } => Self::NotALayerFolder { path },
-            A::LayerOrderInexpressible => Self::LayerOrderInexpressible,
-            A::LayerOrderNotEditable { reason } => Self::LayerOrderNotEditable { reason },
-            A::HiddenLayersNeedPolicy { layers } => Self::HiddenLayersNeedPolicy { layers },
+            L::LayerNotFound { id } => Self::LayerNotFound { id },
+            L::EmptyLayerName => Self::EmptyLayerName,
+            L::LayerOrderPathNotFound { path } => Self::LayerOrderPathNotFound { path },
+            L::NotALayerFolder { path } => Self::NotALayerFolder { path },
+            L::LayerOrderInexpressible => Self::LayerOrderInexpressible,
+            L::LayerOrderNotEditable { reason } => Self::LayerOrderNotEditable { reason },
+            L::HiddenLayersNeedPolicy { layers } => Self::HiddenLayersNeedPolicy { layers },
         }
     }
 }

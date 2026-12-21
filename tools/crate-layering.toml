@@ -15,7 +15,7 @@ tiers = [
   # 1: the edit-session base.
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
-  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
+  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers", "pdfcer-password-history",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
@@ -66,8 +66,23 @@ reason = "signing a page appends its signature widget to the page's /Annots and 
 
 [[edge]]
 from = "pdfcer-attach"
+to = "pdfcer-layers"
+reason = "attach re-exports the layer reader, layer edit values and layer verbs at their old paths"
+
+[[edge]]
+from = "pdfcer-attach"
 to = "pdfcer-forms"
-reason = "the document-metadata scan and password history read field values"
+reason = "the document-metadata scan reads field values"
+
+[[edge]]
+from = "pdfcer-attach"
+to = "pdfcer-password-history"
+reason = "attach re-exports password_history at its old path and the metadata scan counts revisions with its revision_ends"
+
+[[edge]]
+from = "pdfcer-password-history"
+to = "pdfcer-forms"
+reason = "the scan reads each revision's password-field values through the AcroForm reader"
 
 [[edge]]
 from = "pdfcer-structure"
@@ -152,7 +167,12 @@ reason = "clean-up finds broken links and bookmarks with the outline and destina
 [[edge]]
 from = "pdfcer-optimize"
 to = "pdfcer-attach"
-reason = "the discard options remove document-metadata items and the layer list (doc_metadata, layers)"
+reason = "the discard options remove document-metadata items (doc_metadata)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-layers"
+reason = "the discard options count the document's layers (list_layers)"
 
 [[edge]]
 from = "pdfcer-optimize"
@@ -217,7 +237,7 @@ reason = "the separation policy and the writer's EOL settings ride in the assemb
 
 [[edge]]
 from = "pdfcer-pageops"
-to = "pdfcer-attach"
+to = "pdfcer-layers"
 reason = "a merge folds the source's /OCProperties into the target's with the layer-tree edit helpers (layer_node, dict_mut)"
 
 [[edge]]

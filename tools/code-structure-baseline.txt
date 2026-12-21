@@ -1,6 +1,5 @@
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
 file pdfcer-annot/src/annot.rs | 1816
-file pdfcer-attach/src/layers.rs | 1885
 file pdfcer-attach/src/read.rs | 1738
 file pdfcer-cli/src/annot_edit.rs | 1903
 file pdfcer-cli/src/arg_types.rs | 1771
@@ -17,7 +16,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 14024
+file pdfcer-core/src/edit.rs | 10681
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -38,6 +37,7 @@ file pdfcer-function/src/function.rs | 3393
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1743
 file pdfcer-import/src/image_import/tiff.rs | 1435
+file pdfcer-layers/src/layers.rs | 1884
 file pdfcer-model/src/crypto/standard.rs | 1439
 file pdfcer-model/src/document.rs | 2152
 file pdfcer-model/src/page_tree.rs | 1383
@@ -78,7 +78,7 @@ file pdfcer-sign/src/signature_verify.rs | 1332
 file pdfcer-structure/src/export/dxf.rs | 1499
 file pdfcer-structure/src/structure.rs | 830
 file pdfcer-structure/src/table_detect.rs | 1608
-file pdfcer-text-edit/src/addtext.rs | 2469
+file pdfcer-text-edit/src/addtext.rs | 2366
 file pdfcer-text-edit/src/edit.rs | 5928
 file pdfcer-text-edit/src/encoding.rs | 891
 file pdfcer-text-edit/src/format.rs | 6738
@@ -104,17 +104,10 @@ fn pdfcer-annot/src/verbs/reorder.rs::reindex_goto_e_targets | 117
 fn pdfcer-annot/src/verbs/reorder.rs::reorder_annotations | 303
 fn pdfcer-annot/src/verbs/transform.rs::move_annotation | 103
 fn pdfcer-annot/src/verbs/transform.rs::rotate_annotation | 284
-fn pdfcer-attach/src/layers.rs::build_layer | 86
-fn pdfcer-attach/src/layers.rs::read_layers_with | 228
-fn pdfcer-attach/src/layers.rs::sweep_pages | 88
 fn pdfcer-attach/src/read.rs::collect_page_level | 96
 fn pdfcer-attach/src/read.rs::model_attachment | 142
 fn pdfcer-attach/src/read.rs::sanitize_attachment_name | 104
 fn pdfcer-attach/src/read.rs::walk_name_tree | 98
-fn pdfcer-attach/src/verbs/layer_oc.rs::edit_default_config | 95
-fn pdfcer-attach/src/verbs/layer_oc.rs::rewrite_oc_sections | 144
-fn pdfcer-attach/src/verbs/layer_plan.rs::plan_layer_delete | 187
-fn pdfcer-attach/src/verbs/layer_plan.rs::plan_layer_merge | 107
 fn pdfcer-cli/src/annot_edit.rs::cmd_delete_annotation | 113
 fn pdfcer-cli/src/annot_edit.rs::cmd_move_annotation | 102
 fn pdfcer-cli/src/annot_edit.rs::cmd_reorder_annotations | 219
@@ -289,6 +282,13 @@ fn pdfcer-import/src/image_import/png.rs::walk | 82
 fn pdfcer-import/src/image_import/tiff.rs::assemble | 156
 fn pdfcer-import/src/image_import/tiff.rs::read | 184
 fn pdfcer-import/src/image_import/xobject.rs::xobject_dict | 88
+fn pdfcer-layers/src/layers.rs::build_layer | 86
+fn pdfcer-layers/src/layers.rs::read_layers_with | 228
+fn pdfcer-layers/src/layers.rs::sweep_pages | 88
+fn pdfcer-layers/src/verbs/layer_oc.rs::edit_default_config | 95
+fn pdfcer-layers/src/verbs/layer_oc.rs::rewrite_oc_sections | 144
+fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_delete | 187
+fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_merge | 107
 fn pdfcer-model/src/content/inline_image.rs::parse_inline_image | 92
 fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
 fn pdfcer-model/src/crypto/standard.rs::parse | 270
@@ -456,7 +456,7 @@ fn pdfcer-vector/src/verbs/markup_style.rs::dropped_properties | 82
 fn pdfcer-vector/src/verbs/markup_style.rs::set_markup_style | 87
 fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 562
+type pdfcer-core::EditSession | 411
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
