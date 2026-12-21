@@ -4,7 +4,7 @@
 use pdfcer_model::page_tree::{Page, Rect};
 use pdfcer_preflight::{TacMeasurement, TacRegion, TacRequest};
 
-use super::TacRaster;
+use super::TacPlane;
 
 /// Per-cell tallies of over-limit pixels.
 #[derive(Debug, Clone, Copy, Default)]
@@ -16,7 +16,7 @@ struct Cell {
 
 impl Cell {
     fn add(&mut self, x: u32, y: u32, t: u16) {
-        self.over += 1;
+        self.over = self.over.saturating_add(1);
         self.max = self.max.max(t);
         self.bounds = Some(match self.bounds {
             Some([x0, y0, x1, y1]) => [x0.min(x), y0.min(y), x1.max(x), y1.max(y)],
@@ -25,7 +25,7 @@ impl Cell {
     }
 
     fn merge(&mut self, other: &Self) {
-        self.over += other.over;
+        self.over = self.over.saturating_add(other.over);
         self.max = self.max.max(other.max);
         self.bounds = match (self.bounds, other.bounds) {
             (Some([a, b, c, d]), Some([e, f, g, h])) => {
@@ -36,10 +36,10 @@ impl Cell {
     }
 }
 
-/// `raster` measured against `request`; `s` is device pixels per default
+/// `plane` measured against `request`; `s` is device pixels per default
 /// user-space unit (scale × `UserUnit`).
 pub(super) fn measure(
-    raster: &TacRaster,
+    plane: &TacPlane<'_>,
     page: &Page,
     s: f64,
     request: &TacRequest,
@@ -47,17 +47,18 @@ pub(super) fn measure(
     let limit = request.limit_percent * 10.0;
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // ppi ≤ 600
     let side = ((request.ppi / 8.0).round() as u32).max(1);
-    let (cw, ch) = (raster.width.div_ceil(side), raster.height.div_ceil(side));
-    let mut cells = vec![Cell::default(); (cw as usize) * (ch as usize)];
+    let (cw, ch) = (plane.width.div_ceil(side), plane.height.div_ceil(side));
+    // At most one cell per pixel, so the data bounds the allocation.
+    let mut cells = vec![Cell::default(); (cw as usize).saturating_mul(ch as usize)];
     let mut over = 0_u64;
-    for (i, &t) in raster.tenths.iter().enumerate() {
+    for (i, &t) in plane.tenths.iter().enumerate() {
         if f64::from(t) <= limit {
             continue;
         }
-        over += 1;
-        #[allow(clippy::cast_possible_truncation)] // i < width × height
-        let (x, y) = ((i as u32) % raster.width, (i as u32) / raster.width);
-        if let Some(cell) = cells.get_mut(((y / side) * cw + x / side) as usize) {
+        over = over.saturating_add(1);
+        let (x, y) = pixel_xy(i, plane.width);
+        let at = div(y, side).saturating_mul(cw).saturating_add(div(x, side));
+        if let Some(cell) = cells.get_mut(at as usize) {
             cell.add(x, y, t);
         }
     }
@@ -71,11 +72,26 @@ pub(super) fn measure(
         })
         .collect();
     let mut m = TacMeasurement::default();
-    m.max_percent = percent(raster.max_tenths());
-    m.pixels = u64::from(raster.width) * u64::from(raster.height);
+    m.max_percent = percent(plane.max_tenths());
+    m.pixels = u64::from(plane.width).saturating_mul(u64::from(plane.height));
     m.over_pixels = over;
     m.regions = regions;
     m
+}
+
+/// `a / b`, zero when `b` is.
+fn div(a: u32, b: u32) -> u32 {
+    a.checked_div(b).unwrap_or(0)
+}
+
+/// Pixel index `i` of a plane `width` across as `(x, y)`.
+fn pixel_xy(i: usize, width: u32) -> (u32, u32) {
+    let w = width as usize;
+    let to_u32 = |v: usize| u32::try_from(v).unwrap_or(u32::MAX);
+    (
+        to_u32(i.checked_rem(w).unwrap_or(0)),
+        to_u32(i.checked_div(w).unwrap_or(0)),
+    )
 }
 
 fn percent(tenths: u16) -> f64 {
@@ -108,10 +124,11 @@ fn components(cells: &[Cell], cw: u32, ch: u32) -> Vec<Cell> {
             if let Some(c) = cells.get(i) {
                 total.merge(c);
             }
-            #[allow(clippy::cast_possible_truncation)] // i < cw × ch
-            let (x, y) = ((i as u32) % cw, (i as u32) / cw);
+            let (x, y) = pixel_xy(i, cw);
             for (nx, ny) in neighbours(x, y, cw, ch) {
-                let j = (ny * cw + nx) as usize;
+                let j = (ny as usize)
+                    .saturating_mul(cw as usize)
+                    .saturating_add(nx as usize);
                 if claim(j) {
                     stack.push(j);
                 }
@@ -123,9 +140,12 @@ fn components(cells: &[Cell], cw: u32, ch: u32) -> Vec<Cell> {
 }
 
 fn neighbours(x: u32, y: u32, cw: u32, ch: u32) -> impl Iterator<Item = (u32, u32)> {
-    let xs = x.saturating_sub(1)..=(x + 1).min(cw - 1);
-    xs.flat_map(move |nx| (y.saturating_sub(1)..=(y + 1).min(ch - 1)).map(move |ny| (nx, ny)))
-        .filter(move |&p| p != (x, y))
+    let xs = x.saturating_sub(1)..=x.saturating_add(1).min(cw.saturating_sub(1));
+    xs.flat_map(move |nx| {
+        (y.saturating_sub(1)..=y.saturating_add(1).min(ch.saturating_sub(1)))
+            .map(move |ny| (nx, ny))
+    })
+    .filter(move |&p| p != (x, y))
 }
 
 /// At most `max` regions: the largest `max - 1` kept, the rest bounded
@@ -134,12 +154,13 @@ fn fold(found: Vec<Cell>, max: usize) -> Vec<(Cell, usize)> {
     if found.len() <= max {
         return found.into_iter().map(|c| (c, 1)).collect();
     }
-    let mut out: Vec<(Cell, usize)> = found.iter().take(max - 1).map(|&c| (c, 1)).collect();
+    let kept = max.saturating_sub(1);
+    let mut out: Vec<(Cell, usize)> = found.iter().take(kept).map(|&c| (c, 1)).collect();
     let mut rest = Cell::default();
-    for c in found.iter().skip(max - 1) {
+    for c in found.iter().skip(kept) {
         rest.merge(c);
     }
-    out.push((rest, found.len() - (max - 1)));
+    out.push((rest, found.len().saturating_sub(kept)));
     out
 }
 
@@ -157,7 +178,7 @@ fn to_page(page: &Page, s: f64, [x0, y0, x1, y1]: [u32; 4]) -> Rect {
         }
     };
     let (ax, ay) = at(x0, y0);
-    let (bx, by) = at(x1 + 1, y1 + 1);
+    let (bx, by) = at(x1.saturating_add(1), y1.saturating_add(1));
     Rect::from_corners(ax, ay, bx, by)
 }
 

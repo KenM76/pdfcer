@@ -27,6 +27,7 @@ use icccer_cmm::compiled::CompiledTransform;
 use icccer_cmm::matrix_trc::Intent;
 use icccer_cmm::transform::Chain;
 use icccer_profile::Profile;
+use pdfcer_model::view::DocumentView;
 
 /// The largest profile [`SoftProof::from_bytes`] reads: 16 MiB, the cap
 /// the print pipeline uses for an output profile.
@@ -38,14 +39,14 @@ const GRID_POINTS: usize = 17;
 
 /// A CMYK output profile to proof the separation preview against.
 ///
-/// Attach with [`crate::SeparationPreview::with_soft_proof`]. Cloning is
+/// Attach with `SeparationPreview::with_soft_proof` in `pdfcer-render`. Cloning is
 /// cheap and shares the compiled transforms, so a viewer that keeps one
 /// value and changes only the switches pays the compile once per mode.
 ///
 /// # Example
 ///
 /// ```
-/// use pdfcer_render::{RenderOptions, SeparationPreview, SoftProof};
+/// use pdfcer_separations::SoftProof;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let icc = std::fs::read(concat!(
@@ -54,9 +55,6 @@ const GRID_POINTS: usize = 17;
 /// ))?;
 /// let proof = SoftProof::from_bytes(icc)?.with_paper_colour(true);
 /// assert!(proof.simulates_black_ink());
-/// let options = RenderOptions::default()
-///     .with_separation_preview(Some(SeparationPreview::new().with_soft_proof(Some(proof))));
-/// # let _ = options;
 /// # Ok(())
 /// # }
 /// ```
@@ -154,10 +152,8 @@ impl SoftProof {
     /// As [`Self::from_bytes`], inside the `Some`: an intent profile that
     /// is not a CMYK output profile (an RGB intent, say) cannot proof.
     #[must_use]
-    pub fn from_output_intent(
-        doc: &crate::DocumentView<'_>,
-    ) -> Option<Result<Self, SoftProofError>> {
-        crate::interpret::output_intent_profile(doc).map(Self::from_bytes)
+    pub fn from_output_intent(doc: &DocumentView<'_>) -> Option<Result<Self, SoftProofError>> {
+        pdfcer_prepress::output_intent(doc).map(|intent| Self::from_bytes(intent.profile))
     }
 
     /// Show the paper's white as the profile measured it. Implies
@@ -205,16 +201,18 @@ impl SoftProof {
         self.compensated().is_some_and(|(_, bpc)| *bpc)
     }
 
-    /// The compiled CMYK (`0.0..=1.0`) to sRGB transform for the current
-    /// switches, or `None` if it cannot be built.
-    pub(crate) fn transform(&self) -> Option<&CompiledTransform> {
-        if self.simulate_paper {
+    /// The compiled CMYK-to-sRGB transform for the current switches, or
+    /// `None` if it cannot be built.
+    #[must_use]
+    pub fn transform(&self) -> Option<ProofTransform<'_>> {
+        let compiled = if self.simulate_paper {
             self.compiled(&self.transforms.absolute, Intent::Absolute)
         } else if self.simulate_black_ink {
             self.compiled(&self.transforms.relative, Intent::MediaRelative)
         } else {
             self.compensated().map(|(t, _)| t)
-        }
+        };
+        compiled.map(ProofTransform)
     }
 
     fn compiled<'s>(
@@ -245,12 +243,22 @@ impl SoftProof {
             })
             .as_ref()
     }
+}
 
-    /// `cmyk` (`0.0..=1.0` per ink) as the profile prints it, in sRGB.
-    pub(crate) fn to_srgb(transform: &CompiledTransform, cmyk: [f32; 4]) -> [f32; 3] {
+/// A [`SoftProof`]'s compiled CMYK-to-sRGB transform for its current
+/// switches. Borrowed from the proof, so converting a raster's pixels
+/// compiles nothing.
+#[derive(Debug, Clone, Copy)]
+pub struct ProofTransform<'a>(&'a CompiledTransform);
+
+impl ProofTransform<'_> {
+    /// `cmyk` (`0.0..=1.0` per ink) as the profile prints it, in sRGB
+    /// (`0.0..=1.0` per channel); black when the engine refuses the value.
+    #[must_use]
+    pub fn to_srgb(&self, cmyk: [f32; 4]) -> [f32; 3] {
         let input = cmyk.map(f64::from);
         let mut out = [0.0_f64; 3];
-        if !transform.convert(&input, &mut out) {
+        if !self.0.convert(&input, &mut out) {
             return [0.0; 3];
         }
         #[allow(clippy::cast_possible_truncation)] // An sRGB channel in 0..=1.

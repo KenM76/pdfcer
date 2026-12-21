@@ -8,10 +8,9 @@
 //! [`pdfcer_ink::coverage::total_tenths`], the same number the
 //! *Total area coverage* warning compares.
 
-mod regions;
-
 use pdfcer_model::page_tree::Page;
 use pdfcer_preflight::{CoverageMeter, TacFailure, TacMeasurement, TacRequest};
+use pdfcer_separations::{RenderApproximations, TacPlane};
 
 use crate::cmyk_buffer::CmykBuffer;
 use crate::{Diagnostics, DocumentView, RenderError, RenderOptions, SeparationPreview};
@@ -85,7 +84,7 @@ pub fn total_area_coverage(
             .pixmap
             .pixels()
             .iter()
-            .map(|p| u16::from(p.red()) << 8 | u16::from(p.green()))
+            .map(|p| pdfcer_separations::readout_tenths(p.red(), p.green()))
             .collect()
     } else {
         Vec::new()
@@ -108,8 +107,8 @@ pub(crate) fn readout_pixmap(buffer: &CmykBuffer) -> Option<tiny_skia::Pixmap> {
     for (idx, slot) in out.pixels_mut().iter_mut().enumerate() {
         let (process, inks) = buffer.pixel(idx).landed();
         let inks = inks.get(..spots).unwrap_or_default();
-        let total = pdfcer_ink::coverage::total_tenths(process, inks).min(u32::from(u16::MAX));
-        let [_, _, hi, lo] = total.to_be_bytes();
+        let [hi, lo] =
+            pdfcer_separations::readout_bytes(pdfcer_ink::coverage::total_tenths(process, inks));
         if let Some(c) = tiny_skia::PremultipliedColorU8::from_rgba(hi, lo, 0, 255) {
             *slot = c;
         }
@@ -147,16 +146,7 @@ impl CoverageMeter for TacMeter {
         page: &Page,
         request: &TacRequest,
     ) -> Result<TacMeasurement, TacFailure> {
-        if !(TacRequest::MIN_PPI..=TacRequest::MAX_PPI).contains(&request.ppi) {
-            return Err(TacFailure::new(format!(
-                "{} ppi is outside {}-{}",
-                request.ppi,
-                TacRequest::MIN_PPI,
-                TacRequest::MAX_PPI
-            )));
-        }
-        #[allow(clippy::cast_possible_truncation)] // ppi is at most 600
-        let scale = (request.ppi / 72.0) as f32;
+        let scale = pdfcer_separations::request_scale(request)?;
         let raster = total_area_coverage(view, page, scale, &self.options)
             .map_err(|e| TacFailure::new(e.to_string()))?;
         if !raster.in_ink {
@@ -164,52 +154,23 @@ impl CoverageMeter for TacMeter {
                 "the colorant buffer was refused for memory at this resolution",
             ));
         }
-        let mut m = regions::measure(&raster, page, f64::from(scale) * page.user_unit, request);
-        m.ppi = request.ppi;
-        disclose(&raster.diagnostics, &mut m);
+        let plane = TacPlane::new(raster.width, raster.height, &raster.tenths)
+            .map_err(|e| TacFailure::new(e.to_string()))?;
+        let mut m = pdfcer_separations::measure_regions(&plane, page, scale, request);
+        pdfcer_separations::disclose(&approximations(&raster.diagnostics), &mut m);
         Ok(m)
     }
 }
 
-/// The render's approximations as caveats, and what it could not draw as
-/// not measured.
-fn disclose(d: &Diagnostics, m: &mut TacMeasurement) {
-    if d.cmyk_bridged_pixels > 0 {
-        m.caveats.push(format!(
-            "{} pixels (images and other content decoded to sRGB) reached ink through the \
-             renderer's sRGB bridge, not an ICC conversion",
-            d.cmyk_bridged_pixels
-        ));
-    }
-    if d.cmyk_groups_approximated > 0 {
-        m.caveats.push(format!(
-            "{} knockout or non-isolated transparency groups were composited approximately",
-            d.cmyk_groups_approximated
-        ));
-    }
-    if d.cmyk_spots_flattened > 0 {
-        m.not_measured.push(format!(
-            "{} spot inks past the renderer's {}-plane limit were folded into process ink, so \
-             their own coverage was not counted",
-            d.cmyk_spots_flattened,
-            pdfcer_ink::MAX_SPOTS
-        ));
-    }
-    let undrawn = [
-        (d.images_unsupported, "images"),
-        (d.fonts_unsupported, "fonts"),
-        (d.contents_streams_unresolved, "content streams"),
-        (d.unknown_ops, "unknown operators"),
-    ];
-    let undrawn: Vec<String> = undrawn
-        .iter()
-        .filter(|(n, _)| *n > 0)
-        .map(|(n, what)| format!("{n} {what}"))
-        .collect();
-    if !undrawn.is_empty() {
-        m.not_measured.push(format!(
-            "content the renderer could not draw ({}) painted no ink and was not counted",
-            undrawn.join(", ")
-        ));
-    }
+/// The diagnostics' tallies of what the render approximated or left undrawn.
+fn approximations(d: &Diagnostics) -> RenderApproximations {
+    let mut a = RenderApproximations::default();
+    a.bridged_pixels = d.cmyk_bridged_pixels;
+    a.groups_approximated = d.cmyk_groups_approximated;
+    a.spots_flattened = d.cmyk_spots_flattened;
+    a.images_unsupported = d.images_unsupported;
+    a.fonts_unsupported = d.fonts_unsupported;
+    a.contents_streams_unresolved = d.contents_streams_unresolved;
+    a.unknown_ops = d.unknown_ops;
+    a
 }
