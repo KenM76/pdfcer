@@ -28,8 +28,10 @@ pdfcer-image-codec.workspace = true
 pdfcer-geom.workspace = true
 # The outline and destination readers clean-up uses to find broken links and bookmarks.
 pdfcer-annot.workspace = true
-# Metadata items the discard options remove, and the layer list.
+# Metadata items the discard options remove.
 pdfcer-attach.workspace = true
+# The layer list the discard options count.
+pdfcer-layers.workspace = true
 # The unembed request and plan, and the PDF/A claim a re-subset honours.
 pdfcer-fontsub.workspace = true
 # The JPEG encoder and image row stride.

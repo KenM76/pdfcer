@@ -15,7 +15,7 @@ tiers = [
   # 1: the edit-session base.
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
-  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension",
+  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
@@ -63,6 +63,11 @@ reason = "a visible signature draws an imported appearance image (signing featur
 from = "pdfcer-sign"
 to = "pdfcer-annot"
 reason = "signing a page appends its signature widget to the page's /Annots and finds a pre-placed widget through the annotation reader (signing feature)"
+
+[[edge]]
+from = "pdfcer-attach"
+to = "pdfcer-layers"
+reason = "attach re-exports the layer reader, layer edit values and layer verbs at their old paths"
 
 [[edge]]
 from = "pdfcer-attach"
@@ -152,7 +157,12 @@ reason = "clean-up finds broken links and bookmarks with the outline and destina
 [[edge]]
 from = "pdfcer-optimize"
 to = "pdfcer-attach"
-reason = "the discard options remove document-metadata items and the layer list (doc_metadata, layers)"
+reason = "the discard options remove document-metadata items (doc_metadata)"
+
+[[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-layers"
+reason = "the discard options count the document's layers (list_layers)"
 
 [[edge]]
 from = "pdfcer-optimize"
@@ -217,7 +227,7 @@ reason = "the separation policy and the writer's EOL settings ride in the assemb
 
 [[edge]]
 from = "pdfcer-pageops"
-to = "pdfcer-attach"
+to = "pdfcer-layers"
 reason = "a merge folds the source's /OCProperties into the target's with the layer-tree edit helpers (layer_node, dict_mut)"
 
 [[edge]]

@@ -24,7 +24,7 @@ pub fn dotted_path(path: &[usize]) -> String {
 /// so the arrangement can be edited as a whole and written back. An array
 /// keeps its object id, so moving it moves the reference.
 #[derive(Debug, Clone)]
-pub enum RawOrder {
+pub(crate) enum RawOrder {
     /// A group reference, a label string, or anything else, kept as is.
     Item(Object),
     /// A nested array.
@@ -126,7 +126,7 @@ impl RawOrder {
 
 /// Remove, from the innermost outwards, non-root arrays on `container`'s
 /// path left empty. An empty sublayer array presents nothing.
-pub fn prune_empty_order(root: &mut RawOrder, container: &[usize]) {
+pub(crate) fn prune_empty_order(root: &mut RawOrder, container: &[usize]) {
     let mut c = container.to_vec();
     while let Some((&last, parent)) = c.split_last() {
         let empty = matches!(root.at(&c), Some(RawOrder::Array { items, .. }) if items.is_empty());
@@ -143,7 +143,7 @@ pub fn prune_empty_order(root: &mut RawOrder, container: &[usize]) {
 }
 
 /// The tree node at `path`.
-pub fn order_node<'a>(tree: &'a [OrderNode], path: &[usize]) -> Option<&'a OrderNode> {
+pub(crate) fn order_node<'a>(tree: &'a [OrderNode], path: &[usize]) -> Option<&'a OrderNode> {
     let (first, rest) = path.split_first()?;
     let node = tree.get(*first)?;
     if rest.is_empty() {
@@ -154,7 +154,7 @@ pub fn order_node<'a>(tree: &'a [OrderNode], path: &[usize]) -> Option<&'a Order
 }
 
 /// The children of the tree node at `path`; the root level for `[]`.
-pub fn order_children_mut<'a>(
+pub(crate) fn order_children_mut<'a>(
     tree: &'a mut Vec<OrderNode>,
     path: &[usize],
 ) -> Option<&'a mut Vec<OrderNode>> {
@@ -165,7 +165,7 @@ pub fn order_children_mut<'a>(
 }
 
 /// The tree with raw positions cleared, for comparing shapes.
-pub fn strip_order(nodes: &[OrderNode]) -> Vec<OrderNode> {
+pub(crate) fn strip_order(nodes: &[OrderNode]) -> Vec<OrderNode> {
     nodes
         .iter()
         .map(|n| OrderNode::from_parts(n.label.clone(), n.group, strip_order(&n.children)))
@@ -174,7 +174,7 @@ pub fn strip_order(nodes: &[OrderNode]) -> Vec<OrderNode> {
 
 /// After a removal under `path`, drop unlabelled groupings left empty, as
 /// [`prune_empty_order`] does to their arrays.
-pub fn drop_empty_groupings(tree: &mut Vec<OrderNode>, path: &[usize]) {
+pub(crate) fn drop_empty_groupings(tree: &mut Vec<OrderNode>, path: &[usize]) {
     let mut p = path.to_vec();
     while let Some((&last, parent)) = p.split_last() {
         let empty = order_node(tree, &p)
@@ -194,7 +194,7 @@ pub fn drop_empty_groupings(tree: &mut Vec<OrderNode>, path: &[usize]) {
 /// The raw span a tree node occupies: its container array's path, and the
 /// first and last indices of its own element and of the sublayer array that
 /// follows it, if any.
-pub fn order_extent(node: &OrderNode) -> Option<(Vec<usize>, usize, usize)> {
+pub(crate) fn order_extent(node: &OrderNode) -> Option<(Vec<usize>, usize, usize)> {
     let (&start, container) = node.position().split_last()?;
     let mut end = start;
     if let Some(child) = node.children.first()
@@ -210,7 +210,7 @@ pub fn order_extent(node: &OrderNode) -> Option<(Vec<usize>, usize, usize)> {
 /// container path, element index, and whether the child must be wrapped in
 /// a new sublayer array (a parent with no children yet that is not itself
 /// an array).
-pub fn order_insert_point(
+pub(crate) fn order_insert_point(
     tree: &[OrderNode],
     root: &RawOrder,
     parent: &[usize],

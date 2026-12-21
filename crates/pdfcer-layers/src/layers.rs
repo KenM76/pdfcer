@@ -398,8 +398,6 @@
 //!   behavioural reference: session-scoped toggling, locked layers, the
 //!   radio-group open question.
 
-#![allow(clippy::arithmetic_side_effects)] // moved from core unchanged (decision 230): baselined debt
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pdfcer_fonts::textstring::decode_text_string;
@@ -422,7 +420,7 @@ pub use values::{LayerIntent, LayerOutputState};
 /// thousand is far past anything authored on purpose and still small
 /// enough that the listing cannot be used to exhaust memory. Exceeding it
 /// sets [`LayerDiagnostics::layer_truncation`].
-pub const MAX_LAYERS: usize = 4096;
+pub(crate) const MAX_LAYERS: usize = 4096;
 
 /// Maximum `/Order` nesting entered.
 ///
@@ -433,14 +431,14 @@ pub const MAX_LAYERS: usize = 4096;
 /// alone. Real nesting reaches three or four. Exceeding it sets
 /// [`LayerDiagnostics::order_depth_truncations`] and drops only the
 /// subtree below the cap, never the ancestors already read.
-pub const MAX_ORDER_DEPTH: usize = 32;
+pub(crate) const MAX_ORDER_DEPTH: usize = 32;
 
 /// Maximum `/Order` elements examined across the whole tree.
 ///
 /// A width bound as well as a depth bound, because a single flat array of
 /// a million references is depth 1 and would otherwise be walked in full.
 /// Exceeding it sets [`LayerDiagnostics::order_node_truncation`].
-pub const MAX_ORDER_NODES: usize = 8192;
+pub(crate) const MAX_ORDER_NODES: usize = 8192;
 
 /// Maximum resource dictionaries entered during the page sweep.
 ///
@@ -449,7 +447,7 @@ pub const MAX_ORDER_NODES: usize = 8192;
 /// reference each other. Visited objects are tracked so a cycle
 /// terminates, and this bound then caps the honest-but-enormous case.
 /// Exceeding it sets [`LayerDiagnostics::resource_scan_truncated`].
-pub const MAX_RESOURCE_NODES: usize = 8192;
+pub(crate) const MAX_RESOURCE_NODES: usize = 8192;
 
 /// How much of the document [`read_layers_with`] examines.
 ///
@@ -1080,7 +1078,7 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
             for member in members {
                 let assigned = *radio_of.entry(*member).or_insert(index);
                 if assigned != index {
-                    diag.overlapping_radio_groups += 1;
+                    diag.overlapping_radio_groups = diag.overlapping_radio_groups.saturating_add(1);
                 }
             }
         }
@@ -1268,15 +1266,17 @@ fn record_group_element<G: ObjectGraph + ?Sized>(
             if graph.resolved(*id).as_dict().is_some() {
                 note(*id, source, found, seen);
             } else {
-                diag.dangling_group_references += 1;
+                diag.dangling_group_references = diag.dangling_group_references.saturating_add(1);
             }
         }
-        Object::Dict(_) | Object::Stream(_) => diag.direct_group_dicts += 1,
+        Object::Dict(_) | Object::Stream(_) => {
+            diag.direct_group_dicts = diag.direct_group_dicts.saturating_add(1)
+        }
         // A number, a name, a boolean, a nested array: Table 100 says
         // `/OCGs` is "an array of optional content groups", and none of
         // these is one. A type confusion, not a §7.3.10 dangling
         // reference, so it counts against `is_faithful`.
-        _ => diag.malformed_group_elements += 1,
+        _ => diag.malformed_group_elements = diag.malformed_group_elements.saturating_add(1),
     }
 }
 
@@ -1381,7 +1381,7 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
         if let Some(id) = raw.as_reference()
             && !self.visited.insert(id)
         {
-            self.diag.order_cycles += 1;
+            self.diag.order_cycles = self.diag.order_cycles.saturating_add(1);
             return Vec::new();
         }
         let Some(items) = self.graph.resolve(raw).as_array() else {
@@ -1423,7 +1423,7 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                 self.diag.order_node_truncation = true;
                 break;
             }
-            self.budget -= 1;
+            self.budget = self.budget.saturating_sub(1);
 
             // A reference may lead to a group, to a nested array, or to a
             // string; resolve once and classify on the result, keeping the
@@ -1448,7 +1448,10 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                     // A direct dictionary in `/Order`: displayable in
                     // principle, addressable by nothing, so it cannot be a
                     // row a caller may toggle.
-                    None => self.diag.direct_group_dicts += 1,
+                    None => {
+                        self.diag.direct_group_dicts =
+                            self.diag.direct_group_dicts.saturating_add(1)
+                    }
                 },
                 Object::String(bytes) => out.push(OrderNode {
                     label: Some(decode_text_string(bytes).text),
@@ -1457,14 +1460,15 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                     position: at(i),
                 }),
                 Object::Array(nested) => {
-                    if depth + 1 >= MAX_ORDER_DEPTH {
-                        self.diag.order_depth_truncations += 1;
+                    if depth.saturating_add(1) >= MAX_ORDER_DEPTH {
+                        self.diag.order_depth_truncations =
+                            self.diag.order_depth_truncations.saturating_add(1);
                         continue;
                     }
                     if let Some(id) = id
                         && !self.visited.insert(id)
                     {
-                        self.diag.order_cycles += 1;
+                        self.diag.order_cycles = self.diag.order_cycles.saturating_add(1);
                         continue;
                     }
                     // `nested` borrows the graph, `self.walk` borrows
@@ -1481,12 +1485,17 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                 // list. Both are counted, neither is fatal.
                 Object::Null => {
                     if id.is_some() {
-                        self.diag.dangling_group_references += 1;
+                        self.diag.dangling_group_references =
+                            self.diag.dangling_group_references.saturating_add(1);
                     } else {
-                        self.diag.malformed_group_elements += 1;
+                        self.diag.malformed_group_elements =
+                            self.diag.malformed_group_elements.saturating_add(1);
                     }
                 }
-                _ => self.diag.malformed_group_elements += 1,
+                _ => {
+                    self.diag.malformed_group_elements =
+                        self.diag.malformed_group_elements.saturating_add(1)
+                }
             }
         }
         out
@@ -1592,7 +1601,7 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
             diag.resource_scan_truncated = true;
             break;
         }
-        budget -= 1;
+        budget = budget.saturating_sub(1);
 
         // §14.6.2: a `BDC /OC` operand shall be a named resource in
         // `/Properties`, because OCGs and OCMDs are indirect objects and a
@@ -1744,7 +1753,7 @@ fn ve_groups<G: ObjectGraph + ?Sized>(
     match graph.resolve(obj) {
         Object::Array(items) => {
             for item in items {
-                ve_groups(graph, Some(item), depth + 1, visited, note);
+                ve_groups(graph, Some(item), depth.saturating_add(1), visited, note);
             }
         }
         // A non-array operand that resolves to a dictionary is a group
@@ -1808,11 +1817,11 @@ fn build_layer<G: ObjectGraph + ?Sized>(
     };
     let name_declared = decoded.is_some();
     if !name_declared {
-        diag.groups_without_name += 1;
+        diag.groups_without_name = diag.groups_without_name.saturating_add(1);
     }
     let name_exact = decoded.as_ref().is_none_or(|d| d.exact);
     if !name_exact {
-        diag.names_inexact += 1;
+        diag.names_inexact = diag.names_inexact.saturating_add(1);
     }
     let name = decoded.map(|d| d.text).unwrap_or_default();
 

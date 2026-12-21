@@ -1,0 +1,32 @@
+[package]
+name = "pdfcer-layers"
+description = "pdfcer optional content (layers): the read-only reader for /OCProperties, the layer order tree and the usage records, and the layer edit verbs (properties, add, delete, flatten, merge, folders), generic over the object graph. No GUI, platform or network dependencies; builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "layers", "optional-content", "ocg"]
+categories = ["parser-implementations"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# A feature crate of decision 230: model and feature crates only, never
+# pdfcer-core or an edit session value.
+[dependencies]
+pdfcer-model.workspace = true
+# Layer names are PDF text strings (§7.9.2).
+pdfcer-fonts.workspace = true
+# SessionHost and apply::commit: the verb bodies in verbs/ stage and commit
+# through the edit session's host trait.
+pdfcer-session.workspace = true
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

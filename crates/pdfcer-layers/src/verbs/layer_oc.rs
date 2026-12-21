@@ -12,7 +12,7 @@ use crate::layer_edit::LayerEdit;
 /// Replace every reference to a group in `set` by `to` inside a membership
 /// dictionary's `/OCGs` or `/VE` value (§8.11.2.2 Table 99), following
 /// indirect arrays but not referenced dictionaries.
-pub fn retarget_group_refs(
+pub(crate) fn retarget_group_refs(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
     slot: &mut Object,
@@ -46,7 +46,7 @@ pub fn retarget_group_refs(
 
 /// The resource names a content stream uses for the layer being deleted.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct OcNames {
+pub(crate) struct OcNames {
     /// `/Properties` names bound to the layer.
     pub props: BTreeSet<Vec<u8>>,
     /// `/XObject` names whose XObject's `/OC` is the layer.
@@ -55,7 +55,7 @@ pub struct OcNames {
 
 /// What [`rewrite_oc_sections`] changed.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct OcRewrite {
+pub(crate) struct OcRewrite {
     pub sections: usize,
     pub paints: usize,
     pub calls: usize,
@@ -65,7 +65,7 @@ pub struct OcRewrite {
 /// (Table 101): `/ON`, `/OFF`, `/Locked`, `/Order` at any depth,
 /// `/RBGroups` (dropping an inner array left empty) and `/AS` (dropping an
 /// entry left with no groups).
-pub fn forget_group_in_config(
+pub(crate) fn forget_group_in_config(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
     d: &mut Object,
@@ -128,7 +128,7 @@ pub fn forget_group_in_config(
 
 /// Remove `me` from an `/Order` array and every array nested in it
 /// (§8.11.4.3). Only references to arrays are followed.
-pub fn forget_in_order(
+pub(crate) fn forget_in_order(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
     slot: &mut Object,
@@ -175,7 +175,7 @@ pub fn forget_in_order(
 /// - a removed text run is drawn in a clipping text render mode (`Tr` 4–7,
 ///   §9.3.6), so removing it would change the clip;
 /// - a `"` operator without its three operands.
-pub fn rewrite_oc_sections(
+pub(crate) fn rewrite_oc_sections(
     cs: &ContentStream,
     names: &OcNames,
     remove: bool,
@@ -322,7 +322,7 @@ pub fn rewrite_oc_sections(
 
 /// Apply a [`LayerEdit`]'s `/D` fields for group `me` to the default
 /// configuration dictionary `d` (Table 101).
-pub fn edit_default_config(
+pub(crate) fn edit_default_config(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
     d: &mut Dict,

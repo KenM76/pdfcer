@@ -235,8 +235,14 @@
 
 pub mod doc_metadata;
 pub mod embed;
-pub mod layer_edit;
-pub mod layers;
+pub use pdfcer_layers::layer_edit;
+/// The optional-content reader, now `pdfcer-layers`.
+pub mod layers {
+    pub use pdfcer_layers::{
+        Layer, LayerDiagnostics, LayerIntent, LayerOutputState, LayerScan, LayerSource, Layers,
+        OrderNode, list_layers, read_layers, read_layers_with,
+    };
+}
 pub mod password_history;
 mod read;
 #[doc(hidden)]

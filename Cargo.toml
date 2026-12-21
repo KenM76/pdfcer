@@ -76,6 +76,7 @@ members = [
     "crates/pdfcer-render",
     "crates/pdfcer-flatten",
     "crates/pdfcer-ink",
+    "crates/pdfcer-layers",
     "crates/pdfcer-raster",
     "crates/pdfcer-emf",
     "crates/pdfcer-cli",
@@ -207,6 +208,7 @@ pdfcer-render = { path = "crates/pdfcer-render", version = "0.198.0", default-fe
 pdfcer-emf = { path = "crates/pdfcer-emf", version = "0.198.0" }
 pdfcer-flatten = { path = "crates/pdfcer-flatten", version = "0.198.0" }
 pdfcer-ink = { path = "crates/pdfcer-ink", version = "0.198.0" }
+pdfcer-layers = { path = "crates/pdfcer-layers", version = "0.198.0" }
 pdfcer-raster = { path = "crates/pdfcer-raster", version = "0.198.0" }
 pdfcer-print = { path = "crates/pdfcer-print" }
 # Published with versions beside their paths (decision 217); bump with

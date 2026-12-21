@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pdfcer_attach::verbs::layer_order::{dict_mut, layer_node};
+use pdfcer_layers::verbs::layer_order::{dict_mut, layer_node};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::view::DocumentView;

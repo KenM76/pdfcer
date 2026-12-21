@@ -1,5 +1,5 @@
 //! Integration tests for the optional-content (layer / OCG) reader
-//! ([`pdfcer_core::layers`], ISO 32000-1:2008 §8.11).
+//! ([`pdfcer_layers`], ISO 32000-1:2008 §8.11).
 //!
 //! ## Why these exist alongside the module's own unit tests
 //!
@@ -23,11 +23,9 @@
 //! project's standing bar for a test: a failure should name the mistake,
 //! not merely report that layers are wrong.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::layers::{
-    LayerScan, LayerSource, Layers, list_layers, read_layers, read_layers_with,
-};
-use pdfcer_core::object::ObjId;
+use pdfcer_layers::{LayerScan, LayerSource, Layers, list_layers, read_layers, read_layers_with};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 
 /// Load a fixture and read its optional content.
 ///
