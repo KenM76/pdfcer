@@ -22,8 +22,10 @@ pdfcer-model.workspace = true
 pdfcer-fonts.workspace = true
 # Layers moved out; re-exported here at their old paths.
 pdfcer-layers.workspace = true
-# The AcroForm reader, for password_history's /Ff Password scan.
+# The AcroForm reader, for the document-metadata scan.
 pdfcer-forms.workspace = true
+# password_history moved out; re-exported here at its old path.
+pdfcer-password-history.workspace = true
 # SessionHost and apply::commit for the verb bodies in verbs/.
 pdfcer-session.workspace = true
 thiserror = "2"

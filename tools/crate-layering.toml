@@ -15,7 +15,7 @@ tiers = [
   # 1: the edit-session base.
   ["pdfcer-session"],
   # 2: feature crates, one capability each.
-  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers",
+  ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers", "pdfcer-password-history",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
   # 3: the renderer.
@@ -72,7 +72,17 @@ reason = "attach re-exports the layer reader, layer edit values and layer verbs 
 [[edge]]
 from = "pdfcer-attach"
 to = "pdfcer-forms"
-reason = "the document-metadata scan and password history read field values"
+reason = "the document-metadata scan reads field values"
+
+[[edge]]
+from = "pdfcer-attach"
+to = "pdfcer-password-history"
+reason = "attach re-exports password_history at its old path and the metadata scan counts revisions with its revision_ends"
+
+[[edge]]
+from = "pdfcer-password-history"
+to = "pdfcer-forms"
+reason = "the scan reads each revision's password-field values through the AcroForm reader"
 
 [[edge]]
 from = "pdfcer-structure"

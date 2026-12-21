@@ -1,4 +1,4 @@
-//! Password-field values left in a file's revisions.
+//! # `pdfcer-password-history` — password-field values left in a file's revisions.
 //!
 //! ISO 32000-1 §12.7.4.3 Table 228 bit 14 (`Password`): a reader "should never
 //! store the value of the text field in the PDF file". pdfcer withholds `/V`
@@ -12,9 +12,28 @@
 //! as a document — a linearized file's first-page section, or a marker inside
 //! a stream — is counted in `PasswordValueScan::unreadable_revisions` rather
 //! than guessed at.
+//!
+//! At most [`MAX_REVISIONS`] revisions are opened; the rest are counted in
+//! `unreadable_revisions`, so a file with a flood of `%%EOF` markers costs
+//! bounded work and is disclosed rather than silently skipped.
+
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 use pdfcer_forms::forms::{self, FieldFlags, FieldType, FieldValue};
 use pdfcer_model::document::{DocError, Document};
+
+/// The most revisions [`scan_stored_password_values`] opens.
+pub const MAX_REVISIONS: usize = 1024;
 
 /// One password field holding a stored `/V` in one revision.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -92,7 +111,7 @@ pub fn revision_ends(bytes: &[u8]) -> Vec<usize> {
 ///
 /// ```
 /// use pdfcer_model::document::Document;
-/// use pdfcer_attach::password_history::scan_stored_password_values;
+/// use pdfcer_password_history::scan_stored_password_values;
 ///
 /// let bytes = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n\
 ///     trailer\n<< /Root 1 0 R >>\n%%EOF\n";
@@ -110,6 +129,10 @@ where
         ..PasswordValueScan::default()
     };
     for (revision, &end) in ends.iter().enumerate() {
+        if revision >= MAX_REVISIONS {
+            scan.unreadable_revisions = scan.unreadable_revisions.saturating_add(1);
+            continue;
+        }
         let Some(prefix) = bytes.get(..end) else {
             scan.unreadable_revisions = scan.unreadable_revisions.saturating_add(1);
             continue;
@@ -137,13 +160,7 @@ where
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    clippy::arithmetic_side_effects
-)]
+#[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)] // fixture-building test code
 mod tests {
     use super::*;
 
@@ -179,8 +196,7 @@ mod tests {
 
     /// Append an incremental update redefining object 4 with `/V` = `value`.
     fn append_update(mut file: Vec<u8>, value: Option<&str>) -> Vec<u8> {
-        let doc = Document::from_bytes(file.clone()).unwrap();
-        let prev = doc.base_startxref();
+        let prev = Document::from_bytes(file.clone()).map_or(0, |doc| doc.base_startxref());
         let v = value.map_or(String::new(), |v| format!(" /V ({v})"));
         let off = file.len();
         file.extend_from_slice(
@@ -236,9 +252,7 @@ mod tests {
 
     #[test]
     fn a_plain_text_field_value_is_not_a_password_value() {
-        let text = String::from_utf8(base(Some("hunter2")))
-            .unwrap()
-            .replace("/Ff 8192", "/Ff 0");
+        let text = String::from_utf8_lossy(&base(Some("hunter2"))).replace("/Ff 8192", "/Ff 0");
         let scan = scan_stored_password_values(text.as_bytes(), Document::from_bytes);
         assert!(scan.stored.is_empty());
     }

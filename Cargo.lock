@@ -1112,6 +1112,7 @@ dependencies = [
  "pdfcer-forms",
  "pdfcer-layers",
  "pdfcer-model",
+ "pdfcer-password-history",
  "pdfcer-session",
  "thiserror",
 ]
@@ -1476,6 +1477,14 @@ dependencies = [
  "pdfcer-settings",
  "pdfcer-structure",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-password-history"
+version = "0.198.0"
+dependencies = [
+ "pdfcer-forms",
+ "pdfcer-model",
 ]
 
 [[package]]

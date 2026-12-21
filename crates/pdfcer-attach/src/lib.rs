@@ -243,7 +243,7 @@ pub mod layers {
         OrderNode, list_layers, read_layers, read_layers_with,
     };
 }
-pub mod password_history;
+pub use pdfcer_password_history as password_history;
 mod read;
 #[doc(hidden)]
 pub mod verbs;

@@ -117,3 +117,7 @@ impl LayerIntent {
         }
     }
 }
+/// Saturating `+= 1` for the diagnostic counters.
+pub(super) fn bump(n: &mut usize) {
+    *n = n.saturating_add(1);
+}

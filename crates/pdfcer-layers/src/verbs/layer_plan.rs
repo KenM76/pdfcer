@@ -166,7 +166,7 @@ pub(crate) fn plan_layer_delete(
     remove: bool,
 ) -> Plan<LayerDeletePlan> {
     let view = core.view();
-    let pages = page_tree::pages_in(&core.view())?;
+    let pages = page_tree::pages_in(&view)?;
     let me = Object::Reference(layer);
     let check_oc = |oc: ObjId| -> Result<(), LayerEditError> {
         if oc == layer {
@@ -180,7 +180,6 @@ pub(crate) fn plan_layer_delete(
         }
         Ok(())
     };
-
     let mut plan = LayerDeletePlan::default();
     let mut owners: BTreeSet<ObjId> = BTreeSet::new();
     let mut streams: BTreeMap<ObjId, OcNames> = BTreeMap::new();
@@ -189,7 +188,6 @@ pub(crate) fn plan_layer_delete(
     // content streams those resources serve)
     let mut queue: Vec<(Dict, Option<ObjId>, Vec<ObjId>)> = Vec::new();
     let mut appearances: Vec<ObjId> = Vec::new();
-
     for page in &pages {
         let page_dict = core.value(page.id).and_then(Object::as_dict).cloned();
         let annots = page_dict
@@ -245,7 +243,6 @@ pub(crate) fn plan_layer_delete(
             queue.push((res, Some(id), vec![id]));
         }
     }
-
     let mut budget = 10_000_usize;
     while let Some((resources, owner, contents)) = queue.pop() {
         budget = budget.saturating_sub(1);
@@ -330,7 +327,6 @@ pub(crate) fn plan_layer_delete(
             }
         }
     }
-
     for (id, names) in streams {
         let unreadable = |reason| LayerEditError::LayerContentNotRewritable { stream: id, reason };
         let Object::Stream(stream) = view.resolved(id) else {

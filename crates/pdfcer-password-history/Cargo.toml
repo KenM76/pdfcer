@@ -1,0 +1,27 @@
+[package]
+name = "pdfcer-password-history"
+description = "pdfcer password-field history: finds password-field values an earlier revision of an incrementally saved PDF still stores. Names the field and revision, never the value. No GUI, platform or network dependencies; builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "password", "incremental-update", "revisions"]
+categories = ["parser-implementations"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# A feature crate of decision 230: model and feature crates only.
+[dependencies]
+pdfcer-model.workspace = true
+# The AcroForm reader, for the /Ff Password flag and field values.
+pdfcer-forms.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

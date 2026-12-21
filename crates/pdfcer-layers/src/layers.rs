@@ -408,6 +408,7 @@ use pdfcer_model::page_annots::for_each_annot_dict;
 use pdfcer_model::page_tree::pages_in;
 
 mod values;
+use values::bump;
 pub use values::{LayerIntent, LayerOutputState};
 
 /// Maximum number of distinct layers reported (pdfcer policy,
@@ -1078,7 +1079,7 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
             for member in members {
                 let assigned = *radio_of.entry(*member).or_insert(index);
                 if assigned != index {
-                    diag.overlapping_radio_groups = diag.overlapping_radio_groups.saturating_add(1);
+                    bump(&mut diag.overlapping_radio_groups);
                 }
             }
         }
@@ -1266,17 +1267,15 @@ fn record_group_element<G: ObjectGraph + ?Sized>(
             if graph.resolved(*id).as_dict().is_some() {
                 note(*id, source, found, seen);
             } else {
-                diag.dangling_group_references = diag.dangling_group_references.saturating_add(1);
+                bump(&mut diag.dangling_group_references);
             }
         }
-        Object::Dict(_) | Object::Stream(_) => {
-            diag.direct_group_dicts = diag.direct_group_dicts.saturating_add(1)
-        }
+        Object::Dict(_) | Object::Stream(_) => bump(&mut diag.direct_group_dicts),
         // A number, a name, a boolean, a nested array: Table 100 says
         // `/OCGs` is "an array of optional content groups", and none of
         // these is one. A type confusion, not a §7.3.10 dangling
         // reference, so it counts against `is_faithful`.
-        _ => diag.malformed_group_elements = diag.malformed_group_elements.saturating_add(1),
+        _ => bump(&mut diag.malformed_group_elements),
     }
 }
 
@@ -1381,7 +1380,7 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
         if let Some(id) = raw.as_reference()
             && !self.visited.insert(id)
         {
-            self.diag.order_cycles = self.diag.order_cycles.saturating_add(1);
+            bump(&mut self.diag.order_cycles);
             return Vec::new();
         }
         let Some(items) = self.graph.resolve(raw).as_array() else {
@@ -1448,10 +1447,7 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                     // A direct dictionary in `/Order`: displayable in
                     // principle, addressable by nothing, so it cannot be a
                     // row a caller may toggle.
-                    None => {
-                        self.diag.direct_group_dicts =
-                            self.diag.direct_group_dicts.saturating_add(1)
-                    }
+                    None => bump(&mut self.diag.direct_group_dicts),
                 },
                 Object::String(bytes) => out.push(OrderNode {
                     label: Some(decode_text_string(bytes).text),
@@ -1461,14 +1457,13 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                 }),
                 Object::Array(nested) => {
                     if depth.saturating_add(1) >= MAX_ORDER_DEPTH {
-                        self.diag.order_depth_truncations =
-                            self.diag.order_depth_truncations.saturating_add(1);
+                        bump(&mut self.diag.order_depth_truncations);
                         continue;
                     }
                     if let Some(id) = id
                         && !self.visited.insert(id)
                     {
-                        self.diag.order_cycles = self.diag.order_cycles.saturating_add(1);
+                        bump(&mut self.diag.order_cycles);
                         continue;
                     }
                     // `nested` borrows the graph, `self.walk` borrows
@@ -1485,17 +1480,12 @@ impl<G: ObjectGraph + ?Sized> OrderWalk<'_, G> {
                 // list. Both are counted, neither is fatal.
                 Object::Null => {
                     if id.is_some() {
-                        self.diag.dangling_group_references =
-                            self.diag.dangling_group_references.saturating_add(1);
+                        bump(&mut self.diag.dangling_group_references);
                     } else {
-                        self.diag.malformed_group_elements =
-                            self.diag.malformed_group_elements.saturating_add(1);
+                        bump(&mut self.diag.malformed_group_elements);
                     }
                 }
-                _ => {
-                    self.diag.malformed_group_elements =
-                        self.diag.malformed_group_elements.saturating_add(1)
-                }
+                _ => bump(&mut self.diag.malformed_group_elements),
             }
         }
         out
@@ -1817,11 +1807,11 @@ fn build_layer<G: ObjectGraph + ?Sized>(
     };
     let name_declared = decoded.is_some();
     if !name_declared {
-        diag.groups_without_name = diag.groups_without_name.saturating_add(1);
+        bump(&mut diag.groups_without_name);
     }
     let name_exact = decoded.as_ref().is_none_or(|d| d.exact);
     if !name_exact {
-        diag.names_inexact = diag.names_inexact.saturating_add(1);
+        bump(&mut diag.names_inexact);
     }
     let name = decoded.map(|d| d.text).unwrap_or_default();
 
