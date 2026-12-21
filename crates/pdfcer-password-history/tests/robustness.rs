@@ -36,6 +36,8 @@ fn an_oversized_revision_count_is_bounded_and_disclosed() {
 #[test]
 fn garbage_and_empty_input_never_panic() {
     assert_eq!(scan_stored_password_values(b"", open).revisions, 1);
-    let noise: Vec<u8> = (0..4096u32).map(|i| (i.wrapping_mul(2654435761) >> 24) as u8).collect();
+    let noise: Vec<u8> = (0..4096u32)
+        .map(|i| (i.wrapping_mul(2654435761) >> 24) as u8)
+        .collect();
     let _ = scan_stored_password_values(&noise, open);
 }
