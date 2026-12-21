@@ -33,13 +33,13 @@ impl FlattenHost for EditSession {
 
 impl EditSession {
     /// Flatten transparency on `pages` (0-based) as one undo entry,
-    /// [`CommandKind::FlattenTransparency`].
+    /// `CommandKind::FlattenTransparency`.
     ///
     /// A page whose content uses no transparency
     /// ([`crate::transparency::has_transparency`]) is left untouched and
     /// reported with `mode: None`. Annotations that use transparency are
     /// left as they are and listed in
-    /// [`PageFlattenReport::annotations_left`]; flatten them first with
+    /// [`crate::transparency::PageFlattenReport::annotations_left`]; flatten them first with
     /// [`Self::flatten_annotations`] to include them. Everything the
     /// flattener inferred (rasterised areas, outlined text, spot inks
     /// redrawn in process colour) is in the report and its

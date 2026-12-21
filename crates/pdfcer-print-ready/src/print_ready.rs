@@ -107,7 +107,7 @@ pub enum PrintReadyError<E: std::error::Error + 'static> {
     #[error(transparent)]
     Edit(E),
     /// The copy could not be written, including
-    /// [`WriteError::RedactionPending`] while a redaction is staged.
+    /// `WriteError::RedactionPending` while a redaction is staged.
     #[error(transparent)]
     Write(#[from] WriteError),
 }

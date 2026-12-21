@@ -94,7 +94,7 @@ pub trait FlattenHost: SessionHost + Sized {
 type Plan = (usize, ObjId, TransparencyUse, FlattenedPage);
 
 /// Flatten transparency on `pages` (0-based) as one undo entry,
-/// [`CommandKind::FlattenTransparency`]. A page whose content uses none is
+/// `CommandKind::FlattenTransparency`. A page whose content uses none is
 /// untouched and reported with `mode: None`; every page is read and
 /// flattened before the first write, so a failure writes nothing.
 ///

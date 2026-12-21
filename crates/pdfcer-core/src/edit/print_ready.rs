@@ -117,8 +117,8 @@ impl EditSession {
     /// [`PrintReadyError::LowQualityPrintingOnly`];
     /// [`PrintReadyError::Edit`] from a step, such as
     /// [`EditError::ObjectCreationWouldExposeHiddenObjects`];
-    /// [`PrintReadyError::Write`], including [`WriteError::RedactionPending`],
-    /// and [`WriteError::HybridFullRewrite`] for an encrypted hybrid-reference
+    /// [`PrintReadyError::Write`], including [`WriteError::RedactionPending`](crate::writer::WriteError::RedactionPending),
+    /// and [`WriteError::HybridFullRewrite`](crate::writer::WriteError::HybridFullRewrite) for an encrypted hybrid-reference
     /// file.
     pub fn to_print_ready_bytes(
         &self,
@@ -130,10 +130,10 @@ impl EditSession {
     /// [`Self::to_print_ready_bytes`] for an interactive viewer: `current_off`
     /// is the set of layers hidden on screen now, the operator's toggles
     /// included, and the document's `Print` usage settings apply over it
-    /// (ISO 32000-1 §8.11.4.5, [`apply_print_usage`]). The result is written
+    /// (ISO 32000-1 §8.11.4.5, [`apply_print_usage`](pdfcer_model::optional_content::apply_print_usage)). The result is written
     /// as the copy's default state with its `/AS` removed, so a print service
     /// has nothing left to decide. The open document is untouched. Pass
-    /// [`optional_content_default_off`] for a viewer with no layer panel.
+    /// [`optional_content_default_off`](pdfcer_model::optional_content::optional_content_default_off) for a viewer with no layer panel.
     ///
     /// # Errors
     ///
