@@ -160,7 +160,6 @@ pub use pdfcer_annot::annot_change::{
 };
 pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
 use pdfcer_annot::verbs::geometry::transformed_box_bound;
-use pdfcer_annot::widget_frame::read_rect_array;
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
 use pdfcer_forms::verbs as fv;
@@ -216,6 +215,7 @@ pub use pdfcer_vector::outcome::{
     FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
     TransformOutcome, positions_to_indices,
 };
+use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::paste::{
@@ -334,7 +334,6 @@ use crate::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impac
 use crate::span::ByteSpan;
 use crate::vector::Point;
 use crate::view::DocumentView;
-use crate::writer::content::ContentBuilder;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
 use pdfcer_redact::decompose_object_stream_containers;
@@ -3002,45 +3001,8 @@ pub struct AnnotFlattenOutcome {
     pub disclosures: Vec<String>,
 }
 
-/// The user-space rotation about `(px, py)` that a page `/Rotate` of
-/// `rotate` degrees (clockwise on display, §7.7.3.3 Table 31) turns back to
-/// upright.
-fn counter_rotation_about(px: f64, py: f64, rotate: u16) -> [f64; 6] {
-    // Exact for the quarter turns `/Rotate` allows, so a burned appearance
-    // lands on the same pixels as the flag-aware render.
-    let (c, s) = match rotate % 360 {
-        90 => (0.0, 1.0),
-        180 => (-1.0, 0.0),
-        270 => (0.0, -1.0),
-        _ => (1.0, 0.0),
-    };
-    [c, s, -s, c, px - c * px + s * py, py - s * px - c * py]
-}
-
-/// One annotation's burn, read before the first write. Public only because
-/// it is the print-ready host's associated type; its fields are private.
 #[doc(hidden)]
-pub struct AnnotBurn {
-    ap: ObjId,
-    cm: [f64; 6],
-    alpha: Option<f64>,
-    oc: Option<ObjId>,
-    has_resources: bool,
-    rect: [f64; 4],
-}
-
-/// A form XObject dictionary (§8.10.2) with `bbox` and `resources`.
-fn form_dict(bbox: [f64; 4], resources: Dict) -> Dict {
-    let mut d = Dict::new();
-    d.insert(Name::from(b"Type"), Object::Name(Name::from(b"XObject")));
-    d.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"Form")));
-    d.insert(
-        Name::from(b"BBox"),
-        Object::Array(bbox.iter().map(|v| Object::Real(*v)).collect()),
-    );
-    d.insert(Name::from(b"Resources"), Object::Dict(resources));
-    d
-}
+pub use pdfcer_forms::verbs::annot_burn::AnnotBurn;
 
 impl EditSession {
     /// Refuse a structural change that an **enforced** certification
@@ -3251,44 +3213,9 @@ impl EditSession {
     }
 
     /// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its
-    /// `/Contents`, when — and only when — the appearance on disk is one
-    /// pdfcer would have drawn.
-    ///
-    /// # Why this exists at all
-    ///
-    /// `pdfcer-gui`, 2026-09-06: *"`set_markup_note` on a `/FreeText`
-    /// changes the dictionary and leaves the page painting the old words.
-    /// The two values start identical at authoring time, so the divergence
-    /// has no visible first moment."*
-    ///
-    /// It is `/FreeText` **only**, and the family is deliberately not
-    /// uniform. A sticky note's `/Contents` is shown by the reader's popup
-    /// and never painted; a `/Stamp`'s `/Contents` is a comment *about* the
-    /// stamp and is never written by `stamp()` at all. Both are already
-    /// correct, and "fixing" the stamp would break the one of the three
-    /// that was right — the requester asked for that in as many words.
-    ///
-    /// # The byte comparison answers TWO questions at once
-    ///
-    /// `TextAnnotSpec::FreeText::multiline` is **not recoverable** from the
-    /// dictionary (see [`annot_author::text_spec_from_dict`] — §12.5.6.6
-    /// gives the subtype no such key). So this bakes the ORIGINAL text both
-    /// ways and compares each against the bytes already on disk:
-    ///
-    /// * a match tells us which layout produced this appearance, **and**
-    ///   that the appearance is pdfcer's own — so re-baking is lossless;
-    /// * no match means the appearance is foreign (Acrobat's, a designer's,
-    ///   anything with a shadow or an image in it), and it is **left
-    ///   alone** and reported rather than overwritten.
-    ///
-    /// One measurement, both answers, and the narrow honest version the
-    /// requester said they would rather have now than a broad one later.
-    /// It is the same `appearance_was_pdfces` trick `set_markup_style` and
-    /// `reshape_annotation` already use, extended by one degree of freedom.
-    ///
-    /// Returns `None` when the annotation is not a `/FreeText`, when its
-    /// spec cannot be read, when the new text cannot be laid out, or when
-    /// the appearance is foreign.
+    /// `/Contents`, when and only when the appearance on disk is one pdfcer
+    /// would have drawn; the verb is
+    /// `pdfcer_vector::verbs::markup_rebake::rebake_free_text_appearance`.
     fn rebake_free_text_appearance(
         &mut self,
         annot_id: ObjId,
@@ -3296,66 +3223,7 @@ impl EditSession {
         after: &Dict,
         new_text: &str,
     ) -> Option<RegeneratedMarkup> {
-        // TWO dictionaries, and the split is load-bearing. The spec and
-        // the appearance comparison must both read `before` — the state the
-        // file is actually in — because the whole measurement is "does the
-        // stream on disk match a bake of the words that were there when it
-        // was drawn". Reading them from `after`, which already carries the
-        // NEW `/Contents`, compares the new words against the old picture
-        // and never matches, silently disabling the re-bake entirely.
-        // `after` is used only as the base to carry every key this verb
-        // does not own.
-        let original = annot_author::text_spec_from_dict(&self.graph(), before).ok()?;
-        let annot_author::TextAnnotSpec::FreeText {
-            rect,
-            text: old_text,
-            font,
-            font_size,
-            color,
-            quadding,
-            border,
-            border_width,
-            frame,
-            ..
-        } = original
-        else {
-            return None;
-        };
-
-        // Which layout drew what is on disk? Measured, not assumed --
-        // through the SHARED helper, so this verb and `set_text_annot_style`
-        // cannot disagree about it again.
-        let spec_with = |text: &str, multiline: bool| annot_author::TextAnnotSpec::FreeText {
-            rect,
-            text: text.to_owned(),
-            font,
-            font_size,
-            color,
-            quadding,
-            multiline,
-            border,
-            border_width,
-            frame: frame.clone(),
-        };
-        let multiline = self.measure_free_text_multiline(before, &spec_with(&old_text, false))?;
-
-        let authored = annot_author::build_text_annotation(&spec_with(new_text, multiline)).ok()?;
-        // `AuthoredTextAnnot` and `AuthoredAppearance` carry the same three
-        // pieces this needs; the regeneration plumbing is shared rather
-        // than duplicated, so the appearance-slot rules (which refuse to
-        // rewrite a stream a second annotation also references) apply here
-        // exactly as they do to a restyle.
-        self.regenerate_markup_appearance(
-            annot_id,
-            after,
-            annot_author::AuthoredAppearance {
-                annot: authored.annot,
-                ap_dict: authored.ap_dict,
-                ap_content: authored.ap_content,
-                rect: authored.rect,
-            },
-        )
-        .ok()
+        markup_rebake::rebake_free_text_appearance(self, annot_id, before, after, new_text)
     }
 
     /// Commit a [`RegeneratedMarkup`] as one undoable command of `kind`.
@@ -3937,112 +3805,16 @@ impl EditSession {
         Ok(fv::regen::regenerate_appearances(self)?)
     }
 
-    /// The form that burns one annotation with `/CA` below 1 or an `/OC`:
-    /// `W` carries the `/OC` and, for alpha, paints a transparency group
-    /// `G` (holding the placed appearance) at that alpha, so the appearance
-    /// composites as one object as it does unflattened. Both `/BBox`es are
-    /// the annotation's `/Rect` in page space.
-    fn annot_burn_wrapper(
-        &mut self,
-        burn: &AnnotBurn,
-        page_resources: &Dict,
-        objects: &mut Vec<ObjectWrite>,
-        outcome: &mut AnnotFlattenOutcome,
-    ) -> Result<ObjId, EditError> {
-        // An appearance with no /Resources draws with its caller's (§7.8.3),
-        // so the form around it carries the page's.
-        let base = if burn.has_resources {
-            Dict::new()
-        } else {
-            page_resources.clone()
-        };
-        let inner = self.free_name_in(&base, b"XObject", "pdfceAp");
-        let mut res = base;
-        self.put_resource(&mut res, b"XObject", &inner, Object::Reference(burn.ap));
-        let mut cb = ContentBuilder::new();
-        let cm = burn.cm;
-        cb.concat_matrix(cm[0], cm[1], cm[2], cm[3], cm[4], cm[5]);
-        cb.invoke_xobject(&inner);
-        let (res, content) = if let Some(alpha) = burn.alpha {
-            let mut group = Dict::new();
-            group.insert(Name::from(b"S"), Object::Name(Name::from(b"Transparency")));
-            let mut gdict = form_dict(burn.rect, res);
-            gdict.insert(Name::from(b"Group"), Object::Dict(group));
-            let gid = self.new_stream(gdict, &cb.into_bytes(), objects)?;
-            let mut gs = Dict::new();
-            gs.insert(Name::from(b"CA"), Object::Real(alpha));
-            gs.insert(Name::from(b"ca"), Object::Real(alpha));
-            let mut outer = Dict::new();
-            self.put_resource(&mut outer, b"ExtGState", b"pdfceGs1", Object::Dict(gs));
-            self.put_resource(&mut outer, b"XObject", b"pdfceGr1", Object::Reference(gid));
-            let mut ob = ContentBuilder::new();
-            ob.set_ext_gstate(b"pdfceGs1");
-            ob.invoke_xobject(b"pdfceGr1");
-            outcome.grouped += 1;
-            (outer, ob.into_bytes())
-        } else {
-            (res, cb.into_bytes())
-        };
-        let mut wdict = form_dict(burn.rect, res);
-        if let Some(oc) = burn.oc {
-            wdict.insert(Name::from(b"OC"), Object::Reference(oc));
-            outcome.layered += 1;
-        }
-        self.new_stream(wdict, &content, objects)
-    }
-
     /// The effective `/Rotate` of page `page_index`; 0 past the end, where
     /// the caller reports the range error.
     fn page_rotation_at(&self, page_index: usize) -> Result<u16, EditError> {
         Ok(self.pages()?.get(page_index).map_or(0, |p| p.rotate))
     }
 
-    /// The appearance stream and §12.5.5 placement to burn `a` with, or why
-    /// it is refused, checked in [`AnnotFlattenRefusalReason`] order.
-    fn annot_burn_plan(
-        &self,
-        a: &crate::annot::Annotation,
-        rotate: u16,
-    ) -> Result<(ObjId, [f64; 6]), AnnotFlattenRefusalReason> {
-        use AnnotFlattenRefusalReason as R;
-        if a.id.is_none() {
-            return Err(R::NotIndirect);
-        }
-        match a.subtype.as_slice() {
-            b"Widget" => return Err(R::Widget),
-            b"Popup" => return Err(R::Popup),
-            b"Link" => return Err(R::Link),
-            b"Redact" => return Err(R::Redact),
-            b"FileAttachment" => return Err(R::FileAttachment),
-            b"Sound" | b"Movie" | b"Screen" | b"RichMedia" | b"3D" => return Err(R::Media),
-            _ if a.is_popup => return Err(R::Popup),
-            _ => {}
-        }
-        if a.flags.locked() {
-            return Err(R::Locked);
-        }
-        if a.action_type.is_some() {
-            return Err(R::HasAction);
-        }
-        if a.flags.hidden() {
-            return Err(R::Hidden);
-        }
-        if a.flags.no_view() {
-            return Err(R::NoView);
-        }
-        self.annot_burn_placement(a, rotate)
-    }
-
     /// Put `name -> value` in `resources`' `category` sub-dictionary,
     /// copying an indirect one (§7.3.10) inline.
     fn put_resource(&self, resources: &mut Dict, category: &[u8], name: &[u8], value: Object) {
-        let mut sub = resources
-            .get(category)
-            .map(|o| self.graph().resolve(o).clone())
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_default();
-        sub.insert(Name(name.to_vec()), value);
-        resources.insert(Name(category.to_vec()), Object::Dict(sub));
+        pdfcer_session::page_overlay::put_resource(&self.core, resources, category, name, value);
     }
 
     /// `{prefix}{n}` for the least `n >= 1` not in `resources`' `category`.
@@ -5232,23 +5004,6 @@ impl EditSession {
             img,
             objects,
         )?)
-    }
-
-    /// A `/Resources /<category>` name free on `page_id` (its own or
-    /// inherited resources, §7.7.3.4) and not in `taken`: `{prefix}{n}` for
-    /// the least `n >= 1`. Binding under a name already present would rebind
-    /// every existing use of it.
-    fn free_page_resource_name(
-        &self,
-        page_id: ObjId,
-        slots: &[PageSlot],
-        category: &[u8],
-        prefix: &str,
-        taken: &BTreeSet<Vec<u8>>,
-    ) -> Vec<u8> {
-        pdfcer_session::page_overlay::free_page_resource_name(
-            &self.core, page_id, slots, category, prefix, taken,
-        )
     }
 
     /// Pick a `/XObject` resource name not already in use on this page.

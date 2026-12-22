@@ -114,15 +114,7 @@ pub fn free_name_in<G: ObjectGraph + ?Sized>(
     category: &[u8],
     prefix: &str,
 ) -> Vec<u8> {
-    let present = resources
-        .get(category)
-        .map(|o| graph.resolve(o))
-        .and_then(|o| o.as_dict().cloned())
-        .unwrap_or_default();
-    (1u32..)
-        .map(|n| format!("{prefix}{n}").into_bytes())
-        .find(|c| present.get(c.as_slice()).is_none())
-        .unwrap_or_default()
+    pdfcer_session::page_overlay::free_name_in(graph, resources, category, prefix)
 }
 
 /// The `/ExtGState` named `name` in a page's resources.

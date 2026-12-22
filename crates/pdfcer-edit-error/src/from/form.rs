@@ -208,3 +208,13 @@ impl From<pdfcer_forms::verbs::FieldRefusal> for EditError {
         }
     }
 }
+
+impl From<pdfcer_forms::verbs::annot_burn::AnnotBurnFault> for EditError {
+    fn from(e: pdfcer_forms::verbs::annot_burn::AnnotBurnFault) -> Self {
+        match e {
+            pdfcer_forms::verbs::annot_burn::AnnotBurnFault::ObjectNumbersExhausted => {
+                Self::ObjectNumbersExhausted
+            }
+        }
+    }
+}

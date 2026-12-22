@@ -108,3 +108,40 @@ pub fn add_page_xobjects(
     resources.insert(Name::from(b"XObject"), Object::Dict(xobj));
     updated.insert(Name::from(b"Resources"), Object::Dict(resources));
 }
+
+/// Put `name -> value` in `resources`' `category` sub-dictionary, copying an
+/// indirect one (ISO 32000-1 §7.3.10) inline.
+pub fn put_resource(
+    core: &SessionCore,
+    resources: &mut Dict,
+    category: &[u8],
+    name: &[u8],
+    value: Object,
+) {
+    let mut sub = resources
+        .get(category)
+        .map(|o| core.resolve(o).clone())
+        .and_then(|o| o.as_dict().cloned())
+        .unwrap_or_default();
+    sub.insert(Name(name.to_vec()), value);
+    resources.insert(Name(category.to_vec()), Object::Dict(sub));
+}
+
+/// `{prefix}{n}` for the least `n >= 1` not in `resources`' `category`.
+#[must_use]
+pub fn free_name_in<G: ObjectGraph + ?Sized>(
+    graph: &G,
+    resources: &Dict,
+    category: &[u8],
+    prefix: &str,
+) -> Vec<u8> {
+    let present = resources
+        .get(category)
+        .map(|o| graph.resolve(o))
+        .and_then(|o| o.as_dict().cloned())
+        .unwrap_or_default();
+    (1u32..)
+        .map(|n| format!("{prefix}{n}").into_bytes())
+        .find(|c| present.get(c.as_slice()).is_none())
+        .unwrap_or_default()
+}

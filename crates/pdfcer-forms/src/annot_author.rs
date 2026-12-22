@@ -1756,7 +1756,7 @@ fn bounds_of(points: impl Iterator<Item = (f64, f64)>, margin: f64) -> Rect {
 /// The common form-XObject dictionary for an appearance whose `BBox` is
 /// `rect` and whose `Resources` is `resources` (empty for pure geometry,
 /// an `/ExtGState` map for Highlight's Multiply blend).
-fn form_dict(rect: Rect, resources: Dict) -> Dict {
+pub(crate) fn form_dict(rect: Rect, resources: Dict) -> Dict {
     let mut d = Dict::new();
     // /Type is optional (§8.10 W-A) but conventional on appearance
     // streams; harmless and self-documenting.

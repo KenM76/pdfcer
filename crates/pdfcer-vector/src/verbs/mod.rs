@@ -17,6 +17,7 @@ pub mod group;
 pub mod host;
 pub mod layer;
 pub mod listing;
+pub mod markup_rebake;
 pub mod markup_regen;
 pub mod markup_reshape;
 pub mod markup_style;

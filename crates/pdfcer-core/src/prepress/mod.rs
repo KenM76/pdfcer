@@ -15,7 +15,7 @@ pub use pdfcer_prepress::{
     Unconverted, ink_name_bytes, inks, output_intent, pdfx_claim, pdfx_output_intents,
 };
 pub(crate) use pdfcer_prepress::{
-    ConvertPlan, PlanError, Planned, embed_writes, live_ids, plan_convert_colours,
+    ConvertPlan, PlanError, Planned, embed_writes, plan_convert_colours,
 };
 
 use crate::object::ObjId;
