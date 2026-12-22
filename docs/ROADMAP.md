@@ -116,6 +116,15 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 920.0 — PDF/A and PDF/X conversions share one undo-transaction layer in `pdfcer-preflight` — SHIPPED `d90ac3a2` (merge into `x-filing`), 2026-12-22 (1967th filing; crate move, no capability)
+
+**Verdict.** Pure relocation and de-duplication, no behaviour change. Core production lines **38,260 -> 38,194** on the old count (-66 = 38,260 - 38,194), **36,874 on the corrected count** (see below). No public signature change, `docs/core-api/` untouched, no new layering edge (59 crates, 69 edges). No `FEATURES.md` change (`xc: none`).
+- `46b2098b` `crates/pdfcer-preflight/src/verbs/conversion_txn.rs`: the two-group run, claim settlement and verdict mapping that `pdfa_convert.rs` and `pdfx_convert.rs` in core each carried as pasted twins. `EditSession` implements `UndoGroupHost` (hooks grouped, `undo_top_serial`).
+- **Verification (engineer-reported), worker and merged `x-filing`:** rustfmt, workspace and CLI-no-default clippy clean; core lib 688, core `tests/all` 3,731, preflight 97, CLI 1,237; `cargo doc` with broken intra-doc links denied clean; all CI gates green. **CLI A/B:** `to-pdfa` 1b/2b/3b, `convert-pdfx` x-4/x-1a, `validate-pdfa` on every fifth fixture; 1,665 outputs per run, base twice, head once. stdout, stderr and exit identical; the 135 differing output PDFs are the same 135 base-vs-base (existing nondeterminism).
+- **Not moved, with reasons:** the PDF/A orchestrator (a flat step list over thin preflight wrappers; would need a new crate plus ~16 hooks for ~100 lines; its types cannot live in preflight because `EmbedRequest` is in `pdfcer-fontsub`, which depends on preflight). Survey of `edit.rs`'s largest functions (`page_text_walk` 50, `find_or_create_dimension_group_with` 34, `text_walk_deps` 28, `new` 26, `free_xobject_name` 24, ...): all session-bound or forwarders; no self-contained verb bodies are left in core.
+- **COUNT CORRECTION.** Every earlier filing's core production-line figure wrongly included test-only code: `crates/pdfcer-core/src/edit/redact_tests/` (1,292 lines, behind `#[cfg(test)] mod redact_tests;`) and `src/test_pdf.rs` (28 lines, `cfg(test)`). Corrected recipe adds `! -path '*_tests/*' ! -name test_pdf.rs` (in `docs/NEXT_SESSION.md`). After this Pass: 38,194 old = 36,874 corrected (38,194 - 1,292 - 28 = 36,874). Earlier figures stay on the old basis, consistent with each other; use the corrected one from here on.
+- Next free Pass `922.0`; decision `236`. `Pass 921.0` in progress. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 919.0 — `MarkupOptions` and the find-and-mark redaction engine leave `pdfcer-core` for `pdfcer-vector` / `pdfcer-text-edit` — SHIPPED `ff36ea93` (merge into `x-filing`), 2026-12-22 (1966th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **38,536 -> 38,260** (-276 = 38,536 - 38,260). Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged. No `FEATURES.md` change (`xc: none`; the redaction "find and mark" and markup-authoring rows change only in where the code lives).

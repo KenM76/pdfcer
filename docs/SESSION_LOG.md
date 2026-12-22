@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1967th filing) — `Pass 920.0` SHIPPED, PDF/A and PDF/X conversions share one undo-transaction layer; core line count corrected
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 920.0`, merge `d90ac3a2`, one commit `46b2098b`: `pdfcer-preflight` `verbs/conversion_txn.rs` replaces pasted-twin transaction code in core's `pdfa_convert.rs` and `pdfx_convert.rs`; `EditSession` implements `UndoGroupHost`. No public signature change, no new edge (59 crates, 69 edges). CLI A/B 1,665 outputs per run: stdout/stderr/exit identical; 135 differing PDFs = same 135 base-vs-base. No Next-up entry existed; added directly to Shipped.
+- **COUNT CORRECTION (read this):** the core production-line count in every filing to date wrongly included test-only code, `edit/redact_tests/` (1,292 lines) and `test_pdf.rs` (28 lines). Corrected recipe adds `! -path '*_tests/*' ! -name test_pdf.rs`. After 920.0: 38,194 old basis, **36,874 corrected**. Earlier entries are on the old basis; use the corrected number from now on.
+- **Finding:** verb bodies in core are exhausted (`edit.rs` survey: all remaining functions are session-bound or forwarders; the PDF/A orchestrator is not worth a crate). The remaining lever is relocating whole edit handle types.
+- **In progress:** `Pass 921.0`, crate split trial relocating whole edit handle types (start with `outline_handle` or `attach_handle`) into their domain crates over a host trait; core keeps the accessor and a re-export so public paths are unchanged.
+- **`FEATURES.md`: no row changes.** Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. Next free Pass `922.0`, decision `236`.
+
 ## 2026-12-22 (1966th filing) — `Pass 919.0` SHIPPED, `MarkupOptions` and the find-and-mark redaction engine leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 919.0`, merge `ff36ea93`; commits `aa7cfffa` (`MarkupOptions` -> `pdfcer-vector`; `validate` now returns `MarkupOptionsError`), `5fe7894a` (`author_text_matches` -> `pdfcer-text-edit`, `RedactMarkError`). Core production 38,536 -> 38,260 (-276). New edge `pdfcer-text-edit` -> `pdfcer-redact` (59 crates, 69 edges). CLI A/B 146 invocations over 17 fixtures: only AES output-byte diffs, identical base-vs-base. No Next-up entry existed; added directly to Shipped.

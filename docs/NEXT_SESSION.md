@@ -9,19 +9,20 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - **Released:** `v0.199.0`, tag on `7b27d87a`. OneDrive `pdfcer2` = 0.199.0, `pdfcer1` = 0.198.0, so the next release writes `pdfcer1`.
 - **crates.io is NOT published** (decision 231).
 - **HEAD of `x-filing`:** read it with `git log -1`; `origin/main` trails it until the next push.
-- **Core production lines:** 48,312 at `v0.199.0`. Re-measure after every split with the command below and tell the operator the number.
+- **Core production lines: 36,874 (CORRECTED count, after `Pass 920.0`).** Earlier figures in this file, ROADMAP and SESSION_LOG (48,312 at `v0.199.0` ... 38,260 after `919.0`) are on the OLD basis, which wrongly included test-only code: `edit/redact_tests/` (1,292 lines) and `test_pdf.rs` (28 lines); old basis after 920.0 = 38,194. Use only the corrected recipe below from now on; re-measure after every split and tell the operator the number.
 - **Shipped after the release:** `Pass 905.0` (pagemarks refuse a header, footer or Bates line wider than its page; pdfcraft `X178`) and `Pass 906.0` (fonts keep the program when `/Differences` is malformed; pdfcraft `X180`).
 - **Shipped:** `Pass 907.0`, `909.0`, `910.0`, `911.0`, `912.0`, `913.0`, `914.0` and `915.0` (text scan, icon and attachment annotations, Replace Text, deletion guards, annotation burn, free-text rebake, PDF/A attachment removal, PDF/A XFA and signature steps, page-model memo), core moves (core 38,911 production lines; `edit.rs` 4,817; `EditSession` inherent methods 373). `915.0` added the layering edge `pdfcer-preflight` -> `pdfcer-forms`.
 - **Shipped:** `Pass 916.0` (pdfcraft `X188`, merge `2879ab2c`): layer property edits hold on chained, shared and malformed optional-content values; Print/Export states count only under a matching `/AS` application.
 - **Shipped:** `Pass 917.0` (merge `582d9817`): field read, field copy and free-angle `turn_widget` -> `pdfcer-forms`; core now **38,672** production lines; no new layering edge. Follow-up `387d5905` documented the `Values` constructor (`916.0`).
 - **Shipped:** `Pass 918.0` (merge `891c84d6`): paste preview and mixed `cut_selection` -> `pdfcer-vector`, page clipboard -> `pdfcer-pageops`; core now **38,536** production lines; no new edge. Gate fix `5c3af990`: `check-bypass-paths.sh` 21 min -> 6 s.
 - **Shipped:** `Pass 919.0` (merge `ff36ea93`): `MarkupOptions` -> `pdfcer-vector`, find-and-mark redaction engine -> `pdfcer-text-edit`; core now **38,260** production lines; new edge `pdfcer-text-edit` -> `pdfcer-redact` (59 crates, 69 edges).
+- **Shipped:** `Pass 920.0` (merge `d90ac3a2`): PDF/A and PDF/X conversions share one undo-transaction layer (`pdfcer-preflight` `verbs/conversion_txn.rs`; `EditSession` implements `UndoGroupHost`); core **36,874** corrected (38,194 old basis); no new edge (59 crates, 69 edges). Not moved: the PDF/A orchestrator (needs a new crate plus ~16 hooks for ~100 lines; `EmbedRequest` lives in `pdfcer-fontsub`, which depends on preflight).
+- **Verb bodies in core are exhausted:** the `edit.rs` survey (`page_text_walk` 50, `find_or_create_dimension_group_with` 34, `text_walk_deps` 28, `new` 26, `free_xobject_name` 24, ...) found only session-bound functions and forwarders. **The remaining lever is relocating whole edit handle TYPES** over a host trait.
 - **The `edit/*_handle` layer is essentially exhausted** (`dimension_handle`, `text_handle`, `redact_handle`, `node_handle`, rest of `object_handle`, `page_handle` are already forwarders). Next candidates are outside the handles: `edit.rs` itself, `pdfa_convert.rs`, and the four blockers below.
 - **Next split candidates / blockers:** `node_handle/` already forwards to `pdfcer_vector` (nothing left). `annot_handle/flatten.rs` needs many `EditSession` hooks plus a forms -> dimension edge. `link_handle/named_dest.rs` `add_named_destination` would cycle (needs a pageops `DestinationResolver`; pageops depends on forms). `form_group.rs` is entangled with `ObjectsMut`. `find_or_create_dimension_group_with` (ce dimension groups, ~50 lines) borrows `EditSession` through `dimensions_mut()`.
-- **Split work in hand:** `edit/pdfa_convert.rs` needs a ~16-hook host trait (~170 net lines); it is the core of `Pass 920.0`.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **In progress:** Pass `920.0` (crate split: `pdfa_convert.rs` via a reusable host trait, plus the largest self-contained `edit.rs` bodies).
-- **Next free:** Pass `921.0`, decision `236`.
+- **In progress:** Pass `921.0` (crate split trial: relocate whole edit handle types, starting with `outline_handle` or `attach_handle`, into their domain crates over a host trait; core keeps only the accessor and a re-export so public paths are unchanged).
+- **Next free:** Pass `922.0`, decision `236`.
 
 ## How the crate splits are done
 
@@ -29,8 +30,8 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - Re-export at the old path so public paths do not change. Core internals the moved code needs are reached through a host trait implemented in core.
 - Batch 3-5 moves per worker with `cargo check` between moves; one A/B comparison plus test sweep at the end of the batch.
 - One `CARGO_TARGET_DIR` per worktree; never remove a worker's worktree until its final report arrives.
-- Core line count:
-  `find crates/pdfcer-core/src -name '*.rs' ! -name tests.rs ! -name '*_tests.rs' ! -path '*/tests/*' -print0 | xargs -0 awk 'FNR==1{s=0} /^[ \t]*#\[cfg\(test\)\]/{s=1} !s{n++} END{print n}'`
+- Core line count (CORRECTED recipe, from `Pass 920.0`; adds `! -path '*_tests/*' ! -name test_pdf.rs`):
+  `find crates/pdfcer-core/src -name '*.rs' ! -name tests.rs ! -name '*_tests.rs' ! -path '*_tests/*' ! -name test_pdf.rs ! -path '*/tests/*' -print0 | xargs -0 awk 'FNR==1{s=0} /^[ \t]*#\[cfg\(test\)\]/{s=1} !s{n++} END{print n}'`
 
 ## Inbound channels
 
