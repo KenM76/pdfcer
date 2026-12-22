@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1969th filing) — `Pass 922.0` SHIPPED, link, 3D and reshape edit handles leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 922.0`, merge `0ec97389` on `x-filing`, **not yet pushed**; commits `dcdb093b` (`LinkHost`/`Links`/`LinksMut` -> `pdfcer-forms`; `add_named_destination` body -> `pdfcer-annot` via `OutlineHost::named_destination_object`, replacing `DestinationResolver`), `8c249f1c` (`add_3d_annotation` body, poster helpers, `ThreeDMut` -> `pdfcer-threed`), `1180e60a` (`AnnotationShapes`/`AnnotationShapesMut` -> `pdfcer-vector`; `annot_handle/geometry.rs` deleted), `e2aa063d` (rustfmt, `saturating_mul`, stale baseline line). Core keeps aliases and deprecated forwarders; no public signature change. `OutlineEditError` +3 variants with `From` arms. Dead code removed: `EditSession::deref_dict`, `poster_content`. Core **36,243 -> 35,195** (-1,048). New edges `pdfcer-threed` -> `pdfcer-forms` and -> `pdfcer-vector` (59 crates, 71 edges, no cycles). CLI A/B: 19,788 runs per pass over 426 fixtures plus 62 targeted runs; 0 differences beyond base-vs-base noise. No Next-up entry existed; added directly to Shipped.
+- **Finding:** the `link` blocker named in `921.0` (a cycle through a pageops `DestinationResolver`) is resolved by a hook on `OutlineHost` instead; `three_d` was movable once its poster helpers moved with it.
+- **In progress:** `Pass 923.0` (worker moving `Annotations`/`AnnotationsMut` and `Forms`/`FormsMut`). Next free `924.0`, decision `236`.
+- **`FEATURES.md`: no row changes.** Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-22 (1968th filing) — `Pass 921.0` SHIPPED, bookmark and attachment handle types leave core; PROCESS SLIP: merge pushed before its filing
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 921.0`, merge `e4cdd581`; commits `896a1e6d` (`OutlineItems`/`OutlineItemsMut` -> `pdfcer-annot` over `OutlineHost`), `30cca388` (`Attachments`/`AttachmentsMut`/`AttachFileOptions` -> `pdfcer-attach` over `AttachHost`), `6aab9a30` (rustfmt). Core keeps aliases at the old paths, impls, accessors and deprecated forwarders. One error-type change: `AttachFileOptions::validate()` returns `MarkupDateError` (`EditError: From<MarkupDateError>`; no caller affected). Core **36,874 -> 36,243** corrected (-631). No new edge (59 crates, 69 edges). CLI A/B 2,556 invocations per run over 426 fixtures: only 4 output PDFs differ, same 4 as base-vs-base. No Next-up entry existed; added directly to Shipped.

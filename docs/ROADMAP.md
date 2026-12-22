@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 922.0 — link, 3D and reshape edit handles leave `pdfcer-core` for `pdfcer-forms` / `pdfcer-annot` / `pdfcer-threed` / `pdfcer-vector` — SHIPPED `0ec97389` (merge into `x-filing`, not yet pushed), 2026-12-22 (1969th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **36,243 -> 35,195** on the corrected count (-1,048 = 36,243 - 35,195). Two new layering edges, `pdfcer-threed` -> `pdfcer-forms` and `pdfcer-threed` -> `pdfcer-vector` (59 crates, 71 edges, no cycles). No `FEATURES.md` change (`xc: none`, "relocation").
+- `dcdb093b`: `LinkHost` / `Links` / `LinksMut` -> `pdfcer-forms`. The `add_named_destination` body -> `pdfcer-annot` outline verbs through a new `named_destination_object` hook on `OutlineHost`, which replaces `DestinationResolver` (the cycle that blocked `link` in `921.0`).
+- `8c249f1c`: the `add_3d_annotation` body, its poster helpers and `ThreeDMut` -> `pdfcer-threed`.
+- `1180e60a`: `AnnotationShapes` / `AnnotationShapesMut` -> `pdfcer-vector`; `edit/annot_handle/geometry.rs` deleted. `e2aa063d`: rustfmt, a `saturating_mul` capacity, one stale structure-baseline line removed.
+- **Core keeps** type aliases at the old public paths and deprecated forwarders. No public signature changed; every handle method still returns `EditError`. `OutlineEditError` gains `FieldNameEmpty`, `NamedDestinationTaken`, `NameTreeUnsupported`, each with a `From` arm in `pdfcer-edit-error`. Dead code removed: `EditSession::deref_dict`, `poster_content`.
+- **Verification (engineer-reported), merged `x-filing`:** workspace all-features clippy and CLI no-default clippy clean; core 4,496 passed / 0 failed; annot, forms, threed, vector, edit-error 583 / 0; CLI `--test all` 1,237 / 0; every CI gate passes (gates-fail=0); `cargo doc` with broken intra-doc links denied clean; `cargo tree` shows no manifest gained a GUI dependency. GUI: `pdfcer-gui` uses only accessor chains, which the aliases keep; `docs/core-api/` unchanged, `check-core-api-verbs` passes.
+- **CLI A/B (run by the engineer), base `e4cdd581` vs head:** 426 fixtures, 19,788 runs per pass over add-named-dest, add-link, set-link-target, set-link-border, annotation-vertex, ink-edit, dimension-vertex, 3d-embed, 3d-views, 3d-poster, 3d-view-measures; a second targeted round of 62 runs on seeded ink, polygon, polyline and line documents. Differences outside base-vs-base noise: 0.
+- Next: `Pass 923.0` in progress (a worker moving `Annotations` / `AnnotationsMut` and `Forms` / `FormsMut`). Next free `924.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 921.0 — bookmark and attachment handle types leave `pdfcer-core` for `pdfcer-annot` / `pdfcer-attach` over host traits — SHIPPED `e4cdd581` (merge into `x-filing`), 2026-12-22 (1968th filing; crate moves, no capability)
 
 **Verdict.** Relocating whole edit handle TYPES over a host trait works. Core production lines **36,874 -> 36,243** on the corrected count (-631 = 36,874 - 36,243). No new layering edge (59 crates, 69 edges). No `FEATURES.md` change (`xc: none`).
