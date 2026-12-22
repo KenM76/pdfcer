@@ -3,8 +3,8 @@
 //! [`EditSession::to_print_ready_bytes`].
 
 use super::{
-    AnnotBurn, AnnotFlattenOutcome, AnnotFlattenRefusalReason, EditError, EditSession,
-    ObjectWrite, PageSlot,
+    AnnotBurn, AnnotFlattenOutcome, AnnotFlattenRefusalReason, EditError, EditSession, ObjectWrite,
+    PageSlot,
 };
 use crate::object::ObjId;
 use pdfcer_forms::verbs::annot_burn as burn;

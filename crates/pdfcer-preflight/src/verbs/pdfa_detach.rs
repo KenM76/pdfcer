@@ -43,7 +43,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
         }
         let mut forbidden = Vec::new();
         for (id, spec) in file_specs(self.core()) {
-            match self.forbidden_reason(part, &spec) {
+            match forbidden_reason(self.core(), part, &spec) {
                 Some(Ok(reason)) => forbidden.push((id, spec, reason)),
                 Some(Err(())) => log.disclosures.push(format!(
                     "Attachment {} ({id} R) could not be decoded to check whether {} allows \
@@ -55,7 +55,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
             }
         }
         let tree = (part == 1)
-            .then(|| self.names_without_embedded_files())
+            .then(|| names_without_embedded_files(self.core()))
             .flatten();
         if forbidden.is_empty() && tree.is_none() {
             return;
@@ -90,72 +90,6 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
         ));
         self.commit_writes(CommandKind::ConvertToPdfa, writes);
     }
-
-    /// Why `part` forbids `spec`'s files: `None` when it allows them,
-    /// `Err` when an embedded file could not be decoded to tell.
-    fn forbidden_reason(&self, part: u8, spec: &Dict) -> Option<Result<&'static str, ()>> {
-        if part == 1 {
-            return Some(Ok("PDF/A-1 allows no embedded files"));
-        }
-        let view = self.view();
-        let ef = match spec.get(b"EF")? {
-            Object::Reference(r) => self.value(*r)?.as_dict()?,
-            Object::Dict(d) => d,
-            _ => return None,
-        };
-        let mut unread = false;
-        for (_, entry) in ef.iter() {
-            let stream = match entry {
-                Object::Reference(r) => match self.value(*r) {
-                    Some(Object::Stream(s)) => s,
-                    _ => continue,
-                },
-                _ => continue,
-            };
-            match embedded_pdfa_1_or_2(&view, stream) {
-                EmbeddedPdfa::Claimed => {}
-                EmbeddedPdfa::Unread => unread = true,
-                EmbeddedPdfa::NotPdf => {
-                    return Some(Ok(
-                        "PDF/A-2 embeds only PDF/A-1 or -2 files; this is not a PDF",
-                    ));
-                }
-                EmbeddedPdfa::Unclaimed => {
-                    return Some(Ok(
-                        "PDF/A-2 embeds only PDF/A-1 or -2 files; this PDF does not claim either",
-                    ));
-                }
-            }
-        }
-        unread.then_some(Err(()))
-    }
-
-    /// The name dictionary without `/EmbeddedFiles`, as the write that
-    /// installs it: the indirect name dictionary, or the catalog holding a
-    /// direct one. `None` when there is no such entry.
-    fn names_without_embedded_files(&self) -> Option<(ObjId, Object)> {
-        let root = self
-            .core()
-            .trailer
-            .get(b"Root")
-            .and_then(Object::as_reference)?;
-        let catalog = self.value(root)?.as_dict()?;
-        match catalog.get(b"Names")? {
-            Object::Reference(r) => {
-                let mut names = self.value(*r)?.as_dict()?.clone();
-                names.remove(b"EmbeddedFiles")?;
-                Some((*r, Object::Dict(names)))
-            }
-            Object::Dict(d) => {
-                let mut names = d.clone();
-                names.remove(b"EmbeddedFiles")?;
-                let mut catalog = catalog.clone();
-                catalog.insert(Name::from(b"Names"), Object::Dict(names));
-                Some((root, Object::Dict(catalog)))
-            }
-            _ => None,
-        }
-    }
 }
 
 /// The attachment's name for a disclosure, quoted, or "(unnamed)".
@@ -167,4 +101,66 @@ fn file_name(spec: &Dict) -> String {
             _ => None,
         })
         .unwrap_or_else(|| "(unnamed)".to_owned())
+}
+
+/// Why `part` forbids `spec`'s files: `None` when it allows them,
+/// `Err` when an embedded file could not be decoded to tell.
+fn forbidden_reason(core: &SessionCore, part: u8, spec: &Dict) -> Option<Result<&'static str, ()>> {
+    if part == 1 {
+        return Some(Ok("PDF/A-1 allows no embedded files"));
+    }
+    let view = core.view();
+    let ef = match spec.get(b"EF")? {
+        Object::Reference(r) => core.value(*r)?.as_dict()?,
+        Object::Dict(d) => d,
+        _ => return None,
+    };
+    let mut unread = false;
+    for (_, entry) in ef.iter() {
+        let stream = match entry {
+            Object::Reference(r) => match core.value(*r) {
+                Some(Object::Stream(s)) => s,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        match embedded_pdfa_1_or_2(&view, stream) {
+            EmbeddedPdfa::Claimed => {}
+            EmbeddedPdfa::Unread => unread = true,
+            EmbeddedPdfa::NotPdf => {
+                return Some(Ok(
+                    "PDF/A-2 embeds only PDF/A-1 or -2 files; this is not a PDF",
+                ));
+            }
+            EmbeddedPdfa::Unclaimed => {
+                return Some(Ok(
+                    "PDF/A-2 embeds only PDF/A-1 or -2 files; this PDF does not claim either",
+                ));
+            }
+        }
+    }
+    unread.then_some(Err(()))
+}
+
+/// The name dictionary without `/EmbeddedFiles`, as the write that
+/// installs it: the indirect name dictionary, or the catalog holding a
+/// direct one. `None` when there is no such entry.
+fn names_without_embedded_files(core: &SessionCore) -> Option<(ObjId, Object)> {
+    let root = core.trailer.get(b"Root").and_then(Object::as_reference)?;
+    let catalog = core.value(root)?.as_dict()?;
+    match catalog.get(b"Names")? {
+        Object::Reference(r) => {
+            let mut names = core.value(*r)?.as_dict()?.clone();
+            names.remove(b"EmbeddedFiles")?;
+            Some((*r, Object::Dict(names)))
+        }
+        Object::Dict(d) => {
+            let mut names = d.clone();
+            names.remove(b"EmbeddedFiles")?;
+            let mut catalog = catalog.clone();
+            catalog.insert(Name::from(b"Names"), Object::Dict(names));
+            Some((root, Object::Dict(catalog)))
+        }
+        _ => None,
+    }
 }
