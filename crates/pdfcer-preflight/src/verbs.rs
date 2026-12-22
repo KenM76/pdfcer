@@ -15,6 +15,7 @@ use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
+pub mod conversion_txn;
 pub mod fixup_plan;
 pub mod fixup_steps;
 pub mod flatten;
