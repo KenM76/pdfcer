@@ -18,7 +18,7 @@
 //!    read-only census, cheap enough to run over a folder tree.
 //! 2. [`offpage_bands`] — **the geometry to remove**, expressed as the four
 //!    rectangles that surround the page box, ready to become `/Redact` marks
-//!    for [`crate::redact::apply_redactions`].
+//!    for `pdfcer_core` `EditSession::apply_redactions`.
 //!
 //! ## Why the removal half is FOUR RECTANGLES and not new code
 //!

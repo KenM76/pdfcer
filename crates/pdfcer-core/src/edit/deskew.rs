@@ -64,7 +64,7 @@ impl EditSession {
     ///
     /// - [`EditError::DeskewUnsupported`] for an inline image, an image with
     ///   `/SMask`, `/Mask` or embedded alpha, an image whose samples cannot
-    ///   be decoded, a non-finite angle, one beyond ±[`MAX_SKEW_DEGREES`], or
+    ///   be decoded, a non-finite angle, one beyond ±[`MAX_SKEW_DEGREES`](pdfcer_samples::MAX_SKEW_DEGREES), or
     ///   one smaller than [`MIN_DESKEW_DEGREES`].
     /// - [`EditError::ReplaceImageOnOther`] when the object is a path, text
     ///   or a form XObject.

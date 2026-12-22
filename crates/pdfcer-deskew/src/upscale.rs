@@ -28,7 +28,7 @@ pub struct ImageUpscale {
     /// The encoded size of the old image stream, in bytes.
     pub old_stream_bytes: usize,
     /// The encoded size of the new one, in the source's codec family
-    /// ([`DeskewEncoding::SameFamily`]).
+    /// ([`DeskewEncoding::SameFamily`](crate::DeskewEncoding::SameFamily)).
     pub new_stream_bytes: usize,
     /// What the operator should know (rule 4): the pixels were
     /// interpolated, and anything about the colour space or resources that

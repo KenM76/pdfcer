@@ -13,11 +13,11 @@ impl EditSession {
     /// The snap targets of **every** object on `page_index`, for
     /// [`snap_candidates_with_markups`](crate::vector::snap_candidates_with_markups):
     /// what [`Self::markup_snap_geometry`] reads, plus every other annotation
-    /// ([`annotation_snap_geometry`]), the page's ce dimensions and, when
-    /// `model` is given, its images and text ([`content_snap_geometry`]).
+    /// ([`annotation_snap_geometry`](pdfcer_vector::annotation_snap_geometry)), the page's ce dimensions and, when
+    /// `model` is given, its images and text ([`content_snap_geometry`](pdfcer_vector::content_snap_geometry)).
     /// Each geometry names its [`SnapGeometry::source`].
     ///
-    /// A ce dimension ([`SnapSource::CeDimension`]) gives what is drawn and
+    /// A ce dimension ([`SnapSource::CeDimension`](pdfcer_vector::SnapSource::CeDimension)) gives what is drawn and
     /// what it measured: a linear one its dimension line (both ends, the
     /// middle, the nearest point on it) and each extension line it draws
     /// (both ends); a circular one its centre and its circle's rim; an

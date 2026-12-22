@@ -299,6 +299,7 @@ pub(crate) fn do_operator(name: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The fault for an image this verb cannot rewrite, with `reason` shown to the operator.
 pub(crate) fn unsupported(reason: &str) -> DeskewFault {
     DeskewFault::Unsupported {
         reason: reason.to_owned(),

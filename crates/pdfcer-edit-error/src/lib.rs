@@ -10,6 +10,7 @@
     clippy::expect_used,
     clippy::panic,
     clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
     clippy::unreachable,
     clippy::todo,
     clippy::unimplemented
@@ -2333,7 +2334,7 @@ pub enum EditError {
     /// `EditSession::add_validation_material` was given a blob that cannot
     /// be stored in `/DSS`. Nothing was written.
     #[cfg(feature = "signing")]
-    #[error("{} {} of those supplied cannot go into /DSS: {reason}", kind.as_str(), index + 1)]
+    #[error("{} {} of those supplied cannot go into /DSS: {reason}", kind.as_str(), index.saturating_add(1))]
     ValidationMaterialUnreadable {
         /// Which kind of blob.
         kind: pdfcer_sign::sign::ltv::MaterialKind,
@@ -2410,7 +2411,7 @@ pub enum EditError {
     },
     /// `EditSession::flatten_transparency` could not flatten a page;
     /// nothing was written.
-    #[error("page {} could not be flattened: {reason}", page + 1)]
+    #[error("page {} could not be flattened: {reason}", page.saturating_add(1))]
     TransparencyFlattenFailed {
         /// The 0-based page.
         page: usize,
