@@ -3852,133 +3852,20 @@ impl EditSession {
         })
     }
 
-    /// The shared scan: extract the session's text, run `matcher` over
-    /// each glyph-backed run, and turn each match's glyph span into a
-    /// page-space quad.
-    ///
-    /// Reads `self.view()` — the SESSION, not the base revision — for the
-    /// reason `author_text_matches` documents at length: page indices from
-    /// a base-revision extraction and page indices resolved through
-    /// `page_slots` agree only until a page is deleted, inserted or
-    /// reordered, and a search that reports the wrong page is a
-    /// mis-targeting hazard rather than mere staleness.
-    ///
-    /// # The whole-word filter is applied HERE, not in the matcher
-    ///
-    /// `matcher` is deliberately kept as *"find raw ranges in this
-    /// string"*, and `whole_word` — `Some(rule)` to require whole-word
-    /// hits, `None` for today's substring behaviour — is a filter this
-    /// function applies afterwards. The split is not tidiness: the
-    /// flanking-character test has to read **neighbouring runs** (see
-    /// [`TextSearchOptions::whole_word`] for why a run edge is not a word
-    /// boundary), and the matcher, which sees one `&str` and nothing
-    /// else, structurally cannot do that. Pushing the filter into the
-    /// matcher would have silently locked in the run-local rule and its
-    /// false positives.
-    ///
-    /// It also means the filter is applied identically on the search path
-    /// and the redaction path, for the same reason the *scan* is shared:
-    /// a highlight and the redaction made from it must not be able to
-    /// disagree about which hits exist.
-    ///
-    /// # Why it returns the diagnostics too
-    ///
-    /// The extraction this scan runs already produces them, and they are
-    /// the only evidence that distinguishes *"the needle is not in this
-    /// document"* from *"this document's text was never readable"* — see
-    /// [`EditSession::search_text`]. Returning them costs one move and
-    /// makes the honest answer available to every caller; **dropping**
-    /// them is then a decision a caller has to make explicitly, at a line
-    /// somebody can read, rather than a fact about this function's
-    /// signature that nobody can see from the call site.
+    /// The shared scan behind `find_text` and the find-and-mark redaction
+    /// path, over the SESSION's view rather than the base revision so page
+    /// indices agree with `page_slots`. See
+    /// [`pdfcer_text_edit::scan::scan_text_matches`].
     fn scan_text_matches(
         &mut self,
         matcher: &dyn Fn(&str) -> Vec<(usize, usize)>,
         whole_word: Option<WordBoundary>,
     ) -> Result<TextSearch, EditError> {
-        use crate::text_extract::{self, ExtractOptions, TextOrigin};
-
-        let extracted =
-            text_extract::extract_document_view(&self.view(), &ExtractOptions::default())
-                .map_err(|e| EditError::TextExtraction(e.to_string()))?;
-
-        let mut matches: Vec<TextMatch> = Vec::new();
-        for page in &extracted.pages {
-            let runs = page.runs.as_slice();
-            for (run_index, run) in runs.iter().enumerate() {
-                // Glyph-backed runs only — see `find_text`'s own docs.
-                if run.origin != TextOrigin::Glyphs || run.glyphs.is_empty() {
-                    continue;
-                }
-                for (start, end) in matcher(&run.text) {
-                    // The whole-word filter, before any geometry is
-                    // computed: a rejected hit costs nothing but two
-                    // character lookups, and the quad it would have
-                    // produced must never reach a caller — on the
-                    // redaction path it would become a mark over text the
-                    // operator did not ask to remove.
-                    //
-                    // Both context walks are LAZY. The first `chars()`
-                    // source is the run's own text on the relevant side;
-                    // the chained tail (the neighbouring runs, in
-                    // page-content order) is touched only when the match
-                    // sits flush against a run edge, and even then only
-                    // until the first non-transparent character.
-                    if let Some(rule) = whole_word {
-                        let before = run.text.get(..start).unwrap_or_default();
-                        let after = run.text.get(end..).unwrap_or_default();
-                        let left = first_significant(
-                            before.chars().rev().chain(
-                                runs.get(..run_index)
-                                    .unwrap_or_default()
-                                    .iter()
-                                    .rev()
-                                    .flat_map(|r| r.text.chars().rev()),
-                            ),
-                        );
-                        let right = first_significant(
-                            after.chars().chain(
-                                runs.get(run_index + 1..)
-                                    .unwrap_or_default()
-                                    .iter()
-                                    .flat_map(|r| r.text.chars()),
-                            ),
-                        );
-                        if !flank_is_boundary(left, rule) || !flank_is_boundary(right, rule) {
-                            continue;
-                        }
-                    }
-                    // Every glyph whose text span OVERLAPS the match, not
-                    // whose start falls inside it: one glyph may cover
-                    // several characters (a ligature) and one character
-                    // several glyphs, so an endpoint test would clip the
-                    // box at either edge.
-                    let matched: Vec<_> = run
-                        .glyphs
-                        .iter()
-                        .filter(|g| {
-                            let gs = g.text_start as usize;
-                            let ge = gs + g.text_len.max(1) as usize;
-                            gs < end && start < ge
-                        })
-                        .collect();
-                    if matched.is_empty() {
-                        continue;
-                    }
-                    if let Some(quad) = match_quad(&matched) {
-                        matches.push(TextMatch {
-                            page_index: page.page_index,
-                            quad,
-                            text: run.text.get(start..end).unwrap_or_default().to_owned(),
-                        });
-                    }
-                }
-            }
-        }
-        Ok(TextSearch {
-            matches,
-            diagnostics: extracted.diagnostics,
-        })
+        Ok(pdfcer_text_edit::scan::scan_text_matches(
+            &self.view(),
+            matcher,
+            whole_word,
+        )?)
     }
 
     /// The `/P`-aware certification gate for **form fill** (§12.8 VALIDATION
