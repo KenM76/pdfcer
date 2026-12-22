@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 921.0 — bookmark and attachment handle types leave `pdfcer-core` for `pdfcer-annot` / `pdfcer-attach` over host traits — SHIPPED `e4cdd581` (merge into `x-filing`), 2026-12-22 (1968th filing; crate moves, no capability)
+
+**Verdict.** Relocating whole edit handle TYPES over a host trait works. Core production lines **36,874 -> 36,243** on the corrected count (-631 = 36,874 - 36,243). No new layering edge (59 crates, 69 edges). No `FEATURES.md` change (`xc: none`).
+- `896a1e6d`: `OutlineItems` / `OutlineItemsMut` -> `pdfcer-annot`, generic over a new `OutlineHost` trait (extends `SessionHost`, associated `Error`).
+- `30cca388`: `Attachments` / `AttachmentsMut` and `AttachFileOptions` -> `pdfcer-attach` over `AttachHost`. `6aab9a30`: rustfmt fix to the re-export order.
+- **Core keeps** type aliases at the old public paths, the impls, the accessors (`outline`, `outline_mut`, `attachments`, `attachments_mut`) and the deprecated forwarders. Public paths and method signatures unchanged.
+- **One error-type change:** `AttachFileOptions::validate()` now returns `MarkupDateError`, not `EditError`. `EditError: From<MarkupDateError>`, so `?` callers are unaffected; no CLI, GUI or `docs/core-api/` caller exists.
+- **Verification (engineer-reported), worker and merged `x-filing`:** rustfmt, workspace all-features clippy and CLI no-default clippy clean; core lib 688, core `tests/all` 3,731, CLI 1,237, annot and attach pass; `cargo doc` with broken intra-doc links denied clean; all CI gates green. GUI-compat rests on a grep of `pdfcer-gui` (no moved type name used) plus `check-core-api-verbs` passing. **CLI A/B (run by the engineer):** `list-outline`, `list-attachments`, `add-bookmark`, `delete-bookmark`, `attach-file`, `extract-attachment` over all 426 fixtures = 2,556 invocations per run, success and refusal exits (0, 1, 3, 8, 9); base twice, head once. Only differences: 4 output PDFs, the same 4 that differ base-vs-base (existing nondeterminism).
+- **Skipped, with reasons:** `link` (`named_dest.rs` ~100-line body uses session internals); `sign` (needs new host methods plus an error hook, feature-gated); `three_d` (`add_3d_annotation` is a real body); `compare_marks` (free functions, no handle type). **Verdict for the big handles:** the pattern works for their pure-forwarder parts once real bodies move behind host hooks first.
+- Next: `Pass 922.0` in progress (link and 3D handle types, bodies behind host hooks first, then pure-forwarder sub-handles of annot/form if time allows). Next free `923.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 920.0 — PDF/A and PDF/X conversions share one undo-transaction layer in `pdfcer-preflight` — SHIPPED `d90ac3a2` (merge into `x-filing`), 2026-12-22 (1967th filing; crate move, no capability)
 
 **Verdict.** Pure relocation and de-duplication, no behaviour change. Core production lines **38,260 -> 38,194** on the old count (-66 = 38,260 - 38,194), **36,874 on the corrected count** (see below). No public signature change, `docs/core-api/` untouched, no new layering edge (59 crates, 69 edges). No `FEATURES.md` change (`xc: none`).

@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1968th filing) — `Pass 921.0` SHIPPED, bookmark and attachment handle types leave core; PROCESS SLIP: merge pushed before its filing
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 921.0`, merge `e4cdd581`; commits `896a1e6d` (`OutlineItems`/`OutlineItemsMut` -> `pdfcer-annot` over `OutlineHost`), `30cca388` (`Attachments`/`AttachmentsMut`/`AttachFileOptions` -> `pdfcer-attach` over `AttachHost`), `6aab9a30` (rustfmt). Core keeps aliases at the old paths, impls, accessors and deprecated forwarders. One error-type change: `AttachFileOptions::validate()` returns `MarkupDateError` (`EditError: From<MarkupDateError>`; no caller affected). Core **36,874 -> 36,243** corrected (-631). No new edge (59 crates, 69 edges). CLI A/B 2,556 invocations per run over 426 fixtures: only 4 output PDFs differ, same 4 as base-vs-base. No Next-up entry existed; added directly to Shipped.
+- **PROCESS SLIP:** merge `e4cdd581` was published to `origin/main` BEFORE this filing. A gated push resolved the branch name late (it pushed what the branch pointed at when the push ran, not the SHA the gates checked), so CI's commits-filed audit is red until this filing lands. **Fix going forward:** push the gated SHA (`$SHA:main`, captured at gate start), never the branch name. Recorded as a standing note in `NEXT_SESSION.md`.
+- **Finding:** moving whole handle types over a host trait works; the big handles (`link`, `sign`, `three_d`) first need their real bodies moved behind host hooks. Skipped: `link` (`named_dest.rs` ~100 lines of session internals), `sign` (new host methods plus error hook, feature-gated), `three_d` (`add_3d_annotation` real body), `compare_marks` (free functions, no handle).
+- **In progress:** `Pass 922.0` (link and 3D handle types, bodies behind host hooks first, then pure-forwarder sub-handles of annot/form if time allows). Next free `923.0`, decision `236`.
+- **`FEATURES.md`: no row changes.** Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-22 (1967th filing) — `Pass 920.0` SHIPPED, PDF/A and PDF/X conversions share one undo-transaction layer; core line count corrected
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 920.0`, merge `d90ac3a2`, one commit `46b2098b`: `pdfcer-preflight` `verbs/conversion_txn.rs` replaces pasted-twin transaction code in core's `pdfa_convert.rs` and `pdfx_convert.rs`; `EditSession` implements `UndoGroupHost`. No public signature change, no new edge (59 crates, 69 edges). CLI A/B 1,665 outputs per run: stdout/stderr/exit identical; 135 differing PDFs = same 135 base-vs-base. No Next-up entry existed; added directly to Shipped.
