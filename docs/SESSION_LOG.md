@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1962nd filing) — `Pass 915.0` SHIPPED, PDF/A XFA and signature steps and page-model memo leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 915.0`, merge `04b51a1b` (base `8ddf6430`); branch commits `cc22692e`, `aa06cd7b`, `0e43caca`, `adc8e753`, `2fe4cc4b`, `de182351`, `30806249`. XFA step and signature strip -> `pdfcer-preflight` (new edge `pdfcer-preflight` -> `pdfcer-forms`, in `crate-layering.toml`, no cycle); page-model memo -> `pdfcer-vector`. Core production 39,667 -> 38,911; `edit.rs` 5,077 -> 4,817; `EditSession` methods 380 -> 373. CLI A/B 2,982 runs per side, base-vs-head 0 diffs. Detail in the `ROADMAP.md` entry (no prior Next-up entry existed).
+- **Deferred:** `pdfa_convert.rs` (core types hold fontsub/flatten/colour types; three new edges for ~100 lines); fallback candidate `MarkupOptions`. **`FEATURES.md`, `docs/core-api/`: no change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. **For next session:** `Pass 916.0` (pdfcraft `X188`, layer property edits on chained/shared/malformed optional-content values, `pdfcer-layers`) is in progress, to be filed on completion; next free Pass `917.0`.
+
 ## 2026-12-22 (1961st filing) — `Pass 914.0` SHIPPED, annot burn, free-text rebake and PDF/A detach leave `edit.rs`
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 914.0`, merge `8ddf6430` (base `55998bf3`); branch commits `848b81b6`, `4933d443`, `7ed69d5e`, `4a7e5fa5`, `98ce17f8`. Burn -> `pdfcer-forms`; rebake -> `pdfcer-vector`; PDF/A attachment removal -> `pdfcer-preflight`. Core production 40,119 -> 39,667; `edit.rs` 5,322 -> 5,077. CLI A/B 3,834 comparisons over 426 fixtures, zero real differences. Detail in the `ROADMAP.md` entry (no prior Next-up entry existed).

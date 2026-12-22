@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 915.0 — PDF/A XFA and signature steps and the page-model memo leave `pdfcer-core` — SHIPPED `04b51a1b` (merge into `x-filing`, base `8ddf6430`), 2026-12-22 (1962nd filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **39,667 -> 38,911** (-756 = 39,667 - 38,911); `edit.rs` **5,077 -> 4,817** (-260); `EditSession` inherent methods **380 -> 373**. Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged.
+- `cc22692e` PDF/A XFA step -> `pdfcer-preflight`. No new edge (`form_kind` lives in `pdfcer-model`).
+- `aa06cd7b` PDF/A signature strip -> `pdfcer-preflight`. **New layering edge `pdfcer-preflight` -> `pdfcer-forms`** (finds signed fields through the parsed AcroForm), listed in `tools/crate-layering.toml`; no cycle.
+- `0e43caca` page-model memo out of `edit.rs` -> `pdfcer-vector` (`page_memo` module). No new edge.
+- `adc8e753` rustfmt. `2fe4cc4b` found on the way: saturating removed-signature tally (clippy `arithmetic_side_effects`). `de182351` a `PdfaSteps` handle in preflight keeps `Claims` under the 50-inherent-method limit (it had reached 52). `30806249` structure baseline lowered.
+- **Verification:** core lib 688; core `tests/all` 3,721; CLI all 1,237; `pdfcer-vector` 144+41; `pdfcer-preflight` 97 — all pass. `cargo tree -p pdfcer-core`: no GUI or network crates. **CLI A/B vs `8ddf6430`: 2,982 runs per side (426 fixtures x 7 variants** — to-pdfa 2b, `--remove-signatures`, `--materialize-xfa`, 1b with both; object-list; object-move; fix-hairlines): base-vs-base 0 diffs, base-vs-head 0 diffs (stdout, stderr, exit, output bytes; dates and IDs masked).
+- **Deferred, still in core:** `edit/pdfa_convert.rs`. `PdfaConversion` / `PdfaConversionReport` are core types holding fontsub, flatten and colour types, so moving needs those types moved plus three new edges, for about 100 lines. Fallback `edit.rs` candidate: `MarkupOptions`.
+- **`FEATURES.md`: unchanged** (pure relocation; `xc: none` "pure crate relocation, no capability change"). Next free Pass `917.0` (`916.0` in progress); decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 914.0 — annotation burn, free-text rebake and PDF/A attachment removal leave `edit.rs` — SHIPPED `8ddf6430` (merge into `x-filing`, base `55998bf3`), 2026-12-22 (1961st filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **40,119 -> 39,667** (-452 = 40,119 - 39,667); `edit.rs` **5,322 -> 5,077**. Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged.
