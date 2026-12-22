@@ -58,58 +58,10 @@ impl<'a> Forms<'a> {
     /// [`EditError::FieldNotFound`] when `source` names no terminal field.
     /// A grouping node is not a field and is refused the same way.
     pub fn field_defaults(self, source: &str) -> Result<FieldDefaults, EditError> {
-        let not_found = || EditError::FieldNotFound {
-            name: source.to_owned(),
-        };
-        let form = forms::parse_acroform(&self.session.graph()).ok_or_else(not_found)?;
-        let field = form
-            .fields
-            .iter()
-            .find(|f| f.fully_qualified_name == source)
-            .ok_or_else(not_found)?;
-
-        // The on-state is read from the FIRST widget, and the disagreement is
-        // reported rather than resolved. A check box's widgets normally share
-        // one on-state name — that is what makes the box mean the same thing
-        // on every page it appears on — so a document where they differ is
-        // saying something unusual, and picking one silently would hide it.
-        let mut on_state = None;
-        let mut on_state_ambiguous = false;
-        if matches!(field.button_kind, Some(ButtonKind::Check)) {
-            let mut states = field.widgets.iter().filter_map(|w| w.on_states.first());
-            on_state = states.next().cloned();
-            on_state_ambiguous = states.any(|s| Some(s) != on_state.as_ref());
-        }
-
-        // The caption, for a push-button template. Read from the first widget
-        // that HAS one rather than from `widgets[0]` unconditionally: an
-        // absent `/MK` on the first widget is not evidence the button is
-        // captionless, only that this particular view of it is.
-        //
-        // # Why a disagreement is not reported the way the on state's is
-        //
-        // The two look symmetrical and are not. An on-state name is the
-        // button's EXPORTED VALUE — widgets that disagree about it export
-        // different data for the same field, which is a defect worth naming.
-        // A caption is a LABEL, and a button legitimately reads *Submit* on
-        // page 1 and *Send* on page 12 without anything being wrong. Adding a
-        // disclosure for it would train the operator to dismiss the class of
-        // disclosure that the on-state one belongs to.
-        let caption = if matches!(field.button_kind, Some(ButtonKind::Push)) {
-            field.widgets.iter().find_map(|w| w.caption.clone())
-        } else {
-            None
-        };
-
-        Ok(FieldDefaults {
-            field_type: field.field_type,
-            button_kind: field.button_kind,
-            max_len: field.max_len,
-            options: field.options.clone(),
-            on_state,
-            on_state_ambiguous,
-            caption,
-        })
+        Ok(pdfcer_forms::verbs::field_read::field_defaults(
+            &self.session.core,
+            source,
+        )?)
     }
 
     /// What the push button named `fqn` currently does, **as the file states
@@ -184,8 +136,7 @@ impl<'a> Forms<'a> {
     /// serializes to FDF or XFDF. `None` when the document has no form.
     #[must_use]
     pub fn export_form_data(self) -> Option<crate::fdf::FormData> {
-        forms::parse_acroform(&self.session.graph())
-            .map(|form| crate::fdf::FormData::from_acroform(&form))
+        pdfcer_forms::verbs::field_read::export_form_data(&self.session.core)
     }
 
     /// Every form-field **widget** on `page_index`, with its page-space
@@ -231,29 +182,7 @@ impl<'a> Forms<'a> {
     /// reported at its current position.
     #[must_use]
     pub fn widget_rects(self, page_index: usize) -> Vec<(ObjId, [f64; 4])> {
-        let Ok(slots) = self.session.page_slots() else {
-            return Vec::new();
-        };
-        let Some(page_id) = slots.get(page_index).map(|s| s.id) else {
-            return Vec::new();
-        };
-        let annots = crate::annot::page_annotations(&self.session.graph(), page_id);
-        annots
-            .iter()
-            .filter(|a| a.subtype.as_slice() == b"Widget")
-            .filter_map(|a| {
-                let rect = a.rect?;
-                Some((
-                    a.id?,
-                    [
-                        rect.llx.min(rect.urx),
-                        rect.lly.min(rect.ury),
-                        rect.llx.max(rect.urx),
-                        rect.lly.max(rect.ury),
-                    ],
-                ))
-            })
-            .collect()
+        pdfcer_forms::verbs::field_read::widget_rects(&self.session.core, page_index)
     }
 
     /// **Copy a form field onto the field clipboard** (`Pass 167.0`).
@@ -294,18 +223,9 @@ impl<'a> Forms<'a> {
     /// [`EditError::Clip`] when the field's closure exceeds
     /// [`MAX_CLIP_OBJECTS`](crate::formclip::MAX_CLIP_OBJECTS).
     pub fn copy_field(self, fqn: &str) -> Result<crate::formclip::FieldClip, EditError> {
-        let form =
-            forms::parse_acroform(&self.session.graph()).ok_or(EditError::NoInteractiveForm)?;
-        let field = form
-            .field_by_name(fqn)
-            .ok_or_else(|| EditError::FieldNotFound {
-                name: fqn.to_owned(),
-            })?;
-        copyable_field(field, fqn)?;
-        let view = self.session.view();
-        let mut closure = pdfcer_session::clip::Closure::new(&view);
-        let mut clip = crate::formclip::build_field_clip(&mut closure, &view, &form, field)?;
-        clip.objects = closure.objects;
-        Ok(clip)
+        Ok(pdfcer_forms::verbs::field_read::copy_field(
+            &self.session.core,
+            fqn,
+        )?)
     }
 }

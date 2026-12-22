@@ -2,14 +2,9 @@
 //! way out, one all-or-nothing undo entry on the way in.
 
 use super::{Forms, FormsMut};
-use std::collections::BTreeSet;
 
-use super::{EditError, copyable_field};
-use crate::formclip::{
-    FieldClipSet, FieldSetPasteOutcome, FieldSetPastePolicy, MAX_CLIP_SET_FIELDS,
-};
-use crate::forms;
-use crate::vector::ClipError;
+use super::EditError;
+use crate::formclip::{FieldClipSet, FieldSetPasteOutcome, FieldSetPastePolicy};
 use pdfcer_forms::verbs::paste_field_set::paste_placed;
 
 impl<'a> Forms<'a> {
@@ -28,35 +23,10 @@ impl<'a> Forms<'a> {
     /// — and [`EditError::Clip`] with `ClipTooLarge` for more than
     /// [`MAX_CLIP_SET_FIELDS`] fields or a closure over the object ceiling.
     pub fn copy_fields(self, fqns: &[&str]) -> Result<FieldClipSet, EditError> {
-        let mut seen = BTreeSet::new();
-        let wanted: Vec<&str> = fqns.iter().copied().filter(|f| seen.insert(*f)).collect();
-        if wanted.len() > MAX_CLIP_SET_FIELDS {
-            return Err(ClipError::ClipTooLarge {
-                found: wanted.len(),
-                limit: MAX_CLIP_SET_FIELDS,
-            }
-            .into());
-        }
-        let form =
-            forms::parse_acroform(&self.session.graph()).ok_or(EditError::NoInteractiveForm)?;
-        let view = self.session.view();
-        let mut closure = pdfcer_session::clip::Closure::new(&view);
-        let mut fields = Vec::with_capacity(wanted.len());
-        for fqn in wanted {
-            let field = form
-                .field_by_name(fqn)
-                .ok_or_else(|| EditError::FieldNotFound {
-                    name: fqn.to_owned(),
-                })?;
-            copyable_field(field, fqn)?;
-            fields.push(crate::formclip::build_field_clip(
-                &mut closure,
-                &view,
-                &form,
-                field,
-            )?);
-        }
-        Ok(FieldClipSet::new(fields, closure.objects))
+        Ok(pdfcer_forms::verbs::field_read::copy_fields(
+            &self.session.core,
+            fqns,
+        )?)
     }
 }
 

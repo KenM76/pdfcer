@@ -86,6 +86,8 @@ impl From<F> for EditError {
             }
             F::DocumentEncrypted => Self::DocumentEncrypted,
             F::FieldNotFound { name } => Self::FieldNotFound { name },
+            F::FieldHasNoWidget { name } => Self::FieldHasNoWidget { name },
+            F::SignedFieldNotCopyable { name } => Self::SignedFieldNotCopyable { name },
             F::Paste(p) => p.into(),
             F::NotAGroupingNode { name } => Self::NotAGroupingNode { name },
             F::WidgetIndexOutOfRange {

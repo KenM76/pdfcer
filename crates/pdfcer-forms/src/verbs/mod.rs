@@ -38,6 +38,7 @@ pub mod dr_promote;
 pub mod field_edit;
 pub mod field_edit_types;
 pub mod field_paste;
+pub mod field_read;
 mod fill;
 pub mod flatten;
 mod guard;
@@ -195,6 +196,12 @@ pub enum FormEditError {
     },
     DocumentEncrypted,
     FieldNotFound {
+        name: String,
+    },
+    FieldHasNoWidget {
+        name: String,
+    },
+    SignedFieldNotCopyable {
         name: String,
     },
     NotAGroupingNode {
