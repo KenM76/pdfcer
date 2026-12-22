@@ -116,6 +116,20 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 913.0 — four verb groups leave `edit.rs` for feature crates — SHIPPED `55998bf3` (merge into `x-filing`; branch commits `e7c9e45c`..`63ca65e3`), 2026-12-22 (1960th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **40,513 -> 40,119** (-394 = 40,513 - 40,119); `edit.rs` **5,716 -> 5,322**. Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged; each refusal is still its own error variant.
+- `e7c9e45c` document text scan -> `pdfcer-text-edit`.
+- `4758b155` icon annotation staging -> `pdfcer-forms`; file-attachment annotation authoring -> `pdfcer-attach`.
+- `08277683` Replace Text authoring and the review-state chain walk -> `pdfcer-vector`.
+- `2fa747a5` annotation-deletion refusal guards -> `pdfcer-forms`.
+- `a73f164d` structure baseline lowered: `edit.rs` entry 5,716 -> 5,322; three over-long function entries removed.
+- `c51b4e87` found on the way: saturating depth counter in the moved review-state chain walk (clippy).
+- `63ca65e3` `tools/crate-layering.toml` lists the new `pdfcer-attach` -> `pdfcer-annot` edge with its reason.
+- **Verification:** core lib 688 passed; core `tests/all` 3,721 passed, 2 ignored; CLI all 1,237 passed, 2 ignored. `cargo tree -p pdfcer-core`: no GUI or network crates. All CI `check-*.py` gates green. **CLI A/B: 882 runs over 18 fixtures** identical in logs, exit codes and output PDFs (396 exit 0; 486 identical refusals).
+- **Deferred, still in core (remaining work):** the annot-burn group (depends on `annot_burn_placement`) and the free-text rebake.
+- **`FEATURES.md`: unchanged** (pure relocation; `xc: none` "pure crate relocation, no capability change"). Next free Pass `914.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 912.0 — markup annotation authoring moves out of `pdfcer-core` into `pdfcer-forms` — SHIPPED `1b4bf80b` (branch tip `c594f313`, merged into `x-filing` by `b7c6cbdf`), 2026-12-22 (1959th filing; crate move, no capability)
 
 **Verdict.** `add_text_annotation`, `add_markup`, `write_markup_note` and `add_reply` left `crates/pdfcer-core/src/edit.rs` for `pdfcer-forms/src/verbs/markup_author/`. Core keeps same-signature forwarders in `edit/markup_author.rs` (`docs/core-api/` unchanged). Core production lines **41,331 -> 40,513** (-818; includes the earlier `e60cdea2` delegator removal).

@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1960th filing) — `Pass 913.0` SHIPPED, four verb groups leave `edit.rs`
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 913.0`, merge `55998bf3`; branch commits `e7c9e45c`, `4758b155`, `08277683`, `2fa747a5`, `a73f164d`, `c51b4e87`, `63ca65e3`. Text scan -> `pdfcer-text-edit`; icon annotation staging -> `pdfcer-forms`; file-attachment authoring -> `pdfcer-attach`; Replace Text and review-state chain walk -> `pdfcer-vector`; deletion guards -> `pdfcer-forms`. Core production 40,513 -> 40,119; `edit.rs` 5,716 -> 5,322. CLI A/B 882 runs identical. Detail in the `ROADMAP.md` entry.
+- **Deferred:** annot-burn group (needs `annot_burn_placement`) and free-text rebake stay in core. **`FEATURES.md`, `docs/core-api/`: no change** (`xc: none`, "pure crate relocation, no capability change"). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. **For next session:** next free Pass `914.0`; candidates are the two deferred groups.
+
 ## 2026-12-22 (1959th filing) — `Pass 912.0` SHIPPED, markup annotation authoring to `pdfcer-forms`
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 912.0` (`1b4bf80b`, `d19395b2`, `c594f313`; merge `b7c6cbdf`). Four authoring verbs moved behind `MarkupAuthorHost` / `MarkupAuthorFault`; core keeps forwarders. Core production 41,331 -> 40,513. CLI A/B 355 runs identical (154 wrote a PDF, 201 deliberate refusals). Detail in the `ROADMAP.md` entry; the Next-up entry is removed.
