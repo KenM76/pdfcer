@@ -1,32 +1,30 @@
 //! Copying, cutting and pasting a document-level attachment.
 
-use super::{Attachments, AttachmentsMut};
-use crate::edit::*;
-use pdfcer_attach::verbs;
+use super::{AttachHost, Attachments, AttachmentsMut};
+use crate::AttachmentClip;
+use crate::verbs;
+use pdfcer_model::object::ObjId;
 
-impl<'a> Attachments<'a> {
+impl<H: AttachHost> Attachments<'_, H> {
     /// **Copy an embedded file onto the clipboard** (`Pass 173.0`).
     ///
     /// `key` is the attachment's name-tree key, as
-    /// [`Attachment::name_bytes`](crate::attachments::Attachment::name_bytes)
+    /// [`Attachment::name_bytes`](crate::Attachment::name_bytes)
     /// gives it — the raw bytes, not the decoded display name, because
     /// §7.9.6 makes a name-tree key a byte string and two attachments can
     /// decode to the same text.
     ///
     /// # Errors
     ///
-    /// [`EditError::AttachmentNotFound`] when nothing bears that key, and
-    /// [`EditError::AttachmentTreeUnsupported`] when the embedded-file tree
+    /// `EditError::AttachmentNotFound` when nothing bears that key, and
+    /// `EditError::AttachmentTreeUnsupported` when the embedded-file tree
     /// is a shape this build does not walk.
-    pub fn copy_attachment(
-        self,
-        key: &[u8],
-    ) -> Result<crate::attachments::AttachmentClip, EditError> {
-        Ok(verbs::copy_attachment(&self.session.core, key)?)
+    pub fn copy_attachment(self, key: &[u8]) -> Result<AttachmentClip, H::Error> {
+        Ok(verbs::copy_attachment(self.session.core(), key)?)
     }
 }
 
-impl AttachmentsMut<'_> {
+impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// **Cut an embedded file** — copy it and detach it, as ONE undo entry
     /// (`Pass 173.0`).
     ///
@@ -39,10 +37,7 @@ impl AttachmentsMut<'_> {
     /// # Errors
     ///
     /// Everything [`Attachments::copy_attachment`] and [`Self::detach_file`] raise.
-    pub fn cut_attachment(
-        &mut self,
-        key: &[u8],
-    ) -> Result<crate::attachments::AttachmentClip, EditError> {
+    pub fn cut_attachment(&mut self, key: &[u8]) -> Result<AttachmentClip, H::Error> {
         Ok(verbs::cut_attachment(self.session, key)?)
     }
 
@@ -54,10 +49,7 @@ impl AttachmentsMut<'_> {
     /// # Errors
     ///
     /// Everything [`Self::attach_file`] raises.
-    pub fn paste_attachment(
-        &mut self,
-        clip: &crate::attachments::AttachmentClip,
-    ) -> Result<ObjId, EditError> {
+    pub fn paste_attachment(&mut self, clip: &AttachmentClip) -> Result<ObjId, H::Error> {
         Ok(verbs::paste_attachment(self.session, clip)?)
     }
 }

@@ -1,35 +1,32 @@
-//! The document-level attachment (embedded file) feature handle, reached as
-//! `session.attachments()` (copying one) or `session.attachments_mut()`
+//! The document-level attachment (embedded file) feature handles, defined
+//! in `pdfcer-attach` over `AttachHost` and fixed to `EditSession` here:
+//! `session.attachments()` (copying one) and `session.attachments_mut()`
 //! (edits). File-attachment annotations stay on `annotations_mut()`.
 //! Behaviour is that of the session verbs replaced, whose `#[deprecated]`
 //! forwarders go when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
-mod attach;
-mod clip;
-
 use crate::edit::*;
+use pdfcer_attach::verbs as attach_verbs;
 
 /// Read-only verbs; a `Copy` borrow from [`EditSession::attachments`].
-#[derive(Debug, Clone, Copy)]
-pub struct Attachments<'a> {
-    pub(in crate::edit) session: &'a EditSession,
-}
+pub type Attachments<'a> = attach_verbs::Attachments<'a, EditSession>;
 
 /// Edits, from [`EditSession::attachments_mut`].
-#[derive(Debug)]
-pub struct AttachmentsMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
+pub type AttachmentsMut<'a> = attach_verbs::AttachmentsMut<'a, EditSession>;
+
+impl attach_verbs::AttachHost for EditSession {
+    type Error = EditError;
 }
 
 impl EditSession {
     /// The read-only attachments verbs of this session.
     pub const fn attachments(&self) -> Attachments<'_> {
-        Attachments { session: self }
+        Attachments::new(self)
     }
 
     /// The attachments edits of this session.
     pub const fn attachments_mut(&mut self) -> AttachmentsMut<'_> {
-        AttachmentsMut { session: self }
+        AttachmentsMut::new(self)
     }
 }
 

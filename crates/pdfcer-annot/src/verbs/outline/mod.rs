@@ -1,13 +1,14 @@
 //! Outline (bookmark) verb bodies over the session base (decision 230).
 //!
-//! Workspace-internal: `pdfcer_core::edit::OutlineItems` and
-//! `OutlineItemsMut` are the public surface, and each of their methods is a
-//! delegator here mapping `OutlineEditError` onto `EditError`.
+//! The handles ([`OutlineItems`], [`OutlineItemsMut`]) are re-exported by
+//! `pdfcer_core::edit` over `EditSession`; the free functions are the bodies
+//! they call, and `OutlineEditError` maps onto `EditError` in core.
 
 mod append;
 mod clip;
 mod destination;
 mod error;
+mod handle;
 mod items;
 mod moving;
 mod scratch;
@@ -17,6 +18,7 @@ pub use append::append_outline_items;
 pub use clip::{copy_outline_item, cut_outline_item, paste_outline_item};
 pub use destination::{explicit_destination, page_destination};
 pub use error::OutlineEditError;
+pub use handle::{OutlineHost, OutlineItems, OutlineItemsMut};
 pub use items::{add_outline_item, delete_outline_item, set_outline_open, set_outline_title};
 pub use moving::move_outline_item;
 
