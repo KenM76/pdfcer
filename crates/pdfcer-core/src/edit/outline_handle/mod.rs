@@ -1,37 +1,35 @@
-//! The outline (bookmark) feature handle, reached as `session.outline()`
-//! (copying an item) or `session.outline_mut()` (edits). The types are
-//! `OutlineItems`/`OutlineItemsMut` because `Outline` already names the
-//! read model in `pdfcer-annot`.
+//! The outline (bookmark) feature handles, defined in `pdfcer-annot` over
+//! `OutlineHost` and fixed to `EditSession` here: `session.outline()`
+//! (copying an item) and `session.outline_mut()` (edits).
 //! Behaviour is that of the session verbs replaced, whose `#[deprecated]`
 //! forwarders go when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
-mod clip;
-mod items;
-mod moving;
-
 use crate::edit::*;
+use pdfcer_annot::verbs::outline as verbs;
 
 /// Read-only verbs; a `Copy` borrow from [`EditSession::outline`].
-#[derive(Debug, Clone, Copy)]
-pub struct OutlineItems<'a> {
-    pub(in crate::edit) session: &'a EditSession,
-}
+pub type OutlineItems<'a> = verbs::OutlineItems<'a, EditSession>;
 
 /// Edits, from [`EditSession::outline_mut`].
-#[derive(Debug)]
-pub struct OutlineItemsMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
+pub type OutlineItemsMut<'a> = verbs::OutlineItemsMut<'a, EditSession>;
+
+impl verbs::OutlineHost for EditSession {
+    type Error = EditError;
+
+    fn named_destination_object(&self, name: &[u8]) -> Option<Object> {
+        self.named_destination_reference(name).ok()
+    }
 }
 
 impl EditSession {
     /// The read-only outline verbs of this session.
     pub const fn outline(&self) -> OutlineItems<'_> {
-        OutlineItems { session: self }
+        OutlineItems::new(self)
     }
 
     /// The outline edits of this session.
     pub const fn outline_mut(&mut self) -> OutlineItemsMut<'_> {
-        OutlineItemsMut { session: self }
+        OutlineItemsMut::new(self)
     }
 }
 

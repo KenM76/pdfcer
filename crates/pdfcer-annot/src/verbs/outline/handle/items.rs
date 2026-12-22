@@ -1,10 +1,11 @@
 //! Adding, retitling, opening and deleting outline (bookmark) items.
 
-use super::OutlineItemsMut;
-use crate::edit::*;
-use pdfcer_annot::verbs::outline as verbs;
+use super::{OutlineHost, OutlineItemsMut};
+use crate::outline::Destination;
+use crate::verbs::outline as verbs;
+use pdfcer_model::object::ObjId;
 
-impl OutlineItemsMut<'_> {
+impl<H: OutlineHost> OutlineItemsMut<'_, H> {
     /// Rename an existing outline item — its `/Title` (`Pass 156.0`).
     ///
     /// The commonest bookmark edit and the one with no structural risk: a
@@ -15,9 +16,9 @@ impl OutlineItemsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, and
-    /// [`EditError::NotADictionary`] if the id is not an outline item.
-    pub fn set_outline_title(&mut self, item_id: ObjId, title: &str) -> Result<(), EditError> {
+    /// `EditError::DocumentEncrypted`, the certification gate, and
+    /// `EditError::NotADictionary` if the id is not an outline item.
+    pub fn set_outline_title(&mut self, item_id: ObjId, title: &str) -> Result<(), H::Error> {
         Ok(verbs::set_outline_title(self.session, item_id, title)?)
     }
 
@@ -50,7 +51,7 @@ impl OutlineItemsMut<'_> {
     /// As [`Self::set_outline_title`], plus a refusal if `item_id` is the
     /// outline ROOT: the root is not an item, has no `/Parent`, and deleting
     /// it means deleting the outline — a different act with a different verb.
-    pub fn delete_outline_item(&mut self, item_id: ObjId) -> Result<usize, EditError> {
+    pub fn delete_outline_item(&mut self, item_id: ObjId) -> Result<usize, H::Error> {
         Ok(verbs::delete_outline_item(self.session, item_id)?)
     }
 
@@ -98,30 +99,30 @@ impl OutlineItemsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::OutlineItemNotFound`] — `parent` is not an outline item
+    /// - `EditError::OutlineItemNotFound` — `parent` is not an outline item
     ///   in this document. Refused rather than silently re-parented to the
     ///   root, which would put the bookmark somewhere nobody asked for.
-    /// - [`EditError::UnsupportedDestination`] — a destination pdfcer cannot
-    ///   author. [`Destination::Page`](crate::outline::Destination::Page) and
-    ///   [`Destination::Named`](crate::outline::Destination::Named) are
+    /// - `EditError::UnsupportedDestination` — a destination pdfcer cannot
+    ///   author. [`Destination::Page`](Destination::Page) and
+    ///   [`Destination::Named`](Destination::Named) are
     ///   written; `Remote`, `UnmappedPage` and `NonNavigation` are refused
     ///   **by name** rather than dropped, because a bookmark that scrolls
     ///   nowhere still looks like a working bookmark.
-    /// - [`EditError::NamedDestinationNotFound`] — a `Named` destination
+    /// - `EditError::NamedDestinationNotFound` — a `Named` destination
     ///   whose key nothing defines. Define it first with
-    ///   [`LinksMut::add_named_destination`]; the order is the caller's to
+    ///   `LinksMut::add_named_destination`; the order is the caller's to
     ///   choose, and refusing a forward reference is what keeps a bookmark
     ///   from silently pointing at nothing.
-    /// - [`EditError::PageOutOfRange`] — the destination names a page the
+    /// - `EditError::PageOutOfRange` — the destination names a page the
     ///   document does not have.
     /// - The encryption and certification guards.
     pub fn add_outline_item(
         &mut self,
         parent: Option<ObjId>,
         title: &str,
-        destination: Option<crate::outline::Destination>,
-    ) -> Result<ObjId, EditError> {
-        let named = |s: &EditSession, name: &[u8]| s.named_destination_reference(name).ok();
+        destination: Option<Destination>,
+    ) -> Result<ObjId, H::Error> {
+        let named = |s: &H, name: &[u8]| s.named_destination_object(name);
         let dest = destination.as_ref();
         Ok(verbs::add_outline_item(
             self.session,
@@ -163,11 +164,11 @@ impl OutlineItemsMut<'_> {
     /// # Errors
     ///
     /// As [`Self::move_outline_item`]: the encryption and certification
-    /// guards, [`EditError::NotADictionary`], and
-    /// [`EditError::OutlineRootIsNotAnItem`] — the ROOT's `/Count` is the
+    /// guards, `EditError::NotADictionary`, and
+    /// `EditError::OutlineRootIsNotAnItem` — the ROOT's `/Count` is the
     /// other quantity (it counts visible items at every level and *"cannot be
     /// negative"*), so it has no open/closed state to set.
-    pub fn set_outline_open(&mut self, item_id: ObjId, open: bool) -> Result<bool, EditError> {
+    pub fn set_outline_open(&mut self, item_id: ObjId, open: bool) -> Result<bool, H::Error> {
         Ok(verbs::set_outline_open(self.session, item_id, open)?)
     }
 }

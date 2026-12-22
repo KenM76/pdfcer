@@ -1,10 +1,11 @@
 //! Moving an outline item, with its subtree, to a new place in the outline.
 
-use super::OutlineItemsMut;
-use crate::edit::*;
-use pdfcer_annot::verbs::outline as verbs;
+use super::{OutlineHost, OutlineItemsMut};
+use crate::outline_change::{OutlineMove, OutlinePlacement};
+use crate::verbs::outline as verbs;
+use pdfcer_model::object::ObjId;
 
-impl OutlineItemsMut<'_> {
+impl<H: OutlineHost> OutlineItemsMut<'_, H> {
     /// Move an existing bookmark within the outline — **reorder** it among
     /// its siblings, or **re-parent** it under a different one, carrying its
     /// whole subtree (`Pass 161.0`). One undo entry.
@@ -74,31 +75,32 @@ impl OutlineItemsMut<'_> {
     ///
     /// # Errors
     ///
-    /// * [`EditError::OutlineRootIsNotAnItem`] — `item_id` is the outline
+    /// * `EditError::OutlineRootIsNotAnItem` — `item_id` is the outline
     ///   root, which has no `/Parent` and cannot be positioned relative to
     ///   anything. Also raised for a `Before`/`After` anchor that is the
     ///   root, for the same reason: the root has no siblings.
-    /// * [`EditError::OutlineItemNotFound`] — `item_id`, or the destination
+    /// * `EditError::OutlineItemNotFound` — `item_id`, or the destination
     ///   parent or anchor, is not reachable from this document's outline
     ///   root. Checked by walking `/Parent`, not by guessing from keys: a page
     ///   carries `/Parent` too.
-    /// * [`EditError::OutlineMoveIntoOwnSubtree`] — the destination lies
+    /// * `EditError::OutlineMoveIntoOwnSubtree` — the destination lies
     ///   under the item being moved, which would make `/Parent` a cycle.
     ///   Refused unconditionally; the Acrobat reference could not source what
     ///   Acrobat does here, and a cycle is a defect whatever Acrobat does.
-    /// * [`EditError::NotADictionary`] — `item_id` does not resolve to a
+    /// * `EditError::NotADictionary` — `item_id` does not resolve to a
     ///   dictionary at all.
     /// * The encryption and certification guards, as every editing verb.
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// use pdfcer_core::edit::{EditSession, OutlinePlacement};
-    /// # fn demo(session: &mut EditSession, chapter: pdfcer_core::object::ObjId,
-    /// #         part: pdfcer_core::object::ObjId)
-    /// #     -> Result<(), Box<dyn std::error::Error>> {
+    /// use pdfcer_annot::outline_change::OutlinePlacement;
+    /// use pdfcer_annot::verbs::outline::{OutlineHost, OutlineItemsMut};
+    /// use pdfcer_model::object::ObjId;
+    /// # fn demo<H: OutlineHost>(session: &mut H, chapter: ObjId, part: ObjId)
+    /// #     -> Result<(), H::Error> {
     /// // Nest a chapter (and its sections) under a part, at the end.
-    /// let report = session.outline_mut().move_outline_item(
+    /// let report = OutlineItemsMut::new(&mut *session).move_outline_item(
     ///     chapter,
     ///     OutlinePlacement::LastChild { parent: Some(part) },
     /// )?;
@@ -106,7 +108,7 @@ impl OutlineItemsMut<'_> {
     ///     println!("nested {} bookmark(s)", report.visible_items);
     /// }
     /// // Promote it back to the top level, first position.
-    /// session.outline_mut().move_outline_item(chapter, OutlinePlacement::FirstChild { parent: None })?;
+    /// OutlineItemsMut::new(&mut *session).move_outline_item(chapter, OutlinePlacement::FirstChild { parent: None })?;
     /// # Ok(())
     /// # }
     /// ```
@@ -114,7 +116,7 @@ impl OutlineItemsMut<'_> {
         &mut self,
         item_id: ObjId,
         to: OutlinePlacement,
-    ) -> Result<OutlineMove, EditError> {
+    ) -> Result<OutlineMove, H::Error> {
         Ok(verbs::move_outline_item(self.session, item_id, to)?)
     }
 }

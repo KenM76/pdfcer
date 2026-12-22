@@ -1,10 +1,12 @@
 //! Copying, cutting and pasting an outline item with its subtree.
 
-use super::{OutlineItems, OutlineItemsMut};
-use crate::edit::*;
-use pdfcer_annot::verbs::outline as verbs;
+use super::{OutlineHost, OutlineItems, OutlineItemsMut};
+use crate::outline::OutlineClip;
+use crate::outline_change::{OutlinePasteOutcome, OutlinePlacement};
+use crate::verbs::outline as verbs;
+use pdfcer_model::object::ObjId;
 
-impl<'a> OutlineItems<'a> {
+impl<H: OutlineHost> OutlineItems<'_, H> {
     /// **Copy a bookmark and everything under it** (`Pass 172.0`).
     ///
     /// Acrobat cannot do this between two documents at all — Adobe's own
@@ -15,20 +17,17 @@ impl<'a> OutlineItems<'a> {
     /// state, colour and style flags, recursively — because an outline item's
     /// dictionary is all back-pointers (`/Parent`, `/Prev`, `/Next`, `/First`,
     /// `/Last`) and carrying those would carry a shape that means nothing in
-    /// the destination. See [`OutlineClip`](crate::outline::OutlineClip).
+    /// the destination. See [`OutlineClip`](OutlineClip).
     ///
     /// # Errors
     ///
-    /// [`EditError::OutlineItemNotFound`] when nothing bears `item_id`.
-    pub fn copy_outline_item(
-        self,
-        item_id: ObjId,
-    ) -> Result<crate::outline::OutlineClip, EditError> {
-        Ok(verbs::copy_outline_item(&self.session.core, item_id)?)
+    /// `EditError::OutlineItemNotFound` when nothing bears `item_id`.
+    pub fn copy_outline_item(self, item_id: ObjId) -> Result<OutlineClip, H::Error> {
+        Ok(verbs::copy_outline_item(self.session.core(), item_id)?)
     }
 }
 
-impl OutlineItemsMut<'_> {
+impl<H: OutlineHost> OutlineItemsMut<'_, H> {
     /// **Cut a bookmark and everything under it** — copy it and remove it, as
     /// ONE undo entry (`Pass 172.0`).
     ///
@@ -39,10 +38,7 @@ impl OutlineItemsMut<'_> {
     ///
     /// Everything [`OutlineItems::copy_outline_item`] and
     /// [`Self::delete_outline_item`] raise.
-    pub fn cut_outline_item(
-        &mut self,
-        item_id: ObjId,
-    ) -> Result<crate::outline::OutlineClip, EditError> {
+    pub fn cut_outline_item(&mut self, item_id: ObjId) -> Result<OutlineClip, H::Error> {
         Ok(verbs::cut_outline_item(self.session, item_id)?)
     }
 
@@ -58,20 +54,20 @@ impl OutlineItemsMut<'_> {
     /// no destination (a pure grouping entry), so a destination-less bookmark
     /// is a legal, honest shape and a wrong destination is not.
     ///
-    /// [`OutlineClip::deepest_page`](crate::outline::OutlineClip::deepest_page)
+    /// [`OutlineClip::deepest_page`](OutlineClip::deepest_page)
     /// lets a shell say how many will be dropped **before** the press.
     ///
     /// # Errors
     ///
     /// Everything [`Self::add_outline_item`] raises — encryption, an enforced
     /// certification, an exhausted object-number space — plus
-    /// [`EditError::SelectionTooLargeForOneUndo`] when the subtree has more
+    /// `EditError::SelectionTooLargeForOneUndo` when the subtree has more
     /// bookmarks than can be folded into a single undo entry.
     pub fn paste_outline_item(
         &mut self,
-        clip: &crate::outline::OutlineClip,
+        clip: &OutlineClip,
         placement: OutlinePlacement,
-    ) -> Result<OutlinePasteOutcome, EditError> {
+    ) -> Result<OutlinePasteOutcome, H::Error> {
         Ok(verbs::paste_outline_item(self.session, clip, placement)?)
     }
 }
