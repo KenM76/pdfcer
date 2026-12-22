@@ -1162,6 +1162,7 @@ dependencies = [
  "pdfcer-deskew",
  "pdfcer-dimension",
  "pdfcer-edit-error",
+ "pdfcer-encrypt",
  "pdfcer-fonts",
  "pdfcer-fontsub",
  "pdfcer-forms",
@@ -1264,6 +1265,15 @@ dependencies = [
  "skrifa",
  "thiserror",
  "tiny-skia",
+]
+
+[[package]]
+name = "pdfcer-encrypt"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
 ]
 
 [[package]]

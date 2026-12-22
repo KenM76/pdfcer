@@ -588,140 +588,7 @@ impl MarkupOptions {
     }
 }
 
-/// What to encrypt with, for [`EditSession::set_encryption`] /
-/// [`EditSession::set_permissions`] (`Pass 5.4`).
-///
-/// AES-256 `/R` 6 is the only scheme pdfcer authors (the requester's explicit
-/// ask, W17's `shall not`), so this struct carries no cipher/revision choice —
-/// only the passwords, the granted permission bits, and the two settings the
-/// standard leaves open (`/EncryptMetadata`, and the A13 loop-exit reading).
-///
-/// # Passwords
-///
-/// Raw bytes. An empty `user_password` makes a **permissions-only** document
-/// (it opens with no prompt but the `/P` bits still ride along). The
-/// `owner_password` should differ from the user password; nothing here
-/// enforces that, because the standard does not.
-///
-/// SASLprep (W20) is **not** applied — passwords go through UTF-8 + 127-byte
-/// truncation only. For ASCII passwords this is exact; for non-ASCII it can
-/// disagree with a SASLprep-correct reader. [`EncryptionSettings::SASLPREP_GAP`]
-/// is the disclosure the shells surface (rule 4).
-#[derive(Debug, Clone)]
-pub struct EncryptionSettings {
-    /// The user password (opens the document; `/P`-limited access). Empty for a
-    /// permissions-only document.
-    pub user_password: Vec<u8>,
-    /// The owner password (full access regardless of `/P`).
-    pub owner_password: Vec<u8>,
-    /// The permission bits to GRANT. Bits not listed are denied; the mandatory
-    /// reserved bits (W19) are set by the builder regardless.
-    pub permissions: Vec<crate::crypto::PermissionBit>,
-    /// `/EncryptMetadata` (§7.6.2 Table 21). `true` encrypts the `/Metadata`
-    /// stream along with everything else; `false` leaves it in clear so a
-    /// search indexer can read it.
-    pub encrypt_metadata: bool,
-    /// The A13 loop-exit reading for Algorithm 2.B. The default
-    /// ([`A13Reading::PerformThenTest`](crate::crypto::r6::A13Reading::PerformThenTest))
-    /// is the only interoperable choice — it is what pdfcer's own reader
-    /// authenticates with and what pypdf/Acrobat write — so production callers
-    /// leave it at the default; it is a field only because A13 is a genuine
-    /// spec ambiguity (`R169`).
-    pub a13: crate::crypto::r6::A13Reading,
-}
-
-impl EncryptionSettings {
-    /// The permissions disclosure the shells surface, verbatim (rule 4,
-    /// criterion 9). Two surfaces (this struct and the CLI) carry one wording.
-    pub const PERMISSIONS_DISCLOSURE: &'static str = "PDF permissions are a request, not a lock. A conforming reader honours them; any program that ignores the flag can print, copy or change this document freely. Only the password protects the content -- and only the user password, which controls opening it.";
-
-    /// The SASLprep-gap disclosure (W20). Surfaced when a password contains
-    /// non-ASCII bytes, so an operator knows why a SASLprep-correct reader
-    /// might disagree.
-    pub const SASLPREP_GAP: &'static str = "Passwords are applied as UTF-8 truncated to 127 bytes, not full RFC 4013 SASLprep. ASCII passwords are handled exactly; a password with non-ASCII characters may not match a reader that applies SASLprep.";
-
-    /// A convenience constructor granting **every** permission (the most
-    /// permissive `/P`), leaving metadata encrypted and A13 at its default.
-    #[must_use]
-    pub fn new(user_password: Vec<u8>, owner_password: Vec<u8>) -> Self {
-        Self {
-            user_password,
-            owner_password,
-            permissions: crate::crypto::PermissionBit::all().to_vec(),
-            encrypt_metadata: true,
-            a13: crate::crypto::r6::A13Reading::default(),
-        }
-    }
-
-    /// Whether either password carries a non-ASCII byte, i.e. whether
-    /// [`SASLPREP_GAP`](Self::SASLPREP_GAP) is worth disclosing.
-    #[must_use]
-    pub fn has_non_ascii_password(&self) -> bool {
-        !self.user_password.is_ascii() || !self.owner_password.is_ascii()
-    }
-}
-
-/// Why an encryption-authoring operation could not be performed (`Pass 5.4`).
-///
-/// Each variant names a condition the operator or calling front end can act
-/// on — never a silent failure and never a catch-all.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum EncryptError {
-    /// [`EditSession::set_encryption`] on a document that already carries an
-    /// `/Encrypt` dictionary. Re-encryption is
-    /// [`remove_encryption`](EditSession::remove_encryption) then
-    /// [`set_encryption`](EditSession::set_encryption), or
-    /// [`set_permissions`](EditSession::set_permissions) to re-key in one step.
-    #[error(
-        "the document is already encrypted; remove encryption first, or use set_permissions to re-key"
-    )]
-    AlreadyEncrypted,
-    /// A permissions/removal verb on a document that is not encrypted.
-    #[error("the document is not encrypted")]
-    NotEncrypted,
-    /// A permissions/removal verb on a session that was not opened with the
-    /// OWNER password. Carries the [`AuthKind`](crate::crypto::AuthKind) that
-    /// DID open it, so the caller can tell the operator which password is
-    /// needed before the control is pressed.
-    #[error("this operation requires the owner password; the document was opened as {opened_as:?}")]
-    NotOwner {
-        /// Which password opened the document.
-        opened_as: crate::crypto::AuthKind,
-    },
-    /// Encrypting a signed document would re-encrypt every byte its
-    /// signature(s) covered and so break them by construction (ETSI EN 319
-    /// 142-1 §5.5). Refused by name rather than silently invalidating.
-    #[error(
-        "the document carries a digital signature; encrypting it would re-encrypt the signed bytes and break the signature (ETSI EN 319 142-1 5.5)"
-    )]
-    SignedDocument,
-    /// The OS cryptographically-strong RNG was unreachable, so a strong file
-    /// key / salts / IVs could not be generated. Never on a desktop target; a
-    /// weak key is never substituted.
-    #[error(transparent)]
-    Rng(crate::crypto::rng::RngError),
-    /// An underlying writer error (e.g. a hybrid-reference input, R33).
-    #[error(transparent)]
-    Write(WriteError),
-    /// A deferred redaction is staged
-    /// ([`apply_redactions_deferred`](EditSession::apply_redactions_deferred),
-    /// `Pass 250.2`), so the un-redacted content is still live in the session.
-    /// Encrypting, re-keying or removing encryption now would produce a file
-    /// holding the content the operator asked to remove — the exact failure the
-    /// redaction feature exists to prevent — so it is refused by name, exactly
-    /// as [`to_incremental_bytes`](EditSession::to_incremental_bytes) and
-    /// [`to_full_bytes`](EditSession::to_full_bytes) refuse
-    /// ([`WriteError::RedactionPending`]). Apply the redaction with
-    /// [`save_applying_redaction`](EditSession::save_applying_redaction) (then
-    /// encrypt the result), or clear it with
-    /// [`cancel_pending_redaction`](EditSession::cancel_pending_redaction)
-    /// (`Pass 250.3`).
-    #[error(
-        "a deferred redaction is pending; encrypting/re-keying/removing encryption now would write the un-redacted content -- apply it via save_applying_redaction first, or cancel_pending_redaction"
-    )]
-    RedactionPending,
-}
+pub use pdfcer_encrypt::{EncryptError, EncryptionSettings};
 
 /// The message every encrypted-document edit refusal carries. It names no
 /// shell control; a shell finds which cause applies with
@@ -1657,46 +1524,7 @@ impl EditSession {
         settings: &EncryptionSettings,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, SaveReport), EncryptError> {
-        // A staged deferred redaction (Pass 250.2) leaves the un-redacted
-        // content live; encrypting it now would write that content into an
-        // encrypted file -- the exact leak redaction exists to prevent. Refuse
-        // by name, as the to_*_bytes writers do (Pass 250.3).
-        if self.redaction_pending {
-            return Err(EncryptError::RedactionPending);
-        }
-        if self.core.base.encryption().is_some() {
-            return Err(EncryptError::AlreadyEncrypted);
-        }
-        if self.signing().signature_census().any() {
-            return Err(EncryptError::SignedDocument);
-        }
-        let permissions = crate::crypto::encrypt::assemble_permissions(&settings.permissions);
-        let built = crate::crypto::encrypt::build_aes256_r6(
-            &settings.user_password,
-            &settings.owner_password,
-            permissions,
-            settings.encrypt_metadata,
-            settings.a13,
-        )
-        .map_err(EncryptError::Rng)?;
-
-        let encrypt_dict = ObjId::new(self.encrypt_dict_number(), 0);
-        let id0 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let id1 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let params = crate::writer::EncryptParams {
-            file_key: built.file_key,
-            encrypt_dict,
-            encrypt_dict_value: built.encrypt_dict(),
-            file_id: [id0.to_vec(), id1.to_vec()],
-            encrypt_metadata: settings.encrypt_metadata,
-        };
-        crate::writer::save_full_encrypted(
-            &self.core.base,
-            &self.save_dirty_set(options),
-            options,
-            &params,
-        )
-        .map_err(EncryptError::Write)
+        pdfcer_encrypt::verbs::set_encryption(self, settings, options)
     }
 
     /// Rewrite the currently-encrypted document with a NEW `/P` permission set
@@ -1727,56 +1555,7 @@ impl EditSession {
         settings: &EncryptionSettings,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, SaveReport), EncryptError> {
-        // Refuse while a deferred redaction is staged (Pass 250.3) — re-keying
-        // re-serialises the still-un-redacted session, leaking the content.
-        if self.redaction_pending {
-            return Err(EncryptError::RedactionPending);
-        }
-        match self.core.base.encryption() {
-            None => return Err(EncryptError::NotEncrypted),
-            Some(enc) => {
-                if enc.auth != crate::crypto::AuthKind::Owner {
-                    return Err(EncryptError::NotOwner {
-                        opened_as: enc.auth,
-                    });
-                }
-            }
-        }
-        if self.signing().signature_census().any() {
-            return Err(EncryptError::SignedDocument);
-        }
-        let permissions = crate::crypto::encrypt::assemble_permissions(&settings.permissions);
-        let built = crate::crypto::encrypt::build_aes256_r6(
-            &settings.user_password,
-            &settings.owner_password,
-            permissions,
-            settings.encrypt_metadata,
-            settings.a13,
-        )
-        .map_err(EncryptError::Rng)?;
-
-        let encrypt_dict = ObjId::new(self.encrypt_dict_number(), 0);
-        let id0 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let id1 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let params = crate::writer::EncryptParams {
-            file_key: built.file_key,
-            encrypt_dict,
-            encrypt_dict_value: built.encrypt_dict(),
-            file_id: [id0.to_vec(), id1.to_vec()],
-            encrypt_metadata: settings.encrypt_metadata,
-        };
-        // The base's objects and buffer are ALREADY decrypted in memory
-        // (decrypt-in-place at load); dropping the `/Encrypt` field makes the
-        // base a genuine plaintext document, so save_full_encrypted's
-        // "already encrypted, refuse" guard is correct to pass.
-        std::sync::Arc::make_mut(&mut self.core.base).clear_encryption();
-        crate::writer::save_full_encrypted(
-            &self.core.base,
-            &self.save_dirty_set(options),
-            options,
-            &params,
-        )
-        .map_err(EncryptError::Write)
+        pdfcer_encrypt::verbs::set_permissions(self, settings, options)
     }
 
     /// Remove encryption, writing a plaintext full rewrite (`Pass 5.4`,
@@ -1798,47 +1577,7 @@ impl EditSession {
         &mut self,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, SaveReport), EncryptError> {
-        // Refuse while a deferred redaction is staged (Pass 250.3): removing
-        // encryption writes a full rewrite of the still-un-redacted session.
-        if self.redaction_pending {
-            return Err(EncryptError::RedactionPending);
-        }
-        match self.core.base.encryption() {
-            None => return Err(EncryptError::NotEncrypted),
-            Some(enc) => {
-                if enc.auth != crate::crypto::AuthKind::Owner {
-                    return Err(EncryptError::NotOwner {
-                        opened_as: enc.auth,
-                    });
-                }
-            }
-        }
-        // Objects are already plaintext in memory; dropping `/Encrypt` from
-        // BOTH the base trailer and this session's working trailer turns the
-        // document plaintext. Clearing only the base would leave the session
-        // trailer carrying `/Encrypt`, which the save-time trailer diff would
-        // then re-add as an operator change — exactly the drift the dirty set
-        // computes against the base to avoid.
-        std::sync::Arc::make_mut(&mut self.core.base).clear_encryption();
-        self.core.trailer.remove(b"Encrypt");
-        crate::writer::save_full_decrypted(&self.core.base, &self.save_dirty_set(options), options)
-            .map_err(EncryptError::Write)
-    }
-
-    /// The object number a fresh `/Encrypt` dictionary is allocated at: one
-    /// past the highest number the base file defines or the session created.
-    fn encrypt_dict_number(&self) -> u32 {
-        let base_max = self
-            .core
-            .base
-            .xref()
-            .iter()
-            .map(|(n, _)| n)
-            .max()
-            .unwrap_or(0);
-        let state_max = self.core.state.keys().map(|id| id.num).max().unwrap_or(0);
-        let del_max = self.core.deleted.iter().map(|id| id.num).max().unwrap_or(0);
-        base_max.max(state_max).max(del_max).saturating_add(1)
+        pdfcer_encrypt::verbs::remove_encryption(self, options)
     }
 
     // -- in-place page-text editing (Pass 14.3 §0.2) ------------------
@@ -2892,6 +2631,15 @@ impl pdfcer_pageops::verbs::PageImportHost for EditSession {
     }
     fn page_import_mut(&mut self) -> &mut Option<pdfcer_pageops::verbs::PageImportGuard> {
         &mut self.page_import
+    }
+}
+
+impl pdfcer_encrypt::verbs::EncryptHost for EditSession {
+    fn redaction_pending(&self) -> bool {
+        self.redaction_pending
+    }
+    fn has_signatures(&self) -> bool {
+        self.signing().signature_census().any()
     }
 }
 
