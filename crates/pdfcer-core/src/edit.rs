@@ -222,6 +222,7 @@ use pdfcer_vector::verbs::paste::{
     self, dropped_keys_disclosure, pasted_dropped_keys, unsupported_paste_reason,
     unthreaded_reply_disclosure,
 };
+use pdfcer_vector::verbs::review_markup;
 use pdfcer_vector::verbs::surgery;
 mod apply_fixup;
 mod apply_fixup_steps;
@@ -300,7 +301,6 @@ pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::annot::AnnotFlags;
 use crate::annot_author::{
     self, CaretSpec, FileAttachmentSpec, MarkupSpec, ScreenSpec, SoundSpec, TextAnnotSpec,
 };
@@ -3201,128 +3201,20 @@ impl EditSession {
         options: &MarkupOptions,
     ) -> Result<ReplaceTextAdded, EditError> {
         options.validate()?;
-        let strike_spec = MarkupSpec::TextMarkup {
-            kind: annot_author::TextMarkupKind::StrikeOut,
-            quads: struck.to_vec(),
-            color: caret.color,
-        };
-        validate_geometry(&strike_spec)?;
+        validate_geometry(&review_markup::replace_text_strike_spec(caret, struck))?;
         self.on_layer_if(page_index, options.layer, |s| {
-            let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (caret_id, mut caret_annot, caret_ap) =
-                s.stage_authored_icon(annot_author::caret(caret), page_id, options)?;
-            caret_annot.insert(Name::from(b"IT"), Object::Name(Name::from(b"Replace")));
-
-            let strike = annot_author::build_appearance_opts(
-                &strike_spec,
-                &annot_author::AppearanceOptions::new(s.quad_point_order, None, false),
-            );
-            let strike_ap_id = ObjId::new(s.alloc_number()?, 0);
-            let strike_id = ObjId::new(s.alloc_number()?, 0);
-            let mut ap_dict = strike.ap_dict;
-            ap_dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(strike.ap_content.len()).unwrap_or(i64::MAX)),
-            );
-            let ap_span = s.stage_bytes(&strike.ap_content);
-            let mut strike_annot = strike.annot;
-            let mut ap = Dict::new();
-            ap.insert(Name::from(b"N"), Object::Reference(strike_ap_id));
-            strike_annot.insert(Name::from(b"AP"), Object::Dict(ap));
-            strike_annot.insert(Name::from(b"P"), Object::Reference(page_id));
-            strike_annot.insert(
-                Name::from(b"F"),
-                Object::Integer(i64::from(AnnotFlags::PRINT)),
-            );
-            if let Some(alpha) = options.opacity {
-                strike_annot.insert(Name::from(b"CA"), Object::Real(alpha));
-            }
-            strike_annot.insert(Name::from(b"IRT"), Object::Reference(caret_id));
-            strike_annot.insert(Name::from(b"RT"), Object::Name(Name::from(b"Group")));
-            strike_annot.insert(
-                Name::from(b"IT"),
-                Object::Name(Name::from(b"StrikeOutTextEdit")),
-            );
-
-            let mut objects = vec![
-                caret_ap,
-                ObjectWrite {
-                    id: caret_id,
-                    before: None,
-                    after: Some(Object::Dict(caret_annot)),
-                },
-                ObjectWrite {
-                    id: strike_ap_id,
-                    before: None,
-                    after: Some(Object::Stream(Stream {
-                        dict: ap_dict,
-                        data_span: ap_span,
-                    })),
-                },
-                ObjectWrite {
-                    id: strike_id,
-                    before: None,
-                    after: Some(Object::Dict(strike_annot)),
-                },
-            ];
-            objects.append(&mut s.annots_append(page_id, &[caret_id, strike_id], &slots)?);
-            s.commit(Command {
-                kind: CommandKind::AddAnnotation {
-                    kind: AnnotKind::ReplaceText,
-                },
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-            Ok(ReplaceTextAdded {
-                caret_id,
-                strike_out_id: strike_id,
-            })
+            Ok(review_markup::add_replace_text(
+                s,
+                page_index,
+                caret,
+                struck,
+                &options.as_author_options(),
+            )?)
         })
     }
 
-    /// The annotation a new state by `author` must reply to, and how many
-    /// of that author's states already hang off `target`.
-    ///
-    /// §12.5.6.3's *"in reply to the previous reply for a given user"*.
-    /// Returns `target` itself when this author has no state on it yet.
-    ///
-    /// The walk is depth-bounded: a `/IRT` cycle is legal syntax (nothing in
-    /// §12.5.6.2 forbids one) and this must terminate on a malformed file
-    /// rather than hang.
     fn deepest_state_for_author(&self, target: ObjId, author: &str) -> (ObjId, usize) {
-        const MAX_CHAIN: usize = 64;
-        let graph = self.graph();
-        let Ok(slots) = self.page_slots() else {
-            return (target, 0);
-        };
-        // Every annotation on every page, once -- the chain is page-bound by
-        // `/IRT`'s own rule, but reading them all is cheaper than resolving
-        // which page first and is what makes this robust to a file that
-        // broke that rule.
-        let all: Vec<crate::annot::Annotation> = slots
-            .iter()
-            .flat_map(|slot| crate::annot::page_annotations(&graph, slot.id))
-            .collect();
-
-        let mut current = target;
-        let mut depth = 0usize;
-        loop {
-            let next = all.iter().find(|a| {
-                a.in_reply_to == Some(current)
-                    && a.state.is_some()
-                    && a.title.as_deref() == Some(author)
-            });
-            match next {
-                Some(a) if depth < MAX_CHAIN => {
-                    let Some(id) = a.id else { break };
-                    current = id;
-                    depth += 1;
-                }
-                _ => break,
-            }
-        }
-        (current, depth)
+        review_markup::deepest_state_for_author(&self.core, target, author)
     }
 
     /// Build the two object writes a markup regeneration consists of — the
@@ -5545,6 +5437,7 @@ impl EditSession {
 )]
 mod tests {
     use super::*;
+    use crate::annot::AnnotFlags;
 
     // -----------------------------------------------------------------
     // reset_form (§12.7.5.3)
