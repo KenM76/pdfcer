@@ -86,23 +86,32 @@ impl From<F> for EditError {
             }
             F::DocumentEncrypted => Self::DocumentEncrypted,
             F::FieldNotFound { name } => Self::FieldNotFound { name },
+            F::ResizeFactorInvalid { axis, value } => Self::ResizeFactorInvalid { axis, value },
+            F::WidgetTurnIsQuarterTurn { degrees } => Self::WidgetTurnIsQuarterTurn { degrees },
+            F::FieldHasNoWidget { name } => Self::FieldHasNoWidget { name },
+            F::SignedFieldNotCopyable { name } => Self::SignedFieldNotCopyable { name },
             F::Paste(p) => p.into(),
             F::NotAGroupingNode { name } => Self::NotAGroupingNode { name },
             F::WidgetIndexOutOfRange {
                 name,
                 index,
                 widgets,
-            } => Self::WidgetIndexOutOfRange {
-                name,
-                index,
-                widgets,
-            },
+            } => widget_oob(name, index, widgets),
             F::FieldObjectIsInPageTree { name, object } => {
                 Self::FieldObjectIsInPageTree { name, object }
             }
             F::Widget(w) => w.into(),
             F::Authoring(a) => a.into(),
         }
+    }
+}
+
+/// `WidgetIndexOutOfRange`, kept out of line so the `From<F>` match stays under the function limit.
+fn widget_oob(name: String, index: usize, widgets: usize) -> EditError {
+    EditError::WidgetIndexOutOfRange {
+        name,
+        index,
+        widgets,
     }
 }
 

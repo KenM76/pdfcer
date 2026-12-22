@@ -38,6 +38,7 @@ pub mod dr_promote;
 pub mod field_edit;
 pub mod field_edit_types;
 pub mod field_paste;
+pub mod field_read;
 mod fill;
 pub mod flatten;
 mod guard;
@@ -66,6 +67,7 @@ mod script;
 mod tree;
 pub mod turn;
 pub mod turn_plan;
+pub mod turn_widget;
 pub mod widget_edit;
 pub mod widget_edit_types;
 pub mod widget_icon;
@@ -195,6 +197,19 @@ pub enum FormEditError {
     },
     DocumentEncrypted,
     FieldNotFound {
+        name: String,
+    },
+    ResizeFactorInvalid {
+        axis: &'static str,
+        value: f64,
+    },
+    WidgetTurnIsQuarterTurn {
+        degrees: f64,
+    },
+    FieldHasNoWidget {
+        name: String,
+    },
+    SignedFieldNotCopyable {
         name: String,
     },
     NotAGroupingNode {

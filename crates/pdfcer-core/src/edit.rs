@@ -159,7 +159,6 @@ pub use pdfcer_annot::annot_change::{
     PageTabs, RectDerivation,
 };
 pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
-use pdfcer_annot::verbs::geometry::transformed_box_bound;
 use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
 use pdfcer_forms::verbs as fv;
@@ -316,7 +315,7 @@ use crate::dimension::{
 use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
-use crate::forms::{self, ButtonKind};
+use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -396,22 +395,6 @@ pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
 }
 
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
-
-/// Refuse a field a clip cannot carry: one with no widget, or a signed
-/// signature field.
-fn copyable_field(field: &forms::Field, fqn: &str) -> Result<(), EditError> {
-    if field.widgets.is_empty() {
-        return Err(EditError::FieldHasNoWidget {
-            name: fqn.to_owned(),
-        });
-    }
-    if field.field_type == Some(forms::FieldType::Signature) && field.value.is_present() {
-        return Err(EditError::SignedFieldNotCopyable {
-            name: fqn.to_owned(),
-        });
-    }
-    Ok(())
-}
 
 mod markup_author;
 use markup_author::validate_geometry;
