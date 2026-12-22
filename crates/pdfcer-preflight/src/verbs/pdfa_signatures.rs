@@ -45,7 +45,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
                 "Removed the signature of field {}; its appearance stays on the page.",
                 field.fully_qualified_name
             ));
-            removed += 1;
+            removed = removed.saturating_add(1);
         }
         self.strip_signature_keys(&mut writes, report);
         if writes.is_empty() {
