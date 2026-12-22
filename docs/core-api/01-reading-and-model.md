@@ -5260,6 +5260,8 @@ for l in &layers.layers {                        // Layer — layers.rs
     let _ = (l.radio_group, l.in_default_config, l.in_order);  //,,
     // Seed a properties window with the values set_layer_properties takes:
     // Option<LayerOutputState> / Option<LayerIntent>, None = a value pdfcer cannot name.
+    // print/export are WhenVisible unless a /D /AS entry with the matching
+    // /Event and /Category lists the layer (§8.11.4.4).
     let _ = (l.print, l.export, l.intent_kind);
 }
 let _ = (&layers.order, &layers.radio_groups, &layers.config_name, &layers.diagnostics);
