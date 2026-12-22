@@ -192,8 +192,8 @@ pub use print_ready::{
 mod page_boxes;
 mod printer_marks;
 mod redact_outside;
-pub use pdfcer_attach::verbs::AttachFileOptions;
 pub use pdfcer_attach::embed::media_type_for_name;
+pub use pdfcer_attach::verbs::AttachFileOptions;
 pub use pdfcer_pageops::page_box::{PageBox, PageBoxChange, PageBoxEdit};
 pub use pdfcer_pageops::page_change::{
     CropBoxChange, CropBoxEdit, CropBoxEntry, CropFollow, DeleteOutcome, MediaBoxChange,
