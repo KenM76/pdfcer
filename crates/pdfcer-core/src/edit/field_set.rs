@@ -21,7 +21,7 @@ impl<'a> Forms<'a> {
     /// [`EditError::NoInteractiveForm`], [`EditError::FieldNotFound`],
     /// [`EditError::FieldHasNoWidget`], [`EditError::SignedFieldNotCopyable`]
     /// — and [`EditError::Clip`] with `ClipTooLarge` for more than
-    /// [`MAX_CLIP_SET_FIELDS`] fields or a closure over the object ceiling.
+    /// [`MAX_CLIP_SET_FIELDS`](crate::formclip::MAX_CLIP_SET_FIELDS) fields or a closure over the object ceiling.
     pub fn copy_fields(self, fqns: &[&str]) -> Result<FieldClipSet, EditError> {
         Ok(pdfcer_forms::verbs::field_read::copy_fields(
             &self.session.core,
