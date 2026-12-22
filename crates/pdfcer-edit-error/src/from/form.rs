@@ -96,17 +96,22 @@ impl From<F> for EditError {
                 name,
                 index,
                 widgets,
-            } => Self::WidgetIndexOutOfRange {
-                name,
-                index,
-                widgets,
-            },
+            } => widget_oob(name, index, widgets),
             F::FieldObjectIsInPageTree { name, object } => {
                 Self::FieldObjectIsInPageTree { name, object }
             }
             F::Widget(w) => w.into(),
             F::Authoring(a) => a.into(),
         }
+    }
+}
+
+/// `WidgetIndexOutOfRange`, kept out of line so the `From<F>` match stays under the function limit.
+fn widget_oob(name: String, index: usize, widgets: usize) -> EditError {
+    EditError::WidgetIndexOutOfRange {
+        name,
+        index,
+        widgets,
     }
 }
 

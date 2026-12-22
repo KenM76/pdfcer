@@ -135,15 +135,16 @@ fn pick_widget(
     index: usize,
 ) -> Result<(forms::Widget, Rect), FormEditError> {
     let name = || fqn.to_owned();
-    let widget = field
-        .widgets
-        .get(index)
-        .cloned()
-        .ok_or_else(|| FormEditError::WidgetIndexOutOfRange {
-            name: name(),
-            index,
-            widgets: field.widgets.len(),
-        })?;
+    let widget =
+        field
+            .widgets
+            .get(index)
+            .cloned()
+            .ok_or_else(|| FormEditError::WidgetIndexOutOfRange {
+                name: name(),
+                index,
+                widgets: field.widgets.len(),
+            })?;
     let rect = widget
         .rect
         .ok_or(FormEditError::Widget(WidgetRefusal::RectMissing {
