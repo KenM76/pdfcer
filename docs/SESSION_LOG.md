@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1954th filing) — `Pass 910.0` SHIPPED, four core moves
+
+**Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
+- `Pass 910.0` tip `ba5f7f93` (merge `9757c1ed`): encryption -> NEW `pdfcer-encrypt` (`EncryptHost` trait, `45ca6563`); 3D poster rebuild -> `pdfcer-forms` (`524da4a4`); widget adoption planning -> `pdfcer-vector` (`31c7c7d5`, one baseline entry removed, two refusal variants added); find-text matching -> `pdfcer-text-edit` (`6df78397`). Core production 41,984 -> 41,473. CLI A/B ~940 runs identical except random-material encryption outputs. Detail in the `ROADMAP.md` entry.
+- **Core `tests/all.rs` on the merged tree:** 3,721 passed, 2 ignored.
+- **Remaining candidates:** markup annotation authoring (host trait of 10+ helpers); `redact_current_state`, `fmt::Write` content writer, `named_destination_reference` (too small).
+- **`FEATURES.md`: no change** (relocation). `docs/core-api/`: no change. Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
+**For next session:** next free Pass `911.0`.
+
 ## 2026-12-22 (1953rd filing) — `411b3204` docs/lint fix after Passes 907.0 / 909.0
 
 **Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**

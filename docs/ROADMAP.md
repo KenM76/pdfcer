@@ -116,6 +116,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 910.0 — four more core moves out of `pdfcer-core`, encryption gets its own crate — SHIPPED `ba5f7f93` (branch tip; merged into `x-filing` by `9757c1ed`), 2026-12-22 (1954th filing; crate moves, no capability)
+
+**Verdict.** Encryption, 3D poster rebuild, widget adoption planning and find-text matching left `pdfcer-core`; `EditSession` verbs keep their signatures (`docs/core-api/` unchanged). Core production lines **41,984 -> 41,473** (-511).
+- `45ca6563` encryption settings and the encrypt / decrypt / permission helpers -> NEW crate `pdfcer-encrypt`. It defines an `EncryptHost` trait; core keeps thin delegating `EditSession` methods. Wired into CI, the crate-layering check, README and a robustness test.
+- `524da4a4` 3D poster rebuild -> `pdfcer-forms`.
+- `31c7c7d5` widget adoption planning -> `pdfcer-vector`; removes one code-structure baseline entry. Adds two refusal variants, in `pdfcer-forms` and `pdfcer-edit-error`.
+- `6df78397` literal and pattern text matching (find-text) -> `pdfcer-text-edit`.
+- `f602578b` rustfmt; `ba5f7f93` `pdfcer-encrypt` denies `clippy::arithmetic_side_effects` (`check-engine-lint-policy`).
+- **Verification:** core lib 688 passed plus the moved-to crates' tests; CLI filter run 7/7. The full core `tests/all.rs` target: 3,721 passed, 2 ignored, on the merged tree. `cargo tree -p pdfcer-core`: no GUI or network crates. Workspace clippy `-D warnings` clean. CLI A/B (pre vs post): ~940 runs over encrypt, decrypt, set-permissions, find-text, named destinations, redact-mark, adopt-widget; all identical except encryption outputs, which carry random material (the pre binary run against itself also differs there, so those runs are covered by matching logs plus the encrypt tests). 3D poster had no fixture to exercise.
+- **Remaining core work (recorded):** markup annotation authoring needs a host trait of 10+ helpers; `redact_current_state`, the `fmt::Write` content writer and `named_destination_reference` are too small to be worth moving.
+- **`FEATURES.md`: unchanged** (pure relocation, `xc: none` "relocation"; no row names the implementing crate).
+
 ### Pass 909.0 — three more core moves out of `pdfcer-core`, `EditError` gets its own crate — SHIPPED `f234d9d7` (fast-forwarded onto `x-filing`), 2026-12-22 (1952nd filing; crate moves, no capability)
 
 **Verdict.** Stamp collection reader, off-canvas scan and `EditError` left `pdfcer-core`; core re-exports `EditError` unchanged, `EditSession` verbs unchanged. Core production lines **47,070 -> 41,984** (47,070 - 41,984 = -5,086).

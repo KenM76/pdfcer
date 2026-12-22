@@ -11,9 +11,9 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - **HEAD of `x-filing`:** `f78e944f` ("docs: file Passes 905.0 and 906.0 shipped (1949th)").
 - **Core production lines:** 48,312 at `v0.199.0`. Re-measure after every split with the command below and tell the operator the number.
 - **Shipped after the release:** `Pass 905.0` (pagemarks refuse a header, footer or Bates line wider than its page; pdfcraft `X178`) and `Pass 906.0` (fonts keep the program when `/Differences` is malformed; pdfcraft `X180`).
-- **Shipped:** `Pass 907.0` and `Pass 909.0`, core moves (core 41,984 production lines). Next crate-split batch is `Pass 910.0`.
+- **Shipped:** `Pass 907.0`, `Pass 909.0` and `Pass 910.0`, core moves (core 41,473 production lines). Next free crate-split Pass is `911.0`.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **Next free:** Pass `908.0`, decision `236`.
+- **Next free:** Pass `911.0`, decision `236`.
 
 ## How the crate splits are done
 
