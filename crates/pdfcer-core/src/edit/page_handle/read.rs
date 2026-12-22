@@ -123,18 +123,10 @@ impl<'a> PageOps<'a> {
     /// and whatever `pageops::extract` raises — an object ceiling, a
     /// preseparated page set under a policy that refuses it.
     pub fn copy_pages(self, indices: &[usize]) -> Result<crate::pageops::PageClip, EditError> {
-        let this = self.session;
-        let count = this.page_slots()?.len();
-        if let Some(&bad) = indices.iter().find(|i| **i >= count) {
-            return Err(EditError::PageOutOfRange { index: bad, count });
-        }
-        let view = this.view();
-        let (bytes, report) = crate::pageops::extract(&view, indices).map_err(EditError::PageOp)?;
-        Ok(crate::pageops::PageClip::new(
-            bytes,
-            indices.len(),
-            report.form_fields_dropped,
-        ))
+        Ok(pdfcer_pageops::verbs::copy_pages(
+            &self.session.core,
+            indices,
+        )?)
     }
 }
 
