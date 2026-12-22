@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1961st filing) — `Pass 914.0` SHIPPED, annot burn, free-text rebake and PDF/A detach leave `edit.rs`
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 914.0`, merge `8ddf6430` (base `55998bf3`); branch commits `848b81b6`, `4933d443`, `7ed69d5e`, `4a7e5fa5`, `98ce17f8`. Burn -> `pdfcer-forms`; rebake -> `pdfcer-vector`; PDF/A attachment removal -> `pdfcer-preflight`. Core production 40,119 -> 39,667; `edit.rs` 5,322 -> 5,077. CLI A/B 3,834 comparisons over 426 fixtures, zero real differences. Detail in the `ROADMAP.md` entry (no prior Next-up entry existed).
+- **Deferred:** `pdfa_signatures.rs`, `pdfa_xfa.rs` (new preflight -> forms / xfa edges: a layering decision), `pdfa_convert.rs`. **`FEATURES.md`, `docs/core-api/`: no change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. **For next session:** `Pass 915.0` in progress; next free Pass `915.0` until minted.
+
 ## 2026-12-22 (1960th filing) — `Pass 913.0` SHIPPED, four verb groups leave `edit.rs`
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 913.0`, merge `55998bf3`; branch commits `e7c9e45c`, `4758b155`, `08277683`, `2fa747a5`, `a73f164d`, `c51b4e87`, `63ca65e3`. Text scan -> `pdfcer-text-edit`; icon annotation staging -> `pdfcer-forms`; file-attachment authoring -> `pdfcer-attach`; Replace Text and review-state chain walk -> `pdfcer-vector`; deletion guards -> `pdfcer-forms`. Core production 40,513 -> 40,119; `edit.rs` 5,716 -> 5,322. CLI A/B 882 runs identical. Detail in the `ROADMAP.md` entry.

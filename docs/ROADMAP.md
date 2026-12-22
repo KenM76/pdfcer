@@ -116,6 +116,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 914.0 — annotation burn, free-text rebake and PDF/A attachment removal leave `edit.rs` — SHIPPED `8ddf6430` (merge into `x-filing`, base `55998bf3`), 2026-12-22 (1961st filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **40,119 -> 39,667** (-452 = 40,119 - 39,667); `edit.rs` **5,322 -> 5,077**. Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged.
+- `848b81b6` annotation burn -> `pdfcer-forms` (`verbs/annot_burn`) with `annot_burn_placement`; `put_resource` and `free_name_in` moved down into `pdfcer-session`; error conversion added in `pdfcer-edit-error`. No new layering edges.
+- `4933d443` free-text rebake -> `pdfcer-vector` (`verbs/markup_rebake`).
+- `7ed69d5e` PDF/A attachment removal -> `pdfcer-preflight` (`verbs/pdfa_detach`), a method on `Claims`.
+- `4a7e5fa5` rustfmt; structure baseline lowered (454 entries).
+- `98ce17f8` found on the way: saturating adds in the forms burn tallies (clippy `arithmetic_side_effects`) and a rustfmt diff.
+- **Verification:** core lib 688; core `tests/all` 3,721; CLI all 1,237; `pdfcer-forms` 224+1+31; `pdfcer-vector` 144+41; `pdfcer-preflight` 97+9; `pdfcer-session` 10+23+1 — all pass. `cargo tree -p pdfcer-core`: no GUI or network crates. **CLI A/B vs `55998bf3`: 3,834 comparisons over 426 fixtures** (print-ready, to-pdfa 1b/2b/3b with remove-attachments / remove-signatures / materialize-xfa, set-markup-note): zero real differences. The only 6 byte diffs are encrypted to-pdfa outputs that also differ base-vs-base (random encryption bytes); stdout and exit codes identical.
+- **Deferred, still in core:** `edit/pdfa_signatures.rs` and `pdfa_xfa.rs` (need new `pdfcer-preflight` -> `pdfcer-forms` / `pdfcer-xfa` edges, a layering decision) and `pdfa_convert.rs`. Continues as `Pass 915.0`.
+- **`FEATURES.md`: unchanged** (pure relocation; `xc: none` "pure crate relocation, no capability change"). Next free Pass `915.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 913.0 — four verb groups leave `edit.rs` for feature crates — SHIPPED `55998bf3` (merge into `x-filing`; branch commits `e7c9e45c`..`63ca65e3`), 2026-12-22 (1960th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **40,513 -> 40,119** (-394 = 40,513 - 40,119); `edit.rs` **5,716 -> 5,322**. Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged; each refusal is still its own error variant.
