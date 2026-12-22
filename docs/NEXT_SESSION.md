@@ -14,11 +14,13 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - **Shipped:** `Pass 907.0`, `909.0`, `910.0`, `911.0`, `912.0`, `913.0`, `914.0` and `915.0` (text scan, icon and attachment annotations, Replace Text, deletion guards, annotation burn, free-text rebake, PDF/A attachment removal, PDF/A XFA and signature steps, page-model memo), core moves (core 38,911 production lines; `edit.rs` 4,817; `EditSession` inherent methods 373). `915.0` added the layering edge `pdfcer-preflight` -> `pdfcer-forms`.
 - **Shipped:** `Pass 916.0` (pdfcraft `X188`, merge `2879ab2c`): layer property edits hold on chained, shared and malformed optional-content values; Print/Export states count only under a matching `/AS` application.
 - **Shipped:** `Pass 917.0` (merge `582d9817`): field read, field copy and free-angle `turn_widget` -> `pdfcer-forms`; core now **38,672** production lines; no new layering edge. Follow-up `387d5905` documented the `Values` constructor (`916.0`).
+- **Shipped:** `Pass 918.0` (merge `891c84d6`): paste preview and mixed `cut_selection` -> `pdfcer-vector`, page clipboard -> `pdfcer-pageops`; core now **38,536** production lines; no new edge. Gate fix `5c3af990`: `check-bypass-paths.sh` 21 min -> 6 s.
+- **The `edit/*_handle` layer is essentially exhausted** (`dimension_handle`, `text_handle`, `redact_handle`, `node_handle`, rest of `object_handle`, `page_handle` are already forwarders). Next candidates are outside the handles: `edit.rs` itself, `pdfa_convert.rs`, and the four blockers below.
 - **Next split candidates / blockers:** `node_handle/` already forwards to `pdfcer_vector` (nothing left). `annot_handle/flatten.rs` needs many `EditSession` hooks plus a forms -> dimension edge. `link_handle/named_dest.rs` `add_named_destination` would cycle (needs a pageops `DestinationResolver`; pageops depends on forms). `form_group.rs` is entangled with `ObjectsMut`.
 - **Deferred split work:** `edit/pdfa_convert.rs` stays in core (`PdfaConversion` / `PdfaConversionReport` hold fontsub, flatten and colour types; moving needs those types plus three new edges for ~100 lines). Fallback `edit.rs` candidate: `MarkupOptions`.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **In progress:** Pass `918.0` (crate split: ce-dimension, object and page handle verb bodies out of core).
-- **Next free:** Pass `919.0`, decision `236`.
+- **In progress:** Pass `919.0` (crate split: verb bodies out of `edit.rs` and `pdfa_convert.rs`).
+- **Next free:** Pass `920.0`, decision `236`.
 
 ## How the crate splits are done
 

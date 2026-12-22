@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 918.0 — paste preview, page clipboard and mixed cut-selection leave `pdfcer-core` for `pdfcer-vector` / `pdfcer-pageops` — SHIPPED `891c84d6` (merge into `x-filing`), 2026-12-22 (1965th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **38,672 -> 38,536** (-136 = 38,672 - 38,536). Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged. No new crate edges (59 crates, 68 edges). No `FEATURES.md` change (`xc: none`).
+- `3199fd60` paste preview -> `pdfcer-vector`. `c56bed82` saturating add for the annotation tally (clippy `arithmetic_side_effects`).
+- `eb061056` page clipboard (`copy_pages`, `cut_pages`, `paste_pages`) -> `pdfcer-pageops`; two new `PageEditError` variants `PageOp` and `ClipUnreadable`, each its own arm in `pdfcer-edit-error`.
+- `29ade750` mixed object-and-annotation `cut_selection` -> `pdfcer-vector` via a `CutHost` trait; new `CutSelectionError` mapped onto `EditError`, one arm per variant. `0cfd82ad` drops the stale `cut_selection` entry from `tools/code-structure-baseline.txt`.
+- **Verification (worker-reported):** core lib 688; core `tests/all` 3,731; CLI `tests/all` 1,237; `pdfcer-vector`, `pdfcer-pageops`, `pdfcer-edit-error` pass. **CLI A/B:** 703 invocations per side over page-copy (+`--cut`), page-paste, object-copy (+`--cut`), object-paste; base twice, head once. Base-vs-base 2 diffs, base-vs-head the same 2: output bytes only, page-paste on AES fixtures `enc-emptyuser.pdf` / `enc-emptyuser-aes-256-r5.pdf` (known nondeterminism); no stdout, stderr or exit diffs. **Caveat:** paste runs pasted one fixed four-page clip into other fixtures.
+- **Measured as already forwarders (nothing worth moving):** `dimension_handle` (ce dimensions already in `pdfcer_dimension`), `text_handle` (`set_format` must stay: it builds an `EditSession`), `redact_handle`/`search.rs`, `node_handle`, the rest of `object_handle`, `page_handle` boxes/scale/labels/read. The `edit/*_handle` layer is essentially exhausted; next candidates are outside the handles (`edit.rs` itself, `pdfa_convert.rs`, the four `917.0` blockers).
+- **Gate fix `5c3af990`** (found during the `917.0` verify): `tools/check-bypass-paths.sh` forked several processes per `.rs` file; a full Windows run took 21m22s and timed out under a 15-minute cap in a local gate loop, reading as a failure (CI unaffected). It now selects files with `grep -rlE PATTERN` (only a file containing the pattern can hit): 21 min -> 6 s. Sabotage: a planted `save_full(` in a non-exempt file fails the gate; removed, clean.
+- Next free Pass `919.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 917.0 — field read, field copy and free-angle widget turn leave `pdfcer-core` for `pdfcer-forms` — SHIPPED `582d9817` (merge into `x-filing`), 2026-12-22 (1964th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **38,911 -> 38,672** (-239 = 38,911 - 38,672). Core keeps same-signature `pub` forwarders; CLI and `docs/core-api/` unchanged. No new layering edge (`tools/crate-layering.toml` unchanged). Structure baseline: no new or grown entries.
@@ -139,6 +150,7 @@ wherever it appears.*
 - **Spec:** ISO 32000-1 §7.3.10, §8.11.2 Table 100, §8.11.4.3 Table 101, §8.11.4.4 Tables 102/103, §8.11.4.5 b.
 - **Verification:** `tests/layer_value_shapes.rs` adds 10 tests; 9 fail on the old code (case 8 passes, already correct). Sabotage of the shared-value copy and of the print-rule check each failed the 3 matching tests, then passed after restore and rebuild. `pdfcer-layers` 20+20, core `tests/all` 3,731, CLI 1,237 — all pass. CLI layer listing old-vs-new identical over all 426 fixtures. `verb check` passes; structure baseline only lowered.
 - **`FEATURES.md`:** layer-properties row gains the chain-safe / shared-safe / no-op-safe and `/AS` notes; no box change; tag `xc: doc.layer`. Reply `reply_X188_SHIPPED.md` written in the request channel. Next free Pass `918.0` (`917.0` in progress: `form_handle` / `node_handle` verb bodies leave core); decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+- Also cited: `9808bae6` (the 1963rd filing commit; it counts as a code commit because it deleted the stale `untagged-kind doc.layer` line from `tools/cross-cutting-baseline.txt` once the layer-properties row gained `xc: doc.layer`).
 - **Follow-up `387d5905`:** doc comment on the `Values` constructor (`pub(crate)`, `crates/pdfcer-layers/src/verbs/layer_chain.rs`), caught by the public-fns-documented gate after the merge.
 
 ### Pass 915.0 — PDF/A XFA and signature steps and the page-model memo leave `pdfcer-core` — SHIPPED `04b51a1b` (merge into `x-filing`, base `8ddf6430`), 2026-12-22 (1962nd filing; crate moves, no capability)
