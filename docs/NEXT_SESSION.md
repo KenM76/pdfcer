@@ -8,12 +8,13 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 
 - **Released:** `v0.199.0`, tag on `7b27d87a`. OneDrive `pdfcer2` = 0.199.0, `pdfcer1` = 0.198.0, so the next release writes `pdfcer1`.
 - **crates.io is NOT published** (decision 231).
-- **HEAD of `x-filing`:** `f78e944f` ("docs: file Passes 905.0 and 906.0 shipped (1949th)").
+- **HEAD of `x-filing`:** read it with `git log -1`; `origin/main` trails it until the next push.
 - **Core production lines:** 48,312 at `v0.199.0`. Re-measure after every split with the command below and tell the operator the number.
 - **Shipped after the release:** `Pass 905.0` (pagemarks refuse a header, footer or Bates line wider than its page; pdfcraft `X178`) and `Pass 906.0` (fonts keep the program when `/Differences` is malformed; pdfcraft `X180`).
-- **Shipped:** `Pass 907.0`, `909.0`, `910.0` and `911.0`, core moves (core 41,331 production lines). `Pass 912.0` (markup annotation authoring -> `pdfcer-forms`) is next in Next up.
+- **Shipped:** `Pass 907.0`, `909.0`, `910.0`, `911.0` and `912.0` (markup annotation authoring -> `pdfcer-forms`), core moves (core 40,513 production lines).
+- **In progress:** `Pass 913.0`, further `edit.rs` moves.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **Next free:** Pass `913.0`, decision `236`.
+- **Next free:** Pass `914.0`, decision `236`.
 
 ## How the crate splits are done
 

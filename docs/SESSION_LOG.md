@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1959th filing) — `Pass 912.0` SHIPPED, markup annotation authoring to `pdfcer-forms`
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 912.0` (`1b4bf80b`, `d19395b2`, `c594f313`; merge `b7c6cbdf`). Four authoring verbs moved behind `MarkupAuthorHost` / `MarkupAuthorFault`; core keeps forwarders. Core production 41,331 -> 40,513. CLI A/B 355 runs identical (154 wrote a PDF, 201 deliberate refusals). Detail in the `ROADMAP.md` entry; the Next-up entry is removed.
+- **`FEATURES.md`, `docs/core-api/`: no change** (relocation). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. **For next session:** `Pass 913.0` (further `edit.rs` moves) is in progress; next free Pass `914.0`.
+
 ## 2026-12-22 (1958th filing) — `e60cdea2` dead-code fix under `--no-default-features`
 
 - `e60cdea2` drops the signing-only `acroform_register_write` delegator from core `edit/form_handle/kernel.rs`; the signing host calls `pdfcer_forms::verbs::author_kernel::acroform_register_write` directly. Fixes CI run 51016844379 (clippy `-p pdfcer-cli --no-default-features`). Bullet added to the `Pass 910.0` ROADMAP entry; `FEATURES.md` unchanged (`xc: none`, "dead-code fix"). No shell; engineer-reported.

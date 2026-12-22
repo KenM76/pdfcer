@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 912.0 — markup annotation authoring moves out of `pdfcer-core` into `pdfcer-forms` — SHIPPED `1b4bf80b` (branch tip `c594f313`, merged into `x-filing` by `b7c6cbdf`), 2026-12-22 (1959th filing; crate move, no capability)
+
+**Verdict.** `add_text_annotation`, `add_markup`, `write_markup_note` and `add_reply` left `crates/pdfcer-core/src/edit.rs` for `pdfcer-forms/src/verbs/markup_author/`. Core keeps same-signature forwarders in `edit/markup_author.rs` (`docs/core-api/` unchanged). Core production lines **41,331 -> 40,513** (-818; includes the earlier `e60cdea2` delegator removal).
+- `1b4bf80b` the move, through a `MarkupAuthorHost` trait and a `MarkupAuthorFault` enum with `From` for `EditError` in `pdfcer-edit-error`; every refusal keeps its own variant. `TextAnnotOutcome`, `ReplyAdded` and `MarkupNoteChange` moved too, re-exported from their old paths. The four 125-222-line functions are split under 80.
+- `d19395b2` drops 4 function-baseline entries and lowers the `edit.rs` file entry 6,645 -> 5,716. `EditSession` inherent methods 387 -> 386.
+- `c594f313` gates: `check-cited-verbs-exist` also scans forms `markup_author`; `check-outcome-disclosed` points at the new `outcome.rs`; forwarder doc comments added.
+- **Verification:** core lib 688 passed; core `tests/all` 3,721 passed, 2 ignored; `pdfcer-forms`, `pdfcer-annot`, `pdfcer-edit-error` pass. CLI filters: annot 81, markup 10, note 20, reply 3, highlight 4, comment 4, stamp 24. Clippy `-D warnings` clean as workspace all-features and as `-p pdfcer-cli --no-default-features`; doc build denying broken links has no errors; all CI `check-*.py` gates pass; `cargo tree -p pdfcer-core`: no GUI or network crates.
+- **CLI A/B (start vs tip): 355 runs identical** in outputs, logs and exit codes: `annotate` (every `--type` and option variant), `add-reply`, `set-markup-note`, `set-text-annot-style`, `add-caret`, plus 5 chained sequences, over 7 fixtures including encrypted and certified. 154 runs wrote a PDF; 201 were deliberate refusals.
+- **`FEATURES.md`: unchanged** (pure relocation, `xc: none` "relocation"). Next free Pass `914.0`; decision `236`.
+
 ### Pass 911.0 — `add_image` moves out of `pdfcer-core` into `pdfcer-import` — SHIPPED `b7c0d63b` (merged into `x-filing` by `a4c70c1a`), 2026-12-22 (1957th filing; crate move, no capability)
 
 **Verdict.** `add_image` and `image_disclosures` left `crates/pdfcer-core/src/edit.rs` for `pdfcer-import`; core keeps a thin delegating `EditSession` method with an unchanged signature (`docs/core-api/` unchanged). Core production lines **41,473 -> 41,331** (-142).
@@ -3005,10 +3015,6 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 > `Pass 899.0`-`903.0` (`X181`, `X182`, `X184`, `X185`, `X186`) SHIPPED and have left this section (1945th filing); full entries at the top of *Shipped*. `Pass 904.0` (`X187`) DECLINED, nothing moved (see the entry at the top of *Shipped*); reopenable if deskew / `text_edit` leave core first.
 
 > `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED and have left this section (1949th filing, `7c2421cc`, `15b18e75`); full entries at the top of *Shipped*. Next free Pass `907.0`, decision `236`.
-
-### Pass 912.0 — markup annotation authoring out of `pdfcer-core` into `pdfcer-forms` (crate move, no capability)
-
-Not started (filed 1957th). `MarkupSpec`, `TextAnnotSpec` and the appearance builder live in `pdfcer-forms`, which depends on `pdfcer-annot`, so `pdfcer-annot` cannot take them (cycle); the home is `pdfcer-forms`. Needs a fault enum, a host trait and splitting four functions of 125-222 lines. `FEATURES.md`: no change expected (`xc: none` "relocation"). Next free Pass `913.0`; decision `236`.
 
 ### Pass 801.1-801.16 — split `pdfcer-core` into feature crates over a session base (`X161`; filed 1826th; `801.0` SHIPPED; `801.1` SHIPPED, COMPLETE (sweep `f0b73740`); `801.2` SHIPPED, COMPLETE (cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; 1839th filing); `801.3` SHIPPED, COMPLETE (`807b7211`; 1840th filing); `801.11` PART 1 SHIPPED (`01563438` + rustdoc fix `89845131`; 1840th filing); `801.17` foundation lift `pdfcer-annot` SHIPPED (`fa5fb341` + `fcf33465`; 1841st filing); `801.10` PART 1 SHIPPED (`pdfcer-forms` reader `c505c3d1` + `pdfcer-geom` `f154702c` + annot prep `208031f5` + doctest fix `db0e8df4`; 1842nd filing; `forms_author`/`annot_author`/`richtext`/`widget_draw` etc. remain); `801.12` PART 2 `table_detect` SHIPPED (`632ed8c7`; 1845th filing); `801.16` PART 1 SHIPPED (`09066eb3`; 1845th filing) and DEVIATES from the phase table: the read-only decomposer (`vector::decompose`, `text_inherited`) became its own foundation crate `pdfcer-vector`, NOT the planned single `pdfcer-content-edit`; the edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is still in core and owed; next: a `tools/crate-coupling.py` survey to pick the next cut)
 
