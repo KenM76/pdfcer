@@ -3110,59 +3110,14 @@ impl EditSession {
         spec: &FileAttachmentSpec,
         options: &MarkupOptions,
     ) -> Result<ObjId, EditError> {
-        let (slots, page_id) = self.annotation_author_target(page_index)?;
-        let (annot_id, mut annot, ap_write) =
-            self.stage_authored_icon(annot_author::file_attachment(spec), page_id, options)?;
-        let file_id = ObjId::new(self.alloc_number()?, 0);
-        let spec_id = ObjId::new(self.alloc_number()?, 0);
-        // The note's `/M` is the file's date too, so the two never disagree.
-        let note = options.note.as_ref();
-        let meta = (
-            note.map(|n| n.text.as_str()),
-            note.and_then(|n| n.modified.as_deref()),
-        );
-        let (file_stream, filespec) = pdfcer_attach::embed::embedded_file_objects(
-            &mut self.core,
-            &spec.file_name,
-            &spec.bytes,
-            meta,
-            file_id,
-        );
-        annot.insert(Name::from(b"FS"), Object::Reference(spec_id));
-
-        let mut objects = vec![
-            ap_write,
-            ObjectWrite {
-                id: annot_id,
-                before: None,
-                after: Some(Object::Dict(annot)),
-            },
-            ObjectWrite {
-                id: file_id,
-                before: None,
-                after: Some(file_stream),
-            },
-            ObjectWrite {
-                id: spec_id,
-                before: None,
-                after: Some(Object::Dict(filespec)),
-            },
-        ];
-        objects.append(&mut self.annots_append(page_id, &[annot_id], &slots)?);
-        self.commit(Command {
-            kind: CommandKind::AddAnnotation {
-                kind: AnnotKind::FileAttachment,
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(annot_id)
+        Ok(pdfcer_attach::verbs::add_file_attachment_annotation(
+            self,
+            page_index,
+            spec,
+            &options.as_author_options(),
+        )?)
     }
 
-    /// The guards every annotation-authoring verb applies, in order
-    /// (encryption, certification, page, hidden objects), returning the page
-    /// slots and the target page's id.
     fn annotation_author_target(
         &mut self,
         page_index: usize,
@@ -3182,35 +3137,15 @@ impl EditSession {
         page_id: ObjId,
         options: &MarkupOptions,
     ) -> Result<(ObjId, Dict, ObjectWrite), EditError> {
-        let ap_id = ObjId::new(self.alloc_number()?, 0);
-        let annot_id = ObjId::new(self.alloc_number()?, 0);
-        let mut ap_dict = authored.ap_dict;
-        ap_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-        );
-        let ap_span = self.stage_bytes(&authored.ap_content);
-        let ap_write = ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: ap_dict,
-                data_span: ap_span,
-            })),
-        };
-        let mut annot = authored.annot;
-        let mut ap = Dict::new();
-        ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-        annot.insert(Name::from(b"AP"), Object::Dict(ap));
-        annot.insert(Name::from(b"P"), Object::Reference(page_id));
-        annot.insert(Name::from(b"F"), Object::Integer(i64::from(authored.flags)));
-        insert_markup_entries(&mut annot, options);
-        Ok((annot_id, annot, ap_write))
+        let staged = pdfcer_forms::verbs::markup_author::stage_authored_icon(
+            &mut self.core,
+            authored,
+            page_id,
+            &options.as_author_options(),
+        )?;
+        Ok((staged.annot_id, staged.annot, staged.ap_write))
     }
 
-    /// A form content stream painting `/Poster` inside a `rect`-sized box,
-    /// aspect ratio kept, centred, honouring `orientation`. `stored` is the
-    /// image's `/Width` and `/Height`.
     fn poster_content(
         stored: (u32, u32),
         orientation: crate::image_import::Orientation,

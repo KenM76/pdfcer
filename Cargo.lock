@@ -1108,6 +1108,7 @@ dependencies = [
 name = "pdfcer-attach"
 version = "0.199.0"
 dependencies = [
+ "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-layers",
