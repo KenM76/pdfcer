@@ -1,8 +1,8 @@
 //! Deleting annotations.
 
-use crate::edit::*;
+use super::*;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// **Delete any annotation**, with every dependent object and reference
     /// it leaves behind handled in the same undoable command (`Pass 38.5`).
     ///
@@ -132,12 +132,12 @@ impl AnnotationsMut<'_> {
     /// [`EditError::AnnotationLocked`] (§12.5.3 Table 165 bit 8 — the only
     /// refusal here the standard itself requires);
     /// [`EditError::AnnotationIsTrapNet`];
-    /// [`EditError::AnnotationIsWidget`]; [`EditError::DocumentEncrypted`];
+    /// [`EditError::AnnotationIsWidget`]; [`AnnotEditError::DocumentEncrypted`];
     /// [`EditError::CertificationForbidsChange`] at `/P` 1 or 2 with
     /// `/Perms` enforced; [`EditError::PageTree`]. Every refusal happens
     /// before any mutation.
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::{document::Document, edit::EditSession, object::ObjId};
     /// # fn demo(doc: Document, id: ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
@@ -149,15 +149,15 @@ impl AnnotationsMut<'_> {
     /// }
     /// # Ok(()) }
     /// ```
-    pub fn delete_annotation(&mut self, annot_id: ObjId) -> Result<AnnotationDeletion, EditError> {
+    pub fn delete_annotation(&mut self, annot_id: ObjId) -> Result<AnnotationDeletion, H::Error> {
         delete_annotation(self.session, annot_id)
     }
 }
 
-fn delete_annotation(
-    this: &mut EditSession,
+fn delete_annotation<H: AnnotHost>(
+    this: &mut H,
     annot_id: ObjId,
-) -> Result<AnnotationDeletion, EditError> {
+) -> Result<AnnotationDeletion, H::Error> {
     // ---- LOCATE first, so "not an annotation" is reported as such
     // rather than masked by a certification refusal the caller would
     // then chase on the wrong object. `all` is every annotation on every
@@ -175,29 +175,11 @@ fn delete_annotation(
     // certification gate, in both cases), which is why routing happens
     // after this verb's guards rather than instead of them.
     match this.delegated_route_for(annot_id, &target) {
-        Some(AnnotationDeletionRoute::RedactionMark) => {
-            this.redaction_mut().delete_redaction_mark(annot_id)?;
-            return Ok(AnnotationDeletion::delegated(
-                subtype,
-                AnnotationDeletionRoute::RedactionMark,
-            ));
-        }
-        Some(AnnotationDeletionRoute::Dimension) => {
-            // Re-resolved rather than threaded through the route enum:
-            // the route says WHICH verb, the model says which object,
-            // and a `DimensionId` smuggled through a routing enum would
-            // make the enum about two things.
-            let dim = pdfcer_dimension::verbs::read_model(&this.core)
-                .dimensions()
-                .iter()
-                .find(|d| d.annot == Some(annot_id))
-                .map(|d| d.id)
-                .ok_or(EditError::AnnotationNotFound { id: annot_id })?;
-            this.dimensions_mut().delete_dimension(dim)?;
-            return Ok(AnnotationDeletion::delegated(
-                subtype,
-                AnnotationDeletionRoute::Dimension,
-            ));
+        Some(
+            route @ (AnnotationDeletionRoute::RedactionMark | AnnotationDeletionRoute::Dimension),
+        ) => {
+            this.delete_delegated(annot_id, route)?;
+            return Ok(AnnotationDeletion::delegated(subtype, route));
         }
         // `General` is not a route the router returns; `None` is how it
         // says "handle it here". The match is exhaustive on purpose.
@@ -205,5 +187,5 @@ fn delete_annotation(
     }
 
     pdfcer_annot::verbs::delete_annotation_general(this, annot_id, &target, &all)
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
 }

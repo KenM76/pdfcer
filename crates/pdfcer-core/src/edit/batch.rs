@@ -180,7 +180,8 @@ impl AnnotationsMut<'_> {
         &mut self,
         moves: &[(ObjId, f64, f64)],
     ) -> Result<Vec<AnnotationBatchMove>, EditError> {
-        self.session
+        self.inner
+            .session
             .all_or_nothing(moves, CommandKind::MoveAnnotation, |s, &(id, dx, dy)| {
                 let Some(dimension) = s.dimensions().dimension_for_annotation(id) else {
                     return s
@@ -232,9 +233,13 @@ impl AnnotationsMut<'_> {
             });
         }
         for &id in ids {
-            self.session.annotations().annotation_deletion_preview(id)?;
+            self.inner
+                .session
+                .annotations()
+                .annotation_deletion_preview(id)?;
         }
-        self.session
+        self.inner
+            .session
             .all_or_nothing(ids, CommandKind::DeleteAnnotation, |s, &id| {
                 if s.value(id).is_none() {
                     return Ok(None);

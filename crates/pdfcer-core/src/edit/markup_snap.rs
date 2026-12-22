@@ -87,9 +87,9 @@ impl<'a> Annotations<'a> {
         page_index: usize,
         hidden_layers: &BTreeSet<ObjId>,
     ) -> Result<Vec<MarkupSnapGeometry>, EditError> {
-        let page = self.session.snap_page(page_index)?;
+        let page = self.inner.session.snap_page(page_index)?;
         Ok(pdfcer_vector::verbs::page_snap::page_markup_snap_geometry(
-            &self.session.core,
+            &self.inner.session.core,
             page.id,
             hidden_layers,
         ))

@@ -7,6 +7,7 @@
 //! hooks and decomposition memo run exactly as when the body lived in core.
 
 pub mod adopt;
+pub mod annot_handle;
 pub mod annot_restyle;
 pub mod clip_annot;
 pub mod copy;

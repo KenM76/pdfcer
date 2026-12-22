@@ -200,8 +200,6 @@ fn pdfcer-cli/src/sign.rs::report_assemble | 99
 fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack | 91
 fn pdfcer-cli/src/structure.rs::cmd_list_objects | 90
 fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
-fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
-fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 90
 fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 281
 fn pdfcer-dimension/src/sidecar.rs::deserialize_dimension | 113
 fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 221

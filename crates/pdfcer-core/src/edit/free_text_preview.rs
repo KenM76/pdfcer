@@ -30,14 +30,15 @@ impl<'a> Annotations<'a> {
         annot_id: ObjId,
         new_text: &str,
     ) -> Result<Option<FreeTextPreview>, EditError> {
-        self.session.locate_annotation(annot_id)?;
-        let Some(Object::Dict(dict)) = self.session.value(annot_id) else {
+        self.inner.session.locate_annotation(annot_id)?;
+        let Some(Object::Dict(dict)) = self.inner.session.value(annot_id) else {
             return Ok(None);
         };
-        let Ok(mut spec) = annot_author::text_spec_from_dict(&self.session.graph(), dict) else {
+        let Ok(mut spec) = annot_author::text_spec_from_dict(&self.inner.session.graph(), dict)
+        else {
             return Ok(None);
         };
-        let Some(wraps) = self.session.measure_free_text_multiline(dict, &spec) else {
+        let Some(wraps) = self.inner.session.measure_free_text_multiline(dict, &spec) else {
             return Ok(None);
         };
         if let TextAnnotSpec::FreeText {

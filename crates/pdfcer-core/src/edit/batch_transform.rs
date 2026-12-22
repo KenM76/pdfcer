@@ -111,7 +111,8 @@ impl AnnotationsMut<'_> {
         sy: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
         let targets = distinct(targets, |t| t.0);
-        self.session
+        self.inner
+            .session
             .each_kept(&targets, CommandKind::ResizeAnnotation, |s, &(id, opts)| {
                 (
                     id,
@@ -137,7 +138,8 @@ impl AnnotationsMut<'_> {
         degrees: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
         let ids = distinct(ids, |&id| id);
-        self.session
+        self.inner
+            .session
             .each_kept(&ids, CommandKind::RotateAnnotation, |s, &id| {
                 (
                     id,
@@ -161,9 +163,9 @@ impl AnnotationsMut<'_> {
         sx: f64,
         sy: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        let before = self.session.checkpoint();
+        let before = self.inner.session.checkpoint();
         let out = self.resize_annotations(targets, anchor, sx, sy);
-        self.session.abandon(before);
+        self.inner.session.abandon(before);
         out
     }
 
@@ -179,9 +181,9 @@ impl AnnotationsMut<'_> {
         pivot: (f64, f64),
         degrees: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
-        let before = self.session.checkpoint();
+        let before = self.inner.session.checkpoint();
         let out = self.rotate_annotations(ids, pivot, degrees);
-        self.session.abandon(before);
+        self.inner.session.abandon(before);
         out
     }
 }

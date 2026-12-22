@@ -1811,6 +1811,7 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-3d-annot",
  "pdfcer-annot",
+ "pdfcer-attach",
  "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-forms",

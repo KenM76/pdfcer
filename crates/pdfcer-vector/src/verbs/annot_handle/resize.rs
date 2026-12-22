@@ -1,9 +1,9 @@
 //! Resizing annotations.
 
-use crate::edit::*;
-use pdfcer_vector::verbs::resize::{self as body, ResizeHooks};
+use super::*;
+use crate::verbs::resize::{self as body, ResizeHooks};
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Scale an annotation about `anchor` by `(sx, sy)` (`Pass 151.0`) — the
     /// resize half of [`Self::move_annotation`].
     ///
@@ -50,7 +50,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a non-existent
+    /// [`AnnotEditError::DocumentEncrypted`], the certification gate, a non-existent
     /// or non-annotation target, an annotation with no `/Rect`, a widget or ce
     /// dimension (both refused by name — they have verbs that do more), a
     /// non-finite or zero factor, and the un-rebuildable appearance above.
@@ -68,20 +68,20 @@ impl AnnotationsMut<'_> {
         sx: f64,
         sy: f64,
         opts: &ResizeOptions,
-    ) -> Result<AnnotationResize, EditError> {
+    ) -> Result<AnnotationResize, H::Error> {
         let hooks = ResizeHooks {
-            is_dimension: &|session: &EditSession, id, annot| {
+            is_dimension: &|session: &H, id, annot| {
                 matches!(
                     session.delegated_route_for(id, annot),
                     Some(AnnotationDeletionRoute::Dimension)
                 )
             },
-            three_d_poster: &|session: &EditSession, dict, old, new| {
+            three_d_poster: &|session: &H, dict, old, new| {
                 session.three_d_poster_rebuild(dict, old, new)
             },
-            quad_point_order: self.session.quad_point_order,
+            quad_point_order: self.session.quad_point_order(),
         };
         body::resize_annotation(self.session, &hooks, annot_id, anchor, sx, sy, opts)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 }

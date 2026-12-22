@@ -106,8 +106,10 @@ impl AnnotationsMut<'_> {
         options: &MarkupOptions,
     ) -> Result<PlacedEmf, EditError> {
         options.validate()?;
-        self.session.on_layer_if(page_index, options.layer, |s| {
-            s.stamp_emf(page_index, rect, emf, options)
-        })
+        self.inner
+            .session
+            .on_layer_if(page_index, options.layer, |s| {
+                s.stamp_emf(page_index, rect, emf, options)
+            })
     }
 }

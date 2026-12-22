@@ -23,16 +23,6 @@ impl EditSession {
         burn::annot_burn_placement(&self.core, a, rotate)
     }
 
-    /// The appearance stream and §12.5.5 placement to burn `a` with, or why
-    /// it is refused, checked in [`AnnotFlattenRefusalReason`] order.
-    pub(super) fn annot_burn_plan(
-        &self,
-        a: &crate::annot::Annotation,
-        rotate: u16,
-    ) -> Result<(ObjId, [f64; 6]), AnnotFlattenRefusalReason> {
-        burn::annot_burn_plan(&self.core, a, rotate)
-    }
-
     /// The burn of `a`, whose appearance `ap` goes on the page at `cm`.
     pub(super) fn annot_burn_of(
         &self,
