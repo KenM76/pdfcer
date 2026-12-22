@@ -24,7 +24,10 @@ impl SignHost for EditSession {
         field_id: ObjId,
     ) -> Result<(ObjectWrite, Vec<ObjectWrite>), SignApplyError> {
         let dr_fonts = self.dr_font_objects(&[])?;
-        Ok(self.acroform_register_write(field_id, &dr_fonts)?)
+        Ok(pdfcer_forms::verbs::author_kernel::acroform_register_write(
+            &self.core, field_id, &dr_fonts,
+        )
+        .map_err(crate::edit::EditError::from)?)
     }
 
     fn to_incremental_bytes(

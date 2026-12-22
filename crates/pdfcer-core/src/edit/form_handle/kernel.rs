@@ -11,17 +11,6 @@ impl EditSession {
     }
 
     /// Delegates to the forms-crate body of the same name.
-    pub(crate) fn acroform_register_write(
-        &self,
-        field_id: ObjId,
-        dr_fonts: &DrFonts,
-    ) -> Result<(ObjectWrite, Vec<ObjectWrite>), EditError> {
-        Ok(pdfcer_forms::verbs::author_kernel::acroform_register_write(
-            &self.core, field_id, dr_fonts,
-        )?)
-    }
-
-    /// Delegates to the forms-crate body of the same name.
     pub(crate) fn dr_font_objects(
         &mut self,
         also: &[pdfcer_fonts::fontdata::Std14],
