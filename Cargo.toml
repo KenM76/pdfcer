@@ -81,6 +81,7 @@ members = [
     "crates/pdfcer-ink",
     "crates/pdfcer-layers",
     "crates/pdfcer-password-history",
+    "crates/pdfcer-deskew",
     "crates/pdfcer-raster",
     "crates/pdfcer-emf",
     "crates/pdfcer-cli",
@@ -217,6 +218,7 @@ pdfcer-flatten = { path = "crates/pdfcer-flatten", version = "0.199.0" }
 pdfcer-ink = { path = "crates/pdfcer-ink", version = "0.199.0" }
 pdfcer-layers = { path = "crates/pdfcer-layers", version = "0.199.0" }
 pdfcer-password-history = { path = "crates/pdfcer-password-history", version = "0.199.0" }
+pdfcer-deskew = { path = "crates/pdfcer-deskew", version = "0.199.0" }
 pdfcer-raster = { path = "crates/pdfcer-raster", version = "0.199.0" }
 pdfcer-print = { path = "crates/pdfcer-print" }
 # Published with versions beside their paths (decision 217); bump with

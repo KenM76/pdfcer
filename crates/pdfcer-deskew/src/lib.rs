@@ -1,0 +1,32 @@
+//! # `pdfcer-deskew` — straighten and enlarge a placed scan image.
+//!
+//! Skew measurement and correction (pdfcer-gui request G165) and sample
+//! upscaling (G198) of one placed image XObject, each one undo entry over a
+//! [`DeskewHost`] edit session: the image is decoded, resampled by
+//! `pdfcer-samples`, re-encoded in its codec family ([`DeskewEncoding`]) and
+//! drawn by a `Do` that replaces this placement's own. Re-exported by
+//! `pdfcer-core`, whose `EditSession` methods document each verb.
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
+
+mod deskew;
+mod encode;
+mod host;
+mod upscale;
+
+pub use deskew::{
+    ImageDeskew, MIN_DESKEW_DEGREES, deskew_image_with, detect_image_skew, detect_skew_of,
+    largest_image,
+};
+pub use encode::DeskewEncoding;
+pub use host::{DeskewFault, DeskewHost};
+pub use upscale::{ImageUpscale, upscale_image};

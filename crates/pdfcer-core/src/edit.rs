@@ -263,9 +263,8 @@ pub use link::{LinkBorder, LinkBorderChange, LinkReading, LinkTarget, LinkTarget
 pub(crate) mod deskew;
 mod undo_fold;
 mod undo_group;
+pub use deskew::DeskewEncoding;
 pub use deskew::{ImageDeskew, MIN_DESKEW_DEGREES};
-mod resample_encode;
-pub use resample_encode::DeskewEncoding;
 mod resample_orphan;
 mod upscale_image;
 pub use upscale_image::ImageUpscale;

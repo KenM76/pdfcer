@@ -1159,6 +1159,7 @@ dependencies = [
  "pdfcer-attach",
  "pdfcer-color",
  "pdfcer-compare",
+ "pdfcer-deskew",
  "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-fontsub",
@@ -1193,6 +1194,22 @@ dependencies = [
  "pdfcer-vector",
  "pdfcer-xfa",
  "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-deskew"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-optimize",
+ "pdfcer-redact",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-vector",
  "thiserror",
 ]
 
