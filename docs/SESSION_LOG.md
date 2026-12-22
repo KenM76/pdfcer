@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1950th filing) — `Pass 908.0` (`X179`, pdfcer half) SHIPPED
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked; the engineer commits):**
+- `Pass 908.0` `f196466b`: session-economy workflow. Slim `NEXT_SESSION.md`, `decisions-in-force.md` digest, model-routing table and replace-in-place rule in `pdfcer-engineer.md`, `CLAUDE.md` rule 17, `tools/check-session-hygiene.py`, and the `## Shipped` trim (newest 40 kept; 1,459 entries moved byte-for-byte to `docs/history/roadmap-shipped-archive.md`). Rollback tag `workflow-pre-x179` (local, unpushed). Full list and sizes in the `ROADMAP.md` entry.
+- **Divergence from `X179`:** librarian filings stay on sonnet, not haiku (permanent record that gates trust). Recorded in the agent file; no decision minted (next free 236).
+- **`FEATURES.md`: no change** — workflow, not a capability. pdfcer-gui half not done (separate project).
+- Edited: `ROADMAP.md` (one Shipped entry; `X179` was in neither Next up nor Backlog), this log.
+
+**Still in flight:** nothing. **For next session:** next free Pass `909.0`. Working tree only: left uncommitted.
+
 ## 2026-12-21 (1949th filing) — `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked; the engineer commits):**
