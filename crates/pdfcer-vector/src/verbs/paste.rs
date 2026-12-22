@@ -161,7 +161,7 @@ pub fn paste_preview(
             ClipAnnotation::Unsupported { subtype } => {
                 disclosures.push(unsupported_paste_reason(subtype));
             }
-            _ => annotations_pasted += 1,
+            _ => annotations_pasted = annotations_pasted.saturating_add(1),
         }
     }
     disclosures.extend(unthreaded_reply_disclosure(clip));
