@@ -165,7 +165,7 @@ impl EditSession {
         self.redaction_pending = decoded.redaction_pending;
         self.core.undo = decoded.undo.into_iter().map(Entry::new).collect();
         self.core.redo = decoded.redo.into_iter().map(Entry::new).collect();
-        self.page_objects_cache = None;
+        self.page_memo.clear();
         *self
             .text_walk_cache
             .get_mut()
