@@ -3577,59 +3577,9 @@ impl EditSession {
         old_rect: page_tree::Rect,
         new_rect: page_tree::Rect,
     ) -> Option<(Dict, Vec<u8>)> {
-        let g = self.graph();
-        let Some(Object::Stream(ap)) = self.value(Self::existing_appearance_id(dict)?) else {
-            return None;
-        };
-        let resources = ap.dict.get(b"Resources").cloned();
-        let poster = match resources.as_ref().map(|o| g.resolve(o)) {
-            Some(Object::Dict(r)) => match r.get(b"XObject").map(|o| g.resolve(o)) {
-                Some(Object::Dict(x)) => x.get(b"Poster").cloned(),
-                _ => None,
-            },
-            _ => None,
-        };
-        let frame = annot_author::three_d_placeholder(new_rect, annot_author::Color::Gray(0.0));
-        match poster {
-            Some(Object::Reference(image_id)) => {
-                let Some(Object::Stream(img)) = self.value(image_id) else {
-                    return None;
-                };
-                let dim = |k: &[u8]| {
-                    img.dict
-                        .get(k)
-                        .and_then(|o| g.resolve(o).as_number())
-                        .filter(|n| *n >= 1.0 && *n <= f64::from(u32::MAX))
-                        .map(|n| n as u32)
-                };
-                let stored = (dim(b"Width")?, dim(b"Height")?);
-                let orientation = (1..=8)
-                    .map(crate::image_import::Orientation::from_exif)
-                    .find(|&o| {
-                        self.appearance_matches(dict, &Self::poster_content(stored, o, old_rect))
-                    })?;
-                let mut ap_dict = frame.ap_dict;
-                ap_dict.insert(Name::from(b"Resources"), resources?);
-                Some((ap_dict, Self::poster_content(stored, orientation, new_rect)))
-            }
-            Some(_) => None,
-            None if dict
-                .get(b"Subtype")
-                .and_then(Object::as_name)
-                .map(|n| n.0.as_slice())
-                != Some(b"3D".as_slice()) =>
-            {
-                None
-            }
-            None => {
-                let color = annot_author::annotation_color(&g, dict)?;
-                let before = annot_author::three_d_placeholder(old_rect, color);
-                self.appearance_matches(dict, &before.ap_content).then(|| {
-                    let after = annot_author::three_d_placeholder(new_rect, color);
-                    (after.ap_dict, after.ap_content)
-                })
-            }
-        }
+        pdfcer_forms::verbs::widget_icon::three_d_poster_rebuild(
+            &self.core, dict, old_rect, new_rect,
+        )
     }
 
     /// Author a **Replace Text** edit: a `/Caret` at `caret.rect` and a
@@ -4304,17 +4254,6 @@ impl EditSession {
 
     fn appearance_matches(&self, annot: &Dict, expected: &[u8]) -> bool {
         markup_ap::appearance_matches(&self.core, annot, expected)
-    }
-
-    /// The object id of `annot`'s `/AP` `/N`, when it is a direct
-    /// reference to something (stream or otherwise).
-    ///
-    /// A free-standing helper rather than an inline match because
-    /// [`EditSession::set_markup_style`] needs the same answer twice —
-    /// once to choose a slot and once to describe what it did — and two
-    /// copies of a nested-lookup chain is two chances to disagree.
-    fn existing_appearance_id(annot: &Dict) -> Option<ObjId> {
-        pdfcer_annot::verbs::existing_appearance_id(annot)
     }
 
     /// Find an annotation by object id, and hand back the whole document's
