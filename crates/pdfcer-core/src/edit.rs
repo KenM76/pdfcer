@@ -4295,12 +4295,6 @@ impl EditSession {
     fn deref_value(&self, obj: Option<&Object>) -> Option<Object> {
         self.core.deref(obj).cloned()
     }
-
-    /// Resolve an optional object to an owned dictionary clone (a `/Stream`'s
-    /// dict counts), overlay-aware.
-    fn deref_dict(&self, obj: Option<&Object>) -> Option<Dict> {
-        self.core.deref_dict(obj)
-    }
 }
 
 // =====================================================================

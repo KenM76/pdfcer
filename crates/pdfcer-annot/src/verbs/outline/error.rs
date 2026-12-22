@@ -22,6 +22,9 @@ pub enum OutlineEditError {
     UnsupportedDestination { kind: &'static str },
     NamedDestinationNotFound { name: String },
     SelectionTooLargeForOneUndo { targets: usize, limit: usize },
+    FieldNameEmpty,
+    NamedDestinationTaken { name: String },
+    NameTreeUnsupported,
 }
 
 impl From<AnnotEditError> for OutlineEditError {

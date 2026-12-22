@@ -1,35 +1,28 @@
 //! The link feature handle: link annotations, their targets and borders, and
 //! named destinations, reached as `session.links()` (queries) or
-//! `session.links_mut()` (edits). The link verbs' bodies stay beside their
-//! types in `edit/link.rs`.
+//! `session.links_mut()` (edits). Defined in `pdfcer-forms` over `LinkHost`
+//! and fixed to `EditSession` here.
 //! Behaviour is that of the session verbs replaced, whose `#[deprecated]`
 //! forwarders go when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
-mod named_dest;
-
 use crate::edit::*;
+use pdfcer_forms::verbs::link_handle as verbs;
 
 /// Read-only verbs; a `Copy` borrow from [`EditSession::links`].
-#[derive(Debug, Clone, Copy)]
-pub struct Links<'a> {
-    pub(in crate::edit) session: &'a EditSession,
-}
+pub type Links<'a> = verbs::Links<'a, EditSession>;
 
 /// Edits, from [`EditSession::links_mut`].
-#[derive(Debug)]
-pub struct LinksMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
-}
+pub type LinksMut<'a> = verbs::LinksMut<'a, EditSession>;
 
 impl EditSession {
     /// The read-only links verbs of this session.
     pub const fn links(&self) -> Links<'_> {
-        Links { session: self }
+        Links::new(self)
     }
 
     /// The links edits of this session.
     pub const fn links_mut(&mut self) -> LinksMut<'_> {
-        LinksMut { session: self }
+        LinksMut::new(self)
     }
 }
 
