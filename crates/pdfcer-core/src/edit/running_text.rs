@@ -26,7 +26,9 @@ impl EditSession {
     ///
     /// Checked before anything is written: the [`Self::stamp_bates`] session
     /// refusals; [`EditError::RunningText`] for empty or unencodable text,
-    /// bad geometry or an empty selection; [`EditError::PageOutOfRange`].
+    /// bad geometry, an empty selection, or a filled line wider than the
+    /// room its position has on a page (as for [`Self::stamp_bates`]);
+    /// [`EditError::PageOutOfRange`].
     pub fn stamp_running_text(
         &mut self,
         stamp: &RunningText,

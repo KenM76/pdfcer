@@ -174,6 +174,20 @@ pub enum RunningTextError {
     /// The selection names no pages.
     #[error("a header or footer needs at least one page")]
     NoPages,
+    /// An expanded line is wider than the room its position has on a page.
+    #[error(
+        "the header or footer line {line:?} is {width} pt wide, more than the {room} pt page {page} has for it: shorten it, or choose a smaller font size or margin"
+    )]
+    TooWide {
+        /// The 1-based page number.
+        page: usize,
+        /// The line as it would print on that page.
+        line: String,
+        /// The line's width, in points, rounded.
+        width: String,
+        /// The room its position has, in points, rounded.
+        room: String,
+    },
 }
 
 #[cfg(test)]
