@@ -12,10 +12,11 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - **Core production lines:** 48,312 at `v0.199.0`. Re-measure after every split with the command below and tell the operator the number.
 - **Shipped after the release:** `Pass 905.0` (pagemarks refuse a header, footer or Bates line wider than its page; pdfcraft `X178`) and `Pass 906.0` (fonts keep the program when `/Differences` is malformed; pdfcraft `X180`).
 - **Shipped:** `Pass 907.0`, `909.0`, `910.0`, `911.0`, `912.0`, `913.0`, `914.0` and `915.0` (text scan, icon and attachment annotations, Replace Text, deletion guards, annotation burn, free-text rebake, PDF/A attachment removal, PDF/A XFA and signature steps, page-model memo), core moves (core 38,911 production lines; `edit.rs` 4,817; `EditSession` inherent methods 373). `915.0` added the layering edge `pdfcer-preflight` -> `pdfcer-forms`.
-- **In progress:** `Pass 916.0` (pdfcraft `X188`): layer property edits on chained, shared or malformed optional-content values, `crates/pdfcer-layers`. Not yet in ROADMAP; filed on completion.
+- **Shipped:** `Pass 916.0` (pdfcraft `X188`, merge `2879ab2c`): layer property edits hold on chained, shared and malformed optional-content values; Print/Export states count only under a matching `/AS` application.
+- **In progress:** `Pass 917.0`: `form_handle` and `node_handle` verb bodies leave core (crate-split worker). Not yet in ROADMAP; filed on completion.
 - **Deferred split work:** `edit/pdfa_convert.rs` stays in core (`PdfaConversion` / `PdfaConversionReport` hold fontsub, flatten and colour types; moving needs those types plus three new edges for ~100 lines). Fallback `edit.rs` candidate: `MarkupOptions`.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **Next free:** Pass `917.0` (`916.0` in progress, not yet in ROADMAP), decision `236`.
+- **Next free:** Pass `918.0` (`917.0` in progress, not yet in ROADMAP), decision `236`.
 
 ## How the crate splits are done
 

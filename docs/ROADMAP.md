@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 916.0 — layer property edits hold on chained, shared and malformed optional-content values (pdfcraft `X188`) — SHIPPED `2879ab2c` (merge into `x-filing`), 2026-12-22 (1963rd filing; correctness fix)
+
+**Verdict.** Seven of eight request cases were defects or spec disagreements and are fixed or answered; case 8 was already correct, case 7 does not apply to the engine. Code `c804416c` (fix + tests), docs `7a8fd38d` (`docs/core-api/`). New `crates/pdfcer-layers/src/layer_chain.rs` (chain following, copy-before-change). No `pub` signature change.
+- **1 chained references:** edits land at the chain end (32-hop limit), links and sibling members kept; a cyclic, null or dangling chain counts as absent. Before, a chained `/OCProperties` made the edit refuse the layer.
+- **2 shared values:** a shared array or `/Usage` dictionary is copied into the slot being edited before the change.
+- **3 layer in both `/ON` and `/OFF`:** the reader already followed the spec; the writer now uses the same rule (asking for the current state is a no-op). **Disagrees with the request:** `/OFF` wins only when `/BaseState` is ON; with BaseState OFF, `/ON` wins (ISO 32000-1 §8.11.4.3 Table 101).
+- **4 print/export states:** reader and writer count a state only under an `/AS` usage application with matching `/Event` and `/Category` listing the layer (§8.11.4.4 Tables 102/103: with no `/AS`, states are not automatically adjusted); View auto-state counts each layer once. **Behaviour change:** a print-ready test count went 3 -> 2; one older fixture needed `/AS` rules added.
+- **5 no nulls, no churn:** fixed. **6 missing/bad `/Order`:** fixed for a non-array behind a reference (old code overwrote that object). **Declined:** rebuilding `/Order` from `/OCGs`; per spec a missing `/Order` shows nothing, so a new layer gets an `/Order` holding just itself.
+- **7 live view:** not applicable; the engine holds no live visibility state (GUI-only). **8 nameless layer:** already correct; "Layer" placeholder declined (an invented name is silent inference, rule 4); CLI prints `-`; an edit adds no `/Name`.
+- **Spec:** ISO 32000-1 §7.3.10, §8.11.2 Table 100, §8.11.4.3 Table 101, §8.11.4.4 Tables 102/103, §8.11.4.5 b.
+- **Verification:** `tests/layer_value_shapes.rs` adds 10 tests; 9 fail on the old code (case 8 passes, already correct). Sabotage of the shared-value copy and of the print-rule check each failed the 3 matching tests, then passed after restore and rebuild. `pdfcer-layers` 20+20, core `tests/all` 3,731, CLI 1,237 — all pass. CLI layer listing old-vs-new identical over all 426 fixtures. `verb check` passes; structure baseline only lowered.
+- **`FEATURES.md`:** layer-properties row gains the chain-safe / shared-safe / no-op-safe and `/AS` notes; no box change; tag `xc: doc.layer`. Reply `reply_X188_SHIPPED.md` written in the request channel. Next free Pass `918.0` (`917.0` in progress: `form_handle` / `node_handle` verb bodies leave core); decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 915.0 — PDF/A XFA and signature steps and the page-model memo leave `pdfcer-core` — SHIPPED `04b51a1b` (merge into `x-filing`, base `8ddf6430`), 2026-12-22 (1962nd filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **39,667 -> 38,911** (-756 = 39,667 - 38,911); `edit.rs` **5,077 -> 4,817** (-260); `EditSession` inherent methods **380 -> 373**. Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged.

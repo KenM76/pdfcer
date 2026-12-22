@@ -20,5 +20,4 @@ untagged-kind annot.watermark
 untagged-kind annot.unknown
 untagged-kind doc.page
 untagged-kind doc.outline_item
-untagged-kind doc.layer
 untagged-kind doc.named_dest

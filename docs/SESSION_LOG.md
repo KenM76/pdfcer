@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1963rd filing) — `Pass 916.0` SHIPPED, layer property edits hold on chained, shared and malformed values (`X188`)
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 916.0`, merge `2879ab2c`; commits `c804416c` (fix + tests), `7a8fd38d` (`docs/core-api/`). New `pdfcer-layers/src/layer_chain.rs`. Cases 1, 2, 4, 5, 6 fixed; 3 fixed with a spec disagreement (`/OFF` wins only under BaseState ON, Table 101); 7 not applicable (no live state in the engine); 8 already correct, "Layer" placeholder declined (rule 4). Behaviour change: print-ready test count 3 -> 2 (needs `/AS`). 10 new tests, 9 fail on old code, sabotage checks failed the matching tests; CLI listing identical over 426 fixtures. Detail in the `ROADMAP.md` entry.
+- **Edited:** `ROADMAP.md`, `FEATURES.md` (layer-properties row notes, `xc: doc.layer`, no box change), this log, `NEXT_SESSION.md` (corrected: `917.0` in progress, next free `918.0`), request channel `reply_X188_SHIPPED.md` and `INDEX.md` row. **For next session:** `Pass 917.0` (`form_handle` / `node_handle` verb bodies leave core) in progress; next free Pass `918.0`.
+
 ## 2026-12-22 (1962nd filing) — `Pass 915.0` SHIPPED, PDF/A XFA and signature steps and page-model memo leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 915.0`, merge `04b51a1b` (base `8ddf6430`); branch commits `cc22692e`, `aa06cd7b`, `0e43caca`, `adc8e753`, `2fe4cc4b`, `de182351`, `30806249`. XFA step and signature strip -> `pdfcer-preflight` (new edge `pdfcer-preflight` -> `pdfcer-forms`, in `crate-layering.toml`, no cycle); page-model memo -> `pdfcer-vector`. Core production 39,667 -> 38,911; `edit.rs` 5,077 -> 4,817; `EditSession` methods 380 -> 373. CLI A/B 2,982 runs per side, base-vs-head 0 diffs. Detail in the `ROADMAP.md` entry (no prior Next-up entry existed).
