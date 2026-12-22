@@ -154,7 +154,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     # ONLY place a shrunk or clipped stamp label is visible, because the fitted
     # size is written to `/DA` as an explicit size and therefore leaves
     # `applied_autosize` `None` on every stamp.
-    ("crates/pdfcer-vector/src/annot_outcome.rs", "TextAnnotOutcome"),
+    ("crates/pdfcer-forms/src/verbs/markup_author/outcome.rs", "TextAnnotOutcome"),
     # `Pass 278.0`, registered in the SAME commit that added the structs.
     # `InkForecast::appearance_was_pdfces` is the field that earns the entry:
     # it is the ONLY warning that an ink edit is about to replace another
@@ -165,7 +165,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-vector/src/annot_outcome.rs", "InkForecast"),
     ("crates/pdfcer-vector/src/annot_outcome.rs", "InkReshape"),
     ("crates/pdfcer-vector/src/annot_review.rs", "TextAnnotStyleChange"),
-    ("crates/pdfcer-vector/src/annot_review.rs", "ReplyAdded"),
+    ("crates/pdfcer-forms/src/verbs/markup_author/outcome.rs", "ReplyAdded"),
     ("crates/pdfcer-vector/src/annot_review.rs", "ReviewStateAdded"),
     # `Pass 119.0`. Not in `edit.rs`, and that is the point: the gate's list was
     # written from ONE file, so every report type living in a submodule was

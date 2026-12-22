@@ -57,6 +57,8 @@ impl MarkupAuthorHost for EditSession {
 }
 
 impl EditSession {
+    /// Author one geometric markup on `page_index`; the verb is
+    /// `pdfcer_forms::verbs::markup_author::add_markup`.
     pub(super) fn add_markup_inner(
         &mut self,
         page_index: usize,
@@ -67,6 +69,9 @@ impl EditSession {
             .map_err(EditError::from)
     }
 
+    /// Author a `/Text`, `/FreeText` or `/Stamp` annotation, optionally as a reply
+    /// with extra keys; the verb is
+    /// `pdfcer_forms::verbs::markup_author::add_text_annotation`.
     pub(super) fn add_text_annotation_inner(
         &mut self,
         page_index: usize,
@@ -86,6 +91,8 @@ impl EditSession {
         .map_err(EditError::from)
     }
 
+    /// Add a reply to `parent_id` carrying `extra` keys; the verb is
+    /// `pdfcer_forms::verbs::markup_author::add_reply_with`.
     pub(super) fn add_reply_with(
         &mut self,
         parent_id: ObjId,
@@ -95,6 +102,8 @@ impl EditSession {
         ma::add_reply_with(self, parent_id, note, extra).map_err(EditError::from)
     }
 
+    /// Write or clear the note on an existing annotation; the verb is
+    /// `pdfcer_forms::verbs::markup_author::write_markup_note`.
     pub(super) fn write_markup_note(
         &mut self,
         annot_id: ObjId,
