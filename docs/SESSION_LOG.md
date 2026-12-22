@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1955th filing) — `89ebbb9f` structure-ratchet fix
+
+- `89ebbb9f` merges two `pdfcer_annot` `use` lines in `pdfcer-edit-error/src/lib.rs`; `411b3204`'s one added line had grown the baselined file past 3,306. Behaviour unchanged; `FEATURES.md` unchanged (`xc: none`). Bullet added to the `Pass 909.0` ROADMAP entry (no shell; engineer-reported).
+- **Lesson:** a one-line lint fix in a baselined file trips `check-code-structure.py`; run that gate after any edit to a baselined file. Next free Pass `911.0`.
+
 ## 2026-12-22 (1954th filing) — `Pass 910.0` SHIPPED, four core moves
 
 **Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
