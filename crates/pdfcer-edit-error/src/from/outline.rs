@@ -25,6 +25,9 @@ impl From<O> for EditError {
             UnsupportedDestination { kind },
             NamedDestinationNotFound { name },
             SelectionTooLargeForOneUndo { targets, limit },
+            FieldNameEmpty {},
+            NamedDestinationTaken { name },
+            NameTreeUnsupported {},
         })
     }
 }

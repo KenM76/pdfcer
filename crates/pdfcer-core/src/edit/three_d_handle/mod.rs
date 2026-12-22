@@ -5,24 +5,72 @@
 //! reports the migration (decision 234 item 3a).
 
 mod host;
-mod opening;
-mod poster;
-mod view_measures;
-mod views;
 
 use crate::edit::*;
 use crate::{image_import::ImportedImage, object::ObjId, threed::*};
+use pdfcer_threed::verbs;
 
-/// Mutating 3D-model verbs; see the module docs.
-#[derive(Debug)]
-pub struct ThreeDMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
-}
+/// Mutating 3D-model verbs; the type lives in `pdfcer_threed::verbs`.
+pub type ThreeDMut<'a> = verbs::ThreeDMut<'a, EditSession>;
 
 impl EditSession {
     /// The 3D-model verbs.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
+    /// # use pdfcer_core::page_tree::Rect;
+    /// # use pdfcer_core::threed::{ThreeDPoster, ThreeDSpec};
+    /// # fn demo(doc: Document, prc: Vec<u8>) -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut session = EditSession::new(doc);
+    /// let rect = Rect { llx: 72.0, lly: 400.0, urx: 372.0, ury: 700.0 };
+    /// let outcome =
+    ///     session.three_d_mut().add_3d_annotation(0, &ThreeDSpec::new(rect, prc)?, &MarkupOptions::default())?;
+    /// if let ThreeDPoster::Placeholder(why) = &outcome.poster {
+    ///     println!("placeholder poster: {why}");
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// ```
+    /// # use pdfcer_core::{edit::EditSession, image_import, object::ObjId};
+    /// # fn demo(session: &mut EditSession, annot: ObjId, png: &[u8])
+    /// #     -> Result<(), Box<dyn std::error::Error>> {
+    /// let image = image_import::import(png)?;
+    /// let outcome = session.three_d_mut().set_3d_poster(0, annot, &image)?;
+    /// assert_eq!(outcome.annot_id, annot);
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// ```
+    /// # use pdfcer_core::{edit::EditSession, object::ObjId, threed::ThreeDSpec};
+    /// # use pdfcer_core::threed::ThreeDLighting;
+    /// # fn demo(session: &mut EditSession, annot: ObjId, spec: &ThreeDSpec) -> Result<(), Box<dyn std::error::Error>> {
+    /// if let Some(opened) = session.three_d_mut().set_3d_opening_view(0, annot, spec, None, true)? {
+    ///     assert_eq!(opened.lighting, ThreeDLighting::Cad);
+    ///     println!("note: {}", opened.disclosure());
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// ```
+    /// # use pdfcer_core::{edit::EditSession, object::ObjId};
+    /// # use pdfcer_core::threed::ThreeDSavedView;
+    /// # fn demo(session: &mut EditSession, annot: ObjId) -> Result<(), Box<dyn std::error::Error>> {
+    /// let back = ThreeDSavedView::new("Back", [1., 0., 0., 0., 0., 1., 0., -1., 0., 0., 5., 0.])
+    ///     .with_orbit_distance(5.0)
+    ///     .with_perspective(30.0);
+    /// let outcome = session.three_d_mut().set_3d_views(0, annot, &[back], Some(0))?;
+    /// assert_eq!(outcome.views_after, 1);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub const fn three_d_mut(&mut self) -> ThreeDMut<'_> {
-        ThreeDMut { session: self }
+        ThreeDMut::new(self)
     }
 
     /// Forwarder for [`ThreeDMut::set_3d_opening_view`].

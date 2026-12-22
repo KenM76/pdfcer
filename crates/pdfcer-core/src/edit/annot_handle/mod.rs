@@ -11,7 +11,6 @@ mod delete;
 mod flags;
 mod flatten;
 mod forwarders;
-mod geometry;
 mod media;
 mod moving;
 mod notes;
@@ -23,6 +22,7 @@ mod shape_forwarders;
 mod style;
 
 use crate::edit::*;
+use pdfcer_vector::verbs::shape_handle;
 
 /// Read-only annotation queries on an [`EditSession`].
 ///
@@ -41,21 +41,20 @@ pub struct AnnotationsMut<'a> {
     pub(in crate::edit) session: &'a mut EditSession,
 }
 
-/// Read-only reshape previews for markup and ink annotations.
+/// Read-only reshape previews for markup and ink annotations; the type lives
+/// in `pdfcer_vector::verbs::shape_handle`.
 ///
 /// A `Copy` borrow; obtain it with [`EditSession::annotation_shapes`].
-#[derive(Debug, Clone, Copy)]
-pub struct AnnotationShapes<'a> {
-    pub(in crate::edit) session: &'a EditSession,
-}
+pub type AnnotationShapes<'a> = shape_handle::AnnotationShapes<'a, EditSession>;
 
 /// Reshape edits on markup vertices and ink strokes: each verb commits one
 /// undoable command, exactly as the session verb it replaced.
 ///
 /// Obtain it with [`EditSession::annotation_shapes_mut`].
-#[derive(Debug)]
-pub struct AnnotationShapesMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
+pub type AnnotationShapesMut<'a> = shape_handle::AnnotationShapesMut<'a, EditSession>;
+
+impl shape_handle::ReshapeHost for EditSession {
+    type Error = EditError;
 }
 
 impl EditSession {
@@ -71,12 +70,12 @@ impl EditSession {
 
     /// The reshape previews of this session.
     pub fn annotation_shapes(&self) -> AnnotationShapes<'_> {
-        AnnotationShapes { session: self }
+        AnnotationShapes::new(self)
     }
 
     /// The reshape edits of this session.
     pub fn annotation_shapes_mut(&mut self) -> AnnotationShapesMut<'_> {
-        AnnotationShapesMut { session: self }
+        AnnotationShapesMut::new(self)
     }
 }
 

@@ -45,6 +45,7 @@ mod guard;
 mod host;
 pub mod insert_fields;
 pub mod link;
+pub mod link_handle;
 pub mod markup_ap;
 pub mod markup_author;
 pub mod markup_rebake_keys;

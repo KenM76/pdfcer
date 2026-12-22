@@ -11,6 +11,7 @@ mod error;
 mod handle;
 mod items;
 mod moving;
+mod named_dest;
 mod scratch;
 mod tree;
 
@@ -21,6 +22,7 @@ pub use error::OutlineEditError;
 pub use handle::{OutlineHost, OutlineItems, OutlineItemsMut};
 pub use items::{add_outline_item, delete_outline_item, set_outline_open, set_outline_title};
 pub use moving::move_outline_item;
+pub use named_dest::add_named_destination;
 
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_session::session::{SessionCore, encryption_forbids};

@@ -1,6 +1,8 @@
 //! Replacing a 3D annotation's poster (`ThreeDMut::set_3d_poster`).
 
 use pdfcer_annot::verbs::AnnotEditError;
+use pdfcer_forms::verbs::FormEditError;
+use pdfcer_forms::verbs::markup_author::MarkupAuthorFault;
 use pdfcer_import::image_import::ImportedImage;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
@@ -8,6 +10,7 @@ use pdfcer_model::page_tree::Rect;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
+use pdfcer_vector::markup_options::MarkupOptionsError;
 
 use super::{ThreeDEditError, three_d_annot};
 use crate::ThreeDPosterOutcome;
@@ -28,7 +31,10 @@ pub struct FittedPoster {
 /// placeholder frame live with the annotation author in the host.
 pub trait ThreeDHost: SessionHost {
     /// The host's refusal type; the 3D refusals convert into it.
-    type Error: From<ThreeDEditError>;
+    type Error: From<ThreeDEditError>
+        + From<MarkupOptionsError>
+        + From<MarkupAuthorFault>
+        + From<FormEditError>;
 
     /// Stage `image` (and its soft mask) into `objects` and build the
     /// appearance that draws it fitted inside `rect`, preserving its aspect
@@ -43,6 +49,19 @@ pub trait ThreeDHost: SessionHost {
         image: &ImportedImage,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<FittedPoster, Self::Error>;
+
+    /// Run the add verb `add`, then put what it added to page `page_index`
+    /// on `layer` when there is one, as one undo entry labelled as the add.
+    ///
+    /// # Errors
+    ///
+    /// `add`'s own, or the host's refusal to mark the page.
+    fn on_layer_if<T>(
+        &mut self,
+        page_index: usize,
+        layer: Option<ObjId>,
+        add: impl FnOnce(&mut Self) -> Result<T, Self::Error>,
+    ) -> Result<T, Self::Error>;
 }
 
 /// Workspace-internal body of `ThreeDMut::set_3d_poster`.

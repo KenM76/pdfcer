@@ -142,6 +142,16 @@ to = "pdfcer-annot"
 reason = "the 3D verbs apply the annotation-authoring guards and refuse with AnnotEditError (annot::verbs)"
 
 [[edge]]
+from = "pdfcer-threed"
+to = "pdfcer-forms"
+reason = "a 3D annotation is staged as an icon-style annotation through the annotation author, with its poster staged by forms::verbs::widget_icon"
+
+[[edge]]
+from = "pdfcer-threed"
+to = "pdfcer-vector"
+reason = "the embed verb takes the shared MarkupOptions every annotation verb takes, and refuses with MarkupOptionsError"
+
+[[edge]]
 from = "pdfcer-xfa"
 to = "pdfcer-forms"
 reason = "XFA check buttons draw the same check marks as AcroForm check boxes (annot_author)"
