@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-21 (1948th filing) — `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) filed, two defect fixes
+
+**Filed (engineer-dispatched; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer commits):**
+- `Pass 905.0` (`X178`): header / footer / Bates refuse a line wider than its page's room (new `RunningTextError::TooWide`, `label_room` beside `label_matrix`). `Pass 906.0` (`X180`): unembed keeps the program on a malformed `/Differences` (`Unknown(MalformedDifferences)`, token `unknown-malformed-differences`). Both entries are in *Next up* with the requests' acceptance lists and a revert-proof test each.
+- **Finding from reading live source:** `write_page_labels` now lives in `crates/pdfcer-pageops/src/verbs/stamp.rs`, not `edit/running_text.rs` as `X178` says (the crate splits moved it); `905.0` names the live path. `Encoding::Dictionary { has_differences }` is also matched in `crates/pdfcer-preflight/src/pdfua/fonts.rs`, so `906.0`'s new field needs `..` there.
+- IDs `905.0`-`907.0` grep-checked unused in `docs/` before filing. Edited: `ROADMAP.md` (Next up head + two items), this log. `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** nothing started. **For next session:** implement `905.0` and `906.0`; next free Pass `907.0`. **Not run from here:** `tools/check-register-entry-size.py` (both items are about 30 lines against the 80-line cap), `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-21 (1947th filing) — `v0.199.0` PUBLISHED
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; no shell, the engineer commits):**
