@@ -11,7 +11,6 @@
 
 mod boxes;
 mod delete;
-mod error;
 mod labels;
 mod read;
 mod scale;

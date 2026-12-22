@@ -1,7 +1,7 @@
 //! Resizing annotations.
 
 use crate::edit::*;
-use pdfcer_vector::verbs::resize::{self as body, ResizeError, ResizeHooks};
+use pdfcer_vector::verbs::resize::{self as body, ResizeHooks};
 
 impl AnnotationsMut<'_> {
     /// Scale an annotation about `anchor` by `(sx, sy)` (`Pass 151.0`) — the
@@ -86,24 +86,3 @@ impl AnnotationsMut<'_> {
     }
 }
 
-impl From<ResizeError> for EditError {
-    fn from(e: ResizeError) -> Self {
-        match e {
-            ResizeError::Annot(e) => e.into(),
-            ResizeError::MarkupSpec(e) => Self::MarkupSpec(e),
-            ResizeError::VariableText(e) => Self::VariableText(e),
-            ResizeError::FixedSizeMarker { subtype, why } => {
-                Self::ResizeFixedSizeMarker { subtype, why }
-            }
-            ResizeError::AppearanceNotRebuildable {
-                subtype,
-                uniform,
-                why,
-            } => Self::ResizeAppearanceNotRebuildable {
-                subtype,
-                uniform,
-                why,
-            },
-        }
-    }
-}

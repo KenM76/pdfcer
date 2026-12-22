@@ -9,7 +9,6 @@
 
 mod census;
 #[cfg(feature = "signing")]
-mod error;
 #[cfg(feature = "signing")]
 mod host;
 #[cfg(feature = "signing")]
@@ -125,14 +124,5 @@ impl EditSession {
     > {
         self.signing_mut()
             .add_document_timestamp(authority, request, options)
-    }
-}
-
-/// Lets `?` carry an edit-layer error out of a sign verb; the variant boxes
-/// it because `SignApplyError` lives below the edit session (pdfcer-sign).
-#[cfg(feature = "signing")]
-impl From<super::EditError> for crate::sign::apply::SignApplyError {
-    fn from(e: super::EditError) -> Self {
-        Self::Edit(Box::new(e))
     }
 }

@@ -2,7 +2,7 @@
 //! in `pdfcer_forms::verbs` refuse with the twin, and the public surface
 //! reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_forms::verbs::FormEditError as F;
 
 impl From<pdfcer_session::materialize::MaterializeError> for EditError {

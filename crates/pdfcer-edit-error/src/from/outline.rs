@@ -2,7 +2,7 @@
 //! bodies in `pdfcer_annot::verbs::outline` refuse with the twin, and the
 //! public surface reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_annot::verbs::outline::OutlineEditError as O;
 
 /// `from` as the [`EditError`] variant of the same name and fields.

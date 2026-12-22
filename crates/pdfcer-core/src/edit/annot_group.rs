@@ -4,17 +4,8 @@
 
 use super::{AnnotationsMut, EditError, EditSession};
 use crate::object::{Dict, ObjId};
-use pdfcer_annot::verbs::{self as body, GroupEditError};
+use pdfcer_annot::verbs::{self as body};
 pub use pdfcer_annot::verbs::{AnnotationGroupChange, AnnotationGroupError, GroupNesting};
-
-impl From<GroupEditError> for EditError {
-    fn from(e: GroupEditError) -> Self {
-        match e {
-            GroupEditError::Annot(e) => e.into(),
-            GroupEditError::Group(e) => Self::AnnotationGroup(e),
-        }
-    }
-}
 
 impl AnnotationsMut<'_> {
     /// Group markup annotations under `primary`: each of `members` gets

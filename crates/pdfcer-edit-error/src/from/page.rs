@@ -2,7 +2,7 @@
 //! bodies in `pdfcer_pageops::verbs` refuse with the twin, and the public
 //! surface reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_pageops::verbs::PageEditError as P;
 
 impl From<P> for EditError {

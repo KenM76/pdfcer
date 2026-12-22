@@ -3,17 +3,7 @@
 
 use super::{EditError, EditSession};
 use pdfcer_annot::options::QuadPointOrder;
-use pdfcer_vector::verbs::paste::{PasteError, PasteHost, PastedAnchors};
-
-impl From<PasteError<EditError>> for EditError {
-    fn from(e: PasteError<EditError>) -> Self {
-        match e {
-            PasteError::Object(e) => e.into(),
-            PasteError::Annot(e) => e.into(),
-            PasteError::Host(e) => e,
-        }
-    }
-}
+use pdfcer_vector::verbs::paste::{PasteHost, PastedAnchors};
 
 impl PasteHost for EditSession {
     type Refusal = EditError;

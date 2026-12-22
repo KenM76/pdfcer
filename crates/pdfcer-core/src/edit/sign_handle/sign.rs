@@ -1,7 +1,7 @@
 //! Signing the document, with or without a signature time-stamp, and adding a document time-stamp.
 
 use super::SigningMut;
-use super::error::apply_error;
+use pdfcer_edit_error::apply_error;
 use crate::edit::*;
 
 impl SigningMut<'_> {

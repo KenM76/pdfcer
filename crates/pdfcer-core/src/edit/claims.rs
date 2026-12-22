@@ -8,13 +8,7 @@ use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
 use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
 use pdfcer_preflight::PdfxLevel;
 use pdfcer_preflight::verbs::pdfa_claim::{Conversion, Log};
-use pdfcer_preflight::verbs::{Claims, ObjectNumbersExhausted};
-
-impl From<ObjectNumbersExhausted> for EditError {
-    fn from(_: ObjectNumbersExhausted) -> Self {
-        Self::ObjectNumbersExhausted
-    }
-}
+use pdfcer_preflight::verbs::Claims;
 
 impl EditSession {
     /// The write that makes `id` hold `after`.

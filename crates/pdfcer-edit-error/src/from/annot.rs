@@ -2,7 +2,7 @@
 //! bodies in `pdfcer_annot::verbs` refuse with the twin, and the public
 //! surface reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_annot::verbs::AnnotEditError as A;
 
 impl From<A> for EditError {

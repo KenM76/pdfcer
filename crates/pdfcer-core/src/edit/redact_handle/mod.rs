@@ -10,7 +10,6 @@
 //! deleted when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
 mod apply;
-mod error;
 mod mark;
 mod search;
 mod state;

@@ -6,7 +6,6 @@
 //! forwarders go when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
 mod clip;
-mod error;
 mod items;
 mod moving;
 

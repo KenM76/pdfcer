@@ -2,7 +2,7 @@
 //! the verb bodies in `pdfcer_attach::verbs` and `pdfcer_layers::verbs` refuse
 //! with the twin, and the public surface reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_attach::verbs::AttachEditError as A;
 use pdfcer_layers::LayerEditError as L;
 

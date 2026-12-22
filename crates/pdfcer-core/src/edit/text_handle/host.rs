@@ -55,26 +55,9 @@ impl TextHost for EditSession {
 fn marking_error(e: EditError) -> crate::text_edit::AddTextError {
     use crate::text_edit::AddTextError;
     if matches!(e, EditError::HandSignature(_)) {
-        AddTextError::HandSignature(session_error(e))
+        AddTextError::HandSignature(pdfcer_edit_error::session_error(e))
     } else {
-        AddTextError::Layer(session_error(e))
+        AddTextError::Layer(pdfcer_edit_error::session_error(e))
     }
 }
 
-/// `e` carried into a text-editing error, classified `NotFound` when it names
-/// an unregistered layer and `Other` otherwise.
-fn session_error(e: EditError) -> crate::text_edit::SessionError {
-    use crate::text_edit::RefusalKind;
-    let kind = if matches!(e, EditError::LayerNotFound { .. }) {
-        RefusalKind::NotFound
-    } else {
-        RefusalKind::Other
-    };
-    crate::text_edit::SessionError::new(e, kind)
-}
-
-impl From<EditError> for crate::text_edit::PlaceTextError {
-    fn from(e: EditError) -> Self {
-        Self::Insert(session_error(e))
-    }
-}

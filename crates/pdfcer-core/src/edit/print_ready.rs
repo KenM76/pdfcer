@@ -10,7 +10,7 @@ use crate::annot_author::FreeTextC;
 use crate::document::Document;
 use crate::edit::LayerOutputState;
 use crate::object::ObjId;
-use pdfcer_print_ready::{PrintReadyFault, PrintReadyHost};
+use pdfcer_print_ready::PrintReadyHost;
 
 pub use pdfcer_print_ready::{PrintReadyCopy, PrintReadyLoss, PrintReadyReport};
 
@@ -18,20 +18,6 @@ use super::AnnotFlattenRefusalReason;
 
 /// Why [`EditSession::to_print_ready_bytes`] gave no copy.
 pub type PrintReadyError = pdfcer_print_ready::PrintReadyError<EditError>;
-
-impl From<PrintReadyFault> for EditError {
-    fn from(f: PrintReadyFault) -> Self {
-        match f {
-            PrintReadyFault::PageTree(e) => Self::PageTree(e),
-            PrintReadyFault::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            PrintReadyFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
-            PrintReadyFault::AnnotationInPageTree { object } => Self::FieldObjectIsInPageTree {
-                name: "the annotation".to_owned(),
-                object,
-            },
-        }
-    }
-}
 
 impl PrintReadyHost for EditSession {
     type Error = EditError;

@@ -10,7 +10,6 @@
 //! (decision 234 item 3a).
 
 mod add;
-mod error;
 mod find;
 mod format;
 mod host;

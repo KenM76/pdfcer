@@ -148,6 +148,8 @@ EDIT_RS = ROOT / "crates" / "pdfcer-core" / "src" / "edit.rs"
 # `edit.rs`'s child modules (`mod x;` inside it resolves to `edit/x.rs`), where
 # verbs go once edit.rs is over the structure gate's file limit.
 EDIT_DIR = EDIT_RS.parent / "edit"
+# EditError lives in its own crate (it names every feature crate's error).
+EDIT_ERROR_RS = ROOT / "crates" / "pdfcer-edit-error" / "src" / "lib.rs"
 DOC_DIR = ROOT / "docs" / "core-api"
 # The verb index lives here; the other files may still state a COUNT, and a
 # stale count in the directory's front door is what this gate missed first
@@ -291,7 +293,7 @@ def main() -> int:
 
     lines = EDIT_RS.read_text(encoding="utf-8").split("\n")
     names, blocks = derive_methods(lines)
-    error_variants = derive_error_variants(lines)
+    error_variants = derive_error_variants(EDIT_ERROR_RS.read_text(encoding="utf-8").split("\n"))
     edit_files = [EDIT_RS, *sorted(EDIT_DIR.rglob("*.rs"))] if EDIT_DIR.is_dir() else [EDIT_RS]
     for child in edit_files[1:]:
         child_names, child_blocks = derive_methods(child.read_text(encoding="utf-8").split(chr(10)))

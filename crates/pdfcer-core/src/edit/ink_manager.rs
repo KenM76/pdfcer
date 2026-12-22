@@ -6,16 +6,7 @@ use crate::crypto::PermissionBit;
 #[cfg(doc)]
 use crate::prepress::InkUse;
 use crate::prepress::{InkEditReport, InkList, InkSelection, Planned};
-use pdfcer_print_ready::{InkFault, InkHost};
-
-impl From<InkFault> for EditError {
-    fn from(f: InkFault) -> Self {
-        match f {
-            InkFault::NameRefused { name, reason } => Self::InkNameRefused { name, reason },
-            InkFault::AliasRefused { reason } => Self::InkAliasRefused { reason },
-        }
-    }
-}
+use pdfcer_print_ready::InkHost;
 
 impl InkHost for EditSession {
     type Error = EditError;

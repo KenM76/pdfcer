@@ -1,0 +1,51 @@
+[package]
+name = "pdfcer-edit-error"
+description = "The error type of every pdfcer edit-session verb (EditError) and the From conversions from each feature crate's own verb error. Re-exported by pdfcer-core. No GUI, platform or network dependencies; builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "error"]
+categories = ["parser-implementations"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+[features]
+# Mirrors pdfcer-core's `signing`: gates the LTV material variant.
+signing = ["pdfcer-sign/signing"]
+
+# Above the feature crates: it names each one's error type.
+[dependencies]
+pdfcer-annot.workspace = true
+pdfcer-attach.workspace = true
+pdfcer-deskew.workspace = true
+pdfcer-dimension.workspace = true
+pdfcer-fonts.workspace = true
+pdfcer-forms.workspace = true
+pdfcer-import.workspace = true
+pdfcer-layers.workspace = true
+pdfcer-metadata.workspace = true
+pdfcer-model.workspace = true
+pdfcer-pagemarks.workspace = true
+pdfcer-pageops.workspace = true
+pdfcer-preflight.workspace = true
+pdfcer-print-ready.workspace = true
+pdfcer-redact.workspace = true
+pdfcer-session.workspace = true
+pdfcer-sign.workspace = true
+pdfcer-text-edit.workspace = true
+pdfcer-threed.workspace = true
+pdfcer-vector.workspace = true
+pdfcer-xfa.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

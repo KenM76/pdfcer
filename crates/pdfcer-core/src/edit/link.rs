@@ -10,21 +10,6 @@ pub use pdfcer_forms::verbs::link::{
     LinkBorder, LinkBorderChange, LinkReading, LinkTarget, LinkTargetChange,
 };
 
-impl From<body::LinkEditError> for EditError {
-    fn from(e: body::LinkEditError) -> Self {
-        use body::LinkEditError as L;
-        match e {
-            L::Annot(e) => e.into(),
-            L::Outline(e) => e.into(),
-            L::LinkVerbOnOther { id, subtype } => Self::LinkVerbOnOther { id, subtype },
-            L::LinkUriInvalid { reason } => Self::LinkUriInvalid { reason },
-            L::LinkBorderWidthInvalid { given } => Self::LinkBorderWidthInvalid { given },
-            L::EmptyGeometry => Self::EmptyGeometry,
-            L::NamedDestinationNotFound { name } => Self::NamedDestinationNotFound { name },
-        }
-    }
-}
-
 impl EditSession {
     /// What the destination resolver names for `target`, when it is a
     /// [`LinkTarget::Named`] and something defines it.

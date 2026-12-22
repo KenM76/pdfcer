@@ -1161,6 +1161,7 @@ dependencies = [
  "pdfcer-compare",
  "pdfcer-deskew",
  "pdfcer-dimension",
+ "pdfcer-edit-error",
  "pdfcer-fonts",
  "pdfcer-fontsub",
  "pdfcer-forms",
@@ -1222,6 +1223,34 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-session",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-edit-error"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-attach",
+ "pdfcer-deskew",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-layers",
+ "pdfcer-metadata",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
+ "pdfcer-pageops",
+ "pdfcer-preflight",
+ "pdfcer-print-ready",
+ "pdfcer-redact",
+ "pdfcer-session",
+ "pdfcer-sign",
+ "pdfcer-text-edit",
+ "pdfcer-threed",
+ "pdfcer-vector",
+ "pdfcer-xfa",
  "thiserror",
 ]
 

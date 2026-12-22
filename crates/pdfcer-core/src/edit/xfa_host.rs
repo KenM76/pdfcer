@@ -3,18 +3,7 @@
 
 use super::{EditError, EditSession};
 use crate::crypto::PermissionBit;
-use pdfcer_xfa::verbs::{XfaFault, XfaHost};
-
-impl From<XfaFault> for EditError {
-    fn from(fault: XfaFault) -> Self {
-        match fault {
-            XfaFault::NotDynamic => EditError::XfaNotDynamic,
-            XfaFault::Signed { signatures } => EditError::XfaSigned { signatures },
-            XfaFault::NotADictionary { id, key } => EditError::NotADictionary { id, key },
-            XfaFault::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
-        }
-    }
-}
+use pdfcer_xfa::verbs::XfaHost;
 
 impl XfaHost for EditSession {
     type Error = EditError;

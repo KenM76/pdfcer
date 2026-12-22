@@ -1,76 +1,7 @@
 //! Reshaping annotations: vertices, ink points and strokes.
 
 use crate::edit::*;
-use pdfcer_vector::verbs::markup_reshape::{self, ReshapeError};
-
-impl From<ReshapeError> for EditError {
-    fn from(e: ReshapeError) -> Self {
-        match e {
-            ReshapeError::Annot(e) => e.into(),
-            ReshapeError::MarkupSpec(e) => Self::MarkupSpec(e),
-            ReshapeError::AnnotationIsCeDimension { id } => Self::AnnotationIsCeDimension { id },
-            ReshapeError::AnnotationLocked { id, subtype } => {
-                Self::AnnotationLocked { id, subtype }
-            }
-            ReshapeError::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            ReshapeError::AnnotationVertexIndexOutOfRange {
-                id,
-                subtype,
-                index,
-                count,
-            } => Self::AnnotationVertexIndexOutOfRange {
-                id,
-                subtype,
-                index,
-                count,
-            },
-            ReshapeError::AnnotationVertexNotPlaceable { id, x, y } => {
-                Self::AnnotationVertexNotPlaceable { id, x, y }
-            }
-            ReshapeError::GeometryNotReshapable {
-                id,
-                subtype,
-                edit,
-                reason,
-            } => Self::GeometryNotReshapable {
-                id,
-                subtype,
-                edit,
-                reason,
-            },
-            ReshapeError::InkPointIndexOutOfRange {
-                id,
-                stroke,
-                index,
-                count,
-            } => Self::InkPointIndexOutOfRange {
-                id,
-                stroke,
-                index,
-                count,
-            },
-            ReshapeError::InkStrokeIndexOutOfRange { id, index, count } => {
-                Self::InkStrokeIndexOutOfRange { id, index, count }
-            }
-            ReshapeError::InkStrokeWouldBreachPointFloor { id, stroke, count } => {
-                Self::InkStrokeWouldBreachPointFloor { id, stroke, count }
-            }
-            ReshapeError::InkVerbOnNonInk { id, subtype } => Self::InkVerbOnNonInk { id, subtype },
-            ReshapeError::InkWouldBeEmpty { id, strokes } => Self::InkWouldBeEmpty { id, strokes },
-            ReshapeError::ReshapeWouldBreachVertexFloor {
-                id,
-                subtype,
-                remaining,
-                minimum,
-            } => Self::ReshapeWouldBreachVertexFloor {
-                id,
-                subtype,
-                remaining,
-                minimum,
-            },
-        }
-    }
-}
+use pdfcer_vector::verbs::markup_reshape;
 
 impl<'a> AnnotationShapes<'a> {
     /// What [`EditSession::reshape_annotation`] would do, without doing

@@ -94,7 +94,6 @@
     clippy::todo,
     clippy::unimplemented
 )]
-
 mod decompose;
 mod geom;
 #[doc(hidden)]

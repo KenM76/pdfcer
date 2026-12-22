@@ -1,44 +1,7 @@
 //! Restyling markup and note annotations.
 
 use crate::edit::*;
-use pdfcer_vector::verbs::markup_style::{self, MarkupStyleError};
-
-impl From<MarkupStyleError> for EditError {
-    fn from(e: MarkupStyleError) -> Self {
-        match e {
-            MarkupStyleError::Annot(e) => e.into(),
-            MarkupStyleError::MarkupSpec(e) => Self::MarkupSpec(e),
-            MarkupStyleError::VariableText(e) => Self::VariableText(e),
-            MarkupStyleError::StylePropertyNotApplicable {
-                id,
-                subtype,
-                property,
-            } => Self::StylePropertyNotApplicable {
-                id,
-                subtype,
-                property,
-            },
-            MarkupStyleError::StampLabelEmpty { id } => Self::StampLabelEmpty { id },
-            MarkupStyleError::FreeTextIsRichText { id } => Self::FreeTextIsRichText { id },
-            MarkupStyleError::FreeTextAppearanceForeign { id } => {
-                Self::FreeTextAppearanceForeign { id }
-            }
-            MarkupStyleError::MarkupOpacityOutOfRange { value } => {
-                Self::MarkupOpacityOutOfRange { value }
-            }
-            MarkupStyleError::BorderEffectIntensityOutOfRange { given } => {
-                Self::BorderEffectIntensityOutOfRange { given }
-            }
-            MarkupStyleError::AnnotationIsCeDimension { id } => {
-                Self::AnnotationIsCeDimension { id }
-            }
-            MarkupStyleError::AnnotationLocked { id, subtype } => {
-                Self::AnnotationLocked { id, subtype }
-            }
-            MarkupStyleError::NotADictionary { id, key } => Self::NotADictionary { id, key },
-        }
-    }
-}
+use pdfcer_vector::verbs::markup_style;
 
 impl AnnotationsMut<'_> {
     /// Restyle an existing **text-bearing** annotation — a sticky note's

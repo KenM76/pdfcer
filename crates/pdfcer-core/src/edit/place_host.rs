@@ -10,24 +10,7 @@ use crate::image_import::ImportedImage;
 use crate::object::{ObjId, Object};
 use crate::page_tree::PageSlot;
 use crate::view::DocumentView;
-use pdfcer_import::verbs::place::{PlaceFault, PlaceGate, PlaceHost};
-
-impl From<PlaceFault> for EditError {
-    fn from(fault: PlaceFault) -> Self {
-        match fault {
-            PlaceFault::RectDegenerate { w, h } => EditError::ImageRectDegenerate { w, h },
-            PlaceFault::PageOutOfRange { index, count } => {
-                EditError::PageOutOfRange { index, count }
-            }
-            PlaceFault::SourcePageOutOfRange { index, count } => {
-                EditError::SourcePageOutOfRange { index, count }
-            }
-            PlaceFault::SourceContent(e) => EditError::VectorEditContent(e),
-            PlaceFault::NotADictionary { id, key } => EditError::NotADictionary { id, key },
-            PlaceFault::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
-        }
-    }
-}
+use pdfcer_import::verbs::place::{PlaceGate, PlaceHost};
 
 impl PlaceHost for EditSession {
     type Error = EditError;

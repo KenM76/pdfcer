@@ -2,7 +2,7 @@
 //! `pdfcer_redact::verbs` refuse with the twin, and the public surface
 //! reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_redact::verbs::MarkError as M;
 
 impl From<M> for EditError {

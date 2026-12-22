@@ -16,11 +16,12 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 10681
+file pdfcer-core/src/edit.rs | 7339
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
 file pdfcer-dimension/src/units.rs | 980
+file pdfcer-edit-error/src/lib.rs | 3306
 file pdfcer-emf/src/lib.rs | 1332
 file pdfcer-fonts/src/fontdata/mod.rs | 922
 file pdfcer-fonts/src/fontdata/tables.rs | 2582
@@ -50,7 +51,7 @@ file pdfcer-model/src/xref.rs | 1369
 file pdfcer-pageops/src/assemble.rs | 1513
 file pdfcer-print/src/devmode.rs | 974
 file pdfcer-print/src/imposition.rs | 1264
-file pdfcer-redact/src/image.rs | 1706
+file pdfcer-redact/src/image.rs | 1705
 file pdfcer-redact/src/lib.rs | 4342
 file pdfcer-redact/src/vector.rs | 1112
 file pdfcer-render/src/annot.rs | 1158
@@ -315,7 +316,7 @@ fn pdfcer-pkix/src/revocation.rs::chain_status | 142
 fn pdfcer-pkix/src/trust_chain.rs::evaluate | 107
 fn pdfcer-print/src/imposition.rs::plan_poster | 102
 fn pdfcer-print/src/lib.rs::printer_caps_for | 83
-fn pdfcer-redact/src/image.rs::decode | 85
+fn pdfcer-redact/src/image.rs::decode | 81
 fn pdfcer-redact/src/image.rs::image_use_census | 99
 fn pdfcer-redact/src/image.rs::plan_page | 195
 fn pdfcer-redact/src/image.rs::rewrite_dict | 100
@@ -456,7 +457,7 @@ fn pdfcer-vector/src/verbs/markup_style.rs::dropped_properties | 82
 fn pdfcer-vector/src/verbs/markup_style.rs::set_markup_style | 87
 fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 411
+type pdfcer-core::EditSession | 389
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76

@@ -9,7 +9,7 @@ use crate::span::ByteSpan;
 use crate::vector::{ImageObject, Matrix, PageObjects, decompose_page};
 use crate::view::DocumentView;
 pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
-use pdfcer_deskew::{DeskewFault, DeskewHost};
+use pdfcer_deskew::DeskewHost;
 use pdfcer_samples::SkewEstimate;
 
 impl EditSession {
@@ -170,16 +170,6 @@ pub fn detect_image_skew(
     let (page, model) = view_page_objects(view, page_index)?;
     let placed = super::image_replace::placed_image(&model, object_index)?;
     Ok(pdfcer_deskew::detect_skew_of(view, placed, page.resources)?)
-}
-
-impl From<DeskewFault> for EditError {
-    fn from(f: DeskewFault) -> Self {
-        match f {
-            DeskewFault::Unsupported { reason } => Self::DeskewUnsupported { reason },
-            DeskewFault::UpscaleUnsupported { reason } => Self::ImageUpscaleUnsupported { reason },
-            DeskewFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
-        }
-    }
 }
 
 /// The image-placement half of `pdfcer-deskew`'s verbs.

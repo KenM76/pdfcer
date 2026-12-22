@@ -8,7 +8,6 @@
 
 mod create;
 mod delete;
-mod error;
 mod flags;
 mod flatten;
 mod forwarders;

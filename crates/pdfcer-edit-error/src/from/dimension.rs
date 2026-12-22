@@ -2,7 +2,7 @@
 //! verb bodies in `pdfcer_dimension::verbs` refuse with the twin, and the
 //! public surface reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_dimension::verbs::DimensionEditError as D;
 
 /// `from` as the [`EditError`] variant of the same name and fields.

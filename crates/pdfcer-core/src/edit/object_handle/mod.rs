@@ -7,7 +7,6 @@
 
 mod clip;
 mod delete;
-mod error;
 mod host;
 mod listing;
 mod moving;

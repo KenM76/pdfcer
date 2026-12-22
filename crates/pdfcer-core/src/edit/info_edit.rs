@@ -3,22 +3,7 @@
 
 use super::{EditError, EditSession, InfoEditOutcome, InfoEntry, InfoField, XmpSyncOptions};
 use crate::object::ObjId;
-use pdfcer_metadata::verbs::{self, InfoError};
-
-impl From<InfoError> for EditError {
-    fn from(e: InfoError) -> Self {
-        match e {
-            InfoError::DocumentEncrypted => Self::DocumentEncrypted,
-            InfoError::InfoKeyReserved { key } => Self::InfoKeyReserved { key },
-            InfoError::InvalidInfoKey { problem } => Self::InvalidInfoKey { problem },
-            InfoError::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            InfoError::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
-            InfoError::ObjectCreationWouldExposeHiddenObjects { count } => {
-                Self::ObjectCreationWouldExposeHiddenObjects { count }
-            }
-        }
-    }
-}
+use pdfcer_metadata::verbs::{self};
 
 impl EditSession {
     /// Set or clear one standard document-information field (§14.3.3),

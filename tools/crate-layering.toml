@@ -18,7 +18,9 @@ tiers = [
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers", "pdfcer-password-history",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-print-ready", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa", "pdfcer-deskew"],
-  # 3: the renderer.
+  # 3: the aggregate error over every feature crate.
+  ["pdfcer-edit-error"],
+  # 4: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
   ["pdfcer-core"],

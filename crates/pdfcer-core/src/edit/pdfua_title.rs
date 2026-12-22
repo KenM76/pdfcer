@@ -5,10 +5,9 @@
 
 use super::{CommandKind, EditError, EditSession, InfoField, PermissionBit};
 use crate::object::{Dict, ObjId};
-use crate::page_tree::PageTreeError;
 use crate::preflight::{PdfuaPart, PdfuaReport};
 use pdfcer_metadata::xmp_rewrite::Policy;
-use pdfcer_preflight::verbs::ua_title::{self, Source, TitleFault, TitleHost};
+use pdfcer_preflight::verbs::ua_title::{self, Source, TitleHost};
 
 /// Where the title [`EditSession::set_display_doc_title`] shows came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -127,24 +126,6 @@ impl EditSession {
     /// The catalog's id and a copy of its dictionary.
     pub(super) fn catalog_entry(&self) -> Result<(ObjId, Dict), EditError> {
         Ok(ua_title::catalog_entry(&self.core)?)
-    }
-}
-
-impl From<TitleFault> for EditError {
-    fn from(fault: TitleFault) -> Self {
-        match fault {
-            TitleFault::DocumentTitleMissing => Self::DocumentTitleMissing,
-            TitleFault::PdfuaIdentificationWithheld { part, reasons } => {
-                Self::PdfuaIdentificationWithheld { part, reasons }
-            }
-            TitleFault::XmpPacketUnwritable { reason } => Self::XmpPacketUnwritable { reason },
-            TitleFault::ObjectCreationWouldExposeHiddenObjects { count } => {
-                Self::ObjectCreationWouldExposeHiddenObjects { count }
-            }
-            TitleFault::NoPageTreeRoot => Self::PageTree(PageTreeError::NoPageTreeRoot),
-            TitleFault::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            TitleFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
-        }
     }
 }
 

@@ -60,7 +60,7 @@ default = ["jpx", "jxl", "ocrs", "ocrcer", "paddle", "ocr-vl", "signing", "3d", 
 # Default ON for rule 1. Off is a legitimate lite build with no RSA/ECDSA
 # crates in the tree.
 # The key-holding crates now live in pdfcer-sign behind its own `signing`.
-signing = ["pdfcer-sign/signing"]
+signing = ["pdfcer-sign/signing", "pdfcer-edit-error/signing"]
 
 # JPEG 2000 image decoding (`JPXDecode`, ISO 32000-1 §7.4.9 / ITU-T T.800).
 #
@@ -278,6 +278,8 @@ pdfcer-redact.workspace = true
 pdfcer-ocr.workspace = true
 # pdfcer-deskew: placed-image deskew and upscale verbs (edit::deskew_image, upscale_image).
 pdfcer-deskew.workspace = true
+# pdfcer-edit-error: EditError and its From conversions; re-exported by edit.
+pdfcer-edit-error.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe

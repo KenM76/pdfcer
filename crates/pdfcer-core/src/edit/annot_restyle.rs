@@ -7,27 +7,6 @@ use crate::object::ObjId;
 use pdfcer_vector::verbs::annot_restyle as verbs;
 pub use verbs::{AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange};
 
-impl From<verbs::RestyleError> for EditError {
-    fn from(e: verbs::RestyleError) -> Self {
-        use verbs::RestyleError as R;
-        match e {
-            R::Annot(e) => e.into(),
-            R::StylePropertyNotApplicable {
-                id,
-                subtype,
-                property,
-            } => Self::StylePropertyNotApplicable {
-                id,
-                subtype,
-                property,
-            },
-            R::AnnotationIsCeDimension { id } => Self::AnnotationIsCeDimension { id },
-            R::MarkupOpacityOutOfRange { value } => Self::MarkupOpacityOutOfRange { value },
-            R::MarkerAppearanceForeign { id } => Self::MarkerAppearanceForeign { id },
-        }
-    }
-}
-
 impl<'a> Annotations<'a> {
     /// The icon colour of a marker annotation: the value
     /// [`AnnotationsMut::set_marker_style`] writes, read by the rule its drawing uses.

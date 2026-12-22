@@ -4,24 +4,7 @@
 
 use super::{EditError, EditSession};
 use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
-use pdfcer_print_ready::{FlattenFault, FlattenHost};
-
-impl From<FlattenFault> for EditError {
-    fn from(f: FlattenFault) -> Self {
-        match f {
-            FlattenFault::PpiOutOfRange { ppi, min, max } => {
-                Self::FlattenPpiOutOfRange { ppi, min, max }
-            }
-            FlattenFault::PageOutOfRange { index, count } => Self::PageOutOfRange { index, count },
-            FlattenFault::Failed { page, reason } => {
-                Self::TransparencyFlattenFailed { page, reason }
-            }
-            FlattenFault::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            FlattenFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
-            FlattenFault::PageTree(e) => Self::PageTree(e),
-        }
-    }
-}
+use pdfcer_print_ready::FlattenHost;
 
 impl FlattenHost for EditSession {
     type Error = EditError;

@@ -7,7 +7,6 @@
 //! an `engine` one two releases after `since` (decision 234 item 3a).
 
 mod author;
-mod error;
 mod geometry;
 mod groups;
 mod props;

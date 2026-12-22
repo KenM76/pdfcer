@@ -2,7 +2,7 @@
 //! bodies in `pdfcer_vector::verbs` refuse with the twin, and the public
 //! surface reports the original.
 
-use crate::edit::EditError;
+use crate::EditError;
 use pdfcer_vector::verbs::ObjectEditError as O;
 
 impl From<O> for EditError {
