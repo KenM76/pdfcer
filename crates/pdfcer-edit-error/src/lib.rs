@@ -16,16 +16,16 @@
 )]
 
 mod from;
-pub use from::session_error;
 #[cfg(feature = "signing")]
 pub use from::apply_error;
+pub use from::session_error;
 
+use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason;
+use pdfcer_annot::verbs::AnnotationGroupError;
+use pdfcer_attach::verbs::layer_order::dotted_path;
 use pdfcer_metadata::{InfoKeyProblem, ReservedInfoKey};
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::PageTreeError;
-use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason;
-use pdfcer_attach::verbs::layer_order::dotted_path;
-use pdfcer_annot::verbs::AnnotationGroupError;
 use pdfcer_pageops::page_box::PageBox;
 use pdfcer_pageops::separation::SeparationSplitRefused;
 use pdfcer_session::kind::VertexEditKind;

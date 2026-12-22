@@ -249,7 +249,7 @@ fn collect(
     if let Some(Object::Array(kids)) = node.get(b"Kids").map(|o| doc.resolve(o)) {
         for kid in kids {
             if let Some(kid) = doc.resolve(kid).as_dict() {
-                collect(doc, kid, page_ids, out, depth + 1);
+                collect(doc, kid, page_ids, out, depth.saturating_add(1));
             }
         }
     }

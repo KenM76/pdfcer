@@ -1,8 +1,8 @@
 //! Signing the document, with or without a signature time-stamp, and adding a document time-stamp.
 
 use super::SigningMut;
-use pdfcer_edit_error::apply_error;
 use crate::edit::*;
+use pdfcer_edit_error::apply_error;
 
 impl SigningMut<'_> {
     /// **Sign the document** — PAdES B-B (or `adbe.pkcs7.detached`) with any

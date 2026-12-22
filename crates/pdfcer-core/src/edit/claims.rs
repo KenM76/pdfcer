@@ -7,8 +7,8 @@ use crate::object::{ObjId, Object};
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
 use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
 use pdfcer_preflight::PdfxLevel;
-use pdfcer_preflight::verbs::pdfa_claim::{Conversion, Log};
 use pdfcer_preflight::verbs::Claims;
+use pdfcer_preflight::verbs::pdfa_claim::{Conversion, Log};
 
 impl EditSession {
     /// The write that makes `id` hold `after`.

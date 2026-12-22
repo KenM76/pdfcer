@@ -60,4 +60,3 @@ fn marking_error(e: EditError) -> crate::text_edit::AddTextError {
         AddTextError::Layer(pdfcer_edit_error::session_error(e))
     }
 }
-

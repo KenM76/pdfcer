@@ -65,13 +65,13 @@
 //! look better — a scan that is quiet because its tolerance is 12 pt has not
 //! found nothing, it has been told not to look.
 
-use pdfcer_model::page_tree::{Page, Rect};
 use crate::{Mat, RegionBox};
+use pdfcer_model::page_tree::{Page, Rect};
+use pdfcer_model::view::DocumentView;
 use pdfcer_vector::decompose::{
     ImageObject, ImageSource, PageObjects, VectorObject, decompose_page,
 };
 use pdfcer_vector::geometry::{Bounds, Matrix};
-use pdfcer_model::view::DocumentView;
 
 /// The fringe, in points, inside which an overhang is not reported.
 ///

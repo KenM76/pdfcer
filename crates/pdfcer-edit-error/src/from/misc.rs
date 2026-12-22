@@ -36,8 +36,12 @@ impl From<pdfcer_vector::verbs::annot_restyle::RestyleError> for EditError {
 impl From<pdfcer_deskew::DeskewFault> for EditError {
     fn from(f: pdfcer_deskew::DeskewFault) -> Self {
         match f {
-            pdfcer_deskew::DeskewFault::Unsupported { reason } => Self::DeskewUnsupported { reason },
-            pdfcer_deskew::DeskewFault::UpscaleUnsupported { reason } => Self::ImageUpscaleUnsupported { reason },
+            pdfcer_deskew::DeskewFault::Unsupported { reason } => {
+                Self::DeskewUnsupported { reason }
+            }
+            pdfcer_deskew::DeskewFault::UpscaleUnsupported { reason } => {
+                Self::ImageUpscaleUnsupported { reason }
+            }
             pdfcer_deskew::DeskewFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
         }
     }
@@ -49,12 +53,18 @@ impl From<pdfcer_print_ready::FlattenFault> for EditError {
             pdfcer_print_ready::FlattenFault::PpiOutOfRange { ppi, min, max } => {
                 Self::FlattenPpiOutOfRange { ppi, min, max }
             }
-            pdfcer_print_ready::FlattenFault::PageOutOfRange { index, count } => Self::PageOutOfRange { index, count },
+            pdfcer_print_ready::FlattenFault::PageOutOfRange { index, count } => {
+                Self::PageOutOfRange { index, count }
+            }
             pdfcer_print_ready::FlattenFault::Failed { page, reason } => {
                 Self::TransparencyFlattenFailed { page, reason }
             }
-            pdfcer_print_ready::FlattenFault::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            pdfcer_print_ready::FlattenFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+            pdfcer_print_ready::FlattenFault::NotADictionary { id, key } => {
+                Self::NotADictionary { id, key }
+            }
+            pdfcer_print_ready::FlattenFault::ObjectNumbersExhausted => {
+                Self::ObjectNumbersExhausted
+            }
             pdfcer_print_ready::FlattenFault::PageTree(e) => Self::PageTree(e),
         }
     }
@@ -64,10 +74,18 @@ impl From<pdfcer_metadata::verbs::InfoError> for EditError {
     fn from(e: pdfcer_metadata::verbs::InfoError) -> Self {
         match e {
             pdfcer_metadata::verbs::InfoError::DocumentEncrypted => Self::DocumentEncrypted,
-            pdfcer_metadata::verbs::InfoError::InfoKeyReserved { key } => Self::InfoKeyReserved { key },
-            pdfcer_metadata::verbs::InfoError::InvalidInfoKey { problem } => Self::InvalidInfoKey { problem },
-            pdfcer_metadata::verbs::InfoError::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            pdfcer_metadata::verbs::InfoError::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
+            pdfcer_metadata::verbs::InfoError::InfoKeyReserved { key } => {
+                Self::InfoKeyReserved { key }
+            }
+            pdfcer_metadata::verbs::InfoError::InvalidInfoKey { problem } => {
+                Self::InvalidInfoKey { problem }
+            }
+            pdfcer_metadata::verbs::InfoError::NotADictionary { id, key } => {
+                Self::NotADictionary { id, key }
+            }
+            pdfcer_metadata::verbs::InfoError::ObjectNumbersExhausted => {
+                Self::ObjectNumbersExhausted
+            }
             pdfcer_metadata::verbs::InfoError::ObjectCreationWouldExposeHiddenObjects { count } => {
                 Self::ObjectCreationWouldExposeHiddenObjects { count }
             }
@@ -78,8 +96,12 @@ impl From<pdfcer_metadata::verbs::InfoError> for EditError {
 impl From<pdfcer_print_ready::InkFault> for EditError {
     fn from(f: pdfcer_print_ready::InkFault) -> Self {
         match f {
-            pdfcer_print_ready::InkFault::NameRefused { name, reason } => Self::InkNameRefused { name, reason },
-            pdfcer_print_ready::InkFault::AliasRefused { reason } => Self::InkAliasRefused { reason },
+            pdfcer_print_ready::InkFault::NameRefused { name, reason } => {
+                Self::InkNameRefused { name, reason }
+            }
+            pdfcer_print_ready::InkFault::AliasRefused { reason } => {
+                Self::InkAliasRefused { reason }
+            }
         }
     }
 }
@@ -120,16 +142,24 @@ impl From<pdfcer_preflight::verbs::ua_title::TitleFault> for EditError {
 impl From<pdfcer_import::verbs::place::PlaceFault> for EditError {
     fn from(fault: pdfcer_import::verbs::place::PlaceFault) -> Self {
         match fault {
-            pdfcer_import::verbs::place::PlaceFault::RectDegenerate { w, h } => EditError::ImageRectDegenerate { w, h },
+            pdfcer_import::verbs::place::PlaceFault::RectDegenerate { w, h } => {
+                EditError::ImageRectDegenerate { w, h }
+            }
             pdfcer_import::verbs::place::PlaceFault::PageOutOfRange { index, count } => {
                 EditError::PageOutOfRange { index, count }
             }
             pdfcer_import::verbs::place::PlaceFault::SourcePageOutOfRange { index, count } => {
                 EditError::SourcePageOutOfRange { index, count }
             }
-            pdfcer_import::verbs::place::PlaceFault::SourceContent(e) => EditError::VectorEditContent(e),
-            pdfcer_import::verbs::place::PlaceFault::NotADictionary { id, key } => EditError::NotADictionary { id, key },
-            pdfcer_import::verbs::place::PlaceFault::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
+            pdfcer_import::verbs::place::PlaceFault::SourceContent(e) => {
+                EditError::VectorEditContent(e)
+            }
+            pdfcer_import::verbs::place::PlaceFault::NotADictionary { id, key } => {
+                EditError::NotADictionary { id, key }
+            }
+            pdfcer_import::verbs::place::PlaceFault::ObjectNumbersExhausted => {
+                EditError::ObjectNumbersExhausted
+            }
         }
     }
 }
@@ -138,12 +168,18 @@ impl From<pdfcer_print_ready::PrintReadyFault> for EditError {
     fn from(f: pdfcer_print_ready::PrintReadyFault) -> Self {
         match f {
             pdfcer_print_ready::PrintReadyFault::PageTree(e) => Self::PageTree(e),
-            pdfcer_print_ready::PrintReadyFault::NotADictionary { id, key } => Self::NotADictionary { id, key },
-            pdfcer_print_ready::PrintReadyFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,
-            pdfcer_print_ready::PrintReadyFault::AnnotationInPageTree { object } => Self::FieldObjectIsInPageTree {
-                name: "the annotation".to_owned(),
-                object,
-            },
+            pdfcer_print_ready::PrintReadyFault::NotADictionary { id, key } => {
+                Self::NotADictionary { id, key }
+            }
+            pdfcer_print_ready::PrintReadyFault::ObjectNumbersExhausted => {
+                Self::ObjectNumbersExhausted
+            }
+            pdfcer_print_ready::PrintReadyFault::AnnotationInPageTree { object } => {
+                Self::FieldObjectIsInPageTree {
+                    name: "the annotation".to_owned(),
+                    object,
+                }
+            }
         }
     }
 }
@@ -152,9 +188,15 @@ impl From<pdfcer_xfa::verbs::XfaFault> for EditError {
     fn from(fault: pdfcer_xfa::verbs::XfaFault) -> Self {
         match fault {
             pdfcer_xfa::verbs::XfaFault::NotDynamic => EditError::XfaNotDynamic,
-            pdfcer_xfa::verbs::XfaFault::Signed { signatures } => EditError::XfaSigned { signatures },
-            pdfcer_xfa::verbs::XfaFault::NotADictionary { id, key } => EditError::NotADictionary { id, key },
-            pdfcer_xfa::verbs::XfaFault::ObjectNumbersExhausted => EditError::ObjectNumbersExhausted,
+            pdfcer_xfa::verbs::XfaFault::Signed { signatures } => {
+                EditError::XfaSigned { signatures }
+            }
+            pdfcer_xfa::verbs::XfaFault::NotADictionary { id, key } => {
+                EditError::NotADictionary { id, key }
+            }
+            pdfcer_xfa::verbs::XfaFault::ObjectNumbersExhausted => {
+                EditError::ObjectNumbersExhausted
+            }
         }
     }
 }

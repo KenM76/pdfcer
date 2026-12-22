@@ -729,7 +729,6 @@ pub enum EncryptError {
 pub use pdfcer_edit_error::EditError;
 pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 
-
 /// Find every occurrence of `needle` in `hay`, returned as `(start, end)`
 /// byte ranges into `hay`. Case-insensitive matching (when requested) is
 /// ASCII-only and **byte-offset preserving** — it compares windows with
@@ -6957,7 +6956,6 @@ pub use pdfcer_attach::layer_edit::{
     LayerFlattenOutcome, LayerMergeOutcome, LayerOrderOutcome, ObjectsLayerChange,
 };
 pub use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
-
 
 // =====================================================================
 // Raster-image placement (`add_image`)

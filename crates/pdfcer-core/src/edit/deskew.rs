@@ -8,8 +8,8 @@ use crate::page_tree::{self, Page};
 use crate::span::ByteSpan;
 use crate::vector::{ImageObject, Matrix, PageObjects, decompose_page};
 use crate::view::DocumentView;
-pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
 use pdfcer_deskew::DeskewHost;
+pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
 use pdfcer_samples::SkewEstimate;
 
 impl EditSession {
