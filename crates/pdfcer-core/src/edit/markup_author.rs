@@ -3,22 +3,10 @@
 //! forward to them.
 
 use pdfcer_forms::verbs::markup_author::{
-    self as ma, FreeTextRebake, MarkupAuthorFault, MarkupAuthorHost, MarkupAuthorOptions,
+    self as ma, FreeTextRebake, MarkupAuthorFault, MarkupAuthorHost,
 };
 
 use super::*;
-
-impl MarkupOptions {
-    /// The borrowed view the authoring verbs take.
-    pub(super) fn as_author_options(&self) -> MarkupAuthorOptions<'_> {
-        MarkupAuthorOptions {
-            opacity: self.opacity,
-            note: self.note.as_ref(),
-            dash: self.dash.as_ref(),
-            highlighter: self.highlighter,
-        }
-    }
-}
 
 impl MarkupAuthorHost for EditSession {
     fn quad_point_order(&self) -> QuadPointOrder {
