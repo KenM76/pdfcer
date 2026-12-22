@@ -86,6 +86,8 @@ impl From<F> for EditError {
             }
             F::DocumentEncrypted => Self::DocumentEncrypted,
             F::FieldNotFound { name } => Self::FieldNotFound { name },
+            F::ResizeFactorInvalid { axis, value } => Self::ResizeFactorInvalid { axis, value },
+            F::WidgetTurnIsQuarterTurn { degrees } => Self::WidgetTurnIsQuarterTurn { degrees },
             F::FieldHasNoWidget { name } => Self::FieldHasNoWidget { name },
             F::SignedFieldNotCopyable { name } => Self::SignedFieldNotCopyable { name },
             F::Paste(p) => p.into(),

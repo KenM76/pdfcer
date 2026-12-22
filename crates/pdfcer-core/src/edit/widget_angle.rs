@@ -7,39 +7,9 @@
 //! of the turned artwork (§12.5.5). The angle is read back from that
 //! `/Matrix`, so no private key records it.
 
-use super::FormsMut;
-use super::{CommandKind, EditError, transformed_box_bound};
-use crate::page_tree;
-use crate::vector::geometry::{Matrix, Point};
-use pdfcer_annot::widget_frame::{ANGLE_EPS, is_quarter, normalise};
-use pdfcer_forms::verbs::turn::free_turn;
-use pdfcer_forms::verbs::turn_plan::{plan_turn, write_turn};
+use super::{EditError, FormsMut};
 
-/// What [`FormsMut::turn_widget`] changed.
-#[derive(Debug, Clone, PartialEq, Default)]
-#[non_exhaustive]
-pub struct WidgetTurn {
-    /// The field's fully-qualified name, echoed.
-    pub name: String,
-    /// The widget index, echoed.
-    pub index: usize,
-    /// The free angle before, counterclockwise degrees in (-180, 180], on top
-    /// of `/MK /R`. `0.0` for a widget never turned.
-    pub was: f64,
-    /// The free angle now, the same convention.
-    pub now: f64,
-    /// `/Rect` before.
-    pub rect_before: Option<page_tree::Rect>,
-    /// `/Rect` after: the upright bound of the turned appearance, centred
-    /// where the old one was.
-    pub rect_after: Option<page_tree::Rect>,
-    /// `false` when the widget was already at the asked angle and nothing was
-    /// written (no undo entry either).
-    pub changed: bool,
-    /// Off-canvas disclosures: what a regenerating viewer drops, an
-    /// appearance that cannot be redrawn turned, a shared stream copied.
-    pub disclosures: Vec<String>,
-}
+pub use pdfcer_forms::verbs::turn_widget::WidgetTurn;
 
 impl FormsMut<'_> {
     /// Turn one widget to `degrees` counterclockwise on top of its `/MK /R`
@@ -88,93 +58,11 @@ impl FormsMut<'_> {
         index: usize,
         degrees: f64,
     ) -> Result<WidgetTurn, EditError> {
-        if !degrees.is_finite() {
-            return Err(EditError::ResizeFactorInvalid {
-                axis: "degrees",
-                value: degrees,
-            });
-        }
-        let now = normalise(degrees);
-        if is_quarter(now) && now.abs() > ANGLE_EPS {
-            return Err(EditError::WidgetTurnIsQuarterTurn { degrees });
-        }
-        let now = if now.abs() <= ANGLE_EPS { 0.0 } else { now };
-        let (field, ()) = self.session.deletion_preflight(fqn)?;
-        let (widget, rect) = pick_widget(&field, fqn, index)?;
-        let was = free_turn(&self.session.core, &widget).map_or(0.0, |t| t.degrees);
-        let mut out = WidgetTurn {
-            name: fqn.to_owned(),
+        Ok(pdfcer_forms::verbs::turn_widget::turn_widget(
+            self.session,
+            fqn,
             index,
-            was,
-            now,
-            rect_before: Some(rect),
-            rect_after: Some(rect),
-            changed: false,
-            disclosures: Vec::new(),
-        };
-        let pivot = Point::new((rect.llx + rect.urx) / 2.0, (rect.lly + rect.ury) / 2.0);
-        let turn = Matrix::rotate((now - was).to_radians()).about(pivot);
-        let plan = plan_turn(&self.session.core, &widget, rect, turn, fqn, index)?;
-        if (now - was).abs() <= ANGLE_EPS {
-            return Ok(out);
-        }
-        let Some(bound) = plan.first().and_then(|t| {
-            let (bbox, placed) = t.frame();
-            transformed_box_bound(bbox, placed)
-        }) else {
-            return Err(EditError::WidgetTurnNeedsAppearance {
-                name: fqn.to_owned(),
-                index,
-            });
-        };
-        let rect_after = page_tree::Rect::from_corners(bound[0], bound[1], bound[2], bound[3]);
-        let objects = write_turn(
-            &mut self.session.core,
-            &widget,
-            plan,
-            rect_after,
-            &mut out.disclosures,
-        )?;
-        self.session.commit(super::Command {
-            kind: CommandKind::TurnWidget,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        if now != 0.0 {
-            out.disclosures.push(
-                "a viewer or tool that regenerates this field's appearance from /MK keeps only \
-                 the quarter-turn /MK /R; the free angle is in the appearance /Matrix and such a \
-                 regeneration drops it"
-                    .to_owned(),
-            );
-        }
-        out.rect_after = Some(rect_after);
-        out.changed = true;
-        Ok(out)
+            degrees,
+        )?)
     }
-}
-
-/// Widget `index` of `field` with its `/Rect`.
-fn pick_widget(
-    field: &crate::forms::Field,
-    fqn: &str,
-    index: usize,
-) -> Result<(crate::forms::Widget, page_tree::Rect), EditError> {
-    let name = || fqn.to_owned();
-    let widget =
-        field
-            .widgets
-            .get(index)
-            .cloned()
-            .ok_or_else(|| EditError::WidgetIndexOutOfRange {
-                name: name(),
-                index,
-                widgets: field.widgets.len(),
-            })?;
-    let rect = widget.rect.ok_or_else(|| EditError::WidgetRectMissing {
-        name: name(),
-        index,
-    })?;
-    Ok((widget, rect))
 }

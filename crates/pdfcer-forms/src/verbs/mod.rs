@@ -67,6 +67,7 @@ mod script;
 mod tree;
 pub mod turn;
 pub mod turn_plan;
+pub mod turn_widget;
 pub mod widget_edit;
 pub mod widget_edit_types;
 pub mod widget_icon;
@@ -197,6 +198,13 @@ pub enum FormEditError {
     DocumentEncrypted,
     FieldNotFound {
         name: String,
+    },
+    ResizeFactorInvalid {
+        axis: &'static str,
+        value: f64,
+    },
+    WidgetTurnIsQuarterTurn {
+        degrees: f64,
     },
     FieldHasNoWidget {
         name: String,
