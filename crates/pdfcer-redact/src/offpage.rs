@@ -65,13 +65,13 @@
 //! look better — a scan that is quiet because its tolerance is 12 pt has not
 //! found nothing, it has been told not to look.
 
-use crate::page_tree::{Page, Rect};
-use crate::redact::{Mat, RegionBox};
-use crate::vector::decompose::{
+use pdfcer_model::page_tree::{Page, Rect};
+use crate::{Mat, RegionBox};
+use pdfcer_vector::decompose::{
     ImageObject, ImageSource, PageObjects, VectorObject, decompose_page,
 };
-use crate::vector::geometry::{Bounds, Matrix};
-use crate::view::DocumentView;
+use pdfcer_vector::geometry::{Bounds, Matrix};
+use pdfcer_model::view::DocumentView;
 
 /// The fringe, in points, inside which an overhang is not reported.
 ///
@@ -177,7 +177,7 @@ impl PageScan {
 ///
 /// # Errors
 ///
-/// [`crate::content::ContentError`] when the page's content streams will not
+/// [`pdfcer_model::content::ContentError`] when the page's content streams will not
 /// decode or tokenize. A page pdfcer cannot read is **not** reported as clean:
 /// the caller gets the error and can say so, because "no findings" and "I
 /// could not look" must not print the same way.
@@ -186,7 +186,7 @@ pub fn scan_page(
     page: &Page,
     page_index: usize,
     tolerance: f64,
-) -> Result<PageScan, crate::content::ContentError> {
+) -> Result<PageScan, pdfcer_model::content::ContentError> {
     let model = decompose_page(view, page, Matrix::IDENTITY)?;
     let inkless = |img: &ImageObject, grown: &Rect| overhang_is_inkless(view, page, img, grown);
     Ok(classify(&model, page, page_index, tolerance, &inkless))
@@ -276,7 +276,7 @@ fn classify(
 
 /// Whether an image XObject crossing the page edge puts no ink outside
 /// `grown` (the tolerant page box) -- the state `redact-offpage` leaves a
-/// partial image in (`crate::redact_image::region_is_inkless`).
+/// partial image in (`crate::image::region_is_inkless`).
 ///
 /// Decodes the image, so it runs only for placements the geometry already
 /// flagged as crossing the edge. An inline image, a form, or samples that
@@ -322,7 +322,7 @@ fn overhang_is_inkless(
         e: m.e,
         f: m.f,
     };
-    crate::redact_image::region_is_inkless(view, id, ctm, &regions, &page.resources) == Some(true)
+    crate::image::region_is_inkless(view, id, ctm, &regions, &page.resources) == Some(true)
 }
 
 /// One page that could not be read, and why — the second half of
@@ -341,14 +341,14 @@ pub type UnreadablePage = (usize, String);
 ///
 /// # Errors
 ///
-/// [`crate::page_tree::PageTreeError`] when the page tree itself will not
+/// [`pdfcer_model::page_tree::PageTreeError`] when the page tree itself will not
 /// walk, which is the one failure that is about the document rather than a
 /// page.
 pub fn scan_document(
-    doc: &crate::document::Document,
+    doc: &pdfcer_model::document::Document,
     tolerance: f64,
-) -> Result<(Vec<PageScan>, Vec<UnreadablePage>), crate::page_tree::PageTreeError> {
-    let pages = crate::page_tree::pages(doc)?;
+) -> Result<(Vec<PageScan>, Vec<UnreadablePage>), pdfcer_model::page_tree::PageTreeError> {
+    let pages = pdfcer_model::page_tree::pages(doc)?;
     let view = doc.view();
     let mut scans = Vec::new();
     let mut unreadable = Vec::new();
@@ -532,8 +532,8 @@ mod tests {
 
     fn bounds(x0: f64, y0: f64, x1: f64, y1: f64) -> Bounds {
         Bounds {
-            min: crate::vector::geometry::Point { x: x0, y: y0 },
-            max: crate::vector::geometry::Point { x: x1, y: y1 },
+            min: pdfcer_vector::geometry::Point { x: x0, y: y0 },
+            max: pdfcer_vector::geometry::Point { x: x1, y: y1 },
         }
     }
 

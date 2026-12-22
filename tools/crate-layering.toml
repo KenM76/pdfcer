@@ -160,6 +160,11 @@ to = "pdfcer-forms"
 reason = "authoring a /Redact mark builds its appearance with annot_author::build_redact_mark"
 
 [[edge]]
+from = "pdfcer-redact"
+to = "pdfcer-vector"
+reason = "the off-canvas scan decomposes a page into vector objects to find marks outside the page box (offpage)"
+
+[[edge]]
 from = "pdfcer-optimize"
 to = "pdfcer-annot"
 reason = "clean-up finds broken links and bookmarks with the outline and destination readers (outline)"

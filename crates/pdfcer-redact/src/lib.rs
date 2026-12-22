@@ -99,6 +99,7 @@ mod decompose;
 mod geom;
 #[doc(hidden)]
 pub mod image;
+pub mod offpage;
 mod overlay_trim;
 mod proof;
 #[doc(hidden)]

@@ -15,7 +15,7 @@
 //! | `text_extract`, `text_state` | `pdfcer-text` |
 //! | `function` | `pdfcer-function` |
 //! | `settings` | `pdfcer-settings` |
-//! | `redact` | `pdfcer-redact` |
+//! | `redact`, `offpage` | `pdfcer-redact` |
 //! | `hand_sig` | `pdfcer-vector` |
 //! | `deskew` (all but the document-level verbs); the image resampler | `pdfcer-samples` |
 //! | everything else | this crate |
@@ -79,7 +79,7 @@ use pdfcer_import::jpeg_write;
 pub use pdfcer_vector::hand_sig;
 pub mod layers;
 pub use pdfcer_ocr as ocr;
-pub mod offpage;
+pub use pdfcer_redact::offpage;
 pub mod optimize;
 pub use pdfcer_annot::outline;
 pub use pdfcer_pagemarks::page_labels;
@@ -99,7 +99,7 @@ pub use pdfcer_pagemarks::print_presets;
 pub use pdfcer_pagemarks::printer_marks;
 pub use pdfcer_pagemarks::running_text;
 pub use pdfcer_redact as redact;
-use pdfcer_redact::{image as redact_image, quad_inset as redact_quad_inset};
+use pdfcer_redact::quad_inset as redact_quad_inset;
 pub use pdfcer_settings as settings;
 #[cfg(feature = "signing")]
 pub use pdfcer_sign::sign;

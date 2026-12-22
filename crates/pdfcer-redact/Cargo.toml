@@ -28,6 +28,8 @@ pdfcer-image-codec.workspace = true
 pdfcer-annot.workspace = true
 # The session base the redaction-mark verb bodies commit through.
 pdfcer-session.workspace = true
+# Off-canvas scan: the page decomposed into vector objects.
+pdfcer-vector.workspace = true
 # `annot_author::build_redact_mark`, the mark's authored appearance.
 pdfcer-forms.workspace = true
 # thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
