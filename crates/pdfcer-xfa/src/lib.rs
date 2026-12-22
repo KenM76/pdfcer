@@ -73,6 +73,7 @@ pub use template::{
     AnchorType, ContainerKind, LayoutStrategy, Measurement, Occur, Presence, Template, XfaNode,
     read_template,
 };
+pub use verbs::sync::XfaSync;
 pub use widget::{ChoiceOpen, FieldWidget, field_widget};
 
 pub use pdfcer_model::xfa_kind::{XfaFormKind, form_kind};

@@ -1,12 +1,16 @@
-//! The XFA verbs that write into an edit session, over [`XfaHost`]: replacing
-//! a dynamic form's placeholder pages with painted ones (decision 204).
+//! The XFA verbs that write into an edit session: replacing a dynamic form's
+//! placeholder pages with painted ones over [`XfaHost`] (decision 204), and
+//! filling a field's `datasets` value ([`fill`], [`sync`]) over the session
+//! base alone.
 
 use pdfcer_model::object::{Dict, ObjId};
 use pdfcer_session::apply::SessionHost;
 use pdfcer_session::history::ObjectWrite;
 
 mod fields;
+pub mod fill;
 pub mod materialize;
+pub mod sync;
 
 /// A refusal the XFA verbs raise themselves; the host's error type converts it.
 #[derive(Debug, Clone, PartialEq, Eq)]

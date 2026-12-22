@@ -341,7 +341,6 @@ use crate::writer::content::ContentBuilder;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
 use pdfcer_redact::decompose_object_stream_containers;
-use pdfcer_session::save::flate_encode_for_save;
 
 /// How many commands the undo stack keeps before the oldest is dropped
 /// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
