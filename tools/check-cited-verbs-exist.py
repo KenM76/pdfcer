@@ -60,6 +60,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CORE = ROOT / "crates" / "pdfcer-core" / "src"
+# Crates whose refusals cite core verbs too (markup authoring moved out of core).
+CITING = [ROOT / "crates" / "pdfcer-forms" / "src" / "verbs" / "markup_author"]
 
 CITATION = re.compile(r'use_instead:\s*"([^"]+)"')
 DEFINITION = re.compile(r"^\s*pub(?:\(crate\))?\s+(?:const\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)")
@@ -81,7 +83,7 @@ def main() -> int:
                 defined.add(m.group(1))
 
     citations: list[tuple[Path, int, str, str]] = []
-    for f in sources:
+    for f in sources + [g for d in CITING for g in sorted(d.rglob("*.rs"))]:
         lines = f.read_text(encoding="utf-8").splitlines()
         for n, line in enumerate(lines, 1):
             m = CITATION.search(line)

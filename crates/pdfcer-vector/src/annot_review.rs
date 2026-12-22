@@ -2,6 +2,7 @@
 //! take and report. Re-exported by `pdfcer_core::edit`.
 
 use pdfcer_forms::annot_author::StampLabelFit;
+pub use pdfcer_forms::verbs::markup_author::ReplyAdded;
 use pdfcer_model::page_tree;
 
 use crate::annot_outcome::AppearanceWrite;
@@ -195,28 +196,6 @@ pub struct ReplaceTextAdded {
     pub caret_id: ObjId,
     /// The `/StrikeOut` over the replaced text, grouped under the caret.
     pub strike_out_id: ObjId,
-}
-
-/// What `EditSession::add_reply` authored.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplyAdded {
-    /// The reply annotation.
-    pub reply_id: ObjId,
-    /// The annotation it replies to — its `/IRT`.
-    pub parent_id: ObjId,
-    /// The page it was placed on, 0-based.
-    pub page_index: usize,
-    /// Whether the PARENT already had a `/Popup` before this call.
-    ///
-    /// # Asked for by name, and the reason is worth keeping
-    ///
-    /// §12.5.6.14 makes a pop-up structural, and `pdfcer-gui` now **draws**
-    /// them. Their words: *"a reply that quietly acquired a second window at
-    /// a second location is something we would rather be told about than
-    /// discover on a screenshot."* This pair of booleans is that telling.
-    pub parent_had_popup: bool,
-    /// Whether the REPLY was given a `/Popup` of its own.
-    pub reply_has_popup: bool,
 }
 
 /// What `EditSession::set_text_annot_style` did.
