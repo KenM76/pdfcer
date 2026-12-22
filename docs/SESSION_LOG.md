@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1957th filing) — `Pass 911.0` SHIPPED, `add_image` to `pdfcer-import`
+
+**Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
+- `Pass 911.0` (`b7c0d63b`, `70181cf0`, `ca00686c`; merge `a4c70c1a`): `add_image` and `image_disclosures` -> `pdfcer-import`; core keeps a delegating `EditSession` method. Core production 41,473 -> 41,331. CLI A/B 739 of 750 outputs byte-identical, the 11 differing all from the encrypted fixture (pre binary also differs against itself). Detail in the `ROADMAP.md` entry.
+- **Filed `Pass 912.0`** (Next up): markup annotation authoring -> `pdfcer-forms` (not `pdfcer-annot`, which would create a cycle); needs a fault enum, host trait and splitting four 125-222-line functions.
+- **`FEATURES.md`, `docs/core-api/`: no change** (relocation). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. **For next session:** next free Pass `913.0`.
+
 ## 2026-12-22 (1956th filing) — `8e2a11fb` doc-link fix after Pass 910.0
 
 - `8e2a11fb` makes two `forms_author` intra-doc links in `author_button.rs` use the full `pdfcer_forms::forms_author` path after `31c7c7d5` removed their import. Behaviour unchanged; `FEATURES.md` unchanged (`xc: none`, "doc link fix"). Bullet added to the `Pass 910.0` ROADMAP entry (no shell; engineer-reported).

@@ -116,6 +116,14 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 911.0 — `add_image` moves out of `pdfcer-core` into `pdfcer-import` — SHIPPED `b7c0d63b` (merged into `x-filing` by `a4c70c1a`), 2026-12-22 (1957th filing; crate move, no capability)
+
+**Verdict.** `add_image` and `image_disclosures` left `crates/pdfcer-core/src/edit.rs` for `pdfcer-import`; core keeps a thin delegating `EditSession` method with an unchanged signature (`docs/core-api/` unchanged). Core production lines **41,473 -> 41,331** (-142).
+- `b7c0d63b` the move. `70181cf0` splits `add_image` under the 80-line limit and lowers its structure-baseline entry. `ca00686c` import order.
+- **Verification:** core lib 688 passed; core `tests/all` 3,721 passed, 2 ignored; `pdfcer-import` 120 + 10 + 5; CLI filtered to annot / markup / reply / image 151 passed. Clippy `-D warnings`, rustfmt and every CI `check-*.py` clean; `cargo tree -p pdfcer-core`: no GUI or network crates. CLI A/B (pre vs post): 420 add-image runs over ~30 synthetic fixtures; logs and exit codes match everywhere; 739 of 750 outputs byte-identical. The 11 that differ all come from `enc-emptyuser.pdf`, and the pre binary run twice on it also differs (encryption randomness).
+- **Not moved (recorded):** markup annotation authoring cannot go to `pdfcer-annot` (`MarkupSpec`, `TextAnnotSpec`, appearance builder live in `pdfcer-forms`, which depends on `pdfcer-annot`: cycle); filed as `Pass 912.0`. `validate_values` is too small to move.
+- **`FEATURES.md`: unchanged** (pure relocation, `xc: none` "relocation").
+
 ### Pass 910.0 — four more core moves out of `pdfcer-core`, encryption gets its own crate — SHIPPED `ba5f7f93` (branch tip; merged into `x-filing` by `9757c1ed`), 2026-12-22 (1954th filing; crate moves, no capability)
 
 **Verdict.** Encryption, 3D poster rebuild, widget adoption planning and find-text matching left `pdfcer-core`; `EditSession` verbs keep their signatures (`docs/core-api/` unchanged). Core production lines **41,984 -> 41,473** (-511).
@@ -478,6 +486,10 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
 
 ## Next up
+
+### Pass 912.0 — markup annotation authoring out of `pdfcer-core` into `pdfcer-forms` (crate move, no capability)
+
+Not started (filed 1957th). `MarkupSpec`, `TextAnnotSpec` and the appearance builder live in `pdfcer-forms`, which depends on `pdfcer-annot`, so `pdfcer-annot` cannot take them (cycle); the home is `pdfcer-forms`. Needs a fault enum, a host trait and splitting four functions of 125-222 lines. `FEATURES.md`: no change expected (`xc: none` "relocation"). Next free Pass `913.0`; decision `236`.
 
 > **Head (1948th filing; NEWEST): `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) FILED, both defect fixes, nothing started.** Items sit below, after the `Pass 899.0`-`903.0` pointer, ahead of `Pass 801.1-801.16`. `FEATURES.md`: no change (no capability box moves; any touched row gets `xc: none "defect fix, no new kind/op"` when the fix ships). Next free Pass `907.0`; decision `236`. Pass IDs `905.0`-`907.0` grep-checked unused across `docs/` before filing. Git, CI, GitHub and OneDrive not checked from here (no shell).
 >
