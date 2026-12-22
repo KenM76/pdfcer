@@ -9,11 +9,9 @@ use pdfcer_geom::geometry::Point;
 use pdfcer_model::object::ObjId;
 
 use super::markup_reshape::{self, ReshapeError};
-use crate::annot_outcome::{
-    AnnotationReshape, InkEdit, InkForecast, InkReshape, ReshapeForecast,
-};
+use crate::annot_outcome::{AnnotationReshape, InkEdit, InkForecast, InkReshape, ReshapeForecast};
 
-/// The session facts a reshape handle needs beyond [`SessionHost`]: the
+/// The session facts a reshape handle needs beyond `SessionHost`: the
 /// operator's quad-point corner order (through [`MarkupAuthorHost`]) and the
 /// refusal type the host reports in.
 pub trait ReshapeHost: MarkupAuthorHost {

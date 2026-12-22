@@ -97,7 +97,7 @@ pub fn add_named_destination<H: OutlineHost>(
     entries.push((name.to_vec(), Object::Array(array)));
     // `[u8]`'s own Ord is §7.9.6's rule, so no comparator can drift from it.
     entries.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut flat = Vec::with_capacity(entries.len() * 2);
+    let mut flat = Vec::with_capacity(entries.len().saturating_mul(2));
     for (key, value) in entries {
         flat.push(Object::String(key));
         flat.push(value);

@@ -36,8 +36,8 @@ pub fn add_3d_annotation<H: ThreeDHost>(
     spec.validate().map_err(ThreeDEditError::ThreeD)?;
     let document_version = host.core().base.version();
     host.on_layer_if(page_index, options.layer, |h| {
-        let (slots, page_id) = annotation_author_target(h.core(), page_index)
-            .map_err(ThreeDEditError::Annot)?;
+        let (slots, page_id) =
+            annotation_author_target(h.core(), page_index).map_err(ThreeDEditError::Annot)?;
         let mut objects = Vec::new();
         let mut authored = annot_author::three_d_placeholder(spec.rect, spec.color);
         let (poster_image_id, poster) = stage_embed_poster(h, spec, &mut authored, &mut objects)?;

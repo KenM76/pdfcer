@@ -250,6 +250,11 @@ where
         border: Option<&LinkBorder>,
     ) -> Result<LinkBorderChange, H::Error> {
         let order = self.session.quad_point_order();
-        Ok(body::set_link_border(self.session, order, annot_id, border)?)
+        Ok(body::set_link_border(
+            self.session,
+            order,
+            annot_id,
+            border,
+        )?)
     }
 }

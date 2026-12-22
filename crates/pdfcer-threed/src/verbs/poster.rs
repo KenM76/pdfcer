@@ -3,7 +3,6 @@
 use pdfcer_annot::verbs::AnnotEditError;
 use pdfcer_forms::verbs::FormEditError;
 use pdfcer_forms::verbs::markup_author::MarkupAuthorFault;
-use pdfcer_vector::markup_options::MarkupOptionsError;
 use pdfcer_import::image_import::ImportedImage;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
@@ -11,6 +10,7 @@ use pdfcer_model::page_tree::Rect;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
+use pdfcer_vector::markup_options::MarkupOptionsError;
 
 use super::{ThreeDEditError, three_d_annot};
 use crate::ThreeDPosterOutcome;
