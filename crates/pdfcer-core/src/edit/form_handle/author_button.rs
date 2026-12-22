@@ -11,9 +11,9 @@ impl FormsMut<'_> {
     ///
     /// This function contains no code that knows what a radio group is beyond
     /// setting `/Ff` bit 16 and drawing a round widget. Grouping comes
-    /// entirely from F1's [`forms_author::resolve_field_path`]: a second call
+    /// entirely from F1's [`resolve_field_path`](pdfcer_forms::forms_author::resolve_field_path): a second call
     /// with the same `name` resolves to
-    /// [`FieldPath::Terminal`](forms_author::FieldPath::Terminal) and merges,
+    /// [`FieldPath::Terminal`](pdfcer_forms::forms_author::FieldPath::Terminal) and merges,
     /// promoting the field from Shape A to Shape B exactly as a repeated
     /// check box does. Decision 020 requires this specifically — a
     /// radio-specific grouping path would be a second mechanism for what
