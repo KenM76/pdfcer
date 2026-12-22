@@ -4,6 +4,12 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1966th filing) — `Pass 919.0` SHIPPED, `MarkupOptions` and the find-and-mark redaction engine leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 919.0`, merge `ff36ea93`; commits `aa7cfffa` (`MarkupOptions` -> `pdfcer-vector`; `validate` now returns `MarkupOptionsError`), `5fe7894a` (`author_text_matches` -> `pdfcer-text-edit`, `RedactMarkError`). Core production 38,536 -> 38,260 (-276). New edge `pdfcer-text-edit` -> `pdfcer-redact` (59 crates, 69 edges). CLI A/B 146 invocations over 17 fixtures: only AES output-byte diffs, identical base-vs-base. No Next-up entry existed; added directly to Shipped.
+- **Skipped / carried:** `pdfa_convert.rs` (~16-hook host trait) is now `Pass 920.0`, in progress; `find_or_create_dimension_group_with` joins the blocker list.
+- **`FEATURES.md`: no row changes.** Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. Next free Pass `921.0`, decision `236`.
+
 ## 2026-12-22 (1965th filing) — `Pass 918.0` SHIPPED, paste preview, page clipboard and mixed cut-selection leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 918.0`, merge `891c84d6`; commits `3199fd60`, `c56bed82`, `eb061056`, `29ade750`, `0cfd82ad`. Core production 38,672 -> 38,536 (-136). No new crate edges (59 crates, 68 edges). CLI A/B 703 invocations per side: base-vs-base 2 diffs = base-vs-head 2 diffs, AES page-paste output bytes only. No Next-up entry existed; added directly to Shipped.

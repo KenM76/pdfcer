@@ -15,12 +15,13 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - **Shipped:** `Pass 916.0` (pdfcraft `X188`, merge `2879ab2c`): layer property edits hold on chained, shared and malformed optional-content values; Print/Export states count only under a matching `/AS` application.
 - **Shipped:** `Pass 917.0` (merge `582d9817`): field read, field copy and free-angle `turn_widget` -> `pdfcer-forms`; core now **38,672** production lines; no new layering edge. Follow-up `387d5905` documented the `Values` constructor (`916.0`).
 - **Shipped:** `Pass 918.0` (merge `891c84d6`): paste preview and mixed `cut_selection` -> `pdfcer-vector`, page clipboard -> `pdfcer-pageops`; core now **38,536** production lines; no new edge. Gate fix `5c3af990`: `check-bypass-paths.sh` 21 min -> 6 s.
+- **Shipped:** `Pass 919.0` (merge `ff36ea93`): `MarkupOptions` -> `pdfcer-vector`, find-and-mark redaction engine -> `pdfcer-text-edit`; core now **38,260** production lines; new edge `pdfcer-text-edit` -> `pdfcer-redact` (59 crates, 69 edges).
 - **The `edit/*_handle` layer is essentially exhausted** (`dimension_handle`, `text_handle`, `redact_handle`, `node_handle`, rest of `object_handle`, `page_handle` are already forwarders). Next candidates are outside the handles: `edit.rs` itself, `pdfa_convert.rs`, and the four blockers below.
-- **Next split candidates / blockers:** `node_handle/` already forwards to `pdfcer_vector` (nothing left). `annot_handle/flatten.rs` needs many `EditSession` hooks plus a forms -> dimension edge. `link_handle/named_dest.rs` `add_named_destination` would cycle (needs a pageops `DestinationResolver`; pageops depends on forms). `form_group.rs` is entangled with `ObjectsMut`.
-- **Deferred split work:** `edit/pdfa_convert.rs` stays in core (`PdfaConversion` / `PdfaConversionReport` hold fontsub, flatten and colour types; moving needs those types plus three new edges for ~100 lines). Fallback `edit.rs` candidate: `MarkupOptions`.
+- **Next split candidates / blockers:** `node_handle/` already forwards to `pdfcer_vector` (nothing left). `annot_handle/flatten.rs` needs many `EditSession` hooks plus a forms -> dimension edge. `link_handle/named_dest.rs` `add_named_destination` would cycle (needs a pageops `DestinationResolver`; pageops depends on forms). `form_group.rs` is entangled with `ObjectsMut`. `find_or_create_dimension_group_with` (ce dimension groups, ~50 lines) borrows `EditSession` through `dimensions_mut()`.
+- **Split work in hand:** `edit/pdfa_convert.rs` needs a ~16-hook host trait (~170 net lines); it is the core of `Pass 920.0`.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **In progress:** Pass `919.0` (crate split: verb bodies out of `edit.rs` and `pdfa_convert.rs`).
-- **Next free:** Pass `920.0`, decision `236`.
+- **In progress:** Pass `920.0` (crate split: `pdfa_convert.rs` via a reusable host trait, plus the largest self-contained `edit.rs` bodies).
+- **Next free:** Pass `921.0`, decision `236`.
 
 ## How the crate splits are done
 

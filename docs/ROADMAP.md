@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 919.0 — `MarkupOptions` and the find-and-mark redaction engine leave `pdfcer-core` for `pdfcer-vector` / `pdfcer-text-edit` — SHIPPED `ff36ea93` (merge into `x-filing`), 2026-12-22 (1966th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **38,536 -> 38,260** (-276 = 38,536 - 38,260). Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged. No `FEATURES.md` change (`xc: none`; the redaction "find and mark" and markup-authoring rows change only in where the code lives).
+- `aa7cfffa` `MarkupOptions` -> `crates/pdfcer-vector/src/markup_options.rs` with `as_author_options` and `insert_markup_entries`. New `MarkupOptionsError`, mapped one arm per variant in `pdfcer-edit-error`. **Signature change:** `MarkupOptions::validate` now returns `Result<(), MarkupOptionsError>` (was `EditError`); both types re-exported from core. `check-core-api-verbs` passes.
+- `5fe7894a` `author_text_matches` (find-and-mark redaction engine) -> `crates/pdfcer-text-edit/src/verbs/redact_mark.rs`, generic over `SessionHost`. New `RedactMarkError` with three `From` impls; `EditError` mapping one arm per variant; core keeps a same-signature forwarder.
+- **New layering edge** `pdfcer-text-edit` -> `pdfcer-redact` (acyclic; already transitive via `pdfcer-ocr`), recorded in `tools/crate-layering.toml`. Now 59 crates, 69 edges (was 68).
+- **Verification (engineer-reported), merged `x-filing`:** clippy workspace all-features and CLI no-default-features clean; core `tests/all` 3,731; CLI `tests/all` 1,237; `pdfcer-vector`, `pdfcer-text-edit`, `pdfcer-edit-error`, `pdfcer-redact` pass; all CI gates green; `cargo doc` with broken-intra-doc-links denied clean. **CLI A/B:** 146 `annotate` and `redact-mark` invocations over 17 fixtures (search, ignore-case, pattern, no-match, opacity valid/out-of-range, note/dash/highlighter, bad page, non-PDF): stdout, stderr and exit identical; 6 output-byte diffs, all `enc-emptyuser` AES fixtures, identical base-vs-base (known nondeterminism).
+- **Skipped:** `pdfa_convert.rs` (needs a ~16-hook host trait, ~170 net lines) -> taken up by `Pass 920.0`. `find_or_create_dimension_group_with` (borrows `EditSession` through `dimensions_mut()`; ~50 lines; ce dimension groups) added to the blocker list.
+- No prior Next-up entry existed; added directly to Shipped. Next free Pass `921.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 918.0 — paste preview, page clipboard and mixed cut-selection leave `pdfcer-core` for `pdfcer-vector` / `pdfcer-pageops` — SHIPPED `891c84d6` (merge into `x-filing`), 2026-12-22 (1965th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **38,672 -> 38,536** (-136 = 38,672 - 38,536). Core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged. No new crate edges (59 crates, 68 edges). No `FEATURES.md` change (`xc: none`).
