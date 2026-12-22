@@ -3,7 +3,6 @@
 //! and its error.
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
-use crate::object::{ObjId, Object};
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
 use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
 use pdfcer_preflight::PdfxLevel;
@@ -11,11 +10,6 @@ use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::{Conversion, Log};
 
 impl EditSession {
-    /// The write that makes `id` hold `after`.
-    pub(super) fn write_of(&self, id: ObjId, after: Object) -> ObjectWrite {
-        pdfcer_preflight::verbs::write_of(&self.core, id, after)
-    }
-
     /// Commit `objects` as one command of `kind`, when there are any.
     pub(super) fn commit_writes(&mut self, kind: CommandKind, objects: Vec<ObjectWrite>) {
         Claims::new(self).commit_writes(kind, objects);
