@@ -8,6 +8,7 @@
 //! cache) run exactly as when the body lived in core.
 
 mod acroform;
+pub mod annot_burn;
 pub mod annot_delete_guard;
 pub mod appearance;
 pub mod author_appearance;

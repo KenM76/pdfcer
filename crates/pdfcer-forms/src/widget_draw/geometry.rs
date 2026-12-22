@@ -234,7 +234,7 @@ fn place(turn: [f64; 6], bbox: Rect, rect: Rect) -> [f64; 6] {
 }
 
 /// `a` then `b`, as PDF matrices compose (§8.3.4).
-fn concat(a: [f64; 6], b: [f64; 6]) -> [f64; 6] {
+pub(crate) fn concat(a: [f64; 6], b: [f64; 6]) -> [f64; 6] {
     [
         a[0] * b[0] + a[1] * b[2],
         a[0] * b[1] + a[1] * b[3],

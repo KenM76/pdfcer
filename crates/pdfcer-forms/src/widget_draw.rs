@@ -26,7 +26,7 @@ use pdfcer_fonts::vartext::FontResource;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::view::DocumentView;
 
-mod geometry;
+pub(crate) mod geometry;
 #[doc(hidden)]
 pub mod signature;
 pub use geometry::{FieldCaret, FieldTextChar, FieldTextGeometry, FieldTextLine, PagePoint};
