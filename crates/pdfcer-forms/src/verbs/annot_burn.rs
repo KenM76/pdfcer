@@ -186,15 +186,7 @@ fn new_stream(
 
 fn burn_form_dict(bbox: [f64; 4], resources: Dict) -> Dict {
     let [llx, lly, urx, ury] = bbox;
-    form_dict(
-        Rect {
-            llx,
-            lly,
-            urx,
-            ury,
-        },
-        resources,
-    )
+    form_dict(Rect { llx, lly, urx, ury }, resources)
 }
 
 /// The form that burns one annotation with `/CA` below 1 or an `/OC`: `W`
@@ -256,7 +248,7 @@ fn annot_burn_wrapper(
         let mut ob = ContentBuilder::new();
         ob.set_ext_gstate(b"pdfceGs1");
         ob.invoke_xobject(b"pdfceGr1");
-        tally.grouped += 1;
+        tally.grouped = tally.grouped.saturating_add(1);
         (outer, ob.into_bytes())
     } else {
         (res, cb.into_bytes())
@@ -264,7 +256,7 @@ fn annot_burn_wrapper(
     let mut wdict = burn_form_dict(burn.rect, res);
     if let Some(oc) = burn.oc {
         wdict.insert(Name::from(b"OC"), Object::Reference(oc));
-        tally.layered += 1;
+        tally.layered = tally.layered.saturating_add(1);
     }
     new_stream(core, wdict, &content, objects)
 }
