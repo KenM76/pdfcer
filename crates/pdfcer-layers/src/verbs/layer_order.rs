@@ -248,25 +248,41 @@ pub(crate) fn order_insert_point(
     }
 }
 
-/// Edit a value that may be an indirect reference: a reference is followed
-/// once and the referenced object is edited in `staged`; a direct value is
-/// edited in place.
+/// Edit a value that may be an indirect reference. A direct value is edited
+/// in place. A reference chain is followed up to 32 links and the object it
+/// ends at is edited in `staged`; the links are left as they are. A chain ending at
+/// null, a missing object (ISO 32000-1 §7.3.10), a cycle or past the limit
+/// is absent: `f` gets a null, and `slot` is replaced by what `f` leaves
+/// there only if that is not null, so nothing is written through it.
 pub fn layer_node<T>(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
     slot: &mut Object,
     f: impl FnOnce(&mut BTreeMap<ObjId, Object>, &mut Object) -> T,
 ) -> T {
-    if let Object::Reference(r) = *slot {
-        let mut obj = staged
-            .remove(&r)
-            .or_else(|| load(r))
-            .unwrap_or(Object::Null);
-        let out = f(staged, &mut obj);
-        staged.insert(r, obj);
-        out
-    } else {
-        f(staged, slot)
+    use super::layer_chain::{Chain, chain};
+    match chain(load, staged, slot) {
+        Chain::Direct => f(staged, slot),
+        Chain::Indirect(ids) => {
+            let Some(&r) = ids.last() else {
+                return f(staged, &mut Object::Null);
+            };
+            let mut obj = staged
+                .remove(&r)
+                .or_else(|| load(r))
+                .unwrap_or(Object::Null);
+            let out = f(staged, &mut obj);
+            staged.insert(r, obj);
+            out
+        }
+        Chain::Absent => {
+            let mut obj = Object::Null;
+            let out = f(staged, &mut obj);
+            if !matches!(obj, Object::Null) {
+                *slot = obj;
+            }
+            out
+        }
     }
 }
 

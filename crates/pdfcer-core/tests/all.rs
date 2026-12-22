@@ -174,6 +174,7 @@ mod insert_pages_struct_dest;
 mod keep_line_weight;
 mod label_width;
 mod layer_edit;
+mod layer_value_shapes;
 mod leaked_page_state;
 mod line_ending_styles;
 mod line_interior;

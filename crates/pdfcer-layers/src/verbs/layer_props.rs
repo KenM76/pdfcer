@@ -13,6 +13,7 @@ use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 use pdfcer_session::signature_status::census;
 
+use super::layer_chain::{Values, edit_entry, set_membership, value_node};
 use super::layer_oc::edit_default_config;
 use super::layer_order::layer_node;
 use super::{LayerEditError, check_encryption};
@@ -72,22 +73,22 @@ pub(crate) fn commit_staged<H: SessionHost + ?Sized>(
 }
 
 /// The catalog id when `layer` is a registered group of this document, after
-/// the guards.
+/// the guards. `/OCProperties` and `/OCGs` are read through reference chains.
 pub(crate) fn require_layer(core: &SessionCore, layer: ObjId) -> Result<ObjId, LayerEditError> {
     layer_guard(core)?;
     let catalog_id = root_catalog(core)?;
-    let ocp = core
-        .value(catalog_id)
-        .and_then(Object::as_dict)
-        .and_then(|c| core.deref_dict(c.get(b"OCProperties")));
-    let registered = ocp
-        .as_ref()
-        .and_then(|o| core.deref(o.get(b"OCGs")))
-        .and_then(|a| {
-            a.as_array()
-                .map(|a| a.iter().any(|o| o.as_reference() == Some(layer)))
-        })
-        .unwrap_or(false);
+    let v = Values::new(core);
+    let none = Staged::new();
+    let entry = |d: Option<&Object>, key: &[u8]| {
+        d.and_then(Object::as_dict)
+            .and_then(|d| d.get(key))
+            .and_then(|o| v.resolved(&none, o))
+    };
+    let ocp = entry(core.value(catalog_id), b"OCProperties");
+    let registered = entry(ocp.as_ref(), b"OCGs").is_some_and(|a| {
+        a.as_array()
+            .is_some_and(|a| a.iter().any(|o| o.as_reference() == Some(layer)))
+    });
     if !registered || !matches!(core.value(layer), Some(Object::Dict(_))) {
         return Err(LayerEditError::LayerNotFound { id: layer });
     }
@@ -119,7 +120,8 @@ pub fn set_layer_properties<H: SessionHost + ?Sized>(
 /// Stage `edit` for `layer`: the group's own entries and the default
 /// configuration's `/ON`, `/OFF`, `/Locked` and `/AS`. Reads `staged` before
 /// the document, so a group staged earlier in the same command is edited,
-/// not re-read.
+/// not re-read. Values are reached and copied as [`super::layer_chain`]
+/// describes; a property already as asked writes nothing.
 pub(crate) fn stage_layer_edit(
     core: &SessionCore,
     catalog_id: ObjId,
@@ -127,12 +129,13 @@ pub(crate) fn stage_layer_edit(
     edit: &LayerEdit,
     staged: &mut Staged,
 ) {
-    let load = |id: ObjId| core.value(id).cloned();
+    let v = Values::new(core);
+    let load = |id: ObjId| v.load(id);
     let me = Object::Reference(layer);
     let mut group = Object::Reference(layer);
     layer_node(&load, staged, &mut group, |staged, g| {
         if let Object::Dict(g) = g {
-            edit_group_entries(&load, staged, g, edit);
+            edit_group_entries(&v, staged, g, edit);
         }
     });
     let touches_d = edit.visible_by_default.is_some()
@@ -145,40 +148,47 @@ pub(crate) fn stage_layer_edit(
     let mut catalog = Object::Reference(catalog_id);
     layer_node(&load, staged, &mut catalog, |staged, c| {
         let Object::Dict(c) = c else { return };
-        let mut ocp = c.get(b"OCProperties").cloned().unwrap_or(Object::Null);
-        layer_node(&load, staged, &mut ocp, |staged, o| {
-            let Object::Dict(o) = o else { return };
-            let mut d = o.get(b"D").cloned().unwrap_or(Object::Dict(Dict::new()));
-            layer_node(&load, staged, &mut d, |staged, d| {
-                let Object::Dict(d) = d else { return };
-                edit_default_config(&load, staged, d, &me, edit);
+        edit_entry(c, b"OCProperties", |ocp| {
+            value_node(&v, staged, ocp, |staged, o| {
+                let Object::Dict(o) = o else { return };
+                edit_entry(o, b"D", |d| {
+                    if !matches!(v.resolved(staged, d), Some(Object::Dict(_))) {
+                        // Table 101 makes `/D` required; one is created only
+                        // to hold a change.
+                        let mut fresh = Dict::new();
+                        edit_default_config(&v, staged, &mut fresh, &me, edit);
+                        if !fresh.is_empty() {
+                            *d = Object::Dict(fresh);
+                        }
+                        return;
+                    }
+                    value_node(&v, staged, d, |staged, d| {
+                        if let Object::Dict(d) = d {
+                            edit_default_config(&v, staged, d, &me, edit);
+                        }
+                    });
+                });
             });
-            o.insert(Name::from(b"D"), d);
         });
-        c.insert(Name::from(b"OCProperties"), ocp);
     });
 }
 
 /// The group dictionary's own `/Name`, `/Intent` and `/Usage` entries.
-fn edit_group_entries(
-    load: &dyn Fn(ObjId) -> Option<Object>,
-    staged: &mut Staged,
-    g: &mut Dict,
-    edit: &LayerEdit,
-) {
+fn edit_group_entries(v: &Values<'_>, staged: &mut Staged, g: &mut Dict, edit: &LayerEdit) {
     if let Some(name) = &edit.name {
-        g.insert(
-            Name::from(b"Name"),
-            Object::String(encode_text_string(name)),
-        );
+        let name = Object::String(encode_text_string(name));
+        let current = g.get(b"Name").and_then(|o| v.resolved(staged, o));
+        if current.as_ref() != Some(&name) {
+            g.insert(Name::from(b"Name"), name);
+        }
     }
     if let Some(intent) = edit.intent {
-        let current: Vec<Vec<u8>> = match g.get(b"Intent") {
+        let current: Vec<Vec<u8>> = match g.get(b"Intent").and_then(|o| v.resolved(staged, o)) {
             Some(Object::Name(n)) => vec![n.as_bytes().to_vec()],
             Some(Object::Array(a)) => a
                 .iter()
-                .filter_map(Object::as_name)
-                .map(|n| n.as_bytes().to_vec())
+                .filter_map(|o| v.resolved(staged, o))
+                .filter_map(|o| o.as_name().map(|n| n.as_bytes().to_vec()))
                 .collect(),
             _ => vec![b"View".to_vec()],
         };
@@ -192,50 +202,70 @@ fn edit_group_entries(
         (edit.export, &b"Export"[..], &b"ExportState"[..]),
     ] {
         if let Some(state) = state {
-            edit_usage(load, staged, g, (category, key), state.as_name());
+            edit_usage(v, staged, g, (category, key), state.as_name());
         }
     }
 }
 
-/// Set or clear one `/Usage` category's state entry.
+/// Set (`Some`) or clear (`None`) one `/Usage` category's state entry
+/// (Table 102). Clearing removes only the state key; a sub-dictionary or
+/// `/Usage` this edit leaves empty is removed with it.
 fn edit_usage(
-    load: &dyn Fn(ObjId) -> Option<Object>,
+    v: &Values<'_>,
     staged: &mut Staged,
     g: &mut Dict,
     (category, key): (&[u8], &[u8]),
     on_off: Option<&[u8]>,
 ) {
-    let mut usage = g
-        .get(b"Usage")
-        .cloned()
-        .unwrap_or(Object::Dict(Dict::new()));
-    layer_node(load, staged, &mut usage, |staged, u| {
-        let Object::Dict(u) = u else { return };
-        let Some(on_off) = on_off else {
-            u.remove(category);
-            return;
-        };
-        let mut sub = u
-            .get(category)
-            .cloned()
-            .unwrap_or(Object::Dict(Dict::new()));
-        layer_node(load, staged, &mut sub, |_, s| {
-            if let Object::Dict(s) = s {
-                s.insert(Name(key.to_vec()), Object::Name(Name::from(on_off)));
-            } else {
-                let mut d = Dict::new();
-                d.insert(Name(key.to_vec()), Object::Name(Name::from(on_off)));
-                *s = Object::Dict(d);
-            }
-        });
-        u.insert(Name(category.to_vec()), sub);
-    });
-    match &usage {
-        Object::Dict(u) if u.is_empty() => {
-            g.remove(b"Usage");
-        }
-        _ => g.insert(Name::from(b"Usage"), usage),
+    let fresh = |on_off: &[u8]| {
+        let mut d = Dict::new();
+        d.insert(Name(key.to_vec()), Object::Name(Name::from(on_off)));
+        d
     };
+    edit_entry(g, b"Usage", |usage| {
+        if !matches!(v.resolved(staged, usage), Some(Object::Dict(_))) {
+            if let Some(on_off) = on_off {
+                let mut u = Dict::new();
+                u.insert(Name(category.to_vec()), Object::Dict(fresh(on_off)));
+                *usage = Object::Dict(u);
+            }
+            return;
+        }
+        let before = usage.clone();
+        value_node(v, staged, usage, |staged, u| {
+            let Object::Dict(u) = u else { return };
+            edit_entry(u, category, |sub| {
+                if !matches!(v.resolved(staged, sub), Some(Object::Dict(_))) {
+                    if let Some(on_off) = on_off {
+                        *sub = Object::Dict(fresh(on_off));
+                    }
+                    return;
+                }
+                let before = sub.clone();
+                value_node(v, staged, sub, |staged, s| {
+                    let Object::Dict(s) = s else { return };
+                    let current = s.get(key).and_then(|o| v.resolved(staged, o));
+                    match on_off {
+                        Some(on_off) => {
+                            let want = Object::Name(Name::from(on_off));
+                            if current.as_ref() != Some(&want) {
+                                s.insert(Name(key.to_vec()), want);
+                            }
+                        }
+                        None => {
+                            s.remove(key);
+                        }
+                    }
+                });
+                if *sub != before && matches!(sub, Object::Dict(s) if s.is_empty()) {
+                    *sub = Object::Null;
+                }
+            });
+        });
+        if *usage != before && matches!(usage, Object::Dict(u) if u.is_empty()) {
+            *usage = Object::Null;
+        }
+    });
 }
 
 /// Body of `EditSession::add_layer`.
@@ -279,44 +309,40 @@ pub fn add_layer<H: SessionHost + ?Sized>(
     Ok(layer)
 }
 
-/// Append `layer` to `/OCProperties /OCGs` and to the root of `/D /Order`,
-/// creating either when absent (an absent `/Order` presents no groups).
+/// Append `layer` to `/OCProperties /OCGs` and to the root of `/D /Order`
+/// (Table 100, Table 101), reaching each through reference chains and
+/// copying a shared array first. An entry that is absent, or leads to no
+/// array or dictionary, is replaced by a direct value rather than written
+/// through. An absent `/Order` presents no groups (Table 101: its default in
+/// `/D` is the empty array), so it becomes `[layer]` and no earlier group is
+/// added to it.
 fn register_layer(core: &SessionCore, catalog_id: ObjId, layer: ObjId, staged: &mut Staged) {
-    let load = |id: ObjId| core.value(id).cloned();
+    let v = Values::new(core);
+    let load = |id: ObjId| v.load(id);
     let me = Object::Reference(layer);
-    let append = |staged: &mut Staged, slot: Option<&Object>| {
-        let mut list = slot.cloned().unwrap_or(Object::Array(Vec::new()));
-        layer_node(&load, staged, &mut list, |_, a| match a {
-            Object::Array(a) => a.push(me.clone()),
-            other => *other = Object::Array(vec![me.clone()]),
-        });
-        list
-    };
+    let dict_at =
+        |staged: &mut Staged, slot: &mut Object, f: &mut dyn FnMut(&mut Staged, &mut Dict)| {
+            if !matches!(v.resolved(staged, slot), Some(Object::Dict(_))) {
+                *slot = Object::Dict(Dict::new());
+            }
+            value_node(&v, staged, slot, |staged, o| {
+                if let Object::Dict(o) = o {
+                    f(staged, o);
+                }
+            });
+        };
     let mut catalog = Object::Reference(catalog_id);
     layer_node(&load, staged, &mut catalog, |staged, c| {
         let Object::Dict(c) = c else { return };
-        let mut ocp = c
-            .get(b"OCProperties")
-            .cloned()
-            .unwrap_or(Object::Dict(Dict::new()));
-        layer_node(&load, staged, &mut ocp, |staged, o| {
-            if !matches!(o, Object::Dict(_)) {
-                *o = Object::Dict(Dict::new());
-            }
-            let Object::Dict(o) = o else { return };
-            let ocgs = append(staged, o.get(b"OCGs"));
-            o.insert(Name::from(b"OCGs"), ocgs);
-            let mut d = o.get(b"D").cloned().unwrap_or(Object::Dict(Dict::new()));
-            layer_node(&load, staged, &mut d, |staged, d| {
-                if !matches!(d, Object::Dict(_)) {
-                    *d = Object::Dict(Dict::new());
-                }
-                let Object::Dict(d) = d else { return };
-                let order = append(staged, d.get(b"Order"));
-                d.insert(Name::from(b"Order"), order);
+        edit_entry(c, b"OCProperties", |ocp| {
+            dict_at(staged, ocp, &mut |staged, o| {
+                edit_entry(o, b"OCGs", |a| set_membership(&v, staged, a, &me, true));
+                edit_entry(o, b"D", |d| {
+                    dict_at(staged, d, &mut |staged, d| {
+                        edit_entry(d, b"Order", |a| set_membership(&v, staged, a, &me, true));
+                    });
+                });
             });
-            o.insert(Name::from(b"D"), d);
         });
-        c.insert(Name::from(b"OCProperties"), ocp);
     });
 }
