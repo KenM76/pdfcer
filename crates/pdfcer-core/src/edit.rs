@@ -318,7 +318,6 @@ use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
 use crate::forms::{self, ButtonKind};
-use crate::forms_author::{self};
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -5726,126 +5725,8 @@ impl EditSession {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
-
-        let Some(Object::Dict(mut dict)) = self.value(widget).cloned() else {
-            return Err(EditError::NotAWidget { id: widget.num });
-        };
-        if !matches!(dict.get(b"Subtype"), Some(Object::Name(n)) if n.as_bytes() == b"Widget") {
-            return Err(EditError::NotAWidget { id: widget.num });
-        }
-
-        // Already owned? Checked through the parsed form rather than by
-        // looking for a `/Parent`, because a merged field-widget that IS
-        // registered has no `/Parent` either — the two states are
-        // indistinguishable from the widget's own dictionary, and only the
-        // `/AcroForm` side can tell them apart.
-        let form = forms::parse_acroform(&self.graph());
-        if let Some(form) = &form
-            && form
-                .fields
-                .iter()
-                .any(|f| f.widgets.iter().any(|w| w.id == widget))
-        {
-            return Err(EditError::WidgetAlreadyOwned { id: widget.num });
-        }
-
-        // The name: the caller's, or the widget's own. A kid widget has
-        // neither, and that is the unrecoverable case.
-        let existing = match dict.get(b"T") {
-            Some(Object::String(bytes)) => Some(decode_text_string(bytes).text),
-            _ => None,
-        };
-        let final_name = match (name, existing.clone()) {
-            (Some(""), _) => return Err(EditError::FieldNameEmpty),
-            (Some(n), _) => n.to_owned(),
-            (None, Some(t)) if !t.is_empty() => t,
-            (None, _) => return Err(EditError::WidgetHasNoFieldIdentity { id: widget.num }),
-        };
-
-        // A PERIOD HERE WOULD AUTHOR A FIELD NOBODY CAN ADDRESS
-        // (`Pass 298.0`). This verb registers at the `/Fields` root, so the
-        // name it is handed becomes a TOP-LEVEL `/T` verbatim -- and
-        // §12.7.3.2 then makes the field's fully-qualified name that same
-        // dotted string, which every resolver splits on `.` before looking
-        // anything up. `Text.2` sends `fill_text_field`, FDF/XFDF import, a
-        // `/CO` entry and a reset-form `/Fields` array all hunting for a `2`
-        // inside a group named `Text`, finding the real terminal `Text`, and
-        // stopping. The field renders and accepts a click and cannot be named.
-        //
-        // The collision test immediately below does NOT catch it: it
-        // compares whole FQNs, and no existing field is called `Text.2`, so a
-        // dotted name passes it trivially. That is why this guard is its own
-        // check and not a tightening of that one.
-        //
-        // Reported by the consuming shell, which had verified that
-        // `place_new_field_deferred` really is the choke point for the six
-        // `add_*`/`paste` verbs and then asked the next question: is it the
-        // ONLY way a name reaches `/T`? It was not.
-        //
-        // NOT a silent repair -- no `.`-to-`_`, no dropping the prefix. The
-        // shell asked for that explicitly and it is right: a name the operator
-        // typed is a name he will look for again, and a field renamed behind
-        // his back is a field he reports as missing.
-        reject_dotted_partial(&final_name)?;
-
-        // §12.7.3.1: the fully qualified name IS the identity. A top-level
-        // field's FQN is just its `/T`, which is what a newly adopted widget
-        // gets, so comparing against every existing FQN is the right test —
-        // a nested `Address.City` cannot collide with a top-level `Address`.
-        if let Some(form) = &form
-            && (form
-                .fields
-                .iter()
-                .any(|f| f.fully_qualified_name == final_name)
-                || form
-                    .groups
-                    .iter()
-                    .any(|g| g.fully_qualified_name == final_name))
-        {
-            return Err(EditError::FieldNameTaken {
-                name: final_name.clone(),
-            });
-        }
-
-        let renamed = existing.as_deref() != Some(final_name.as_str());
-        let mut objects = Vec::new();
-        if renamed {
-            dict.insert(
-                Name::from(b"T"),
-                Object::String(encode_text_string(&final_name)),
-            );
-            objects.push(ObjectWrite {
-                id: widget,
-                before: self.core.state.get(&widget).cloned(),
-                after: Some(Object::Dict(dict.clone())),
-            });
-        }
-
-        // `/FT` is read AFTER any rename so the reported type is the one the
-        // adopted field will actually have. Absent is legal here and means
-        // the widget inherits its type — which, with no `/Parent`, means it
-        // has none. Reported rather than refused: a typeless field is a shape
-        // §12.7.3.1 permits and some producers emit, and refusing a document
-        // pdfcer can otherwise handle would be worse than saying so.
-        let field_type = match dict.get(b"FT") {
-            Some(Object::Name(n)) => Some(String::from_utf8_lossy(n.as_bytes()).into_owned()),
-            _ => None,
-        };
-
-        let had_acroform = form.is_some();
-        let (af, held) = self.acroform_register_write(widget, dr_fonts)?;
-        objects.push(af);
-        objects.extend(held);
-        Ok((
-            AdoptOutcome {
-                field_id: widget,
-                name: final_name,
-                field_type,
-                renamed,
-                acroform_created: !had_acroform,
-            },
-            objects,
-        ))
+        pdfcer_vector::verbs::adopt::adopt_plan(&self.core, widget, name, dr_fonts)
+            .map_err(EditError::from)
     }
 
     /// Edit one layer's properties: its name, whether it is visible when the
@@ -14192,47 +14073,6 @@ fn read_text_string_entry<G: crate::graph::ObjectGraph + ?Sized>(
         Object::String(bytes) => Some(decode_text_string(bytes).text),
         _ => None,
     }
-}
-
-/// Refuse a partial name containing a period (`Pass 298.0`).
-///
-/// One rule, one implementation, three callers — [`EditSession::rename_field`]
-/// has enforced it since `Pass 145.0`, and
-/// [`EditSession::adopt_widget`] and [`EditSession::sign`] join it here.
-///
-/// # Why these two needed their own guard rather than the existing choke point
-///
-/// The `add_*` and `paste_field` family all reach
-/// `place_new_field_deferred`, which splits the path and refuses there. These
-/// two do not go through it: they take an operator-typed name and write it
-/// into a **top-level `/T` verbatim**. The consuming shell verified that the
-/// choke point really is complete for the six verbs it covers, and then asked
-/// the next question — *is it the only way a name reaches `/T`?* It was not,
-/// and asking that question is the whole finding.
-///
-/// # What it prevents, which is NOT data loss
-///
-/// Neither verb appends to an existing field's `/Kids`; a pre-existing
-/// terminal `Text` survives an adopt of `Text.2` completely intact. What is
-/// produced instead is a field **nobody can address**: §12.7.3.2 makes its FQN
-/// that same dotted string, and every resolver splits on `.` first, hunts for
-/// a `2` inside a group `Text`, finds a terminal, and stops.
-///
-/// The whole-FQN collision test both verbs already run does not catch it —
-/// nothing existing is called `Text.2`, so a dotted name passes it trivially.
-///
-/// # Errors
-///
-/// [`forms_author::FormAuthorError::DottedPartialName`], reusing the variant
-/// `rename_field` raises so a consumer's error mapping needs no new arm — the
-/// shell asked for that by name, and it is why the variant's own message was
-/// generalised to describe the FIELD rather than a rename.
-fn reject_dotted_partial(partial: &str) -> Result<(), EditError> {
-    // Delegates since `Pass 299.0`. It used to test `contains('.')` itself,
-    // which was the period rule and only the period rule -- so `adopt_widget`
-    // and `sign` accepted `"a..b"` where `rename_field` refused it. One
-    // predicate, three enforcement sites, and now an askable one too.
-    forms_author::validate_partial_name(partial).map_err(Into::into)
 }
 
 use pdfcer_text_edit::verbs::splice::DecoupledContent;

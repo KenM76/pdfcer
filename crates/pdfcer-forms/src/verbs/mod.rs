@@ -311,6 +311,12 @@ pub enum FieldRefusal {
     NotAWidget {
         id: u32,
     },
+    WidgetAlreadyOwned {
+        id: u32,
+    },
+    WidgetHasNoFieldIdentity {
+        id: u32,
+    },
     RadioGroupUsesPositionalOpt {
         fqn: String,
     },
