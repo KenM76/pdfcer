@@ -3417,117 +3417,13 @@ impl EditSession {
         annot_id: ObjId,
         target: &crate::annot::Annotation,
     ) -> Result<(), EditError> {
-        // §12.5.3 Table 165 bit 8 — the only clause in ISO 32000-1 that
-        // constrains this verb directly. Its message names the flag,
-        // because `LockedContents` (bit 10) looks identical from a menu and
-        // explicitly "does not restrict deletion".
-        // IS THIS OBJECT ACTUALLY AN ANNOTATION? (`Pass 190.1`)
-        //
-        // Nothing above this line asked. The guards test `/F` bit 8, `/TrapNet`
-        // and `/Widget` — all questions about *what kind of annotation* it is,
-        // none about whether it is one at all. `annot::page_annotations`
-        // accepts any `/Annots` entry that resolves to a dictionary, which is
-        // the right posture for a READER (§10 fail-clean: an odd entry should
-        // not cost the operator the page) and the wrong one for a DELETION.
-        //
-        // Found by `fuzz/fuzz_targets/annot_delete_sequence.rs` within seconds
-        // of that target first existing. The reduced input is 173 bytes and
-        // the shape is one line long: a page whose `/Annots` names the
-        // **document catalog**.
-        //
-        // `delete_annotation` deleted the catalog, returned `Ok`, and produced
-        // a file with no page-tree root — caught only by
-        // `debug_assert_page_tree_still_walks`, which is compiled out of the
-        // build operators run. A second signature from the same site was
-        // `BadKid`: the same bug with a page-tree node in `/Annots` instead.
-        //
-        // THIS IS `Pass 185.1`/`185.2` IN A SECOND CARRIER, and the
-        // repetition is the point. There, an `/AcroForm` `/Fields` named an
-        // object that was also a `/Page`; here, a page's `/Annots` does. The
-        // general fact is that **an entry in a structural array is not
-        // necessarily the kind of object that array is for**, and every
-        // deletion verb that trusts one has this defect until it is told not
-        // to. `refuse_if_in_page_tree` was written for the form half and was
-        // never called from the annotation half — the fix existed and the
-        // second caller did not.
-        //
-        // Refused rather than repaired, for the reason `185.1` gives at
-        // length: pdfcer would have to decide which of two things the object
-        // really is, and the file says both. A refusal naming the collision
-        // leaves the operator a document they can look at.
-        self.refuse_if_in_page_tree("the annotation", &[annot_id])?;
-        if self
-            .acroform_id()
-            .into_iter()
-            .chain(
-                self.core
-                    .trailer
-                    .get(b"Root")
-                    .and_then(Object::as_reference),
-            )
-            .any(|structural| structural == annot_id)
-        {
-            return Err(EditError::AnnotationObjectIsStructural {
-                id: annot_id,
-                what: "the document catalog",
-            });
-        }
-        // `/Type` is OPTIONAL on an annotation dictionary in practice, so its
-        // absence proves nothing and is not tested. Its PRESENCE naming
-        // something else is decisive, and it is the cheap half of this guard —
-        // the page-tree walk above cannot see a `/Catalog` that no page tree
-        // reaches, nor a `/Pages` node orphaned from the root.
-        if let Some(Object::Dict(d)) = self.value(annot_id)
-            && let Some(Object::Name(ty)) = d.get(b"Type").map(|o| self.graph().resolve(o).clone())
-        {
-            let what = match ty.0.as_slice() {
-                b"Catalog" => Some("the document catalog"),
-                b"Pages" => Some("a page-tree node"),
-                b"Page" => Some("a page"),
-                _ => None,
-            };
-            if let Some(what) = what {
-                return Err(EditError::AnnotationObjectIsStructural { id: annot_id, what });
-            }
-        }
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: target.subtype_label(),
-            });
-        }
-        // §12.5.6.21: prepress output state with a positional `shall`, not
-        // markup. See the error's doc comment.
-        if target.subtype == b"TrapNet" {
-            return Err(EditError::AnnotationIsTrapNet { id: annot_id });
-        }
-        // Refused, not routed — widget-or-whole-field is the caller's
-        // choice. See the error's doc comment.
-        if target.is_widget() {
-            let name = crate::forms::parse_acroform(&self.graph())
-                .and_then(|form| {
-                    form.fields
-                        .iter()
-                        .find(|f| f.widgets.iter().any(|w| w.id == annot_id))
-                        .map(|f| f.fully_qualified_name.clone())
-                })
-                .unwrap_or_else(|| "(unresolved)".to_owned());
-            return Err(EditError::AnnotationIsWidget { id: annot_id, name });
-        }
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()
+        Ok(
+            pdfcer_forms::verbs::annot_delete_guard::annotation_deletion_guards(
+                &self.core, annot_id, target,
+            )?,
+        )
     }
 
-    /// Whether this annotation is a **ce dimension**, asked two ways because
-    /// they fail in opposite directions: the `/IT` dimension intents (or a
-    /// `/PCMeasureKind` form) survive a sidecar from a newer build or
-    /// stripped by another product; the `/PieceInfo` sidecar survives a third
-    /// party rewriting `/IT`, which is only a hint of intent (§12.5.2).
-    /// Either "yes" refuses the restyle and signposts
-    /// [`crate::edit::DimensionsMut::set_dimension_style`]: a false positive costs a signpost, a
-    /// false negative a measurement.
     fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
         markup_style::is_ce_dimension(&self.core, annot_id, current)
     }
@@ -4246,10 +4142,6 @@ impl EditSession {
         Ok(pdfcer_annot::verbs::remove_from_annots(
             &self.core, updated, remove,
         ))
-    }
-
-    fn acroform_id(&self) -> Option<ObjId> {
-        pdfcer_forms::verbs::acroform_id(&self.core)
     }
 
     /// Allocate the next object number for a created object, advancing the
