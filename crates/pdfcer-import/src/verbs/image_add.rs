@@ -2,8 +2,8 @@
 //! `add_image` verb and the disclosures it reports.
 
 use super::place::{PlaceFault, PlaceGate, PlaceHost, alloc, created, length_dict, page_at};
-use crate::image_import::ImportedImage;
 use crate::image_author::{ImageAuthorDisclosures, ImageAuthorOutcome, ImageFit, NewImage};
+use crate::image_import::ImportedImage;
 use pdfcer_model::PdfVersion;
 use pdfcer_model::object::{ObjId, Object, Stream};
 use pdfcer_model::page_tree::{PageSlot, Rect};
