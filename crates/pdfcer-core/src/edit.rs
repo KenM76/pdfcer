@@ -218,10 +218,7 @@ use pdfcer_vector::page_memo::PageModelKey;
 use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
-use pdfcer_vector::verbs::paste::{
-    self, dropped_keys_disclosure, pasted_dropped_keys, unsupported_paste_reason,
-    unthreaded_reply_disclosure,
-};
+use pdfcer_vector::verbs::paste;
 use pdfcer_vector::verbs::review_markup;
 use pdfcer_vector::verbs::surgery;
 mod apply_fixup;
@@ -1850,42 +1847,6 @@ impl EditSession {
         at: crate::vector::Matrix,
     ) -> Result<(PasteOutcome, Vec<crate::dimension::Resolved>), EditError> {
         paste::paste_objects_unlayered(self, page_index, clip, at).map_err(EditError::from)
-    }
-
-    /// The shared skeleton of the three 9c-min vector edits: guard, locate
-    /// the page's first content stream, decompose the **base** content, let
-    /// `plan` produce the rewritten content bytes, then stage them as one
-    /// undoable [`text_edit_command`](Self::text_edit_command) command (the
-    /// SAME staging + minimal-diff + objstm-promotion path text edit uses, so
-    /// the writer handles the §5.7/§5.9 promotion for free and the byte
-    /// contract is inherited).
-    ///
-    /// Decomposing the **session-current** content (this session's staged
-    /// stream if the page has already been rewritten, else the base) is what
-    /// makes `object_index` line up with the caller that supplied it: the GUI
-    /// object provider decomposes `session.view()`, i.e. the edited revision
-    /// (decision 018, Pass 17.0), and the CLI's fresh load has no session edits
-    /// so the two agree by definition. It is also what makes successive vector
-    /// edits ACCUMULATE, through the same [`Self::current_page_content`] helper
-    /// [`Self::edit_text`] uses.
-    ///
-    /// This previously read the base unconditionally and refused once a page
-    /// had been touched. See the comment at the read site for why that was
-    /// backwards.
-    /// The destination page's identity, resolved resources, and a
-    /// [`PastePlan`](crate::vector::PastePlan) — the ONE body
-    /// [`Self::paste_objects`] and [`Self::paste_preview`] share.
-    ///
-    /// `&self` by signature and by behaviour: it allocates no object number,
-    /// stages no bytes and commits nothing. Everything that mutates lives in
-    /// the verb, after this returns.
-    fn plan_paste_at(
-        &self,
-        page_index: usize,
-        clip: &crate::vector::ObjectClip,
-        at: crate::vector::Matrix,
-    ) -> Result<(crate::vector::PastePlan, ObjId, Dict), EditError> {
-        Ok(paste::plan_paste_at(&self.core, page_index, clip, at)?)
     }
 
     /// Resolve a multi-leaf selection to the in-form object indices it names;

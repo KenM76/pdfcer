@@ -81,7 +81,7 @@ impl<'a> Objects<'a> {
     /// (`Pass 120.0`).
     ///
     /// `&self`, side-effect-free, and **sharing one body with the verb** —
-    /// both call [`EditSession::plan_paste_at`], so `preview(..).is_ok()` *is* the
+    /// both call `pdfcer_vector::verbs::paste::plan_paste_at`, so `preview(..).is_ok()` *is* the
     /// predicate and a preview that says yes where the paste then refuses is
     /// not a reachable state. Same shape as [`Self::transform_preview`] and
     /// `vertex_edit_preview`, for the same stated reason: a verb with no
@@ -100,36 +100,12 @@ impl<'a> Objects<'a> {
         clip: &crate::vector::ObjectClip,
         at: crate::vector::Matrix,
     ) -> Result<PasteOutcome, EditError> {
-        let this = self.session;
-        let (plan, _page_id, _resources) = this.plan_paste_at(page_index, clip, at)?;
-        // The annotation half is COUNTED, not planned: `add_markup` and
-        // `add_dimension` are the authoring path and both are `&mut self`, so a
-        // preview cannot run them. What a preview owes is the count and the
-        // refusals, and both are derivable from the clip alone -- which is why
-        // the unsupported-kind disclosure is built here rather than only in the
-        // verb, and why the two produce the same strings.
-        let mut annotations_pasted = 0u64;
-        let mut disclosures = Vec::new();
-        for annotation in &clip.annotations {
-            match annotation {
-                crate::vector::ClipAnnotation::Unsupported { subtype } => {
-                    disclosures.push(unsupported_paste_reason(subtype));
-                }
-                _ => annotations_pasted += 1,
-            }
-        }
-        disclosures.extend(unthreaded_reply_disclosure(clip));
-        let dropped_keys = pasted_dropped_keys(clip);
-        disclosures.extend(dropped_keys_disclosure(&dropped_keys));
-        Ok(PasteOutcome {
-            objects_pasted: plan.items as u64,
-            annotations_pasted,
-            resources_added: plan.resources.len() as u64,
-            bbox: plan.bbox,
-            replies_unthreaded: clip.replies_unthreaded,
-            dropped_keys,
-            disclosures,
-        })
+        Ok(pdfcer_vector::verbs::paste::paste_preview(
+            &self.session.core,
+            page_index,
+            clip,
+            at,
+        )?)
     }
 }
 
