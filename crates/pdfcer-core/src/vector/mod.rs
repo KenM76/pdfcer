@@ -46,5 +46,3 @@ pub use pdfcer_vector::{
 pub(crate) use pdfcer_vector::group::{ResourceKey, form_box, inlined, plan_group};
 pub(crate) use pdfcer_vector::rename;
 pub(crate) use pdfcer_vector::restack::GsResources;
-pub(crate) use pdfcer_vector::snap_annot::OutlineKind;
-pub(crate) use pdfcer_vector::snap_page::is_hidden as annotation_is_hidden;
