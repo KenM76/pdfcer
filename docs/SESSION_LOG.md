@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1958th filing) — `e60cdea2` dead-code fix under `--no-default-features`
+
+- `e60cdea2` drops the signing-only `acroform_register_write` delegator from core `edit/form_handle/kernel.rs`; the signing host calls `pdfcer_forms::verbs::author_kernel::acroform_register_write` directly. Fixes CI run 51016844379 (clippy `-p pdfcer-cli --no-default-features`). Bullet added to the `Pass 910.0` ROADMAP entry; `FEATURES.md` unchanged (`xc: none`, "dead-code fix"). No shell; engineer-reported.
+- **Lesson:** the pre-push sweep ran workspace clippy with all features only. A `pub(crate)` item whose only caller is behind a feature gate goes dead under `--no-default-features`, so the sweep must also run the no-default-features CLI clippy job CI runs.
+
 ## 2026-12-22 (1957th filing) — `Pass 911.0` SHIPPED, `add_image` to `pdfcer-import`
 
 **Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
