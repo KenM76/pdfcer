@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 909.0 — three more core moves out of `pdfcer-core`, `EditError` gets its own crate — SHIPPED `f234d9d7` (fast-forwarded onto `x-filing`), 2026-12-22 (1952nd filing; crate moves, no capability)
+
+**Verdict.** Stamp collection reader, off-canvas scan and `EditError` left `pdfcer-core`; core re-exports `EditError` unchanged, `EditSession` verbs unchanged. Core production lines **47,070 -> 41,984** (47,070 - 41,984 = -5,086).
+- `40486b90` stamp collection reader -> `pdfcer-annot` (pure `plan_stamp_names` moved; `name_stamp_pages` stays in core).
+- `62d4a015` + `4336cbf8` off-canvas scan -> `pdfcer-redact`; adds a `pdfcer-redact -> pdfcer-vector` layering edge. **`62d4a015` is a rename only and does not build alone; `4336cbf8` completes it.**
+- `98da01e3` `EditError` (~3,300 lines) -> NEW crate `pdfcer-edit-error` (README, robustness test, CI and crate-layering entries; its own tier between the feature crates and the renderer). Holds every `From<feature error> for EditError` impl plus two reverse impls the orphan rule forced out of core (`From<EditError> for SignApplyError`, `From<EditError> for PlaceTextError`). Structure-baseline debt moved with the code; `tools/check-core-api-verbs.py` now counts `EditError` variants in the new crate.
+- `f234d9d7` clippy (`arithmetic_side_effects` on the stamp reader) and rustfmt.
+- **Verification:** annot, redact, edit-error and core: 4,622 passed, 0 failed; CLI `--test all` 1,237 passed, 2 ignored. Workspace clippy `-D warnings`, rustfmt, all `tools/check-*.py`, `cargo doc` link check, `cargo tree -p pdfcer-core` clean. CLI A/B (pre `a7a21678` vs post): 621 runs of stamp-list, stamp-pack, extract-region, redact-apply incl. page-out-of-range error paths; 987 files (366 PDFs) byte-identical incl. stdout/stderr and exit codes.
+- **Remaining core work (recorded):** markup annotation authoring in `edit.rs` (~1,500 lines) needs host traits over `EditSession` internals; the small `edit/` files (hairlines, format_batch, printer_marks, bake_appearances, widget_angle, pdfua_fix, optimize, decoration_refresh, history_transfer, node_shape) are already thin delegators; PDF/A / X / UA conversion, content marking, form groups, regions remain entangled; `editable.rs` blocked on shared machinery. Next batch: `Pass 910.0`.
+- **`FEATURES.md`: unchanged** (crate moves only; no capability change).
+
 ### Pass 907.0 — four more core moves out of `pdfcer-core` — SHIPPED `4b9ea3ee` (merge of `pass907`), 2026-12-22 (1951st filing; crate moves, no capability)
 
 **Verdict.** Four feature bodies left `pdfcer-core` for crates that own them; old core paths re-export, `EditSession` verbs unchanged. Core production lines **48,316 -> 47,070** (-1,246).
@@ -449,16 +460,6 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Commits:** `e14fa145` layer order, /OC planners and layer plans into `pdfcer-attach` (`AttachEditError` gains `LayerInMembership`, `LayerHasWidget`, `LayerContentNotRewritable`, each mapped one-for-one into core's error); `79254b0f` `MarkupNote` and `MarkupStyleSupport` into `pdfcer-annot` (new `MarkupDateError` maps to `EditError::MarkupDateMalformed`); `24334dcc` lint fixes; `f470c0d8` doctest path; `cecde497` baseline lowered to the merged sizes.
 - **Measured not worth moving:** layer staging verbs; `MarkupOptions` (depends on `HandSignatureError`); page insert / merge (about 1,400 lines tied to session import and carry helpers); `add_image`; the search scan verbs. Splitting the `EditError` and `edit.rs` test modules was reverted: it would have created files over 800 lines.
 - **A/B (engineer-reported):** 44 cases, all identical. Core production lines are filed jointly with `867.0` below.
-- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
-
-### Pass 867.0 — form-field authoring moves into `pdfcer-forms` (`X161`) — SHIPPED `94c3617a`, `cb316847`, `3983b0c4`, `4eef2b75`, `83df93be`, `5fd5abd3`, `91daa5f7`, `a0d271f7`, `ed0a3f0c`, `c10e2c2d` (10 commits), 2026-12-15 (1930th filing); released in `v0.197.0`
-
-Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted earlier as in flight; no decision minted. Public paths unchanged.
-- **Commits:** `94c3617a` text, check, radio, push and choice authoring; `cb316847` `insert_fields` pure helpers; `3983b0c4` `field_paste` helpers; `4eef2b75` lint, doc and gate-path fix-up; `83df93be` `place_new_field_deferred` stays inside its baseline; `5fd5abd3` `author_spec` split into per-request files; `91daa5f7` `author_kernel` split, three fns under 80 lines; `a0d271f7` the five `add_*` verbs share finishing helpers (`add_choice_field` 180 -> 83 lines); `ed0a3f0c` `FormEditError` conversion is 80 lines and its baseline entry is removed; `c10e2c2d` doc link.
-- **Recorded plainly:** the worker's first version grew eight baselined functions and added two oversize files; a fix-up split them with no baseline raises.
-- **Stayed in core:** `xfa_materialize` (no fixture exists for its success path).
-- **A/B (engineer-reported):** 149 cases; only the 23 encrypted-output cases differ, which is noise equal to before-vs-before.
-- **Numbers (867.0 + 869.0 merged):** core production lines 75,482 -> **69,697** (-5,785 = 75,482 - 69,697).
 - **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
 
 ## Next up

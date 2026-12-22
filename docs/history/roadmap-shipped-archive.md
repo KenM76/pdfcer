@@ -2,6 +2,16 @@
 
 Shipped entries moved out of `docs/ROADMAP.md` by `tools/check-session-hygiene.py --archive`, newest first. Grep it; do not read it.
 
+### Pass 867.0 — form-field authoring moves into `pdfcer-forms` (`X161`) — SHIPPED `94c3617a`, `cb316847`, `3983b0c4`, `4eef2b75`, `83df93be`, `5fd5abd3`, `91daa5f7`, `a0d271f7`, `ed0a3f0c`, `c10e2c2d` (10 commits), 2026-12-15 (1930th filing); released in `v0.197.0`
+
+Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted earlier as in flight; no decision minted. Public paths unchanged.
+- **Commits:** `94c3617a` text, check, radio, push and choice authoring; `cb316847` `insert_fields` pure helpers; `3983b0c4` `field_paste` helpers; `4eef2b75` lint, doc and gate-path fix-up; `83df93be` `place_new_field_deferred` stays inside its baseline; `5fd5abd3` `author_spec` split into per-request files; `91daa5f7` `author_kernel` split, three fns under 80 lines; `a0d271f7` the five `add_*` verbs share finishing helpers (`add_choice_field` 180 -> 83 lines); `ed0a3f0c` `FormEditError` conversion is 80 lines and its baseline entry is removed; `c10e2c2d` doc link.
+- **Recorded plainly:** the worker's first version grew eight baselined functions and added two oversize files; a fix-up split them with no baseline raises.
+- **Stayed in core:** `xfa_materialize` (no fixture exists for its success path).
+- **A/B (engineer-reported):** 149 cases; only the 23 encrypted-output cases differ, which is noise equal to before-vs-before.
+- **Numbers (867.0 + 869.0 merged):** core production lines 75,482 -> **69,697** (-5,785 = 75,482 - 69,697).
+- **Delivered:** architecture only. `FEATURES.md`: no row edited; `xc: none "internal crate move, no behaviour change"`.
+
 ### Pass 868.0 — option and outcome types leave `edit.rs` for five crates, the first breakup of the file (`X161`) — SHIPPED `e9065c81`, `2b856744`, `56d27199`, `b1d6a0b0`, `7011b6ec`, `d0d9f100`, `79840c91`, `e6ede070`, `aceea9fe`, `bbb6116b` (10 commits), 2026-12-14 (1929th filing); released in `v0.197.0`
 
 Engineer-reported; this role checked no git state beyond the hashes the engineer gave (no shell), and no CI or backups. Minted and shipped in one filing; no decision minted (next free 236). Reasoning is in the commit messages. All types re-exported from `pdfcer_core::edit`, so public paths are unchanged. No verb bodies moved: every `impl EditSession` stays, as does anything with core-private dependencies. Cited hashes are main-line only.

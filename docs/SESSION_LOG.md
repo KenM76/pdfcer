@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1952nd filing) — `Pass 909.0` SHIPPED, three core moves
+
+**Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
+- `Pass 909.0` tip `f234d9d7`: stamp collection reader -> `pdfcer-annot`; off-canvas scan -> `pdfcer-redact` (`62d4a015` rename-only, does not build alone; `4336cbf8` completes); `EditError` -> new crate `pdfcer-edit-error` (`98da01e3`). Core production 47,070 -> 41,984 lines. 4,622 + 1,237 tests pass; all gates clean; CLI A/B 621 runs, 987 files byte-identical. Detail in the `ROADMAP.md` entry.
+- **Flag for engineer:** `docs/core-api/02-editing-and-saving.md:5635` names `pdfcer_core::edit::EditError` (a `downcast_ref` path); still resolves via the core re-export, but the defining crate is now `pdfcer-edit-error`. No line says `EditError` is defined in core.
+- **`FEATURES.md`: no change** (crate moves only). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
+**Still in flight:** remaining core moves (see ROADMAP entry). **For next session:** next free Pass `910.0`.
+
 ## 2026-12-22 (1951st filing) — `Pass 907.0` SHIPPED, four core moves
 
 **Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
