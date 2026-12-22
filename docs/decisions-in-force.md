@@ -1,0 +1,240 @@
+# Decisions in force — digest
+
+A one-line-per-decision digest of the architecture decision log (`docs/ARCHITECTURE.md` §12, `docs/history/architecture-decisions-before-2026-09.md`, `docs/decisions/NNN-*.md`). Read this INSTEAD of the log; the log is append-only and untouched.
+It lists every decision number 001–235. Numbers 034 and 179 have no record in the log. To get the detail, grep the full log by number (e.g. `decision 113`).
+
+- **001** — pdfce-core is built from scratch; oxidize-pdf is reference-only, never a shipping dependency, fork or vendor.
+- **002** — User-facing strings live in a per-front-end English string catalog of `pub fn`s, under eight discipline rules.
+- **003** — Distribution posture: cross-platform scope and update mechanism; see log. Amended in place for R15's user-state folder name.
+- **004** — Text-rendering font strategy for pdfce-render, chosen among font-parser crates; see log. Default amended by 176 (opt-in only).
+- **005** — Image-codec strategy for the remaining PDF filters (JPEG, LZW and others); see log.
+- **006** — DCTDecode never applies an "Adobe CMYK inversion"; the APP14 transform byte only selects the Table 13 colour transform.
+- **007** — Next major subsystem after read/render is the writer plus editing; sequence set by what each is a precondition for.
+- **008** — Next subsystem after read, write, edit, extract; Pass order fixed by precondition ranking.
+- **009** — Embedded PDF JavaScript is never executed (posture A); a hollow-shall reading was retracted. Authoring boundary moved by 107.
+- **010** — Vector/drawing-parity editing stays the highest-value next investment; accumulated debt did not change decision 008's priority.
+- **011** — First beta is a scaled measurement/dimensioning tool, built on selection, snapping and basic vector editing, in five slices.
+- **012** — Operator-supplied fonts for non-embedded text arrive by font folder first (GUI list, CLI `--font-dir`); a registry later.
+- **013** — Xref recovery ships as two sequenced Passes, strict-load audit first, rebuild-by-scan second.
+- **014** — In-place text editing is surgery under incremental save, not a forced full rewrite; amended by 015 (reflow, fast-follow ladder).
+- **015** — FF-A: within-block offline reflow is an explicit, reviewable re-wrap with greedy breaking; justified alignment included. Amends 014.
+- **016** — Text-handling parity follows the FF-* ladder; FF-D adds new text as real page content. Amends 014 §5.3.
+- **017** — Dockable multi-panel GUI with a two-compartment vertical panel list; `egui_tiles` adopted by same-day amendment.
+- **018** — The canvas renders the edited document, not the on-disk original.
+- **019** — FF-H: direct text-state formatting (`Tc`/`Tz`/`Ts`, super/subscript), synthetic bold/italic, gated on `Tw` evidence.
+- **020** — Form-field authoring: field-identity model, XFA scope, slice order, tab order; dynamic XFA scope reversed by 204.
+- **021** — FF-C font subsetting adds new subset resources from a donor face; it never modifies an existing program. Amended by 172.
+- **022** — Annotations are selectable on the canvas through one composite hit-test provider; `TargetId` becomes a two-variant enum. Amended by 023.
+- **023** — Object tool navigates structural containers (form XObjects and similar) as levels; amends 022; amended by 025.
+- **024** — Ribbon command surface; the floating Accept/Reject box ends; accept/reject narrowed. Extends 017.
+- **025** — narrowed by 028: unified level ladder with a subpath rung, reconciling 023's container model with shipped Passes.
+- **026** — Linear ce-dimension geometry (axis-aligned line, offset, extension lines) and ANSI-vs-ISO standards; one question left to operator.
+- **027** — Refuse what has no good reading; disclose what has one; edits return disclosures through a structured channel.
+- **028** — Node rung made visible: marks, handles, hit priority, breadcrumb, clip gate. Amends 025 §4, §7.2, §11.
+- **029** — One session over the whole workspace; sessions are not partitioned by crate. Outcome: no change.
+- **030** — Plugin system: build nothing now; name what would foreclose it.
+- **031** — Implicit commit stops at operator manipulation versus pdfce inference; extends 024 §4.4.
+- **032** — Vector-scale mechanism (wrap in `cm` versus rewrite operands) was OPENED not decided.
+- **033** — GUI usability gap and workspace that cannot act on what it shows; operator questions answered in §8; see log.
+- **034** — No record found in the log; see log.
+- **035** — DXF export is a write-only path out of the core's vector page-objects model, claimed by citation; see log.
+- **036** — Reader-parity sweep: pdfce was audited against Reader behaviour; see log for findings.
+- **037** — `/BaseState /OFF` is measured, not assumed: the "registered only" reading is confirmed against the installed Acrobat.
+- **038** — `/BaseState` propagation reconciled: Table 101 and §8.11.4.5 b) do not disagree; corrects wording in 037.
+- **039** — `aes`/`cbc` accepted as the core's first dependency where the no-dependency lever does not exist. (File 039-overlay-wrap.md is the overlay rule, see 166.)
+- **040** — `print_render_options` is the single shared builder of print render policy; no second construction site.
+- **041** — `DeviceGeometry::from_caps`/`for_orientation` replace `From<&PrinterCaps>`; the un-rotated device view is unreachable.
+- **042** — At most one confirmation dialog is ever pending; that invariant keeps Escape from wedging the app.
+- **043** — A dependency-graph check proves absence of a dependency class only; the target must still be cross-target compile-checked.
+- **044** — `/Perms` mismatch is reported, never refused and never silently substituted.
+- **045** — A non-ASCII `/R` 5 password is attempted, never refused; skipping SASLprep can only yield a false "wrong password".
+- **046** — Unembedding strips the §9.6.4 subset tag from `/BaseFont` and `/FontName` together, by default.
+- **047** — `/CIDSet` and `/CharSet` are removed together with the embedded program they describe.
+- **048** — A font's `/Subtype` may be re-declared `/Type1` to `/TrueType` on embed only inside Synthesise under three named conditions.
+- **049** — `/Encoding` is pinned as a full `/Differences` array whenever Synthesise authors a dictionary that carried none.
+- **050** — Embedding blocks on any shared `/FontDescriptor`; deliberately asymmetric with unembed's sharing rule.
+- **051** — The symbolic-font guard targets the mapping (§9.6.6.4 Branch B), not symbolic fonts as a class.
+- **052** — Composite/CID (`Identity-H`) and Type 3 fonts are refused by name, for two unrelated reasons.
+- **053** — The §9.9 `fsType` embedding-permission check is enforced against every candidate donor despite being a `should`.
+- **054** — The GUI answers `--help`/`--version` itself, hand-parsed without `clap`, capped at three answers.
+- **055** — Optional capabilities are stripped by a workspace-root Cargo feature; shells forward it; CI asserts the capability.
+- **056** — ce-dimension style cascade is three tiers with one `Option` per property; scale deliberately not cascaded.
+- **057** — ce-dimension tolerance adds the tenth and eleventh cascade properties; seven reference types ship, six omissions stated.
+- **058** — A shell crate this repo owns may be replaced by an externally developed one; the crate-boundary invariant is the interface.
+- **059** — The commit point is Save; inferred content renders exactly as saved content will, with no provisional marking.
+- **060** — Region rasterisation: guard bounds the output pixmap, do not tile (measured 9x worse); cost model fixed.
+- **061** — No-network becomes a two-scope rule: engine enforced, shells allowed; the capability is strippable. Re-scopes the old absolute.
+- **062** — Markup authoring has exactly one entry point; the general `add_markup_appearance` escape hatch is refused.
+- **063** — Render-side shading is split out of 007's edit-side fold-in; rendering needs no gradient object model.
+- **064** — pdfce owns compositing; `iccce` owns colour conversion (profiles, transforms). The boundary between them is fixed.
+- **065** — Radial shading `s`-circles are painted on their circumference (ISO 32000-2 "on"), never as a filled disc.
+- **066** — A spec-governed computation is never routed to a dependency whose output is unverified against the standard.
+- **067** — The cross-target compile-check gate guarantees only what it type-checks; `pdfce-fetch` excluded because build scripts run.
+- **068** — Transparency groups composite into a page-sized offscreen buffer with graphics state reset at entry.
+- **069** — Overprint is simulated per paint by reconstructing CMYK from RGB through an exact-inverse round trip.
+- **070** — A soft mask is multiplied into the clip, not threaded as a second mask through every paint site.
+- **071** — A display list is keyed on `(page, epoch, scale)` and refuses a mismatch; an unrecordable page is refused, not approximated.
+- **072** — Page labels on insert deliberately diverge from Acrobat's static overwrite; later extended (merge, insert, delete, reorder, extract).
+- **073** — `FEATURES.md`'s `gui` column tracks the separate GUI project, not the in-repo shell, and its header says so.
+- **074** — `DimensionKind`/`DimensionRecord` give up `Copy` for the `Perimeter` variant; the id-reference alternative was declined.
+- **075** — The writer's model of a structure lives beside the reader's, not beside the verb that uses it.
+- **076** — Editing in a shared form XObject is edit-in-place, disclosed; copy-on-write is not the default. Extended by 112.
+- **077** — pdfce owns compositing arithmetic; `tiny_skia` only scan-converts for group composites; blending space drives transparency panels.
+- **078** — The blending colour space belongs to group nesting on the `Interpreter`, not graphics state; colorant buffer rescoped to conformance.
+- **079** — The colorant buffer engages only on a page whose group declares a subtractive blending space; conformance, not caution.
+- **080** — Threading is gated at compile time on the target, not only by a runtime setting, because wasm `cargo check` passes anyway.
+- **081** — A `DisplayList` carries page box and rotation so region geometry has exactly one `f64` entry point.
+- **082** — pdfce-render skips work only where skipping is exact; a raster-changing speed-up is the operator's decision.
+- **083** — A lossy render option rides in `RenderOptions`, defaults off, with its own metrics key distinct from exact skips.
+- **084** — Where a second render path cannot meet a precision contract, it refuses on the first path's own predicate and the caller falls back.
+- **085** — A page group with no `/CS` infers its blending space from `/OutputIntent` by default, via a `page_blend_space_source` setting.
+- **086** — `/BrotliDecode` is implemented read-only against the PDF Association extension; the write side was deferred.
+- **087** — The `Pass 122.7` residual is not a calibration error; pdfce will not refit `cmyk_table.rs`; the fix is a conformant transform.
+- **088** — R54 gains a dispatch allow-list: a trigger fires only if its action subtype is on the safe list; others refused by name.
+- **089** — The allocation-ceiling rule concerns untrusted input, so an operator-set bound is uncapped, paired with fallible allocation. Refined by 227.
+- **090** — "Always push" grants standing authority for the push half of rule 8, not release and not any push rewriting or leaving `main`.
+- **091** — A reading API publishes placement, not provenance; where a scalar cannot represent the answer, publish the pair beside it.
+- **092** — An operation that corrects an existing value may clamp; one that creates a value must refuse by name.
+- **093** — Reading a profile header/tag table to count things is inventory, permitted under 064, and lives in `tools/`, never core or render.
+- **094** — The `operator_span`-slice invariant is a published guarantee to consumers; `ARCHITECTURE.md` §4.2 hosts such guarantees.
+- **095** — Default `CmykIntent` moves to `Calibrated` and `Naive` is removed from the public enum; breaking.
+- **096** — Scaling a ce-dimension is declined by name and stays declined; rotation ships; decline-entirely is a third decide-and-disclose outcome.
+- **097** — The ce-dimension text override is a selectable, reversible layer atop the measured value, never a destructive replacement.
+- **098** — `ICCBased` with `/N 4` resolving to `DeviceCMYK` gets its own `SourceKind` variant, never merged into `DeviceCmykDirect`.
+- **099** — A field clipboard is a `FieldClip` owning its closure by value, in its own `formclip` module, not setters on `EditSession`.
+- **100** — A clipboard payload format follows what the destination verb consumes, so four distinct clip formats exist on purpose.
+- **101** — One gesture is one undo entry via `EditSession::coalesce_last`, folding committed commands after the fact; repeated objects collapse.
+- **102** — `ARCHITECTURE.md` §4.1 surface sync log is retired; read `docs/core-api/` and its verb-check tool instead.
+- **103** — The ink probe reports only what it read; absence is reported by name, and the payload rides a second stdout line.
+- **104** — narrowed by 124: `GreyAsKOnly` was retained as default and reclassified a knowing divergence from ISO 32000-1; default later flipped.
+- **105** — A schema version is emitted per document, rising and falling with what the file actually uses, in both private formats.
+- **106** — Bold resolves by automatic fallback (real bold face if available, else synthesis), not operator choice; reverses earlier clauses, see log.
+- **107** — pdfce authors declared `/A` actions on push buttons; posture A (no execution) is unmoved, only the authoring boundary moved.
+- **108** — When two spec readings differ by silence rather than output, pdfce refuses rather than defaulting; a stated carve-out.
+- **109** — pdfce repairs a reference when it knows the replacement exactly; discloses without repair where repair would invent intent.
+- **110** — When a malformed document makes a destructive verb ambiguous, pdfce refuses by name; refusal is not hard-coding a choice.
+- **111** — A page index means the page as the session has it; one page-tree reader (the overlay) serves every operator-facing verb.
+- **112** — Editing in a shared form XObject is edit-in-place, disclosed, for geometry as well as text. Extends 076.
+- **113** — A model-agreement digest forces the walk it reports on; `page_content_generation` takes `&mut self` (breaking).
+- **114** — Rendering intent is four separate defaults (D1–D4); the `ri` operator governs painting only, never the page-group-to-device hop.
+- **115** — `iccce` is a git dependency pinned to a tag, not a path or vendored copy; the ICC engine is `ICCBased`-only by refusal. Pin form extended by 123.
+- **116** — A colorant's identity is its decoded bytes, not a lossy-decoded `String`; lossy only for display.
+- **117** — `coalesce_last` is public (general primitive chosen over a narrow verb); the action reader has four states.
+- **118** — A spot-colorant plane is allocated lazily at first use, not from a pre-pass roster; a correctness argument.
+- **119** — Tables 148/149 (1.7) and 146 (2.0) are determinate for process-space by spot colorant: `OP true` preserves, so pdfce's render conforms.
+- **120** — An unavailable spot colorant converts to its alternate space before §8.6.7; `spot_colorant_device_model` becomes a shipped setting.
+- **121** — "Go ahead and push the latest one" grants standing authority for the release act itself (tag, package, deploy), not other pushes.
+- **122** — A render-preset axis the standard does not reach defaults to `LeaveAlone`, except where PDF/X pins `SpotColorantDeviceModel` at tier `Implied`.
+- **123** — `iccce` is re-pinned from a tag to the same commit by `rev`, at its own request; extends 115 without revising it.
+- **124** — `OverprintZeroTintScope` default flips `GreyAsKOnly` to `DeviceCmykOnly`, because 104's named condition was met by Pass 238/239.
+- **125** — Redaction destroys image samples (cell-exact clearing, whole-placement tombstoning) instead of refusing the apply.
+- **126** — Redaction cuts vector geometry out, never clips it; convex-strip subtraction, no boolean-operations dependency.
+- **127** — A GitHub release with the portable zip as its asset is a step of every release from v0.27.0.
+- **128** — The product is named `pdfcer`; `pdfce` is the pre-release code name; the fork is a `git clone`, never a fresh repository.
+- **129** — Signature verification arithmetic and parsing are in-crate with no new dependency; verification holds no secret.
+- **130** — A claim about code the repo no longer contains is filed as a pinned-commit citation or named printed table, never a bare allowlist.
+- **131** — A rename must not cost the operator his measurements: readers accept every name ever written; the writer emits only the new.
+- **132** — A correctness-refusing recorder gains a sibling never-refusing mode for export.
+- **133** — Signature trust anchors may be sourced from an installed Acrobat/Reader (opt-in) by direct-parsing the user's own trust store. Resolved by 134.
+- **134** — The Reader-EULA review is replaced by an explicit at-own-risk, off-by-default, disclosed opt-in; resolves 133 §3.
+- **135** — CRL/OCSP revocation is excluded from the core by the no-network invariant; only offline embedded DSS/LTV evidence is validated.
+- **136** — Signing is the canonical incremental-save case; the private key enters only from a PKCS#12 file behind a hash-in/signature-out `Signer` trait.
+- **137** — Signing crate stack: the lean stack (`rsa`, `p256`/`p384`, and others) adopted behind a default-on `signing` feature.
+- **138** — Extends 039: `rsa`'s optional `sha2` dependency is declared with the `oid` feature.
+- **139** — The core authors the `/IRT` chain §12.5.6.3 requires and reports `attached_to`/`chain_depth`; no opinion on review semantics.
+- **140** — An enum with a written non-growth promise gets a new sibling type for an orthogonal question, not widened variants.
+- **141** — Author-time options travel in a sibling type beside a spec, never inside it; rebuild verbs must not be able to change them.
+- **142** — A positional field in a versioned binary format needs a gate on both sides; the version decider is a fold over requirements.
+- **143** — Where the standard's selector is unreliable in practice, take the spec-mandated branch first, not only: a ladder, not a switch.
+- **144** — A locator with two independent axes must express both (what and which one), or some targets become unreachable.
+- **145** — A structural defect leaving the object graph ambiguous, not undefinable, opens under a disclosed, overridable policy; never refused outright.
+- **146** — A destructive sweep for an outcome-shaped requirement is scoped by the evidence the requirement names, not computed reachability.
+- **147** — Where the spec defines no key for a subtype's derived parameter, borrow the standard's key from a sibling subtype, never a private one.
+- **148** — Custom stamp collections are plain PDFs: category in `/Info /Title`, each stamp named in the `/Names` to `/Pages` name tree.
+- **149** — The grammatical subject of a spec `shall` clause discriminates whether a no-`/AP` look is synthesis or authoring.
+- **150** — A missing or dangling required page-tree attribute defaults to the standard's named value for that key, never an invented one.
+- **151** — A rasterizer's own ceiling is a measured floor, never a derived constant; its guarantee corrected by 167.
+- **152** — An engine error type's `Display` is the consumer's safe default; a doc warning does not make a field safe to print.
+- **153** — A value a crate already computes for its own use does not earn `pub` by demand; it earned it by existing.
+- **154** — A full-canvas composite narrows to its own bbox only when the premise is asserted at runtime, not merely argued; forwards 068.
+- **155** — A growing buffer is sized from the input's measured density, not a tuned constant, and proved against a counter-sample.
+- **156** — A completeness guard is lost three ways (deleted, never worked, or leaving an orthogonal property unchecked); guard all three.
+- **157** — A cost recorded as a reason not to do something is a claim until priced; splitting at `BT`/`ET` costs one restated `Tm`.
+- **158** — Tab-visit sequence membership follows §12.5.3's interaction bar (hidden/noview excluded, toggle-noview honoured), not "every annotation".
+- **159** — OCRcer is an opt-in second OCR engine by operator directive, the one exception to default-on strippable capabilities.
+- **160** — narrowed by 159's amendment: OCRcer is vendored rather than path/git-pinned, and its feature flips to default on.
+- **161** — Tesseract ships as a subprocess built static-MSVC from a vcpkg overlay port, neither linked nor a Cargo dependency.
+- **162** — `pdfcer-core` final shape: a model crate plus seven narrow leaf crates behind a facade; the `edit` session layer stays unsplit.
+- **163** — PaddleOCR PP-OCRV4 detection/recognition weights are redistributed in the portable package under Apache-2.0, on operator ruling.
+- **164** — A search-driven redaction that could not read some text still exits 0; the warning and new stdout field are the signal.
+- **165** — `page_tree::Page` stays exhaustive; its constructor, not `#[non_exhaustive]`, is the field-growth compatibility promise.
+- **166** — Overlays appended to a page are isolated from the state its content leaves behind; wrap only when content could leak; reuse own wrapper.
+- **167** — A region render's guaranteed floor is raised by removing the silent-wrong zone; corrects 151's claim about the refusal edge.
+- **168** — Choice among two or more `/OutputIntents` is one recorded rule read by both the blend-space and ICC-destination lookups.
+- **169** — PRC reconstruction may embed ISO/Adobe-derived data and read MIT-licensed `prc-rs` code; other PRC sources off-limits.
+- **170** — Code structure (function length, file length, duplicated helpers) is a standing project-wide gate with a shrink-only debt baseline.
+- **171** — An orthographic saved view's `/OS` is read as camera-unit scale bound by `/OB`; unverified against Acrobat Reader.
+- **172** — An existing embedded-subset font dictionary may be extended by addition only. Amends 021. Amended by 173 and 187.
+- **173** — An embedded TrueType subset may gain glyphs from its installed face, as a new program. Amends 172; extended by 177.
+- **174** — A replacement the run's font refuses may be set in a same-face sibling resource; runs after 172 and 173.
+- **175** — A refused text edit may apply an opt-in, disclosed workaround; retype is the last resort, never silent. Amended by 178.
+- **176** — A settings file beside the CLI may enable OS font-folder discovery and a workaround policy, opt-in only. Amends 004's default.
+- **177** — A `/Type0`/`CIDFontType2` subset may also be augmented from an installed face, same route as the simple-font case. Amends 173 §6.
+- **178** — A replacement face for a refused text edit is picked by a four-rung matching ladder, never straight to Helvetica. Amends 175.
+- **179** — No record found in the log; see log.
+- **180** — A default 3D annotation poster is rendered from the model; the core gains an optional dependency on `pdfcer-3d`.
+- **181** — Taking a style axis off stays within the run's own font family; synthetic-style detection is provenance-driven, not name-pattern-driven.
+- **182** — OCR models install as drop-in add-on folders discovered like font folders, amended by 184.
+- **183** — PaddleOCR-VL ships compiled in behind `ocr-vl` with its own byte-fallback BPE tokenizer, reading one ink-box region per page.
+- **184** — An OCR add-on may carry an executable engine run as a subprocess under mandatory-hash, named-executable-only rules. Amends 182.
+- **185** — An image stamp draws through `add_image`'s writer with no `/Name`; push-button icon `/IF` defaults scale-always/proportional/centred.
+- **186** — SVG import places vector content via `usvg`, never a hand-rolled parser and never a raster.
+- **187** — Route B's `FontFile2` and the `cmap` table; amends 172 §1 (route B no longer reuses the same stream).
+- **188** — `TextDecorationType` is written on the covered structure element only when coverage is total.
+- **189** — An icon edit on a foreign push button replaces its artwork by default.
+- **190** — Keeping an existing RC4 handler on append is opt-in.
+- **191** — PDF optimisation is an operator-requested structural rewrite, always a full rewrite to a new file.
+- **192** — Image optimisation is a field-wise-merged `ImagePatch`; the resolution basis is the lowest effective ppi per axis.
+- **193** — Image encoders II: RunLength, CCITT G4, JBIG2 generic, LZW explicit-only, `encode=auto`; narrows R28.
+- **194** — Brotli write side is explicit-only, standard window, and declares the extension; the write half deferred in 086.
+- **195** — Linearization is off by default, always a full rewrite; part classification mirrors qpdf 12.
+- **196** — `pdfcer-pkix` keeps its dependency on `pdfcer-model`; splitting is a precondition of pkix's first crates.io publish (see 231).
+- **197** — narrowed by 198: `zune-jpeg` pinned to `=0.5.16-rc3` with no encoder workaround; stable 0.5.16 required before any publish.
+- **198** — `zune-jpeg` rc3 comes from git `c1c7f497`, not the registry; amends 197; later replaced by stable `zune-jpeg` (2026-11-07).
+- **199** — The comparison-result palette and annotation shapes are fixed; see log for values.
+- **200** — Visual-comparison marks and rules are fixed; see log.
+- **201** — `q`/`Q` inside a text object restore `Tm` and `Tlm`.
+- **202** — RGB into a CMYK blending space uses the inverse of pdfcer's own calibrated CMYK table.
+- **203** — An annotation with no `/AP` whose geometry fully determines its look is drawn from that geometry at render time.
+- **204** — Dynamic XFA is reopened; layout is computed at render time and never rewrites the file on open. Reverses 020 §3.2.1.
+- **205** — Nested overflow leaders/trailers lay at the innermost cut subform by default; `EachAsserting` is a setting.
+- **206** — A `pageArea` keep is laid per the spec by default; Adobe's `none` is a setting.
+- **207** — XFA border edge placement and a missing fill are settings, with spec-grammar defaults.
+- **208** — The weight of an unweighted XFA `font` is a setting; grammar default `normal`.
+- **209** — The font of an XFA caption with no `font` element is a setting; grammar default `own`.
+- **210** — PRC writer layout and glTF import defaults are fixed; see log.
+- **211** — `ipp://` printing uses a `std::net` plain-HTTP client in `pdfcer-print`; `ipps://` only via `pdfcer-fetch` in `download` builds.
+- **212** — A flowed table cell's declared `h` is a minimum-free hint; the cell is content-tall and `maxH` caps it.
+- **213** — XFA image values: five spec gaps resolved as settings with safe defaults.
+- **214** — Dynamic XFA text is set in shell-supplied fonts through a trait seam; standard 14 stays the disclosed fallback.
+- **215** — A fix PdfCraft already wrote is adapted, not rewritten; what pdfcer writes first is handed to PdfCraft. Widened by 218.
+- **216** — Tests are scoped to what changed when that is safe; the cheap gates always run.
+- **217** — The 3D crates (`pdfcer-3d-nav`, `pdfcer-3d`, `pdfcer-json`) are published; `zune-jpeg` gets a registry requirement beside its git source. See 231.
+- **218** — Port, never rewrite, from the operator's own projects; widens 215.
+- **219** — The image-minification default is `AreaAverage`; supersedes the `Pass 622.0` pin to `Smooth`.
+- **220** — JPEG XL is decoded with `jxl-oxide` (no default features) as a disclosed non-standard `/JXLDecode`; nothing is encoded.
+- **221** — JPEG XL is encoded with `jixel =0.5.7` behind `jxl-write`; workspace `rust-version` is 1.97, kept true by a gate.
+- **222** — The pinned dev toolchain moves 1.97.1 to 1.99.1; the MSRV stays 1.97.
+- **223** — Snapshots may be rasterised on the GPU per part and must match the CPU picture byte for byte.
+- **224** — Indirect light and reflections in 3D are computed once on the CPU and published as data; both paths sample it identically.
+- **225** — pdfcer's own names must not be Adobe-only names; generic industry vocabulary is fine.
+- **226** — narrowed by 227: image decode ceilings sized for 600 dpi copier scans were interim; amended same day by the no-arbitrary-limit ruling.
+- **227** — Image decode limits come only from memory, data evidence and an operator cap; supersedes 226's policy constants.
+- **228** — Cross-cutting coverage is enforced by the compiler and a gate test, not by the operator remembering to ask.
+- **229** — XFA page-background fields keep one value per page instance.
+- **230** — Feature crates sit over a session base; item 5 amended by 235.
+- **231** — pdfcer stops publishing to crates.io; resolves the open publish question (see 196, 217).
+- **232** — A dependency/licence gate, revert-proven bug-fix tests, and advisory mutation runs are standing.
+- **233** — `sha2/zeroize` is accepted as a consequence of `rsa 0.10.0`; extends 039 and 138.
+- **234** — Structure gates are ratchets; `EditSession` is reshaped into feature handles; extends 170 and 230.
+- **235** — Crate size is an advisory guide; tangling is gated. Amends 230 item 5 and 234's crate-size sentence.

@@ -253,7 +253,10 @@ def audit(open_dir, roadmap):
 
 def main() -> int:
     list_all = "--list" in sys.argv[1:]
-    roadmap = read(ROADMAP)
+    # Archived Shipped entries still scope the requests they cite.
+    roadmap = read(ROADMAP) + "".join(
+        read(h) for h in sorted((ROOT / "docs" / "history").glob("roadmap-shipped-*.md"))
+    )
 
     total_req = 0
     all_answered: list[tuple[str, str, list[str]]] = []

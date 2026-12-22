@@ -27,6 +27,8 @@ Everything below is binding, on top of the global rules in
 - `docs/NEXT_SESSION.md` — engineer handoff: state, in flight, owed, what to distrust.
 - `docs/ROADMAP.md` — *Next up*, *Backlog*, the *Standing rules* index.
   Shipped history is in `docs/history/` — grep it, do not read it.
+- `docs/decisions-in-force.md` — one line per decision; grep the full log
+  (`ARCHITECTURE.md` §12, `docs/decisions/`) only for a cited number.
 - `docs/ARCHITECTURE.md` — invariants (§3, §5); §12 decisions when cited.
   **Grep for the section; do not read the file.**
 - When the task touches them: `FEATURES.md` (what pdfcer can do, core/cli/gui
@@ -204,6 +206,17 @@ test and `tools/check-cross-cutting.py`. `docs/decisions/228-cross-cutting-cover
 - **A tangle found is fixed in the same session**: move the shared item down
   a tier. Listing an edge is for a genuine capability relationship, never to
   get past the gate. Decision 235.
+
+### 17. Session economy
+
+- Route subagents by model (table in `pdfcer-engineer.md`, *Model routing*).
+- `docs/NEXT_SESSION.md` holds current state only; `docs/decisions-in-force.md`
+  is read instead of the decision log. Grep the roadmap and logs, never read
+  them whole.
+- Run `python tools/check-session-hygiene.py` each session or loop tick; a
+  WARN means condense that file in the same session.
+- A changed rule is edited in place, never added beside its old version.
+- Rollback of this workflow: `docs/WORKFLOW-ROLLBACK.md`.
 
 ## Typical session
 

@@ -169,6 +169,25 @@ objects only — never leave redacted content recoverable. `ARCHITECTURE.md` §5
 Solo by default. Use Workflow only for genuinely parallel research threads
 and only when Ken has opted in (ultracode or an explicit request).
 
+### Model routing (X179)
+
+Pass `model` on every dispatch that does not use an agent file's own model.
+
+| Model | Use for |
+|---|---|
+| `haiku` | Reading and summarising (CI logs, long threads, big files), triage, mechanical bulk edits. Spot-check its output. |
+| `sonnet` | Librarian filings, doc condensing, routine well-specified fixes, crate-split batches, GUI-facing work. |
+| `opus` | Reviews, verdicts, tricky engine or spec-governed fixes, anything deciding what ships. |
+
+Librarian filings stay on `sonnet`, not `haiku`: a filing is a permanent
+record that gates and later sessions trust, so an error there costs more
+than the tokens saved.
+
+### Replace a rule in place
+
+When Ken changes a rule, edit the existing memory, rule or doc line; never
+add a second version beside it. Delete the superseded one in the same edit.
+
 ### A RAG deliverable is handed off only when a pdfcer doc names it
 
 When a librarian produces something **for pdfcer to consume** (a comparison
