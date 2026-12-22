@@ -178,7 +178,9 @@ while IFS= read -r file; do
       violations=$((violations + 1))
     done <<< "$hits"
   fi
-done < <(find ./crates -name '*.rs' -type f)
+# Only a file containing PATTERN can produce a hit; prefiltering keeps the
+# per-file forks off the thousands of files that cannot.
+done < <(grep -rlE "$PATTERN" --include='*.rs' ./crates)
 
 if [ "$violations" -gt 0 ]; then
   printf '%s' "$report"
