@@ -277,9 +277,9 @@ pub fn three_d_poster_rebuild(
                     .map(|n| n as u32)
             };
             let stored = (dim(b"Width")?, dim(b"Height")?);
-            let orientation = (1..=8).map(Orientation::from_exif).find(|&o| {
-                appearance_matches(core, dict, &poster_content(stored, o, old_rect))
-            })?;
+            let orientation = (1..=8)
+                .map(Orientation::from_exif)
+                .find(|&o| appearance_matches(core, dict, &poster_content(stored, o, old_rect)))?;
             let mut ap_dict = frame.ap_dict;
             ap_dict.insert(Name::from(b"Resources"), resources?);
             Some((ap_dict, poster_content(stored, orientation, new_rect)))

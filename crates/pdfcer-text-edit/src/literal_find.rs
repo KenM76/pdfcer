@@ -36,7 +36,11 @@ pub fn find_matches(hay: &str, needle: &str, case_insensitive: bool) -> Vec<(usi
 /// every other pattern character is a literal (ASCII case-insensitive when
 /// requested). Matches are non-overlapping. Character-aligned, so a
 /// multi-byte code point is never split.
-pub fn find_pattern_matches(hay: &str, pattern: &str, case_insensitive: bool) -> Vec<(usize, usize)> {
+pub fn find_pattern_matches(
+    hay: &str,
+    pattern: &str,
+    case_insensitive: bool,
+) -> Vec<(usize, usize)> {
     let pchars: Vec<char> = pattern.chars().collect();
     let hchars: Vec<(usize, char)> = hay.char_indices().collect();
     let mut out = Vec::new();
