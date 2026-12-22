@@ -610,7 +610,11 @@ pub fn decode(
     let mut samples = coded.samples;
     // Short data is padded with zeros (which is what a viewer paints for the
     // missing tail, and is already "cleared"); long data is truncated. Both
-    // only ever remove information.
+    // only ever remove information. A size no allocation can hold is refused
+    // rather than aborting the process.
+    samples
+        .try_reserve_exact(expected.saturating_sub(samples.len()))
+        .map_err(|_| format!("its declared size ({width} x {height}) is too large to decode"))?;
     samples.resize(expected, 0);
     Ok(Decoded {
         samples,
