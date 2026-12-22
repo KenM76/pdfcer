@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
+use super::layer_chain::{Values, edit_entry, set_membership, value_node};
 use super::layer_order::layer_node;
 use crate::layer_edit::LayerEdit;
 
@@ -321,99 +322,153 @@ pub(crate) fn rewrite_oc_sections(
 }
 
 /// Apply a [`LayerEdit`]'s `/D` fields for group `me` to the default
-/// configuration dictionary `d` (Table 101).
+/// configuration dictionary `d` (Table 101). A field already as asked writes
+/// nothing.
+///
+/// Visibility is read from the array opposite `/BaseState` — `/OFF` under
+/// `ON`, `/ON` under `OFF` — because that array alone decides a group's
+/// initial state (§8.11.4.5 b, decision 038), so a group listed in both is
+/// read and written by the same rule. A change edits that array and takes
+/// the group out of the other one where it contradicts the new state.
+///
+/// `print`/`export` list `me` in a `/AS` usage application (Table 103) whose
+/// `/Event` is `Print`/`Export` and whose `/Category` names the same: only
+/// such an application makes the group's `PrintState`/`ExportState` count
+/// (§8.11.4.4).
 pub(crate) fn edit_default_config(
-    load: &dyn Fn(ObjId) -> Option<Object>,
+    v: &Values<'_>,
     staged: &mut BTreeMap<ObjId, Object>,
     d: &mut Dict,
     me: &Object,
     edit: &LayerEdit,
 ) {
-    // Add or remove `me` in the array at `key`, creating it only to add.
-    let set_member = |staged: &mut BTreeMap<ObjId, Object>, d: &mut Dict, key: &[u8], on: bool| {
-        let Some(mut arr) = d
-            .get(key)
-            .cloned()
-            .or_else(|| on.then(|| Object::Array(Vec::new())))
-        else {
-            return;
-        };
-        layer_node(load, staged, &mut arr, |_, a| {
-            if let Object::Array(a) = a {
-                a.retain(|o| o != me);
-                if on {
-                    a.push(me.clone());
-                }
-            }
-        });
-        d.insert(Name(key.to_vec()), arr);
-    };
     if let Some(visible) = edit.visible_by_default {
-        let base_off =
-            matches!(d.get(b"BaseState"), Some(Object::Name(n)) if n.as_bytes() == b"OFF");
-        set_member(staged, d, b"ON", visible && base_off);
-        set_member(staged, d, b"OFF", !visible && !base_off);
+        let base_off = d
+            .get(b"BaseState")
+            .and_then(|b| v.resolved(staged, b))
+            .is_some_and(|b| matches!(b, Object::Name(n) if n.as_bytes() == b"OFF"));
+        let listed = |key: &[u8]| {
+            matches!(d.get(key).and_then(|a| v.resolved(staged, a)),
+                Some(Object::Array(a)) if a.contains(me))
+        };
+        let (key, member, now) = if base_off {
+            (&b"ON"[..], visible, listed(b"ON"))
+        } else {
+            (&b"OFF"[..], !visible, !listed(b"OFF"))
+        };
+        if now != visible {
+            edit_entry(d, key, |slot| set_membership(v, staged, slot, me, member));
+            // The other array no longer contradicts the new state, so a
+            // reader that ignores `/BaseState` reads it the same way.
+            let other = if visible { &b"OFF"[..] } else { &b"ON"[..] };
+            edit_entry(d, other, |slot| set_membership(v, staged, slot, me, false));
+        }
     }
     if let Some(locked) = edit.locked {
-        set_member(staged, d, b"Locked", locked);
+        edit_entry(d, b"Locked", |slot| {
+            set_membership(v, staged, slot, me, locked);
+        });
     }
     for (state, event) in [(edit.print, &b"Print"[..]), (edit.export, &b"Export"[..])] {
         let Some(state) = state else { continue };
         let listed = state.as_name().is_some();
-        let Some(mut list) = d
-            .get(b"AS")
-            .cloned()
-            .or_else(|| listed.then(|| Object::Array(Vec::new())))
-        else {
-            continue;
-        };
-        layer_node(load, staged, &mut list, |staged, list| {
-            let Object::Array(list) = list else { return };
-            let is_event = |e: &Dict| matches!(e.get(b"Event"), Some(Object::Name(n)) if n.as_bytes() == event);
-            let mut found = false;
-            let mut kept = Vec::with_capacity(list.len().saturating_add(1));
-            for mut entry in std::mem::take(list) {
-                let keep = layer_node(load, staged, &mut entry, |staged, e| {
-                    let Object::Dict(e) = e else { return true };
-                    if !is_event(e) {
-                        return true;
-                    }
-                    found = true;
-                    let mut ocgs = e.get(b"OCGs").cloned().unwrap_or(Object::Array(Vec::new()));
-                    let empty = layer_node(load, staged, &mut ocgs, |_, a| {
-                        let Object::Array(a) = a else { return false };
-                        let present = a.contains(me);
-                        if !listed {
-                            a.retain(|o| o != me);
-                        } else if !present {
-                            a.push(me.clone());
-                        }
-                        a.is_empty()
-                    });
-                    e.insert(Name::from(b"OCGs"), ocgs);
-                    !empty
-                });
-                if keep || matches!(entry, Object::Reference(_)) {
-                    kept.push(entry);
-                }
-            }
-            if listed && !found {
-                let mut e = Dict::new();
-                e.insert(Name::from(b"Event"), Object::Name(Name(event.to_vec())));
-                e.insert(Name::from(b"OCGs"), Object::Array(vec![me.clone()]));
-                e.insert(
-                    Name::from(b"Category"),
-                    Object::Array(vec![Object::Name(Name(event.to_vec()))]),
-                );
-                kept.push(Object::Dict(e));
-            }
-            *list = kept;
+        edit_entry(d, b"AS", |slot| {
+            edit_usage_applications(v, staged, slot, me, event, listed);
         });
-        match &list {
-            Object::Array(a) if a.is_empty() => {
-                d.remove(b"AS");
-            }
-            _ => d.insert(Name::from(b"AS"), list),
+    }
+}
+
+/// Whether usage application `e` applies `event`'s state entry: its
+/// `/Event` is `event` and its `/Category` array names it (Table 103).
+fn applies_to(v: &Values<'_>, staged: &BTreeMap<ObjId, Object>, e: &Dict, event: &[u8]) -> bool {
+    let is_event = |o: &Object| {
+        v.resolved(staged, o)
+            .is_some_and(|o| matches!(o, Object::Name(n) if n.as_bytes() == event))
+    };
+    e.get(b"Event").is_some_and(is_event)
+        && matches!(
+            e.get(b"Category").and_then(|c| v.resolved(staged, c)),
+            Some(Object::Array(items)) if items.iter().any(is_event)
+        )
+}
+
+/// Whether usage application `e` lists `me` in its `/OCGs`.
+fn lists(v: &Values<'_>, staged: &BTreeMap<ObjId, Object>, e: &Dict, me: &Object) -> bool {
+    matches!(
+        e.get(b"OCGs").and_then(|o| v.resolved(staged, o)),
+        Some(Object::Array(a)) if a.contains(me)
+    )
+}
+
+/// List (`listed`) or unlist `me` in the `/AS` applications that apply
+/// `event`. Listing adds `me` to the first such application, or appends a new
+/// one, unless one already lists it. Unlisting removes it from every such
+/// application and drops a direct application it left with no groups.
+fn edit_usage_applications(
+    v: &Values<'_>,
+    staged: &mut BTreeMap<ObjId, Object>,
+    slot: &mut Object,
+    me: &Object,
+    event: &[u8],
+    listed: bool,
+) {
+    let mut entry = Dict::new();
+    entry.insert(Name::from(b"Event"), Object::Name(Name(event.to_vec())));
+    entry.insert(Name::from(b"OCGs"), Object::Array(vec![me.clone()]));
+    entry.insert(
+        Name::from(b"Category"),
+        Object::Array(vec![Object::Name(Name(event.to_vec()))]),
+    );
+    let Some(Object::Array(apps)) = v.resolved(staged, slot) else {
+        if listed {
+            *slot = Object::Array(vec![Object::Dict(entry)]);
         }
+        return;
+    };
+    let applying: Vec<(bool, bool)> = apps
+        .iter()
+        .map(|a| match v.resolved(staged, a) {
+            Some(Object::Dict(e)) if applies_to(v, staged, &e, event) => {
+                (true, lists(v, staged, &e, me))
+            }
+            _ => (false, false),
+        })
+        .collect();
+    if listed == applying.iter().any(|&(_, has)| has) {
+        return;
+    }
+    let first = applying.iter().position(|&(applies, _)| applies);
+    let direct = !matches!(slot, Object::Reference(_));
+    value_node(v, staged, slot, |staged, list| {
+        let Object::Array(list) = list else { return };
+        if listed && first.is_none() {
+            list.push(Object::Dict(entry));
+            return;
+        }
+        let mut kept = Vec::with_capacity(list.len());
+        let apps = std::mem::take(list).into_iter().zip(applying);
+        for (i, (mut app, (applies, has))) in apps.enumerate() {
+            let edit = if listed { Some(i) == first } else { has };
+            if !applies || !edit {
+                kept.push(app);
+                continue;
+            }
+            let emptied = value_node(v, staged, &mut app, |staged, e| {
+                let Object::Dict(e) = e else { return false };
+                edit_entry(e, b"OCGs", |o| set_membership(v, staged, o, me, listed));
+                !listed
+                    && matches!(
+                        e.get(b"OCGs").and_then(|o| v.resolved(staged, o)),
+                        Some(Object::Array(a)) if a.is_empty()
+                    )
+            });
+            if !emptied || matches!(app, Object::Reference(_)) {
+                kept.push(app);
+            }
+        }
+        *list = kept;
+    });
+    if direct && matches!(slot, Object::Array(a) if a.is_empty()) {
+        *slot = Object::Null;
     }
 }

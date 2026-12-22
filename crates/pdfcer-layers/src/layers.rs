@@ -407,6 +407,7 @@ use pdfcer_model::optional_content::{oc_refs, optional_content_default_off};
 use pdfcer_model::page_annots::for_each_annot_dict;
 use pdfcer_model::page_tree::pages_in;
 
+mod usage;
 mod values;
 use values::bump;
 pub use values::{LayerIntent, LayerOutputState};
@@ -627,12 +628,12 @@ pub struct Layer {
     /// `View` nor `Design` is named, so a properties window has no value to
     /// show.
     pub intent_kind: Option<LayerIntent>,
-    /// When the layer prints: `/Usage /Print /PrintState` (Table 102) as the
-    /// value `pdfcer_core::edit::LayerEdit::print` sets.
-    ///
-    /// `WhenVisible` when there is no `PrintState`, `Always` for `/ON`,
-    /// `Never` for `/OFF`; `None` for any other value, which pdfcer cannot
-    /// name.
+    /// When the layer prints, as `pdfcer_core::edit::LayerEdit::print` sets
+    /// it: `/Usage /Print /PrintState` (Table 102) — `Always` for `/ON`,
+    /// `Never` for `/OFF`, `None` for a value pdfcer cannot name — only where
+    /// a `/D /AS` application with `/Event /Print` and `Print` in its
+    /// `/Category` lists the layer (§8.11.4.4, Table 103). Otherwise the
+    /// state is not applied and this is `WhenVisible`.
     pub print: Option<LayerOutputState>,
     /// When the layer exports: `/Usage /Export /ExportState`, read as
     /// [`Layer::print`] is.
@@ -880,7 +881,7 @@ pub struct LayerDiagnostics {
     /// would make `/OFF` inert and paint every layer the author turned
     /// off, so this is also the safe direction.
     pub base_state_unrecognised: bool,
-    /// Groups whose state a `View`-event `/AS` usage application
+    /// Distinct groups whose state a `View`-event `/AS` usage application
     /// auto-manages (§8.11.4.4).
     ///
     /// # Why a read-only listing has to say this
@@ -1141,7 +1142,7 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
         // Counted from `/D` only: `/Configs` are alternate
         // configurations pdfcer never applies, so their `/AS` entries
         // describe a state this document is not in.
-        diag.auto_managed_groups = usage_application_groups(graph, d.get(b"AS")).len();
+        diag.auto_managed_groups = usage::view_managed_groups(graph, d.get(b"AS"));
         for id in usage_application_groups(graph, d.get(b"AS")) {
             note(id, LayerSource::DefaultConfig, &mut found, &mut seen);
         }
@@ -1218,10 +1219,7 @@ pub fn read_layers_with<G: ObjectGraph + ?Sized>(graph: &G, scan: LayerScan) -> 
         out.layers.push(layer);
     }
 
-    diag.unregistered_groups = out.layers.iter().filter(|l| !l.in_default_config).count();
-    diag.base_state_off_with_unregistered =
-        diag.base_state_off_in_default && diag.unregistered_groups > 0;
-    out.diagnostics = diag;
+    usage::finish(graph, d, &mut out, diag);
     out
 }
 

@@ -429,7 +429,9 @@ fn state_of(bytes: Vec<u8>) -> (Vec<String>, bool) {
 #[test]
 fn a_batch_copy_keeps_the_default_layers_and_says_so() {
     let copy = copy_of(layered());
-    assert_eq!(copy.report.layers_with_print_setting, 3);
+    // "unlisted" has a PrintState no `/AS` applies (§8.11.4.4), so it is not
+    // a print setting this copy left unapplied.
+    assert_eq!(copy.report.layers_with_print_setting, 2);
     assert_eq!(copy.report.layers_changed_for_print, 0);
     assert!(
         copy.report

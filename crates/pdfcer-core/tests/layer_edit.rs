@@ -1539,7 +1539,9 @@ fn unnameable_and_indirect_usage() {
     let bytes = assemble(&[
         "<< /Type /Catalog /Pages 2 0 R /OCProperties 3 0 R >>",
         "<< /Type /Pages /Kids [] /Count 0 >>",
-        "<< /OCGs [4 0 R 5 0 R] /D << /Order [4 0 R 5 0 R] >> >>",
+        "<< /OCGs [4 0 R 5 0 R] /D << /Order [4 0 R 5 0 R] /AS [\
+         << /Event /Print /Category [/Print] /OCGs [4 0 R 5 0 R] >> \
+         << /Event /Export /Category [/Export] /OCGs [4 0 R 5 0 R] >>] >> >>",
         "<< /Type /OCG /Name (A) /Usage 6 0 R /Intent /Other >>",
         "<< /Type /OCG /Name (B) /Usage << /Print << /PrintState /Maybe >> >> /Intent [/Design] >>",
         "<< /Print 7 0 R /Export << /ExportState /OFF >> >>",

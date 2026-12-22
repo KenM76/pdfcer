@@ -4,6 +4,7 @@
 //! Each verb refuses with a [`LayerEditError`]; the public surface in
 //! `pdfcer-core` reports the same refusal as the `EditError` twin.
 
+pub(crate) mod layer_chain;
 pub mod layer_delete;
 pub mod layer_folder;
 mod layer_oc;
