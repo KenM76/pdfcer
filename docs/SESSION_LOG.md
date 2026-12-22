@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1951st filing) — `Pass 907.0` SHIPPED, four core moves
+
+**Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
+- `Pass 907.0` merged `4b9ea3ee`: `lower_version` -> `pdfcer-optimize`, XFA fill + AcroForm sync -> `pdfcer-xfa`, snap-target assembly -> `pdfcer-vector`, deskew + upscale -> new `pdfcer-deskew`. Core production 48,316 -> 47,070 lines. 5,140 tests pass; all gates clean; CLI A/B 495 runs byte-identical. `bd858412` (absurd-size image refusal) does not build alone. Detail in the `ROADMAP.md` entry.
+- **Finding:** CLI build failure was 2,604 leaked `tail -f /dev/null` orphans tripping PdfCraft's memory guard (killed rustc), not the change.
+- **`FEATURES.md`: no change** (rows name verbs/flags, not crates). Edited: `ROADMAP.md`, this log.
+
+**Still in flight:** remaining core moves (see ROADMAP entry). **For next session:** next free Pass `909.0`.
+
 ## 2026-12-22 (1950th filing) — `Pass 908.0` (`X179`, pdfcer half) SHIPPED
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked; the engineer commits):**
