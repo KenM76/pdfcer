@@ -6539,117 +6539,7 @@ impl EditSession {
     /// - [`EditError::HandSignature`] — [`NewImage::hand_signature`] names no
     ///   field.
     pub fn add_image(&mut self, spec: &NewImage<'_>) -> Result<ImageAuthorOutcome, EditError> {
-        let img = spec.image;
-        let (rw, rh) = (spec.rect.urx - spec.rect.llx, spec.rect.ury - spec.rect.lly);
-        // `<=` plus an explicit NaN test rather than `!(> 0.0)`: a NaN
-        // compares false against every ordering operator, so the negated
-        // form would silently ACCEPT a NaN rectangle and hand a singular
-        // matrix to the content stream.
-        if rw <= 0.0 || rh <= 0.0 || rw.is_nan() || rh.is_nan() {
-            return Err(EditError::ImageRectDegenerate { w: rw, h: rh });
-        }
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        let marks = content_mark::ContentMarks {
-            layer: spec.layer,
-            hand_signature: spec.hand_signature.as_deref(),
-            ocr_layer: None,
-        };
-        let marked = if marks.is_empty() {
-            None
-        } else {
-            Some(self.added_content_snapshot(spec.page_index, marks)?)
-        };
-        let slots = self.page_slots()?;
-        let page_id = slots
-            .get(spec.page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: spec.page_index,
-                count: slots.len(),
-            })?
-            .id;
-
-        let placed = spec.placed_rect();
-        let (pw, ph) = (placed.urx - placed.llx, placed.ury - placed.lly);
-
-        // ---- the /SMask image, if any, and the image XObject --------
-        let mut objects: Vec<ObjectWrite> = Vec::new();
-        let mut wrap = None;
-        let (image_id, soft_mask_id) = self.stage_image_xobject(img, &mut objects)?;
-        // ---- the content stream that draws it -------------------------
-        let name = self.free_xobject_name(page_id, &slots);
-        let [oa, ob, oc, od, oe, of] = img.orientation.unit_square_matrix();
-        let mut cb = ContentBuilder::new();
-        cb.save_state();
-        cb.concat_matrix(
-            oa * pw,
-            ob * ph,
-            oc * pw,
-            od * ph,
-            oe * pw + placed.llx,
-            of * ph + placed.lly,
-        );
-        cb.invoke_xobject(&name);
-        cb.restore_state();
-        let content = cb.into_bytes();
-        let content_id = ObjId::new(self.alloc_number()?, 0);
-        let mut sdict = Dict::new();
-        sdict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(content.len()).unwrap_or(i64::MAX)),
-        );
-        let span = self.stage_bytes(&content);
-        objects.push(ObjectWrite {
-            id: content_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: sdict,
-                data_span: span,
-            })),
-        });
-
-        // ---- ONE page-dictionary write carrying BOTH page mutations ---
-        let Some(Object::Dict(page_dict)) = self.value(page_id) else {
-            return Err(EditError::NotADictionary {
-                id: page_id,
-                key: "Contents",
-            });
-        };
-        let mut updated = page_dict.clone();
-        self.append_page_content(&mut updated, content_id, &mut wrap, &mut objects)?;
-        self.add_page_xobjects(&mut updated, page_id, &[(name.clone(), image_id)], &slots);
-        objects.push(ObjectWrite {
-            id: page_id,
-            before: self.core.state.get(&page_id).cloned(),
-            after: Some(Object::Dict(updated)),
-        });
-
-        let disclosures = self.image_disclosures(spec, &placed, soft_mask_id.is_some());
-
-        self.commit(Command {
-            kind: CommandKind::AddImage,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        if let Some(snapshot) = &marked {
-            self.mark_added_content(spec.page_index, snapshot, marks)?;
-        }
-
-        Ok(ImageAuthorOutcome {
-            image_id,
-            soft_mask_id,
-            content_id,
-            resource_name: name,
-            placed_rect: placed,
-            disclosures,
-        })
+        pdfcer_import::verbs::image_add::add_image(self, spec)
     }
 
     /// Stage an [`ImportedImage`] as an image XObject, preceded by its
@@ -6721,85 +6611,14 @@ impl EditSession {
         b"pdfceIm".to_vec()
     }
 
-    /// Assemble the disclosure set for one placement.
-    ///
-    /// Separate from [`Self::add_image`] so the arithmetic that produces the
-    /// operator-facing numbers is testable on its own and reads as one
-    /// piece — and so the placement path cannot accidentally return half of
-    /// it.
+    /// [`pdfcer_import::verbs::image_add::image_disclosures`] over this session.
     fn image_disclosures(
         &self,
         spec: &NewImage<'_>,
         placed: &page_tree::Rect,
         soft_mask_written: bool,
     ) -> ImageAuthorDisclosures {
-        let img = spec.image;
-        let notes = img.notes;
-        let (pw, ph) = (placed.urx - placed.llx, placed.ury - placed.lly);
-        let (px_w, px_h) = img.display_size_px();
-        // Computed by calling the pure preview, never re-derived here: a
-        // shell shows the operator this number before they commit, and the
-        // outcome must quote the same derivation.
-        //
-        // `placed` here is `spec.placed_rect()` (see the caller), so the two
-        // are looking at the same rectangle by construction rather than by
-        // coincidence.
-        let (dpi_x, dpi_y) = spec.effective_dpi();
-
-        let requested = spec.rect;
-        let (rw, rh) = (requested.urx - requested.llx, requested.ury - requested.lly);
-        // A half-point slack tolerance: a rectangle whose aspect happens to
-        // match the image's to within half a point is not "letterboxed" in
-        // any sense the operator would recognise, and reporting it would
-        // train them to ignore the disclosure.
-        let letterboxed =
-            spec.fit == ImageFit::Contain && ((rw - pw).abs() > 0.5 || (rh - ph).abs() > 0.5);
-        let aspect_distorted = spec.fit == ImageFit::Stretch
-            && px_w > 0
-            && px_h > 0
-            && rh > 0.0
-            && ((rw / rh) - (f64::from(px_w) / f64::from(px_h))).abs() > 0.01;
-
-        let version_ahead_of_document = notes.requires_pdf_version.and_then(|feature| {
-            let doc = self.core.base.version();
-            let (major, minor) = feature.since();
-            let needs = crate::PdfVersion { major, minor };
-            (doc < needs).then_some((feature, doc))
-        });
-
-        ImageAuthorDisclosures {
-            letterboxed,
-            aspect_distorted,
-            effective_dpi: (dpi_x, dpi_y),
-            below_screen_resolution: spec.below_screen_resolution(),
-            recompressed: notes.recompressed,
-            requested_compression: notes.requested_compression,
-            applied_compression: notes.applied_compression,
-            lossless_from_lossy: notes.lossless_from_lossy,
-            jpeg_from_lossy: notes.jpeg_from_lossy,
-            jpeg_quality: notes.jpeg_quality,
-            source_bytes: notes.source_bytes,
-            stored_bytes: notes.stored_bytes,
-            soft_mask_written,
-            // `pdfcer-render` composites both mechanisms this placement can
-            // write; see the field's own documentation.
-            transparency_not_previewed: false,
-            colour_key_mask_written: img.color_key_mask.is_some(),
-            colour_profile_dropped: notes.colour_profile_dropped,
-            cmyk_polarity_unverifiable: notes.cmyk_polarity_unverifiable,
-            progressive_jpeg: notes.progressive_jpeg,
-            exif_orientation_applied: notes.exif_orientation,
-            bmp_fourth_byte_ignored: notes.bmp_fourth_byte_ignored,
-            bmp_pixel_offset_repaired: notes.bmp_pixel_offset_repaired,
-            version_ahead_of_document,
-            tagged_document: self.document_is_tagged(),
-            tiff_pages_ignored: notes.tiff_pages_ignored,
-            gif_frames_ignored: notes.gif_frames_ignored,
-            tiff_associated_alpha_unpremultiplied: notes.tiff_associated_alpha_unpremultiplied,
-            tiff_white_is_zero_inverted: notes.tiff_white_is_zero_inverted,
-            tiff_extra_samples_dropped: notes.tiff_extra_samples_dropped,
-            tiff_palette_assumed_8bit: notes.tiff_palette_assumed_8bit,
-        }
+        pdfcer_import::verbs::image_add::image_disclosures(self, spec, placed, soft_mask_written)
     }
 }
 

@@ -16,7 +16,7 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 7339
+file pdfcer-core/src/edit.rs | 6645
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
@@ -200,7 +200,6 @@ fn pdfcer-cli/src/sign.rs::report_assemble | 99
 fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack | 91
 fn pdfcer-cli/src/structure.rs::cmd_list_objects | 90
 fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
-fn pdfcer-core/src/edit.rs::add_image | 113
 fn pdfcer-core/src/edit.rs::add_markup_inner | 156
 fn pdfcer-core/src/edit.rs::add_replace_text | 87
 fn pdfcer-core/src/edit.rs::add_reply_with | 125
@@ -456,7 +455,7 @@ fn pdfcer-vector/src/verbs/markup_style.rs::dropped_properties | 82
 fn pdfcer-vector/src/verbs/markup_style.rs::set_markup_style | 87
 fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 389
+type pdfcer-core::EditSession | 387
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76
