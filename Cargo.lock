@@ -1561,6 +1561,7 @@ dependencies = [
  "pdfcer-annot",
  "pdfcer-color",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-geom",
  "pdfcer-json",
  "pdfcer-metadata",

@@ -12,16 +12,19 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use super::{EditSession, PageModelKey};
-use crate::content::{ContentError, ContentStream, ContentToken};
-use crate::object::{ObjId, Object};
-use crate::page_tree::Page;
-use crate::vector::decompose::WalkCheckpoint;
-use crate::vector::decompose::resume::{
+use pdfcer_model::content::{ContentError, ContentStream, ContentToken};
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::view::DocumentView;
+use pdfcer_session::session::SessionCore;
+
+use super::{PageMemo, PageModelKey, PageObjectsCache};
+use crate::decompose::WalkCheckpoint;
+use crate::decompose::resume::{
     LeafMark, collect_leaves_marked, decompose_checkpointed, decompose_resumed,
 };
-use crate::vector::{DocumentFonts, DocumentXObjects, FormLeaf, PageObjects, VectorObject};
-use crate::view::DocumentView;
+use crate::{DocumentFonts, DocumentXObjects, FormLeaf, PageObjects, VectorObject};
 
 /// Past this many distinct writes the log is dropped: a session that has
 /// edited this much elsewhere gains nothing from tracking it.
@@ -53,10 +56,10 @@ pub(super) struct PageModelResume {
 /// The built model: content, decomposition, and where to resume next time.
 type Built = (Arc<ContentStream>, Arc<PageObjects>, PageModelResume);
 
-impl EditSession {
+impl PageMemo {
     /// Record that `id` is being written, for the memo's resume test.
-    pub(super) fn note_page_model_write(&mut self, id: ObjId) {
-        if let Some(r) = self.page_objects_cache.as_mut().map(|c| &mut c.resume)
+    pub fn note_write(&mut self, id: ObjId) {
+        if let Some(r) = self.cache.as_mut().map(|c| &mut c.resume)
             && !r.spoiled
         {
             r.writes.insert(id);
@@ -65,8 +68,8 @@ impl EditSession {
     }
 
     /// Record a change the write log cannot describe.
-    pub(super) fn forget_page_model_resume(&mut self) {
-        if let Some(c) = self.page_objects_cache.as_mut() {
+    pub fn forget_resume(&mut self) {
+        if let Some(c) = self.cache.as_mut() {
             c.resume.spoiled = true;
         }
     }
@@ -75,14 +78,15 @@ impl EditSession {
     /// when [`resume_from`] finds a point to resume at. The memo is consumed:
     /// when no caller still shares it, its buffers are truncated and reused
     /// rather than copied.
-    pub(super) fn build_page_model(
+    pub(super) fn build(
         &mut self,
+        core: &SessionCore,
         page: &Page,
         key: &PageModelKey,
     ) -> Result<Built, ContentError> {
-        let old = self.page_objects_cache.take();
+        let old = self.cache.take();
         let point = old.as_ref().and_then(|c| resume_from(c, key)).cloned();
-        let view = self.view();
+        let view = core.view();
         match (old, point) {
             (Some(c), Some(point)) => {
                 let prefix = reuse_prefix(c.stream, c.objects, &point);
@@ -144,7 +148,7 @@ fn reuse_prefix(stream: Arc<ContentStream>, model: Arc<PageObjects>, at: &Resume
 /// The point the memo `c` may resume at for `key`: the last one before the
 /// first `/Contents` entry written or moved since, provided only content
 /// streams of this page were written.
-fn resume_from<'c>(c: &'c super::PageObjectsCache, key: &PageModelKey) -> Option<&'c ResumePoint> {
+fn resume_from<'c>(c: &'c PageObjectsCache, key: &PageModelKey) -> Option<&'c ResumePoint> {
     let r = &c.resume;
     let same_page = c.key.page_id == key.page_id
         && c.key.resources == key.resources
@@ -183,7 +187,7 @@ fn join_parts(
         let raw = view
             .slice(stream.data_span)
             .ok_or(ContentError::NotAStream)?;
-        let decoded = crate::filters::decode_stream(&stream.dict, raw)?;
+        let decoded = decode_stream(&stream.dict, raw)?;
         if i > 0 && !decoded.is_empty() {
             buf.push(b'\n');
         }
@@ -214,7 +218,7 @@ fn clean_boundaries(
             .and_then(|p| stream.tokens.get(p))
             .is_some_and(|tok| tok.span.end() > byte);
         if !straddles {
-            parts.push(part + 1);
+            parts.push(part.saturating_add(1));
             tokens.push(t);
         }
     }
@@ -286,7 +290,11 @@ fn resume_build(
     // Room for the tail at the prefix's density, so the tokenizer does not
     // reallocate (and copy) the whole prefix on its first push.
     let tail = buf.len().saturating_sub(at.byte);
-    tokens.reserve(tail.saturating_mul(at.walk.token) / at.byte.max(1) + 16);
+    let density = tail
+        .saturating_mul(at.walk.token)
+        .checked_div(at.byte)
+        .unwrap_or(0);
+    tokens.reserve(density.saturating_add(16));
     let stream = ContentStream::parse_from(buf, tokens, at.byte)?;
     let (parts, bounds) = clean_boundaries(&stream, &ends, at.part);
     let xobjects = DocumentXObjects {

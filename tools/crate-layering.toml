@@ -123,6 +123,11 @@ reason = "the PDF/A and PDF/X claim writers mirror /Info into XMP through the me
 
 [[edge]]
 from = "pdfcer-preflight"
+to = "pdfcer-forms"
+reason = "the PDF/A signature strip finds signed fields through the parsed AcroForm"
+
+[[edge]]
+from = "pdfcer-preflight"
 to = "pdfcer-vector"
 reason = "the image, stroke and hairline checks walk decomposed page objects"
 

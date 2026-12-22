@@ -30,7 +30,7 @@ impl EditSession {
             rich_style_precedence: self.rich_style_precedence,
             tab_row_tolerance: self.tab_row_tolerance,
             xmp_sync: self.xmp_sync,
-            page_objects_cache: None,
+            page_memo: pdfcer_vector::page_memo::PageMemo::default(),
             text_walk_cache: std::sync::Mutex::new(None),
             redacted: self.redacted,
             redaction_pending: self.redaction_pending,

@@ -58,6 +58,7 @@ pub use pdfcer_geom::lines;
 /// CAD-style "dimension between these two edges" workflow needs.
 pub mod linepick;
 pub mod outcome;
+pub mod page_memo;
 mod path_geom;
 #[doc(hidden)] // workspace-internal: resource renaming for pdfcer-core, not API
 pub mod rename;
