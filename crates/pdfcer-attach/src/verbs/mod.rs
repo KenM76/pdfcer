@@ -7,6 +7,7 @@
 //! so the wrapper's commit hooks run exactly as when the body lived in core.
 
 mod attach;
+mod attachment_annot;
 mod clip;
 mod detach;
 pub use pdfcer_layers::verbs::{layer_delete, layer_folder, layer_order, layer_props};
@@ -14,6 +15,7 @@ pub use pdfcer_layers::verbs::{layer_delete, layer_folder, layer_order, layer_pr
 pub mod metadata_stage;
 
 pub use attach::attach_file_with;
+pub use attachment_annot::add_file_attachment_annotation;
 pub use clip::{copy_attachment, cut_attachment, paste_attachment};
 pub use detach::detach_file;
 

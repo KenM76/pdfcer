@@ -24,6 +24,7 @@ pdfcer-fonts.workspace = true
 pdfcer-layers.workspace = true
 # The AcroForm reader, for the document-metadata scan.
 pdfcer-forms.workspace = true
+pdfcer-annot.workspace = true
 # password_history moved out; re-exported here at its old path.
 pdfcer-password-history.workspace = true
 # SessionHost and apply::commit for the verb bodies in verbs/.

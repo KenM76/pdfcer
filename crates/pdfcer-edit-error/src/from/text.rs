@@ -15,6 +15,16 @@ impl From<S> for EditError {
     }
 }
 
+impl From<pdfcer_text_edit::scan::TextScanFault> for EditError {
+    fn from(e: pdfcer_text_edit::scan::TextScanFault) -> Self {
+        match e {
+            pdfcer_text_edit::scan::TextScanFault::TextExtraction(m) => {
+                EditError::TextExtraction(m)
+            }
+        }
+    }
+}
+
 /// `e` carried into a text-editing error, classified `NotFound` when it names
 /// an unregistered layer and `Other` otherwise.
 pub fn session_error(e: EditError) -> pdfcer_text_edit::SessionError {

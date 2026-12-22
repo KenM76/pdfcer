@@ -116,6 +116,7 @@ pub mod refusal_kind;
 pub mod repertoire;
 pub(crate) mod retype;
 pub mod same_program;
+pub mod scan;
 pub mod search;
 mod session_error;
 pub(crate) mod sibling;

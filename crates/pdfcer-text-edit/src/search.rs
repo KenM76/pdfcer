@@ -1,9 +1,9 @@
 //! The page-text search value types: what a search asks for, what it found and
 //! the word-boundary rule it applies.
 //!
-//! The scan that fills them runs in `pdfcer-core` (it needs the session's page
-//! text cache); the types and the matching predicates live here so a caller can
-//! build a request or read a result without an edit session.
+//! The scan that fills them is [`crate::scan::scan_text_matches`]; the types
+//! and the matching predicates live here so a caller can build a request or
+//! read a result without an edit session.
 
 use pdfcer_annot::style::Quad;
 use pdfcer_model::object::ObjId;

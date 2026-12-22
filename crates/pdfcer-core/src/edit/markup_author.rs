@@ -10,7 +10,7 @@ use super::*;
 
 impl MarkupOptions {
     /// The borrowed view the authoring verbs take.
-    fn as_author_options(&self) -> MarkupAuthorOptions<'_> {
+    pub(super) fn as_author_options(&self) -> MarkupAuthorOptions<'_> {
         MarkupAuthorOptions {
             opacity: self.opacity,
             note: self.note.as_ref(),

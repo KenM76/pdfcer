@@ -39,3 +39,15 @@ impl From<M> for EditError {
         }
     }
 }
+
+impl From<pdfcer_forms::verbs::annot_delete_guard::AnnotDeleteFault> for EditError {
+    fn from(e: pdfcer_forms::verbs::annot_delete_guard::AnnotDeleteFault) -> Self {
+        use pdfcer_forms::verbs::annot_delete_guard::AnnotDeleteFault as D;
+        match e {
+            D::Annot(e) => Self::from(e),
+            D::ObjectIsStructural { id, what } => Self::AnnotationObjectIsStructural { id, what },
+            D::IsTrapNet { id } => Self::AnnotationIsTrapNet { id },
+            D::IsWidget { id, name } => Self::AnnotationIsWidget { id, name },
+        }
+    }
+}

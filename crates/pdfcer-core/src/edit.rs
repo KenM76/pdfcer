@@ -222,6 +222,7 @@ use pdfcer_vector::verbs::paste::{
     self, dropped_keys_disclosure, pasted_dropped_keys, unsupported_paste_reason,
     unthreaded_reply_disclosure,
 };
+use pdfcer_vector::verbs::review_markup;
 use pdfcer_vector::verbs::surgery;
 mod apply_fixup;
 mod apply_fixup_steps;
@@ -300,7 +301,6 @@ pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::annot::AnnotFlags;
 use crate::annot_author::{
     self, CaretSpec, FileAttachmentSpec, MarkupSpec, ScreenSpec, SoundSpec, TextAnnotSpec,
 };
@@ -3110,59 +3110,14 @@ impl EditSession {
         spec: &FileAttachmentSpec,
         options: &MarkupOptions,
     ) -> Result<ObjId, EditError> {
-        let (slots, page_id) = self.annotation_author_target(page_index)?;
-        let (annot_id, mut annot, ap_write) =
-            self.stage_authored_icon(annot_author::file_attachment(spec), page_id, options)?;
-        let file_id = ObjId::new(self.alloc_number()?, 0);
-        let spec_id = ObjId::new(self.alloc_number()?, 0);
-        // The note's `/M` is the file's date too, so the two never disagree.
-        let note = options.note.as_ref();
-        let meta = (
-            note.map(|n| n.text.as_str()),
-            note.and_then(|n| n.modified.as_deref()),
-        );
-        let (file_stream, filespec) = pdfcer_attach::embed::embedded_file_objects(
-            &mut self.core,
-            &spec.file_name,
-            &spec.bytes,
-            meta,
-            file_id,
-        );
-        annot.insert(Name::from(b"FS"), Object::Reference(spec_id));
-
-        let mut objects = vec![
-            ap_write,
-            ObjectWrite {
-                id: annot_id,
-                before: None,
-                after: Some(Object::Dict(annot)),
-            },
-            ObjectWrite {
-                id: file_id,
-                before: None,
-                after: Some(file_stream),
-            },
-            ObjectWrite {
-                id: spec_id,
-                before: None,
-                after: Some(Object::Dict(filespec)),
-            },
-        ];
-        objects.append(&mut self.annots_append(page_id, &[annot_id], &slots)?);
-        self.commit(Command {
-            kind: CommandKind::AddAnnotation {
-                kind: AnnotKind::FileAttachment,
-            },
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(annot_id)
+        Ok(pdfcer_attach::verbs::add_file_attachment_annotation(
+            self,
+            page_index,
+            spec,
+            &options.as_author_options(),
+        )?)
     }
 
-    /// The guards every annotation-authoring verb applies, in order
-    /// (encryption, certification, page, hidden objects), returning the page
-    /// slots and the target page's id.
     fn annotation_author_target(
         &mut self,
         page_index: usize,
@@ -3182,35 +3137,15 @@ impl EditSession {
         page_id: ObjId,
         options: &MarkupOptions,
     ) -> Result<(ObjId, Dict, ObjectWrite), EditError> {
-        let ap_id = ObjId::new(self.alloc_number()?, 0);
-        let annot_id = ObjId::new(self.alloc_number()?, 0);
-        let mut ap_dict = authored.ap_dict;
-        ap_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-        );
-        let ap_span = self.stage_bytes(&authored.ap_content);
-        let ap_write = ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: ap_dict,
-                data_span: ap_span,
-            })),
-        };
-        let mut annot = authored.annot;
-        let mut ap = Dict::new();
-        ap.insert(Name::from(b"N"), Object::Reference(ap_id));
-        annot.insert(Name::from(b"AP"), Object::Dict(ap));
-        annot.insert(Name::from(b"P"), Object::Reference(page_id));
-        annot.insert(Name::from(b"F"), Object::Integer(i64::from(authored.flags)));
-        insert_markup_entries(&mut annot, options);
-        Ok((annot_id, annot, ap_write))
+        let staged = pdfcer_forms::verbs::markup_author::stage_authored_icon(
+            &mut self.core,
+            authored,
+            page_id,
+            &options.as_author_options(),
+        )?;
+        Ok((staged.annot_id, staged.annot, staged.ap_write))
     }
 
-    /// A form content stream painting `/Poster` inside a `rect`-sized box,
-    /// aspect ratio kept, centred, honouring `orientation`. `stored` is the
-    /// image's `/Width` and `/Height`.
     fn poster_content(
         stored: (u32, u32),
         orientation: crate::image_import::Orientation,
@@ -3266,128 +3201,20 @@ impl EditSession {
         options: &MarkupOptions,
     ) -> Result<ReplaceTextAdded, EditError> {
         options.validate()?;
-        let strike_spec = MarkupSpec::TextMarkup {
-            kind: annot_author::TextMarkupKind::StrikeOut,
-            quads: struck.to_vec(),
-            color: caret.color,
-        };
-        validate_geometry(&strike_spec)?;
+        validate_geometry(&review_markup::replace_text_strike_spec(caret, struck))?;
         self.on_layer_if(page_index, options.layer, |s| {
-            let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (caret_id, mut caret_annot, caret_ap) =
-                s.stage_authored_icon(annot_author::caret(caret), page_id, options)?;
-            caret_annot.insert(Name::from(b"IT"), Object::Name(Name::from(b"Replace")));
-
-            let strike = annot_author::build_appearance_opts(
-                &strike_spec,
-                &annot_author::AppearanceOptions::new(s.quad_point_order, None, false),
-            );
-            let strike_ap_id = ObjId::new(s.alloc_number()?, 0);
-            let strike_id = ObjId::new(s.alloc_number()?, 0);
-            let mut ap_dict = strike.ap_dict;
-            ap_dict.insert(
-                Name::from(b"Length"),
-                Object::Integer(i64::try_from(strike.ap_content.len()).unwrap_or(i64::MAX)),
-            );
-            let ap_span = s.stage_bytes(&strike.ap_content);
-            let mut strike_annot = strike.annot;
-            let mut ap = Dict::new();
-            ap.insert(Name::from(b"N"), Object::Reference(strike_ap_id));
-            strike_annot.insert(Name::from(b"AP"), Object::Dict(ap));
-            strike_annot.insert(Name::from(b"P"), Object::Reference(page_id));
-            strike_annot.insert(
-                Name::from(b"F"),
-                Object::Integer(i64::from(AnnotFlags::PRINT)),
-            );
-            if let Some(alpha) = options.opacity {
-                strike_annot.insert(Name::from(b"CA"), Object::Real(alpha));
-            }
-            strike_annot.insert(Name::from(b"IRT"), Object::Reference(caret_id));
-            strike_annot.insert(Name::from(b"RT"), Object::Name(Name::from(b"Group")));
-            strike_annot.insert(
-                Name::from(b"IT"),
-                Object::Name(Name::from(b"StrikeOutTextEdit")),
-            );
-
-            let mut objects = vec![
-                caret_ap,
-                ObjectWrite {
-                    id: caret_id,
-                    before: None,
-                    after: Some(Object::Dict(caret_annot)),
-                },
-                ObjectWrite {
-                    id: strike_ap_id,
-                    before: None,
-                    after: Some(Object::Stream(Stream {
-                        dict: ap_dict,
-                        data_span: ap_span,
-                    })),
-                },
-                ObjectWrite {
-                    id: strike_id,
-                    before: None,
-                    after: Some(Object::Dict(strike_annot)),
-                },
-            ];
-            objects.append(&mut s.annots_append(page_id, &[caret_id, strike_id], &slots)?);
-            s.commit(Command {
-                kind: CommandKind::AddAnnotation {
-                    kind: AnnotKind::ReplaceText,
-                },
-                objects,
-                removals: Vec::new(),
-                trailer: None,
-            });
-            Ok(ReplaceTextAdded {
-                caret_id,
-                strike_out_id: strike_id,
-            })
+            Ok(review_markup::add_replace_text(
+                s,
+                page_index,
+                caret,
+                struck,
+                &options.as_author_options(),
+            )?)
         })
     }
 
-    /// The annotation a new state by `author` must reply to, and how many
-    /// of that author's states already hang off `target`.
-    ///
-    /// §12.5.6.3's *"in reply to the previous reply for a given user"*.
-    /// Returns `target` itself when this author has no state on it yet.
-    ///
-    /// The walk is depth-bounded: a `/IRT` cycle is legal syntax (nothing in
-    /// §12.5.6.2 forbids one) and this must terminate on a malformed file
-    /// rather than hang.
     fn deepest_state_for_author(&self, target: ObjId, author: &str) -> (ObjId, usize) {
-        const MAX_CHAIN: usize = 64;
-        let graph = self.graph();
-        let Ok(slots) = self.page_slots() else {
-            return (target, 0);
-        };
-        // Every annotation on every page, once -- the chain is page-bound by
-        // `/IRT`'s own rule, but reading them all is cheaper than resolving
-        // which page first and is what makes this robust to a file that
-        // broke that rule.
-        let all: Vec<crate::annot::Annotation> = slots
-            .iter()
-            .flat_map(|slot| crate::annot::page_annotations(&graph, slot.id))
-            .collect();
-
-        let mut current = target;
-        let mut depth = 0usize;
-        loop {
-            let next = all.iter().find(|a| {
-                a.in_reply_to == Some(current)
-                    && a.state.is_some()
-                    && a.title.as_deref() == Some(author)
-            });
-            match next {
-                Some(a) if depth < MAX_CHAIN => {
-                    let Some(id) = a.id else { break };
-                    current = id;
-                    depth += 1;
-                }
-                _ => break,
-            }
-        }
-        (current, depth)
+        review_markup::deepest_state_for_author(&self.core, target, author)
     }
 
     /// Build the two object writes a markup regeneration consists of — the
@@ -3590,117 +3417,13 @@ impl EditSession {
         annot_id: ObjId,
         target: &crate::annot::Annotation,
     ) -> Result<(), EditError> {
-        // §12.5.3 Table 165 bit 8 — the only clause in ISO 32000-1 that
-        // constrains this verb directly. Its message names the flag,
-        // because `LockedContents` (bit 10) looks identical from a menu and
-        // explicitly "does not restrict deletion".
-        // IS THIS OBJECT ACTUALLY AN ANNOTATION? (`Pass 190.1`)
-        //
-        // Nothing above this line asked. The guards test `/F` bit 8, `/TrapNet`
-        // and `/Widget` — all questions about *what kind of annotation* it is,
-        // none about whether it is one at all. `annot::page_annotations`
-        // accepts any `/Annots` entry that resolves to a dictionary, which is
-        // the right posture for a READER (§10 fail-clean: an odd entry should
-        // not cost the operator the page) and the wrong one for a DELETION.
-        //
-        // Found by `fuzz/fuzz_targets/annot_delete_sequence.rs` within seconds
-        // of that target first existing. The reduced input is 173 bytes and
-        // the shape is one line long: a page whose `/Annots` names the
-        // **document catalog**.
-        //
-        // `delete_annotation` deleted the catalog, returned `Ok`, and produced
-        // a file with no page-tree root — caught only by
-        // `debug_assert_page_tree_still_walks`, which is compiled out of the
-        // build operators run. A second signature from the same site was
-        // `BadKid`: the same bug with a page-tree node in `/Annots` instead.
-        //
-        // THIS IS `Pass 185.1`/`185.2` IN A SECOND CARRIER, and the
-        // repetition is the point. There, an `/AcroForm` `/Fields` named an
-        // object that was also a `/Page`; here, a page's `/Annots` does. The
-        // general fact is that **an entry in a structural array is not
-        // necessarily the kind of object that array is for**, and every
-        // deletion verb that trusts one has this defect until it is told not
-        // to. `refuse_if_in_page_tree` was written for the form half and was
-        // never called from the annotation half — the fix existed and the
-        // second caller did not.
-        //
-        // Refused rather than repaired, for the reason `185.1` gives at
-        // length: pdfcer would have to decide which of two things the object
-        // really is, and the file says both. A refusal naming the collision
-        // leaves the operator a document they can look at.
-        self.refuse_if_in_page_tree("the annotation", &[annot_id])?;
-        if self
-            .acroform_id()
-            .into_iter()
-            .chain(
-                self.core
-                    .trailer
-                    .get(b"Root")
-                    .and_then(Object::as_reference),
-            )
-            .any(|structural| structural == annot_id)
-        {
-            return Err(EditError::AnnotationObjectIsStructural {
-                id: annot_id,
-                what: "the document catalog",
-            });
-        }
-        // `/Type` is OPTIONAL on an annotation dictionary in practice, so its
-        // absence proves nothing and is not tested. Its PRESENCE naming
-        // something else is decisive, and it is the cheap half of this guard —
-        // the page-tree walk above cannot see a `/Catalog` that no page tree
-        // reaches, nor a `/Pages` node orphaned from the root.
-        if let Some(Object::Dict(d)) = self.value(annot_id)
-            && let Some(Object::Name(ty)) = d.get(b"Type").map(|o| self.graph().resolve(o).clone())
-        {
-            let what = match ty.0.as_slice() {
-                b"Catalog" => Some("the document catalog"),
-                b"Pages" => Some("a page-tree node"),
-                b"Page" => Some("a page"),
-                _ => None,
-            };
-            if let Some(what) = what {
-                return Err(EditError::AnnotationObjectIsStructural { id: annot_id, what });
-            }
-        }
-        if target.flags.locked() {
-            return Err(EditError::AnnotationLocked {
-                id: annot_id,
-                subtype: target.subtype_label(),
-            });
-        }
-        // §12.5.6.21: prepress output state with a positional `shall`, not
-        // markup. See the error's doc comment.
-        if target.subtype == b"TrapNet" {
-            return Err(EditError::AnnotationIsTrapNet { id: annot_id });
-        }
-        // Refused, not routed — widget-or-whole-field is the caller's
-        // choice. See the error's doc comment.
-        if target.is_widget() {
-            let name = crate::forms::parse_acroform(&self.graph())
-                .and_then(|form| {
-                    form.fields
-                        .iter()
-                        .find(|f| f.widgets.iter().any(|w| w.id == annot_id))
-                        .map(|f| f.fully_qualified_name.clone())
-                })
-                .unwrap_or_else(|| "(unresolved)".to_owned());
-            return Err(EditError::AnnotationIsWidget { id: annot_id, name });
-        }
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::Annotate]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()
+        Ok(
+            pdfcer_forms::verbs::annot_delete_guard::annotation_deletion_guards(
+                &self.core, annot_id, target,
+            )?,
+        )
     }
 
-    /// Whether this annotation is a **ce dimension**, asked two ways because
-    /// they fail in opposite directions: the `/IT` dimension intents (or a
-    /// `/PCMeasureKind` form) survive a sidecar from a newer build or
-    /// stripped by another product; the `/PieceInfo` sidecar survives a third
-    /// party rewriting `/IT`, which is only a hint of intent (§12.5.2).
-    /// Either "yes" refuses the restyle and signposts
-    /// [`crate::edit::DimensionsMut::set_dimension_style`]: a false positive costs a signpost, a
-    /// false negative a measurement.
     fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
         markup_style::is_ce_dimension(&self.core, annot_id, current)
     }
@@ -3852,133 +3575,20 @@ impl EditSession {
         })
     }
 
-    /// The shared scan: extract the session's text, run `matcher` over
-    /// each glyph-backed run, and turn each match's glyph span into a
-    /// page-space quad.
-    ///
-    /// Reads `self.view()` — the SESSION, not the base revision — for the
-    /// reason `author_text_matches` documents at length: page indices from
-    /// a base-revision extraction and page indices resolved through
-    /// `page_slots` agree only until a page is deleted, inserted or
-    /// reordered, and a search that reports the wrong page is a
-    /// mis-targeting hazard rather than mere staleness.
-    ///
-    /// # The whole-word filter is applied HERE, not in the matcher
-    ///
-    /// `matcher` is deliberately kept as *"find raw ranges in this
-    /// string"*, and `whole_word` — `Some(rule)` to require whole-word
-    /// hits, `None` for today's substring behaviour — is a filter this
-    /// function applies afterwards. The split is not tidiness: the
-    /// flanking-character test has to read **neighbouring runs** (see
-    /// [`TextSearchOptions::whole_word`] for why a run edge is not a word
-    /// boundary), and the matcher, which sees one `&str` and nothing
-    /// else, structurally cannot do that. Pushing the filter into the
-    /// matcher would have silently locked in the run-local rule and its
-    /// false positives.
-    ///
-    /// It also means the filter is applied identically on the search path
-    /// and the redaction path, for the same reason the *scan* is shared:
-    /// a highlight and the redaction made from it must not be able to
-    /// disagree about which hits exist.
-    ///
-    /// # Why it returns the diagnostics too
-    ///
-    /// The extraction this scan runs already produces them, and they are
-    /// the only evidence that distinguishes *"the needle is not in this
-    /// document"* from *"this document's text was never readable"* — see
-    /// [`EditSession::search_text`]. Returning them costs one move and
-    /// makes the honest answer available to every caller; **dropping**
-    /// them is then a decision a caller has to make explicitly, at a line
-    /// somebody can read, rather than a fact about this function's
-    /// signature that nobody can see from the call site.
+    /// The shared scan behind `find_text` and the find-and-mark redaction
+    /// path, over the SESSION's view rather than the base revision so page
+    /// indices agree with `page_slots`. See
+    /// [`pdfcer_text_edit::scan::scan_text_matches`].
     fn scan_text_matches(
         &mut self,
         matcher: &dyn Fn(&str) -> Vec<(usize, usize)>,
         whole_word: Option<WordBoundary>,
     ) -> Result<TextSearch, EditError> {
-        use crate::text_extract::{self, ExtractOptions, TextOrigin};
-
-        let extracted =
-            text_extract::extract_document_view(&self.view(), &ExtractOptions::default())
-                .map_err(|e| EditError::TextExtraction(e.to_string()))?;
-
-        let mut matches: Vec<TextMatch> = Vec::new();
-        for page in &extracted.pages {
-            let runs = page.runs.as_slice();
-            for (run_index, run) in runs.iter().enumerate() {
-                // Glyph-backed runs only — see `find_text`'s own docs.
-                if run.origin != TextOrigin::Glyphs || run.glyphs.is_empty() {
-                    continue;
-                }
-                for (start, end) in matcher(&run.text) {
-                    // The whole-word filter, before any geometry is
-                    // computed: a rejected hit costs nothing but two
-                    // character lookups, and the quad it would have
-                    // produced must never reach a caller — on the
-                    // redaction path it would become a mark over text the
-                    // operator did not ask to remove.
-                    //
-                    // Both context walks are LAZY. The first `chars()`
-                    // source is the run's own text on the relevant side;
-                    // the chained tail (the neighbouring runs, in
-                    // page-content order) is touched only when the match
-                    // sits flush against a run edge, and even then only
-                    // until the first non-transparent character.
-                    if let Some(rule) = whole_word {
-                        let before = run.text.get(..start).unwrap_or_default();
-                        let after = run.text.get(end..).unwrap_or_default();
-                        let left = first_significant(
-                            before.chars().rev().chain(
-                                runs.get(..run_index)
-                                    .unwrap_or_default()
-                                    .iter()
-                                    .rev()
-                                    .flat_map(|r| r.text.chars().rev()),
-                            ),
-                        );
-                        let right = first_significant(
-                            after.chars().chain(
-                                runs.get(run_index + 1..)
-                                    .unwrap_or_default()
-                                    .iter()
-                                    .flat_map(|r| r.text.chars()),
-                            ),
-                        );
-                        if !flank_is_boundary(left, rule) || !flank_is_boundary(right, rule) {
-                            continue;
-                        }
-                    }
-                    // Every glyph whose text span OVERLAPS the match, not
-                    // whose start falls inside it: one glyph may cover
-                    // several characters (a ligature) and one character
-                    // several glyphs, so an endpoint test would clip the
-                    // box at either edge.
-                    let matched: Vec<_> = run
-                        .glyphs
-                        .iter()
-                        .filter(|g| {
-                            let gs = g.text_start as usize;
-                            let ge = gs + g.text_len.max(1) as usize;
-                            gs < end && start < ge
-                        })
-                        .collect();
-                    if matched.is_empty() {
-                        continue;
-                    }
-                    if let Some(quad) = match_quad(&matched) {
-                        matches.push(TextMatch {
-                            page_index: page.page_index,
-                            quad,
-                            text: run.text.get(start..end).unwrap_or_default().to_owned(),
-                        });
-                    }
-                }
-            }
-        }
-        Ok(TextSearch {
-            matches,
-            diagnostics: extracted.diagnostics,
-        })
+        Ok(pdfcer_text_edit::scan::scan_text_matches(
+            &self.view(),
+            matcher,
+            whole_word,
+        )?)
     }
 
     /// The `/P`-aware certification gate for **form fill** (§12.8 VALIDATION
@@ -4532,10 +4142,6 @@ impl EditSession {
         Ok(pdfcer_annot::verbs::remove_from_annots(
             &self.core, updated, remove,
         ))
-    }
-
-    fn acroform_id(&self) -> Option<ObjId> {
-        pdfcer_forms::verbs::acroform_id(&self.core)
     }
 
     /// Allocate the next object number for a created object, advancing the
@@ -5723,6 +5329,7 @@ impl EditSession {
 )]
 mod tests {
     use super::*;
+    use crate::annot::AnnotFlags;
 
     // -----------------------------------------------------------------
     // reset_form (§12.7.5.3)

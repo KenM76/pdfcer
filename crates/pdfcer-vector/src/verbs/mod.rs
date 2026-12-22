@@ -30,6 +30,7 @@ pub mod region;
 pub mod resize;
 pub mod resources;
 pub mod restack;
+pub mod review_markup;
 pub mod stroke_style;
 pub mod surgery;
 pub mod text_runs;
