@@ -215,6 +215,7 @@ pub use pdfcer_vector::outcome::{
     FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
     TransformOutcome, positions_to_indices,
 };
+use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::paste::{
@@ -3212,44 +3213,9 @@ impl EditSession {
     }
 
     /// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its
-    /// `/Contents`, when — and only when — the appearance on disk is one
-    /// pdfcer would have drawn.
-    ///
-    /// # Why this exists at all
-    ///
-    /// `pdfcer-gui`, 2026-09-06: *"`set_markup_note` on a `/FreeText`
-    /// changes the dictionary and leaves the page painting the old words.
-    /// The two values start identical at authoring time, so the divergence
-    /// has no visible first moment."*
-    ///
-    /// It is `/FreeText` **only**, and the family is deliberately not
-    /// uniform. A sticky note's `/Contents` is shown by the reader's popup
-    /// and never painted; a `/Stamp`'s `/Contents` is a comment *about* the
-    /// stamp and is never written by `stamp()` at all. Both are already
-    /// correct, and "fixing" the stamp would break the one of the three
-    /// that was right — the requester asked for that in as many words.
-    ///
-    /// # The byte comparison answers TWO questions at once
-    ///
-    /// `TextAnnotSpec::FreeText::multiline` is **not recoverable** from the
-    /// dictionary (see [`annot_author::text_spec_from_dict`] — §12.5.6.6
-    /// gives the subtype no such key). So this bakes the ORIGINAL text both
-    /// ways and compares each against the bytes already on disk:
-    ///
-    /// * a match tells us which layout produced this appearance, **and**
-    ///   that the appearance is pdfcer's own — so re-baking is lossless;
-    /// * no match means the appearance is foreign (Acrobat's, a designer's,
-    ///   anything with a shadow or an image in it), and it is **left
-    ///   alone** and reported rather than overwritten.
-    ///
-    /// One measurement, both answers, and the narrow honest version the
-    /// requester said they would rather have now than a broad one later.
-    /// It is the same `appearance_was_pdfces` trick `set_markup_style` and
-    /// `reshape_annotation` already use, extended by one degree of freedom.
-    ///
-    /// Returns `None` when the annotation is not a `/FreeText`, when its
-    /// spec cannot be read, when the new text cannot be laid out, or when
-    /// the appearance is foreign.
+    /// `/Contents`, when and only when the appearance on disk is one pdfcer
+    /// would have drawn; the verb is
+    /// `pdfcer_vector::verbs::markup_rebake::rebake_free_text_appearance`.
     fn rebake_free_text_appearance(
         &mut self,
         annot_id: ObjId,
@@ -3257,66 +3223,7 @@ impl EditSession {
         after: &Dict,
         new_text: &str,
     ) -> Option<RegeneratedMarkup> {
-        // TWO dictionaries, and the split is load-bearing. The spec and
-        // the appearance comparison must both read `before` — the state the
-        // file is actually in — because the whole measurement is "does the
-        // stream on disk match a bake of the words that were there when it
-        // was drawn". Reading them from `after`, which already carries the
-        // NEW `/Contents`, compares the new words against the old picture
-        // and never matches, silently disabling the re-bake entirely.
-        // `after` is used only as the base to carry every key this verb
-        // does not own.
-        let original = annot_author::text_spec_from_dict(&self.graph(), before).ok()?;
-        let annot_author::TextAnnotSpec::FreeText {
-            rect,
-            text: old_text,
-            font,
-            font_size,
-            color,
-            quadding,
-            border,
-            border_width,
-            frame,
-            ..
-        } = original
-        else {
-            return None;
-        };
-
-        // Which layout drew what is on disk? Measured, not assumed --
-        // through the SHARED helper, so this verb and `set_text_annot_style`
-        // cannot disagree about it again.
-        let spec_with = |text: &str, multiline: bool| annot_author::TextAnnotSpec::FreeText {
-            rect,
-            text: text.to_owned(),
-            font,
-            font_size,
-            color,
-            quadding,
-            multiline,
-            border,
-            border_width,
-            frame: frame.clone(),
-        };
-        let multiline = self.measure_free_text_multiline(before, &spec_with(&old_text, false))?;
-
-        let authored = annot_author::build_text_annotation(&spec_with(new_text, multiline)).ok()?;
-        // `AuthoredTextAnnot` and `AuthoredAppearance` carry the same three
-        // pieces this needs; the regeneration plumbing is shared rather
-        // than duplicated, so the appearance-slot rules (which refuse to
-        // rewrite a stream a second annotation also references) apply here
-        // exactly as they do to a restyle.
-        self.regenerate_markup_appearance(
-            annot_id,
-            after,
-            annot_author::AuthoredAppearance {
-                annot: authored.annot,
-                ap_dict: authored.ap_dict,
-                ap_content: authored.ap_content,
-                rect: authored.rect,
-            },
-        )
-        .ok()
+        markup_rebake::rebake_free_text_appearance(self, annot_id, before, after, new_text)
     }
 
     /// Commit a [`RegeneratedMarkup`] as one undoable command of `kind`.
