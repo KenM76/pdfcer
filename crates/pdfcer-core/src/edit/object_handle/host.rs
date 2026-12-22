@@ -1,7 +1,7 @@
 //! The session facts the object verbs in `pdfcer_vector::verbs` need that
 //! live in core: the page-model memo and the content splice.
 
-use crate::edit::EditSession;
+use crate::edit::{EditError, EditSession};
 use pdfcer_model::content::{ContentError, ContentStream};
 use pdfcer_model::object::{Dict, ObjId};
 use pdfcer_model::page_tree::Page;
@@ -10,6 +10,7 @@ use pdfcer_session::kind::CommandKind;
 use pdfcer_text_edit::verbs::splice::{self, SpliceError as S};
 use pdfcer_vector::PageObjects;
 use pdfcer_vector::verbs::ObjectEditError as O;
+use pdfcer_vector::verbs::cut::CutHost;
 use pdfcer_vector::verbs::host::ObjectHost;
 use std::sync::Arc;
 
@@ -55,5 +56,19 @@ impl ObjectHost for EditSession {
         content: Vec<u8>,
     ) -> Command {
         splice::form_edit_command(&mut self.core, kind, form_id, form_dict, content)
+    }
+}
+
+impl CutHost for EditSession {
+    type Refusal = EditError;
+
+    fn annotation_deletion_preview(&mut self, annot: ObjId) -> Result<(), EditError> {
+        self.annotations().annotation_deletion_preview(annot)?;
+        Ok(())
+    }
+
+    fn delete_annotation(&mut self, annot: ObjId) -> Result<(), EditError> {
+        self.annotations_mut().delete_annotation(annot)?;
+        Ok(())
     }
 }
