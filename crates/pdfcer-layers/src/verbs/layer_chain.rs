@@ -100,6 +100,7 @@ pub(crate) struct Values<'a> {
 }
 
 impl<'a> Values<'a> {
+    /// A view over `core` with no census taken yet.
     pub(crate) fn new(core: &'a SessionCore) -> Self {
         Self {
             core,
