@@ -183,7 +183,7 @@ pub fn deepest_state_for_author(core: &SessionCore, target: ObjId, author: &str)
             Some(a) if depth < MAX_CHAIN => {
                 let Some(id) = a.id else { break };
                 current = id;
-                depth += 1;
+                depth = depth.saturating_add(1);
             }
             _ => break,
         }
