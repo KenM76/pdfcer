@@ -4,6 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1956th filing) — `8e2a11fb` doc-link fix after Pass 910.0
+
+- `8e2a11fb` makes two `forms_author` intra-doc links in `author_button.rs` use the full `pdfcer_forms::forms_author` path after `31c7c7d5` removed their import. Behaviour unchanged; `FEATURES.md` unchanged (`xc: none`, "doc link fix"). Bullet added to the `Pass 910.0` ROADMAP entry (no shell; engineer-reported).
+- **Lesson:** the worker's `cargo doc` reported only private-item warnings, hiding the broken-link error; the pre-push `-D rustdoc::broken_intra_doc_links` build caught it. Grep doc output for `^error` before `warning`.
+
 ## 2026-12-22 (1955th filing) — `89ebbb9f` structure-ratchet fix
 
 - `89ebbb9f` merges two `pdfcer_annot` `use` lines in `pdfcer-edit-error/src/lib.rs`; `411b3204`'s one added line had grown the baselined file past 3,306. Behaviour unchanged; `FEATURES.md` unchanged (`xc: none`). Bullet added to the `Pass 909.0` ROADMAP entry (no shell; engineer-reported).
