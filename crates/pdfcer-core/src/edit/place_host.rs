@@ -4,12 +4,14 @@
 
 use std::collections::BTreeMap;
 
+use super::content_mark::{AddedContentSnapshot, ContentMarks};
 use super::{EditError, EditSession, ObjectWrite};
 use crate::crypto::PermissionBit;
 use crate::image_import::ImportedImage;
 use crate::object::{ObjId, Object};
 use crate::page_tree::PageSlot;
 use crate::view::DocumentView;
+use pdfcer_import::verbs::image_add::ImageAddHost;
 use pdfcer_import::verbs::place::{PlaceGate, PlaceHost};
 
 impl PlaceHost for EditSession {
@@ -87,5 +89,42 @@ impl EditSession {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
         Ok(())
+    }
+}
+
+impl ImageAddHost for EditSession {
+    type Marked = AddedContentSnapshot;
+
+    fn snapshot_marks(
+        &mut self,
+        page_index: usize,
+        layer: Option<ObjId>,
+        hand_signature: Option<&str>,
+    ) -> Result<AddedContentSnapshot, EditError> {
+        let marks = ContentMarks {
+            layer,
+            hand_signature,
+            ocr_layer: None,
+        };
+        self.added_content_snapshot(page_index, marks)
+    }
+
+    fn apply_marks(
+        &mut self,
+        page_index: usize,
+        before: &AddedContentSnapshot,
+        layer: Option<ObjId>,
+        hand_signature: Option<&str>,
+    ) -> Result<(), EditError> {
+        let marks = ContentMarks {
+            layer,
+            hand_signature,
+            ocr_layer: None,
+        };
+        self.mark_added_content(page_index, before, marks)
+    }
+
+    fn document_is_tagged(&self) -> bool {
+        EditSession::document_is_tagged(self)
     }
 }
