@@ -32,6 +32,11 @@ pdfcer-annot.workspace = true
 pdfcer-fonts.workspace = true
 # The poster image a 3D annotation's appearance draws.
 pdfcer-import.workspace = true
+# The icon-style annotation author, image staging and poster drawing the
+# embed verb uses (forms::annot_author, forms::verbs).
+pdfcer-forms.workspace = true
+# MarkupOptions: the author options every annotation verb takes.
+pdfcer-vector.workspace = true
 # Vector arithmetic for views and measurements.
 pdfcer-vec3.workspace = true
 # PRC decoding and rendering (`3d` feature). MIT, in-workspace.

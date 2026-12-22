@@ -1,10 +1,11 @@
-//! The session facts the 3D poster verb in `pdfcer_threed::verbs` needs that
-//! live in core: image staging and the placeholder frame the annotation author
-//! draws.
+//! The session facts the 3D verbs in `pdfcer_threed::verbs` need that live
+//! in core: the placeholder frame the annotation author draws and the layer
+//! marking of an added annotation.
 
-use crate::annot_author::{self, Color};
+use crate::annot_author::{self, AuthoredTextAnnot, Color};
 use crate::edit::{EditError, EditSession, ObjectWrite};
 use crate::image_import::ImportedImage;
+use crate::object::ObjId;
 use crate::page_tree::Rect;
 use pdfcer_threed::verbs::{FittedPoster, ThreeDHost};
 
@@ -24,5 +25,32 @@ impl ThreeDHost for EditSession {
             ap_dict: authored.ap_dict,
             ap_content: authored.ap_content,
         })
+    }
+
+    fn on_layer_if<T>(
+        &mut self,
+        page_index: usize,
+        layer: Option<ObjId>,
+        add: impl FnOnce(&mut Self) -> Result<T, EditError>,
+    ) -> Result<T, EditError> {
+        EditSession::on_layer_if(self, page_index, layer, add)
+    }
+}
+
+impl EditSession {
+    /// Stage `img` as an image XObject and make `authored`'s appearance draw
+    /// it as `/Poster`, fitted inside `authored.rect`. Returns the image id.
+    pub(in crate::edit) fn attach_fitted_image(
+        &mut self,
+        authored: &mut AuthoredTextAnnot,
+        img: &ImportedImage,
+        objects: &mut Vec<ObjectWrite>,
+    ) -> Result<ObjId, EditError> {
+        Ok(pdfcer_threed::verbs::attach_fitted_image(
+            &mut self.core,
+            authored,
+            img,
+            objects,
+        )?)
     }
 }

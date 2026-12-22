@@ -2612,14 +2612,6 @@ impl EditSession {
         Ok((staged.annot_id, staged.annot, staged.ap_write))
     }
 
-    fn poster_content(
-        stored: (u32, u32),
-        orientation: crate::image_import::Orientation,
-        rect: page_tree::Rect,
-    ) -> Vec<u8> {
-        pdfcer_forms::verbs::widget_icon::poster_content(stored, orientation, rect)
-    }
-
     /// The appearance `add_3d_annotation` or `add_image_stamp` would draw for
     /// `new_rect`, as `(form dictionary, content)`, when the appearance on
     /// disk is byte-identical to what it drew for `old_rect`: a 3D

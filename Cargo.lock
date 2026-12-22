@@ -1792,10 +1792,12 @@ dependencies = [
  "pdfcer-3d-nav",
  "pdfcer-annot",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-import",
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-vec3",
+ "pdfcer-vector",
  "thiserror",
 ]
 

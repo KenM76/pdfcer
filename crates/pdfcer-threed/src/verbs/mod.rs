@@ -6,11 +6,15 @@
 //! [`SessionHost`](pdfcer_session::apply::SessionHost), so the wrapper's
 //! commit hooks run exactly as when the body lived in core.
 
+mod embed;
+mod handle;
 mod opening;
 mod poster;
 mod view_measures;
 mod views;
 
+pub use embed::{add_3d_annotation, attach_fitted_image};
+pub use handle::ThreeDMut;
 pub use opening::set_3d_opening_view;
 pub use poster::{FittedPoster, ThreeDHost, set_3d_poster};
 pub use view_measures::set_3d_view_measurements;
