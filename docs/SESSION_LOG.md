@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-21 (1947th filing) — `v0.199.0` PUBLISHED
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; no shell, the engineer commits):**
+- Annotated tag `v0.199.0` on `7b27d87a` (1946th filing; bump `1dfc0eab`), CI run `50929753239` green at the tag. Carries `Pass 899.0`-`903.0` since `v0.198.0`; core production lines 48,312.
+- Portable `D:\builds\pdfcer-20261221-1849-1dfc0ea` (`pdfcer.exe` 58,997,248 B; `--version` 0.199.0, revision `v0.198.0-17-g1dfc0eab`); fresh-folder smoke passed (`--version`, `inspect`, `render-page --page 1`, `rotate --degrees 90` incremental, `merge` 4 pages). GitHub release 8 assets, `gh-release.py` PASS (zip + `.sha256`; three OCR add-on zips + `.sha256` reused byte-identical from `v0.198.0`). OneDrive `pdfcer2` = 0.199.0, `pdfcer1` = 0.198.0.
+- `verify-release.py v0.199.0` ok bar the permitted "working tree clean" exception (untracked memory notes plus a stray 2026-12-03 file named `--help`); CI re-confirmed green afterwards.
+- **crates.io not published**, per decision 231 (all 56 packages `publish = false`), including the five new crates.
+- Channel: FeatureRequests replies `X181`/`X182`/`X184`/`X185`/`X186` (SHIPPED) and `X187` (DECLINED) updated to name the release and decision 231.
+- Edited: `ROADMAP.md` (new PUBLISHED Shipped entry; `899.0`-`903.0` heading re-marked "released in `v0.199.0`"; `v0.198.0` heading now "superseded"; Next up head). `FEATURES.md`: no change. **Decisions:** none (next free 236).
+
+**Still in flight:** nothing; no release in flight. **For next session:** no queued Pass; next free `905.0`; next release writes `pdfcer1`. **Not run from here:** `tools/check-register-entry-size.py`, `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-21 (1946th filing) — `v0.199.0` release in progress: version bump `1dfc0eab`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer runs gates and commits):**

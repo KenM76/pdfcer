@@ -116,7 +116,7 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 899.0-903.0 — five crate splits (`pdfcer-layers`, `-password-history`, `-separations`, `-visual-diff`, `-print-ready`) — SHIPPED, 2026-12-21 (1945th filing); not yet in a release
+### Pass 899.0-903.0 — five crate splits (`pdfcer-layers`, `-password-history`, `-separations`, `-visual-diff`, `-print-ready`) — SHIPPED, 2026-12-21 (1945th filing); released in `v0.199.0`
 
 Engineer-reported (workers' own branch runs; this role had no shell). Arc `X161`, decisions 230 / 234 / 235 (host-trait pattern). Pure relocations; old paths re-export. `FEATURES.md`: no change (`xc: none "crate relocation, no behaviour change"`). Combined post-merge run on the merged tree: 41 test binaries, 7,784 passed, 0 failed (15 crates, `--all-features`); rustdoc with broken links denied clean.
 - **`899.0` (`X181`) `pdfcer-layers`:** optional-content reader and layer verbs leave `pdfcer-attach`; attach re-exports; `pdfcer-pageops` and `pdfcer-optimize` now depend on `pdfcer-layers`. Core gained one `From<LayerEditError> for EditError` (exhaustive, no wildcard). `301fae9a`.
@@ -134,7 +134,17 @@ Engineer-reported (workers' own branch runs; this role had no shell). Arc `X161`
 
 Engineer-reported, measured by the worker. `upscale_image.rs` (155 lines) would need ~5 host methods plus core's `Target` type to free ~70 lines; `image_replace.rs` (264) would need ~11 host methods plus three core types and still depends on deskew / `text_edit` internals that stay in core, freeing ~120. **The host surface would be larger than what it frees.** Reopenable if deskew / `text_edit` leave core first; at that point re-measure rather than reuse these figures.
 
-### `v0.198.0` PUBLISHED, 2026-12-16 (1943rd filing); the latest release
+### `v0.199.0` PUBLISHED, 2026-12-21 (1947th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.199.0` is on `7b27d87a` (the 1946th filing; bump `1dfc0eab`). **CI:** run `50929753239` green at the tag. **Carries** (`v0.198.0..v0.199.0`): Passes `899.0`-`903.0` (five new crates `pdfcer-layers`, `-password-history`, `-separations`, `-visual-diff`, `-print-ready`); core production lines 48,312.
+- **Portable:** `D:\builds\pdfcer-20261221-1849-1dfc0ea`; `pdfcer.exe` 58,997,248 B; `--version` 0.199.0, revision `v0.198.0-17-g1dfc0eab`. Fresh-folder smoke passed: `--version`, `inspect`, `render-page --page 1`, `rotate --degrees 90` (incremental), `merge` (4 pages).
+- **GitHub release:** 8 assets, `gh-release.py` PASS: `pdfcer-v0.199.0-windows-x64.zip` + `.sha256`; the three OCR add-on zips + `.sha256` reused byte-identical from `v0.198.0`.
+- **OneDrive:** `pdfcer2` = 0.199.0; `pdfcer1` keeps 0.198.0; the next release writes `pdfcer1`.
+- **`verify-release.py v0.199.0`:** all ok except "working tree clean" (untracked engineer memory notes plus a stray 2026-12-03 file named `--help`), the permitted exception; CI re-confirmed green after the run finished.
+- **crates.io: NOT published**, per decision 231 (all 56 packages `publish = false`), including the five new crates.
+- **Channel:** FeatureRequests replies `X181`/`X182`/`X184`/`X185`/`X186` (SHIPPED) and `X187` (DECLINED) updated to name the release and decision 231. `FEATURES.md`: no change. No release in flight.
+
+### `v0.198.0` PUBLISHED, 2026-12-16 (1943rd filing); superseded by `v0.199.0`
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.198.0` is on `98619b71` (the 1942nd filing; bump `fb8d462c`), pushed. **CI:** run `49728193318` green on `98619b71`. **Carries** (`v0.197.0..v0.198.0`): Passes `879.0`-`898.0`; their 20 Shipped headings now read "released in `v0.198.0`".
 - **Portable:** `D:\builds\pdfcer-20261216-0041-98619b7`; `pdfcer.exe` 58,818,048 B, total 74,768,270 B; revision `v0.198.0`, not dirty. Fresh-folder smoke passed: `--version` 0.198.0; `inspect`; `render-page` PNG 5,712 B (`hello.pdf`, page 1); `rotate 90`; `merge` of two files.
@@ -31668,7 +31678,9 @@ closes out the *prior* filing's business rather than opening this one's.
 
 ## Next up
 
-> **Head (1946th filing; NEWEST): `v0.199.0` RELEASE IN PROGRESS, version bump `1dfc0eab`.** Engineer-reported: workspace version and all 53 internal path-dependency pins in `Cargo.toml` moved 0.198.0 -> 0.199.0; `Cargo.lock` and `fuzz/Cargo.lock` refreshed (`cargo update -w`). Carries `Pass 899.0`-`903.0` (five new crates). Package, smoke, OneDrive (`pdfcer2`), GitHub and crates.io not yet done; a later filing records publication. Prior head (1945th): `899.0`-`903.0` SHIPPED, `904.0` DECLINED; the crate-split requests `X181`-`X187` are closed (`X183` never had a request file). Next free Pass `905.0`; decision `236`. Git, CI, GitHub and OneDrive not checked from here.
+> **Head (1947th filing; NEWEST): `v0.199.0` PUBLISHED; no release in flight; Next up has no head item.** Tag on `7b27d87a`, CI run `50929753239` green; GitHub release 8 assets; OneDrive `pdfcer2` = 0.199.0, `pdfcer1` = 0.198.0 (**the next release writes `pdfcer1`**); crates.io not published (decision 231). Entry at the top of *Shipped*. `FEATURES.md`: no change. Next free Pass `905.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
+>
+> **Superseded head (1946th filing): `v0.199.0` RELEASE IN PROGRESS, version bump `1dfc0eab`.** Engineer-reported: workspace version and all 53 internal path-dependency pins in `Cargo.toml` moved 0.198.0 -> 0.199.0; `Cargo.lock` and `fuzz/Cargo.lock` refreshed (`cargo update -w`). Carries `Pass 899.0`-`903.0` (five new crates). Package, smoke, OneDrive (`pdfcer2`), GitHub and crates.io not yet done; a later filing records publication. Prior head (1945th): `899.0`-`903.0` SHIPPED, `904.0` DECLINED; the crate-split requests `X181`-`X187` are closed (`X183` never had a request file). Next free Pass `905.0`; decision `236`. Git, CI, GitHub and OneDrive not checked from here.
 
 > **Superseded head (1943rd filing): `v0.198.0` PUBLISHED; no release in flight; Next up has no head item.** Tag on `98619b71`, CI run `49728193318` green; GitHub release 8 assets; OneDrive `pdfcer1` = 0.198.0, `pdfcer2` = 0.197.0 (**the next release writes `pdfcer2`**); no channel notice (no GUI-facing change). The 20 Shipped headings `879.0`-`898.0` are re-marked "released in `v0.198.0`". Work paused by Ken until Monday 2026-12-21 11:00; resume candidates are listed in the 1940th / 1941st `NEXT_SESSION.md` paragraphs. `FEATURES.md`: no change. Next free Pass `899.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
 >
