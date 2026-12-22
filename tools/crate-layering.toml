@@ -73,6 +73,11 @@ reason = "attach re-exports the layer reader, layer edit values and layer verbs 
 
 [[edge]]
 from = "pdfcer-attach"
+to = "pdfcer-annot"
+reason = "the file-attachment annotation is staged through the annotation authoring options and its faults"
+
+[[edge]]
+from = "pdfcer-attach"
 to = "pdfcer-forms"
 reason = "the document-metadata scan reads field values"
 
