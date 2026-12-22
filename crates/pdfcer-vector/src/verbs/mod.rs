@@ -10,6 +10,7 @@ pub mod adopt;
 pub mod annot_restyle;
 pub mod clip_annot;
 pub mod copy;
+pub mod cut;
 pub mod delete;
 pub mod form_paint;
 pub mod form_transform;

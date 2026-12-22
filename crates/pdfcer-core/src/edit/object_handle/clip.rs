@@ -81,7 +81,7 @@ impl<'a> Objects<'a> {
     /// (`Pass 120.0`).
     ///
     /// `&self`, side-effect-free, and **sharing one body with the verb** —
-    /// both call [`EditSession::plan_paste_at`], so `preview(..).is_ok()` *is* the
+    /// both call `pdfcer_vector::verbs::paste::plan_paste_at`, so `preview(..).is_ok()` *is* the
     /// predicate and a preview that says yes where the paste then refuses is
     /// not a reachable state. Same shape as [`Self::transform_preview`] and
     /// `vertex_edit_preview`, for the same stated reason: a verb with no
@@ -100,36 +100,12 @@ impl<'a> Objects<'a> {
         clip: &crate::vector::ObjectClip,
         at: crate::vector::Matrix,
     ) -> Result<PasteOutcome, EditError> {
-        let this = self.session;
-        let (plan, _page_id, _resources) = this.plan_paste_at(page_index, clip, at)?;
-        // The annotation half is COUNTED, not planned: `add_markup` and
-        // `add_dimension` are the authoring path and both are `&mut self`, so a
-        // preview cannot run them. What a preview owes is the count and the
-        // refusals, and both are derivable from the clip alone -- which is why
-        // the unsupported-kind disclosure is built here rather than only in the
-        // verb, and why the two produce the same strings.
-        let mut annotations_pasted = 0u64;
-        let mut disclosures = Vec::new();
-        for annotation in &clip.annotations {
-            match annotation {
-                crate::vector::ClipAnnotation::Unsupported { subtype } => {
-                    disclosures.push(unsupported_paste_reason(subtype));
-                }
-                _ => annotations_pasted += 1,
-            }
-        }
-        disclosures.extend(unthreaded_reply_disclosure(clip));
-        let dropped_keys = pasted_dropped_keys(clip);
-        disclosures.extend(dropped_keys_disclosure(&dropped_keys));
-        Ok(PasteOutcome {
-            objects_pasted: plan.items as u64,
-            annotations_pasted,
-            resources_added: plan.resources.len() as u64,
-            bbox: plan.bbox,
-            replies_unthreaded: clip.replies_unthreaded,
-            dropped_keys,
-            disclosures,
-        })
+        Ok(pdfcer_vector::verbs::paste::paste_preview(
+            &self.session.core,
+            page_index,
+            clip,
+            at,
+        )?)
     }
 }
 
@@ -306,90 +282,11 @@ impl ObjectsMut<'_> {
         object_indices: &[usize],
         annotation_indices: &[usize],
     ) -> Result<crate::vector::ObjectClip, EditError> {
-        let this = &mut *self.session;
-        use crate::vector::ClipAnnotation;
-
-        // 1. COPY FIRST: nothing is deleted if the selection cannot be carried.
-        let clip = this
-            .objects()
-            .copy_selection(page_index, object_indices, annotation_indices)?;
-
-        // 2. REFUSE what a paste could not put back.
-        if let Some(annotation) = clip
-            .annotations
-            .iter()
-            .find(|a| matches!(a, ClipAnnotation::Unsupported { .. }))
-        {
-            let ClipAnnotation::Unsupported { subtype } = annotation else {
-                // Unreachable (`find` matched); a refusal, as this crate is panic-free.
-                return Err(EditError::CutWouldNotSurvive {
-                    subtype: "unknown".to_owned(),
-                });
-            };
-            return Err(EditError::CutWouldNotSurvive {
-                subtype: subtype.clone(),
-            });
-        }
-
-        // 3. RESOLVE IDS UP FRONT. Deleting re-indexes `/Annots`.
-        let mut targets: Vec<ObjId> = Vec::with_capacity(annotation_indices.len());
-        if !annotation_indices.is_empty() {
-            let slots = this.page_slots()?;
-            let page_id = slots
-                .get(page_index)
-                .ok_or(EditError::PageOutOfRange {
-                    index: page_index,
-                    count: slots.len(),
-                })?
-                .id;
-            let all = crate::annot::page_annotations(&this.graph(), page_id);
-            let count = all.len();
-            for &i in annotation_indices {
-                let annot = all
-                    .get(i)
-                    .ok_or(crate::vector::VectorEditError::ObjectOutOfRange { index: i, count })?;
-                let id = annot.id.ok_or(EditError::AnnotationNotFound {
-                    id: ObjId::new(0, 0),
-                })?;
-                targets.push(id);
-            }
-            targets.dedup();
-        }
-
-        // The most commands this gesture can produce: the content delete is
-        // one, each annotation is one. Refused up front rather than
-        // discovered after the deletions, when the only remedy would be N
-        // undo presses.
-        let planned = usize::from(!object_indices.is_empty()) + targets.len();
-        if planned > MAX_UNDO_DEPTH {
-            return Err(EditError::SelectionTooLargeForOneUndo {
-                targets: planned,
-                limit: MAX_UNDO_DEPTH,
-            });
-        }
-
-        // 4. PRE-FLIGHT every deletion: a late refusal must not leave half deleted.
-        for &id in &targets {
-            this.annotations().annotation_deletion_preview(id)?;
-        }
-
-        // 5. DELETE, then fold. The fold count is the stack's measured depth
-        // change, not intended commands: an early-returning verb commits none.
-        let depth_before = this.core.undo.len();
-        if !object_indices.is_empty() {
-            this.objects_mut()
-                .delete_objects(page_index, object_indices)?;
-        }
-        for &id in &targets {
-            // A cascade may already have taken this one -- see the doc
-            // comment. Skipped rather than refused.
-            if this.value(id).is_none() {
-                continue;
-            }
-            this.annotations_mut().delete_annotation(id)?;
-        }
-        let committed = this.core.undo.len().saturating_sub(depth_before);
-        let _ = this.coalesce_last(committed, CommandKind::CutSelection);
-        Ok(clip)
+        Ok(pdfcer_vector::verbs::cut::cut_selection(
+            &mut *self.session,
+            page_index,
+            object_indices,
+            annotation_indices,
+        )?)
     }
 }

@@ -134,6 +134,50 @@ pub fn plan_paste_at(
     Ok((plan, page.id, page.resources.clone()))
 }
 
+/// What [`paste_objects_unlayered`] and [`paste_clip_annotations`] would
+/// place, without placing it (`Pass 120.0`).
+///
+/// Shares [`plan_paste_at`] with the paste itself, so `Ok` here is the
+/// predicate for the paste not refusing on the same arguments. The annotation
+/// half is **counted**, not planned: authoring an annotation needs a mutable
+/// host, so a preview owes the count and the refusals, both derivable from the
+/// clip alone. That is also why the unsupported-kind disclosure is built here
+/// as well as in the verb, with the same strings.
+///
+/// # Errors
+///
+/// Exactly what [`plan_paste_at`] returns for the same arguments.
+pub fn paste_preview(
+    core: &SessionCore,
+    page_index: usize,
+    clip: &ObjectClip,
+    at: Matrix,
+) -> Result<PasteOutcome, ObjectEditError> {
+    let (plan, _page_id, _resources) = plan_paste_at(core, page_index, clip, at)?;
+    let mut annotations_pasted = 0u64;
+    let mut disclosures = Vec::new();
+    for annotation in &clip.annotations {
+        match annotation {
+            ClipAnnotation::Unsupported { subtype } => {
+                disclosures.push(unsupported_paste_reason(subtype));
+            }
+            _ => annotations_pasted = annotations_pasted.saturating_add(1),
+        }
+    }
+    disclosures.extend(unthreaded_reply_disclosure(clip));
+    let dropped_keys = pasted_dropped_keys(clip);
+    disclosures.extend(dropped_keys_disclosure(&dropped_keys));
+    Ok(PasteOutcome {
+        objects_pasted: plan.items as u64,
+        annotations_pasted,
+        resources_added: plan.resources.len() as u64,
+        bbox: plan.bbox,
+        replies_unthreaded: clip.replies_unthreaded,
+        dropped_keys,
+        disclosures,
+    })
+}
+
 /// What [`paste_clip_annotations`] placed: the count, the disclosures and
 /// the dimension anchors it resolved.
 pub type AnnotationsPasted = (u64, Vec<String>, Vec<Resolved>);

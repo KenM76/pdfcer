@@ -203,7 +203,6 @@ fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
 fn pdfcer-core/src/edit/annot_handle/flatten.rs::flatten_annotations | 219
 fn pdfcer-core/src/edit/annot_handle/media.rs::add_screen_annotation | 90
 fn pdfcer-core/src/edit/link_handle/named_dest.rs::add_named_destination | 104
-fn pdfcer-core/src/edit/object_handle/clip.rs::cut_selection | 92
 fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 281
 fn pdfcer-dimension/src/sidecar.rs::deserialize_dimension | 113
 fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 221

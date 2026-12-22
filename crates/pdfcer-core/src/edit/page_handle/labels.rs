@@ -165,16 +165,11 @@ impl PageOpsMut<'_> {
     /// is not a document, so cutting all of them is refused rather than
     /// producing one.
     pub fn cut_pages(&mut self, indices: &[usize]) -> Result<crate::pageops::PageClip, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let clip = this.page_ops().copy_pages(indices)?;
-        this.page_ops_mut().delete_pages(indices)?;
-        // One command; the relabel is why a count of 1 is passed rather than
-        // nothing -- an undo control after a page cut should say "undo cut".
-        let _ = this.coalesce_last(1, CommandKind::CutSelection);
-        Ok(clip)
+        Ok(pdfcer_pageops::verbs::cut_pages(
+            self.session,
+            indices,
+            |s| s.signing().signature_impact_of_save(SaveMode::Incremental),
+        )?)
     }
 
     /// **Paste whole pages into this document** (`Pass 171.0`).
@@ -205,17 +200,21 @@ impl PageOpsMut<'_> {
         clip: &crate::pageops::PageClip,
         position: crate::pageops::InsertPosition,
     ) -> Result<InsertOutcome, EditError> {
-        let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        let doc = crate::document::Document::from_bytes(clip.bytes.clone())
-            .map_err(|e| EditError::Clip(crate::vector::ClipError::Content(e.to_string())))?;
-        let view = DocumentView::new(&doc, doc.bytes(), doc.version());
-        let pages: Vec<usize> = (0..crate::page_tree::pages_in(&doc)
-            .map_err(EditError::PageTree)?
-            .len())
-            .collect();
-        this.page_ops_mut().insert_pages(&view, &pages, position)
+        Ok(pdfcer_pageops::verbs::paste_pages(
+            self.session,
+            clip,
+            position,
+            |s, view, pages, position| {
+                let out = pdfcer_pageops::verbs::insert_pages(
+                    s,
+                    view,
+                    pages,
+                    position,
+                    &crate::pageops::InsertOptions::default(),
+                );
+                s.page_import = None;
+                out
+            },
+        )?)
     }
 }

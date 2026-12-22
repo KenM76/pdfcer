@@ -52,3 +52,20 @@ impl From<pdfcer_vector::verbs::paste_annot::PasteAnnotError> for EditError {
         }
     }
 }
+
+impl From<pdfcer_vector::verbs::cut::CutSelectionError<EditError>> for EditError {
+    fn from(e: pdfcer_vector::verbs::cut::CutSelectionError<EditError>) -> Self {
+        use pdfcer_vector::verbs::cut::CutSelectionError as C;
+        match e {
+            C::Object(e) => e.into(),
+            C::Annotation(e) => e,
+            C::CutWouldNotSurvive { subtype } => EditError::CutWouldNotSurvive { subtype },
+            C::AnnotationHasNoId => EditError::AnnotationNotFound {
+                id: pdfcer_model::object::ObjId::new(0, 0),
+            },
+            C::SelectionTooLargeForOneUndo { targets, limit } => {
+                EditError::SelectionTooLargeForOneUndo { targets, limit }
+            }
+        }
+    }
+}
