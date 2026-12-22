@@ -371,26 +371,6 @@ pub use pdfcer_forms::verbs::author_spec::{
 
 use pdfcer_forms::verbs::markup_ap;
 
-/// Write `options`' `/CA` and its note's `/Contents`, `/T` and `/M`
-/// (ISO 32000-1 Tables 164 and 170) into the annotation dictionary `annot`.
-pub(super) fn insert_markup_entries(annot: &mut Dict, options: &MarkupOptions) {
-    if let Some(alpha) = options.opacity {
-        annot.insert(Name::from(b"CA"), Object::Real(alpha));
-    }
-    if let Some(note) = &options.note {
-        annot.insert(
-            Name::from(b"Contents"),
-            Object::String(encode_text_string(&note.text)),
-        );
-        if let Some(author) = &note.author {
-            annot.insert(Name::from(b"T"), Object::String(encode_text_string(author)));
-        }
-        if let Some(m) = &note.modified {
-            annot.insert(Name::from(b"M"), Object::String(m.as_bytes().to_vec()));
-        }
-    }
-}
-
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
 
 mod markup_author;
@@ -406,167 +386,8 @@ pub use pdfcer_vector::annot_review::{
     ResizedAppearance, ReviewState, ReviewStateAdded, TextAnnotStyleChange,
 };
 
-/// Whole-annotation properties applied **at author time** by
-/// [`EditSession::add_markup_with`] (`Pass 81.1`).
-///
-/// Every field is `None` by default and
-/// [`EditSession::add_markup`] is exactly `add_markup_with(…,
-/// &MarkupOptions::default())`, so nothing that existed before this type
-/// changes behaviour.
-///
-/// # What belongs here, and what belongs on [`MarkupSpec`]
-///
-/// [`MarkupSpec`] describes what the appearance **draws** — the geometry,
-/// the colours, the pen width, the line endings. This struct describes
-/// properties of the **annotation object** that the appearance stream
-/// knows nothing about. `/CA` is the clearest case: §12.5.2 Table 164
-/// makes it the constant alpha with which the annotation is *composited
-/// onto the page*, and pdfcer's generated appearances deliberately leave
-/// their own graphics-state alpha at 1.0 so the two cannot compound.
-///
-/// That split is why this is a second parameter rather than eight new
-/// fields on `MarkupSpec`'s eight geometric variants. The requesting
-/// shell asked for the field-on-the-enum shape; the enum is the wrong
-/// home for it, and the reasoning is worth more than the convenience.
-///
-/// # Why it exists at all: undo, not ergonomics
-///
-/// `/CA` used to be reachable only through
-/// [`EditSession::set_markup_style`], which by definition acts on an
-/// annotation that already exists. Authoring a translucent highlight was
-/// therefore *author opaque, then restyle* — **two undo entries**, so one
-/// Ctrl+Z left an **opaque highlight** on the page: a state the operator
-/// never asked for and could not have created any other way. See
-/// [`EditSession::add_markup_with`].
-///
-/// # Deliberately not `#[non_exhaustive]`
-///
-/// Same reasoning as [`MarkupStyle`], and the same cost: this is an INPUT
-/// struct a consumer *constructs*, and `#[non_exhaustive]` would make it
-/// unbuildable from outside this crate — `pdfcer` could not write
-/// `MarkupOptions { .. }` at all. Adding a field here is a breaking
-/// change; that is the honest price of a struct callers build, and it is
-/// paid here rather than pushed onto every consumer as an
-/// unconstructable type.
-///
-/// Not `Copy`: `note` holds a `String`.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct MarkupOptions {
-    /// The optional-content group (layer) the markup is placed on, or `None`
-    /// for no layer (`Pass 358.5`): the annotation's `/OC` (and its
-    /// `/Popup`'s) on the annotation route, an `/OC` section around the
-    /// drawn content on [`EditSession::add_markup_as_content`]. Refused with
-    /// [`EditError::LayerNotFound`] unless registered in `/OCProperties
-    /// /OCGs`.
-    pub layer: Option<ObjId>,
-    /// `/CA` — the annotation's constant opacity, `0.0`–`1.0` (§12.5.2,
-    /// Table 164). `None` omits the key entirely.
-    ///
-    /// `None` is **not** the same as `Some(1.0)` in the bytes, though it
-    /// is the same on screen: Table 164's default is 1.0, so writing it
-    /// explicitly adds a key that changes nothing and makes a
-    /// pdfcer-authored opaque annotation textually distinguishable from
-    /// every other producer's, for no gain.
-    ///
-    /// Out of range or non-finite is **refused by name**
-    /// ([`EditError::MarkupOpacityOutOfRange`]), not clamped — unlike
-    /// [`MarkupStyle::opacity`], which clamps. The asymmetry is
-    /// deliberate: a *restyle* is correcting a value that already exists
-    /// and clamping keeps the annotation renderable, whereas an *author*
-    /// call with alpha 4.0 is a caller bug, and quietly authoring 1.0
-    /// would put an opaque annotation on the page while reporting success.
-    pub opacity: Option<f64>,
-    /// `/Contents` + `/T` + `/M` — the note this annotation carries
-    /// (`Pass 150.0`).
-    ///
-    /// `None` omits all three, which is what every geometric markup pdfcer
-    /// authored before this field existed did, so a caller that does not set
-    /// it gets byte-identical output.
-    ///
-    /// See [`MarkupNote`] for why the three travel together and why pdfcer
-    /// does not supply the timestamp.
-    pub note: Option<MarkupNote>,
-    /// `/BS` `/S /D` + `/D` — draw this mark's border **dashed**
-    /// (§12.5.4, Table 166). `None` authors the solid border pdfcer
-    /// authored exclusively before `Pass 258.0`.
-    ///
-    /// A dashed revision cloud and a dashed leader are ordinary AEC
-    /// markup, which is why this is authorable and not only preservable.
-    ///
-    /// On `add_text_annotation_*` it dashes a `/FreeText`'s border unless
-    /// the spec's own `FreeTextFrame::dash` is set; a sticky note or stamp
-    /// ignores it.
-    ///
-    /// Ignored by the text-markup family — a highlight is a wash and an
-    /// underline is its own line; neither draws a `/BS` border. Ask
-    /// [`MarkupStyleSupport::takes_border`] rather than matching on the
-    /// spec's variants, and see [`EditError::StylePropertyNotApplicable`]
-    /// for what a *restyle* does with the same mistake.
-    pub dash: Option<annot_author::BorderDash>,
-    /// The signature field the drawn content is the hand signature for
-    /// (`Pass 435.0`, [`crate::hand_sig`]). Honoured by
-    /// [`EditSession::add_markup_as_content`] only: a hand signature is page
-    /// content, so the annotation routes refuse it with
-    /// [`crate::hand_sig::HandSignatureError::NotPageContent`].
-    pub hand_signature: Option<String>,
-    /// Paint a shape as a highlighter (`Pass 695.0`): see
-    /// [`annot_author::AppearanceOptions::highlighter`]. Ignored by
-    /// subtypes [`annot_author::takes_highlighter`] rejects.
-    pub highlighter: bool,
-}
-
-impl MarkupOptions {
-    /// Check every option, before any guard that costs work and before any
-    /// object is allocated — so a rejected value leaves the session
-    /// byte-identical rather than partway through a command.
-    ///
-    /// # A function rather than two copies, deliberately
-    ///
-    /// [`EditSession::add_markup_with`] and
-    /// [`EditSession::add_text_annotation_with`] both call it. Written
-    /// inline in each, this would be **two expressions of one rule** —
-    /// `R92`'s failure mode, and precisely the shape that let `/CA` be
-    /// reachable from the restyle verb and not the author verb in the
-    /// first place. Two validators drift silently: the second route ends
-    /// up accepting what the first refuses, and the divergence surfaces
-    /// as "the opacity control works on a rectangle and not on a sticky
-    /// note".
-    ///
-    /// It is also what makes a future field's validation land on both
-    /// routes by construction rather than by whoever remembers.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::MarkupOpacityOutOfRange`] when [`Self::opacity`] is
-    /// outside `0.0..=1.0`, `NaN`, or infinite;
-    /// [`EditError::HandSignature`] when [`Self::hand_signature`] is set,
-    /// since these are the annotation routes' options.
-    pub fn validate(&self) -> Result<(), EditError> {
-        if self.hand_signature.is_some() {
-            return Err(crate::hand_sig::HandSignatureError::NotPageContent.into());
-        }
-        self.validate_values()
-    }
-
-    /// [`Self::validate`] less the hand-signature refusal, for
-    /// [`EditSession::add_markup_as_content`], whose marking step checks the
-    /// field name.
-    fn validate_values(&self) -> Result<(), EditError> {
-        if let Some(alpha) = self.opacity
-            && (!alpha.is_finite() || !(0.0..=1.0).contains(&alpha))
-        {
-            return Err(EditError::MarkupOpacityOutOfRange { value: alpha });
-        }
-        // `Pass 150.0`. Landing here rather than at either call site is the
-        // property this function's own doc promised: a field added to
-        // `MarkupOptions` is validated on BOTH author routes by construction,
-        // not by whoever remembers.
-        if let Some(note) = &self.note {
-            note.validate()?;
-        }
-        Ok(())
-    }
-}
+use pdfcer_vector::markup_options::insert_markup_entries;
+pub use pdfcer_vector::markup_options::{MarkupOptions, MarkupOptionsError};
 
 pub use pdfcer_encrypt::{EncryptError, EncryptionSettings};
 
@@ -3026,38 +2847,8 @@ impl EditSession {
         }
     }
 
-    /// Shared engine for search/pattern redaction: extract the document's
-    /// text, run `matcher` over each glyph run, turn each match's glyph
-    /// geometry into a `/Redact` mark. The view borrow is released
-    /// before any mark is authored.
-    ///
-    /// # SESSION READ, and why it has to be (Pass 17.1, decision 018 §8)
-    ///
-    /// This extracted from `self.document()` — the BASE revision — until
-    /// Pass 17.1, and the page-index mismatch that created was a genuine
-    /// mis-targeting hazard, not just staleness:
-    ///
-    /// - the page indices in `extracted.pages` were **base** page indices;
-    /// - [`Self::add_redaction`], immediately below, resolves its
-    ///   `page_index` through [`Self::page_slots`] — the **session** page
-    ///   list.
-    ///
-    /// Those two agree only while the session has not deleted, inserted or
-    /// reordered a page. After `delete_pages` or `reorder_pages`, a search
-    /// redaction would have placed its mark on a **different page than the
-    /// one holding the matched text** — silently, with correct-looking
-    /// geometry, on the operation whose entire purpose is removing content
-    /// the operator must not leak. Reading `self.view()` puts both sides in
-    /// the same page-index space by construction.
-    ///
-    /// It also makes the search itself honest: text the operator typed this
-    /// session is findable, and text they deleted is not offered for
-    /// redaction.
-    ///
-    /// `whole_word` is passed straight through to
-    /// [`Self::scan_text_matches`] and is `None` for every caller that
-    /// predates the option — a redaction authored without it covers
-    /// exactly what it always covered.
+    /// Shared engine for search/pattern redaction, run by
+    /// [`pdfcer_text_edit::verbs::redact_mark::author_text_matches`].
     fn author_text_matches<F>(
         &mut self,
         matcher: F,
@@ -3067,64 +2858,9 @@ impl EditSession {
     where
         F: Fn(&str) -> Vec<(usize, usize)>,
     {
-        // R179: the two DOCUMENT-WIDE gates, hoisted ahead of the scan.
-        //
-        // `add_redaction` re-checks both, so this is not the thing that
-        // enforces them — it is what makes the loop below *provably* safe
-        // and the refusal cheap. Two distinct reasons, both load-bearing:
-        //
-        // 1. **The loop mutates and uses `?`.** That is the exact shape of
-        //    the `import_form_data` defect (`b2574f6`): a call that reports
-        //    failure having already changed the document. It is harmless
-        //    *here* only because every reachable failure is document-wide —
-        //    `spec.quads` is always `vec![quad]` so `EmptyGeometry` cannot
-        //    fire, and `page_index` comes from the scan so `PageOutOfRange`
-        //    cannot either — meaning `add_redaction` fails on the FIRST
-        //    iteration or never, and a partial mark set is unreachable.
-        //    That argument depends on facts outside this function. Checking
-        //    the gates here makes it hold locally instead: whatever
-        //    per-entry errors `add_redaction` may grow later, the ones that
-        //    exist today are already excluded before the first mutation.
-        //
-        // 2. **A refusal should not cost a full-document text extraction.**
-        //    Without this, `mark_redactions_by_search` on an encrypted file
-        //    extracts and scans every page, then throws all of it away at
-        //    the first `add_redaction`. On a large document that is a long
-        //    stall with no output — the worst shape of "no" there is.
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification_for_annotation()?;
-
-        // The SCAN is `scan_text_matches` — shared with `find_text`, which
-        // wants exactly this and mutates nothing. Two copies of
-        // glyph-span-to-quad geometry would drift, and the way they would
-        // drift is the worst possible: a redaction covering a slightly
-        // different box than the search that found it.
-        // `Pass 127.1`: the diagnostics are no longer dropped here.
-        //
-        // The comment this replaces said the drop was deliberate and that
-        // wiring it through was "a separate, operator-facing change". It was
-        // right about that, and this is that change — the drop lasted one
-        // Pass. Recorded rather than silently removed, because the interval
-        // between "we know this is missing" and "it is missing" is exactly
-        // where a disclosure stops happening.
-        let found = self.scan_text_matches(&matcher, whole_word)?;
-        let matches: Vec<TextMatch> = found.matches;
-
-        let mut created = Vec::with_capacity(matches.len());
-        for m in matches {
-            // The appearance is the CALLER's, not this function's. It used
-            // to be hard-coded here, which meant every operator choice on
-            // the find-and-mark path was discarded before it reached a
-            // file.
-            let spec = appearance.to_spec(vec![crate::redact_quad_inset::inset_ends(m.quad)]);
-            created.push(self.redaction_mut().add_redaction(m.page_index, &spec)?);
-        }
-        Ok(RedactionMarking {
-            created,
-            diagnostics: found.diagnostics,
-        })
+        Ok(pdfcer_text_edit::verbs::redact_mark::author_text_matches(
+            self, matcher, whole_word, appearance,
+        )?)
     }
 
     /// The shared scan behind `find_text` and the find-and-mark redaction

@@ -14,3 +14,14 @@ impl From<M> for EditError {
         }
     }
 }
+
+impl From<pdfcer_text_edit::verbs::redact_mark::RedactMarkError> for EditError {
+    fn from(e: pdfcer_text_edit::verbs::redact_mark::RedactMarkError) -> Self {
+        use pdfcer_text_edit::verbs::redact_mark::RedactMarkError as R;
+        match e {
+            R::Annot(e) => e.into(),
+            R::Scan(e) => e.into(),
+            R::Mark(e) => e.into(),
+        }
+    }
+}

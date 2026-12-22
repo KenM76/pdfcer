@@ -347,6 +347,17 @@ impl From<PasteError<EditError>> for EditError {
     }
 }
 
+impl From<pdfcer_vector::markup_options::MarkupOptionsError> for EditError {
+    fn from(e: pdfcer_vector::markup_options::MarkupOptionsError) -> Self {
+        use pdfcer_vector::markup_options::MarkupOptionsError as R;
+        match e {
+            R::OpacityOutOfRange { value } => Self::MarkupOpacityOutOfRange { value },
+            R::HandSignature(e) => Self::HandSignature(e),
+            R::Note(e) => e.into(),
+        }
+    }
+}
+
 impl From<pdfcer_annot::markup_note::MarkupDateError> for EditError {
     fn from(e: pdfcer_annot::markup_note::MarkupDateError) -> Self {
         Self::MarkupDateMalformed {

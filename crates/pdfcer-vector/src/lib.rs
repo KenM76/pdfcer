@@ -57,6 +57,7 @@ pub use pdfcer_geom::lines;
 /// whether two of them are parallel or meet at an angle — the pick model a
 /// CAD-style "dimension between these two edges" workflow needs.
 pub mod linepick;
+pub mod markup_options;
 pub mod outcome;
 pub mod page_memo;
 mod path_geom;

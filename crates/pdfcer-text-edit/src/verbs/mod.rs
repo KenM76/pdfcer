@@ -12,6 +12,7 @@ pub mod fontwrites;
 pub mod format;
 pub mod host;
 pub mod preview;
+pub mod redact_mark;
 pub mod replace;
 pub mod run_format;
 pub mod splice;

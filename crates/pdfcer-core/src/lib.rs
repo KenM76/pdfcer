@@ -99,7 +99,6 @@ pub use pdfcer_pagemarks::print_presets;
 pub use pdfcer_pagemarks::printer_marks;
 pub use pdfcer_pagemarks::running_text;
 pub use pdfcer_redact as redact;
-use pdfcer_redact::quad_inset as redact_quad_inset;
 pub use pdfcer_settings as settings;
 #[cfg(feature = "signing")]
 pub use pdfcer_sign::sign;

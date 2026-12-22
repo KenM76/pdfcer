@@ -40,6 +40,8 @@ pdfcer-annot.workspace = true
 pdfcer-vector.workspace = true
 # A text fill converts to the annotation author's colour.
 pdfcer-forms.workspace = true
+# Find-and-mark authors a /Redact mark for each text match.
+pdfcer-redact.workspace = true
 # thiserror: C-GOOD-ERR error derives. MIT OR Apache-2.0.
 thiserror = "2"
 

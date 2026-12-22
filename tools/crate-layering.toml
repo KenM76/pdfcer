@@ -299,6 +299,11 @@ reason = "edits of OCR text keep the invisible-text marker and refold one change
 
 [[edge]]
 from = "pdfcer-text-edit"
+to = "pdfcer-redact"
+reason = "find-and-mark authors a /Redact mark for each text match through redact::verbs::add_redaction"
+
+[[edge]]
+from = "pdfcer-text-edit"
 to = "pdfcer-import"
 reason = "rewritten content and embedded font programs are Flate-encoded by the import encoder"
 
