@@ -210,12 +210,12 @@ pub use crate::vector::is_group_form;
 pub use pdfcer_vector::group_shape::{
     FormGroupOutcome, FormUngroupOutcome, GroupOutcome, UngroupOutcome,
 };
-use pdfcer_vector::page_memo::PageModelKey;
 use pdfcer_vector::outcome::FormExtras;
 pub use pdfcer_vector::outcome::{
     FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
     TransformOutcome, positions_to_indices,
 };
+use pdfcer_vector::page_memo::PageModelKey;
 use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};

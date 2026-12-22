@@ -58,11 +58,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
     }
 
     /// The catalog's `/Perms` and the AcroForm's `/SigFlags`.
-    fn strip_signature_keys(
-        &self,
-        writes: &mut Vec<ObjectWrite>,
-        report: &mut Log<'_>,
-    ) {
+    fn strip_signature_keys(&self, writes: &mut Vec<ObjectWrite>, report: &mut Log<'_>) {
         let Some(root) = self
             .core()
             .trailer
