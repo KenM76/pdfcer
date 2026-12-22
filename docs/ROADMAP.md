@@ -116,6 +116,22 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 905.0 — header, footer and Bates stamping refuse a line wider than its page (`X178`) — SHIPPED `7c2421cc` (merged `d4365117`), 2026-12-21 (1949th filing; moved from Next up; defect)
+
+**Verdict.** A header, footer or Bates line wider than the room its position has on a page is now refused before any object is written, naming the page, the line (Bates: the label), its width and the room. Previously it started off-page or ran past the edge and was clipped silently. **core + cli; gui n/a.**
+- `pdfcer-pagemarks`: `RunningTextError::TooWide { page, line, width, room }` and `BatesError::TooWide { page, label, width, room }` (both enums already `#[non_exhaustive]`); `label_room` in `crates/pdfcer-pagemarks/src/bates.rs` (`#[doc(hidden)]`).
+- Deviation from the request: the check is a shared `first_too_wide` helper in `crates/pdfcer-pageops/src/verbs/stamp.rs`, run before the writer in both verbs, not inside the shared `write_page_labels`, so each verb maps to its own error type. The error quotes the original line, not the encoded bytes.
+- Tests: new `crates/pdfcer-core/tests/label_width.rs` (the five acceptance bullets; no undo entry added on refusal); CLI test in `bates_stamp.rs` (exit 9, names page 1 and 164 pt, no output file). Revert-proof: four refusal tests fail with the check removed. No CLI test for `print --header/--footer` (needs a printer). `docs/core-api/02-editing-and-saving.md` updated for the new variants.
+- **merged-tree verification green (clippy -D warnings on fonts, pagemarks, pageops, core, preflight, cli; their tests; core label_width 5/5, font_unembed, CLI bates_stamp)** at filing time (combined suite still running; engineer reports if it fails). `xcut`: no new kind / op.
+
+### Pass 906.0 — font unembedding keeps the program when `/Differences` is malformed (`X180`) — SHIPPED `15b18e75` (merged `3abe2e5d`), 2026-12-21 (1949th filing; moved from Next up; defect)
+
+**Verdict.** A simple font whose `/Differences` is malformed now classifies `Unknown(MalformedDifferences)`, token `unknown-malformed-differences`, so unembedding keeps its program instead of stripping it for a substitute to guess codes. **core + cli (CLI reports via the existing verdict-token path); gui n/a.**
+- Malformed: non-array, code outside 0-255, name before any code, run past 255, element neither integer nor name (reals included). Indirect references resolved; well-formed, empty, absent and `null` unchanged. Clause ISO 32000-1 §9.6.6.1 Table 114 (ISO 32000-2 §9.6.5.1).
+- `differences_standard` moved into `fontinfo/removability.rs`; the `fontinfo.rs` baseline entry lowered 2101 -> 2094.
+- Deviation: the existing cases `/Differences 5` and `[32 (a)]` now report the new verdict, because it is checked first.
+- Tests: fonts 167/167, core 4498/4498, preflight 106/106, fontsub 10/10; revert-proof done. **merged-tree verification green (clippy -D warnings on fonts, pagemarks, pageops, core, preflight, cli; their tests; core label_width 5/5, font_unembed, CLI bates_stamp)** at filing time. `xcut`: no new kind / op. Related but separate: `X165`.
+
 ### Pass 899.0-903.0 — five crate splits (`pdfcer-layers`, `-password-history`, `-separations`, `-visual-diff`, `-print-ready`) — SHIPPED, 2026-12-21 (1945th filing); released in `v0.199.0`
 
 Engineer-reported (workers' own branch runs; this role had no shell). Arc `X161`, decisions 230 / 234 / 235 (host-trait pattern). Pure relocations; old paths re-export. `FEATURES.md`: no change (`xc: none "crate relocation, no behaviour change"`). Combined post-merge run on the merged tree: 41 test binaries, 7,784 passed, 0 failed (15 crates, `--all-features`); rustdoc with broken links denied clean.
@@ -34194,41 +34210,7 @@ closes out the *prior* filing's business rather than opening this one's.
 
 > `Pass 899.0`-`903.0` (`X181`, `X182`, `X184`, `X185`, `X186`) SHIPPED and have left this section (1945th filing); full entries at the top of *Shipped*. `Pass 904.0` (`X187`) DECLINED, nothing moved (see the entry at the top of *Shipped*); reopenable if deskew / `text_edit` leave core first.
 
-### Pass 905.0 — header, footer and Bates stamping refuse a line wider than its page (`X178`; filed 1948th; defect)
-
-Operator (crates consumer). Request: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X178_header_footer_and_bates_refuse_a_line_wider_than_its_page.md`. Pinned at `26059ef4`. **core + cli (no gui change).**
-
-**Defect.** `RunningText::check` validates text, margin and size but never the expanded line's width against the page. `write_page_labels` (now `crates/pdfcer-pageops/src/verbs/stamp.rs`, not `edit/running_text.rs` as the request says) measures `helvetica_width(label) * font_size` and `label_matrix` (`crates/pdfcer-pagemarks/src/bates.rs`) places it at `margin`, `(vw - width) / 2` or `vw - margin - width`; a line wider than its room starts off-page or runs past the right edge and is clipped with no error. Bates shares both functions. `{pages}` / page-count tokens make later pages wider than the first.
-
-**Fix.** Before any object is allocated, measure every selected page's expanded line; if wider than the room its position has (displayed width after `/Rotate`, less `margin` for left / right; full displayed width for centred), refuse naming the first such page, the line, its width and the room. A line that fits stamps as now.
-- `pdfcer-pagemarks`: new `RunningTextError::TooWide { page, line, width, room }` (strings keep `Eq`) and `pub fn label_room(crop, rotate, position, margin) -> f64` beside `label_matrix` in `bates.rs`.
-- The check goes at the top of `write_page_labels`; Bates maps it to its own error the same way. Grep for any other `write_page_labels` caller and the CLI error surfaces (both subcommands) so the message reaches the operator.
-
-**Acceptance (the request's five bullets).**
-- 120 x 300 pt page, 10 pt footer of 40 characters, at left, centre and right: refused naming page 1; document unchanged (undo stack did not grow).
-- Same footer on a 612 pt wide page stamps as today.
-- Two pages, Letter then 120 pt wide: refused naming page 2.
-- 300 x 120 pt page with `/Rotate 90`, a line that fits its displayed 120 pt width only when measured against 300: refused.
-- Same four checks through the Bates stamp.
-- Revert-proof: a test that fails when the loop is removed.
-
-**xcut:** no new kind / op. Spec: the line width is Helvetica AFM metrics already in `helvetica_width`; no new spec-governed behaviour.
-
-### Pass 906.0 — font unembedding keeps the program when `/Differences` is malformed (`X180`; filed 1948th; defect)
-
-Operator (crates consumer). Request: `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_X180_unembed_refuses_a_malformed_differences_array.md`. Pinned at `26059ef4`. **core + cli (no gui change; the unembed plan's kept-font list carries the new reason automatically).** Related but separate: `X165` (glyph names outside the Latin set).
-
-**Defect.** `Encoding::Dictionary` (`crates/pdfcer-fonts/src/fontinfo.rs`, `model_encoding`) records only `has_differences` (non-empty array). `classify` never looks inside, so a font whose `/Differences` cannot say which code a name takes is still `Removable` and its program is stripped; a substitute face then draws guessed codes. ISO 32000-2 §9.6.5.1: integers (a code, 0-255) each followed by names, every name taking the next code.
-
-**Fix.** A simple font whose `/Differences` is an array with an integer outside 0-255, a name before any integer, a run past code 255, or any element neither integer nor name — or is not an array — gets verdict `Unknown(MalformedDifferences)`, token `unknown-malformed-differences`, reason "its /Differences is not an array of character codes (0-255) with glyph names after them". Applies to symbolic and non-symbolic fonts, with or without `/BaseEncoding`, straight after the `/Widths` check in `classify`. Well-formed, empty and absent classify as now (a `null` counts as absent: resolve first).
-- `RemovabilityUnknown` (`fontinfo/removability.rs`) gains `MalformedDifferences`; `Encoding::Dictionary` gains `differences_well_formed: bool` (existing pattern matches need `..`; the same-named struct-variant uses in `crates/pdfcer-preflight/src/pdfua/fonts.rs` lines ~111 and ~243 are the known ones). New private `differences_well_formed(view, value)`.
-
-**Acceptance.** Six simple TrueType fonts, embedded programs, `/Widths` present, `/Encoding` a dictionary with `/BaseEncoding /WinAnsiEncoding`:
-- `/Differences` `[32 /space]`, `[]`, absent: `Removable`.
-- `[256 /A]`, `[-1 /A]`, `[/A]`, `[255 /A /B]`, `[32 /space 1.5]`, and `/Differences 7`: each `Unknown(MalformedDifferences)`, and the unembed plan lists the font as kept with that reason.
-- Revert-proof: with the new branch removed the second group returns `Removable`.
-
-**xcut:** no new kind / op. Spec: §9.6.5.1 cited in the doc comment.
+> `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED and have left this section (1949th filing, `7c2421cc`, `15b18e75`); full entries at the top of *Shipped*. Next free Pass `907.0`, decision `236`.
 
 ### Pass 801.1-801.16 — split `pdfcer-core` into feature crates over a session base (`X161`; filed 1826th; `801.0` SHIPPED; `801.1` SHIPPED, COMPLETE (sweep `f0b73740`); `801.2` SHIPPED, COMPLETE (cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; 1839th filing); `801.3` SHIPPED, COMPLETE (`807b7211`; 1840th filing); `801.11` PART 1 SHIPPED (`01563438` + rustdoc fix `89845131`; 1840th filing); `801.17` foundation lift `pdfcer-annot` SHIPPED (`fa5fb341` + `fcf33465`; 1841st filing); `801.10` PART 1 SHIPPED (`pdfcer-forms` reader `c505c3d1` + `pdfcer-geom` `f154702c` + annot prep `208031f5` + doctest fix `db0e8df4`; 1842nd filing; `forms_author`/`annot_author`/`richtext`/`widget_draw` etc. remain); `801.12` PART 2 `table_detect` SHIPPED (`632ed8c7`; 1845th filing); `801.16` PART 1 SHIPPED (`09066eb3`; 1845th filing) and DEVIATES from the phase table: the read-only decomposer (`vector::decompose`, `text_inherited`) became its own foundation crate `pdfcer-vector`, NOT the planned single `pdfcer-content-edit`; the edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is still in core and owed; next: a `tools/crate-coupling.py` survey to pick the next cut)
 

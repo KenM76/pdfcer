@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-21 (1949th filing) — `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked; the engineer commits):**
+- `Pass 905.0` `7c2421cc` (merged `d4365117`): header / footer / Bates refuse a too-wide line (`RunningTextError::TooWide`, `BatesError::TooWide`, `label_room`; shared `first_too_wide` in `pdfcer-pageops/src/verbs/stamp.rs`, a deviation from the request's placement). `Pass 906.0` `15b18e75` (merged `3abe2e5d`): `Unknown(MalformedDifferences)`, token `unknown-malformed-differences`; `/Differences 5` and `[32 (a)]` now report the new verdict.
+- **merged-tree verification green (clippy -D warnings on fonts, pagemarks, pageops, core, preflight, cli; their tests; core label_width 5/5, font_unembed, CLI bates_stamp)**: the combined suite was still running at filing; the engineer will report if it fails. Nothing here asserts it green.
+- Edited: `ROADMAP.md` (two Shipped entries, Next up banner), `FEATURES.md` (rows for Bates, header & footer, font report: one sentence each, boxes unchanged, `xc: none` tags), this log. **Decisions:** none (next free 236).
+
+**Still in flight:** nothing. **For next session:** next free Pass `907.0`. **Not run from here:** `tools/check-register-entry-size.py`, `tools/check-cited-commits-exist.py`. Working tree only: left uncommitted.
+
 ## 2026-12-21 (1948th filing) — `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) filed, two defect fixes
 
 **Filed (engineer-dispatched; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer commits):**
