@@ -541,6 +541,9 @@ pub struct Decoded {
 /// reason ends up in one report note and nothing branches on it.
 pub type Blocker = String;
 
+#[path = "image_pad.rs"]
+mod pad;
+
 /// Decode an image stream into [`Decoded`], or say why it cannot be.
 pub fn decode(
     view: &DocumentView<'_>,
@@ -607,15 +610,7 @@ pub fn decode(
         return Err("its dimensions are zero".into());
     }
     let expected = row_bytes(width, components, bpc).saturating_mul(height as usize);
-    let mut samples = coded.samples;
-    // Short data is padded with zeros (which is what a viewer paints for the
-    // missing tail, and is already "cleared"); long data is truncated. Both
-    // only ever remove information. A size no allocation can hold is refused
-    // rather than aborting the process.
-    samples
-        .try_reserve_exact(expected.saturating_sub(samples.len()))
-        .map_err(|_| format!("its declared size ({width} x {height}) is too large to decode"))?;
-    samples.resize(expected, 0);
+    let samples = pad::padded(coded.samples, expected)?;
     Ok(Decoded {
         samples,
         width,
