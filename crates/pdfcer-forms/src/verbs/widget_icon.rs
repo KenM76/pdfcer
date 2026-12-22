@@ -234,3 +234,72 @@ pub fn apply_button_icon_edit(
     }
     Ok(icon_from_mk(core, mk, staged))
 }
+
+/// The appearance `add_3d_annotation` or `add_image_stamp` would draw for
+/// `new_rect`, as `(form dictionary, content)`, when the appearance on disk is
+/// byte-identical to what it drew for `old_rect`: a 3D placeholder in `/C`, or
+/// a `/Poster` image fitted in one of the eight orientations. `None` for any
+/// other appearance.
+#[must_use]
+pub fn three_d_poster_rebuild(
+    core: &SessionCore,
+    dict: &Dict,
+    old_rect: Rect,
+    new_rect: Rect,
+) -> Option<(Dict, Vec<u8>)> {
+    use super::markup_ap::appearance_matches;
+    use crate::annot_author;
+    use pdfcer_annot::verbs::existing_appearance_id;
+    use pdfcer_model::graph::ObjectGraph;
+
+    let Some(Object::Stream(ap)) = core.value(existing_appearance_id(dict)?) else {
+        return None;
+    };
+    let resources = ap.dict.get(b"Resources").cloned();
+    let poster = match resources.as_ref().map(|o| core.resolve(o)) {
+        Some(Object::Dict(r)) => match r.get(b"XObject").map(|o| core.resolve(o)) {
+            Some(Object::Dict(x)) => x.get(b"Poster").cloned(),
+            _ => None,
+        },
+        _ => None,
+    };
+    let frame = annot_author::three_d_placeholder(new_rect, annot_author::Color::Gray(0.0));
+    match poster {
+        Some(Object::Reference(image_id)) => {
+            let Some(Object::Stream(img)) = core.value(image_id) else {
+                return None;
+            };
+            let dim = |k: &[u8]| {
+                img.dict
+                    .get(k)
+                    .and_then(|o| core.resolve(o).as_number())
+                    .filter(|n| *n >= 1.0 && *n <= f64::from(u32::MAX))
+                    .map(|n| n as u32)
+            };
+            let stored = (dim(b"Width")?, dim(b"Height")?);
+            let orientation = (1..=8)
+                .map(Orientation::from_exif)
+                .find(|&o| appearance_matches(core, dict, &poster_content(stored, o, old_rect)))?;
+            let mut ap_dict = frame.ap_dict;
+            ap_dict.insert(Name::from(b"Resources"), resources?);
+            Some((ap_dict, poster_content(stored, orientation, new_rect)))
+        }
+        Some(_) => None,
+        None if dict
+            .get(b"Subtype")
+            .and_then(Object::as_name)
+            .map(|n| n.0.as_slice())
+            != Some(b"3D".as_slice()) =>
+        {
+            None
+        }
+        None => {
+            let color = annot_author::annotation_color(core, dict)?;
+            let before = annot_author::three_d_placeholder(old_rect, color);
+            appearance_matches(core, dict, &before.ap_content).then(|| {
+                let after = annot_author::three_d_placeholder(new_rect, color);
+                (after.ap_dict, after.ap_content)
+            })
+        }
+    }
+}

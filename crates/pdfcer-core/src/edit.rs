@@ -318,7 +318,6 @@ use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
 use crate::forms::{self, ButtonKind};
-use crate::forms_author::{self};
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -588,140 +587,7 @@ impl MarkupOptions {
     }
 }
 
-/// What to encrypt with, for [`EditSession::set_encryption`] /
-/// [`EditSession::set_permissions`] (`Pass 5.4`).
-///
-/// AES-256 `/R` 6 is the only scheme pdfcer authors (the requester's explicit
-/// ask, W17's `shall not`), so this struct carries no cipher/revision choice —
-/// only the passwords, the granted permission bits, and the two settings the
-/// standard leaves open (`/EncryptMetadata`, and the A13 loop-exit reading).
-///
-/// # Passwords
-///
-/// Raw bytes. An empty `user_password` makes a **permissions-only** document
-/// (it opens with no prompt but the `/P` bits still ride along). The
-/// `owner_password` should differ from the user password; nothing here
-/// enforces that, because the standard does not.
-///
-/// SASLprep (W20) is **not** applied — passwords go through UTF-8 + 127-byte
-/// truncation only. For ASCII passwords this is exact; for non-ASCII it can
-/// disagree with a SASLprep-correct reader. [`EncryptionSettings::SASLPREP_GAP`]
-/// is the disclosure the shells surface (rule 4).
-#[derive(Debug, Clone)]
-pub struct EncryptionSettings {
-    /// The user password (opens the document; `/P`-limited access). Empty for a
-    /// permissions-only document.
-    pub user_password: Vec<u8>,
-    /// The owner password (full access regardless of `/P`).
-    pub owner_password: Vec<u8>,
-    /// The permission bits to GRANT. Bits not listed are denied; the mandatory
-    /// reserved bits (W19) are set by the builder regardless.
-    pub permissions: Vec<crate::crypto::PermissionBit>,
-    /// `/EncryptMetadata` (§7.6.2 Table 21). `true` encrypts the `/Metadata`
-    /// stream along with everything else; `false` leaves it in clear so a
-    /// search indexer can read it.
-    pub encrypt_metadata: bool,
-    /// The A13 loop-exit reading for Algorithm 2.B. The default
-    /// ([`A13Reading::PerformThenTest`](crate::crypto::r6::A13Reading::PerformThenTest))
-    /// is the only interoperable choice — it is what pdfcer's own reader
-    /// authenticates with and what pypdf/Acrobat write — so production callers
-    /// leave it at the default; it is a field only because A13 is a genuine
-    /// spec ambiguity (`R169`).
-    pub a13: crate::crypto::r6::A13Reading,
-}
-
-impl EncryptionSettings {
-    /// The permissions disclosure the shells surface, verbatim (rule 4,
-    /// criterion 9). Two surfaces (this struct and the CLI) carry one wording.
-    pub const PERMISSIONS_DISCLOSURE: &'static str = "PDF permissions are a request, not a lock. A conforming reader honours them; any program that ignores the flag can print, copy or change this document freely. Only the password protects the content -- and only the user password, which controls opening it.";
-
-    /// The SASLprep-gap disclosure (W20). Surfaced when a password contains
-    /// non-ASCII bytes, so an operator knows why a SASLprep-correct reader
-    /// might disagree.
-    pub const SASLPREP_GAP: &'static str = "Passwords are applied as UTF-8 truncated to 127 bytes, not full RFC 4013 SASLprep. ASCII passwords are handled exactly; a password with non-ASCII characters may not match a reader that applies SASLprep.";
-
-    /// A convenience constructor granting **every** permission (the most
-    /// permissive `/P`), leaving metadata encrypted and A13 at its default.
-    #[must_use]
-    pub fn new(user_password: Vec<u8>, owner_password: Vec<u8>) -> Self {
-        Self {
-            user_password,
-            owner_password,
-            permissions: crate::crypto::PermissionBit::all().to_vec(),
-            encrypt_metadata: true,
-            a13: crate::crypto::r6::A13Reading::default(),
-        }
-    }
-
-    /// Whether either password carries a non-ASCII byte, i.e. whether
-    /// [`SASLPREP_GAP`](Self::SASLPREP_GAP) is worth disclosing.
-    #[must_use]
-    pub fn has_non_ascii_password(&self) -> bool {
-        !self.user_password.is_ascii() || !self.owner_password.is_ascii()
-    }
-}
-
-/// Why an encryption-authoring operation could not be performed (`Pass 5.4`).
-///
-/// Each variant names a condition the operator or calling front end can act
-/// on — never a silent failure and never a catch-all.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum EncryptError {
-    /// [`EditSession::set_encryption`] on a document that already carries an
-    /// `/Encrypt` dictionary. Re-encryption is
-    /// [`remove_encryption`](EditSession::remove_encryption) then
-    /// [`set_encryption`](EditSession::set_encryption), or
-    /// [`set_permissions`](EditSession::set_permissions) to re-key in one step.
-    #[error(
-        "the document is already encrypted; remove encryption first, or use set_permissions to re-key"
-    )]
-    AlreadyEncrypted,
-    /// A permissions/removal verb on a document that is not encrypted.
-    #[error("the document is not encrypted")]
-    NotEncrypted,
-    /// A permissions/removal verb on a session that was not opened with the
-    /// OWNER password. Carries the [`AuthKind`](crate::crypto::AuthKind) that
-    /// DID open it, so the caller can tell the operator which password is
-    /// needed before the control is pressed.
-    #[error("this operation requires the owner password; the document was opened as {opened_as:?}")]
-    NotOwner {
-        /// Which password opened the document.
-        opened_as: crate::crypto::AuthKind,
-    },
-    /// Encrypting a signed document would re-encrypt every byte its
-    /// signature(s) covered and so break them by construction (ETSI EN 319
-    /// 142-1 §5.5). Refused by name rather than silently invalidating.
-    #[error(
-        "the document carries a digital signature; encrypting it would re-encrypt the signed bytes and break the signature (ETSI EN 319 142-1 5.5)"
-    )]
-    SignedDocument,
-    /// The OS cryptographically-strong RNG was unreachable, so a strong file
-    /// key / salts / IVs could not be generated. Never on a desktop target; a
-    /// weak key is never substituted.
-    #[error(transparent)]
-    Rng(crate::crypto::rng::RngError),
-    /// An underlying writer error (e.g. a hybrid-reference input, R33).
-    #[error(transparent)]
-    Write(WriteError),
-    /// A deferred redaction is staged
-    /// ([`apply_redactions_deferred`](EditSession::apply_redactions_deferred),
-    /// `Pass 250.2`), so the un-redacted content is still live in the session.
-    /// Encrypting, re-keying or removing encryption now would produce a file
-    /// holding the content the operator asked to remove — the exact failure the
-    /// redaction feature exists to prevent — so it is refused by name, exactly
-    /// as [`to_incremental_bytes`](EditSession::to_incremental_bytes) and
-    /// [`to_full_bytes`](EditSession::to_full_bytes) refuse
-    /// ([`WriteError::RedactionPending`]). Apply the redaction with
-    /// [`save_applying_redaction`](EditSession::save_applying_redaction) (then
-    /// encrypt the result), or clear it with
-    /// [`cancel_pending_redaction`](EditSession::cancel_pending_redaction)
-    /// (`Pass 250.3`).
-    #[error(
-        "a deferred redaction is pending; encrypting/re-keying/removing encryption now would write the un-redacted content -- apply it via save_applying_redaction first, or cancel_pending_redaction"
-    )]
-    RedactionPending,
-}
+pub use pdfcer_encrypt::{EncryptError, EncryptionSettings};
 
 /// The message every encrypted-document edit refusal carries. It names no
 /// shell control; a shell finds which cause applies with
@@ -729,86 +595,7 @@ pub enum EncryptError {
 pub use pdfcer_edit_error::EditError;
 pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 
-/// Find every occurrence of `needle` in `hay`, returned as `(start, end)`
-/// byte ranges into `hay`. Case-insensitive matching (when requested) is
-/// ASCII-only and **byte-offset preserving** — it compares windows with
-/// [`u8::eq_ignore_ascii_case`] rather than lower-casing (which would
-/// shift offsets for non-ASCII text and break the glyph mapping).
-fn find_matches(hay: &str, needle: &str, case_insensitive: bool) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let hb = hay.as_bytes();
-    let nb = needle.as_bytes();
-    if nb.is_empty() || nb.len() > hb.len() {
-        return out;
-    }
-    let mut i = 0;
-    while i + nb.len() <= hb.len() {
-        let matched = hb.get(i..i + nb.len()).is_some_and(|w| {
-            if case_insensitive {
-                w.eq_ignore_ascii_case(nb)
-            } else {
-                w == nb
-            }
-        });
-        if matched && hay.is_char_boundary(i) && hay.is_char_boundary(i + nb.len()) {
-            out.push((i, i + nb.len()));
-            i += nb.len();
-        } else {
-            i += 1;
-        }
-    }
-    out
-}
-
-/// Find every match of a simple pattern in `hay`, as `(start, end)` byte
-/// ranges. `#` matches any ASCII digit, `?` matches any single character,
-/// every other pattern character is a literal (ASCII case-insensitive when
-/// requested). Matches are non-overlapping. Character-aligned, so a
-/// multi-byte code point is never split.
-fn find_pattern_matches(hay: &str, pattern: &str, case_insensitive: bool) -> Vec<(usize, usize)> {
-    let pchars: Vec<char> = pattern.chars().collect();
-    let hchars: Vec<(usize, char)> = hay.char_indices().collect();
-    let mut out = Vec::new();
-    if pchars.is_empty() {
-        return out;
-    }
-    let mut i = 0;
-    while i < hchars.len() {
-        let mut k = i;
-        let mut matched = true;
-        for pc in &pchars {
-            let Some(&(_, hc)) = hchars.get(k) else {
-                matched = false;
-                break;
-            };
-            let ok = match pc {
-                '#' => hc.is_ascii_digit(),
-                '?' => true,
-                _ => {
-                    if case_insensitive {
-                        hc.eq_ignore_ascii_case(pc)
-                    } else {
-                        hc == *pc
-                    }
-                }
-            };
-            if !ok {
-                matched = false;
-                break;
-            }
-            k += 1;
-        }
-        if matched {
-            let start = hchars.get(i).map_or(0, |&(o, _)| o);
-            let end = hchars.get(k).map_or(hay.len(), |&(o, _)| o);
-            out.push((start, end));
-            i = k.max(i + 1);
-        } else {
-            i += 1;
-        }
-    }
-    out
-}
+use pdfcer_text_edit::literal_find::{find_matches, find_pattern_matches};
 
 /// What [`EditSession::unshare_form`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1657,46 +1444,7 @@ impl EditSession {
         settings: &EncryptionSettings,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, SaveReport), EncryptError> {
-        // A staged deferred redaction (Pass 250.2) leaves the un-redacted
-        // content live; encrypting it now would write that content into an
-        // encrypted file -- the exact leak redaction exists to prevent. Refuse
-        // by name, as the to_*_bytes writers do (Pass 250.3).
-        if self.redaction_pending {
-            return Err(EncryptError::RedactionPending);
-        }
-        if self.core.base.encryption().is_some() {
-            return Err(EncryptError::AlreadyEncrypted);
-        }
-        if self.signing().signature_census().any() {
-            return Err(EncryptError::SignedDocument);
-        }
-        let permissions = crate::crypto::encrypt::assemble_permissions(&settings.permissions);
-        let built = crate::crypto::encrypt::build_aes256_r6(
-            &settings.user_password,
-            &settings.owner_password,
-            permissions,
-            settings.encrypt_metadata,
-            settings.a13,
-        )
-        .map_err(EncryptError::Rng)?;
-
-        let encrypt_dict = ObjId::new(self.encrypt_dict_number(), 0);
-        let id0 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let id1 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let params = crate::writer::EncryptParams {
-            file_key: built.file_key,
-            encrypt_dict,
-            encrypt_dict_value: built.encrypt_dict(),
-            file_id: [id0.to_vec(), id1.to_vec()],
-            encrypt_metadata: settings.encrypt_metadata,
-        };
-        crate::writer::save_full_encrypted(
-            &self.core.base,
-            &self.save_dirty_set(options),
-            options,
-            &params,
-        )
-        .map_err(EncryptError::Write)
+        pdfcer_encrypt::verbs::set_encryption(self, settings, options)
     }
 
     /// Rewrite the currently-encrypted document with a NEW `/P` permission set
@@ -1727,56 +1475,7 @@ impl EditSession {
         settings: &EncryptionSettings,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, SaveReport), EncryptError> {
-        // Refuse while a deferred redaction is staged (Pass 250.3) — re-keying
-        // re-serialises the still-un-redacted session, leaking the content.
-        if self.redaction_pending {
-            return Err(EncryptError::RedactionPending);
-        }
-        match self.core.base.encryption() {
-            None => return Err(EncryptError::NotEncrypted),
-            Some(enc) => {
-                if enc.auth != crate::crypto::AuthKind::Owner {
-                    return Err(EncryptError::NotOwner {
-                        opened_as: enc.auth,
-                    });
-                }
-            }
-        }
-        if self.signing().signature_census().any() {
-            return Err(EncryptError::SignedDocument);
-        }
-        let permissions = crate::crypto::encrypt::assemble_permissions(&settings.permissions);
-        let built = crate::crypto::encrypt::build_aes256_r6(
-            &settings.user_password,
-            &settings.owner_password,
-            permissions,
-            settings.encrypt_metadata,
-            settings.a13,
-        )
-        .map_err(EncryptError::Rng)?;
-
-        let encrypt_dict = ObjId::new(self.encrypt_dict_number(), 0);
-        let id0 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let id1 = crate::crypto::rng::array::<16>().map_err(EncryptError::Rng)?;
-        let params = crate::writer::EncryptParams {
-            file_key: built.file_key,
-            encrypt_dict,
-            encrypt_dict_value: built.encrypt_dict(),
-            file_id: [id0.to_vec(), id1.to_vec()],
-            encrypt_metadata: settings.encrypt_metadata,
-        };
-        // The base's objects and buffer are ALREADY decrypted in memory
-        // (decrypt-in-place at load); dropping the `/Encrypt` field makes the
-        // base a genuine plaintext document, so save_full_encrypted's
-        // "already encrypted, refuse" guard is correct to pass.
-        std::sync::Arc::make_mut(&mut self.core.base).clear_encryption();
-        crate::writer::save_full_encrypted(
-            &self.core.base,
-            &self.save_dirty_set(options),
-            options,
-            &params,
-        )
-        .map_err(EncryptError::Write)
+        pdfcer_encrypt::verbs::set_permissions(self, settings, options)
     }
 
     /// Remove encryption, writing a plaintext full rewrite (`Pass 5.4`,
@@ -1798,47 +1497,7 @@ impl EditSession {
         &mut self,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, SaveReport), EncryptError> {
-        // Refuse while a deferred redaction is staged (Pass 250.3): removing
-        // encryption writes a full rewrite of the still-un-redacted session.
-        if self.redaction_pending {
-            return Err(EncryptError::RedactionPending);
-        }
-        match self.core.base.encryption() {
-            None => return Err(EncryptError::NotEncrypted),
-            Some(enc) => {
-                if enc.auth != crate::crypto::AuthKind::Owner {
-                    return Err(EncryptError::NotOwner {
-                        opened_as: enc.auth,
-                    });
-                }
-            }
-        }
-        // Objects are already plaintext in memory; dropping `/Encrypt` from
-        // BOTH the base trailer and this session's working trailer turns the
-        // document plaintext. Clearing only the base would leave the session
-        // trailer carrying `/Encrypt`, which the save-time trailer diff would
-        // then re-add as an operator change — exactly the drift the dirty set
-        // computes against the base to avoid.
-        std::sync::Arc::make_mut(&mut self.core.base).clear_encryption();
-        self.core.trailer.remove(b"Encrypt");
-        crate::writer::save_full_decrypted(&self.core.base, &self.save_dirty_set(options), options)
-            .map_err(EncryptError::Write)
-    }
-
-    /// The object number a fresh `/Encrypt` dictionary is allocated at: one
-    /// past the highest number the base file defines or the session created.
-    fn encrypt_dict_number(&self) -> u32 {
-        let base_max = self
-            .core
-            .base
-            .xref()
-            .iter()
-            .map(|(n, _)| n)
-            .max()
-            .unwrap_or(0);
-        let state_max = self.core.state.keys().map(|id| id.num).max().unwrap_or(0);
-        let del_max = self.core.deleted.iter().map(|id| id.num).max().unwrap_or(0);
-        base_max.max(state_max).max(del_max).saturating_add(1)
+        pdfcer_encrypt::verbs::remove_encryption(self, options)
     }
 
     // -- in-place page-text editing (Pass 14.3 §0.2) ------------------
@@ -2895,6 +2554,15 @@ impl pdfcer_pageops::verbs::PageImportHost for EditSession {
     }
 }
 
+impl pdfcer_encrypt::verbs::EncryptHost for EditSession {
+    fn redaction_pending(&self) -> bool {
+        self.redaction_pending
+    }
+    fn has_signatures(&self) -> bool {
+        self.signing().signature_census().any()
+    }
+}
+
 /// The session crate's apply loop calls back into the editor's features here.
 impl SessionHost for EditSession {
     fn core(&self) -> &SessionCore {
@@ -3829,59 +3497,9 @@ impl EditSession {
         old_rect: page_tree::Rect,
         new_rect: page_tree::Rect,
     ) -> Option<(Dict, Vec<u8>)> {
-        let g = self.graph();
-        let Some(Object::Stream(ap)) = self.value(Self::existing_appearance_id(dict)?) else {
-            return None;
-        };
-        let resources = ap.dict.get(b"Resources").cloned();
-        let poster = match resources.as_ref().map(|o| g.resolve(o)) {
-            Some(Object::Dict(r)) => match r.get(b"XObject").map(|o| g.resolve(o)) {
-                Some(Object::Dict(x)) => x.get(b"Poster").cloned(),
-                _ => None,
-            },
-            _ => None,
-        };
-        let frame = annot_author::three_d_placeholder(new_rect, annot_author::Color::Gray(0.0));
-        match poster {
-            Some(Object::Reference(image_id)) => {
-                let Some(Object::Stream(img)) = self.value(image_id) else {
-                    return None;
-                };
-                let dim = |k: &[u8]| {
-                    img.dict
-                        .get(k)
-                        .and_then(|o| g.resolve(o).as_number())
-                        .filter(|n| *n >= 1.0 && *n <= f64::from(u32::MAX))
-                        .map(|n| n as u32)
-                };
-                let stored = (dim(b"Width")?, dim(b"Height")?);
-                let orientation = (1..=8)
-                    .map(crate::image_import::Orientation::from_exif)
-                    .find(|&o| {
-                        self.appearance_matches(dict, &Self::poster_content(stored, o, old_rect))
-                    })?;
-                let mut ap_dict = frame.ap_dict;
-                ap_dict.insert(Name::from(b"Resources"), resources?);
-                Some((ap_dict, Self::poster_content(stored, orientation, new_rect)))
-            }
-            Some(_) => None,
-            None if dict
-                .get(b"Subtype")
-                .and_then(Object::as_name)
-                .map(|n| n.0.as_slice())
-                != Some(b"3D".as_slice()) =>
-            {
-                None
-            }
-            None => {
-                let color = annot_author::annotation_color(&g, dict)?;
-                let before = annot_author::three_d_placeholder(old_rect, color);
-                self.appearance_matches(dict, &before.ap_content).then(|| {
-                    let after = annot_author::three_d_placeholder(new_rect, color);
-                    (after.ap_dict, after.ap_content)
-                })
-            }
-        }
+        pdfcer_forms::verbs::widget_icon::three_d_poster_rebuild(
+            &self.core, dict, old_rect, new_rect,
+        )
     }
 
     /// Author a **Replace Text** edit: a `/Caret` at `caret.rect` and a
@@ -4556,17 +4174,6 @@ impl EditSession {
 
     fn appearance_matches(&self, annot: &Dict, expected: &[u8]) -> bool {
         markup_ap::appearance_matches(&self.core, annot, expected)
-    }
-
-    /// The object id of `annot`'s `/AP` `/N`, when it is a direct
-    /// reference to something (stream or otherwise).
-    ///
-    /// A free-standing helper rather than an inline match because
-    /// [`EditSession::set_markup_style`] needs the same answer twice —
-    /// once to choose a slot and once to describe what it did — and two
-    /// copies of a nested-lookup chain is two chances to disagree.
-    fn existing_appearance_id(annot: &Dict) -> Option<ObjId> {
-        pdfcer_annot::verbs::existing_appearance_id(annot)
     }
 
     /// Find an annotation by object id, and hand back the whole document's
@@ -6039,126 +5646,8 @@ impl EditSession {
             return Err(EditError::DocumentEncrypted);
         }
         self.check_certification()?;
-
-        let Some(Object::Dict(mut dict)) = self.value(widget).cloned() else {
-            return Err(EditError::NotAWidget { id: widget.num });
-        };
-        if !matches!(dict.get(b"Subtype"), Some(Object::Name(n)) if n.as_bytes() == b"Widget") {
-            return Err(EditError::NotAWidget { id: widget.num });
-        }
-
-        // Already owned? Checked through the parsed form rather than by
-        // looking for a `/Parent`, because a merged field-widget that IS
-        // registered has no `/Parent` either — the two states are
-        // indistinguishable from the widget's own dictionary, and only the
-        // `/AcroForm` side can tell them apart.
-        let form = forms::parse_acroform(&self.graph());
-        if let Some(form) = &form
-            && form
-                .fields
-                .iter()
-                .any(|f| f.widgets.iter().any(|w| w.id == widget))
-        {
-            return Err(EditError::WidgetAlreadyOwned { id: widget.num });
-        }
-
-        // The name: the caller's, or the widget's own. A kid widget has
-        // neither, and that is the unrecoverable case.
-        let existing = match dict.get(b"T") {
-            Some(Object::String(bytes)) => Some(decode_text_string(bytes).text),
-            _ => None,
-        };
-        let final_name = match (name, existing.clone()) {
-            (Some(""), _) => return Err(EditError::FieldNameEmpty),
-            (Some(n), _) => n.to_owned(),
-            (None, Some(t)) if !t.is_empty() => t,
-            (None, _) => return Err(EditError::WidgetHasNoFieldIdentity { id: widget.num }),
-        };
-
-        // A PERIOD HERE WOULD AUTHOR A FIELD NOBODY CAN ADDRESS
-        // (`Pass 298.0`). This verb registers at the `/Fields` root, so the
-        // name it is handed becomes a TOP-LEVEL `/T` verbatim -- and
-        // §12.7.3.2 then makes the field's fully-qualified name that same
-        // dotted string, which every resolver splits on `.` before looking
-        // anything up. `Text.2` sends `fill_text_field`, FDF/XFDF import, a
-        // `/CO` entry and a reset-form `/Fields` array all hunting for a `2`
-        // inside a group named `Text`, finding the real terminal `Text`, and
-        // stopping. The field renders and accepts a click and cannot be named.
-        //
-        // The collision test immediately below does NOT catch it: it
-        // compares whole FQNs, and no existing field is called `Text.2`, so a
-        // dotted name passes it trivially. That is why this guard is its own
-        // check and not a tightening of that one.
-        //
-        // Reported by the consuming shell, which had verified that
-        // `place_new_field_deferred` really is the choke point for the six
-        // `add_*`/`paste` verbs and then asked the next question: is it the
-        // ONLY way a name reaches `/T`? It was not.
-        //
-        // NOT a silent repair -- no `.`-to-`_`, no dropping the prefix. The
-        // shell asked for that explicitly and it is right: a name the operator
-        // typed is a name he will look for again, and a field renamed behind
-        // his back is a field he reports as missing.
-        reject_dotted_partial(&final_name)?;
-
-        // §12.7.3.1: the fully qualified name IS the identity. A top-level
-        // field's FQN is just its `/T`, which is what a newly adopted widget
-        // gets, so comparing against every existing FQN is the right test —
-        // a nested `Address.City` cannot collide with a top-level `Address`.
-        if let Some(form) = &form
-            && (form
-                .fields
-                .iter()
-                .any(|f| f.fully_qualified_name == final_name)
-                || form
-                    .groups
-                    .iter()
-                    .any(|g| g.fully_qualified_name == final_name))
-        {
-            return Err(EditError::FieldNameTaken {
-                name: final_name.clone(),
-            });
-        }
-
-        let renamed = existing.as_deref() != Some(final_name.as_str());
-        let mut objects = Vec::new();
-        if renamed {
-            dict.insert(
-                Name::from(b"T"),
-                Object::String(encode_text_string(&final_name)),
-            );
-            objects.push(ObjectWrite {
-                id: widget,
-                before: self.core.state.get(&widget).cloned(),
-                after: Some(Object::Dict(dict.clone())),
-            });
-        }
-
-        // `/FT` is read AFTER any rename so the reported type is the one the
-        // adopted field will actually have. Absent is legal here and means
-        // the widget inherits its type — which, with no `/Parent`, means it
-        // has none. Reported rather than refused: a typeless field is a shape
-        // §12.7.3.1 permits and some producers emit, and refusing a document
-        // pdfcer can otherwise handle would be worse than saying so.
-        let field_type = match dict.get(b"FT") {
-            Some(Object::Name(n)) => Some(String::from_utf8_lossy(n.as_bytes()).into_owned()),
-            _ => None,
-        };
-
-        let had_acroform = form.is_some();
-        let (af, held) = self.acroform_register_write(widget, dr_fonts)?;
-        objects.push(af);
-        objects.extend(held);
-        Ok((
-            AdoptOutcome {
-                field_id: widget,
-                name: final_name,
-                field_type,
-                renamed,
-                acroform_created: !had_acroform,
-            },
-            objects,
-        ))
+        pdfcer_vector::verbs::adopt::adopt_plan(&self.core, widget, name, dr_fonts)
+            .map_err(EditError::from)
     }
 
     /// Edit one layer's properties: its name, whether it is visible when the
@@ -14505,47 +13994,6 @@ fn read_text_string_entry<G: crate::graph::ObjectGraph + ?Sized>(
         Object::String(bytes) => Some(decode_text_string(bytes).text),
         _ => None,
     }
-}
-
-/// Refuse a partial name containing a period (`Pass 298.0`).
-///
-/// One rule, one implementation, three callers — [`EditSession::rename_field`]
-/// has enforced it since `Pass 145.0`, and
-/// [`EditSession::adopt_widget`] and [`EditSession::sign`] join it here.
-///
-/// # Why these two needed their own guard rather than the existing choke point
-///
-/// The `add_*` and `paste_field` family all reach
-/// `place_new_field_deferred`, which splits the path and refuses there. These
-/// two do not go through it: they take an operator-typed name and write it
-/// into a **top-level `/T` verbatim**. The consuming shell verified that the
-/// choke point really is complete for the six verbs it covers, and then asked
-/// the next question — *is it the only way a name reaches `/T`?* It was not,
-/// and asking that question is the whole finding.
-///
-/// # What it prevents, which is NOT data loss
-///
-/// Neither verb appends to an existing field's `/Kids`; a pre-existing
-/// terminal `Text` survives an adopt of `Text.2` completely intact. What is
-/// produced instead is a field **nobody can address**: §12.7.3.2 makes its FQN
-/// that same dotted string, and every resolver splits on `.` first, hunts for
-/// a `2` inside a group `Text`, finds a terminal, and stops.
-///
-/// The whole-FQN collision test both verbs already run does not catch it —
-/// nothing existing is called `Text.2`, so a dotted name passes it trivially.
-///
-/// # Errors
-///
-/// [`forms_author::FormAuthorError::DottedPartialName`], reusing the variant
-/// `rename_field` raises so a consumer's error mapping needs no new arm — the
-/// shell asked for that by name, and it is why the variant's own message was
-/// generalised to describe the FIELD rather than a rename.
-fn reject_dotted_partial(partial: &str) -> Result<(), EditError> {
-    // Delegates since `Pass 299.0`. It used to test `contains('.')` itself,
-    // which was the period rule and only the period rule -- so `adopt_widget`
-    // and `sign` accepted `"a..b"` where `rename_field` refused it. One
-    // predicate, three enforcement sites, and now an askable one too.
-    forms_author::validate_partial_name(partial).map_err(Into::into)
 }
 
 use pdfcer_text_edit::verbs::splice::DecoupledContent;

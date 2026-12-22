@@ -192,6 +192,8 @@ impl From<pdfcer_forms::verbs::FieldRefusal> for EditError {
             A::NotARadioGroup { fqn } => Self::NotARadioGroup { fqn },
             A::WidgetAlreadyInField { fqn } => Self::WidgetAlreadyInField { fqn },
             A::NotAWidget { id } => Self::NotAWidget { id },
+            A::WidgetAlreadyOwned { id } => Self::WidgetAlreadyOwned { id },
+            A::WidgetHasNoFieldIdentity { id } => Self::WidgetHasNoFieldIdentity { id },
             A::NotAPushButton { name } => Self::NotAPushButton { name },
             A::WidgetOpacityOutOfRange { value } => Self::WidgetOpacityOutOfRange { value },
             A::ResizeAppearanceNotRebuildable {

@@ -205,7 +205,6 @@ fn pdfcer-core/src/edit.rs::add_markup_inner | 156
 fn pdfcer-core/src/edit.rs::add_replace_text | 87
 fn pdfcer-core/src/edit.rs::add_reply_with | 125
 fn pdfcer-core/src/edit.rs::add_text_annotation_inner | 222
-fn pdfcer-core/src/edit.rs::adopt_plan | 131
 fn pdfcer-core/src/edit.rs::annotation_deletion_guards | 107
 fn pdfcer-core/src/edit.rs::scan_text_matches | 89
 fn pdfcer-core/src/edit.rs::write_markup_note | 217

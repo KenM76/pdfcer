@@ -94,6 +94,7 @@ pub mod format;
 pub mod format_plan;
 pub mod forms;
 pub(crate) mod glyph_find;
+pub mod literal_find;
 pub mod merge;
 pub mod model;
 #[doc(hidden)] // workspace-internal: pdfcer-core's text-opacity verb, not API

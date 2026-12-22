@@ -280,6 +280,8 @@ pdfcer-ocr.workspace = true
 pdfcer-deskew.workspace = true
 # pdfcer-edit-error: EditError and its From conversions; re-exported by edit.
 pdfcer-edit-error.workspace = true
+# pdfcer-encrypt: EncryptionSettings, EncryptError and the encryption save transforms.
+pdfcer-encrypt.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe
