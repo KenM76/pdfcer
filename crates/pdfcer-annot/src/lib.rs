@@ -38,6 +38,7 @@ pub mod options;
 pub mod outline;
 pub mod outline_change;
 pub mod region_mark;
+pub mod stamp_file;
 pub mod style;
 #[doc(hidden)]
 pub mod verbs;
