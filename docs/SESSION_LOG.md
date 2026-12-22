@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1953rd filing) — `411b3204` docs/lint fix after Passes 907.0 / 909.0
+
+**Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
+- `411b3204` fixes CI red (cargo-doc job and repo audits) after the `Pass 907.0` push: broken intra-doc links in `pdfcer-deskew`, core `edit/markup_snap.rs` / `edit/deskew.rs` and `pdfcer-redact` `offpage.rs`; a doc comment on `pdfcer-deskew`'s `unsupported`; `clippy::arithmetic_side_effects` in `pdfcer-edit-error`'s deny list plus `saturating_add` in two `Display` messages. Behaviour unchanged. Filed as a follow-up bullet on the `Pass 909.0` ROADMAP entry.
+- **Lesson:** the pre-push sweep must include `RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links" cargo doc --workspace --no-deps` and **every** `check-*.py` listed in `.github/workflows`. The hand-picked list missed `check-public-fns-documented.py`, `check-engine-lint-policy.py` and the doc job.
+- **`FEATURES.md`: no change** (`xc: none`, docs/lint fix). Edited: `ROADMAP.md`, this log.
+
+**For next session:** next free Pass `910.0`.
+
 ## 2026-12-22 (1952nd filing) — `Pass 909.0` SHIPPED, three core moves
 
 **Filed (engineer-reported; no shell: no git/CI/backup state checked; the engineer commits):**
