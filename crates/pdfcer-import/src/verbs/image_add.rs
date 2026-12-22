@@ -2,10 +2,11 @@
 //! `add_image` verb and the disclosures it reports.
 
 use super::place::{PlaceFault, PlaceGate, PlaceHost, alloc, created, length_dict, page_at};
+use crate::image_import::ImportedImage;
 use crate::image_author::{ImageAuthorDisclosures, ImageAuthorOutcome, ImageFit, NewImage};
 use pdfcer_model::PdfVersion;
 use pdfcer_model::object::{ObjId, Object, Stream};
-use pdfcer_model::page_tree::Rect;
+use pdfcer_model::page_tree::{PageSlot, Rect};
 use pdfcer_model::writer::content::ContentBuilder;
 use pdfcer_session::apply;
 use pdfcer_session::history::{Command, ObjectWrite};
@@ -75,64 +76,17 @@ pub fn add_image<H: ImageAddHost>(
     let page_id = page_at(&slots, spec.page_index)?;
 
     let placed = spec.placed_rect();
-    let (pw, ph) = (placed.urx - placed.llx, placed.ury - placed.lly);
-
     let mut objects: Vec<ObjectWrite> = Vec::new();
-    let mut wrap = None;
     let (image_id, soft_mask_id) = host.stage_image_xobject(img, &mut objects)?;
     let name = host.free_xobject_name(page_id, &slots);
-    let [oa, ob, oc, od, oe, of] = img.orientation.unit_square_matrix();
-    let mut cb = ContentBuilder::new();
-    cb.save_state();
-    cb.concat_matrix(
-        oa * pw,
-        ob * ph,
-        oc * pw,
-        od * ph,
-        oe * pw + placed.llx,
-        of * ph + placed.lly,
-    );
-    cb.invoke_xobject(&name);
-    cb.restore_state();
-    let content = cb.into_bytes();
-    let content_id = alloc(host)?;
-    let span = host.core_mut().stage_bytes(&content);
-    objects.push(created(
+    let content_id = stage_draw_content(host, img, &placed, &name, &mut objects)?;
+    attach_to_page(
+        host,
+        (page_id, &slots),
         content_id,
-        Object::Stream(Stream {
-            dict: length_dict(content.len()),
-            data_span: span,
-        }),
-    ));
-
-    let Some(Object::Dict(page_dict)) = host.core().value(page_id) else {
-        return Err(PlaceFault::NotADictionary {
-            id: page_id,
-            key: "Contents",
-        }
-        .into());
-    };
-    let mut updated = page_dict.clone();
-    pdfcer_session::page_overlay::append_page_content(
-        host.core_mut(),
-        &mut updated,
-        content_id,
-        &mut wrap,
+        (&name, image_id),
         &mut objects,
-    )
-    .ok_or(PlaceFault::ObjectNumbersExhausted)?;
-    pdfcer_session::page_overlay::add_page_xobjects(
-        host.core(),
-        &mut updated,
-        page_id,
-        &[(name.clone(), image_id)],
-        &slots,
-    );
-    objects.push(ObjectWrite {
-        id: page_id,
-        before: host.core().state.get(&page_id).cloned(),
-        after: Some(Object::Dict(updated)),
-    });
+    )?;
 
     let disclosures = image_disclosures(host, spec, &placed, soft_mask_id.is_some());
 
@@ -157,6 +111,84 @@ pub fn add_image<H: ImageAddHost>(
         placed_rect: placed,
         disclosures,
     })
+}
+
+/// Stage the content stream that draws the image named `name` with the
+/// composite matrix, and return its id.
+fn stage_draw_content<H: ImageAddHost>(
+    host: &mut H,
+    img: &ImportedImage,
+    placed: &Rect,
+    name: &[u8],
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<ObjId, H::Error> {
+    let (pw, ph) = (placed.urx - placed.llx, placed.ury - placed.lly);
+    let [oa, ob, oc, od, oe, of] = img.orientation.unit_square_matrix();
+    let mut cb = ContentBuilder::new();
+    cb.save_state();
+    cb.concat_matrix(
+        oa * pw,
+        ob * ph,
+        oc * pw,
+        od * ph,
+        oe * pw + placed.llx,
+        of * ph + placed.lly,
+    );
+    cb.invoke_xobject(name);
+    cb.restore_state();
+    let content = cb.into_bytes();
+    let content_id = alloc(host)?;
+    let span = host.core_mut().stage_bytes(&content);
+    objects.push(created(
+        content_id,
+        Object::Stream(Stream {
+            dict: length_dict(content.len()),
+            data_span: span,
+        }),
+    ));
+    Ok(content_id)
+}
+
+/// Append `content_id` to the page's `/Contents` and register the image
+/// under `image.0`, as one write of the page dictionary.
+fn attach_to_page<H: ImageAddHost>(
+    host: &mut H,
+    page: (ObjId, &[PageSlot]),
+    content_id: ObjId,
+    image: (&[u8], ObjId),
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(), H::Error> {
+    let (page_id, slots) = page;
+    let Some(Object::Dict(page_dict)) = host.core().value(page_id) else {
+        return Err(PlaceFault::NotADictionary {
+            id: page_id,
+            key: "Contents",
+        }
+        .into());
+    };
+    let mut updated = page_dict.clone();
+    let mut wrap = None;
+    pdfcer_session::page_overlay::append_page_content(
+        host.core_mut(),
+        &mut updated,
+        content_id,
+        &mut wrap,
+        objects,
+    )
+    .ok_or(PlaceFault::ObjectNumbersExhausted)?;
+    pdfcer_session::page_overlay::add_page_xobjects(
+        host.core(),
+        &mut updated,
+        page_id,
+        &[(image.0.to_vec(), image.1)],
+        slots,
+    );
+    objects.push(ObjectWrite {
+        id: page_id,
+        before: host.core().state.get(&page_id).cloned(),
+        after: Some(Object::Dict(updated)),
+    });
+    Ok(())
 }
 
 /// The disclosure set for one placement of `spec` at `placed`, shared by
