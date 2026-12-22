@@ -2,7 +2,7 @@
 //! resize options, review states, text-annotation style changes and the
 //! forecasts a reshape preview gives. Re-exported by `pdfcer_core::edit`.
 
-use pdfcer_forms::annot_author::StampLabelFit;
+pub use pdfcer_forms::verbs::markup_author::TextAnnotOutcome;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree;
 
@@ -608,41 +608,4 @@ pub struct InkReshape {
     /// date: pdfcer reads no clock, so the six convenience wrappers leave
     /// `/M` exactly as it was and say so here.
     pub mod_date_written: bool,
-}
-
-/// What `EditSession::add_text_annotation_reporting` authored, and what it
-/// DECIDED (`Pass 291.0`).
-///
-/// Every field but [`Self::annot_id`] is a disclosure: something the
-/// appearance generator worked out that the caller did not state. A shell
-/// that shows none of them is not wrong about the annotation — it is silent
-/// about the parts of it nobody asked for, which is what project rule 4 is
-/// about.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TextAnnotOutcome {
-    /// The new annotation object (the note itself, never its `/Popup`).
-    pub annot_id: ObjId,
-    /// The `/Rect` actually written — which is **not** always the rectangle
-    /// the caller passed: [`pdfcer_forms::annot_author::StampFit::GrowToText`]
-    /// widens it to hold the label.
-    pub rect: page_tree::Rect,
-    /// What the stamp fit policy did to the label, for a `/Stamp`; `None`
-    /// for every other subtype.
-    ///
-    /// Read [`StampLabelFit::is_inference`] rather
-    /// than the presence of the option: a `Some(AsRequested { .. })` means
-    /// the label fitted at the size that was asked for, and disclosing THAT
-    /// would be reporting the operator's own instruction back at them.
-    pub stamp_label_fit: Option<StampLabelFit>,
-    /// `Some(size)` when variable-text auto-size (VT1) chose the size — a
-    /// `/FreeText` whose `/DA` asked for `0 Tf`.
-    ///
-    /// ⚠ Always `None` for a `/Stamp`, and that is not a bug to fix here: a
-    /// stamp's fitted size is written as an explicit size, so the auto-size
-    /// machinery never engages. `stamp_label_fit` is the stamp's answer.
-    pub applied_autosize: Option<f64>,
-    /// How many characters had no `WinAnsi` code and were substituted with
-    /// `?` — the named Base-14-Latin limit, disclosed rather than silently
-    /// mangling the label.
-    pub unencodable_chars: usize,
 }

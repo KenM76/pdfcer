@@ -43,6 +43,7 @@ mod host;
 pub mod insert_fields;
 pub mod link;
 pub mod markup_ap;
+pub mod markup_author;
 pub mod markup_rebake_keys;
 mod outcome;
 pub mod password_purge;

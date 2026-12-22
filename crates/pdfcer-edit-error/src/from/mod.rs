@@ -4,6 +4,7 @@ mod annot;
 mod attach;
 mod dimension;
 mod form;
+mod markup_author;
 mod misc;
 mod object;
 mod outline;
