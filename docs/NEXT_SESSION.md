@@ -13,10 +13,12 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 - **Shipped after the release:** `Pass 905.0` (pagemarks refuse a header, footer or Bates line wider than its page; pdfcraft `X178`) and `Pass 906.0` (fonts keep the program when `/Differences` is malformed; pdfcraft `X180`).
 - **Shipped:** `Pass 907.0`, `909.0`, `910.0`, `911.0`, `912.0`, `913.0`, `914.0` and `915.0` (text scan, icon and attachment annotations, Replace Text, deletion guards, annotation burn, free-text rebake, PDF/A attachment removal, PDF/A XFA and signature steps, page-model memo), core moves (core 38,911 production lines; `edit.rs` 4,817; `EditSession` inherent methods 373). `915.0` added the layering edge `pdfcer-preflight` -> `pdfcer-forms`.
 - **Shipped:** `Pass 916.0` (pdfcraft `X188`, merge `2879ab2c`): layer property edits hold on chained, shared and malformed optional-content values; Print/Export states count only under a matching `/AS` application.
-- **In progress:** `Pass 917.0`: `form_handle` and `node_handle` verb bodies leave core (crate-split worker). Not yet in ROADMAP; filed on completion.
+- **Shipped:** `Pass 917.0` (merge `582d9817`): field read, field copy and free-angle `turn_widget` -> `pdfcer-forms`; core now **38,672** production lines; no new layering edge. Follow-up `387d5905` documented the `Values` constructor (`916.0`).
+- **Next split candidates / blockers:** `node_handle/` already forwards to `pdfcer_vector` (nothing left). `annot_handle/flatten.rs` needs many `EditSession` hooks plus a forms -> dimension edge. `link_handle/named_dest.rs` `add_named_destination` would cycle (needs a pageops `DestinationResolver`; pageops depends on forms). `form_group.rs` is entangled with `ObjectsMut`.
 - **Deferred split work:** `edit/pdfa_convert.rs` stays in core (`PdfaConversion` / `PdfaConversionReport` hold fontsub, flatten and colour types; moving needs those types plus three new edges for ~100 lines). Fallback `edit.rs` candidate: `MarkupOptions`.
 - **Declined:** `Pass 904.0` (`X187`); reopenable only once deskew and text editing leave core.
-- **Next free:** Pass `918.0` (`917.0` in progress, not yet in ROADMAP), decision `236`.
+- **In progress:** Pass `918.0` (crate split: ce-dimension, object and page handle verb bodies out of core).
+- **Next free:** Pass `919.0`, decision `236`.
 
 ## How the crate splits are done
 

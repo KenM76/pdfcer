@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-22 (1964th filing) — `Pass 917.0` SHIPPED, field read, field copy and free-angle widget turn leave core for `pdfcer-forms`
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 917.0`, merge `582d9817`; commits `6646fe4e` (field read/copy queries -> `pdfcer-forms` `verbs/field_read.rs`), `490339d5` (`turn_widget` -> `verbs/turn_widget.rs`), `ccec0b21` (rustfmt, `widget_oob` helper in `pdfcer-edit-error`), `7283726b` (doc link). Core production 38,911 -> 38,672 (-239). Four new `pdfcer-forms` error variants, each its own refusal. No new layering edge; core keeps same-signature forwarders; CLI and `docs/core-api/` unchanged. CLI A/B 2,166 runs per side over 426 fixtures: base-vs-head 4 diffs = base-vs-base 4 diffs, all turn-widget bytes on AES-encrypted fixtures (nondeterminism). Detail in the `ROADMAP.md` entry (no prior Next-up entry existed).
+- **Also cited:** follow-up `387d5905` (one-line doc comment on the `Values` constructor in `pdfcer-layers/src/verbs/layer_chain.rs`, caught by the public-fns-documented gate after the `916.0` merge); a line was appended to the `916.0` Shipped entry.
+- **Skipped / next candidates:** `node_handle/` (already forwards to `pdfcer-vector`), `annot_handle/flatten.rs` (many `EditSession` hooks + forms -> dimension edge), `link_handle/named_dest.rs` (cycle: needs a pageops `DestinationResolver`, pageops depends on forms), `form_group.rs` (entangled with `ObjectsMut`).
+- **`FEATURES.md`: no row changes** (pure relocation, `xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`. **For next session:** pick a candidate above or the `pdfa_convert.rs` / `MarkupOptions` fallbacks; next free Pass `918.0`.
+
 ## 2026-12-22 (1963rd filing) — `Pass 916.0` SHIPPED, layer property edits hold on chained, shared and malformed values (`X188`)
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 916.0`, merge `2879ab2c`; commits `c804416c` (fix + tests), `7a8fd38d` (`docs/core-api/`). New `pdfcer-layers/src/layer_chain.rs`. Cases 1, 2, 4, 5, 6 fixed; 3 fixed with a spec disagreement (`/OFF` wins only under BaseState ON, Table 101); 7 not applicable (no live state in the engine); 8 already correct, "Layer" placeholder declined (rule 4). Behaviour change: print-ready test count 3 -> 2 (needs `/AS`). 10 new tests, 9 fail on old code, sabotage checks failed the matching tests; CLI listing identical over 426 fixtures. Detail in the `ROADMAP.md` entry.

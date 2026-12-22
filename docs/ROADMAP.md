@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 917.0 — field read, field copy and free-angle widget turn leave `pdfcer-core` for `pdfcer-forms` — SHIPPED `582d9817` (merge into `x-filing`), 2026-12-22 (1964th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **38,911 -> 38,672** (-239 = 38,911 - 38,672). Core keeps same-signature `pub` forwarders; CLI and `docs/core-api/` unchanged. No new layering edge (`tools/crate-layering.toml` unchanged). Structure baseline: no new or grown entries.
+- `6646fe4e` field read and field copy queries (`copyable_field`, `field_defaults`, `export_form_data`, `widget_rects`, `copy_field`, `copy_fields`) -> `crates/pdfcer-forms/src/verbs/field_read.rs`.
+- `490339d5` free-angle `turn_widget` -> `crates/pdfcer-forms/src/verbs/turn_widget.rs`.
+- `ccec0b21` rustfmt; a `widget_oob` helper in `crates/pdfcer-edit-error/src/from/form.rs` keeps the error map under 80 lines. `7283726b` `copy_fields` doc link repointed.
+- **Four new `pdfcer-forms` error variants**, each mapped to its own refusal: `FieldHasNoWidget`, `SignedFieldNotCopyable`, `ResizeFactorInvalid`, `WidgetTurnIsQuarterTurn`.
+- **Verification:** core lib 688; core `tests/all` 3,721; CLI `tests/all` 1,237; `pdfcer-forms` 224+1+31 — all pass (worker-reported). **CLI A/B, binary at `04b51a1b` vs head, 426 fixtures** (export-data FDF/XFDF, copy-field, copy-fields, turn-widget): 2,166 runs per side, 242 successes each. Base-vs-head 4 diffs and base-vs-base 4 diffs: all turn-widget output bytes on AES-encrypted fixtures (`enc-emptyuser*`), stdout, stderr and exit identical — run-to-run nondeterminism, not a regression.
+- **Skipped, now the next candidates / blockers:** `node_handle/` already forwards to `pdfcer_vector::verbs::nodes` (nothing left). `annot_handle/flatten.rs` `flatten_annotations` needs many `EditSession` hooks plus a forms -> dimension edge. `link_handle/named_dest.rs` `add_named_destination` would create a cycle (needs a pageops `DestinationResolver`, and `pdfcer-pageops` depends on `pdfcer-forms`). `form_group.rs` is entangled with `ObjectsMut`.
+- **`FEATURES.md`: unchanged** (pure relocation; `xc: none`). Next free Pass `918.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 916.0 — layer property edits hold on chained, shared and malformed optional-content values (pdfcraft `X188`) — SHIPPED `2879ab2c` (merge into `x-filing`), 2026-12-22 (1963rd filing; correctness fix)
 
 **Verdict.** Seven of eight request cases were defects or spec disagreements and are fixed or answered; case 8 was already correct, case 7 does not apply to the engine. Code `c804416c` (fix + tests), docs `7a8fd38d` (`docs/core-api/`). New `crates/pdfcer-layers/src/layer_chain.rs` (chain following, copy-before-change). No `pub` signature change.
@@ -128,6 +139,7 @@ wherever it appears.*
 - **Spec:** ISO 32000-1 §7.3.10, §8.11.2 Table 100, §8.11.4.3 Table 101, §8.11.4.4 Tables 102/103, §8.11.4.5 b.
 - **Verification:** `tests/layer_value_shapes.rs` adds 10 tests; 9 fail on the old code (case 8 passes, already correct). Sabotage of the shared-value copy and of the print-rule check each failed the 3 matching tests, then passed after restore and rebuild. `pdfcer-layers` 20+20, core `tests/all` 3,731, CLI 1,237 — all pass. CLI layer listing old-vs-new identical over all 426 fixtures. `verb check` passes; structure baseline only lowered.
 - **`FEATURES.md`:** layer-properties row gains the chain-safe / shared-safe / no-op-safe and `/AS` notes; no box change; tag `xc: doc.layer`. Reply `reply_X188_SHIPPED.md` written in the request channel. Next free Pass `918.0` (`917.0` in progress: `form_handle` / `node_handle` verb bodies leave core); decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+- **Follow-up `387d5905`:** doc comment on the `Values` constructor (`pub(crate)`, `crates/pdfcer-layers/src/verbs/layer_chain.rs`), caught by the public-fns-documented gate after the merge.
 
 ### Pass 915.0 — PDF/A XFA and signature steps and the page-model memo leave `pdfcer-core` — SHIPPED `04b51a1b` (merge into `x-filing`, base `8ddf6430`), 2026-12-22 (1962nd filing; crate moves, no capability)
 
