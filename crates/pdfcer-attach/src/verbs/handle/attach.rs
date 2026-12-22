@@ -1,10 +1,10 @@
 //! Embedding a file as a document-level attachment, and removing one.
 
-use super::AttachmentsMut;
-use crate::edit::*;
-use pdfcer_attach::verbs;
+use super::{AttachFileOptions, AttachHost, AttachmentsMut};
+use crate::verbs;
+use pdfcer_model::object::ObjId;
 
-impl AttachmentsMut<'_> {
+impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// Embed a file into the document as a document-level attachment
     /// (ISO 32000-1 §7.11.4.1, inclusion **route 2**).
     ///
@@ -43,7 +43,7 @@ impl AttachmentsMut<'_> {
     /// - A root holding `/Names` → the new key is inserted at its sorted
     ///   position, preserving every existing entry.
     /// - A root holding `/Kids` → **refused by name**
-    ///   ([`EditError::AttachmentTreeUnsupported`]). Inserting into a
+    ///   (`EditError::AttachmentTreeUnsupported`). Inserting into a
     ///   multi-node tree means choosing a leaf and repairing every `/Limits`
     ///   range up the chain, and getting that subtly wrong produces a
     ///   document whose *existing* attachments stop resolving. Refusing is
@@ -53,10 +53,10 @@ impl AttachmentsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`] for an encrypted document (pdfcer can
+    /// `EditError::DocumentEncrypted` for an encrypted document (pdfcer can
     /// decrypt but not yet write encryption), the certification refusal when
     /// a signature forbids the change, and
-    /// [`EditError::ObjectCreationWouldExposeHiddenObjects`] when a filtering
+    /// `EditError::ObjectCreationWouldExposeHiddenObjects` when a filtering
     /// `/Size` would be raised — the same three guards every object-creating
     /// verb in this type applies, in the same order.
     pub fn attach_file(
@@ -64,14 +64,12 @@ impl AttachmentsMut<'_> {
         name: &str,
         bytes: &[u8],
         description: Option<&str>,
-    ) -> Result<ObjId, EditError> {
-        let this = &mut *self.session;
+    ) -> Result<ObjId, H::Error> {
         let options = AttachFileOptions {
             description: description.map(str::to_owned),
             ..AttachFileOptions::default()
         };
-        this.attachments_mut()
-            .attach_file_with(name, bytes, &options)
+        self.attach_file_with(name, bytes, &options)
     }
 
     /// [`Self::attach_file`], with the options a caller may add: the
@@ -82,14 +80,14 @@ impl AttachmentsMut<'_> {
     /// # Errors
     ///
     /// Those of [`Self::attach_file`], and
-    /// [`EditError::MarkupDateMalformed`] for a malformed date, before
+    /// `EditError::MarkupDateMalformed` for a malformed date, before
     /// anything is written.
     pub fn attach_file_with(
         &mut self,
         name: &str,
         bytes: &[u8],
         options: &AttachFileOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         options.validate()?;
         Ok(verbs::attach_file_with(
             self.session,
@@ -121,17 +119,17 @@ impl AttachmentsMut<'_> {
     ///
     /// This is NOT a redaction verb and must not be described as one. If the
     /// attachment was sensitive, the operator needs a full rewrite (and, for
-    /// page content, [`crate::redact`]). Shells are expected to say so rather
+    /// page content, `pdfcer_core::redact`). Shells are expected to say so rather
     /// than let "delete" imply erasure — the same disclosure obligation every
     /// other deletion in this type carries.
     ///
     /// # Errors
     ///
-    /// [`EditError::AttachmentNotFound`] when no entry has that key — which
+    /// `EditError::AttachmentNotFound` when no entry has that key — which
     /// includes the case of a page-level file-attachment ANNOTATION, since
     /// those live on a page's `/Annots` and are removed with
-    /// [`EditSession::delete_annotation`] instead.
-    pub fn detach_file(&mut self, key: &[u8]) -> Result<(), EditError> {
+    /// `EditSession::delete_annotation` instead.
+    pub fn detach_file(&mut self, key: &[u8]) -> Result<(), H::Error> {
         Ok(verbs::detach_file(self.session, key)?)
     }
 }

@@ -1,14 +1,14 @@
 //! The options of `attach_file_with`; the embedded-file objects and the media
 //! type table live in `pdfcer_attach::embed`.
 
-use super::{EditError, MarkupNote};
+use pdfcer_annot::markup_note::{MarkupDateError, MarkupNote};
 
-/// Options for [`EditSession::attach_file_with`](super::EditSession::attach_file_with).
+/// Options for `EditSession::attach_file_with`.
 ///
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::edit::AttachFileOptions;
+/// use pdfcer_attach::verbs::AttachFileOptions;
 ///
 /// let opts = AttachFileOptions::default()
 ///     .with_description("Quarterly figures")
@@ -45,10 +45,10 @@ impl AttachFileOptions {
     ///
     /// # Errors
     ///
-    /// [`EditError::MarkupDateMalformed`] naming the offending string.
-    pub fn validate(&self) -> Result<(), EditError> {
+    /// [`MarkupDateError`] naming the offending string.
+    pub fn validate(&self) -> Result<(), MarkupDateError> {
         match &self.modified {
-            Some(d) => Ok(MarkupNote::new("").at(d.clone()).validate()?),
+            Some(d) => MarkupNote::new("").at(d.clone()).validate(),
             None => Ok(()),
         }
     }

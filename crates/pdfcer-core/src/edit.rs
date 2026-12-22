@@ -189,11 +189,10 @@ mod snapshot;
 pub use print_ready::{
     PrintReadyCopy, PrintReadyError, PrintReadyLoss, PrintReadyReport, check_print_permission,
 };
-mod attach_meta;
 mod page_boxes;
 mod printer_marks;
 mod redact_outside;
-pub use attach_meta::AttachFileOptions;
+pub use pdfcer_attach::verbs::AttachFileOptions;
 pub use pdfcer_attach::embed::media_type_for_name;
 pub use pdfcer_pageops::page_box::{PageBox, PageBoxChange, PageBoxEdit};
 pub use pdfcer_pageops::page_change::{
