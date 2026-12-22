@@ -1,12 +1,8 @@
 //! Optimize: operator-chosen size reduction (decision 191). The settings,
 //! plan and encoders live in `pdfcer-optimize`, re-exported here whole; the
 //! session verbs (`EditSession::plan_optimize`, `apply_optimize`,
-//! `save_optimized`, `optimize_to_budget`) are in [`crate::edit`], and
-//! [`lower_version`] opens a session, so it lives here too.
+//! `save_optimized`, `optimize_to_budget`) are in [`crate::edit`].
 
-pub use crate::edit::lower_version::{
-    LowerError, LowerOptions, LowerRoute, LoweredVersion, lower_version,
-};
 pub use pdfcer_optimize::*;
 
 #[cfg(test)]

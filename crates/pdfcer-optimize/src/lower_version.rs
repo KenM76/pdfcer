@@ -11,13 +11,28 @@
 
 use std::fmt;
 
-use super::EditSession;
-use crate::PdfVersion;
-use crate::document::{DocError, Document};
-use crate::object::Provenance;
-use crate::optimize::{FloorOptions, VersionFloor, version_floor_with};
-use crate::writer::{self, RebuildOptions, RebuildReport, SaveOptions, WriteError};
-use crate::xref::SectionShape;
+use pdfcer_model::PdfVersion;
+use pdfcer_model::document::{DocError, Document};
+use pdfcer_model::object::Provenance;
+use pdfcer_model::writer::{self, RebuildOptions, RebuildReport, SaveOptions, WriteError};
+use pdfcer_model::xref::SectionShape;
+use pdfcer_session::apply::SessionHost;
+use pdfcer_session::session::SessionCore;
+
+use crate::{FloorOptions, VersionFloor, version_floor_with};
+
+/// A bare session for the one catalog edit: a freshly opened file has no
+/// pending redaction and no caches for the core session's hooks to keep.
+struct Plain(SessionCore);
+
+impl SessionHost for Plain {
+    fn core(&self) -> &SessionCore {
+        &self.0
+    }
+    fn core_mut(&mut self) -> &mut SessionCore {
+        &mut self.0
+    }
+}
 
 /// How far into the file the `%PDF-` marker is looked for (§7.5.2 lets
 /// readers accept leading bytes; real files put it within the first KiB).
@@ -157,8 +172,9 @@ pub enum LowerError {
 /// # Example
 ///
 /// ```
-/// # use pdfcer_core::{PdfVersion, optimize::{LowerOptions, lower_version}};
-/// # use pdfcer_core::writer::SaveOptions;
+/// # use pdfcer_model::PdfVersion;
+/// # use pdfcer_model::writer::SaveOptions;
+/// # use pdfcer_optimize::{LowerOptions, lower_version};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/synthetic/hello.pdf"))?;
 /// let to = PdfVersion { major: 1, minor: 3 };
@@ -176,17 +192,16 @@ pub fn lower_version(
 ) -> Result<LoweredVersion, LowerError> {
     let doc = Document::from_bytes(bytes).map_err(LowerError::Load)?;
     let from = doc.version();
-    let mut session = EditSession::new(doc);
-    let floor = check(&session, target, options)?;
-    let rebuild = target < STREAMS && uses_streams(session.document());
-    let removed = crate::optimize::verbs::catalog::drop_catalog_version(&mut session);
+    let mut session = Plain(SessionCore::new(doc));
+    let floor = check(&session.0, target, options)?;
+    let rebuild = target < STREAMS && uses_streams(&session.0.base);
+    let removed = crate::verbs::catalog::drop_catalog_version(&mut session);
     let mut out = if removed {
-        session
-            .to_incremental_bytes(save)
-            .or_else(|_| session.to_full_bytes(save))?
+        pdfcer_session::save::to_incremental_bytes(&session.0, save)
+            .or_else(|_| pdfcer_session::save::to_full_bytes(&session.0, save))?
             .0
     } else {
-        session.document().bytes().to_vec()
+        session.0.base.bytes().to_vec()
     };
     let route = if rebuild || !patch_header(&mut out, target) {
         let doc = Document::from_bytes(out).map_err(|e| verify(target, &e.to_string()))?;
@@ -212,11 +227,11 @@ pub fn lower_version(
 const STREAMS: PdfVersion = PdfVersion { major: 1, minor: 5 };
 
 fn check(
-    session: &EditSession,
+    session: &SessionCore,
     target: PdfVersion,
     options: &LowerOptions,
 ) -> Result<VersionFloor, LowerError> {
-    let doc = session.document();
+    let doc = &session.base;
     if doc.encryption().is_some() {
         return Err(LowerError::Encrypted);
     }
@@ -224,7 +239,7 @@ fn check(
     if target >= declared {
         return Err(LowerError::NotLower { target, declared });
     }
-    let signatures = crate::signature::census(session).signatures;
+    let signatures = pdfcer_session::signature_status::census(session).signatures;
     if signatures > 0 && !options.allow_signed {
         return Err(LowerError::Signed { signatures });
     }

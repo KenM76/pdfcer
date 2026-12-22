@@ -246,7 +246,6 @@ pub use pdfua_fix::{
 pub use pdfua_title::{DocTitleOutcome, DocTitleSource};
 pub use print_decoration::{PrintDecoration, PrintDecorationReport};
 mod info_edit;
-pub(crate) mod lower_version;
 mod markup_respan;
 mod metadata_remove;
 mod optimize;

@@ -1,8 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use super::*;
-use crate::optimize::tests::{build, v};
-use crate::test_pdf::stream;
+use crate::test_pdf::{build, stream, v};
 
 /// A one-page PDF 1.7 file: catalog extras `catalog`, page extras `page`.
 fn file(catalog: &str, page: &str) -> Vec<u8> {

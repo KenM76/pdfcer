@@ -85,6 +85,7 @@ pub mod streams;
 mod struct_dest;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod verbs;
+mod lower_version;
 mod version_floor;
 
 use std::collections::BTreeMap;
@@ -107,6 +108,7 @@ pub use image::{
 pub use objects::{DiscardObject, ObjectDiscard};
 pub use preset::Preset;
 pub use select::{PageRanges, Selector};
+pub use lower_version::{LowerError, LowerOptions, LowerRoute, LoweredVersion, lower_version};
 pub use version_floor::{
     FloorOptions, IccProfile, IccVersionGate, Requirement, Unprovable, VersionFloor, version_floor,
     version_floor_with,
