@@ -3,8 +3,8 @@
 
 use super::EditSession;
 use crate::preflight::PdfaConversionReport;
-use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
+use pdfcer_preflight::verbs::pdfa_steps::PdfaSteps;
 
 impl EditSession {
     /// Drop a static form's `/XFA` and any `/NeedsRendering`, or disclose a
@@ -14,6 +14,6 @@ impl EditSession {
             steps: &mut report.steps,
             disclosures: &mut report.disclosures,
         };
-        Claims::new(self).settle_pdfa_xfa(&mut log);
+        PdfaSteps::new(self).settle_pdfa_xfa(&mut log);
     }
 }

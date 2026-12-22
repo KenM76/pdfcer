@@ -7,19 +7,19 @@
 //! placeholder, so it is left for the validation to refuse and the operator
 //! is told to materialize it first.
 
-use super::Claims;
 use super::pdfa_claim::Log;
+use super::pdfa_steps::PdfaSteps;
 use pdfcer_model::object::{Dict, Name, Object};
 use pdfcer_model::xfa_kind::{XfaFormKind, form_kind};
 use pdfcer_session::apply::SessionHost;
 use pdfcer_session::history::ObjectWrite;
 use pdfcer_session::kind::CommandKind;
 
-impl<H: SessionHost + ?Sized> Claims<'_, H> {
+impl<H: SessionHost + ?Sized> PdfaSteps<'_, H> {
     /// Drop a static form's `/XFA` and any `/NeedsRendering`, or disclose a
     /// dynamic form.
     pub fn settle_pdfa_xfa(&mut self, report: &mut Log<'_>) {
-        let kind = form_kind(self.core());
+        let kind = form_kind(self.0.core());
         if kind == XfaFormKind::Dynamic {
             report.disclosures.push(
                 "The document is a dynamic XFA form: its pages are a placeholder, so it was \
@@ -30,6 +30,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
             return;
         }
         let Some(root) = self
+            .0
             .core()
             .trailer
             .get(b"Root")
@@ -37,7 +38,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
         else {
             return;
         };
-        let Some(mut catalog) = self.value(root).and_then(Object::as_dict).cloned() else {
+        let Some(mut catalog) = self.0.value(root).and_then(Object::as_dict).cloned() else {
             return;
         };
         let mut writes: Vec<ObjectWrite> = Vec::new();
@@ -46,10 +47,10 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
         match catalog.get(b"AcroForm") {
             Some(Object::Reference(id)) => {
                 let id = *id;
-                if let Some(mut acro) = self.value(id).and_then(Object::as_dict).cloned()
+                if let Some(mut acro) = self.0.value(id).and_then(Object::as_dict).cloned()
                     && strip_xfa(&mut acro, &mut dropped_xfa)
                 {
-                    writes.push(self.write_of(id, Object::Dict(acro)));
+                    writes.push(self.0.write_of(id, Object::Dict(acro)));
                 }
             }
             Some(Object::Dict(d)) => {
@@ -62,7 +63,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
             _ => {}
         }
         if catalog_changed {
-            writes.push(self.write_of(root, Object::Dict(catalog)));
+            writes.push(self.0.write_of(root, Object::Dict(catalog)));
         }
         if writes.is_empty() {
             return;
@@ -81,7 +82,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
                 .steps
                 .push("Removed /NeedsRendering, which PDF/A forbids.".to_owned());
         }
-        self.commit_writes(CommandKind::ConvertToPdfa, writes);
+        self.0.commit_writes(CommandKind::ConvertToPdfa, writes);
     }
 }
 

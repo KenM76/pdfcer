@@ -3,8 +3,8 @@
 
 use super::EditSession;
 use crate::preflight::PdfaConversionReport;
-use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
+use pdfcer_preflight::verbs::pdfa_steps::PdfaSteps;
 
 impl EditSession {
     /// Remove every signature, each disclosed.
@@ -13,6 +13,6 @@ impl EditSession {
             steps: &mut report.steps,
             disclosures: &mut report.disclosures,
         };
-        Claims::new(self).strip_pdfa_signatures(&mut log);
+        PdfaSteps::new(self).strip_pdfa_signatures(&mut log);
     }
 }

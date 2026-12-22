@@ -25,6 +25,7 @@ pub mod pdfa_defaults;
 pub mod pdfa_detach;
 pub mod pdfa_files;
 pub mod pdfa_signatures;
+pub mod pdfa_steps;
 pub mod pdfa_xfa;
 pub mod pdfx_claim;
 pub mod ua_title;
