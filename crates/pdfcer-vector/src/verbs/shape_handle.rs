@@ -1,10 +1,65 @@
-//! Reshaping annotations: vertices, ink points and strokes.
+//! The reshape feature handles, generic over the session that hosts them
+//! (`pdfcer_core::edit::AnnotationShapes` and `AnnotationShapesMut` are these
+//! types over `EditSession`): reshaping markup vertices, ink points and
+//! strokes.
 
-use crate::edit::*;
-use pdfcer_vector::verbs::markup_reshape;
+use pdfcer_dimension::verbs::VertexEdit;
+use pdfcer_forms::verbs::markup_author::MarkupAuthorHost;
+use pdfcer_geom::geometry::Point;
+use pdfcer_model::object::ObjId;
 
-impl<'a> AnnotationShapes<'a> {
-    /// What [`EditSession::reshape_annotation`] would do, without doing
+use super::markup_reshape::{self, ReshapeError};
+use crate::annot_outcome::{
+    AnnotationReshape, InkEdit, InkForecast, InkReshape, ReshapeForecast,
+};
+
+/// The session facts a reshape handle needs beyond [`SessionHost`]: the
+/// operator's quad-point corner order (through [`MarkupAuthorHost`]) and the
+/// refusal type the host reports in.
+pub trait ReshapeHost: MarkupAuthorHost {
+    /// The host's refusal type; the reshape refusals convert into it.
+    type Error: From<ReshapeError>;
+}
+
+/// Read-only reshape previews for markup and ink annotations.
+///
+/// A `Copy` borrow over a host session.
+#[derive(Debug)]
+pub struct AnnotationShapes<'a, H> {
+    session: &'a H,
+}
+
+impl<H> Clone for AnnotationShapes<'_, H> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<H> Copy for AnnotationShapes<'_, H> {}
+
+impl<'a, H> AnnotationShapes<'a, H> {
+    /// The reshape previews over `session`.
+    pub const fn new(session: &'a H) -> Self {
+        Self { session }
+    }
+}
+
+/// Reshape edits on markup vertices and ink strokes: each verb commits one
+/// undoable command.
+#[derive(Debug)]
+pub struct AnnotationShapesMut<'a, H> {
+    session: &'a mut H,
+}
+
+impl<'a, H> AnnotationShapesMut<'a, H> {
+    /// The reshape edits over `session`.
+    pub const fn new(session: &'a mut H) -> Self {
+        Self { session }
+    }
+}
+
+impl<H: ReshapeHost> AnnotationShapes<'_, H> {
+    /// What [`AnnotationShapesMut::reshape_annotation`] would do, without doing
     /// it — every guard and every refusal, through the same code, and
     /// nothing staged (`Pass 255.0`).
     ///
@@ -15,20 +70,20 @@ impl<'a> AnnotationShapes<'a> {
     ///
     /// # Errors
     ///
-    /// Exactly those of [`EditSession::reshape_annotation`] except the
+    /// Exactly those of [`AnnotationShapesMut::reshape_annotation`] except the
     /// object-allocation ones, which only a write can hit.
     pub fn reshape_annotation_preview(
         self,
         annot_id: ObjId,
         edit: VertexEdit,
-    ) -> Result<ReshapeForecast, EditError> {
+    ) -> Result<ReshapeForecast, H::Error> {
         markup_reshape::reshape_annotation_preview(
-            &self.session.core,
-            self.session.quad_point_order,
+            self.session.core(),
+            self.session.quad_point_order(),
             annot_id,
             edit,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// What [`AnnotationShapesMut::reshape_ink`] would do, without doing it — every guard and
@@ -48,18 +103,18 @@ impl<'a> AnnotationShapes<'a> {
         self,
         annot_id: ObjId,
         edit: &InkEdit,
-    ) -> Result<InkForecast, EditError> {
+    ) -> Result<InkForecast, H::Error> {
         markup_reshape::reshape_ink_preview(
-            &self.session.core,
-            self.session.quad_point_order,
+            self.session.core(),
+            self.session.quad_point_order(),
             annot_id,
             edit,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }
 
-impl AnnotationShapesMut<'_> {
+impl<H: ReshapeHost> AnnotationShapesMut<'_, H> {
     /// Move, insert or remove **one vertex** of an existing markup
     /// annotation, re-baking its appearance from the new geometry
     /// (`pdfcer-gui`: *"I also can't edit or delete nodes of a markup shape
@@ -78,7 +133,7 @@ impl AnnotationShapesMut<'_> {
     ///
     /// Polygon/PolyLine insert and remove exceed current Acrobat by design
     /// (parity is a floor). Every refusal is **named**:
-    /// [`EditError::GeometryNotReshapable`] carries a reason a shell may show
+    /// `EditError::GeometryNotReshapable` carries a reason a shell may show
     /// verbatim.
     ///
     /// # What travels with the reshape
@@ -127,48 +182,48 @@ impl AnnotationShapesMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::AnnotationNotFound`] — no page's `/Annots` lists it.
-    /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension; use
+    /// - `EditError::AnnotationNotFound` — no page's `/Annots` lists it.
+    /// - `EditError::AnnotationIsCeDimension` — a ce dimension; use
     ///   [`crate::edit::DimensionsMut::move_dimension_vertex`] and its siblings, which
     ///   re-measure.
-    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
-    /// - [`EditError::GeometryNotReshapable`] — the matrix's refusals.
-    /// - [`EditError::AnnotationVertexIndexOutOfRange`] — `index` (or
+    /// - `EditError::AnnotationLocked` — Table 165 bit 8.
+    /// - `EditError::GeometryNotReshapable` — the matrix's refusals.
+    /// - `EditError::AnnotationVertexIndexOutOfRange` — `index` (or
     ///   `after`) names no vertex.
-    /// - [`EditError::ReshapeWouldBreachVertexFloor`] — a remove below 3
+    /// - `EditError::ReshapeWouldBreachVertexFloor` — a remove below 3
     ///   (Polygon) or 2 (PolyLine).
-    /// - [`EditError::AnnotationVertexNotPlaceable`] — a non-finite result.
-    /// - [`EditError::MarkupSpec`] — an unmodelled subtype or unreadable
+    /// - `EditError::AnnotationVertexNotPlaceable` — a non-finite result.
+    /// - `EditError::MarkupSpec` — an unmodelled subtype or unreadable
     ///   geometry (pdfcer will not guess it).
-    /// - [`EditError::AppearanceHasStates`], [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`],
-    ///   [`EditError::PageTree`] — as for [`EditSession::set_markup_style`].
+    /// - `EditError::AppearanceHasStates`, `EditError::DocumentEncrypted`,
+    ///   `EditError::CertificationForbidsChange`,
+    ///   `EditError::ObjectCreationWouldExposeHiddenObjects`,
+    ///   `EditError::ObjectNumbersExhausted`, `EditError::NotADictionary`,
+    ///   `EditError::PageTree` — as for `EditSession::set_markup_style`.
     pub fn reshape_annotation(
         &mut self,
         annot_id: ObjId,
         edit: VertexEdit,
         modified: Option<&str>,
-    ) -> Result<AnnotationReshape, EditError> {
-        let order = self.session.quad_point_order;
+    ) -> Result<AnnotationReshape, H::Error> {
+        let order = self.session.quad_point_order();
         markup_reshape::reshape_annotation(self.session, order, annot_id, edit, modified)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 
     /// Move vertex `index` of a markup annotation by `(dx, dy)` — the
     /// drag-a-handle gesture (`Pass 255.0`). `/M` is left as it was;
-    /// use [`EditSession::reshape_annotation`] to stamp a date.
+    /// use [`Self::reshape_annotation`] to stamp a date.
     ///
     /// Works on a `/Polygon`, `/PolyLine` or `/Line` (index 0 or 1). See
-    /// [`EditSession::reshape_annotation`] for the matrix and the errors.
+    /// [`Self::reshape_annotation`] for the matrix and the errors.
     pub fn move_annotation_vertex(
         &mut self,
         annot_id: ObjId,
         index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<AnnotationReshape, EditError> {
+    ) -> Result<AnnotationReshape, H::Error> {
         self.reshape_annotation(annot_id, VertexEdit::Move { index, dx, dy }, None)
     }
 
@@ -179,13 +234,13 @@ impl AnnotationShapesMut<'_> {
     /// Refused by name on a `/Line` (two endpoints by definition) and on
     /// `/Ink` — the latter is an addressing refusal that names
     /// [`EditSession::insert_ink_point`]. See
-    /// [`EditSession::reshape_annotation`].
+    /// [`Self::reshape_annotation`].
     pub fn insert_annotation_vertex(
         &mut self,
         annot_id: ObjId,
         after: usize,
         at: Point,
-    ) -> Result<AnnotationReshape, EditError> {
+    ) -> Result<AnnotationReshape, H::Error> {
         self.reshape_annotation(annot_id, VertexEdit::Insert { after, at }, None)
     }
 
@@ -195,12 +250,12 @@ impl AnnotationShapesMut<'_> {
     /// Refused by name at the floor, on a `/Line`, and on `/Ink` — the last
     /// of those is an addressing refusal that names
     /// [`EditSession::remove_ink_point`]. See
-    /// [`EditSession::reshape_annotation`].
+    /// [`Self::reshape_annotation`].
     pub fn remove_annotation_vertex(
         &mut self,
         annot_id: ObjId,
         index: usize,
-    ) -> Result<AnnotationReshape, EditError> {
+    ) -> Result<AnnotationReshape, H::Error> {
         self.reshape_annotation(annot_id, VertexEdit::Remove { index }, None)
     }
 
@@ -232,31 +287,31 @@ impl AnnotationShapesMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::InkVerbOnNonInk`] — the annotation is not an `/Ink`.
-    /// - [`EditError::InkStrokeIndexOutOfRange`],
-    ///   [`EditError::InkPointIndexOutOfRange`] — the two index spaces,
+    /// - `EditError::InkVerbOnNonInk` — the annotation is not an `/Ink`.
+    /// - `EditError::InkStrokeIndexOutOfRange`,
+    ///   `EditError::InkPointIndexOutOfRange` — the two index spaces,
     ///   reported separately so a caller knows which list to audit.
-    /// - [`EditError::InkStrokeWouldBreachPointFloor`] — a point remove that
+    /// - `EditError::InkStrokeWouldBreachPointFloor` — a point remove that
     ///   would leave fewer than two points in a stroke.
-    /// - [`EditError::InkWouldBeEmpty`] — a stroke remove or replace that
+    /// - `EditError::InkWouldBeEmpty` — a stroke remove or replace that
     ///   would leave the annotation with nothing to draw.
-    /// - [`EditError::AnnotationVertexNotPlaceable`] — a non-finite result.
-    /// - [`EditError::AnnotationLocked`] — §12.5.3 Table 165 bit 8 names
+    /// - `EditError::AnnotationVertexNotPlaceable` — a non-finite result.
+    /// - `EditError::AnnotationLocked` — §12.5.3 Table 165 bit 8 names
     ///   "position and size", which is exactly what this changes.
-    /// - [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`],
-    ///   [`EditError::MarkupSpec`] — as for [`Self::reshape_annotation`].
+    /// - `EditError::DocumentEncrypted`,
+    ///   `EditError::CertificationForbidsChange`,
+    ///   `EditError::ObjectCreationWouldExposeHiddenObjects`,
+    ///   `EditError::ObjectNumbersExhausted`, `EditError::NotADictionary`,
+    ///   `EditError::MarkupSpec` — as for [`Self::reshape_annotation`].
     pub fn reshape_ink(
         &mut self,
         annot_id: ObjId,
         edit: &InkEdit,
         modified: Option<&str>,
-    ) -> Result<InkReshape, EditError> {
-        let order = self.session.quad_point_order;
+    ) -> Result<InkReshape, H::Error> {
+        let order = self.session.quad_point_order();
         markup_reshape::reshape_ink(self.session, order, annot_id, edit, modified)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 
     /// Move point `point` of ink stroke `stroke` by `(dx, dy)` — the
@@ -272,7 +327,7 @@ impl AnnotationShapesMut<'_> {
         point: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<InkReshape, EditError> {
+    ) -> Result<InkReshape, H::Error> {
         self.reshape_ink(
             annot_id,
             &InkEdit::MovePoint {
@@ -297,7 +352,7 @@ impl AnnotationShapesMut<'_> {
         stroke: usize,
         after: usize,
         at: Point,
-    ) -> Result<InkReshape, EditError> {
+    ) -> Result<InkReshape, H::Error> {
         self.reshape_ink(annot_id, &InkEdit::InsertPoint { stroke, after, at }, None)
     }
 
@@ -312,7 +367,7 @@ impl AnnotationShapesMut<'_> {
         annot_id: ObjId,
         stroke: usize,
         point: usize,
-    ) -> Result<InkReshape, EditError> {
+    ) -> Result<InkReshape, H::Error> {
         self.reshape_ink(annot_id, &InkEdit::RemovePoint { stroke, point }, None)
     }
 
@@ -330,7 +385,7 @@ impl AnnotationShapesMut<'_> {
         annot_id: ObjId,
         stroke: usize,
         points: Vec<(f64, f64)>,
-    ) -> Result<InkReshape, EditError> {
+    ) -> Result<InkReshape, H::Error> {
         self.reshape_ink(annot_id, &InkEdit::ReplaceStroke { stroke, points }, None)
     }
 
@@ -349,14 +404,14 @@ impl AnnotationShapesMut<'_> {
         stroke: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<InkReshape, EditError> {
+    ) -> Result<InkReshape, H::Error> {
         self.reshape_ink(annot_id, &InkEdit::MoveStroke { stroke, dx, dy }, None)
     }
 
     /// Remove ink stroke `stroke` from the `/InkList` (`Pass 278.0`).
     ///
     /// Refused when it is the last usable stroke —
-    /// [`EditError::InkWouldBeEmpty`]; [`crate::edit::AnnotationsMut::delete_annotation`] is the verb
+    /// `EditError::InkWouldBeEmpty`; [`crate::edit::AnnotationsMut::delete_annotation`] is the verb
     /// for the annotation itself. `/M` is left as it was.
     ///
     /// # Errors
@@ -366,7 +421,7 @@ impl AnnotationShapesMut<'_> {
         &mut self,
         annot_id: ObjId,
         stroke: usize,
-    ) -> Result<InkReshape, EditError> {
+    ) -> Result<InkReshape, H::Error> {
         self.reshape_ink(annot_id, &InkEdit::RemoveStroke { stroke }, None)
     }
 }
