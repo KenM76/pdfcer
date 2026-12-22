@@ -5363,7 +5363,9 @@ impl EditSession {
     /// - [`EditError::DocumentEncrypted`], a certification forbidding page
     ///   changes, or [`EditError::ObjectCreationWouldExposeHiddenObjects`];
     /// - [`EditError::Bates`] for a bad numbering, margin or size, an empty
-    ///   page selection, or a last number wider than the digit count;
+    ///   page selection, a last number wider than the digit count, or a
+    ///   label wider than the room its position has on its page (displayed
+    ///   width less `margin`; the whole width when centred);
     /// - [`EditError::PageOutOfRange`] for a page past the end.
     pub fn stamp_bates(
         &mut self,

@@ -172,6 +172,7 @@ mod insert_pages_repeated;
 mod insert_pages_separation_sets;
 mod insert_pages_struct_dest;
 mod keep_line_weight;
+mod label_width;
 mod layer_edit;
 mod leaked_page_state;
 mod line_ending_styles;

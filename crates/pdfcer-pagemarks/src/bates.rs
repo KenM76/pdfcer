@@ -261,6 +261,20 @@ pub enum BatesError {
     /// The stamp selects no pages.
     #[error("a Bates stamp needs at least one page")]
     NoPages,
+    /// A label is wider than the room its position has on a page.
+    #[error(
+        "the Bates label {label:?} is {width} pt wide, more than the {room} pt page {page} has for it: shorten it, or choose a smaller font size or margin"
+    )]
+    TooWide {
+        /// The 1-based page number.
+        page: usize,
+        /// The label as it would print on that page.
+        label: String,
+        /// The label's width, in points, rounded.
+        width: String,
+        /// The room its position has, in points, rounded.
+        room: String,
+    },
 }
 
 /// `c`'s `WinAnsiEncoding` code (Annex D.2), if it has one.
@@ -415,6 +429,24 @@ pub fn number(v: f64) -> String {
         "0".to_owned()
     } else {
         s.to_owned()
+    }
+}
+
+/// The room a label at `position` has on a page with crop box `crop` and
+/// `/Rotate` `rotate`, `margin` points in from a displayed side edge: a
+/// centred label may use the whole displayed width.
+#[doc(hidden)] // workspace-internal: called by pdfcer-pageops, not API
+#[must_use]
+pub fn label_room(crop: Rect, rotate: u16, position: BatesPosition, margin: f64) -> f64 {
+    let quarter = (rotate % 360) / 90;
+    let (w, h) = (crop.urx - crop.llx, crop.ury - crop.lly);
+    let vw = if quarter % 2 == 1 { h } else { w };
+    match position {
+        BatesPosition::TopCenter | BatesPosition::BottomCenter => vw,
+        BatesPosition::TopLeft
+        | BatesPosition::BottomLeft
+        | BatesPosition::TopRight
+        | BatesPosition::BottomRight => vw - margin,
     }
 }
 

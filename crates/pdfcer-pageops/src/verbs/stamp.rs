@@ -7,7 +7,7 @@ use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::{self, Page};
 use pdfcer_pagemarks::bates::{
     BatesError, BatesOutcome, BatesPosition, BatesRemoval, BatesStamp, helvetica_width,
-    label_content_as, label_matrix, names_resource, parse_label, winansi_bytes,
+    label_content_as, label_matrix, label_room, names_resource, parse_label, winansi_bytes,
 };
 use pdfcer_pagemarks::running_text::{RunningText, RunningTextError, RunningTextOutcome};
 use pdfcer_session::apply::SessionHost;
@@ -101,6 +101,38 @@ fn free_name_in(core: &SessionCore, resources: &Dict, category: &[u8], prefix: &
         .map(|n| format!("{prefix}{n}").into_bytes())
         .find(|c| present.get(c.as_slice()).is_none())
         .unwrap_or_default()
+}
+
+/// The first label wider than the room its position has on its page.
+struct TooWide {
+    /// Index into the `labels` slice measured.
+    nth: usize,
+    /// The 1-based page number.
+    page: usize,
+    /// Rounded points.
+    width: String,
+    /// Rounded points.
+    room: String,
+}
+
+/// The first of `labels` (in order) that does not fit its page, measured as
+/// [`write_page_labels`] will place it, or `None` when every one fits.
+fn first_too_wide(
+    pages: &[Page],
+    labels: &[(usize, Vec<u8>)],
+    style: &LabelStyle<'_>,
+) -> Option<TooWide> {
+    labels.iter().enumerate().find_map(|(nth, (index, label))| {
+        let page = pages.get(*index)?;
+        let width = helvetica_width(label) * style.font_size;
+        let room = label_room(page.crop_box, page.rotate, style.position, style.margin);
+        (width > room + 1e-6).then(|| TooWide {
+            nth,
+            page: index.saturating_add(1),
+            width: format!("{width:.0}"),
+            room: format!("{room:.0}"),
+        })
+    })
 }
 
 /// Write `labels` (`(page index, WinAnsi bytes)`) onto `pages`: one shared
@@ -207,6 +239,15 @@ pub fn stamp_running_text<H: SessionHost + ?Sized>(
         subtype: stamp.kind.subtype().as_bytes(),
         font_prefix: "Hdr",
     };
+    if let Some(over) = first_too_wide(&pages, &labels, &style) {
+        return Err(RunningTextError::TooWide {
+            page: over.page,
+            line: texts.get(over.nth).cloned().unwrap_or_default(),
+            width: over.width,
+            room: over.room,
+        }
+        .into());
+    }
     let objects = write_page_labels(host.core_mut(), &pages, &labels, &style)?;
     commit_writes(host, CommandKind::StampRunningText, objects);
     Ok(RunningTextOutcome::new(
@@ -246,13 +287,15 @@ pub fn stamp_bates<H: SessionHost + ?Sized>(
     let first_label = stamp.numbering.label(first)?;
     let last_label = stamp.numbering.label(last)?;
 
-    let mut labels = Vec::with_capacity(selected.len());
-    for (offset, &index) in (0u64..).zip(&selected) {
-        labels.push((
-            index,
-            winansi_bytes(&stamp.numbering.label(first.saturating_add(offset))?),
-        ));
+    let mut texts = Vec::with_capacity(selected.len());
+    for offset in 0..span {
+        texts.push(stamp.numbering.label(first.saturating_add(offset))?);
     }
+    let labels: Vec<(usize, Vec<u8>)> = selected
+        .iter()
+        .zip(&texts)
+        .map(|(&i, t)| (i, winansi_bytes(t)))
+        .collect();
     let style = LabelStyle {
         position: stamp.position,
         margin: stamp.margin,
@@ -260,6 +303,15 @@ pub fn stamp_bates<H: SessionHost + ?Sized>(
         subtype: b"Bates",
         font_prefix: "Bates",
     };
+    if let Some(over) = first_too_wide(&pages, &labels, &style) {
+        return Err(BatesError::TooWide {
+            page: over.page,
+            label: texts.get(over.nth).cloned().unwrap_or_default(),
+            width: over.width,
+            room: over.room,
+        }
+        .into());
+    }
     let objects = write_page_labels(host.core_mut(), &pages, &labels, &style)?;
     commit_writes(host, CommandKind::StampBates, objects);
     Ok(BatesOutcome::new(

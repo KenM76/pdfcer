@@ -236,3 +236,27 @@ fn replace_and_remove_take_off_only_the_earlier_labels() {
     let o = remove(&four.join("a.pdf"), &four);
     assert_eq!(o.status.code(), Some(9));
 }
+
+#[test]
+fn a_label_wider_than_its_page_is_refused_and_writes_nothing() {
+    let dir = TempDir::new("toowide");
+    let (a, out) = (dir.join("a.pdf"), dir.join("out"));
+    std::fs::write(&a, blank(1)).unwrap();
+    // 40 `x` (200 pt at 10 pt) plus digits, against 200 - 36 = 164 pt.
+    let prefix = "x".repeat(40);
+    let o = run(&[
+        "bates-stamp",
+        a.to_str().unwrap(),
+        "--out-dir",
+        out.to_str().unwrap(),
+        "--prefix",
+        &prefix,
+    ]);
+    assert_eq!(o.status.code(), Some(9), "stderr: {}", text(&o.stderr));
+    let stderr = text(&o.stderr);
+    assert!(
+        stderr.contains("pt page 1 has for it") && stderr.contains("164 pt"),
+        "{stderr}"
+    );
+    assert!(!out.exists(), "a refused batch wrote output");
+}
