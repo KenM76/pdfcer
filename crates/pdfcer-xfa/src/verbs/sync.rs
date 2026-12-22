@@ -60,7 +60,12 @@ pub fn plan_xfa_sync(
         Ok(text) => text,
         Err(sync) => return (sync, None),
     };
-    match plan_xfa_rewrite(core, &XfaFieldRef::new(path.clone()), &text, &MergeOptions::new()) {
+    match plan_xfa_rewrite(
+        core,
+        &XfaFieldRef::new(path.clone()),
+        &text,
+        &MergeOptions::new(),
+    ) {
         Ok(rewrite) => {
             let after = xfa_packet_stream(core, rewrite.dict, &rewrite.bytes);
             let write = ObjectWrite {

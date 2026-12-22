@@ -29,12 +29,7 @@ pub fn page_snap_geometry(
     let dims = pdfcer_dimension::verbs::read_model(core);
     let ce = ce_dimension_annots(&dims);
     let mut out = markup_snap_geometry(core, page_id, hidden_layers, &ce);
-    out.extend(annotation_snap_geometry(
-        core,
-        page_id,
-        hidden_layers,
-        &ce,
-    ));
+    out.extend(annotation_snap_geometry(core, page_id, hidden_layers, &ce));
     let shown: BTreeSet<ObjId> = page_annotations(core, page_id)
         .iter()
         .filter(|a| !annotation_is_hidden(core, a, hidden_layers))

@@ -147,7 +147,6 @@ fn read_back(
     Ok((data, shared_with))
 }
 
-
 /// Write `value` into the XFA field at `field` as one undo entry
 /// ([`CommandKind::FillXfaField`]); `pdfcer_core`'s `fill_xfa_field_at`
 /// documents the behaviour and each refusal.

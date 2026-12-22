@@ -1,13 +1,13 @@
 //! Filling an XFA form field ([`EditSession::fill_xfa_field`]); the
 //! rewrite is `pdfcer_xfa::verbs::fill`.
 
-use super::FormsMut;
 use super::EditError;
 #[cfg(doc)]
 use super::EditSession;
-use crate::xfa::{MergeOptions, XfaFieldRef, XfaFillOutcome};
+use super::FormsMut;
 #[cfg(doc)]
 use crate::xfa::XfaFillError;
+use crate::xfa::{MergeOptions, XfaFieldRef, XfaFillOutcome};
 
 impl FormsMut<'_> {
     /// Write `value` into the XFA field (or exclusion group) at template

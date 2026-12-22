@@ -28,4 +28,3 @@ impl pdfcer_forms::verbs::FormHost for EditSession {
         }
     }
 }
-
