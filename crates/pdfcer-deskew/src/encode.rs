@@ -2,12 +2,13 @@
 //! family by default, so a straightened JPEG or fax scan does not grow
 //! several-fold under `FlateDecode` (pdfcer request X101).
 
-use super::deskew::Target;
-use crate::image_codec::Codec;
-use crate::object::Dict;
-use crate::optimize::image::predict::{self, Predictor};
+use pdfcer_image_codec::Codec;
+use pdfcer_model::object::Dict;
+use pdfcer_optimize::image::predict::{self, Predictor};
 
-/// How [`super::EditSession::deskew_image_with`] encodes the new image.
+use crate::deskew::Target;
+
+/// How `EditSession::deskew_image_with` encodes the new image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum DeskewEncoding {
@@ -32,18 +33,18 @@ pub enum DeskewEncoding {
 /// The quality a `DCTDecode` source gets when its tables cannot be read.
 const DEFAULT_QUALITY: u8 = 90;
 
-/// Encoded samples, ready for [`crate::redact_image::Allocator::encoded_stream`].
-pub(super) struct Coded {
-    pub(super) data: Vec<u8>,
-    pub(super) filter: &'static [u8],
-    pub(super) parms: Option<Dict>,
-    pub(super) notes: Vec<String>,
+/// Encoded samples, ready for [`pdfcer_redact::image::Allocator::encoded_stream`].
+pub(crate) struct Coded {
+    pub(crate) data: Vec<u8>,
+    pub(crate) filter: &'static [u8],
+    pub(crate) parms: Option<Dict>,
+    pub(crate) notes: Vec<String>,
 }
 
 /// `samples` (a `width x height` image in `t`'s layout) encoded as
 /// `encoding` asks. `raw` is `t`'s encoded stream data, read for the source
 /// quality. Notes are prefixed `prefix`.
-pub(super) fn encode(
+pub(crate) fn encode(
     t: &Target,
     raw: &[u8],
     samples: &[u8],
@@ -77,7 +78,7 @@ pub(super) fn encode(
     let bilevel = d.bpc == 1 && d.components == 1;
     let fax = matches!(d.codec, Some(Codec::Ccitt | Codec::Jbig2));
     if encoding == DeskewEncoding::SameFamily && bilevel && fax {
-        let (data, parms) = crate::optimize::image::encode::g4_smaller(samples, width, height);
+        let (data, parms) = pdfcer_optimize::image::encode::g4_smaller(samples, width, height);
         return Coded {
             data,
             filter: b"CCITTFaxDecode",
@@ -92,16 +93,18 @@ pub(super) fn encode(
 /// only filter and its tables match a scaled standard table.
 fn source_quality(t: &Target, raw: &[u8]) -> u8 {
     let only_dct = match t.stream.dict.get(b"Filter") {
-        Some(crate::object::Object::Name(n)) => matches!(n.as_bytes(), b"DCTDecode" | b"DCT"),
-        Some(crate::object::Object::Array(a)) => {
+        Some(pdfcer_model::object::Object::Name(n)) => {
+            matches!(n.as_bytes(), b"DCTDecode" | b"DCT")
+        }
+        Some(pdfcer_model::object::Object::Array(a)) => {
             a.len() == 1
-                && matches!(a.first(), Some(crate::object::Object::Name(n))
+                && matches!(a.first(), Some(pdfcer_model::object::Object::Name(n))
                     if matches!(n.as_bytes(), b"DCTDecode" | b"DCT"))
         }
         _ => false,
     };
     only_dct
-        .then(|| crate::optimize::image::jpeg_quality::estimate_jpeg_quality(raw))
+        .then(|| pdfcer_optimize::image::jpeg_quality::estimate_jpeg_quality(raw))
         .flatten()
         .unwrap_or(DEFAULT_QUALITY)
 }
@@ -111,7 +114,7 @@ fn dct(t: &Target, samples: &[u8], (w, h): (u32, u32), quality: u8) -> Result<Co
     let d = &t.decoded;
     let is_mask = matches!(
         t.stream.dict.get(b"ImageMask"),
-        Some(crate::object::Object::Boolean(true))
+        Some(pdfcer_model::object::Object::Boolean(true))
     );
     if d.bpc != 8 || !matches!(d.components, 1 | 3) || t.raster.indexed || is_mask {
         return Err(format!(
@@ -125,15 +128,15 @@ fn dct(t: &Target, samples: &[u8], (w, h): (u32, u32), quality: u8) -> Result<Co
             }
         ));
     }
-    let opts = crate::jpeg_write::JpegOptions {
+    let opts = pdfcer_import::jpeg_write::JpegOptions {
         quality,
-        chroma: crate::jpeg_write::Chroma::Auto,
+        chroma: pdfcer_import::jpeg_write::Chroma::Auto,
         progressive: false,
         optimize_huffman: true,
     };
     #[allow(clippy::cast_possible_truncation)] // 1 or 3, checked above
     let components = d.components as u8;
-    let data = crate::jpeg_write::encode(samples, w, h, components, opts)?;
+    let data = pdfcer_import::jpeg_write::encode(samples, w, h, components, opts)?;
     Ok(Coded {
         data,
         filter: b"DCTDecode",
@@ -147,7 +150,7 @@ fn dct(t: &Target, samples: &[u8], (w, h): (u32, u32), quality: u8) -> Result<Co
 fn flate(t: &Target, samples: &[u8], width: u32) -> Coded {
     let d = &t.decoded;
     let layout = (d.components, d.bpc, width);
-    let plain = crate::filters::flate::encode(samples);
+    let plain = pdfcer_model::filters::flate::encode(samples);
     let (data, parms) =
         match predict::compress(samples, layout, predict::Codec::Flate(9), Predictor::Auto) {
             Ok(f) if f.data.len() < plain.len() => (f.data, f.parms),

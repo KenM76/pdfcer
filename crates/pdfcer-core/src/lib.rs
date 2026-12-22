@@ -74,6 +74,7 @@ pub use pdfcer_forms::formcsv;
 pub use pdfcer_forms::forms;
 pub use pdfcer_forms::forms_author;
 pub use pdfcer_import::image_import;
+#[cfg(test)]
 use pdfcer_import::jpeg_write;
 pub use pdfcer_vector::hand_sig;
 pub mod layers;

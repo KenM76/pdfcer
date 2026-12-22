@@ -276,6 +276,8 @@ pdfcer-redact.workspace = true
 # pdfcer-ocr: the OCR text layer and the recognisers; re-exported as `ocr`.
 # Its engine features are forwarded by this crate's features of the same names.
 pdfcer-ocr.workspace = true
+# pdfcer-deskew: placed-image deskew and upscale verbs (edit::deskew_image, upscale_image).
+pdfcer-deskew.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------
 #
 # sha2: SHA-256 for the `/R` 5 password and key algorithms (Adobe

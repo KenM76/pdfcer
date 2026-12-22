@@ -1,0 +1,41 @@
+[package]
+name = "pdfcer-deskew"
+description = "pdfcer placed-image deskew and upscale: measure and correct a scan image's skew, or enlarge its samples, re-encoded in its codec family and swapped in as one undo entry over an edit session. Re-exported by pdfcer-core. No GUI, platform or network dependencies; builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "deskew", "scan", "image", "resample"]
+categories = ["multimedia::images"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# A feature crate of decision 230: model and feature crates only.
+[dependencies]
+pdfcer-model.workspace = true
+pdfcer-session.workspace = true
+# Skew detection, rotation and resampling of packed samples.
+pdfcer-samples.workspace = true
+pdfcer-image-codec.workspace = true
+# The image decoder, dictionary rewrite and stream allocator.
+pdfcer-redact.workspace = true
+# The placed image objects of a page.
+pdfcer-vector.workspace = true
+# PNG prediction, CCITT G4 and the JPEG quality estimate.
+pdfcer-optimize.workspace = true
+# The DCTDecode encoder.
+pdfcer-import.workspace = true
+# The upscale factor and kernel (Upscale); no engine features.
+pdfcer-ocr.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

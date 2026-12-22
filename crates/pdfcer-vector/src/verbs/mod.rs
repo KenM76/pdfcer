@@ -21,6 +21,7 @@ pub mod markup_reshape;
 pub mod markup_style;
 pub mod moving;
 pub mod nodes;
+pub mod page_snap;
 pub mod paint;
 pub mod paste;
 pub mod paste_annot;

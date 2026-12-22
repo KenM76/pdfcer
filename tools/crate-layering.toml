@@ -17,7 +17,7 @@ tiers = [
   # 2: feature crates, one capability each.
   ["pdfcer-annot", "pdfcer-attach", "pdfcer-dimension", "pdfcer-layers", "pdfcer-password-history",
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
-   "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-print-ready", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa"],
+   "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-print-ready", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa", "pdfcer-deskew"],
   # 3: the renderer.
   ["pdfcer-render"],
   # 4: the facade.
@@ -329,3 +329,29 @@ reason = "transparency flattening reuses the preflight transparency scan and fla
 from = "pdfcer-print-ready"
 to = "pdfcer-prepress"
 reason = "the ink manager plans aliases and spot-to-process conversions with prepress's ink walk"
+
+[[edge]]
+from = "pdfcer-deskew"
+to = "pdfcer-redact"
+reason = "the placed image is decoded, its dictionary rewritten and its stream allocated with the redaction image code"
+debt = "the general image decoder belongs below the feature tier, not in redaction"
+
+[[edge]]
+from = "pdfcer-deskew"
+to = "pdfcer-vector"
+reason = "the verbs address a page's placed image objects"
+
+[[edge]]
+from = "pdfcer-deskew"
+to = "pdfcer-optimize"
+reason = "re-encoding uses the PNG predictor, CCITT G4 and the JPEG quality estimate"
+
+[[edge]]
+from = "pdfcer-deskew"
+to = "pdfcer-import"
+reason = "a JPEG image is re-encoded with the DCTDecode encoder"
+
+[[edge]]
+from = "pdfcer-deskew"
+to = "pdfcer-ocr"
+reason = "the upscale verb takes the OCR upscale factor and kernel and its output pixel cap"

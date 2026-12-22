@@ -246,7 +246,6 @@ pub use pdfua_fix::{
 pub use pdfua_title::{DocTitleOutcome, DocTitleSource};
 pub use print_decoration::{PrintDecoration, PrintDecorationReport};
 mod info_edit;
-pub(crate) mod lower_version;
 mod markup_respan;
 mod metadata_remove;
 mod optimize;
@@ -264,9 +263,8 @@ pub use link::{LinkBorder, LinkBorderChange, LinkReading, LinkTarget, LinkTarget
 pub(crate) mod deskew;
 mod undo_fold;
 mod undo_group;
+pub use deskew::DeskewEncoding;
 pub use deskew::{ImageDeskew, MIN_DESKEW_DEGREES};
-mod resample_encode;
-pub use resample_encode::DeskewEncoding;
 mod resample_orphan;
 mod upscale_image;
 pub use upscale_image::ImageUpscale;
@@ -342,7 +340,6 @@ use crate::writer::content::ContentBuilder;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
 use pdfcer_redact::decompose_object_stream_containers;
-use pdfcer_session::save::flate_encode_for_save;
 
 /// How many commands the undo stack keeps before the oldest is dropped
 /// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
