@@ -5,13 +5,14 @@
 use super::{CommandKind, CropBoxEdit, EditError, EditSession, PageBox, PageBoxEdit};
 use crate::page_tree::{BoxResolution, Rect};
 use crate::preflight::{
-    Check, ColourFamily, PdfxLevel, PdfxVerdict, Profile, ProfileRule, Severity, validate_pdfx,
+    Check, ColourFamily, PdfxLevel, Profile, ProfileRule, Severity, validate_pdfx,
 };
 use crate::prepress::{
     ColourConversion, ColourConverter, ColourDestination, ConvertScope, PdfxConversion,
     PdfxConversionReport,
 };
 use crate::transparency::TransparencyFlattener;
+use pdfcer_preflight::verbs::conversion_txn::{Settlement, Staged, run_conversion, settle_claim};
 use pdfcer_print_ready::InkHost as _;
 
 impl EditSession {
@@ -48,7 +49,7 @@ impl EditSession {
     ///    a packet created for X-4, which requires one (spec RAG
     ///    `pdfx__ref__file_identification.md`).
     ///
-    /// Then the document is validated. On [`PdfxVerdict::Fails`] (or
+    /// Then the document is validated. On [`crate::preflight::PdfxVerdict::Fails`] (or
     /// anything but `Conforms` with [`PdfxConversion::require_conforms`])
     /// the claim is taken back and, unless [`PdfxConversion::keep_partial`],
     /// every step too: the document is as it was, and
@@ -105,30 +106,16 @@ impl EditSession {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
         let mut report = PdfxConversionReport::new(level, validate_pdfx(&self.view(), level));
-        let start = self.undo_top_serial();
-        let kind = CommandKind::ConvertToPdfx;
-        let ran = self.grouped(kind, |s| {
-            s.pdfx_steps(level, conversion, flattener, converter, &mut report)
-        });
-        let stepped = self.undo_top_serial() != start;
-        if let Err(e) = ran {
-            if stepped {
-                self.revert_last();
-            }
-            return Err(e);
-        }
-        let before_claim = self.undo_top_serial();
-        let claim = self.grouped(kind, |s| s.write_pdfx_claim(level, conversion, &mut report));
-        let claimed = self.undo_top_serial() != before_claim;
-        if let Err(e) = claim {
-            for _ in 0..usize::from(claimed) + usize::from(stepped) {
-                self.revert_last();
-            }
-            return Err(e);
-        }
+        let staged = run_conversion(
+            self,
+            CommandKind::ConvertToPdfx,
+            &mut report,
+            |s, r| s.pdfx_steps(level, conversion, flattener, converter, r),
+            |s, r| s.write_pdfx_claim(level, conversion, r),
+        )?;
         report.validation = validate_pdfx(&self.view(), level);
         report.after = report.validation.verdict();
-        self.settle_pdfx_claim(conversion, stepped, claimed, &mut report);
+        self.settle_pdfx_claim(conversion, staged, &mut report);
         Ok(report)
     }
 
@@ -137,31 +124,9 @@ impl EditSession {
     fn settle_pdfx_claim(
         &mut self,
         conversion: &PdfxConversion,
-        stepped: bool,
-        claimed: bool,
+        staged: Staged,
         report: &mut PdfxConversionReport,
     ) {
-        let accept = match report.after {
-            PdfxVerdict::Conforms => true,
-            PdfxVerdict::Unconfirmed => !conversion.require_conforms,
-            PdfxVerdict::Fails => false,
-        };
-        let claim = report.level.claim();
-        if accept {
-            let entries = usize::from(stepped) + usize::from(claimed);
-            self.coalesce_top(entries, CommandKind::ConvertToPdfx);
-            report.claimed = claimed;
-            if report.after == PdfxVerdict::Unconfirmed {
-                report.disclosures.push(format!(
-                    "The {claim} claim was written on an unconfirmed validation: nothing \
-                     failed, but some requirements were not checked or need a person."
-                ));
-            }
-            return;
-        }
-        if claimed {
-            self.revert_last();
-        }
         let failed = report
             .validation
             .preflight
@@ -169,25 +134,22 @@ impl EditSession {
             .iter()
             .filter(|f| f.severity == Severity::Error)
             .count();
-        let reason = if report.after == PdfxVerdict::Fails {
-            format!("{failed} requirement(s) still fail")
-        } else {
-            "the validation was not confirmed and a confirmed result was required".to_owned()
+        let settlement = Settlement {
+            verdict: report.after.into(),
+            claim: report.level.claim(),
+            require_conforms: conversion.require_conforms,
+            keep_partial: conversion.keep_partial,
+            failed,
         };
-        report
-            .disclosures
-            .push(format!("The {claim} claim was NOT written: {reason}."));
-        if stepped && conversion.keep_partial {
-            report.kept_partial = true;
-            report.disclosures.push(
-                "The conversion steps were kept without the claim (one undo entry).".to_owned(),
-            );
-        } else if stepped {
-            self.revert_last();
-            report.disclosures.push(
-                "Every conversion step was taken back; the document is unchanged.".to_owned(),
-            );
-        }
+        let settled = settle_claim(
+            self,
+            CommandKind::ConvertToPdfx,
+            &settlement,
+            staged,
+            &mut report.disclosures,
+        );
+        report.claimed = settled.claimed;
+        report.kept_partial = settled.kept_partial;
     }
 
     /// Steps 1 to 4 of [`Self::convert_to_pdfx`], inside its undo group.

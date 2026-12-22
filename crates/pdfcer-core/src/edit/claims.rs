@@ -7,6 +7,7 @@ use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
 use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
 use pdfcer_preflight::PdfxLevel;
 use pdfcer_preflight::verbs::Claims;
+use pdfcer_preflight::verbs::conversion_txn::UndoGroupHost;
 use pdfcer_preflight::verbs::pdfa_claim::{Conversion, Log};
 
 impl EditSession {
@@ -66,6 +67,15 @@ impl EditSession {
         report: &mut PdfxConversionReport,
     ) -> Result<(), EditError> {
         Ok(Claims::new(self).write_pdfx_claim(level, conversion, report)?)
+    }
+}
+
+impl UndoGroupHost for EditSession {
+    fn grouped<R>(&mut self, kind: CommandKind, f: impl FnOnce(&mut Self) -> R) -> R {
+        EditSession::grouped(self, kind, f)
+    }
+    fn undo_top_serial(&self) -> u64 {
+        EditSession::undo_top_serial(self)
     }
 }
 

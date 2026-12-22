@@ -5,9 +5,10 @@
 use super::{CommandKind, EditError, EditSession};
 use crate::document::Document;
 use crate::preflight::{
-    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, PdfaVerdict,
-    Severity, validate_pdfa,
+    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, Severity,
+    validate_pdfa,
 };
+use pdfcer_preflight::verbs::conversion_txn::{Settlement, Staged, run_conversion, settle_claim};
 use pdfcer_print_ready::InkHost as _;
 
 use crate::writer::SaveOptions;
@@ -42,7 +43,7 @@ impl EditSession {
     ///    `B`, and every Info text entry mirrored (MD-15 to MD-27).
     ///
     /// Then the bytes an incremental save would write are validated. On
-    /// [`PdfaVerdict::Fails`] (or anything but `Conforms` with [`PdfaConversion::require_conforms`])
+    /// [`crate::preflight::PdfaVerdict::Fails`] (or anything but `Conforms` with [`PdfaConversion::require_conforms`])
     /// the claim is taken back and, unless [`PdfaConversion::keep_partial`],
     /// every step too. A claim is never left on a file that fails.
     ///
@@ -159,30 +160,16 @@ impl EditSession {
                 "The document carries {signatures} signature(s); the conversion invalidates them."
             ));
         }
-        let kind = CommandKind::ConvertToPdfa;
-        let start = self.undo_top_serial();
-        let ran = self.grouped(kind, |s| {
-            s.pdfa_steps(level, conversion, engines, &mut report)
-        });
-        let stepped = self.undo_top_serial() != start;
-        if let Err(e) = ran {
-            if stepped {
-                self.revert_last();
-            }
-            return Err(e);
-        }
-        let before_claim = self.undo_top_serial();
-        let claim = self.grouped(kind, |s| s.write_pdfa_claim(level, conversion, &mut report));
-        let claimed = self.undo_top_serial() != before_claim;
-        if let Err(e) = claim {
-            for _ in 0..usize::from(claimed) + usize::from(stepped) {
-                self.revert_last();
-            }
-            return Err(e);
-        }
+        let staged = run_conversion(
+            self,
+            CommandKind::ConvertToPdfa,
+            &mut report,
+            |s, r| s.pdfa_steps(level, conversion, engines, r),
+            |s, r| s.write_pdfa_claim(level, conversion, r),
+        )?;
         report.validation = self.pdfa_saved_validation(level, &mut report.disclosures);
         report.after = report.validation.verdict();
-        self.settle_pdfa_claim(conversion, stepped, claimed, &mut report);
+        self.settle_pdfa_claim(conversion, staged, &mut report);
         Ok(report)
     }
 
@@ -328,31 +315,9 @@ impl EditSession {
     fn settle_pdfa_claim(
         &mut self,
         conversion: &PdfaConversion,
-        stepped: bool,
-        claimed: bool,
+        staged: Staged,
         report: &mut PdfaConversionReport,
     ) {
-        let accept = match report.after {
-            PdfaVerdict::Conforms => true,
-            PdfaVerdict::Unconfirmed => !conversion.require_conforms,
-            PdfaVerdict::Fails => false,
-        };
-        let claim = report.level.claim();
-        if accept {
-            let entries = usize::from(stepped) + usize::from(claimed);
-            self.coalesce_top(entries, CommandKind::ConvertToPdfa);
-            report.claimed = claimed;
-            if report.after == PdfaVerdict::Unconfirmed {
-                report.disclosures.push(format!(
-                    "The {claim} claim was written on an unconfirmed validation: nothing \
-                     failed, but some requirements were not checked or need a person."
-                ));
-            }
-            return;
-        }
-        if claimed {
-            self.revert_last();
-        }
         let failed = report
             .validation
             .preflight
@@ -360,24 +325,21 @@ impl EditSession {
             .iter()
             .filter(|f| f.severity == Severity::Error)
             .count();
-        let reason = if report.after == PdfaVerdict::Fails {
-            format!("{failed} requirement(s) still fail")
-        } else {
-            "the validation was not confirmed and a confirmed result was required".to_owned()
+        let settlement = Settlement {
+            verdict: report.after.into(),
+            claim: report.level.claim(),
+            require_conforms: conversion.require_conforms,
+            keep_partial: conversion.keep_partial,
+            failed,
         };
-        report
-            .disclosures
-            .push(format!("The {claim} claim was NOT written: {reason}."));
-        if stepped && conversion.keep_partial {
-            report.kept_partial = true;
-            report.disclosures.push(
-                "The conversion steps were kept without the claim (one undo entry).".to_owned(),
-            );
-        } else if stepped {
-            self.revert_last();
-            report.disclosures.push(
-                "Every conversion step was taken back; the document is unchanged.".to_owned(),
-            );
-        }
+        let settled = settle_claim(
+            self,
+            CommandKind::ConvertToPdfa,
+            &settlement,
+            staged,
+            &mut report.disclosures,
+        );
+        report.claimed = settled.claimed;
+        report.kept_partial = settled.kept_partial;
     }
 }
