@@ -24,7 +24,7 @@ file pdfcer-dimension/src/units.rs | 980
 file pdfcer-emf/src/lib.rs | 1332
 file pdfcer-fonts/src/fontdata/mod.rs | 922
 file pdfcer-fonts/src/fontdata/tables.rs | 2582
-file pdfcer-fonts/src/fontinfo.rs | 2101
+file pdfcer-fonts/src/fontinfo.rs | 2094
 file pdfcer-fonts/src/vartext.rs | 1406
 file pdfcer-fontsub/src/font_embed_missing.rs | 1954
 file pdfcer-fontsub/src/font_unembed.rs | 1064

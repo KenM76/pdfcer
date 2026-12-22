@@ -1,6 +1,10 @@
 //! Whether a font's embedded program can be removed without destroying
 //! its text, and the reason when it cannot (ISO 32000-1 §9.6–9.7).
 
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::view::DocumentView;
+
 use super::{Encoding, FontSubtype, Program};
 
 /// Whether this font's embedded program could be removed without
@@ -80,11 +84,17 @@ pub enum RemovabilityUnknown {
     NoWidths,
     /// A simple font whose `/Differences` names a glyph outside the
     /// standard Latin character set (ISO 32000-1 Annex D.2), such as
-    /// `g0024`, `uni20AC` or a Greek name, or whose `/Differences` is
-    /// malformed. Such names resolve only through the embedded program's
-    /// charset; a substitute face cannot be relied on to have them
-    /// (§9.6.6.1).
+    /// `g0024`, `uni20AC` or a Greek name. Such names resolve only through
+    /// the embedded program's charset; a substitute face cannot be relied
+    /// on to have them (§9.6.6.1).
     NonstandardGlyphNames,
+    /// A simple font whose `/Differences` is present but is not an array of
+    /// character codes (0–255) each followed by glyph names (ISO 32000-1
+    /// §9.6.6.1, Table 114; ISO 32000-2 §9.6.5.1): an out-of-range code, a
+    /// name before any code, a run past code 255, or an element that is
+    /// neither an integer nor a name. Which code a name takes is then a
+    /// reader's guess, and a substitute face would draw the guess.
+    MalformedDifferences,
 }
 
 impl Removability {
@@ -125,6 +135,7 @@ impl Removability {
                 RemovabilityUnknown::UnknownSubtype => "unknown-subtype",
                 RemovabilityUnknown::NoWidths => "unknown-no-widths",
                 RemovabilityUnknown::NonstandardGlyphNames => "unknown-nonstandard-glyph-names",
+                RemovabilityUnknown::MalformedDifferences => "unknown-malformed-differences",
             },
         }
     }
@@ -196,6 +207,10 @@ impl Removability {
                  which only its own program can resolve. A substitute font would draw \
                  those characters as blanks or wrong glyphs."
             }
+            Self::Unknown(RemovabilityUnknown::MalformedDifferences) => {
+                "its /Differences is not an array of character codes (0-255) with glyph names \
+                 after them"
+            }
         }
     }
 }
@@ -218,7 +233,9 @@ impl Removability {
 ///    the common one; a named non-Identity CMap and an embedded CMap stream
 ///    are both `Unknown`, for different stated reasons.
 /// 5. **Simple fonts** first by `/Widths`: without them the advances come
-///    from the program being removed (§9.6.2.1, Table 111). Then by whether
+///    from the program being removed (§9.6.2.1, Table 111). Then by the
+///    shape of `/Differences`: if it does not say which code each name
+///    takes, nothing outside the program does (§9.6.6.1). Then by whether
 ///    the *standard* defines their codes. A base encoding from Annex D
 ///    does; a built-in encoding on a symbolic font does not.
 pub(super) fn classify(
@@ -266,6 +283,14 @@ pub(super) fn classify(
             } else if matches!(
                 encoding,
                 Encoding::Dictionary {
+                    differences_well_formed: false,
+                    ..
+                }
+            ) {
+                Removability::Unknown(RemovabilityUnknown::MalformedDifferences)
+            } else if matches!(
+                encoding,
+                Encoding::Dictionary {
                     differences_standard: false,
                     ..
                 }
@@ -298,4 +323,49 @@ pub(super) struct KeysPresent {
     pub(super) to_unicode: bool,
     /// `/Widths`, resolved to an array (§9.6.2.1, Table 111).
     pub(super) widths: bool,
+}
+
+/// Whether a `/Differences` value is an array of codes and standard Latin
+/// glyph names only (ISO 32000-1 §9.6.6.1, Table 114; Annex D.2). Stops at
+/// the first element that is neither.
+pub(super) fn differences_standard(view: &DocumentView<'_>, differences: &Object) -> bool {
+    differences.as_array().is_some_and(|items| {
+        items.iter().all(|item| match view.resolve(item) {
+            Object::Integer(_) => true,
+            Object::Name(n) => std::str::from_utf8(n.as_bytes())
+                .is_ok_and(crate::fontdata::glyph_names::is_standard_latin_glyph),
+            _ => false,
+        })
+    })
+}
+
+/// Whether a resolved `/Differences` value is an array of character codes
+/// (0–255, simple-font codes are one byte) each followed by glyph names,
+/// every name taking a code at or below 255 (ISO 32000-1 §9.6.6.1,
+/// Table 114; ISO 32000-2 §9.6.5.1). `Null` counts as absent; any other
+/// non-array is malformed.
+pub(super) fn differences_well_formed(view: &DocumentView<'_>, value: &Object) -> bool {
+    if matches!(value, Object::Null) {
+        return true;
+    }
+    let Some(items) = value.as_array() else {
+        return false;
+    };
+    // The code the next name takes: an integer sets it, each name moves it
+    // on by one, and a name past 255 leaves it `None`.
+    let mut code: Option<u8> = None;
+    for item in items {
+        match view.resolve(item) {
+            Object::Integer(n) => match u8::try_from(*n) {
+                Ok(n) => code = Some(n),
+                Err(_) => return false,
+            },
+            Object::Name(_) => {
+                let Some(c) = code else { return false };
+                code = c.checked_add(1);
+            }
+            _ => return false,
+        }
+    }
+    true
 }

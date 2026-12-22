@@ -318,6 +318,10 @@ pub enum Encoding {
         /// no `/Differences`; `false` when it is not an array or holds an
         /// element other than a number or a name.
         differences_standard: bool,
+        /// Whether `/Differences` is absent, `null`, or an array of codes
+        /// (0–255) each followed by glyph names that stay at or below code
+        /// 255 (§9.6.6.1, Table 114; ISO 32000-2 §9.6.5.1).
+        differences_well_formed: bool,
     },
     /// An **embedded CMap stream** (§9.7.5.3). pdfcer does not parse it
     /// here, so what the codes mean is not known from this report alone.
@@ -1844,20 +1848,6 @@ impl Sweep<'_, '_> {
         Some((d.clone(), subtype))
     }
 
-    /// Whether a `/Differences` value is an array of codes and standard
-    /// Latin glyph names only (ISO 32000-1 §9.6.6.1, Table 114; Annex D.2).
-    /// Stops at the first element that is neither.
-    fn differences_standard(&self, differences: &Object) -> bool {
-        differences.as_array().is_some_and(|items| {
-            items.iter().all(|item| match self.view.resolve(item) {
-                Object::Integer(_) => true,
-                Object::Name(n) => std::str::from_utf8(n.as_bytes())
-                    .is_ok_and(crate::fontdata::glyph_names::is_standard_latin_glyph),
-                _ => false,
-            })
-        })
-    }
-
     /// Classify a font dictionary's `/Encoding`.
     fn model_encoding(&self, dict: &Dict) -> Encoding {
         let Some(entry) = dict.get(b"Encoding") else {
@@ -1878,7 +1868,10 @@ impl Sweep<'_, '_> {
                     has_differences: differences
                         .and_then(Object::as_array)
                         .is_some_and(|a| !a.is_empty()),
-                    differences_standard: differences.is_none_or(|o| self.differences_standard(o)),
+                    differences_standard: differences
+                        .is_none_or(|o| removability::differences_standard(self.view, o)),
+                    differences_well_formed: differences
+                        .is_none_or(|o| removability::differences_well_formed(self.view, o)),
                 }
             }
             Object::Stream(s) => Encoding::CMapStream {
@@ -3004,6 +2997,10 @@ mod tests {
             (4, &font),
             (5, &descriptor),
             (6, "<< /Length 4 >>\nstream\nabcd\nendstream"),
+            // Indirect `/Differences` values and elements for the tests.
+            (7, "[32 /space]"),
+            (8, "[300 /A]"),
+            (9, "256"),
         ]));
         inv_of(&doc).fonts[0].removability.clone()
     }
@@ -3036,11 +3033,59 @@ mod tests {
             differences_verdict(32, "<< /Differences [32 /bullet /fi /Lslash] >>"),
             Removability::Removable
         );
-        // Malformed: not an array, or an element that is neither code nor name.
-        assert_eq!(differences_verdict(32, "<< /Differences 5 >>"), refused);
+    }
+
+    /// §9.6.6.1, Table 114 (ISO 32000-2 §9.6.5.1): a `/Differences` that
+    /// cannot say which code each name takes keeps the program, symbolic or
+    /// not, with or without `/BaseEncoding`. Well-formed, empty, absent and
+    /// `null` arrays classify as before.
+    #[test]
+    fn a_malformed_differences_array_is_not_removable() {
+        let malformed = Removability::Unknown(RemovabilityUnknown::MalformedDifferences);
+        let winansi =
+            |d: &str| differences_verdict(32, &format!("<< /BaseEncoding /WinAnsiEncoding {d} >>"));
+        assert_eq!(winansi("/Differences [32 /space]"), Removability::Removable);
+        assert_eq!(winansi("/Differences []"), Removability::Removable);
+        assert_eq!(winansi(""), Removability::Removable);
+        assert_eq!(winansi("/Differences null"), Removability::Removable);
         assert_eq!(
-            differences_verdict(32, "<< /Differences [32 (a)] >>"),
-            refused
+            winansi("/Differences [255 /ydieresis]"),
+            Removability::Removable
+        );
+        assert_eq!(winansi("/Differences 7 0 R"), Removability::Removable);
+        assert_eq!(winansi("/Differences 8 0 R"), malformed);
+        assert_eq!(winansi("/Differences [9 0 R /A]"), malformed);
+        for shape in [
+            "[256 /A]",
+            "[-1 /A]",
+            "[/A]",
+            "[255 /A /B]",
+            "[32 /space 1.5]",
+            "7",
+            "[32 (a)]",
+            "[32 /space 300 /A]",
+        ] {
+            let v = winansi(&format!("/Differences {shape}"));
+            assert_eq!(v, malformed, "/Differences {shape}");
+            assert_eq!(v.token(), "unknown-malformed-differences");
+            assert_eq!(
+                v.reason(),
+                "its /Differences is not an array of character codes (0-255) with glyph \
+                 names after them"
+            );
+        }
+        // Symbolic, and with no /BaseEncoding: the shape check comes first.
+        assert_eq!(
+            differences_verdict(4, "<< /BaseEncoding /WinAnsiEncoding /Differences [/A] >>"),
+            malformed
+        );
+        assert_eq!(
+            differences_verdict(32, "<< /Differences [-1 /A] >>"),
+            malformed
+        );
+        assert_eq!(
+            differences_verdict(4, "<< /Differences [256 /g0024] >>"),
+            malformed
         );
     }
 
@@ -3080,6 +3125,7 @@ mod tests {
             Removability::Unknown(RemovabilityUnknown::UnknownSubtype),
             Removability::Unknown(RemovabilityUnknown::NoWidths),
             Removability::Unknown(RemovabilityUnknown::NonstandardGlyphNames),
+            Removability::Unknown(RemovabilityUnknown::MalformedDifferences),
         ];
         let tokens: BTreeSet<_> = all.iter().map(Removability::token).collect();
         assert_eq!(tokens.len(), all.len());

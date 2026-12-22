@@ -106,6 +106,60 @@ fn a_simple_font_without_widths_is_refused() {
     assert_eq!(refused.base_font.as_deref(), Some("pdfceNoWidths"));
 }
 
+/// An embedded simple font whose `/Differences` cannot say which code each
+/// name takes is kept, by name, with the classifier's reason (§9.6.6.1).
+/// The same font with a well-formed array is a target.
+#[test]
+fn a_simple_font_with_malformed_differences_is_kept() {
+    let plan_for = |differences: &str| {
+        let font = format!(
+            "<< /Type /Font /Subtype /TrueType /BaseFont /pdfceBadDiffs \
+             /FirstChar 32 /LastChar 34 /Widths [500 500 500] \
+             /Encoding << /BaseEncoding /WinAnsiEncoding /Differences {differences} >> \
+             /FontDescriptor 5 0 R >>"
+        );
+        let doc = crate::pageops::tests_support::build_pdf(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (
+                3,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] \
+                 /Resources << /Font << /F1 4 0 R >> >> >>",
+            ),
+            (4, &font),
+            (
+                5,
+                "<< /Type /FontDescriptor /FontName /pdfceBadDiffs /Flags 32 \
+                 /FontFile2 6 0 R >>",
+            ),
+            (6, "<< /Length 4 >>\nstream\nabcd\nendstream"),
+        ]);
+        EditSession::new(doc).unembed_preview(&UnembedRequest::all_removable())
+    };
+    assert_eq!(plan_for("[32 /space]").targets.len(), 1);
+    for shape in [
+        "[256 /A]",
+        "[-1 /A]",
+        "[/A]",
+        "[255 /A /B]",
+        "[32 /space 1.5]",
+        "7",
+    ] {
+        let plan = plan_for(shape);
+        assert!(plan.targets.is_empty(), "{shape}");
+        let kept = plan
+            .blocked
+            .iter()
+            .find(|b| b.blocker.token() == "unknown-malformed-differences")
+            .expect("the font is kept by name");
+        assert_eq!(kept.base_font.as_deref(), Some("pdfceBadDiffs"));
+        assert_eq!(
+            kept.blocker.reason(),
+            Removability::Unknown(RemovabilityUnknown::MalformedDifferences).reason()
+        );
+    }
+}
+
 /// Every verdict token gates correctly: exactly
 /// one proceeds, and the rest each carry a distinct reason sentence.
 ///
@@ -129,6 +183,7 @@ fn exactly_one_verdict_proceeds() {
         Removability::Unknown(RemovabilityUnknown::UnknownSubtype),
         Removability::Unknown(RemovabilityUnknown::NoWidths),
         Removability::Unknown(RemovabilityUnknown::NonstandardGlyphNames),
+        Removability::Unknown(RemovabilityUnknown::MalformedDifferences),
     ];
     let proceeds: Vec<_> = all.iter().filter(|v| v.is_removable()).collect();
     assert_eq!(proceeds.len(), 1);
