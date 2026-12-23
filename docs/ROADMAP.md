@@ -116,7 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 925.0 — the ce dimension, redaction and path-node handles leave `pdfcer-core` for `pdfcer-dimension` / `pdfcer-redact` / `pdfcer-vector` — SHIPPED `46529f32` (merge into `x-filing`), 2026-12-23 (1972nd filing; crate moves, no capability)
+### Pass 926.0 — the page, object and signing handles leave `pdfcer-core` for `pdfcer-pageops` / `pdfcer-vector` / `pdfcer-sign` — SHIPPED `657e3bfd` (merge into `x-filing`), 2026-12-23 (1973rd filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **28,170 -> 25,947** on the corrected count (-2,223 = 28,170 - 25,947). No new layering edge, no public signature change; `tools/crate-layering.toml` unchanged. No `FEATURES.md` change (`xc: none`, "pure relocation").
+- `297bed19`: `page_handle` -> `pdfcer-pageops`.
+- `db243e75`: `object_handle` (list, move, transform, delete, paint, copy, cut) -> `pdfcer-vector`. `paste_objects` and `paste_objects_on_layer` stay in core (session-bound clipboard state); core wraps the mut handle.
+- `7a61ad30`: the `SigningMut` edits -> `pdfcer-sign`. The read-only `Signing` handle stays in core (it reads the session graph); a host hook supplies the error mapping.
+- `7c9ddc32`: rustfmt. `9a8b6f58`: doc links to the moved object verbs became plain code.
+- `outline_handle` had already left core (`pdfcer-annot`) in an earlier Pass; no change.
+- **Verification (worker-reported, release CLI and cargo on the branch):** core, pageops, vector and sign 4,694 passed / 0 failed; CLI 1,239 passed, 2 ignored; clippy and rustdoc clean. The lead's merged verify on `657e3bfd` is the gate for the merge itself and is not recorded here.
+- **CLI A/B (worker), base `46529f32` (parent of `657e3bfd`) vs head:** 178 jobs; 142 succeeded on every step; 36 deliberate refusals were identical on both builds. Base-vs-base noise 0; head-vs-base 0. **Not exercised:** paste on a layer, a succeeding timestamp (no reachable TSA), `add-ltv` with revocation data.
+- Next: `Pass 927.0` in progress (`pdfa_convert`, `pdfx_convert`, `pdfua_fix` -> `pdfcer-preflight`; `compare_marks` -> `pdfcer-compare`; and if they fit, `image_replace`, `hairlines`, `format_batch` to their domain crates). Next free `928.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 925.0 — the ce dimension, redaction and path-node handles leave `pdfcer-core` for `pdfcer-dimension` / `pdfcer-redact` / `pdfcer-vector` — SHIPPED `46529f32` (merge into `x-filing`; pushed as `bb915147`, CI green per the 1973rd filing), 2026-12-23 (1972nd filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **30,730 -> 28,170** on the corrected count (-2,560 = 30,730 - 28,170). No new layering edge; `tools/crate-layering.toml` unchanged. No `FEATURES.md` change (`xc: none`, "relocation"). Redaction logic is unchanged and covered content is still truly removed; only the code's location changed.
 - `92a77a73`: the ce dimension handle -> `pdfcer-dimension/src/verbs/dimension_handle/` (author, geometry, groups, props, read, anchor, centre-mark, circle, unit files), generic over a new `DimensionHost` trait. Core keeps plain aliases, `impl DimensionHost for EditSession`, the accessors and the forwarders.
