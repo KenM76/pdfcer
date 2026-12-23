@@ -105,8 +105,7 @@ fn sync_structure<H: SessionHost + ?Sized>(
             .any(|id| is_decorated_form(&view, pages, *id))
         {
             notes.push(
-                "decoration inside a form XObject is not recorded in the structure tree"
-                    .to_owned(),
+                "decoration inside a form XObject is not recorded in the structure tree".to_owned(),
             );
         }
     }

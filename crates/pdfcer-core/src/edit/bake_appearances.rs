@@ -2,9 +2,9 @@
 //! none (decision 203, the opt-in half; pdfcer-gui request G236).
 
 use super::{EditError, EditSession};
-use crate::annot_author::FreeTextC;
 #[cfg(doc)]
 use crate::annot_author;
+use crate::annot_author::FreeTextC;
 pub use pdfcer_vector::verbs::bake_appearances::{
     BakeAppearancesOutcome, BakedAppearance, SkippedAppearance,
 };

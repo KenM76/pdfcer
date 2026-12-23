@@ -42,9 +42,9 @@ pub use merge_carry::{
 };
 pub use page_boxes::set_page_boxes;
 pub use page_import::{insert_pages, merge_document};
+pub use printer_marks::add_printer_marks;
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};
 pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
-pub use printer_marks::add_printer_marks;
 pub use scale::scale_pages;
 pub use splice::{
     InsertLabelSpan, PageSplice, copy_and_splice, insert_page_labels, merge_page_labels,
