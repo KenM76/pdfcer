@@ -16,6 +16,7 @@ mod outline_carry;
 mod page_boxes;
 pub mod page_handle;
 mod page_import;
+mod printer_marks;
 mod reorder;
 mod rotate;
 mod scale;
@@ -41,6 +42,7 @@ pub use merge_carry::{
 };
 pub use page_boxes::set_page_boxes;
 pub use page_import::{insert_pages, merge_document};
+pub use printer_marks::add_printer_marks;
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};
 pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
 pub use scale::scale_pages;
@@ -60,6 +62,7 @@ use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::PageTreeError;
 use pdfcer_pagemarks::bates::BatesError;
+use pdfcer_pagemarks::printer_marks::PrinterMarksError;
 use pdfcer_pagemarks::running_text::RunningTextError;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
@@ -152,6 +155,7 @@ pub enum PageEditError {
     },
     Bates(BatesError),
     RunningText(RunningTextError),
+    PrinterMarks(PrinterMarksError),
     PageOp(crate::PageOpError),
     ClipUnreadable(String),
 }
@@ -165,6 +169,12 @@ impl From<BatesError> for PageEditError {
 impl From<RunningTextError> for PageEditError {
     fn from(e: RunningTextError) -> Self {
         Self::RunningText(e)
+    }
+}
+
+impl From<PrinterMarksError> for PageEditError {
+    fn from(e: PrinterMarksError) -> Self {
+        Self::PrinterMarks(e)
     }
 }
 

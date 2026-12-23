@@ -91,7 +91,12 @@ fn put_resource(
 }
 
 /// `{prefix}{n}` for the least `n >= 1` not in `resources`' `category`.
-fn free_name_in(core: &SessionCore, resources: &Dict, category: &[u8], prefix: &str) -> Vec<u8> {
+pub(super) fn free_name_in(
+    core: &SessionCore,
+    resources: &Dict,
+    category: &[u8],
+    prefix: &str,
+) -> Vec<u8> {
     let present = resources
         .get(category)
         .map(|o| core.resolve(o))

@@ -155,7 +155,6 @@ pub use pdfcer_annot::annot_change::{
     PageTabs, RectDerivation,
 };
 pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
-use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
 use pdfcer_forms::verbs as fv;
 pub use pdfcer_forms::verbs::{
@@ -2129,19 +2128,6 @@ impl EditSession {
             );
         }
     }
-
-    /// Write one overlay slot, where `None` means "remove the entry".
-    ///
-    /// Removing rather than storing a copy of the base value keeps the
-    /// overlay minimal, but note that it is **not** required for
-    /// correctness: [`EditSession::dirty_set`] skips any entry equal to
-    /// the base regardless. Both halves of that belt-and-braces are
-    /// deliberate, because the equality check is the one that has to hold
-    /// for the edit → undo → save contract, and it must not depend on
-    /// this function having tidied up.
-    fn put_state(&mut self, id: ObjId, value: Option<Object>) {
-        apply::put_state(self, id, value);
-    }
 }
 
 impl pdfcer_pageops::verbs::PageImportHost for EditSession {
@@ -3014,27 +3000,9 @@ impl EditSession {
         Ok(self.pages()?.get(page_index).map_or(0, |p| p.rotate))
     }
 
-    /// Put `name -> value` in `resources`' `category` sub-dictionary,
-    /// copying an indirect one (§7.3.10) inline.
-    fn put_resource(&self, resources: &mut Dict, category: &[u8], name: &[u8], value: Object) {
-        pdfcer_session::page_overlay::put_resource(&self.core, resources, category, name, value);
-    }
-
     /// `{prefix}{n}` for the least `n >= 1` not in `resources`' `category`.
     fn free_name_in(&self, resources: &Dict, category: &[u8], prefix: &str) -> Vec<u8> {
         pdfcer_vector::verbs::resources::free_name_in(&self.core, resources, category, prefix)
-    }
-
-    /// Create a stream object from `dict` and `content`, pushing its write.
-    fn new_stream(
-        &mut self,
-        dict: Dict,
-        content: &[u8],
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<ObjId, EditError> {
-        self.core
-            .new_stream(dict, content, objects)
-            .ok_or(EditError::ObjectNumbersExhausted)
     }
 
     /// The `/Resources` in effect for a page (§7.7.3.4): the page's own, or

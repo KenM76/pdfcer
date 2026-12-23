@@ -61,6 +61,7 @@ impl From<P> for EditError {
             }
             P::Bates(e) => Self::Bates(e),
             P::RunningText(e) => Self::RunningText(e),
+            P::PrinterMarks(e) => Self::PrinterMarks(e),
             P::PageOp(e) => Self::PageOp(e),
             P::ClipUnreadable(message) => Self::Clip(pdfcer_vector::ClipError::Content(message)),
         }

@@ -9,6 +9,7 @@
 pub mod add;
 pub mod block;
 pub mod content_mark;
+pub mod decoration_refresh;
 pub mod fontwrites;
 pub mod format;
 pub mod format_batch;
