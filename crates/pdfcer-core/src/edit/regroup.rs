@@ -19,7 +19,7 @@ impl FormsMut<'_> {
     ///   dictionary inline rather than renaming it for its other users.
     /// - It shows selected only if the target's `/V` is its on-state.
     /// - A source left with no buttons is removed from the form, as
-    ///   [`Self::delete_field`] would remove it; a source that survives and
+    ///   `Self::delete_field` would remove it; a source that survives and
     ///   was selected on this button becomes unselected.
     /// - A target that is one merged field+widget is first split into a
     ///   field with one kid, as a paste into it would.
@@ -28,7 +28,7 @@ impl FormsMut<'_> {
     ///   ([`WidgetRegroup::target_created`]): it takes the source's `/Ff`
     ///   (radio bits, read-only, required), and is selected on the button
     ///   when the source was. Its grouping nodes are created as
-    ///   [`Self::add_radio_button`] would create them.
+    ///   `Self::add_radio_button` would create them.
     ///
     /// # Errors
     ///

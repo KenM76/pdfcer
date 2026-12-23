@@ -1,9 +1,9 @@
 //! Editing a field's properties on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Change an existing field's **field-scope** properties (`Pass 134.0`).
     ///
     /// Every property here lives on the field dictionary and is therefore
@@ -35,7 +35,7 @@ impl FormsMut<'_> {
     /// # Type mismatch is refused by name
     ///
     /// `multiline` on a check box is not a no-op and not a silent success —
-    /// it is [`EditError::FieldPropertyTypeMismatch`], naming the property
+    /// it is `EditError::FieldPropertyTypeMismatch`, naming the property
     /// and both types. The `/Ff` word is shared across field types and its
     /// bits mean **different things** in each (bit 26 is `RadiosInUnison` on
     /// `/Btn` and `RichText` on `/Tx`), so a mis-typed edit does not do
@@ -51,11 +51,11 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNotFound`] when nothing bears the name;
-    /// [`EditError::FieldPropertyTypeMismatch`] for a property that does not
-    /// belong to this field's type; [`EditError::CombPreconditionUnmet`] when
+    /// `EditError::FieldNotFound` when nothing bears the name;
+    /// `EditError::FieldPropertyTypeMismatch` for a property that does not
+    /// belong to this field's type; `EditError::CombPreconditionUnmet` when
     /// the RESULTING field would break Table 228's comb gate;
-    /// [`EditError::TooltipDecisionRequired`] for
+    /// `EditError::TooltipDecisionRequired` for
     /// [`TooltipChoice::Undecided`]; plus the encryption and **strict**
     /// certification guards, for the same reason a rename takes them —
     /// changing a field's flags changes the form's structure, which is what a
@@ -64,8 +64,8 @@ impl FormsMut<'_> {
         &mut self,
         fqn: &str,
         edit: &FieldEdit,
-    ) -> Result<FieldEditOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::field_edit::edit_field(
+    ) -> Result<FieldEditOutcome, H::Error> {
+        Ok(crate::verbs::field_edit::edit_field(
             self.session,
             fqn,
             edit,

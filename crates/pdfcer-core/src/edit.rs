@@ -2401,17 +2401,7 @@ impl ObjectGraph for SessionGraph<'_> {
 pub use pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
 
 /// What [`EditSession::fill_rich_text_field`] did and owes the operator.
-#[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
-pub struct RichFillOutcome {
-    /// The fill's outcome, as for a plain fill.
-    pub fill: FillOutcome,
-    /// What drawing the rich text reported: markup not drawn
-    /// ([`DisplayNotes::rich_ignored`](crate::field_display::DisplayNotes::rich_ignored))
-    /// and fonts substituted
-    /// ([`DisplayNotes::rich_fonts`](crate::field_display::DisplayNotes::rich_fonts)).
-    pub notes: crate::field_display::DisplayNotes,
-}
+pub type RichFillOutcome = pdfcer_forms::verbs::form_handle::RichFillOutcome<XfaSync>;
 
 /// What a text/choice form fill actually did; the XFA half is this crate's
 /// [`XfaSync`], so the generic outcome of `pdfcer-forms` is named here once.
@@ -2984,10 +2974,6 @@ impl EditSession {
 
     fn fill_guards(&self) -> Result<(), EditError> {
         Ok(fv::fill_guards(&self.core)?)
-    }
-
-    fn rich_notes(&self, id: ObjId) -> crate::field_display::DisplayNotes {
-        fv::appearance::rich_notes(&self.core, self.rich_style_precedence, id)
     }
 
     /// What [`Self::reset_form`] would do, without doing any of it.
@@ -4258,27 +4244,6 @@ impl EditSession {
         soft_mask_written: bool,
     ) -> ImageAuthorDisclosures {
         pdfcer_import::verbs::image_add::image_disclosures(self, spec, placed, soft_mask_written)
-    }
-}
-
-impl EditSession {
-    /// [`Self::paste_field`] with the clip-to-session object map supplied, so
-    /// a batch materialises an object several clips share only once.
-    /// `widget` is the clip widget an `AdditionalWidget` paste takes: `None`
-    /// is the single paste (widget 0, and the "only one of N" disclosure);
-    /// `Some(i)` is one step of a batch that pastes every widget.
-    pub(super) fn paste_field_with(
-        &mut self,
-        clip: &crate::formclip::FieldClip,
-        page_index: usize,
-        rect: page_tree::Rect,
-        policy: &crate::formclip::FieldPastePolicy,
-        imported: &mut BTreeMap<u32, ObjId>,
-        widget: Option<usize>,
-    ) -> Result<crate::formclip::FieldPasteOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::paste_field::paste_field_with(
-            self, clip, page_index, rect, policy, imported, widget,
-        )?)
     }
 }
 

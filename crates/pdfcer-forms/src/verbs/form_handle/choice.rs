@@ -1,9 +1,9 @@
 //! Choice fields: adding one and setting its value, on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Create a **list box or combo box** on a page (§12.7.4.4), returning
     /// the new field's object id.
     ///
@@ -55,16 +55,16 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::ChoiceEditRequiresCombo`] for `editable` without `combo`,
-    /// [`EditError::ChoiceOptionDuplicate`] for a repeated export value,
+    /// `EditError::ChoiceEditRequiresCombo` for `editable` without `combo`,
+    /// `EditError::ChoiceOptionDuplicate` for a repeated export value,
     /// a [`VarTextError`](crate::vartext::VarTextError) from the appearance
     /// generator, plus every refusal from
     /// `EditSession::field_authoring_preflight`.
     pub fn add_choice_field(
         &mut self,
         spec: &NewChoiceField,
-    ) -> Result<FieldAuthorOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::author_choice::add_choice_field(
+    ) -> Result<FieldAuthorOutcome, H::Error> {
+        Ok(crate::verbs::author_choice::add_choice_field(
             self.session,
             spec,
         )?)
@@ -90,18 +90,22 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::FieldNotFound`] / [`EditError::FieldNotFillable`] — no
+    /// - `EditError::FieldNotFound` / `EditError::FieldNotFillable` — no
     ///   such choice field, or it is read-only.
-    /// - [`EditError::ChoiceRequiresMultiSelect`] — several values on a
+    /// - `EditError::ChoiceRequiresMultiSelect` — several values on a
     ///   single-select field.
-    /// - [`EditError::ChoiceValueNotInOptions`] — an unknown value on a
+    /// - `EditError::ChoiceValueNotInOptions` — an unknown value on a
     ///   non-editable choice.
-    /// - The shared fill guards and [`EditError::VariableText`].
+    /// - The shared fill guards and `EditError::VariableText`.
     pub fn set_choice_value(
         &mut self,
         fqn: &str,
         selections: &[&str],
-    ) -> Result<FillOutcome, EditError> {
-        Ok(fv::set_choice_value(self.session, fqn, selections)?)
+    ) -> Result<FillOutcome<H::Xfa>, H::Error> {
+        Ok(crate::verbs::set_choice_value(
+            self.session,
+            fqn,
+            selections,
+        )?)
     }
 }

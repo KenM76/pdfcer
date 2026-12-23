@@ -6,7 +6,7 @@ use crate::richtext::{self, FlatText, Run};
 
 impl FormsMut<'_> {
     /// **Fill a rich-text field from styled runs** (§12.7.3.4): exactly
-    /// [`Self::fill_rich_text_field`] with `rv` = [`richtext::to_xhtml`]`(runs)`,
+    /// `Self::fill_rich_text_field` with `rv` = [`richtext::to_xhtml`]`(runs)`,
     /// so it is one undoable fill, `/V` is the runs' plain text joined as
     /// `flat` says, and the appearance is drawn from the runs.
     ///
@@ -16,7 +16,7 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`Self::fill_rich_text_field`]; [`EditError::InvalidRichText`]
+    /// As `Self::fill_rich_text_field`; [`EditError::InvalidRichText`]
     /// only when the written value exceeds [`richtext::MAX_RICH_BYTES`].
     ///
     /// # Examples

@@ -1,9 +1,9 @@
 //! Button actions and field format, validation and calculation scripts on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Set or clear a field's **format** script — `/AA` `/F`, plus the paired
     /// `AF*_Keystroke` filter in `/AA` `/K` (`Pass 308.6`, request `G024`).
     ///
@@ -34,19 +34,15 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldScriptWrongFieldType`] for any kind but a text field
+    /// `EditError::FieldScriptWrongFieldType` for any kind but a text field
     /// or a **combo** choice field; plus the encryption and certification
     /// guards.
     pub fn set_field_format(
         &mut self,
         fqn: &str,
         helper: Option<crate::form_script::FormatHelper>,
-    ) -> Result<FieldScriptChange, EditError> {
-        Ok(pdfcer_forms::verbs::set_field_format(
-            self.session,
-            fqn,
-            helper,
-        )?)
+    ) -> Result<FieldScriptChange, H::Error> {
+        Ok(crate::verbs::set_field_format(self.session, fqn, helper)?)
     }
 
     /// Set or clear a field's **validate** script — `/AA` `/V` (`Pass 308.6`).
@@ -65,18 +61,18 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldScriptNotEmittable`] for
+    /// `EditError::FieldScriptNotEmittable` for
     /// [`AdvisoryHelper::Keystroke`](crate::form_script::AdvisoryHelper::Keystroke):
     /// the classifier keeps such a helper's name and discards its arguments,
     /// so re-emitting it would drop the filter while reporting success. Set the
     /// format instead, which writes the matching filter as a pair. Plus
-    /// [`EditError::FieldScriptWrongFieldType`] and the usual guards.
+    /// `EditError::FieldScriptWrongFieldType` and the usual guards.
     pub fn set_field_validation(
         &mut self,
         fqn: &str,
         helper: Option<crate::form_script::AdvisoryHelper>,
-    ) -> Result<FieldScriptChange, EditError> {
-        Ok(pdfcer_forms::verbs::set_field_validation(
+    ) -> Result<FieldScriptChange, H::Error> {
+        Ok(crate::verbs::set_field_validation(
             self.session,
             fqn,
             helper,
@@ -98,17 +94,17 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldScriptOperandUnusable`] when an operand names no
+    /// `EditError::FieldScriptOperandUnusable` when an operand names no
     /// field, or names a grouping node — refused at author time because a
     /// calculation that names something else contributes zero, and a total
     /// missing an operand is wrong rather than approximate. Plus
-    /// [`EditError::FieldScriptWrongFieldType`] and the usual guards.
+    /// `EditError::FieldScriptWrongFieldType` and the usual guards.
     pub fn set_field_calculation(
         &mut self,
         fqn: &str,
         helper: Option<crate::form_script::CalcHelper>,
-    ) -> Result<FieldScriptChange, EditError> {
-        Ok(pdfcer_forms::verbs::set_field_calculation(
+    ) -> Result<FieldScriptChange, H::Error> {
+        Ok(crate::verbs::set_field_calculation(
             self.session,
             fqn,
             helper,
@@ -170,31 +166,27 @@ impl FormsMut<'_> {
     /// [`Self::reset_form`] uses, so a refusal never leaves a half-authored
     /// button behind.
     ///
-    /// - [`EditError::FieldNotFound`] — no such field, or a named reset or
+    /// - `EditError::FieldNotFound` — no such field, or a named reset or
     ///   submit target that does not exist. A button pointing at a missing
     ///   field does less than it says, and the operator finds out by clicking
     ///   it somewhere else.
-    /// - [`EditError::ButtonActionWrongFieldType`] — the field is not a push
+    /// - `EditError::ButtonActionWrongFieldType` — the field is not a push
     ///   button.
-    /// - [`EditError::ButtonActionDestination`] — a submit or URI destination
+    /// - `EditError::ButtonActionDestination` — a submit or URI destination
     ///   pdfcer cannot state unambiguously (relative, non-ASCII, empty).
-    /// - [`EditError::ButtonActionSubmitFlags`] — a Table 237 gate the type
+    /// - `EditError::ButtonActionSubmitFlags` — a Table 237 gate the type
     ///   system could not close.
-    /// - [`EditError::ButtonActionHideNoTargets`] /
-    ///   [`EditError::ButtonActionHideTargetNotTerminal`] — a hide action with
+    /// - `EditError::ButtonActionHideNoTargets` /
+    ///   `EditError::ButtonActionHideTargetNotTerminal` — a hide action with
     ///   no target, or one naming a grouping node whose meaning Table 210
     ///   leaves undefined.
-    /// - [`EditError::PageOutOfRange`] — a `GoToPage` index past the end.
+    /// - `EditError::PageOutOfRange` — a `GoToPage` index past the end.
     /// - The encryption and certification guards.
     pub fn set_button_action(
         &mut self,
         fqn: &str,
         action: Option<ButtonAction>,
-    ) -> Result<ButtonActionChange, EditError> {
-        Ok(pdfcer_forms::verbs::set_button_action(
-            self.session,
-            fqn,
-            action,
-        )?)
+    ) -> Result<ButtonActionChange, H::Error> {
+        Ok(crate::verbs::set_button_action(self.session, fqn, action)?)
     }
 }

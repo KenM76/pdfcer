@@ -1,9 +1,9 @@
 //! Resetting form fields on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// **Reset form fields to their default values** (§12.7.5.3).
     ///
     /// The editor-side equivalent of a reset-form action, as one undoable
@@ -80,11 +80,11 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::FieldNotFound`] — the document has no form, or a name
+    /// - `EditError::FieldNotFound` — the document has no form, or a name
     ///   in `only` matches nothing. A named field that does not exist is a
     ///   mistake worth surfacing, not a silent no-op.
     /// - The fill certification/encryption guards.
-    pub fn reset_form(&mut self, only: Option<&[String]>) -> Result<ResetOutcome, EditError> {
-        Ok(fv::reset_form(self.session, only)?)
+    pub fn reset_form(&mut self, only: Option<&[String]>) -> Result<ResetOutcome, H::Error> {
+        Ok(crate::verbs::reset_form(self.session, only)?)
     }
 }

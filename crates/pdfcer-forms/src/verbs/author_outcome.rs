@@ -241,3 +241,42 @@ impl FieldAuthorDisclosures {
             || push_button_no_caption
     }
 }
+
+/// What `EditSession::adopt_widget` did — returned rather than inferred,
+/// because two of these facts are invisible from the widget afterwards.
+///
+/// `renamed` and `acroform_created` cannot be recovered by re-reading the
+/// document: a widget whose `/T` was changed looks exactly like one that
+/// always had that name, and an `/AcroForm` pdfcer just created looks exactly
+/// like one that was always there. A shell that wants to tell the operator
+/// *"this control was renamed to avoid a clash"* has only this struct to
+/// learn it from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdoptOutcome {
+    /// The adopted field's object id.
+    ///
+    /// The **same id as the widget**, and that is not an oversight: a merged
+    /// field-widget (§12.7.3.1) is one dictionary serving as both, so there
+    /// is no separate field object to return. A shell holding a widget id
+    /// and a field id for this control is holding the same number twice.
+    pub field_id: ObjId,
+    /// The field's fully qualified name after adoption.
+    pub name: String,
+    /// `/FT` as a bare name — `"Tx"`, `"Btn"`, `"Ch"`, `"Sig"`.
+    ///
+    /// `None` means the widget carries no `/FT`. Legal (§12.7.3.1 makes the
+    /// key inheritable) but consequential once adopted at the top level,
+    /// where there is no ancestor left to inherit from: the field has no
+    /// type at all, and a viewer cannot decide how to render or fill it.
+    /// Worth surfacing.
+    pub field_type: Option<String>,
+    /// Whether `/T` was changed — i.e. the caller supplied a `name` that
+    /// differed from the widget's own.
+    pub renamed: bool,
+    /// Whether the document had no `/AcroForm` and pdfcer created one.
+    ///
+    /// A document that gains its first form field also gains `/DR` and
+    /// `/DA`, and becomes a form document in a way a shell may want to
+    /// mention — it changes what other tools will offer to do with the file.
+    pub acroform_created: bool,
+}

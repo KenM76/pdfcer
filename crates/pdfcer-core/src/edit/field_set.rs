@@ -17,7 +17,7 @@ impl<'a> Forms<'a> {
     ///
     /// # Errors
     ///
-    /// The same as [`Self::copy_field`], for the first field that fails —
+    /// The same as `Self::copy_field`, for the first field that fails —
     /// [`EditError::NoInteractiveForm`], [`EditError::FieldNotFound`],
     /// [`EditError::FieldHasNoWidget`], [`EditError::SignedFieldNotCopyable`]
     /// — and [`EditError::Clip`] with `ClipTooLarge` for more than
@@ -36,7 +36,7 @@ impl FormsMut<'_> {
     ///
     /// The selection keeps its layout: everything is translated so the
     /// lower-left of [`FieldClipSet::bbox`] lands on `origin` (page user
-    /// space, points). Each field then lands exactly as [`Self::paste_field`]
+    /// space, points). Each field then lands exactly as `Self::paste_field`
     /// would place it at its translated rectangle.
     ///
     /// - [`FieldSetPastePolicy::NewFields`] creates one field per member. The
@@ -58,7 +58,7 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// Any refusal of [`Self::paste_field`], for the first member that
+    /// Any refusal of `Self::paste_field`, for the first member that
     /// refuses; nothing is written and the undo stack is unchanged.
     /// [`EditError::PasteNamesCount`] when `names` is not one per member;
     /// [`EditError::FieldNameTaken`] when a given name is taken or repeated.

@@ -70,7 +70,7 @@ impl FormsMut<'_> {
     /// `(dx, dy)`, as ONE undo entry — the widget counterpart of
     /// [`EditSession::move_objects_each`].
     ///
-    /// Each entry is `(fqn, index, dx, dy)` with [`Self::move_widget`]'s
+    /// Each entry is `(fqn, index, dx, dy)` with `Self::move_widget`'s
     /// meaning. Results are in input order. A widget named twice moves by
     /// the sum of its deltas.
     ///
@@ -80,7 +80,7 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// Any [`Self::move_widget`] refusal, for the first target that refuses;
+    /// Any `Self::move_widget` refusal, for the first target that refuses;
     /// nothing is moved. [`EditError::SelectionTooLargeForOneUndo`] for more
     /// than [`MAX_UNDO_DEPTH`] entries.
     pub fn move_widgets_each(
@@ -108,17 +108,17 @@ impl FormsMut<'_> {
     ///
     /// Each entry is `(fqn, index)` with the index **as the caller selected
     /// it**, before any deletion: the verb deletes each field's boxes
-    /// highest index first, so [`Self::delete_widget`]'s renumbering of later
+    /// highest index first, so `Self::delete_widget`'s renumbering of later
     /// boxes never shifts a target. A box named twice is deleted once. The
     /// result has one [`FieldDeletion`] per distinct box, in input order;
     /// deleting a field's last box removes the field, as
-    /// [`Self::delete_widget`] does.
+    /// `Self::delete_widget` does.
     ///
     /// # Errors
     ///
     /// [`EditError::FieldNotFound`] or [`EditError::WidgetIndexOutOfRange`]
     /// for any entry, checked before anything is deleted; otherwise any
-    /// [`Self::delete_widget`] refusal, with nothing deleted.
+    /// `Self::delete_widget` refusal, with nothing deleted.
     /// [`EditError::SelectionTooLargeForOneUndo`] for more than
     /// [`MAX_UNDO_DEPTH`] boxes.
     pub fn delete_widgets(

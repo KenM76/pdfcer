@@ -41,6 +41,7 @@ pub mod field_paste;
 pub mod field_read;
 mod fill;
 pub mod flatten;
+pub mod form_handle;
 mod guard;
 mod host;
 pub mod insert_fields;
@@ -197,6 +198,10 @@ pub enum FormEditError {
         permission: u8,
     },
     DocumentEncrypted,
+    InvalidRichText {
+        name: String,
+        source: crate::richtext::RichTextError,
+    },
     FieldNotFound {
         name: String,
     },
