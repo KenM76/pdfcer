@@ -116,7 +116,23 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 929.0 — the image-replace, hairline, format-batch and history-codec bodies leave `pdfcer-core` for `pdfcer-deskew` / `pdfcer-preflight` / `pdfcer-text-edit` / `pdfcer-session` — SHIPPED `48969912` (lead's merge into `x-filing`), 2026-12-23 (1976th filing; crate moves, no capability)
+### Pass 930.0 — the printer-marks, bake-appearances and decoration-refresh bodies leave `pdfcer-core` for `pdfcer-pageops` / `pdfcer-vector` / `pdfcer-text-edit` — SHIPPED `932cfa7a` (merge into `x-filing`), 2026-12-23 (1977th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **24,263 -> 23,753** (-510 = 24,263 - 23,753), measured on the merge. No new layering edge; public API unchanged. No `FEATURES.md` change (`xc: none "refactor, no behaviour change"`).
+- `8a21784f`: the printer's-marks verb body -> `pdfcer-pageops`. `PageEditError` gains a `PrinterMarks` variant, mapped one-to-one in `pdfcer-edit-error`.
+- `eefc17fe`: the bake-appearances verb body -> `pdfcer-vector`.
+- `1c4b6d4b`: the decoration-refresh body -> `pdfcer-text-edit`. Core keeps the `structure_notes` field and a thin wrapper.
+- `271bdef5`: rustfmt of the moves. `932cfa7a`: the merge. Dead core helpers removed: `put_resource`, `new_stream`, `selected_pages`, `put_state`.
+- **Skipped, remaining debt:**
+  - `batch.rs`, `batch_transform.rs`: built on the `EditSession` handle `*_mut` methods and the all-or-nothing wrappers; no host-trait seam.
+  - `dimension_paste_carry.rs`, `dimension_anchor_paste.rs`: paste ce dimensions; need session internals (`find_or_create_dimension_group_with`, `undo_top_serial`, `core.state`).
+  - `optimize.rs` remainder, `optimize_fragments.rs`, `optimize_budget.rs`: session orchestration over `Fold`, `repoint_image_placement`, `pages()` and `commit`. Only `plan_optimize` (about 35 lines) could move, and it would need a `DocumentView` built from `SessionCore`; not worth it.
+- **Verification, merged verify on `932cfa7a`:** workspace all-features clippy and CLI no-default-features clippy clean; core 4,483 passed / 0 failed; vector + text-edit + pageops + edit-error 473 / 0; CLI `--test all` 1,237 / 0; rustfmt clean; all CI gates 0 failures; `cargo doc` with broken intra-doc links denied exits 0.
+- **Worker CLI A/B:** 686 jobs, base run twice, 0 noise and 0 diffs; 403 bake-appearances runs and 231 format-text decoration runs. **Coverage gap:** printer marks has no CLI caller; covered by `pdfcer-pageops` tests only.
+- Pass `929.0` is pushed (`f55e8594`), CI green (per the engineer).
+- Next: `Pass 931.0` in progress (verb bodies out of the `edit/` subdirectories: annot, redact, form, object and ce dimension handles). Next free `932.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 929.0 — the image-replace, hairline, format-batch and history-codec bodies leave `pdfcer-core` for `pdfcer-deskew` / `pdfcer-preflight` / `pdfcer-text-edit` / `pdfcer-session` — SHIPPED `48969912` (lead's merge into `x-filing`; pushed as `f55e8594`, CI green per the 1977th filing), 2026-12-23 (1976th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **24,999 -> 24,263** on the corrected count, measured on the merge (-736 = 24,999 - 24,263). No new layering edge. `EditSession`'s public signatures and docs unchanged; `HistoryError` and `HistoryImport` re-exported at the same core path. No `FEATURES.md` change (`xc: none "pure relocation"`).
 - `34d0114a`: the replace-image verb body -> `pdfcer-deskew` (new `replace.rs`). Core `edit/image_replace.rs` keeps the wrapper and the `ImageReplaceHost` impl.
