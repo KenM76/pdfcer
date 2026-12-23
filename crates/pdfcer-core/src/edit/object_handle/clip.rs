@@ -7,7 +7,7 @@ impl ObjectsMut<'_> {
     /// **Paste a clipboard payload onto a page** (`Pass 120.0`).
     ///
     /// `at` is a **page-space** matrix, the same contract
-    /// [`Self::transform_objects`] takes: `Matrix::IDENTITY` is paste-in-place,
+    /// `Self::transform_objects` takes: `Matrix::IDENTITY` is paste-in-place,
     /// `Matrix::translate` is paste-with-offset, and `Matrix::about` gives
     /// paste-scaled and paste-rotated. One verb, four gestures.
     ///

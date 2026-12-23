@@ -59,7 +59,7 @@ impl EditSession {
 // Deprecated forwarders: counted by `tools/check-forwarders.py`, not by the
 // type-size gate.
 impl EditSession {
-    /// Forwarder for [`ObjectsMut::move_object`].
+    /// Forwarder for `ObjectsMut::move_object`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().move_object`; forwarder: gui"
@@ -75,7 +75,7 @@ impl EditSession {
             .move_object(page_index, object_index, dx, dy)
     }
 
-    /// Forwarder for [`ObjectsMut::delete_object`].
+    /// Forwarder for `ObjectsMut::delete_object`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().delete_object`; forwarder: gui"
@@ -88,7 +88,7 @@ impl EditSession {
         self.objects_mut().delete_object(page_index, object_index)
     }
 
-    /// Forwarder for [`ObjectsMut::move_objects`].
+    /// Forwarder for `ObjectsMut::move_objects`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().move_objects`; forwarder: gui"
@@ -104,7 +104,7 @@ impl EditSession {
             .move_objects(page_index, object_indices, dx, dy)
     }
 
-    /// Forwarder for [`ObjectsMut::move_objects_each`].
+    /// Forwarder for `ObjectsMut::move_objects_each`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().move_objects_each`; forwarder: gui"
@@ -117,7 +117,7 @@ impl EditSession {
         self.objects_mut().move_objects_each(page_index, moves)
     }
 
-    /// Forwarder for [`ObjectsMut::transform_objects`].
+    /// Forwarder for `ObjectsMut::transform_objects`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().transform_objects`; forwarder: gui"
@@ -133,7 +133,7 @@ impl EditSession {
             .transform_objects(page_index, object_indices, matrix, options)
     }
 
-    /// Forwarder for [`ObjectsMut::transform_objects_each`].
+    /// Forwarder for `ObjectsMut::transform_objects_each`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().transform_objects_each`; forwarder: gui"
@@ -236,7 +236,7 @@ impl EditSession {
         self.objects().paste_preview(page_index, clip, at)
     }
 
-    /// Forwarder for [`ObjectsMut::cut_objects`].
+    /// Forwarder for `ObjectsMut::cut_objects`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().cut_objects`; forwarder: gui"
@@ -249,7 +249,7 @@ impl EditSession {
         self.objects_mut().cut_objects(page_index, object_indices)
     }
 
-    /// Forwarder for [`ObjectsMut::cut_selection`].
+    /// Forwarder for `ObjectsMut::cut_selection`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().cut_selection`; forwarder: gui"
@@ -264,7 +264,7 @@ impl EditSession {
             .cut_selection(page_index, object_indices, annotation_indices)
     }
 
-    /// Forwarder for [`ObjectsMut::set_object_paint`].
+    /// Forwarder for `ObjectsMut::set_object_paint`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().set_object_paint`; forwarder: gui"
@@ -280,7 +280,7 @@ impl EditSession {
             .set_object_paint(page_index, object_indices, fill, stroke)
     }
 
-    /// Forwarder for [`ObjectsMut::delete_objects`].
+    /// Forwarder for `ObjectsMut::delete_objects`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().delete_objects`; forwarder: gui"
@@ -294,7 +294,7 @@ impl EditSession {
             .delete_objects(page_index, object_indices)
     }
 
-    /// Forwarder for [`ObjectsMut::move_objects_in_form`].
+    /// Forwarder for `ObjectsMut::move_objects_in_form`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().move_objects_in_form`; forwarder: gui"
@@ -310,7 +310,7 @@ impl EditSession {
             .move_objects_in_form(page_index, leaf_indices, dx, dy)
     }
 
-    /// Forwarder for [`ObjectsMut::move_objects_each_in_form`].
+    /// Forwarder for `ObjectsMut::move_objects_each_in_form`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().move_objects_each_in_form`; forwarder: gui"
@@ -324,7 +324,7 @@ impl EditSession {
             .move_objects_each_in_form(page_index, moves)
     }
 
-    /// Forwarder for [`ObjectsMut::delete_objects_in_form`].
+    /// Forwarder for `ObjectsMut::delete_objects_in_form`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().delete_objects_in_form`; forwarder: gui"
@@ -338,7 +338,7 @@ impl EditSession {
             .delete_objects_in_form(page_index, leaf_indices)
     }
 
-    /// Forwarder for [`ObjectsMut::page_objects`].
+    /// Forwarder for `ObjectsMut::page_objects`.
     #[deprecated(
         since = "0.194.0",
         note = "use `objects_mut().page_objects`; forwarder: gui"

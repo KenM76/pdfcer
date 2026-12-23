@@ -8,7 +8,7 @@ use crate::vector::{Matrix, TransformOptions};
 
 impl ObjectsMut<'_> {
     /// **Transform objects inside a form XObject by one page-space matrix**
-    /// — [`Self::transform_objects`] addressed by
+    /// — `Self::transform_objects` addressed by
     /// [`crate::vector::PageObjects::leaves`] index.
     ///
     /// `matrix` is in page space exactly as for the page verb (compose a
@@ -17,7 +17,7 @@ impl ObjectsMut<'_> {
     /// object's bytes are wrapped in `q <cm> … Q` inside the form's stream,
     /// and `options` and the refusals (`DegenerateCtm`, `SingularTransform`)
     /// are the page verb's. All leaves must lie in one invocation of one
-    /// form, as for [`Self::move_objects_in_form`]. The edit is in place:
+    /// form, as for `Self::move_objects_in_form`. The edit is in place:
     /// every place the form is drawn changes, and the outcome's
     /// `invocations` and `pages` say how many (decision 076). A clamped
     /// stroke width is reported in `disclosures`.
@@ -46,7 +46,7 @@ impl ObjectsMut<'_> {
     }
 
     /// **Transform objects inside a form XObject, each by its own page-space
-    /// matrix**, as ONE undoable command — [`Self::transform_objects_each`]
+    /// matrix**, as ONE undoable command — `Self::transform_objects_each`
     /// addressed by [`crate::vector::PageObjects::leaves`] index.
     ///
     /// `transforms` holds `(leaf_index, matrix)`; each matrix is in page space
@@ -58,7 +58,7 @@ impl ObjectsMut<'_> {
     ///
     /// As [`Self::transform_objects_in_form`], plus `DuplicateObjectInMove`
     /// (in-form index) for a leaf named twice and `OverlappingObjectSpans`
-    /// as [`Self::transform_objects_each`].
+    /// as `Self::transform_objects_each`.
     pub fn transform_objects_each_in_form(
         &mut self,
         page_index: usize,

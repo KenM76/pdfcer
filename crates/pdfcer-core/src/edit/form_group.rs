@@ -187,7 +187,7 @@ impl ObjectsMut<'_> {
     ///
     /// `leaf_indices` index [`crate::vector::PageObjects::leaves`] and must
     /// all lie in one invocation of one form, as for
-    /// [`Self::move_objects_in_form`]. The new group is built exactly as
+    /// `Self::move_objects_in_form`. The new group is built exactly as
     /// [`Self::group_objects`] builds one and is bound in the containing
     /// form's own `/Resources`. The members stay leaves; their
     /// [`FormLeaf::containment`] gains the new group as its last entry.

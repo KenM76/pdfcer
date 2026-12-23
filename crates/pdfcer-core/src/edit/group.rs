@@ -25,7 +25,7 @@ impl EditSession {
 impl ObjectsMut<'_> {
     /// Group page objects into **one form XObject** painted by one `Do` —
     /// one command, one undo entry ([`CommandKind::GroupObjects`]). Indices
-    /// are into [`Self::page_objects`]`(page_index).objects`; order and
+    /// are into `Self::page_objects``(page_index).objects`; order and
     /// repeats do not matter.
     ///
     /// The group takes the front-most member's place in paint order. Each
@@ -67,7 +67,7 @@ impl ObjectsMut<'_> {
     /// **Ungroup**: replace the `Do` painting a form XObject with the form's
     /// content — one command, one undo entry
     /// ([`CommandKind::UngroupForm`]). `object_index` is into
-    /// [`Self::page_objects`]`(page_index).objects`.
+    /// `Self::page_objects``(page_index).objects`.
     ///
     /// The content is written as the `Do` executed it (ISO 32000-1
     /// §8.10.1): inside `q … Q`, under the form's `/Matrix`, clipped to its
