@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 impl<H: PageHost> PageOpsMut<'_, H> {
     /// Set one page's `/MediaBox` — the sheet size (§7.7.3.3).
     ///
@@ -155,11 +154,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
         page_index: usize,
         rect: pdfcer_model::page_tree::Rect,
     ) -> Result<MediaBoxChange, H::Error> {
-        Ok(crate::verbs::set_media_box(
-            self.session,
-            page_index,
-            rect,
-        )?)
+        Ok(crate::verbs::set_media_box(self.session, page_index, rect)?)
     }
 
     /// Set the **same** `/MediaBox` on several pages as **one** undoable
@@ -193,11 +188,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
         indices: &[usize],
         rect: pdfcer_model::page_tree::Rect,
     ) -> Result<Vec<MediaBoxChange>, H::Error> {
-        Ok(crate::verbs::set_media_boxes(
-            self.session,
-            indices,
-            rect,
-        )?)
+        Ok(crate::verbs::set_media_boxes(self.session, indices, rect)?)
     }
 
     /// Set or reset `/CropBox` on several pages as **one** undoable
@@ -246,11 +237,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
         indices: &[usize],
         edit: CropBoxEdit,
     ) -> Result<Vec<CropBoxChange>, H::Error> {
-        Ok(crate::verbs::set_crop_boxes(
-            self.session,
-            indices,
-            edit,
-        )?)
+        Ok(crate::verbs::set_crop_boxes(self.session, indices, edit)?)
     }
 
     /// Set the same `/MediaBox` on several pages **and** move their
@@ -365,10 +352,6 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// - [`EditError::RotationNotMultipleOf90`] (Table 30),
     ///   [`EditError::PageOutOfRange`], [`EditError::PageTree`].
     pub fn rotate_pages(&mut self, indices: &[usize], delta: i32) -> Result<usize, H::Error> {
-        Ok(crate::verbs::rotate_pages(
-            self.session,
-            indices,
-            delta,
-        )?)
+        Ok(crate::verbs::rotate_pages(self.session, indices, delta)?)
     }
 }

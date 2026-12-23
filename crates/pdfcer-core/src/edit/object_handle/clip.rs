@@ -80,5 +80,4 @@ impl ObjectsMut<'_> {
         this.anchor_report = report;
         Ok(outcome)
     }
-
 }

@@ -27,7 +27,8 @@ impl handle::PageHost for EditSession {
     type Error = EditError;
 
     fn signature_impact_of_save(&self) -> SignatureImpact {
-        self.signing().signature_impact_of_save(SaveMode::Incremental)
+        self.signing()
+            .signature_impact_of_save(SaveMode::Incremental)
     }
 
     fn declared_pdfua_part(&self) -> Option<Option<String>> {

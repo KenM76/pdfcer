@@ -20,13 +20,13 @@ use pdfcer_session::signature_status::SignatureImpact;
 use pdfcer_settings::{SeparationPolicy, WidgetTabTail};
 
 use super::{PageEditError, PageImportHost};
+use crate::ReorderedPageLabels;
 use crate::outcome::{InsertOutcome, MergeOutcome};
+use crate::page_box::{PageBoxChange, PageBoxEdit};
 use crate::page_change::{
     CropBoxChange, CropBoxEdit, CropFollow, DeleteOutcome, MediaBoxChange, PageResize,
 };
-use crate::page_box::{PageBoxChange, PageBoxEdit};
 use crate::tab_order::TabSequence;
-use crate::ReorderedPageLabels;
 
 /// What the page handles need of the session beyond [`PageImportHost`].
 pub trait PageHost: PageImportHost {

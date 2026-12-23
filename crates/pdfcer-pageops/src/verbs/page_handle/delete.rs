@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 impl<H: PageHost> PageOpsMut<'_, H> {
     /// Merge an entire document into this one **as one undoable command**,
     /// carrying the document-level structures [`Self::insert_pages`]
@@ -56,8 +55,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
         position: crate::InsertPosition,
     ) -> Result<MergeOutcome, H::Error> {
         let this = &mut *self.session;
-        let out =
-            crate::verbs::merge_document(this, source, position).map_err(H::Error::from);
+        let out = crate::verbs::merge_document(this, source, position).map_err(H::Error::from);
         *this.page_import_mut() = None;
         out
     }
@@ -161,8 +159,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ) -> Result<InsertOutcome, H::Error> {
         let this = &mut *self.session;
         let opts = crate::InsertOptions::default().with_labels(labels);
-        PageOpsMut::new(this)
-            .insert_pages_with_options(source, source_pages, position, &opts)
+        PageOpsMut::new(this).insert_pages_with_options(source, source_pages, position, &opts)
     }
 
     /// [`Self::insert_pages`] with every carry policy
@@ -260,8 +257,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
         if encryption_forbids(&this.core().base, &[PermissionBit::Assemble]) {
             return Err(PageEditError::DocumentEncrypted.into());
         }
-        PageOpsMut::new(this)
-            .delete_pages_with(indices, SeparationPolicy::default())
+        PageOpsMut::new(this).delete_pages_with(indices, SeparationPolicy::default())
     }
 
     /// [`EditSession::delete_pages`], with an explicit answer for

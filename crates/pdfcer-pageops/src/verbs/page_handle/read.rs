@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 impl<H: PageHost> PageOps<'_, H> {
     /// The order in which a reader visits this page's annotations
     /// (ISO 32000-1 §12.5.1; ISO 32000-2 §12.5.1 for `/A` and `/W`).
@@ -123,10 +122,7 @@ impl<H: PageHost> PageOps<'_, H> {
     /// and whatever `pageops::extract` raises — an object ceiling, a
     /// preseparated page set under a policy that refuses it.
     pub fn copy_pages(self, indices: &[usize]) -> Result<crate::PageClip, H::Error> {
-        Ok(crate::verbs::copy_pages(
-            self.session.core(),
-            indices,
-        )?)
+        Ok(crate::verbs::copy_pages(self.session.core(), indices)?)
     }
 }
 

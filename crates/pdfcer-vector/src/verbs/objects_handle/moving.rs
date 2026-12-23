@@ -43,14 +43,8 @@ impl<H: ObjectsHost> ObjectsMut<'_, H> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, H::Error> {
-        crate::verbs::moving::move_object(
-            &mut *self.session,
-            page_index,
-            object_index,
-            dx,
-            dy,
-        )
-        .map_err(H::Error::from)
+        crate::verbs::moving::move_object(&mut *self.session, page_index, object_index, dx, dy)
+            .map_err(H::Error::from)
     }
 
     /// Move **several path and text objects at once** by the same page-space
@@ -86,14 +80,8 @@ impl<H: ObjectsHost> ObjectsMut<'_, H> {
         dx: f64,
         dy: f64,
     ) -> Result<Vec<String>, H::Error> {
-        crate::verbs::moving::move_objects(
-            &mut *self.session,
-            page_index,
-            object_indices,
-            dx,
-            dy,
-        )
-        .map_err(H::Error::from)
+        crate::verbs::moving::move_objects(&mut *self.session, page_index, object_indices, dx, dy)
+            .map_err(H::Error::from)
     }
 
     /// Move **several objects, each by its own page-space delta**, as ONE
@@ -168,11 +156,7 @@ impl<H: ObjectsHost> ObjectsMut<'_, H> {
         page_index: usize,
         moves: &[(usize, f64, f64)],
     ) -> Result<FormSurgeryOutcome, H::Error> {
-        crate::verbs::moving::move_objects_each_in_form(
-            &mut *self.session,
-            page_index,
-            moves,
-        )
-        .map_err(H::Error::from)
+        crate::verbs::moving::move_objects_each_in_form(&mut *self.session, page_index, moves)
+            .map_err(H::Error::from)
     }
 }

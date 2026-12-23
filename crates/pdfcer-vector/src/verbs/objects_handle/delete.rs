@@ -113,11 +113,7 @@ impl<H: ObjectsHost> ObjectsMut<'_, H> {
         page_index: usize,
         leaf_indices: &[usize],
     ) -> Result<FormSurgeryOutcome, H::Error> {
-        crate::verbs::delete::delete_objects_in_form(
-            &mut *self.session,
-            page_index,
-            leaf_indices,
-        )
-        .map_err(H::Error::from)
+        crate::verbs::delete::delete_objects_in_form(&mut *self.session, page_index, leaf_indices)
+            .map_err(H::Error::from)
     }
 }

@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 impl<H: PageHost> PageOpsMut<'_, H> {
     /// Scale pages' content uniformly onto a new sheet size, as **one**
     /// undoable command (`Pass 364.0`).
@@ -141,10 +140,7 @@ impl<H: PageHost> PageOps<'_, H> {
     /// # Errors
     ///
     /// [`EditError::PageTree`] when the page tree cannot be walked.
-    pub fn matching_measures(
-        &self,
-        factor: f64,
-    ) -> Result<Vec<crate::MatchingMeasure>, H::Error> {
+    pub fn matching_measures(&self, factor: f64) -> Result<Vec<crate::MatchingMeasure>, H::Error> {
         Ok(crate::matching_measures(self.session.core(), factor)
             .map_err(PageEditError::PageTree)?)
     }

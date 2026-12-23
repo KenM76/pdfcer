@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 impl<H: PageHost> PageOpsMut<'_, H> {
     /// Write the document catalog's `/Names` → `/Pages` name tree, making this
     /// document a stamp collection Acrobat will recognise (`Pass 288.0`).

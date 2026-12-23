@@ -40,8 +40,7 @@ impl<'a, H: ObjectsHost> Objects<'a, H> {
         page_index: usize,
         object_indices: &[usize],
     ) -> Result<crate::ObjectClip, H::Error> {
-        Objects::new(self.session)
-            .copy_selection(page_index, object_indices, &[])
+        Objects::new(self.session).copy_selection(page_index, object_indices, &[])
     }
 
     /// **Copy content objects AND annotations in one gesture** (`Pass 120.4`).

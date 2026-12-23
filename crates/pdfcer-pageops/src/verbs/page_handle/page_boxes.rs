@@ -4,7 +4,6 @@
 
 use super::*;
 
-
 impl<H: PageHost> PageOpsMut<'_, H> {
     /// Apply box changes to any set of pages, each with its own rectangle,
     /// as **one** undoable command (ISO 32000-2 §14.11.2, Table 30).
