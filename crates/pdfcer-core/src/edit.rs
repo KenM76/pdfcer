@@ -4133,16 +4133,6 @@ impl EditSession {
         // deterministic name is still better than a panic if it ever were.
         b"pdfceIm".to_vec()
     }
-
-    /// [`pdfcer_import::verbs::image_add::image_disclosures`] over this session.
-    fn image_disclosures(
-        &self,
-        spec: &NewImage<'_>,
-        placed: &page_tree::Rect,
-        soft_mask_written: bool,
-    ) -> ImageAuthorDisclosures {
-        pdfcer_import::verbs::image_add::image_disclosures(self, spec, placed, soft_mask_written)
-    }
 }
 
 #[cfg(test)]
