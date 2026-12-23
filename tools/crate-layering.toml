@@ -387,3 +387,8 @@ reason = "a JPEG image is re-encoded with the DCTDecode encoder"
 from = "pdfcer-deskew"
 to = "pdfcer-ocr"
 reason = "the upscale verb takes the OCR upscale factor and kernel and its output pixel cap"
+
+[[edge]]
+from = "pdfcer-vector"
+to = "pdfcer-attach"
+reason = "the annotation handle's screen-annotation verb embeds its media file through the attachment crate's embedded-file writer"

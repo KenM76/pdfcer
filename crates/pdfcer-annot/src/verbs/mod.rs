@@ -120,6 +120,10 @@ pub enum AnnotEditError {
     AppearanceHasStates {
         id: ObjId,
     },
+    AnnotationNotFlattenable {
+        id: ObjId,
+        reason: crate::flatten_refusal::AnnotFlattenRefusalReason,
+    },
 }
 
 impl From<PageTreeError> for AnnotEditError {

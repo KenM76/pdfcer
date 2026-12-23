@@ -86,20 +86,21 @@ impl AnnotationsMut<'_> {
         quads: &[Quad],
         modified: Option<&str>,
     ) -> Result<TextMarkupRespan, EditError> {
-        if crate::encryption_gate::forbids(&self.session.core.base, &[PermissionBit::Annotate]) {
+        let s = &mut *self.inner.session;
+        if crate::encryption_gate::forbids(&s.core.base, &[PermissionBit::Annotate]) {
             return Err(EditError::DocumentEncrypted);
         }
-        self.session.check_certification_for_annotation()?;
-        let (target, _all) = self.session.locate_annotation(annot_id)?;
+        s.check_certification_for_annotation()?;
+        let (target, _all) = s.locate_annotation(annot_id)?;
         let subtype = String::from_utf8_lossy(&target.subtype).into_owned();
-        let Some(Object::Dict(current)) = self.session.value(annot_id) else {
+        let Some(Object::Dict(current)) = s.value(annot_id) else {
             return Err(EditError::NotADictionary {
                 id: annot_id,
                 key: "Subtype",
             });
         };
         let current = current.clone();
-        let original = annot_author::spec_from_dict(&self.session.graph(), &current)?;
+        let original = annot_author::spec_from_dict(&s.graph(), &current)?;
         let MarkupSpec::TextMarkup {
             kind,
             quads: old,
@@ -119,9 +120,8 @@ impl AnnotationsMut<'_> {
         }
         check_quads(annot_id, quads)?;
 
-        let options =
-            annot_author::AppearanceOptions::new(self.session.quad_point_order, None, false);
-        let was_pdfces = self.session.appearance_matches(
+        let options = annot_author::AppearanceOptions::new(s.quad_point_order, None, false);
+        let was_pdfces = s.appearance_matches(
             &current,
             &annot_author::build_appearance_opts(&original, &options).ap_content,
         );
@@ -132,11 +132,8 @@ impl AnnotationsMut<'_> {
         };
         let quads_before = old.len();
         let authored = annot_author::build_appearance_opts(&respanned, &options);
-        let mut regen = self
-            .session
-            .regenerate_markup_appearance(annot_id, &current, authored)?;
-        self.session
-            .keep_markup_source_keys(&current, &mut regen.updated, &Default::default());
+        let mut regen = s.regenerate_markup_appearance(annot_id, &current, authored)?;
+        s.keep_markup_source_keys(&current, &mut regen.updated, &Default::default());
         if let Some(m) = modified {
             regen
                 .updated
@@ -150,11 +147,10 @@ impl AnnotationsMut<'_> {
             rect_before: target.rect,
             rect_after: regen.rect_after,
             appearance: regen.appearance,
-            dropped: dropped_properties(&self.session.graph(), &current, was_pdfces, false),
+            dropped: dropped_properties(&s.graph(), &current, was_pdfces, false),
             mod_date_written: modified.is_some(),
         };
-        self.session
-            .commit_regenerated_markup(annot_id, regen, CommandKind::RespanTextMarkup);
+        s.commit_regenerated_markup(annot_id, regen, CommandKind::RespanTextMarkup);
         Ok(report)
     }
 }

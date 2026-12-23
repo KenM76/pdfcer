@@ -27,6 +27,9 @@ pdfcer-session.workspace = true
 pdfcer-dimension.workspace = true
 # Markup annotations snap and copy: page annotations and their hidden state.
 pdfcer-annot.workspace = true
+
+# Screen annotations embed their media file.
+pdfcer-attach.workspace = true
 # Markup geometry and colours read through the annotation author (Quad, Color).
 pdfcer-forms.workspace = true
 # Marker drawing builds a Sound spec, which carries 3D-annot sound data.

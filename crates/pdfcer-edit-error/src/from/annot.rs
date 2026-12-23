@@ -69,6 +69,9 @@ impl From<A> for EditError {
                 got,
             },
             A::AppearanceHasStates { id } => Self::AppearanceHasStates { id },
+            A::AnnotationNotFlattenable { id, reason } => {
+                Self::AnnotationNotFlattenable { id, reason }
+            }
         }
     }
 }

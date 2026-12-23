@@ -1,8 +1,8 @@
 //! Reordering annotations on a page.
 
-use crate::edit::*;
+use super::*;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Put a page's annotations — its `/Annots` array — in a new order,
     /// **moving the references and nothing else**, with three disclosed
     /// exceptions the standard's own `shall`s impose.
@@ -33,7 +33,7 @@ impl AnnotationsMut<'_> {
     ///
     /// [`crate::edit::PageOpsMut::reorder_pages`] takes indices because a page has no other
     /// stable name. Annotations do — and the index a shell holds is almost
-    /// never a raw `/Annots` index: [`crate::annot::page_annotations`] skips
+    /// never a raw `/Annots` index: [`pdfcer_annot::annot::page_annotations`] skips
     /// null and non-dictionary entries, so its positions and the array's
     /// diverge on exactly the malformed files where a wrong guess costs
     /// most. An id is checked against the array rather than trusted.
@@ -137,8 +137,8 @@ impl AnnotationsMut<'_> {
         &mut self,
         page_index: usize,
         new_order: &[ObjId],
-    ) -> Result<AnnotsReorder, EditError> {
+    ) -> Result<AnnotsReorder, H::Error> {
         pdfcer_annot::verbs::reorder_annotations(self.session, page_index, new_order)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 }

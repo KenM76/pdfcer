@@ -1,13 +1,13 @@
 //! Moving, copying and cutting annotations.
 
-use crate::edit::*;
+use super::*;
 
-impl<'a> Annotations<'a> {
+impl<H: AnnotHost> Annotations<'_, H> {
     /// **Copy a selection of ANNOTATIONS to a clipboard payload**
     /// (`Pass 120.4`).
     ///
     /// `annotation_indices` index the page's `/Annots` in document order —
-    /// the same order [`crate::annot::page_annotations`] returns and a shell
+    /// the same order [`pdfcer_annot::annot::page_annotations`] returns and a shell
     /// enumerates with. **A different address space from
     /// [`EditSession::copy_objects`]'**: an annotation is not content, so it has no
     /// paint-order index, which is why the two verbs cannot share one list.
@@ -21,14 +21,13 @@ impl<'a> Annotations<'a> {
         self,
         page_index: usize,
         annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
+    ) -> Result<crate::ObjectClip, H::Error> {
         self.session
-            .objects()
-            .copy_selection(page_index, &[], annotation_indices)
+            .copy_annotation_selection(page_index, annotation_indices)
     }
 }
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// **Cut annotations** — copy them to the clipboard and remove them, as
     /// ONE undo entry (`Pass 168.0`).
     ///
@@ -50,10 +49,9 @@ impl AnnotationsMut<'_> {
         &mut self,
         page_index: usize,
         annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
+    ) -> Result<crate::ObjectClip, H::Error> {
         self.session
-            .objects_mut()
-            .cut_selection(page_index, &[], annotation_indices)
+            .cut_annotation_selection(page_index, annotation_indices)
     }
 
     /// Translate an annotation by `(dx, dy)` in default user space
@@ -110,7 +108,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a target
+    /// [`AnnotEditError::DocumentEncrypted`], the certification gate, a target
     /// that is not an annotation, an annotation with no `/Rect` to move, and
     /// the two routing refusals above.
     pub fn move_annotation(
@@ -118,8 +116,8 @@ impl AnnotationsMut<'_> {
         annot_id: ObjId,
         dx: f64,
         dy: f64,
-    ) -> Result<AnnotationMove, EditError> {
+    ) -> Result<AnnotationMove, H::Error> {
         pdfcer_annot::verbs::move_annotation(self.session, annot_id, dx, dy, super::is_ce_dimension)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 }

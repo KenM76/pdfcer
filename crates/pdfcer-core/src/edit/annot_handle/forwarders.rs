@@ -11,7 +11,7 @@ use crate::vector::MarkupSnapGeometry;
 // Deprecated forwarders: counted by `tools/check-forwarders.py`, not by the
 // type-size gate.
 impl EditSession {
-    /// Forwarder for [`Annotations::copy_annotations`].
+    /// Forwarder for [`Annotations::copy_annotations`](pdfcer_vector::verbs::annot_handle::Annotations::copy_annotations).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations().copy_annotations`; forwarder: gui"
@@ -25,7 +25,7 @@ impl EditSession {
             .copy_annotations(page_index, annotation_indices)
     }
 
-    /// Forwarder for [`AnnotationsMut::cut_annotations`].
+    /// Forwarder for [`AnnotationsMut::cut_annotations`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::cut_annotations).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().cut_annotations`; forwarder: gui"
@@ -39,7 +39,7 @@ impl EditSession {
             .cut_annotations(page_index, annotation_indices)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_markup`].
+    /// Forwarder for [`AnnotationsMut::add_markup`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_markup).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_markup`; forwarder: gui"
@@ -48,7 +48,7 @@ impl EditSession {
         self.annotations_mut().add_markup(page_index, spec)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_markup_with`].
+    /// Forwarder for [`AnnotationsMut::add_markup_with`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_markup_with).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_markup_with`; forwarder: gui"
@@ -63,7 +63,7 @@ impl EditSession {
             .add_markup_with(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_markup_as_content`].
+    /// Forwarder for [`AnnotationsMut::add_markup_as_content`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_markup_as_content).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_markup_as_content`; forwarder: gui"
@@ -78,7 +78,7 @@ impl EditSession {
             .add_markup_as_content(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_file_attachment_annotation`].
+    /// Forwarder for [`AnnotationsMut::add_file_attachment_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_file_attachment_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_file_attachment_annotation`; forwarder: gui"
@@ -93,7 +93,7 @@ impl EditSession {
             .add_file_attachment_annotation(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_sound_annotation`].
+    /// Forwarder for [`AnnotationsMut::add_sound_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_sound_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_sound_annotation`; forwarder: gui"
@@ -108,7 +108,7 @@ impl EditSession {
             .add_sound_annotation(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_screen_annotation`].
+    /// Forwarder for [`AnnotationsMut::add_screen_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_screen_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_screen_annotation`; forwarder: gui"
@@ -123,7 +123,7 @@ impl EditSession {
             .add_screen_annotation(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_caret_annotation`].
+    /// Forwarder for [`AnnotationsMut::add_caret_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_caret_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_caret_annotation`; forwarder: gui"
@@ -138,7 +138,7 @@ impl EditSession {
             .add_caret_annotation(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::rotate_annotation`].
+    /// Forwarder for [`AnnotationsMut::rotate_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::rotate_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().rotate_annotation`; forwarder: gui"
@@ -153,7 +153,7 @@ impl EditSession {
             .rotate_annotation(annot_id, anchor, degrees)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_annotation_rotation`].
+    /// Forwarder for [`AnnotationsMut::set_annotation_rotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_annotation_rotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_annotation_rotation`; forwarder: gui"
@@ -168,7 +168,7 @@ impl EditSession {
             .set_annotation_rotation(annot_id, anchor, degrees)
     }
 
-    /// Forwarder for [`AnnotationsMut::resize_annotation`].
+    /// Forwarder for [`AnnotationsMut::resize_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::resize_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().resize_annotation`; forwarder: gui"
@@ -185,7 +185,7 @@ impl EditSession {
             .resize_annotation(annot_id, anchor, sx, sy, opts)
     }
 
-    /// Forwarder for [`AnnotationsMut::reorder_annotations`].
+    /// Forwarder for [`AnnotationsMut::reorder_annotations`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::reorder_annotations).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().reorder_annotations`; forwarder: gui"
@@ -199,7 +199,7 @@ impl EditSession {
             .reorder_annotations(page_index, new_order)
     }
 
-    /// Forwarder for [`AnnotationsMut::move_annotation`].
+    /// Forwarder for [`AnnotationsMut::move_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::move_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().move_annotation`; forwarder: gui"
@@ -213,7 +213,7 @@ impl EditSession {
         self.annotations_mut().move_annotation(annot_id, dx, dy)
     }
 
-    /// Forwarder for [`AnnotationsMut::delete_annotation`].
+    /// Forwarder for [`AnnotationsMut::delete_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::delete_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().delete_annotation`; forwarder: gui"
@@ -222,7 +222,7 @@ impl EditSession {
         self.annotations_mut().delete_annotation(annot_id)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_markup_note`].
+    /// Forwarder for [`AnnotationsMut::set_markup_note`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_markup_note).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_markup_note`; forwarder: gui"
@@ -235,7 +235,7 @@ impl EditSession {
         self.annotations_mut().set_markup_note(annot_id, note)
     }
 
-    /// Forwarder for [`AnnotationsMut::clear_markup_note`].
+    /// Forwarder for [`AnnotationsMut::clear_markup_note`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::clear_markup_note).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().clear_markup_note`; forwarder: gui"
@@ -244,7 +244,7 @@ impl EditSession {
         self.annotations_mut().clear_markup_note(annot_id)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_review_state`].
+    /// Forwarder for [`AnnotationsMut::add_review_state`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_review_state).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_review_state`; forwarder: gui"
@@ -260,7 +260,7 @@ impl EditSession {
             .add_review_state(target_id, state, author, modified)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_reply`].
+    /// Forwarder for [`AnnotationsMut::add_reply`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_reply).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_reply`; forwarder: gui"
@@ -273,7 +273,7 @@ impl EditSession {
         self.annotations_mut().add_reply(parent_id, note)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_text_annot_style`].
+    /// Forwarder for [`AnnotationsMut::set_text_annot_style`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_text_annot_style).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_text_annot_style`; forwarder: gui"
@@ -286,7 +286,7 @@ impl EditSession {
         self.annotations_mut().set_text_annot_style(annot_id, style)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_stamp_label`].
+    /// Forwarder for [`AnnotationsMut::set_stamp_label`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_stamp_label).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_stamp_label`; forwarder: gui"
@@ -299,7 +299,7 @@ impl EditSession {
         self.annotations_mut().set_stamp_label(annot_id, label)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_annotation_flags`].
+    /// Forwarder for [`AnnotationsMut::set_annotation_flags`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_annotation_flags).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_annotation_flags`; forwarder: gui"
@@ -312,7 +312,7 @@ impl EditSession {
         self.annotations_mut().set_annotation_flags(annot_id, flags)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_annotation_open`].
+    /// Forwarder for [`AnnotationsMut::set_annotation_open`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_annotation_open).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_annotation_open`; forwarder: gui"
@@ -325,7 +325,7 @@ impl EditSession {
         self.annotations_mut().set_annotation_open(annot_id, open)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_markup_style`].
+    /// Forwarder for [`AnnotationsMut::set_markup_style`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_markup_style).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_markup_style`; forwarder: gui"
@@ -338,7 +338,7 @@ impl EditSession {
         self.annotations_mut().set_markup_style(annot_id, style)
     }
 
-    /// Forwarder for [`Annotations::stamp_label_parameters`].
+    /// Forwarder for [`Annotations::stamp_label_parameters`](pdfcer_vector::verbs::annot_handle::Annotations::stamp_label_parameters).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations().stamp_label_parameters`; forwarder: gui"
@@ -350,7 +350,7 @@ impl EditSession {
         self.annotations().stamp_label_parameters(annot_id)
     }
 
-    /// Forwarder for [`Annotations::annotation_deletion_preview`].
+    /// Forwarder for [`Annotations::annotation_deletion_preview`](pdfcer_vector::verbs::annot_handle::Annotations::annotation_deletion_preview).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations().annotation_deletion_preview`; forwarder: gui"
@@ -362,7 +362,7 @@ impl EditSession {
         self.annotations().annotation_deletion_preview(annot_id)
     }
 
-    /// Forwarder for [`Annotations::annotation_deletion_refusal`].
+    /// Forwarder for [`Annotations::annotation_deletion_refusal`](pdfcer_vector::verbs::annot_handle::Annotations::annotation_deletion_refusal).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations().annotation_deletion_refusal`; forwarder: gui"
@@ -371,7 +371,7 @@ impl EditSession {
         self.annotations().annotation_deletion_refusal()
     }
 
-    /// Forwarder for [`AnnotationsMut::add_text_annotation`].
+    /// Forwarder for [`AnnotationsMut::add_text_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_text_annotation).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_text_annotation`; forwarder: gui"
@@ -384,7 +384,7 @@ impl EditSession {
         self.annotations_mut().add_text_annotation(page_index, spec)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_text_annotation_with`].
+    /// Forwarder for [`AnnotationsMut::add_text_annotation_with`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_text_annotation_with).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_text_annotation_with`; forwarder: gui"
@@ -399,7 +399,7 @@ impl EditSession {
             .add_text_annotation_with(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::add_text_annotation_reporting`].
+    /// Forwarder for [`AnnotationsMut::add_text_annotation_reporting`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_text_annotation_reporting).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().add_text_annotation_reporting`; forwarder: gui"
@@ -414,7 +414,7 @@ impl EditSession {
             .add_text_annotation_reporting(page_index, spec, options)
     }
 
-    /// Forwarder for [`AnnotationsMut::flatten_annotations`].
+    /// Forwarder for [`AnnotationsMut::flatten_annotations`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::flatten_annotations).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().flatten_annotations`; forwarder: gui"
@@ -427,7 +427,7 @@ impl EditSession {
         self.annotations_mut().flatten_annotations(page_index, ids)
     }
 
-    /// Forwarder for [`Annotations::annotation_flatten_refusals`].
+    /// Forwarder for [`Annotations::annotation_flatten_refusals`](pdfcer_vector::verbs::annot_handle::Annotations::annotation_flatten_refusals).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations().annotation_flatten_refusals`; forwarder: gui"
@@ -439,7 +439,7 @@ impl EditSession {
         self.annotations().annotation_flatten_refusals(page_index)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_annotation_layer`].
+    /// Forwarder for [`AnnotationsMut::set_annotation_layer`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_annotation_layer).
     #[deprecated(
         since = "0.194.0",
         note = "use `annotations_mut().set_annotation_layer`; forwarder: gui"

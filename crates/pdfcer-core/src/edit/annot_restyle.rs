@@ -17,7 +17,7 @@ impl<'a> Annotations<'a> {
     /// [`EditError::StylePropertyNotApplicable`] for a subtype outside
     /// [`MARKER_SUBTYPES`].
     pub fn marker_color(self, annot_id: ObjId) -> Result<MarkerColor, EditError> {
-        Ok(verbs::marker_color(&self.session.core, annot_id)?)
+        Ok(verbs::marker_color(&self.inner.session.core, annot_id)?)
     }
 }
 
@@ -47,7 +47,11 @@ impl AnnotationsMut<'_> {
         annot_id: ObjId,
         opacity: StyleEdit<f64>,
     ) -> Result<AnnotOpacityChange, EditError> {
-        Ok(verbs::set_annot_opacity(self.session, annot_id, opacity)?)
+        Ok(verbs::set_annot_opacity(
+            self.inner.session,
+            annot_id,
+            opacity,
+        )?)
     }
 
     /// Recolour a **marker** annotation — `/Caret` (§12.5.6.11),
@@ -78,6 +82,10 @@ impl AnnotationsMut<'_> {
         annot_id: ObjId,
         style: &MarkerStyle,
     ) -> Result<MarkerStyleChange, EditError> {
-        Ok(verbs::set_marker_style(self.session, annot_id, style)?)
+        Ok(verbs::set_marker_style(
+            self.inner.session,
+            annot_id,
+            style,
+        )?)
     }
 }

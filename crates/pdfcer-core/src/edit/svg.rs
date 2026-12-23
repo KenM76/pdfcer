@@ -110,8 +110,10 @@ impl AnnotationsMut<'_> {
         options: &MarkupOptions,
     ) -> Result<PlacedSvg, EditError> {
         options.validate()?;
-        self.session.on_layer_if(page_index, options.layer, |s| {
-            s.stamp_svg(page_index, rect, svg, options)
-        })
+        self.inner
+            .session
+            .on_layer_if(page_index, options.layer, |s| {
+                s.stamp_svg(page_index, rect, svg, options)
+            })
     }
 }

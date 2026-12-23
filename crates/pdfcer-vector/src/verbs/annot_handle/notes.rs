@@ -1,8 +1,8 @@
 //! Notes, replies, review states and stamp labels on markup annotations.
 
-use crate::edit::*;
+use super::*;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Write a note (`/Contents`, and optionally `/T` and `/M`) onto an
     /// annotation that **already exists** (`Pass 154.0`).
     ///
@@ -69,7 +69,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a
+    /// [`AnnotEditError::DocumentEncrypted`], the certification gate, a
     /// non-existent or non-annotation target, a ce dimension or widget
     /// (refused by name — both have verbs that own their text),
     /// [`EditError::AnnotationContentsLocked`] if the annotation carries
@@ -80,9 +80,9 @@ impl AnnotationsMut<'_> {
         &mut self,
         annot_id: ObjId,
         note: &MarkupNote,
-    ) -> Result<MarkupNoteChange, EditError> {
+    ) -> Result<MarkupNoteChange, H::Error> {
         note.validate()?;
-        self.session.write_markup_note(annot_id, Some(note))
+        ma::write_markup_note(self.session, annot_id, Some(note)).map_err(H::Error::from)
     }
 
     /// Remove an annotation's note entirely — `/Contents`, `/T` and `/M`
@@ -101,8 +101,8 @@ impl AnnotationsMut<'_> {
     /// # Errors
     ///
     /// The same set as [`Self::set_markup_note`], minus the date check.
-    pub fn clear_markup_note(&mut self, annot_id: ObjId) -> Result<MarkupNoteChange, EditError> {
-        self.session.write_markup_note(annot_id, None)
+    pub fn clear_markup_note(&mut self, annot_id: ObjId) -> Result<MarkupNoteChange, H::Error> {
+        ma::write_markup_note(self.session, annot_id, None).map_err(H::Error::from)
     }
 
     /// Record a **review status** on an annotation — a `/Text` annotation
@@ -167,7 +167,7 @@ impl AnnotationsMut<'_> {
     ///
     /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
     ///   [`EditError::AnnotationIsCeDimension`] — as for [`Self::add_reply`].
-    /// - [`EditError::DocumentEncrypted`], the certification gate and the
+    /// - [`AnnotEditError::DocumentEncrypted`], the certification gate and the
     ///   allocation guards, as for every authoring verb.
     pub fn add_review_state(
         &mut self,
@@ -175,7 +175,7 @@ impl AnnotationsMut<'_> {
         state: ReviewState,
         author: &str,
         modified: Option<&str>,
-    ) -> Result<ReviewStateAdded, EditError> {
+    ) -> Result<ReviewStateAdded, H::Error> {
         // A state annotation IS a reply that carries two more keys, so it
         // goes through the reply verb's placement, guards and page
         // resolution rather than a second copy of them -- and through the
@@ -190,7 +190,8 @@ impl AnnotationsMut<'_> {
         // `/Contents` is deliberately EMPTY. A status is not a comment, and
         // inventing "Accepted" as the body would put a sentence in the
         // operator's comment list that the operator never wrote.
-        let added = self.session.add_reply_with(
+        let added = ma::add_reply_with(
+            self.session,
             attached_to,
             &note,
             &[
@@ -209,7 +210,7 @@ impl AnnotationsMut<'_> {
             state_id: added.reply_id,
             target_id,
             attached_to,
-            chain_depth: chain_depth + 1,
+            chain_depth: chain_depth.saturating_add(1),
             state,
         })
     }
@@ -220,8 +221,8 @@ impl AnnotationsMut<'_> {
     /// # The gap
     ///
     /// `pdfcer-gui`, 2026-09-05: *"we can read a comment thread and cannot
-    /// add to it."* [`crate::annot::Annotation::in_reply_to`] and
-    /// [`crate::annot::Annotation::reply_type`] have modelled the two keys
+    /// add to it."* [`pdfcer_annot::annot::Annotation::in_reply_to`] and
+    /// [`pdfcer_annot::annot::Annotation::reply_type`] have modelled the two keys
     /// since `Pass 38.5`, and nothing could write them — so a Comments panel
     /// could display a conversation and not continue one.
     ///
@@ -265,7 +266,7 @@ impl AnnotationsMut<'_> {
     /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension is pdfcer's
     ///   own construct, not a comment, and a reply to one would be a comment
     ///   thread hung off a measurement.
-    /// - [`EditError::DocumentEncrypted`], the certification gate,
+    /// - [`AnnotEditError::DocumentEncrypted`], the certification gate,
     ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
     ///   [`EditError::ObjectNumbersExhausted`] — as for every authoring verb.
     /// - [`EditError::MarkupDateMalformed`] — the note's own validation.
@@ -273,8 +274,8 @@ impl AnnotationsMut<'_> {
         &mut self,
         parent_id: ObjId,
         note: &MarkupNote,
-    ) -> Result<ReplyAdded, EditError> {
-        self.session.add_reply_with(parent_id, note, &[])
+    ) -> Result<ReplyAdded, H::Error> {
+        ma::add_reply_with(self.session, parent_id, note, &[]).map_err(H::Error::from)
     }
 
     /// Replace the words on a placed `/Stamp`'s face, keeping its colour,
@@ -297,7 +298,7 @@ impl AnnotationsMut<'_> {
         &mut self,
         annot_id: ObjId,
         label: &str,
-    ) -> Result<TextAnnotStyleChange, EditError> {
+    ) -> Result<TextAnnotStyleChange, H::Error> {
         self.set_text_annot_style(
             annot_id,
             &TextAnnotStyle {

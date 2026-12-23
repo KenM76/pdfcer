@@ -1,9 +1,9 @@
 //! Restyling markup and note annotations.
 
-use crate::edit::*;
-use pdfcer_vector::verbs::markup_style;
+use super::*;
+use crate::verbs::markup_style;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Restyle an existing **text-bearing** annotation — a sticky note's
     /// icon and colour, a stamp's or free text's colour — keeping its object
     /// identity.
@@ -35,7 +35,7 @@ impl AnnotationsMut<'_> {
     /// - [`EditError::MarkupSpec`] — the subtype is not text-bearing, or its
     ///   spec cannot be read back (`text_spec_from_dict`'s refusals).
     /// - [`EditError::VariableText`] — the amended spec cannot be laid out.
-    /// - [`EditError::DocumentEncrypted`], the certification gate,
+    /// - [`AnnotEditError::DocumentEncrypted`], the certification gate,
     ///   [`EditError::NotADictionary`], [`EditError::AppearanceHasStates`],
     ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
     ///   [`EditError::AnnotationLocked`] — as for [`Self::set_markup_style`].
@@ -43,8 +43,8 @@ impl AnnotationsMut<'_> {
         &mut self,
         annot_id: ObjId,
         style: &TextAnnotStyle,
-    ) -> Result<TextAnnotStyleChange, EditError> {
-        markup_style::set_text_annot_style(self.session, annot_id, style).map_err(EditError::from)
+    ) -> Result<TextAnnotStyleChange, H::Error> {
+        markup_style::set_text_annot_style(self.session, annot_id, style).map_err(H::Error::from)
     }
 
     /// Restyle an **existing** markup annotation in place, keeping its
@@ -130,7 +130,7 @@ impl AnnotationsMut<'_> {
     ///   `Stamp`, `Widget`, `Link`, …) or geometry pdfcer will not guess.
     /// - [`EditError::AppearanceHasStates`] — an `/AS`-selected `/AP`.
     /// - [`EditError::AnnotationLocked`] — §12.5.3 Table 165 bit 8.
-    /// - [`EditError::DocumentEncrypted`],
+    /// - [`AnnotEditError::DocumentEncrypted`],
     ///   [`EditError::CertificationForbidsChange`],
     ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`] (only on
     ///   the two paths that create an object),
@@ -140,9 +140,8 @@ impl AnnotationsMut<'_> {
         &mut self,
         annot_id: ObjId,
         style: &MarkupStyle,
-    ) -> Result<MarkupStyleChange, EditError> {
-        let order = self.session.quad_point_order;
-        markup_style::set_markup_style(self.session, order, annot_id, style)
-            .map_err(EditError::from)
+    ) -> Result<MarkupStyleChange, H::Error> {
+        let order = self.session.quad_point_order();
+        markup_style::set_markup_style(self.session, order, annot_id, style).map_err(H::Error::from)
     }
 }

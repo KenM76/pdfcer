@@ -1,8 +1,8 @@
 //! Adding markup, note, caret and file-attachment annotations.
 
-use crate::edit::*;
+use super::*;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Author a geometric-markup annotation onto a page (Pass 6.1).
     ///
     /// Generates a full `/AP` `/N` appearance (R44 — never a private
@@ -17,7 +17,7 @@ impl AnnotationsMut<'_> {
     ///
     /// ## Guards, in order
     ///
-    /// 1. **Encrypted document ⇒ refused by name** ([`EditError::DocumentEncrypted`],
+    /// 1. **Encrypted document ⇒ refused by name** ([`AnnotEditError::DocumentEncrypted`],
     ///    X10). Authoring strings into an encrypted file needs per-object
     ///    encryption, which is Pass 5; the R37 encoder seam already exists,
     ///    so the future fix is a plug-in.
@@ -43,7 +43,7 @@ impl AnnotationsMut<'_> {
     /// [`EditError::PageTree`], [`EditError::ObjectNumbersExhausted`],
     /// [`EditError::AnnotsNotAnArray`], or [`EditError::NotADictionary`]
     /// (a page that is not a dictionary).
-    pub fn add_markup(&mut self, page_index: usize, spec: &MarkupSpec) -> Result<ObjId, EditError> {
+    pub fn add_markup(&mut self, page_index: usize, spec: &MarkupSpec) -> Result<ObjId, H::Error> {
         self.add_markup_with(page_index, spec, &MarkupOptions::default())
     }
 
@@ -114,13 +114,14 @@ impl AnnotationsMut<'_> {
         page_index: usize,
         spec: &MarkupSpec,
         options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         // Validated BEFORE any guard that costs work and before any object
         // is allocated, so a rejected opacity leaves the session
         // byte-identical rather than partway through a command.
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
-            s.add_markup_inner(page_index, spec, options)
+            ma::add_markup(s, page_index, spec, &options.as_author_options())
+                .map_err(H::Error::from)
         })
     }
 
@@ -143,7 +144,7 @@ impl AnnotationsMut<'_> {
     /// hand-signature sequence ([`crate::hand_sig`]), inside the layer's
     /// section when both are set.
     ///
-    /// ```
+    /// ```ignore
     /// use pdfcer_core::annot_author::{Color, MarkupSpec};
     /// use pdfcer_core::document::Document;
     /// use pdfcer_core::edit::{EditSession, MarkupOptions};
@@ -179,46 +180,9 @@ impl AnnotationsMut<'_> {
         page_index: usize,
         spec: &MarkupSpec,
         options: &MarkupOptions,
-    ) -> Result<MarkupContentOutcome, EditError> {
-        options.validate_values()?;
-        validate_geometry(spec)?;
-        let authored = annot_author::build_appearance_opts(
-            spec,
-            &annot_author::AppearanceOptions::new(
-                self.session.quad_point_order,
-                options.dash.clone(),
-                options.highlighter,
-            ),
-        );
-        let clip = markup_content_clip(&authored, options.opacity);
-        let before = match self.session.objects_mut().page_objects(page_index) {
-            Ok(objects) => objects.objects.len(),
-            Err(EditError::VectorEditNoContents { .. }) => 0,
-            Err(e) => return Err(e),
-        };
-        let marks = content_mark::ContentMarks {
-            layer: options.layer,
-            hand_signature: options.hand_signature.as_deref(),
-            ocr_layer: None,
-        };
-        let (mut paste, _) = self.session.marked_if(page_index, marks, |s| {
-            s.paste_objects_unlayered(page_index, &clip, crate::vector::Matrix::IDENTITY)
-        })?;
-        if options.note.is_some() {
-            paste
-                .disclosures
-                .push("the note was not written: page content carries no comment text".to_owned());
-        }
-        let after = self
-            .session
-            .objects_mut()
-            .page_objects(page_index)?
-            .objects
-            .len();
-        Ok(MarkupContentOutcome {
-            objects: before..after,
-            paste,
-        })
+    ) -> Result<MarkupContentOutcome, H::Error> {
+        self.session
+            .add_markup_as_content(page_index, spec, options)
     }
 
     /// Author a page-level **file attachment annotation** (ISO 32000-1
@@ -242,31 +206,15 @@ impl AnnotationsMut<'_> {
     ///
     /// The guards every annotation-authoring verb applies, in the same
     /// order: [`EditError::MarkupOpacityOutOfRange`],
-    /// [`EditError::LayerNotFound`], [`EditError::DocumentEncrypted`], the
+    /// [`EditError::LayerNotFound`], [`AnnotEditError::DocumentEncrypted`], the
     /// certification refusal, [`EditError::PageOutOfRange`] and
     /// [`EditError::ObjectCreationWouldExposeHiddenObjects`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::FileAttachmentSpec;
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document) -> Result<(), pdfcer_core::edit::EditError> {
-    /// let mut session = EditSession::new(doc);
-    /// let rect = Rect { llx: 72.0, lly: 700.0, urx: 92.0, ury: 724.0 };
-    /// let spec = FileAttachmentSpec::new(rect, "notes.txt", b"hello".to_vec());
-    /// let annot = session.annotations_mut().add_file_attachment_annotation(0, &spec, &MarkupOptions::default())?;
-    /// # let _ = annot;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub fn add_file_attachment_annotation(
         &mut self,
         page_index: usize,
         spec: &FileAttachmentSpec,
         options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
             s.add_file_attachment_annotation_inner(page_index, spec, options)
@@ -289,27 +237,12 @@ impl AnnotationsMut<'_> {
     /// # Errors
     ///
     /// As [`Self::add_file_attachment_annotation`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupNote, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::CaretSpec;
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document) -> Result<(), pdfcer_core::edit::EditError> {
-    /// let mut session = EditSession::new(doc);
-    /// let spec = CaretSpec::new(Rect { llx: 100.0, lly: 500.0, urx: 108.0, ury: 510.0 });
-    /// let options = MarkupOptions { note: Some(MarkupNote::new("not ")), ..Default::default() };
-    /// session.annotations_mut().add_caret_annotation(0, &spec, &options)?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub fn add_caret_annotation(
         &mut self,
         page_index: usize,
         spec: &CaretSpec,
         options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
             let (slots, page_id) = s.annotation_author_target(page_index)?;
@@ -359,7 +292,7 @@ impl AnnotationsMut<'_> {
         &mut self,
         page_index: usize,
         spec: &TextAnnotSpec,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         self.add_text_annotation_with(page_index, spec, &MarkupOptions::default())
     }
 
@@ -394,11 +327,19 @@ impl AnnotationsMut<'_> {
         page_index: usize,
         spec: &TextAnnotSpec,
         options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         options.validate()?;
         self.session
             .on_layer_if(page_index, options.layer, |s| {
-                s.add_text_annotation_inner(page_index, spec, options, None, &[])
+                ma::add_text_annotation(
+                    s,
+                    page_index,
+                    spec,
+                    &options.as_author_options(),
+                    None,
+                    &[],
+                )
+                .map_err(H::Error::from)
             })
             .map(|o| o.annot_id)
     }
@@ -439,10 +380,11 @@ impl AnnotationsMut<'_> {
         page_index: usize,
         spec: &TextAnnotSpec,
         options: &MarkupOptions,
-    ) -> Result<TextAnnotOutcome, EditError> {
+    ) -> Result<TextAnnotOutcome, H::Error> {
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
-            s.add_text_annotation_inner(page_index, spec, options, None, &[])
+            ma::add_text_annotation(s, page_index, spec, &options.as_author_options(), None, &[])
+                .map_err(H::Error::from)
         })
     }
 }

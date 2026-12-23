@@ -1,9 +1,9 @@
 //! Adding sound and screen annotations.
 
-use crate::edit::*;
+use super::*;
 use pdfcer_attach::embed::embedded_file_objects;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Author a **sound annotation** (ISO 32000-1 §12.5.6.16, Table 185) on
     /// page `page_index`: an icon that plays `spec.sound`. One undo entry.
     ///
@@ -18,35 +18,19 @@ impl AnnotationsMut<'_> {
     /// # Errors
     ///
     /// As [`Self::add_file_attachment_annotation`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::SoundSpec;
-    /// # use pdfcer_core::sound::{SoundData, WavImportOptions};
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document, wav: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
-    /// let mut session = EditSession::new(doc);
-    /// let import = SoundData::from_wav(wav, &WavImportOptions::default())?;
-    /// let rect = Rect { llx: 72.0, lly: 700.0, urx: 92.0, ury: 720.0 };
-    /// session.annotations_mut().add_sound_annotation(0, &SoundSpec::new(rect, import.sound), &MarkupOptions::default())?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub fn add_sound_annotation(
         &mut self,
         page_index: usize,
         spec: &SoundSpec,
         options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
             let (slots, page_id) = s.annotation_author_target(page_index)?;
             let (annot_id, mut annot, ap_write) =
                 s.stage_authored_icon(annot_author::sound(spec), page_id, options)?;
             let sound_id = ObjId::new(s.alloc_number()?, 0);
-            let encoded = crate::filters::flate::encode(&spec.sound.samples);
+            let encoded = pdfcer_model::filters::flate::encode(&spec.sound.samples);
             let mut dict = spec.sound.stream_dict();
             dict.insert(
                 Name::from(b"Filter"),
@@ -107,27 +91,12 @@ impl AnnotationsMut<'_> {
     /// # Errors
     ///
     /// As [`Self::add_file_attachment_annotation`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, MarkupOptions}};
-    /// # use pdfcer_core::annot_author::ScreenSpec;
-    /// # use pdfcer_core::page_tree::Rect;
-    /// # fn demo(doc: Document, mp4: Vec<u8>) -> Result<(), pdfcer_core::edit::EditError> {
-    /// let mut session = EditSession::new(doc);
-    /// let rect = Rect { llx: 72.0, lly: 500.0, urx: 392.0, ury: 680.0 };
-    /// let spec = ScreenSpec::new(rect, "clip.mp4", "video/mp4", mp4);
-    /// session.annotations_mut().add_screen_annotation(0, &spec, &MarkupOptions::default())?;
-    /// # Ok(())
-    /// # }
-    /// ```
     pub fn add_screen_annotation(
         &mut self,
         page_index: usize,
         spec: &ScreenSpec,
         options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
+    ) -> Result<ObjId, H::Error> {
         add_screen_annotation(self.session, page_index, spec, options)
     }
 }
@@ -146,12 +115,12 @@ fn embed_screen_file(core: &mut SessionCore, spec: &ScreenSpec, file_id: ObjId) 
     (file_stream, filespec)
 }
 
-fn add_screen_annotation(
-    this: &mut EditSession,
+fn add_screen_annotation<H: AnnotHost>(
+    this: &mut H,
     page_index: usize,
     spec: &ScreenSpec,
     options: &MarkupOptions,
-) -> Result<ObjId, EditError> {
+) -> Result<ObjId, H::Error> {
     options.validate()?;
     this.on_layer_if(page_index, options.layer, |s| {
         let (slots, page_id) = s.annotation_author_target(page_index)?;
@@ -165,41 +134,11 @@ fn add_screen_annotation(
         let clip_id = ObjId::new(s.alloc_number()?, 0);
         let spec_id = ObjId::new(s.alloc_number()?, 0);
         let file_id = ObjId::new(s.alloc_number()?, 0);
-        let (file_stream, filespec) = embed_screen_file(&mut s.core, spec, file_id);
+        let (file_stream, filespec) = embed_screen_file(s.core_mut(), spec, file_id);
         let clip_name = Object::String(encode_text_string(&spec.file_name));
 
-        let mut perms = Dict::new();
-        perms.insert(
-            Name::from(b"Type"),
-            Object::Name(Name::from(b"MediaPermissions")),
-        );
-        perms.insert(
-            Name::from(b"TF"),
-            Object::String(spec.temp_access.as_bytes().to_vec()),
-        );
-        let mut clip = Dict::new();
-        clip.insert(Name::from(b"Type"), Object::Name(Name::from(b"MediaClip")));
-        clip.insert(Name::from(b"S"), Object::Name(Name::from(b"MCD")));
-        clip.insert(Name::from(b"N"), clip_name.clone());
-        clip.insert(
-            Name::from(b"CT"),
-            Object::String(spec.content_type.as_bytes().to_vec()),
-        );
-        clip.insert(Name::from(b"D"), Object::Reference(spec_id));
-        clip.insert(Name::from(b"P"), Object::Dict(perms));
-
-        let mut rendition = Dict::new();
-        rendition.insert(Name::from(b"Type"), Object::Name(Name::from(b"Rendition")));
-        rendition.insert(Name::from(b"S"), Object::Name(Name::from(b"MR")));
-        rendition.insert(Name::from(b"N"), clip_name);
-        rendition.insert(Name::from(b"C"), Object::Reference(clip_id));
-
-        let mut action = Dict::new();
-        action.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
-        action.insert(Name::from(b"S"), Object::Name(Name::from(b"Rendition")));
-        action.insert(Name::from(b"OP"), Object::Integer(0));
-        action.insert(Name::from(b"AN"), Object::Reference(annot_id));
-        action.insert(Name::from(b"R"), Object::Reference(rendition_id));
+        let (clip, rendition, action) =
+            screen_dicts(spec, clip_name, [annot_id, rendition_id, clip_id, spec_id]);
         match spec.trigger {
             annot_author::ScreenTrigger::Click => {
                 annot.insert(Name::from(b"A"), Object::Dict(action));
@@ -235,4 +174,43 @@ fn add_screen_annotation(
         });
         Ok(annot_id)
     })
+}
+
+/// The `/MediaClip`, `/Rendition` and `/Rendition` action dictionaries of a
+/// screen annotation, linked by `[annot, rendition, clip, spec]` ids.
+fn screen_dicts(spec: &ScreenSpec, clip_name: Object, ids: [ObjId; 4]) -> (Dict, Dict, Dict) {
+    let [annot_id, rendition_id, clip_id, spec_id] = ids;
+    let mut perms = Dict::new();
+    perms.insert(
+        Name::from(b"Type"),
+        Object::Name(Name::from(b"MediaPermissions")),
+    );
+    perms.insert(
+        Name::from(b"TF"),
+        Object::String(spec.temp_access.as_bytes().to_vec()),
+    );
+    let mut clip = Dict::new();
+    clip.insert(Name::from(b"Type"), Object::Name(Name::from(b"MediaClip")));
+    clip.insert(Name::from(b"S"), Object::Name(Name::from(b"MCD")));
+    clip.insert(Name::from(b"N"), clip_name.clone());
+    clip.insert(
+        Name::from(b"CT"),
+        Object::String(spec.content_type.as_bytes().to_vec()),
+    );
+    clip.insert(Name::from(b"D"), Object::Reference(spec_id));
+    clip.insert(Name::from(b"P"), Object::Dict(perms));
+
+    let mut rendition = Dict::new();
+    rendition.insert(Name::from(b"Type"), Object::Name(Name::from(b"Rendition")));
+    rendition.insert(Name::from(b"S"), Object::Name(Name::from(b"MR")));
+    rendition.insert(Name::from(b"N"), clip_name);
+    rendition.insert(Name::from(b"C"), Object::Reference(clip_id));
+
+    let mut action = Dict::new();
+    action.insert(Name::from(b"Type"), Object::Name(Name::from(b"Action")));
+    action.insert(Name::from(b"S"), Object::Name(Name::from(b"Rendition")));
+    action.insert(Name::from(b"OP"), Object::Integer(0));
+    action.insert(Name::from(b"AN"), Object::Reference(annot_id));
+    action.insert(Name::from(b"R"), Object::Reference(rendition_id));
+    (clip, rendition, action)
 }

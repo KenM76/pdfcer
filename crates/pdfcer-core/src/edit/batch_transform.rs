@@ -88,7 +88,7 @@ fn distinct<T: Clone>(items: &[T], id: impl Fn(&T) -> ObjId) -> Vec<T> {
 
 impl AnnotationsMut<'_> {
     /// **Scale several annotations** about one `anchor` by `(sx, sy)` as ONE
-    /// undo entry: the multi-selection form of [`Self::resize_annotation`],
+    /// undo entry: the multi-selection form of [`resize_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::resize_annotation),
     /// with that verb's rules for each member.
     ///
     /// Each target carries its own [`ResizeOptions`] (a stamp's options
@@ -111,7 +111,8 @@ impl AnnotationsMut<'_> {
         sy: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
         let targets = distinct(targets, |t| t.0);
-        self.session
+        self.inner
+            .session
             .each_kept(&targets, CommandKind::ResizeAnnotation, |s, &(id, opts)| {
                 (
                     id,
@@ -123,7 +124,7 @@ impl AnnotationsMut<'_> {
 
     /// **Rotate several annotations** about one `pivot` by `degrees`
     /// (counter-clockwise, default user space) as ONE undo entry: the
-    /// multi-selection form of [`Self::rotate_annotation`], with that verb's
+    /// multi-selection form of [`rotate_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::rotate_annotation), with that verb's
     /// rules for each member. Partial results as for
     /// [`Self::resize_annotations`].
     ///
@@ -137,7 +138,8 @@ impl AnnotationsMut<'_> {
         degrees: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
         let ids = distinct(ids, |&id| id);
-        self.session
+        self.inner
+            .session
             .each_kept(&ids, CommandKind::RotateAnnotation, |s, &id| {
                 (
                     id,
@@ -161,9 +163,9 @@ impl AnnotationsMut<'_> {
         sx: f64,
         sy: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        let before = self.session.checkpoint();
+        let before = self.inner.session.checkpoint();
         let out = self.resize_annotations(targets, anchor, sx, sy);
-        self.session.abandon(before);
+        self.inner.session.abandon(before);
         out
     }
 
@@ -179,9 +181,9 @@ impl AnnotationsMut<'_> {
         pivot: (f64, f64),
         degrees: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
-        let before = self.session.checkpoint();
+        let before = self.inner.session.checkpoint();
         let out = self.rotate_annotations(ids, pivot, degrees);
-        self.session.abandon(before);
+        self.inner.session.abandon(before);
         out
     }
 }

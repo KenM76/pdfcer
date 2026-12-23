@@ -31,7 +31,7 @@ impl AnnotationsMut<'_> {
         primary: ObjId,
         members: &[ObjId],
     ) -> Result<AnnotationGroupChange, EditError> {
-        body::group_annotations(self.session, &is_dimension, primary, members)
+        body::group_annotations(self.inner.session, &is_dimension, primary, members)
             .map_err(EditError::from)
     }
 
@@ -62,7 +62,7 @@ impl AnnotationsMut<'_> {
         others: &[ObjId],
         nesting: GroupNesting,
     ) -> Result<AnnotationGroupChange, EditError> {
-        body::merge_annotation_groups(self.session, &is_dimension, primary, others, nesting)
+        body::merge_annotation_groups(self.inner.session, &is_dimension, primary, others, nesting)
             .map_err(EditError::from)
     }
 
@@ -88,7 +88,7 @@ impl AnnotationsMut<'_> {
         &mut self,
         annotation: ObjId,
     ) -> Result<AnnotationGroupChange, EditError> {
-        body::ungroup_annotations(self.session, annotation).map_err(EditError::from)
+        body::ungroup_annotations(self.inner.session, annotation).map_err(EditError::from)
     }
 }
 

@@ -164,14 +164,14 @@ impl AnnotationsMut<'_> {
     ///
     /// A ce dimension is re-placed by the drag rule (see
     /// [`AnnotationBatchMove::Dimension`]), so it stays on what it measures;
-    /// every other annotation goes through [`Self::move_annotation`].
+    /// every other annotation goes through [`move_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::move_annotation).
     /// Results are in input order.
     ///
     /// # Errors
     ///
     /// The first target's refusal, with nothing moved:
     /// [`EditError::AnnotationLocked`] for a locked annotation of either
-    /// kind (Table 165 bit 8), any [`Self::move_annotation`] or
+    /// kind (Table 165 bit 8), any [`move_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::move_annotation) or
     /// [`crate::edit::DimensionsMut::place_dimension`] refusal, and
     /// [`EditError::DimensionNotFound`] for a degenerate ce dimension with
     /// no label anchor. [`EditError::SelectionTooLargeForOneUndo`] for more
@@ -180,7 +180,8 @@ impl AnnotationsMut<'_> {
         &mut self,
         moves: &[(ObjId, f64, f64)],
     ) -> Result<Vec<AnnotationBatchMove>, EditError> {
-        self.session
+        self.inner
+            .session
             .all_or_nothing(moves, CommandKind::MoveAnnotation, |s, &(id, dx, dy)| {
                 let Some(dimension) = s.dimensions().dimension_for_annotation(id) else {
                     return s
@@ -208,7 +209,7 @@ impl AnnotationsMut<'_> {
 
     /// **Delete several annotations** as ONE undo entry, all-or-nothing.
     ///
-    /// Every id is pre-flighted with [`crate::edit::Annotations::annotation_deletion_preview`]
+    /// Every id is pre-flighted with [`annotation_deletion_preview`](pdfcer_vector::verbs::annot_handle::Annotations::annotation_deletion_preview)
     /// before anything is deleted. An id a cascade already took (a pop-up
     /// whose parent went first, or an id named twice) is skipped, so the
     /// result holds one [`AnnotationDeletion`] per annotation this call
@@ -218,7 +219,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// Any [`Self::delete_annotation`] refusal, for the first id that
+    /// Any [`delete_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::delete_annotation) refusal, for the first id that
     /// refuses; nothing is deleted. [`EditError::SelectionTooLargeForOneUndo`]
     /// for more than [`MAX_UNDO_DEPTH`] ids.
     pub fn delete_annotations(
@@ -232,9 +233,13 @@ impl AnnotationsMut<'_> {
             });
         }
         for &id in ids {
-            self.session.annotations().annotation_deletion_preview(id)?;
+            self.inner
+                .session
+                .annotations()
+                .annotation_deletion_preview(id)?;
         }
-        self.session
+        self.inner
+            .session
             .all_or_nothing(ids, CommandKind::DeleteAnnotation, |s, &id| {
                 if s.value(id).is_none() {
                     return Ok(None);

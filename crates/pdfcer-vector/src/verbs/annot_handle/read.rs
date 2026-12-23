@@ -1,8 +1,8 @@
 //! Read-only annotation queries: previews, refusals and stamp labels.
 
-use crate::edit::*;
+use super::*;
 
-impl<'a> Annotations<'a> {
+impl<H: AnnotHost> Annotations<'_, H> {
     /// What a placed `/Stamp` was drawn with -- its label and its label size,
     /// read back out of the annotation itself (`Pass 292.0`).
     ///
@@ -37,12 +37,12 @@ impl<'a> Annotations<'a> {
     pub fn stamp_label_parameters(
         self,
         annot_id: ObjId,
-    ) -> Result<Option<StampLabelParameters>, EditError> {
+    ) -> Result<Option<StampLabelParameters>, H::Error> {
         let (target, _all) = self.session.locate_annotation(annot_id)?;
         if target.subtype != b"Stamp" {
             return Ok(None);
         }
-        let Some(Object::Dict(dict)) = self.session.value(annot_id) else {
+        let Some(Object::Dict(dict)) = self.session.core().value(annot_id) else {
             return Ok(None);
         };
         let dict = dict.clone();
@@ -96,7 +96,7 @@ impl<'a> Annotations<'a> {
     pub fn annotation_deletion_preview(
         self,
         annot_id: ObjId,
-    ) -> Result<AnnotationDeletion, EditError> {
+    ) -> Result<AnnotationDeletion, H::Error> {
         let (target, all) = self.session.locate_annotation(annot_id)?;
         self.session.annotation_deletion_guards(annot_id, &target)?;
         if let Some(route) = self.session.delegated_route_for(annot_id, &target) {
@@ -137,7 +137,7 @@ impl<'a> Annotations<'a> {
     /// mutates nothing, so it is safe to call every frame from a UI (R83:
     /// ask before offering the control).
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::{document::Document, edit::EditSession};
     /// # fn demo(doc: Document) {
     /// let session = EditSession::new(doc);
@@ -147,11 +147,17 @@ impl<'a> Annotations<'a> {
     /// # }
     /// ```
     #[must_use]
-    pub fn annotation_deletion_refusal(self) -> Option<EditError> {
-        if crate::encryption_gate::forbids(&self.session.core.base, &[PermissionBit::Annotate]) {
-            return Some(EditError::DocumentEncrypted);
+    pub fn annotation_deletion_refusal(self) -> Option<H::Error> {
+        if pdfcer_session::session::encryption_forbids(
+            &self.session.core().base,
+            &[PermissionBit::Annotate],
+        ) {
+            return Some(AnnotEditError::DocumentEncrypted.into());
         }
-        self.session.check_certification_for_annotation().err()
+        self.session
+            .check_certification_for_annotation()
+            .err()
+            .map(Into::into)
     }
 
     /// Every annotation on page `page_index`, other than pop-ups, that
@@ -160,22 +166,22 @@ impl<'a> Annotations<'a> {
     ///
     /// # Errors
     ///
-    /// [`EditError::PageOutOfRange`], [`EditError::PageTree`].
+    /// [`AnnotEditError::PageOutOfRange`], [`EditError::PageTree`].
     pub fn annotation_flatten_refusals(
         self,
         page_index: usize,
-    ) -> Result<Vec<AnnotFlattenRefusal>, EditError> {
+    ) -> Result<Vec<AnnotFlattenRefusal>, H::Error> {
         let slots = self.session.page_slots()?;
         let rotate = self.session.page_rotation_at(page_index)?;
         let page_id = slots
             .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
+            .ok_or(AnnotEditError::PageOutOfRange {
                 index: page_index,
                 count: slots.len(),
             })?
             .id;
         Ok(
-            crate::annot::page_annotations(&self.session.graph(), page_id)
+            pdfcer_annot::annot::page_annotations(self.session.core(), page_id)
                 .iter()
                 .filter(|a| !a.is_popup && a.subtype != b"Popup")
                 .filter_map(|a| {

@@ -609,3 +609,45 @@ pub struct InkReshape {
     /// `/M` exactly as it was and say so here.
     pub mod_date_written: bool,
 }
+
+pub use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason;
+
+/// One annotation `EditSession::flatten_annotations` would not burn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct AnnotFlattenRefusal {
+    /// The annotation, `None` when it is a direct object.
+    pub id: Option<ObjId>,
+    /// Its `/Subtype`, raw.
+    pub subtype: Vec<u8>,
+    /// Why it is refused.
+    pub reason: AnnotFlattenRefusalReason,
+}
+
+/// What `EditSession::flatten_annotations` did.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub struct AnnotFlattenOutcome {
+    /// Whether anything was written. `false` records no undo entry.
+    pub changed: bool,
+    /// Annotations burned into the page and removed.
+    pub flattened: usize,
+    /// Of those, burned inside a transparency group to keep their `/CA`.
+    pub grouped: usize,
+    /// Of those, burned inside a form carrying their `/OC`, so they stay on
+    /// their layer.
+    pub layered: usize,
+    /// Pop-up windows removed with the annotation that owned them.
+    pub popups_removed: usize,
+    /// Replies elsewhere whose `/IRT` named a flattened annotation, un-linked.
+    pub replies_unlinked: usize,
+    /// Of those, ce dimensions, now removed from the ce dimension model.
+    pub ce_dimensions_flattened: usize,
+    /// Ce dimensions not flattened whose anchor to a flattened one was
+    /// cleared; they keep their last solved position.
+    pub ce_dimension_anchors_detached: usize,
+    /// Annotations left in place when every annotation was asked for.
+    pub skipped: Vec<AnnotFlattenRefusal>,
+    /// What the operator is told (rule 4), most important first.
+    pub disclosures: Vec<String>,
+}

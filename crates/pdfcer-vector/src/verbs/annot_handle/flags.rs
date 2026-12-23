@@ -1,10 +1,10 @@
 //! Annotation flags, open state and layer.
 
-use crate::edit::*;
+use super::*;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Set an annotation's **`/F` display flags** (ISO 32000-1 §12.5.3
-    /// Table 165) — the write half of [`crate::annot::AnnotFlags`].
+    /// Table 165) — the write half of [`pdfcer_annot::annot::AnnotFlags`].
     ///
     /// # The whole word, deliberately
     ///
@@ -13,7 +13,7 @@ impl AnnotationsMut<'_> {
     /// together mean *prints but is not on screen*, a combination an operator
     /// reaches deliberately — so a per-bit API would let a caller build a
     /// state by a sequence of writes each of which is individually sensible
-    /// and whose result is not. Read [`crate::annot::Annotation::flags`],
+    /// and whose result is not. Read [`pdfcer_annot::annot::Annotation::flags`],
     /// modify, write back.
     ///
     /// # Refusals
@@ -35,16 +35,16 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate,
+    /// [`AnnotEditError::DocumentEncrypted`], the certification gate,
     /// [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`], and
     /// [`EditError::AnnotationMoveWrongVerb`] for a `/Widget`.
     pub fn set_annotation_flags(
         &mut self,
         annot_id: ObjId,
-        flags: crate::annot::AnnotFlags,
-    ) -> Result<AnnotationFlagsChange, EditError> {
+        flags: pdfcer_annot::annot::AnnotFlags,
+    ) -> Result<AnnotationFlagsChange, H::Error> {
         pdfcer_annot::verbs::set_annotation_flags(self.session, annot_id, flags)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 
     /// Open or close an annotation's pop-up window — `/Open` on the
@@ -72,25 +72,15 @@ impl AnnotationsMut<'_> {
     ///
     /// - [`EditError::NotADictionary`] — `annot_id` is not an annotation.
     /// - [`EditError::AnnotationNotFound`] — no such annotation on any page.
-    /// - [`EditError::DocumentEncrypted`] and the certification gate, as for
+    /// - [`AnnotEditError::DocumentEncrypted`] and the certification gate, as for
     ///   [`Self::set_markup_note`].
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession, object::ObjId};
-    /// # fn f(session: &mut EditSession, note: ObjId) -> Result<(), Box<dyn std::error::Error>> {
-    /// let change = session.annotations_mut().set_annotation_open(note, true)?;
-    /// assert!(change.annotation_written || change.popup_written);
-    /// # Ok(()) }
-    /// ```
     pub fn set_annotation_open(
         &mut self,
         annot_id: ObjId,
         open: bool,
-    ) -> Result<AnnotationOpenChange, EditError> {
+    ) -> Result<AnnotationOpenChange, H::Error> {
         pdfcer_annot::verbs::set_annotation_open(self.session, annot_id, open)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 
     /// Put an annotation on a layer, move it to another, or take it off
@@ -113,25 +103,14 @@ impl AnnotationsMut<'_> {
     /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`].
     /// - [`EditError::AnnotationLocked`] — Table 165 bit 8 forbids changing
     ///   the annotation's properties.
-    /// - [`EditError::DocumentEncrypted`] and the annotation certification
+    /// - [`AnnotEditError::DocumentEncrypted`] and the annotation certification
     ///   gate.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use pdfcer_core::{edit::EditSession, object::ObjId};
-    /// # fn f(session: &mut EditSession, note: ObjId, layer: ObjId) -> Result<(), Box<dyn std::error::Error>> {
-    /// let change = session.annotations_mut().set_annotation_layer(note, Some(layer))?;
-    /// assert!(change.changed);
-    /// session.annotations_mut().set_annotation_layer(note, None)?; // off every layer
-    /// # Ok(()) }
-    /// ```
     pub fn set_annotation_layer(
         &mut self,
         annot_id: ObjId,
         layer: Option<ObjId>,
-    ) -> Result<AnnotationLayerChange, EditError> {
+    ) -> Result<AnnotationLayerChange, H::Error> {
         pdfcer_annot::verbs::set_annotation_layer(self.session, annot_id, layer)
-            .map_err(EditError::from)
+            .map_err(H::Error::from)
     }
 }

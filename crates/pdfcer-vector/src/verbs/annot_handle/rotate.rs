@@ -1,8 +1,8 @@
 //! Rotating annotations.
 
-use crate::edit::*;
+use super::*;
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Rotate an annotation about `anchor` by `degrees` anticlockwise
     /// (`Pass 155.0`) — the third of the transform trio, after
     /// [`Self::move_annotation`] and [`Self::resize_annotation`].
@@ -82,7 +82,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, a
+    /// [`AnnotEditError::DocumentEncrypted`], the certification gate, a
     /// non-existent or non-annotation target, an annotation with no `/Rect`,
     /// a widget or ce dimension (refused by name), and a non-finite angle.
     pub fn rotate_annotation(
@@ -90,7 +90,7 @@ impl AnnotationsMut<'_> {
         annot_id: ObjId,
         anchor: (f64, f64),
         degrees: f64,
-    ) -> Result<AnnotationRotate, EditError> {
+    ) -> Result<AnnotationRotate, H::Error> {
         pdfcer_annot::verbs::rotate_annotation(
             self.session,
             annot_id,
@@ -98,7 +98,7 @@ impl AnnotationsMut<'_> {
             degrees,
             super::is_ce_dimension,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// Set an annotation's rotation to an **absolute** angle about `anchor`
@@ -108,9 +108,9 @@ impl AnnotationsMut<'_> {
     /// `degrees` is measured anticlockwise **from the annotation's authored
     /// orientation**, which is the orientation in which its appearance
     /// stream was drawn — the same zero
-    /// [`crate::annot::Annotation::appearance_rotation_degrees`] reports
+    /// [`pdfcer_annot::annot::Annotation::appearance_rotation_degrees`] reports
     /// against, because both go through
-    /// [`crate::annot::rotation_degrees`].
+    /// [`pdfcer_annot::annot::rotation_degrees`].
     ///
     /// # Why this is not a convenience wrapper
     ///
@@ -165,7 +165,7 @@ impl AnnotationsMut<'_> {
         annot_id: ObjId,
         anchor: (f64, f64),
         degrees: f64,
-    ) -> Result<AnnotationRotate, EditError> {
+    ) -> Result<AnnotationRotate, H::Error> {
         pdfcer_annot::verbs::set_annotation_rotation(
             self.session,
             annot_id,
@@ -173,6 +173,6 @@ impl AnnotationsMut<'_> {
             degrees,
             super::is_ce_dimension,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

@@ -115,7 +115,6 @@ mod dimension_anchor_paste;
 mod dimension_centre_mark;
 mod dimension_circle;
 mod dimension_paste_carry;
-mod flatten_dimensions;
 mod markup_rebake_keys;
 pub use pdfcer_dimension::verbs::{
     CentreMarkHost, CentreMarkOutcome, DimensionLabelChange, DimensionRotate, GroupDeletion,
@@ -2465,45 +2464,7 @@ pub use pdfcer_forms::verbs::widget_edit_types::{
 
 pub use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason;
 
-/// One annotation [`EditSession::flatten_annotations`] would not burn.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct AnnotFlattenRefusal {
-    /// The annotation, `None` when it is a direct object.
-    pub id: Option<ObjId>,
-    /// Its `/Subtype`, raw.
-    pub subtype: Vec<u8>,
-    /// Why it is refused.
-    pub reason: AnnotFlattenRefusalReason,
-}
-
-/// What [`EditSession::flatten_annotations`] did.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-#[non_exhaustive]
-pub struct AnnotFlattenOutcome {
-    /// Whether anything was written. `false` records no undo entry.
-    pub changed: bool,
-    /// Annotations burned into the page and removed.
-    pub flattened: usize,
-    /// Of those, burned inside a transparency group to keep their `/CA`.
-    pub grouped: usize,
-    /// Of those, burned inside a form carrying their `/OC`, so they stay on
-    /// their layer.
-    pub layered: usize,
-    /// Pop-up windows removed with the annotation that owned them.
-    pub popups_removed: usize,
-    /// Replies elsewhere whose `/IRT` named a flattened annotation, un-linked.
-    pub replies_unlinked: usize,
-    /// Of those, ce dimensions, now removed from the ce dimension model.
-    pub ce_dimensions_flattened: usize,
-    /// Ce dimensions not flattened whose anchor to a flattened one was
-    /// cleared; they keep their last solved position.
-    pub ce_dimension_anchors_detached: usize,
-    /// Annotations left in place when every annotation was asked for.
-    pub skipped: Vec<AnnotFlattenRefusal>,
-    /// What the operator is told (rule 4), most important first.
-    pub disclosures: Vec<String>,
-}
+pub use pdfcer_vector::annot_outcome::{AnnotFlattenOutcome, AnnotFlattenRefusal};
 
 #[doc(hidden)]
 pub use pdfcer_forms::verbs::annot_burn::AnnotBurn;
@@ -2612,23 +2573,6 @@ impl EditSession {
         Ok((staged.annot_id, staged.annot, staged.ap_write))
     }
 
-    /// The appearance `add_3d_annotation` or `add_image_stamp` would draw for
-    /// `new_rect`, as `(form dictionary, content)`, when the appearance on
-    /// disk is byte-identical to what it drew for `old_rect`: a 3D
-    /// placeholder in `/C`, or a `/Poster` image fitted in one of the eight
-    /// orientations.
-    /// `None` for any other appearance.
-    fn three_d_poster_rebuild(
-        &self,
-        dict: &Dict,
-        old_rect: page_tree::Rect,
-        new_rect: page_tree::Rect,
-    ) -> Option<(Dict, Vec<u8>)> {
-        pdfcer_forms::verbs::widget_icon::three_d_poster_rebuild(
-            &self.core, dict, old_rect, new_rect,
-        )
-    }
-
     /// Author a **Replace Text** edit: a `/Caret` at `caret.rect` and a
     /// `/StrikeOut` over `struck`, grouped (§12.5.6.2, Table 170) so a reader
     /// shows, moves and deletes them as one comment. One undo entry.
@@ -2669,10 +2613,6 @@ impl EditSession {
                 &options.as_author_options(),
             )?)
         })
-    }
-
-    fn deepest_state_for_author(&self, target: ObjId, author: &str) -> (ObjId, usize) {
-        review_markup::deepest_state_for_author(&self.core, target, author)
     }
 
     /// Build the two object writes a markup regeneration consists of — the
@@ -2732,12 +2672,6 @@ impl EditSession {
         markup_regen::commit_regenerated_markup(self, annot_id, regen, kind);
     }
 
-    /// The full recovery, including **where the size came from**
-    /// (`Pass 292.0`).
-    fn stamp_parameters_of(&self, annot: &Dict) -> Option<StampLabelParameters> {
-        markup_ap::stamp_parameters_of(&self.core, annot)
-    }
-
     fn appearance_matches(&self, annot: &Dict, expected: &[u8]) -> bool {
         markup_ap::appearance_matches(&self.core, annot, expected)
     }
@@ -2759,33 +2693,6 @@ impl EditSession {
         annot_id: ObjId,
     ) -> Result<(crate::annot::Annotation, Vec<crate::annot::Annotation>), EditError> {
         pdfcer_annot::verbs::locate_annotation(&self.core, annot_id).map_err(EditError::from)
-    }
-
-    /// Every refusal [`Self::delete_annotation`] applies, in the order it
-    /// applies them — shared with [`Self::annotation_deletion_preview`] so
-    /// a shell's enable/disable decision cannot drift from the verb's.
-    ///
-    /// Order is part of the contract: the two `shall`-strength refusals the
-    /// **standard** imposes come before the pdfcer-policy one, so a locked
-    /// widget reports the lock rather than the widget. Getting that
-    /// backwards would send an operator to `delete_widget`, which would
-    /// then also refuse, for a different reason, on the second try.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationLocked`], [`EditError::AnnotationIsTrapNet`],
-    /// [`EditError::AnnotationIsWidget`], [`EditError::DocumentEncrypted`],
-    /// [`EditError::CertificationForbidsChange`].
-    fn annotation_deletion_guards(
-        &self,
-        annot_id: ObjId,
-        target: &crate::annot::Annotation,
-    ) -> Result<(), EditError> {
-        Ok(
-            pdfcer_forms::verbs::annot_delete_guard::annotation_deletion_guards(
-                &self.core, annot_id, target,
-            )?,
-        )
     }
 
     fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
@@ -3108,35 +3015,6 @@ impl EditSession {
         fv::reset_preview(&self.core, only)
     }
 
-    /// **Refuse to delete a form object that is also a page-tree node**
-    /// (`Pass 185.1`).
-    ///
-    /// # Why refuse rather than delete the field-ness and keep the page
-    ///
-    /// Because pdfcer would have to decide which of the two things the object
-    /// really is, and the file says both. Stripping `/FT` and leaving the page
-    /// is a defensible different answer — but it is an inference about a
-    /// malformed document, made silently, on a destructive verb. A refusal
-    /// naming the collision leaves the operator with a document they can look
-    /// at, which is the outcome `ARCHITECTURE.md` §10's fail-clean posture
-    /// asks for.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::FieldObjectIsInPageTree`] when any id in `ids` is a page
-    /// or a node above one; [`EditError::PageTree`] if the tree cannot be
-    /// walked at all, in which case there is nothing to protect and the
-    /// caller's own error surfaces first.
-    fn refuse_if_in_page_tree(&self, name: &str, ids: &[ObjId]) -> Result<(), EditError> {
-        match self.core.first_in_page_tree(ids)? {
-            Some(id) => Err(EditError::FieldObjectIsInPageTree {
-                name: name.to_owned(),
-                object: id.num,
-            }),
-            None => Ok(()),
-        }
-    }
-
     /// Remove every stored Password-field value from the document
     /// (ISO 32000-1 §12.7.4.3 Table 228 bit 14: a reader "should never store
     /// the value of the text field in the PDF file").
@@ -3245,86 +3123,10 @@ impl EditSession {
             .ok_or(EditError::ObjectNumbersExhausted)
     }
 
-    /// Append an overlay stream to a page's `/Contents` (§7.8.2), **mutating
-    /// the caller's page dictionary in place**, behind the overlay wrapper
-    /// when the page's content could leak graphics state into it
-    /// ([`page_tree::OverlayAppend`]). `wrap` is the command's wrapper pair,
-    /// allocated on first need and shared by every page of the command; its
-    /// two streams are pushed to `objects`. Existing content streams are
-    /// untouched (byte-verbatim).
-    ///
-    /// Mutates rather than returning a page write so the sibling page
-    /// mutations ([`Self::add_page_xobjects`], [`Self::remove_from_annots`])
-    /// compose into one write: at most one `ObjectWrite` per object per
-    /// command.
-    fn append_page_content(
-        &mut self,
-        updated: &mut Dict,
-        overlay_id: ObjId,
-        wrap: &mut Option<page_tree::WrapStreams>,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<(), EditError> {
-        pdfcer_session::page_overlay::append_page_content(
-            &mut self.core,
-            updated,
-            overlay_id,
-            wrap,
-            objects,
-        )
-        .ok_or(EditError::ObjectNumbersExhausted)
-    }
-
-    /// Add form-XObject resources to a page's `/Resources` `/XObject`
-    /// sub-dictionary, **mutating the caller's page dictionary in place**,
-    /// materializing inherited `/Resources` onto the page if needed (so the
-    /// addition never shadows the page's real resources).
-    ///
-    /// Mutates rather than returning an [`ObjectWrite`] for the reason given
-    /// on [`Self::append_page_content`]. Note it reads the *page's* existing
-    /// resources from `updated` when they are already there, falling back to
-    /// the §7.7.3.4 inherited lookup — so it composes correctly whether or
-    /// not a sibling mutation ran first.
-    fn add_page_xobjects(
-        &self,
-        updated: &mut Dict,
-        page_id: ObjId,
-        xobjects: &[(Vec<u8>, ObjId)],
-        slots: &[PageSlot],
-    ) {
-        pdfcer_session::page_overlay::add_page_xobjects(
-            &self.core, updated, page_id, xobjects, slots,
-        );
-    }
-
     /// The `/Resources` in effect for a page (§7.7.3.4): the page's own, or
     /// the nearest ancestor's, cloned. Empty when none is found.
     fn effective_resources(&self, page_id: ObjId, slots: &[PageSlot]) -> Dict {
         pdfcer_session::page_overlay::effective_resources(&self.core, page_id, slots)
-    }
-
-    /// Remove annotation references from a page's `/Annots`.
-    ///
-    /// Two shapes, and they land in different places — which is why this one
-    /// both mutates and returns:
-    ///
-    /// - **inline array** (`/Annots [ … ]`): the pruned array is written into
-    ///   the caller's `updated` page dict, composing with the sibling
-    ///   mutations (see [`Self::append_page_content`]); returns `None`.
-    /// - **indirect array** (`/Annots 12 0 R`): the array is its *own*
-    ///   object, possibly shared, so pruning it is a separate
-    ///   [`ObjectWrite`] on that object's id — which cannot collide with the
-    ///   page-dict write — and the page dict is left alone.
-    ///
-    /// `Ok(None)` also covers "nothing to do" (no `/Annots`, or a malformed
-    /// one): the caller still writes its page dict, which is harmless.
-    fn remove_from_annots(
-        &self,
-        updated: &mut Dict,
-        remove: &[ObjId],
-    ) -> Result<Option<ObjectWrite>, EditError> {
-        Ok(pdfcer_annot::verbs::remove_from_annots(
-            &self.core, updated, remove,
-        ))
     }
 
     /// Allocate the next object number for a created object, advancing the
