@@ -105,10 +105,8 @@ impl EditSession {
     }
 }
 
-/// The page `page_index` of `view` and its decomposition, as
-/// [`EditSession::page_objects`] builds it on the session's own view.
 /// [`EditSession::page_scan_image`] on any [`DocumentView`], read-only: the
-/// index, into [`decompose_page`]`(view, page, Matrix::IDENTITY)`, of the
+/// index, into the page's decomposition, of the
 /// page's largest image by area. On [`EditSession::view`] it is the index
 /// [`EditSession::page_objects`] uses.
 ///
