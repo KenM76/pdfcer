@@ -1,9 +1,9 @@
 //! A page's annotation tab order, and copying pages to a clip.
 
-use super::{PageOps, PageOpsMut};
-use crate::edit::*;
+use super::*;
 
-impl<'a> PageOps<'a> {
+
+impl<H: PageHost> PageOps<'_, H> {
     /// The order in which a reader visits this page's annotations
     /// (ISO 32000-1 §12.5.1; ISO 32000-2 §12.5.1 for `/A` and `/W`).
     ///
@@ -48,7 +48,7 @@ impl<'a> PageOps<'a> {
     /// # `/Rect` is normalised first
     ///
     /// §7.9.5 lets a producer write the corners in either order, so every
-    /// rectangle goes through [`page_tree::Rect::from_corners`] before
+    /// rectangle goes through [`pdfcer_model::page_tree::Rect::from_corners`] before
     /// anything is compared. A `/Rect` of `[500 700 100 600]` sorts where it
     /// is drawn, not where its first coordinate pair says.
     ///
@@ -86,13 +86,13 @@ impl<'a> PageOps<'a> {
     /// a well-formed array is never an error — it is counted in
     /// [`TabSequence::pinned`], or sorted last and disclosed, but the call
     /// still answers.
-    pub fn page_tab_sequence(&self, page_index: usize) -> Result<TabSequence, EditError> {
+    pub fn page_tab_sequence(&self, page_index: usize) -> Result<TabSequence, H::Error> {
         let s = self.session;
-        Ok(pdfcer_pageops::verbs::page_tab_sequence(
-            &s.core,
+        Ok(crate::verbs::page_tab_sequence(
+            s.core(),
             page_index,
-            s.tab_row_tolerance,
-            s.widget_tab_tail,
+            s.tab_row_tolerance(),
+            s.widget_tab_tail(),
         )?)
     }
 
@@ -100,8 +100,8 @@ impl<'a> PageOps<'a> {
     ///
     /// # The clip IS a PDF, deliberately
     ///
-    /// [`PageClip`](crate::pageops::PageClip) holds a real, openable PDF, not a
-    /// private format: [`crate::pageops::extract`] builds it, [`PageOpsMut::insert_pages`]
+    /// [`PageClip`](crate::PageClip) holds a real, openable PDF, not a
+    /// private format: [`crate::extract`] builds it, [`PageOpsMut::insert_pages`]
     /// pastes it with all its disclosures, and a shell can hand it to any program.
     /// The cost is size (it carries a catalog and a page tree).
     ///
@@ -122,15 +122,15 @@ impl<'a> PageOps<'a> {
     /// [`EditError::PageOutOfRange`] for an index the document does not have,
     /// and whatever `pageops::extract` raises — an object ceiling, a
     /// preseparated page set under a policy that refuses it.
-    pub fn copy_pages(self, indices: &[usize]) -> Result<crate::pageops::PageClip, EditError> {
-        Ok(pdfcer_pageops::verbs::copy_pages(
-            &self.session.core,
+    pub fn copy_pages(self, indices: &[usize]) -> Result<crate::PageClip, H::Error> {
+        Ok(crate::verbs::copy_pages(
+            self.session.core(),
             indices,
         )?)
     }
 }
 
-impl PageOpsMut<'_> {
+impl<H: PageHost> PageOpsMut<'_, H> {
     /// Write (or remove) a page's `/Tabs` entry — the tab order the file
     /// states (ISO 32000-1 §7.7.3.3 Table 30; ISO 32000-2 Table 31 adds `A`
     /// and `W`). [`PageTabs::Absent`] removes the entry. Returns what the
@@ -166,12 +166,12 @@ impl PageOpsMut<'_> {
         &mut self,
         page_index: usize,
         tabs: PageTabs,
-    ) -> Result<PageTabs, EditError> {
-        Ok(pdfcer_pageops::verbs::set_page_tabs(
+    ) -> Result<PageTabs, H::Error> {
+        Ok(crate::verbs::set_page_tabs(
             self.session,
             page_index,
             tabs,
-            |s| pdfcer_preflight::claim::declared_pdfua_part(&s.view()),
+            H::declared_pdfua_part,
         )?)
     }
 }

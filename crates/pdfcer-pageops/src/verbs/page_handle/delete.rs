@@ -1,9 +1,9 @@
 //! Inserting, merging and deleting pages.
 
-use super::PageOpsMut;
-use crate::edit::*;
+use super::*;
 
-impl PageOpsMut<'_> {
+
+impl<H: PageHost> PageOpsMut<'_, H> {
     /// Merge an entire document into this one **as one undoable command**,
     /// carrying the document-level structures [`Self::insert_pages`]
     /// deliberately leaves behind.
@@ -53,12 +53,12 @@ impl PageOpsMut<'_> {
     pub fn merge_document(
         &mut self,
         source: &DocumentView<'_>,
-        position: crate::pageops::InsertPosition,
-    ) -> Result<MergeOutcome, EditError> {
+        position: crate::InsertPosition,
+    ) -> Result<MergeOutcome, H::Error> {
         let this = &mut *self.session;
         let out =
-            pdfcer_pageops::verbs::merge_document(this, source, position).map_err(EditError::from);
-        this.page_import = None;
+            crate::verbs::merge_document(this, source, position).map_err(H::Error::from);
+        *this.page_import_mut() = None;
         out
     }
 
@@ -131,22 +131,22 @@ impl PageOpsMut<'_> {
         &mut self,
         source: &DocumentView<'_>,
         source_pages: &[usize],
-        position: crate::pageops::InsertPosition,
-    ) -> Result<InsertOutcome, EditError> {
+        position: crate::InsertPosition,
+    ) -> Result<InsertOutcome, H::Error> {
         let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
+        if encryption_forbids(&this.core().base, &[PermissionBit::Assemble]) {
+            return Err(PageEditError::DocumentEncrypted.into());
         }
-        this.page_ops_mut().insert_pages_with_options(
+        PageOpsMut::new(this).insert_pages_with_options(
             source,
             source_pages,
             position,
-            &crate::pageops::InsertOptions::default(),
+            &crate::InsertOptions::default(),
         )
     }
 
     /// [`Self::insert_pages`] with an explicit page-label policy
-    /// ([`crate::pageops::InsertedPageLabels`]). The target's `/PageLabels`
+    /// ([`crate::InsertedPageLabels`]). The target's `/PageLabels`
     /// tree is rewritten in the same command, so one undo reverts both.
     ///
     /// # Errors
@@ -156,19 +156,19 @@ impl PageOpsMut<'_> {
         &mut self,
         source: &DocumentView<'_>,
         source_pages: &[usize],
-        position: crate::pageops::InsertPosition,
-        labels: crate::pageops::InsertedPageLabels,
-    ) -> Result<InsertOutcome, EditError> {
+        position: crate::InsertPosition,
+        labels: crate::InsertedPageLabels,
+    ) -> Result<InsertOutcome, H::Error> {
         let this = &mut *self.session;
-        let opts = crate::pageops::InsertOptions::default().with_labels(labels);
-        this.page_ops_mut()
+        let opts = crate::InsertOptions::default().with_labels(labels);
+        PageOpsMut::new(this)
             .insert_pages_with_options(source, source_pages, position, &opts)
     }
 
     /// [`Self::insert_pages`] with every carry policy
-    /// ([`crate::pageops::InsertOptions`]): page labels, the source's
+    /// ([`crate::InsertOptions`]): page labels, the source's
     /// bookmarks aimed at the inserted pages
-    /// ([`crate::pageops::InsertedOutline`]) and its named destinations
+    /// ([`crate::InsertedOutline`]) and its named destinations
     /// naming them. Everything is written in the same command, so one undo
     /// reverts the pages, the labels, the bookmarks and the destinations.
     ///
@@ -197,13 +197,13 @@ impl PageOpsMut<'_> {
         &mut self,
         source: &DocumentView<'_>,
         source_pages: &[usize],
-        position: crate::pageops::InsertPosition,
-        opts: &crate::pageops::InsertOptions,
-    ) -> Result<InsertOutcome, EditError> {
+        position: crate::InsertPosition,
+        opts: &crate::InsertOptions,
+    ) -> Result<InsertOutcome, H::Error> {
         let this = &mut *self.session;
-        let out = pdfcer_pageops::verbs::insert_pages(this, source, source_pages, position, opts)
-            .map_err(EditError::from);
-        this.page_import = None;
+        let out = crate::verbs::insert_pages(this, source, source_pages, position, opts)
+            .map_err(H::Error::from);
+        *this.page_import_mut() = None;
         out
     }
 
@@ -255,12 +255,12 @@ impl PageOpsMut<'_> {
     /// - [`EditError::WouldRemoveEveryPage`] — §7.7.3.3 requires at least
     ///   one page.
     /// - [`EditError::PageOutOfRange`], [`EditError::PageTree`].
-    pub fn delete_pages(&mut self, indices: &[usize]) -> Result<DeleteOutcome, EditError> {
+    pub fn delete_pages(&mut self, indices: &[usize]) -> Result<DeleteOutcome, H::Error> {
         let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
+        if encryption_forbids(&this.core().base, &[PermissionBit::Assemble]) {
+            return Err(PageEditError::DocumentEncrypted.into());
         }
-        this.page_ops_mut()
+        PageOpsMut::new(this)
             .delete_pages_with(indices, SeparationPolicy::default())
     }
 
@@ -283,12 +283,12 @@ impl PageOpsMut<'_> {
         &mut self,
         indices: &[usize],
         separations: SeparationPolicy,
-    ) -> Result<DeleteOutcome, EditError> {
+    ) -> Result<DeleteOutcome, H::Error> {
         let this = &mut *self.session;
-        if crate::encryption_gate::forbids(&this.core.base, &[PermissionBit::Assemble]) {
-            return Err(EditError::DocumentEncrypted);
+        if encryption_forbids(&this.core().base, &[PermissionBit::Assemble]) {
+            return Err(PageEditError::DocumentEncrypted.into());
         }
-        this.page_ops_mut().delete_pages_with_labels(
+        PageOpsMut::new(this).delete_pages_with_labels(
             indices,
             separations,
             DeletedPageLabels::default(),
@@ -309,13 +309,13 @@ impl PageOpsMut<'_> {
         indices: &[usize],
         separations: SeparationPolicy,
         labels: DeletedPageLabels,
-    ) -> Result<DeleteOutcome, EditError> {
-        Ok(pdfcer_pageops::verbs::delete_pages_with_labels(
+    ) -> Result<DeleteOutcome, H::Error> {
+        Ok(crate::verbs::delete_pages_with_labels(
             self.session,
             indices,
             separations,
             labels,
-            |s| s.signing().signature_impact_of_save(SaveMode::Incremental),
+            H::signature_impact_of_save,
         )?)
     }
 }
