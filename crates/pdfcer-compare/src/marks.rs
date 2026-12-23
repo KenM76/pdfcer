@@ -164,7 +164,7 @@ pub fn summary_text(r: &CompareReport, options: &ResultOptions) -> String {
          content shows as a deletion and an insertion.\n",
     );
     let (uo, un) = r.unreadable_pages;
-    if uo + un > 0 {
+    if uo.saturating_add(un) > 0 {
         s.push_str(&format!(
             "\n{uo} old and {un} new pages could not be read; their text is missing from this \
              comparison.\n"
