@@ -1,9 +1,9 @@
 //! Adding text fields and check boxes on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// **Author a new text form field** onto a page — the field dictionary,
     /// its widget annotation, its baked `/AP`, the page's `/Annots` entry and
     /// the `/AcroForm` `/Fields` registration, as ONE undoable command.
@@ -46,9 +46,9 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNameEmpty`] for a nameless field;
-    /// [`EditError::FieldRectDegenerate`] for a zero-area rectangle;
-    /// [`EditError::FieldAuthoringRefusedXfa`] on a hybrid XFA document
+    /// `EditError::FieldNameEmpty` for a nameless field;
+    /// `EditError::FieldRectDegenerate` for a zero-area rectangle;
+    /// `EditError::FieldAuthoringRefusedXfa` on a hybrid XFA document
     /// (decision 020 — see that variant for why a one-sided add is worse
     /// than none); [`crate::forms_author::FormAuthorError::FieldTypeCollision`] when the name is
     /// already used by a field of a different type; plus the encryption,
@@ -63,8 +63,8 @@ impl FormsMut<'_> {
     /// certification signature exists to freeze. So this takes
     /// `check_certification`, the same gate `add_markup` and `flatten_fields`
     /// take.
-    pub fn add_text_field(&mut self, spec: &NewTextField) -> Result<FieldAuthorOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::author_text::add_text_field(
+    pub fn add_text_field(&mut self, spec: &NewTextField) -> Result<FieldAuthorOutcome, H::Error> {
+        Ok(crate::verbs::author_text::add_text_field(
             self.session,
             spec,
         )?)
@@ -90,11 +90,11 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::CheckBoxOnStateInvalid`] when the on state is empty or
+    /// `EditError::CheckBoxOnStateInvalid` when the on state is empty or
     /// `Off`, plus every refusal from
     /// `EditSession::field_authoring_preflight`.
-    pub fn add_check_box(&mut self, spec: &NewCheckBox) -> Result<FieldAuthorOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::author_text::add_check_box(
+    pub fn add_check_box(&mut self, spec: &NewCheckBox) -> Result<FieldAuthorOutcome, H::Error> {
+        Ok(crate::verbs::author_text::add_check_box(
             self.session,
             spec,
         )?)

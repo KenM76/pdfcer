@@ -1,9 +1,9 @@
 //! Editing a widget's appearance properties on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Change one widget's **widget-scope** properties — geometry, border,
     /// visibility, caption (`Pass 134.0`).
     ///
@@ -44,11 +44,11 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNotFound`]; [`EditError::WidgetIndexOutOfRange`];
-    /// [`EditError::WidgetRectMissing`] when a geometry edit is asked of a
+    /// `EditError::FieldNotFound`; `EditError::WidgetIndexOutOfRange`;
+    /// `EditError::WidgetRectMissing` when a geometry edit is asked of a
     /// widget that has no usable `/Rect` to change (§12.5.2 requires one, and
     /// inventing coordinates for a broken annotation would be fabricating
-    /// geometry the file never had); [`EditError::FieldRectDegenerate`] for a
+    /// geometry the file never had); `EditError::FieldRectDegenerate` for a
     /// zero-or-negative-area rectangle; plus the encryption and **strict**
     /// certification guards.
     pub fn edit_widget(
@@ -56,8 +56,8 @@ impl FormsMut<'_> {
         fqn: &str,
         index: usize,
         edit: &WidgetEdit,
-    ) -> Result<WidgetEditOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::widget_edit::edit_widget(
+    ) -> Result<WidgetEditOutcome, H::Error> {
+        Ok(crate::verbs::widget_edit::edit_widget(
             self.session,
             fqn,
             index,

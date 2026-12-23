@@ -1,9 +1,9 @@
 //! Adding radio buttons and push buttons on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Add one member to a **radio group** (§12.7.4.2.1), creating the group
     /// if this is its first member.
     ///
@@ -31,10 +31,10 @@ impl FormsMut<'_> {
     ///   and buttons compare KIND, so a check box cannot join a radio group
     ///   (they disagree about whether widgets toggle independently).
     /// - **A duplicate export value** without `RadiosInUnison`
-    ///   ([`EditError::RadioExportValueTaken`]) — members are identified by
+    ///   (`EditError::RadioExportValueTaken`) — members are identified by
     ///   that string alone.
     /// - **A group whose states are positional `/Opt`**
-    ///   ([`EditError::RadioGroupUsesPositionalOpt`]) — decision 020 §8.3.
+    ///   (`EditError::RadioGroupUsesPositionalOpt`) — decision 020 §8.3.
     ///   Unreachable on pdfcer-authored groups, which are always named.
     ///
     /// # Errors
@@ -44,18 +44,18 @@ impl FormsMut<'_> {
     /// undecided `/TU` (R105), a degenerate `/Rect`, a hybrid-XFA document,
     /// and the encryption, **strict** certification and `/Size` guards.
     /// `Off` as an export value is refused through
-    /// [`EditError::CheckBoxOnStateInvalid`] — the same reserved-name rule,
+    /// `EditError::CheckBoxOnStateInvalid` — the same reserved-name rule,
     /// shared rather than duplicated. A `selected` member joining an existing
     /// group also returns whatever [`Self::set_button_state`] refuses (e.g.
-    /// [`EditError::FieldNotFillable`] on a read-only group).
+    /// `EditError::FieldNotFillable` on a read-only group).
     ///
     /// Atomic: `Err` means the session is unchanged, and `Ok` is one undo
     /// entry even when joining a group also re-points its selection.
     pub fn add_radio_button(
         &mut self,
         spec: &NewRadioButton,
-    ) -> Result<FieldAuthorOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::author_button::add_radio_button(
+    ) -> Result<FieldAuthorOutcome, H::Error> {
+        Ok(crate::verbs::author_button::add_radio_button(
             self.session,
             spec,
         )?)
@@ -112,8 +112,8 @@ impl FormsMut<'_> {
     pub fn add_push_button(
         &mut self,
         spec: &NewPushButton,
-    ) -> Result<FieldAuthorOutcome, EditError> {
-        Ok(pdfcer_forms::verbs::author_button::add_push_button(
+    ) -> Result<FieldAuthorOutcome, H::Error> {
+        Ok(crate::verbs::author_button::add_push_button(
             self.session,
             spec,
         )?)

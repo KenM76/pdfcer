@@ -36,7 +36,7 @@ impl FormsMut<'_> {
     ///
     /// - [`EditError::ResizeFactorInvalid`] — `degrees` not finite.
     /// - [`EditError::WidgetTurnIsQuarterTurn`] — a non-zero multiple of 90:
-    ///   that is [`Self::rotate_widget`]'s `/MK /R`.
+    ///   that is `Self::rotate_widget`'s `/MK /R`.
     /// - [`EditError::WidgetRectMissing`], [`EditError::WidgetTurnNeedsAppearance`].
     /// - [`EditError::WidgetTurnSharedAppearance`] — a shared stream in an
     ///   encrypted file, which cannot be copied under a new object number.

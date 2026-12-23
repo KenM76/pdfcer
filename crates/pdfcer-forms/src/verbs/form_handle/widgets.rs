@@ -1,9 +1,9 @@
 //! Moving and rotating widgets on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// **Rotate a form-field widget** — `/MK /R` plus a redrawn appearance,
     /// as one undoable command (`Pass 177.0`).
     ///
@@ -86,8 +86,8 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::WidgetRotationNotQuarterTurn`] — not a multiple of 90.
-    /// - [`EditError::FieldNotFound`] / [`EditError::WidgetIndexOutOfRange`].
+    /// - `EditError::WidgetRotationNotQuarterTurn` — not a multiple of 90.
+    /// - `EditError::FieldNotFound` / `EditError::WidgetIndexOutOfRange`.
     /// - The encryption and certification guards.
     ///
     /// Every refusal happens before any mutation (rule 4).
@@ -96,9 +96,9 @@ impl FormsMut<'_> {
         fqn: &str,
         index: usize,
         degrees: i64,
-    ) -> Result<WidgetRotation, EditError> {
-        pdfcer_forms::verbs::widget_place::rotate_widget(self.session, fqn, index, degrees)
-            .map_err(EditError::from)
+    ) -> Result<WidgetRotation, H::Error> {
+        crate::verbs::widget_place::rotate_widget(self.session, fqn, index, degrees)
+            .map_err(Into::into)
     }
 
     /// Translate one widget annotation's `/Rect` by `(dx, dy)` in default
@@ -136,9 +136,9 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNotFound`] when nothing bears the name;
-    /// [`EditError::WidgetIndexOutOfRange`] when the index does not name a
-    /// widget; [`EditError::WidgetRectMissing`] when the widget has no
+    /// `EditError::FieldNotFound` when nothing bears the name;
+    /// `EditError::WidgetIndexOutOfRange` when the index does not name a
+    /// widget; `EditError::WidgetRectMissing` when the widget has no
     /// usable `/Rect` to move (absent or malformed — §12.5.2 requires one,
     /// and inventing coordinates for a broken annotation would be
     /// fabricating geometry the file never had); plus the encryption and
@@ -151,8 +151,8 @@ impl FormsMut<'_> {
         index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<WidgetMove, EditError> {
-        pdfcer_forms::verbs::widget_place::move_widget(self.session, fqn, index, dx, dy)
-            .map_err(EditError::from)
+    ) -> Result<WidgetMove, H::Error> {
+        crate::verbs::widget_place::move_widget(self.session, fqn, index, dx, dy)
+            .map_err(Into::into)
     }
 }

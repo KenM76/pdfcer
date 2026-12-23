@@ -1,9 +1,10 @@
 //! Renaming, pasting, adopting and flattening fields on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
+use crate::verbs::paste_field::paste_field_with;
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// The guards and lookup both deletion entry points share.
     ///
     /// Shared so the two cannot drift about which documents refuse deletion —
@@ -41,12 +42,12 @@ impl FormsMut<'_> {
     /// [`crate::forms_author::FormAuthorError::RenameCollision`] when
     /// something already bears the destination name — refused, never merged,
     /// for the reason on that variant;
-    /// [`EditError::FieldNotFound`] when nothing bears `fqn`; plus the
+    /// `EditError::FieldNotFound` when nothing bears `fqn`; plus the
     /// encryption and **strict** certification guards, because a rename is a
     /// structural change to the form and that is precisely what a
     /// certification signature freezes.
-    pub fn rename_field(&mut self, fqn: &str, new_partial: &str) -> Result<FieldRename, EditError> {
-        pdfcer_forms::verbs::rename_field(self.session, fqn, new_partial).map_err(EditError::from)
+    pub fn rename_field(&mut self, fqn: &str, new_partial: &str) -> Result<FieldRename, H::Error> {
+        crate::verbs::rename_field(self.session, fqn, new_partial).map_err(Into::into)
     }
 
     /// Flatten form fields: burn each field's appearance into its page's
@@ -81,14 +82,14 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::NoInteractiveForm`] — the document has no `/AcroForm`.
-    /// - [`EditError::FieldNotFound`] — a named field is absent.
-    /// - [`EditError::CertificationForbidsChange`] — a certified document.
-    /// - [`EditError::DocumentEncrypted`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`], [`EditError::PageTree`].
-    pub fn flatten_fields(&mut self, names: Option<&[&str]>) -> Result<FlattenOutcome, EditError> {
-        Ok(fv::flatten::flatten_fields(self.session, names)?)
+    /// - `EditError::NoInteractiveForm` — the document has no `/AcroForm`.
+    /// - `EditError::FieldNotFound` — a named field is absent.
+    /// - `EditError::CertificationForbidsChange` — a certified document.
+    /// - `EditError::DocumentEncrypted`,
+    ///   `EditError::ObjectCreationWouldExposeHiddenObjects`,
+    ///   `EditError::ObjectNumbersExhausted`, `EditError::PageTree`.
+    pub fn flatten_fields(&mut self, names: Option<&[&str]>) -> Result<FlattenOutcome, H::Error> {
+        Ok(crate::verbs::flatten::flatten_fields(self.session, names)?)
     }
 
     /// Register an **existing** widget annotation as a form field in
@@ -122,7 +123,7 @@ impl FormsMut<'_> {
     /// keys. Its only link to its name, type and value is `/Parent`, and
     /// `insert_pages` copies that only for a field it carries (see
     /// `import_dict`). An orphaned kid arrives with nothing to adopt, and this verb returns
-    /// [`EditError::WidgetHasNoFieldIdentity`] rather than inventing a name.
+    /// `EditError::WidgetHasNoFieldIdentity` rather than inventing a name.
     ///
     /// That refusal is the point rather than a limitation. Guessing here
     /// would mean choosing a name the source did not use, and for a radio
@@ -149,29 +150,31 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::WidgetHasNoFieldIdentity`] — no `/T` to adopt, and no
+    /// - `EditError::WidgetHasNoFieldIdentity` — no `/T` to adopt, and no
     ///   `name` supplied to give it one.
-    /// - [`EditError::NotAWidget`] — `widget` is not a `/Subtype /Widget`
+    /// - `EditError::NotAWidget` — `widget` is not a `/Subtype /Widget`
     ///   annotation, or is not in this document.
-    /// - [`EditError::WidgetAlreadyOwned`] — it is already reachable from
+    /// - `EditError::WidgetAlreadyOwned` — it is already reachable from
     ///   `/AcroForm` `/Fields`, so adopting it again would list it twice.
-    /// - [`EditError::FieldNameTaken`] — the resulting name already names a
+    /// - `EditError::FieldNameTaken` — the resulting name already names a
     ///   field in this document.
-    /// - [`EditError::FieldNameEmpty`] — an empty `name`.
+    /// - `EditError::FieldNameEmpty` — an empty `name`.
     /// - The encryption and certification guards.
     pub fn adopt_widget(
         &mut self,
         widget: ObjId,
         name: Option<&str>,
-    ) -> Result<AdoptOutcome, EditError> {
-        let dr_fonts = self.session.dr_font_objects(&[])?;
-        let (outcome, objects) = self.session.adopt_plan(widget, name, &dr_fonts)?;
-        self.session.commit(Command {
-            kind: CommandKind::AdoptWidget,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
+    ) -> Result<AdoptOutcome, H::Error> {
+        let (outcome, objects) = self.session.plan_adopt_widget(widget, name)?;
+        commit(
+            &mut *self.session,
+            Command {
+                kind: CommandKind::AdoptWidget,
+                objects,
+                removals: Vec::new(),
+                trailer: None,
+            },
+        );
         Ok(outcome)
     }
 
@@ -205,11 +208,11 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldClipUntyped`] for a clip whose source field had no
-    /// resolvable `/FT`; [`EditError::FieldNameTaken`] for a `NewField` paste
-    /// onto a name in use; [`EditError::FieldNotFound`] for an
+    /// `EditError::FieldClipUntyped` for a clip whose source field had no
+    /// resolvable `/FT`; `EditError::FieldNameTaken` for a `NewField` paste
+    /// onto a name in use; `EditError::FieldNotFound` for an
     /// `AdditionalWidget` paste naming a field this document does not have;
-    /// [`EditError::RadioExportValueTaken`] when a radio widget pasted into a
+    /// `EditError::RadioExportValueTaken` when a radio widget pasted into a
     /// group with `/Opt` would duplicate a member's on-state (without `/Opt`
     /// the new member takes a fresh one, reported in
     /// [`FieldPasteOutcome::radio_on_state`](crate::formclip::FieldPasteOutcome::radio_on_state));
@@ -223,8 +226,15 @@ impl FormsMut<'_> {
         page_index: usize,
         rect: page_tree::Rect,
         policy: &crate::formclip::FieldPastePolicy,
-    ) -> Result<crate::formclip::FieldPasteOutcome, EditError> {
-        self.session
-            .paste_field_with(clip, page_index, rect, policy, &mut BTreeMap::new(), None)
+    ) -> Result<crate::formclip::FieldPasteOutcome, H::Error> {
+        Ok(paste_field_with(
+            self.session,
+            clip,
+            page_index,
+            rect,
+            policy,
+            &mut BTreeMap::new(),
+            None,
+        )?)
     }
 }

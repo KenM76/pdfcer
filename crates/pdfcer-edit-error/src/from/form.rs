@@ -85,6 +85,7 @@ impl From<F> for EditError {
                 Self::CertificationForbidsChange { permission }
             }
             F::DocumentEncrypted => Self::DocumentEncrypted,
+            F::InvalidRichText { name, source } => Self::InvalidRichText { name, source },
             F::FieldNotFound { name } => Self::FieldNotFound { name },
             F::ResizeFactorInvalid { axis, value } => Self::ResizeFactorInvalid { axis, value },
             F::WidgetTurnIsQuarterTurn { degrees } => Self::WidgetTurnIsQuarterTurn { degrees },

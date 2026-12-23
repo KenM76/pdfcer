@@ -1,9 +1,9 @@
 //! Read-only form queries on [`Forms`].
 
-use super::Forms;
-use crate::edit::*;
+use super::prelude::*;
+use super::{Forms, FormsHost};
 
-impl<'a> Forms<'a> {
+impl<H: FormsHost> Forms<'_, H> {
     /// Read the copyable properties of an existing field, to pre-fill a new
     /// field's spec (decision 020's F6 `--defaults-from`).
     ///
@@ -55,11 +55,11 @@ impl<'a> Forms<'a> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNotFound`] when `source` names no terminal field.
+    /// `EditError::FieldNotFound` when `source` names no terminal field.
     /// A grouping node is not a field and is refused the same way.
-    pub fn field_defaults(self, source: &str) -> Result<FieldDefaults, EditError> {
-        Ok(pdfcer_forms::verbs::field_read::field_defaults(
-            &self.session.core,
+    pub fn field_defaults(self, source: &str) -> Result<FieldDefaults, H::Error> {
+        Ok(crate::verbs::field_read::field_defaults(
+            self.session.core(),
             source,
         )?)
     }
@@ -121,12 +121,12 @@ impl<'a> Forms<'a> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::FieldNotFound`] — no such field.
-    /// - [`EditError::ButtonActionWrongFieldType`] — not a push button. Reading
+    /// - `EditError::FieldNotFound` — no such field.
+    /// - `EditError::ButtonActionWrongFieldType` — not a push button. Reading
     ///   is refused on the same footing as writing, so a shell cannot discover
     ///   through this verb a field it would be refused permission to change.
-    pub fn button_action(self, fqn: &str) -> Result<ButtonActionState, EditError> {
-        Ok(pdfcer_forms::verbs::button_action(&self.session.core, fqn)?)
+    pub fn button_action(self, fqn: &str) -> Result<ButtonActionState, H::Error> {
+        Ok(crate::verbs::button_action(self.session.core(), fqn)?)
     }
 
     /// Export the document's filled form-field data (Pass 7.1, §12.7.7).
@@ -136,7 +136,7 @@ impl<'a> Forms<'a> {
     /// serializes to FDF or XFDF. `None` when the document has no form.
     #[must_use]
     pub fn export_form_data(self) -> Option<crate::fdf::FormData> {
-        pdfcer_forms::verbs::field_read::export_form_data(&self.session.core)
+        crate::verbs::field_read::export_form_data(self.session.core())
     }
 
     /// Every form-field **widget** on `page_index`, with its page-space
@@ -182,7 +182,7 @@ impl<'a> Forms<'a> {
     /// reported at its current position.
     #[must_use]
     pub fn widget_rects(self, page_index: usize) -> Vec<(ObjId, [f64; 4])> {
-        pdfcer_forms::verbs::field_read::widget_rects(&self.session.core, page_index)
+        crate::verbs::field_read::widget_rects(self.session.core(), page_index)
     }
 
     /// **Copy a form field onto the field clipboard** (`Pass 167.0`).
@@ -216,15 +216,15 @@ impl<'a> Forms<'a> {
     ///
     /// # Errors
     ///
-    /// [`EditError::NoInteractiveForm`] when the document has no `/AcroForm`;
-    /// [`EditError::FieldNotFound`] when nothing bears `fqn`;
-    /// [`EditError::FieldHasNoWidget`] and
-    /// [`EditError::SignedFieldNotCopyable`] for the two refusals above;
-    /// [`EditError::Clip`] when the field's closure exceeds
+    /// `EditError::NoInteractiveForm` when the document has no `/AcroForm`;
+    /// `EditError::FieldNotFound` when nothing bears `fqn`;
+    /// `EditError::FieldHasNoWidget` and
+    /// `EditError::SignedFieldNotCopyable` for the two refusals above;
+    /// `EditError::Clip` when the field's closure exceeds
     /// [`MAX_CLIP_OBJECTS`](crate::formclip::MAX_CLIP_OBJECTS).
-    pub fn copy_field(self, fqn: &str) -> Result<crate::formclip::FieldClip, EditError> {
-        Ok(pdfcer_forms::verbs::field_read::copy_field(
-            &self.session.core,
+    pub fn copy_field(self, fqn: &str) -> Result<crate::formclip::FieldClip, H::Error> {
+        Ok(crate::verbs::field_read::copy_field(
+            self.session.core(),
             fqn,
         )?)
     }

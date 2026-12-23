@@ -1,9 +1,9 @@
 //! Deleting fields and widgets on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{Forms, FormsHost, FormsMut};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Delete a whole field: every widget, the field dictionary, its
     /// registration, and any grouping node it leaves empty (§3.6.3).
     ///
@@ -16,12 +16,12 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNotFound`] when nothing bears the name; plus the
+    /// `EditError::FieldNotFound` when nothing bears the name; plus the
     /// encryption and **strict** certification guards — deleting a field is a
     /// structural change to the form, which is precisely what a certification
     /// signature freezes.
-    pub fn delete_field(&mut self, fqn: &str) -> Result<FieldDeletion, EditError> {
-        pdfcer_forms::verbs::delete_field(self.session, fqn).map_err(EditError::from)
+    pub fn delete_field(&mut self, fqn: &str) -> Result<FieldDeletion, H::Error> {
+        crate::verbs::delete_field(self.session, fqn).map_err(Into::into)
     }
 
     /// **What deleting a grouping node would remove** — resolved and
@@ -41,8 +41,8 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::NotAGroupingNode`] when the name resolves to a
-    /// **terminal** field, and [`EditError::FieldNotFound`] when nothing
+    /// `EditError::NotAGroupingNode` when the name resolves to a
+    /// **terminal** field, and `EditError::FieldNotFound` when nothing
     /// bears it at all. Two variants rather than one because they are
     /// opposite problems: a wrong verb on a sound document, versus a wrong
     /// name. A terminal is deliberately not redirected to
@@ -54,9 +54,8 @@ impl FormsMut<'_> {
     pub fn field_group_deletion_preview(
         &mut self,
         fqn: &str,
-    ) -> Result<FieldGroupDeletion, EditError> {
-        pdfcer_forms::verbs::field_group_deletion_preview(self.session, fqn)
-            .map_err(EditError::from)
+    ) -> Result<FieldGroupDeletion, H::Error> {
+        crate::verbs::field_group_deletion_preview(self.session, fqn).map_err(Into::into)
     }
 
     /// **Delete a grouping node and everything beneath it** as ONE undoable
@@ -90,8 +89,8 @@ impl FormsMut<'_> {
     /// # Errors
     ///
     /// As [`Self::field_group_deletion_preview`], which this calls.
-    pub fn delete_field_group(&mut self, fqn: &str) -> Result<FieldGroupDeletion, EditError> {
-        pdfcer_forms::verbs::delete_field_group(self.session, fqn).map_err(EditError::from)
+    pub fn delete_field_group(&mut self, fqn: &str) -> Result<FieldGroupDeletion, H::Error> {
+        crate::verbs::delete_field_group(self.session, fqn).map_err(Into::into)
     }
 
     /// Delete ONE widget of a field, by its index in the field's widget list
@@ -118,11 +117,11 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::FieldNotFound`] when nothing bears the name;
-    /// [`EditError::WidgetIndexOutOfRange`] when the field has no such
+    /// `EditError::FieldNotFound` when nothing bears the name;
+    /// `EditError::WidgetIndexOutOfRange` when the field has no such
     /// widget; plus the encryption and strict certification guards.
-    pub fn delete_widget(&mut self, fqn: &str, index: usize) -> Result<FieldDeletion, EditError> {
-        pdfcer_forms::verbs::delete_widget(self.session, fqn, index).map_err(EditError::from)
+    pub fn delete_widget(&mut self, fqn: &str, index: usize) -> Result<FieldDeletion, H::Error> {
+        crate::verbs::delete_widget(self.session, fqn, index).map_err(Into::into)
     }
 
     /// **Cut a form field** — copy it to the field clipboard and delete it,
@@ -154,23 +153,40 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// Everything [`Forms::copy_field`](super::Forms::copy_field) raises — [`EditError::FieldNotFound`],
-    /// [`EditError::FieldHasNoWidget`],
-    /// [`EditError::SignedFieldNotCopyable`], [`EditError::Clip`] — and
+    /// Everything [`Forms::copy_field`](super::Forms::copy_field) raises — `EditError::FieldNotFound`,
+    /// `EditError::FieldHasNoWidget`,
+    /// `EditError::SignedFieldNotCopyable`, `EditError::Clip` — and
     /// everything [`Self::delete_field`] raises, including the encryption and
     /// **strict** certification guards. **The copy runs first**, so a field
     /// that cannot be carried is refused with nothing deleted.
-    pub fn cut_field(&mut self, fqn: &str) -> Result<crate::formclip::FieldCut, EditError> {
-        if crate::encryption_gate::forbids(
-            &self.session.core.base,
-            &[PermissionBit::ModifyContents],
-        ) {
-            return Err(EditError::DocumentEncrypted);
+    pub fn cut_field(&mut self, fqn: &str) -> Result<FieldCut, H::Error> {
+        if encryption_forbids(&self.session.core().base, &[PermissionBit::ModifyContents]) {
+            return Err(FormEditError::DocumentEncrypted.into());
         }
-        let clip = self.session.forms().copy_field(fqn)?;
+        let clip = Forms::new(&*self.session).copy_field(fqn)?;
         let deletion = self.delete_field(fqn)?;
         // One command; the relabel is the whole point of passing a count of 1.
-        let _ = self.session.coalesce_last(1, CommandKind::CutSelection);
-        Ok(crate::formclip::FieldCut { clip, deletion })
+        let _ = coalesce(&mut *self.session, 1, CommandKind::CutSelection);
+        Ok(FieldCut { clip, deletion })
     }
+}
+
+/// What a **cut** did: the clip that was carried, and the deletion that
+/// made room for it (`Pass 168.0`).
+///
+/// Both halves are returned because both carry information the operator
+/// needs and neither can be derived from the other. The clip says what is now
+/// on the clipboard; the deletion says what leaving cost — a cleared
+/// selection value, a pruned grouping node, how many widgets went.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct FieldCut {
+    /// The field, on the clipboard. Serialise it with
+    /// [`FieldClip::to_bytes`](crate::formclip::FieldClip::to_bytes) to carry it to another document.
+    pub clip: crate::formclip::FieldClip,
+    /// What removing it did to the form it left, including the disclosures
+    /// `delete_field` owes: a `/V` that pointed at a state no remaining
+    /// widget could show, and grouping nodes pruned because they became
+    /// childless.
+    pub deletion: FieldDeletion,
 }

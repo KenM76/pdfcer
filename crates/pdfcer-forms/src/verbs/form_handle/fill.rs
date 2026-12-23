@@ -1,9 +1,10 @@
 //! Filling field values and importing form data on [`FormsMut`].
 
-use super::FormsMut;
-use crate::edit::*;
+use super::prelude::*;
+use super::{FormsHost, FormsMut};
+use crate::verbs::appearance::rich_notes;
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Set a **text** or **choice** field's value and regenerate its
     /// appearance (Pass 7, §12.7.3.3).
     ///
@@ -21,23 +22,27 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::FieldNotFound`] — no such fillable field.
-    /// - [`EditError::FieldNotFillable`] — the field is read-only, a button,
+    /// - `EditError::FieldNotFound` — no such fillable field.
+    /// - `EditError::FieldNotFillable` — the field is read-only, a button,
     ///   or a signature field.
-    /// - [`EditError::VariableText`] — the appearance could not be generated
+    /// - `EditError::VariableText` — the appearance could not be generated
     ///   (a malformed/unresolvable `/DA`, or a symbolic font).
-    /// - [`EditError::DocumentEncrypted`], the fill certification gate, the
-    ///   `/Size`-suppression guard, [`EditError::ObjectNumbersExhausted`].
+    /// - `EditError::DocumentEncrypted`, the fill certification gate, the
+    ///   `/Size`-suppression guard, `EditError::ObjectNumbersExhausted`.
     ///
     /// A `Password` field (Table 228, bit 14) is drawn masked, one `*` per
     /// character, and its value is **not** stored in `/V` (see
     /// [`FillOutcome::password_value_withheld`]).
-    pub fn fill_text_field(&mut self, fqn: &str, text: &str) -> Result<FillOutcome, EditError> {
-        Ok(fv::fill_text_field_inner(
+    pub fn fill_text_field(
+        &mut self,
+        fqn: &str,
+        text: &str,
+    ) -> Result<FillOutcome<H::Xfa>, H::Error> {
+        Ok(crate::verbs::fill_text_field_inner(
             self.session,
             fqn,
             text,
-            fv::RichFill::Refuse,
+            crate::verbs::RichFill::Refuse,
             false,
         )?)
     }
@@ -57,12 +62,12 @@ impl FormsMut<'_> {
         &mut self,
         fqn: &str,
         text: &str,
-    ) -> Result<FillOutcome, EditError> {
-        Ok(fv::fill_text_field_inner(
+    ) -> Result<FillOutcome<H::Xfa>, H::Error> {
+        Ok(crate::verbs::fill_text_field_inner(
             self.session,
             fqn,
             text,
-            fv::RichFill::Refuse,
+            crate::verbs::RichFill::Refuse,
             true,
         )?)
     }
@@ -75,7 +80,7 @@ impl FormsMut<'_> {
     /// [`Self::fill_text_field`] refuses a rich-text field, because writing
     /// `/V` while leaving `/RV` in place makes conforming readers regenerate
     /// the appearance from the OLD text (see
-    /// [`EditError::FieldIsRichText`] for the two `shall`s that make that
+    /// `EditError::FieldIsRichText` for the two `shall`s that make that
     /// true). The refusal is right, but it leaves the field unfillable, and
     /// "unfillable forever" is not an acceptable answer to an operator who
     /// simply wants to type in a box.
@@ -106,17 +111,17 @@ impl FormsMut<'_> {
     /// # Errors
     ///
     /// As [`Self::fill_text_field`], except that
-    /// [`EditError::FieldIsRichText`] is precisely the case this accepts.
+    /// `EditError::FieldIsRichText` is precisely the case this accepts.
     pub fn fill_text_field_downgrading_rich_text(
         &mut self,
         fqn: &str,
         text: &str,
-    ) -> Result<FillOutcome, EditError> {
-        Ok(fv::fill_text_field_inner(
+    ) -> Result<FillOutcome<H::Xfa>, H::Error> {
+        Ok(crate::verbs::fill_text_field_inner(
             self.session,
             fqn,
             text,
-            fv::RichFill::Downgrade,
+            crate::verbs::RichFill::Downgrade,
             false,
         )?)
     }
@@ -133,25 +138,34 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::InvalidRichText`] — `rv` is not readable rich text.
-    /// - [`EditError::FieldNotRichText`] — the field lacks `/Ff` bit 26.
+    /// - `EditError::InvalidRichText` — `rv` is not readable rich text.
+    /// - `EditError::FieldNotRichText` — the field lacks `/Ff` bit 26.
     /// - Otherwise as [`Self::fill_text_field`].
     pub fn fill_rich_text_field(
         &mut self,
         fqn: &str,
         rv: &str,
         flat: crate::richtext::FlatText,
-    ) -> Result<RichFillOutcome, EditError> {
+    ) -> Result<RichFillOutcome<H::Xfa>, H::Error> {
         let runs =
-            crate::richtext::parse(rv, None).map_err(|source| EditError::InvalidRichText {
+            crate::richtext::parse(rv, None).map_err(|source| FormEditError::InvalidRichText {
                 name: fqn.to_owned(),
                 source,
             })?;
         let text = crate::richtext::flat_text(&runs, flat);
-        let fill =
-            fv::fill_text_field_inner(self.session, fqn, &text, fv::RichFill::Set(rv), false)?;
-        let notes = self.session.rich_notes(fill.field_id);
-        Ok(RichFillOutcome { fill, notes })
+        let fill = crate::verbs::fill_text_field_inner(
+            self.session,
+            fqn,
+            &text,
+            crate::verbs::RichFill::Set(rv),
+            false,
+        )?;
+        let notes = rich_notes(
+            self.session.core(),
+            self.session.rich_style_precedence(),
+            fill.field_id,
+        );
+        Ok(RichFillOutcome::new(fill, notes))
     }
 
     /// Select a **check-box** or **radio-button** field's state (Pass 7,
@@ -171,17 +185,17 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::FieldNotFound`] — no such button field.
-    /// - [`EditError::FieldNotFillable`] — the field is read-only or not a
+    /// - `EditError::FieldNotFound` — no such button field.
+    /// - `EditError::FieldNotFillable` — the field is read-only or not a
     ///   check-box/radio.
-    /// - [`EditError::FieldStateUnknown`] — no widget defines `on_state`.
+    /// - `EditError::FieldStateUnknown` — no widget defines `on_state`.
     /// - The fill certification/encryption guards.
     pub fn set_button_state(
         &mut self,
         fqn: &str,
         on_state: &str,
-    ) -> Result<ButtonOutcome, EditError> {
-        Ok(fv::set_button_state(self.session, fqn, on_state)?)
+    ) -> Result<ButtonOutcome<H::Xfa>, H::Error> {
+        Ok(crate::verbs::set_button_state(self.session, fqn, on_state)?)
     }
 
     /// Import form-field data (Pass 7.1): set each named field's value and
@@ -202,13 +216,34 @@ impl FormsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::NoInteractiveForm`] when the document has no `/AcroForm`;
+    /// `EditError::NoInteractiveForm` when the document has no `/AcroForm`;
     /// any fill error raised while applying a matched field (the guards,
-    /// [`EditError::VariableText`], …).
+    /// `EditError::VariableText`, …).
     pub fn import_form_data(
         &mut self,
         data: &crate::fdf::FormData,
-    ) -> Result<ImportOutcome, EditError> {
-        Ok(fv::import_form_data(self.session, data)?)
+    ) -> Result<ImportOutcome, H::Error> {
+        Ok(crate::verbs::import_form_data(self.session, data)?)
+    }
+}
+
+/// What `EditSession::fill_rich_text_field` did and owes the operator.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct RichFillOutcome<X> {
+    /// The fill's outcome, as for a plain fill.
+    pub fill: FillOutcome<X>,
+    /// What drawing the rich text reported: markup not drawn
+    /// ([`DisplayNotes::rich_ignored`](crate::field_display::DisplayNotes::rich_ignored))
+    /// and fonts substituted
+    /// ([`DisplayNotes::rich_fonts`](crate::field_display::DisplayNotes::rich_fonts)).
+    pub notes: crate::field_display::DisplayNotes,
+}
+
+impl<X> RichFillOutcome<X> {
+    /// A rich fill that wrote `fill` and drew with `notes`.
+    #[must_use]
+    pub const fn new(fill: FillOutcome<X>, notes: crate::field_display::DisplayNotes) -> Self {
+        Self { fill, notes }
     }
 }
