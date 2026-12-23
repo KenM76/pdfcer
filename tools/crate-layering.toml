@@ -132,6 +132,11 @@ to = "pdfcer-vector"
 reason = "the image, stroke and hairline checks walk decomposed page objects"
 
 [[edge]]
+from = "pdfcer-preflight"
+to = "pdfcer-pageops"
+reason = "the PDF/X conversion sets the page boxes it infers through pageops page-box edits"
+
+[[edge]]
 from = "pdfcer-threed"
 to = "pdfcer-import"
 reason = "a 3D annotation's poster is an imported image (ImportedImage)"
