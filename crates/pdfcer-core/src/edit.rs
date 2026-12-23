@@ -173,7 +173,6 @@ mod form_paint;
 mod form_transform;
 mod free_text_preview;
 mod markup_snap;
-mod node_shape;
 mod paste_host;
 mod place_host;
 mod print_content;

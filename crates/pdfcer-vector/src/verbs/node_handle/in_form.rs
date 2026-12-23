@@ -1,16 +1,15 @@
 //! Moving and deleting path nodes, handles and subpaths inside a form XObject.
 
-use super::NodesMut;
-use crate::edit::*;
+use super::*;
 
-impl NodesMut<'_> {
+impl<H: NodeHost> NodesMut<'_, H> {
     /// **Drag one node of a path INSIDE a form XObject** — the form-scoped
     /// twin of [`Self::move_node`] (`Pass 188.0`).
     ///
     /// `leaf_index` indexes
-    /// [`PageObjects::leaves`](crate::vector::PageObjects::leaves) for
+    /// `PageObjects::leaves` for
     /// `page_index`, which is what
-    /// [`hit_test_point_deep`](crate::vector::hit_test_point_deep) already
+    /// [`hit_test_point_deep`](crate::hit_test_point_deep) already
     /// hands a shell. `to` is a **page-space** point, exactly as it is for the
     /// page verb — the conversion into the form's own coordinate space happens
     /// inside, from the leaf's recorded placement matrix.
@@ -19,12 +18,12 @@ impl NodesMut<'_> {
     ///
     /// A form is one set of bytes and may be drawn many times. This edit
     /// changed all of them, and the outcome says how many. That is the
-    /// disclosure decision 076 requires; [`EditSession::unshare_form`] is the option
+    /// disclosure decision 076 requires; `EditSession::unshare_form` is the option
     /// beside it, not a precondition.
     ///
     /// # Errors
     ///
-    /// [`EditError::FormLeafOutOfRange`], [`EditError::DocumentEncrypted`], a
+    /// `EditError::FormLeafOutOfRange`, `EditError::DocumentEncrypted`, a
     /// certification refusal, or the planner's own refusal (a non-path object,
     /// a node index out of range, a degenerate CTM).
     pub fn move_node_in_form(
@@ -32,16 +31,16 @@ impl NodesMut<'_> {
         page_index: usize,
         leaf_index: usize,
         node_index: usize,
-        to: crate::vector::Point,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::nodes::move_node_in_form(
+        to: crate::Point,
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::nodes::move_node_in_form(
             &mut *self.session,
             page_index,
             leaf_index,
             node_index,
             to,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Drag a multi-node selection inside a form XObject** — the form-scoped
@@ -57,15 +56,10 @@ impl NodesMut<'_> {
         &mut self,
         page_index: usize,
         leaf_index: usize,
-        moves: &[(usize, crate::vector::Point)],
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::nodes::move_nodes_in_form(
-            &mut *self.session,
-            page_index,
-            leaf_index,
-            moves,
-        )
-        .map_err(EditError::from)
+        moves: &[(usize, crate::Point)],
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::nodes::move_nodes_in_form(&mut *self.session, page_index, leaf_index, moves)
+            .map_err(H::Error::from)
     }
 
     /// **Drag a Bézier handle inside a form XObject** — the form-scoped twin
@@ -83,10 +77,10 @@ impl NodesMut<'_> {
         page_index: usize,
         leaf_index: usize,
         node_index: usize,
-        handle: crate::vector::Handle,
-        to: crate::vector::Point,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::nodes::move_handle_in_form(
+        handle: crate::Handle,
+        to: crate::Point,
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::nodes::move_handle_in_form(
             &mut *self.session,
             page_index,
             leaf_index,
@@ -94,7 +88,7 @@ impl NodesMut<'_> {
             handle,
             to,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Translate one subpath inside a form XObject** — the form-scoped twin
@@ -116,8 +110,8 @@ impl NodesMut<'_> {
         subpath_index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::nodes::move_subpath_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::nodes::move_subpath_in_form(
             &mut *self.session,
             page_index,
             leaf_index,
@@ -125,14 +119,14 @@ impl NodesMut<'_> {
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Delete one subpath inside a form XObject** — the form-scoped twin of
     /// [`Self::delete_subpath`] (`G017`, second row).
     ///
     /// The delete half of [`Self::move_subpath_in_form`]; see
-    /// [`EditSession::delete_text_run_in_form`] for why the pair had to arrive
+    /// `EditSession::delete_text_run_in_form` for why the pair had to arrive
     /// together.
     ///
     /// # Errors
@@ -144,21 +138,21 @@ impl NodesMut<'_> {
         page_index: usize,
         leaf_index: usize,
         subpath_index: usize,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::nodes::delete_subpath_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::nodes::delete_subpath_in_form(
             &mut *self.session,
             page_index,
             leaf_index,
             subpath_index,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Delete one anchor inside a form XObject** — the form-scoped twin of
     /// [`Self::delete_node`] (`G017`, second row).
     ///
     /// The delete half of [`Self::move_node_in_form`]; see
-    /// [`EditSession::delete_text_run_in_form`] for why the pair had to arrive
+    /// `EditSession::delete_text_run_in_form` for why the pair had to arrive
     /// together.
     ///
     /// # Errors
@@ -170,13 +164,13 @@ impl NodesMut<'_> {
         page_index: usize,
         leaf_index: usize,
         node_index: usize,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::nodes::delete_node_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::nodes::delete_node_in_form(
             &mut *self.session,
             page_index,
             leaf_index,
             node_index,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }
