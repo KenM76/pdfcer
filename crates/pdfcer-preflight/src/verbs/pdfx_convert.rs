@@ -240,7 +240,7 @@ fn infer_trim_boxes<H: PdfxHost>(
             report.disclosures.push(format!(
                 "Page {}: no trim box was written; the crop box lies outside the \
                  bleed box, so the finished size cannot be determined.",
-                i + 1
+                i.saturating_add(1)
             ));
             continue;
         }
@@ -254,7 +254,7 @@ fn infer_trim_boxes<H: PdfxHost>(
     let pages: Vec<String> = report
         .trim_boxes
         .iter()
-        .map(|i| (i + 1).to_string())
+        .map(|i| i.saturating_add(1).to_string())
         .collect();
     report.steps.push(format!(
         "Wrote a TrimBox on {} page(s).",

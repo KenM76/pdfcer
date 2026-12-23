@@ -157,7 +157,7 @@ impl PdfuaFixHost for EditSession {
         EditSession::set_pdfua_tab_order(self, part)
     }
     fn set_display_doc_title(&mut self, title: Option<&str>) -> Result<TitleOutcome, EditError> {
-        Ok(ua_title::set_display_doc_title(self, title)?)
+        ua_title::set_display_doc_title(self, title)
     }
     fn mark_untagged_as_artifacts(&mut self) -> Result<ArtifactSummary, EditError> {
         let report = EditSession::mark_untagged_as_artifacts(self, &[])?;

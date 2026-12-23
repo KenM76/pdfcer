@@ -184,7 +184,10 @@ fn fixup_tabs<H: PdfuaFixHost>(host: &mut H, part: PdfuaPart) -> PdfuaFixupResul
             result(fixup, PdfuaFixupOutcome::AlreadyDone, detail.to_owned())
         }
         Ok(pages) => {
-            let list: Vec<String> = pages.iter().map(|p| (p + 1).to_string()).collect();
+            let list: Vec<String> = pages
+                .iter()
+                .map(|p| p.saturating_add(1).to_string())
+                .collect();
             let detail = format!("Set /Tabs /S on page(s) {}.", list.join(", "));
             result(fixup, PdfuaFixupOutcome::Applied, detail)
         }
@@ -200,7 +203,10 @@ fn fixup_artifacts<H: PdfuaFixHost>(host: &mut H, out: &mut Vec<String>) -> Pdfu
     };
     out.extend(report.disclosures);
     for (page, why) in &report.skipped {
-        out.push(format!("Page {}: not marked: {why}.", page + 1));
+        out.push(format!(
+            "Page {}: not marked: {why}.",
+            page.saturating_add(1)
+        ));
     }
     if report.sequences == 0 {
         let detail = "No untagged content was found that could be marked.";

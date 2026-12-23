@@ -78,7 +78,7 @@ pub fn flatten_every_page<H: ConversionHost>(
         for annot in &p.annotations_left {
             disclosures.push(format!(
                 "Page {}: annotation {annot} R uses transparency and was not flattened.",
-                p.page + 1
+                p.page.saturating_add(1)
             ));
         }
     }
