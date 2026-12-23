@@ -3,30 +3,10 @@
 //! and `set_object_stroke_style`.
 
 use super::ObjectsMut;
-use super::{
-    CommandKind, EditError, EditSession, FormExtras, FormPaintOutcome, FormSurgeryOutcome,
-};
-use crate::vector::{StrokeStyle, VectorEditError, VectorObject};
-
-impl EditSession {
-    /// Wrap `leaves` (page leaf indices, one invocation) in their form's
-    /// stream with `plan`, as one command.
-    pub(super) fn wrap_leaves(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        leaves: &[usize],
-        extras: FormExtras,
-        plan: impl FnOnce(
-            &crate::content::ContentStream,
-            &[&VectorObject],
-        ) -> Result<crate::vector::PlannedEdit, VectorEditError>,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::form_paint::wrap_leaves::<_, EditError>(
-            self, kind, page_index, leaves, extras, plan,
-        )
-    }
-}
+use super::{EditError, FormPaintOutcome};
+use crate::vector::StrokeStyle;
+#[cfg(doc)]
+use {super::EditSession, crate::vector::VectorEditError};
 
 impl ObjectsMut<'_> {
     /// **Recolour paths inside a form XObject** — the form-scoped twin of

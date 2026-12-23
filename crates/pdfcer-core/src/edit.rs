@@ -201,7 +201,6 @@ pub use crate::vector::is_group_form;
 pub use pdfcer_vector::group_shape::{
     FormGroupOutcome, FormUngroupOutcome, GroupOutcome, UngroupOutcome,
 };
-use pdfcer_vector::outcome::FormExtras;
 pub use pdfcer_vector::outcome::{
     FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
     TransformOutcome, positions_to_indices,
