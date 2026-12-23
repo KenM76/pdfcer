@@ -42,4 +42,3 @@ pub use pdfcer_vector::{
     text_run_move_refusal, text_run_move_refusal_of_set, text_run_width_refusal,
     text_runs_share_a_line, text_split_refusal,
 };
-

@@ -1,5 +1,5 @@
 //! Marking what an add verb just wrote: an optional-content layer
-//! (§8.11.3.2) and a hand-signature tag (§14.6, [`crate::hand_sig`]), one
+//! (§8.11.3.2) and a hand-signature tag (§14.6, [`pdfcer_vector::hand_sig`]), one
 //! mechanism for both.
 //!
 //! The add verbs append their content as new, unfiltered, self-contained
