@@ -1,25 +1,25 @@
 //! The path node editing handle, reached as `session.nodes_mut()`: moving,
 //! inserting, converting and deleting nodes, control handles, segments and
 //! subpaths. Every verb edits, so there is no read handle.
+//! The verbs live on the generic handle in `pdfcer_vector::verbs::node_handle`.
 //! Behaviour is that of the session verbs replaced, whose `#[deprecated]`
 //! forwarders go when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
-mod edit;
-mod in_form;
-
 use crate::edit::*;
 use crate::vector::{NodeKind, Segment, SegmentKind};
+use pdfcer_vector::verbs::node_handle as handle;
 
 /// Edits, from [`EditSession::nodes_mut`].
-#[derive(Debug)]
-pub struct NodesMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
+pub type NodesMut<'a> = handle::NodesMut<'a, EditSession>;
+
+impl handle::NodeHost for EditSession {
+    type Error = EditError;
 }
 
 impl EditSession {
     /// The nodes edits of this session.
     pub const fn nodes_mut(&mut self) -> NodesMut<'_> {
-        NodesMut { session: self }
+        handle::NodesMut::new(self)
     }
 }
 

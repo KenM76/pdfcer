@@ -1,15 +1,14 @@
 //! Read-only ce dimension queries on [`Dimensions`].
 
-use super::Dimensions;
-use crate::edit::*;
+use super::*;
 
-impl<'a> Dimensions<'a> {
+impl<'a, H: DimensionHost> Dimensions<'a, H> {
     /// The dimensioning model: the catalog `/PieceInfo` sidecar's, plus a
     /// record for each angle, radius or diameter form no record names; a fresh model if
     /// neither exists. Overlay-aware — reflects edits made in this session.
     #[must_use]
     pub fn dimension_model(self) -> DimensionModel {
-        pdfcer_dimension::verbs::read_model(&self.session.core)
+        crate::verbs::read_model(self.session.core())
     }
 
     /// The appearance ce dimension `id` would get if its geometry were
@@ -19,7 +18,7 @@ impl<'a> Dimensions<'a> {
     ///
     /// Baked by the commit's own path: `id`'s resolved style cascade and
     /// text override over `moved`, through
-    /// [`crate::dimension::author_dimension_with_label`]. Painting
+    /// [`crate::author_dimension_with_label`]. Painting
     /// `appearance.ap_content` therefore draws what `move_dimension` /
     /// `place_dimension` / `rotate_dimension` would write for the same kind.
     ///
@@ -28,22 +27,22 @@ impl<'a> Dimensions<'a> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown `id`;
-    /// [`EditError::DimensionGroupNotFound`] if its group is missing from
+    /// `EditError::DimensionNotFound` for an unknown `id`;
+    /// `EditError::DimensionGroupNotFound` if its group is missing from
     /// the sidecar.
     pub fn dimension_preview(
         self,
         id: DimensionId,
         moved: &DimensionKind,
-    ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        Ok(pdfcer_dimension::verbs::dimension_preview(
-            &self.session.core,
+    ) -> Result<crate::DimensionPreview, H::Error> {
+        Ok(crate::verbs::dimension_preview(
+            self.session.core(),
             id,
             moved,
         )?)
     }
 
-    /// The appearance [`crate::edit::DimensionsMut::add_dimension`] would bake for `kind`
+    /// The appearance [`DimensionsMut::add_dimension`] would bake for `kind`
     /// in `group`, for a placing preview of a ce dimension that has no id
     /// yet. Read-only: nothing is staged and no undo entry is made.
     ///
@@ -54,15 +53,15 @@ impl<'a> Dimensions<'a> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionGroupNotFound`] for an unknown `group`, as
+    /// `EditError::DimensionGroupNotFound` for an unknown `group`, as
     /// `add_dimension` refuses it.
     pub fn new_dimension_preview(
         self,
         group: GroupId,
         kind: &DimensionKind,
-    ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        Ok(pdfcer_dimension::verbs::new_dimension_preview(
-            &self.session.core,
+    ) -> Result<crate::DimensionPreview, H::Error> {
+        Ok(crate::verbs::new_dimension_preview(
+            self.session.core(),
             group,
             kind,
         )?)
@@ -92,7 +91,7 @@ impl<'a> Dimensions<'a> {
     /// annotations).
     #[must_use]
     pub fn dimension_rects(self, page_index: usize) -> Vec<(DimensionId, [f64; 4])> {
-        pdfcer_dimension::verbs::dimension_rects(&self.session.core, page_index)
+        crate::verbs::dimension_rects(self.session.core(), page_index)
     }
 
     /// Every distinct ce dimension **group** with at least one dimension on
@@ -106,7 +105,7 @@ impl<'a> Dimensions<'a> {
     /// (§12.5.2), which means answering *"which groups are on this page"*
     /// needs the sidecar, the annotation objects and the session overlay
     /// resolved together. That is precisely the assembly
-    /// [`crate::edit::Dimensions::dimension_rects`] already performs, and a shell reconstructing
+    /// [`Dimensions::dimension_rects`] already performs, and a shell reconstructing
     /// it would be reaching through three layers to rebuild something the
     /// session knows (project rule 2, `ARCHITECTURE.md` §3).
     ///
@@ -126,7 +125,7 @@ impl<'a> Dimensions<'a> {
     /// - **Deduplicated**, and in [`DimensionModel::groups`] order rather
     ///   than in dimension order, so the result is stable across calls and a
     ///   caller can pair it against the group list it already displays.
-    /// - **Overlay-aware**, exactly like [`crate::edit::Dimensions::dimension_rects`]: a
+    /// - **Overlay-aware**, exactly like [`Dimensions::dimension_rects`]: a
     ///   dimension authored or moved this session counts, because the
     ///   annotation is read through the session rather than from the base
     ///   revision.
@@ -139,7 +138,7 @@ impl<'a> Dimensions<'a> {
     ///   uncalibrated and say so.
     #[must_use]
     pub fn dimension_groups_on_page(self, page_index: usize) -> Vec<GroupId> {
-        pdfcer_dimension::verbs::dimension_groups_on_page(&self.session.core, page_index)
+        crate::verbs::dimension_groups_on_page(self.session.core(), page_index)
     }
 
     /// What a vertex edit WOULD do, evaluated without mutating anything
@@ -151,7 +150,7 @@ impl<'a> Dimensions<'a> {
     /// the narrower `*_refusal` shape a shell needs in order to grey a menu
     /// item, with the resulting label and vertex count in it as well.
     /// Shipping both would be two entry points for one question, which is a
-    /// cost paid forever — the same call made when [`EditSession::adopt_preview`]
+    /// cost paid forever — the same call made when `EditSession::adopt_preview`
     /// subsumed the `adopt_refusal` that was asked for.
     ///
     /// # It cannot disagree with the verb
@@ -170,11 +169,19 @@ impl<'a> Dimensions<'a> {
         self,
         dimension: DimensionId,
         edit: VertexEdit,
-    ) -> Result<VertexOutcome, EditError> {
-        Ok(pdfcer_dimension::verbs::vertex_edit_preview(
-            &self.session.core,
+    ) -> Result<VertexOutcome, H::Error> {
+        Ok(crate::verbs::vertex_edit_preview(
+            self.session.core(),
             dimension,
             edit,
         )?)
+    }
+}
+
+impl<'a, H: DimensionHost> Dimensions<'a, H> {
+    /// The ce dimension annotation `annot` draws, if it draws one.
+    #[must_use]
+    pub fn dimension_for_annotation(self, annot: ObjId) -> Option<DimensionId> {
+        crate::verbs::dimension_for_annotation(self.session.core(), annot)
     }
 }

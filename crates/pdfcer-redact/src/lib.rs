@@ -103,8 +103,8 @@ mod overlay_trim;
 mod proof;
 #[doc(hidden)]
 pub mod quad_inset;
-mod vector;
 #[doc(hidden)]
+mod vector;
 pub mod verbs;
 
 pub use decompose::{ContainerDecomposition, decompose_object_stream_containers};

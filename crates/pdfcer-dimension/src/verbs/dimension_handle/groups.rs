@@ -1,15 +1,14 @@
 //! ce dimension group edits on [`DimensionsMut`].
 
-use super::DimensionsMut;
-use crate::edit::*;
+use super::*;
 
-impl DimensionsMut<'_> {
+impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// Rename a dimension group. One undo entry.
     ///
     /// The group name is operator-facing metadata — it labels the group in a
     /// shell's *Manage dimension groups* surface and appears nowhere on the
     /// page — so **no appearance is regenerated**. That is the whole
-    /// difference between this and [`crate::edit::DimensionsMut::set_group_scale`], and it is why
+    /// difference between this and [`DimensionsMut::set_group_scale`], and it is why
     /// this verb is cheap: nothing it changes is drawn.
     ///
     /// # Names are not required to be unique, and that is deliberate
@@ -26,15 +25,15 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionGroupNotFound`] for an unknown group, plus the
+    /// `EditError::DimensionGroupNotFound` for an unknown group, plus the
     /// encryption / certification / sidecar guards every dimension verb
     /// carries.
     pub fn rename_dimension_group(
         &mut self,
-        group: crate::dimension::GroupId,
+        group: crate::GroupId,
         name: &str,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_dimension::verbs::rename_dimension_group(
+    ) -> Result<(), H::Error> {
+        Ok(crate::verbs::rename_dimension_group(
             self.session,
             group,
             name,
@@ -43,18 +42,15 @@ impl DimensionsMut<'_> {
 
     /// Delete a dimension group, refusing if it still has members.
     ///
-    /// The safe door. [`crate::edit::DimensionsMut::delete_dimension_group_with`] is the one that
+    /// The safe door. [`DimensionsMut::delete_dimension_group_with`] is the one that
     /// takes a [`GroupDeletion`] policy — see that type for why the fate of
     /// the members is a decision and not a default.
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionGroupNotEmpty`] naming the member count, and
+    /// `EditError::DimensionGroupNotEmpty` naming the member count, and
     /// everything `delete_dimension_group_with` returns.
-    pub fn delete_dimension_group(
-        &mut self,
-        group: crate::dimension::GroupId,
-    ) -> Result<(), EditError> {
+    pub fn delete_dimension_group(&mut self, group: crate::GroupId) -> Result<(), H::Error> {
         // The count is discarded here BECAUSE the default policy refuses a
         // non-empty group -- so a success from this door always means zero
         // members moved, and returning a number that is always 0 would
@@ -73,20 +69,20 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::DimensionGroupNotFound`] — unknown group, or an
+    /// - `EditError::DimensionGroupNotFound` — unknown group, or an
     ///   unknown destination for [`GroupDeletion::Reassign`].
-    /// - [`EditError::DimensionGroupNotEmpty`] — members exist and the policy
+    /// - `EditError::DimensionGroupNotEmpty` — members exist and the policy
     ///   is [`GroupDeletion::Refuse`].
-    /// - [`EditError::DimensionGroupSelfReassign`] — reassigning a group's
+    /// - `EditError::DimensionGroupSelfReassign` — reassigning a group's
     ///   members to itself, which would delete the group they were just put
     ///   into.
     /// - The encryption / certification / sidecar guards.
     pub fn delete_dimension_group_with(
         &mut self,
-        group: crate::dimension::GroupId,
+        group: crate::GroupId,
         policy: GroupDeletion,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_dimension::verbs::delete_dimension_group_with(
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::delete_dimension_group_with(
             self.session,
             group,
             policy,
@@ -113,14 +109,14 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::DimensionNotFound`] / [`EditError::DimensionGroupNotFound`].
+    /// - `EditError::DimensionNotFound` / `EditError::DimensionGroupNotFound`.
     /// - The encryption / certification / sidecar guards.
     pub fn set_dimension_group(
         &mut self,
-        dimension: crate::dimension::DimensionId,
-        group: crate::dimension::GroupId,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_group(
+        dimension: crate::DimensionId,
+        group: crate::GroupId,
+    ) -> Result<(), H::Error> {
+        Ok(crate::verbs::set_dimension_group(
             self.session,
             dimension,
             group,
@@ -140,8 +136,8 @@ impl DimensionsMut<'_> {
         group: GroupId,
         scale: ScaleState,
         format: NumberFormat,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_dimension::verbs::set_group_scale(
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::set_group_scale(
             self.session,
             group,
             scale,
@@ -161,23 +157,23 @@ impl DimensionsMut<'_> {
     /// `Pass 178.0`.** Until then this verb answered `Ok(true)`, committed a
     /// command and wrote an incremental revision -- a success, a bigger file,
     /// an undo entry that undoes nothing visible, and no change. See
-    /// [`EditError::DimensionGroupNotHideable`] for the measurement.
+    /// `EditError::DimensionGroupNotHideable` for the measurement.
     ///
     /// # Commits even when nothing changed, deliberately
     ///
     /// Setting a group to the visibility it already has still records one undo
-    /// entry, matching [`crate::edit::DimensionsMut::set_dimension_display`] and for its reason: a
+    /// entry, matching [`DimensionsMut::set_dimension_display`] and for its reason: a
     /// TOGGLE whose undo behaviour is sometimes-present is worse than one that
-    /// always records. This is the opposite of [`EditSession::set_info_field`] and
-    /// [`crate::edit::DimensionsMut::set_dimension_label`], which are not toggles.
+    /// always records. This is the opposite of `EditSession::set_info_field` and
+    /// [`DimensionsMut::set_dimension_label`], which are not toggles.
     ///
     /// # Errors
     ///
-    /// - [`EditError::DimensionGroupNotFound`] — no such group. Every sibling
+    /// - `EditError::DimensionGroupNotFound` — no such group. Every sibling
     ///   group verb already refused this; until `Pass 178.0` this one alone
     ///   returned `Ok(true)` for an id that resolved to nothing, so a script
     ///   with a mistyped group got a green exit code.
-    /// - [`EditError::DimensionGroupNotHideable`] — hiding the default group.
+    /// - `EditError::DimensionGroupNotHideable` — hiding the default group.
     /// - Encryption / enforced-certification / newer-sidecar guards.
     ///
     /// Both refusals happen before any mutation (rule 4).
@@ -185,8 +181,8 @@ impl DimensionsMut<'_> {
         &mut self,
         group: GroupId,
         visible: bool,
-    ) -> Result<bool, EditError> {
-        Ok(pdfcer_dimension::verbs::toggle_dimension_layer(
+    ) -> Result<bool, H::Error> {
+        Ok(crate::verbs::toggle_dimension_layer(
             self.session,
             group,
             visible,
@@ -199,7 +195,7 @@ impl DimensionsMut<'_> {
     ///
     /// # Why every member, immediately
     ///
-    /// Exactly the precedent [`crate::edit::DimensionsMut::set_group_scale`] set: a group exists so
+    /// Exactly the precedent [`DimensionsMut::set_group_scale`] set: a group exists so
     /// that its members agree. A group whose members are drawn to two
     /// different standards is not a group with a setting, it is a group with a
     /// history — and the operator would have to remember which dimensions
@@ -217,14 +213,14 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionGroupNotFound`], plus the encryption,
+    /// `EditError::DimensionGroupNotFound`, plus the encryption,
     /// certification and newer-sidecar guards.
     pub fn set_group_standard(
         &mut self,
         group: GroupId,
         standard: DimStandard,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_dimension::verbs::set_group_standard(
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::set_group_standard(
             self.session,
             group,
             standard,
@@ -243,7 +239,7 @@ impl DimensionsMut<'_> {
     /// this override" a different call from "set it", so a surface would have
     /// two code paths where the operator sees one checkbox. Read the current
     /// value, change the field, pass it back: the shape
-    /// [`crate::edit::DimensionsMut::set_group_scale`] already uses for format.
+    /// [`DimensionsMut::set_group_scale`] already uses for format.
     ///
     /// # Why every wired member regenerates, including the ones that override
     ///
@@ -256,11 +252,11 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionGroupNotFound`] for an unknown group;
-    /// [`EditError::InvalidTolerance`] for a tolerance that cannot be drawn;
-    /// [`EditError::MarkupOpacityOutOfRange`] for an `opacity` outside
+    /// `EditError::DimensionGroupNotFound` for an unknown group;
+    /// `EditError::InvalidTolerance` for a tolerance that cannot be drawn;
+    /// `EditError::MarkupOpacityOutOfRange` for an `opacity` outside
     /// `0.0..=1.0` or not finite;
-    /// [`EditError::LineTypeScaleOutOfRange`] for a `line_type_scale` that
+    /// `EditError::LineTypeScaleOutOfRange` for a `line_type_scale` that
     /// is not finite and positive;
     /// plus the encryption, enforced-certification and newer-sidecar guards
     /// every ce-dimension mutation carries. Every refusal happens before any
@@ -268,12 +264,8 @@ impl DimensionsMut<'_> {
     pub fn set_group_style(
         &mut self,
         group: GroupId,
-        style: crate::dimension::GroupStyle,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_dimension::verbs::set_group_style(
-            self.session,
-            group,
-            style,
-        )?)
+        style: crate::GroupStyle,
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::set_group_style(self.session, group, style)?)
     }
 }

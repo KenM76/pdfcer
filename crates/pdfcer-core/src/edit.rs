@@ -110,10 +110,7 @@ pub use history_transfer::{HistoryError, HistoryImport};
 pub use regroup::WidgetRegroup;
 mod content_mark;
 mod decoration_refresh;
-mod dimension_anchor;
 mod dimension_anchor_paste;
-mod dimension_centre_mark;
-mod dimension_circle;
 mod dimension_paste_carry;
 mod markup_rebake_keys;
 pub use pdfcer_dimension::verbs::{
@@ -169,16 +166,13 @@ pub use pdfcer_forms::verbs::{
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
-mod dimension_unit;
 mod editable_source;
 mod emf;
 mod form_copy;
 mod form_paint;
 mod form_transform;
 mod free_text_preview;
-mod group_unit;
 mod markup_snap;
-mod node_shape;
 mod paste_host;
 mod place_host;
 mod print_content;
