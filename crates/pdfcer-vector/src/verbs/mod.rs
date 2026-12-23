@@ -9,6 +9,7 @@
 pub mod adopt;
 pub mod annot_handle;
 pub mod annot_restyle;
+pub mod bake_appearances;
 pub mod clip_annot;
 pub mod copy;
 pub mod cut;

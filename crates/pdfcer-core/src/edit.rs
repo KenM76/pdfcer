@@ -155,7 +155,6 @@ pub use pdfcer_annot::annot_change::{
     PageTabs, RectDerivation,
 };
 pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
-use pdfcer_forms::annot_author::rect_array;
 pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
 use pdfcer_forms::verbs as fv;
 pub use pdfcer_forms::verbs::{
