@@ -116,7 +116,20 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 924.0 — the form-field edit handle (`Forms` / `FormsMut`) leaves `pdfcer-core` for `pdfcer-forms` — SHIPPED `caf60bed` (merge), 2026-12-23 (1971st filing; crate move, no capability)
+### Pass 925.0 — the ce dimension, redaction and path-node handles leave `pdfcer-core` for `pdfcer-dimension` / `pdfcer-redact` / `pdfcer-vector` — SHIPPED `46529f32` (merge into `x-filing`), 2026-12-23 (1972nd filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **30,730 -> 28,170** on the corrected count (-2,560 = 30,730 - 28,170). No new layering edge; `tools/crate-layering.toml` unchanged. No `FEATURES.md` change (`xc: none`, "relocation"). Redaction logic is unchanged and covered content is still truly removed; only the code's location changed.
+- `92a77a73`: the ce dimension handle -> `pdfcer-dimension/src/verbs/dimension_handle/` (author, geometry, groups, props, read, anchor, centre-mark, circle, unit files), generic over a new `DimensionHost` trait. Core keeps plain aliases, `impl DimensionHost for EditSession`, the accessors and the forwarders.
+- `7b53ce21`: the redaction mark and apply verbs -> `pdfcer-redact` behind `RedactHost` (hooks `redact_current_state`, `adopt_redacted_base`, `defer_redaction`). `1918a554`: the handle sits under `pdfcer_redact::verbs`, so `lib.rs` does not grow. `1e65bf07`: the old path dropped.
+- `7575e1a8`: the path node handle (edit, in-form, shape verbs) -> `pdfcer-vector/src/verbs/node_handle/` behind `NodeHost`. Core keeps an alias, the host impl, the accessor and the forwarders.
+- `7eb57458`: two ce dimension doc examples named `pdfcer-core` and could not compile in the new crate; now `ignore`. `905e25e9`: doc links that crossed the crate boundary became plain code.
+- **Core keeps** the redaction wrappers (`Deref` / `DerefMut`) plus the search, state, metadata-remove and redact-outside files. No error type changed; every method still returns `EditError`.
+- **Finding:** the redaction search verbs stay in core because `pdfcer-text-edit` depends on `pdfcer-redact`; moving them would create a cycle.
+- **Verification (engineer-reported), merged `x-filing`:** both clippy runs clean; core 4,484 passed / 0 failed; dimension, redact, vector, forms 647 / 0; CLI `--test all` 1,237 / 0; fmt clean; `cargo doc` with broken intra-doc links denied clean; every CI gate passes.
+- **CLI A/B (run by the engineer), base `caf60bed` vs head:** 623 commands over the dimension, vector, redact and root fixtures (ce dimension add, edit, group, scale, measure; redact mark, apply, list, search-redact; the node verbs). Base ran twice, head once; each had 433 successes. About 190 refusals were identical on both builds (mostly node verbs on an out-of-range object index, and ce dimension verbs on the wrong ce dimension kind). Noise 0; head-vs-base outside noise 0 (exit code, stdout, stderr, output hash). **Not covered:** redaction search matches were not seeded beyond the fixtures' own text.
+- Next: `Pass 926.0` in progress (`page_handle` -> `pdfcer-pageops`, `object_handle` -> `pdfcer-vector` with `paste_objects` staying in core, `SigningMut` -> `pdfcer-sign`). Next free `927.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 924.0 — the form-field edit handle (`Forms` / `FormsMut`) leaves `pdfcer-core` for `pdfcer-forms` — SHIPPED `caf60bed` (merge; pushed, CI green on `7b037f63` per the 1972nd filing), 2026-12-23 (1971st filing; crate move, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **32,523 -> 30,730** on the corrected count (-1,793 = 32,523 - 30,730). No new layering edge; the layering table is unchanged. No `FEATURES.md` change (`xc: none`, "relocation").
 - `057fdc75`: the 12 verb files `pdfcer-core/src/edit/form_handle/` -> `pdfcer-forms/src/verbs/form_handle/`, as a generic `Forms<'a, H>` / `FormsMut<'a, H>` over a new `FormsHost` trait. `AdoptOutcome` (-> `verbs/author_outcome.rs`), `FieldCut` and `RichFillOutcome<X>` move down and are re-exported at the old paths. Two unused session methods deleted: `rich_notes`, `paste_field_with`.
