@@ -11,6 +11,7 @@ pub mod block;
 pub mod content_mark;
 pub mod fontwrites;
 pub mod format;
+pub mod format_batch;
 pub mod host;
 pub mod preview;
 pub mod redact_mark;

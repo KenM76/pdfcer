@@ -201,7 +201,6 @@ pub use crate::vector::is_group_form;
 pub use pdfcer_vector::group_shape::{
     FormGroupOutcome, FormUngroupOutcome, GroupOutcome, UngroupOutcome,
 };
-use pdfcer_vector::outcome::FormExtras;
 pub use pdfcer_vector::outcome::{
     FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
     TransformOutcome, positions_to_indices,
@@ -4131,16 +4130,6 @@ impl EditSession {
         // `1u32..` is not empty, so this is unreachable; returning a
         // deterministic name is still better than a panic if it ever were.
         b"pdfceIm".to_vec()
-    }
-
-    /// [`pdfcer_import::verbs::image_add::image_disclosures`] over this session.
-    fn image_disclosures(
-        &self,
-        spec: &NewImage<'_>,
-        placed: &page_tree::Rect,
-        soft_mask_written: bool,
-    ) -> ImageAuthorDisclosures {
-        pdfcer_import::verbs::image_add::image_disclosures(self, spec, placed, soft_mask_written)
     }
 }
 
