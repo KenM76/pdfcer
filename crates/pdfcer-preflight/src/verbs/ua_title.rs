@@ -52,6 +52,11 @@ pub enum TitleFault {
         /// How many.
         count: usize,
     },
+    /// A language tag that is not a well-formed BCP 47 tag.
+    LanguageTagMalformed {
+        /// The tag as given, trimmed.
+        tag: String,
+    },
     /// The trailer has no `/Root`.
     NoPageTreeRoot,
     /// An object that must be a dictionary is not.
@@ -146,6 +151,48 @@ pub fn set_display_doc_title<H: TitleHost>(
         source,
         packet_created,
     })
+}
+
+/// Set the catalog `/Lang` to `tag` (ISO 14289-1 §7.2); whether anything
+/// changed. A tag already held is not rewritten.
+///
+/// # Errors
+///
+/// [`TitleFault::LanguageTagMalformed`]; the host's metadata-edit refusals.
+pub fn set_document_language<H: TitleHost>(host: &mut H, tag: &str) -> Result<bool, H::Error> {
+    host.check_metadata_edit()?;
+    let tag = tag.trim();
+    if !crate::lang_well_formed(tag) {
+        return Err(TitleFault::LanguageTagMalformed {
+            tag: tag.to_owned(),
+        }
+        .into());
+    }
+    let (id, mut catalog) = catalog_entry(host.core())?;
+    if document_language(host.core()).as_deref() == Some(tag) {
+        return Ok(false);
+    }
+    catalog.insert(
+        Name::from(b"Lang"),
+        Object::String(pdfcer_fonts::textstring::encode_text_string(tag)),
+    );
+    let write = write_of(host.core(), id, Object::Dict(catalog));
+    commit_one(host, CommandKind::SetDocumentLanguage, vec![write]);
+    Ok(true)
+}
+
+/// The catalog `/Lang` as text, when present.
+#[must_use]
+pub fn document_language(core: &SessionCore) -> Option<String> {
+    let (_, catalog) = catalog_entry(core).ok()?;
+    let value = match catalog.get(b"Lang")? {
+        Object::Reference(id) => core.value(*id)?,
+        direct => direct,
+    };
+    match value {
+        Object::String(bytes) => Some(pdfcer_fonts::textstring::decode_text_string(bytes).text),
+        _ => None,
+    }
 }
 
 /// Write the `pdfuaid:part` identification when nothing else fails

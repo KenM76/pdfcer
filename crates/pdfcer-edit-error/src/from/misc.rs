@@ -132,6 +132,7 @@ impl From<pdfcer_preflight::verbs::ua_title::TitleFault> for EditError {
             pdfcer_preflight::verbs::ua_title::TitleFault::ObjectCreationWouldExposeHiddenObjects { count } => {
                 Self::ObjectCreationWouldExposeHiddenObjects { count }
             }
+            pdfcer_preflight::verbs::ua_title::TitleFault::LanguageTagMalformed { tag } => Self::LanguageTagMalformed { tag },
             pdfcer_preflight::verbs::ua_title::TitleFault::NoPageTreeRoot => Self::PageTree(PageTreeError::NoPageTreeRoot),
             pdfcer_preflight::verbs::ua_title::TitleFault::NotADictionary { id, key } => Self::NotADictionary { id, key },
             pdfcer_preflight::verbs::ua_title::TitleFault::ObjectNumbersExhausted => Self::ObjectNumbersExhausted,

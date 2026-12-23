@@ -1,10 +1,9 @@
 //! PDF/UA fixups: the language and tab-order verbs, and [`EditSession::fix_pdfua`],
 //! which runs every fixup in order and re-validates (ISO 14289-1, ISO 14289-2).
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PageTabs};
-use crate::object::{Name, Object};
-use crate::preflight::{PdfuaPart, PdfuaReport, lang_well_formed};
-use crate::textstring::{decode_text_string, encode_text_string};
+use super::{CommandKind, EditError, EditSession, PageTabs};
+use crate::object::Object;
+use crate::preflight::{PdfuaPart, PdfuaReport};
 use pdfcer_preflight::verbs::pdfua_fix::{self as pdfua, ArtifactSummary, PdfuaFixHost};
 use pdfcer_preflight::verbs::ua_title::{self, TitleOutcome};
 
@@ -23,43 +22,13 @@ impl EditSession {
     /// [`EditError::LanguageTagMalformed`]; the encryption and
     /// certification refusals.
     pub fn set_document_language(&mut self, tag: &str) -> Result<bool, EditError> {
-        self.check_metadata_edit()?;
-        let tag = tag.trim();
-        if !lang_well_formed(tag) {
-            return Err(EditError::LanguageTagMalformed {
-                tag: tag.to_owned(),
-            });
-        }
-        let (id, mut catalog) = self.catalog_entry()?;
-        if self.document_language().as_deref() == Some(tag) {
-            return Ok(false);
-        }
-        catalog.insert(Name::from(b"Lang"), Object::String(encode_text_string(tag)));
-        self.commit(Command {
-            kind: CommandKind::SetDocumentLanguage,
-            objects: vec![ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(Object::Dict(catalog)),
-            }],
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(true)
+        ua_title::set_document_language(self, tag)
     }
 
     /// The catalog's `/Lang`, decoded, when it is a string.
     #[must_use]
     pub fn document_language(&self) -> Option<String> {
-        let (_, catalog) = self.catalog_entry().ok()?;
-        let value = match catalog.get(b"Lang")? {
-            Object::Reference(id) => self.value(*id)?,
-            direct => direct,
-        };
-        match value {
-            Object::String(bytes) => Some(decode_text_string(bytes).text),
-            _ => None,
-        }
+        ua_title::document_language(&self.core)
     }
 
     /// Give every page with annotations a tab order PDF/UA permits:
