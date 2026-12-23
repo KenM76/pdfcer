@@ -120,7 +120,7 @@ OUTCOME_STRUCTS: list[tuple[str, str]] = [
     ("crates/pdfcer-pageops/src/outcome.rs", "InsertOutcome"),
     ("crates/pdfcer-pageops/src/outcome.rs", "MergeOutcome"),
     ("crates/pdfcer-dimension/src/verbs/vertex.rs", "VertexOutcome"),
-    ("crates/pdfcer-vector/src/annot_outcome.rs", "AdoptOutcome"),
+    ("crates/pdfcer-forms/src/verbs/author_outcome.rs", "AdoptOutcome"),
     ("crates/pdfcer-pageops/src/page_change.rs", "DeleteOutcome"),
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "ResetOutcome"),
     ("crates/pdfcer-forms/src/verbs/outcome.rs", "FillOutcome"),
