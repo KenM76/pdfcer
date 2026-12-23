@@ -2128,19 +2128,6 @@ impl EditSession {
             );
         }
     }
-
-    /// Write one overlay slot, where `None` means "remove the entry".
-    ///
-    /// Removing rather than storing a copy of the base value keeps the
-    /// overlay minimal, but note that it is **not** required for
-    /// correctness: [`EditSession::dirty_set`] skips any entry equal to
-    /// the base regardless. Both halves of that belt-and-braces are
-    /// deliberate, because the equality check is the one that has to hold
-    /// for the edit → undo → save contract, and it must not depend on
-    /// this function having tidied up.
-    fn put_state(&mut self, id: ObjId, value: Option<Object>) {
-        apply::put_state(self, id, value);
-    }
 }
 
 impl pdfcer_pageops::verbs::PageImportHost for EditSession {
