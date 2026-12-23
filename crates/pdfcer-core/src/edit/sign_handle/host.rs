@@ -37,3 +37,11 @@ impl SignHost for EditSession {
         EditSession::to_incremental_bytes(self, options)
     }
 }
+
+impl pdfcer_sign::verbs::signing_handle::SigningHost for EditSession {
+    type Error = crate::edit::EditError;
+
+    fn apply_error(e: pdfcer_sign::verbs::SignVerbError) -> SignApplyError {
+        pdfcer_edit_error::apply_error(e)
+    }
+}

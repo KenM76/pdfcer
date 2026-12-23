@@ -1,9 +1,8 @@
 //! Adding long-term validation material (PAdES B-LT) to the document security store.
 
-use super::SigningMut;
-use crate::edit::*;
+use super::*;
 
-impl SigningMut<'_> {
+impl<H: SigningHost> SigningMut<'_, H> {
     /// **PAdES B-LT**: write supplied certificates, CRLs and OCSP responses into
     /// the catalog's `/DSS` (ETSI EN 319 142-1 §5.4.2.2; ISO 32000-2 §12.8.4.3).
     /// ONE undoable command; pdfcer-core fetches nothing.
@@ -20,17 +19,17 @@ impl SigningMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::ValidationMaterialUnreadable`] (checked before anything is
-    /// written), [`EditError::NoSignatureToValidate`],
-    /// [`EditError::DssUnderNoChangesCertification`],
-    /// [`EditError::DocumentEncrypted`],
-    /// [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    /// [`EditError::ObjectNumbersExhausted`], [`EditError::NotADictionary`].
+    /// `EditError::ValidationMaterialUnreadable` (checked before anything is
+    /// written), `EditError::NoSignatureToValidate`,
+    /// `EditError::DssUnderNoChangesCertification`,
+    /// `EditError::DocumentEncrypted`,
+    /// `EditError::ObjectCreationWouldExposeHiddenObjects`,
+    /// `EditError::ObjectNumbersExhausted`, `EditError::NotADictionary`.
     pub fn add_validation_material(
         &mut self,
         material: &ValidationMaterial,
-    ) -> Result<DssReport, EditError> {
-        Ok(pdfcer_sign::verbs::add_validation_material(
+    ) -> Result<DssReport, H::Error> {
+        Ok(crate::verbs::add_validation_material(
             self.session,
             material,
         )?)
