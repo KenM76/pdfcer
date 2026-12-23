@@ -5,7 +5,7 @@
 //! [`EditSession`] method.
 //!
 //! Marking and applying live on the generic handles in
-//! `pdfcer_redact::redact_handle`; the search, state and metadata verbs need
+//! `pdfcer_redact::verbs::redact_handle`; the search, state and metadata verbs need
 //! session machinery and extend the wrappers here.
 //!
 //! Applying a redaction is the one exception to minimal-diff saving: the
@@ -18,13 +18,13 @@ mod search;
 mod state;
 
 use crate::edit::*;
-use pdfcer_redact::redact_handle as handle;
+use pdfcer_redact::verbs::redact_handle as handle;
 
 /// Read-only redaction queries on an [`EditSession`], and the save that
 /// applies pending marks to its output only.
 ///
 /// A `Copy` borrow; obtain it with [`EditSession::redaction`]. The verbs live
-/// on the generic handle in `pdfcer_redact::redact_handle`, which this wraps
+/// on the generic handle in `pdfcer_redact::verbs::redact_handle`, which this wraps
 /// so the session's own extension verbs can add methods to it.
 #[derive(Debug, Clone, Copy)]
 pub struct Redactions<'a> {

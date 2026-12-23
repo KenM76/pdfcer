@@ -104,7 +104,6 @@ mod proof;
 #[doc(hidden)]
 pub mod quad_inset;
 #[doc(hidden)]
-pub mod redact_handle;
 mod vector;
 pub mod verbs;
 
