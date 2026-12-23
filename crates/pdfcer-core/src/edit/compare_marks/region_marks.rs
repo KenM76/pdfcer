@@ -7,6 +7,7 @@
 
 use crate::annot_author::{Color, MarkupSpec};
 use crate::edit::{CommandKind, EditError, EditSession, MarkupNote, MarkupOptions};
+use crate::compare::marks::grow;
 use pdfcer_model::page_tree::Rect;
 
 pub use pdfcer_annot::region_mark::{RegionKind, RegionMark};
@@ -71,7 +72,7 @@ fn mark_regions_ungrouped(
     for (i, m) in marks.iter().enumerate() {
         match mark_one(session, m, options, count) {
             Ok(()) => out.annotations += 1,
-            Err(reason) => out.unmarked.push(Unmarked { change: i, reason }),
+            Err(reason) => out.unmarked.push(Unmarked::new(i, reason)),
         }
     }
     Ok(out)
@@ -114,35 +115,5 @@ fn square(rect: Rect, color: Color, border_effect: Option<f64>) -> MarkupSpec {
         interior: None,
         border_width: 1.5,
         border_effect,
-    }
-}
-
-/// `r` grown by `d` on every side (shrunk when negative, never inverted).
-fn grow(r: Rect, d: f64) -> Rect {
-    let (cx, cy) = ((r.llx + r.urx) / 2.0, (r.lly + r.ury) / 2.0);
-    Rect {
-        llx: (r.llx - d).min(cx),
-        lly: (r.lly - d).min(cy),
-        urx: (r.urx + d).max(cx),
-        ury: (r.ury + d).max(cy),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shrinking_past_the_centre_collapses_rather_than_inverts() {
-        let r = grow(
-            Rect {
-                llx: 0.0,
-                lly: 0.0,
-                urx: 4.0,
-                ury: 4.0,
-            },
-            -10.0,
-        );
-        assert!(r.llx <= r.urx && r.lly <= r.ury);
     }
 }
