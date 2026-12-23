@@ -1,9 +1,8 @@
 //! Creating, placing and deleting ce dimensions and groups on [`DimensionsMut`].
 
-use super::DimensionsMut;
-use crate::edit::*;
+use super::*;
 
-impl DimensionsMut<'_> {
+impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// Author a dimension onto a page: a `/Line` `/IT /LineDimension`
     /// annotation with a baked `/AP` (leader + value label), placed on its
     /// group's optional-content layer (`/OC` → the group `/OCG`, allocated on
@@ -17,15 +16,15 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// The same guards as [`EditSession::add_markup`]: encryption,
+    /// The same guards as `EditSession::add_markup`: encryption,
     /// enforced certification, page range, and hidden-object exposure.
     pub fn add_dimension(
         &mut self,
         page_index: usize,
         group: GroupId,
         kind: DimensionKind,
-    ) -> Result<(ObjId, DimensionId), EditError> {
-        Ok(pdfcer_dimension::verbs::add_dimension(
+    ) -> Result<(ObjId, DimensionId), H::Error> {
+        Ok(crate::verbs::add_dimension(
             self.session,
             page_index,
             group,
@@ -42,7 +41,7 @@ impl DimensionsMut<'_> {
     ///
     /// Encryption / enforced-certification guards, as the other dimension
     /// operations.
-    pub fn add_dimension_group(&mut self, name: &str, unit: Unit) -> Result<GroupId, EditError> {
+    pub fn add_dimension_group(&mut self, name: &str, unit: Unit) -> Result<GroupId, H::Error> {
         self.add_dimension_group_with_format(name, unit.default_format())
     }
 
@@ -61,7 +60,7 @@ impl DimensionsMut<'_> {
     /// So this writes two fields the value function does not read, which makes
     /// it **value-preserving by construction** rather than by care: no
     /// placement, however far it is dragged, can change the number. That is a
-    /// stronger guarantee than [`crate::edit::DimensionsMut::move_dimension`] offers — that one
+    /// stronger guarantee than [`DimensionsMut::move_dimension`] offers — that one
     /// translates the measured points too, and while a rigid motion preserves
     /// the distance, it does take the dimension off the feature it was
     /// measuring.
@@ -71,7 +70,7 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`]; [`EditError::AnnotationLocked`]
+    /// `EditError::DimensionNotFound`; `EditError::AnnotationLocked`
     /// when its annotation is locked (Table 165 bit 8); plus the encryption
     /// and enforced-certification guards.
     ///
@@ -87,8 +86,8 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         offset: f64,
         text_along: f64,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_dimension::verbs::place_dimension(
+    ) -> Result<(), H::Error> {
+        Ok(crate::verbs::place_dimension(
             self.session,
             dimension,
             offset,
@@ -117,12 +116,12 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown id or one never wired
+    /// `EditError::DimensionNotFound` for an unknown id or one never wired
     /// into a document, plus the encryption and enforced-certification guards.
     /// Every refusal happens before any mutation (rule 4).
-    pub fn delete_dimension(&mut self, dimension: DimensionId) -> Result<(), EditError> {
-        self.session.anchor_report =
-            pdfcer_dimension::verbs::delete_dimension(self.session, dimension)?;
+    pub fn delete_dimension(&mut self, dimension: DimensionId) -> Result<(), H::Error> {
+        let report = crate::verbs::delete_dimension(self.session, dimension)?;
+        self.session.set_anchor_report(report);
         Ok(())
     }
 }

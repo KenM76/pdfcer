@@ -1,9 +1,8 @@
 //! Moving, rotating and vertex edits of ce dimensions on [`DimensionsMut`].
 
-use super::DimensionsMut;
-use crate::edit::*;
+use super::*;
 
-impl DimensionsMut<'_> {
+impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// **Move a ce dimension** by a page-space `(dx, dy)`, as one undoable
     /// command (Pass 25.5).
     ///
@@ -33,8 +32,8 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown id or one never wired
-    /// into a document; [`EditError::AnnotationLocked`] when its annotation is
+    /// `EditError::DimensionNotFound` for an unknown id or one never wired
+    /// into a document; `EditError::AnnotationLocked` when its annotation is
     /// locked (Table 165 bit 8); plus the usual encryption /
     /// enforced-certification guards. Every refusal happens before any
     /// mutation (rule 4).
@@ -43,9 +42,9 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         dx: f64,
         dy: f64,
-    ) -> Result<(), EditError> {
-        self.session.anchor_report =
-            pdfcer_dimension::verbs::move_dimension(self.session, dimension, dx, dy)?;
+    ) -> Result<(), H::Error> {
+        let report = crate::verbs::move_dimension(self.session, dimension, dx, dy)?;
+        self.session.set_anchor_report(report);
         Ok(())
     }
 
@@ -65,7 +64,7 @@ impl DimensionsMut<'_> {
     /// reading: either the value stays fixed while the geometry grows, so the
     /// dimension lies about the drawing, or both change, so nothing was
     /// measured and the operator has drawn a number instead of taking one.
-    /// The operation actually wanted is [`crate::edit::DimensionsMut::set_group_scale`], which
+    /// The operation actually wanted is [`DimensionsMut::set_group_scale`], which
     /// changes the measurement RATIO and already ships. Project rule 15's
     /// distinction is exactly this — a ce dimension's text IS its measurement.
     ///
@@ -90,16 +89,15 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DocumentEncrypted`], the certification gate, the
+    /// `EditError::DocumentEncrypted`, the certification gate, the
     /// dimension-sidecar check, and a non-finite angle.
     pub fn rotate_dimension(
         &mut self,
         dimension: DimensionId,
         pivot: (f64, f64),
         degrees: f64,
-    ) -> Result<DimensionRotate, EditError> {
-        let done =
-            pdfcer_dimension::verbs::rotate_dimension(self.session, dimension, pivot, degrees)?;
+    ) -> Result<DimensionRotate, H::Error> {
+        let done = crate::verbs::rotate_dimension(self.session, dimension, pivot, degrees)?;
         Ok(self.reported(done))
     }
 
@@ -108,9 +106,9 @@ impl DimensionsMut<'_> {
     ///
     /// # This RE-MEASURES, and that is the whole point
     ///
-    /// [`crate::edit::DimensionsMut::move_dimension`] translates every point together, so it cannot
+    /// [`DimensionsMut::move_dimension`] translates every point together, so it cannot
     /// change any distance — a rigid motion preserves them all.
-    /// [`crate::edit::DimensionsMut::place_dimension`] writes only fields the value function does
+    /// [`DimensionsMut::place_dimension`] writes only fields the value function does
     /// not read, so it cannot change the number either. This verb is the
     /// first ce-dimension operation that deliberately changes what a ce
     /// dimension MEASURES, because the operator asked for exactly that:
@@ -146,13 +144,13 @@ impl DimensionsMut<'_> {
     /// usable page value — and every one of them is knowable BEFORE the drag
     /// starts. **The drag preview may always be drawn.** The one exception is
     /// a centre line, whose ends may not coincide
-    /// ([`EditError::CentreGeometryDegenerate`]): a zero-length centre line
+    /// (`EditError::CentreGeometryDegenerate`): a zero-length centre line
     /// has no direction to draw along.
     ///
     /// # Which kinds accept it, and one that was NOT asked for
     ///
-    /// [`DimensionKind::Perimeter`](crate::dimension::DimensionKind::Perimeter)
-    /// obviously, at any index. **[`DimensionKind::Linear`](crate::dimension::DimensionKind::Linear)
+    /// [`DimensionKind::Perimeter`](crate::DimensionKind::Perimeter)
+    /// obviously, at any index. **[`DimensionKind::Linear`](crate::DimensionKind::Linear)
     /// also**, at index 0 (`a`) or 1 (`b`) — and that was not in the request.
     /// It is included because a linear ce dimension's picked points have been
     /// un-editable since `Pass 12.M2`: an operator who mis-picked one end had
@@ -170,17 +168,17 @@ impl DimensionsMut<'_> {
     /// horizontal — the constraint is the operator's earlier decision, and a
     /// drag is not a request to revoke it.
     ///
-    /// **[`DimensionKind::CentreLine`](crate::dimension::DimensionKind::CentreLine)**
+    /// **[`DimensionKind::CentreLine`](crate::DimensionKind::CentreLine)**
     /// too (`Pass 768.0`), at index 0 (`a`) or 1 (`b`), with its labels
     /// empty. A standalone centre mark has no vertices; it is edited through
-    /// [`crate::edit::DimensionsMut::set_centre_mark`].
+    /// [`DimensionsMut::set_centre_mark`].
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`], [`EditError::DimensionHasNoVertices`]
-    /// (circular/angular/centre mark), [`EditError::VertexIndexOutOfRange`],
-    /// [`EditError::VertexNotPlaceable`],
-    /// [`EditError::CentreGeometryDegenerate`] (a centre line's ends would
+    /// `EditError::DimensionNotFound`, `EditError::DimensionHasNoVertices`
+    /// (circular/angular/centre mark), `EditError::VertexIndexOutOfRange`,
+    /// `EditError::VertexNotPlaceable`,
+    /// `EditError::CentreGeometryDegenerate` (a centre line's ends would
     /// coincide), plus the encryption,
     /// enforced-certification and newer-sidecar guards every ce-dimension
     /// mutation carries. Every refusal happens before any mutation.
@@ -190,9 +188,9 @@ impl DimensionsMut<'_> {
         index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<VertexOutcome, EditError> {
+    ) -> Result<VertexOutcome, H::Error> {
         let edit = VertexEdit::Move { index, dx, dy };
-        let done = pdfcer_dimension::verbs::apply_vertex_edit(self.session, dimension, edit)?;
+        let done = crate::verbs::apply_vertex_edit(self.session, dimension, edit)?;
         Ok(self.reported(done))
     }
 
@@ -216,20 +214,20 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`],
-    /// [`EditError::DimensionVertexCountFixed`] (a linear ce dimension or a
+    /// `EditError::DimensionNotFound`,
+    /// `EditError::DimensionVertexCountFixed` (a linear ce dimension or a
     /// centre line is structurally two points),
-    /// [`EditError::DimensionHasNoVertices`],
-    /// [`EditError::VertexIndexOutOfRange`],
-    /// [`EditError::VertexNotPlaceable`], plus the usual guards.
+    /// `EditError::DimensionHasNoVertices`,
+    /// `EditError::VertexIndexOutOfRange`,
+    /// `EditError::VertexNotPlaceable`, plus the usual guards.
     pub fn insert_dimension_vertex(
         &mut self,
         dimension: DimensionId,
         after: usize,
         at: Point,
-    ) -> Result<VertexOutcome, EditError> {
+    ) -> Result<VertexOutcome, H::Error> {
         let edit = VertexEdit::Insert { after, at };
-        let done = pdfcer_dimension::verbs::apply_vertex_edit(self.session, dimension, edit)?;
+        let done = crate::verbs::apply_vertex_edit(self.session, dimension, edit)?;
         Ok(self.reported(done))
     }
 
@@ -238,7 +236,7 @@ impl DimensionsMut<'_> {
     ///
     /// What a right-click on a vertex offers. Refuses rather than leaving a
     /// degenerate record: an open path keeps at least two vertices, a closed
-    /// one at least three (see [`EditError::PerimeterWouldBeDegenerate`]).
+    /// one at least three (see `EditError::PerimeterWouldBeDegenerate`).
     ///
     /// A shell should grey the menu item from [`Dimensions::vertex_edit_preview`]
     /// rather than catch the error — the `adopt_widget` lesson, in the
@@ -247,18 +245,18 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`],
-    /// [`EditError::DimensionVertexCountFixed`],
-    /// [`EditError::DimensionHasNoVertices`],
-    /// [`EditError::VertexIndexOutOfRange`],
-    /// [`EditError::PerimeterWouldBeDegenerate`], plus the usual guards.
+    /// `EditError::DimensionNotFound`,
+    /// `EditError::DimensionVertexCountFixed`,
+    /// `EditError::DimensionHasNoVertices`,
+    /// `EditError::VertexIndexOutOfRange`,
+    /// `EditError::PerimeterWouldBeDegenerate`, plus the usual guards.
     pub fn remove_dimension_vertex(
         &mut self,
         dimension: DimensionId,
         index: usize,
-    ) -> Result<VertexOutcome, EditError> {
+    ) -> Result<VertexOutcome, H::Error> {
         let edit = VertexEdit::Remove { index };
-        let done = pdfcer_dimension::verbs::apply_vertex_edit(self.session, dimension, edit)?;
+        let done = crate::verbs::apply_vertex_edit(self.session, dimension, edit)?;
         Ok(self.reported(done))
     }
 }

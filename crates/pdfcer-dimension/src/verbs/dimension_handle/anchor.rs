@@ -1,26 +1,22 @@
 //! Associative anchors on the edit session (pdfcer-gui request G332): bind a
 //! ce dimension's measured point to another ce dimension's centre geometry,
 //! and re-solve dependents whenever a target's geometry changes. The model
-//! and solver are [`crate::dimension::anchor`].
+//! and solver are [`crate::anchor`].
 
-use super::{CommandKind, Dimensions, DimensionsMut, EditError, EditSession};
-use crate::dimension::{
-    Anchor, AnchorOutcome, AnchorState, DimensionId, DimensionKind, GroupId, Resolved,
-};
-use crate::object::ObjId;
+use super::*;
 
-impl<'a> Dimensions<'a> {
+impl<'a, H: DimensionHost> Dimensions<'a, H> {
     /// Each anchor of `dimension` as `(point, anchor, state)`, solved
     /// against the document as it stands; empty for an unknown id.
     #[must_use]
     pub fn dimension_anchors(self, dimension: DimensionId) -> Vec<(usize, Anchor, AnchorState)> {
-        pdfcer_dimension::verbs::dimension_anchors(&self.session.core, dimension)
+        crate::verbs::dimension_anchors(self.session.core(), dimension)
     }
 
     /// Every ce dimension with a point anchored to `target`.
     #[must_use]
     pub fn anchor_dependents(self, target: DimensionId) -> Vec<DimensionId> {
-        pdfcer_dimension::verbs::read_model(&self.session.core).anchor_dependents(target)
+        crate::verbs::read_model(self.session.core()).anchor_dependents(target)
     }
 
     /// The ce dimensions the last command re-solved through their anchors
@@ -33,11 +29,11 @@ impl<'a> Dimensions<'a> {
     /// select.
     #[must_use]
     pub fn last_anchor_resolutions(self) -> &'a [Resolved] {
-        &self.session.anchor_report
+        self.session.anchor_report()
     }
 }
 
-impl DimensionsMut<'_> {
+impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// Anchor measured point `point` of `dimension` to `anchor`, or clear its
     /// anchor with `None`, and solve it at once. ONE undoable command.
     ///
@@ -55,12 +51,12 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown ce dimension or
-    /// target; [`EditError::AnchorPointOutOfRange`];
-    /// [`EditError::AnchorRoleNotOnTarget`];
-    /// [`EditError::AnchorConditionNeedsLinear`] for a nearest or farthest
-    /// rim point on a non-linear ce dimension; [`EditError::AnchorCycle`];
-    /// [`EditError::AnchorAcrossPages`]; plus the locked, encryption,
+    /// `EditError::DimensionNotFound` for an unknown ce dimension or
+    /// target; `EditError::AnchorPointOutOfRange`;
+    /// `EditError::AnchorRoleNotOnTarget`;
+    /// `EditError::AnchorConditionNeedsLinear` for a nearest or farthest
+    /// rim point on a non-linear ce dimension; `EditError::AnchorCycle`;
+    /// `EditError::AnchorAcrossPages`; plus the locked, encryption,
     /// enforced-certification and newer-sidecar guards. Every refusal
     /// happens before anything changes.
     ///
@@ -81,8 +77,8 @@ impl DimensionsMut<'_> {
         dimension: DimensionId,
         point: usize,
         anchor: Option<Anchor>,
-    ) -> Result<AnchorOutcome, EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_anchor(
+    ) -> Result<AnchorOutcome, H::Error> {
+        Ok(crate::verbs::set_dimension_anchor(
             self.session,
             dimension,
             point,
@@ -90,26 +86,26 @@ impl DimensionsMut<'_> {
         )?)
     }
 
-    /// [`crate::edit::DimensionsMut::add_dimension`] with `anchors` bound and solved before the
+    /// [`DimensionsMut::add_dimension`] with `anchors` bound and solved before the
     /// first bake, as ONE undoable command, so a shell that placed the ce
     /// dimension on snapped centre geometry gets it associative in one step.
     /// `kind`'s anchored points are replaced by their solved positions.
     ///
     /// # Errors
     ///
-    /// Everything [`crate::edit::DimensionsMut::add_dimension`] and
-    /// [`crate::edit::DimensionsMut::set_dimension_anchor`] refuse, before anything is written.
+    /// Everything [`DimensionsMut::add_dimension`] and
+    /// [`DimensionsMut::set_dimension_anchor`] refuse, before anything is written.
     pub fn add_dimension_anchored(
         &mut self,
         page_index: usize,
         group: GroupId,
         kind: DimensionKind,
         anchors: &[(usize, Anchor)],
-    ) -> Result<(ObjId, DimensionId), EditError> {
-        let fold = |session: &mut EditSession| {
-            let _ = session.coalesce_last(2, CommandKind::AddDimension);
+    ) -> Result<(ObjId, DimensionId), H::Error> {
+        let fold = |session: &mut H| {
+            let _ = pdfcer_session::fold::coalesce(session, 2, CommandKind::AddDimension);
         };
-        Ok(pdfcer_dimension::verbs::add_dimension_anchored(
+        Ok(crate::verbs::add_dimension_anchored(
             self.session,
             page_index,
             group,

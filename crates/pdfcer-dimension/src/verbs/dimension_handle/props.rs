@@ -1,17 +1,16 @@
 //! Per-dimension display and label edits on [`DimensionsMut`].
 
-use super::DimensionsMut;
-use crate::edit::*;
+use super::*;
 
-impl DimensionsMut<'_> {
+impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// **Set one end's extension-line gap on a linear ce dimension** — the
     /// space between the picked point and where its extension line starts —
     /// as one undoable command (`Pass 369.0`). `None` clears it back to the
     /// drafting standard's gap
-    /// ([`DimensionStyle::extension_metrics`](crate::dimension::DimensionStyle::extension_metrics)).
+    /// ([`DimensionStyle::extension_metrics`](crate::DimensionStyle::extension_metrics)).
     ///
     /// The gap is stored on the kind beside the placement scalars, so
-    /// [`crate::edit::DimensionsMut::place_dimension`], a vertex move, a group restyle and a
+    /// [`DimensionsMut::place_dimension`], a vertex move, a group restyle and a
     /// sidecar round-trip all keep it. A later edit that brings the
     /// dimension line within `gap + overshoot` of the point omits that
     /// extension line, exactly as the standard gap does.
@@ -20,22 +19,22 @@ impl DimensionsMut<'_> {
     /// the bound checked here.
     ///
     /// Setting the value it already has still commits (see
-    /// [`crate::edit::DimensionsMut::set_dimension_display`]).
+    /// [`DimensionsMut::set_dimension_display`]).
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`]; [`EditError::NoExtensionLines`] for a
+    /// `EditError::DimensionNotFound`; `EditError::NoExtensionLines` for a
     /// ce dimension that is not linear;
-    /// [`EditError::ExtensionGapOutOfRange`] for a negative or non-finite
+    /// `EditError::ExtensionGapOutOfRange` for a negative or non-finite
     /// gap, or one leaving no extension line to draw; plus the encryption,
     /// enforced-certification and newer-sidecar guards.
     pub fn set_dimension_extension_gap(
         &mut self,
         dimension: DimensionId,
-        end: crate::dimension::DimensionEnd,
+        end: crate::DimensionEnd,
         gap: Option<f64>,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_extension_gap(
+    ) -> Result<(), H::Error> {
+        Ok(crate::verbs::set_dimension_extension_gap(
             self.session,
             dimension,
             end,
@@ -52,7 +51,7 @@ impl DimensionsMut<'_> {
     ///
     /// Before this verb, radius-versus-diameter existed **only as a tool
     /// setting read at draw time**: the measure tool's property bar carried the
-    /// toggle, [`crate::edit::DimensionsMut::add_dimension`] baked the operator's choice into
+    /// toggle, [`DimensionsMut::add_dimension`] baked the operator's choice into
     /// [`DimensionKind::Circular::show_diameter`], and nothing could ever
     /// change it again. An operator who placed a radius and wanted a diameter
     /// had exactly one route: delete the ce dimension and draw it a second
@@ -61,17 +60,17 @@ impl DimensionsMut<'_> {
     ///
     /// # Value-preserving by construction, like `place_dimension`
     ///
-    /// The stored [`FitCircle`](crate::dimension::FitCircle) is not touched:
+    /// The stored [`FitCircle`](crate::FitCircle) is not touched:
     /// same centre, same radius, same fit residual. Only the flag that decides
     /// whether the label prints `r` or `2r` moves. So this cannot silently
     /// re-measure anything — the same structural guarantee
-    /// [`crate::edit::DimensionsMut::place_dimension`] gets from writing only fields the value
+    /// [`DimensionsMut::place_dimension`] gets from writing only fields the value
     /// function does not read, and the reason decision 022 §4.2's
     /// anti-silent-re-measure argument does not bite here.
     ///
     /// # Exactly ONE `/AP` regenerates (R92)
     ///
-    /// Unlike [`crate::edit::DimensionsMut::set_group_scale`] and [`crate::edit::DimensionsMut::set_group_standard`],
+    /// Unlike [`DimensionsMut::set_group_scale`] and [`DimensionsMut::set_group_standard`],
     /// which are group-wide and regenerate every member, this is a
     /// per-ce-dimension property, so the regeneration is handed a
     /// single-element slice. It goes through that one shared regeneration path
@@ -91,8 +90,8 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown id;
-    /// [`EditError::NotACircularDimension`] for a linear target (which has no
+    /// `EditError::DimensionNotFound` for an unknown id;
+    /// `EditError::NotACircularDimension` for a linear target (which has no
     /// circle, so neither reading exists); plus the encryption,
     /// enforced-certification and newer-sidecar guards every ce-dimension
     /// mutation carries.
@@ -100,8 +99,8 @@ impl DimensionsMut<'_> {
         &mut self,
         dimension: DimensionId,
         show_diameter: bool,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_display(
+    ) -> Result<(), H::Error> {
+        Ok(crate::verbs::set_dimension_display(
             self.session,
             dimension,
             show_diameter,
@@ -113,15 +112,15 @@ impl DimensionsMut<'_> {
     /// and `/Measure` as ONE undoable command.
     ///
     /// The vertices are untouched; only the measured quantity changes, so this
-    /// is a display property like [`crate::edit::DimensionsMut::set_dimension_display`], and like it
+    /// is a display property like [`DimensionsMut::set_dimension_display`], and like it
     /// commits even when `area` already has the requested value.
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown id;
-    /// [`EditError::DimensionHasNoVertices`] for a linear, circular or angular
-    /// target; with `area: true`, [`EditError::AreaNeedsClosedOutline`] for an
-    /// open path and [`EditError::AreaNeedsThreeVertices`] for fewer than
+    /// `EditError::DimensionNotFound` for an unknown id;
+    /// `EditError::DimensionHasNoVertices` for a linear, circular or angular
+    /// target; with `area: true`, `EditError::AreaNeedsClosedOutline` for an
+    /// open path and `EditError::AreaNeedsThreeVertices` for fewer than
     /// three vertices; plus the encryption, enforced-certification and
     /// newer-sidecar guards every ce-dimension mutation carries. A refusal
     /// stages nothing.
@@ -129,8 +128,8 @@ impl DimensionsMut<'_> {
         &mut self,
         dimension: DimensionId,
         area: bool,
-    ) -> Result<(), EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_area(
+    ) -> Result<(), H::Error> {
+        Ok(crate::verbs::set_dimension_area(
             self.session,
             dimension,
             area,
@@ -144,7 +143,7 @@ impl DimensionsMut<'_> {
     /// Passing `StyleOverrides::default` clears every override and returns
     /// the ce dimension to full inheritance — that is the "untick every box"
     /// operation, and it deliberately needs no separate method. See
-    /// [`crate::edit::DimensionsMut::set_group_style`] for why the API takes the whole struct.
+    /// [`DimensionsMut::set_group_style`] for why the API takes the whole struct.
     ///
     /// # Scope: exactly one ce dimension
     ///
@@ -155,19 +154,19 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::DimensionNotFound`] for an unknown id;
-    /// [`EditError::InvalidTolerance`] for a tolerance that cannot be drawn;
-    /// [`EditError::MarkupOpacityOutOfRange`] for an `opacity` outside
+    /// `EditError::DimensionNotFound` for an unknown id;
+    /// `EditError::InvalidTolerance` for a tolerance that cannot be drawn;
+    /// `EditError::MarkupOpacityOutOfRange` for an `opacity` outside
     /// `0.0..=1.0` or not finite;
-    /// [`EditError::LineTypeScaleOutOfRange`] for a `line_type_scale` that
+    /// `EditError::LineTypeScaleOutOfRange` for a `line_type_scale` that
     /// is not finite and positive;
     /// plus the encryption, enforced-certification and newer-sidecar guards.
     pub fn set_dimension_style(
         &mut self,
         dimension: DimensionId,
-        style: crate::dimension::StyleOverrides,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_style(
+        style: crate::StyleOverrides,
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::set_dimension_style(
             self.session,
             dimension,
             style,
@@ -191,7 +190,7 @@ impl DimensionsMut<'_> {
     /// undo — an override that were merely undoable would be reversible only
     /// until the next edit, exactly like every other command.
     ///
-    /// So: [`crate::dimension::DimensionKind`] keeps the measured geometry,
+    /// So: [`crate::DimensionKind`] keeps the measured geometry,
     /// the group keeps its scale and format, the annotation keeps its
     /// `/Measure` dict, and the override is stored beside them in the
     /// `/PieceInfo` sidecar as `/LabelOverride`. It survives save-and-reopen,
@@ -200,7 +199,7 @@ impl DimensionsMut<'_> {
     ///
     /// # `<DIM>` keeps the measurement in the printed caption
     ///
-    /// `text` may contain [`crate::dimension::DIM_PLACEHOLDER`] (`<DIM>`),
+    /// `text` may contain [`crate::DIM_PLACEHOLDER`] (`<DIM>`),
     /// which is replaced at bake time by the measured caption — prefix, value
     /// and tolerance. `set_dimension_label(id, Some("2X <DIM> TYP"))` on a
     /// 25 mm feature prints `2X 25.00 mm TYP` and **keeps tracking the
@@ -229,18 +228,18 @@ impl DimensionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::DimensionNotFound`] for an unknown id.
-    /// - [`EditError::DimensionLabelEmpty`] for an override that is empty or
+    /// - `EditError::DimensionNotFound` for an unknown id.
+    /// - `EditError::DimensionLabelEmpty` for an override that is empty or
     ///   all whitespace — pass `None` to restore the measurement instead.
-    /// - [`EditError::DimensionLabelUnprintable`] for a character the baked
+    /// - `EditError::DimensionLabelUnprintable` for a character the baked
     ///   caption cannot draw, which would silently print as a question mark:
     ///   anything outside `WinAnsiEncoding` and outside the drafting symbols
-    ///   drawn as paths ([`crate::dimension::caption_symbols::can_draw`]). A line break (LF, or CRLF) is
+    ///   drawn as paths ([`crate::caption_symbols::can_draw`]). A line break (LF, or CRLF) is
     ///   not refused: it starts a new caption line, each centred on the
     ///   widest, stacked at 1.2x the label size. A caption above the
     ///   dimension line grows upward from it; one centred on the line stays
     ///   centred as a block. The newline counts towards the length cap.
-    /// - [`EditError::DimensionLabelTooLong`] past
+    /// - `EditError::DimensionLabelTooLong` past
     ///   [`EditSession::MAX_DIMENSION_LABEL`].
     /// - Plus the encryption, enforced-certification and newer-sidecar guards
     ///   every ce-dimension mutation owes.
@@ -265,8 +264,8 @@ impl DimensionsMut<'_> {
         &mut self,
         dimension: DimensionId,
         label: Option<&str>,
-    ) -> Result<DimensionLabelChange, EditError> {
-        Ok(pdfcer_dimension::verbs::set_dimension_label(
+    ) -> Result<DimensionLabelChange, H::Error> {
+        Ok(crate::verbs::set_dimension_label(
             self.session,
             dimension,
             label,

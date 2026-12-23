@@ -13,6 +13,7 @@
 mod anchors;
 mod author;
 mod centre;
+pub mod dimension_handle;
 mod edits;
 mod error;
 mod groups;

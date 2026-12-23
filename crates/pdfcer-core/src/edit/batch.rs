@@ -12,7 +12,7 @@ use super::FormsMut;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    AnnotationDeletion, AnnotationMove, CommandKind, Dimensions, EditError, EditSession,
+    AnnotationDeletion, AnnotationMove, CommandKind, EditError, EditSession,
     FieldDeletion, MAX_UNDO_DEPTH, WidgetMove,
 };
 use crate::dimension::DimensionId;
@@ -54,14 +54,6 @@ impl EditSession {
             }
             BatchRefusal::Step(e) => e,
         })
-    }
-}
-
-impl<'a> Dimensions<'a> {
-    /// The ce dimension annotation `annot` draws, if it draws one.
-    #[must_use]
-    pub fn dimension_for_annotation(self, annot: ObjId) -> Option<DimensionId> {
-        pdfcer_dimension::verbs::dimension_for_annotation(&self.session.core, annot)
     }
 }
 
