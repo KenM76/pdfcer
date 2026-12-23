@@ -39,6 +39,7 @@ impl From<O> for EditError {
             O::LayerContentNotRewritable { stream, reason } => {
                 EditError::LayerContentNotRewritable { stream, reason }
             }
+            O::HandSignature(e) => EditError::HandSignature(e),
         }
     }
 }

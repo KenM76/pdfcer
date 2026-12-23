@@ -3,24 +3,11 @@
 
 #[cfg(doc)]
 use super::CommandKind;
+use super::EditError;
 use super::ObjectsMut;
-use super::{EditError, EditSession};
-use crate::object::Dict;
+#[cfg(doc)]
 use crate::vector::GroupError;
 use pdfcer_vector::group_shape::{GroupOutcome, UngroupOutcome};
-
-impl EditSession {
-    /// The `/Resources` a new group form needs; see
-    /// [`pdfcer_vector::verbs::group::group_resources`].
-    pub(super) fn group_resources(
-        &self,
-        page: &Dict,
-        form_content: &[u8],
-        resets: Vec<(Vec<u8>, Dict)>,
-    ) -> Result<Dict, GroupError> {
-        pdfcer_vector::verbs::group::group_resources(&self.graph(), page, form_content, resets)
-    }
-}
 
 impl ObjectsMut<'_> {
     /// Group page objects into **one form XObject** painted by one `Do` —

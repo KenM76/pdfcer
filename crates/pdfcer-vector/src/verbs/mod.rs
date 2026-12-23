@@ -13,6 +13,7 @@ pub mod clip_annot;
 pub mod copy;
 pub mod cut;
 pub mod delete;
+pub mod form_group;
 pub mod form_paint;
 pub mod form_transform;
 pub mod group;
@@ -77,11 +78,18 @@ pub enum ObjectEditError {
     FormNestedInAnotherForm { form: u32 },
     LayerNotFound { id: ObjId },
     LayerContentNotRewritable { stream: ObjId, reason: &'static str },
+    HandSignature(crate::hand_sig::HandSignatureError),
 }
 
 impl From<PageTreeError> for ObjectEditError {
     fn from(e: PageTreeError) -> Self {
         Self::PageTree(e)
+    }
+}
+
+impl From<crate::hand_sig::HandSignatureError> for ObjectEditError {
+    fn from(e: crate::hand_sig::HandSignatureError) -> Self {
+        Self::HandSignature(e)
     }
 }
 
