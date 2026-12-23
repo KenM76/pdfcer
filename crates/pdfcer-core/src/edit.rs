@@ -212,7 +212,6 @@ use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
 use pdfcer_vector::verbs::paste;
 use pdfcer_vector::verbs::review_markup;
-use pdfcer_vector::verbs::surgery;
 mod apply_fixup;
 mod apply_fixup_steps;
 mod hairlines;
@@ -334,7 +333,6 @@ use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::fold;
 use pdfcer_session::history::{Command, ObjectWrite, Removal};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
-use pdfcer_session::pending::PendingGraph;
 use pdfcer_session::session::SessionCore;
 
 /// Standard-14 faces to add to `/AcroForm /DR /Font`, each with its new
@@ -1662,61 +1660,6 @@ impl EditSession {
         paste::paste_objects_unlayered(self, page_index, clip, at).map_err(EditError::from)
     }
 
-    /// Resolve a multi-leaf selection to the in-form object indices it names;
-    /// see `pdfcer_vector::verbs::surgery::leaf_siblings`.
-    fn leaf_siblings(
-        &mut self,
-        page_index: usize,
-        leaf_indices: &[usize],
-    ) -> Result<Vec<usize>, EditError> {
-        surgery::leaf_siblings(self, page_index, leaf_indices)
-    }
-
-    /// A leaf and the form it sits in, or the out-of-range refusal.
-    fn form_leaf_at(
-        &mut self,
-        page_index: usize,
-        leaf_index: usize,
-    ) -> Result<(crate::vector::FormLeaf, ObjId), EditError> {
-        surgery::form_leaf_at(self, page_index, leaf_index)
-    }
-
-    /// A form's decomposition in page space.
-    pub(super) fn form_model(
-        &self,
-        page_index: usize,
-        stream: &crate::content::ContentStream,
-        form_dict: &Dict,
-        leaf: &crate::vector::FormLeaf,
-    ) -> crate::vector::PageObjects {
-        surgery::form_model(&self.core, page_index, stream, form_dict, leaf)
-    }
-
-    /// How far one form XObject reaches.
-    fn form_invocation_reach(&self, form_id: ObjId) -> FormReach {
-        let (invocations, pages) = surgery::form_invocation_reach(&self.core, form_id);
-        FormReach { invocations, pages }
-    }
-
-    /// The one [`Command`] that replaces an edited form XObject's content,
-    /// labelled `kind` so a node drag inside a form is a node drag in the undo
-    /// history (`pdfcer_text_edit::verbs::splice::form_edit_command`).
-    fn form_edit_command_kind(
-        &mut self,
-        kind: CommandKind,
-        form_id: ObjId,
-        form_dict: &Dict,
-        new_content: Vec<u8>,
-    ) -> Command {
-        pdfcer_text_edit::verbs::splice::form_edit_command(
-            &mut self.core,
-            kind,
-            form_id,
-            form_dict,
-            new_content,
-        )
-    }
-
     /// **A cheap number that changes whenever a page's drawable content
     /// changes**, so a front end can tell that its own decomposition has gone
     /// stale without paying for a second one (`Pass 186.0`).
@@ -2425,14 +2368,6 @@ impl std::fmt::Debug for TextWalkCache {
             .field("records", &self.recs.len())
             .finish_non_exhaustive()
     }
-}
-
-/// How far one form XObject reaches: the measured pair behind
-/// [`FormSurgeryOutcome`]'s disclosure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FormReach {
-    invocations: usize,
-    pages: usize,
 }
 
 pub use pdfcer_forms::verbs::field_edit_types::{FieldEdit, FieldEditOutcome};
@@ -3161,29 +3096,6 @@ impl EditSession {
         )?)
     }
 
-    /// Follow a reference chain over the session's own view (§7.3.10).
-    ///
-    /// Identical in behaviour to [`ObjectGraph::resolve`] on
-    /// [`EditSession::graph`], and it exists only because the trait
-    /// method borrows the *graph*: `self.graph().resolve(o)` builds a
-    /// temporary `SessionGraph`, so the returned reference would outlive
-    /// it. Binding the graph to a local would work too, and is worse —
-    /// it holds a shared borrow of `self` across code that needs a
-    /// mutable one.
-    fn resolve_value<'a>(&'a self, obj: &'a Object) -> &'a Object {
-        const NULL: &Object = &Object::Null;
-        let mut current = obj;
-        for _ in 0..crate::document::MAX_RESOLVE_DEPTH {
-            match current {
-                Object::Reference(id) => match self.value(*id) {
-                    Some(value) => current = value,
-                    None => return NULL,
-                },
-                other => return other,
-            }
-        }
-        NULL
-    }
 }
 
 pub(crate) use pdfcer_model::reach::reachable;

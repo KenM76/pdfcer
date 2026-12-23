@@ -13,6 +13,7 @@ pub mod clip_annot;
 pub mod copy;
 pub mod cut;
 pub mod delete;
+pub mod form_group;
 pub mod form_paint;
 pub mod form_transform;
 pub mod group;
