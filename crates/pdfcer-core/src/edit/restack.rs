@@ -2,8 +2,8 @@
 
 #[cfg(doc)]
 use super::CommandKind;
-use super::ObjectsMut;
 use super::EditError;
+use super::ObjectsMut;
 use crate::vector::{RestackOutcome, StackMove};
 
 impl ObjectsMut<'_> {

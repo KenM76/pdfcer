@@ -1,9 +1,9 @@
 //! Grouping and ungrouping **inside** a form XObject: groups within groups.
 //! The bodies are `pdfcer_vector::verbs::form_group`.
 
-use super::{EditError, ObjectsMut};
 #[cfg(doc)]
 use super::EditSession;
+use super::{EditError, ObjectsMut};
 use pdfcer_vector::group_shape::{FormGroupOutcome, FormUngroupOutcome};
 
 impl ObjectsMut<'_> {

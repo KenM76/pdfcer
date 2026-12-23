@@ -22,12 +22,12 @@ use super::group::ungroup_form;
 use super::host::ObjectHost;
 use super::resources::{bind_resource, ext_gstate, free_name_in};
 use super::restack::free_names;
-use super::surgery::{form_invocation_reach, form_leaf_at, form_model, guard, leaf_siblings};
 use super::surgery::page_objects;
+use super::surgery::{form_invocation_reach, form_leaf_at, form_model, guard, leaf_siblings};
 use crate::group::{ResourceKey, form_box, inlined, plan_group};
 use crate::group_shape::{
-    self, FormGroupOutcome, FormUngroupOutcome, GROUP_PREFIX, Merge, form_shape,
-    group_form_dict, leaves_fit, shared_note,
+    self, FormGroupOutcome, FormUngroupOutcome, GROUP_PREFIX, Merge, form_shape, group_form_dict,
+    leaves_fit, shared_note,
 };
 use crate::rename::ResourceUse;
 use crate::restack::GsResources;
@@ -44,8 +44,8 @@ fn form_with_own_resources(
     core: &SessionCore,
     form: ObjId,
 ) -> Result<(ContentStream, Dict, Dict), ObjectEditError> {
-    let stream = ContentStream::from_form(&core.view(), form)
-        .map_err(ObjectEditError::VectorEditContent)?;
+    let stream =
+        ContentStream::from_form(&core.view(), form).map_err(ObjectEditError::VectorEditContent)?;
     let Some(Object::Stream(s)) = core.value(form) else {
         return Err(ObjectEditError::NotADictionary {
             id: form,
@@ -127,8 +127,8 @@ fn descend(
     placement: Matrix,
 ) -> Option<NestedDo> {
     let parent = *leaf.containment.get(depth)?;
-    let next = *leaf.containment.get(depth + 1)?;
-    let last = depth + 2 == leaf.containment.len();
+    let next = *leaf.containment.get(depth.saturating_add(1))?;
+    let last = depth.saturating_add(2) == leaf.containment.len();
     let stream = ContentStream::from_form(&core.view(), parent).ok()?;
     let Some(Object::Stream(s)) = core.value(parent) else {
         return None;
@@ -152,7 +152,8 @@ fn descend(
                     span: i.bytes,
                 });
             }
-        } else if let Some(found) = descend(core, page_index, leaf, depth + 1, i.ctm) {
+        } else if let Some(found) = descend(core, page_index, leaf, depth.saturating_add(1), i.ctm)
+        {
             return Some(found);
         }
     }
@@ -219,7 +220,8 @@ pub fn group_objects_in_form<H: ObjectHost + ?Sized>(
             &name,
         )?
     };
-    let inner = super::group::group_resources(host.core(), &resources, &plan.form_content, plan.bind)?;
+    let inner =
+        super::group::group_resources(host.core(), &resources, &plan.form_content, plan.bind)?;
     let mut writes = Vec::new();
     // The stroke state the members inherit at the container's `Do` is not
     // known in here, so a box measured from them could clip a wide stroke.
@@ -289,10 +291,11 @@ pub fn ungroup_form_in_form<H: ObjectHost + ?Sized>(
         reason: "its Do was not found in the form that paints it",
     })?;
     let shape = form_shape(host.core(), form)?;
-    let content =
-        ContentStream::from_form(&host.core().view(), form).map_err(|_| GroupError::Unportable {
+    let content = ContentStream::from_form(&host.core().view(), form).map_err(|_| {
+        GroupError::Unportable {
             reason: "its content does not parse",
-        })?;
+        }
+    })?;
     let (stream, form_dict, resources) = form_with_own_resources(host.core(), at.parent)?;
     let clipped = !(shape.group && invocation_fits(host, page_index, &leaf, shape.bbox)?);
     let (body, bind, renamed) = {
@@ -314,7 +317,10 @@ pub fn ungroup_form_in_form<H: ObjectHost + ?Sized>(
     let buf = &stream.buf;
     let mut out = buf.get(..at.span.start).unwrap_or_default().to_vec();
     out.extend_from_slice(&body);
-    out.extend_from_slice(buf.get(at.span.start + at.span.len..).unwrap_or_default());
+    out.extend_from_slice(
+        buf.get(at.span.start.saturating_add(at.span.len)..)
+            .unwrap_or_default(),
+    );
     let (writes, form_dict, shared) = bind_in_form(
         host.core(),
         at.parent,

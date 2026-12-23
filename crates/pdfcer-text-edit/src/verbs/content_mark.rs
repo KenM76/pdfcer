@@ -7,7 +7,6 @@
 //! is touched. The overlay save/restore pair a verb may add around the
 //! page's original content is not the verb's output and is never wrapped.
 
-
 use pdfcer_model::object::{Name, ObjId, Object, Stream};
 use pdfcer_model::page_tree;
 use pdfcer_model::view::StreamSource;
@@ -44,7 +43,6 @@ pub struct AddedContentSnapshot {
     annots: Vec<ObjId>,
     history: Checkpoint,
 }
-
 
 /// Refuse marks that cannot be honoured, then record what page
 /// `page_index` holds before an add verb runs.
@@ -163,15 +161,21 @@ fn wrap_added_content<H: SessionHost + ?Sized>(
         && wrapped_any
     {
         objects.extend(pdfcer_vector::verbs::layer::layer_binding_writes(
-            host.core(), page.id, name, *layer,
+            host.core(),
+            page.id,
+            name,
+            *layer,
         ));
     }
-    apply::commit(host, Command {
-        kind,
-        objects,
-        removals: Vec::new(),
-        trailer: None,
-    });
+    apply::commit(
+        host,
+        Command {
+            kind,
+            objects,
+            removals: Vec::new(),
+            trailer: None,
+        },
+    );
     fold::coalesce(host, added + 1, kind);
     Ok(())
 }
@@ -246,7 +250,6 @@ fn layer_new_annotations(
         })
         .collect()
 }
-
 
 /// The bytes opening and closing `marks` around one stream: a pdfcer OCR
 /// marker outermost (it must open the stream, [`pdfcer_ocr::marker`]), then

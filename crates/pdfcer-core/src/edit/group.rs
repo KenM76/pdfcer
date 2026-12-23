@@ -3,8 +3,8 @@
 
 #[cfg(doc)]
 use super::CommandKind;
-use super::ObjectsMut;
 use super::EditError;
+use super::ObjectsMut;
 use pdfcer_vector::group_shape::{GroupOutcome, UngroupOutcome};
 
 impl ObjectsMut<'_> {

@@ -7,7 +7,6 @@
 //! is touched. The overlay save/restore pair a verb may add around the
 //! page's original content is not the verb's output and is never wrapped.
 
-
 use super::{EditError, EditSession};
 use crate::object::ObjId;
 use pdfcer_text_edit::verbs::content_mark as cm;
