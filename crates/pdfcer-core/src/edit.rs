@@ -3014,27 +3014,9 @@ impl EditSession {
         Ok(self.pages()?.get(page_index).map_or(0, |p| p.rotate))
     }
 
-    /// Put `name -> value` in `resources`' `category` sub-dictionary,
-    /// copying an indirect one (§7.3.10) inline.
-    fn put_resource(&self, resources: &mut Dict, category: &[u8], name: &[u8], value: Object) {
-        pdfcer_session::page_overlay::put_resource(&self.core, resources, category, name, value);
-    }
-
     /// `{prefix}{n}` for the least `n >= 1` not in `resources`' `category`.
     fn free_name_in(&self, resources: &Dict, category: &[u8], prefix: &str) -> Vec<u8> {
         pdfcer_vector::verbs::resources::free_name_in(&self.core, resources, category, prefix)
-    }
-
-    /// Create a stream object from `dict` and `content`, pushing its write.
-    fn new_stream(
-        &mut self,
-        dict: Dict,
-        content: &[u8],
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<ObjId, EditError> {
-        self.core
-            .new_stream(dict, content, objects)
-            .ok_or(EditError::ObjectNumbersExhausted)
     }
 
     /// The `/Resources` in effect for a page (§7.7.3.4): the page's own, or

@@ -36,12 +36,3 @@ impl EditSession {
         Ok(pdfcer_pageops::verbs::stamp_running_text(self, stamp)?)
     }
 }
-
-/// `selection` (`None` = every page) sorted and deduplicated, refusing an
-/// index at or past `count`. May be empty.
-pub(super) fn selected_pages(
-    selection: Option<&[usize]>,
-    count: usize,
-) -> Result<Vec<usize>, EditError> {
-    Ok(pdfcer_pageops::verbs::selected_pages(selection, count)?)
-}
