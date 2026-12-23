@@ -15,6 +15,7 @@ use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
+pub mod conversion_host;
 pub mod conversion_txn;
 pub mod fixup_plan;
 pub mod fixup_steps;
@@ -29,6 +30,7 @@ pub mod pdfa_signatures;
 pub mod pdfa_steps;
 pub mod pdfa_xfa;
 pub mod pdfx_claim;
+pub mod pdfx_convert;
 pub mod ua_title;
 
 pub use pdfx_claim::name;

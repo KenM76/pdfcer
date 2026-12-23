@@ -4,11 +4,12 @@
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
-use crate::prepress::{PdfxConversion, PdfxConversionReport, PdfxOutputIntent};
-use pdfcer_preflight::PdfxLevel;
+use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
 use pdfcer_preflight::verbs::Claims;
+use pdfcer_preflight::verbs::conversion_host::ConversionHost;
 use pdfcer_preflight::verbs::conversion_txn::UndoGroupHost;
 use pdfcer_preflight::verbs::pdfa_claim::{Conversion, Log};
+use pdfcer_print_ready::InkHost;
 
 impl EditSession {
     /// Commit `objects` as one command of `kind`, when there are any.
@@ -49,24 +50,30 @@ impl EditSession {
         let mut log = pdfa_log(report);
         Ok(Claims::new(self).write_pdfa_claim(level, &conversion, &mut log)?)
     }
+}
 
-    /// The one `/GTS_PDFX` output intent carries `intent`'s condition.
-    pub(super) fn settle_pdfx_intent(
-        &mut self,
-        intent: &PdfxOutputIntent,
-        report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
-        Ok(Claims::new(self).settle_pdfx_intent(intent, report)?)
+impl ConversionHost for EditSession {
+    type Error = EditError;
+
+    fn check_ink_edit(&self) -> Result<(), EditError> {
+        InkHost::check_ink_edit(self)
     }
-
-    /// The PDF/X claim in Info and XMP, as one commit.
-    pub(super) fn write_pdfx_claim(
+    fn hidden_objects(count: usize) -> EditError {
+        EditError::ObjectCreationWouldExposeHiddenObjects { count }
+    }
+    fn suppressed_objects(&self) -> usize {
+        self.core.base.suppressed_object_count()
+    }
+    fn page_count(&self) -> Result<usize, EditError> {
+        Ok(self.pages()?.len())
+    }
+    fn flatten_pages(
         &mut self,
-        level: PdfxLevel,
-        conversion: &PdfxConversion,
-        report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
-        Ok(Claims::new(self).write_pdfx_claim(level, conversion, report)?)
+        pages: &[usize],
+        options: &FlattenOptions,
+        flattener: &dyn TransparencyFlattener,
+    ) -> Result<FlattenTransparencyReport, EditError> {
+        self.flatten_transparency(pages, options, flattener)
     }
 }
 
