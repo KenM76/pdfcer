@@ -6,8 +6,8 @@
 //! user space; this module only authors them.
 
 use crate::annot_author::{Color, MarkupSpec};
-use crate::edit::{CommandKind, EditError, EditSession, MarkupNote, MarkupOptions};
 use crate::compare::marks::grow;
+use crate::edit::{CommandKind, EditError, EditSession, MarkupNote, MarkupOptions};
 use pdfcer_model::page_tree::Rect;
 
 pub use pdfcer_annot::region_mark::{RegionKind, RegionMark};

@@ -95,7 +95,10 @@ fn mark_changes_ungrouped(
     };
     for (i, change) in report.changes.iter().enumerate() {
         match mark_one(session, change, options, page_count) {
-            Ok(0) => out.unmarked.push(Unmarked::new(i, "it has no position in the new document".to_owned())),
+            Ok(0) => out.unmarked.push(Unmarked::new(
+                i,
+                "it has no position in the new document".to_owned(),
+            )),
             Ok(n) => {
                 out.annotations += n;
                 out.changes_marked += 1;
